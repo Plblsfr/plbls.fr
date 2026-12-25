@@ -2,6 +2,7 @@ import { confirmation } from '@plbls/ui-svelte'
 import { fireEvent, render } from '@testing-library/svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { entracteApi } from '../../lib/api'
+import { router } from '../../lib/route.svelte'
 import { notify } from '../../lib/ui'
 import EntracteAdmin from './EntracteAdmin.svelte'
 import type { ActivityHistoryItem, ActivitySystem, ActivityTasks, ActivityUsers } from './activite'
@@ -41,7 +42,7 @@ const tete = (li: Element) => li.querySelector('.adm-intro-tete')!
 const boutons = (li: Element) => [...li.querySelectorAll('button')].map((b) => b.textContent?.trim())
 
 describe('EntracteAdmin : intros', () => {
-  afterEach(() => { confirmation.en?.resoudre({ ok: false, valeur: '' }); vi.restoreAllMocks() })
+  afterEach(() => { confirmation.en?.resoudre({ ok: false, valeur: '' }); vi.restoreAllMocks(); router.remplacer('#/') })
 
   it('affiche le mode, les séries, leurs saisons et leurs états', async () => {
     const { vue } = await ouvrir()
@@ -132,17 +133,18 @@ describe('EntracteAdmin : intros', () => {
 
   it('prévient quand Chromaprint manque et quand il n’y a aucune série', async () => {
     vi.spyOn(entracteApi, 'adminRequests').mockResolvedValue({ items: [] })
+    vi.spyOn(entracteApi, 'status').mockResolvedValue(sain)
     vi.spyOn(entracteApi, 'intros').mockResolvedValue({ mode: 'automatique', available: false, items: [] })
     const vue = render(EntracteAdmin)
     await fireEvent.click(vue.getByRole('button', { name: 'Intros' }))
-    expect((await vue.findByRole('alert')).textContent).toContain('Chromaprint est indisponible')
+    expect((await vue.findByText(/Chromaprint est indisponible/)).closest('[role=alert]')).toBeTruthy()
     expect(vue.getByText('Aucune série dans la bibliothèque.')).toBeTruthy()
     expect((vue.getByRole('switch', { name: /Détection automatique/ }) as HTMLInputElement).checked).toBe(true)
   })
 })
 
 describe('EntracteAdmin : état et demandes', () => {
-  afterEach(() => { vi.restoreAllMocks() })
+  afterEach(() => { vi.restoreAllMocks(); router.remplacer('#/') })
   const film: ArrTitle = { service: 'radarr', id: 4, tmdb_id: 1, title: 'Le Règne', year: 2023, monitored: true, profile: 7, folder: '/films', status: 'released', size: 0, has_file: false }
   const enFile: ArrQueueItem = { service: 'radarr', id: 55, title_id: 4, tmdb_id: 1, title: 'Le Règne', year: 2023, episode: null, release: 'Le.Regne.1080p', quality: 'Bluray-1080p', indexer: 'i', client: 'c', protocol: 'torrent', size: 1024 ** 3, left: 0, progress: 62, state: 'downloading', messages: [], eta: null, importable: true }
   const release = (over: Partial<ArrRelease>): ArrRelease => ({ guid: 'g1', indexer_id: 2, title: 'Le.Regne.1080p.BluRay', indexer: 'i', protocol: 'torrent', quality: 'Bluray-1080p', languages: ['French'], formats: [], score: 80, size: 1024 ** 3, seeders: 12, leechers: 1, age: 3, approved: true, rejections: [], full_season: false, ...over })
@@ -272,7 +274,7 @@ describe('EntracteAdmin : état et demandes', () => {
 })
 
 describe('EntracteAdmin : activité', () => {
-  afterEach(() => { confirmation.en?.resoudre({ ok: false, valeur: '' }); vi.restoreAllMocks() })
+  afterEach(() => { confirmation.en?.resoudre({ ok: false, valeur: '' }); vi.restoreAllMocks(); router.remplacer('#/') })
 
   const alice = { sub: 'sub-alice', name: 'Alice' }
   const taches = (over: Partial<ActivityTasks> = {}): ActivityTasks => ({

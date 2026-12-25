@@ -1,15 +1,17 @@
 <script lang="ts">
   import { Alerte, Bouton, BoutonIcone, EtatVide, Etiquette, Icon, Segments, confirmer, Attente } from '@plbls/ui-svelte'
   import { completerEntete } from '../../lib/entete.svelte'
+  import { onMount } from 'svelte'
   import { ARCHITECTURES_STRATA, AVIS, CONTEXTES, estimerModele, etalonnage, kilo, memoireContexte, nomLisible, taille, usageModele, type Depot, type FichierHf, type Genre, type Memoire, type Modele } from './ia'
+  import { garderPlace } from '../../lib/place.svelte'
   import { appeler, ia, texteErreur } from './ia.svelte'
   import IaTravaux from './IaTravaux.svelte'
   import IaStrata from './IaStrata.svelte'
 
   let { importable }: { importable: boolean } = $props()
 
-  let genre = $state<Genre>('texte')
-  let recherche = $state('')
+  const vues = $derived(ia.vues)
+  const genre = $derived(vues.genre)
   let depots = $state<Depot[] | null>(null)
   let depot = $state<string | null>(null)
   let fichiers = $state<FichierHf[] | null>(null)
@@ -37,7 +39,7 @@
     depots = null
     depot = null
     fichiers = null
-    if (recherche.trim()) void chercher(recherche)
+    if (vues.modele.trim()) void chercher(vues.modele)
   }
 
   async function chercher(texte: string) {
@@ -54,6 +56,8 @@
       cherche = false
     }
   }
+
+  onMount(() => { if (vues.modele.trim()) void chercher(vues.modele) })
 
   async function ouvrir(id: string) {
     depot = id
@@ -111,17 +115,17 @@
 
   const present = (f: FichierHf) => !!depot && ia.modeles.some((m) => m.fichier === `${depot?.replace('/', '__')}--${f.chemin.split('/').pop()}` && !m.manquantes)
 
-  completerEntete(() => ({ recherche: { label: 'Rechercher un modèle sur Hugging Face', placeholder: exemple, valeur: recherche, delai: 400, oninput: (v) => (recherche = v), onrecherche: (v) => void chercher(v) }, action: importable ? action : undefined }))
+  completerEntete(() => ({ recherche: { label: 'Rechercher un modèle sur Hugging Face', placeholder: exemple, valeur: vues.modele, delai: 400, oninput: (v) => (vues.modele = v), onrecherche: (v) => void chercher(v) }, action: importable ? action : undefined }))
 </script>
 
 {#snippet action()}<Bouton icone="dossier" onclick={() => tenter(() => ia.importer(genre))}>Importer un fichier</Bouton>{/snippet}
 
-<div class="ia-page">
-  {#if options.length > 1}<Segments {options} bind:valeur={genre} label="Type de modèle" onchange={changerGenre} />{/if}
+<div class="ia-page" use:garderPlace={ia.places}>
+  {#if options.length > 1}<Segments {options} bind:valeur={vues.genre} label="Type de modèle" onchange={changerGenre} />{/if}
   {#if erreur}<Alerte ton="danger">{erreur}</Alerte>{/if}
   <IaTravaux prefixe="hf-" />
 
-  {#if !recherche.trim()}
+  {#if !vues.modele.trim()}
   <section>
     <h2 class="side-title">Sur cet appareil</h2>
     {#if locaux.length}
@@ -146,7 +150,7 @@
   <section>
     <h2 class="side-title">Hugging Face</h2>
     {#if !depot && (cherche || panne)}
-      <Attente erreur={panne} reessayer={() => chercher(recherche)} texte="Recherche…" />
+      <Attente erreur={panne} reessayer={() => chercher(vues.modele)} texte="Recherche…" />
     {:else if depot}
       <div class="ia-titre"><Bouton variante="discret" compact icone="gauche" onclick={() => { depot = null; fichiers = null; panne = '' }}>Résultats</Bouton><strong class="v-ell">{depot}</strong></div>
       {#if !fichiers}

@@ -13,6 +13,7 @@
   import { notify } from '../../lib/ui'
   import { films, type Etape } from './films.svelte'
   import { entracte } from './entracte.svelte'
+  import { hrefRecherche } from './entracte'
 
   let { section, id }: { section?: string; id?: string } = $props()
 
@@ -20,15 +21,10 @@
   const demandes = $derived(section === 'search' || (section === 'requests' && !!droits?.request))
 
   function chercher(texte: string) {
-    films.query = texte
-    if (texte.trim() && !demandes) router.go(hrefs.films('search'))
+    if (demandes) router.regler({ q: texte })
+    else if (texte.trim()) router.go(hrefRecherche(texte))
   }
 
-  let avant = false
-  $effect(() => {
-    if (avant && !demandes) films.query = ''
-    avant = demandes
-  })
   let etape: Etape | null = null
   $effect(() => {
     const vers = { section, admin: !!droits?.admin }
@@ -51,7 +47,7 @@
 {:else}
   {#snippet outils()}<Bouton variante="contour" compact icone="cloche" title="Être prévenu de l’avancée des demandes" onclick={() => void notifier()}>Me prévenir</Bouton>{/snippet}
   <Entete {titre} retour={section === 'continue' ? { label: 'Accueil d’Entracte', href: hrefs.films() } : undefined} outils={prevenir ? outils : undefined}
-    recherche={{ label: 'Rechercher un film ou une série', placeholder: 'Un film, une série, même absent du serveur…', maxlength: 100, valeur: films.query, oninput: chercher, onfermer: () => { if (section === 'search') router.go(hrefs.films()) } }} />
+    recherche={{ label: 'Rechercher un film ou une série', placeholder: 'Un film, une série, même absent du serveur…', maxlength: 100, valeur: demandes ? router.parametre('q') : '', oninput: chercher, onfermer: () => { if (section === 'search') router.remonter(hrefs.films()) } }} />
   {#if section === 'item' && id}
     <FilmDetail {id} />
   {:else if demandes}

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { Icon, confirmer, menuFrom, EtatVide, Attente } from '@plbls/ui-svelte'
   import { completerEntete } from '../../lib/entete.svelte'
+  import { garderPlace } from '../../lib/place.svelte'
+  import { router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import RegieLimits from './RegieLimits.svelte'
   import RegieTorrent from './RegieTorrent.svelte'
@@ -10,8 +12,8 @@
   const suivi = new Suivi()
   $effect(() => { suivi.start(); return () => suivi.stop() })
 
-  let group = $state<TorrentGroup | ''>('')
-  let query = $state('')
+  const group = $derived(router.parametre('etat') as TorrentGroup | '')
+  const query = $derived(router.parametre('q'))
   let busy = $state('')
   let deplie = $state('')
   let opened = $state('')
@@ -51,10 +53,10 @@
     return { valeur: avancementPartage(t), partage: true }
   }
 
-  completerEntete(() => ({ recherche: { label: 'Filtrer les téléchargements', placeholder: 'Titre, tracker, catégorie', maxlength: 80, valeur: query, oninput: (v) => (query = v) } }))
+  completerEntete(() => ({ recherche: { label: 'Filtrer les téléchargements', placeholder: 'Titre, tracker, catégorie', maxlength: 80, valeur: query, oninput: (v) => router.regler({ q: v }) } }))
 </script>
 
-<div class="film-page">
+<div class="film-page" use:garderPlace>
   {#if transfer}
     <dl class="rg-bandeau" aria-label="Session qBittorrent">
       <div><dt>Réception</dt><dd>{speed(transfer.download_speed)} <small>{limite(transfer.download_limit)}</small></dd></div>
@@ -75,9 +77,9 @@
   {:else if suivi.data.torrents}
     <div class="film-filters">
       <div class="rg-filtres" role="group" aria-label="État">
-        <button aria-pressed={group === ''} onclick={() => (group = '')}>Tous <span>{all.length}</span></button>
+        <button aria-pressed={group === ''} onclick={() => router.regler({ etat: '' })}>Tous <span>{all.length}</span></button>
         {#each GROUPS.filter((g) => counts[g.id] || group === g.id) as g (g.id)}
-          <button aria-pressed={group === g.id} onclick={() => (group = g.id)}>{g.label} <span>{counts[g.id]}</span></button>
+          <button aria-pressed={group === g.id} onclick={() => router.regler({ etat: g.id })}>{g.label} <span>{counts[g.id]}</span></button>
         {/each}
       </div>
     </div>

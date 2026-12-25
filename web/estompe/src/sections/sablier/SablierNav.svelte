@@ -5,7 +5,7 @@
   import { sablier } from './sablier.svelte'
   import { lienSablierActif, liensSablier } from './sablier'
 
-  const route = $derived(router.current)
+  const route = $derived(router.page)
   const section = $derived(route.name === 'stats' ? route.section : undefined)
   const liens = $derived(liensSablier(sablier.nonVus, !!app.sablierMe?.permissions.admin))
   const actif = (id: string | undefined) => lienSablierActif(id, section, liens)

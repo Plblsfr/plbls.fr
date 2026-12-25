@@ -23,16 +23,16 @@
 </script>
 
 {#if enPanne || attendu}
-  {#if ongletsService(router.current)}<Entete />{/if}
+  {#if ongletsService(router.page)}<Entete />{/if}
   <Attente titre="{nom} ne répond pas" texte="Ouverture de {nom}…" erreur={enPanne} reessayer={() => app.redemander()} />
 {:else}
   {#await chargement}
-    {#if ongletsService(router.current)}<Entete />{/if}
+    {#if ongletsService(router.page)}<Entete />{/if}
     <Attente titre="Cette page n’a pas pu s’ouvrir" texte="Ouverture en cours…" reessayer={recharger} />
   {:then { default: Espace }}
     <Espace {...props as unknown as P} />
   {:catch}
-    {#if ongletsService(router.current)}<Entete />{/if}
+    {#if ongletsService(router.page)}<Entete />{/if}
     <Attente titre="Cette page n’a pas pu s’ouvrir" erreur="Vérifie ta connexion. Si ça dure, recharge l’app." reessayer={recharger}>
       {#snippet action()}<Bouton variante="contour" onclick={() => location.reload()}>Recharger l’app</Bouton>{/snippet}
     </Attente>

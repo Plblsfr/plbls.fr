@@ -1,6 +1,8 @@
 <script lang="ts">
   import { completerEntete } from '../../lib/entete.svelte'
   import { Icon } from '@plbls/ui-svelte'
+  import { fermableParRetour } from '../../lib/retour'
+  import { hrefs } from '../../lib/route.svelte'
   import type { Categorie, CleCategorie, DetailCategorie, Operation, Portee } from './api'
   import { couleur, initiale, parJour, titreDe, titreOperation } from './calculs'
   import { eurosRonds, jourDeSemaine, montant, pourcent } from './formats'
@@ -15,6 +17,7 @@
   let ouverte = $state<number | null>(null)
   let essayee = $state<number | null>(null)
   let portee = $state<Portee>('operation')
+  $effect(() => { if (ouverte !== null) return fermableParRetour(() => (ouverte = null)) })
   const jours = $derived(parJour(detail.operations))
   const sous = $derived([part !== null ? `${pourcent(part)} des dépenses` : '', moyenne !== null ? `moyenne habituelle ${eurosRonds(moyenne)}` : ''].filter(Boolean).join(' · '))
   const fond = (o: Operation) => `color-mix(in srgb, ${couleur(o.category ?? 'a_confirmer')} 28%, var(--surface))`
@@ -29,7 +32,7 @@
     if (await onreclasser(o, cle, o.merchant_id === null ? 'operation' : portee)) ouverte = null
   }
 
-  completerEntete(() => ({ titre: detail.category.name, detail: titreDe(detail.period), retour: { label: 'Retour au mois', href: hrefMois(detail.period.id) } }))
+  completerEntete(() => ({ titre: detail.category.name, detail: titreDe(detail.period), retour: { label: 'Retour au mois', href: hrefMois(detail.period.id), vers: hrefs.tirelire() } }))
 </script>
 
 <div class="tir-corps tir-etroit" style:padding="0" style:flex="1">

@@ -1,7 +1,8 @@
 <script lang="ts">
   import { Attente, Icon, confirmer } from '@plbls/ui-svelte'
-  import { onMount } from 'svelte'
-  import { hrefs } from '../../lib/route.svelte'
+  import { onMount, untrack } from 'svelte'
+  import { hrefs, router } from '../../lib/route.svelte'
+  import { fermableParRetour } from '../../lib/retour'
   import { TIRELIRE_URL, type Liaison } from './api'
   import { aReconnecter, ETATS, filtrer, ibanCourt, ouvrirLien, RETOURS, type Retour } from './banque'
   import { dateCourte, instant, pluriel } from './formats'
@@ -12,13 +13,20 @@
   let choix = $state(false)
   let recherche = $state('')
   let suppression = $state<number | null>(null)
+  $effect(() => { if (choix) return fermableParRetour(annulerChoix) })
   const liaisons = $derived(tirelire.liaisons)
   const liste = $derived(filtrer(tirelire.banques ?? [], recherche))
-  const message = $derived(retour ? RETOURS[retour] : null)
+  let revenue = $state<Retour | null>(null)
+  const message = $derived(revenue ? RETOURS[revenue] : null)
 
   async function ouvrirChoix() {
     choix = true
     await tirelire.chargerBanques()
+  }
+
+  function annulerChoix() {
+    choix = false
+    recherche = ''
   }
 
   async function relier(banque: string) {
@@ -39,9 +47,13 @@
   }
 
   onMount(() => {
-    if (retour) history.replaceState(history.state, '', `${location.pathname}${location.search}${hrefs.tirelire('import')}`)
-    if (retour === 'liee') void tirelire.attendrePremiereSynchro()
-    else void tirelire.chargerLiaisons()
+    if (retour !== 'liee') void tirelire.chargerLiaisons()
+  })
+  $effect(() => {
+    if (!retour) return
+    revenue = retour
+    router.remplacer(hrefs.tirelire('import'))
+    if (revenue === 'liee') void untrack(() => tirelire.attendrePremiereSynchro())
   })
 </script>
 
@@ -104,7 +116,7 @@
               {/each}
             </ul>
           {/if}
-          <button class="tir-bouton" onclick={() => { choix = false; recherche = '' }}>Annuler</button>
+          <button class="tir-bouton" onclick={annulerChoix}>Annuler</button>
         </div>
       {:else}
         <button class="tir-bouton tir-bouton--plein" onclick={() => void ouvrirChoix()}>{liaisons.links.length ? 'Relier une autre banque' : 'Relier ma banque'}</button>

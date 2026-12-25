@@ -2,7 +2,8 @@
   import { Icon, Attente } from '@plbls/ui-svelte'
   import { onMount, untrack } from 'svelte'
   import Entete from '../../components/Entete.svelte'
-  import { hrefs } from '../../lib/route.svelte'
+  import { garderPlace } from '../../lib/place.svelte'
+  import { hrefs, router } from '../../lib/route.svelte'
   import { moyenneAvant } from './calculs'
   import TirelireAbonnements from './TirelireAbonnements.svelte'
   import TirelireAccueil from './TirelireAccueil.svelte'
@@ -21,7 +22,7 @@
   const cle = $derived(vue === 'categorie' ? cleDetail(id) : undefined)
   const periode = $derived(vue === 'categorie' ? periodeDe(requete) : section === 'mois' ? periodeValide(id) : undefined)
   const titre = $derived(vue === 'reglages' ? 'Périodes' : vue === 'questions' ? 'À confirmer' : vue === 'categorie' ? 'Catégorie' : undefined)
-  const retour = $derived(vue === 'reglages' ? { label: 'Retour à l’import', href: hrefs.tirelire('import') } : titre ? { label: 'Retour au mois', href: hrefMois(periode) } : undefined)
+  const retour = $derived(vue === 'reglages' ? { label: 'Retour', onclick: () => router.revenir(hrefs.tirelire()) } : titre ? { label: 'Retour au mois', href: hrefMois(periode), vers: hrefs.tirelire() } : undefined)
   const pret = $derived(tirelire.donnees)
   const vide = $derived(tirelire.charge && !tirelire.donnees)
   const resume = $derived(tirelire.resume(periode))
@@ -70,7 +71,7 @@
 
 <div class="tir" data-vue={vue}>
   <Entete {titre} {retour} />
-  <div class="tir-defile">
+  <div class="tir-defile" use:garderPlace>
     {#if vue === 'import'}
       <TirelireImport {requete} />
     {:else if vue === 'reglages'}

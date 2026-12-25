@@ -2,6 +2,7 @@
   import { Attente, Icon, EtatVide, Segments } from '@plbls/ui-svelte'
   import { filmsApi } from '../../lib/api'
   import { Lecture } from '../../lib/lecture.svelte'
+  import { garderPlace } from '../../lib/place.svelte'
   import FilmPoster from './FilmPoster.svelte'
   import FilmBadgeCarte from './FilmBadgeCarte.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
@@ -17,8 +18,8 @@
   ]
   const badges = new Lecture<FilmBadge[]>(async () => (await filmsApi.badges()).items, 'Impossible de lire tes badges pour le moment.')
   const items = $derived(badges.data ?? [])
-  let filtre = $state<GenreBadge | ''>('')
-  let ouvert = $state<FilmBadge | null>(null)
+  const filtre = $derived(router.parametre('genre') as GenreBadge | '')
+  const ouvert = $derived(cle ? items.find((b) => cleBadge(b) === cle) : undefined)
 
   const visibles = $derived(filtre ? items.filter((b) => b.kind === filtre) : items)
   const compte = (id: GenreBadge | '') => (id ? items.filter((b) => b.kind === id).length : items.length)
@@ -26,23 +27,17 @@
   void badges.lire()
 
   $effect(() => {
-    if (!cle || !badges.data) return
-    const mien = items.find((b) => cleBadge(b) === cle)
-    if (mien) { ouvert = mien; return }
+    if (!cle || !badges.data || ouvert) return
     const ref = lireCleBadge(cle)
-    router.go(ref ? hrefs.films('item', ref.title_id) : hrefs.films('badges'))
+    router.remplacer(ref ? hrefs.films('item', ref.title_id) : hrefs.films('badges'))
   })
 
-  const fermer = () => {
-    ouvert = null
-    if (cle) router.go(hrefs.films('badges'))
-  }
 </script>
 
-<div class="film-page">
+<div class="film-page" use:garderPlace>
   {#if items.length}
     <div class="film-filters">
-      <Segments label="Type de badge" bind:valeur={filtre} options={FILTRES.filter((f) => !f.id || compte(f.id)).map((f) => ({ valeur: f.id, label: f.label, compte: compte(f.id) }))} />
+      <Segments label="Type de badge" valeur={filtre} onchange={(v) => router.regler({ genre: v })} options={FILTRES.filter((f) => !f.id || compte(f.id)).map((f) => ({ valeur: f.id, label: f.label, compte: compte(f.id) }))} />
     </div>
   {/if}
   <p class="v-note film-badges-regle">Un badge se gagne en regardant vraiment : au moins 90 % de la durée lue. L’intro passée avec « Passer l’intro » et la fin passée avec « Épisode suivant » comptent ; avancer à la main, non. Une saison compte quand tous ses épisodes sont regardés, une série quand toutes ses saisons le sont.</p>
@@ -54,7 +49,7 @@
     <div class="film-grid">
       {#each visibles as b (cleBadge(b))}
         {@const a = afficheBadge(b)}
-        <button type="button" class="film-card film-badge" onclick={() => (ouvert = b)} aria-label={`${etiquetteBadge(b)} : ${b.title}. Ouvrir`}>
+        <button type="button" class="film-card film-badge" onclick={() => router.go(hrefs.films('badge', cleBadge(b)))} aria-label={`${etiquetteBadge(b)} : ${b.title}. Ouvrir`}>
           <span class="film-card-art">
             <FilmPoster id={a.id} title={b.title} image={a.image} />
             <span class="film-badge-sceau" aria-hidden="true"><Icon name="ok" size={18} /></span>
@@ -69,7 +64,7 @@
   {/if}
 </div>
 
-{#if ouvert}<FilmBadgeCarte badge={ouvert} onclose={fermer} />{/if}
+{#if ouvert}<FilmBadgeCarte badge={ouvert} onclose={() => router.remonter(hrefs.films('badges'))} />{/if}
 
 <style>
   .film-badges-regle { max-width: 70ch; margin: 0; }

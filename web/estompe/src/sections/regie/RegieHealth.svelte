@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Icon, confirmer, Etiquette, Bouton, BoutonIcone, Attente } from '@plbls/ui-svelte'
   import { completerEntete } from '../../lib/entete.svelte'
+  import { garderPlace } from '../../lib/place.svelte'
   import { notify, messageOf } from '../../lib/ui'
   import { bytes, indexerState, problems, regieApi, serviceName, serviceState, sortIndexers, speed, type Blocked, type Indexer, type RegieStatus } from './regie'
 
@@ -52,7 +53,7 @@
 
 {#snippet outils()}<BoutonIcone icone="actualise" label="Actualiser" disabled={loading} onclick={() => void load()} />{/snippet}
 
-<div class="film-page">
+<div class="film-page" use:garderPlace>
   {#if !status}
     <Attente {erreur} reessayer={load} texte="Lecture de l’état des services…" />
   {:else}

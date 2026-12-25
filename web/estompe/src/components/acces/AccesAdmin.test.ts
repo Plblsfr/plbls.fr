@@ -1,5 +1,6 @@
 import { fireEvent, render, waitFor } from '@testing-library/svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { router } from '../../lib/route.svelte'
 import { api } from '../../lib/api'
 import { compterEffectifs, FILTRES_EFFECTIFS, permissionsModifiees, resumeModifications, type Explication } from '../../lib/acces.svelte'
 import AccesAdmin from './AccesAdmin.svelte'
@@ -50,7 +51,7 @@ const relais = () => vi.spyOn(api, 'acces').mockImplementation(async (methode: s
   return undefined as never
 })
 
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => { vi.restoreAllMocks(); router.remplacer('#/') })
 
 describe('AccesAdmin', () => {
   it("affiche les comptes par e-mail et explique leurs droits", async () => {

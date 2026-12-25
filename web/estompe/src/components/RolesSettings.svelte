@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Icon, confirmer, Interrupteur, EtatVide, BoutonIcone, ChampRecherche, Etiquette, Bouton, Alerte, BarreActions } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
+  import { fermableParRetour } from '../lib/retour'
   import { api } from '../lib/api'
   import { notify } from '../lib/ui'
   import { PERM_GROUPS, rankOf } from '../lib/roles'
@@ -22,6 +23,8 @@
   let permQuery = $state('')
   const groups = $derived(PERM_GROUPS.map((g) => ({ ...g, perms: g.perms.filter((p) => !permQuery.trim() || `${p.label} ${p.desc}`.toLowerCase().includes(permQuery.trim().toLowerCase())) })).filter((g) => g.perms.length))
   let dragId = $state<string | null>(null)
+
+  $effect(() => { if (selectedId) return fermableParRetour(() => { selectedId = null; draft = null }) })
 
   const selected = $derived(roles.find((r) => r.id === selectedId))
   // Un rôle au niveau du tien ou au-dessus se consulte sans se modifier (« @tout le monde » : seulement ses permissions).

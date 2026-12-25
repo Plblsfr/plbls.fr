@@ -5,14 +5,15 @@
   import BadgeIcon from './BadgeIcon.svelte'
   import { api } from '../../lib/api'
   import { notify } from '../../lib/ui'
+  import { router } from '../../lib/route.svelte'
   import { squareAvatar } from '../avatars/avatars.svelte'
   import { BADGE_ICON_ACCEPT, BADGE_SORTS, badgeIconProblem, filterBadges, type BadgeSort } from './badges'
   import type { AdminBadge, AdminUser } from '../../lib/types'
 
   let { badges, reload, fail }: { badges: AdminBadge[]; reload: () => Promise<unknown>; fail: (e: unknown) => void } = $props()
 
-  let query = $state('')
-  let sort = $state<BadgeSort>('order')
+  const query = $derived(router.parametre('q'))
+  const sort = $derived((router.parametre('tri') || 'order') as BadgeSort)
   const shown = $derived(filterBadges(badges, query, sort))
 
   // null : modal fermé ; 'new' : création ; sinon identifiant du badge ouvert
@@ -119,13 +120,13 @@
   }
   const count = (n: number) => (n === 0 ? 'Aucun détenteur' : n === 1 ? '1 détenteur' : `${n} détenteurs`)
 
-  completerEntete(() => ({ recherche: { label: 'Rechercher un badge', valeur: query, oninput: (v) => (query = v) }, action }))
+  completerEntete(() => ({ recherche: { label: 'Rechercher un badge', valeur: query, oninput: (v) => router.regler({ q: v }) }, action }))
 </script>
 
 {#snippet action()}<Bouton onclick={() => show()}><Icon name="plus" size={16} />Nouveau badge</Bouton>{/snippet}
 
 <div class="bar">
-  <select class="plbls-select bar-sort" aria-label="Trier par" bind:value={sort}>
+  <select class="plbls-select bar-sort" aria-label="Trier par" bind:value={() => sort, (v) => router.regler({ tri: v === 'order' ? '' : v })}>
     {#each BADGE_SORTS as [v, label]}<option value={v}>{label}</option>{/each}
   </select>
 </div>

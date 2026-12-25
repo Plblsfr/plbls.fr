@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Icon } from '@plbls/ui-svelte'
+  import { router } from '../../lib/route.svelte'
   import type { Categorie, Historique } from './api'
   import { hauteur, milieu, mouvements, moyenneHistorique, titreDe } from './calculs'
   import { ecartRond, eurosRonds, moisSeul, sensDe } from './formats'
@@ -8,8 +9,8 @@
   let { historique, categories = null }: { historique: Historique; categories?: Categorie[] | null } = $props()
 
   const points = $derived(historique.periods)
-  let choisi = $state<number | null>(null)
-  const ici = $derived(choisi ?? points.length - 1)
+  const choisi = $derived(points.findIndex((p) => p.id === router.parametre('periode')))
+  const ici = $derived(choisi < 0 ? points.length - 1 : choisi)
   const point = $derived(points[ici] ?? null)
   const max = $derived(Math.max(0, ...points.map((p) => p.total)))
   const moyenne = $derived(moyenneHistorique(points))
@@ -36,7 +37,7 @@
           <div class="tir-moyenne" style:bottom="{hauteur(moyenne, max)}%"></div>
         {/if}
         {#each points as p, i (p.id)}
-          <button class="tir-barre" class:tir-barre--encours={p.current} aria-pressed={i === ici} aria-label="{nom(i)} : {eurosRonds(p.total)}" onclick={() => (choisi = i)}>
+          <button class="tir-barre" class:tir-barre--encours={p.current} aria-pressed={i === ici} aria-label="{nom(i)} : {eurosRonds(p.total)}" onclick={() => router.regler({ periode: p.id })}>
             <span style:height="{hauteur(p.total, max)}%"></span>
           </button>
         {/each}

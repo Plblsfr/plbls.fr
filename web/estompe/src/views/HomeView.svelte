@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Icon, EtatVide, Bouton } from '@plbls/ui-svelte'
+  import { garderPlace } from '../lib/place.svelte'
   import Avatar from '../components/Avatar.svelte'
   import Entete from '../components/Entete.svelte'
   import { app } from '../lib/store.svelte'
@@ -101,7 +102,7 @@
 
 <Entete titre="Accueil" />
 
-<div class="accueil">
+<div class="accueil" use:garderPlace>
   <div class="contenu">
     <div class="salut">
       <span class="v-eyebrow">{date}</span>

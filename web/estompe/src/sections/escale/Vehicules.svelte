@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Attente, Icon, confirmer, Bouton, Interrupteur } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
+  import { garderPlace } from '../../lib/place.svelte'
   import { Lecture } from '../../lib/lecture.svelte'
   import { notify } from '../../lib/ui'
   import type { Carburant, Vehicule } from './api'
@@ -69,7 +70,7 @@
   }
 </script>
 
-<div class="voy-page">
+<div class="voy-page" use:garderPlace>
   <div class="voy-page-col">
     <p class="voy-intro">La consommation et le carburant servent au coût d’essence ; l’autonomie, aux pleins conseillés ; la classe, au tarif du péage.</p>
     {#if !lecture.data}

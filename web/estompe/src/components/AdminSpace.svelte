@@ -14,10 +14,11 @@
   import EspaceDiffere from './EspaceDiffere.svelte'
   import AccesAdmin from './acces/AccesAdmin.svelte'
   import VigieAdmin from '../sections/vigie/VigieAdmin.svelte'
-  import { hrefs } from '../lib/route.svelte'
+  import { hrefs, router } from '../lib/route.svelte'
   import { Lecture } from '../lib/lecture.svelte'
   import { notify } from '../lib/ui'
-  import type { AdminUser } from '../lib/types'
+  import type { AdminUser, AdminBadge, AdminOverview } from '../lib/types'
+  import { garderPlace } from '../lib/place.svelte'
 
   let { section }: { section?: string } = $props()
   const current = $derived(adminSection(section, app.adminSections))
@@ -26,7 +27,7 @@
 
   const UPDATES = adresseMisesAJour()
   let info = $state('')
-  let query = $state('')
+  let query = $state(router.parametre('q'))
   const users = new Lecture(() => api.adminUsers(query.trim()))
   const resume = new Lecture(() => api.adminOverview())
   const badges = new Lecture(() => api.adminBadges())
@@ -64,6 +65,7 @@
     } catch (e) { fail(e) }
   }
 
+  $effect(() => { if (current) app.adminVue = current })
   $effect(() => {
     info = ''
     if (current === 'users') void users.lire()
@@ -85,8 +87,8 @@
 {#snippet suivi()}<span class="adm-pt" aria-hidden="true"></span>Actualisé toutes les 5 secondes{/snippet}
 
 <Entete titre={title} detail={current === 'stats' ? suivi : undefined}
-  recherche={current === 'users' ? { label: 'Rechercher un pseudo', valeur: query, delai: 300, oninput: (v) => (query = v), onrecherche: () => void users.recommencer() } : undefined} />
-<div class="adm-page">
+  recherche={current === 'users' ? { label: 'Rechercher un pseudo', valeur: query, delai: 300, oninput: (v) => (query = v), onrecherche: (v) => { router.regler({ q: v.trim() }); void users.recommencer() } } : undefined} />
+<div class="adm-page" use:garderPlace>
   {#if info}<Alerte ton="ok">{info}</Alerte>{/if}
 
   {#if current === 'users'}

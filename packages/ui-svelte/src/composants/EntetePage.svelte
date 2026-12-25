@@ -4,7 +4,7 @@
 
   export type RechercheEntete = Omit<ComponentProps<typeof ChampRecherche>, 'arrondi' | 'element'> & { onfermer?: () => void }
   export type RechercheOuvrir = { label: string; raccourci?: string; ouvrir: () => void }
-  export type RetourEntete = { label: string; href?: string; onclick?: () => void }
+  export type RetourEntete = { label: string; href?: string; vers?: string; onclick?: () => void }
 </script>
 
 <script lang="ts">
@@ -60,7 +60,7 @@
 <header class="entete" class:entete--cherche={montree}>
   <div class="entete-bande">
     {#if onmenu}<BoutonIcone icone="menu" label="Menu" class="entete-menu" onclick={onmenu} />{/if}
-    {#if retour?.href}<a class="v-ib entete-retour" href={retour.href} aria-label={retour.label} title={retour.label} onclick={retour.onclick}><Icon name="gauche" size={18} /></a>
+    {#if retour?.href}<a class="v-ib entete-retour" href={retour.href} data-retour={retour.vers ?? ''} aria-label={retour.label} title={retour.label} onclick={retour.onclick}><Icon name="gauche" size={18} /></a>
     {:else if retour}<BoutonIcone icone="gauche" label={retour.label} class="entete-retour" onclick={retour.onclick} />{/if}
     <div class="entete-titre">
       <h1 tabindex="-1" title={titre}>{titre}</h1>

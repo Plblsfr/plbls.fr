@@ -3,6 +3,7 @@
   import { untrack } from 'svelte'
   import { completerEntete } from '../../lib/entete.svelte'
   import { ApiError } from '../../lib/api'
+  import { garderPlace } from '../../lib/place.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { messageOf } from '../../lib/ui'
   import type { VoyagePartage } from './api'
@@ -65,9 +66,9 @@
 {#snippet imprimer()}<Bouton onclick={() => window.print()}><Icon name="telecharge" size={16} />Imprimer</Bouton>{/snippet}
 
 {#if absent || erreur}
-  <div class="voy-page"><div class="voy-page-col">{#if absent}<p class="v-note" role="alert">{absent}</p>{:else}<Attente titre="Ce voyage ne s’ouvre pas" {erreur} reessayer={lire} />{/if}</div></div>
+  <div class="voy-page" use:garderPlace><div class="voy-page-col">{#if absent}<p class="v-note" role="alert">{absent}</p>{:else}<Attente titre="Ce voyage ne s’ouvre pas" {erreur} reessayer={lire} />{/if}</div></div>
 {:else if voyage && feuille}
-  <div class="voy-page"><div class="voy-page-col voy-page-col--large">
+  <div class="voy-page" use:garderPlace><div class="voy-page-col voy-page-col--large">
     <FeuilleDeRoute {voyage} />
   </div></div>
 {:else}

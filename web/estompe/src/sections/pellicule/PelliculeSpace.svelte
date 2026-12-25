@@ -3,6 +3,8 @@
   import { untrack, tick } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import Entete from '../../components/Entete.svelte'
+  import { garderPlace } from '../../lib/place.svelte'
+  import { fermableParRetour } from '../../lib/retour'
   import { hrefs, router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import { message, pelliculeApi, type Album, type Media, type Recherche } from './api'
@@ -25,7 +27,7 @@
 
   const vue = $derived(vueDe(section, id))
   const filtre = $derived(vue in FILTRE ? FILTRE[vue as keyof typeof FILTRE] : null)
-  let visages = $state<'' | 'solo' | 'group'>('')
+  const visages = $derived(router.parametre('visages') as '' | 'solo' | 'group')
   const ensemble = $derived(vue === 'personne' && !!id?.includes(','))
   const recherche = $derived<Recherche | null>(vue === 'recherche' && id ? { q: id } : vue === 'personne' && id ? { person: id, ...(visages && !ensemble ? { faces: visages } : {}) } : null)
   const liste = $derived(filtre ? pellicule.listes[filtre] : recherche ? pellicule.resultats : null)
@@ -40,6 +42,7 @@
   let ouvert = $state<string | null>(null)
   let ouvertDans = $state<Media[] | null>(null)
   let q = $state(untrack(() => (section === 'recherche' ? (id ?? '') : '')))
+  let demande: string | null = null
   let importer = $state(false)
   let partage = $state(false)
   let pourAlbum = $state<Album | null>(null)
@@ -47,8 +50,15 @@
 
   $effect(() => {
     const ici = `${vue}/${id ?? ''}`
-    untrack(() => { choisis.clear(); ouvert = null; ouvertDans = null; partage = false; if (vue !== 'photos') pourAlbum = null; visages = ''; if (vue !== 'recherche') q = ''; void ici })
+    untrack(() => { choisis.clear(); ouvert = null; ouvertDans = null; partage = false; if (vue !== 'photos') pourAlbum = null; void ici })
   })
+
+  $effect(() => {
+    const mot = vue === 'recherche' ? (id ?? '') : ''
+    untrack(() => { if (mot !== demande || vue !== 'recherche') q = mot; demande = null })
+  })
+  const enSelection = $derived(choisis.size > 0)
+  $effect(() => { if (enSelection) return fermableParRetour(() => choisis.clear()) })
 
   $effect(() => { const r = recherche; if (r) untrack(() => void pellicule.chercher(r)) })
   $effect(() => { if (vue === 'photos' && !pellicule.frise) untrack(() => void pellicule.chargerAccueil()) })
@@ -60,13 +70,13 @@
   $effect(() => { if (analyseur.actif) untrack(() => void analyseur.lancer()) })
 
   function chercher(v: string) {
+    demande = v.trim()
     const href = hrefs.pellicule('recherche', v.trim() || undefined)
     if (vue === 'recherche') router.remplacer(href)
     else if (v.trim()) router.go(href)
   }
 
   const ouvrir = (m: Media, dans: Media[] | null = null) => { ouvertDans = dans; ouvert = m.id }
-
   async function ouvrirLieu(lieu: string) {
     try { const m = await pelliculeApi.lire(lieu); ouvrir(m, [m]) } catch (e) { notify.fail(message(e, 'Photo introuvable.')) }
   }
@@ -167,7 +177,7 @@
         await agir(async () => { await pellicule.fusionnerPersonne(p, a); router.go(hrefs.pellicule('personnes', a.id)) }, false)
       } })),
       { label: 'Ignorer cette personne', sep: true, run: async () => {
-        await agir(async () => { await pellicule.masquer(p, true); router.go(hrefs.pellicule('personnes')); notify.annulable(`« ${p.name ?? 'Sans nom'} » ignorée. Ses photos restent.`, () => pellicule.masquer(p, false)) }, false)
+        await agir(async () => { await pellicule.masquer(p, true); router.remonter(hrefs.pellicule('personnes')); notify.annulable(`« ${p.name ?? 'Sans nom'} » ignorée. Ses photos restent.`, () => pellicule.masquer(p, false)) }, false)
       } },
     ]
   }
@@ -184,7 +194,7 @@
       ...(selection.length === 1 ? [{ label: 'Utiliser comme couverture', run: () => void agir(async () => { d.album = await pelliculeApi.modifierAlbum(d.album.id, { cover_id: selection[0].id }); void pellicule.chargerAlbums() }) }] : []),
       { label: 'Supprimer l’album', danger: true, sep: true, run: async () => {
         if (!(await confirmer({ titre: `Supprimer « ${d.album.name} » ?`, message: 'Les photos restent dans ta photothèque.', action: 'Supprimer', destructif: true }))) return
-        await agir(async () => { await pelliculeApi.supprimerAlbum(d.album.id); pellicule.albums = (pellicule.albums ?? []).filter((a) => a.id !== d.album.id); router.go(hrefs.pellicule('albums')) })
+        await agir(async () => { await pelliculeApi.supprimerAlbum(d.album.id); pellicule.albums = (pellicule.albums ?? []).filter((a) => a.id !== d.album.id); router.remonter(hrefs.pellicule('albums')) })
       } },
     ]
   }
@@ -237,7 +247,7 @@
     </header>
   {:else}
     <Entete {titre} {retour} {outils} detail={vue === 'album' && detail ? pluriel(detail.album.count, 'élément') : undefined} action={importable ? importation : undefined}
-      recherche={{ label: 'Rechercher dans tes photos', valeur: q, delai: 400, oninput: (v) => (q = v), onrecherche: chercher, onfermer: () => { if (vue === 'recherche') router.go(hrefs.pellicule()) } }} />
+      recherche={{ label: 'Rechercher dans tes photos', valeur: q, delai: 400, oninput: (v) => (q = v), onrecherche: chercher, onfermer: () => { if (vue === 'recherche') router.remonter(hrefs.pellicule()) } }} />
   {/if}
   {#if pellicule.imports.length && !importer}
     {@const total = pellicule.imports.length}
@@ -256,7 +266,7 @@
     </div>
   {/if}
 
-  <div class="pel-defile">
+  <div class="pel-defile" use:garderPlace>
     {#if vue === 'albums'}
       <PelliculeAlbums />
     {:else if vue === 'personnes'}
@@ -284,7 +294,7 @@
         {#if pellicule.traitement?.remaining && vue !== 'corbeille'}
           <div class="pel-analyse" role="status"><span>Préparation sur le serveur : {pluriel(pellicule.traitement.remaining, 'élément restant', 'éléments restants')}, {restant(pellicule.traitement.eta_seconds)}.</span></div>
         {/if}
-        {#if vue === 'personne' && !ensemble}<Segments label="Photos de la personne" options={[{ valeur: '', label: 'Toutes' }, { valeur: 'solo', label: 'Seule' }, { valeur: 'group', label: 'Avec d’autres' }]} bind:valeur={visages} />{/if}
+        {#if vue === 'personne' && !ensemble}<Segments label="Photos de la personne" options={[{ valeur: '', label: 'Toutes' }, { valeur: 'solo', label: 'Seule' }, { valeur: 'group', label: 'Avec d’autres' }]} valeur={visages} onchange={(v) => router.regler({ visages: v })} />{/if}
         {#if vue === 'photos' && pourAlbum && !selection.length}
           <Alerte ton="info">Choisis des photos à ranger dans « {pourAlbum.name} ».{#snippet action()}<Bouton variante="lien" compact onclick={() => (pourAlbum = null)}>Annuler</Bouton>{/snippet}</Alerte>
         {/if}

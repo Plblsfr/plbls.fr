@@ -53,12 +53,12 @@
     const r = versRequete($state.snapshot(f), catalogue, NOMS_ICONES, original)
     if (!r.ok) { erreurs = r.erreurs; return }
     erreurs = {}
-    if (original && !Object.keys(r.corps).length) { router.go(retour); return }
+    if (original && !Object.keys(r.corps).length) { router.remonter(retour); return }
     envoi = true
     try {
       const t = original ? await adminApi.modifier(original.id, r.corps) : await adminApi.creer(r.corps)
       notify.ok(original ? `« ${t.name} » est modifié.` : `« ${t.name} » est créé.`)
-      router.go(retour)
+      router.remonter(retour)
     } catch (err) {
       refus = messageDe(err)
     } finally {
@@ -170,7 +170,7 @@
       </div>
       {#if refus}<Alerte ton="danger">Le serveur a refusé : {refus}</Alerte>{/if}
       <div class="sab-ligne sab-ligne--fin">
-        <a class="plbls-button plbls-button--contour" href={retour}>Annuler</a>
+        <a class="plbls-button plbls-button--contour" href={retour} data-retour>Annuler</a>
         <Bouton type="submit" disabled={envoi}>{envoi ? 'Enregistrement…' : 'Enregistrer'}</Bouton>
       </div>
     </form>

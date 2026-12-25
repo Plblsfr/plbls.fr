@@ -36,7 +36,7 @@ beforeEach(() => {
     return new Response(JSON.stringify(corps), { status: 200, headers: { 'Content-Type': 'application/json' } })
   }))
 })
-afterEach(() => { confirmation.en?.resoudre({ ok: false, valeur: '' }); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); sablier.reinitialiser(); admin.reinitialiser(); app.sablierMe = null; app.details = {}; history.replaceState(null, '', '#/') })
+afterEach(() => { confirmation.en?.resoudre({ ok: false, valeur: '' }); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); router.remplacer('#/'); sablier.reinitialiser(); admin.reinitialiser(); app.sablierMe = null; app.details = {}; history.replaceState(null, '', '#/') })
 
 describe('administration des stats', () => {
   it('C1 : sans sablier:admin, la route d’administration retombe sur le jeu et les trophées', async () => {

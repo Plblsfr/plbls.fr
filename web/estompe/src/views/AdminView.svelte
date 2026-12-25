@@ -7,16 +7,17 @@
   import { poserEntete } from '../lib/entete.svelte'
   import { router, hrefs } from '../lib/route.svelte'
   import { app } from '../lib/store.svelte'
-  import { tiroirParRetour } from '../lib/retour'
+  import { tiroirOuvert, tiroirParRetour } from '../lib/retour'
   import { tiroirTactile } from '../lib/tiroirtactile'
 
   let nav = $state(false)
   poserEntete({ menu: () => (nav = true) })
   $effect(() => tiroirParRetour({ ouvert: () => nav, ouvrir: () => (nav = true) }))
+  $effect(() => { if (nav) return tiroirOuvert(() => (nav = false)) })
   const route = $derived(router.current)
   const section = $derived(route.name === 'admin' ? route.section : undefined)
   const actif = $derived(adminSection(section, app.adminSections))
-  $effect(() => { if (route.name !== 'admin') router.go(hrefs.admin(actif)) })
+  $effect(() => { if (route.name !== 'admin') router.remplacer(hrefs.admin(actif)) })
 </script>
 
 <svelte:window onkeydown={(e) => { if (e.key === 'Escape' && nav) nav = false }} />

@@ -2,6 +2,8 @@
   import { Icon, confirmer, saisir, menuFrom, type MenuItem, BoutonIcone, Bouton, pluriel, Attente } from '@plbls/ui-svelte'
   import { onMount, untrack, flushSync } from 'svelte'
   import Entete from '../../components/Entete.svelte'
+  import { garderPlace } from '../../lib/place.svelte'
+  import { fermableParRetour } from '../../lib/retour'
   import { hrefs, router } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import { subConnu } from '../../lib/services'
@@ -23,6 +25,7 @@
   const dossierActif = $derived(vue === 'dossier' ? (id ?? null) : vue === 'note' && id ? (griffon.notes[id]?.folder_id ?? null) : null)
 
   let arbre = $state(false)
+  $effect(() => { if (arbre) return fermableParRetour(() => (arbre = false)) })
   let ouverts = $state<Record<string, boolean>>({})
   let fenetre = $state<{ type: 'deplacer' | 'partager'; genre: 'note' | 'folder'; id: string } | null>(null)
   let recherche = $state('')
@@ -74,7 +77,7 @@
     if (!c) return
     untrack(() => {
       notify.info(`« ${c.titre || 'Sans titre'} » a été modifiée ailleurs : ta version est enregistrée dans une copie.`)
-      if (vue === 'note' && id === c.de) router.go(hrefNote(c.vers))
+      if (vue === 'note' && id === c.de) router.remplacer(hrefNote(c.vers))
       griffon.oublierConflit(c.de)
     })
   })
@@ -82,18 +85,18 @@
   $effect(() => {
     if (vue !== 'lien' || !id || !griffon.lu) return
     const n = griffon.parTitre(id)
-    untrack(() => { if (n) router.go(hrefNote(n.id)) })
+    untrack(() => { if (n) router.remplacer(hrefNote(n.id)) })
   })
 
   $effect(() => {
     if (vue !== 'note' || !id || !griffon.lu) return
-    if (!griffon.notes[id]) untrack(() => router.go(hrefs.griffon()))
+    if (!griffon.notes[id]) untrack(() => router.remplacer(hrefs.griffon()))
   })
 
   $effect(() => {
     if (vue !== 'dossier' || !id || !griffon.lu) return
     const d = griffon.dossiers[id]
-    if (!d || d.deleted_at) untrack(() => router.go(hrefs.griffon()))
+    if (!d || d.deleted_at) untrack(() => router.remplacer(hrefs.griffon()))
   })
 
   $effect(() => {
@@ -130,7 +133,6 @@
     const d = dossier && griffon.dossiers[dossier]?.role !== 'read' ? dossier : null
     const href = hrefNote(griffon.creerNote(d, titre))
     router.go(href)
-    router.remplacer(href)
     flushSync()
     document.querySelector<HTMLElement>('.grf-note-titre')?.focus()
   }
@@ -221,7 +223,7 @@
 
 <div class="grf" data-vue={vue} data-arbre={arbre ? 'ouvert' : 'ferme'}>
   <Entete {titre} {retour} detail={lieu || montrerStatut ? detail : undefined} {outils} action={vue === 'corbeille' || vue === 'lien' || vierge ? undefined : action}
-    recherche={{ label: 'Rechercher dans les notes', valeur: recherche, oninput: (v) => (recherche = v), onkeydown: (e) => { if (e.key === 'Enter') chercher() }, onfermer: () => { if (vue === 'recherche') router.go(hrefs.griffon()) } }} />
+    recherche={{ label: 'Rechercher dans les notes', valeur: recherche, oninput: (v) => (recherche = v), onkeydown: (e) => { if (e.key === 'Enter') chercher() }, onfermer: () => { if (vue === 'recherche') router.remonter(hrefs.griffon()) } }} />
   <aside class="grf-cote" aria-label="Dossiers de Griffon">
     <nav class="side-list grf-cote-liste" aria-label="Dossiers et tags">
       <div class="grf-cote-tete"><p class="grf-cote-titre">Dossiers</p><Bouton variante="discret" compact icone="plus" onclick={() => void nouveauDossier(null)}>Créer un dossier</Bouton></div>
@@ -242,7 +244,7 @@
   <button class="grf-voile" aria-label="Fermer les dossiers" tabindex={arbre ? 0 : -1} onclick={() => (arbre = false)}></button>
 
   <div class="grf-principal">
-    <div class="grf-defile">
+    <div class="grf-defile" use:garderPlace>
       {#if !griffon.lu && !(vue === 'note' && id && griffon.notes[id])}
         <Attente titre={enLigne ? 'Griffon ne répond pas' : 'Tu n’as pas de connexion'} texte="Ouverture de tes notes…" erreur={griffon.erreur || (griffon.reseau === 'hors-ligne' && 'Tes notes ne sont pas encore sur cet appareil. Elles s’affichent ici dès que ça revient.') || !!app.pannes.griffon} reessayer={relire} />
       {:else if vue === 'note' && id && griffon.notes[id]}

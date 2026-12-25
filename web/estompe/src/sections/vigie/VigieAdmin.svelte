@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Alerte, Bouton, BoutonIcone, confirmer, EtatVide, Etiquette, Icon, Squelette, Attente } from '@plbls/ui-svelte'
   import { completerEntete } from '../../lib/entete.svelte'
+  import { fermableParRetour } from '../../lib/retour'
   import { onMount } from 'svelte'
   import VigieFormulaire from './VigieFormulaire.svelte'
   import { messageOf } from '../../lib/ui'
@@ -8,6 +9,8 @@
 
   let liste = $state.raw<Surveillance[] | null>(null)
   let edition = $state.raw<Surveillance | 'nouvelle' | null>(null)
+  const enEdition = $derived(!!edition)
+  $effect(() => { if (enEdition) return fermableParRetour(() => (edition = null)) })
   let occupee = $state<number | null>(null)
   let erreurListe = $state('')
   let erreurAction = $state('')

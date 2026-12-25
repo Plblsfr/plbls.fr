@@ -1,5 +1,6 @@
 import type { IconName } from '@plbls/ui-svelte'
 import type { SettingsPage } from './platform'
+import { hrefs, router } from './route.svelte'
 
 export const SETTINGS_TABS = [
   { id: 'account', label: 'Compte' },
@@ -46,6 +47,4 @@ export function searchSettings(query: string, pages: readonly SettingsPage[] = [
   })
 }
 
-/** `request` : onglet à ouvrir ; le Shell ouvre la fenêtre, qui le consomme. */
-export const settingsNav = $state<{ request: string }>({ request: '' })
-export const openSettings = (tab: SettingsTab | (string & {})) => { settingsNav.request = tab }
+export const openSettings = (tab?: SettingsTab | (string & {})) => router.go(hrefs.parametres(tab))

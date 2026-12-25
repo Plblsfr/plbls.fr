@@ -7,7 +7,7 @@
   import { entracte } from './entracte.svelte'
   import { rubriqueActive, rubriques, TMDB_ATTRIBUTION } from './entracte'
 
-  const route = $derived(router.current)
+  const route = $derived(router.page)
   const section = $derived(route.name === 'films' ? route.section : undefined)
   const droits = $derived(app.entracteMe?.permissions)
   const links = $derived(rubriques(droits, films))

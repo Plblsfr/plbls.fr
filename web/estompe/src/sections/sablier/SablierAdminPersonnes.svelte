@@ -2,7 +2,7 @@
   import { Attente, Icon, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { completerEntete } from '../../lib/entete.svelte'
-  import { hrefs } from '../../lib/route.svelte'
+  import { hrefs, router } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
   import { avecCompte, filtrerPersonnes, nomPersonne, sansCompte } from './admin'
@@ -11,7 +11,7 @@
   import { duree, ilYA, jourLocal, jourLong } from './formats'
   import type { Personne } from './sablier'
 
-  let recherche = $state('')
+  const recherche = $derived(router.parametre('q'))
   let enCours = $state('')
   onMount(() => { void admin.charger() })
 
@@ -34,7 +34,7 @@
     }
   }
 
-  completerEntete(() => ({ recherche: { label: 'Chercher une personne', valeur: recherche, oninput: (v) => (recherche = v) } }))
+  completerEntete(() => ({ recherche: { label: 'Chercher une personne', valeur: recherche, oninput: (v) => router.regler({ q: v }) } }))
 </script>
 
 {#if !admin.personnes}

@@ -27,7 +27,7 @@ export function vueDe(section?: string, id?: string): Vue {
   return 'accueil'
 }
 
-export const ongletActif = (vue: Vue): IdOnglet => (vue === 'evolution' || vue === 'abonnements' || vue === 'import' ? vue : vue === 'reglages' ? 'import' : 'mois')
+export const ongletActif = (vue: Vue): IdOnglet => (vue === 'evolution' || vue === 'abonnements' || vue === 'import' ? vue : 'mois')
 export const avecBarre = (vue: Vue) => vue !== 'questions' && vue !== 'categorie'
 
 export const hrefMois = (periode?: string) => (periode ? hrefs.tirelire('mois', periode) : hrefs.tirelire())

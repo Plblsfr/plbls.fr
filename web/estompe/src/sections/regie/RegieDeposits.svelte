@@ -2,6 +2,7 @@
   import { Icon, EtatVide, Bouton, Attente } from '@plbls/ui-svelte'
   import { completerEntete } from '../../lib/entete.svelte'
   import { notify, messageOf } from '../../lib/ui'
+  import { garderPlace } from '../../lib/place.svelte'
   import RegieDeposit from './RegieDeposit.svelte'
   import { bytes, regieApi, type Deposit, type Deposits } from './regie'
 
@@ -39,7 +40,7 @@
 
 {#snippet action()}<Bouton disabled={busy || !data} onclick={() => picker?.click()}><Icon name="plus" size={16} />Déposer un .torrent</Bouton>{/snippet}
 
-<div class="film-page">
+<div class="film-page" use:garderPlace>
   <input class="v-sr" type="file" accept=".torrent,application/x-bittorrent" aria-label="Fichier .torrent" bind:this={picker} onchange={create} />
   <p class="v-note rg-aide">Dépose le .torrent donné par le tracker, puis ses fichiers : ils sont vérifiés, mis en partage dans qBittorrent, et peuvent rejoindre la bibliothèque.</p>
 

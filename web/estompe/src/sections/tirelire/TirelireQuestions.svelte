@@ -40,7 +40,7 @@
       <span class="tir-fini-rond"><Icon name="ok" size={32} /></span>
       <h2>Tout est classé</h2>
       <p class="tir-texte">{tirelire.repondues ? `${pluriel(tirelire.repondues, 'réponse enregistrée', 'réponses enregistrées')}. ` : ''}{periode ? `${titreDe(periode)} est à jour.` : 'Tes dépenses sont à jour.'}</p>
-      <a class="tir-bouton" href={hrefs.tirelire()}>Retour au mois</a>
+      <a class="tir-bouton" href={hrefs.tirelire()} data-retour>Retour au mois</a>
     </section>
   {/if}
 </div>

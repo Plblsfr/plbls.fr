@@ -11,7 +11,7 @@ Chaque composant a une démonstration dans la vitrine (`npm run vitrine --worksp
 - **Retour** : [Alerte](#alerte), [Attente](#attente), [EtatVide](#etatvide), [Loader](#loader), [Squelette](#squelette), [Progression](#progression)
 - **Affichage** : [Etiquette](#etiquette), [Puce](#puce), [Icon](#icon), [LogoChargement](#logochargement)
 - **Surcouches** : [Modal](#modal), [ConfirmModal](#confirmmodal), [ContextMenu](#contextmenu)
-- **Utilitaires** : [confirmer · saisir](#confirmer--saisir), [ctx · menuFrom](#ctx--menufrom), [relancer](#relancer), [pieger · bouclerTab · surcoucheOuverte](#pieger--bouclertab--surcoucheouverte), [fermableParRetour · fermerDerniere](#fermableparretour--fermerderniere), [octets · duree · pluriel](#octets--duree--pluriel)
+- **Utilitaires** : [confirmer · saisir](#confirmer--saisir), [ctx · menuFrom](#ctx--menufrom), [relancer](#relancer), [pieger · bouclerTab · surcoucheOuverte](#pieger--bouclertab--surcoucheouverte), [fermableParRetour · fermerDerniere · fermerOuvertes · nombreOuvertes · surOuvertes](#fermableparretour--fermerderniere--fermerouvertes--nombreouvertes--surouvertes), [octets · duree · pluriel](#octets--duree--pluriel)
 
 ## Actions
 
@@ -517,9 +517,9 @@ $effect(() => { if (enPanne) return relancer(relire) })
 if (e.key === 'Escape' && !surcoucheOuverte()) fermer()
 ```
 
-### fermableParRetour · fermerDerniere
+### fermableParRetour · fermerDerniere · fermerOuvertes · nombreOuvertes · surOuvertes
 
-`fermableParRetour(fermer)` inscrit une surcouche ouverte sur la pile du geste retour et rend la fonction qui la retire ; `fermerDerniere()` ferme la dernière inscrite et dit s’il y en avait une. `Modal`, `ConfirmModal` et `ContextMenu` s’inscrivent seuls ; l’app branche le bouton retour (Android) sur `fermerDerniere()`.
+`fermableParRetour(fermer)` inscrit une surcouche ouverte sur la pile du geste retour et rend la fonction qui la retire ; `fermerDerniere()` ferme la dernière inscrite et dit s’il y en avait une. `Modal`, `ConfirmModal` et `ContextMenu` s’inscrivent seuls ; l’app branche le bouton retour (Android) sur `fermerDerniere()`. `fermerOuvertes()` rend la fonction qui ferme tout ce qui est ouvert à cet instant (changement de page), `nombreOuvertes()` compte la pile et `surOuvertes(f)` prévient quand elle change : l’app y accorde l’historique du navigateur.
 
 ```svelte
 $effect(() => { if (ouvert) return fermableParRetour(() => (ouvert = false)) })

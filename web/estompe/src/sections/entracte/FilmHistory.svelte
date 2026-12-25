@@ -4,6 +4,7 @@
   import { completerEntete } from '../../lib/entete.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { messageOf, notify } from '../../lib/ui'
+  import { garderPlace } from '../../lib/place.svelte'
   import FilmPoster from './FilmPoster.svelte'
   import { films } from './films.svelte'
   import { episodeLabel, episodesLabel, historyDays, shortDuration, type FilmItem, type HistoryEntry } from './films'
@@ -66,7 +67,7 @@
   completerEntete(() => (total ? { detail: `${total} ${total > 1 ? 'titres vus' : 'titre vu'}` } : {}))
 </script>
 
-<div class="film-page" bind:this={page} tabindex="-1">
+<div class="film-page" bind:this={page} tabindex="-1" use:garderPlace>
   {#if erreur || (loading && !items.length)}
     <Attente {erreur} reessayer={() => load(0)} texte="Lecture de ton historique…" />
   {:else if !days.length}

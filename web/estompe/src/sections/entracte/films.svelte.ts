@@ -11,7 +11,7 @@ class FilmsState {
   series = $state(0)
   seen = $state(0)
   resume = $state<FilmItem[]>([])
-  query = $state('')
+  readonly listes = new Map<string, { items: FilmItem[]; total: number }>()
   pending = $state(0)
   private luLe = 0
   private suiviJusque = 0

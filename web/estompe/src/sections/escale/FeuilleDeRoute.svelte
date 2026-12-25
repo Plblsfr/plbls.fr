@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Icon, Modal, Bouton } from '@plbls/ui-svelte'
+  import { router } from '../../lib/route.svelte'
   import type { Voyage, VoyagePartage } from './api'
   import Apercu from './Apercu.svelte'
   import ExportGps from './ExportGps.svelte'
@@ -10,13 +11,13 @@
 
   const f = $derived(feuilleDeRoute(voyage))
   const jours = $derived(voyage.calcul?.jours ?? [])
-  let actif = $state(0)
+  const actif = $derived(Math.max(0, Math.min((Number.parseInt(router.parametre('jour'), 10) || 1) - 1, jours.length - 1)))
   let gps = $state(false)
 </script>
 
 <article class="voy-feuille">
   <header class="voy-feuille-tete">
-    {#if retour}<a class="voy-retour voy-ecran" href={retour}><Icon name="gauche" size={18} />Retour</a>{/if}
+    {#if retour}<a class="voy-retour voy-ecran" href={retour} data-retour><Icon name="gauche" size={18} />Retour</a>{/if}
     {#if gardeAt}<span class="voy-badge voy-ecran">Hors ligne · enregistré le {new Date(gardeAt).toLocaleString('fr-FR', { day: 'numeric', month: 'long' })} à {new Date(gardeAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>{/if}
     <div class="voy-feuille-titres">
       <p class="voy-lab">Feuille de route · Plbls</p>
@@ -31,7 +32,7 @@
     <div class="voy-feuille-apercu voy-papier"><Apercu trace={voyage.calcul?.apercu} points={pointsApercu(voyage)} label="Carte de l’itinéraire complet" largeur={720} hauteur={260} /></div>
     {#if jours.length > 1}
       <div class="voy-jours voy-ecran" role="group" aria-label="Jour">
-        {#each jours as j, i (j.index)}<button type="button" class="voy-chip" aria-pressed={i === actif} onclick={() => (actif = i)}>{jourDeDate(j.date)}</button>{/each}
+        {#each jours as j, i (j.index)}<button type="button" class="voy-chip" aria-pressed={i === actif} onclick={() => router.regler({ jour: i + 1 })}>{jourDeDate(j.date)}</button>{/each}
       </div>
     {/if}
     {#each f.jours as j, i (j.index)}
@@ -44,7 +45,7 @@
         </ol>
         <div class="voy-feuille-pied voy-ecran">
           <span>{j.resume}</span><strong>{j.total}{j.hotelASaisir ? ' + hôtel' : ''}</strong>
-          <Bouton onclick={() => { actif = i; gps = true }}>Ouvrir le {jourDeDate(jours[i].date).toLowerCase()} dans mon GPS</Bouton>
+          <Bouton onclick={() => (gps = true)}>Ouvrir le {jourDeDate(jours[i].date).toLowerCase()} dans mon GPS</Bouton>
         </div>
       </section>
     {/each}

@@ -12,7 +12,7 @@
   import { intitule, libelleRecap } from './periodes'
   import { lecturesDe, sablierApi } from './sablier'
   import SablierCarte from './SablierCarte.svelte'
-  import SablierPeriode from './SablierPeriode.svelte'
+  import SablierPeriode, { suivrePeriode } from './SablierPeriode.svelte'
   import SablierRecap from './SablierRecap.svelte'
   import SablierSeries from './SablierSeries.svelte'
   import SablierTrophees from './SablierTrophees.svelte'
@@ -22,6 +22,7 @@
   let { sub }: { sub: string } = $props()
   // svelte-ignore state_referenced_locally
   const etat = new EtatSablier({ ...sablierApi, ...lecturesDe(sub) }, jourLocal, true)
+  suivrePeriode(etat)
   let consultee = $state('')
   let recap = $state<number | null>(null)
   let effacement = $state(false)
@@ -48,7 +49,7 @@
     try {
       await admin.effacer(sub)
       notify.ok(`Les données de ${nom} sont effacées.`)
-      router.go(hrefs.stats('admin', 'personnes'))
+      router.remonter(hrefs.stats('admin', 'personnes'))
     } catch (e) {
       notify.error(e, 'Les données n’ont pas pu être effacées')
     } finally {
