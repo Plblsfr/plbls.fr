@@ -115,8 +115,8 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   Maison ouvre directement le choix des trajets s'il n'y en a qu'une, sinon l'appli les liste d'abord. Le cœur d'une destination l'ajoute aux favoris. Dans la voiture, « Où aller » les liste sous un champ de recherche, puis
   demande de choisir le trajet ; en roulant, Android Auto bloque le clavier et ne laisse que la dictée.
   Un appui long sur un dernier trajet propose de le retirer ; « Tout effacer », dans la recherche, peut être annulé pendant 6 s.
-- **Paramètres** (`EcranParametres.kt`, valeurs dans `Reglages.kt`) : ouverts par la roue dentée de l'accueil, ou par « Modifier » après un appui long sur Maison, Travail ou Favoris. Ils règlent la flèche, le compteur,
-  le panneau de limitation, leur affichage sans destination, la voix, la taille des noms de rues, le nom de la rue où tu roules, le carburant et la consommation (qui servent au coût du trajet ; 6,5 L/100 km sans réglage), les lieux gardés et les préférences de trajet. La voiture les suit en une seconde. Les péages sont exclus ; les
+- **Paramètres** (`EcranParametres.kt`, valeurs dans `Reglages.kt`) : ouverts par la roue dentée de l'accueil, ou par « Modifier » après un appui long sur Maison, Travail ou Favoris. Ils règlent, dans l'ordre de l'écran, les lieux gardés, les préférences de trajet, le carburant et la consommation (qui servent au coût du trajet ; 6,5 L/100 km sans réglage), la voix, l'apparence de jour ou de nuit, le compteur,
+  le panneau de limitation, leur affichage sans destination, la taille des noms de rues, le nom de la rue où tu roules et la flèche. Une pilule sert à choisir, une ligne avec icône à agir, une ligne avec chevron à ouvrir une page, une ligne rouge à effacer. Un lieu supprimé se remet avec « Annuler » pendant 8 s. La voiture les suit en une seconde. Les péages sont exclus ; les
   autoroutes et les ferries sont évités quand un autre chemin existe. Un trajet en cours garde les préférences de son départ.
 - **Jour et nuit** (`Ecran.kt`) : réglage Automatique, Jour ou Nuit. Automatique suit le thème du téléphone et passe en sombre au coucher du soleil pendant un trajet, avec ou sans destination ; l'appli reste ensuite en sombre
   jusqu'au lever du soleil, même trajet fini. Le téléphone calcule l'heure du coucher à partir de sa position, sans réseau. Dans la voiture, Android Auto décide.
@@ -164,8 +164,9 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   reste utilisée jusqu'à ce que toutes les tuiles voulues de la nouvelle soient sur le téléphone, puis elle est effacée.
   Une tuile urbaine dense (Utrecht, 25 km de côté) pèse 6 Mo sur le téléphone et 2 Mo à télécharger ; le total pour un long trajet en France reste à mesurer.
 - **Lieux proches** : stations (par prix, pour le carburant choisi), parkings et bornes à moins de 15 km. Les stations sont aussi sur la carte, comme pour le carburant sur le trajet. En toucher un calcule le trajet.
-- **Voix** : une consigne immédiate coupe la parole au reste ; une alerte coupée est redite ensuite. Une annonce qui a dû attendre est dite avec la distance du moment, et jetée seulement si la suivante ou la manœuvre l'a rendue inutile ; une alerte est jetée au bout de 10 s (`FileVocale.kt`). Quand Android refuse ou reprend le son (appel téléphonique), la voix se tait ; elle redit au retour du son la consigne encore valable. Deux alertes de même nom à plus de 300 m l'une de l'autre sont dites toutes les deux. Synthèse vocale du téléphone, en français. GrapheneOS n'en fournit pas : installer un moteur de synthèse, sinon l'appli prévient et
+- **Voix** : « Tout », « Alertes seulement » (zones de danger, incidents, détours et vitesse, sans les virages) ou « Rien » ; le bouton de la carte coupe et remet le dernier choix. Elle tutoie : `tutoyer` (`Trajets.kt`) réécrit les phrases de Valhalla, qui vouvoie. Une consigne immédiate coupe la parole au reste ; une alerte coupée est redite ensuite. Une annonce qui a dû attendre est dite avec la distance du moment, et jetée seulement si la suivante ou la manœuvre l'a rendue inutile ; une alerte est jetée au bout de 10 s (`FileVocale.kt`). Quand Android refuse ou reprend le son (appel téléphonique), la voix se tait ; elle redit au retour du son la consigne encore valable. Deux alertes de même nom à plus de 300 m l'une de l'autre sont dites toutes les deux. Synthèse vocale du téléphone, en français. GrapheneOS n'en fournit pas : installer un moteur de synthèse, sinon l'appli prévient et
   guide sans parler.
+- **Lecteur d'écran** (TalkBack, sur le téléphone) : il annonce une fois chaque nouvelle manœuvre, l'arrivée, chaque nouvelle alerte, l'entrée dans une zone de danger et un détour proposé, jamais la distance qui baisse.
 - **Connexion** : compte plbls.fr dans le navigateur (code et PKCE, client Keycloak `plbls-virage`), jamais dans la voiture. Elle est obligatoire : sans elle, le téléphone
   n'affiche que sa présentation et « Se connecter », et la voiture renvoie au téléphone. La position est demandée ensuite, avec sa raison ; les notifications, au premier trajet. Une session gardée ouvre l'appli même sans réseau, et une session refusée en route ne coupe rien tant que le service de trajet tourne. Le jeton de
   renouvellement est chiffré par une clé du Keystore Android. Le compte doit avoir la permission
@@ -180,15 +181,15 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 
 ## Statistiques
 
-Paramètres › Statistiques (`EcranStatistiques.kt`) montre les conduites comptées par [Sablier](../sablier/README.md) : total, mois et semaine en cours, ou entre deux dates.
+Paramètres › Statistiques (`EcranStatistiques.kt`) montre les trajets comptés par [Sablier](../sablier/README.md) : total, mois et semaine en cours, ou entre deux dates, en trois groupes (distance, temps, coût estimé).
 L'écran lit `GET /virage` de Sablier (`SABLIER_PUBLIC_URL`), qui demande `sablier:access` en plus de `virage:access`.
 
 - **Accord** : éteint par défaut, donné sur cet écran, retiré à la déconnexion. Sans lui, rien n'est mesuré ni envoyé. Le retirer jette ce qui attend sur le téléphone et propose d'effacer ce qui a été envoyé.
-- **Conduite** : du départ à l'arrêt du service de trajet, avec ou sans destination, donc aussi en veille dans Android Auto. Moins de 200 m ne compte pas.
+- **Trajet compté** : du départ à l'arrêt du service de trajet, avec ou sans destination, donc aussi en veille dans Android Auto. Moins de 200 m ne compte pas.
 - **Mesures** (`Roulage.kt`) : la distance vient de la vitesse, aucune position n'est lue. La vitesse maximale demande deux positions précises de suite et ne se compare jamais à la limitation. Un arrêt de 30 min ou plus
   est un stationnement, pas du temps à l'arrêt ; 10 min d'arrêt font une pause. La nuit va de 22 h à 6 h. Le temps dans les bouchons, le carburant et les péages ne sont connus qu'avec une destination, au prorata du trajet suivi.
-- **Envoi** (`Statistiques.kt`) : un résumé par conduite, sans aucun lieu, à [Escale](../escale/README.md#statistiques-de-conduite). Sans réseau il attend, et repart à la fin de la conduite suivante ou à l'ouverture de l'écran.
-  La conduite en cours est sauvée chaque minute : si Android ferme l'appli, elle est comptée au redémarrage.
+- **Envoi** (`Statistiques.kt`) : un résumé par trajet, sans aucun lieu, à [Escale](../escale/README.md#statistiques-de-conduite). Sans réseau il attend, et repart à la fin du trajet suivant ou à l'ouverture de l'écran.
+  Le trajet en cours est sauvé chaque minute : si Android ferme l'appli, il est compté au redémarrage.
 
 ## Compiler
 

@@ -119,15 +119,17 @@ class StatistiquesTest {
       """{"access":true,"trips":2,"trips_without_destination":1,"meters":192000,"driving_seconds":9000,"average_speed_kmh":77,"top_speed_kmh":131,
         "longest_trip_meters":180000,"fuel_cents":1450,"biggest_day":{"day":"2026-12-10","meters":180000}}""",
     )
-    val bilan = lireBilan(stats)!!
-    assertEquals("192 km", bilan.distance)
-    val mesures = bilan.mesures.toMap()
+    val groupes = lireBilan(stats)
+    assertEquals(
+      listOf(R.string.stats_distance to "192 km", R.string.stats_temps to "2 h 30", R.string.stats_cout to "14,50 €"),
+      groupes.map { it.titre to it.chiffre },
+    )
+    val mesures = groupes.flatMap { it.mesures }.toMap()
     assertEquals("77 km/h", mesures[R.string.stats_vitesse_moyenne])
     assertEquals("131 km/h", mesures[R.string.stats_vitesse_max])
-    assertEquals("2 h 30", mesures[R.string.stats_a_rouler])
     assertEquals("180 km\n10 déc. 2026", mesures[R.string.stats_plus_grosse_journee])
     assertFalse(R.string.stats_peages in mesures)
-    assertNull(lireBilan(JSONObject("""{"access":true,"trips":0,"average_speed_kmh":null}""")))
+    assertEquals(emptyList<Groupe>(), lireBilan(JSONObject("""{"access":true,"trips":0,"average_speed_kmh":null}""")))
     assertThrows(Refus::class.java) { lireBilan(JSONObject("""{"access":false}""")) }
   }
 }

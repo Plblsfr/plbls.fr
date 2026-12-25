@@ -91,17 +91,6 @@
       </LinearLayout>
 
       <TextView
-        android:id="@+id/distance"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:fontFamily="@font/bricolage"
-        android:paddingTop="20dp"
-        android:paddingBottom="8dp"
-        android:textColor="@color/encre"
-        android:textFontWeight="700"
-        android:textSize="40sp" />
-
-      <TextView
         android:id="@+id/message"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -120,7 +109,7 @@
         android:visibility="gone" />
 
       <LinearLayout
-        android:id="@+id/mesures"
+        android:id="@+id/groupes"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical" />
@@ -159,13 +148,9 @@
         android:textColor="@color/gris"
         android:textSize="14sp" />
 
-      <Button
+      <include
         android:id="@+id/effacer"
-        style="@style/Puce"
-        android:layout_width="wrap_content"
-        android:layout_height="48dp"
-        android:backgroundTint="@color/papier_3"
-        android:text="@string/effacer_stats" />
+        layout="@layout/lieu" />
     </LinearLayout>
   </ScrollView>
 </LinearLayout>
