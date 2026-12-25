@@ -208,7 +208,8 @@
       barreTenue = true
       noterGeste()
     }
-    const lacher = () => {
+    const lacher = (e: Event) => {
+      if (e.type === 'blur' && e.target !== window) return
       if (barreTenue) noterGeste()
       barreTenue = false
     }

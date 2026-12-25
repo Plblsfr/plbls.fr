@@ -102,7 +102,7 @@
 .react-add { display: inline-grid; place-items: center; width: 34px; height: 28px; padding: 0; border: 0; border-radius: var(--r-p); background: var(--surface); box-shadow: var(--o1); color: var(--gris); cursor: pointer; }
 .react-add:hover, .react-add[aria-expanded='true'] { background: var(--rose-doux); color: var(--encre); }
 .readers { display: flex; justify-content: flex-end; margin-left: auto; }
-.readers-btn { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px; border: 0; border-radius: var(--r-xs); background: none; cursor: pointer; }
+.readers-btn { position: relative; display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px; border: 0; border-radius: var(--r-xs); background: none; cursor: pointer; }
 .readers-btn .av { width: 18px; height: 18px; border-radius: 6px; font-size: var(--t-min); animation: reader-in 0.25s var(--sortie); }
 .readers-more { margin-left: 4px; font-family: var(--f-mono); font-size: var(--t-min); color: var(--gris); }
 @keyframes reader-in { from { opacity: 0; transform: translateY(-8px); } }
@@ -374,6 +374,8 @@ a.lien-apercu:focus-visible, .lien-apercu a:focus-visible { outline: none; box-s
   .thumb-x { top: -16px; right: -16px; border: 9px solid transparent; background-clip: padding-box; }
   .file-chip-x { margin: -4px -10px -4px 0; }
   .file-chip-retry { min-height: 44px; }
+  .readers-btn::after { content: ''; position: absolute; inset: -8px -6px; }
+  .poll-form .v-chip { min-width: 44px; justify-content: center; }
   .ep .ep-tabs button { width: 44px; height: 44px; }
   .ep .ep-grid button { height: 44px; }
 }

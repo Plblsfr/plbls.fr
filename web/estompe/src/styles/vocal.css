@@ -258,7 +258,7 @@ html[data-theater] .watch-player .lecteur-fin :is(.vbtn.off, .vsplit:has(.off)) 
   .vsess-title { flex-basis: calc(100% - 70px); }
   .vlist-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; }
   .vlist-item a, .vlist-item .vsrc-tag { grid-column: 1; }
-  .vlist-item a { grid-row: 1; }
+  .vlist-item a { grid-row: 1; padding-top: 10px; }
   .vlist-item .v-ib { grid-area: 1 / 2 / span 2; }
   .vlist-n { display: none; }
 }
