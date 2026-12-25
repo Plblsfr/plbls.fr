@@ -221,6 +221,7 @@
           android:layout_height="wrap_content"
           android:background="@drawable/pilule"
           android:backgroundTint="@color/papier_2"
+          android:foreground="@drawable/filet"
           android:gravity="center_vertical"
           android:minHeight="56dp"
           android:orientation="horizontal"
