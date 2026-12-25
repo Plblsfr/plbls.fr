@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, BoutonIcone, ChampRecherche, ctx, sansAccents, type MenuItem } from '@plbls/ui-svelte'
+  import { Icon, ChampRecherche, ctx, menuFrom, sansAccents, type MenuItem } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import RoleBadge from './RoleBadge.svelte'
   import BadgeInline from '../blocks/badges/BadgeInline.svelte'
@@ -13,11 +13,11 @@
   import { openProfile } from '../lib/profile.svelte'
   import { couleurLisible, groupesMembres, isTimedOut, nameColor, shownName } from '../lib/roles'
   import { moderationActions } from '../lib/moderation.svelte'
+  import { marge } from '../lib/marge.svelte'
   import { voice } from '../blocks/vocal/voice.svelte'
 
   let { detail, convKey = null }: { detail: ServerDetail; convKey?: string | null } = $props()
   let filtre = $state('')
-  let choisi = $state<string | null>(null)
   let now = $state(Date.now())
   onMount(() => { const t = setInterval(() => (now = Date.now()), 10_000); return () => clearInterval(t) })
 
@@ -29,7 +29,7 @@
   const visibles = $derived(cherche ? sorted.filter((m) => sansAccents(`${m.pseudo} ${m.nickname ?? ''}`).includes(cherche)) : sorted)
   const vocal = $derived(detail.channels.filter((c) => isVoiceKind(c.kind)))
   const groupes = $derived(groupesMembres(detail, visibles, vocal, app.voice, enLigne))
-  const peutMentionner = $derived(!!convKey && app.canConv(convKey, 'send_messages'))
+  const peutMentionner = $derived(!!convKey && app.current === convKey && app.canConv(convKey, 'send_messages'))
 
   async function message(pseudo: string, id: string) {
     if (id === app.meId) return
@@ -43,14 +43,16 @@
   }
 
   function mentionner(pseudo: string) {
-    if (convKey) app.mentionDemandee = { key: convKey, pseudo }
+    if (!convKey) return
+    if (!marge.large) marge.fermer()
+    app.mentionDemandee = { key: convKey, pseudo }
   }
 
   const copy = (text: string) => navigator.clipboard.writeText(text).catch((e) => notify.error(e, 'Copie impossible'))
   const menu = (m: { id: string; pseudo: string }): MenuItem[] => [
-    { label: 'Voir le profil', run: () => openProfile(m.id, detail.server.id) },
-    ...(m.id === app.meId ? [] : [{ label: 'Écrire un message', run: () => void message(m.pseudo, m.id) }]),
+    ...(m.id === app.meId ? [] : [{ label: 'Écrire', run: () => void message(m.pseudo, m.id) }]),
     ...(peutMentionner && m.id !== app.meId ? [{ label: 'Mentionner', run: () => mentionner(m.pseudo) }] : []),
+    { label: 'Voir la fiche', run: () => openProfile(m.id, detail.server.id) },
     { label: 'Copier le pseudo', run: () => void copy(m.pseudo) },
     ...(app.can(detail.server.id, 'manage_roles') ? [{ label: 'Gérer les rôles', run: () => openProfile(m.id, detail.server.id) }] : []),
     ...moderationActions(detail, m.id),
@@ -62,9 +64,8 @@
   {#each groupes as g (g.id)}
     <div class="side-title membres-titre" style:color={couleurLisible(g.couleur)}>{g.titre} · {g.membres.length}</div>
     {#each g.membres as m (m.id)}
-      {@const sel = choisi === m.id}
-      <div class="membre" class:sel class:off={g.horsLigne} use:ctx={() => menu(m)}>
-        <button class="membre-id" aria-pressed={sel} onclick={() => (choisi = sel ? null : m.id)} title={sel ? undefined : `Actions pour ${shownName(m)}`}>
+      <div class="membre" class:off={g.horsLigne} use:ctx={() => menu(m)}>
+        <button class="membre-id" aria-haspopup="menu" title="Actions pour {shownName(m)}" onclick={(e) => menuFrom(e.currentTarget, menu(m))}>
           <Avatar pseudo={m.pseudo} userId={m.id} serverId={detail.server.id} size="sm" status={app.presenceOf(m.id)} speaking={!!voice.speaking[m.id]} />
           <span class="membre-corps">
             <span class="membre-nom">
@@ -81,20 +82,13 @@
               </span>
             {/if}
           </span>
+          <span class="membre-plus" aria-hidden="true"><Icon name="more" size={16} /></span>
         </button>
-        {#if sel}
-          <span class="membre-actions">
-            {#if m.id !== app.meId}<BoutonIcone icone="bulle" label="Écrire à {shownName(m)}" taille="sm" class="membre-action" onclick={() => void message(m.pseudo, m.id)} />{/if}
-            {#if peutMentionner && m.id !== app.meId}<BoutonIcone icone="arobase" label="Mentionner {shownName(m)}" taille="sm" class="membre-action" onclick={() => mentionner(m.pseudo)} />{/if}
-            <BoutonIcone icone="perso" label="Profil de {shownName(m)}" taille="sm" class="membre-action" onclick={() => openProfile(m.id, detail.server.id)} />
-          </span>
-        {/if}
       </div>
     {/each}
   {:else}
     <p class="membres-vide">Personne ne s'appelle « {filtre.trim()} » ici.</p>
   {/each}
-  <p class="membres-astuce"><kbd class="v-kbd">Ctrl .</kbd> ouvre et ferme ce panneau</p>
 </section>
 
 <style>
@@ -103,7 +97,6 @@
   .membres-titre { padding: var(--espace-3) 10px var(--espace-1); }
   .membre { display: flex; align-items: center; gap: var(--espace-1); min-height: 52px; padding: 0 6px 0 0; border-radius: var(--r); transition: background var(--d) var(--sortie); }
   .membre:hover { background: var(--papier-3); }
-  .membre.sel { background: var(--rose-doux); }
   .membre-id { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; min-height: 52px; padding: 4px 4px 4px 10px; border: 0; border-radius: var(--r); background: transparent; color: var(--encre); font: inherit; text-align: left; cursor: pointer; }
   .membre-id:focus-visible { outline: none; box-shadow: var(--anneau-in); }
   .membre.off .membre-id { color: var(--gris); }
@@ -113,11 +106,7 @@
   .membre-pseudo { min-width: 4ch; font-size: 14.5px; font-weight: 700; }
   .membre-ico { display: inline-flex; color: var(--attention); }
   .membre-sous { font-size: 12px; line-height: 1.3; color: var(--gris); }
-  .membre-actions { display: flex; flex: none; gap: 4px; }
-  .membre-actions :global(.membre-action) { background: var(--surface); color: var(--encre); }
-  .membre-actions :global(.membre-action:hover:not(:disabled)) { background: var(--rose); }
+  .membre-plus { display: inline-flex; flex: none; padding: 0 6px; color: var(--gris); }
   .membres-vide { margin: 0; padding: var(--espace-6) var(--espace-3); font-size: 14px; color: var(--gris); text-align: center; }
-  .membres-astuce { display: flex; align-items: center; gap: var(--espace-2); margin: auto 0 0; padding: 10px; border-radius: var(--r); background: var(--papier-3); font-size: 14px; color: var(--encre-2); }
-  @media (pointer: coarse) { .membres-astuce { display: none; } }
   :global(:root[data-density='compacte']) .membre, :global(:root[data-density='compacte']) .membre-id { min-height: 40px; }
 </style>
