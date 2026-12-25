@@ -155,8 +155,8 @@
 
   {:else if current === 'bot'}
     <section class="v-card adm-card adm-narrow">
-      <h2 class="adm-t">Bot « Estompe »</h2>
-      <p class="v-note">Messages privés envoyés par le compte « Estompe » (lecture seule pour les utilisateurs).</p>
+      <h2 class="adm-t">Messages de Plbls</h2>
+      <p class="v-note">Envoyés en message privé par le compte « Plbls ». On ne peut pas y répondre.</p>
       <form class="adm-form" onsubmit={(e) => { e.preventDefault(); sendBot() }}>
         <div class="plbls-field">
           <span class="plbls-field__label">Envoyer à</span>

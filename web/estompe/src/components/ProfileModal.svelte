@@ -179,7 +179,7 @@
           <div class="pc-sec">
             <span class="v-eyebrow">Membre depuis</span>
             <div class="pc-line"><span class="v-ell">{detail.server.name}</span><b class="v-mono">{date(member.joined_at)}</b></div>
-            {#if member.created_at}<div class="pc-line"><span>Estompe</span><b class="v-mono">{date(member.created_at)}</b></div>{/if}
+            {#if member.created_at}<div class="pc-line"><span>Plbls</span><b class="v-mono">{date(member.created_at)}</b></div>{/if}
           </div>
         {/if}
       {/if}

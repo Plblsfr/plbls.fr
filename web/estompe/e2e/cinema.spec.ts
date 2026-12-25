@@ -158,9 +158,9 @@ test.describe('grand écran', () => {
   const ecran = { width: 1600, height: 900 }
   test.use({ viewport: ecran, screen: ecran })
 
-  for (const navigation of ['classique', 'lanceur', 'arbre', 'espaces'] as const) {
+  for (const navigation of ['classique', 'espaces'] as const) {
     test(`navigation ${navigation} : le plein écran demandé par le mode cinéma couvre tout l’écran, rail déplié et marge ouverte`, async ({ page }) => {
-      await page.addInitScript((nav) => localStorage.setItem('estompe.prefs', JSON.stringify({ navigation: nav, railReplie: { service: false, messagerie: false } })), navigation)
+      await page.addInitScript((nav) => localStorage.setItem('estompe.prefs', JSON.stringify({ navigation: nav, menuReplie: false })), navigation)
       await seance(page)
       await expect(page.locator('.app')).toHaveAttribute('data-marge', 'ouverte')
       await page.getByRole('button', { name: 'Mode cinéma' }).click()

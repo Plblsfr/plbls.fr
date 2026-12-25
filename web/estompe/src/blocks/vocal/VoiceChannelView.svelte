@@ -109,7 +109,7 @@
 </script>
 
 <header class="main-head vc-head">
-  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
+  <BoutonIcone icone="menu" label="Menu" nonLus={app.totalNotifs} class="burger" onclick={onmenu} />
   <h1 class="grow row"><span class="vc-head-ic"><Icon name={cinema ? 'film' : 'vol'} size={20} /></span> {channel.name}</h1>
   {#if here}
     <span class="v-mono v-mute vc-count">{people.length} / 10</span>

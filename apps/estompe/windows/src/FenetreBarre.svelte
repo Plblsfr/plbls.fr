@@ -137,9 +137,6 @@
   @media (min-width: 1200px) {
     :global(html:has(.app:not([data-espaces], [data-marge='ouverte']) .conn-banner):not(:has(.film-player, .lightbox, .pel-vis))) .barre-fenetre { height: 32px; --encre: var(--creme); --gris: var(--creme); }
   }
-  @media (max-width: 900px) {
-    :global(html:has(.app[data-espaces]):not(:has(.film-player, .lightbox, .pel-vis))) .barre-fenetre { height: 48px; }
-  }
   :global(html:has(.film-player, .lightbox, .pel-vis)) .barre-fenetre { --encre: #f1ece6; --gris: #f1ece6; }
   :global(html:has(.film-player.idle)) .barre-fenetre { opacity: 0; pointer-events: none; }
   :global(html[data-theater]) .barre-fenetre:not(:hover, :focus-within) { opacity: 0; }

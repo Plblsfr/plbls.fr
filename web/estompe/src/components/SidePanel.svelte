@@ -1,6 +1,7 @@
 <script module lang="ts">
   import { Icon, ctx, menuFrom, BoutonIcone } from '@plbls/ui-svelte'
   import type { MenuItem } from '@plbls/ui-svelte'
+  import { logout } from '../lib/auth'
   import { app } from '../lib/store.svelte'
   import { notify } from '../lib/ui'
   import { openProfile } from '../lib/profile.svelte'
@@ -9,7 +10,10 @@
   import type { Status } from '../lib/types'
 
   const STATUSES: [Status, string][] = [['online', 'En ligne'], ['idle', 'Absent'], ['dnd', 'Ne pas déranger']]
-  export const menuMoi = (serverId: string): MenuItem[] => [
+  export const menuMoi = (serverId: string): MenuItem[] => app.phase === 'sections' ? [
+    { label: 'Paramètres', run: () => openSettings() },
+    { label: 'Se déconnecter', run: () => logout() },
+  ] : [
     ...STATUSES.map(([st, label]) => ({ label, checked: (app.statuses[app.meId] ?? 'online') === st, run: () => void app.setStatus(st).catch((err) => notify.error(err, 'Changement de statut impossible')) })),
     { label: 'Voir mon profil', sep: true, run: () => openProfile(app.meId, serverId) },
     { label: 'Paramètres', run: () => openSettings() },
@@ -44,18 +48,19 @@
   import { videos } from '../blocks/videos/videos.svelte'
   import { sessionPhase, when } from '../blocks/videos/videos'
 
-  let { serverId, activeChannel, onnewdm, onsettings, onserver, integre = false }: {
+  let { serverId, activeChannel, onnewdm, onsettings, onserver, integre }: {
     serverId: string
     activeChannel?: string
     onnewdm: () => void
     onsettings: () => void
     onserver: () => void
-    integre?: boolean
+    integre?: 'service' | 'discussions'
   } = $props()
 
   const route = $derived(router.page)
-  const service = $derived(app.manque(route.name) ? undefined : ongletsService(route))
-  const space = $derived(route.name === 'space' ? platform.spaces.find((s) => s.id === route.space) : undefined)
+  const horsService = $derived(integre === 'discussions')
+  const service = $derived(horsService || app.manque(route.name) ? undefined : ongletsService(route))
+  const space = $derived(!horsService && route.name === 'space' ? platform.spaces.find((s) => s.id === route.space) : undefined)
   const detail = $derived(serverId ? app.details[serverId] : undefined)
   const voiceChannel = $derived(voice.channelId ? app.channel(voice.channelId) : null)
   const text = $derived(detail?.channels.filter((c) => c.kind === 'text') ?? [])
@@ -135,17 +140,19 @@
   {#if n}<span class="pip" aria-label="{n} mentions">{n}</span>{:else if app.unread[k]}<span class="pip pip-nb" aria-label="{app.unread[k]} nouveaux messages">{badge(app.unread[k])}</span>{/if}
 {/snippet}
 
-<svelte:element this={integre ? 'div' : 'aside'} class="side" class:side--integre={integre}>
+<svelte:element this={integre ? 'div' : 'aside'} class="side" class:side--integre={!!integre}>
   {#if service}
-    <ServiceNav {service} />
+    <ServiceNav {service} integre={!!integre} />
   {:else if space?.visible()}
     <space.nav />
   {:else if detail}
-    <div class="side-head">
-      {#if !integre}<ServerIcon server={detail.server} size="lg" />{/if}
-      <h2 class="v-ell">{#if canCreate}<button class="side-name" bind:this={srvBtn} onclick={() => menuFrom(srvBtn!, serverMenu())} aria-haspopup="menu">{detail.server.name}<Icon name="bas" size={14} /></button>{:else}{detail.server.name}{/if}</h2>
-      <BoutonIcone icone="sliders" label="Paramètres du serveur" onclick={onserver} />
-    </div>
+    {#if !integre}
+      <div class="side-head">
+        <ServerIcon server={detail.server} size="lg" />
+        <h2 class="v-ell">{#if canCreate}<button class="side-name" bind:this={srvBtn} onclick={() => menuFrom(srvBtn!, serverMenu())} aria-haspopup="menu">{detail.server.name}<Icon name="bas" size={14} /></button>{:else}{detail.server.name}{/if}</h2>
+        <BoutonIcone icone="sliders" label="Paramètres du serveur" onclick={onserver} />
+      </div>
+    {/if}
     <div class="side-list" use:ctx={() => createItem('text')}>
       {@render title('Salons texte', 'text')}
       {#each text as c (c.id)}
@@ -197,15 +204,22 @@
           </ul>
         {/if}
       {/each}
+      {#if integre}<button class="nav-item" onclick={onserver}><Icon name="sliders" size={16} /><span class="v-ell">Paramètres du serveur</span></button>{/if}
     </div>
   {:else}
-    <div class="side-head">
-      <h2>Messages privés</h2>
-      <BoutonIcone icone="plus" label="Nouveau message privé" onclick={onnewdm} />
-    </div>
+    {#if !integre}
+      <div class="side-head">
+        <h2>Messages privés</h2>
+        <BoutonIcone icone="plus" label="Nouveau message privé" onclick={onnewdm} />
+      </div>
+    {/if}
     <div class="side-list">
-      <a class="nav-item" class:active={route.name === 'home'} href={hrefs.home()} aria-current={route.name === 'home' ? 'page' : undefined}><Icon name="maison" size={16} /><span class="v-ell">Accueil</span></a>
-      <div class="side-title">Conversations</div>
+      {#if integre}
+        <button class="nav-item" onclick={onnewdm}><Icon name="plus" size={16} /><span class="v-ell">Nouveau message</span></button>
+      {:else}
+        <a class="nav-item" class:active={route.name === 'home'} href={hrefs.home()} aria-current={route.name === 'home' ? 'page' : undefined}><Icon name="maison" size={16} /><span class="v-ell">Accueil</span></a>
+        <div class="side-title">Conversations</div>
+      {/if}
       {#each app.dms as d (d.id)}
         {@const k = dmKey(d.id)}
         {@const pr = app.presenceOf(d.other.id)}
@@ -219,7 +233,7 @@
           {@render plus(nom, () => dmMenu(d))}
         </div>
       {:else}
-        <p class="side-vide">{#if app.phase === 'panne'}Tes conversations reviennent dès que la messagerie répond.{:else}Aucune conversation. Utilise le bouton « + » pour écrire à quelqu'un.{/if}</p>
+        <p class="side-vide">{#if app.phase === 'panne'}Tes conversations reviennent dès que la messagerie répond.{:else}Aucune conversation. {integre ? '« Nouveau message »' : 'Le bouton « + »'} sert à écrire à quelqu'un.{/if}</p>
       {/each}
     </div>
   {/if}

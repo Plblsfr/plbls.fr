@@ -61,7 +61,7 @@
 </script>
 
 <header class="main-head">
-  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
+  <BoutonIcone icone="menu" label="Menu" nonLus={app.totalNotifs} class="burger" onclick={onmenu} />
   <h1 class="grow v-ell row"><Icon name={isMusic ? 'headphones' : 'video'} size={20} /> {channel.name}</h1>
   <BoutonIcone icone="search" label="Rechercher" raccourci="Ctrl+K" onclick={openSearch} />
 </header>

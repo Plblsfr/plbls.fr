@@ -141,7 +141,7 @@ test('Entracte seul : la section Entracte, sans messagerie', async ({ page }) =>
   await expect(page.getByRole('heading', { name: 'Accueil d’Entracte', level: 1 })).toBeVisible()
   await expect(page.locator('.film-card strong', { hasText: 'Le Film du soir' })).toBeVisible()
   await expect(page).toHaveURL(/#\/films/)
-  await expect(page.getByRole('navigation', { name: 'Navigation principale' })).toHaveCount(0)
+  await expect(page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link', { name: 'Entracte, films et séries' })).toHaveAttribute('aria-current', 'page')
   await expect(page.getByRole('link', { name: 'Mes demandes' })).toBeVisible()
   await expect(page.getByText('Messages privés')).toHaveCount(0)
   expect(s.erreursEstompe).toEqual([])

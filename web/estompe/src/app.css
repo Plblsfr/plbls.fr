@@ -120,7 +120,7 @@ video.preview { width: 100%; max-width: none; aspect-ratio: 16 / 9; background: 
 
 /* Scène vocale : tout le monde sur un seul écran, sans défilement */
 html[data-theater] .nav-drawer, html[data-theater] .main-head, html[data-theater] .entete, html[data-theater] .conn-banner, html[data-theater] .espaces-barre { display: none; }
-html[data-theater] .app, html[data-theater] .app[data-arbre][data-marge='ouverte'] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+html[data-theater] .app, html[data-theater] .app[data-sans-panneau][data-marge='ouverte'] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 
 /* Modales (kit) : plus larges, corps défilant ; titres de groupes de réglages */
 plbls-modal .plbls-modal { max-width: 560px; }
@@ -258,9 +258,12 @@ body:has(.plbls-toast) :is(.film-page, .voy-page, .tir-defile, .pel-defile, .grf
 .cc-done { position: fixed; z-index: var(--z-notification); top: calc(72px + env(safe-area-inset-top)); right: 20px; display: flex; align-items: center; gap: var(--espace-3); max-width: calc(100vw - 32px); padding: var(--espace-2) var(--espace-2) var(--espace-2) var(--espace-4); background: var(--surface); color: var(--encre); border-radius: var(--rayon-pilule); box-shadow: var(--o3); animation: v-fondu var(--d) var(--sortie); }
 @media (max-width: 900px) {
   .cc-done { top: auto; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); justify-content: space-between; }
-  body:has(.app[data-onglets]):not(:has(.composer)) :is(.plbls-toast-pile, .cc-done) { bottom: calc(76px + env(safe-area-inset-bottom)); }
+  body:has(.app[data-onglets]):not(:has(.composer)) :is(.plbls-toast-pile, .cc-done, .tlc) { bottom: calc(76px + env(safe-area-inset-bottom)); }
 }
-@media (max-width: 720px) { body:has(.entete-action) .plbls-toast-pile { bottom: calc(74px + env(safe-area-inset-bottom)); } }
+@media (max-width: 720px) {
+  body:has(.entete-action) .plbls-toast-pile { bottom: calc(74px + env(safe-area-inset-bottom)); }
+  body:has(.app[data-onglets]):has(.entete-action):not(:has(.composer)) :is(.plbls-toast-pile, .tlc) { bottom: calc(142px + env(safe-area-inset-bottom)); }
+}
 body:has(.composer) :is(.plbls-toast-pile, .cc-done) { top: calc(72px + env(safe-area-inset-top)); bottom: auto; }
 body:has(.composer):has(.cc-done) .plbls-toast-pile { top: calc(132px + env(safe-area-inset-top)); }
 

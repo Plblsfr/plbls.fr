@@ -34,7 +34,7 @@
 </script>
 
 <header class="main-head">
-  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
+  <BoutonIcone icone="menu" label="Menu" nonLus={app.totalNotifs} class="burger" onclick={onmenu} />
   {#if detail && presents.length}
     <span class="main-head-faces" aria-hidden="true">{#each presents.slice(0, 3) as m (m.id)}<Avatar pseudo={m.pseudo} userId={m.id} serverId={detail.server.id} size="sm" />{/each}</span>
   {:else if dm}

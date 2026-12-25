@@ -6,7 +6,7 @@
 </script>
 
 {#if !analyseur.disponible}
-  <Alerte ton="info" titre="Analyse sur l’appareil">Les étiquettes et les visages sont reconnus par l’app Estompe pour Windows ou Android, sans rien envoyer à un service d’IA. Ici, tu profites du résultat.</Alerte>
+  <Alerte ton="info" titre="Analyse sur l’appareil">Les étiquettes et les visages sont reconnus par l’app Plbls pour Windows ou Android, sans rien envoyer à un service d’IA. Ici, tu profites du résultat.</Alerte>
 {:else if !analyseur.actif}
   <Alerte ton="info" titre="Reconnaître le contenu et les visages">
     L’app télécharge une fois des modèles d’IA (environ {octets(390_000_000)}) puis analyse tes photos sur cet appareil. Rien n’est envoyé à un service d’IA.
