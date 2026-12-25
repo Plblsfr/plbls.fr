@@ -42,6 +42,9 @@ class Carnet(private val contexte: Context) {
 
   fun retirer(repere: Repere, lieu: Lieu) = ecrire(repere, lieux(repere).filterNot(lieu::memeEndroit))
 
+  fun remettre(repere: Repere, lieu: Lieu, rang: Int) =
+    ecrire(repere, lieux(repere).toMutableList().apply { add(rang.coerceAtMost(size), lieu) })
+
   fun favori(lieu: Lieu) = lieux(Repere.FAVORI).any(lieu::memeEndroit)
 
   private fun ecrire(repere: Repere, lieux: List<Lieu>) = memoire.edit { putString(cle(repere), ecrireLieux(lieux)) }

@@ -99,12 +99,29 @@ class TrajetsTest {
   }
 
   @Test
+  fun lesConsignesTutoient() {
+    mapOf(
+      "Prenez la sortie 12." to "Prends la sortie 12.",
+      "Entrez dans le rond-point et prenez la 2e sortie." to "Entre dans le rond-point et prends la 2e sortie.",
+      "Quittez le rond-point dans Rue de Lyon. Continuez sur D 909." to "Quitte le rond-point dans Rue de Lyon. Continue sur D 909.",
+      "Insérez-vous à gauche vers Annecy." to "Insère-toi à gauche vers Annecy.",
+      "Serrez à droite. Ensuite, Vous êtes arrivé à votre destination." to "Serre à droite. Ensuite, Tu es à destination.",
+      "Vous arriverez à votre destination." to "Tu arriveras à destination.",
+      "Vous êtes arrivé à Maison." to "Tu es à Maison.",
+      "Votre destination est sur la droite." to "Ta destination est sur la droite.",
+      "Tournez à droite vers Allez-et-Cazeneuve." to "Tourne à droite vers Allez-et-Cazeneuve.",
+      "Tournez à droite dans Rue Prenez." to "Tourne à droite dans Rue Prenez.",
+      "" to "",
+    ).forEach { (vous, tu) -> assertEquals(tu, tutoyer(vous)) }
+  }
+
+  @Test
   fun litLeNumeroDeSortieEtLesVoies() {
     fun lire(type: Int, suite: String) = lireManoeuvre(JSONObject("""{"type":$type,"debut":0,"duree_s":1,"texte":"Prenez la sortie 12.",$suite}"""), 1)
     val sortie = lire(20, """"numero":"12","panneau":"Lyon","voies":[[2,0],[32,32]]""")
     assertEquals(listOf("12", "Lyon", listOf(Voie(2, 0), Voie(32, 32))), listOf(sortie.numero, sortie.nom, sortie.voies))
     assertEquals("12" to "", lire(20, """"numero":"12"""").run { numero to nom })
-    assertEquals("" to "Prenez la sortie 12.", lire(27, """"numero":"12"""").run { numero to nom })
+    assertEquals("" to "Prends la sortie 12.", lire(27, """"numero":"12"""").run { numero to nom })
     assertEquals(emptyList<Voie>(), lire(10, """"voies":[[2,0],[64,0]]""").voies)
     assertEquals("" to emptyList<Voie>(), lire(20, """"rue":"A 75"""").run { numero to voies })
   }

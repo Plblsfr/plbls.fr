@@ -51,119 +51,10 @@
         style="@style/Rubrique"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="@string/ta_fleche" />
-
-      <ImageView
-        android:id="@+id/apercu"
-        android:layout_width="match_parent"
-        android:layout_height="128dp"
-        android:layout_marginBottom="12dp"
-        android:background="@drawable/carre"
-        android:backgroundTint="@color/papier_3"
-        android:importantForAccessibility="no"
-        android:scaleType="center" />
-
-      <HorizontalScrollView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="-20dp"
-        android:layout_marginEnd="-20dp"
-        android:clipToPadding="false"
-        android:paddingHorizontal="20dp"
-        android:scrollbars="none">
-
-        <LinearLayout
-          android:id="@+id/formes"
-          android:layout_width="wrap_content"
-          android:layout_height="wrap_content"
-          android:orientation="horizontal" />
-      </HorizontalScrollView>
-
-      <TextView
-        android:id="@+id/forme"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:accessibilityLiveRegion="polite"
-        android:paddingVertical="10dp"
-        android:textColor="@color/gris"
-        android:textSize="14sp" />
-
-      <HorizontalScrollView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="-20dp"
-        android:layout_marginEnd="-20dp"
-        android:clipToPadding="false"
-        android:paddingHorizontal="20dp"
-        android:scrollbars="none">
-
-        <LinearLayout
-          android:id="@+id/teintes"
-          android:layout_width="wrap_content"
-          android:layout_height="wrap_content"
-          android:orientation="horizontal" />
-      </HorizontalScrollView>
-
-      <Button
-        android:id="@+id/tourner"
-        style="@style/Puce"
-        android:layout_width="wrap_content"
-        android:layout_height="48dp"
-        android:backgroundTint="@color/papier_3"
-        android:text="@string/tourner_modele" />
-
-      <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingTop="14dp"
-        android:paddingBottom="8dp"
-        android:text="@string/taille_fleche"
-        android:textColor="@color/gris"
-        android:textSize="14sp" />
+        android:text="@string/mes_lieux" />
 
       <LinearLayout
-        android:id="@+id/tailles"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal" />
-
-      <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingTop="14dp"
-        android:paddingBottom="8dp"
-        android:text="@string/contour_fleche"
-        android:textColor="@color/gris"
-        android:textSize="14sp" />
-
-      <LinearLayout
-        android:id="@+id/contours"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal" />
-
-      <TextView
-        style="@style/Rubrique"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="@string/pendant_conduite" />
-
-      <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingBottom="8dp"
-        android:text="@string/apparence_detail"
-        android:textColor="@color/gris"
-        android:textSize="14sp" />
-
-      <LinearLayout
-        android:id="@+id/apparences"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal" />
-
-      <LinearLayout
-        android:id="@+id/conduite"
+        android:id="@+id/lieux"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical" />
@@ -218,22 +109,59 @@
           android:orientation="horizontal" />
       </HorizontalScrollView>
 
-      <Button
+      <include
         android:id="@+id/consommation"
-        style="@style/Puce"
-        android:layout_width="wrap_content"
-        android:layout_height="48dp"
-        android:layout_marginTop="8dp"
-        android:backgroundTint="@color/papier_3" />
+        layout="@layout/lieu" />
 
       <TextView
         style="@style/Rubrique"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="@string/mes_lieux" />
+        android:text="@string/voix" />
+
+      <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingBottom="8dp"
+        android:text="@string/voix_detail"
+        android:textColor="@color/gris"
+        android:textSize="14sp" />
 
       <LinearLayout
-        android:id="@+id/lieux"
+        android:id="@+id/dictions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal" />
+
+      <LinearLayout
+        android:id="@+id/voix"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="vertical" />
+
+      <TextView
+        style="@style/Rubrique"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/pendant_conduite" />
+
+      <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingBottom="8dp"
+        android:text="@string/apparence_detail"
+        android:textColor="@color/gris"
+        android:textSize="14sp" />
+
+      <LinearLayout
+        android:id="@+id/apparences"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal" />
+
+      <LinearLayout
+        android:id="@+id/conduite"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical" />
@@ -242,15 +170,102 @@
         style="@style/Rubrique"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:text="@string/ta_fleche" />
+
+      <ImageView
+        android:id="@+id/apercu"
+        android:layout_width="match_parent"
+        android:layout_height="128dp"
+        android:layout_marginBottom="12dp"
+        android:background="@drawable/carre"
+        android:backgroundTint="@color/papier_3"
+        android:importantForAccessibility="no"
+        android:scaleType="center" />
+
+      <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="-20dp"
+        android:layout_marginEnd="-20dp"
+        android:clipToPadding="false"
+        android:paddingHorizontal="20dp"
+        android:scrollbars="none">
+
+        <LinearLayout
+          android:id="@+id/formes"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:orientation="horizontal" />
+      </HorizontalScrollView>
+
+      <TextView
+        android:id="@+id/forme"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:accessibilityLiveRegion="polite"
+        android:paddingVertical="10dp"
+        android:textColor="@color/gris"
+        android:textSize="14sp" />
+
+      <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="-20dp"
+        android:layout_marginEnd="-20dp"
+        android:clipToPadding="false"
+        android:paddingHorizontal="20dp"
+        android:scrollbars="none">
+
+        <LinearLayout
+          android:id="@+id/teintes"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:orientation="horizontal" />
+      </HorizontalScrollView>
+
+      <include
+        android:id="@+id/tourner"
+        layout="@layout/lieu" />
+
+      <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingTop="14dp"
+        android:paddingBottom="8dp"
+        android:text="@string/taille_fleche"
+        android:textColor="@color/gris"
+        android:textSize="14sp" />
+
+      <LinearLayout
+        android:id="@+id/tailles"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal" />
+
+      <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingTop="14dp"
+        android:paddingBottom="8dp"
+        android:text="@string/contour_fleche"
+        android:textColor="@color/gris"
+        android:textSize="14sp" />
+
+      <LinearLayout
+        android:id="@+id/contours"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal" />
+
+      <TextView
+        style="@style/Rubrique"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
         android:text="@string/statistiques" />
 
-      <Button
+      <include
         android:id="@+id/statistiques"
-        style="@style/Puce"
-        android:layout_width="wrap_content"
-        android:layout_height="48dp"
-        android:backgroundTint="@color/papier_3"
-        android:text="@string/voir_statistiques" />
+        layout="@layout/lieu" />
 
       <TextView
         style="@style/Rubrique"
@@ -272,28 +287,13 @@
         android:layout_height="wrap_content"
         android:orientation="vertical" />
 
-      <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal">
+      <include
+        android:id="@+id/enregistrer_journal"
+        layout="@layout/lieu" />
 
-        <Button
-          android:id="@+id/enregistrer_journal"
-          style="@style/Puce"
-          android:layout_width="wrap_content"
-          android:layout_height="48dp"
-          android:layout_marginEnd="8dp"
-          android:backgroundTint="@color/papier_3"
-          android:text="@string/journal_enregistrer" />
-
-        <Button
-          android:id="@+id/effacer_journal"
-          style="@style/Puce"
-          android:layout_width="wrap_content"
-          android:layout_height="48dp"
-          android:backgroundTint="@color/papier_3"
-          android:text="@string/effacer" />
-      </LinearLayout>
+      <include
+        android:id="@+id/effacer_journal"
+        layout="@layout/lieu" />
 
       <LinearLayout
         android:id="@+id/compte"
@@ -307,14 +307,43 @@
           android:layout_height="wrap_content"
           android:text="@string/ton_compte" />
 
-        <Button
+        <include
           android:id="@+id/deconnexion"
-          style="@style/Puce"
-          android:layout_width="wrap_content"
-          android:layout_height="48dp"
-          android:backgroundTint="@color/papier_3"
-          android:text="@string/se_deconnecter" />
+          layout="@layout/lieu" />
       </LinearLayout>
     </LinearLayout>
   </ScrollView>
+
+  <LinearLayout
+    android:id="@+id/annulation"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_margin="12dp"
+    android:background="@drawable/carre"
+    android:backgroundTint="@color/encre"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="18dp"
+    android:paddingEnd="10dp"
+    android:paddingVertical="8dp"
+    android:visibility="gone">
+
+    <TextView
+      android:id="@+id/supprime"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_marginEnd="12dp"
+      android:layout_weight="1"
+      android:accessibilityLiveRegion="polite"
+      android:textColor="@color/encre_inverse"
+      android:textSize="16sp" />
+
+    <Button
+      android:id="@+id/annuler"
+      style="@style/Puce"
+      android:layout_width="wrap_content"
+      android:layout_height="48dp"
+      android:backgroundTint="@color/papier_3"
+      android:text="@string/annuler" />
+  </LinearLayout>
 </LinearLayout>

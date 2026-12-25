@@ -344,7 +344,6 @@
       android:layout_height="wrap_content"
       android:layout_marginHorizontal="12dp"
       android:layout_marginTop="8dp"
-      android:accessibilityLiveRegion="polite"
       android:background="@drawable/pilule"
       android:backgroundTint="@color/surface"
       android:elevation="12dp"
@@ -365,7 +364,7 @@
           android:id="@+id/signe"
           android:layout_width="@dimen/signe"
           android:layout_height="@dimen/signe"
-          android:importantForAccessibility="no"
+          android:accessibilityLiveRegion="polite"
           android:tint="@color/rose_signe" />
 
         <LinearLayout
@@ -457,7 +456,7 @@
           android:id="@+id/alerte_signe"
           android:layout_width="28dp"
           android:layout_height="28dp"
-          android:importantForAccessibility="no"
+          android:accessibilityLiveRegion="polite"
           android:src="@drawable/ic_alerte"
           android:tint="@color/encre_signal" />
 
@@ -467,6 +466,7 @@
           android:layout_height="wrap_content"
           android:layout_marginHorizontal="14dp"
           android:layout_weight="1"
+          android:importantForAccessibility="no"
           android:textColor="@color/encre_signal"
           android:textFontWeight="600"
           android:textSize="19sp" />
@@ -484,7 +484,6 @@
         android:id="@+id/offre"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:accessibilityLiveRegion="polite"
         android:background="@color/papier_2"
         android:orientation="vertical"
         android:visibility="gone">
@@ -526,6 +525,7 @@
             style="@style/Pilule"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:accessibilityLiveRegion="polite"
             android:backgroundTint="@color/encre"
             android:text="@string/prendre"
             android:textColor="@color/encre_inverse" />

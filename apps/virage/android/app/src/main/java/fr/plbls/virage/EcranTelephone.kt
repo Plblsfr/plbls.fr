@@ -20,6 +20,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityManager.FLAG_CONTENT_CONTROLS
 import android.widget.Button
@@ -612,6 +613,7 @@ class EcranTelephone : Ecran() {
         angle == null -> setImageResource(R.drawable.ic_trajet)
         else -> setImageResource(R.drawable.ic_tout_droit)
       }
+      if (guidage.suit) annoncer(guidage.prochaine, guidage.prochaine.texte) else titreConsigne(guidage).let { annoncer(it, it) }
     }
     findViewById<TextView>(R.id.dans).run {
       text = titreConsigne(guidage)
@@ -713,6 +715,7 @@ class EcranTelephone : Ecran() {
     findViewById<ImageView>(R.id.alerte_signe).run {
       setImageResource(nature.icone)
       imageTintList = getColorStateList(nature.encre)
+      annoncer(proche.alerte.id, proche.alerte.titre)
     }
     listOf(R.id.alerte_titre to proche.alerte.titre, R.id.alerte_distance to texteProche(proche)).forEach { (vue, texte) ->
       findViewById<TextView>(vue).run {
@@ -727,6 +730,7 @@ class EcranTelephone : Ecran() {
     val offre = virage.proposition.value ?: return
     findViewById<TextView>(R.id.offre_arrivee).text = arriveeOffre(offre)
     findViewById<TextView>(R.id.offre_gain).text = texteOffre(offre)
+    findViewById<View>(R.id.prendre).annoncer(offre, listOf(getString(R.string.prendre), arriveeOffre(offre), texteOffre(offre)).joinToString(", "))
   }
 
   private suspend fun proposer(offre: Proposition?) {
@@ -824,7 +828,7 @@ class EcranTelephone : Ecran() {
 
   private fun montrerSources() {
     val texte = AlertDialog.Builder(this).setTitle(R.string.sources).setMessage(getText(R.string.sources_detail))
-      .setPositiveButton(R.string.fermer, null).show().findViewById<TextView>(android.R.id.message)
+      .setPositiveButton(R.string.fermer, null).ouvrir().findViewById<TextView>(android.R.id.message)
     texte?.movementMethod = LinkMovementMethod.getInstance()
   }
 
@@ -941,4 +945,10 @@ class EcranTelephone : Ecran() {
     isVisible = visible
     setText(texte)
   }
+}
+
+fun View.annoncer(cle: Any, texte: String) {
+  if (tag == cle || !isShown) return
+  tag = cle
+  if (contentDescription == texte) sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) else contentDescription = texte
 }

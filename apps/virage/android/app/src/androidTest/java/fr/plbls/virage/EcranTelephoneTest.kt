@@ -5,7 +5,10 @@ import android.content.Intent
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityManager
 import android.widget.TextView
+import androidx.core.view.allViews
 import androidx.core.view.isVisible
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -19,6 +22,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 private const val DELAI_MS = 60_000L
+private const val PAUSE_MS = 2_000L
 
 @RunWith(AndroidJUnit4::class)
 class EcranTelephoneTest {
@@ -96,9 +100,51 @@ class EcranTelephoneTest {
     }
   }
 
-  private fun guider(arrive: Boolean) = surLEcran {
-    val virer = Manoeuvre(10, 1, 60.0, 0, "Rue de Rivoli", "", "", "", "")
-    virage.guidage.value = Guidage(virer, virer, 250, if (arrive) 10 else 3200, 480, 1_798_000_000_000, horsRoute = false, arrive = arrive)
+  @Test
+  fun leLecteurDEcranAnnonceUneFoisChaqueManoeuvreChaqueAlerteEtLeDetour() {
+    val annonces = mutableListOf<String>()
+    attendre { contexte.getSystemService(AccessibilityManager::class.java).isEnabled }
+    surLEcran {
+      vue(R.id.racine).allViews.filter { it.accessibilityLiveRegion != View.ACCESSIBILITY_LIVE_REGION_NONE }.forEach { vue ->
+        vue.accessibilityDelegate = object : View.AccessibilityDelegate() {
+          override fun sendAccessibilityEventUnchecked(hote: View, evenement: AccessibilityEvent) {
+            if (hote.isShown) annonces += "${hote.contentDescription}"
+            super.sendAccessibilityEventUnchecked(hote, evenement)
+          }
+        }
+      }
+    }
+    fun annoncer(nombre: Int, faire: () -> Unit) = attendre {
+      surLEcran(faire)
+      annonces.size == nombre
+    }
+    fun signaler(id: String, distanceM: Int) {
+      virage.proche.value = Proche(Alerte(id, "accident", "Accident", emptyList()), distanceM, 500)
+    }
+    listOf(250, 240, 230).forEach {
+      guider(arrive = false, distanceM = it)
+      attendre { texte(R.id.dans) == texteDistance(it) }
+    }
+    annoncer(2) { signaler("a", 800) }
+    surLEcran { signaler("a", 700) }
+    attendre { texte(R.id.alerte_distance) == texteDistance(700) }
+    annoncer(3) { signaler("b", 900) }
+    val detour = Proposition(EnRoute(lyon, Trajet("rapide", emptyList(), 5000, 600, emptyList(), 0, false, 0)), 480, false)
+    annoncer(4) {
+      virage.proche.value = null
+      virage.proposition.value = detour
+    }
+    SystemClock.sleep(PAUSE_MS)
+    surLEcran { virage.proposition.value = null }
+    guider(arrive = true)
+    attendre { texte(R.id.dans) == contexte.getString(R.string.arrive) }
+    val offre = listOf(contexte.getString(R.string.prendre), contexte.arriveeOffre(detour), contexte.texteOffre(detour)).joinToString(", ")
+    surLEcran { assertEquals(listOf("Tourne à droite.", "Accident", "Accident", offre, contexte.getString(R.string.arrive)), annonces) }
+  }
+
+  private fun guider(arrive: Boolean, distanceM: Int = 250) = surLEcran {
+    val virer = Manoeuvre(10, 1, 60.0, 0, "Rue de Rivoli", "Tourne à droite.", "", "", "")
+    virage.guidage.value = Guidage(virer, virer, distanceM, if (arrive) 10 else 3200, 480, 1_798_000_000_000, horsRoute = false, arrive = arrive)
   }
 
   private fun surLEcran(faire: () -> Unit) = instrumentation.runOnMainSync(faire)
