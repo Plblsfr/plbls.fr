@@ -27,6 +27,7 @@
   let choix = $state<string[]>([])
   // svelte-ignore state_referenced_locally
   let droit = $state<R>(droits[0].valeur)
+  let recherche = $state('')
   let adresse = $state('')
   let parAdresse = $state(false)
   let occupe = $state(false)
@@ -62,6 +63,7 @@
       const personne = d ?? personnesProposees().find((x) => x.compte && x.compte === r.compte)
       fait = personne ? await prevenir(personne) : { texte: `Partagé avec ${adresse.trim()}. Dis-le-lui : cette personne n’est pas dans tes serveurs.` }
       choix = []
+      recherche = ''
       adresse = ''
       parAdresse = false
     } finally { occupe = false }
@@ -93,7 +95,7 @@
           <input id="partager-adresse" class="plbls-input" type="email" autocomplete="off" bind:value={adresse} />
         </div>
       {:else}
-        <ChoixDestinataire label="Partager avec" {gens} bind:choix desactive={occupe} vide="Personne à qui partager pour l’instant." />
+        <ChoixDestinataire label="Partager avec" {gens} bind:choix bind:recherche desactive={occupe} vide="Personne à qui partager pour l’instant." />
       {/if}
       <button type="button" class="partager-autre" onclick={() => { parAdresse = !parAdresse; erreur = '' }}>{parAdresse ? 'Choisir dans mes serveurs' : 'Quelqu’un hors de tes serveurs ?'}</button>
       <div class="partager-pied">
@@ -127,8 +129,8 @@
   .partager-pied .plbls-select { flex: 1 1 140px; width: auto; }
   .partager-pied :global(.plbls-button) { max-width: 100%; }
   .partager-gens { display: flex; flex-direction: column; margin: 0; padding: 0; border-top: 1px solid var(--trait); list-style: none; }
-  .partager-gens li { display: flex; align-items: center; gap: 8px; min-height: 52px; border-bottom: 1px solid var(--trait); }
-  .partager-qui { flex: 1; min-width: 0; }
-  .partager-gens .plbls-select { flex: none; width: auto; max-width: 45%; }
+  .partager-gens li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 52px; border-bottom: 1px solid var(--trait); }
+  .partager-qui { flex: 1 1 100px; min-width: 0; }
+  .partager-gens .plbls-select { flex: none; width: auto; }
   @media (pointer: coarse) { .partager-autre { min-height: 44px; } }
 </style>

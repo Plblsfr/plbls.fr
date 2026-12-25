@@ -190,6 +190,9 @@ pub async fn lire(State(state): State<AppState>, p: Personne, Path(id): Path<Str
         Err(e) => return bd(e),
     };
     let partages = if a.role == "owner" {
+        if let Err(r) = rattacher(&state, &p).await {
+            return r;
+        }
         match sqlx::query_as::<_, Partage>(sqlx::AssertSqlSafe(format!(
             "SELECT {PARTAGE} FROM album_partages p WHERE p.album_id = $1 ORDER BY p.cree_le"
         )))

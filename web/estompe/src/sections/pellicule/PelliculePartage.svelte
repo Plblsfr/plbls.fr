@@ -24,7 +24,7 @@
 <Partager
   nom={album.name}
   explication="La personne retrouve l’album dans « Partagés avec moi »."
-  droits={[{ valeur: 'read', label: 'Peut regarder' }, { valeur: 'add', label: 'Peut ajouter des photos' }]}
+  droits={[{ valeur: 'read', label: 'Peut regarder' }, { valeur: 'add', label: 'Peut ajouter' }]}
   {partages}
   contenu={contenuPartage('album', album.id, album.name)}
   {partager}
