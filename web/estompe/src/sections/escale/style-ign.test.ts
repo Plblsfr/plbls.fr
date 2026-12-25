@@ -39,6 +39,7 @@ describe('carte Plan IGN (C2)', () => {
     expect(varianteDeTheme('light', true)).toBe('clair')
     expect(varianteDeTheme('sepia', true)).toBe('clair')
     expect(varianteDeTheme('dark', false)).toBe('sombre')
+    expect(varianteDeTheme('nuit', false)).toBe('sombre')
     expect(varianteDeTheme('oled', false)).toBe('sombre')
     expect(varianteDeTheme('auto', true)).toBe('sombre')
     expect(varianteDeTheme(null, false)).toBe('clair')

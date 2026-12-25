@@ -1,12 +1,12 @@
 # @plbls/ui-svelte
 
-Bibliothèque de composants Svelte 5 des interfaces de plbls.fr. Elle porte les jetons de la direction artistique (thèmes « Papier » et
-« Fusain »), le kit CSS (`v-*` et apparence des classes `plbls-*`) et les composants génériques : boutons, segments, interrupteur, champs,
+Bibliothèque de composants Svelte 5 des interfaces de plbls.fr. Elle porte les jetons de la direction artistique (thèmes « Papier »,
+« Sépia », « Fusain », « Nuit » et OLED), le kit CSS (`v-*` et apparence des classes `plbls-*`) et les composants génériques : boutons, segments, interrupteur, champs,
 alertes, états vides, surcouches (modal, confirmation, menu contextuel), icônes. Elle s'appuie sur `@plbls/ui` (styles de base et web
 components `plbls-modal`, `toast`), qu'elle ne remplace pas.
 
 - Catalogue de tous les composants, leurs props, un exemple et leurs règles d'accessibilité : [`COMPOSANTS.md`](COMPOSANTS.md) (généré).
-- Vitrine vivante, avec les quatre thèmes : `npm run vitrine --workspace packages/ui-svelte` (port 4310). En production, la même vitrine
+- Vitrine vivante, avec les cinq thèmes : `npm run vitrine --workspace packages/ui-svelte` (port 4310). En production, la même vitrine
   est la section « Composants » de l'administration d'Estompe (`#/admin/composants`), visible avec la permission aegis
   `estompe:admin.components` (fermée par défaut) ; elle s'importe à la demande par `@plbls/ui-svelte/vitrine`.
 - Doublons encore présents dans les apps et leur remplacement : [`DOUBLONS.md`](DOUBLONS.md).

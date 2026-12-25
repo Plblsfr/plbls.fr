@@ -8,6 +8,6 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],
     include: ['src/**/*.test.ts', 'doc/**/*.test.ts'],
-    css: false,
+    css: { include: /jetons\.css/ },
   },
 })

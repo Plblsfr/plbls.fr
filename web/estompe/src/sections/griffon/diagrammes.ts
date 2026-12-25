@@ -11,7 +11,7 @@ export const estDiagramme = (n: PMNode) => n.type.name === 'codeBlock' && String
 
 const sombre = () => {
   const t = document.documentElement.dataset.theme
-  if (t === 'dark' || t === 'oled') return true
+  if (t === 'dark' || t === 'nuit' || t === 'oled') return true
   if (t && t !== 'auto') return false
   return typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches
 }
