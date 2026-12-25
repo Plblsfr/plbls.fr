@@ -19,6 +19,8 @@ const sombre = () => {
 let numero = 0
 let theme = ''
 
+export const nettoyerSchema = (svg: string) => DOMPurify.sanitize(svg, { USE_PROFILES: { svg: true, svgFilters: true } })
+
 export const rendreMermaid: Rendu = async (source) => {
   const { default: mermaid } = await import('mermaid')
   const voulu = sombre() ? 'dark' : 'default'
@@ -30,7 +32,7 @@ export const rendreMermaid: Rendu = async (source) => {
   const id = `grf-mermaid-${++numero}`
   try {
     const { svg } = await mermaid.render(id, source)
-    return DOMPurify.sanitize(svg, { USE_PROFILES: { svg: true, svgFilters: true } })
+    return nettoyerSchema(svg)
   } finally {
     document.getElementById(`d${id}`)?.remove()
   }
@@ -56,9 +58,9 @@ function widget(source: string, cle: string, rendre: Rendu, cache: Map<string, P
         if (cache.size > 50) cache.delete(cache.keys().next().value as string)
       }
       p.then((svg) => { div.innerHTML = svg; div.setAttribute('role', 'img'); div.setAttribute('aria-label', 'Diagramme') })
-        .catch((e: unknown) => {
+        .catch(() => {
           div.classList.add('grf-diagramme-erreur')
-          div.textContent = `Diagramme invalide : ${e instanceof Error ? e.message.split('\n')[0] : String(e)}`
+          div.textContent = 'Ce schéma ne peut pas être dessiné : vérifie le texte au-dessus.'
         })
     }
     if (cache.has(cle)) lancer()

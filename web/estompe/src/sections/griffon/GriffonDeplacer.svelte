@@ -1,5 +1,7 @@
 <script lang="ts">
   import { Modal, Icon, Bouton } from '@plbls/ui-svelte'
+  import { notify } from '../../lib/ui'
+  import { demanderDossier } from './gestes.svelte'
   import { griffon } from './griffon.svelte'
 
   let { genre, id, onclose }: { genre: 'note' | 'folder'; id: string; onclose: () => void } = $props()
@@ -45,7 +47,13 @@
     if (cible === actuel) { onclose(); return }
     if (genre === 'note') griffon.modifierNote(id, { folder_id: cible })
     else griffon.deplacerDossier(id, cible)
+    notify.ok(`${genre === 'note' ? 'Rangée' : 'Rangé'} dans ${(cible && griffon.dossiers[cible]?.name) || 'Mes notes'}.`)
     onclose()
+  }
+
+  async function creer() {
+    const d = await demanderDossier(racinePartagee)
+    if (d) choisir(d)
   }
 </script>
 
@@ -59,6 +67,6 @@
       </li>
     {/each}
   </ul>
-  {#if lignes.length <= 1}<p class="v-note">Aucun autre dossier où déplacer cet élément.</p>{/if}
-  <div class="grf-actions"><Bouton variante="contour" onclick={onclose}>Annuler</Bouton></div>
+  {#if lignes.every((l) => l.id === null)}<p class="v-note">Tu n’as pas encore de dossier.</p>{/if}
+  <div class="grf-actions"><Bouton variante="contour" icone="plus" onclick={() => void creer()}>Nouveau dossier</Bouton><Bouton variante="contour" onclick={onclose}>Annuler</Bouton></div>
 </Modal>

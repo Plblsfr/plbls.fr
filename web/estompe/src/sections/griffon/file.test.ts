@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ajouter, apresEcriture, enAttente, reorienter, type Operation } from './file'
+import { ajouter, apresEcriture, enAttente, fusionner, reorienter, type Operation } from './file'
 
 const creer: Operation = { op: 'creer-note', id: 'n', folder_id: null, title: 'a', content: '' }
 const ecrire = (content: string, version = 1): Operation => ({ op: 'ecrire-note', id: 'n', folder_id: null, title: 'a', content, version })
@@ -24,6 +24,15 @@ describe('file d’envoi', () => {
     const joindre: Operation = { op: 'joindre', id: 'n', local: 'l', nom: 'a.png', type: 'image/png' }
     expect(ajouter([creer, joindre, ecrire('x', 0)], { op: 'supprimer-note', id: 'n' })).toEqual([joindre])
     expect(ajouter([creer], { op: 'supprimer-note', id: 'n' }, true)).toHaveLength(2)
+  })
+
+  it('réunit ligne par ligne deux versions d’une même liste', () => {
+    const de = (content: string, title = 'Courses') => ({ title, folder_id: null, content })
+    const base = de('- [ ] Pain\n- [ ] Lait\n- [ ] Œufs')
+    expect(fusionner(base, de('- [ ] Pain\n- [x] Lait\n- [ ] Œufs'), de('- [x] Pain\n- [ ] Lait\n- [ ] Œufs\n- [ ] Couches'))).toEqual(de('- [x] Pain\n- [x] Lait\n- [ ] Œufs\n- [ ] Couches'))
+    expect(fusionner(base, de('- [ ] Pain\n- [ ] Lait\n- [ ] Œufs\n- [ ] Sel'), de('- [ ] Lait\n- [ ] Œufs', 'Marché'))).toEqual(de('- [ ] Lait\n- [ ] Œufs\n- [ ] Sel', 'Marché'))
+    expect(fusionner(base, de('- [ ] Pain\n- [ ] Lait entier\n- [ ] Œufs'), de('- [ ] Pain\n- [x] Lait\n- [ ] Œufs'))).toBeNull()
+    expect(fusionner(base, de(base.content, 'A'), de(base.content, 'B'))).toBeNull()
   })
 
   it('fond les modifications de dossier', () => {
