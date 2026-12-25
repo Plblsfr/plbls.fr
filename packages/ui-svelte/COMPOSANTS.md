@@ -510,6 +510,8 @@ Menu contextuel unique de l’app, piloté par l’action `ctx` (clic droit) et 
 <BoutonIcone icone="plus" label="Plus" bind:element={bouton} onclick={() => menuFrom(bouton, entrees)} />
 ```
 
+Une entrée peut porter une icône (`icone`), une ligne grise sous son libellé (`aide`), et rester affichée sans effet (`inactif`) quand il faut dire pourquoi l’action manque : `{ label: 'Partager ton écran', icone: 'ecran', aide: 'Se fait depuis un ordinateur', inactif: true, run: () => {} }`.
+
 **Accessibilité** : Flèches haut et bas (entre entrées et curseurs), gauche et droite sur un curseur, Échap rend le focus à l’élément qui a ouvert le menu.
 
 ## Utilitaires

@@ -13,7 +13,7 @@
   let nouvelAppui = false
   let valeurs = $state<Record<string, number>>({})
   const SAISIE = 'input, textarea, [contenteditable="true"]'
-  const FOCUSABLES = 'button, input'
+  const FOCUSABLES = 'button:not(:disabled), input'
   const close = (rendreFocus = false) => {
     if (rendreFocus === true && opener?.isConnected) (opener as HTMLElement).focus?.()
     ctxmenu.at = null
@@ -49,7 +49,7 @@
     const b = [...el!.querySelectorAll<HTMLElement>(FOCUSABLES)]
     const i = b.indexOf(document.activeElement as HTMLElement)
     const next = e.key === 'ArrowDown' ? (i + 1) % b.length : e.key === 'ArrowUp' ? (i - 1 + b.length) % b.length : -1
-    if (next < 0) return
+    if (next < 0 || !b.length) return
     e.preventDefault()
     b[next].focus()
   }
@@ -68,8 +68,9 @@
           <input type="range" min={c.min} max={c.max} step={c.pas ?? 1} value={c.valeur} oninput={(e) => { valeurs[it.label] = +e.currentTarget.value; c.onchange(+e.currentTarget.value) }} />
         </label>
       {:else}
-      <button role={it.checked === undefined ? 'menuitem' : 'menuitemradio'} class="v-mi" class:dgr={it.danger} class:on={it.checked} aria-checked={it.checked} onmousedown={(e) => { if (gardeSaisie) e.preventDefault() }} onclick={() => { close(true); it.run() }}>
-        <span class="ctxmenu-label">{it.label}</span>
+      <button role={it.checked === undefined ? 'menuitem' : 'menuitemradio'} class="v-mi" class:dgr={it.danger} class:on={it.checked} aria-checked={it.checked} disabled={it.inactif} onmousedown={(e) => { if (gardeSaisie) e.preventDefault() }} onclick={() => { close(true); it.run() }}>
+        {#if it.icone}<Icon name={it.icone} size={18} />{/if}
+        <span class="ctxmenu-label">{it.label}{#if it.aide}<span class="ctxmenu-aide">{it.aide}</span>{/if}</span>
         {#if kbdOf(it)}<kbd class="v-kbd">{kbdOf(it)}</kbd>{/if}
         {#if it.checked}<Icon name="ok" size={15} />{/if}
       </button>
