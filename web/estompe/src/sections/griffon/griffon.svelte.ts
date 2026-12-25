@@ -47,7 +47,7 @@ function raisonDe(e: unknown): string {
   const statut = e instanceof ApiError ? e.status : 0
   if (conflit(e)) return 'cette note a été mise à la corbeille.'
   if (statut === 403) return 'tu ne peux plus modifier cette note.'
-  if (statut === 404) return 'cette note n’existe plus ou n’est plus partagée avec toi.'
+  if (e instanceof ApiError && e.code === 'not_found') return 'cette note n’existe plus ou n’est plus partagée avec toi.'
   if (statut === 413) return 'elle est trop longue. Raccourcis-la pour qu’elle soit de nouveau enregistrée.'
   return message(e, 'Griffon les a refusés.')
 }
@@ -303,7 +303,8 @@ export class EtatGriffon {
     const code = e instanceof ApiError ? e.code : ''
     const supprimee = conflit(e)?.note.deleted_at
     if (supprimee) this.mettreNote({ ...n, deleted_at: supprimee })
-    else if (code === 'read_only' || (e instanceof ApiError && e.status === 404 && op.op === 'ecrire-note')) this.mettreNote({ ...n, role: 'read' })
+    else if (code === 'read_only' || (code === 'not_found' && op.op === 'ecrire-note')) this.mettreNote({ ...n, role: 'read' })
+    else if (code.startsWith('folder') && op.op === 'ecrire-note' && op.base) this.mettreNote({ ...n, folder_id: op.base.folder_id })
     const base = this.refus[op.id]?.base ?? (op.op === 'ecrire-note' ? op.base : undefined)
     this.refus = { ...this.refus, [op.id]: { raison: raisonDe(e), base } }
   }
