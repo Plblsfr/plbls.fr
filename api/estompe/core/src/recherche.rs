@@ -29,7 +29,7 @@ use crate::{
 
 pub const MAX_RECHERCHE: usize = 200;
 const FENETRE_CLASSEMENT: i64 = 2000;
-const RECHERCHES: usize = 30;
+const RECHERCHES: usize = 120;
 const FENETRE_RECHERCHE: Duration = Duration::from_secs(60);
 const JOUR: i64 = 86_400;
 const TYPES_A: &str = " fichier image video lien sondage ";
@@ -422,7 +422,7 @@ const DOC: &[Doc] = &[
         &[
             ("200", "ok — {messages, has_more}"),
             ("400", "`invalid_query` ou paramètre invalide"),
-            ("429", "`too_many_requests` : 30 recherches / minute"),
+            ("429", "`too_many_requests` : 120 recherches / minute"),
         ],
     ),
     (
@@ -436,7 +436,7 @@ const DOC: &[Doc] = &[
                 "`not_text_channel`, `invalid_query` ou paramètre invalide",
             ),
             ("404", "Introuvable, ou non visible par l'utilisateur"),
-            ("429", "`too_many_requests` : 30 recherches / minute"),
+            ("429", "`too_many_requests` : 120 recherches / minute"),
         ],
     ),
     (
@@ -447,7 +447,7 @@ const DOC: &[Doc] = &[
             ("200", "ok — {messages, has_more}"),
             ("400", "`invalid_query` ou paramètre invalide"),
             ("404", "Introuvable, ou non visible par l'utilisateur"),
-            ("429", "`too_many_requests` : 30 recherches / minute"),
+            ("429", "`too_many_requests` : 120 recherches / minute"),
         ],
     ),
 ];
@@ -1023,7 +1023,7 @@ mod tests {
     async fn limiteur_et_metrique() {
         let Some(c) = cadre().await else { return };
         c.poster("alice", "bonjour tout le monde").await;
-        for _ in 0..30 {
+        for _ in 0..RECHERCHES {
             assert_eq!(ids(&c, "bob", "/search", "bonjour", "").await.len(), 1);
             let (s, _) = c.api("bob", "GET", "/search?q=a", Value::Null).await;
             assert_eq!(s, 400);
@@ -1052,11 +1052,9 @@ mod tests {
             stockage: None,
             ws: (0, 0),
         };
-        assert!(
-            c.e.state
-                .metrics()
-                .rendu(&instantane)
-                .contains("estompe_search_duration_seconds_count 31\n")
-        );
+        assert!(c.e.state.metrics().rendu(&instantane).contains(&format!(
+            "estompe_search_duration_seconds_count {}\n",
+            RECHERCHES + 1
+        )));
     }
 }

@@ -1,4 +1,4 @@
-import { Marked, marked, type Tokens, type TokenizerAndRendererExtension } from 'marked'
+import { Marked, marked, type Token, type Tokens, type TokenizerAndRendererExtension } from 'marked'
 import DOMPurify from 'dompurify'
 
 /** Pseudos mentionnables (en minuscules) pendant un rendu : seuls ceux-là sont mis en évidence. */
@@ -103,6 +103,23 @@ export function renderMarkdown(src: string, pseudos: Iterable<string> = [], emoj
     ALLOW_ARIA_ATTR: false,
   })
 }
+
+const PASSAGE_CACHE = 'passage caché'
+const BLOCS = ['paragraph', 'heading', 'blockquote', 'code', 'list_item', 'html', 'space', 'br']
+
+function texteDe(jetons: readonly Token[] = []): string {
+  return jetons.map((j): string => {
+    if (j.type === 'spoiler') return PASSAGE_CACHE
+    if (j.type === 'hr' || j.type === 'def' || j.type === 'checkbox') return ''
+    if (j.type === 'list') return texteDe((j as Tokens.List).items)
+    if (j.type === 'table') return [(j as Tokens.Table).header, ...(j as Tokens.Table).rows].map((l) => `${l.map((c) => texteDe(c.tokens)).join(' · ')}\n`).join('')
+    if (j.type === 'mention' || j.type === 'cemoji') return j.raw
+    const texte = 'tokens' in j && j.tokens?.length ? texteDe(j.tokens) : 'text' in j ? j.text : ''
+    return BLOCS.includes(j.type) ? `${texte}\n` : texte
+  }).join('')
+}
+
+export const apercuMessage = (src: string): string => texteDe(marked.lexer(src)).replace(/\n{2,}/g, '\n').trim()
 
 const documents = new Marked({
   gfm: true,

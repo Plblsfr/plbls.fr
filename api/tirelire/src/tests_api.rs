@@ -295,6 +295,31 @@ async fn detail_d_une_operation() {
 }
 
 #[tokio::test]
+async fn cherche_une_operation_par_morceau_de_mot() {
+    let Some(e) = env().await else { return };
+    e.importer("alice", &[("a.pdf", &trois_pages())]).await;
+    let id = id_par_libelle(&e, "sub-alice", "PRLV SEPA TELECOM IMAGINAIRE SA").await;
+    for q in ["télécom", "imagin%20TELE", "%C2%AB%20Telecom%20%C2%BB"] {
+        let r = e.get("alice", &format!("/operations?q={q}")).await.json();
+        let ids: Vec<i64> = r["operations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|o| o["id"].as_i64().unwrap())
+            .collect();
+        assert!(ids.contains(&id), "{q} : {r}");
+    }
+    let r = e.get("alice", "/operations?q=telecom%20zzz").await.json();
+    assert_eq!(nombre(&r, "operations"), 0);
+    let r = e.get("bruno", "/operations?q=telecom").await.json();
+    assert_eq!(nombre(&r, "operations"), 0);
+    for q in ["", "%25", "_", &"a".repeat(101)] {
+        let r = e.get("alice", &format!("/operations?q={q}")).await;
+        assert_eq!(r.statut, StatusCode::BAD_REQUEST, "{q}");
+    }
+}
+
+#[tokio::test]
 async fn achat_compte_a_sa_date_d_achat() {
     let Some(e) = env().await else { return };
     e.importer("alice", &[("b.pdf", &passage_annee())]).await;

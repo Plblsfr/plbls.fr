@@ -2,7 +2,9 @@
   import LiensLegaux from './LiensLegaux.svelte'
   import { garderPlace } from '../lib/place.svelte'
   import { evenements } from '../lib/evenement.svelte'
-  import { confirmer, Icon, Interrupteur, surcoucheOuverte, BoutonIcone, Bouton, BoutonFichier } from '@plbls/ui-svelte'
+  import { confirmer, Icon, Interrupteur, surcoucheOuverte, BoutonIcone, Bouton, BoutonFichier, ChampRecherche } from '@plbls/ui-svelte'
+  import { lieux } from '../lib/lieux'
+  import { classer } from '../lib/search'
   import { app } from '../lib/store.svelte'
   import { hrefs, router } from '../lib/route.svelte'
   import CameraPreview from './CameraPreview.svelte'
@@ -42,7 +44,14 @@
   const page = $derived(pages.find((p) => p.id === tab))
   const view = $derived(section ? 'page' : 'list')
   let query = $state('')
-  const found = $derived(searchSettings(query, pages))
+  const found = $derived(searchSettings(query, pages, platform.slots.settingsIndex))
+  const ailleurs = $derived(query.trim() ? classer(lieux().filter((l) => l.reglage), query, (l) => [l.label, `${l.detail} ${l.mots}`]).slice(0, 5) : [])
+  function premier(e: SubmitEvent) {
+    e.preventDefault()
+    if (!query.trim()) return
+    if (found.length) go(found[0].id)
+    else if (ailleurs.length) router.go(ailleurs[0].href)
+  }
   onMount(() => { if (!section && !enListe()) router.remplacer(hrefs.parametres(tab)) })
   function go(t: string) {
     prefs.settingsTab = t
@@ -171,10 +180,7 @@
       <span class="p-nav-titre">Paramètres</span>
       <BoutonIcone icone="x" label="Fermer les paramètres" class="p-nav-fermer" onclick={onclose} />
     </div>
-    <div class="p-cherche">
-      <Icon name="cherche" size={16} />
-      <input type="search" placeholder="Chercher un réglage" aria-label="Chercher un réglage" bind:value={query} />
-    </div>
+    <form class="p-cherche" role="search" onsubmit={premier}><ChampRecherche label="Chercher un réglage" bind:valeur={query} /></form>
     <div class="p-onglets">
       {#each found as t (t.id)}
         {@const extra = pages.find((p) => p.id === t.id)}
@@ -183,7 +189,13 @@
           <span class="p-onglet-txt"><span>{t.label}{#if extra?.badge} <span class="plbls-badge">{extra.badge}</span>{:else if t.id === 'nouveautes' && nouveautes.unread} <span class="plbls-badge">{nouveautes.unread}</span>{/if}</span>{#if t.hits.length}<span class="p-onglet-hits">{t.hits.slice(0, 3).join(' · ')}</span>{/if}</span>
         </button>
       {:else}
-        <p class="v-note p-vide">Aucun réglage ne correspond.</p>
+        {#if !ailleurs.length}<p class="v-note p-vide">Aucun réglage ne correspond.</p>{/if}
+      {/each}
+      {#each ailleurs as l (l.href)}
+        <button class="p-onglet" onclick={() => router.go(l.href)}>
+          <Icon name={l.icone} size={18} />
+          <span class="p-onglet-txt"><span>{l.label}</span><span class="p-onglet-hits">Dans {l.detail}</span></span>
+        </button>
       {/each}
     </div>
     <div class="p-legal"><LiensLegaux />{#if updater.version}<span class="p-version v-mono">Plbls {updater.version}</span>{/if}</div>
