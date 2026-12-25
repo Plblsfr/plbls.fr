@@ -1,5 +1,6 @@
 mod bison_fute;
 mod carburants;
+mod carte_radars;
 pub mod csv;
 mod datatourisme;
 mod lieux;
@@ -231,20 +232,27 @@ impl Planificateur {
 
     pub fn lancer(self: Arc<Self>) -> tokio::task::JoinHandle<()> {
         tokio::spawn(async move {
-            let mut t = tokio::time::interval_at(
-                tokio::time::Instant::now() + Duration::from_secs(60),
-                PERIODE,
-            );
-            loop {
-                t.tick().await;
-                self.passage().await;
-            }
+            let (lentes, autres): (Vec<Source>, Vec<Source>) =
+                SOURCES.into_iter().partition(|s| *s == Source::Radars);
+            tokio::join!(self.boucle(&lentes), self.boucle(&autres));
         })
     }
 
-    pub async fn passage(&self) {
+    async fn boucle(&self, sources: &[Source]) {
+        let mut t = tokio::time::interval_at(
+            tokio::time::Instant::now() + Duration::from_secs(60),
+            PERIODE,
+        );
+        t.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        loop {
+            t.tick().await;
+            self.passage(sources).await;
+        }
+    }
+
+    pub async fn passage(&self, sources: &[Source]) {
         let pool = self.state.pool();
-        for source in SOURCES {
+        for &source in sources {
             if source.url(&self.reglages).is_empty() {
                 continue;
             }
@@ -282,9 +290,14 @@ impl Planificateur {
     }
 
     async fn telecharger(&self, source: Source) -> Result<Vec<u8>, String> {
+        self.telecharger_url(source, source.url(&self.reglages))
+            .await
+    }
+
+    async fn telecharger_url(&self, source: Source, url: &str) -> Result<Vec<u8>, String> {
         let reponse = self
             .client
-            .get(source.url(&self.reglages))
+            .get(url)
             .send()
             .await
             .map_err(|e| format!("téléchargement : {}", commun::http::cause(&e)))?;
@@ -384,10 +397,15 @@ impl Planificateur {
                 bison_fute::enregistrer(pool, liste).await.map_err(base)?
             }
             Source::Radars => {
-                let octets = self.telecharger(source).await?;
+                let url = radars::derniere_liste(&self.telecharger(source).await?)?;
+                let liste = radars::lire(&self.telecharger_url(source, &url).await?)?;
+                radars::verifier_nombre(pool, liste.len()).await?;
                 let secret = radars::secret(pool).await.map_err(base)?;
-                let zones =
-                    radars::zones(&self.state.valhalla, &secret, &radars::lire(&octets)?).await?;
+                let carte =
+                    carte_radars::completer(&self.client, &self.reglages, pool, &secret, &liste)
+                        .await
+                        .map_err(base)?;
+                let zones = radars::zones(&self.state.valhalla, &secret, &liste, &carte).await?;
                 radars::enregistrer(pool, zones).await.map_err(base)?
             }
             Source::Carburants => {

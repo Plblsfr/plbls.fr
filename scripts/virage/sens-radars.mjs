@@ -86,6 +86,6 @@ function sens(radar, [de, vers]) {
   return distance(a, b) < PROCHE_M || !coherent || douteux ? null : Math.round(direction) % 360
 }
 
-const lignes = [...directions].map(([r, d]) => [r.numero, sens(r, d)]).filter(([, s]) => s !== null).sort(([a], [b]) => (a < b ? -1 : 1))
+const lignes = [...directions].map(([r, d]) => [r.numero, sens(r, d), r.lat, r.lon]).filter(([, s]) => s !== null).sort(([a], [b]) => (a < b ? -1 : 1))
 writeFileSync(SORTIE, `${lignes.map((l) => l.join(';')).join('\n')}\n`)
 console.log(`${actuels.length} radars, ${directions.size} avec une direction écrite, ${lignes.length} avec un sens retenu`)
