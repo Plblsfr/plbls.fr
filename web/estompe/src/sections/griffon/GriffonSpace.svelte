@@ -233,7 +233,7 @@
 
     <div class="grf-defile">
       {#if !griffon.lu && !(vue === 'note' && id && griffon.notes[id])}
-        <Attente titre={enLigne ? 'Griffon ne répond pas' : 'Tu n’as pas de connexion'} texte="Ouverture de tes notes…" erreur={griffon.erreur || (griffon.reseau === 'hors-ligne' && 'Tes notes ne sont pas encore sur cet appareil. Elles s’affichent ici dès que ça revient.') || (!!app.pannes.griffon && !sub)} reessayer={relire} />
+        <Attente titre={enLigne ? 'Griffon ne répond pas' : 'Tu n’as pas de connexion'} texte="Ouverture de tes notes…" erreur={griffon.erreur || (griffon.reseau === 'hors-ligne' && 'Tes notes ne sont pas encore sur cet appareil. Elles s’affichent ici dès que ça revient.') || !!app.pannes.griffon} reessayer={relire} />
       {:else if vue === 'note' && id && griffon.notes[id]}
         {#key id}
           <GriffonNote {id} ondeplacer={() => (fenetre = { type: 'deplacer', genre: 'note', id })} onpartager={() => (fenetre = { type: 'partager', genre: 'note', id })} />

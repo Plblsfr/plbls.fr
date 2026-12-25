@@ -34,7 +34,13 @@
     setTimeout(() => el.classList.remove('flash'), 1500)
   }
 
-  const unpin = (id: string) => api.unpin(id).then(() => (results = results?.filter((m) => m.id !== id) ?? null)).catch((e) => notify.error(e, 'Action impossible'))
+  async function unpin(id: string) {
+    try {
+      await api.unpin(id)
+      results = results?.filter((m) => m.id !== id) ?? null
+      notify.annulable('Message désépinglé.', async () => { await api.pin(id); await loadPins() })
+    } catch (e) { notify.error(e, 'Le message n’a pas pu être désépinglé') }
+  }
 </script>
 
 <aside class="panel-side" aria-label="Messages épinglés">

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Bouton, Alerte } from '@plbls/ui-svelte'
+  import { Icon, Bouton, Alerte, confirmer } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { api, ApiError } from '../lib/api'
   import { messageOf } from '../lib/ui'
@@ -34,6 +34,7 @@
     }
   }
   async function removeCustom() {
+    if (!(await confirmer({ titre: 'Supprimer ton image de fond ?', message: 'Pour la remettre, il faudra la choisir de nouveau.', action: 'Supprimer l’image', destructif: true }))) return
     error = ''
     try { await api.deleteCameraBackground() } catch (e) { error = messageOf(e, 'L’image n’a pas pu être retirée. Réessaie dans un moment.'); return }
     prefs.customBg = ''

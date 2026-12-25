@@ -154,7 +154,7 @@
       erreur = ''
       if (!older) recents = rememberSearch(q)
     } catch (e) {
-      if (mine === seq) erreur = messageOf(e, 'La recherche n’a pas répondu.')
+      if (mine === seq) erreur = messageOf(e, 'La recherche ne répond pas pour le moment.')
     } finally {
       if (mine === seq) busy = false
     }

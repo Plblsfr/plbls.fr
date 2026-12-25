@@ -326,7 +326,10 @@ describe('Music2gether', () => {
 })
 
 describe('notify', () => {
-  afterEach(() => vi.useRealTimers())
+  afterEach(() => {
+    vi.useRealTimers()
+    for (const t of affiches()) fermer(t as string)
+  })
 
   const affiches = () => {
     const vus = new Map<number, unknown[]>()
@@ -344,7 +347,6 @@ describe('notify', () => {
     vi.mocked(toast.show).mockReset().mockImplementation(() => ++id)
     vi.mocked(toast.remove).mockReset()
   })
-  afterEach(() => { for (const t of affiches()) fermer(t as string) })
 
   it('compte les erreurs identiques et les garde jusqu’à ce qu’on les ferme', () => {
     for (let i = 0; i < 12; i++) notify.fail('Trop de demandes')

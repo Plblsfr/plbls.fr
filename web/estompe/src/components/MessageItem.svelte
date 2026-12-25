@@ -77,8 +77,11 @@
 
   async function togglePin() {
     try {
-      if (m.pinned_at) await api.unpin(m.id)
-      else await api.pin(m.id)
+      if (m.pinned_at) {
+        const { id } = m
+        await api.unpin(id)
+        notify.annulable('Message désépinglé.', () => api.pin(id))
+      } else await api.pin(m.id)
     } catch (e) {
       notify.error(e, 'Épinglage impossible')
     }
