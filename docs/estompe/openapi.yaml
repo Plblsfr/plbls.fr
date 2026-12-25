@@ -2175,6 +2175,13 @@ paths:
       tags: [vocal]
       summary: Arrêter la partie (hôte ; elle s'arrête aussi quand plus personne n'est dans le salon)
       responses: {"204": {description: ok}, "403": {description: forbidden}, "404": {description: no_draw}}
+  /voice/{cid}/draw/me:
+    parameters: [{$ref: "#/components/parameters/ChannelId"}]
+    delete:
+      tags: [vocal]
+      summary: Quitter la partie en restant dans le salon
+      description: "Même effet qu'une sortie du salon : le joueur garde ses points et les retrouve s'il revient (`PUT /voice/{cid}/draw`), son tour de dessin se termine, l'hôte est remplacé par un autre joueur connecté, et la partie s'arrête s'il était le dernier. Sans effet pour qui ne joue pas. Évènement `draw.state`."
+      responses: {"204": {description: ok}, "403": {description: "`not_in_voice`"}, "429": {description: rate_limited}}
   /voice/{cid}/draw/settings:
     parameters: [{$ref: "#/components/parameters/ChannelId"}]
     put:

@@ -4,7 +4,7 @@ import { pipKind, pipRun, pipState } from './pip'
 const none = { watch: false, music: false, solo: false }
 
 describe('pipKind', () => {
-  it('choisit Regarder ensemble, puis Music2gether, puis l\'écoute seul', () => {
+  it('choisit Regarder ensemble, puis Écouter ensemble, puis l\'écoute seul', () => {
     expect(pipKind({ watch: true, music: true, solo: true })).toBe('watch')
     expect(pipKind({ ...none, music: true, solo: true })).toBe('music')
     expect(pipKind({ ...none, solo: true })).toBe('solo')

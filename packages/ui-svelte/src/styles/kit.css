@@ -274,6 +274,9 @@ button.v-chip:focus-visible, a.v-chip:focus-visible { outline: none; box-shadow:
 .ctxmenu .v-mi { white-space: nowrap; }
 .ctxmenu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ctxmenu .v-mi .icon { flex: none; }
+.ctxmenu .v-mi:disabled { background: transparent; color: var(--gris); cursor: default; }
+.ctxmenu .v-mi:has(.ctxmenu-aide) { height: auto; padding-block: 8px; }
+.ctxmenu-aide { display: block; color: var(--gris); font-size: 13px; white-space: normal; }
 .ctxmenu-curseur { display: grid; flex: none; gap: 6px; padding: 8px 10px; color: var(--encre-2); font-size: 14px; }
 .ctxmenu-curseur-tete { display: flex; gap: 10px; }
 .ctxmenu-curseur input { width: 100%; margin: 0; accent-color: var(--rose-fonce); }

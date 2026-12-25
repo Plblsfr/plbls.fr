@@ -12,6 +12,7 @@ workspace = true
 [dependencies]
 axum.workspace = true
 estompe-core.workspace = true
+estompe-block-apercu-liens.workspace = true
 estompe-block-musique.workspace = true
 percent-encoding.workspace = true
 rand.workspace = true
@@ -19,6 +20,7 @@ reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true
+tokio.workspace = true
 tracing.workspace = true
 utoipa.workspace = true
 utoipa-axum.workspace = true
@@ -27,5 +29,4 @@ utoipa-axum.workspace = true
 estompe-core = { workspace = true, features = ["testutil"] }
 testcontainers.workspace = true
 testcontainers-modules.workspace = true
-tokio.workspace = true
 tower.workspace = true
