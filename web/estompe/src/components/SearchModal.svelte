@@ -512,7 +512,7 @@
   .entree { height: auto; min-height: 40px; padding-block: 6px; }
   .entree-icone { flex: none; display: grid; place-items: center; width: 24px; }
   .entree-label { min-width: 0; }
-  .entree-detail { flex: 0 99 auto; min-width: 48px; text-align: right; margin-left: auto; font-size: 12px; }
+  .entree-detail { flex: 1 1 0; min-width: 48px; text-align: right; margin-left: auto; font-size: 12px; }
   .entree-detail ~ .v-kbd { margin-left: 0; }
   .entree .v-kbd { flex: none; }
   .resultats :global(:is(.v-empty, .etat-vide-discret)) { margin-inline: 10px; }
