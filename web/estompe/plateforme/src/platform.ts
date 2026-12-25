@@ -1,7 +1,7 @@
 /** Navigateur et PWA : tout ce que le frontend utilise de la plateforme, sans code natif. */
 import type { Platform } from '../../src/lib/platform'
 import { reseauDuNavigateur } from '../../src/lib/reseau'
-import { isStandalone } from './browser'
+import { isStandalone, ouvrirFichier } from './browser'
 import Downloads from './Downloads.svelte'
 import { enregistrement } from './enregistrement'
 import { notifications } from './notifications'
@@ -41,6 +41,7 @@ export const platform: Platform = {
   cancelNotification() {},
   network: reseauDuNavigateur,
   enregistrement,
+  ouvrirFichier,
   reportShortcut: true,
   micHelp: ' Autorise-le dans les réglages du navigateur ou du système (sur Mac : Réglages Système › Confidentialité et sécurité › Microphone).',
   label: () => (isStandalone() ? 'PWA' : 'navigateur'),

@@ -38,6 +38,24 @@ export function bornes(points: Position[]): Bornes | null {
   return [[o, s], [e, n]]
 }
 
+export type Boite = Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom'>
+const MARGE = 36
+
+export function placeLibre(carte: Boite, { panneau, ruban, outils, zoom }: Partial<Record<'panneau' | 'ruban' | 'outils' | 'zoom', Boite>>) {
+  const [l, h] = [carte.right - carte.left, carte.bottom - carte.top]
+  const existe = (b?: Boite): b is Boite => !!b && b.right > b.left && b.bottom > b.top
+  const feuille = existe(panneau) && panneau.right - panneau.left > l * 0.6
+  const m = {
+    top: MARGE + (existe(outils) ? outils.bottom - carte.top : 0),
+    right: MARGE + (existe(zoom) ? carte.right - zoom.left : 0),
+    bottom: MARGE + Math.max(feuille ? carte.bottom - panneau!.top : 0, existe(ruban) ? carte.bottom - ruban.top : 0),
+    left: MARGE + (existe(panneau) && !feuille ? panneau.right - carte.left : 0),
+  }
+  const serrer = (place: number, somme: number) => Math.min(1, Math.max(0, place - MARGE) / somme)
+  const [x, y] = [serrer(l, m.left + m.right), serrer(h, m.top + m.bottom)]
+  return { top: m.top * y, right: m.right * x, bottom: m.bottom * y, left: m.left * x }
+}
+
 export const FRANCE: Bornes = [[-5.2, 41.3], [9.6, 51.1]]
 
 export const ligne = (points: Position[], proprietes: Record<string, unknown> = {}): Entite<Ligne> =>
