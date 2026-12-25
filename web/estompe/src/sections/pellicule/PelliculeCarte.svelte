@@ -42,7 +42,7 @@
       const cadre = bornes(lieux.map((l) => ({ lat: l.latitude, lon: l.longitude }))) ?? FRANCE
       const c = new m.Map({ container: conteneur, style: styleIgn(base, sombre), ...(camera ?? { bounds: cadre, fitBoundsOptions: { padding: 60, maxZoom: 13 } }), attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false })
       c.touchZoomRotate.disableRotation()
-      c.addControl(new m.AttributionControl({ compact: true }), 'bottom-right')
+      c.addControl(new m.AttributionControl({ compact: true, customAttribution: 'Noms de lieux : GeoNames' }), 'bottom-right')
       c.on('moveend', () => (camera = { center: c.getCenter().toArray(), zoom: c.getZoom() }))
       c.on('style.load', () => {
         const style = getComputedStyle(document.documentElement)

@@ -83,10 +83,11 @@
     </div>
     {#if erreurs.length}
       <Alerte ton="danger" titre={erreurs.length > 1 ? `${erreurs.length} photos ne sont pas parties` : '1 photo n’est pas partie'}>
+        {#each new Set(erreurs.map((x) => x.suivi.erreur)) as raison (raison)}<p>{raison}</p>{/each}
         <ul class="pel-import-erreurs">
-          {#each erreurs as x (x.cle)}<li><strong class="v-ell">{x.nom}</strong><span>{x.suivi.erreur}</span></li>{/each}
+          {#each erreurs as x (x.cle)}<li class="v-ell" title={x.suivi.erreur}>{x.nom}</li>{/each}
         </ul>
-        {#snippet action()}<Bouton compact onclick={() => pellicule.reessayer()}>Réessayer</Bouton>{/snippet}
+        <Bouton compact onclick={() => pellicule.reessayer()}>Réessayer</Bouton>
       </Alerte>
     {/if}
   {/if}

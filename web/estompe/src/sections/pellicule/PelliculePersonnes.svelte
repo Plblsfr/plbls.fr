@@ -17,7 +17,7 @@
   let occupe = $state(false)
   let cachees = $state(false)
   const telephone = new MediaQuery('max-width: 720px')
-  const Telechargements = platform.slots.login
+  const Telechargements = /Android|Windows/.test(navigator.userAgent) ? platform.slots.login : undefined
 
   $effect(() => { if (!pellicule.personnes) untrack(() => void pellicule.chargerPersonnes()) })
   $effect(() => { if (!analyseur.enCours && analyseur.restants === 0) void pellicule.chargerPersonnes() })
@@ -56,6 +56,8 @@
     })
   }
 </script>
+
+<svelte:window onkeydown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented) choisis.clear() }} />
 
 {#if selection.length}
   <div class="pel-personnes-barre" role="toolbar" aria-label="Personnes choisies">

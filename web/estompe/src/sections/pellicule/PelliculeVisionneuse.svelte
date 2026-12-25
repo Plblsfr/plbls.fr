@@ -159,7 +159,7 @@
         <BoutonIcone icone="more" label="Autres actions" bind:element={boutonPlus} onclick={() => plus(media)} />
       {:else}
         {#if media.deleted_at}
-          <Bouton compact icone="retablis" onclick={() => onrestore(media)}>Restaurer</Bouton>
+          <Bouton compact variante="rose" icone="retablis" onclick={() => onrestore(media)}>Restaurer</Bouton>
         {:else if aMoi}
           <BoutonIcone icone={media.favorite ? 'coeurplein' : 'coeur'} label={media.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'} actif={media.favorite} onclick={() => favori(media)} />
           <BoutonIcone icone="actualise" label="Faire pivoter" onclick={() => tourner(media)} />

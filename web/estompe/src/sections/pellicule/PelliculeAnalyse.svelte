@@ -5,7 +5,7 @@
   import { pelliculeApi } from './api'
 
   const v = $derived(analyseur.vision)
-  const Telechargements = platform.slots.login
+  const Telechargements = /Android|Windows/.test(navigator.userAgent) ? platform.slots.login : undefined
   let attendent = $state(0)
 
   $effect(() => { if (!analyseur.actif) pelliculeApi.aAnalyser(1).then((r) => (attendent = r.remaining), () => {}) })

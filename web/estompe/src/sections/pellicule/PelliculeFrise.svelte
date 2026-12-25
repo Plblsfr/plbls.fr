@@ -47,7 +47,9 @@
     haut = defile.offsetTop + 8
     const suivre = () => {
       const haut = defile.getBoundingClientRect().top
-      const jour = [...defile.querySelectorAll<HTMLElement>('.pel-jour')].find((j) => j.getBoundingClientRect().bottom > haut + 8)
+      const jours = [...defile.querySelectorAll<HTMLElement>('.pel-jour')]
+      const auBout = defile.scrollTop > 0 && defile.scrollTop + defile.clientHeight >= defile.scrollHeight - 2
+      const jour = auBout ? jours.at(-1) : jours.find((j) => j.getBoundingClientRect().bottom > haut + 8)
       if (jour?.dataset.cle) actuel = positionDe(jour.dataset.cle.slice(0, 7), mois)
     }
     suivre()

@@ -239,6 +239,8 @@
   })
 </script>
 
+<svelte:window onkeydown={(e) => { const c = e.target as HTMLElement; if (e.key === 'Escape' && !e.defaultPrevented && !ouvert && (c === document.body || c.closest('.pel'))) choisis.clear() }} />
+
 {#snippet outils()}
   {#if vue === 'personne' && personne}<BoutonIcone icone="more" label="Options de la personne" bind:element={boutonPersonne} onclick={() => menuFrom(boutonPersonne!, menuPersonne())} />{/if}
   {#if detail?.album.role === 'owner'}<Bouton compact variante="contour" icone="gens" class="pel-partager" onclick={() => (partage = true)}>Partager</Bouton>{/if}

@@ -176,6 +176,27 @@ test('personnes : seule ou avec d’autres, photos ensemble, réunir et ignorer'
   expect(srv.personnes[1].hidden).toBe(false)
 })
 
+test('au téléphone : actions nommées en bas pour les photos choisies, la photo ouverte et les personnes', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  await simulerPellicule(page)
+  await page.goto('/#/pellicule')
+  await photo(page, 'IMG_1000.jpg').click({ modifiers: ['Control'] })
+  await expect(page.getByText('1 photo choisie')).toBeVisible()
+  const actions = page.getByRole('navigation', { name: 'Actions sur les photos choisies' })
+  await expect(actions.getByRole('button')).toHaveText(['Favori', 'Album', 'Archiver', 'Corbeille'])
+  await page.keyboard.press('Escape')
+  await expect(actions).toHaveCount(0)
+  await photo(page, 'IMG_1000.jpg').click()
+  await expect(visionneuse(page).getByRole('navigation', { name: 'Actions sur cette photo' }).getByRole('button')).toHaveText(['Favori', 'Retoucher', 'Album', 'Corbeille'])
+  await visionneuse(page).getByRole('button', { name: 'Autres actions' }).click()
+  await page.getByRole('menuitem', { name: 'Informations' }).click()
+  await expect(visionneuse(page).getByRole('complementary', { name: 'Informations' })).toContainText('Pixel 8')
+  await page.goto('/#/pellicule/personnes')
+  await page.getByRole('button', { name: 'Choisir Tom' }).click()
+  await page.getByRole('button', { name: 'Choisir Sans nom' }).first().click()
+  await expect(page.getByRole('navigation', { name: 'Actions sur les personnes choisies' }).getByRole('button')).toHaveText(['Réunir', 'Voir ensemble', 'Ignorer'])
+})
+
 test('le temps restant de préparation sur le serveur est annoncé', async ({ page }) => {
   const srv = serveurPellicule()
   for (const m of srv.medias.slice(0, 3)) m.state = 'processing'
