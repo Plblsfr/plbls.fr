@@ -424,6 +424,10 @@ test('C6 et C7 : parcours admin, de la liste à une personne (bandeau, journal),
 
 test('formulaire de trophée : en bas de page, aucun message ne couvre « Enregistrer »', async ({ page }) => {
   await simuler(page, { admin: true }, toutVu())
+  await page.route('**/admin/trophies/*', (route) => (route.request().method() === 'PATCH' ? route.abort() : route.fallback()))
+  await page.goto('/#/stats/admin/trophees')
+  await page.getByRole('row', { name: /Cinéphile/ }).locator('.plbls-toggle').click()
+  await expect(page.locator('.plbls-toast')).toBeVisible()
   await page.goto('/#/stats/admin/trophees/nouveau')
   const enregistrer = page.getByRole('region', { name: 'Créer un trophée' }).getByRole('button', { name: 'Enregistrer' })
   await page.getByRole('button', { name: 'Icône casque' }).click()
