@@ -258,9 +258,9 @@ pub async fn lieux(State(state): State<AppState>, p: Personne, Query(params): Pa
     let table = if genre == "carburant" {
         let prix: Vec<String> = CARBURANTS.iter().map(|c| format!("'{c}', {c}")).collect();
         format!(
-            "(SELECT 'carburant' AS genre, id::text AS id, '' AS nom, trim(adresse || ', ' || cp || ' ' || ville, ', ') AS adresse,
-                lat, lon, jsonb_build_object('prix_mil', jsonb_strip_nulls(jsonb_build_object({})), 'prix_maj_at', {}) AS details
-              FROM voyage_stations WHERE prix_maj_at > now() - make_interval(days => {FRAICHEUR_JOURS})) l",
+            "(SELECT 'carburant' AS genre, id::text AS id, coalesce(e.nom, '') AS nom, trim(adresse || ', ' || cp || ' ' || ville, ', ') AS adresse,
+                lat, lon, jsonb_build_object('prix_mil', jsonb_strip_nulls(jsonb_build_object({})), 'prix_maj_at', {}, 'prix_majs', majs) AS details
+              FROM voyage_stations LEFT JOIN station_enseignes e USING (id) WHERE prix_maj_at > now() - make_interval(days => {FRAICHEUR_JOURS})) l",
             prix.join(", "),
             horodatage("prix_maj_at"),
         )

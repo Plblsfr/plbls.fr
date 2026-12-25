@@ -9,7 +9,6 @@ import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -25,7 +24,7 @@ private const val PERIODE = "periode"
 private const val DU = "du"
 private const val AU = "au"
 
-class EcranStatistiques : ComponentActivity() {
+class EcranStatistiques : Ecran() {
   private var periode = Periode.TOTAL
   private var au = LocalDate.now()
   private var du = au.minusDays(29)

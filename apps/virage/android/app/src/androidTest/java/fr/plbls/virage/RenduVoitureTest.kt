@@ -10,6 +10,7 @@ import android.location.LocationManager
 import android.media.ImageReader
 import android.os.SystemClock
 import androidx.car.app.HandshakeInfo
+import androidx.car.app.OnDoneCallback
 import androidx.car.app.SurfaceContainer
 import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.MessageTemplate
@@ -19,6 +20,7 @@ import androidx.car.app.navigation.model.NavigationTemplate
 import androidx.car.app.navigation.model.RoutingInfo
 import androidx.car.app.testing.ScreenController
 import androidx.car.app.testing.TestCarContext
+import androidx.car.app.testing.TestScreenManager
 import androidx.car.app.versioning.CarAppApiLevels
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -60,11 +62,15 @@ class RenduVoitureTest {
     val lecteur = ImageReader.newInstance(LARGEUR, HAUTEUR, PixelFormat.RGBA_8888, 3)
     lateinit var ecran: EcranVoiture
     lateinit var controle: ScreenController
+    lateinit var voiture: TestCarContext
     instrumentation.runOnMainSync {
       contexte.virage.session.connecte.value = true
-      ecran = EcranVoiture(TestCarContext.createCarContext(contexte.createConfigurationContext(ecranDeVoiture)))
+      voiture = TestCarContext.createCarContext(contexte.createConfigurationContext(ecranDeVoiture))
+      voiture.updateHandshakeInfo(HandshakeInfo(contexte.packageName, CarAppApiLevels.LEVEL_5))
+      ecran = EcranVoiture(voiture)
       controle = ScreenController(ecran)
       controle.moveToState(Lifecycle.State.RESUMED)
+      voiture.lifecycleOwner.registry.currentState = Lifecycle.State.RESUMED
       ecran.onSurfaceAvailable(SurfaceContainer(lecteur.surface, LARGEUR, HAUTEUR, DENSITE))
       assertTrue(ecran.onGetTemplate() is NavigationTemplate)
     }
@@ -73,6 +79,14 @@ class RenduVoitureTest {
       ecran.placer(paris())
     }
     attendre(lecteur, 240_000)
+    fun proposes() = ouAller(ecran, voiture).titres().also { voiture.getCarService(TestScreenManager::class.java).popToRoot() }
+    instrumentation.runOnMainSync {
+      ecran.onClick(LARGEUR / 2f, HAUTEUR / 2f)
+      assertEquals(listOf("Carburant", "Recharge"), proposes())
+      ecran.onScroll(30f, 0f)
+      ecran.onClick(LARGEUR / 2f, HAUTEUR / 2f)
+      assertEquals(listOf(contexte.getString(R.string.point_carte), "Carburant", "Recharge"), proposes())
+    }
     val virer = Manoeuvre(10, 1, 60.0, 0, "Rue de Rivoli", "", "", "", "")
     contexte.virage.guidage.value = Guidage(virer, null, 250, 3200, 480, 1_798_000_000_000, horsRoute = false, arrive = false)
     contexte.virage.vitesse.value = Vitesse(70, Motif.TEMPORAIRE, exces = true)
@@ -131,8 +145,8 @@ class RenduVoitureTest {
       ecran.alerter(Proche(Alerte("z", ZONE, "Zone de danger", listOf(Point.fromLngLat(2.34, 48.86))), 800, 300))
       ecran.proposer(Proposition(EnRoute(Lieu("Lyon", "", 45.76, 4.84)), 480, false))
       ecran.confirmer(Lieu("12 Rue Gay-Lussac", "75005, Paris", 48.8456, 2.3413))
-      val destinations = EcranDestinations(voiture).onGetTemplate() as SearchTemplate
-      assertEquals(listOf("Maison", "Travail"), destinations.itemList!!.items.take(2).map { (it as Row).title.toString() })
+      val destinations = ouAller(ecran, voiture)
+      assertEquals(listOf("12 Rue Gay-Lussac", "Carburant", "Recharge"), destinations.titres())
       val stations = EcranStations(voiture).onGetTemplate() as ListTemplate
       assertEquals(contexte.getString(R.string.trajet_fini), stations.singleList!!.noItemsMessage.toString())
       contexte.virage.guidage.value = etape.copy(prochaine = sortir)
@@ -212,7 +226,7 @@ class RenduVoitureTest {
     fun titres(): List<String> {
       var titres = emptyList<String>()
       instrumentation.runOnMainSync {
-        titres = (ecran.onGetTemplate() as SearchTemplate).itemList!!.items.map { (it as Row).title.toString() }
+        titres = (ecran.onGetTemplate() as SearchTemplate).titres()
       }
       return titres
     }
@@ -220,8 +234,15 @@ class RenduVoitureTest {
     while (SystemClock.uptimeMillis() < fin && "Vitré" !in titres()) SystemClock.sleep(500)
     assertTrue("Vitré absent : ${titres()}", "Vitré" in titres())
     instrumentation.runOnMainSync { ecran.onSearchTextChanged("") }
-    assertEquals(listOf("Maison", "Travail"), titres().take(2))
+    assertEquals(listOf("Carburant", "Recharge"), titres())
     instrumentation.runOnMainSync { controle.moveToState(Lifecycle.State.DESTROYED) }
+  }
+
+  private fun SearchTemplate.titres() = itemList?.items.orEmpty().map { (it as Row).title.toString() }
+
+  private fun ouAller(ecran: EcranVoiture, voiture: TestCarContext): SearchTemplate {
+    (ecran.onGetTemplate() as NavigationTemplate).actionStrip!!.actions.first().onClickDelegate!!.sendClick(object : OnDoneCallback {})
+    return voiture.getCarService(TestScreenManager::class.java).screensPushed.last().onGetTemplate() as SearchTemplate
   }
 
   private fun paris() = Location(LocationManager.GPS_PROVIDER).apply {

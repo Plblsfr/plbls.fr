@@ -32,7 +32,7 @@ fn vrai(s: &str) -> bool {
     s == "1" || s.eq_ignore_ascii_case("true")
 }
 
-fn borner(s: &str) -> String {
+pub fn borner(s: &str) -> String {
     s.split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")

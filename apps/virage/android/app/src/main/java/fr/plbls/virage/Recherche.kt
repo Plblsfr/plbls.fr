@@ -4,6 +4,7 @@ import android.location.Location
 import java.io.IOException
 import java.text.Normalizer
 import java.util.Locale
+import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -27,13 +28,14 @@ private val VERS = Regex("(?<!^\\d{1,4})\\s[àa]\\s", RegexOption.IGNORE_CASE)
 private val ACCENTS = Regex("\\p{M}+")
 private val SEPARATEURS = Regex("[^a-z0-9]+")
 private val VIDES = setOf("a", "au", "aux", "d", "de", "des", "du", "en", "l", "la", "le", "les")
+private val COMMERCES = setOf("bakery", "bar", "cafe", "cinema", "fast_food", "hotel", "marketplace", "pharmacy", "pub", "restaurant")
 private val ABREGES = mapOf("st" to "saint", "ste" to "sainte", "bd" to "boulevard")
 
 data class Trouve(val lieu: Lieu, val ville: String, val commune: Boolean = false)
 
 @Volatile private var dernierDepartement: Pair<List<Pair<String, String>>, String>? = null
 
-@Throws(IOException::class)
+@Throws(IOException::class, Refus::class, NonConnecte::class)
 fun chercherLieux(session: Session, texte: String, pres: Location?): List<Lieu> {
   val ici = pres?.let { Point.fromLngLat(it.longitude, it.latitude) }
   val numero = NUMERO.find(texte)?.value
@@ -44,31 +46,36 @@ fun chercherLieux(session: Session, texte: String, pres: Location?): List<Lieu> 
   ) { chercherEtablissements(session, texte, ici, it) }
 }
 
-@Throws(IOException::class)
+@Throws(IOException::class, Refus::class, NonConnecte::class)
 fun croiser(
   texte: String, ici: Point?, proches: () -> List<Trouve>, partout: () -> List<Trouve>, etablissements: (Int?) -> List<Trouve>,
 ): List<Lieu> {
   val adresse = ADRESSE.containsMatchIn(texte)
+  val refus = ConcurrentLinkedQueue<Exception>()
   var disponible = true
+  fun essayer(demande: () -> List<Trouve>): List<Trouve>? = try {
+    demande()
+  } catch (e: Exception) {
+    if (e is Refus || e is NonConnecte) refus += e
+    else if (e !is IOException && e !is JSONException) throw e
+    null
+  }
   fun magasins(rayonKm: Int?): List<Trouve>? {
     if (adresse) return emptyList()
     if (!disponible) return null
     return essayer { etablissements(rayonKm) }.also { disponible = it != null }
   }
   val paliers = if (ici == null) listOf(null) else PALIERS_KM
-  return runBlocking(Dispatchers.IO) {
-    val geocodages = listOf(proches, partout).map { async { essayer(it) } }
-    val premiers = magasins(paliers.first())
-    val adresses = geocodages.awaitAll()
-    elargir(texte, ici, adresses.filterNotNull().flatten(), paliers, null in adresses) { if (it == paliers.first()) premiers else magasins(it) }
+  try {
+    return runBlocking(Dispatchers.IO) {
+      val geocodages = listOf(proches, partout).map { async { essayer(it) } }
+      val premiers = magasins(paliers.first())
+      val adresses = geocodages.awaitAll()
+      elargir(texte, ici, adresses.filterNotNull().flatten(), paliers, null in adresses) { if (it == paliers.first()) premiers else magasins(it) }
+    }
+  } catch (panne: IOException) {
+    throw refus.poll() ?: panne
   }
-}
-
-private fun essayer(demande: () -> List<Trouve>): List<Trouve>? = try {
-  demande()
-} catch (e: Exception) {
-  if (e !is IOException && e !is JSONException && e !is Refus && e !is NonConnecte) throw e
-  null
 }
 
 @Throws(IOException::class)
@@ -168,5 +175,11 @@ fun lireEtablissements(reponse: JSONObject): List<Trouve> = reponse.optJSONArray
   if (nom.isEmpty() || latitude.isNaN() || longitude.isNaN()) return@mapNotNull null
   val ville = "${p.optString("postcode")} ${p.optString("city")}".trim()
   val rue = "${p.optString("housenumber")} ${p.optString("street")}".trim()
-  (p.optString("osm_value") == "fuel") to Trouve(Lieu(nom, listOf(rue, ville).filter(String::isNotEmpty).joinToString(", "), latitude, longitude), ville)
+  val sorte = when (val nature = p.optString("osm_value")) {
+    "fuel" -> Sorte.CARBURANT
+    "parking" -> Sorte.PARKING
+    "train_station", "bus_station" -> Sorte.GARE
+    else -> if (p.optString("osm_key") == "shop" || nature in COMMERCES) Sorte.COMMERCE else Sorte.LIEU
+  }
+  (sorte == Sorte.CARBURANT) to Trouve(Lieu(nom, listOf(rue, ville).filter(String::isNotEmpty).joinToString(", "), latitude, longitude, sorte = sorte), ville)
 }.sortedBy { it.first }.map { it.second }
