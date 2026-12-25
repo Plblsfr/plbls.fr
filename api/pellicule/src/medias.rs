@@ -17,7 +17,7 @@ use crate::{
 
 pub const COLONNES: &str = "m.id, m.proprietaire AS owner, m.sha256, m.nom AS name, m.mime AS type, \
      m.genre AS kind, m.taille AS size, m.largeur AS width, m.hauteur AS height, m.duree_ms AS duration_ms, \
-     m.pris_le AS taken_at, m.latitude, m.longitude, m.appareil_photo AS camera, \
+     m.pris_le AS taken_at, m.latitude, m.longitude, m.lieu AS place, m.appareil_photo AS camera, \
      m.source_appareil AS device, m.source_id, m.favori AS favorite, m.archive AS archived, m.rotation, (m.retouche - 'strokes' - 'notes') AS edits, m.rendu AS rendered, \
      CASE m.etat WHEN 'pret' THEN 'ready' ELSE 'processing' END AS state, \
      m.taille_miniature IS NOT NULL AS thumbnail, m.taille_apercu IS NOT NULL AS preview, \
@@ -44,6 +44,7 @@ pub struct Media {
     pub taken_at: DateTime<Utc>,
     pub latitude: Option<f64>,
     pub longitude: Option<f64>,
+    pub place: Option<String>,
     pub camera: Option<String>,
     pub device: Option<String>,
     pub source_id: Option<String>,
@@ -119,6 +120,19 @@ pub struct Liste {
     person: Option<String>,
     #[serde(default)]
     faces: Option<String>,
+    #[serde(default)]
+    zone: Option<String>,
+}
+
+fn zone_de(texte: Option<&str>) -> Option<Option<Vec<f64>>> {
+    let Some(texte) = texte.filter(|t| !t.is_empty()) else {
+        return Some(None);
+    };
+    let bornes: Vec<f64> = texte
+        .split(',')
+        .map(|x| x.parse().ok().filter(|v: &f64| v.is_finite()))
+        .collect::<Option<_>>()?;
+    (bornes.len() == 4).then_some(Some(bornes))
 }
 
 pub fn personnes_de(texte: Option<&str>) -> Option<Vec<Uuid>> {
@@ -165,6 +179,9 @@ pub async fn lister(
     if !matches!(q.faces.as_deref(), None | Some("solo" | "group")) {
         return invalide("faces : solo ou group");
     }
+    let Some(zone) = zone_de(q.zone.as_deref()) else {
+        return invalide("zone : latitude et longitude minimales puis maximales, séparées par des virgules");
+    };
     let requete = crate::recherche::analyser(q.q.as_deref().unwrap_or(""));
     let lignes = sqlx::query_as::<_, Media>(sqlx::AssertSqlSafe(format!(
         "SELECT {COLONNES} FROM medias m
@@ -174,7 +191,8 @@ pub async fn lister(
                     WHEN 'archive' THEN m.archive ELSE NOT m.archive END END
            AND ($3::timestamptz IS NULL OR (m.pris_le, m.id) < ($3, $4))
            AND ($5::timestamptz IS NULL OR m.pris_le >= $5)
-           AND ($6::timestamptz IS NULL OR m.pris_le < $6){}
+           AND ($6::timestamptz IS NULL OR m.pris_le < $6)
+           AND ($14::float8[] IS NULL OR (m.latitude BETWEEN $14[1] AND $14[3] AND m.longitude BETWEEN $14[2] AND $14[4])){}
          ORDER BY m.pris_le DESC, m.id DESC
          LIMIT $7",
         crate::recherche::FILTRE_RECHERCHE
@@ -191,6 +209,8 @@ pub async fn lister(
     .bind(&requete.mots)
     .bind(&personnes)
     .bind(q.faces.as_deref())
+    .bind(&requete.jours)
+    .bind(zone)
     .fetch_all(state.pool())
     .await;
     let mut lignes = match lignes {

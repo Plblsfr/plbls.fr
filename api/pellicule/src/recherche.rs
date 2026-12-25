@@ -32,6 +32,7 @@ const MOIS: [&str; 12] = [
 pub struct Requete {
     pub annees: Vec<i32>,
     pub mois: Vec<i32>,
+    pub jours: Vec<i32>,
     pub mots: Vec<String>,
 }
 
@@ -77,14 +78,27 @@ pub fn analyser(texte: &str) -> Requete {
             r.mots.push(commun::sql::echapper_like(mot));
         }
     }
+    if !r.mois.is_empty() {
+        r.mots.retain(|m| {
+            let jour = if m == "1er" {
+                Some(1)
+            } else {
+                m.parse().ok().filter(|j| (1..=31).contains(j))
+            };
+            r.jours.extend(jour);
+            jour.is_none()
+        });
+    }
     r
 }
 
 pub const FILTRE_RECHERCHE: &str = "
            AND (cardinality($8::int[]) = 0 OR extract(year FROM m.pris_le AT TIME ZONE 'Europe/Paris')::int = ANY($8))
            AND (cardinality($9::int[]) = 0 OR extract(month FROM m.pris_le AT TIME ZONE 'Europe/Paris')::int = ANY($9))
+           AND (cardinality($13::int[]) = 0 OR extract(day FROM m.pris_le AT TIME ZONE 'Europe/Paris')::int = ANY($13))
            AND NOT EXISTS (SELECT 1 FROM unnest($10::text[]) AS t(mot) WHERE NOT (
-                m.nom ILIKE '%' || t.mot || '%' ESCAPE '\\'
+                (cardinality($13::int[]) = 0 AND m.nom ILIKE '%' || t.mot || '%' ESCAPE '\\')
+                OR (' ' || coalesce(m.lieu_cle, '')) LIKE '% ' || t.mot || '%' ESCAPE '\\'
                 OR coalesce(m.appareil_photo, '') ILIKE '%' || t.mot || '%' ESCAPE '\\'
                 OR EXISTS (SELECT 1 FROM etiquettes e WHERE e.media_id = m.id AND e.score >= 0.15
                            AND ((' ' || e.cle || ' ') LIKE '% ' || t.mot || ' %' ESCAPE '\\'
@@ -172,6 +186,16 @@ mod tests {
         assert_eq!(r.annees, [2024]);
         assert_eq!(r.mois, [8]);
         assert_eq!(r.mots, ["plage", "chien", "lea"]);
+        assert!(r.jours.is_empty());
+    }
+
+    #[test]
+    fn un_jour_et_un_mois_font_une_date() {
+        let r = analyser("15 août");
+        assert_eq!((r.jours, r.mois), (vec![15], vec![8]));
+        assert!(r.mots.is_empty());
+        assert_eq!(analyser("plage 1er mai").jours, [1]);
+        assert_eq!(analyser("15").mots, ["15"]);
     }
 
     #[test]
