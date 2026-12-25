@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer, Interrupteur, EtatVide, BoutonIcone, ChampRecherche, Etiquette, Bouton, Alerte, BarreActions } from '@plbls/ui-svelte'
+  import { Icon, confirmer, garder, Interrupteur, EtatVide, BoutonIcone, ChampRecherche, Etiquette, Bouton, Alerte, BarreActions } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
   import { notify } from '../lib/ui'
@@ -17,7 +17,11 @@
   const everyone = $derived(roles.find((r) => r.is_default))
 
   let selectedId = $state<string | null>(null)
-  let draft = $state<{ name: string; color: string; icon: string; hoist: boolean; permissions: PermKey[] } | null>(null)
+  type Brouillon = { name: string; color: string; icon: string; hoist: boolean; permissions: PermKey[] }
+  let draft = $state<Brouillon | null>(null)
+  let depart = $state('')
+  const empreinte = (b: Brouillon) => JSON.stringify([b.name.trim(), b.color, b.icon, b.hoist, [...b.permissions].sort()])
+  const modifie = $derived(!!draft && empreinte(draft) !== depart)
   let query = $state('')
   let permQuery = $state('')
   const groups = $derived(PERM_GROUPS.map((g) => ({ ...g, perms: g.perms.filter((p) => !permQuery.trim() || `${p.label} ${p.desc}`.toLowerCase().includes(permQuery.trim().toLowerCase())) })).filter((g) => g.perms.length))
@@ -31,6 +35,7 @@
   function select(r: Role) {
     selectedId = r.id
     draft = { name: r.name, color: r.color, icon: r.icon, hoist: r.hoist, permissions: [...r.permissions] }
+    depart = empreinte(draft)
     query = ''
     permQuery = ''
   }
@@ -39,12 +44,18 @@
     try {
       await fn()
       if (ok) notify.ok(ok)
+      return true
     } catch (e) {
       notify.error(e)
+      return false
     }
   }
 
-  const create = () => run(async () => {
+  export const aGarder = () => modifie
+  export const quitter = async () => !modifie || (await garder(`Le rôle « ${selected?.name ?? ''} » a été modifié.`, save))
+  const changer = async (r: Role) => { if (r.id !== selectedId && (await quitter())) select(r) }
+
+  const create = async () => (await quitter()) && run(async () => {
     const r = await api.createRole(sid, { name: 'Nouveau rôle', color: '', icon: '', hoist: false, permissions: [] })
     select(r)
   })
@@ -101,7 +112,7 @@
         ondragover={(e) => { if (dragId) e.preventDefault() }}
         ondrop={(e) => { e.preventDefault(); const from = list.findIndex((x) => x.id === dragId); dragId = null; void reorder(from, i) }}
       >
-        <button class="role-name" aria-current={r.id === selectedId ? 'true' : undefined} onclick={() => select(r)}>
+        <button class="role-name" aria-current={r.id === selectedId ? 'true' : undefined} onclick={() => changer(r)}>
           <span class="swatch" class:none={!r.color} style:background={r.color || undefined} aria-hidden="true"></span>
           <span class="grow v-ell">{`${r.icon} ${r.name}`.trim()}</span>
           {#if r.hoist}<Etiquette>séparé</Etiquette>{/if}
@@ -116,7 +127,7 @@
     {/each}
     {#if everyone}
       <div class="role-row" class:active={everyone.id === selectedId}>
-        <button class="role-name" aria-current={everyone.id === selectedId ? 'true' : undefined} onclick={() => select(everyone)}><span class="swatch none" aria-hidden="true"></span><span class="grow v-ell v-mute">{everyone.name}</span></button>
+        <button class="role-name" aria-current={everyone.id === selectedId ? 'true' : undefined} onclick={() => changer(everyone)}><span class="swatch none" aria-hidden="true"></span><span class="grow v-ell v-mute">{everyone.name}</span></button>
       </div>
     {/if}
     <p class="v-note role-help">Les rôles du haut l'emportent. On ne gère que les rôles situés sous le sien. Glisser-déposer ou flèches pour réordonner.</p>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Interrupteur, Bouton } from '@plbls/ui-svelte'
+  import { Alerte, Icon, Interrupteur, Bouton } from '@plbls/ui-svelte'
   import { app } from '../../lib/store.svelte'
   import { prefs } from '../../lib/prefs.svelte'
   import { isVoiceKind, type NotifyLevel, type NotifySettings } from '../../lib/types'
@@ -71,6 +71,13 @@
   const srv = $derived(app.servers.find((s) => s.id === sid) ?? app.servers[0])
   const channels = $derived((srv ? app.details[srv.id]?.channels : undefined)?.filter((c) => !isVoiceKind(c.kind)) ?? [])
   const ns = $derived(app.notifySettings)
+  let relecture = $state(false)
+  async function relire() {
+    relecture = true
+    await app.loadNotifySettings()
+    relecture = false
+  }
+  if (!app.notifyLus) void relire()
   const custom = $derived(channels.filter((c) => ns.levels[c.id]))
   const save = (patch: Partial<NotifySettings>) => app.saveNotifySettings(patch).catch(() => notify.info('Impossible d\'enregistrer les réglages.'))
   const setLevel = (id: string, v: string) => {
@@ -92,7 +99,7 @@
 {#snippet levels(id: string, label: string, unset: string)}
   <div class="p-ligne">
     <label class="p-grow" for={'nl-' + id}>{label}</label>
-    <select id={'nl-' + id} class="plbls-select" value={ns.levels[id] ?? ''} onchange={(e) => setLevel(id, e.currentTarget.value)}>
+    <select id={'nl-' + id} class="plbls-select" disabled={!app.notifyLus} value={ns.levels[id] ?? ''} onchange={(e) => setLevel(id, e.currentTarget.value)}>
       <option value="">{unset}</option>
       <option value="all">Tous les messages</option>
       <option value="mentions">Mentions seulement</option>
@@ -101,6 +108,11 @@
   </div>
 {/snippet}
 
+{#if !app.notifyLus && !relecture}
+  <Alerte ton="danger">Tes réglages n’ont pas pu être lus. Réessaie dans un instant.
+    {#snippet action()}<Bouton variante="contour" compact onclick={relire}>Réessayer</Bouton>{/snippet}
+  </Alerte>
+{/if}
 <div class="p-grille">
   <div class="p-col">
     <section class="p-section">
@@ -126,7 +138,7 @@
       <p class="v-note">Réglages enregistrés sur ton compte, identiques sur tous tes appareils.</p>
       <div class="p-carte">
         {#each TYPES as [k, label] (k)}
-          <Interrupteur checked={ns.types[k]} onchange={(coche) => save({ types: { ...ns.types, [k]: coche } })}>{label}</Interrupteur>
+          <Interrupteur checked={ns.types[k]} disabled={!app.notifyLus} onchange={(coche) => save({ types: { ...ns.types, [k]: coche } })}>{label}</Interrupteur>
         {/each}
       </div>
     </section>
@@ -134,8 +146,8 @@
     <section class="p-section">
       <h3 class="p-sec">Contenu et son</h3>
       <div class="p-carte">
-        <Interrupteur checked={ns.preview} onchange={(coche) => save({ preview: coche })}>Afficher l'aperçu (auteur, salon, début du message) ; sinon « Nouveau message de … »</Interrupteur>
-        <Interrupteur checked={ns.sound} onchange={(coche) => save({ sound: coche })}>Son à la réception d'une notification</Interrupteur>
+        <Interrupteur checked={ns.preview} disabled={!app.notifyLus} onchange={(coche) => save({ preview: coche })}>Afficher l'aperçu (auteur, salon, début du message) ; sinon « Nouveau message de … »</Interrupteur>
+        <Interrupteur checked={ns.sound} disabled={!app.notifyLus} onchange={(coche) => save({ sound: coche })}>Son à la réception d'une notification</Interrupteur>
       </div>
     </section>
   </div>
@@ -155,20 +167,20 @@
             </div>
           {/if}
           {@render levels(srv.id, `Tout le serveur ${srv.name}`, 'Par défaut (mentions seulement)')}
-          <Interrupteur checked={(ns.ignore_group ?? []).includes(srv.id)} onchange={(coche) => save({ ignore_group: coche ? [...new Set([...(ns.ignore_group ?? []), srv.id])] : (ns.ignore_group ?? []).filter((i) => i !== srv.id) })}>Ignorer @everyone et @here sur ce serveur</Interrupteur>
+          <Interrupteur checked={(ns.ignore_group ?? []).includes(srv.id)} disabled={!app.notifyLus} onchange={(coche) => save({ ignore_group: coche ? [...new Set([...(ns.ignore_group ?? []), srv.id])] : (ns.ignore_group ?? []).filter((i) => i !== srv.id) })}>Ignorer @everyone et @here sur ce serveur</Interrupteur>
           <details class="notif-salons" open={custom.length > 0}>
             <summary>Salons{custom.length ? ` (${custom.length} personnalisé${custom.length > 1 ? 's' : ''})` : ''}</summary>
             <div class="notif-liste">
               {#each custom as ch (ch.id)}
                 <div class="notif-salon">
                   {@render levels(ch.id, `#${ch.name}`, 'Comme le serveur')}
-                  <Bouton variante="discret" compact onclick={() => setLevel(ch.id, '')}>Réinitialiser</Bouton>
+                  <Bouton variante="discret" compact disabled={!app.notifyLus} onclick={() => setLevel(ch.id, '')}>Réinitialiser</Bouton>
                 </div>
               {/each}
               {#if channels.length > custom.length}
                 <div class="p-ligne">
                   <label class="p-grow" for="nl-add">Régler un autre salon</label>
-                  <select id="nl-add" class="plbls-select" value="" onchange={(e) => { setLevel(e.currentTarget.value, 'all'); e.currentTarget.value = '' }}>
+                  <select id="nl-add" class="plbls-select" disabled={!app.notifyLus} value="" onchange={(e) => { setLevel(e.currentTarget.value, 'all'); e.currentTarget.value = '' }}>
                     <option value="">Choisir un salon…</option>
                     {#each channels.filter((c) => !ns.levels[c.id]) as ch (ch.id)}<option value={ch.id}>#{ch.name}</option>{/each}
                   </select>

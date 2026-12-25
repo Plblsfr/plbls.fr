@@ -28,6 +28,67 @@ vi.mock('livekit-client', () => ({
   Track: { Kind: { Audio: 'audio', Video: 'video' }, Source: { Microphone: 'microphone', ScreenShare: 'screen_share', Camera: 'camera' } },
 }))
 
+describe('entrer et parler', () => {
+  let publie = false
+  const micro = (panne?: string) => vi.fn(async () => { if (panne) throw new DOMException('', panne); publie = true; return undefined })
+  const salle = () => salles[salles.length - 1].localParticipant
+  beforeEach(() => {
+    publie = false
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(api, 'voiceToken').mockResolvedValue({ url: 'wss://lk', token: 't' } as never)
+  })
+  afterEach(async () => { await voice.leave(); vi.restoreAllMocks(); salles.length = 0 })
+  const brancher = (panne?: string) => {
+    const l = salle() as unknown as Record<string, unknown>
+    l.setMicrophoneEnabled = micro(panne)
+    l.getTrackPublication = () => (publie ? { audioTrack: { mute: async () => {}, unmute: async () => {} } } : undefined)
+  }
+
+  it('micro coupé : le micro ne s’ouvre qu’au premier « Réactiver »', async () => {
+    await voice.join('vocal', { muet: true })
+    expect(salle().setMicrophoneEnabled).not.toHaveBeenCalled()
+    expect(voice.muted).toBe(true)
+    expect(voice.error).toBe('')
+    brancher()
+    await Promise.all([voice.toggleMute(false), voice.toggleMute(false)])
+    expect(voice.muted).toBe(false)
+    expect(salle().setMicrophoneEnabled).toHaveBeenCalledTimes(1)
+  })
+  it('micro coupé : le reste quand le vocal ne répond qu’au deuxième essai', async () => {
+    vi.mocked(api.voiceToken).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await voice.join('vocal', { muet: true })
+    await voice.revenir()
+    expect(voice.state).toBe('connected')
+    expect(voice.muted).toBe(true)
+    expect(salle().setMicrophoneEnabled).not.toHaveBeenCalled()
+  })
+  it('micro refusé : le dit, et le bouton n’annonce jamais un micro ouvert', async () => {
+    await voice.join('vocal')
+    expect(voice.micManque).toBe('refus')
+    expect(voice.error).toContain('ne t’entendent pas')
+    await voice.toggleMute(false)
+    expect(voice.muted).toBe(true)
+    brancher()
+    await voice.toggleMute(false)
+    expect(voice.muted).toBe(false)
+    expect(voice.error).toBe('')
+    expect(voice.micManque).toBe('')
+  })
+  it('déplacé en sourdine, retrouve le micro qu’il avait avant', async () => {
+    await voice.join('vocal', { muet: true })
+    brancher()
+    await voice.toggleMute(false)
+    await voice.toggleDeafen(false)
+    publie = false
+    await voice.move('autre')
+    expect(salle().setMicrophoneEnabled).not.toHaveBeenCalled()
+    expect(voice.deafened).toBe(true)
+    brancher()
+    await voice.toggleDeafen(false)
+    expect(voice.muted).toBe(false)
+  })
+})
+
 describe('déplacement par un modérateur', () => {
   afterEach(async () => { await voice.leave(); vi.restoreAllMocks(); salles.length = 0 })
 

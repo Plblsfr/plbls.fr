@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { artistOf, countRsvp, filterPosts, isTrackRef, musicLink, shuffled, listPosts, localInput, moved, NO_FILTER, playLink, videoTitle, sessionPhase, sourceOf, when } from './videos'
+import { artistOf, countRsvp, filterPosts, isTrackRef, lecteurIntegre, musicLink, shuffled, listPosts, localInput, moved, NO_FILTER, playLink, videoTitle, sessionPhase, sourceOf, when } from './videos'
 import { solo, trackOfPost } from './solo.svelte'
+import { videos } from './videos.svelte'
 import type { VideoList, VideoPost } from '../../lib/types'
 
 const post = (o: Partial<VideoPost>): VideoPost => ({
@@ -126,5 +127,28 @@ describe('salon Musique', () => {
     expect(seekTo).toHaveBeenCalledWith(42)
     expect(solo.position).toBe(42)
     solo.seekTo = null
+  })
+})
+
+describe('onglet d’un salon de vidéos', () => {
+  it('ouvre la discussion pour l’adresse d’un message, sinon l’onglet de l’adresse puis le dernier choisi', () => {
+    videos.onglets = {}
+    expect(videos.onglet('v1', {})).toBe('videos')
+    expect(videos.onglet('v1', { onglet: 'sessions', messageId: '12' })).toBe('chat')
+    expect(videos.onglet('v1', { onglet: 'sessions' })).toBe('sessions')
+    expect(videos.onglet('v1', { onglet: 'inconnu' })).toBe('videos')
+    videos.onglets.v1 = 'chat'
+    expect(videos.onglet('v1', {})).toBe('chat')
+    expect(videos.onglet('v2', {})).toBe('videos')
+  })
+})
+
+describe('lecture sur place', () => {
+  it('donne le lecteur de la source, ou rien pour un fichier', () => {
+    expect(lecteurIntegre({ provider: 'youtube', ref: 'abc' })).toBe('https://www.youtube-nocookie.com/embed/abc?autoplay=1')
+    expect(lecteurIntegre({ provider: 'vimeo', ref: '12' })).toContain('https://player.vimeo.com/video/12?')
+    expect(lecteurIntegre({ provider: 'dailymotion', ref: 'x1' })).toContain('/embed/video/x1?')
+    expect(lecteurIntegre({ provider: 'twitch_clip', ref: 'a/b' })).toContain('clip=a%2Fb')
+    expect(lecteurIntegre({ provider: 'file', ref: 'https://x.fr/a.mp4' })).toBeNull()
   })
 })

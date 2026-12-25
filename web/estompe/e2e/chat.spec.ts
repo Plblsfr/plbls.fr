@@ -39,8 +39,8 @@ test("sans permission, l'accès est refusé", async ({ browser }) => {
 test("l'activation demande un pseudo valide", async () => {
   await alice.goto(E2E.app)
   await alice.getByLabel('Pseudo').fill('a b')
-  await alice.getByLabel('Pseudo').evaluate((el: HTMLInputElement) => el.form!.noValidate = true)
   await alice.getByRole('button', { name: 'Activer mon compte' }).click()
+  await expect(alice.getByText('Les accents et les espaces ne passent pas.')).toBeVisible()
   await expect(alice.getByLabel('Pseudo')).toHaveAttribute('aria-invalid', 'true')
   await expect(alice.getByRole('button', { name: 'Prendre a-b' })).toBeVisible()
   await activate(alice, 'alice')
@@ -302,11 +302,8 @@ test.describe('accessibilité (axe-core)', () => {
     await audit(alice, 'paramètres')
     await alice.keyboard.press('Escape')
     await alice.getByRole('link', { name: /vocal/ }).first().click()
-    // le clic connecte automatiquement : selon l'environnement, on voit la scène connectée ou « Rejoindre le salon » (échec de connexion)
-    const quit = vc(alice).getByRole('button', { name: 'Quitter le vocal' })
-    await expect(alice.getByRole('button', { name: 'Rejoindre le salon' }).or(quit)).toBeVisible({ timeout: 20_000 })
+    await expect(alice.getByRole('button', { name: 'Rejoindre le salon' })).toBeVisible({ timeout: 20_000 })
     await audit(alice, 'salon vocal')
-    if (await quit.isVisible()) await quit.click()
   })
 })
 
@@ -318,8 +315,8 @@ test.describe('vocal (vrai LiveKit, micro et caméra factices)', () => {
       await p.goto(E2E.app)
       await p.getByRole('link', { name: 'Amis' }).click()
       await p.getByRole('link', { name: /vocal/ }).first().click()
+      await join(p).click()
     }
-    // un clic sur le salon vocal suffit : la connexion est automatique
     await expect(vc(alice).getByRole('button', { name: /Couper le micro/ })).toBeVisible({ timeout: 20_000 })
     await expect(vc(bob).getByRole('button', { name: /Couper le micro/ })).toBeVisible({ timeout: 20_000 })
     await expect(alice.locator('.stage .ptile')).toHaveCount(2, { timeout: 20_000 })
@@ -375,6 +372,7 @@ test.describe('vocal (vrai LiveKit, micro et caméra factices)', () => {
       await p.goto(E2E.app)
       await p.getByRole('link', { name: 'Amis' }).click()
       await p.getByRole('link', { name: /vocal/ }).first().click()
+      await join(p).click()
       await expect(vc(p).getByRole('button', { name: /Couper le micro/ })).toBeVisible({ timeout: 20_000 })
     }
     await alice.getByRole('button', { name: 'Paramètres', exact: true }).click()

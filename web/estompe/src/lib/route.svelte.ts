@@ -1,10 +1,10 @@
-/** Routeur minimal sur le hash : #/ · #/s/<serveur>/<salon>[/<message>] · #/dm/<id>[/<message>] · #/join/<code> · #/admin/<section>[/<id>] · #/films · #/regie/<section> · #/stats[/<sous-section>[/<id>[/<détail>]]] · #/tirelire[/<onglet>[/<id>]][?<filtres>] · #/griffon[/<vue>[/<id>]][?<requête>] · #/pellicule[/<vue>[/<id>]] · #/voyages[/v|partage|vehicules[/<id>[/feuille]]][?m=<message>] · #/<espace de la plateforme>/<section>  */
+/** Routeur minimal sur le hash : #/ · #/s/<serveur>/<salon>[/<message>][?onglet=<onglet>] · #/dm/<id>[/<message>] · #/join/<code> · #/admin/<section>[/<id>] · #/films · #/regie/<section> · #/stats[/<sous-section>[/<id>[/<détail>]]] · #/tirelire[/<onglet>[/<id>]][?<filtres>] · #/griffon[/<vue>[/<id>]][?<requête>] · #/pellicule[/<vue>[/<id>]] · #/voyages[/v|partage|vehicules[/<id>[/feuille]]][?m=<message>] · #/<espace de la plateforme>/<section>  */
 import { platform, platformReady } from './platform'
 
 
 export type Route =
   | { name: 'home' }
-  | { name: 'channel'; serverId: string; channelId?: string; messageId?: string }
+  | { name: 'channel'; serverId: string; channelId?: string; messageId?: string; onglet?: string }
   | { name: 'dm'; id: string; messageId?: string }
   | { name: 'join'; code: string }
   | { name: 'admin'; section?: string; id?: string }
@@ -21,7 +21,8 @@ export function parseHash(hash: string): Route {
   const [chemin, ...suite] = hash.replace(/^#\/?/, '').split('?')
   const requete = suite.join('?')
   const parts = chemin.split('/').filter(Boolean).map(decodeURIComponent)
-  if (parts[0] === 's' && parts[1]) return { name: 'channel', serverId: parts[1], channelId: parts[2], messageId: parts[3] }
+  const onglet = new URLSearchParams(requete).get('onglet')
+  if (parts[0] === 's' && parts[1]) return { name: 'channel', serverId: parts[1], channelId: parts[2], messageId: parts[3], ...(onglet ? { onglet } : {}) }
   if (parts[0] === 'dm' && parts[1]) return { name: 'dm', id: parts[1], messageId: parts[2] }
   if (parts[0] === 'join' && parts[1]) return { name: 'join', code: parts[1] }
   if (parts[0] === 'admin') return { name: 'admin', section: parts[1], ...(parts[2] ? { id: parts[2] } : {}) }
@@ -38,7 +39,7 @@ export function parseHash(hash: string): Route {
 
 export const hrefs = {
   home: () => '#/',
-  channel: (serverId: string, channelId?: string) => `#/s/${serverId}${channelId ? '/' + channelId : ''}`,
+  channel: (serverId: string, channelId?: string, onglet = '') => `#/s/${serverId}${channelId ? '/' + channelId : ''}${onglet ? '?onglet=' + onglet : ''}`,
   dm: (id: string) => `#/dm/${id}`,
   admin: (section?: string, id?: string | number) => `#/admin${section ? '/' + section : ''}${section && id !== undefined && id !== '' ? '/' + encodeURIComponent(id) : ''}`,
   films: (section?: string, id?: string) => `#/films${section ? '/' + section : ''}${id ? '/' + encodeURIComponent(id) : ''}`,

@@ -3,9 +3,26 @@ import type { ChannelKind, SessionKind, WatchState } from '../../lib/types'
 /** Type de salon où se lance une session : les films dans un salon cinéma, le reste dans un salon vocal. */
 export const roomKind = (kind: SessionKind): ChannelKind => (kind === 'cinema' ? 'cinema' : 'voice')
 
-/** Salon choisi sans poser de question : celui où l'on est déjà, ou le seul possible si l'on n'est connecté à aucun autre salon vocal. */
-export function autoRoom<R extends { id: string }>(rooms: R[], connected: string | null): R | null {
-  return rooms.find((r) => r.id === connected) ?? (rooms.length === 1 && !connected ? rooms[0] : null)
+export type Situation = 'libre' | 'meme' | 'autre'
+
+/** Ce qui se passe déjà dans un salon : rien, le film demandé, ou autre chose. */
+export function situation(s: Pick<WatchState, 'provider' | 'video'> | undefined, links: string[]): Situation {
+  return !s ? 'libre' : s.provider === 'film' && links[0] === `film:${s.video}` ? 'meme' : 'autre'
+}
+
+export const peutPiloter = (s: Pick<WatchState, 'host' | 'host_only'> | undefined, moi: string) => !s?.host_only || s.host === moi
+
+/** Salon où l'un de ces titres est en cours. */
+export const salonDuFilm = (etats: Record<string, { state: Pick<WatchState, 'provider' | 'video'> }>, ids: string[], ouvert: (salon: string) => boolean) =>
+  Object.keys(etats).find((c) => etats[c].state.provider === 'film' && ids.includes(etats[c].state.video) && ouvert(c))
+
+/** « Léa et Mia y sont » : qui est déjà dans le salon. */
+export function presents(noms: string[]): string {
+  if (!noms.length) return 'Personne pour l’instant'
+  if (noms.length === 1) return `${noms[0]} y est`
+  const cites = noms.length > 3 ? noms.slice(0, 2) : noms.slice(0, -1)
+  const reste = noms.length > 3 ? `${noms.length - 2} autres` : noms[noms.length - 1]
+  return `${cites.join(', ')} et ${reste} y sont`
 }
 
 /** Décalage entre l'horloge du serveur et la nôtre (ms) : à ajouter à `Date.now()` pour obtenir l'heure du serveur. */

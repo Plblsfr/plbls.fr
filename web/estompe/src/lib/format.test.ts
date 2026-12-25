@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { phraseVocal } from './format'
+import { phraseVocal, pseudoPropose } from './format'
 
 describe('phraseVocal', () => {
   it('ne dit rien quand personne n\'est en vocal', () => {
@@ -14,5 +14,20 @@ describe('phraseVocal', () => {
   })
   it('compte les personnes quand plusieurs salons sont occupés', () => {
     expect(phraseVocal([{ nom: 'A', pseudos: ['a'] }, { nom: 'B', pseudos: ['b', 'c'] }])).toBe('3 personnes en vocal')
+  })
+})
+
+describe('pseudoPropose', () => {
+  it('rend un prénom acceptable par le serveur', () => {
+    expect(pseudoPropose('Élise')).toBe('Elise')
+    expect(pseudoPropose(' Marie Claire ')).toBe('Marie-Claire')
+    expect(pseudoPropose('N’Golo')).toBe('NGolo')
+    expect(pseudoPropose('Cœur de lion')).toBe('Coeur-de-lion')
+    expect(pseudoPropose('Anne-Charlotte de La Tour')).toHaveLength(20)
+  })
+  it('ne propose rien quand il ne reste pas trois caractères', () => {
+    expect(pseudoPropose('愛')).toBe('')
+    expect(pseudoPropose('É é')).toBe('E-e')
+    expect(pseudoPropose('Éa')).toBe('')
   })
 })
