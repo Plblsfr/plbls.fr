@@ -1,20 +1,22 @@
 export const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🎉']
 
-/** Texte de l'infobulle d'une réaction : « Toi, bob et 2 autres ont réagi avec 👍 ». */
+/** Texte de l'infobulle d'une réaction : « Tu as réagi avec 👍 », « Toi, bob et 2 autres avez réagi avec 👍 ». */
 export function reactionTitle(r: { emoji: string; users: { id: string; pseudo: string }[] }, meId: string, nom: (id: string, pseudo: string) => string = (_, p) => p, max = 3): string {
-  const names = r.users.map((u) => (u.id === meId ? 'Toi' : nom(u.id, u.pseudo)))
+  const names = r.users.map((u, i) => (u.id === meId ? (i ? 'toi' : 'Toi') : nom(u.id, u.pseudo)))
   const shown = names.slice(0, max)
   const rest = names.length - shown.length
   if (rest > 0) shown.push(`${rest} autre${rest > 1 ? 's' : ''}`)
+  const moi = r.users.slice(0, max).some((u) => u.id === meId)
+  if (moi && names.length === 1) return `Tu as réagi avec ${r.emoji}`
   const list = shown.length > 1 ? `${shown.slice(0, -1).join(', ')} et ${shown.at(-1)}` : (shown[0] ?? '')
-  return `${list} ${names.length > 1 ? 'ont' : 'a'} réagi avec ${r.emoji}`
+  return `${list} ${moi ? 'avez' : names.length > 1 ? 'ont' : 'a'} réagi avec ${r.emoji}`
 }
 
-/** Un smiley du jeu de données (généré par scripts/gen-emojis.mjs) : [caractère, code, alias, mots-clés FR/EN sans accents, nom FR, catégorie]. */
+/** Un emoji du jeu de données (généré par scripts/gen-emojis.mjs) : [caractère, code, alias, mots-clés FR/EN sans accents, nom FR, catégorie]. */
 export type EmojiRow = [char: string, code: string, aliases: string[], words: string, name: string, group: number]
 
 export const EMOJI_GROUPS = [
-  { icon: '😀', label: 'Smileys et émotions' },
+  { icon: '😀', label: 'Visages et émotions' },
   { icon: '👋', label: 'Personnes' },
   { icon: '🐻', label: 'Animaux et nature' },
   { icon: '🍔', label: 'Nourriture' },
@@ -41,10 +43,10 @@ export function loadEmojiRows(): Promise<EmojiRow[]> {
   return rows
 }
 
-/** Smiley d'un code (« joy »), une fois le jeu de données chargé. */
+/** Emoji d'un code (« joy »), une fois le jeu de données chargé. */
 export const emojiByCode = (code: string): string | undefined => byCode.get(code.toLowerCase())
 
-const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+const fold = (s: string) => s.toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').normalize('NFD').replace(/[̀-ͯ]/g, '')
 
 /** Recherche par nom, code (« :joy: » ou « joy ») et mots-clés ; les codes qui commencent par la saisie passent en premier. */
 export function searchEmojis(data: EmojiRow[], query: string, max = 200): EmojiRow[] {
@@ -56,8 +58,8 @@ export function searchEmojis(data: EmojiRow[], query: string, max = 200): EmojiR
     let s = 0
     if (codes.includes(q)) s = 4
     else if (codes.some((c) => c.startsWith(q))) s = 3
-    else if (r[3].split(' ').some((w) => w.startsWith(q))) s = 2
-    else if (codes.some((c) => c.includes(q)) || fold(r[4]).includes(q) || r[3].includes(q)) s = 1
+    else if (fold(r[3]).split(' ').some((w) => w.startsWith(q))) s = 2
+    else if (codes.some((c) => c.includes(q)) || fold(r[4]).includes(q) || fold(r[3]).includes(q)) s = 1
     if (s) scored.push([s, r])
   }
   return scored.sort((a, b) => b[0] - a[0]).slice(0, max).map((x) => x[1])
@@ -80,7 +82,7 @@ export function codeAt(text: string, caret: number): { start: number; query: str
   return inCodeOrUrl(text, start) ? null : { start, query: m[3] }
 }
 
-/** Remplace « :nom: » (second « : » juste tapé avant le curseur) par le smiley ; null si rien à convertir, nom inconnu ou réservé. */
+/** Remplace « :nom: » (second « : » juste tapé avant le curseur) par l'emoji ; null si rien à convertir, nom inconnu ou réservé. */
 export function completeCode(text: string, caret: number, find: (name: string) => string | undefined): { text: string; caret: number } | null {
   const m = /(^|[^A-Za-z0-9])(:([A-Za-z0-9_+-]{2,}):)$/.exec(text.slice(0, caret))
   if (!m) return null
@@ -99,7 +101,7 @@ export function loadRecents(): string[] {
   } catch { return [] }
 }
 
-/** Place le smiley en tête des récents et renvoie la nouvelle liste. */
+/** Place l'emoji en tête des récents et renvoie la nouvelle liste. */
 export function pushRecent(char: string): string[] {
   const l = [char, ...loadRecents().filter((x) => x !== char)].slice(0, RECENT_MAX)
   try { localStorage.setItem(RECENT, JSON.stringify(l)) } catch { /* stockage indisponible */ }

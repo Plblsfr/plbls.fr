@@ -23,7 +23,7 @@ export const PERM_GROUPS: PermGroup[] = [
     { key: 'send_messages', label: 'Envoyer des messages', desc: 'Écrire dans les salons texte.' },
     { key: 'attach_files', label: 'Envoyer des pièces jointes et des messages vocaux', desc: 'Joindre des fichiers et enregistrer des messages vocaux.' },
     { key: 'add_reactions', label: 'Ajouter des réactions', desc: 'Réagir aux messages avec un emoji.' },
-    { key: 'mention_everyone', label: 'Prévenir tout le monde ou un rôle', desc: 'Notifier tout le salon ou les membres d\'un rôle.' },
+    { key: 'mention_everyone', label: 'Prévenir tout le monde ou un rôle', desc: 'Écrire @tous, @présents ou @ suivi d’un rôle : tous ceux qui sont visés reçoivent une notification.' },
     { key: 'manage_messages', label: 'Gérer les messages', desc: 'Supprimer et épingler les messages des autres, clore leurs sondages.' },
     { key: 'create_polls', label: 'Créer des sondages', desc: 'Lancer un sondage dans un salon.' },
   ] },

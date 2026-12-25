@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from '../../vendor/plbls-ui/plbls-ui.esm.min.js'
 import { notify } from '../../lib/ui'
 import { averageColor, clock, coverCrop } from '../musique/music'
-import { clockOffset, correction, expectedPosition, lastAction, peutPiloter, playerError, presents, roomKind, salonDuFilm, situation, stale } from './watch'
+import { clockOffset, correction, expectedPosition, lastAction, peutPiloter, playerError, presents, roomKind, salonDuFilm, situation, stale, titreVideo } from './watch'
 import { SyncEngine, type Io } from './watchsync'
 import { providers, type Adapter, type PState } from './providers'
 import { ApiError, filmsApi } from '../../lib/api'
@@ -108,6 +108,14 @@ describe('messages', () => {
   it('nomme la dernière action', () => {
     expect(lastAction({ act: 'pause', by: 'Alice' })).toBe('Alice a mis en pause')
     expect(lastAction({ act: 'ended', by: 'Alice' })).toBe('')
+    expect(lastAction({ act: 'video', by: 'Alice' })).toBe('Alice a lancé une vidéo')
+    expect(lastAction({ act: 'video', by: 'Alice' }, true)).toBe('Alice a lancé un morceau')
+  })
+  it('nomme une vidéo sans jamais montrer son code', () => {
+    expect(titreVideo({ provider: 'youtube', video: 'eRsGyueVLvQ', meta: { title: 'Sintel', artist: '', album: '', duration: 0, cover: '' } })).toBe('Sintel')
+    expect(titreVideo({ provider: 'youtube', video: 'eRsGyueVLvQ' })).toBe('Vidéo YouTube')
+    expect(titreVideo({ provider: 'file', video: 'https://exemple.fr/v/mon%20film.mp4?j=1' })).toBe('mon film.mp4')
+    expect(titreVideo({ provider: 'inconnu', video: 'x' })).toBe('Vidéo')
   })
   it('explique une vidéo non intégrable', () => {
     expect(playerError(150)).toContain("n'autorise pas")

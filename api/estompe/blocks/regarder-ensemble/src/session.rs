@@ -501,6 +501,23 @@ impl Sessions {
         self.verrou().get(salon).cloned()
     }
 
+    pub fn titrer(&self, salon: &str, provider: &str, video: &str, meta: &Meta) -> Option<Etat> {
+        let mut m = self.verrou();
+        let e = m.get_mut(salon)?;
+        let mut change = false;
+        if e.meta.is_none() && e.provider == provider && e.video == video {
+            e.meta = Some(meta.clone());
+            change = true;
+        }
+        for i in e.queue.iter_mut().chain(e.history.iter_mut()) {
+            if i.meta.is_none() && i.provider == provider && i.video == video {
+                i.meta = Some(meta.clone());
+                change = true;
+            }
+        }
+        change.then(|| e.clone())
+    }
+
     pub fn existe(&self, salon: &str) -> bool {
         self.verrou().contains_key(salon)
     }

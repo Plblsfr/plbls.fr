@@ -32,15 +32,18 @@
   $effect(() => { if (!room && rooms.length) room = rooms[0].id })
   $effect(() => { if (planList) { source = planList; open = true } })
 
-  const ready = $derived(!!title.trim() && !!room && !!at && (source ? true : picked.length > 0))
+  let essaye = $state(false)
+  const manque = $derived(!title.trim() ? 'Donne un titre à la séance.' : !at ? 'Choisis une date et une heure.' : !room ? 'Il faut un salon vocal pour cette séance.' : !source && !picked.length ? 'Choisis au moins une vidéo.' : '')
   async function create(e: Event) {
     e.preventDefault()
+    essaye = true
+    if (manque) return
     try {
       await api.sessionCreate(channelId, {
         title: title.trim(), starts_at: new Date(at).toISOString(), voice_channel_id: room, remind_minutes: remind,
         ...(source ? { list_id: source } : { message_ids: picked }),
       })
-      title = ''; picked = []; open = false
+      title = ''; picked = []; open = false; essaye = false
       onplanned()
     } catch (err) { fail(err) }
   }
@@ -79,7 +82,7 @@
             {:else}<li class="v-note">Aucune vidéo lisible dans le salon.</li>{/each}
           </ul>
         {/if}
-        <div class="vform-actions"><Bouton type="submit" disabled={!ready}>Planifier</Bouton></div>
+        <div class="vform-actions">{#if essaye && manque}<p class="vform-manque" role="alert">{manque}</p>{/if}<Bouton type="submit">Planifier</Bouton></div>
       </form>
     {/if}
   {/if}
@@ -91,7 +94,7 @@
     <section class="vsession" class:live>
       <header class="vsess-top">
         <span class="vsess-date" aria-hidden="true"><span class="v-mono">{d.toLocaleString('fr-FR', { month: 'short' }).replace('.', '').toUpperCase()}</span><b>{String(d.getDate()).padStart(2, '0')}</b></span>
-        <span class="vsess-title"><strong class="v-ell">{s.title}</strong>
+        <span class="vsess-title"><strong>{s.title}</strong>
       <span class="v-note">{new Date(s.starts_at).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })} · {roomName(s.voice_channel_id)} · {s.videos.length} vidéo{s.videos.length > 1 ? 's' : ''}{s.remind_minutes ? ` · rappel ${s.remind_minutes} min avant` : ''}</span></span>
         <span class="v-tag" class:ok={live} class:att={!live}>{#if live}<span class="vsess-dot" aria-hidden="true"></span>{:else}<Icon name="horloge" size={12} />{/if}{live ? (s.started_at ? 'En cours' : 'À l’heure') : when(s.starts_at)}</span>
         {#if s.created_by === app.meId || app.can(serverId, 'manage_messages', channelId)}<BoutonIcone icone="corbeille" label="Annuler la séance" taille="sm" tailleIcone={16} class="vdanger" onclick={() => cancel(s)} />{/if}

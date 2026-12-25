@@ -298,7 +298,7 @@ describe('ContextMenu', () => {
   it('une entrée « sous » remplace le menu par ses choix, au même endroit', async () => {
     render(ContextMenu)
     const choisir = vi.fn()
-    ctxmenu.at = { x: 10, y: 10, items: [{ label: 'Notifications', sous: () => [{ label: 'Rien', checked: false, run: choisir }] }] }
+    ctxmenu.at = { x: 10, y: 10, items: [{ label: 'Notifications', suite: () => [{ label: 'Rien', checked: false, run: choisir }] }] }
     await tick()
     await fireEvent.click(screen.getByRole('menuitem', { name: 'Notifications' }))
     expect(ctxmenu.at).toMatchObject({ x: 10, y: 10 })
@@ -340,6 +340,30 @@ describe('ContextMenu', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
+  it('ouvre la suite d\'une entrée à la même place, puis lance le choix', async () => {
+    const rien = vi.fn()
+    render(ContextMenu)
+    ctxmenu.at = { x: 12, y: 20, items: [{ label: 'Notifications', suite: () => [{ label: 'Rien', checked: false, run: rien }] }] }
+    await fireEvent.click(await screen.findByRole('menuitem', { name: 'Notifications' }))
+    expect(ctxmenu.at).toMatchObject({ x: 12, y: 20 })
+    await fireEvent.click(screen.getByRole('menuitemradio', { name: 'Rien' }))
+    expect(rien).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+
+  it('devient un panneau du bas à l\'appui long sur un petit écran, avec ses boutons rapides', async () => {
+    const reagir = vi.fn()
+    await redimensionner(390, 800)
+    render(ContextMenu)
+    ctxmenu.at = { x: 12, y: 20, tactile: true, items: [{ label: 'Réagir', rapides: [{ label: 'Réagir avec 👍', texte: '👍', run: reagir }] }, { label: 'Répondre', run: () => {} }] }
+    expect(await screen.findByRole('menu')).toHaveClass('ctxmenu--bas')
+    await fireEvent.click(screen.getByRole('menuitem', { name: 'Réagir avec 👍' }))
+    expect(reagir).toHaveBeenCalledOnce()
+    ctxmenu.at = { x: 12, y: 20, items: [{ label: 'Répondre', run: () => {} }] }
+    expect(await screen.findByRole('menu')).not.toHaveClass('ctxmenu--bas')
+    ctxmenu.at = null
+  })
+
   it('règle un curseur sans fermer le menu et affiche la valeur', async () => {
     const vus: number[] = []
     render(ContextMenu)
@@ -350,6 +374,19 @@ describe('ContextMenu', () => {
     expect(vus).toEqual([150])
     expect(screen.getByText('150 %')).toBeInTheDocument()
     expect(screen.getByRole('menu')).toBeInTheDocument()
+    ctxmenu.at = null
+  })
+
+  it('garde une entrée inactive visible, avec son explication, et la saute au clavier', async () => {
+    const lancer = vi.fn()
+    render(ContextMenu)
+    ctxmenu.at = { x: 0, y: 0, items: [{ label: 'Partager', icone: 'ecran', aide: 'Depuis un ordinateur', inactif: true, run: lancer }, { label: 'Regarder', icone: 'tele', run: () => {} }] }
+    const partager = await screen.findByRole('menuitem', { name: /Partager.*Depuis un ordinateur/ })
+    expect(partager).toBeDisabled()
+    expect(partager.querySelector('svg')).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Regarder' })).toHaveFocus()
+    partager.click()
+    expect(lancer).not.toHaveBeenCalled()
     ctxmenu.at = null
   })
 })

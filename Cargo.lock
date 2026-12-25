@@ -1253,6 +1253,7 @@ name = "estompe-block-regarder-ensemble"
 version = "0.0.0"
 dependencies = [
  "axum",
+ "estompe-block-apercu-liens",
  "estompe-block-musique",
  "estompe-core",
  "percent-encoding",

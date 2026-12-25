@@ -2,8 +2,8 @@
   import { Bouton, Interrupteur } from '@plbls/ui-svelte'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
-  import { isVoiceKind } from '../../lib/types'
-  import { reglerNiveau } from './niveaux'
+  import { isVoiceKind, type NotifyLevel } from '../../lib/types'
+  import { reglerNiveau } from '../../lib/notifs'
 
   let { sid, nom }: { sid: string; nom: string } = $props()
 
@@ -22,7 +22,7 @@
 {#snippet niveau(id: string, label: string, unset: string)}
   <div class="p-ligne">
     <label class="p-grow" for={'nl-' + id}>{label}</label>
-    <select id={'nl-' + id} class="plbls-select" disabled={!app.notifyLus} value={ns.levels[id] ?? ''} onchange={(e) => void reglerNiveau(id, e.currentTarget.value)}>
+    <select id={'nl-' + id} class="plbls-select" disabled={!app.notifyLus} value={ns.levels[id] ?? ''} onchange={(e) => void reglerNiveau(id, e.currentTarget.value as NotifyLevel | '')}>
       <option value="">{unset}</option>
       <option value="all">Tous les messages</option>
       <option value="mentions">Mentions seulement</option>

@@ -37,8 +37,9 @@ import { draw } from '../blocks/draw2gether/draw.svelte'
 import { clockOffset, stale } from '../blocks/regarder-ensemble/watch'
 import { messageOf, notify } from './ui'
 import { Envois, type Envoi } from './envois.svelte'
-import { uploadAttachment } from '../blocks/videos/video'
-import type { DraftFile } from './drafts.svelte'
+import { refusFichier, uploadAttachment } from '../blocks/videos/video'
+import { ENVOI, restoreFiles, type DraftFile } from './drafts.svelte'
+import { GROUPES, groupeDe, MOTS_DE_GROUPE } from './mention'
 import { estServiceADemander, pseudoDuCompte } from './arrivee'
 import { adminSections, autorise, rightsOf, type Right } from './admin'
 import { convKeyOf, channelKey, dmKey, defaultNotifySettings, isVoiceKind } from './types'
@@ -167,7 +168,7 @@ export class AppStore {
   /** Conversation actuellement affichée. */
   current = $state<ConvKey | null>(null)
 
-  envois = new Envois((e) => this.poster(e), (e, erreur) => this.envoiEchoue(e, erreur))
+  envois = new Envois((e) => this.poster(e), (e, erreur) => this.envoiEchoue(e, erreur), (e) => this.preparer(e))
   private clesEnvoi = new Map<string, string>()
 
   private rt: Realtime | null = null
@@ -443,7 +444,7 @@ export class AppStore {
   nomDuPseudo(key: ConvKey | null, pseudo: string): string {
     const serveur = key?.startsWith('c:') ? this.channel(key.slice(2))?.server.id : undefined
     const p = serveur ? this.details[serveur].members.find((m) => m.pseudo.toLowerCase() === pseudo.toLowerCase()) : this.dms.find((d) => `d:${d.id}` === key)?.other
-    return p && p.pseudo.toLowerCase() === pseudo.toLowerCase() ? this.nomDe(p.id, p.pseudo, serveur) : pseudo
+    return p && p.pseudo.toLowerCase() === pseudo.toLowerCase() ? this.nomDe(p.id, p.pseudo, serveur) : ((serveur && groupeDe(pseudo)) || pseudo)
   }
 
   duCompte(sub: string | null | undefined): Connu | undefined {
@@ -1021,6 +1022,7 @@ export class AppStore {
     const m = key.startsWith('c:') ? await api.sendChannelMessage(key.slice(2), content, fileIds, replyTo, poll, cle) : await api.sendDMMessage(key.slice(2), content, fileIds, replyTo, poll, cle)
     this.clesEnvoi.delete(signature)
     this.envois.confirmer([m])
+    this.remonter(key)
     this.appendMessage(key, m) // sans attendre l'évènement du WebSocket (dédoublonné ensuite)
     return m
   }
@@ -1032,21 +1034,48 @@ export class AppStore {
     })
   }
 
+  private async preparer(e: Envoi) {
+    const attendus = e.fichiers.filter((f) => !f.id)
+    if (attendus.some((f) => !f.file)) {
+      const gardes = await restoreFiles(ENVOI + e.id)
+      for (const f of attendus) f.file ??= gardes.find((g) => g.name === f.name && g.size === f.size)
+    }
+    for (const f of attendus) {
+      if (!f.file) throw new ApiError(410, 'fichier_perdu', `« ${f.name} » n’est plus sur cet appareil. Joins-le de nouveau.`)
+      try {
+        f.id = (await uploadAttachment(f.file)).id
+      } catch (err) {
+        f.refus = refusFichier(err)
+        throw err
+      }
+    }
+  }
+
   private async poster(e: Envoi) {
     const envoyer = () => this.send(e.key, e.content, e.fichiers.map((f) => f.id!), e.reponse?.id, undefined, e.id)
     try {
       await envoyer()
     } catch (err) {
       if (!(err instanceof ApiError) || err.code !== 'invalid_files' || !e.fichiers.every((f) => f.file)) throw err
-      for (const f of e.fichiers) f.id = (await uploadAttachment(f.file!)).id
+      for (const f of e.fichiers) f.id = (await uploadAttachment(f.file!, true)).id
       await envoyer()
     }
   }
 
   private envoiEchoue(e: Envoi, erreur: unknown) {
     e.reseau = !(erreur instanceof ApiError) || erreur.status === 0
-    e.erreur = e.reseau ? 'Connexion au serveur impossible.' : messageOf(erreur, 'Le serveur a rencontré une erreur.')
+    const refus = e.fichiers.find((f) => f.refus)?.refus
+    for (const f of e.fichiers) f.refus = undefined
+    e.definitif = refus?.definitif || (erreur instanceof ApiError && erreur.code === 'fichier_perdu')
+    if (erreur instanceof ApiError && erreur.code === 'slowmode') e.attendre = Date.now() + Number(erreur.data.retry_after ?? 0) * 1000
+    const groupe = erreur instanceof ApiError && erreur.code === 'rate_limited'
+    e.erreur = refus?.texte ?? (e.reseau ? 'Connexion au serveur impossible.' : groupe ? erreur.message : messageOf(erreur, 'Le serveur a rencontré une erreur.'))
     if (this.current !== e.key) notify.error(erreur, "Un message n'a pas pu être envoyé")
+  }
+
+  private remonter(key: ConvKey) {
+    const i = this.dms.findIndex((d) => `d:${d.id}` === key)
+    if (i > 0) this.dms = [this.dms[i], ...this.dms.toSpliced(i, 1)]
   }
 
   private appendMessage(key: ConvKey, m: Message) {
@@ -1061,6 +1090,7 @@ export class AppStore {
     const key = convKeyOf(m)
     this.envois.confirmer([m])
     if (key.startsWith('d:') && !this.dms.some((d) => d.id === m.dm_id)) void api.dms().then((l) => { this.dms = l; for (const d of l) if (d.online) this.online[d.other.id] = true; this.loadPeople() })
+    this.remonter(key)
     this.appendMessage(key, m)
     const mine = m.author.id === this.meId
     this.stopTyping(key, m.author.id)
@@ -1346,23 +1376,28 @@ export class AppStore {
     return info ? this.can(info.server.id, perm, info.channel.id) : true
   }
 
-  /** Noms de rôle et @everyone, pour mettre en évidence leurs mentions dans un message. */
+  /** Noms de rôle, @tous et @présents, pour mettre en évidence leurs mentions dans un message. */
   groupMentionsOf(key: ConvKey | null): string[] {
     const info = key?.startsWith('c:') ? this.channel(key.slice(2)) : null
-    return info ? ['everyone', 'here', ...(this.details[info.server.id].roles ?? []).filter((r) => !r.is_default).map((r) => r.name)] : []
+    return info ? [...MOTS_DE_GROUPE, ...this.rolesDe(info.server.id)] : []
   }
 
-  /** Mentions de groupe proposables à la saisie : seulement si « Mentionner @everyone et les rôles » est permis. */
+  private rolesDe(serveur: string): string[] {
+    return (this.details[serveur].roles ?? []).filter((r) => !r.is_default).map((r) => r.name)
+  }
+
+  /** Mentions de groupe proposables à la saisie : seulement si « Prévenir tout le monde ou un rôle » est permis. */
   groupSuggestionsOf(key: ConvKey | null): string[] {
-    return this.canConv(key, 'mention_everyone') ? this.groupMentionsOf(key) : []
+    const info = key?.startsWith('c:') ? this.channel(key.slice(2)) : null
+    return info && this.canConv(key, 'mention_everyone') ? [...Object.keys(GROUPES), ...this.rolesDe(info.server.id)] : []
   }
 
-  /** Personnes touchées par @everyone ou @here (membres du serveur, ou membres en ligne), auteur exclu. */
+  /** Personnes touchées par @tous ou @présents (membres du serveur, ou membres en ligne), auteur exclu. */
   groupCountOf(key: ConvKey | null, name: string): number | null {
     const info = key?.startsWith('c:') ? this.channel(key.slice(2)) : null
-    if (!info || (name !== 'everyone' && name !== 'here')) return null
+    if (!info || !(name in GROUPES)) return null
     const members = this.details[info.server.id].members.filter((m) => m.id !== this.meId)
-    return name === 'everyone' ? members.length : members.filter((m) => m.online).length
+    return name === 'tous' ? members.length : members.filter((m) => m.online).length
   }
 
   pseudosOf(key: ConvKey | null): string[] {

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Attente, Icon } from '@plbls/ui-svelte'
+  import { Attente, ChampRecherche } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { EMOJI_GROUPS, loadEmojiRows, loadRecents, pushRecent, searchEmojis, type EmojiRow } from './emoji'
   import { emojis } from './emojis.svelte'
@@ -18,7 +18,7 @@
   let active = $state(0)
   let shown = $state<Record<number, boolean>>({})
   let box: HTMLElement
-  let input: HTMLInputElement
+  let input = $state<HTMLInputElement>()
   let body: HTMLElement
   let shift = $state(0) // décalage horizontal pour rester dans la fenêtre (petit écran)
 
@@ -96,30 +96,27 @@
       const j = grid.indexOf(t) + step
       const next = j >= 0 && j < grid.length ? grid[j] : Math.abs(step) === 1 ? all[i + step] : undefined
       if (next) (next as HTMLElement).focus()
-      else if (step === -COLS) input.focus()
+      else if (step === -COLS) input?.focus()
     } else if (e.key === 'Enter') { e.preventDefault(); choose(t, e.shiftKey) }
   }
 
   onMount(() => {
-    if (recherche) input.focus({ preventScroll: true })
+    if (recherche) input?.focus({ preventScroll: true })
     else box.focus({ preventScroll: true })
     const left = box.getBoundingClientRect().left
     if (left < 8) shift = 8 - left
-    void lireSmileys()
+    void lireEmojis()
   })
   let panne = $state(false)
-  const lireSmileys = () => loadEmojiRows().then((r) => { rows = r }, () => { panne = true })
+  const lireEmojis = () => loadEmojiRows().then((r) => { rows = r }, () => { panne = true })
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div bind:this={box} class="ep" style:transform={shift ? `translateX(${shift}px)` : undefined} role="dialog" aria-label="Choisir un smiley" tabindex="-1" {onkeydown}>
-  <div class="gifp-search">
-    <Icon name="cherche" size={16} />
-    <input type="search" placeholder="Rechercher un smiley" bind:this={input} bind:value={q} maxlength="50" aria-label="Rechercher un smiley" />
-  </div>
+<div bind:this={box} class="ep" style:transform={shift ? `translateX(${shift}px)` : undefined} role="dialog" aria-label="Choisir un emoji" tabindex="-1" {onkeydown}>
+  <ChampRecherche bind:valeur={q} bind:element={input} label="Rechercher un emoji" maxlength={50} />
   {#if !term}
     <div class="ep-tabs" role="group" aria-label="Catégories">
-      {#if custom.length}<button class:on={active === 0} onclick={() => goto(0)} aria-label="Smileys des serveurs" title="Smileys des serveurs">{#if emojis.src(custom[0].id)}<img src={emojis.src(custom[0].id)} alt="" />{:else}⭐{/if}</button>{/if}
+      {#if custom.length}<button class:on={active === 0} onclick={() => goto(0)} aria-label="Emojis des serveurs" title="Emojis des serveurs">{#if emojis.src(custom[0].id)}<img src={emojis.src(custom[0].id)} alt="" />{:else}⭐{/if}</button>{/if}
       {#each sections as s, i}<button class:on={i + off === active} onclick={() => goto(i + off)} aria-label={s.label} title={s.label}>{s.icon}</button>{/each}
     </div>
   {/if}
@@ -132,11 +129,11 @@
         {/each}
         {#each found as r}<button tabindex="-1" data-i={idx.get(r)} aria-label={r[4]}>{r[0]}</button>{/each}
       </div>
-      {#if !found.length && !foundCustom.length}{#if rows.length}<p class="v-mute small gifp-msg">Aucun smiley trouvé.</p>{:else}<Attente erreur={panne} reessayer={lireSmileys} />{/if}{/if}
+      {#if !found.length && !foundCustom.length}{#if rows.length}<p class="v-mute small gifp-msg">Aucun emoji trouvé.</p>{:else}<Attente erreur={panne} reessayer={lireEmojis} />{/if}{/if}
     {:else}
       {#if custom.length}
         <section data-sec={0}>
-          <h3>Smileys des serveurs</h3>
+          <h3>Emojis des serveurs</h3>
           <div class="ep-grid">
             {#each custom as e (e.id)}
               <button tabindex="-1" data-i="-1" data-n={e.name} data-c=":{e.name}:" aria-label=":{e.name}:">{#if emojis.src(e.id)}<img src={emojis.src(e.id)} alt="" />{:else}:{/if}</button>
@@ -152,11 +149,11 @@
           </div>
         </section>
       {:else}
-        <Attente erreur={panne} reessayer={lireSmileys} />
+        <Attente erreur={panne} reessayer={lireEmojis} />
       {/each}
     {/if}
   </div>
   <p class="ep-foot" aria-live="polite">
-    {#if hover}<span class="ep-big">{#if hover.src}<img src={hover.src} alt="" />{:else}{hover.char ?? ''}{/if}</span><strong class="v-ell">{hover.name}</strong><span class="v-mute mono">{hover.code}</span>{:else}<span class="v-mute">Maj + clic pour en insérer plusieurs</span>{/if}
+    {#if hover}<span class="ep-big">{#if hover.src}<img src={hover.src} alt="" />{:else}{hover.char ?? ''}{/if}</span><strong class="v-ell">{hover.name}</strong><span class="v-mute mono">{hover.code}</span>{:else}<span class="v-mute ep-astuce">Maj + clic pour en insérer plusieurs</span>{/if}
   </p>
 </div>

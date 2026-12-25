@@ -45,7 +45,7 @@
   const icones = $derived(NOMS_ICONES.filter((n) => n.includes(filtreIcones.trim().toLowerCase())))
   const travailler = () => { occupe = true; setTimeout(() => (occupe = false), 1500) }
   let volumeDemo = $state(100)
-  const entrees = (): MenuItem[] => [{ label: 'Copier', run: () => (retour = 'Copier') }, { label: 'Renommer', run: () => (retour = 'Renommer') }, { label: 'Volume', curseur: { valeur: volumeDemo, min: 0, max: 200, pas: 5, unite: ' %', onchange: (v) => (volumeDemo = v) } }, { label: 'Supprimer', danger: true, sep: true, run: () => (retour = 'Supprimer') }]
+  const entrees = (): MenuItem[] => [{ label: 'Réactions', rapides: ['👍', '❤️', '😂'].map((texte) => ({ label: `Réagir avec ${texte}`, texte, run: () => (retour = texte) })) }, { label: 'Copier', icone: 'copie', run: () => (retour = 'Copier') }, { label: 'Imprimer', icone: 'note', aide: 'Se fait depuis un ordinateur', inactif: true, run: () => {} }, { label: 'Renommer', run: () => (retour = 'Renommer') }, { label: 'Volume', curseur: { valeur: volumeDemo, min: 0, max: 200, pas: 5, unite: ' %', onchange: (v) => (volumeDemo = v) } }, { label: 'Notifications', suite: () => ['Tous les messages', 'Rien'].map((label) => ({ label, checked: retour === label, run: () => (retour = label) })) }, { label: 'Supprimer', danger: true, sep: true, run: () => (retour = 'Supprimer') }]
 </script>
 
 {#snippet demoBouton()}

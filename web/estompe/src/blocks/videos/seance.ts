@@ -9,10 +9,11 @@ async function entrer(serverId: string, salon: string, kind: SessionKind) {
   if (voice.channelId !== salon || voice.state === 'idle') await voice.join(salon, { muet: true })
   if (voice.channelId !== salon || voice.state === 'idle') throw new ApiError(409, 'voice_failed', voice.error || 'Connexion au vocal impossible.')
   if (kind !== 'music') voice.grand = salon
+  voice.vue = { salon, type: kind }
   router.go(hrefs.channel(serverId, salon))
 }
 
-/** « Regarder ensemble » (ou Music2gether, `kind` music) dans un salon vocal : on le rejoint au besoin, micro coupé, puis la première vidéo est lue et les suivantes forment la file. */
+/** « Regarder ensemble » (ou « Écouter ensemble », `kind` music) dans un salon vocal : on le rejoint au besoin, micro coupé, puis la première vidéo est lue et les suivantes forment la file. */
 export async function startWatching(serverId: string, salon: string, links: string[], kind: SessionKind = 'watch') {
   await entrer(serverId, salon, kind)
   await api.watchStart(salon, links[0], links.slice(1, 50), kind)

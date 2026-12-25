@@ -147,7 +147,7 @@ test('les messages, mentions et réactions arrivent en temps réel', async () =>
 test('les messages privés et les fichiers', async () => {
   // Alice écrit à Bob depuis la liste des membres
   await alice.getByTitle('Actions pour bob').click()
-  await alice.getByRole('button', { name: 'Écrire à bob' }).click()
+  await alice.getByRole('menuitem', { name: 'Écrire' }).click()
   await expect(alice.getByRole('heading', { name: '@ bob' })).toBeVisible()
   await say(alice, 'Un message privé')
 
@@ -218,7 +218,7 @@ test('répondre, épingler et rechercher un message', async () => {
   await target.getByRole('button', { name: 'Épingler' }).click()
   await expect(target.locator('.pinned')).toBeVisible()
   await alice.getByRole('button', { name: 'Messages épinglés' }).click()
-  await expect(alice.getByRole('region', { name: 'Marge' })).toContainText('Rendez-vous à 20h')
+  await expect(alice.getByRole('region', { name: 'Panneau' })).toContainText('Rendez-vous à 20h')
   await alice.getByRole('button', { name: 'Messages épinglés' }).click()
 
   await alice.getByRole('button', { name: 'Rechercher' }).click()
@@ -345,9 +345,9 @@ test.describe('vocal (vrai LiveKit, micro et caméra factices)', () => {
     // sourdine casque : l'autre voit l'indicateur
     const bobTile = alice.locator('.stage .ptile').filter({ hasText: 'bob' })
     await vc(bob).getByRole('button', { name: 'Couper le son' }).click()
-    await expect(bobTile.getByRole('img', { name: 'Sourdine casque' })).toBeVisible({ timeout: 10_000 })
+    await expect(bobTile.getByRole('img', { name: "N'entend pas" })).toBeVisible({ timeout: 10_000 })
     await vc(bob).getByRole('button', { name: 'Réactiver le son' }).click()
-    await expect(bobTile.getByRole('img', { name: 'Sourdine casque' })).toHaveCount(0, { timeout: 10_000 })
+    await expect(bobTile.getByRole('img', { name: "N'entend pas" })).toHaveCount(0, { timeout: 10_000 })
 
     // micro coupé : indicateur visible
     await vc(bob).getByRole('button', { name: /Couper le micro/ }).click()

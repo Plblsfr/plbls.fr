@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { showNotification } from './notify'
-import { choixNiveau, reglerNiveau } from './niveaux'
+import { choixNotifs, choixNotifsServeur, reglerNiveau } from '../../lib/notifs'
 import { app } from '../../lib/store.svelte'
 import { copier } from '../../lib/serveurs'
 import { prefs } from '../../lib/prefs.svelte'
@@ -33,12 +33,13 @@ describe('showNotification', () => {
 describe('niveau de notification depuis un menu', () => {
   it('coche le niveau actuel, « Comme le serveur » pour un salon sans réglage', () => {
     app.notifySettings = { ...app.notifySettings, levels: { s1: 'none' } }
-    const coches = (items: ReturnType<typeof choixNiveau>) => items.map((i) => ('checked' in i && i.checked ? `[${'label' in i ? i.label : ''}]` : 'label' in i ? i.label : ''))
-    expect(coches(choixNiveau('s1', 'Amis'))).toEqual(['Tous les messages', 'Mentions seulement', '[Rien]'])
-    expect(coches(choixNiveau('s2', 'Autre'))).toEqual(['Tous les messages', '[Mentions seulement]', 'Rien'])
-    expect(coches(choixNiveau('c1', 'général', true))[0]).toBe('[Comme le serveur]')
+    const coches = (items: ReturnType<typeof choixNotifs>) => items.map((i) => ('checked' in i && i.checked ? `[${'label' in i ? i.label : ''}]` : 'label' in i ? i.label : ''))
+    expect(coches(choixNotifsServeur('s1', 'Amis'))).toEqual(['Tous les messages', 'Mentions seulement', '[Rien]'])
+    expect(coches(choixNotifsServeur('s2', 'Autre'))).toEqual(['Tous les messages', '[Mentions seulement]', 'Rien'])
+    expect(coches(choixNotifs('c:c1'))[0]).toBe('[Comme le serveur]')
   })
   it('retire le réglage propre quand on revient à « Comme le serveur »', async () => {
+    app.notifyLus = true
     app.notifySettings = { ...app.notifySettings, levels: { c1: 'all', s1: 'none' } }
     const envoi = vi.spyOn(app, 'saveNotifySettings').mockResolvedValue()
     expect(await reglerNiveau('c1', '')).toBe(true)

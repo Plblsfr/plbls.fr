@@ -6,14 +6,14 @@
   import { platform } from '../../lib/platform'
   import { notify } from '../../lib/ui'
   import { WatchPlayer, watchView } from './watch.svelte'
-  import { lastAction, waitingText } from './watch'
+  import { lastAction, titreVideo, waitingText } from './watch'
   import VoiceControls from '../vocal/VoiceControls.svelte'
   import Avatar from '../../components/Avatar.svelte'
   import Lecteur from '../../components/Lecteur.svelte'
   import { PROVIDER_LABEL } from './providers'
   import { atCredits, BUFFER_PREFS, inIntro, playPrefs, savePlayPrefs, QUALITY_LABEL, trackName, type BufferPref, type Quality } from '../../sections/entracte/films'
   import { hrefs } from '../../lib/route.svelte'
-  import type { SessionKind } from '../../lib/types'
+  import type { SessionKind, WatchItem } from '../../lib/types'
 
   let { channelId, people, kind = 'watch', theater = false, ontheater }: { channelId: string; people: { user_id: string; pseudo: string }[]; kind?: SessionKind; theater?: boolean; ontheater?: () => void } = $props()
 
@@ -23,6 +23,7 @@
   const isHost = $derived(s?.host === app.meId)
   const action = $derived(s ? lastAction({ ...s, by: app.nomDuPseudo(`c:${channelId}`, s.by) }) : '')
   const nomDe = (pseudo: string) => app.nomDuPseudo(`c:${channelId}`, pseudo)
+  const ajout = $derived(s?.provider === 'film' ? 'ajouté' : 'ajoutée')
   const waiting = $derived(waitingText(s?.waiting, app.meId ?? '', people))
   const fail = (e: unknown) => notify.error(e, 'Action impossible')
 
@@ -76,12 +77,15 @@
 </script>
 
 {#snippet hautCinema()}
-  <button class="watch-chip" onclick={ontheater}><Icon name="reduire" size={18} /> Quitter le mode cinéma</button>
+  <button class="watch-chip" onclick={ontheater}><Icon name="reduire" size={18} /> Réduire</button>
   <span class="watch-faces">{#each people as p (p.user_id)}<Avatar pseudo={p.pseudo} userId={p.user_id} size="sm" />{/each}</span>
-  <span class="watch-chip">File {s?.queue.length ?? 0} / 10</span>
+  {#if s?.queue.length}<span class="watch-chip">{s.queue.length} à suivre</span>{/if}
 {/snippet}
 {#snippet titreCinema()}
-  <strong class="v-ell">{s?.meta?.title ?? (s && PROVIDER_LABEL[s.provider]) ?? 'Vidéo'}</strong><span class="watch-by">ajouté par {s && nomDe(s.by)}</span>
+  <strong class="v-ell">{s ? titreVideo(s) : ''}</strong><span class="watch-by">{ajout} par {s && nomDe(s.by)}</span>
+{/snippet}
+{#snippet vignette(v: Pick<WatchItem, 'provider' | 'video'>)}
+  {#if v.provider === 'youtube'}<img src="https://img.youtube.com/vi/{v.video}/default.jpg" alt="" loading="lazy" referrerpolicy="no-referrer" onerror={(e) => { (e.currentTarget as HTMLElement).style.visibility = 'hidden' }} />{:else}<span class="watch-vignette"><Icon name={v.provider === 'film' ? 'film' : v.provider.startsWith('twitch') ? 'tele' : 'lecture'} size={16} /></span>{/if}
 {/snippet}
 {#snippet vocal()}<VoiceControls />{/snippet}
 {#snippet calques()}
@@ -126,11 +130,11 @@
         {#each tracks.qualities as q (q)}<option value={q}>{QUALITY_LABEL[q]}</option>{/each}
       </select>
     {/if}
-    <select class="lecteur-choix" value={buffer} onchange={(e) => { buffer = e.currentTarget.value as BufferPref; player?.setBuffer(buffer) }} aria-label="Préchargement" title="Préchargement sur cet appareil">
-      {#each BUFFER_PREFS as [v, nom] (v)}<option value={v}>Préchargement : {nom}</option>{/each}
+    <select class="lecteur-choix" value={buffer} onchange={(e) => { buffer = e.currentTarget.value as BufferPref; player?.setBuffer(buffer) }} aria-label="Chargement" title="Combien de film charger d’avance, sur cet appareil">
+      {#each BUFFER_PREFS as [v, nom] (v)}<option value={v}>Chargement : {nom}</option>{/each}
     </select>
     {#if reseauConnu}
-      <Interrupteur class="lecteur-case" title="Hors Wi-Fi, le préchargement reste au réglage normal" checked={wifiOnly} onchange={(v) => { wifiOnly = v; player?.setWifiOnly(v) }}>Wi-Fi seulement</Interrupteur>
+      <Interrupteur class="lecteur-case" title="Hors Wi-Fi, le chargement d’avance reste normal" checked={wifiOnly} onchange={(v) => { wifiOnly = v; player?.setWifiOnly(v) }}>Wi-Fi seulement</Interrupteur>
     {/if}
   {/if}
   {#if player && player.captions !== null}
@@ -151,7 +155,7 @@
   <section class="watch" aria-label={kind === 'cinema' ? 'Cinéma' : 'Regarder ensemble'}>
     <div class="watch-main">
       <div class="watch-head row">
-        <span class="watch-pill" class:att={player?.suspended} aria-live="polite"><Icon name={player?.suspended ? 'alerte' : 'ok'} size={14} />{player?.suspended ? 'Synchronisation suspendue quelques secondes : trop d’évènements.' : action || 'Lecture synchronisée'}</span>
+        <span class="watch-pill" class:att={player?.suspended} aria-live="polite"><Icon name={player?.suspended ? 'alerte' : 'ok'} size={14} />{player?.suspended ? 'Trop de changements d’un coup : la vidéo se recale dans quelques secondes.' : action || 'Tout le monde voit la même chose'}</span>
         <span class="grow"></span>
         {#if isHost && s.provider !== 'film'}
           <Interrupteur class="watch-host" checked={s.host_only} onchange={(v) => void api.watchHostOnly(channelId, v, kind).catch(fail)}>Seul l'hôte pilote</Interrupteur>
@@ -169,18 +173,18 @@
       </Lecteur>
       <div class="watch-title row">
         <div class="grow">
-          <h2>{s.meta?.title ?? PROVIDER_LABEL[s.provider] ?? 'Vidéo'}</h2>
-          <p class="v-note">{s.meta?.title ? `${PROVIDER_LABEL[s.provider] ?? 'Vidéo'} · ` : ''}ajouté par {nomDe(s.by)}</p>
+          <h2>{titreVideo(s)}</h2>
+          <p class="v-note">{s.meta?.title ? `${PROVIDER_LABEL[s.provider] ?? 'Vidéo'} · ` : ''}{ajout} par {nomDe(s.by)}</p>
         </div>
-        {#if ontheater}<Bouton variante="contour" onclick={ontheater}><Icon name="film" size={18} /> Mode cinéma</Bouton>{/if}
+        {#if ontheater}<Bouton variante="contour" onclick={ontheater}><Icon name="agrandir" size={18} /> Agrandir</Bouton>{/if}
       </div>
     </div>
     <aside class="watch-side" aria-label="Participants et file d'attente">
       <section class="watch-card">
-      <h3 class="watch-h">Sur scène <span class="watch-count">{people.length}</span></h3>
+      <h3 class="watch-h">Dans le salon <span class="watch-count">{people.length}</span></h3>
       <ul class="watch-people" aria-label="Participants">
         {#each people as p (p.user_id)}
-          <li class:loading={s.ready[p.user_id] === false}><Avatar pseudo={p.pseudo} userId={p.user_id} size="sm" /><span class="grow v-ell">{p.pseudo}{s.host === p.user_id ? ' (hôte)' : ''}</span><span class="v-tag" class:ok={!!s.ready[p.user_id]} class:att={s.ready[p.user_id] === false}>{s.ready[p.user_id] === false ? 'chargement' : s.ready[p.user_id] ? 'prêt' : '…'}</span></li>
+          <li class:loading={s.ready[p.user_id] === false}><Avatar pseudo={p.pseudo} userId={p.user_id} size="sm" /><span class="grow v-ell">{p.pseudo}{s.host === p.user_id ? ' (hôte)' : ''}</span><span class="v-tag" class:ok={!!s.ready[p.user_id]} class:att={s.ready[p.user_id] === false}>{s.ready[p.user_id] === false ? 'chargement' : s.ready[p.user_id] ? 'prêt' : 'attente'}</span></li>
         {/each}
       </ul>
       </section>
@@ -190,19 +194,18 @@
         {#if canDrive}<a class="plbls-button plbls-button--compact plbls-button--contour" href={hrefs.films()}><Icon name="film" size={16} /> Changer de titre</a>{/if}
       {:else}
       <form class="watch-add" onsubmit={add}>
-        <input class="watch-link" bind:value={link} placeholder="Lien ou fichier à ajouter" aria-label="Lien de la vidéo à ajouter à la file" maxlength="2000" />
+        <input class="watch-link" bind:value={link} placeholder="Lien d'une autre vidéo" aria-label="Lien de la vidéo à ajouter à la file" maxlength="2000" />
         <button class="lecteur-btn watch-go" disabled={!link.trim()} aria-label="Ajouter"><Icon name="plus" size={18} /></button>
       </form>
-      <p class="v-mono v-mute watch-srcs">YouTube · Twitch · Vimeo · Dailymotion · fichier</p>
       {/if}
       <ol class="watch-queue">
         <li class="row now">
-          <Icon name="lecture" size={14} /><span class="grow v-ell small"><strong class="watch-now">En lecture</strong> · {s.meta?.title ?? (s.provider === 'file' ? s.video.replace(/^https?:\/\//, '') : PROVIDER_LABEL[s.provider] ?? 'Vidéo')}</span>
+{@render vignette(s)}<span class="watch-qt grow"><strong class="v-ell" title={titreVideo(s)}>{titreVideo(s)}</strong><span class="v-ell">En lecture</span></span>
         </li>
         {#each s.queue as q, i (q.id)}
           <li class="row">
-            {#if q.provider === 'youtube'}<img src="https://img.youtube.com/vi/{q.video}/default.jpg" alt="" loading="lazy" referrerpolicy="no-referrer" />{/if}
-            <span class="grow v-ell small">{#if q.provider === 'film'}{q.meta?.title ?? 'Épisode'}{:else}{PROVIDER_LABEL[q.provider] ?? 'Vidéo'} · {q.provider === 'file' ? q.video.replace(/^https?:\/\//, '') : q.video} · {nomDe(q.by)}{/if}</span>
+            {@render vignette(q)}
+            <span class="watch-qt grow"><strong class="v-ell" title={titreVideo(q)}>{titreVideo(q)}</strong><span class="v-ell">{q.provider === 'film' ? 'ajouté' : 'ajoutée'} par {nomDe(q.by)}</span></span>
             {#if canDrive}
               <BoutonIcone icone="envoi" label="Monter" taille="sm" tailleIcone={14} disabled={i === 0} onclick={() => move(i, -1)} />
               <BoutonIcone icone="bas" label="Descendre" taille="sm" tailleIcone={14} disabled={i === s.queue.length - 1} onclick={() => move(i, 1)} />
