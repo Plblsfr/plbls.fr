@@ -1,11 +1,12 @@
 <script lang="ts">
-  import { confirmer, Icon, menuFrom, BoutonIcone, Bouton } from '@plbls/ui-svelte'
+  import { confirmer, Icon, menuFrom, BoutonIcone, Bouton, pluriel, type MenuItem } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
   import { PROVIDER_LABEL } from '../regarder-ensemble/providers'
   import { lecteurIntegre, playable, playLink, videoTitle } from './videos'
   import { videos } from './videos.svelte'
+  import { hrefs } from '../../lib/route.svelte'
   import { voice } from '../vocal/voice.svelte'
   import { solo } from './solo.svelte'
   import type { SessionKind, VideoList, VideoPost } from '../../lib/types'
@@ -21,7 +22,7 @@
   const canList = $derived(app.can(serverId, 'send_messages', channelId))
   const music = $derived(post.provider === 'ytmusic')
   const verb = $derived(music ? 'Écouter ensemble' : 'Regarder ensemble')
-  // dans un salon vocal où une session est en cours : on peut y ajouter ce titre
+  // dans un salon vocal où une séance est en cours : on peut y ajouter ce titre
   const kind = $derived<SessionKind>(music ? 'music' : 'watch')
   const session = $derived(voice.state !== 'idle' && voice.channelId && app[kind][voice.channelId] ? voice.channelId : '')
 
@@ -66,9 +67,13 @@
     try { await api.videoListItems(channelId, l.id, ids) } catch (e) { fail(e) }
   }
   const editable = $derived(lists.filter((l) => l.collaborative || l.created_by === app.meId || app.can(serverId, 'manage_messages', channelId)))
-  const listMenu = (btn: Element) => menuFrom(btn, editable.length
-    ? editable.map((l) => ({ label: l.name, checked: l.items.includes(post.message_id), run: () => void toggleList(l) }))
-    : [{ label: 'Aucune liste : crée-en une dans l’onglet Listes', run: () => {} }])
+  const actions = (): MenuItem[] => [
+    ...(canList ? [{ label: 'Ajouter à une liste', suite: (): MenuItem[] => editable.length
+      ? editable.map((l) => ({ label: l.name, checked: l.items.includes(post.message_id), run: () => void toggleList(l) }))
+      : [{ label: 'Aucune liste : crée-en une dans l’onglet Listes', run: () => {} }] }] : []),
+    ...(canOrganize ? [{ label: post.watched_at ? (music ? 'Marquer comme non écouté' : 'Marquer comme non vue') : (music ? 'Marquer comme écouté' : 'Marquer comme vue'), run: () => void api.videoWatched(channelId, post.message_id, !post.watched_at).catch(fail) }] : []),
+    ...(canRemove ? [{ label: music ? 'Supprimer le morceau' : 'Supprimer la vidéo', danger: true, run: () => void supprimer() }] : []),
+  ]
 </script>
 
 <article class="vcard" class:seen={!!post.watched_at} class:compact class:lit={enLecture}>
@@ -92,18 +97,16 @@
     <div class="vbtns row">
     {#if playable(post)}<Bouton variante="rose" compact onclick={() => onwatch(post)} title="{verb} dans un salon vocal"><Icon name={music ? 'note' : 'tele'} size={14} /> {verb}</Bouton>{/if}
     {#if music}
-      <Bouton variante="contour" compact onclick={() => void solo.play([post]).catch(fail)} title="Écouter seul, sans session"><Icon name="casque" size={14} /> Écouter</Bouton>
+      <Bouton variante="contour" compact onclick={() => void solo.play([post]).catch(fail)} title="Écouter seul"><Icon name="casque" size={14} /> Écouter</Bouton>
       {#if solo.current}<Bouton variante="contour" compact onclick={() => void solo.play([post], { append: true }).catch(fail)}><Icon name="plus" size={14} /> À ma file</Bouton>{/if}
     {/if}
     </div>
     {#if playable(post) && session}<Bouton variante="contour" compact class="vwatch" onclick={() => void api.watchEnqueue(session, playLink(post), kind).catch(fail)}><Icon name="plus" size={14} /> Ajouter à la file</Bouton>{/if}
     <div class="vacts row">
       <button class="v-ib sm" class:on={post.liked} aria-pressed={post.liked} onclick={() => void like()} aria-label="J’aime" title="J’aime"><span aria-hidden="true">👍</span><span class="v-mono">{post.reactions || ''}</span></button>
-      <span class="v-mono v-mute vreplies" title="Réponses dans la discussion"><Icon name="repondre" size={14} /> {post.replies || ''}</span>
+      {#if post.replies}<a class="vreplies" href="{hrefs.channel(serverId, channelId)}/{post.message_id}">{pluriel(post.replies, 'réponse')}</a>{/if}
       <span class="grow"></span>
-      {#if canList}<BoutonIcone icone="file-attente" label="Ajouter à une liste" taille="sm" tailleIcone={16} onclick={(e) => listMenu(e.currentTarget)} aria-haspopup="menu" />{/if}
-      {#if canOrganize}<BoutonIcone icone="ok" label={post.watched_at ? (music ? 'Marquer comme non écouté' : 'Marquer comme non vue') : (music ? 'Marquer comme écouté par le groupe' : 'Marquer comme vue par le groupe')} taille="sm" tailleIcone={16} onclick={() => void api.videoWatched(channelId, post.message_id, !post.watched_at).catch(fail)} />{/if}
-      {#if canRemove}<BoutonIcone icone="plus3" label="Plus d’actions" taille="sm" tailleIcone={16} onclick={(e) => menuFrom(e.currentTarget, [{ label: music ? 'Supprimer le morceau' : 'Supprimer la vidéo', danger: true, run: () => void supprimer() }])} aria-haspopup="menu" />{/if}
+      {#if canList || canOrganize || canRemove}<BoutonIcone icone="more" label="Plus d’actions pour {videoTitle(post)}" titre="Plus d’actions" taille="sm" tailleIcone={16} onclick={(e) => menuFrom(e.currentTarget, actions())} aria-haspopup="menu" />{/if}
     </div>
   </div>
 </article>

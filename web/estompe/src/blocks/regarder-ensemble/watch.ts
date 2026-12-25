@@ -1,7 +1,22 @@
-import type { ChannelKind, SessionKind, WatchState } from '../../lib/types'
+import type { ChannelKind, SessionKind, WatchItem, WatchState } from '../../lib/types'
 
 /** Type de salon où se lance une session : les films dans un salon cinéma, le reste dans un salon vocal. */
 export const roomKind = (kind: SessionKind): ChannelKind => (kind === 'cinema' ? 'cinema' : 'voice')
+
+const SANS_TITRE: Record<string, string> = {
+  youtube: 'Vidéo YouTube', ytmusic: 'Morceau YouTube Music', twitch_vod: 'Vidéo Twitch', twitch_clip: 'Extrait Twitch', twitch_live: 'Direct Twitch', vimeo: 'Vidéo Vimeo', dailymotion: 'Vidéo Dailymotion', film: 'Film',
+}
+
+export function titreVideo(v: Pick<WatchItem, 'provider' | 'video' | 'meta'>): string {
+  if (v.meta?.title) return v.meta.title
+  if (v.provider !== 'file' && v.provider !== 'page') return SANS_TITRE[v.provider] ?? 'Vidéo'
+  const nom = v.video.split(/[?#]/)[0].split('/').pop() ?? ''
+  try {
+    return decodeURIComponent(nom) || 'Fichier vidéo'
+  } catch {
+    return nom
+  }
+}
 
 export type Situation = 'libre' | 'meme' | 'autre'
 
@@ -63,25 +78,25 @@ export function correction(drift: number, expected: number, rate: number, step =
 export function playerError(code: number): string {
   switch (code) {
     case 2: return 'Lien de vidéo invalide.'
-    case 5: return 'Cette vidéo ne peut pas être lue par le lecteur intégré.'
+    case 5: return 'Cette vidéo ne peut pas être lue ici.'
     case 100: return 'Vidéo introuvable : supprimée ou privée.'
     case 101:
     case 150: return "Le propriétaire de la vidéo n'autorise pas sa lecture dans une autre application."
-    case 153: return "YouTube refuse la lecture intégrée ici (origine ou référent absent)."
+    case 153: return 'YouTube refuse de lire cette vidéo ici.'
     default: return 'Lecture impossible.'
   }
 }
 
 /** Texte discret de la dernière action (« X a mis en pause »), vide pour les actions automatiques. */
-export function lastAction(s: Pick<WatchState, 'act' | 'by'>): string {
+export function lastAction(s: Pick<WatchState, 'act' | 'by'>, musique = false): string {
   const who = s.by || 'Quelqu’un'
   switch (s.act) {
     case 'play': return `${who} a relancé la lecture`
     case 'pause': return `${who} a mis en pause`
     case 'seek': return `${who} a changé la position`
     case 'rate': return `${who} a changé la vitesse`
-    case 'video': return `${who} a changé de vidéo`
-    case 'wait': return `Lecture en pause : ${who} charge la vidéo`
+    case 'video': return `${who} a lancé ${musique ? 'un morceau' : 'une vidéo'}`
+    case 'wait': return `Lecture en pause : ${who} charge ${musique ? 'le morceau' : 'la vidéo'}`
     default: return ''
   }
 }

@@ -1,34 +1,36 @@
 <script lang="ts">
   import { Icon, Loader, octets } from '@plbls/ui-svelte'
   import AttachmentView from './AttachmentView.svelte'
-  import { ApiError } from '../lib/api'
-    import { notify } from '../lib/ui'
-  import { uploadAttachment } from '../blocks/videos/video'
+  import { notify } from '../lib/ui'
+  import { refusFichier, uploadAttachment, type Refus } from '../blocks/videos/video'
   import type { Attachment } from '../lib/types'
 
-  export interface EditItem { key: number; att?: Attachment; name: string; failed?: boolean }
+  export interface EditItem { key: number; att?: Attachment; name: string; failed?: boolean; refus?: Refus; file?: File }
 
-  let { items = $bindable(), canAttach, max = 10 }: { items: EditItem[]; canAttach: boolean; max?: number } = $props()
+  let { items = $bindable(), canAttach, glisse = false, max = 10 }: { items: EditItem[]; canAttach: boolean; glisse?: boolean; max?: number } = $props()
 
   // svelte-ignore state_referenced_locally
   let seq = items.length
   let from = -1
-  let over = $state(false)
 
   export async function add(list: Iterable<File>) {
     if (!canAttach) return
     for (const file of list) {
       if (items.length >= max) return void notify.info(`${max} fichiers maximum par message`)
-      items.push({ key: ++seq, name: file.name })
-      const entry = items[items.length - 1] // proxy réactif de l'élément ajouté
-      try {
-        entry.att = await uploadAttachment(file)
-        entry.name = entry.att.name
-      } catch (e) {
-        entry.failed = true
-        notify.error(e instanceof ApiError ? e : new Error(), `Envoi de « ${file.name} » impossible`)
-        if (!(e instanceof ApiError) && e instanceof Error && e.message) notify.info(e.message)
-      }
+      items.push({ key: ++seq, name: file.name, file })
+      await envoyer(items[items.length - 1])
+    }
+  }
+
+  async function envoyer(entry: EditItem) {
+    entry.failed = false
+    entry.refus = undefined
+    try {
+      entry.att = await uploadAttachment(entry.file!)
+      entry.name = entry.att.name
+    } catch (e) {
+      entry.failed = true
+      entry.refus = refusFichier(e)
     }
   }
 
@@ -38,19 +40,10 @@
     items.splice(to, 0, it)
     from = -1
   }
-
-  function ondrop(e: DragEvent) {
-    if (!e.dataTransfer?.files.length) return
-    e.preventDefault()
-    over = false
-    void add(e.dataTransfer.files)
-  }
 </script>
 
-{#if items.length || canAttach}
-  <div class="pending" class:over role="group" aria-label="Pièces jointes"
-    ondragover={(e) => { if (e.dataTransfer?.types.includes('Files')) { e.preventDefault(); over = true } }}
-    ondragleave={() => (over = false)} {ondrop}>
+{#if items.length || (canAttach && glisse)}
+  <div class="pending" class:over={glisse} role="group" aria-label="Pièces jointes">
     {#each items as it, i (it.key)}
       <span class="edit-att" role="listitem" draggable="true" ondragstart={() => (from = i)} ondragover={(e) => { if (from >= 0) e.preventDefault() }} ondrop={(e) => { if (from >= 0) { e.preventDefault(); e.stopPropagation(); move(i) } }}>
         {#if it.att && it.att.mime.startsWith('image/') && !it.att.expired}
@@ -65,8 +58,11 @@
         <button class="edit-att-x" onclick={() => items.splice(i, 1)} aria-label="Retirer {it.name}"><Icon name="x" size={14} /></button>
       </span>
     {/each}
-    {#if !items.length}<span class="edit-att-empty">Aucune pièce jointe : glisse ou colle un fichier.</span>{/if}
+    {#if !items.length}<span class="edit-att-empty">Dépose ton fichier ici.</span>{/if}
   </div>
+  {#each items.filter((i) => i.refus) as it (it.key)}
+    <p class="edit-refus" role="alert">{it.name} : {it.refus!.texte}{#if !it.refus!.definitif} <button class="v-btn sm sec" onclick={() => void envoyer(it)}>Réessayer</button>{/if}</p>
+  {/each}
 {/if}
 
 <style>
@@ -77,6 +73,7 @@
   .edit-att-x { position: absolute; top: -8px; right: -8px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: var(--encre); color: var(--papier); cursor: pointer; z-index: 1; }
   .edit-att-x:focus-visible { outline: none; box-shadow: var(--anneau); }
   .edit-att-empty { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1.5px dashed var(--trait-fort); border-radius: 12px; color: var(--gris); font-size: 14px; }
+  .edit-refus { margin: 8px 0 0; color: var(--danger); font-size: 14px; overflow-wrap: anywhere; }
   .over { outline: 2px dashed var(--rose-fonce); outline-offset: 4px; border-radius: 12px; }
   @media (pointer: coarse) { .edit-att-x { top: -16px; right: -16px; width: 44px; height: 44px; border: 9px solid transparent; background-clip: padding-box; } }
 </style>

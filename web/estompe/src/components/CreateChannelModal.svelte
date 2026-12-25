@@ -14,8 +14,8 @@
   const ALL_KINDS: { kind: ChannelKind; label: string; hint: string; icon: 'hash' | 'volume' | 'video' | 'headphones' | 'film' }[] = [
     { kind: 'text', label: 'Texte', hint: 'Discuter par messages', icon: 'hash' },
     { kind: 'voice', label: 'Vocal', hint: 'Parler, partager son écran, regarder ensemble', icon: 'volume' },
-    { kind: 'videos', label: 'Vidéos', hint: 'Esquisses : partager des vidéos et organiser des séances', icon: 'video' },
-    { kind: 'music', label: 'Musique', hint: 'Esquisses : partager des morceaux, des playlists et écouter ensemble', icon: 'headphones' },
+    { kind: 'videos', label: 'Vidéos', hint: 'Partager des vidéos et organiser des séances', icon: 'video' },
+    { kind: 'music', label: 'Musique', hint: 'Partager des morceaux, des listes et écouter ensemble', icon: 'headphones' },
     { kind: 'cinema', label: 'Cinéma', hint: 'Regarder un film ou une série d’Entracte ensemble, en vocal', icon: 'film' },
   ]
   // Le salon cinéma n'existe que si Entracte est branché sur l'instance.

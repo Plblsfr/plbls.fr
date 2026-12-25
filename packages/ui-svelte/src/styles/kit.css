@@ -271,8 +271,21 @@ button.v-chip:focus-visible, a.v-chip:focus-visible { outline: none; box-shadow:
 
 .ctxmenu { position: fixed; z-index: var(--z-menu); max-width: min(320px, 92vw); max-height: calc(100dvh - 16px); overflow-y: auto; animation: v-fondu var(--d) var(--sortie); }
 .ctxmenu .v-mi { white-space: nowrap; }
+.ctxmenu--bas { inset: auto 0 var(--clavier, 0px); max-width: none; max-height: min(78dvh, calc(var(--vvh, 100dvh) - 48px)); padding: 20px 12px calc(12px + env(safe-area-inset-bottom)); border-radius: var(--r-xl) var(--r-xl) 0 0; box-shadow: var(--o3); overscroll-behavior: contain; animation: ctxmenu-monte var(--d-l) var(--sortie); }
+.ctxmenu--bas::before { content: ''; position: absolute; left: 50%; top: 8px; width: 40px; height: 4px; margin-left: -20px; border-radius: var(--r-p); background: var(--trait-fort); }
+.ctxmenu--bas .v-mi { min-height: 48px; padding-inline: 14px; font-size: 16px; }
+.ctxmenu-voile { position: fixed; z-index: var(--z-menu); inset: 0; background: rgb(var(--ombre) / 38%); animation: v-fondu var(--d) var(--sortie); }
+.ctxmenu-rapides { display: flex; flex: none; gap: 6px; margin-bottom: 4px; }
+.ctxmenu-rapides .v-mi { flex: 1; justify-content: center; padding: 0; background: var(--papier-2); font-size: 20px; }
+.ctxmenu-rapides .v-mi:is(:hover, :focus-visible) { background: var(--rose-doux); }
+@keyframes ctxmenu-monte { from { transform: translateY(40%); } }
+@media (prefers-reduced-motion: reduce) { .ctxmenu--bas { animation: none; } }
+:root[data-motion='reduit'] .ctxmenu--bas { animation: none; }
 .ctxmenu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ctxmenu .v-mi .icon { flex: none; }
+.ctxmenu .v-mi:disabled { background: transparent; color: var(--gris); cursor: default; }
+.ctxmenu .v-mi:has(.ctxmenu-aide) { height: auto; padding-block: 8px; }
+.ctxmenu-aide { display: block; color: var(--gris); font-size: 13px; white-space: normal; }
 .ctxmenu-curseur { display: grid; flex: none; gap: 6px; padding: 8px 10px; color: var(--encre-2); font-size: 14px; }
 .ctxmenu-curseur-tete { display: flex; gap: 10px; }
 .ctxmenu-curseur input { width: 100%; margin: 0; accent-color: var(--rose-fonce); }

@@ -2,19 +2,20 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 
-// jsdom ne calcule pas la mise en page : on garde la règle qui évitait la colonne implicite.
-it('barre d’actions tactile : placée dans la dernière colonne explicite (bulle « mine » à 1 colonne)', () => {
+it('barre d’actions tactile : toucher un message ne l’ouvre pas dans le fil', () => {
   const css = readFileSync('src/styles/messagerie.css', 'utf8')
-  const rule = css.split('\n').find((l: string) => l.includes('@media (hover: none)') && l.includes('focus-within .msg-tools'))
-  expect(rule).toContain('grid-column: -2 / -1')
-  expect(rule).not.toMatch(/grid-column: 2\b/)
+  const barre = css.split('\n').filter((l: string) => l.includes('.msg-tools') && l.includes('opacity: 1'))
+  expect(barre).toHaveLength(2)
+  for (const l of barre) expect(l).toMatch(/@media \(hover: hover\)|:focus-visible/)
+  expect(css).not.toMatch(/\.msg-tools \{[^}]*position: static/)
 })
 
 it('barre d’actions à la souris : au survol ou au clavier, pas après un clic', () => {
   const css = readFileSync('src/styles/messagerie.css', 'utf8')
-  const rule = css.split('\n').find((l: string) => l.startsWith('.msg:hover .msg-tools')) ?? ''
-  expect(rule).toContain(':focus-visible')
-  expect(rule).not.toContain('focus-within')
+  const barre = css.split('\n').filter((l: string) => l.includes('.msg-tools') && l.includes('opacity: 1')).join('\n')
+  expect(barre).toContain('.msg:hover .msg-tools')
+  expect(barre).toContain(':focus-visible')
+  expect(barre).not.toContain('focus-within')
 })
 
 // Sans overflow-x, `overflow-y: auto` rend la liste défilable à l'horizontale dès qu'un élément déborde (EST-16).
