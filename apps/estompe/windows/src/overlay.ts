@@ -20,12 +20,6 @@ export function overlayVisible(when: OverlayWhen, game: boolean, hidden: boolean
   return !hidden && (when === 'always' || (when === 'games' && game))
 }
 
-/** Raccourci global (format du plugin) à partir d'un évènement clavier ; '' tant qu'aucune touche autre qu'un modificateur n'est enfoncée. */
-export function overlayAccelerator(e: Pick<KeyboardEvent, 'code' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey'>): string {
-  if (/^(Control|Alt|Shift|Meta|OS)(Left|Right)$/.test(e.code)) return ''
-  return [e.ctrlKey && 'Control', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Super', e.code].filter(Boolean).join('+')
-}
-
 /** Taille logique de la fenêtre pour `n` lignes. */
 export function overlaySize(size: OverlaySize, n: number) {
   const av = OVERLAY_AVATAR[size]

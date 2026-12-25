@@ -1,5 +1,6 @@
+import { tick } from 'svelte'
 import { voice } from '../../../../web/estompe/src/blocks/vocal/voice.svelte'
-import { uploadAttachment } from '../../../../web/estompe/src/blocks/videos/video'
+import { uploadVideoFile } from '../../../../web/estompe/src/blocks/videos/video'
 import type { ContenuEspace, PageEspace } from '../../../../web/estompe/src/lib/platform'
 import { prefs } from '../../../../web/estompe/src/lib/prefs.svelte'
 import { hrefs, router } from '../../../../web/estompe/src/lib/route.svelte'
@@ -8,23 +9,31 @@ import type { ConvKey } from '../../../../web/estompe/src/lib/types'
 import { notify } from '../../../../web/estompe/src/lib/ui'
 import { invoke } from '../../crates/core/ts/tauri'
 import { expirer } from './msg-overlay.svelte'
-import { registerGlobalPtt } from './ptt-global'
+import { registerGlobalPtt } from './ptt-global.svelte'
 import {
-  ABSENT, ajouterMessage, CLE, dateClip, DEFAUTS, ecrireReglages, ESPACE, ETAT_INITIAL, jeuDe, jeuxDe, libelleMicro, lireReglages, messageClip, messageErreur, messageEtat, PAGE_REGLAGES, reglagesMoteur, trierClips,
+  ABSENT, ajouterMessage, CLE, dateClip, DEFAUTS, ecrireReglages, ESPACE, ETAT_INITIAL, jeuDe, jeuxDe, libelleMicro, lireReglages, messageClip, messageErreur, messageEtat, PAGE_MONTAGES, PAGE_REGLAGES, raccourciPris, reglagesMoteur,
+  sousTitreClip, titreNom, trierClips,
   type Clip, type ClipEnregistre, type Disponibilite, type ErreurReplay, type Etat, type MessageOverlay, type Options, type ReglagesMoteur, type ReglagesReplay, type Stockage,
 } from './replay'
 
-export interface Travail { id: string; libelle: string; pct?: number; source?: string; annuler?: () => void }
+export interface Travail { id: string; libelle: string; pct?: number; source?: string; arret?: string; annuler?: () => void }
+export interface AEnvoyer { nom: string; clip?: Clip; voix?: boolean; apres?: () => Promise<Clip> }
 
 export const replay = $state<{
   present: boolean; reglages: ReglagesReplay; dispo: Disponibilite | null; options: Options | null; erreurOptions: string; etat: Etat
   clips: Clip[]; clipsLus: boolean; erreurClips: string; aLire: string; stockage: Stockage | null; microLibelle: string | null; messages: MessageOverlay[]; travaux: Travail[]
+  aEnvoyer: AEnvoyer | null; raccourciRefuse: boolean; essai: number
 }>({
   present: false, reglages: { ...DEFAUTS }, dispo: null, options: null, erreurOptions: '', etat: ETAT_INITIAL,
   clips: [], clipsLus: false, erreurClips: '', aLire: '', stockage: null, microLibelle: null, messages: [], travaux: [],
+  aEnvoyer: null, raccourciRefuse: false, essai: 0,
 })
 
 export const texteErreur = (e: unknown) => (typeof e === 'string' ? e : e instanceof Error ? e.message : String(e))
+export function refusNom(e: unknown): string {
+  const t = texteErreur(e)
+  return /porte déjà ce nom/.test(t) ? 'Un autre clip s’appelle déjà comme ça. Choisis un autre nom.' : /invalide/.test(t) ? 'Windows n’accepte pas ce nom. Choisis-en un autre.' : `${t[0].toUpperCase()}${t.slice(1)}`
+}
 let convertir = (chemin: string) => chemin
 export const urlFichier = (chemin: string) => convertir(chemin)
 
@@ -95,10 +104,7 @@ function annoncer(m: Omit<MessageOverlay, 'id'>) {
 }
 
 export const sauvegarderClip = () => invoke('replay_sauvegarder').catch((e) => notify.fail(texteErreur(e)))
-export async function choisirDossier() {
-  const dossier = await invoke<string | null>('replay_choisir_dossier').catch((e) => { notify.fail(texteErreur(e)); return null })
-  if (dossier) regler({ dossier })
-}
+export const reglagesAppliques = () => tick().then(() => file)
 export const ouvrirDossier = () => invoke('replay_ouvrir_dossier').catch((e) => notify.fail(texteErreur(e)))
 
 export async function renommerClip(clip: Clip, nom: string) {
@@ -113,18 +119,31 @@ export async function supprimerClips(chemins: string[]) {
 
 export class TropGros extends Error {}
 
-export async function envoyerClip(clip: Clip, conv: ConvKey, mode: 'direct' | 'h264' | 'leger') {
-  const travail = { id: `${clip.chemin}>${conv}`, libelle: `Envoi de « ${clip.nom} »` }
-  replay.travaux.push(travail)
+export const envoiArrete = (e: unknown) => e instanceof DOMException && e.name === 'AbortError'
+export const nouvelEnvoi = () => `envoi:${++numero}`
+
+const arretDe = (signal: AbortSignal) => new Promise<never>((_, ko) => signal.addEventListener('abort', () => ko(signal.reason), { once: true }))
+
+export async function envoyerClip(id: string, clip: Clip, conv: ConvKey, vers: string, mode: 'direct' | 'h264' | 'leger') {
+  const arret = new AbortController()
+  const { signal } = arret
+  replay.travaux.push({ id, libelle: `Envoi de « ${titreNom(clip.nom)} » ${vers}`, arret: 'Arrêter', annuler: () => arret.abort() })
+  const avancer = (fait: number, total: number) => { const t = replay.travaux.find((x) => x.id === id); if (t && total) t.pct = Math.round((fait / total) * 100) }
   try {
-    const chemin = mode === 'direct' ? clip.chemin : await invoke<string>('replay_vers_h264', { chemin: clip.chemin, tailleMaxOctets: mode === 'leger' ? app.limits.video : null })
-    const blob = await (await fetch(urlFichier(chemin))).blob()
+    const chemin = mode === 'direct' ? clip.chemin : await Promise.race([invoke<string>('replay_vers_h264', { chemin: clip.chemin, tailleMaxOctets: mode === 'leger' ? app.limits.video : null }), arretDe(signal)])
+    const blob = await fetch(urlFichier(chemin), { signal }).then((r) => r.blob()).catch((e) => { throw envoiArrete(e) ? e : new Error('Le fichier de ce clip est introuvable : il a peut-être été déplacé.') })
     if (blob.size > app.limits.video) throw new TropGros()
-    const piece = await uploadAttachment(new File([blob], `${clip.nom}.mp4`, { type: 'video/mp4' }))
+    const piece = await uploadVideoFile(new File([blob], `${clip.nom}.mp4`, { type: 'video/mp4' }), avancer, signal)
+    signal.throwIfAborted()
     await app.send(conv, '', [piece.id])
   } finally {
-    replay.travaux = replay.travaux.filter((t) => t.id !== travail.id)
+    replay.travaux = replay.travaux.filter((t) => t.id !== id)
   }
+}
+
+export function proposerEnvoi(e: AEnvoyer) {
+  if (router.page.name !== 'space' || router.page.space !== ESPACE) router.go(hrefs.space(ESPACE))
+  replay.aEnvoyer = e
 }
 
 export async function demarrerReplay() {
@@ -146,6 +165,7 @@ export async function demarrerReplay() {
     replay.etat = payload
     if (message) annoncer(message)
     if (source && replay.dispo) void chargerMateriel()
+    if (source && payload.jeu && replay.raccourciRefuse) replay.essai++
   })
   void listen<ClipEnregistre>('replay://clip', ({ payload }) => {
     annoncer(messageClip(payload))
@@ -166,13 +186,18 @@ export async function demarrerReplay() {
       return () => { stop = true }
     })
     $effect(() => {
-      if (!replay.reglages.actif) return
+      void replay.essai
+      if (!replay.reglages.actif) { replay.raccourciRefuse = false; return }
       const touche = replay.reglages.raccourci
       let liberer: (() => Promise<void>) | null = null
       let stop = false
       registerGlobalPtt(touche, (on) => { if (on) void sauvegarderClip() })
-        .then((r) => { if (stop) void r(); else liberer = r })
-        .catch((e) => notify.info((e as Error).message))
+        .then((r) => { if (stop) void r(); else { liberer = r; replay.raccourciRefuse = false } })
+        .catch(() => {
+          if (stop) return
+          replay.raccourciRefuse = true
+          if (replay.etat.jeu) annoncer({ genre: 'erreur', texte: raccourciPris(touche) })
+        })
       return () => { stop = true; void liberer?.() }
     })
     $effect(() => {
@@ -186,13 +211,14 @@ export async function demarrerReplay() {
 
 export const pagesClips = (): PageEspace[] => [
   ...jeuxDe(replay.clips).map((j) => ({ label: j.jeu, section: encodeURIComponent(j.jeu) })),
-  { label: 'Réglages', section: PAGE_REGLAGES, mots: 'Activer l’instant replay, Durée gardée, Qualité, Raccourci, Afficher le curseur dans le clip, Enregistrer mon micro, Jeux, Clips et stockage, Quota du dossier', reglage: true },
+  { label: 'Montages en cours', section: PAGE_MONTAGES },
+  { label: 'Réglages des clips', section: PAGE_REGLAGES, mots: 'Activer les clips, Durée gardée, Qualité, Résolution, Images par seconde, Raccourci, Afficher le curseur dans le clip, Enregistrer mon micro, Jeux, Dossier des clips, Place maximale', reglage: true },
 ]
 
 export async function contenusClips(): Promise<ContenuEspace[]> {
   if (!replay.clips.length) replay.clips = await invoke<Clip[]>('replay_clips')
   return trierClips(replay.clips).map((c) => ({
-    id: c.chemin, titre: c.nom, detail: `${jeuDe(c)} · ${dateClip(c.date)}`, mots: jeuDe(c),
+    id: c.chemin, titre: titreNom(c.nom), detail: sousTitreClip(c), mots: `${jeuDe(c)} ${dateClip(c.date)}`,
     ouvrir: () => { replay.aLire = c.chemin; router.go(hrefs.space(ESPACE)) },
   }))
 }

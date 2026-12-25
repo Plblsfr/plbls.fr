@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { msgOverlaySize, msgToastView, msgToastWanted, MSG_TOAST_SIZE, overlayAccelerator, overlayItems, overlayPlacement, overlayPosition, overlayVisible, overlaySize, pushMsgToast, sendMsgReply, type MsgToast, type OverlayItem } from './overlay'
+import { msgOverlaySize, msgToastView, msgToastWanted, MSG_TOAST_SIZE, overlayItems, overlayPlacement, overlayPosition, overlayVisible, overlaySize, pushMsgToast, sendMsgReply, type MsgToast, type OverlayItem } from './overlay'
 import { avatars } from '../../../../web/estompe/src/blocks/avatars/avatars.svelte'
 
 vi.mock('../../../../web/estompe/src/lib/api', () => ({
@@ -43,11 +43,6 @@ describe('overlay', () => {
     expect(overlayVisible('always', false, false)).toBe(true)
     expect(overlayVisible('never', true, false)).toBe(false)
     expect(overlayVisible('always', true, true)).toBe(false)
-  })
-  it('construit le raccourci global depuis les modificateurs', () => {
-    const e = { code: 'KeyO', ctrlKey: true, altKey: false, shiftKey: true, metaKey: false }
-    expect(overlayAccelerator(e)).toBe('Control+Shift+KeyO')
-    expect(overlayAccelerator({ ...e, code: 'ShiftLeft' })).toBe('')
   })
 })
 

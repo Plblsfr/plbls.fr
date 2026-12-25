@@ -1,4 +1,4 @@
-import type { Codec } from './replay'
+import { avecVoix, nomExecutable, titreNom, type Clip, type Codec } from './replay'
 
 export const VERSION = 2
 export const VOLUME_MAX = 2
@@ -157,6 +157,13 @@ export const gain = (m: Montage, s: Source, piste: number) => {
   const v = m.volumes[s.nom]?.[piste]
   return v ? (v.muet ? 0 : v.volume) : 1
 }
+
+export const voixGardee = (m: Montage, clips: Pick<Clip, 'chemin' | 'voix' | 'pistesAudio'>[]) => m.segments.some((s) => {
+  const clip = clips.find((c) => nomExecutable(c.chemin) === s.source)
+  if (!s.garde || s.muet || !clip || !avecVoix(clip)) return false
+  const v = m.volumes[s.source]?.[clip.pistesAudio > 1 ? 1 : 0]
+  return !v || (!v.muet && v.volume > 0)
+})
 
 export function axe(m: Montage): { debuts: number[]; total: number } {
   let total = 0
@@ -418,7 +425,7 @@ export const RACCOURCIS: readonly { touches: string[]; libelle: string }[] = [
   { touches: ['Espace'], libelle: 'Lecture, pause' },
   { touches: ['←', '→'], libelle: 'Image précédente, suivante' },
   { touches: ['C'], libelle: 'Poser un point de coupe' },
-  { touches: ['Suppr'], libelle: 'Retirer ou restaurer le segment' },
+  { touches: ['Suppr'], libelle: 'Retirer ce qui est choisi' },
   { touches: ['Ctrl', 'Z'], libelle: 'Annuler' },
   { touches: ['Ctrl', 'Y'], libelle: 'Rétablir' },
 ]
@@ -436,5 +443,5 @@ export function actionClavier(e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKe
 }
 
 export function nomTravail(e: Pick<EtatExport, 'nom' | 'logiciel'>): string {
-  return `Export de « ${e.nom} »${e.logiciel ? ' (encodeur logiciel)' : ''}`
+  return `Export de « ${titreNom(e.nom)} »${e.logiciel ? ' (sans la carte graphique)' : ''}`
 }
