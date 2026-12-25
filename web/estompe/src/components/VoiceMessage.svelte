@@ -23,7 +23,7 @@
   import { transcriptionOn } from '../blocks/transcription/transcript'
   import type { Attachment } from '../lib/types'
 
-  let { attachment: a, mine = false }: { attachment: Attachment; mine?: boolean } = $props()
+  let { attachment: a, mine = false, apercu }: { attachment: Attachment; mine?: boolean; apercu?: string } = $props()
 
   function enregistrer(e: Event) {
     e.preventDefault()
@@ -68,9 +68,9 @@
     try { blobUrl = await api.fileBlobUrl(a.id) } catch { failed = true }
   }
   $effect(() => {
-    if (usesBearer() && !a.expired && !blobUrl) void load()
+    if (apercu === undefined && usesBearer() && !a.expired && !blobUrl) void load()
   })
-  const src = $derived(usesBearer() ? blobUrl : direct)
+  const src = $derived(apercu ?? (usesBearer() ? blobUrl : direct))
   const progress = $derived(total ? Math.min(1, cur / total) : 0)
 
   function toggle() {
@@ -79,14 +79,15 @@
     if (current && current !== audio) current.pause()
     current = audio
     audio.playbackRate = SPEEDS[speed]
-    if (!heard) { markListened(a.id); heard = true }
+    if (!heard && apercu === undefined) { markListened(a.id); heard = true }
     void audio.play().catch(() => (failed = true))
   }
 
   function ended() {
     playing = false
     current = null
-    const all = [...document.querySelectorAll<HTMLElement>('.voice-msg')]
+    if (apercu !== undefined) return
+    const all = [...document.querySelectorAll<HTMLElement>('.voice-msg:not(.apercu)')]
     // Le suivant est lancé par son propre bouton : même chemin que pour un clic.
     all[all.indexOf(root!) + 1]?.querySelector<HTMLButtonElement>('[data-voice-play]')?.click()
   }
@@ -112,7 +113,7 @@
     <a class="link" href={src || direct} download={a.name} onclick={enregistrer}>Télécharger</a>
   </span>
 {:else}
-  <div class="voice-msg" bind:this={root}>
+  <div class="voice-msg" class:apercu={apercu !== undefined} bind:this={root}>
     <button class="vm-play" data-voice-play onclick={toggle} aria-label={playing ? 'Mettre en pause' : 'Écouter le message vocal'}>
       <Icon name={playing ? 'pause' : 'lecture'} size={18} />
     </button>
@@ -121,8 +122,8 @@
     </button>
     <span class="time">{clock(playing || cur ? cur : total)}</span>
     <button class="speed" onclick={nextSpeed} aria-label="Vitesse de lecture">{LABELS[speed]}</button>
-    {#if !heard}<span class="unheard" title="Non écouté" aria-label="Non écouté"></span>{/if}
-    <a class="v-ib sm" href={src || direct} download={a.name} title="Télécharger" aria-label="Télécharger le message vocal" onclick={enregistrer}><Icon name="telecharge" size={16} /></a>
+    {#if apercu === undefined}{#if !heard}<span class="unheard" title="Non écouté" aria-label="Non écouté"></span>{/if}
+    <a class="v-ib sm" href={src || direct} download={a.name} title="Télécharger" aria-label="Télécharger le message vocal" onclick={enregistrer}><Icon name="telecharge" size={16} /></a>{/if}
     <audio
       bind:this={audio}
       src={src || undefined}
@@ -134,7 +135,7 @@
       ontimeupdate={() => (cur = audio?.currentTime ?? 0)}
     ></audio>
   </div>
-  {#if !transcriptionOn()}{:else if a.transcript}
+  {#if apercu !== undefined || !transcriptionOn()}{:else if a.transcript}
     <div class="transcript">
       {#if editing}
         <textarea class="plbls-input" rows="3" bind:value={draft} aria-label="Transcription du message vocal"></textarea>
@@ -159,6 +160,8 @@
 
 <style>
   .voice-msg { display: flex; align-items: center; gap: 10px; width: min(380px, 100%); padding: 6px 12px 6px 6px; border-radius: var(--r-p); background: var(--surface); box-shadow: var(--o1); }
+  .voice-msg.apercu { flex: 1; min-width: 0; width: auto; }
+  .apercu .wave { min-width: 24px; }
   .vm-play { display: grid; place-items: center; width: 36px; height: 36px; flex: none; padding: 0; border: 0; border-radius: 50%; background: var(--encre); color: var(--rose); cursor: pointer; }
   .vm-play:focus-visible { outline: none; box-shadow: var(--anneau); }
   .wave { flex: 1; min-width: 80px; height: 32px; display: flex; align-items: center; gap: 2px; border: 0; padding: 0; background: transparent; cursor: pointer; color: var(--gris-2); }

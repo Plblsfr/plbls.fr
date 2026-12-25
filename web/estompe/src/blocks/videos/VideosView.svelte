@@ -8,18 +8,28 @@
   import WatchPicker from '../regarder-ensemble/WatchPicker.svelte'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
+  import { badge } from '../../lib/format'
   import { openSearch } from '../../lib/search.svelte'
   import { channelKey, type Channel, type SessionKind } from '../../lib/types'
-  import { videos } from './videos.svelte'
+  import { hrefs, router } from '../../lib/route.svelte'
+  import { videos, type OngletVideos as Tab } from './videos.svelte'
   import { artistOf, filterPosts, NO_FILTER, playLink, sessionPhase, sourceOf, when, type VideoFilter, type VideoSort } from './videos'
   import { PROVIDER_LABEL } from '../regarder-ensemble/providers'
 
   let { channel, serverId, onmenu }: { channel: Channel; serverId: string; onmenu: () => void } = $props()
 
-  type Tab = 'videos' | 'lists' | 'sessions' | 'chat'
   const isMusic = $derived(channel.kind === 'music')
   const TABS = $derived<[Tab, string, 'video' | 'headphones' | 'list' | 'calendar' | 'bulle'][]>([['videos', isMusic ? 'Morceaux' : 'Vidéos', isMusic ? 'headphones' : 'video'], ['lists', isMusic ? 'Playlists' : 'Listes', 'list'], ['sessions', isMusic ? 'Écoutes' : 'Séances', 'calendar'], ['chat', 'Discussion', 'bulle']])
-  let tab = $state<Tab>('videos')
+  const route = $derived(router.current.name === 'channel' ? router.current : {})
+  const tab = $derived(videos.onglet(channel.id, route))
+  function choisir(t: Tab) {
+    videos.onglets[channel.id] = t
+    router.remplacer(hrefs.channel(serverId, channel.id, t === 'videos' ? '' : t))
+  }
+  $effect(() => {
+    if (route.messageId) videos.onglets[channel.id] = 'chat'
+    else if (!route.onglet && tab !== 'videos') router.remplacer(hrefs.channel(serverId, channel.id, tab))
+  })
   let layout = $state<'grid' | 'list'>('grid')
   let filter = $state<VideoFilter>({ ...NO_FILTER })
   let sort = $state<VideoSort>('recent')
@@ -59,12 +69,12 @@
 {#if upcoming.length}
   <div class="vnext" role="status">
     {#each upcoming as s (s.id)}
-      <button class="v-chip on vnext-item" onclick={() => (tab = 'sessions')}><Icon name="horloge" size={14} /> <strong class="v-ell">{s.title}</strong> <span class="v-mono">{s.started_at ? 'en cours' : when(s.starts_at)}</span></button>
+      <button class="v-chip on vnext-item" onclick={() => choisir('sessions')}><Icon name="horloge" size={14} /> <strong class="v-ell">{s.title}</strong> <span class="v-mono">{s.started_at ? 'en cours' : when(s.starts_at)}</span></button>
     {/each}
   </div>
 {/if}
 
-<Segments class="vtabs" mode="onglets" apparence="onglets" label="Sections du salon" bind:valeur={tab} options={TABS.map(([valeur, label, icone]) => ({ valeur, label, icone }))} />
+<Segments class="vtabs" mode="onglets" apparence="onglets" label="Sections du salon" valeur={tab} onchange={choisir} options={TABS.map(([valeur, label, icone]) => ({ valeur, label, icone, compte: valeur === 'chat' && app.unread[key] ? badge(app.unread[key]) : undefined }))} />
 
 {#if tab === 'chat'}
   <MessageList convKey={key} />
@@ -107,7 +117,7 @@
         {/each}
       </div>
     {:else if tab === 'lists'}
-      <VideoLists channelId={channel.id} {serverId} lists={board.lists} {posts} onwatch={(links, kind = 'watch') => (picker = { links, kind })} onplan={(id) => { planList = id; tab = 'sessions' }} />
+      <VideoLists channelId={channel.id} {serverId} lists={board.lists} {posts} onwatch={(links, kind = 'watch') => (picker = { links, kind })} onplan={(id) => { planList = id; choisir('sessions') }} />
     {:else}
       <VideoSessions channelId={channel.id} {serverId} sessions={board.sessions} {posts} lists={board.lists} {planList} onplanned={() => (planList = '')} />
     {/if}

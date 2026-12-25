@@ -290,3 +290,4 @@ button.v-chip:focus-visible, a.v-chip:focus-visible { outline: none; box-shadow:
 .confirm-body { display: grid; gap: 12px; padding: 0 28px 20px; }
 .confirm-case { display: inline-flex; align-items: center; gap: 10px; color: var(--encre-2); font-size: 14px; cursor: pointer; }
 .confirm-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding: 16px 28px; border-top: 1px solid var(--trait); background: var(--surface-2); }
+@media (max-width: 480px) { .confirm-actions:has(> :nth-child(3)) { flex-direction: column-reverse; align-items: stretch; } }
