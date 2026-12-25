@@ -52,18 +52,44 @@ async function headers(json: boolean): Promise<Record<string, string>> {
 const DELAI = 30_000
 const DELAI_ENVOI = 300_000
 const DELAI_RECHERCHE = 180_000
+const DELAI_SECOND_ESSAI = 10_000
 
 export interface OptionsAppel { discret?: boolean; delai?: number; signal?: AbortSignal; cache?: RequestCache }
 
-async function call(base: string, method: string, path: string, body?: unknown, options: OptionsAppel = {}): Promise<Response> {
+function premiereReponse(demander: (signal: AbortSignal) => Promise<Response>): Promise<Response> {
+  return new Promise((ok, ko) => {
+    const essais: AbortController[] = []
+    let minuterie: ReturnType<typeof setTimeout> | undefined
+    let fini = false
+    const partir = () => {
+      const essai = new AbortController()
+      essais.push(essai)
+      setTimeout(() => essai.abort(new DOMException('', 'TimeoutError')), DELAI)
+      const finir = (suite: () => void) => {
+        if (fini) return
+        fini = true
+        clearTimeout(minuterie)
+        suite()
+        for (const e of essais) if (e !== essai) e.abort()
+      }
+      demander(essai.signal).then((r) => finir(() => ok(r)), (e) => finir(() => ko(e)))
+      if (essais.length * DELAI_SECOND_ESSAI < DELAI) minuterie = setTimeout(partir, DELAI_SECOND_ESSAI)
+    }
+    partir()
+  })
+}
+
+async function call(base: string, method: string, path: string, body?: unknown, options: OptionsAppel = {}, insister = false): Promise<Response> {
   const brut = body instanceof Blob
-  const attempt = async () => {
+  const attempt = () => insister ? premiereReponse(demander) : demander(options.signal ?? AbortSignal.timeout(options.delai ?? (brut || body instanceof FormData ? DELAI_ENVOI : DELAI)))
+  const demander = async (signal: AbortSignal) => {
     const h = await headers(body !== undefined && !brut && !(body instanceof FormData))
-    const init: RequestInit = { method, credentials: 'include', headers: h, cache: options.cache, signal: options.signal ?? AbortSignal.timeout(options.delai ?? (brut || body instanceof FormData ? DELAI_ENVOI : DELAI)) }
+    const init: RequestInit = { method, credentials: 'include', headers: h, cache: options.cache, signal }
     if (brut) { h['Content-Type'] = body.type; init.body = body }
     else if (body instanceof FormData) init.body = body
     else if (body !== undefined) init.body = JSON.stringify(body)
     return fetch(base + path, init).catch((e) => {
+      if (e instanceof DOMException && e.name === 'AbortError') throw e
       debug.log('error', 'réseau', `${method} ${path.split('?')[0]} ✗ ${e}`)
       if (e instanceof DOMException && e.name === 'TimeoutError') throw new ApiError(0, 'timeout', 'Le serveur ne répond pas.')
       throw e
@@ -97,7 +123,7 @@ async function call(base: string, method: string, path: string, body?: unknown, 
 }
 
 export async function requestAt<T>(base: string, method: string, path: string, body?: unknown, options?: OptionsAppel): Promise<T> {
-  const res = await call(base, method, path, body, options)
+  const res = await call(base, method, path, body, options, method === 'GET' && !options?.signal && !options?.delai)
   if (res.status === 204) return undefined as T
   const ct = res.headers.get('Content-Type') ?? ''
   return (ct.includes('json') ? res.json() : undefined) as Promise<T>

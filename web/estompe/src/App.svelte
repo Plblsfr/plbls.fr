@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Loader, Icon, ContextMenu, ConfirmModal, Alerte, Bouton } from '@plbls/ui-svelte'
+  import { Attente, ContextMenu, ConfirmModal } from '@plbls/ui-svelte'
   import { loadDrafts } from './lib/drafts.svelte'
   import { app } from './lib/store.svelte'
   import { prefs } from './lib/prefs.svelte'
@@ -61,9 +61,7 @@
 
 {#if app.phase === 'loading'}
   <div class="acces">
-    <div class="acces-attente">
-      <Loader size="lg" text="Ouverture de Plbls…" />
-    </div>
+    <Attente titre="Plbls ne répond pas" texte="Ouverture de Plbls…" reessayer={() => app.boot()} />
   </div>
 {:else if dansIa && !connecte}
   <IaHorsSession />
@@ -81,15 +79,6 @@
   <SectionsShell />
 {:else if app.phase === 'offline'}
   <OfflineView />
-{:else if app.phase === 'error'}
-  <main class="acces">
-    <div class="acces-carte">
-      <span class="acces-pastille dgr" aria-hidden="true"><Icon name="alerte" size={22} /></span>
-      <h1>Plbls ne répond pas.</h1>
-      <Alerte ton="danger">{app.error || 'Le serveur est injoignable.'}</Alerte>
-      <Bouton bloc onclick={() => app.boot()}><Icon name="actualise" size={18} />Réessayer</Bouton>
-    </div>
-  </main>
 {:else}
   <Shell />
 {/if}

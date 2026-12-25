@@ -22,7 +22,14 @@
   }
 
   async function retirer(p: Partage) {
-    try { await pelliculeApi.retirerPartage(album.id, p.id); onchange(partages.filter((x) => x.id !== p.id)) } catch (err) { notify.fail(message(err, 'Impossible de retirer ce partage.')) }
+    try {
+      await pelliculeApi.retirerPartage(album.id, p.id)
+      onchange(partages.filter((x) => x.id !== p.id))
+      notify.annulable(`${p.email} ne voit plus cet album.`, async () => {
+        const n = await pelliculeApi.partager(album.id, p.email, p.role)
+        onchange([...partages.filter((x) => x.id !== n.id), n])
+      })
+    } catch (err) { notify.fail(message(err, 'Impossible de retirer ce partage.')) }
   }
 </script>
 

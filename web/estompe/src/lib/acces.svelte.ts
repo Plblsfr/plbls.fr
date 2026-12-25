@@ -46,27 +46,29 @@ export function executer<T>(p: Promise<T>, fait?: string): Promise<T | null> {
   return p.then((r) => { if (fait) notify.ok(fait); return r }, (e) => { notify.error(e, ECHEC); return null })
 }
 
-export interface Charge<T> { readonly data: T | null; readonly error: string | null; reload: () => void }
+export interface Charge<T> { readonly data: T | null; readonly error: string | null; reload: () => Promise<void> }
 
 export function charger<T>(chemin: () => string | null): Charge<T> {
   let data = $state.raw<T | null>(null)
   let error = $state<string | null>(null)
   let courant: string | null = null
-  const reload = () => {
+  const reload = async () => {
     const c = courant
     if (!c) { data = null; return }
-    error = null
-    lire<T>(c).then(
-      (d) => { if (courant === c) data = d },
-      (e) => { if (courant === c) error = messageOf(e, ECHEC) },
-    )
+    try {
+      const d = await lire<T>(c)
+      if (courant === c) { data = d; error = null }
+    } catch (e) {
+      if (courant === c) error = messageOf(e, 'Impossible de lire cette liste pour le moment.')
+    }
   }
   $effect(() => {
     const c = chemin()
     if (c === courant) return
     courant = c
     data = null
-    untrack(reload)
+    error = null
+    void untrack(reload)
   })
   return { get data() { return data }, get error() { return error }, reload }
 }

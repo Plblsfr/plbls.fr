@@ -1,14 +1,14 @@
 <script lang="ts">
+  import { Attente, EtatVide } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { nouveautes } from '../../lib/nouveautes.svelte'
   import NoteVersion from './NoteVersion.svelte'
 
-  onMount(() => {
-    void (async () => {
-      if (!nouveautes.chargees) await nouveautes.load()
-      await nouveautes.marquerVues()
-    })()
-  })
+  async function lire() {
+    if (!nouveautes.chargees) await nouveautes.load()
+    await nouveautes.marquerVues()
+  }
+  onMount(() => { void lire() })
 </script>
 
 <div class="nvs">
@@ -17,7 +17,7 @@
     {#if i === 1}<h3 class="v-eyebrow nvs-prec">Versions précédentes</h3>{/if}
     <NoteVersion note={n} nouvelle={nouveautes.estNouvelle(i)} vedette={i === 0} />
   {:else}
-    <p class="v-note">{nouveautes.chargees ? 'Aucune note de version pour le moment.' : 'Chargement…'}</p>
+    {#if nouveautes.chargees}<EtatVide icone="info">Aucune nouveauté pour le moment.</EtatVide>{:else}<Attente erreur={nouveautes.erreur} reessayer={lire} texte="Lecture des nouveautés…" />{/if}
   {/each}
 </div>
 

@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { Icon, Etiquette, pluriel } from '@plbls/ui-svelte'
-  import Attente from './Attente.svelte'
+  import { Attente, Icon, Etiquette, pluriel } from '@plbls/ui-svelte'
   import { charger, enc, initiales, nomPersonne, quand, teinte, type Catalogue, type CompteResume, type PageComptes } from '../../lib/acces.svelte'
   import { hrefs, idAdmin, router } from '../../lib/route.svelte'
   import FicheCompte from './FicheCompte.svelte'
@@ -29,7 +28,7 @@
       <input id="acc-q" type="search" bind:value={q} placeholder="Nom, pseudo ou adresse" autocomplete="off" />
     </label>
     {#if page.data === null}
-      <Attente error={page.error} retry={page.reload} />
+      <Attente erreur={page.error} reessayer={page.reload} />
     {:else}
       {#if page.data.from_keycloak}<p class="v-note">{page.data.from_keycloak} compte(s) trouvé(s) dans Keycloak et ajoutés à l'annuaire.</p>{/if}
       <div class="perm-lignes">

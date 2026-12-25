@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Alerte, Bouton, Icon, Loader } from '@plbls/ui-svelte'
+  import { Alerte, Attente, Bouton, Icon } from '@plbls/ui-svelte'
   import CarteInvitation from '../components/CarteInvitation.svelte'
   import ChampPseudo from '../components/ChampPseudo.svelte'
   import DemandeAcces from '../components/DemandeAcces.svelte'
@@ -9,7 +9,7 @@
   import { app } from '../lib/store.svelte'
   import { hrefs, router } from '../lib/route.svelte'
   import type { LienInvitation } from '../lib/types'
-  import { messageOf, notify } from '../lib/ui'
+  import { estPanne, messageOf, notify } from '../lib/ui'
 
   let { code }: { code: string } = $props()
   const nouveau = $derived(app.phase !== 'ready')
@@ -36,7 +36,7 @@
       lien = l
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) mort = true
-      else erreur = messageOf(e, 'Plbls ne répond pas.')
+      else erreur = estPanne(e) ? 'Ton invitation est gardée. Elle s\'ouvre dès que Plbls répond.' : messageOf(e, 'Impossible de lire cette invitation pour le moment.')
     }
   }
   void lire()
@@ -101,14 +101,8 @@
       {#if nouveau}<Bouton variante="lien" class="acces-second" onclick={() => logout()}>Se déconnecter</Bouton>
       {:else}<a class="plbls-button plbls-button--lien acces-second" href={hrefs.home()}>Pas maintenant</a>{/if}
     </form>
-  {:else if erreur}
-    <div class="acces-carte">
-      <h1>Invitation</h1>
-      <Alerte ton="danger">{erreur}</Alerte>
-      <Bouton bloc icone="actualise" onclick={() => void lire()}>Réessayer</Bouton>
-    </div>
   {:else}
-    <div class="acces-attente"><Loader size="lg" text="Lecture de l'invitation…" /></div>
+    <div class="acces-attente"><Attente titre="Plbls ne répond pas" {erreur} reessayer={lire} texte="Lecture de l'invitation…" /></div>
   {/if}
 </svelte:element>
 

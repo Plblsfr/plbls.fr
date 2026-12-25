@@ -1,7 +1,6 @@
 <script lang="ts">
-  import { confirmer, Icon, Etiquette, Segments, Bouton, Alerte, Interrupteur, BarreActions } from '@plbls/ui-svelte'
+  import { Attente, confirmer, Icon, Etiquette, Segments, Bouton, Alerte, Interrupteur, BarreActions } from '@plbls/ui-svelte'
   import { tick, untrack } from 'svelte'
-  import Attente from './Attente.svelte'
   import {
     charger, ecrire, executer, permissionsModifiees, quand, resumeModifications,
     type Catalogue, type Compte, type Effet, type LiaisonVue, type RegleSaisie, type RoleDetail,
@@ -87,7 +86,7 @@
 </script>
 
 {#if role.data === null}
-  <section class="v-card perm-carte"><Attente error={role.error} retry={role.reload} /></section>
+  <section class="v-card perm-carte"><Attente erreur={role.error} reessayer={role.reload} /></section>
 {:else}
   {@const r = role.data}
   {@const groupes = r.bindings.filter((l) => l.subject_kind === 'group')}

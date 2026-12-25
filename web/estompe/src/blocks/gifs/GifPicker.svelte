@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Attente, Icon } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { api, ApiError } from '../../lib/api'
   import type { GifResult } from '../../lib/types'
@@ -15,7 +15,9 @@
   let busy = $state(true)
   let more = $state(true)
   let msg = $state('')
+  let panne = $state(false)
   let timer: ReturnType<typeof setTimeout>
+  let encore = false
   let seq = 0 // ignore les réponses d'une recherche déjà remplacée
 
   /** Lance une recherche (ou les tendances si le champ est vide) ; `next` ajoute la page suivante. */
@@ -23,6 +25,7 @@
     const mine = ++seq
     const term = q.trim()
     busy = true
+    encore = next
     if (!next) { results = []; more = true; msg = '' }
     try {
       const page = await api.gifSearch(term, next ? results.length : 0)
@@ -30,11 +33,12 @@
       const known = new Set(results.map((g) => g.id))
       results = [...results, ...page.filter((g) => !known.has(g.id))]
       more = page.length > 0
+      panne = false
       msg = results.length ? '' : 'Aucun GIF trouvé.'
     } catch (e) {
       if (mine !== seq) return
-      more = false
-      msg = e instanceof ApiError && e.status === 501 ? "La recherche de GIF n'est pas activée sur ce serveur." : 'Recherche de GIF impossible.'
+      if (e instanceof ApiError && e.status === 501) { more = false; msg = 'La recherche de GIF n’est pas activée ici.' }
+      else panne = true
     } finally {
       if (mine === seq) busy = false
     }
@@ -52,7 +56,7 @@
 
   function scroll(e: Event) {
     const el = e.currentTarget as HTMLElement
-    if (more && !busy && el.scrollTop + el.clientHeight > el.scrollHeight - 160) void load(true)
+    if (more && !busy && !panne && el.scrollTop + el.clientHeight > el.scrollHeight - 160) void load(true)
   }
 
   let box: HTMLElement
@@ -101,8 +105,9 @@
           <img src={g.preview} alt={g.title} loading="lazy" referrerpolicy="no-referrer" />
         </button>
       {/each}
-      {#if busy}{#each Array(results.length ? 3 : 9) as _, i}<span class="gifp-skel" style="height: {70 + ((i * 37) % 60)}px"></span>{/each}{/if}
+      {#if busy && !panne}{#each Array(results.length ? 3 : 9) as _, i}<span class="gifp-skel" style="height: {70 + ((i * 37) % 60)}px"></span>{/each}{/if}
     </div>
+    {#if panne}<Attente erreur="La recherche de GIF ne répond pas pour le moment." reessayer={() => load(encore)} />{/if}
     {#if msg}<p class="v-mute small gifp-msg">{msg}</p>{/if}
   </div>
   <p class="v-mute gifp-foot">Propulsé par GIPHY · les aperçus sont chargés depuis giphy.com</p>

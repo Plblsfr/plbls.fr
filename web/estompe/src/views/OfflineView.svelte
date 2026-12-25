@@ -17,6 +17,7 @@
   const feuilleId = $derived(r.name === 'voyages' && (r.section === 'v' || r.section === 'partage') && r.id ? r.id : null)
   let gardes = $state.raw<Record<string, VoyageGarde> | null>(null)
   let echec = $state(false)
+  let occupe = $state(false)
   const garde = $derived(feuilleId ? gardes?.[feuilleId] : undefined)
 
   if (index) void depotPour(index.compte).tous().then((v) => { gardes = Object.fromEntries(v.map((g) => [g.id, g])) })
@@ -24,7 +25,9 @@
 
   async function reconnecter() {
     echec = false
+    occupe = true
     await app.reconnecter()
+    occupe = false
     echec = app.phase === 'offline'
   }
 </script>
@@ -43,7 +46,7 @@
         <h1>Hors ligne</h1>
         <p>Plbls n’arrive pas à joindre le serveur. {#if feuilles.length}Ce que tu as enregistré ici reste consultable.{:else if escaleOn()}Aucune feuille de route n’est enregistrée sur cet appareil.{/if}</p>
         {#if feuilleId && gardes}<p role="status">Ce voyage n’est pas enregistré sur cet appareil.</p>{/if}
-        <Bouton occupe={app.reconnexion} onclick={reconnecter}><Icon name="actualise" size={18} />{app.reconnexion ? 'Connexion…' : 'Se reconnecter'}</Bouton>
+        <Bouton {occupe} onclick={reconnecter}><Icon name="actualise" size={18} />{occupe ? 'Connexion…' : 'Se reconnecter'}</Bouton>
         <p class="hors-ligne-note" role="status">{echec ? 'Toujours pas de réponse du serveur. Réessaie dans un moment.' : 'Plbls se reconnecte tout seul dès que le réseau revient.'}</p>
       </section>
       {#if feuilles.length || platform.ia}

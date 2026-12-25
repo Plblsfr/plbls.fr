@@ -1,4 +1,5 @@
 import { flushSync } from 'svelte'
+import { relancer } from '@plbls/ui-svelte'
 import { api, ApiError, API_URL, entracteApi, entracteOn, setUnauthorizedHandler } from './api'
 import type { EntracteMe } from '../sections/entracte/entracte'
 import { entracte } from '../sections/entracte/entracte.svelte'
@@ -41,17 +42,22 @@ import { estServiceADemander, pseudoDuCompte } from './arrivee'
 import { adminSections, autorise, rightsOf, type Right } from './admin'
 import { convKeyOf, channelKey, dmKey, defaultNotifySettings, isVoiceKind } from './types'
 import { sonde } from './sonde'
+import { accesConnu, retenirAcces, type Service } from './services'
 import type { Capacites, Me, Status, NotifySettings, PermKey, Channel, ConvKey, DM, Mention, Message, MessagePage, NewPoll, Read, Server, ServerDetail, VoiceParticipant, WatchState, WatchView, SessionKind } from './types'
 
-/** `sections` : la personne n'a qu'Entracte (sans messagerie) ; ni WebSocket ni appel aux routes de la messagerie. */
-export type Phase = 'loading' | 'login' | 'denied' | 'admin' | 'activate' | 'ready' | 'sections' | 'error' | 'offline'
+/** `sections` : la personne n'a qu'Entracte (sans messagerie) ; ni WebSocket ni appel aux routes de la messagerie. `panne` : la messagerie ne répond pas, les autres services restent ouverts. */
+export type Phase = 'loading' | 'login' | 'denied' | 'admin' | 'activate' | 'ready' | 'sections' | 'panne' | 'offline'
 
 export interface Conv {
   messages: Message[]
   hasMore: boolean
   loading: boolean
   loaded: boolean
+  echec?: 'panne' | 'refus'
 }
+
+const PATIENCE = 10_000
+const refus = (e: unknown) => e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429
 
 const PAGE = 50
 const MAX_JUMP = 5000 // messages rechargés au plus pour atteindre un message ancien
@@ -63,7 +69,6 @@ const emptyConv = (): Conv => ({ messages: [], hasMore: false, loading: false, l
 export class AppStore {
   phase = $state<Phase>('loading')
   reconnexion = $state(false)
-  error = $state('')
   meId = $state('')
   /** Taille maximale d'une vidéo en octets, annoncée par le serveur (`GET /me`). */
   limits = $state(DEFAULT_LIMITS)
@@ -82,8 +87,8 @@ export class AppStore {
   adminSections = $derived(adminSections(this.vigie ? [...this.rights, 'vigie'] : this.rights, this.capacites))
   peut = (nom: string, ressource = '*') => autorise(this.capacites, `estompe:${nom}`, ressource)
   movies = $state(false)
-  servicesEnCours = $state(false)
-  private servicesDemandes: Promise<unknown> | null = null
+  attentes = $state<Partial<Record<Service, true>>>({})
+  pannes = $state<Partial<Record<Service, true>>>({})
   /** Salon cinéma disponible (Entracte branché côté API) ; annoncé par `GET /me`. */
   cinemaOn = $state(false)
   /** Identité et permissions annoncées par Entracte (`null` : Entracte absent, injoignable ou sans session). */
@@ -152,7 +157,7 @@ export class AppStore {
 
   constructor() {
     setUnauthorizedHandler(() => {
-      if (this.phase === 'ready' || this.phase === 'activate' || this.phase === 'sections') this.sessionLost()
+      if (this.phase === 'ready' || this.phase === 'activate' || this.phase === 'sections' || this.phase === 'panne') this.sessionLost()
       this.stopRealtime()
     })
     if (typeof window !== 'undefined') window.addEventListener('focus', () => this.current && this.markRead(this.current))
@@ -160,69 +165,93 @@ export class AppStore {
 
   // --- démarrage ---
 
-  /** Entracte connaît la personne et lui ouvre sa section ? (sans Entracte configuré : non) */
-  private async loadEntracte(): Promise<boolean> {
-    if (!entracteOn()) { this.entracteMe = null; this.movies = false; return false }
-    try { this.entracteMe = await entracteApi.me() } catch { this.entracteMe = null }
-    this.movies = !!this.entracteMe?.permissions.access
-    if (this.movies && this.phase === 'ready') void entracte.start()
-    return this.movies
+  private async demanderAcces<T extends { sub: string }>(service: Service, actif: boolean, lire: () => Promise<T>, acces: (me: T) => boolean): Promise<T | null> {
+    if (!actif) { this[service] = false; return null }
+    const connu = accesConnu(service)
+    this.attentes[service] = true
+    if (!this.pannes[service]) this[service] = connu === true
+    const muet = setTimeout(() => this.signalerPanne(service), PATIENCE)
+    try {
+      const me = await lire()
+      delete this.pannes[service]
+      this[service] = acces(me)
+      retenirAcces(service, me.sub, this[service])
+      this.sansSession = false
+      return me
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) this.sansSession ??= true
+      if (refus(e)) { delete this.pannes[service]; this[service] = false }
+      else this.signalerPanne(service)
+      return null
+    } finally {
+      clearTimeout(muet)
+      delete this.attentes[service]
+    }
+  }
+
+  private signalerPanne(service: Service) {
+    this.pannes[service] = true
+    this[service] = accesConnu(service) ?? (service === 'regie' || service === 'vigie' ? this.isAdmin : true)
+    this.surveillerPannes()
+  }
+
+  private async loadEntracte() {
+    this.entracteMe = await this.demanderAcces('movies', entracteOn(), () => entracteApi.me(), (me) => me.permissions.access)
+    if (this.entracteMe && this.movies && this.phase === 'ready') void entracte.start()
   }
 
   private async loadSablier() {
-    if (!sablierOn()) { this.sablierMe = null; this.stats = false; return }
-    try { this.sablierMe = await sablierApi.me() } catch { this.sablierMe = null }
-    this.stats = !!this.sablierMe?.permissions.access
-    if (this.stats) void sablier.chargerNonVus()
-    else sablier.reinitialiser()
+    this.sablierMe = await this.demanderAcces('stats', sablierOn(), () => sablierApi.me(), (me) => me.permissions.access)
+    if (this.sablierMe && this.stats) void sablier.chargerNonVus()
+    else if (!this.stats) sablier.reinitialiser()
   }
 
   private async loadTirelire() {
-    if (!tirelireOn()) { this.tirelireMe = null; this.tirelire = false; return }
-    try { this.tirelireMe = await tirelireApi.me() } catch { this.tirelireMe = null }
-    this.tirelire = !!this.tirelireMe?.permissions.access
+    this.tirelireMe = await this.demanderAcces('tirelire', tirelireOn(), () => tirelireApi.me(), (me) => me.permissions.access)
     if (!this.tirelire) tirelire.reinitialiser()
   }
 
   private async loadGriffon() {
-    if (!griffonOn()) { this.griffonMe = null; this.griffon = false; return }
-    try { this.griffonMe = await griffonApi.me() } catch { this.griffonMe = null }
-    this.griffon = !!this.griffonMe?.permissions.access
+    this.griffonMe = await this.demanderAcces('griffon', griffonOn(), () => griffonApi.me(), (me) => me.permissions.access)
     if (!this.griffon) griffon.reinitialiser()
   }
 
   private async loadPellicule() {
-    if (!pelliculeOn()) { this.pellicule = false; return }
-    try {
-      const moi = await pelliculeApi.me()
-      this.pellicule = moi.permissions.access
-      pellicule.moi = moi.sub
-    } catch { this.pellicule = false }
+    const moi = await this.demanderAcces('pellicule', pelliculeOn(), () => pelliculeApi.me(), (me) => me.permissions.access)
+    if (moi) pellicule.moi = moi.sub
     if (!this.pellicule) pellicule.reinitialiser()
   }
 
-  private async loadEscale() {
-    if (!escaleOn()) { this.escale = false; return }
-    try { this.escale = (await voyagesApi.me()).permissions.access } catch { this.escale = false }
+  private loadEscale() { return this.demanderAcces('escale', escaleOn(), () => voyagesApi.me(), (me) => me.permissions.access) }
+  private loadVigie() { return this.demanderAcces('vigie', vigieOn(), () => vigieApi.me(), (me) => me.permissions.admin) }
+  private loadRegie() { return this.demanderAcces('regie', regieOn(), () => regieApi.me(), (me) => me.permissions.admin) }
+
+  private lectures: Record<Service, () => Promise<unknown>> = {
+    movies: () => this.loadEntracte(), stats: () => this.loadSablier(), tirelire: () => this.loadTirelire(), griffon: () => this.loadGriffon(),
+    pellicule: () => this.loadPellicule(), escale: () => this.loadEscale(), vigie: () => this.loadVigie(), regie: () => this.loadRegie(),
   }
 
-  private async loadVigie() {
-    if (!vigieOn()) { this.vigie = false; return }
-    try { this.vigie = (await vigieApi.me()).permissions.admin } catch { this.vigie = false }
+  private loadSections(enPanne = false) {
+    const demandes = (Object.keys(this.lectures) as Service[]).filter((s) => !enPanne || this.pannes[s])
+    const lues = new Map(demandes.map((s) => [s, this.lectures[s]()]))
+    return { films: lues.get('movies') ?? Promise.resolve(), tous: Promise.all(lues.values()) }
   }
 
-  private async loadRegie() {
-    if (!regieOn()) { this.regie = false; return }
-    try { this.regie = (await regieApi.me()).permissions.admin } catch { this.regie = false }
+  private arreterRelance: (() => void) | null = null
+  private surveillerPannes() {
+    const besoin = this.phase === 'panne' || this.phase === 'offline' || Object.keys(this.pannes).length > 0
+    if (besoin) this.arreterRelance ??= relancer(() => this.redemander())
+    else { this.arreterRelance?.(); this.arreterRelance = null }
   }
 
-  private loadSections() {
-    const films = this.loadEntracte()
-    const tous = Promise.all([films, this.loadRegie(), this.loadSablier(), this.loadTirelire(), this.loadGriffon(), this.loadPellicule(), this.loadEscale(), this.loadVigie()])
-    this.servicesDemandes = tous
-    this.servicesEnCours = true
-    void tous.finally(() => { if (this.servicesDemandes === tous) this.servicesEnCours = false })
-    return { films, tous }
+  async redemander() {
+    if (this.phase === 'panne' || this.phase === 'offline') await this.reconnecter()
+    else {
+      const avant = this.movies
+      await this.loadSections(true).tous
+      if ((this.phase === 'denied' && this.movies) || (this.phase === 'sections' && avant && !this.movies)) await this.boot()
+    }
+    this.surveillerPannes()
   }
 
   manque = (nom: string) => estServiceADemander(nom) && !{ films: this.movies, stats: this.stats, tirelire: this.tirelire, griffon: this.griffon, pellicule: this.pellicule, voyages: this.escale }[nom]
@@ -246,23 +275,30 @@ export class AppStore {
     try { await this.boot() } finally { this.reconnexion = false }
   }
 
+  private tourDemarrage = 0
+  private sansSession: boolean | null = null
+
   async boot() {
+    const tour = ++this.tourDemarrage
+    this.sansSession = null
+    const perime = () => tour !== this.tourDemarrage
     if (!this.reconnexion) this.phase = 'loading'
-    let joint = false
-    const services = this.loadSections()
-    const sansMessagerie = async () => {
-      if (!await services.films) return false
-      await services.tous
+    const services = this.loadSections(this.reconnexion)
+    const lent = setTimeout(() => { if (!perime() && this.phase === 'loading' && this.unServiceRepond()) this.ouvrirEnPanne() }, PATIENCE)
+    const sansMessagerie = async (deconnecte = false) => {
+      await services.films
+      if (!this.movies || (this.pannes.movies && (deconnecte || !accesConnu('movies')))) return false
+      await Promise.race([services.tous, new Promise((r) => setTimeout(r, PATIENCE))])
       this.openSectionsOnly()
       return true
     }
     try {
       let me: Me
       try { me = await api.me() } catch (e) {
-        if (await sansMessagerie()) return
+        if (perime() || (refus(e) && await sansMessagerie(e instanceof ApiError && e.status === 401))) return
         throw e
       }
-      joint = true
+      if (perime()) return
       this.sessionPerdue = false
       this.pseudoPropose = pseudoDuCompte(me)
       this.rights = rightsOf(me)
@@ -282,24 +318,42 @@ export class AppStore {
       this.applyMe(me)
       this.envois.restaurer(this.meId)
       await this.loadAll()
+      if (perime()) return
       const fromNotification = platform.openFromNotification()
       if (fromNotification) router.current = parseHash(location.hash) // hashchange est asynchrone : sans cela, la dernière vue écraserait la cible
       // app mobile et PWA : on rouvre la dernière vue avant d'afficher quoi que ce soit (un lien ou une notification a priorité)
-      const last = !fromNotification && platform.restoresLastView() && router.current.name === 'home' ? lastViewHref(this.meId, this.servers, this.dms) : null
+      const last = !fromNotification && this.phase === 'loading' && platform.restoresLastView() && router.current.name === 'home' ? lastViewHref(this.meId, this.servers, this.dms) : null
       if (last) { history.replaceState(null, '', last); router.current = parseHash(last) }
       this.phase = 'ready'
       this.startRealtime()
       void platform.notifications.push?.refresh() // abonnement push à jour (jeton FCM, Web Push)
       void setupNotifications()
-      if (this.movies) void entracte.start()
+      if (this.entracteMe && this.movies) void entracte.start()
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) this.phase = 'login'
-      else if ((!(e instanceof ApiError) || e.status === 0) && (!joint || feuillesHorsLigne().length)) this.openOffline()
-      else {
-        this.error = e instanceof Error ? e.message : String(e)
-        this.phase = 'error'
+      if (perime()) return
+      if (e instanceof ApiError && e.status === 401) { this.phase = 'login'; return }
+      const coupe = !(e instanceof ApiError) || e.status === 0
+      if (coupe && this.phase !== 'panne') {
+        await Promise.race([services.tous, new Promise((r) => setTimeout(r, 2000))])
+        if (perime()) return
       }
+      if (coupe && !this.unServiceRepond()) this.openOffline()
+      else this.ouvrirEnPanne()
+    } finally {
+      clearTimeout(lent)
+      if (!perime()) this.surveillerPannes()
     }
+  }
+
+  private unServiceRepond() {
+    return [entracteOn() && 'movies', sablierOn() && 'stats', tirelireOn() && 'tirelire', griffonOn() && 'griffon', pelliculeOn() && 'pellicule', escaleOn() && 'escale', vigieOn() && 'vigie', regieOn() && 'regie']
+      .some((s) => s && !this.attentes[s as Service] && !this.pannes[s as Service])
+  }
+
+  private ouvrirEnPanne() {
+    this.stopRealtime()
+    this.phase = this.sansSession ? 'login' : 'panne'
+    this.surveillerPannes()
   }
 
   private openOffline() {
@@ -310,12 +364,12 @@ export class AppStore {
       history.replaceState(null, '', cible)
       router.current = parseHash(cible)
     }
-    if (typeof window !== 'undefined') window.addEventListener('online', () => { if (this.phase === 'offline') void this.reconnecter() })
   }
 
   private applyMe(me: Me) {
     this.rights = rightsOf(me)
     this.capacites = me.capabilities ?? null
+    for (const s of ['regie', 'vigie'] as const) if (this.pannes[s]) this.signalerPanne(s)
     if (!me.allowed || !me.activated) return
     this.limits = mergeLimits(DEFAULT_LIMITS, { ...(me.max_video_size ? { video: me.max_video_size } : {}), ...me.limits })
     this.transcription = me.transcription ?? ''
@@ -836,14 +890,18 @@ export class AppStore {
       if (document.hasFocus()) this.markRead(key)
       return
     }
-    if (this.convs[key]?.loading) return
-    this.convs[key] = { ...emptyConv(), loading: true }
+    if (this.convs[key]?.loading || (this.convs[key]?.echec && key === avant)) return
+    await this.rouvrir(key)
+  }
+
+  async rouvrir(key: ConvKey) {
+    if (this.convs[key]?.loaded || this.convs[key]?.loading) return
+    this.convs[key] = { ...emptyConv(), loading: true, echec: this.convs[key]?.echec }
     try {
       await this.charger(key, () => this.fetchFirstPage(key))
       if (this.current === key && document.hasFocus()) this.markRead(key)
     } catch (e) {
-      delete this.convs[key]
-      throw e
+      this.convs[key] = { ...emptyConv(), echec: refus(e) ? 'refus' : 'panne' }
     }
   }
 
@@ -1094,6 +1152,22 @@ export class AppStore {
     delete this.unread[key]
     this.markMentionsRead(key)
     this.markRead(key, true)
+  }
+
+  toutLire(keys: ConvKey[]): { valider: () => void; annuler: () => void } {
+    const comptes = keys.map((k) => [k, this.unread[k] ?? 0] as const)
+    const mentions = this.mentions.filter((m) => keys.includes(convKeyOf(m)))
+    for (const k of keys) this.clearLocalUnread(k)
+    return {
+      valider: () => {
+        for (const k of keys) if (!this.unread[k]) api.markRead(k).catch(() => {})
+        if (mentions.length) api.readNotifications(mentions.map((m) => m.message_id)).catch(() => {})
+      },
+      annuler: () => {
+        for (const [k, n] of comptes) if (n) this.unread[k] = n + (this.unread[k] ?? 0)
+        this.mentions = [...this.mentions, ...mentions]
+      },
+    }
   }
 
   /** Mémorise côté serveur que la conversation est lue (échec ignoré : la pastille reviendra au prochain chargement). */

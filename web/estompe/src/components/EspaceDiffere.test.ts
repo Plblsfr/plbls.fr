@@ -10,5 +10,6 @@ it('affiche l\'espace une fois chargé, avec ses propriétés', async () => {
 
 it('propose de recharger quand le téléchargement échoue', async () => {
   render(EspaceDiffere, { charger: () => Promise.reject(new TypeError('coupé')) })
-  expect(await screen.findByRole('button', { name: 'Recharger' })).toBeTruthy()
+  expect(await screen.findByRole('button', { name: 'Recharger l’app' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Réessayer' })).toBeTruthy()
 })

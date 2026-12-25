@@ -183,24 +183,26 @@ describe('section Stats selon les permissions (Sablier)', () => {
   })
 
   it('un service qui ne répond pas ne retarde pas la messagerie, et s’ajoute quand il répond', async () => {
+    localStorage.clear()
     let repondre = () => {}
     sablierMock.attente = new Promise<void>((r) => (repondre = r))
     await boot(sablierMe(true))
     expect(s.phase).toBe('ready')
     expect(s.stats).toBe(false)
-    expect(s.servicesEnCours).toBe(true)
+    expect(s.attentes.stats).toBe(true)
     repondre()
-    await vi.waitFor(() => expect(s.servicesEnCours).toBe(false))
+    await vi.waitFor(() => expect(s.attentes.stats).toBeFalsy())
     expect(s.stats).toBe(true)
     sablierMock.attente = Promise.resolve()
   })
 
-  it('C7 : Sablier arrêté ou non configuré, l’app démarre sans la section', async () => {
+  it('C7 : Sablier arrêté, l’app démarre et le dit ; non configuré, elle démarre sans la section', async () => {
+    localStorage.clear()
     await boot(null)
     expect(s.phase).toBe('ready')
-    expect(s.stats).toBe(false)
+    expect(s.stats).toBe(true)
+    expect(s.pannes.stats).toBe(true)
     expect(s.sablierMe).toBeNull()
-    expect(s.error).toBe('')
     await boot(sablierMe(true), false)
     expect(s.phase).toBe('ready')
     expect(s.stats).toBe(false)
@@ -230,12 +232,13 @@ describe('section Tirelire selon les permissions', () => {
     expect(s.tirelire).toBe(false)
   })
 
-  it('Tirelire arrêté ou non configuré : l’app démarre sans la section', async () => {
+  it('Tirelire arrêté : l’app démarre et garde l’icône ; non configuré : sans la section', async () => {
+    localStorage.clear()
     await boot(null)
     expect(s.phase).toBe('ready')
-    expect(s.tirelire).toBe(false)
+    expect(s.tirelire).toBe(true)
+    expect(s.pannes.tirelire).toBe(true)
     expect(s.tirelireMe).toBeNull()
-    expect(s.error).toBe('')
     await boot(tirelireMe(true), false)
     expect(s.phase).toBe('ready')
     expect(s.tirelire).toBe(false)
@@ -279,6 +282,86 @@ describe('section Griffon selon les permissions', () => {
     await boot(griffonMe(true), false)
     expect(s.phase).toBe('ready')
     expect(s.griffon).toBe(false)
+  })
+})
+
+describe('« pas le droit » et « ne répond pas » sont deux choses', () => {
+  const estompe = { activated: true, allowed: true, id: 'me', pseudo: 'moi', blocks: ['vocal'] }
+  const boot = async (hash: string) => {
+    tirelireMock.on = true
+    Object.assign(api, { me: vi.fn(async () => estompe) })
+    history.replaceState(null, '', hash)
+    await s.boot()
+  }
+  const oui = { sub: 'kc-me', name: 'moi', email: '', permissions: { access: true } }
+  const revenir = () => { const ici = Date.now(); vi.spyOn(Date, 'now').mockReturnValue(ici + 5000); window.dispatchEvent(new Event('online')) }
+  beforeEach(() => localStorage.clear())
+  afterEach(() => { vi.restoreAllMocks(); tirelireMock.on = false; tirelireMock.me = null; localStorage.clear(); history.replaceState(null, '', '#/') })
+
+  it('en panne, l’icône et l’adresse restent, puis le service revient seul', async () => {
+    tirelireMock.me = null
+    await boot('#/tirelire')
+    expect(s.tirelire).toBe(true)
+    expect(s.pannes.tirelire).toBe(true)
+    expect(location.hash).toBe('#/tirelire')
+    tirelireMock.me = oui
+    revenir()
+    await vi.waitFor(() => expect(s.pannes.tirelire).toBeUndefined())
+    expect(s.tirelire).toBe(true)
+    expect(s.tirelireMe?.sub).toBe('kc-me')
+  })
+  it('un refus déjà connu garde l’icône cachée pendant la panne', async () => {
+    tirelireMock.me = { ...oui, permissions: { access: false } }
+    await boot('#/')
+    expect(s.tirelire).toBe(false)
+    tirelireMock.me = null
+    await s.boot()
+    expect(s.pannes.tirelire).toBe(true)
+    expect(s.tirelire).toBe(false)
+  })
+  it('la messagerie en panne se redemande et rend l’app au retour', async () => {
+    const me = vi.fn(async () => estompe as unknown)
+    me.mockRejectedValueOnce(Object.assign(new ApiError(503, 'http_503', ''), { status: 503 }))
+    Object.assign(api, { me })
+    await s.boot()
+    expect(s.phase).toBe('panne')
+    revenir()
+    await vi.waitFor(() => expect(s.phase).toBe('ready'))
+    expect(me).toHaveBeenCalledTimes(2)
+  })
+  it('une conversation en panne le dit et ne se redemande pas en rafale', async () => {
+    delete s.convs['c:c1']
+    vi.mocked(api.channelMessages).mockReset().mockRejectedValueOnce(Object.assign(new ApiError(503, 'http_503', ''), { status: 503 }))
+    await s.open('c:c1')
+    await s.open('c:c1')
+    expect(api.channelMessages).toHaveBeenCalledTimes(1)
+    expect(s.conv('c:c1')).toMatchObject({ loaded: false, echec: 'panne' })
+    vi.mocked(api.channelMessages).mockResolvedValueOnce({ messages: [], has_more: false })
+    await s.rouvrir('c:c1')
+    expect(s.conv('c:c1')).toMatchObject({ loaded: true, messages: [] })
+  })
+})
+
+describe('tout marquer comme lu', () => {
+  const mention = { message_id: '9', channel_id: 'c1', server_id: 's1' } as unknown as AppStore['mentions'][number]
+  it('efface tout de suite, et rend tout quand on annule', () => {
+    s.unread = { 'c:c1': 3 }
+    s.mentions = [mention]
+    const { annuler } = s.toutLire(['c:c1'])
+    expect(s.unread['c:c1']).toBeUndefined()
+    expect(s.mentions).toEqual([])
+    annuler()
+    expect(s.unread['c:c1']).toBe(3)
+    expect(s.mentions).toEqual([mention])
+  })
+  it('ne prévient le serveur qu’à la validation, sauf pour ce qui est arrivé entre-temps', () => {
+    vi.mocked(api.markRead).mockClear()
+    s.unread = { 'c:c1': 3, 'c:c2': 1 }
+    const { valider } = s.toutLire(['c:c1', 'c:c2'])
+    expect(api.markRead).not.toHaveBeenCalled()
+    s.unread['c:c2'] = 1
+    valider()
+    expect(vi.mocked(api.markRead).mock.calls.map((c) => c[0])).toEqual(['c:c1'])
   })
 })
 
@@ -1239,6 +1322,6 @@ describe('démarrage sans réseau avec des feuilles de route gardées (Voyages, 
   it('montre l’erreur quand le serveur répond mal', async () => {
     Object.assign(api, { me: vi.fn(async () => { throw Object.assign(new ApiError(500, 'http_500', 'Erreur interne'), { status: 500 }) }) })
     await s.boot()
-    expect(s.phase).toBe('error')
+    expect(s.phase).toBe('panne')
   })
 })

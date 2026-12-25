@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { Segments } from '@plbls/ui-svelte'
-  import Attente from './Attente.svelte'
+  import { Attente, Segments } from '@plbls/ui-svelte'
   import { idAdmin } from '../../lib/route.svelte'
   import { charger, type Catalogue } from '../../lib/acces.svelte'
   import CatalogueVue from './CatalogueVue.svelte'
@@ -21,7 +20,7 @@
   <Segments class="acc-onglets" mode="onglets" id="acc-onglet" controle="acc-panneau" label="Gestion des accès" bind:valeur={onglet} options={ordre.map((o) => ({ valeur: o, label: ONGLETS[o] }))} />
   <div id="acc-panneau" role="tabpanel" aria-labelledby="acc-onglet-{onglet}">
     {#if catalogue.data === null}
-      <Attente error={catalogue.error} retry={catalogue.reload} />
+      <Attente erreur={catalogue.error} reessayer={catalogue.reload} />
     {:else if onglet === 'comptes'}<Comptes catalogue={catalogue.data} />
     {:else if onglet === 'roles'}<Roles catalogue={catalogue.data} />
     {:else if onglet === 'groupes'}<Groupes catalogue={catalogue.data} />

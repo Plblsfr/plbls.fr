@@ -1,10 +1,9 @@
 <script lang="ts">
-  import { confirmer, menuFrom, Alerte, ChampDate, ChampRecherche, Icon, BoutonIcone, Etiquette, Segments, Bouton } from '@plbls/ui-svelte'
+  import { Attente, confirmer, menuFrom, Alerte, ChampDate, ChampRecherche, Icon, BoutonIcone, Etiquette, Segments, Bouton } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { aTraiter, phraseDemande } from '../../lib/atraiter.svelte'
   import type { DemandeAcces } from '../../lib/types'
   import { notify } from '../../lib/ui'
-  import Attente from './Attente.svelte'
   import {
     charger, compterEffectifs, correspond, ecrire, enc, ETATS, executer, FILTRES_EFFECTIFS, ICONES_ETAT, initiales, libellesPermissions, nomCompte, nomPersonne, origine, quand, rolesQuiDonnent,
     resumeEffectif, teinte, typeDe, versIso,
@@ -143,7 +142,7 @@
 
 <section class="v-card perm-carte acc-fiche">
   {#if detail.data === null}
-    <Attente error={detail.error} retry={detail.reload} />
+    <Attente erreur={detail.error} reessayer={detail.reload} />
   {:else}
     {@const c = detail.data.account}
     {@const d = detail.data}
@@ -203,7 +202,7 @@
 
     {#if vue === 'historique'}
       <h3 class="perm-t2">Historique</h3>
-      {#if journal.data === null}<Attente error={journal.error} retry={journal.reload} />
+      {#if journal.data === null}<Attente erreur={journal.error} reessayer={journal.reload} />
       {:else if journal.data.length === 0}<p class="v-note">Aucune modification pour ce compte.</p>
       {:else}<ul class="acc-journal">{#each journal.data as l (l.id)}<LigneJournal ligne={l} {noms} />{/each}</ul>{/if}
     {:else}
@@ -230,7 +229,7 @@
         {#if ajout === 'role'}
           <FormLiaison {catalogue} sujet="account" id={sub} onDone={() => { ajout = null; recharger() }} />
         {:else if ajout === 'groupe'}
-          {#if groupes.data === null}<Attente error={groupes.error} retry={groupes.reload} />
+          {#if groupes.data === null}<Attente erreur={groupes.error} reessayer={groupes.reload} />
           {:else}
             {@const libres = groupes.data.filter((g) => !d.groups.some((x) => x.group_id === g.id))}
             {#if libres.length === 0}<p class="v-note">Aucun autre groupe : ils se créent dans l'onglet Groupes.</p>
@@ -255,7 +254,7 @@
         {/if}
       </div>
       {#if effectifs.data === null}
-        <Attente error={effectifs.error} retry={effectifs.reload} />
+        <Attente erreur={effectifs.error} reessayer={effectifs.reload} />
       {:else}
         {#each parApp as g (g.cle)}
           <h4 class="acc-sur">{g.nom}</h4>

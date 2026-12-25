@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Alerte, Bouton, Loader } from '@plbls/ui-svelte'
+  import { Attente } from '@plbls/ui-svelte'
   import { platform } from '../../lib/platform'
   import { ia, texteErreur } from './ia.svelte'
   import IaAccueil from './IaAccueil.svelte'
@@ -24,10 +24,8 @@
 <svelte:window onpointerdown={activite} onkeydown={activite} />
 
 <div class="ia-espace">
-  {#if erreur}
-    <div class="acces"><div class="acces-carte"><Alerte ton="danger">{erreur}</Alerte><Bouton onclick={charger}>Réessayer</Bouton></div></div>
-  {:else if !ia.etat}
-    <div class="acces"><Loader /></div>
+  {#if erreur || !ia.etat}
+    <Attente titre="L’espace IA ne s’ouvre pas" {erreur} reessayer={charger} texte="Ouverture de l’espace IA…" />
   {:else if !ia.ouvert}
     <IaVerrou />
   {:else if !section}

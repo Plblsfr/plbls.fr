@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ChangelogEntry } from './types'
 
 const { api } = vi.hoisted(() => ({ api: { changelog: vi.fn(), changelogSeen: vi.fn() } }))
-vi.mock('./api', () => ({ api }))
+vi.mock('./api', () => ({ api, ApiError: class extends Error {} }))
 
 const { alertesLigne, decouperLigne, depuisBrouillon, illustrationValide, imageIllustration, importerNote, lignes, nouveautes, parSujet, resumeNote, titreNote, versBrouillon } = await import('./nouveautes.svelte')
 

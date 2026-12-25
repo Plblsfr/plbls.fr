@@ -10,6 +10,7 @@
   import { hrefs, router } from '../lib/route.svelte'
   import { openSearch } from '../lib/search.svelte'
   import { STATUS_LABEL, timeOf } from '../lib/format'
+  import { notify } from '../lib/ui'
   import { convKeyOf, type ConvKey, type Mention } from '../lib/types'
 
   let { onmenu, oncreate, onecrire }: { onmenu: () => void; oncreate: () => void; onecrire: () => void } = $props()
@@ -64,7 +65,9 @@
   })
 
   function toutLu() {
-    for (const k of new Set([...mentions.map((x) => convKeyOf(x.m)), ...nonLus.map((x) => x.k)])) app.readConv(k)
+    const keys = [...new Set([...mentions.map((x) => convKeyOf(x.m)), ...nonLus.map((x) => x.k)])]
+    const { valider, annuler } = app.toutLire(keys)
+    notify.annulable(keys.length > 1 ? `${keys.length} conversations marquées lues.` : 'Conversation marquée lue.', annuler, valider)
   }
 
   const vocaux = $derived(
@@ -100,7 +103,7 @@
     const parts = [
       n ? `${n} mention${n > 1 ? 's' : ''}` : '',
       nonLus.length ? `${nonLus.length} conversation${nonLus.length > 1 ? 's' : ''} non lue${nonLus.length > 1 ? 's' : ''}` : '',
-      vocaux.length ? `${vocaux.length} salon${vocaux.length > 1 ? 's' : ''} vocal${vocaux.length > 1 ? 'aux' : ''} actif${vocaux.length > 1 ? 's' : ''}` : '',
+      vocaux.length ? `${vocaux.length} salon${vocaux.length > 1 ? 's vocaux actifs' : ' vocal actif'}` : '',
     ].filter(Boolean)
     return parts.length ? `${parts.join(', ')}. Voici ce qui t'attend.` : 'Rien de neuf pour l\'instant.'
   })

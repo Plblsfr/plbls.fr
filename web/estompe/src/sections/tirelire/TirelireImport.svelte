@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer, BoutonIcone } from '@plbls/ui-svelte'
+  import { Attente, Icon, Loader, confirmer, BoutonIcone } from '@plbls/ui-svelte'
   import { hrefs } from '../../lib/route.svelte'
   import type { Releve } from './api'
   import { retourDe } from './banque'
@@ -91,12 +91,7 @@
     <h2>Relevés importés{#if tirelire.releves}<span class="tir-note" style:margin-left="8px">{tirelire.releves.length}</span>{/if}</h2>
     {#if tirelire.erreurSuppression}<p class="tir-alerte" role="alert"><Icon name="alerte" size={18} />{tirelire.erreurSuppression}</p>{/if}
     {#if !tirelire.releves}
-      {#if tirelire.erreur}
-        <p class="tir-alerte" role="alert"><Icon name="alerte" size={18} />{tirelire.erreur}</p>
-        <button class="tir-bouton" onclick={() => void tirelire.chargerReleves()}>Réessayer</button>
-      {:else}
-        <Loader />
-      {/if}
+      <Attente texte="Lecture de tes relevés…" erreur={tirelire.erreur} reessayer={() => tirelire.chargerReleves()} />
     {:else if !tirelire.releves.length}
       <p class="tir-note">Aucun relevé importé pour l’instant.</p>
     {:else}

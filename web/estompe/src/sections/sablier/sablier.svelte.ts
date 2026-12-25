@@ -125,7 +125,6 @@ export class EtatSablier extends NavigationPeriode {
   async chargerStats() {
     const tour = ++this.tour
     const { periode, date } = this
-    this.erreur = ''
     try {
       const stats = await this.lireStats(periode, date)
       if (tour !== this.tour) return
@@ -133,6 +132,7 @@ export class EtatSablier extends NavigationPeriode {
       this.premierJour = stats.usage.first_day
       this.ailleurs = {}
       this.charge = true
+      this.erreur = ''
       void this.chercherAilleurs(tour, stats, periode, date)
     } catch (e) {
       if (tour !== this.tour) return
@@ -163,7 +163,6 @@ export class EtatSablier extends NavigationPeriode {
   }
 
   async ouvrir() {
-    this.erreur = ''
     try {
       await this.chargerJeu()
     } catch (e) {
@@ -191,8 +190,7 @@ export class EtatSablier extends NavigationPeriode {
   remettreRecap() { this.recapAnnonce = null }
 
   async chargerRecaps() {
-    this.erreurRecaps = ''
-    try { this.recaps = await this.api.recaps() } catch (e) { this.erreurRecaps = messageDe(e) }
+    try { this.recaps = await this.api.recaps(); this.erreurRecaps = '' } catch (e) { this.erreurRecaps = messageDe(e) }
   }
 
   async lireRecap(id: number): Promise<Recap> {
@@ -205,8 +203,7 @@ export class EtatSablier extends NavigationPeriode {
   }
 
   async chargerPartage() {
-    this.erreurPartage = ''
-    try { this.partage = await this.api.partage() } catch (e) { this.erreurPartage = messageDe(e) }
+    try { this.partage = await this.api.partage(); this.erreurPartage = '' } catch (e) { this.erreurPartage = messageDe(e) }
   }
 
   async partager(choix: ChoixPartage) {
