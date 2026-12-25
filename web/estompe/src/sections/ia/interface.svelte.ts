@@ -2,7 +2,7 @@ import { surcoucheOuverte } from '@plbls/ui-svelte'
 import { MediaQuery } from 'svelte/reactivity'
 import { prefs } from '../../lib/prefs.svelte'
 
-const large = new MediaQuery('(min-width: 1181px)', true)
+const large = typeof matchMedia === 'function' ? new MediaQuery('(min-width: 1181px)', true) : { current: true }
 
 export const auClavier = () => typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches
 
