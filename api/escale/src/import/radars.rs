@@ -14,12 +14,13 @@ const PLACE_SURE_M: f64 = 30.0;
 const DECIMALES_SURES: usize = 4;
 const DEVIATIONS: [f64; 5] = [0.0, 25.0, -25.0, 50.0, -50.0];
 const QUITTER: std::ops::RangeInclusive<u64> = 9..=21;
+const TOURELLES: [&str; 2] = ["ETT", "ETU"];
 const COUVERTURE_M: f64 = 30.0;
 const SENS: &str = include_str!("sens_radars.csv");
 const MEME_SENS: f64 = 60.0;
 const SENS_OPPOSE: f64 = 120.0;
 const MEME_CHAUSSEE_M: f64 = 1.0;
-const MEME_PLACE_M: f64 = 5.0;
+pub const MEME_PLACE_M: f64 = 5.0;
 const PART_MIN: f64 = 0.75;
 
 #[derive(Debug, PartialEq)]
@@ -27,6 +28,7 @@ pub struct Radar {
     pub numero: String,
     pub point: Point,
     pub precis: bool,
+    pub tourelle: bool,
     pub vitesse: Option<u32>,
 }
 
@@ -75,8 +77,9 @@ pub fn lire(octets: &[u8]) -> Result<Vec<Radar>, String> {
         t.colonne(&[nom])
             .ok_or_else(|| format!("colonne {nom} absente du fichier des radars"))
     };
-    let (numero, lat, lon, vitesse) = (
+    let (numero, genre, lat, lon, vitesse) = (
         colonne("Numéro de radar")?,
+        colonne("Type de radar")?,
         colonne("Latitude")?,
         colonne("Longitude")?,
         colonne("VMA")?,
@@ -97,6 +100,7 @@ pub fn lire(octets: &[u8]) -> Result<Vec<Radar>, String> {
                 numero: csv::champ(l, Some(numero)).to_string(),
                 point,
                 precis: decimales(lat).min(decimales(lon)) >= DECIMALES_SURES,
+                tourelle: TOURELLES.contains(&csv::champ(l, Some(genre))),
                 vitesse: nombre(vitesse).map(|v| v as u32),
             })
         })
@@ -110,7 +114,7 @@ pub fn lire(octets: &[u8]) -> Result<Vec<Radar>, String> {
     Ok(sortie)
 }
 
-fn empreinte(secret: &str, usage: &str, numero: &str) -> [u8; 32] {
+pub fn empreinte(secret: &str, usage: &str, numero: &str) -> [u8; 32] {
     Sha256::digest(format!("{secret}\n{usage}\n{numero}")).into()
 }
 
@@ -138,11 +142,11 @@ fn sens_publies() -> HashMap<&'static str, (f64, Point)> {
 fn sens_publie(publies: &HashMap<&str, (f64, Point)>, r: &Radar) -> Option<f64> {
     publies
         .get(r.numero.as_str())
-        .filter(|(_, place)| r.precis && distance_m(*place, r.point) <= MEME_PLACE_M)
+        .filter(|(_, place)| r.precis && !r.tourelle && distance_m(*place, r.point) <= MEME_PLACE_M)
         .map(|(cap, _)| *cap)
 }
 
-fn ecart_de_cap(a: f64, b: f64) -> f64 {
+pub fn ecart_de_cap(a: f64, b: f64) -> f64 {
     ((a - b + 180.0).rem_euclid(360.0) - 180.0).abs()
 }
 
@@ -267,7 +271,12 @@ fn deja_couvert(zones: &[(Trace, f64, Option<f64>)], p: Point, sens: Option<f64>
     })
 }
 
-pub async fn zones(valhalla: &Client, secret: &str, radars: &[Radar]) -> Result<Vec<Zone>, String> {
+pub async fn zones(
+    valhalla: &Client,
+    secret: &str,
+    radars: &[Radar],
+    carte: &HashMap<String, f64>,
+) -> Result<Vec<Zone>, String> {
     let injoignable = |_| "Valhalla injoignable".to_string();
     let mut sortie = Vec::new();
     let publies = sens_publies();
@@ -292,8 +301,11 @@ pub async fn zones(valhalla: &Client, secret: &str, radars: &[Radar]) -> Result<
             sans_route += 1;
             continue;
         };
-        let sens =
-            sens_publie(&publies, r).and_then(|s| dans_le_sens(&aretes, &choisie, r.point, s));
+        let sens = carte
+            .get(&r.numero)
+            .copied()
+            .or_else(|| sens_publie(&publies, r))
+            .and_then(|s| dans_le_sens(&aretes, &choisie, r.point, s));
         let mut cap_zone = sens.as_ref().map(|a| a.cap);
         if cap_zone.is_some() && deja_couvert(&traces, r.point, cap_zone) {
             continue;
@@ -389,6 +401,9 @@ mod tests {
         assert_eq!((l[0].numero.as_str(), l[0].vitesse), ("12001", None));
         assert_eq!((l[1].point.lon, l[1].vitesse), (4.436502, Some(80)));
         assert_eq!((l[0].precis, l[1].precis), (false, true));
+        assert!(!l[0].tourelle);
+        let tourelle = b"Num\xe9ro de radar;Type de radar;VMA;Latitude;Longitude\n51060;ETT;80;47.540291;1.281467\n";
+        assert!(lire(tourelle).unwrap()[0].tourelle);
         assert!(lire(b"autre;chose\n1;2\n").is_err());
     }
 
@@ -422,6 +437,7 @@ mod tests {
             numero: numero.into(),
             point,
             precis,
+            tourelle: false,
             vitesse: None,
         };
         let sens = |r: Radar| sens_publie(&publies, &r);
@@ -432,6 +448,11 @@ mod tests {
             None
         );
         assert_eq!(sens(radar("FE118999", place, true)), None);
+        let tourelle = Radar {
+            tourelle: true,
+            ..radar("FE118000", place, true)
+        };
+        assert_eq!(sens(tourelle), None);
     }
 
     #[test]

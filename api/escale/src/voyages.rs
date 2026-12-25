@@ -1671,6 +1671,15 @@ mod tests {
                 .into_bytes(),
             ),
             "/radars.csv" => (200, radars.clone()),
+            "/fiches/4248" => (
+                200,
+                json!({
+                    "radardirection": "Sud vers Nord",
+                    "radargeolocalisation": format!("POINT (3.0 {})", nord(200.0)),
+                })
+                .to_string()
+                .into_bytes(),
+            ),
             "/bornes" => (200, bornes.clone().into_bytes()),
             "/parkings" => (200, parkings.clone().into_bytes()),
             "/enseignes" => (
@@ -1697,6 +1706,8 @@ mod tests {
                 "ESCALE_PEAGES_TARIFS_URL" => format!("{base}/tarifs"),
                 "ESCALE_BISON_FUTE_URL" => format!("{base}/bison"),
                 "ESCALE_RADARS_URL" => format!("{base}/radars"),
+                "ESCALE_RADARS_FICHES_URL" => format!("{base}/fiches"),
+                "ESCALE_GEOCODAGE_URL" => format!("{base}/geocodage"),
                 "ESCALE_BORNES_URL" => format!("{base}/bornes"),
                 "ESCALE_PARKINGS_URL" => format!("{base}/parkings"),
                 "ESCALE_ENSEIGNES_URL" => format!("{base}/enseignes"),
@@ -1712,7 +1723,7 @@ mod tests {
             e.state.clone(),
             Arc::new(reglages_imports(&donnees.url, "/carburants")),
         )
-        .passage()
+        .passage(&import::SOURCES)
         .await;
     }
 
@@ -1765,7 +1776,7 @@ mod tests {
             e.state.clone(),
             Arc::new(reglages_imports(&donnees.url, "/casse")),
         )
-        .passage()
+        .passage(&import::SOURCES)
         .await;
         let (n, erreur): (i64, String) = sqlx::query_as(
             "SELECT (SELECT count(*) FROM voyage_stations), erreur FROM voyage_imports WHERE source='carburants'",
@@ -1868,16 +1879,10 @@ mod tests {
         assert!((m / 4000.0 - 0.5).abs() > 0.09, "radar au centre : {m}");
         assert!(sommets.iter().all(|s| distance_m(*s, radar) > 500.0));
         assert!(!v.to_string().contains("4248"));
-        assert!(
-            zone["properties"]["cap"].is_null(),
-            "le radar 4248 n'est plus à la place où son sens a été publié"
+        assert_eq!(
+            zone["properties"]["cap"], 0,
+            "sens lu sur la carte officielle"
         );
-        sqlx::query("UPDATE alerte_zones SET cap = 0")
-            .execute(&e.pool)
-            .await
-            .unwrap();
-        let (_, v) = appel_sur(&app, "alice", "GET", &bbox, Value::Null).await;
-        assert_eq!(v["features"][0]["properties"]["cap"], 0);
         let appels = tomtom.appels();
         appel_sur(&app, "alice", "GET", &bbox, Value::Null).await;
         assert_eq!(tomtom.appels(), appels, "trafic gardé deux minutes");
