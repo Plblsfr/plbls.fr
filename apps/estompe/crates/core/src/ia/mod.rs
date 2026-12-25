@@ -1492,7 +1492,7 @@ mod tests {
         abandonner(&[a.clone(), b.clone()]);
         assert_eq!(fs::read_dir(&d).unwrap().count(), 0);
         fs::write(&a, "1").unwrap();
-        abandonner(&[a.clone()]);
+        abandonner(std::slice::from_ref(&a));
         assert!(a.exists());
     }
 }

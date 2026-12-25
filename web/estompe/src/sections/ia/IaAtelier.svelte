@@ -286,11 +286,12 @@
   .at-texte :global(pre) { overflow-x: auto; padding: 10px; border-radius: var(--r-s); background: var(--papier-2); }
   .at-reflexion { color: var(--gris); font-size: 14px; }
   .at-reflexion summary, .at-outil summary { cursor: pointer; list-style: none; }
+  .at-reflexion summary { display: flex; align-items: center; min-height: var(--cible); }
   .at-reflexion summary::-webkit-details-marker, .at-outil summary::-webkit-details-marker { display: none; }
   .at-reflexion p { white-space: pre-wrap; margin: 6px 0 0; padding-left: 12px; border-left: 2px solid var(--trait-fort); }
   .at-outil { font-size: 12.5px; border-radius: var(--r-s); }
   .at-outil[open] { background: var(--surface); border: 1px solid var(--trait); }
-  .at-outil summary { display: flex; align-items: center; gap: 8px; padding: 3px 8px; min-width: 0; border-radius: var(--r-s); color: var(--encre-2); }
+  .at-outil summary { display: flex; align-items: center; gap: 8px; padding: 3px 8px; min-width: 0; min-height: var(--cible); border-radius: var(--r-s); color: var(--encre-2); }
   .at-outil summary:hover { background: var(--papier-2); }
   .at-arg { color: var(--gris); font-family: var(--mono, ui-monospace, monospace); min-width: 0; }
   .at-puce { flex: none; width: 6px; height: 6px; border-radius: 999px; background: var(--trait-fort); }
