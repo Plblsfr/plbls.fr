@@ -123,9 +123,9 @@
       <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={busy || !complete} onclick={() => enregistrer(false)}>Enregistrer le brouillon</button>
       <button class="plbls-button plbls-button--compact" disabled={busy || !complete} onclick={() => enregistrer(true)}><Icon name="etincelle" size={16} />Publier</button>
     {/if}
+    {#if echec}<div class="ed-echec"><Alerte ton="danger">{echec}</Alerte></div>{/if}
   </header>
 
-  {#if echec}<Alerte ton="danger">{echec}</Alerte>{/if}
   {#if info}<Alerte ton="ok">{info}</Alerte>{/if}
 
   {#if importOuvert}
@@ -276,6 +276,7 @@
 
 <style>
   .ed { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .ed-echec { flex: 1 1 100%; }
   .ed-barre { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 0; background: var(--papier); }
   .ed-nom { margin: 0; font-family: var(--f-titre); font-size: 20px; font-weight: 800; letter-spacing: -0.02em; overflow-wrap: anywhere; }
   .ed-grille { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 20px; align-items: start; }

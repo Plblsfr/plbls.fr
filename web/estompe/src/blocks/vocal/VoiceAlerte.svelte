@@ -8,7 +8,7 @@
     {voice.error}
     {#snippet action()}
       {#if voice.micManque}<Bouton variante="contour" compact onclick={() => void voice.toggleMute()}>{voice.micManque === 'refus' ? 'Autoriser le micro' : 'Réessayer'}</Bouton>{/if}
-      <BoutonIcone icone="fermer" label="Fermer ce message" taille="sm" tailleIcone={16} onclick={() => voice.effacerErreur()} />
+      <BoutonIcone icone="x" label="Fermer ce message" taille="sm" tailleIcone={16} onclick={() => voice.effacerErreur()} />
     {/snippet}
   </Alerte>
 {/if}

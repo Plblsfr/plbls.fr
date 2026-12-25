@@ -169,11 +169,13 @@
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   @media (pointer: coarse) { .sw { width: 44px; height: 44px; } .tools :global(.v-ib), .size > button { min-width: 44px; height: 44px; } }
   @container dessin (max-width: 959px) {
-    .play { grid-template-columns: minmax(0, 1fr) minmax(200px, 30%); grid-template-rows: auto minmax(120px, 1fr) auto; grid-template-areas: 'bar bar' 'board chat' 'board players'; }
+    .play { grid-template-columns: minmax(0, 1fr) minmax(180px, 26%); grid-template-rows: auto minmax(120px, 1fr) auto; grid-template-areas: 'bar bar' 'board chat' 'board players'; }
     .players { max-height: 180px; }
   }
   @container dessin (max-width: 619px) {
-    .play { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: 'bar' 'board' 'players' 'chat'; padding: 12px; }
+    .play { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: 'bar' 'board' 'chat' 'players'; padding: 12px; }
+    .chat { min-height: max-content; }
+    .log { min-height: 72px; max-height: 160px; }
     .players { flex-direction: row; flex-wrap: wrap; overflow: visible; gap: 6px; max-height: none; }
     .players-h { display: none; }
     .pl { padding: 5px 10px; border-radius: var(--r-p); background: var(--papier-2); font-size: 13px; }

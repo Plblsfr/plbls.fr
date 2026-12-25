@@ -6,7 +6,7 @@
 .stage-grid.solo { width: min(100%, 960px); justify-self: center; }
 .stage.focus { grid-template-columns: minmax(0, 1fr) 260px; gap: 12px; }
 @media (min-width: 901px) {
-  .stage.focus.dessin { grid-template-columns: minmax(0, 1fr) 140px; }
+  .stage.focus.dessin { grid-template-columns: minmax(0, 1fr) 124px; }
   .dessin > .stage-strip { grid-auto-rows: 104px; }
 }
 .stage-main { display: grid; grid-template-rows: minmax(0, 1fr); min-width: 0; min-height: 0; }
