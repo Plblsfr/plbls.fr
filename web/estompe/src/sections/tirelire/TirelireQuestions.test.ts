@@ -40,9 +40,11 @@ describe('questions', () => {
     expect(tirelireApi.reglerCommercant).toHaveBeenCalledWith(4, { ambiguous: true })
     expect(repondre).toHaveBeenLastCalledWith(11, { category: 'transport', scope: 'operation' })
 
+    expect(vue.getByRole('checkbox', { name: /Toujours me demander/ })).toBeChecked()
     await fireEvent.click(vue.getByRole('button', { name: 'Courses' }))
     await waitFor(() => expect(vue.getByText('3 sur 3')).toBeInTheDocument())
-    expect(repondre).toHaveBeenLastCalledWith(12, { category: 'courses', scope: 'merchant' })
+    expect(repondre).toHaveBeenLastCalledWith(12, { category: 'courses', scope: 'operation' })
+    expect(tirelireApi.reglerCommercant).toHaveBeenCalledTimes(1)
 
     expect(vue.getByRole('checkbox', { name: /Toujours me demander/ })).not.toBeChecked()
     await fireEvent.click(within(vue.getByRole('group', { name: 'Toutes les catégories' })).getByRole('button', { name: 'Loisirs' }))
