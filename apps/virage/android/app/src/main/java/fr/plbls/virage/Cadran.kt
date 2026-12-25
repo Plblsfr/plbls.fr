@@ -5,8 +5,9 @@ import android.graphics.Typeface
 import android.location.Location
 import android.text.SpannableStringBuilder
 import android.text.Spanned
-import android.text.style.RelativeSizeSpan
+import android.text.style.AbsoluteSizeSpan
 import android.util.AttributeSet
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -21,24 +22,25 @@ private const val ECART_DP = 4
 private const val PART_MARGE = 0.7f
 
 class Tailles(
-  val rond: Int, val panneau: Int, val debord: Int, val hausse: Int, val hausseRadar: Int, val vitesse: Float, val limite: Float, val etiquette: Float,
-  val rue: Float, val lignesRue: Int, val largeurRue: Int, val cotesRue: Int, val hausseRue: Int,
+  val rond: Int, val panneau: Int, val debord: Int, val hausse: Int, val hausseRadar: Int, val vitesse: Float, val vitesseLongue: Float,
+  val limite: Float, val limiteLongue: Float, val etiquette: Float, val rue: Float, val lignesRue: Int, val largeurRue: Int, val cotesRue: Int, val hausseRue: Int,
 )
 
 val TELEPHONE = Tailles(
-  rond = 68, panneau = 46, debord = 24, hausse = 16, hausseRadar = 38, vitesse = 26f, limite = 19f, etiquette = 14f,
-  rue = 18f, lignesRue = 1, largeurRue = 120, cotesRue = 116, hausseRue = 28,
+  rond = 68, panneau = 46, debord = 24, hausse = 16, hausseRadar = 38, vitesse = 26f, vitesseLongue = 23f, limite = 19f, limiteLongue = 17f,
+  etiquette = 14f, rue = 18f, lignesRue = 1, largeurRue = 120, cotesRue = 108, hausseRue = 28,
 )
 val VOITURE = Tailles(
-  rond = 84, panneau = 60, debord = 38, hausse = 17, hausseRadar = 51, vitesse = 32f, limite = 24f, etiquette = 24f,
-  rue = 24f, lignesRue = 2, largeurRue = 160, cotesRue = 142, hausseRue = 8,
+  rond = 84, panneau = 60, debord = 38, hausse = 17, hausseRadar = 51, vitesse = 32f, vitesseLongue = 28f, limite = 24f, limiteLongue = 24f,
+  etiquette = 24f, rue = 24f, lignesRue = 2, largeurRue = 176, cotesRue = 138, hausseRue = 8,
 )
 
 class Cadran @JvmOverloads constructor(contexte: Context, attributs: AttributeSet? = null, private val tailles: Tailles = TELEPHONE) :
   LinearLayout(contexte, attributs) {
+  var direGpsPerdu = true
   private val motif = contexte.pilule(tailles.etiquette)
-  private val vitesse = rond(tailles.vitesse, 600)
-  private val limite = rond(tailles.limite, 700).apply {
+  private val vitesse = rond(600)
+  private val limite = rond(700).apply {
     setBackgroundResource(R.drawable.limite)
     setTextColor(context.getColor(R.color.encre_signal))
     isVisible = false
@@ -67,8 +69,9 @@ class Cadran @JvmOverloads constructor(contexte: Context, attributs: AttributeSe
 
   fun montrer(position: Location, etat: Vitesse?) {
     limiter(etat)
+    vitesse.calibrer(kmh(position), tailles.vitesse, tailles.vitesseLongue)
     vitesse.text = SpannableStringBuilder("${if (position.estimee) "–" else kmh(position)}\n")
-      .append(context.getString(R.string.kmh), RelativeSizeSpan(0.5f), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+      .append(context.getString(R.string.kmh), AbsoluteSizeSpan((tailles.vitesse / 2).roundToInt(), true), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
   }
 
   fun limiter(recu: Vitesse?) {
@@ -88,9 +91,10 @@ class Cadran @JvmOverloads constructor(contexte: Context, attributs: AttributeSe
     vitesse.setBackgroundResource(if (exces) R.drawable.cadran_exces else R.drawable.cadran)
     vitesse.setTextColor(context.getColor(if (exces) R.color.encre_inverse else R.color.encre))
     limite.text = etat?.limite?.toString()
+    limite.calibrer(etat?.limite ?: 0, tailles.limite, tailles.limiteLongue)
     limite.contentDescription = etat?.limite?.let { context.getString(R.string.limite, it) }
     val texte = context.virage.run {
-      getString(R.string.gps_perdu).takeIf { gpsPerdu.value } ?: alertesPerdues() ?: etat?.motif?.let { getString(it.titre) } ?: alertesReduites()
+      getString(R.string.gps_perdu).takeIf { direGpsPerdu && gpsPerdu.value } ?: alertesPerdues() ?: etat?.motif?.let { getString(it.titre) } ?: alertesReduites()
     }
     motif.isVisible = texte != null
     motif.text = texte
@@ -107,8 +111,10 @@ class Cadran @JvmOverloads constructor(contexte: Context, attributs: AttributeSe
     }
   }
 
-  private fun rond(taille: Float, graisse: Int) = TextView(context).apply {
-    textSize = taille
+  private fun TextView.calibrer(nombre: Int, taille: Float, longue: Float) =
+    setTextSize(TypedValue.COMPLEX_UNIT_DIP, if (nombre > 99) longue else taille)
+
+  private fun rond(graisse: Int) = TextView(context).apply {
     typeface = Typeface.create(context.resources.getFont(R.font.bricolage), graisse, false)
     gravity = Gravity.CENTER
     elevation = 6.dp.toFloat()
