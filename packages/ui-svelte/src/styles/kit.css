@@ -154,7 +154,7 @@ small { font-size: max(var(--t-min), 0.85em); }
 .v-chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--r-p); background: var(--papier-2); color: var(--encre-2); font: inherit; font-size: 13px; white-space: nowrap; text-decoration: none; }
 button.v-chip, a.v-chip { cursor: pointer; transition: background var(--d) var(--sortie); }
 button.v-chip:hover:not(.on, [aria-pressed='true']), a.v-chip:hover:not(.on) { background: var(--papier-3); }
-.v-chip.on, .v-chip[aria-pressed='true'], .v-chip[aria-checked='true'] { background: var(--rose); color: var(--encre); }
+.v-chip.on, .v-chip[aria-pressed='true'], .v-chip[aria-checked='true'], .v-chip[aria-selected='true'] { background: var(--rose); color: var(--encre); }
 button.v-chip:focus-visible, a.v-chip:focus-visible { outline: none; box-shadow: var(--anneau); }
 .v-chip.line { background: transparent; border-color: var(--trait-fort); }
 

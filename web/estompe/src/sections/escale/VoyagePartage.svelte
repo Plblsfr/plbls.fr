@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Attente, Icon, Modal, Bouton } from '@plbls/ui-svelte'
+  import { Attente, Icon, Modal, Bouton, Etiquette } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
   import PersonneCompte from '../../components/PersonneCompte.svelte'
   import { completerEntete } from '../../lib/entete.svelte'
@@ -81,7 +81,7 @@
       {:else}
         <div class="voy-partage-tete">
           <span class="grow">Partagé par <strong><PersonneCompte sub={voyage.proprietaire.id} nom={voyage.proprietaire.pseudo} /></strong></span>
-          <span class="voy-badge">lecture seule</span>
+          <Etiquette>lecture seule</Etiquette>
         </div>
         <div>
           <p class="voy-surtitre">{[ voyage.calcul ? `${km(voyage.calcul.totaux.distance_m)} · ${duree(voyage.calcul.totaux.duree_conduite_s)} de route` : ''].filter(Boolean).join(' · ')}</p>

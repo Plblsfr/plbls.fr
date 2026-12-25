@@ -26,7 +26,9 @@
   function enregistrer() {
     const c = centimesDe(prix)
     if (Number.isNaN(c)) return void (invalide = 'Prix invalide.')
-    if (lien && !/^https:\/\/\S+$/.test(lien)) return void (invalide = 'Le lien doit commencer par https://')
+    lien = lien.trim().replace(/^http:\/\//i, 'https://')
+    if (lien && !/^https?:\/\//i.test(lien)) lien = `https://${lien}`
+    if (lien && !/^https:\/\/[^\s/]+\.[^\s]+$/i.test(lien)) return void (invalide = 'Ce lien n’est pas valable : copie l’adresse complète de la page.')
     invalide = ''
     if (c === hotel.prix_nuit_cents && nuits === hotel.nuits && lien === hotel.lien) return
     onhotel({ prix_nuit_cents: c, nuits: Math.min(30, Math.max(1, Math.round(nuits) || 1)), lien })
@@ -53,7 +55,7 @@
     <ul class="voy-hotels-liste" aria-label="Hébergements proposés">
       {#each liste as h, i (h.id)}
         <li>
-          <button type="button" class="voy-hotel" disabled={desactive} onclick={() => onchoisir(h)} aria-label="{i + 1}. {h.nom}, {h.categorie || 'hébergement'}, à {kmPrecis(h.distance_km)}">
+          <button type="button" class="voy-hotel" disabled={desactive} onclick={() => onchoisir(h)}>
             <span class="voy-num" aria-hidden="true">{i + 1}</span>
             <span class="voy-hotel-nom">{h.nom}</span>
             <span class="voy-hotel-info">{h.categorie || 'Hébergement'} · {kmPrecis(h.distance_km)}</span>
@@ -66,7 +68,7 @@
     <div class="voy-hotel-prix">
       <label class="voy-mini voy-mini--large">Prix / nuit<input inputmode="decimal" placeholder="—" disabled={desactive} bind:value={prix} onchange={enregistrer} /><span aria-hidden="true">€</span></label>
       <label class="voy-mini">Nuits<input type="number" min="1" max="30" disabled={desactive} bind:value={nuits} onchange={enregistrer} /></label>
-      <label class="voy-mini voy-mini--plein">Lien<input type="url" inputmode="url" placeholder="https://…" maxlength="500" disabled={desactive} bind:value={lien} onchange={enregistrer} /></label>
+      <label class="voy-mini voy-mini--plein">Lien<input inputmode="url" placeholder="https://…" maxlength="500" disabled={desactive} bind:value={lien} onchange={enregistrer} /></label>
       {#if invalide}<p class="voy-erreur" role="alert">{invalide}</p>{/if}
     </div>
   {/if}
