@@ -4,9 +4,12 @@
   import { hrefs, router } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import { messageOf, notify } from '../../lib/ui'
+  import { seanceDuFilm } from '../../blocks/videos/seance'
   import WatchPicker from '../../blocks/regarder-ensemble/WatchPicker.svelte'
   import FilmPoster from './FilmPoster.svelte'
   import FilmDownload from './FilmDownload.svelte'
+  import { garderPlace } from '../../lib/place.svelte'
+  import { hrefRecherche } from './entracte'
   import { films } from './films.svelte'
   import { imageSubtitles, markedProgress, percent, pickEpisode, remaining, resumeAt, shortDuration, trackName, type FilmDetail, type FilmItem } from './films'
 
@@ -14,7 +17,9 @@
 
   let item = $state<FilmDetail | null>(null)
   let seasons = $state<{ season: FilmItem; episodes: FilmItem[] }[]>([])
-  let shown = $state(0)
+  const saison = $derived(router.parametre('saison'))
+  let courante = $state(0)
+  const shown = $derived(saison && Number(saison) < seasons.length ? Number(saison) : courante)
   let picker = $state(false)
   let absent = $state(false)
   let erreur = $state('')
@@ -23,6 +28,7 @@
   const tous = $derived(seasons.flatMap((s) => s.episodes))
   const next = $derived(pickEpisode(tous))
   const play = $derived(item?.kind === 'series' ? next : item && item.available !== false ? item : undefined)
+  const seance = $derived(seanceDuFilm([...(play ? [play.id] : []), ...tous.map((e) => e.id)]))
   const cinema = $derived(app.phase === 'ready' && app.cinemaOn)
   const telecharger = $derived(!!app.entracteMe?.permissions.download)
   const started = $derived(!!play && resumeAt(play) > 0)
@@ -65,8 +71,7 @@
   }
   function demander() {
     if (!item) return
-    films.query = item.title
-    router.go(hrefs.films('search'))
+    router.go(hrefRecherche(item.title))
   }
   const facts = $derived(item ? [item.kind === 'series' ? 'Série' : '', item.kind === 'series' && seasons.length ? `${seasons.length} saison${seasons.length > 1 ? 's' : ''}` : '', item.year, item.duration ? shortDuration(item.duration) : '', ...item.genres.slice(0, 3)].filter(Boolean).join(' · ') : '')
 
@@ -83,7 +88,7 @@
       item = it
       seasons = list
       const cur = pickEpisode(list.flatMap((s) => s.episodes))
-      shown = Math.max(0, list.findIndex((s) => s.episodes.some((e) => e.id === cur?.id)))
+      courante = Math.max(0, list.findIndex((s) => s.episodes.some((e) => e.id === cur?.id)))
     } catch (e) {
       if (mien !== tour) return
       if (e instanceof ApiError && e.status === 404) absent = true
@@ -104,10 +109,10 @@
 
 {#if item}
   {@const title = item.title}
-  <div class="film-page film-page--flush">
+  <div class="film-page film-page--flush" use:garderPlace>
     <div class="film-hero">
       <span class="film-hero-art"><FilmPoster id={item.id} {title} image={item.backdrop} type="fond" width={1280} /></span>
-      <a class="film-back plbls-button plbls-button--compact film-btn-clair" href={retour.href}><Icon name="gauche" size={14} /> {retour.label}</a>
+      <a class="film-back plbls-button plbls-button--compact film-btn-clair" href={retour.href} data-retour><Icon name="gauche" size={14} /> {retour.label}</a>
       <div class="film-hero-body">
         {#if item.kind !== 'series' || item.poster}<span class="film-card-art film-body-poster"><FilmPoster id={item.id} {title} image={item.poster} width={480} /></span>{/if}
         <div class="film-info">
@@ -119,7 +124,7 @@
             <div class="film-actions">
               {#if play}
                 <a class="plbls-button film-btn-rose" href={hrefs.films('watch', play.id)} aria-label={item.kind === 'series' && play.season != null && play.episode != null ? `${verb}, saison ${play.season} épisode ${play.episode}` : undefined}><Icon name="lecture" size={18} /> {verb}{item.kind === 'series' && short(play) ? ` · ${short(play)}` : ''}</a>
-                {#if cinema}<Bouton class="film-btn-clair" onclick={() => (picker = true)}><Icon name="film" size={18} /> Regarder au cinéma</Bouton>{/if}
+                {#if cinema}<Bouton class="film-btn-clair" onclick={() => (picker = true)}><Icon name="film" size={18} /> {seance.libelle}</Bouton>{/if}
                 {#if telecharger && item.kind !== 'series'}<FilmDownload item={play} />{/if}
               {/if}
               {#if item.kind === 'series'}
@@ -152,7 +157,7 @@
         <div class="film-eps-head">
           <h2 class="v-titre">Épisodes</h2>
           {#if seasons.length > 1}
-            <Segments class="film-seasons" label="Saison" bind:valeur={shown} options={seasons.map((s, i) => ({ valeur: i, label: s.season.title }))} />
+            <Segments class="film-seasons" label="Saison" valeur={shown} onchange={(v) => router.regler({ saison: v })} options={seasons.map((s, i) => ({ valeur: i, label: s.season.title }))} />
           {/if}
           <span class="v-mono v-mute film-eps-vus">{vus} vu{vus > 1 ? 's' : ''} sur {episodes.length}</span>
           {#if episodes.length}<Bouton variante="contour" compact onclick={() => void marquer(seasons[shown].season.id, episodes, !saisonVue, `« ${seasons[shown].season.title} »`)}>Marquer la saison comme {saisonVue ? 'non vue' : 'vue'}</Bouton>{/if}
@@ -189,7 +194,7 @@
     {/if}
   </div>
   {#if picker && play}
-    <WatchPicker links={[`film:${play.id}`]} kind="cinema" position={resumeAt(play)} onclose={() => (picker = false)} />
+    <WatchPicker links={[`film:${seance.film}`]} kind="cinema" position={resumeAt(play)} onclose={() => (picker = false)} />
   {/if}
 {:else if absent}
   <div class="film-page"><EtatVide icone="film" titre="Ce titre n’est plus là" texte="Il a été retiré du serveur, ou le lien est incomplet.">{#snippet action()}<a class="plbls-button" href={hrefs.films()}>Retour à la bibliothèque</a>{/snippet}</EtatVide></div>

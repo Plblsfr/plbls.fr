@@ -5,7 +5,7 @@ const entree = (page: Page) => page.getByRole('link', { name: 'Pellicule, photos
 const photo = (page: Page, nom: string) => page.getByRole('button', { name: `Photo ${nom}` })
 const visionneuse = (page: Page) => page.getByRole('dialog', { name: /IMG_|VID_/ })
 
-test('sans pellicule:access, pas de section ; un lien direct ramène à l’accueil', async ({ page }) => {
+test('sans pellicule:access, pas de section ; un lien direct propose de demander l’accès', async ({ page }) => {
   const srv = serveurPellicule()
   srv.acces = false
   await simulerPellicule(page, srv)
@@ -13,7 +13,8 @@ test('sans pellicule:access, pas de section ; un lien direct ramène à l’accu
   await expect(page.getByRole('link', { name: 'Le Salon' })).toBeVisible()
   await expect(entree(page)).toHaveCount(0)
   await page.goto('/#/pellicule/albums')
-  await expect(page).toHaveURL(/#\/$/)
+  await expect(page.getByRole('heading', { name: /pas encore accès à Pellicule/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Demander l\'accès' })).toBeVisible()
 })
 
 test('planche par jour, visionneuse, favori, archive et pages suivantes', async ({ page }) => {

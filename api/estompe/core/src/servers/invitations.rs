@@ -7,9 +7,9 @@ pub(super) async fn lister_invitations(
 ) -> Result<Response, Response> {
     let pool = pool(&state)?;
     let (sv, _) = acces(&state, &u, param(&p, "id"), roles::CREATE_INVITES).await?;
-    let l: Vec<Value> = sqlx::query_as::<_, (String, String, String, i32, Option<i32>, Option<String>)>(
+    let l: Vec<Value> = sqlx::query_as::<_, (String, String, String, i32, Option<i32>, Option<String>, bool)>(
         sqlx::AssertSqlSafe(format!(
-            "SELECT i.code, i.created_at::text, u.pseudo, i.uses, i.max_uses, {} FROM server_invites i JOIN users u ON u.id = i.created_by
+            "SELECT i.code, i.created_at::text, u.pseudo, i.uses, i.max_uses, {}, i.opens_access FROM server_invites i JOIN users u ON u.id = i.created_by
              WHERE i.server_id=$1::uuid AND i.revoked_at IS NULL AND (i.expires_at IS NULL OR i.expires_at > now()) AND (i.max_uses IS NULL OR i.uses < i.max_uses)
              ORDER BY i.created_at DESC",
             horodatage("i.expires_at")
@@ -20,8 +20,8 @@ pub(super) async fn lister_invitations(
     .await
     .map_err(bd)?
     .into_iter()
-    .map(|(code, created_at, created_by, uses, max_uses, expires_at)| {
-        invitation(&code, &created_at, &created_by, uses, max_uses, expires_at)
+    .map(|(code, created_at, created_by, uses, max_uses, expires_at, opens_access)| {
+        invitation(&code, &created_at, &created_by, uses, max_uses, expires_at, opens_access)
     })
     .collect();
     Ok(write_json(StatusCode::OK, &Value::Array(l)))
@@ -34,6 +34,7 @@ pub(super) fn invitation(
     uses: i32,
     max_uses: Option<i32>,
     expires_at: Option<String>,
+    opens_access: bool,
 ) -> Value {
     json!({
         "code": code,
@@ -42,12 +43,14 @@ pub(super) fn invitation(
         "uses": uses,
         "max_uses": max_uses,
         "expires_at": expires_at.map(|t| rfc3339(&t)),
+        "opens_access": opens_access,
     })
 }
 
 pub(super) async fn creer_invitation(
     State(state): State<AppState>,
     ActiveUser(u): ActiveUser,
+    Auth(idn): Auth,
     Path(p): Params,
     body: Body,
 ) -> Result<Response, Response> {
@@ -68,11 +71,12 @@ pub(super) async fn creer_invitation(
             "utilisations : 1 à 1000 ; durée : un an au plus",
         ));
     }
+    let ouvre = state.gere_acces(&idn).await.unwrap_or(false);
     let code = nouveau_code();
     let max = (max_uses > 0).then_some(max_uses as i32);
     let (created_at, expires_at) = sqlx::query_as::<_, (String, Option<String>)>(sqlx::AssertSqlSafe(format!(
-        "INSERT INTO server_invites (code, server_id, created_by, max_uses, expires_at)
-         VALUES ($1,$2::uuid,$3::uuid,$4, CASE WHEN $5::bigint > 0 THEN now() + $5::bigint * interval '1 second' END)
+        "INSERT INTO server_invites (code, server_id, created_by, max_uses, expires_at, opens_access)
+         VALUES ($1,$2::uuid,$3::uuid,$4, CASE WHEN $5::bigint > 0 THEN now() + $5::bigint * interval '1 second' END, $6)
          RETURNING created_at::text, {}",
         horodatage("expires_at")
     )))
@@ -81,12 +85,13 @@ pub(super) async fn creer_invitation(
     .bind(&u.id)
     .bind(max)
     .bind(expires_in)
+    .bind(ouvre)
     .fetch_one(pool)
     .await
     .map_err(bd)?;
     Ok(write_json(
         StatusCode::CREATED,
-        &invitation(&code, &created_at, &u.pseudo, 0, max, expires_at),
+        &invitation(&code, &created_at, &u.pseudo, 0, max, expires_at, ouvre),
     ))
 }
 
@@ -189,14 +194,20 @@ pub(super) async fn rejoindre_base(
         tx.commit().await?;
         return Ok((sv, false));
     }
+    let deja_comptee = sqlx::query(
+        "DELETE FROM invite_access WHERE code=$1 AND sub=(SELECT keycloak_sub FROM users WHERE id=$2::uuid)",
+    )
+    .bind(code)
+    .bind(user)
+    .execute(&mut *tx)
+    .await?
+    .rows_affected()
+        > 0;
     let utilise = sqlx::query(
         "UPDATE server_invites SET uses = uses + 1 WHERE code=$1 AND (max_uses IS NULL OR uses < max_uses)",
     )
-    .bind(code)
-    .execute(&mut *tx)
-    .await?
-    .rows_affected();
-    if utilise == 0 {
+    .bind(code);
+    if !deja_comptee && utilise.execute(&mut *tx).await?.rows_affected() == 0 {
         return Err(Echec::NonTrouve);
     }
     sqlx::query("DELETE FROM server_bans WHERE server_id=$1::uuid AND user_id=$2::uuid")

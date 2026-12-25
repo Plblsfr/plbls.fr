@@ -14,10 +14,11 @@
   import EspaceDiffere from './EspaceDiffere.svelte'
   import AccesAdmin from './acces/AccesAdmin.svelte'
   import VigieAdmin from '../sections/vigie/VigieAdmin.svelte'
-  import { hrefs } from '../lib/route.svelte'
+  import { hrefs, router } from '../lib/route.svelte'
   import { Lecture } from '../lib/lecture.svelte'
   import { notify } from '../lib/ui'
-  import type { AdminUser } from '../lib/types'
+  import type { AdminUser, AdminBadge, AdminOverview } from '../lib/types'
+  import { garderPlace } from '../lib/place.svelte'
 
   let { section, onmenu }: { section?: string; onmenu: () => void } = $props()
   const current = $derived(adminSection(section, app.adminSections))
@@ -26,7 +27,7 @@
 
   const UPDATES = adresseMisesAJour()
   let info = $state('')
-  let query = $state('')
+  let query = $state(router.parametre('q'))
   const users = new Lecture(() => api.adminUsers(query.trim()))
   const resume = new Lecture(() => api.adminOverview())
   const badges = new Lecture(() => api.adminBadges())
@@ -40,7 +41,7 @@
   let bot = $state({ to: '', content: '' })
   let installers = $state({ windows: '…', android: '…' })
 
-  const fail = (e: unknown) => notify.error(e, 'Action impossible')
+  const fail = (e: unknown) => notify.error(e, 'L’action n’a pas abouti. Réessaie.')
   const act = async (f: () => Promise<unknown>, reload: () => Promise<unknown>) => { try { await f(); await reload() } catch (e) { fail(e) } }
   const when = (d: string) => new Date(d).toLocaleString('fr-FR')
   const yes = (b: boolean) => (b ? 'configuré' : 'non configuré')
@@ -61,9 +62,10 @@
       const r = await api.botMessage(bot.content.trim(), bot.to.trim())
       info = `${r.sent} message(s) envoyé(s)`
       bot.content = ''
-    } catch (e) { fail(e) }
+    } catch (e) { notify.error(e, 'Le message n’est pas parti. Il est gardé, réessaie.') }
   }
 
+  $effect(() => { if (current) app.adminVue = current })
   $effect(() => {
     info = ''
     if (current === 'users') void users.lire()
@@ -87,15 +89,15 @@
   <h1 class="grow"><span class="v-mute adm-fil">Estompe ›</span> {title}</h1>
   {#if current === 'stats'}<span class="v-note adm-live"><span class="adm-pt" aria-hidden="true"></span>actualisé toutes les 5 s</span>{/if}
 </header>
-<div class="adm-page">
+<div class="adm-page" use:garderPlace>
   {#if info}<Alerte ton="ok">{info}</Alerte>{/if}
 
   {#if current === 'users'}
     <section class="v-card adm-card">
       <div class="adm-h">
         <h2 class="adm-t grow">Utilisateurs</h2>
-        <form class="adm-search" role="search" onsubmit={(e) => { e.preventDefault(); void users.recommencer() }}>
-          <input class="plbls-input" type="search" placeholder="Rechercher un pseudo" aria-label="Rechercher un pseudo" bind:value={query} />
+        <form class="adm-search" role="search" onsubmit={(e) => { e.preventDefault(); router.regler({ q: query.trim() }); void users.recommencer() }}>
+          <input class="plbls-input" type="search" placeholder="Nom, pseudo ou adresse" aria-label="Rechercher par nom, pseudo ou adresse" bind:value={query} />
           <Bouton type="submit" compact>Rechercher</Bouton>
         </form>
       </div>
@@ -106,10 +108,10 @@
           <tbody>
             {#each users.data as u (u.id)}
               <tr class:off={u.suspended}>
-                <td><b>{u.pseudo}</b>{#if u.suspended} <span class="v-tag dgr"><Icon name="interdit" size={12} />suspendu</span>{/if}</td>
+                <td><b>{u.pseudo}</b>{#if u.name}<br /><span class="v-note">{u.name}</span>{/if}{#if u.suspended} <span class="v-tag dgr"><Icon name="interdit" size={12} />suspendu</span>{/if}</td>
                 <td class="v-mono">inscrit le {new Date(u.created_at).toLocaleDateString('fr-FR')}</td>
                 <td class="v-note">{u.servers} serveur(s) · {num(u.messages)} message(s)</td>
-                <td class="adm-act"><button class="plbls-button plbls-button--compact" class:plbls-button--contour={!u.suspended} onclick={() => suspend(u)}>{u.suspended ? 'Rétablir' : 'Suspendre'}</button></td>
+                <td class="adm-act">{#if u.sub && app.adminSections.some((s) => s.id === 'acces')}<a class="plbls-button plbls-button--compact plbls-button--discret" href={hrefs.admin('acces', '', `compte=${encodeURIComponent(u.sub)}`)}>Voir ses droits</a>{/if}<button class="plbls-button plbls-button--compact" class:plbls-button--contour={!u.suspended} onclick={() => suspend(u)}>{u.suspended ? 'Rétablir' : 'Suspendre'}</button></td>
               </tr>
             {:else}<tr><td colspan="4" class="v-note">Aucun résultat</td></tr>{/each}
           </tbody>
@@ -148,13 +150,13 @@
     <AdminReports {fail} />
 
   {:else if current === 'nouveautes'}
-    <NouveautesAdmin {fail} />
+    <NouveautesAdmin />
 
   {:else if current === 'evenements'}
-    <EvenementsAdmin {fail} />
+    <EvenementsAdmin />
 
   {:else if current === 'limites'}
-    <LimitesAdmin {fail} />
+    <LimitesAdmin />
 
   {:else if current === 'bot'}
     <section class="v-card adm-card adm-narrow">

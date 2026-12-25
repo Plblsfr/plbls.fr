@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { Attente, Icon, confirmer, menuFrom, type MenuItem, surcoucheOuverte, BoutonIcone, Etiquette, Bouton, BoutonFichier, BarreActions } from '@plbls/ui-svelte'
+  import { Attente, Icon, confirmer, garder, menuFrom, type MenuItem, surcoucheOuverte, BoutonIcone, Etiquette, Bouton, BoutonFichier, BarreActions } from '@plbls/ui-svelte'
+  import { garderPlace } from '../lib/place.svelte'
+  import { fermableParRetour } from '../lib/retour'
   import type { IconName } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { app } from '../lib/store.svelte'
-  import { fermableParRetour } from '../lib/retour'
   import { sizeLabel } from '../lib/files'
   import { api } from '../lib/api'
   import { router, hrefs } from '../lib/route.svelte'
@@ -22,7 +23,7 @@
   import ChannelPerms from './ChannelPerms.svelte'
   import { openNewChannel } from '../lib/channel-create.svelte'
 
-  let { detail, onclose }: { detail: ServerDetail; onclose: () => void } = $props()
+  let { detail, section = '', onclose }: { detail: ServerDetail; section?: string; onclose: () => void } = $props()
 
   const owner = $derived(detail.server.owner_id === app.meId)
   const sid = $derived(detail.server.id)
@@ -35,7 +36,6 @@
   const canBan = $derived(app.can(sid, 'ban_members'))
   const manager = $derived(canServer || canChannels || canInvites || canRoles || canAudit || canBan || owner)
   type Tab = 'overview' | 'emojis' | 'sounds' | 'channels' | 'roles' | 'audit' | 'bans'
-  let tab = $state<Tab>('overview')
   const sections = $derived(([
     ['overview', "Vue d'ensemble", 'info', true],
     ['emojis', 'Emojis', 'sourire', true],
@@ -45,18 +45,19 @@
     ['bans', 'Bannis', 'interdit', canBan],
     ['audit', 'Journal', 'file', canAudit],
   ] as [Tab, string, IconName, boolean][]).filter((x) => x[3]))
+  const tab = $derived<Tab>(sections.find((x) => x[0] === section)?.[0] ?? 'overview')
   const tabLabel = $derived(sections.find((x) => x[0] === tab)?.[1] ?? '')
   const role = $derived(owner ? 'Tu es propriétaire' : manager ? 'Tu gères ce serveur' : 'Tu es membre')
   const auditIcon = (a: string): IconName => a === 'member.ban' || a === 'member.kick' ? 'interdit' : a.startsWith('member.timeout') || a === 'member.untimeout' ? 'horloge' : a === 'member.warn' ? 'alerte' : a.startsWith('member') ? 'perso' : a.startsWith('role') ? 'couronne' : a.startsWith('channel') ? 'hash' : a.startsWith('voice') ? 'vol' : a.startsWith('message') ? 'corbeille' : 'reglages'
   const auditTone = (a: string) => a === 'member.ban' || a === 'member.kick' || a.startsWith('message') ? 'dgr' : a === 'member.timeout' || a === 'member.warn' ? 'att' : ''
   const short = (d: string) => new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
-  $effect(() => fermableParRetour(() => onclose()))
+  $effect(() => { if (dirty) return fermableParRetour(() => void fermer()) })
   function onkey(e: KeyboardEvent) {
     if (e.key !== 'Escape' || e.defaultPrevented || cropping) return
     if (surcoucheOuverte()) return
     const t = e.target as HTMLElement | null
     if (t?.closest?.('input:not([readonly]), textarea, select')) return
-    onclose()
+    void fermer()
   }
   const bans = new Lecture(() => api.bans(sid), 'Impossible de lire les membres bannis pour le moment.')
   let auditFilter = $state('')
@@ -92,6 +93,18 @@
   let iconRemoved = $state(false)
   let cropping = $state<File | null>(null)
   const dirty = $derived((canServer && name.trim() !== detail.server.name) || !!iconFile || iconRemoved)
+  let roles = $state<RolesSettings>()
+  const aGarder = () => dirty || !!roles?.aGarder()
+  const quitter = async () => (await (roles?.quitter() ?? true)) && (!dirty || (await garder(`Le serveur « ${detail.server.name} » a été modifié.`, save)))
+  const fermer = async () => { if (await quitter()) onclose() }
+  const changerSection = async (id: Tab) => { if (await (roles?.quitter() ?? true)) router.remplacer(hrefs.reglagesServeur(sid, id)) }
+  function retenirLien(e: MouseEvent) {
+    const lien = (e.target as Element | null)?.closest?.<HTMLAnchorElement>('a[href^="#"]')
+    if (!lien || !aGarder() || e.ctrlKey || e.metaKey || e.shiftKey) return
+    e.preventDefault()
+    e.stopPropagation()
+    void quitter().then((ok) => { if (ok) router.go(lien.getAttribute('href')!) })
+  }
   $effect(() => {
     iconPreview = iconFile ? URL.createObjectURL(iconFile) : ''
     const u = iconPreview
@@ -109,8 +122,10 @@
     try {
       await fn()
       if (ok) notify.ok(ok)
+      return true
     } catch (e) {
       notify.error(e)
+      return false
     }
   }
 
@@ -194,8 +209,7 @@
   async function leave() {
     await run(async () => {
       if (!(await quitterServeur(detail.server.id, detail.server.name))) return
-      onclose()
-      router.go(hrefs.home())
+      router.remplacer(hrefs.home())
     })
   }
 
@@ -203,24 +217,23 @@
     await run(async () => {
       await api.deleteServer(detail.server.id)
       app.dropServer(detail.server.id)
-      onclose()
-      router.go(hrefs.home())
+      router.remplacer(hrefs.home())
     }, 'Serveur supprimé')
   }
 </script>
 
-<svelte:window onkeydowncapture={onkey} />
+<svelte:window onkeydowncapture={onkey} onclickcapture={retenirLien} onbeforeunload={(e) => { if (aGarder()) e.preventDefault() }} />
 
 <div class="ssp" role="region" aria-labelledby="ssp-titre">
   <nav class="ssp-nav" aria-label="Sections du serveur">
     <div class="ssp-nav-h">
-      <BoutonIcone icone="gauche" label="Retour au serveur" onclick={onclose} />
+      <BoutonIcone icone="gauche" label="Retour au serveur" onclick={fermer} />
       <b class="grow">{manager ? 'Paramètres du serveur' : 'Serveur'}</b>
     </div>
     <div class="ssp-srv"><ServerIcon server={detail.server} /><b class="v-ell">{detail.server.name}</b></div>
     <div class="ssp-ni-list">
       {#each sections as [id, label, icon] (id)}
-        <button class="ssp-ni" aria-current={tab === id ? 'page' : undefined} onclick={() => (tab = id)}>
+        <button class="ssp-ni" aria-current={tab === id ? 'page' : undefined} onclick={() => changerSection(id)}>
           <Icon name={icon} size={18} /><span class="grow v-ell">{label}</span>
           {#if id === 'emojis'}<span class="v-mono v-mute">{mine.length}</span>{/if}
           {#if id === 'sounds'}<span class="v-mono v-mute">{soundboard.duServeur(sid).length}</span>{/if}
@@ -233,13 +246,13 @@
     <header class="ssp-top">
       <h1 id="ssp-titre" class="v-titre grow">{tabLabel}</h1>
       <span class="v-note ssp-role">{role}</span>
-      <Bouton variante="contour" compact onclick={onclose}>Fermer</Bouton>
+      <Bouton variante="contour" compact onclick={fermer}>Fermer</Bouton>
     </header>
 
     {#if tab === 'roles' && canRoles}
-      <div class="ssp-roles"><RolesSettings {detail} /></div>
+      <div class="ssp-roles"><RolesSettings bind:this={roles} {detail} /></div>
     {:else}
-    <div class="ssp-body">
+    <div class="ssp-body" use:garderPlace>
     {#if tab === 'audit' && canAudit}
       <section class="v-card ssp-card">
         <div class="ssp-sec-h">
@@ -325,7 +338,7 @@
       <SoundboardSettings {detail} />
     {:else if tab === 'channels' && canChannels}
       <section class="v-card ssp-card">
-        <div class="ssp-sec-h"><h2 class="ssp-sec-t grow">Salons</h2><Bouton compact onclick={() => { openNewChannel(detail.server.id); onclose() }}><Icon name="plus" size={16} />Créer un salon</Bouton></div>
+        <div class="ssp-sec-h"><h2 class="ssp-sec-t grow">Salons</h2><Bouton compact onclick={async () => { if (await quitter()) { openNewChannel(detail.server.id); onclose() } }}><Icon name="plus" size={16} />Créer un salon</Bouton></div>
         {#each [['text', 'Salons texte'], ['videos', 'Esquisses'], ['music', 'Esquisses'], ['voice', 'Salons vocaux'], ['cinema', 'Salons cinéma']] as [kind, title] (kind)}
           {@const list = ofKind(kind as ChannelKind)}
           {#if kind === 'text' || kind === 'voice' ? true : kind === 'cinema' ? list.length : kind === 'videos' ? list.length || ofKind('music').length : false}<span class="v-eyebrow ssp-grp">{title}</span>{/if}
@@ -404,6 +417,7 @@
               <button class="plbls-button plbls-button--compact plbls-button--discret ssp-dgr" onclick={() => revoke(i.code)}>Supprimer le lien</button>
             </div>
             <span class="v-mono v-mute">Par {i.created_by} · {i.uses ?? 0}{i.max_uses ? ` / ${i.max_uses}` : ''} utilisation(s) · {i.expires_at ? `expire le ${new Date(i.expires_at).toLocaleString('fr-FR')}` : 'sans expiration'}</span>
+            {#if i.opens_access}<span class="v-note">Ce lien ouvre aussi Plbls à la personne qui l'utilise : envoie-le seulement à quelqu'un que tu connais.</span>{/if}
           </div>
         {:else}
           <p class="v-note">Aucun lien actif.</p>

@@ -1,3 +1,4 @@
+pub mod acces;
 pub mod annuaire;
 pub mod auth;
 pub mod cache;

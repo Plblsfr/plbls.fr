@@ -10,6 +10,7 @@ test.beforeAll(async ({ browser }) => {
   await activate(p, 'fanny')
   await creerServeur(p, 'Vocaux')
   await p.getByRole('link', { name: 'vocal', exact: true }).click()
+  await p.getByRole('button', { name: 'Rejoindre le salon' }).click()
   await expect(p.getByText('Vocal connecté')).toBeVisible()
 })
 

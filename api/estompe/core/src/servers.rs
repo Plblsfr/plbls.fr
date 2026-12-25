@@ -14,7 +14,7 @@ use utoipa::openapi::HttpMethod;
 use utoipa_axum::router::OpenApiRouter;
 
 use crate::{
-    api::ActiveUser,
+    api::{ActiveUser, Auth},
     http::{CORPS_MAX, champ, champ_texte, decode, internal, premier_objet, write_err, write_json},
     openapi,
     roles::{self, Access, Perm},

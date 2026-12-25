@@ -11,7 +11,7 @@
   import { intitule, libelleRecap } from './periodes'
   import { lecturesDe, sablierApi } from './sablier'
   import SablierCarte from './SablierCarte.svelte'
-  import SablierPeriode from './SablierPeriode.svelte'
+  import SablierPeriode, { suivrePeriode } from './SablierPeriode.svelte'
   import SablierRecap from './SablierRecap.svelte'
   import SablierSeries from './SablierSeries.svelte'
   import SablierTrophees from './SablierTrophees.svelte'
@@ -21,6 +21,7 @@
   let { sub }: { sub: string } = $props()
   // svelte-ignore state_referenced_locally
   const etat = new EtatSablier({ ...sablierApi, ...lecturesDe(sub) }, jourLocal, true)
+  suivrePeriode(etat)
   let consultee = $state('')
   let recap = $state<number | null>(null)
   let effacement = $state(false)
@@ -47,7 +48,7 @@
     try {
       await admin.effacer(sub)
       notify.ok(`Les données de ${nom} sont effacées.`)
-      router.go(hrefs.stats('admin', 'personnes'))
+      router.remonter(hrefs.stats('admin', 'personnes'))
     } catch (e) {
       notify.error(e, 'Les données n’ont pas pu être effacées')
     } finally {
@@ -57,7 +58,7 @@
 </script>
 
 <section class="sab-sec" aria-label="Stats de {nom}">
-  <div class="sab-ligne"><a class="plbls-button plbls-button--contour plbls-button--compact" href={hrefs.stats('admin', 'personnes')}><Icon name="gauche" size={16} />Personnes</a></div>
+  <div class="sab-ligne"><a class="plbls-button plbls-button--contour plbls-button--compact" href={hrefs.stats('admin', 'personnes')} data-retour><Icon name="gauche" size={16} />Personnes</a></div>
   <div class="sab-col" style:gap="0">
     <h2 class="sab-h2">{nom}</h2>
     {#if etat.premierJour}<p class="sab-note">Premier jour d’activité : {jourLong(etat.premierJour)}</p>{/if}

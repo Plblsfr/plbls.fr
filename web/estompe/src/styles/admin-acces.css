@@ -70,6 +70,12 @@
 .acc-effet.refus { color: var(--danger); }
 .acc-verdict { display: flex; align-items: center; gap: 8px; color: var(--ok); }
 .acc-verdict.refus { color: var(--danger); }
+.acc-donner { flex-wrap: wrap; }
+.acc-verifier { flex: 1 1 260px; max-width: 420px; }
+.acc-demande { flex-wrap: wrap; }
+.acc-demande .alerte-corps { flex-basis: 240px; }
+.acc-demande .alerte-action { flex: 0 1 auto; flex-wrap: wrap; gap: 8px 12px; }
+.acc-bloque { align-self: flex-start; margin-top: 4px; }
 .acc-heritees { align-self: flex-start; }
 .acc-legende { display: flex; flex-wrap: wrap; gap: 14px; margin: 0; padding: 0; list-style: none; font-size: 14px; color: var(--encre-2); }
 .acc-legende li { display: inline-flex; align-items: center; gap: 6px; }

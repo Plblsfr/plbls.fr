@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Attente, Icon, Squelette, type IconName, Modal, confirmer, saisir, BoutonIcone, Bouton, Alerte } from '@plbls/ui-svelte'
   import VideoPlayer from '../../../../web/estompe/src/blocks/videos/VideoPlayer.svelte'
+  import { garderPlace } from '../../../../web/estompe/src/lib/place.svelte'
   import { hrefs, router } from '../../../../web/estompe/src/lib/route.svelte'
   import { notify } from '../../../../web/estompe/src/lib/ui'
   import { invoke } from '../../crates/core/ts/tauri'
@@ -78,7 +79,7 @@
     <BoutonIcone icone="reglages" label="Réglages de l’instant replay" onclick={ouvrirReglages} />
   </div>
 </header>
-<div class="rg-page">
+<div class="rg-page" use:garderPlace>
   {#if replay.stockage}
     {@const s = replay.stockage}
     <div class="plbls-progress rg-usage">

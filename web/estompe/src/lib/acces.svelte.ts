@@ -10,7 +10,7 @@ export type Sujet = 'role' | 'group' | 'account'
 export type Etat = 'autorise' | 'partiel' | 'refuse' | 'non_defini'
 
 export interface Compte { sub: string; email: string | null; display_name: string | null; last_seen_at: string | null; in_keycloak: boolean }
-export interface CompteResume extends Compte { roles_count: number; groups_count: number; allows_count: number; denies_count: number }
+export interface CompteResume extends Compte { roles_count: number; groups_count: number; allows_count: number; denies_count: number; can_enter?: boolean; pseudo?: string; user_id?: string }
 export interface PageComptes { accounts: CompteResume[]; total: number; from_keycloak: number }
 export interface RegleVue { id: string; subject_kind: Sujet; subject_id: string; permission: string; resource: string; effect: Effet; expires_at: string | null; note: string; granted_by: string; created_at: string; obsolete: boolean }
 export interface LiaisonVue { id: string; role_id: string; role: string; subject_kind: Sujet; subject_id: string; subject_label: string | null; scope_type: string | null; scope_id: string | null; expires_at: string | null; granted_by: string; created_at: string }
@@ -76,6 +76,8 @@ export function charger<T>(chemin: () => string | null): Charge<T> {
 export const nomCompte = (c: Pick<Compte, 'email' | 'display_name' | 'sub'> | null | undefined, sub = '') =>
   c?.email ?? c?.display_name ?? (c?.sub || sub)
 
+export const nomPersonne = (c: Compte & { pseudo?: string }) => c.display_name || c.pseudo || c.email || c.sub
+
 export const quand = (d: string | null | undefined) => (d ? new Date(d).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—')
 
 export const versIso = (local: string) => (local ? new Date(local).toISOString() : null)
@@ -84,14 +86,14 @@ export const ETATS: Record<Etat, { label: string; ton: string }> = {
   autorise: { label: 'Autorisé', ton: 'ok' },
   partiel: { label: 'Partiel', ton: 'att' },
   refuse: { label: 'Refusé', ton: 'dgr' },
-  non_defini: { label: 'Non défini', ton: '' },
+  non_defini: { label: 'Refusé', ton: '' },
 }
 
 export const ICONES_ETAT: Record<Etat, 'ok' | 'x' | 'minus' | 'filtre'> = {
   autorise: 'ok',
   partiel: 'filtre',
   refuse: 'x',
-  non_defini: 'minus',
+  non_defini: 'x',
 }
 
 export const origine = (s: Source): string => {
@@ -108,7 +110,7 @@ export const ACTIONS: Record<string, string> = {
   'group.create': 'groupe créé', 'group.update': 'groupe modifié', 'group.delete': 'groupe supprimé',
   'group.member.add': 'ajouté au groupe', 'group.member.remove': 'retiré du groupe',
   'binding.create': 'rôle donné', 'binding.delete': 'rôle retiré', 'rule.allow': 'permission accordée', 'rule.deny': 'permission refusée',
-  'rule.update': 'règle modifiée', 'rule.delete': 'règle supprimée', 'account.copy': 'droits copiés', 'account.purge': 'droits retirés',
+  'rule.update': 'règle modifiée', 'rule.delete': 'règle supprimée', 'access.grant': 'accès donné', 'access.invite': 'entré par une invitation', 'account.copy': 'droits copiés', 'account.purge': 'droits retirés',
   'permissions.purge': 'permissions obsolètes purgées', expire: 'expiré',
 }
 
@@ -122,9 +124,20 @@ export const seDistingue = (e: Explication) => e.rules.some((r) => r.source.kind
 export const FILTRES_EFFECTIFS: Record<FiltreEffectifs, { label: string; garde: (e: Explication) => boolean }> = {
   distingue: { label: 'Ce qui le distingue', garde: seDistingue },
   autorise: { label: 'Autorisées', garde: (e) => e.state === 'autorise' || e.state === 'partiel' },
-  refuse: { label: 'Refusées', garde: (e) => e.state === 'refuse' },
+  refuse: { label: 'Refusées', garde: (e) => e.state === 'refuse' || e.state === 'non_defini' },
   tout: { label: 'Toutes', garde: () => true },
 }
+
+const simplifier = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+
+export const correspond = (recherche: string, ...textes: (string | undefined)[]) => {
+  const t = simplifier(textes.filter(Boolean).join(' '))
+  return simplifier(recherche).split(/\s+/).filter(Boolean).every((mot) => t.includes(mot))
+}
+
+export const rolesQuiDonnent = (d: Detenteur[]): { id: string; nom: string }[] =>
+  d.filter((x) => x.rule.subject_kind === 'role' && x.rule.effect === 'allow' && x.rule.resource === '*' && !x.rule.obsolete && x.subject_label && (!x.rule.expires_at || Date.parse(x.rule.expires_at) > Date.now()))
+    .map((x) => ({ id: x.rule.subject_id, nom: x.subject_label! }))
 
 export const compterEffectifs = (perms: Explication[]): Record<FiltreEffectifs, number> => ({
   distingue: perms.filter(FILTRES_EFFECTIFS.distingue.garde).length,
@@ -134,7 +147,7 @@ export const compterEffectifs = (perms: Explication[]): Record<FiltreEffectifs, 
 })
 
 export const resumeEffectif = (e: Explication): string => {
-  if (e.rules.length === 0) return 'aucune règle : refusé'
+  if (e.rules.length === 0) return 'aucun de ses rôles ne le donne'
   const refus = e.rules.filter((r) => r.effect === 'deny')
   const decisives = e.state === 'refuse' ? refus : e.rules.filter((r) => r.effect === 'allow')
   const noms = [...new Set((decisives.length ? decisives : e.rules).map((r) => origine(r.source)))]

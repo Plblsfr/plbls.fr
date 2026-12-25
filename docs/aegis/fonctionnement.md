@@ -68,6 +68,22 @@ Une application le lit par `POST /v1/accounts/lookup` (jeton de service) : nom e
 sans e-mail et sans rien inscrire.
 
 L'API d'administration rend les comptes avec leur e-mail partout (journal compris) ; le `sub` reste visible en second.
+La liste des comptes met en premier ceux qui n'ont pas `estompe:access` (`can_enter: false`).
+
+## Donner l'accès à Plbls
+
+Les deux rôles habituels sont reconnus à leur nom, « Messagerie » et « Membre complet » : aegis ne les crée pas, et ne donne jamais par ce chemin
+un rôle qui contient un droit d'administration. Si aucun des deux ne donne `estompe:access`, rien n'est donné (409 pour l'administrateur).
+
+- **D'un geste** : `POST /v1/admin/accounts/{sub}/access` donne les deux rôles (journal : `access.grant`).
+
+### Accès par invitation
+
+`POST /v1/invited-access`, réservé au jeton d'Estompe, donne ces mêmes rôles à la personne qui ouvre le lien d'un administrateur
+(journal : `access.invite`, avec l'auteur du lien et le serveur). À chaque appel, aegis vérifie que l'auteur du lien administre **encore**
+les accès : permission `aegis:admin`, ou rôle Keycloak `AEGIS_ADMIN_ROLE` relu par `GET /internal/users/{id}/roles` de la passerelle
+(même jeton que l'annuaire), et son compte Keycloak est actif. Passerelle muette : rien n'est donné. Un compte dont un administrateur s'est déjà occupé (rôle, groupe,
+règle ou ligne de journal) n'est jamais ouvert par un lien : un accès retiré ou refusé ne revient pas ainsi.
 
 ## Cache et propagation
 

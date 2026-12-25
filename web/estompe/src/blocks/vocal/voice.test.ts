@@ -26,10 +26,10 @@ vi.mock('../../lib/micprocessor', () => ({
 }))
 
 describe('micError', () => {
-  it('indique la cause et l\'écoute seule', () => {
-    expect(micError(new DOMException('', 'NotAllowedError'))).toMatch(/refusé.*écoute seule/)
-    expect(micError(new DOMException('', 'NotFoundError'))).toMatch(/Aucun micro.*écoute seule/)
-    expect(micError(new Error('x'))).toMatch(/inutilisable.*écoute seule/)
+  it('indique la cause et sa conséquence', () => {
+    expect(micError(new DOMException('', 'NotAllowedError'))).toMatch(/refusé.*ne t’entendent pas/)
+    expect(micError(new DOMException('', 'NotFoundError'))).toMatch(/Aucun micro.*ne t’entendent pas/)
+    expect(micError(new Error('x'))).toMatch(/inutilisable.*ne t’entendent pas/)
   })
 })
 

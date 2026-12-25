@@ -24,7 +24,7 @@ afterEach(() => { confirmation.en?.resoudre({ ok: false, valeur: '' }); vi.resto
 
 describe('administration des limites de stockage', () => {
   it('modifie une limite dans l’unité choisie, puis lui rend sa valeur par défaut', async () => {
-    render(LimitesAdmin, { fail: (e: unknown) => { throw e } })
+    render(LimitesAdmin)
     const champ = (await screen.findByLabelText('Fichier joint')) as HTMLInputElement
     expect(champ.value).toBe('10')
     expect(screen.getByText(/15 Go/)).toBeTruthy()
@@ -49,7 +49,7 @@ describe('administration des limites de stockage', () => {
   })
 
   it('demande confirmation avant de réduire le stockage sous la place occupée', async () => {
-    render(LimitesAdmin, { fail: (e: unknown) => { throw e } })
+    render(LimitesAdmin)
     const champ = (await screen.findByLabelText('Stockage total')) as HTMLInputElement
     expect(champ.value).toBe('20')
     await fireEvent.input(champ, { target: { value: '10' } })

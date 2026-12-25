@@ -92,7 +92,7 @@ test('Navigation Espaces : en fenêtre étroite, molette et flèches donnent acc
   await expect(dernier).toBeInViewport({ ratio: 0.99 })
 })
 
-test('Salons vidéos et musique : ouvrir le salon ou « Marquer comme lu » efface sa pastille', async ({ page }) => {
+test('Salons vidéos et musique : ouvrir la discussion ou « Marquer comme lu » efface la pastille, regarder les vidéos la garde', async ({ page }) => {
   const lus: string[] = []
   await simuler(page, true)
   await page.route(`${ESTOMPE}/**`, (route) => {
@@ -117,9 +117,12 @@ test('Salons vidéos et musique : ouvrir le salon ou « Marquer comme lu » effa
   await expect(sons.getByLabel('3 nouveaux messages')).toBeVisible()
 
   await clips.click()
+  const discussion = page.getByRole('tab', { name: 'Discussion' })
+  await expect(discussion).toContainText('2')
+  expect(lus).toEqual([])
+  await discussion.click()
   await expect(clips.getByLabel(/nouveaux messages/)).toHaveCount(0)
   await expect.poll(() => lus).toContain('/channels/v1/read')
-  await page.getByRole('tab', { name: 'Discussion' }).click()
   await expect(page.getByText('https://youtu.be/x')).toBeVisible()
 
   await sons.click({ button: 'right' })

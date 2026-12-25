@@ -2,7 +2,7 @@
   import { router } from '../../lib/route.svelte'
   import { ONGLETS, ongletActif, vueDe } from './vues'
 
-  const route = $derived(router.current)
+  const route = $derived(router.page)
   const actif = $derived(ongletActif(route.name === 'tirelire' ? vueDe(route.section, route.id) : 'accueil'))
 </script>
 

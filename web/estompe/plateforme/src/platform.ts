@@ -43,7 +43,7 @@ export const platform: Platform = {
   enregistrement,
   ouvrirFichier,
   reportShortcut: true,
-  micHelp: ' Autorise-le dans les réglages du navigateur ou du système (sur Mac : Réglages Système › Confidentialité et sécurité › Microphone).',
+  micHelp: ' Autorise-le depuis le cadenas à côté de l’adresse de la page, ou dans les réglages de ton appareil.',
   label: () => (isStandalone() ? 'PWA' : 'navigateur'),
   pttNote: "La touche ne fonctionne que lorsque l'onglet Plbls est actif. Dans le champ de message, choisis une touche qui n'écrit rien, comme F8. Pour parler depuis un jeu ou une autre fenêtre, utilise l'application PC.",
 }

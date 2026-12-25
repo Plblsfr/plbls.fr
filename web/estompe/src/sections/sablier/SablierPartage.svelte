@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Attente, Icon, Interrupteur, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
+  import { garderPlace } from '../../lib/place.svelte'
   import { openProfile } from '../../lib/profile.svelte'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
@@ -43,7 +44,7 @@
   }
 </script>
 
-<div class="film-page sab">
+<div class="film-page sab" use:garderPlace>
   <div class="sab-page">
     <header class="sab-sec">
       <h1 class="sab-h1">Partage et <span class="sab-hl">données</span></h1>

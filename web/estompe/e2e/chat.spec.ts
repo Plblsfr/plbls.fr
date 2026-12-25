@@ -31,17 +31,20 @@ test('sans cookie de session, la page de connexion propose Keycloak', async ({ b
 test("sans permission, l'accès est refusé", async ({ browser }) => {
   const page = await (await userContext(browser, 'mallory')).newPage()
   await page.goto(E2E.app)
-  await expect(page.getByRole('heading', { name: 'Accès non accordé' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: "Il te manque l'accès" })).toBeVisible()
+  await page.getByRole('button', { name: "Demander l'accès" }).click()
+  await expect(page.getByText('Ta demande est partie.')).toBeVisible()
 })
 
 test("l'activation demande un pseudo valide", async () => {
   await alice.goto(E2E.app)
   await alice.getByLabel('Pseudo').fill('a b')
-  await alice.getByLabel('Pseudo').evaluate((el: HTMLInputElement) => el.form!.noValidate = true)
   await alice.getByRole('button', { name: 'Activer mon compte' }).click()
-  await expect(alice.getByRole('alert')).toContainText('pseudo')
+  await expect(alice.getByText('Les accents et les espaces ne passent pas.')).toBeVisible()
+  await expect(alice.getByLabel('Pseudo')).toHaveAttribute('aria-invalid', 'true')
+  await expect(alice.getByRole('button', { name: 'Prendre a-b' })).toBeVisible()
   await activate(alice, 'alice')
-  await expect(alice.getByText('Tu n\'es dans aucun serveur')).toBeVisible()
+  await expect(alice.getByText('Un serveur, c\'est un groupe')).toBeVisible()
 })
 
 test('créer un serveur, écrire en markdown, modifier et supprimer', async () => {
@@ -109,6 +112,7 @@ test('un lien d\'invitation fait rejoindre le serveur, les membres se voient', a
 
   await activate(bob, 'bob')
   await bob.goto(serverLink)
+  await bob.getByRole('main').getByRole('button', { name: 'Rejoindre Amis' }).click()
   await expect(bob.getByRole('heading', { name: '# général' })).toBeVisible()
   await expect(bob.locator('.msg').filter({ hasText: 'Bonjour tout le monde' })).toBeVisible() // historique
 
@@ -178,7 +182,7 @@ test('un utilisateur extérieur ne voit ni le serveur ni les messages', async ({
   await activate(carol, 'carol')
   await expect(carol.getByRole('link', { name: 'Amis' })).toHaveCount(0)
   await carol.goto(E2E.app + '/#/s/00000000-0000-0000-0000-000000000000')
-  await expect(carol.getByText("Tu n'es dans aucun serveur")).toBeVisible()
+  await expect(carol.getByRole('heading', { name: "Ce salon n'existe plus, ou tu n'y as pas accès" })).toBeVisible()
 })
 
 test('le serveur est utilisable au téléphone', async ({ browser }) => {
@@ -298,11 +302,8 @@ test.describe('accessibilité (axe-core)', () => {
     await audit(alice, 'paramètres')
     await alice.keyboard.press('Escape')
     await alice.getByRole('link', { name: /vocal/ }).first().click()
-    // le clic connecte automatiquement : selon l'environnement, on voit la scène connectée ou « Rejoindre le salon » (échec de connexion)
-    const quit = vc(alice).getByRole('button', { name: 'Quitter le vocal' })
-    await expect(alice.getByRole('button', { name: 'Rejoindre le salon' }).or(quit)).toBeVisible({ timeout: 20_000 })
+    await expect(alice.getByRole('button', { name: 'Rejoindre le salon' })).toBeVisible({ timeout: 20_000 })
     await audit(alice, 'salon vocal')
-    if (await quit.isVisible()) await quit.click()
   })
 })
 
@@ -314,8 +315,8 @@ test.describe('vocal (vrai LiveKit, micro et caméra factices)', () => {
       await p.goto(E2E.app)
       await p.getByRole('link', { name: 'Amis' }).click()
       await p.getByRole('link', { name: /vocal/ }).first().click()
+      await join(p).click()
     }
-    // un clic sur le salon vocal suffit : la connexion est automatique
     await expect(vc(alice).getByRole('button', { name: /Couper le micro/ })).toBeVisible({ timeout: 20_000 })
     await expect(vc(bob).getByRole('button', { name: /Couper le micro/ })).toBeVisible({ timeout: 20_000 })
     await expect(alice.locator('.stage .ptile')).toHaveCount(2, { timeout: 20_000 })
@@ -371,6 +372,7 @@ test.describe('vocal (vrai LiveKit, micro et caméra factices)', () => {
       await p.goto(E2E.app)
       await p.getByRole('link', { name: 'Amis' }).click()
       await p.getByRole('link', { name: /vocal/ }).first().click()
+      await join(p).click()
       await expect(vc(p).getByRole('button', { name: /Couper le micro/ })).toBeVisible({ timeout: 20_000 })
     }
     await alice.getByRole('button', { name: 'Paramètres', exact: true }).click()

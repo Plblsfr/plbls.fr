@@ -1,7 +1,9 @@
 <script lang="ts">
   import { Attente, Icon, confirmer, saisir, menuFrom, type MenuItem, BoutonIcone, Bouton, ChampRecherche } from '@plbls/ui-svelte'
   import { flushSync, onMount, untrack } from 'svelte'
+  import { garderPlace } from '../../lib/place.svelte'
   import { DELAI_RECHERCHE, RechercheVive } from '../../lib/recherche.svelte'
+  import { fermableParRetour } from '../../lib/retour'
   import { hrefs, router } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import { subConnu } from '../../lib/services'
@@ -23,6 +25,7 @@
   const dossierActif = $derived(vue === 'dossier' ? (id ?? null) : vue === 'note' && id ? (griffon.notes[id]?.folder_id ?? null) : null)
 
   let arbre = $state(false)
+  $effect(() => { if (arbre) return fermableParRetour(() => (arbre = false)) })
   let ouverts = $state<Record<string, boolean>>({})
   let fenetre = $state<{ type: 'deplacer' | 'partager'; genre: 'note' | 'folder'; id: string } | null>(null)
   let recherche = $state('')
@@ -64,7 +67,7 @@
     if (!c) return
     untrack(() => {
       notify.info(`« ${c.titre || 'Sans titre'} » a été modifiée ailleurs : ta version est enregistrée dans une copie.`)
-      if (vue === 'note' && id === c.de) router.go(hrefNote(c.vers))
+      if (vue === 'note' && id === c.de) router.remplacer(hrefNote(c.vers))
       griffon.oublierConflit(c.de)
     })
   })
@@ -72,18 +75,18 @@
   $effect(() => {
     if (vue !== 'lien' || !id || !griffon.lu) return
     const n = griffon.parTitre(id)
-    untrack(() => { if (n) router.go(hrefNote(n.id)) })
+    untrack(() => { if (n) router.remplacer(hrefNote(n.id)) })
   })
 
   $effect(() => {
     if (vue !== 'note' || !id || !griffon.lu) return
-    if (!griffon.notes[id]) untrack(() => router.go(hrefs.griffon()))
+    if (!griffon.notes[id]) untrack(() => router.remplacer(hrefs.griffon()))
   })
 
   $effect(() => {
     if (vue !== 'dossier' || !id || !griffon.lu) return
     const d = griffon.dossiers[id]
-    if (!d || d.deleted_at) untrack(() => router.go(hrefs.griffon()))
+    if (!d || d.deleted_at) untrack(() => router.remplacer(hrefs.griffon()))
   })
 
   $effect(() => {
@@ -120,7 +123,6 @@
     const d = dossier && griffon.dossiers[dossier]?.role !== 'read' ? dossier : null
     const href = hrefNote(griffon.creerNote(d, titre))
     router.go(href)
-    router.remplacer(href)
     flushSync()
     document.querySelector<HTMLElement>('.grf-note-titre')?.focus()
   }
@@ -173,7 +175,7 @@
 
   function chercher(saisie: string) {
     const q = saisie.trim()
-    if (!q) return vue === 'recherche' ? router.go(hrefs.griffon()) : undefined
+    if (!q) return vue === 'recherche' ? router.remonter(hrefs.griffon()) : undefined
     demandee = q
     if (vue === 'recherche') router.remplacer(hrefRecherche(q, filtre.tag))
     else router.go(hrefRecherche(q))
@@ -234,7 +236,7 @@
       <span class="grf-statut {statut.classe}" role="status" title={griffon.erreur || undefined}>{statut.texte}</span>
     </header>
 
-    <div class="grf-defile">
+    <div class="grf-defile" use:garderPlace>
       {#if !griffon.lu && !(vue === 'note' && id && griffon.notes[id])}
         <Attente titre={enLigne ? 'Griffon ne répond pas' : 'Tu n’as pas de connexion'} texte="Ouverture de tes notes…" erreur={griffon.erreur || (griffon.reseau === 'hors-ligne' && 'Tes notes ne sont pas encore sur cet appareil. Elles s’affichent ici dès que ça revient.') || !!app.pannes.griffon} reessayer={relire} />
       {:else if vue === 'note' && id && griffon.notes[id]}

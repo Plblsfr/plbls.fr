@@ -8,7 +8,7 @@ use aws_lc_rs::signature::KeyPair as _;
 use axum::{
     Form, Json, Router,
     body::Body,
-    extract::State,
+    extract::{Path, State},
     http::{Request, StatusCode},
     response::{IntoResponse, Response},
     routing::{get, post},
@@ -101,6 +101,18 @@ async fn clients() -> Json<Value> {
     Json(json!([{ "clientId": "web", "defaultClientScopes": [AUDIENCE] }]))
 }
 
+async fn compte(Path(id): Path<String>) -> Response {
+    match id.as_str() {
+        "admin-1" => Json(json!({ "id": id, "enabled": true })).into_response(),
+        "desactive" => Json(json!({ "id": id, "enabled": false })).into_response(),
+        _ => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+async fn roles_du_compte() -> Json<Value> {
+    Json(json!([{ "name": "user" }, { "name": "aegis-admin" }]))
+}
+
 async fn revoquer(State(e): State<Arc<Etat>>) -> StatusCode {
     e.revocations.fetch_add(1, Ordering::SeqCst);
     StatusCode::OK
@@ -129,6 +141,11 @@ impl FauxKeycloak {
             .route("/realms/t/token", post(jeton))
             .route("/realms/t/revoke", post(revoquer))
             .route("/admin/realms/t/clients", get(clients))
+            .route("/admin/realms/t/users/{id}", get(compte))
+            .route(
+                "/admin/realms/t/users/{id}/role-mappings/realm/composite",
+                get(roles_du_compte),
+            )
             .with_state(etat.clone());
         let tache = tokio::spawn(async move {
             axum::serve(ecoute, app).await.unwrap();

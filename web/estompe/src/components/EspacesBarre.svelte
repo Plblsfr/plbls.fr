@@ -4,9 +4,10 @@
   import { app } from '../lib/store.svelte'
   import { router, hrefs } from '../lib/route.svelte'
   import { openSearch } from '../lib/search.svelte'
-  import { servicesNav } from '../lib/servicesnav'
+  import { badge } from '../lib/format'
+  import { nomService, servicesNav } from '../lib/servicesnav'
 
-  const route = $derived(router.current)
+  const route = $derived(router.page)
   const services = $derived(servicesNav(route).filter((s) => s.id !== 'estompe'))
   const messagerie = $derived(!services.some((s) => s.actif))
   const mentions = $derived(app.mentions.length)
@@ -56,9 +57,9 @@
         {#if mentions && !messagerie}<span class="pip" aria-label="{mentions} mentions">{mentions}</span>{/if}
       </a>
       {#each services as s (s.id)}
-        <a class="espace" class:active={s.actif} href={s.href} title={s.titre} aria-label={s.pastille ? `${s.nom}, du nouveau` : s.nom} aria-current={s.actif ? 'page' : undefined}>
+        <a class="espace" class:active={s.actif} href={s.href} title={s.titre} aria-label={nomService(s)} aria-current={s.actif ? 'page' : undefined}>
           <span class="app-pastille"><Icon name={s.icon} size={22} /></span><span>{s.label}</span>
-          {#if s.pastille}<span class="sab-pip espaces-point"></span>{/if}
+          {#if s.nombre}<span class="pip" aria-hidden="true">{badge(s.nombre)}</span>{:else if s.pastille}<span class="sab-pip espaces-point"></span>{/if}
         </a>
       {/each}
     </nav>

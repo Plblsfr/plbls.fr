@@ -1,8 +1,8 @@
 {
   "api": "1.3.0",
   "app": "1.17.0",
-  "security": "1.1.1",
-  "aegis": "1.1.0",
+  "security": "1.2.0",
+  "aegis": "1.2.0",
   "entracte": "1.2.0",
   "sablier": "1.1.0",
   "regie": "1.2.0",

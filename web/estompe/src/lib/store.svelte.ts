@@ -24,10 +24,10 @@ import { soundboard } from '../blocks/soundboard/soundboard.svelte'
 import { nouveautes } from './nouveautes.svelte'
 import { evenements } from './evenement.svelte'
 import { showNotification } from '../blocks/notifications/notify'
-import { setupNotifications } from '../blocks/notifications/push'
+import { reproposerNotifications, setupNotifications } from '../blocks/notifications/push'
 import { lastViewHref } from './lastview'
 import { DEFAULT_LIMITS, mergeLimits } from './files'
-import { hrefs, parseHash, router } from './route.svelte'
+import { hrefs, router } from './route.svelte'
 import { voice } from '../blocks/vocal/voice.svelte'
 import { suivreNePasDeranger } from './sons'
 import { blockOn } from '../blocks/registry'
@@ -38,6 +38,7 @@ import { messageOf, notify } from './ui'
 import { Envois, type Envoi } from './envois.svelte'
 import { uploadAttachment } from '../blocks/videos/video'
 import type { DraftFile } from './drafts.svelte'
+import { estServiceADemander, pseudoDuCompte } from './arrivee'
 import { adminSections, autorise, rightsOf, type Right } from './admin'
 import { convKeyOf, channelKey, dmKey, defaultNotifySettings, isVoiceKind } from './types'
 import { sonde } from './sonde'
@@ -77,11 +78,14 @@ export class AppStore {
   blocks = $state<string[] | undefined>(undefined)
   on = (name: string) => blockOn(this.blocks, name)
   pseudo = $state('')
+  pseudoPropose = $state('')
+  sessionPerdue = $state(false)
   rights = $state<Right[]>([])
   capacites = $state.raw<Capacites | null>(null)
   isAdmin = $derived(this.rights.includes('admin'))
   vigie = $state(false)
   adminSections = $derived(adminSections(this.vigie ? [...this.rights, 'vigie'] : this.rights, this.capacites))
+  adminVue = $state<string>()
   peut = (nom: string, ressource = '*') => autorise(this.capacites, `estompe:${nom}`, ressource)
   movies = $state(false)
   attentes = $state<Partial<Record<Service, true>>>({})
@@ -127,6 +131,7 @@ export class AppStore {
   activities = $state<Record<string, string>>({})
   localActivity = $state('')
   notifySettings = $state<NotifySettings>(defaultNotifySettings())
+  notifyLus = $state(false)
   connection = $state<'connecting' | 'open' | 'closed'>('closed')
   /** Vrai quand le temps réel est coupé depuis plus de quelques secondes : affiche le bandeau « Reconnexion en cours… ». */
   coupure = $state(false)
@@ -251,13 +256,15 @@ export class AppStore {
     this.surveillerPannes()
   }
 
+  manque = (nom: string) => estServiceADemander(nom) && !{ films: this.movies, stats: this.stats, tirelire: this.tirelire, griffon: this.griffon, pellicule: this.pellicule, voyages: this.escale }[nom]
+  rechargerServices = () => this.loadSections().tous
+
   private openSectionsOnly() {
     this.stopRealtime()
-    const ici = (this.movies && location.hash.startsWith('#/films')) || (this.stats && location.hash.startsWith('#/stats')) || (this.tirelire && location.hash.startsWith('#/tirelire')) || (this.griffon && location.hash.startsWith('#/griffon')) || (this.pellicule && location.hash.startsWith('#/pellicule')) || (this.escale && location.hash.startsWith('#/voyages'))
+    const ici = (this.movies && location.hash.startsWith('#/films')) || (this.stats && location.hash.startsWith('#/stats')) || (this.tirelire && location.hash.startsWith('#/tirelire')) || (this.griffon && location.hash.startsWith('#/griffon')) || (this.pellicule && location.hash.startsWith('#/pellicule')) || (this.escale && location.hash.startsWith('#/voyages')) || location.hash.startsWith('#/join/') || this.manque(router.current.name)
     if (!ici) {
       const cible = hrefs.films()
-      history.replaceState(null, '', cible)
-      router.current = parseHash(cible)
+      router.remplacer(cible)
     }
     this.phase = 'sections'
     if (this.movies) void entracte.start()
@@ -293,6 +300,8 @@ export class AppStore {
         throw e
       }
       if (perime()) return
+      this.sessionPerdue = false
+      this.pseudoPropose = pseudoDuCompte(me)
       this.rights = rightsOf(me)
       this.capacites = me.capabilities ?? null
       if (!me.allowed) {
@@ -312,10 +321,10 @@ export class AppStore {
       await this.loadAll()
       if (perime()) return
       const fromNotification = platform.openFromNotification()
-      if (fromNotification) router.current = parseHash(location.hash) // hashchange est asynchrone : sans cela, la dernière vue écraserait la cible
+      if (fromNotification) router.relire() // hashchange est asynchrone : sans cela, la dernière vue écraserait la cible
       // app mobile et PWA : on rouvre la dernière vue avant d'afficher quoi que ce soit (un lien ou une notification a priorité)
       const last = !fromNotification && this.phase === 'loading' && platform.restoresLastView() && router.current.name === 'home' ? lastViewHref(this.meId, this.servers, this.dms) : null
-      if (last) { history.replaceState(null, '', last); router.current = parseHash(last) }
+      if (last) router.remplacer(last)
       this.phase = 'ready'
       this.startRealtime()
       void platform.notifications.push?.refresh() // abonnement push à jour (jeton FCM, Web Push)
@@ -353,8 +362,7 @@ export class AppStore {
     this.phase = 'offline'
     if (feuillesHorsLigne().length && !location.hash.startsWith('#/voyages/')) {
       const cible = hrefs.voyages()
-      history.replaceState(null, '', cible)
-      router.current = parseHash(cible)
+      router.remplacer(cible)
     }
   }
 
@@ -497,6 +505,7 @@ export class AppStore {
 
   /** Session perdue pour de bon : écran de connexion, et on quitte le vocal (sa connexion LiveKit survivrait au jeton). */
   private sessionLost() {
+    this.sessionPerdue = true
     this.phase = 'login'
     entracte.stop()
     void voice.leave()
@@ -557,6 +566,7 @@ export class AppStore {
         break
       case 'notify_settings.updated':
         this.notifySettings = d
+        this.notifyLus = true
         break
       case 'notification': // l'activité vocale de son propre salon s'affiche déjà sous les yeux
         if (d.msg && d.conv && !(d.conv === this.current && document.hasFocus())) this.notifs[d.conv as ConvKey] = (this.notifs[d.conv as ConvKey] ?? 0) + 1
@@ -587,6 +597,7 @@ export class AppStore {
       case 'message.created':
         sonde.reception()
         this.onMessageCreated(d as Message)
+        if (d.dm_id && d.author?.id !== this.meId) reproposerNotifications()
         if (d.channel_id && d.reply_to) videos.changed(d.channel_id) // le nombre de réponses d'une carte
         break
       case 'message.updated':
@@ -1241,10 +1252,14 @@ export class AppStore {
   async loadNotifySettings() {
     try {
       this.notifySettings = await api.notifySettings()
-    } catch { /* réglages par défaut */ }
+      this.notifyLus = true
+    } catch {
+      this.notifyLus = false
+    }
   }
 
   async saveNotifySettings(patch: Partial<NotifySettings>) {
+    if (!this.notifyLus) throw new Error('réglages non lus')
     const before = this.notifySettings
     this.notifySettings = { ...before, ...patch }
     try {

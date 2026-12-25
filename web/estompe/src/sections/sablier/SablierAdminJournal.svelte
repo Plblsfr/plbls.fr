@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Attente, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
+  import { router } from '../../lib/route.svelte'
   import { filtrerJournal, NOM_ACTION, nomCible } from './admin'
   import { messageDe } from './admin.svelte'
   import { dateHeure } from './formats'
@@ -10,7 +11,7 @@
   let suite = $state<number | null>(null)
   let erreur = $state('')
   let attente = $state(false)
-  let filtre = $state('')
+  const filtre = $derived(router.parametre('q'))
 
   async function charger(avant: number | null = null) {
     if (attente) return
@@ -39,7 +40,7 @@
   {:else}
     <div class="plbls-field">
       <label class="plbls-field__label" for="sab-filtre">Filtrer</label>
-      <input id="sab-filtre" class="plbls-input" type="search" placeholder="Admin ou personne consultée" bind:value={filtre} />
+      <input id="sab-filtre" class="plbls-input" type="search" placeholder="Admin ou personne consultée" bind:value={() => filtre, (v) => router.regler({ q: v })} />
     </div>
     {#if visibles.length}
       <div class="sab-card sab-card--tableau"><div class="sab-scroll">
