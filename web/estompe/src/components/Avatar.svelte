@@ -17,8 +17,8 @@
 </script>
 
 {#snippet face()}
-  <span class="plbls-avatar av av-c{teinte} {size ? `plbls-avatar--${size}` : ''}" class:speaking aria-hidden="true">
-    {#if src}<img class="av-img" {src} alt="" />{:else}{initials(userId ? app.nomDe(userId, pseudo, serverId) : pseudo)}{/if}
+  <span class="plbls-avatar av av-c{teinte} {size ? `plbls-avatar--${size}` : ''}" class:speaking data-initiales={src ? undefined : initials(userId ? app.nomDe(userId, pseudo, serverId) : pseudo)} aria-hidden="true">
+    {#if src}<img class="av-img" {src} alt="" />{/if}
   </span>
 {/snippet}
 

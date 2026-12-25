@@ -2,6 +2,7 @@
   import { Attente, ChampRecherche, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import PersonneCompte from '../../components/PersonneCompte.svelte'
+  import { router } from '../../lib/route.svelte'
   import { filtrerJournal, NOM_ACTION, nomCible } from './admin'
   import { messageDe } from './admin.svelte'
   import { dateHeure } from './formats'
@@ -11,7 +12,7 @@
   let suite = $state<number | null>(null)
   let erreur = $state('')
   let attente = $state(false)
-  let filtre = $state('')
+  const filtre = $derived(router.parametre('q'))
 
   async function charger(avant: number | null = null) {
     if (attente) return
@@ -38,7 +39,7 @@
   {:else if !entrees.length}
     <div class="sab-vide"><h2 class="sab-h2">Aucune consultation notée</h2></div>
   {:else}
-    <ChampRecherche label="Admin ou personne consultée" bind:valeur={filtre} />
+    <ChampRecherche label="Admin ou personne consultée" bind:valeur={() => filtre, (v) => router.regler({ q: v })} />
     {#if visibles.length}
       <div class="sab-card sab-card--tableau"><div class="sab-scroll">
         <table class="sab-table">

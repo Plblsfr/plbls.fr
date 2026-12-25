@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fermableParRetour } from '../lib/retour'
   import { Loader, Icon, confirmer, BoutonIcone, octets } from '@plbls/ui-svelte'
   import PollModal from './PollModal.svelte'
   import VoiceNote from './VoiceNote.svelte'
@@ -59,6 +60,7 @@
   let voiceOn = $state(false)
   let voiceHold = $state<{ x: number; y: number } | null>(null)
   let plus = $state(false)
+  $effect(() => { if (plus) return fermableParRetour(() => (plus = false)) })
   let fileInput = $state<HTMLInputElement>()
 
   const mention = $derived(mentionAt(text, caret))

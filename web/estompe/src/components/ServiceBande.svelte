@@ -8,7 +8,7 @@
 
   let { onmenu }: { onmenu: () => void } = $props()
 
-  const route = $derived(router.current)
+  const route = $derived(router.page)
   const service = $derived(route.name === 'films' && route.section === 'watch' && route.id ? undefined : ongletsService(route))
 
   const notifier = async () => {

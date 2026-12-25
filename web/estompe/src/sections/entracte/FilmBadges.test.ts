@@ -32,6 +32,8 @@ describe('FilmBadges', () => {
     await fireEvent.click(vue.getByRole('button', { name: 'Films · 1' }))
     expect(vue.queryByText('Saison 1 terminée')).toBeNull()
     await fireEvent.click(vue.getByRole('button', { name: 'Film terminé : Le Grand Film. Ouvrir' }))
+    expect(location.hash).toBe('#/films/badge/movie%3Af1')
+    await vue.rerender({ cle: 'movie:f1' })
     await waitFor(() => expect(vue.container.ownerDocument.querySelector('.film-badge-anim canvas')).toBeTruthy())
     expect(vue.getByText('Envoyer dans une conversation')).toBeTruthy()
     await fireEvent.click(vue.getByRole('option', { name: /bob/ }))

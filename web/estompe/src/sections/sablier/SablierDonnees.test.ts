@@ -54,7 +54,7 @@ describe('SablierDonnees', () => {
     const vue = monter([{ date: new Date(2026, 10, 12, 21, 14).toISOString(), admin_name: 'Sacha', action: 'consultation' }, { date: new Date(2026, 8, 3, 10, 2).toISOString(), admin_name: 'Inès', action: 'effacement' }])
     const journal = within(await vue.findByRole('region', { name: 'Journal des consultations' }))
     const lignes = journal.getAllByRole('listitem').map((li) => li.textContent?.replace(/\s+/g, ' ').trim())
-    expect(lignes).toEqual(['SASachaConsultation12 nov. 2026 à 21:14', 'INInèsEffacement des données3 sept. 2026 à 10:02'])
+    expect(lignes).toEqual(['SachaConsultation12 nov. 2026 à 21:14', 'InèsEffacement des données3 sept. 2026 à 10:02'])
     vue.unmount()
     const lire = vi.spyOn(sablierApi, 'vues').mockResolvedValue([])
     const vide = render(SablierDonnees)

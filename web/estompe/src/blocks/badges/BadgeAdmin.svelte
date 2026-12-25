@@ -6,14 +6,15 @@
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
+  import { router } from '../../lib/route.svelte'
   import { squareAvatar } from '../avatars/avatars.svelte'
   import { BADGE_ICON_ACCEPT, BADGE_SORTS, badgeIconProblem, filterBadges, type BadgeSort } from './badges'
   import type { AdminBadge } from '../../lib/types'
 
   let { badges, reload, fail }: { badges: AdminBadge[]; reload: () => Promise<unknown>; fail: (e: unknown) => void } = $props()
 
-  let query = $state('')
-  let sort = $state<BadgeSort>('order')
+  const query = $derived(router.parametre('q'))
+  const sort = $derived((router.parametre('tri') || 'order') as BadgeSort)
   const shown = $derived(filterBadges(badges, query, sort))
 
   // null : modal fermé ; 'new' : création ; sinon identifiant du badge ouvert
@@ -110,8 +111,8 @@
 </script>
 
 <div class="bar">
-  <ChampRecherche class="bar-q" label="Rechercher un badge" bind:valeur={query} />
-  <select class="plbls-select bar-sort" aria-label="Trier par" bind:value={sort}>
+  <ChampRecherche class="bar-q" label="Rechercher un badge" bind:valeur={() => query, (v) => router.regler({ q: v })} />
+  <select class="plbls-select bar-sort" aria-label="Trier par" bind:value={() => sort, (v) => router.regler({ tri: v === 'order' ? '' : v })}>
     {#each BADGE_SORTS as [v, label]}<option value={v}>{label}</option>{/each}
   </select>
   <Bouton onclick={() => show()}><Icon name="plus" size={16} />Nouveau badge</Bouton>

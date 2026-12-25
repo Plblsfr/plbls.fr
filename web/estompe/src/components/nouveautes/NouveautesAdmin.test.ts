@@ -1,6 +1,7 @@
 import { confirmation } from '@plbls/ui-svelte'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { router } from '../../lib/route.svelte'
 import { api } from '../../lib/api'
 import type { ChangelogEntry, ChangelogInput } from '../../lib/types'
 import NouveautesAdmin from './NouveautesAdmin.svelte'
@@ -27,7 +28,7 @@ beforeEach(() => {
     return n
   })
 })
-afterEach(() => { confirmation.en?.resoudre({ ok: false, valeur: '' }); vi.restoreAllMocks() })
+afterEach(() => { confirmation.en?.resoudre({ ok: false, valeur: '' }); vi.restoreAllMocks(); router.remplacer('#/') })
 
 const texte = (n: number) => screen.getByLabelText(`Texte de la ligne ${n}`) as HTMLInputElement
 const tuiles = () => [...screen.getByRole('complementary', { name: 'Aperçu' }).querySelectorAll('.nv-tuile')].map((t) => [t.querySelector('h5')?.textContent, [...t.querySelectorAll('li')].map((l) => l.textContent)])

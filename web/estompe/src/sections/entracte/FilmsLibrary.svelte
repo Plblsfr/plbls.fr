@@ -4,6 +4,7 @@
   import { hrefs, router } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import { messageOf, notify } from '../../lib/ui'
+  import { garderPlace } from '../../lib/place.svelte'
   import FilmPoster from './FilmPoster.svelte'
   import { films } from './films.svelte'
   import { episodeLabel, percent, remaining, shortDuration, yearOptions, type FilmItem } from './films'
@@ -13,9 +14,9 @@
   const PAGE = 40
   const ACCUEIL = 14
   const YEARS = yearOptions(new Date().getFullYear())
-  let genre = $state('')
-  let year = $state('')
-  let sort = $state('recent')
+  const genre = $derived(router.parametre('genre'))
+  const year = $derived(router.parametre('annee'))
+  const sort = $derived(router.parametre('tri') || 'recent')
   let genres = $state<string[]>([])
   let items = $state<FilmItem[]>([])
   let total = $state(0)
@@ -50,15 +51,24 @@
 
   async function load(start: number) {
     const mine = ++turn
+    const cle = [section, genre, year, sort].join('|')
+    const garde = start ? undefined : films.listes.get(cle)
+    if (garde) ({ items, total } = garde)
     loading = true
     try {
       if (fromList) {
         await films.relireReprise()
       } else {
-        const r = await filmsApi.library(params(start))
-        if (mine !== turn) return
-        items = start ? [...items, ...r.items] : r.items
-        total = r.total
+        let lus = start ? items : []
+        do {
+          const r = await filmsApi.library(params(lus.length))
+          if (mine !== turn) return
+          lus = [...lus, ...r.items]
+          total = r.total
+          if (!r.items.length) break
+        } while (garde && lus.length < Math.min(garde.items.length, total))
+        items = lus
+        films.listes.set(cle, { items, total })
       }
       if (mine === turn) erreur = ''
     } catch (e) {
@@ -86,19 +96,19 @@
   void lireGenres()
 </script>
 
-<div class="film-page" bind:this={page} tabindex="-1">
+<div class="film-page" bind:this={page} tabindex="-1" use:garderPlace>
   {#if !accueil}
     <div class="film-filters">
       <h2 class="v-titre film-filters-title">{heading}</h2>
       {#if !fromList}
         <label class="film-filter"><span class="v-sr">Genre</span>
-          <select class="plbls-select film-select" bind:value={genre}><option value="">Tous les genres</option>{#each genres as g (g)}<option value={g}>{g}</option>{/each}</select>
+          <select class="plbls-select film-select" bind:value={() => genre, (v) => router.regler({ genre: v })}><option value="">Tous les genres</option>{#each genres as g (g)}<option value={g}>{g}</option>{/each}</select>
         </label>
         <label class="film-filter"><span class="v-sr">Année</span>
-          <select class="plbls-select film-select" bind:value={year}>{#each YEARS as y (y.value)}<option value={y.value}>{y.value ? y.label : 'Toutes les années'}</option>{/each}</select>
+          <select class="plbls-select film-select" bind:value={() => year, (v) => router.regler({ annee: v })}>{#each YEARS as y (y.value)}<option value={y.value}>{y.value ? y.label : 'Toutes les années'}</option>{/each}</select>
         </label>
         <label class="film-filter"><span class="v-sr">Tri</span>
-          <select class="plbls-select film-select" bind:value={sort}><option value="recent">Ajout récent</option><option value="title">Titre</option><option value="year">Année</option></select>
+          <select class="plbls-select film-select" bind:value={() => sort, (v) => router.regler({ tri: v === 'recent' ? '' : v })}><option value="recent">Ajout récent</option><option value="title">Titre</option><option value="year">Année</option></select>
         </label>
       {/if}
     </div>
@@ -146,7 +156,7 @@
   <section class="film-section">
     {#if gridHeading}
       <div class="film-section-head"><h2 class="v-titre">{gridHeading}</h2>
-        {#if filtering}<Bouton variante="contour" compact onclick={() => { genre = ''; year = '' }}>Effacer le filtre</Bouton>
+        {#if filtering}<Bouton variante="contour" compact onclick={() => router.regler({ genre: '', annee: '' })}>Effacer le filtre</Bouton>
         {:else}<a class="v-note film-all" href={hrefs.films('movies')}>Tous les films</a><a class="v-note film-all" href={hrefs.films('series')}>Toutes les séries</a>{/if}
       </div>
     {/if}
@@ -186,7 +196,7 @@
     <section class="film-section">
       <h2 class="v-titre">Parcourir par genre</h2>
       <div class="film-genres">
-        {#each genres as g (g)}<button class="film-genre" onclick={() => (genre = g)}>{g}</button>{/each}
+        {#each genres as g (g)}<button class="film-genre" onclick={() => router.regler({ genre: g })}>{g}</button>{/each}
       </div>
     </section>
   {/if}

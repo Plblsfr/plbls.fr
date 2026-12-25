@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Attente, Icon, confirmer, Etiquette, Bouton } from '@plbls/ui-svelte'
   import { messageOf, notify } from '../../lib/ui'
+  import { garderPlace } from '../../lib/place.svelte'
   import { bytes, indexerState, problems, regieApi, serviceName, serviceState, sortIndexers, speed, type Blocked, type Indexer, type RegieStatus } from './regie'
 
   let status = $state<RegieStatus | null>(null)
@@ -47,7 +48,7 @@
   }
 </script>
 
-<div class="film-page">
+<div class="film-page" use:garderPlace>
   <div class="film-filters">
     <h2 class="v-titre film-filters-title">Santé des médias</h2>
     {#if status}<span class="v-tag {count ? 'att' : 'ok'}">{count ? `${count} à traiter` : 'Tout va bien'}</span>{/if}

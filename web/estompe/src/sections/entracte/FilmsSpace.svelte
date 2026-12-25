@@ -10,7 +10,7 @@
   import { app } from '../../lib/store.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { films, type Etape } from './films.svelte'
-  import { rubriqueActive, rubriques } from './entracte'
+  import { hrefRecherche, rubriqueActive, rubriques } from './entracte'
 
   let { section, id, onmenu }: { section?: string; id?: string; onmenu: () => void } = $props()
 
@@ -19,15 +19,10 @@
   const demandes = $derived(section === 'search' || (section === 'requests' && !!droits?.request))
 
   function chercher(texte: string) {
-    films.query = texte
-    if (texte.trim() && !demandes) router.go(hrefs.films('search'))
+    if (demandes) router.regler({ q: texte })
+    else if (texte.trim()) router.go(hrefRecherche(texte))
   }
 
-  let avant = false
-  $effect(() => {
-    if (avant && !demandes) films.query = ''
-    avant = demandes
-  })
   let etape: Etape | null = null
   $effect(() => {
     const vers = { section, admin: !!droits?.admin }
@@ -49,7 +44,7 @@
   <header class="main-head film-head">
     <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
     <h1>Entracte</h1>
-    <ChampRecherche class="film-search film-search--tete" label="Rechercher un film ou une série" placeholder="Un film, une série, même absent du serveur…" maxlength={100} valeur={films.query} oninput={chercher} />
+    <ChampRecherche class="film-search film-search--tete" label="Rechercher un film ou une série" placeholder="Un film, une série, même absent du serveur…" maxlength={100} valeur={demandes ? router.parametre('q') : ''} oninput={chercher} />
   </header>
   <nav bind:this={barre} class="film-rubriques" aria-label="Rubriques d’Entracte">
     {#each links as l (l.label)}

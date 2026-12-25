@@ -35,7 +35,7 @@ beforeEach(() => {
     return new Response(JSON.stringify(corps), { status: 200, headers: { 'Content-Type': 'application/json' } })
   }))
 })
-afterEach(() => { confirmation.en?.resoudre({ ok: false, valeur: '' }); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); sablier.reinitialiser(); admin.reinitialiser(); app.sablierMe = null; app.details = {}; history.replaceState(null, '', '#/') })
+afterEach(() => { confirmation.en?.resoudre({ ok: false, valeur: '' }); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); router.remplacer('#/'); sablier.reinitialiser(); admin.reinitialiser(); app.sablierMe = null; app.details = {}; history.replaceState(null, '', '#/') })
 
 describe('administration des stats', () => {
   it('C1 : sans sablier:admin, la route d’administration retombe sur le jeu et les trophées', async () => {
@@ -56,10 +56,10 @@ describe('administration des stats', () => {
     expect(onglets.map((a) => [a.textContent, a.getAttribute('href'), a.getAttribute('aria-current')])).toEqual([['Personnes', '#/stats/admin/personnes', 'page'], ['Totaux', '#/stats/admin/totaux', null], ['Journal', '#/stats/admin/journal', null], ['Trophées', '#/stats/admin/trophees', null]])
     const liste = within(await vue.findByRole('region', { name: 'Personnes' }))
     expect(liste.getByText(/est noté au journal/)).toBeInTheDocument()
-    expect(liste.getAllByRole('rowheader').map((th) => th.textContent)).toEqual(['CACamille', 'MOmoitoi'])
+    expect(liste.getAllByRole('rowheader').map((th) => th.textContent)).toEqual(['Camille', 'moitoi'])
     expect(liste.getByRole('link', { name: 'Voir ses stats, Camille' })).toHaveAttribute('href', '#/stats/admin/personnes/kc-camille')
     await fireEvent.input(liste.getByLabelText('Chercher une personne'), { target: { value: 'cam' } })
-    expect(liste.getAllByRole('rowheader').map((th) => th.textContent)).toEqual(['CACamille'])
+    expect(liste.getAllByRole('rowheader').map((th) => th.textContent)).toEqual(['Camille'])
   })
 
   it('C6 : les personnes sans compte sont listées, l’effacement passe par la même confirmation EFFACER', async () => {
@@ -133,7 +133,7 @@ describe('administration des stats', () => {
     const vue = render(SablierAdmin, { onglet: 'journal' })
     const page = within(await vue.findByRole('region', { name: 'Journal des consultations' }))
     const lignes = () => page.getAllByRole('row').slice(1).map((tr) => [...tr.children].map((c) => c.textContent).slice(1).join(' | '))
-    await waitFor(() => expect(lignes()).toEqual(['SASacha | Consultation | CACamille', 'INInès | Effacement des données | SASans nom · 7f3a…c2']))
+    await waitFor(() => expect(lignes()).toEqual(['Sacha | Consultation | Camille', 'Inès | Effacement des données | Sans nom · 7f3a…c2']))
     await fireEvent.click(page.getByRole('button', { name: 'Plus anciens' }))
     await waitFor(() => expect(lignes()).toHaveLength(3))
     expect(lire).toHaveBeenLastCalledWith(2)

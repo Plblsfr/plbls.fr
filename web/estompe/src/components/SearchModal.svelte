@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Attente, Bouton, ChampDate, EtatVide, Icon, Modal, Puce, type IconName } from '@plbls/ui-svelte'
-  import { untrack } from 'svelte'
+  import { onDestroy, onMount, untrack } from 'svelte'
   import Avatar from './Avatar.svelte'
   import CreateJoinModal from './CreateJoinModal.svelte'
   import NewDMModal from './NewDMModal.svelte'
@@ -12,7 +12,7 @@
   import { apercuMessage } from '../lib/markdown'
   import { fermableParRetour } from '../lib/retour'
   import { hrefs, router } from '../lib/route.svelte'
-  import { searchNav } from '../lib/search.svelte'
+  import { garderRecherche, rechercheGardee, searchNav, type Filtre, type IdChoix } from '../lib/search.svelte'
   import { classer, clearRecentSearches, excerpt, fold, highlightTerms, parForce, quote, recentSearches, rememberSearch, suggestions, trier, type Scope } from '../lib/search'
   import { dayOf, isBot, timeOf } from '../lib/format'
   import { messageOf, notify } from '../lib/ui'
@@ -39,8 +39,6 @@
     ...(convKey ? [['conv', inDM ? `Cette conversation (${convNom})` : `Ce salon (${convNom})`, convNom] as [Scope, string, string]] : []),
   ]
 
-  type IdChoix = 'de' | 'dans' | 'date' | 'a'
-  interface Filtre { label: string; insert: string }
   const CHOIX: { id: IdChoix; label: string; question: string }[] = [
     { id: 'de', label: 'De quelqu’un', question: 'De qui ?' },
     { id: 'dans', label: 'Dans un salon', question: 'Dans quel salon ?' },
@@ -48,19 +46,20 @@
     { id: 'a', label: 'Avec un fichier', question: 'Avec quoi ?' },
   ]
 
-  let query = $state('')
-  let filtresChoisis = $state<Partial<Record<IdChoix, Filtre>>>({})
+  const gardee = untrack(() => rechercheGardee(app.meId))
+  let query = $state(gardee?.query ?? '')
+  let filtresChoisis = $state<Partial<Record<IdChoix, Filtre>>>(gardee?.filtres ?? {})
   let choix = $state<IdChoix | ''>('')
   let garde = ''
   let jour = $state('')
-  let scope = $state<Scope>('all')
-  let sort = $state<'relevance' | 'date'>('relevance')
-  let results = $state<Message[]>([])
-  let more = $state(false)
+  let scope = $state<Scope>(gardee?.scope ?? 'all')
+  let sort = $state<'relevance' | 'date'>(gardee?.sort ?? 'relevance')
+  let results = $state<Message[]>(gardee?.results ?? [])
+  let more = $state(gardee?.more ?? false)
   let busy = $state(false)
   let erreur = $state('')
-  let searched = $state('')
-  let ailleurs = $state(false)
+  let searched = $state(gardee?.searched ?? '')
+  let ailleurs = $state(gardee?.ailleurs ?? false)
   let recents = $state(recentSearches())
   let actif = $state('')
   let sentinel = $state<HTMLElement>()
@@ -68,6 +67,9 @@
   let contenus = $state.raw<Groupe[]>([])
   let attendus = $state(0)
   let seq = 0
+  let reprise = !!gardee?.searched
+  onMount(() => { if (gardee) document.querySelector<HTMLInputElement>('#search-input')?.select() })
+  onDestroy(() => garderRecherche({ moi: app.meId, convKey, serverId, query: choix ? garde : query, filtres: $state.snapshot(filtresChoisis), searched, scope, sort, results: $state.snapshot(results) as Message[], more, ailleurs }))
 
   const brut = $derived(choix ? '' : [query.trim(), ...Object.values(filtresChoisis).map((f) => f.insert)].filter(Boolean).join(' '))
   const scopeParams = $derived(
@@ -310,6 +312,7 @@
     const q = brut
     void scope
     void sort
+    if (reprise) { reprise = false; return }
     if (q && (texte.length >= 3 || !libre)) {
       const t = setTimeout(() => void run(), DELAI)
       return () => clearTimeout(t)

@@ -1,3 +1,23 @@
+<script module lang="ts">
+  import { untrack } from 'svelte'
+  import { cheminDe } from '../../lib/historique'
+  import { router } from '../../lib/route.svelte'
+
+  export function suivrePeriode(etat: NavigationPeriode) {
+    const chemin = cheminDe(router.adresse)
+    const voulue = PERIODES.find((p) => p.id === router.parametre('periode'))
+    if (voulue) {
+      etat.periode = voulue.id
+      etat.date = router.parametre('date') || etat.aujourdhui
+    }
+    $effect(() => {
+      void router.visite
+      const { periode, date } = etat
+      untrack(() => { if (cheminDe(router.adresse) === chemin) router.regler({ periode: periode === 'month' && date === etat.aujourdhui ? '' : periode, date: date === etat.aujourdhui ? '' : date }) })
+    })
+  }
+</script>
+
 <script lang="ts">
   import { Segments, BoutonIcone } from '@plbls/ui-svelte'
   import { libelle, nomFleches, PERIODES, peutAvancer, peutReculer } from './periodes'

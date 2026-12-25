@@ -26,6 +26,6 @@ export { ctx, ctxmenu, flipY, type MenuCurseur, type MenuItem, menuFrom, placeMe
 export { bouclerTab, FOCUSABLES, focusables, pieger, SURCOUCHES, surcoucheOuverte } from './lib/focus'
 export { filtrerPersonnes, type PersonneProposee, sansAccents } from './lib/personnes'
 export { DELAI_RELANCE, relancer } from './lib/relance'
-export { fermableParRetour, fermerDerniere } from './lib/retour'
+export { fermableParRetour, fermerDerniere, fermerOuvertes, nombreOuvertes, surOuvertes } from './lib/retour'
 export type { OptionSegment, Ton } from './lib/types'
 export * from './lib/format'

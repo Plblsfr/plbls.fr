@@ -38,4 +38,4 @@ export async function jeter(x: Note | Dossier): Promise<boolean> {
   return true
 }
 
-export const apresJet = (parent: string | null) => router.go(parent && griffon.dossiers[parent] && !griffon.dossiers[parent].deleted_at ? hrefDossier(parent) : hrefs.griffon())
+export const apresJet = (parent: string | null) => router.remonter(parent && griffon.dossiers[parent] && !griffon.dossiers[parent].deleted_at ? hrefDossier(parent) : hrefs.griffon())

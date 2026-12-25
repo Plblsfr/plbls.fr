@@ -1,15 +1,16 @@
 <script lang="ts">
   import { Attente, Icon, Etiquette, pluriel } from '@plbls/ui-svelte'
   import { charger, enc, initiales, nomCompte, quand, teinte, type Catalogue, type CompteResume, type PageComptes } from '../../lib/acces.svelte'
+  import { hrefs, router } from '../../lib/route.svelte'
   import FicheCompte from './FicheCompte.svelte'
 
   let { catalogue }: { catalogue: Catalogue } = $props()
-  let q = $state('')
-  let recherche = $state('')
-  let choisi = $state<string | null>(null)
+  const recherche = $derived(router.parametre('q'))
+  const choisi = $derived(router.parametre('compte'))
+  let q = $state(router.parametre('q'))
   $effect(() => {
     const t = q.trim()
-    const h = setTimeout(() => (recherche = t), 250)
+    const h = setTimeout(() => router.regler({ q: t }), 250)
     return () => clearTimeout(h)
   })
   const page = charger<PageComptes>(() => `/accounts?limit=100${recherche ? `&q=${enc(recherche)}` : ''}`)
@@ -30,7 +31,7 @@
       {#if page.data.from_keycloak}<p class="v-note">{page.data.from_keycloak} compte(s) trouvé(s) dans Keycloak et ajoutés à l'annuaire.</p>{/if}
       <div class="perm-lignes">
         {#each page.data.accounts as c (c.sub)}
-          <button type="button" class="acc-compte" aria-current={choisi === c.sub} onclick={() => (choisi = c.sub)}>
+          <button type="button" class="acc-compte" aria-current={choisi === c.sub} onclick={() => router.ouvrirFiche('compte', c.sub)}>
             <span class="acc-av acc-av--{teinte(c.sub)}" aria-hidden="true">{initiales(c)}</span>
             <span class="acc-compte-t">
               <b class="v-ell">{nomCompte(c)}</b>
@@ -45,7 +46,7 @@
     {/if}
   </section>
   {#if choisi}
-    {#key choisi}<FicheCompte sub={choisi} {catalogue} onChange={page.reload} onBack={() => (choisi = null)} />{/key}
+    {#key choisi}<FicheCompte sub={choisi} {catalogue} onChange={page.reload} onBack={() => router.fermerFiche('compte')} />{/key}
   {:else}
     <section class="v-card perm-carte perm-vide"><p class="v-note">Choisis un compte pour voir et régler ses droits.</p></section>
   {/if}
