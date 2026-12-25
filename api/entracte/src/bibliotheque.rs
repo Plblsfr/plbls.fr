@@ -256,16 +256,16 @@ fn nom_piste(langue: Option<&str>, titre: Option<&str>, force: bool) -> String {
         })
         .unwrap_or("Langue inconnue");
     let precisions: Vec<&str> = [
-        (
-            dit(&["vff", "truefrench"]) || langue == "fr-fr",
-            "France",
-        ),
+        (dit(&["vff", "truefrench"]) || langue == "fr-fr", "France"),
         (
             dit(&["vfq", "québec", "quebec", "canad"]) || langue == "fr-ca",
             "Québec",
         ),
         (dit(&["comment"]), "commentaire"),
-        (dit(&["audio desc", "audiodesc", "descripti"]), "audiodescription"),
+        (
+            dit(&["audio desc", "audiodesc", "descripti"]),
+            "audiodescription",
+        ),
         (dit(&["sdh", "malentendant"]), "malentendants"),
         (force || dit(&["forc"]), "forcés"),
     ]
@@ -531,8 +531,14 @@ mod tests {
     #[test]
     fn les_pistes_se_lisent_en_francais() {
         assert_eq!(nom_piste(Some("fre"), None, false), "Français");
-        assert_eq!(nom_piste(Some("eng"), Some("SDH"), false), "Anglais (malentendants)");
-        assert_eq!(nom_piste(Some("fre"), Some("VFQ"), true), "Français (Québec, forcés)");
+        assert_eq!(
+            nom_piste(Some("eng"), Some("SDH"), false),
+            "Anglais (malentendants)"
+        );
+        assert_eq!(
+            nom_piste(Some("fre"), Some("VFQ"), true),
+            "Français (Québec, forcés)"
+        );
         assert_eq!(nom_piste(None, Some("French 5.1"), false), "Français");
         assert_eq!(nom_piste(Some("und"), None, false), "Langue inconnue");
     }
