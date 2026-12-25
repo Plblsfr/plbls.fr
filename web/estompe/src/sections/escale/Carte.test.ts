@@ -11,6 +11,7 @@ vi.mock('maplibre-gl', async () => {
     touchZoomRotate = { disableRotation() {} }
     addControl() {}
     on() {}
+    once() {}
     remove() {}
     getCanvas() { return document.createElement('canvas') }
     fitBounds(...a: unknown[]) { cadrages.push(a) }

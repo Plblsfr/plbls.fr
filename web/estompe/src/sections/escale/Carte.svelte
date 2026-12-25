@@ -165,10 +165,11 @@
         styleBase = style
         fondApplique = fond
         varianteAppliquee = variante
-        const c = new m.Map({ container: conteneur, style: construire()!, bounds: FRANCE, maxBounds: [[-12, 38], [16, 54]], attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false })
+        const c = new m.Map({ container: conteneur, style: construire()!, bounds: FRANCE, maxBounds: [[-60, 5], [70, 72]], attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false })
         c.touchZoomRotate.disableRotation()
         c.addControl(new m.AttributionControl({ compact: true, customAttribution: 'itinéraire Valhalla, données © contributeurs OpenStreetMap' }), 'bottom-right')
         c.addControl(new m.ScaleControl({ unit: 'metric' }), 'bottom-left')
+        c.once('load', () => { if (conteneur && conteneur.clientWidth < 900) conteneur.querySelector('.maplibregl-compact-show')?.classList.remove('maplibregl-compact-show') })
         c.on('style.load', poserCouches)
         c.on('click', (e) => onclic?.({ lat: Math.round(e.lngLat.lat * 1e6) / 1e6, lon: Math.round(e.lngLat.lng * 1e6) / 1e6 }))
         c.on('sourcedata', (e) => { if (e.tile && !e.sourceId.startsWith('voy-')) tuileVue = true })

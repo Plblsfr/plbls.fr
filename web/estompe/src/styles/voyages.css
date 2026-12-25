@@ -96,7 +96,7 @@
 .voy-editeur--replie .voy-carte .maplibregl-ctrl-bottom-left, .voy-editeur--lecture .voy-carte .maplibregl-ctrl-bottom-left { left: 12px; }
 .voy-editeur--lecture .voy-carte .maplibregl-ctrl-bottom-right { bottom: 12px; }
 
-.voy-panneau { position: absolute; top: 16px; left: 16px; bottom: var(--voy-bas); width: 380px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 18px; overflow-y: auto; overscroll-behavior: contain; z-index: 2; }
+.voy-panneau { position: absolute; top: 16px; left: 16px; bottom: var(--voy-bas); width: clamp(280px, calc(100% - 388px), 380px); box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 18px; overflow-y: auto; overscroll-behavior: contain; z-index: 2; }
 .voy-editeur--lecture .voy-panneau { bottom: 16px; }
 .voy-panneau-tete { display: flex; align-items: flex-start; gap: 8px; }
 .voy-panneau-pied { position: sticky; bottom: -18px; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; margin: auto -18px -18px; padding: 12px 18px 14px; border-top: 1px solid var(--trait); background: var(--surface); }
@@ -279,6 +279,12 @@ button.voy-pin::after { content: ''; position: absolute; inset: -10px; }
   .voy-carte .maplibregl-ctrl-bottom-left { left: 10px; }
   .voy-feuille-couts { grid-template-columns: repeat(2, 1fr); }
   .voy-feuille-meta { text-align: left; }
+}
+
+@media (max-width: 350px) {
+  .voy-outils .plbls-button svg { display: none; }
+  .voy-outils .plbls-button { padding: 0 12px; }
+  .voy-fonds .voy-chip { padding: 0 8px; }
 }
 
 @media print {
