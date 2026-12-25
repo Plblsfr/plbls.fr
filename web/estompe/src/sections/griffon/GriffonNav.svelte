@@ -37,7 +37,7 @@
   </nav>
   {#if app.griffon && griffon.lu}
     <nav class="grf-liens" aria-label="Dossiers et mots-clés">
-      <div class="side-title grf-titre-dossiers"><span>Dossiers</span><Bouton variante="discret" compact icone="plus" onclick={() => void nouveauDossier(null)}>Nouveau dossier</Bouton></div>
+      <div class="side-title grf-titre-dossiers"><span>Dossiers</span><Bouton variante="discret" compact icone="plus" aria-label="Nouveau dossier" onclick={() => void nouveauDossier(null)}>Nouveau</Bouton></div>
       <GriffonArbre parent={null} actif={dossier} ouverts={panneau.ouverts} menu={menuDossier} />
       {#if vue !== 'partages' && griffon.partagesRecus.dossiers.length}
         <p class="side-title">Partagés avec moi</p>
