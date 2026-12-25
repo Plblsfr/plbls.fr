@@ -126,6 +126,7 @@
 @media (max-width: 720px) {
   .pel-cherche { width: 100%; order: 10; flex: 1 1 100%; }
   .pel-barre { flex-wrap: wrap; }
+  .pel-barre-titre { min-width: 28%; }
   .pel:has(.pel-frise) .pel-page { padding-right: 48px; }
   .pel-frise { width: 44px; }
 }

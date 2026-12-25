@@ -14,7 +14,7 @@
   const APERCU = 6
   const GROUPES: { domaine: Domaine; titre: string; note: string }[] = [
     { domaine: 'usage', titre: 'Utilisation et séries', note: '' },
-    { domaine: 'messaging', titre: 'Messagerie et vocal', note: 'Ton temps en vocal ne se voit nulle part tant que tu ne l’actives pas ici.' },
+    { domaine: 'messaging', titre: 'Messagerie et vocal', note: 'Les autres ne voient pas ton temps en vocal tant que tu ne l’actives pas ici.' },
     { domaine: 'entracte', titre: 'Entracte', note: 'Vu seulement par qui a aussi accès à Entracte.' },
     { domaine: 'virage', titre: 'Virage', note: 'Vu seulement par qui a aussi accès à Virage.' },
   ]

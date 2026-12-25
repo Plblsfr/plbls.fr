@@ -211,7 +211,7 @@
       {#if detail?.album.role === 'owner'}<Bouton compact variante="contour" icone="gens" onclick={() => (partage = true)}>Partager</Bouton>{/if}
       {#if menuAlbum().length}<BoutonIcone icone="more" label="Options de l’album" bind:element={boutonMenu} onclick={() => menuFrom(boutonMenu!, menuAlbum())} />{/if}
       {#if vue === 'corbeille' && medias.length}<Bouton compact variante="contour" danger icone="corbeille" occupe={occupe} onclick={viderCorbeille}>Vider la corbeille</Bouton>{/if}
-      {#if vue === 'photos' || (detail && peutAjouter)}<Bouton compact icone="envoie" onclick={() => (importer = true)}>Importer</Bouton>{/if}
+      {#if vue === 'photos' || (detail && peutAjouter && medias.length)}<Bouton compact icone="envoie" onclick={() => (importer = true)}>Importer</Bouton>{/if}
     {/if}
   </header>
   {#if pellicule.imports.length && !importer}
@@ -225,7 +225,7 @@
     {@const n = pellicule.importInterrompu}
     <div class="pel-bandeau">
       <Alerte ton="info" titre="Import interrompu">
-        {n > 1 ? `${n} photos ne sont pas arrivées. Choisis-les à nouveau, celles qui sont là ne repartiront pas.` : '1 photo n’est pas arrivée. Choisis-la à nouveau.'}
+        {n > 1 ? `${n} photos ne sont pas arrivées. Choisis-les à nouveau.` : '1 photo n’est pas arrivée. Choisis-la à nouveau.'}
         {#snippet action()}<Bouton compact onclick={() => (importer = true)}>Importer</Bouton><BoutonIcone icone="x" label="Fermer ce message" onclick={() => pellicule.oublierImportInterrompu()} />{/snippet}
       </Alerte>
     </div>

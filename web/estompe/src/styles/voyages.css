@@ -255,6 +255,11 @@ button.voy-pin::after { content: ''; position: absolute; inset: -10px; }
   .voy-vehicules, .voy-envoi { grid-template-columns: minmax(0, 1fr); }
 }
 
+@media (min-width: 721px) and (max-width: 1100px) {
+  .voy-panneau-pied { gap: 6px; padding-inline: 12px; }
+  .voy-panneau-pied .plbls-button { padding-inline: 8px; }
+}
+
 @media (max-width: 720px) {
   .voy-page-col { padding: 16px 14px 32px; gap: 14px; }
   .voy-titre--grand { font-size: 28px; }
@@ -277,6 +282,7 @@ button.voy-pin::after { content: ''; position: absolute; inset: -10px; }
   .voy-fonds .voy-chip { padding: 0 10px; }
   .voy-carte .maplibregl-ctrl-bottom-right, .voy-carte .maplibregl-ctrl-bottom-left { top: 64px; bottom: auto; }
   .voy-carte .maplibregl-ctrl-bottom-left { left: 10px; }
+  .voy-editeur--lecture .voy-carte .maplibregl-ctrl-bottom-right, .voy-editeur--lecture .voy-carte .maplibregl-ctrl-bottom-left { top: 4px; bottom: auto; }
   .voy-feuille-couts { grid-template-columns: repeat(2, 1fr); }
   .voy-feuille-meta { text-align: left; }
 }

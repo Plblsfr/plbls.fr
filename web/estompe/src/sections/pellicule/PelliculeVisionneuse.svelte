@@ -112,7 +112,7 @@
   <div class="pel-vis" role="dialog" aria-modal="true" aria-label={media.name} use:pieger data-infos={infos ? '' : undefined}>
     <header class="pel-vis-barre">
       <BoutonIcone icone="gauche" label="Retour" raccourci="Échap" onclick={onclose} />
-      <span class="grow v-ell pel-vis-titre">{quand(media.taken_at)}{#if !aMoi}<span class="pel-vis-partage"> · Partagée avec toi</span>{/if}</span>
+      <span class="grow v-ell pel-vis-titre">{aMoi ? '' : 'Partagée avec toi · '}{quand(media.taken_at)}</span>
       {#if media.deleted_at}
         <BoutonIcone icone="retablis" label="Restaurer" onclick={() => onrestore(media)} />
       {:else if aMoi}
