@@ -76,6 +76,7 @@ const DOC: &[Doc] = &[
          si l'auteur du lien administre encore les accès ; compte pour une utilisation du lien",
         &[
             ("200", "Accès donné, ou déjà là"),
+            ("401", "Non authentifié"),
             (
                 "403",
                 "`access_required` : ce lien ne donne pas l'accès, il faut le demander",
@@ -97,6 +98,7 @@ const DOC: &[Doc] = &[
         &[
             ("200", "`state` : `pending`, `refused` ou `granted`"),
             ("400", "Service inconnu"),
+            ("401", "Non authentifié"),
             ("403", "`suspended`"),
             ("429", "`rate_limited` : 10 / min"),
             ("503", "`permission_unavailable`"),
@@ -109,6 +111,7 @@ const DOC: &[Doc] = &[
         "Demandes d'accès sans réponse, les plus anciennes d'abord",
         &[
             ("200", "ok"),
+            ("401", "Non authentifié"),
             ("403", "Réservé aux administrateurs des accès"),
             ("503", "`permission_unavailable`"),
         ],
@@ -120,6 +123,7 @@ const DOC: &[Doc] = &[
         "Refuser une demande d'accès : la personne le lit sur sa page",
         &[
             ("204", "ok"),
+            ("401", "Non authentifié"),
             ("403", "Réservé aux administrateurs des accès"),
             ("404", "Demande introuvable ou déjà traitée"),
         ],
