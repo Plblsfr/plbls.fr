@@ -232,8 +232,8 @@
   .bd-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
   .bi { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 18%, var(--surface)); color: color-mix(in srgb, var(--accent) 70%, var(--encre)); font-size: 22px; }
   .bi.big { width: 72px; height: 72px; border-radius: 22px; }
-  .bi.real { width: 18px; height: 18px; border-radius: 6px; font-size: 11px; }
-  .desc { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; }
+  .bi.real { width: 18px; height: 18px; border-radius: 6px; font-size: var(--t-min); }
+  .desc { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14px; }
   .icon-row { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
   .stk { display: flex; flex-direction: column; gap: 14px; }
   .stk.tight { gap: 6px; }
@@ -244,16 +244,16 @@
   .swatch::-webkit-color-swatch { border: 0; border-radius: var(--r-s); box-shadow: inset 0 0 0 1px var(--trait-fort); }
   .swatch::-moz-color-swatch { border: 0; border-radius: var(--r-s); }
   .swatch:focus-visible { outline: none; box-shadow: var(--anneau); }
-  .err { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--danger); font-size: 13px; }
+  .err { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--danger); font-size: 14px; }
   .dgr { color: var(--danger); }
   h3 { margin: 0; }
   .holders-sec { padding-top: 14px; box-shadow: 0 -1px 0 var(--trait); }
   .holders { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; max-height: 14rem; overflow-y: auto; }
   .holders .v-chip { padding-left: 4px; max-width: 100%; }
-  .holders :global(.av) { width: 20px; height: 20px; font-size: 9px; }
+  .holders :global(.av) { width: 20px; height: 20px; font-size: var(--t-min); }
   .chip-x { display: inline-flex; padding: 2px; margin-right: -4px; border: 0; border-radius: var(--r-p); background: none; color: inherit; opacity: 0.7; cursor: pointer; }
   .chip-x:hover { opacity: 1; background: var(--papier-3); }
   .chip-x:focus-visible { outline: none; opacity: 1; box-shadow: var(--anneau); }
   .choices { list-style: none; margin: 0; max-height: 12rem; overflow-y: auto; min-width: 0; }
-  .choices :global(.av) { width: 22px; height: 22px; font-size: 10px; }
+  .choices :global(.av) { width: 22px; height: 22px; font-size: var(--t-min); }
 </style>

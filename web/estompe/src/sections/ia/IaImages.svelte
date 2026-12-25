@@ -206,7 +206,7 @@
   .ia-vignette { aspect-ratio: 1; padding: 0; border: 0; border-radius: var(--r-s); overflow: hidden; background: var(--papier-2); cursor: pointer; }
   .ia-vignette img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .ia-attente { cursor: default; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: var(--espace-3); box-sizing: border-box; }
-  .ia-attente p { margin: 0; font-size: 13px; color: var(--gris); }
+  .ia-attente p { margin: 0; font-size: 14px; color: var(--gris); }
   .ia-grande { margin: 0; display: flex; flex-direction: column; gap: 8px; }
   :global(plbls-modal:has(.ia-grande) .plbls-modal) { max-width: 760px; }
   .ia-agrandir { align-self: center; padding: 0; border: 0; background: none; cursor: zoom-in; display: flex; }

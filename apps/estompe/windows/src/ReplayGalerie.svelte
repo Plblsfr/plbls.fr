@@ -100,11 +100,12 @@
       <h2 class="side-title">Montages</h2>
       <ul>
         {#each editeur.projets as p (p.id)}
+          {@const detail = [`${p.clips.length} clip${p.clips.length > 1 ? 's' : ''}`, dureeClip(p.dureeS), dateClip(p.date)].filter(Boolean).join(' · ')}
           <li class="rg-projet">
             <Icon name="ciseaux" size={18} />
             <div class="rg-projet-infos">
               <strong class="v-ell" title={p.nom}>{p.nom}</strong>
-              <span class="v-note v-ell">{[`${p.clips.length} clip${p.clips.length > 1 ? 's' : ''}`, dureeClip(p.dureeS), dateClip(p.date)].filter(Boolean).join(' · ')}</span>
+              <span class="v-note v-ell" title={detail}>{detail}</span>
               {#if p.manquants.length}<span class="v-tag att" title={p.manquants.map(sansExtension).join(', ')}><Icon name="alerte" size={12} />{p.manquants.length > 1 ? `${p.manquants.length} clips introuvables` : `Clip introuvable : ${sansExtension(p.manquants[0])}`}</span>{/if}
             </div>
             <Bouton variante="contour" compact onclick={() => void ouvrirEditeur({ projet: p.id, nom: p.nom })}>Rouvrir</Bouton>

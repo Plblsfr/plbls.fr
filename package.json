@@ -13,7 +13,7 @@
     "web/vigie"
   ],
   "scripts": {
-    "lint": "biome ci .",
+    "lint": "biome ci . && node scripts/check-tailles.mjs",
     "check": "node scripts/check-node.mjs && node scripts/sync-ui.mjs --check && npm run check --workspaces",
     "test": "node --test \"scripts/*.test.mjs\" \"scripts/estompe/*.test.mjs\" \"apps/estompe/crates/core/src/ia/*.test.mjs\" && npm run test --workspaces",
     "build": "npm run build --workspaces",

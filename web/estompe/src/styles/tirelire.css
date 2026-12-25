@@ -1,25 +1,25 @@
 :root,
 :root[data-theme='light'],
 :root[data-theme='sepia'] {
-  --tir-logement: #9c3f57; --tir-courses: #e0954f; --tir-restaurants: #7a5aa6; --tir-transport: #3f6f9f; --tir-sante: #5fb3a8;
-  --tir-abonnements: #2f7a57; --tir-loisirs: #e2b33c; --tir-shopping: #c46aa0; --tir-impots_banque: #6b6058; --tir-divers: #b3aaa1;
+  --tir-logement: #9c3f57; --tir-courses: #b8620f; --tir-restaurants: #7a5aa6; --tir-transport: #3f6f9f; --tir-sante: #17838c;
+  --tir-abonnements: #2f7a57; --tir-loisirs: #857000; --tir-shopping: #b4508f; --tir-impots_banque: #6b6058; --tir-divers: #7e7871;
   --tir-revenus: #2f8f5b; --tir-epargne: #3c7fb8;
-  --tir-barre: #e3c2cb; --tir-barre-encours: #f0d6de;
+  --tir-barre: #e3c2cb; --tir-barre-bord: #a9677d; --tir-barre-encours: #f0d6de;
 }
 :root[data-theme='dark'],
 :root[data-theme='nuit'],
 :root[data-theme='oled'] {
   --tir-logement: #e07a93; --tir-courses: #f0a868; --tir-restaurants: #a98bd6; --tir-transport: #6f9fd0; --tir-sante: #8ad8cc;
-  --tir-abonnements: #4fa77c; --tir-loisirs: #f0cd6a; --tir-shopping: #e08cc0; --tir-impots_banque: #a89c92; --tir-divers: #6f665e;
+  --tir-abonnements: #4fa77c; --tir-loisirs: #f0cd6a; --tir-shopping: #e08cc0; --tir-impots_banque: #a89c92; --tir-divers: #857b72;
   --tir-revenus: #7fd1a2; --tir-epargne: #8fb8e3;
-  --tir-barre: #5a3442; --tir-barre-encours: #3a2029;
+  --tir-barre: #5a3442; --tir-barre-bord: #a06a7d; --tir-barre-encours: #3a2029;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme='auto'] {
     --tir-logement: #e07a93; --tir-courses: #f0a868; --tir-restaurants: #a98bd6; --tir-transport: #6f9fd0; --tir-sante: #8ad8cc;
-    --tir-abonnements: #4fa77c; --tir-loisirs: #f0cd6a; --tir-shopping: #e08cc0; --tir-impots_banque: #a89c92; --tir-divers: #6f665e;
+    --tir-abonnements: #4fa77c; --tir-loisirs: #f0cd6a; --tir-shopping: #e08cc0; --tir-impots_banque: #a89c92; --tir-divers: #857b72;
     --tir-revenus: #7fd1a2; --tir-epargne: #8fb8e3;
-    --tir-barre: #5a3442; --tir-barre-encours: #3a2029;
+    --tir-barre: #5a3442; --tir-barre-bord: #a06a7d; --tir-barre-encours: #3a2029;
   }
 }
 
@@ -38,7 +38,7 @@
 .tir-titre { font-family: var(--f-titre); font-size: 22px; font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; }
 .tir-intro { display: flex; flex-direction: column; gap: 4px; width: 100%; max-width: 640px; margin: 0 auto; padding: 16px 24px 12px; }
 
-.tir-note { font-size: 13px; color: var(--gris); }
+.tir-note { font-size: 14px; color: var(--gris); }
 .tir-texte { font-size: 14px; color: var(--encre-2); }
 .tir-fort { font-weight: 600; }
 .tir-hausse { color: var(--rose-texte); }
@@ -54,10 +54,10 @@
 button.tir-anneau { cursor: pointer; }
 .tir-anneau svg { display: block; width: 100%; height: 100%; }
 .tir-anneau circle { transition: stroke-width var(--d) var(--sortie), stroke-opacity var(--d) var(--sortie); }
-.tir-centre { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0 18%; text-align: center; pointer-events: none; }
+.tir-centre { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0 22%; text-align: center; pointer-events: none; }
 .tir-centre-titre { font-size: 13px; color: var(--gris); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tir-centre-montant { font-family: var(--f-titre); font-weight: 700; font-size: clamp(24px, 8cqi, 34px); letter-spacing: -0.02em; white-space: nowrap; }
-.tir-centre-sous { font-size: 13px; font-weight: 600; white-space: nowrap; }
+.tir-centre-sous { font-size: 13px; font-weight: 600; }
 .tir-sous-anneau { display: flex; align-items: center; justify-content: center; min-height: 44px; }
 .tir .tir-lien { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border: 0; background: transparent; color: var(--rose-texte); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 .tir .tir-lien:hover { color: var(--encre); }
@@ -81,7 +81,7 @@ button.tir-anneau { cursor: pointer; }
 .tir-rangee .tir-col-ecart { font-size: 14px; font-weight: 600; }
 .tir-puce { flex: none; width: 12px; height: 12px; border-radius: 4px; }
 .tir-hors { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 8px 12px 0; }
-.tir-pied { padding: 12px 12px 0; font-size: 13px; color: var(--gris); }
+.tir-pied { padding: 12px 12px 0; font-size: 14px; color: var(--gris); }
 .tir-pied a { color: var(--rose-texte); font-weight: 600; display: inline-flex; align-items: center; min-height: 44px; }
 
 @container tir (min-width: 760px) {
@@ -98,7 +98,7 @@ button.tir-anneau { cursor: pointer; }
 .tir-op-initiale { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 10px; font-weight: 700; font-size: 14px; color: var(--encre); }
 .tir-op-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .tir-op-nom { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tir-op-info { font-size: 13px; color: var(--gris); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tir-op-info { font-size: 14px; color: var(--gris); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tir-op-montant { font-weight: 600; white-space: nowrap; }
 .tir-reclasser { display: flex; flex-direction: column; gap: 10px; padding: 12px 8px 16px; border-bottom: 1px solid var(--trait); background: var(--papier); }
 
@@ -151,13 +151,14 @@ button.tir-anneau { cursor: pointer; }
 .tir-graphe-tete strong { font-family: var(--f-titre); font-weight: 700; font-size: 28px; white-space: nowrap; }
 .tir-barres { position: relative; display: flex; align-items: flex-end; gap: 6px; height: 200px; }
 .tir-barre { flex: 1; min-width: 0; height: 100%; display: flex; align-items: flex-end; padding: 0; border: 0; background: transparent; cursor: pointer; }
-.tir-barre span { display: block; width: 100%; border-radius: 6px 6px 2px 2px; background: var(--tir-barre); transition: background var(--d) var(--sortie); }
-.tir-barre--encours span { background: var(--tir-barre-encours); outline: 1px dashed var(--tir-barre); outline-offset: -1px; }
-.tir-barre[aria-pressed='true'] span { background: var(--rose-texte); outline: none; }
+.tir-barre span { display: block; width: 100%; box-sizing: border-box; border: 1.5px solid var(--tir-barre-bord); border-radius: 6px 6px 2px 2px; background: var(--tir-barre); transition: background var(--d) var(--sortie); }
+.tir-barre--encours span { background: var(--tir-barre-encours); border-style: dashed; }
+.tir-barre[aria-pressed='true'] span { background: var(--rose-texte); border-color: var(--rose-texte); border-style: solid; }
 .tir-moyenne { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--gris); pointer-events: none; }
-.tir-moyenne span { position: absolute; right: 0; bottom: 3px; padding-left: 4px; background: var(--surface); font-size: 11px; color: var(--gris); }
+.tir-moyenne-texte { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 0 4px 12px; }
+.tir-moyenne-texte span { width: 20px; border-top: 1px dashed var(--gris); }
 .tir-initiales { display: flex; gap: 6px; padding-top: 8px; }
-.tir-initiales span { flex: 1; min-width: 0; text-align: center; font-size: 11px; color: var(--gris); }
+.tir-initiales span { flex: 1; min-width: 0; text-align: center; font-size: var(--t-min); color: var(--gris); }
 .tir-mouvements { display: flex; flex-direction: column; gap: 12px; padding: 20px 8px; }
 .tir-mouvements li { display: flex; justify-content: space-between; gap: 12px; }
 
