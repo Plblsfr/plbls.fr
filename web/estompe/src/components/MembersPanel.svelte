@@ -11,7 +11,7 @@
   import { isVoiceKind, type ServerDetail } from '../lib/types'
   import Avatar from './Avatar.svelte'
   import { openProfile } from '../lib/profile.svelte'
-  import { groupesMembres, isTimedOut, nameColor, shownName } from '../lib/roles'
+  import { couleurLisible, groupesMembres, isTimedOut, nameColor, shownName } from '../lib/roles'
   import { moderationActions } from '../lib/moderation.svelte'
   import { voice } from '../blocks/vocal/voice.svelte'
 
@@ -60,7 +60,7 @@
 <section class="membres" aria-label="Membres">
   <ChampRecherche bind:valeur={filtre} label="Chercher un membre" placeholder="Chercher un membre" class="membres-cherche" />
   {#each groupes as g (g.id)}
-    <div class="side-title membres-titre" style:color={g.couleur}>{g.titre} · {g.membres.length}</div>
+    <div class="side-title membres-titre" style:color={couleurLisible(g.couleur)}>{g.titre} · {g.membres.length}</div>
     {#each g.membres as m (m.id)}
       {@const sel = choisi === m.id}
       {@const temps = app.voiceStats[detail.server.id]?.[m.id] ?? 0}
@@ -69,7 +69,7 @@
           <Avatar pseudo={m.pseudo} userId={m.id} serverId={detail.server.id} size="sm" status={app.presenceOf(m.id)} speaking={!!voice.speaking[m.id]} />
           <span class="membre-corps">
             <span class="membre-nom">
-              <span class="membre-pseudo v-ell" style:color={g.horsLigne ? undefined : nameColor(detail, m)} title={m.nickname ? m.pseudo : undefined}>{shownName(m)}</span>
+              <span class="membre-pseudo v-ell" style:color={g.horsLigne ? undefined : couleurLisible(nameColor(detail, m))} title={m.nickname ? m.pseudo : undefined}>{shownName(m)}</span>
               {#if isTimedOut(m, now)}<span class="membre-ico" role="img" aria-label="Exclu temporairement" title="Exclu temporairement jusqu'à {new Date(m.timeout_until!).toLocaleString('fr-FR')}"><Icon name="lock" size={13} /></span>{/if}
               {#if isBot(m.id)}<RoleBadge kind="bot" />{/if}
               {#if m.id === detail.server.owner_id}<RoleBadge kind="owner" />{/if}
@@ -110,18 +110,18 @@
   .membre-id { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; min-height: 52px; padding: 4px 4px 4px 10px; border: 0; border-radius: var(--r); background: transparent; color: var(--encre); font: inherit; text-align: left; cursor: pointer; }
   .membre-id:focus-visible { outline: none; box-shadow: var(--anneau-in); }
   .membre.off .membre-id { color: var(--gris); }
-  .membre.off .membre-id :global(.av) { opacity: 0.6; }
+  .membre.off .membre-id :global(.av) { opacity: 0.8; }
   .membre-corps { display: flex; flex: 1; flex-direction: column; min-width: 0; }
   .membre-nom, .membre-sous { display: flex; align-items: center; gap: var(--espace-2); min-width: 0; }
   .membre-pseudo { min-width: 4ch; font-size: 14.5px; font-weight: 700; }
   .membre-ico { display: inline-flex; color: var(--attention); }
   .membre-sous { font-size: 12px; line-height: 1.3; color: var(--gris); }
-  .membre-temps { flex: none; font-family: var(--f-mono); font-size: 11px; color: var(--gris); white-space: nowrap; }
+  .membre-temps { flex: none; font-family: var(--f-mono); font-size: var(--t-min); color: var(--gris); white-space: nowrap; }
   .membre-actions { display: flex; flex: none; gap: 4px; }
   .membre-actions :global(.membre-action) { background: var(--surface); color: var(--encre); }
   .membre-actions :global(.membre-action:hover:not(:disabled)) { background: var(--rose); }
   .membres-vide { margin: 0; padding: var(--espace-6) var(--espace-3); font-size: 14px; color: var(--gris); text-align: center; }
-  .membres-astuce { display: flex; align-items: center; gap: var(--espace-2); margin: auto 0 0; padding: 10px; border-radius: var(--r); background: var(--papier-3); font-size: 12.5px; color: var(--encre-2); }
+  .membres-astuce { display: flex; align-items: center; gap: var(--espace-2); margin: auto 0 0; padding: 10px; border-radius: var(--r); background: var(--papier-3); font-size: 14px; color: var(--encre-2); }
   @media (pointer: coarse) { .membres-astuce { display: none; } }
   :global(:root[data-density='compacte']) .membre, :global(:root[data-density='compacte']) .membre-id { min-height: 40px; }
 </style>

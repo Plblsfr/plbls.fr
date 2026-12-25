@@ -76,7 +76,7 @@
   .edit-att :global(.thumb img) { pointer-events: none; }
   .edit-att-x { position: absolute; top: -8px; right: -8px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: var(--encre); color: var(--papier); cursor: pointer; z-index: 1; }
   .edit-att-x:focus-visible { outline: none; box-shadow: var(--anneau); }
-  .edit-att-empty { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1.5px dashed var(--trait-fort); border-radius: 12px; color: var(--gris); font-size: 13px; }
+  .edit-att-empty { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1.5px dashed var(--trait-fort); border-radius: 12px; color: var(--gris); font-size: 14px; }
   .over { outline: 2px dashed var(--rose-fonce); outline-offset: 4px; border-radius: 12px; }
   @media (pointer: coarse) { .edit-att-x { width: 32px; height: 32px; } }
 </style>

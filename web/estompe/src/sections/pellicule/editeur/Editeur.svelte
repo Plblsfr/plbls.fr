@@ -23,7 +23,7 @@
     { cle: 'recadrer', label: 'Recadrer', long: 'Recadrer et redresser', icone: 'recadre' },
     { cle: 'reglages', label: 'Réglages', long: 'Réglages', icone: 'curseurs' },
     { cle: 'filtres', label: 'Filtres', long: 'Filtres et préréglages', icone: 'filtre' },
-    { cle: 'retouche', label: 'Retouche', long: 'Retouche et gomme', icone: 'pinceau' },
+    { cle: 'retouche', label: 'Retouche', long: 'Retouche', icone: 'pinceau' },
     { cle: 'annoter', label: 'Annoter', long: 'Annoter', icone: 'crayon' },
     { cle: 'plus', label: 'Plus', long: 'Plus', icone: 'more' },
   ]
@@ -55,7 +55,7 @@
   }
 
   async function retablir() {
-    if (await confirmer({ titre: 'Rétablir l’original ?', message: 'Tous les réglages, retouches et annotations sont retirés. Tu peux encore annuler tant que tu n’as pas enregistré.', action: 'Rétablir' })) { ed.r = {}; ed.format = null; ed.valider('Original') }
+    if (await confirmer({ titre: 'Revenir à l’original ?', message: 'Tous les réglages, retouches et annotations sont retirés. Tu peux encore annuler tant que tu n’as pas enregistré.', action: 'Revenir à l’original' })) { ed.r = {}; ed.format = null; ed.valider('Original') }
   }
 
   function copier() {
@@ -88,7 +88,7 @@
       {@render comparer()}
       <Bouton variante="contour" compact icone="copie" disabled={!Object.keys(copiable(ed.r)).length} onclick={copier}>Copier la retouche</Bouton>
       <Bouton variante="contour" compact icone="telecharge" disabled={!ed.pret} occupe={ed.occupe === 'exporter'} onclick={() => ed.exporter()}>Exporter une copie</Bouton>
-      <BoutonIcone icone="more" label="Autres actions" bind:element={plus} onclick={() => menuFrom(plus!, [...(pellicule.retoucheCopiee ? [{ label: 'Coller la retouche', run: () => ed.appliquer(pellicule.retoucheCopiee!, 'Retouche collée') }] : []), { label: 'Rétablir l’original', run: () => void retablir() }])} />
+      <BoutonIcone icone="more" label="Autres actions" bind:element={plus} onclick={() => menuFrom(plus!, [...(pellicule.retoucheCopiee ? [{ label: 'Coller la retouche', run: () => ed.appliquer(pellicule.retoucheCopiee!, 'Retouche collée') }] : []), { label: 'Revenir à l’original', run: () => void retablir() }])} />
     {/if}
     <Bouton variante="rose" compact={large} disabled={!ed.modifiee || ed.occupe === 'exporter'} occupe={ed.occupe === 'enregistrer'} onclick={enregistrer}>Enregistrer</Bouton>
   </header>

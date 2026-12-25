@@ -148,8 +148,8 @@
   .rp-row:hover { background: var(--papier-2); }
   .rp-row[aria-current='true'] { background: var(--rose-doux); }
   .rp-row:focus-visible { outline: none; box-shadow: inset var(--anneau); }
-  .rp-row-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 13.5px; }
-  .rp-row-t .v-mono { font-size: 11px; }
+  .rp-row-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 14px; }
+  .rp-row-t .v-mono { font-size: var(--t-min); }
   .rp-tags { display: flex; flex-wrap: wrap; gap: 4px; }
   .rp-vide { padding: 16px; }
   .rp-detail { display: flex; flex-direction: column; gap: 14px; padding: 18px 22px; min-width: 0; }
@@ -164,9 +164,9 @@
   .rp-det > summary { cursor: pointer; margin-bottom: 8px; }
   .rp-det > summary:focus-visible { outline: none; box-shadow: var(--anneau); border-radius: var(--r-xs); }
   .rp-kv { list-style: none; margin: 0; padding: 0; }
-  .rp-kv li { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--trait); font-size: 13px; overflow-wrap: anywhere; }
+  .rp-kv li { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--trait); font-size: 14px; overflow-wrap: anywhere; }
   .rp-kv li > span:first-child { flex: 0 0 120px; color: var(--gris); }
-  .logs { margin: 0 0 8px; max-height: 16rem; overflow: auto; padding: 12px; border-radius: var(--r); background: var(--encre); color: var(--papier); font-family: var(--f-mono); font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+  .logs { margin: 0 0 8px; max-height: 16rem; overflow: auto; padding: 12px; border-radius: var(--r); background: var(--encre); color: var(--papier); font-family: var(--f-mono); font-size: var(--t-min); line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
   .rp-form { display: flex; flex-direction: column; gap: 12px; padding-top: 14px; border-top: 1px solid var(--trait); }
   .rp-form h4 { margin: 0; font-weight: 400; }
   :global(.rp-seg) { flex-wrap: wrap; align-self: flex-start; border-radius: var(--r); }

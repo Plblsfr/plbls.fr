@@ -231,7 +231,7 @@
   .ligne.mention:hover { background: color-mix(in srgb, var(--rose) 60%, var(--rose-doux)); }
   .ligne:focus-visible, .personne:focus-visible { outline: none; box-shadow: var(--anneau); }
   .ligne-corps { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
-  .ligne-meta { display: flex; align-items: baseline; gap: 8px; color: var(--gris); font-size: 13px; }
+  .ligne-meta { display: flex; align-items: baseline; gap: 8px; color: var(--gris); font-size: 14px; }
   .ligne-meta > .v-ell { flex: 1; }
   .ligne-meta b { color: var(--encre); }
   .ligne-icone { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 8px; background: var(--papier-2); color: var(--gris); }

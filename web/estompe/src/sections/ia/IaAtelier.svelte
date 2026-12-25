@@ -273,7 +273,7 @@
   .at-texte :global(> :first-child) { margin-top: 0; }
   .at-texte :global(> :last-child) { margin-bottom: 0; }
   .at-texte :global(pre) { overflow-x: auto; padding: 10px; border-radius: var(--r-s); background: var(--papier-2); }
-  .at-reflexion { color: var(--gris); font-size: 13px; }
+  .at-reflexion { color: var(--gris); font-size: 14px; }
   .at-reflexion summary, .at-outil summary { cursor: pointer; list-style: none; }
   .at-reflexion summary::-webkit-details-marker, .at-outil summary::-webkit-details-marker { display: none; }
   .at-reflexion p { white-space: pre-wrap; margin: 6px 0 0; padding-left: 12px; border-left: 2px solid var(--trait-fort); }
@@ -288,7 +288,7 @@
   .at-outil pre { margin: 0; padding: 8px 10px; border-top: 1px solid var(--trait); max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
   .at-sortie { background: var(--papier-2); }
   .at-erreur { white-space: pre-wrap; overflow-wrap: anywhere; }
-  .at-travail { display: inline-flex; align-items: center; gap: 8px; padding: 4px 2px; font-size: 13px; color: var(--gris); }
+  .at-travail { display: inline-flex; align-items: center; gap: 8px; padding: 4px 2px; font-size: 14px; color: var(--gris); }
   .at-points { display: inline-flex; gap: 4px; }
   .at-points i { width: 6px; height: 6px; border-radius: 999px; background: var(--rose-fonce); animation: at-vague 1.1s ease-in-out infinite; }
   .at-points i:nth-child(2) { animation-delay: 0.15s; }

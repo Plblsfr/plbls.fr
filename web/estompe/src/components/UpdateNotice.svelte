@@ -18,7 +18,7 @@
 {/if}
 
 <style>
-  .maj { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--espace-2) 10px; padding: 10px 12px; border-radius: var(--r); background: var(--rose); color: var(--encre); font-size: 13px; line-height: 1.35; }
+  .maj { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--espace-2) 10px; padding: 10px 12px; border-radius: var(--r); background: var(--rose); color: var(--encre); font-size: 14px; line-height: 1.35; }
   .maj-ico { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r-s); background: var(--encre); color: var(--rose); }
   .maj-actions { grid-column: 1 / -1; display: flex; gap: var(--espace-1); }
   .maj-actions .v-btn:first-child { flex: 1; }

@@ -222,7 +222,7 @@
   .swatch.none { background: var(--trait-fort); }
   .role-move { display: flex; opacity: 0; }
   .role-row:hover .role-move, .role-row:focus-within .role-move, .role-row.active .role-move { opacity: 1; }
-  .role-help { padding: 10px; font-size: 12px; }
+  .role-help { padding: 10px; font-size: 14px; }
   .role-edit { display: flex; flex-direction: column; gap: 20px; padding: 22px 32px 0; min-width: 0; }
   :global(.v-alert.role-ro) { align-items: center; }
   .role-fs { display: flex; flex-direction: column; gap: 16px; min-width: 0; border: 0; padding: 0; margin: 0; }
@@ -239,8 +239,8 @@
   .perm-title { font-family: var(--f-titre); font-size: 15px; margin-top: 4px; }
   .perm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
   .perm-grid :global(.perm) { padding: 10px 0; align-items: flex-start; box-shadow: 0 1px 0 var(--trait); }
-  .perm-desc { display: block; font-size: 12px; }
-  .role-info { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+  .perm-desc { display: block; font-size: 14px; }
+  .role-info { display: flex; align-items: center; gap: 6px; font-size: 14px; }
   .role-members { display: flex; flex-direction: column; gap: 8px; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip-x { display: inline-flex; padding: 2px; margin-right: -4px; border: 0; border-radius: var(--r-p); background: none; color: var(--gris); cursor: pointer; }

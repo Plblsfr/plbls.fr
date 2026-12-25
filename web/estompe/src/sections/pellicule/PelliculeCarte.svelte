@@ -32,11 +32,12 @@
         c.touchZoomRotate.disableRotation()
         c.addControl(new m.AttributionControl({ compact: true }), 'bottom-right')
         c.on('style.load', () => {
-          const rose = getComputedStyle(document.documentElement).getPropertyValue('--rose').trim() || '#e07a9b'
+          const style = getComputedStyle(document.documentElement)
+          const [rose, encre, papier] = ['--rose', '--encre', '--papier'].map((v) => style.getPropertyValue(v).trim())
           c.addSource('pel-lieux', { type: 'geojson', data: donnees(), cluster: true, clusterRadius: 48 })
-          c.addLayer({ id: 'pel-groupes', type: 'circle', source: 'pel-lieux', filter: ['has', 'point_count'], paint: { 'circle-color': rose, 'circle-radius': ['step', ['get', 'point_count'], 16, 10, 20, 100, 26, 1000, 32], 'circle-stroke-width': 3, 'circle-stroke-color': '#fff' } })
-          c.addLayer({ id: 'pel-nombres', type: 'symbol', source: 'pel-lieux', filter: ['has', 'point_count'], layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-size': 13, 'text-font': ['Source Sans Pro Bold'] }, paint: { 'text-color': '#fff' } })
-          c.addLayer({ id: 'pel-points', type: 'circle', source: 'pel-lieux', filter: ['!', ['has', 'point_count']], paint: { 'circle-color': rose, 'circle-radius': 8, 'circle-stroke-width': 2, 'circle-stroke-color': '#fff' } })
+          c.addLayer({ id: 'pel-groupes', type: 'circle', source: 'pel-lieux', filter: ['has', 'point_count'], paint: { 'circle-color': rose, 'circle-radius': ['step', ['get', 'point_count'], 16, 10, 20, 100, 26, 1000, 32], 'circle-stroke-width': 3, 'circle-stroke-color': papier } })
+          c.addLayer({ id: 'pel-nombres', type: 'symbol', source: 'pel-lieux', filter: ['has', 'point_count'], layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-size': 13, 'text-font': ['Source Sans Pro Bold'] }, paint: { 'text-color': encre } })
+          c.addLayer({ id: 'pel-points', type: 'circle', source: 'pel-lieux', filter: ['!', ['has', 'point_count']], paint: { 'circle-color': rose, 'circle-radius': 8, 'circle-stroke-width': 2, 'circle-stroke-color': papier } })
         })
         c.on('click', 'pel-groupes', async (e) => {
           const f = e.features?.[0]

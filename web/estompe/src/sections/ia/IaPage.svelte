@@ -63,9 +63,9 @@
     .ia-pieces li { display: inline-flex; align-items: center; gap: 6px; max-width: 260px; }
     .ia-pieces img { width: 28px; height: 28px; object-fit: cover; border-radius: var(--r-xs); }
     .ia-joindre { cursor: pointer; width: 40px; height: 40px; border-radius: 999px; }
-    .ia-envoi { width: 40px; height: 40px; border-radius: 999px; background: var(--rose-fonce); color: var(--papier); }
+    .ia-envoi { width: 40px; height: 40px; border-radius: 999px; background: var(--rose-fonce); color: var(--sur-rose-fonce); }
     .ia-envoi:disabled { background: var(--papier-3); color: var(--gris); }
-    .ia-md table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 8px 0; font-size: 13px; }
+    .ia-md table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 8px 0; font-size: 14px; }
     .ia-md th, .ia-md td { border: 1px solid var(--trait); padding: 4px 8px; text-align: left; vertical-align: top; }
     .ia-md th { background: var(--papier-2); font-weight: 600; }
     .ia-md h1, .ia-md h2, .ia-md h3, .ia-md h4 { margin: 14px 0 6px; line-height: 1.3; }
@@ -73,7 +73,7 @@
     .ia-md h2 { font-size: 17px; }
     .ia-md h3, .ia-md h4 { font-size: 15px; }
     .ia-md hr { border: 0; border-top: 1px solid var(--trait); margin: 12px 0; }
-    .ia-panneau { flex: none; width: 300px; box-sizing: border-box; overflow-y: auto; padding: var(--espace-4) var(--espace-4) var(--espace-6); display: flex; flex-direction: column; gap: var(--espace-6); border-left: 1px solid var(--trait); background: var(--surface); font-size: 13.5px; }
+    .ia-panneau { flex: none; width: 300px; box-sizing: border-box; overflow-y: auto; padding: var(--espace-4) var(--espace-4) var(--espace-6); display: flex; flex-direction: column; gap: var(--espace-6); border-left: 1px solid var(--trait); background: var(--surface); font-size: 14px; }
     .ia-panneau section { display: flex; flex-direction: column; gap: 10px; }
     .ia-panneau h2 { margin: 0; font-size: 12px; font-weight: 600; color: var(--gris); }
     .ia-panneau input[type='range'] { width: 100%; accent-color: var(--rose-fonce); }

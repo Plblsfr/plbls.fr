@@ -636,7 +636,7 @@
   .ed-cadre { position: relative; overflow: hidden; background: #000; touch-action: none; user-select: none; }
   .ed-toile { position: absolute; }
   .ed-toile video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; cursor: pointer; }
-  .ed-illisible { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 16px; color: #fff; font-size: 13px; text-align: center; }
+  .ed-illisible { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 16px; color: #fff; font-size: 14px; text-align: center; }
   .ed-texte { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .ed-prise { position: absolute; border-radius: var(--r-xs); cursor: move; touch-action: none; }
   .ed-prise:hover, .ed-prise.choisie { box-shadow: 0 0 0 1px #fff, 0 0 0 2px #000; }
@@ -677,7 +677,7 @@
   .ed-regle { display: flex; align-items: center; justify-content: space-between; color: var(--gris); cursor: ew-resize; }
   .ed-regle:focus-visible { outline: none; box-shadow: var(--anneau-in); }
   .ed-segments, .ed-intervalles { position: relative; }
-  .ed-segment { position: absolute; top: 8px; bottom: 8px; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 4px; overflow: hidden; padding: 0; border: 1px solid var(--surface); border-radius: var(--r-xs); background: var(--rose); color: var(--encre); font-size: 11px; cursor: pointer; }
+  .ed-segment { position: absolute; top: 8px; bottom: 8px; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 4px; overflow: hidden; padding: 0; border: 1px solid var(--surface); border-radius: var(--r-xs); background: var(--rose); color: var(--encre); font-size: var(--t-min); cursor: pointer; }
   .ed-segment.raccord { border-left: 3px solid var(--encre); }
   .ed-segment.retire { background: repeating-linear-gradient(135deg, var(--papier-3) 0 6px, var(--papier-2) 6px 12px); }
   .ed-segment[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--encre); z-index: 2; }

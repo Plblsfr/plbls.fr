@@ -11,7 +11,7 @@
 .acces-pastille.dgr { background: var(--danger-fond); color: var(--danger); }
 .acces-second { align-self: center; }
 .acces-attente { display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; }
-.acces-attente .loader-text { color: var(--gris); font-size: 13px; }
+.acces-attente .loader-text { color: var(--gris); font-size: 14px; }
 @media (prefers-reduced-motion: reduce) {
   .acces-carte { animation: none; }
 }
