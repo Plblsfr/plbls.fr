@@ -8,13 +8,14 @@ const tableau = (page: Page) => page.getByRole('region', { name: 'Dépenses par 
 const carte = (page: Page) => page.getByRole('region', { name: 'Opération à confirmer' })
 const telephone = (page: Page) => page.setViewportSize({ width: 390, height: 844 })
 
-test('sans tirelire:access, pas de section ; un lien direct ramène à l’accueil', async ({ page }) => {
+test('sans tirelire:access, pas de section ; un lien direct propose de demander l’accès', async ({ page }) => {
   await simulerTirelire(page, { tirelire: false })
   await page.goto('/')
   await expect(page.getByRole('link', { name: 'Le Salon' })).toBeVisible()
   await expect(entree(page)).toHaveCount(0)
   await page.goto('/#/tirelire/evolution')
-  await expect(page).toHaveURL(/#\/$/)
+  await expect(page.getByRole('heading', { name: /pas encore accès à Tirelire/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Demander l\'accès' })).toBeVisible()
 })
 
 test('Tirelire arrêté : l’app démarre, garde l’icône, le dit, et la page revient seule', async ({ page }) => {

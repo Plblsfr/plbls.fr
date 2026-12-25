@@ -17,14 +17,14 @@ function toutVu() {
 
 test.beforeEach(async ({ page }) => { await page.clock.setFixedTime(MAINTENANT) })
 
-test('C1 : sans sablier:access, pas de section Stats ; un lien direct ramène à l’accueil', async ({ page }) => {
+test('C1 : sans sablier:access, pas de section Stats ; un lien direct propose de demander l’accès', async ({ page }) => {
   await simuler(page, { acces: false })
   await page.goto('/')
   await expect(page.getByRole('link', { name: 'Le Salon' })).toBeVisible()
   await expect(stats(page)).toHaveCount(0)
   await page.goto('/#/stats')
-  await expect(page).toHaveURL(/#\/$/)
-  await expect(page.getByRole('heading', { name: 'Accueil', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /pas encore accès à Stats/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Demander l\'accès' })).toBeVisible()
 })
 
 test('Sablier muet : la messagerie s’ouvre sans l’attendre, un lien direct attend sa réponse', async ({ page }) => {

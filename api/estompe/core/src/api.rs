@@ -651,6 +651,7 @@ mod tests {
         assert_eq!(
             cles,
             [
+                "access_requests",
                 "activated",
                 "admin",
                 "allowed",
