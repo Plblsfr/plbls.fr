@@ -252,3 +252,31 @@ describe('changement de micro pendant un appel', () => {
     expect(pub?.track.deviceId).toBe('nouveau')
   })
 })
+
+describe('appel interrompu par un rechargement', () => {
+  const nomDe = (id: string) => (id === 'v1' ? 'Salon' : undefined)
+  beforeEach(() => { sessionStorage.clear(); voice.oublierPerdu() })
+  afterEach(() => { sessionStorage.clear(); voice.oublierPerdu() })
+
+  it('propose d’y revenir, avec le même état du micro, sans rien relancer seul', () => {
+    sessionStorage.setItem('estompe.vocal', JSON.stringify({ channelId: 'v1', muted: false }))
+    voice.rappeler(nomDe)
+    expect(voice.perdu).toMatchObject({ channelId: 'v1', muted: false, rappel: true, motif: 'Tu étais dans Salon.' })
+    expect(voice.retourAuto).toBe(false)
+  })
+
+  it('oublie un salon disparu, une mémoire illisible, et ce que la personne a refusé', async () => {
+    sessionStorage.setItem('estompe.vocal', JSON.stringify({ channelId: 'parti', muted: false }))
+    voice.rappeler(nomDe)
+    expect(voice.perdu).toBeNull()
+    expect(sessionStorage.getItem('estompe.vocal')).toBeNull()
+    sessionStorage.setItem('estompe.vocal', '{')
+    voice.rappeler(nomDe)
+    expect(voice.perdu).toBeNull()
+    sessionStorage.setItem('estompe.vocal', JSON.stringify({ channelId: 'v1', muted: true }))
+    voice.rappeler(nomDe)
+    await voice.leave()
+    voice.rappeler(nomDe)
+    expect(voice.perdu).toBeNull()
+  })
+})

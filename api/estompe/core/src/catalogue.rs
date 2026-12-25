@@ -203,10 +203,10 @@ pub static CATALOGUE: &[Entree] = &[
         .bloc("vocal")
         .routes(&["PUT /voice/{cid}/screen-preview", "DELETE /voice/{cid}/screen-preview"])
         .plafond(roles::SHARE_SCREEN),
-    e("soundboard.use", "Vocal", "Soundboard", "Jouer les sons de la soundboard dans le salon vocal rejoint")
+    e("soundboard.use", "Vocal", "Sons", "Jouer les sons du serveur dans le salon vocal rejoint")
         .bloc("soundboard")
         .routes(&["POST /voice/{cid}/sounds/{sid}"]),
-    e("soundboard.manage", "Vocal", "Gérer la soundboard", "Ajouter, renommer ou supprimer des sons de serveur")
+    e("soundboard.manage", "Vocal", "Gérer les sons", "Ajouter, renommer ou supprimer des sons de serveur")
         .bloc("soundboard")
         .routes(&["POST /servers/{id}/sounds", "PATCH /servers/{id}/sounds/{sid}", "DELETE /servers/{id}/sounds/{sid}"]),
     e("music.use", "Vocal", "Musique", "Chercher de la musique et piloter la musique d'un salon vocal")
@@ -220,7 +220,7 @@ pub static CATALOGUE: &[Entree] = &[
             "PUT /voice/{cid}/cinema/**", "POST /voice/{cid}/cinema/**", "DELETE /voice/{cid}/cinema/**",
         ])
         .plafond(roles::ORGANIZE_WATCH),
-    e("draw2gether.use", "Vocal", "Draw2Gether", "Jouer à Draw2Gether dans un salon vocal")
+    e("draw2gether.use", "Vocal", "Dessiner ensemble", "Dessiner et deviner ensemble dans un salon vocal")
         .bloc("draw2gether")
         .routes(&["PUT /voice/{cid}/draw/**", "POST /voice/{cid}/draw/**", "DELETE /voice/{cid}/draw/**"]),
     e("transcription.use", "Vocal", "Transcription", "Transcrire les messages vocaux et corriger une transcription")

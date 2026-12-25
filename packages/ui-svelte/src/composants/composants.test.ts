@@ -363,6 +363,19 @@ describe('ContextMenu', () => {
     expect(screen.getByRole('menu')).toBeInTheDocument()
     ctxmenu.at = null
   })
+
+  it('garde une entrée inactive visible, avec son explication, et la saute au clavier', async () => {
+    const lancer = vi.fn()
+    render(ContextMenu)
+    ctxmenu.at = { x: 0, y: 0, items: [{ label: 'Partager', icone: 'ecran', aide: 'Depuis un ordinateur', inactif: true, run: lancer }, { label: 'Regarder', icone: 'tele', run: () => {} }] }
+    const partager = await screen.findByRole('menuitem', { name: /Partager.*Depuis un ordinateur/ })
+    expect(partager).toBeDisabled()
+    expect(partager.querySelector('svg')).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Regarder' })).toHaveFocus()
+    partager.click()
+    expect(lancer).not.toHaveBeenCalled()
+    ctxmenu.at = null
+  })
 })
 
 describe('ChoixPersonne', () => {

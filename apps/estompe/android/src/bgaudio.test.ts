@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { bgKind, bgPayload, bgRun, stallCheck, STALL_MS } from './bgaudio'
 
 describe('bgKind', () => {
-  it('choisit Regarder ensemble, puis Music2gether, puis l\'écoute seul', () => {
+  it('choisit Regarder ensemble, puis Écouter ensemble, puis l\'écoute seul', () => {
     expect(bgKind({ watch: true, music: true, solo: true })).toBe('watch')
     expect(bgKind({ watch: false, music: true, solo: true })).toBe('music')
     expect(bgKind({ watch: false, music: false, solo: true })).toBe('solo')

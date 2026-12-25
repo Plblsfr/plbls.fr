@@ -9,6 +9,7 @@
   import { channelKey, dmKey, isVoiceKind } from '../lib/types'
   import ServerRail from '../components/ServerRail.svelte'
   import SidePanel from '../components/SidePanel.svelte'
+  import BarreAppel from '../components/BarreAppel.svelte'
   import Dock from '../components/Dock.svelte'
   import EspacesBarre from '../components/EspacesBarre.svelte'
   import { aTraiter } from '../lib/atraiter.svelte'
@@ -138,6 +139,7 @@
 
   $effect(() => { if (app.meId) void voyages.demarrer(app.meId) })
   $effect(() => aTraiter.suivre())
+  $effect(() => { if (app.meId && app.servers.length && app.servers.every((s) => app.details[s.id])) untrack(() => voice.rappeler((id) => app.channel(id)?.channel.name)) })
   const demarrage = $derived((Object.keys(app.attentes) as Service[]).some((s) => !app.pannes[s]))
   $effect(() => {
     if (demarrage || !app.meId) return
@@ -182,6 +184,7 @@
 
   <main class="main" id="main" tabindex="-1">
     <Particules />
+    {#if etroit}<BarreAppel onouvrir={() => (nav = true)} />{/if}
     {#if app.coupure}
       <div class="conn-banner" role="status">Reconnexion en cours…</div>
     {:else if voice.reconnexion}
@@ -190,7 +193,7 @@
       <div class="conn-banner conn-vocal" role="alert">
         <span>{voice.perdu.motif}{voice.retourAuto ? ' On réessaie tout seul dans quelques secondes.' : ''}</span>
         <button class="v-btn sm" disabled={voice.state !== 'idle'} onclick={() => void voice.revenir()}>Rejoindre</button>
-        <button class="v-btn sm" onclick={() => (voice.state === 'idle' ? voice.oublierPerdu() : void voice.leave())}>Quitter</button>
+        <button class="v-btn sm" onclick={() => void voice.leave()}>{voice.perdu.rappel ? 'Non merci' : 'Quitter'}</button>
       </div>
     {/if}
     {#if reglages}

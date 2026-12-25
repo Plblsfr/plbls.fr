@@ -2,7 +2,7 @@ import { API_URL } from '../../lib/api'
 import type { MusicMeta } from '../../lib/types'
 
 /** Adresse de la pochette (servie par Estompe, qui la récupère sur YouTube une fois). */
-export const coverUrl = (m: Pick<MusicMeta, 'cover'>) => (m.cover.startsWith('/') ? API_URL + m.cover : '')
+export const coverUrl = (m: Pick<MusicMeta, 'cover'>) => (m.cover?.startsWith('/') ? API_URL + m.cover : '')
 
 /** « 3:25 » ou « 1:02:03 » ; vide si la durée est inconnue. */
 export function clock(s: number): string {
