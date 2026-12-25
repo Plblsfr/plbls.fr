@@ -201,7 +201,7 @@ class EcranTelephone : Ecran() {
     val ouvert = findViewById<View>(R.id.ouvert)
     val arrivee = findViewById<View>(R.id.arrivee)
     val voile = findViewById<View>(R.id.voile)
-    val resultats = findViewById<View>(R.id.resultats)
+    val resultats = findViewById<View>(R.id.resultats).apply { clipToOutline = true }
     val acces = findViewById<View>(R.id.acces)
     val hauteurBarre = resources.getDimensionPixelSize(R.dimen.hauteur_barre)
     val basPanneau = resources.getDimensionPixelSize(R.dimen.marge_panneau)
