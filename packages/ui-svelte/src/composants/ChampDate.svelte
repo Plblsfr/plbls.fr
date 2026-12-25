@@ -228,7 +228,7 @@
   .cdate-mois { flex: 1; font-family: var(--f-titre); font-size: 16px; font-weight: 700; letter-spacing: -0.02em; }
   .cdate-mois::first-letter { text-transform: uppercase; }
   .cdate-semaine, .cdate-jours { display: grid; grid-template-columns: repeat(7, 36px); gap: 2px; }
-  .cdate-semaine span { display: grid; place-items: center; height: 28px; color: var(--gris); font-family: var(--f-mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
+  .cdate-semaine span { display: grid; place-items: center; height: 28px; color: var(--gris); font-family: var(--f-mono); font-size: var(--t-min); letter-spacing: 0.06em; text-transform: uppercase; }
   .cdate-jour { width: 36px; height: 36px; padding: 0; border: 0; border-radius: var(--r-p); background: transparent; color: var(--encre); font: inherit; font-size: 14px; font-variant-numeric: tabular-nums; cursor: pointer; transition: background var(--d) var(--sortie), color var(--d) var(--sortie); }
   .cdate-jour:hover:not(:disabled, .choisi) { background: var(--rose-doux); }
   .cdate-jour.hors { color: var(--gris-2); }
@@ -239,7 +239,7 @@
 
   .cdate-heure { display: flex; gap: 4px; padding-left: 14px; border-left: 1px solid var(--trait); }
   .cdate-colonne { display: flex; flex-direction: column; gap: 4px; }
-  .cdate-col-titre { color: var(--gris); font-family: var(--f-mono); font-size: 11px; letter-spacing: 0.06em; line-height: 28px; text-align: center; text-transform: uppercase; }
+  .cdate-col-titre { color: var(--gris); font-family: var(--f-mono); font-size: var(--t-min); letter-spacing: 0.06em; line-height: 28px; text-align: center; text-transform: uppercase; }
   .cdate-col { position: relative; display: flex; flex-direction: column; gap: 2px; width: 52px; max-height: 252px; padding: 2px; overflow-y: auto; scrollbar-width: thin; }
   .sans-jour .cdate-corps { justify-content: center; }
   .sans-jour .cdate-heure { padding-left: 0; border-left: 0; }

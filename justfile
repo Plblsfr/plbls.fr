@@ -8,7 +8,7 @@ default:
 install:
     npm ci
 
-# Lint de tout le code non Rust : Biome (JS, TS, CSS, JSON), shellcheck (scripts shell), ruff (Python), liens Markdown internes
+# Lint de tout le code non Rust : Biome (JS, TS, CSS, JSON), tailles de texte sous 12 px, shellcheck (scripts shell), ruff (Python), liens Markdown internes
 lint: lint-js lint-shell lint-python lint-links
 
 lint-js:

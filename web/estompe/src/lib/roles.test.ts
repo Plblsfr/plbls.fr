@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { outranks, groupMembers, groupesMembres, nameColor, rolesOf, topPosition, PERM_GROUPS, isTimedOut, shownName } from './roles'
+import { couleurLisible, outranks, groupMembers, groupesMembres, nameColor, rolesOf, topPosition, PERM_GROUPS, isTimedOut, shownName } from './roles'
 import type { Role, ServerDetail } from './types'
 
 const role = (id: string, position: number, o: Partial<Role> = {}): Role => ({ id, name: id, color: '', icon: '', position, hoist: false, permissions: [], is_default: false, ...o })
@@ -17,6 +17,8 @@ describe('rôles', () => {
     expect(nameColor(d, m('x', ['ami', 'dj']))).toBe('#00ff00')
     expect(nameColor(d, m('x', ['ami']))).toBeUndefined()
     expect(nameColor(d, m('x', ['dj', 'admin']))).toBe('#ff0000')
+    expect(couleurLisible('#ff0000')).toBe('oklch(from #ff0000 clamp(var(--nom-min), l, var(--nom-max)) c h)')
+    expect(couleurLisible('')).toBeUndefined()
   })
   it('groupe les membres par rôle affiché séparément, le plus élevé d\'abord', () => {
     const groups = groupMembers(d, [m('a', ['ami']), m('b', ['dj']), m('c', ['ami', 'admin']), m('d')])
