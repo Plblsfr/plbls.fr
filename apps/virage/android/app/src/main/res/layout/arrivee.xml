@@ -6,10 +6,11 @@
   android:background="@drawable/pilule"
   android:backgroundTint="@color/surface"
   android:elevation="6dp"
+  android:foreground="@drawable/filet"
   android:gravity="center_vertical"
   android:minHeight="68dp"
   android:orientation="horizontal"
-  android:paddingStart="22dp"
+  android:paddingStart="14dp"
   android:paddingEnd="16dp"
   android:visibility="gone">
 
@@ -24,21 +25,23 @@
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
       android:fontFamily="@font/bricolage"
+      android:fontFeatureSettings="tnum"
       android:includeFontPadding="false"
       android:maxLines="1"
       android:textColor="@color/encre"
       android:textFontWeight="600"
-      android:textSize="25sp" />
+      android:textSize="28sp" />
 
     <TextView
       android:id="@+id/reste"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
       android:ellipsize="end"
+      android:fontFeatureSettings="tnum"
       android:maxLines="1"
       android:textColor="@color/encre"
       android:textFontWeight="500"
-      android:textSize="16sp" />
+      android:textSize="17sp" />
   </LinearLayout>
 
   <ImageView

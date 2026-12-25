@@ -123,31 +123,38 @@ enum class Periode(val titre: Int, val code: String) {
 fun cheminStats(periode: Periode, du: LocalDate, au: LocalDate) =
   "virage?period=${periode.code}" + if (periode == Periode.DATES) "&from=${minOf(du, au)}&to=${maxOf(du, au)}" else ""
 
-data class Bilan(val distance: String, val mesures: List<Pair<Int, String>>)
+data class Groupe(val titre: Int, val chiffre: String, val mesures: List<Pair<Int, String>>)
 
-fun lireBilan(stats: JSONObject): Bilan? {
+fun lireBilan(stats: JSONObject): List<Groupe> {
   fun n(cle: String) = if (stats.isNull(cle)) 0 else stats.getInt(cle)
   if (!stats.getBoolean("access")) throw Refus(R.string.acces_refuse)
-  if (n("trips") == 0) return null
+  if (n("trips") == 0) return emptyList()
   val journee = stats.optJSONObject("biggest_day")?.takeIf { it.getInt("meters") < n("meters") }
   fun mesure(titre: Int, cle: String, texte: (Int) -> String) = n(cle).takeIf { it > 0 }?.let { titre to texte(it) }
-  return Bilan(
-    texteDistance(n("meters")),
-    listOfNotNull(
-      mesure(R.string.stats_conduites, "trips", Int::toString),
-      mesure(R.string.stats_sans_destination, "trips_without_destination", Int::toString),
-      mesure(R.string.stats_vitesse_moyenne, "average_speed_kmh") { "$it km/h" },
-      mesure(R.string.stats_vitesse_max, "top_speed_kmh") { "$it km/h" },
-      mesure(R.string.stats_a_rouler, "driving_seconds", ::texteDuree),
+  fun groupe(titre: Int, total: Int, texte: (Int) -> String, vararg mesures: Pair<Int, String>?) =
+    Groupe(titre, texte(total), listOfNotNull(*mesures)).takeIf { total > 0 }
+  return listOfNotNull(
+    groupe(
+      R.string.stats_distance, n("meters"), ::texteDistance,
+      mesure(R.string.stats_trajets, "trips", ::texteNombre),
+      mesure(R.string.stats_sans_destination, "trips_without_destination", ::texteNombre),
+      if (n("trips") > 1) mesure(R.string.stats_plus_long, "longest_trip_meters", ::texteDistance) else null,
+      journee?.let { R.string.stats_plus_grosse_journee to "${texteDistance(it.getInt("meters"))}\n${texteJour(LocalDate.parse(it.getString("day")))}" },
+      mesure(R.string.stats_vitesse_moyenne, "average_speed_kmh") { "$it\u00a0km/h" },
+      mesure(R.string.stats_vitesse_max, "top_speed_kmh") { "$it\u00a0km/h" },
+    ),
+    groupe(
+      R.string.stats_temps, n("driving_seconds"), ::texteDuree,
       mesure(R.string.stats_a_l_arret, "stopped_seconds", ::texteDuree),
       mesure(R.string.stats_bouchons, "traffic_seconds", ::texteDuree),
       mesure(R.string.stats_nuit, "night_seconds", ::texteDuree),
-      if (n("trips") > 1) mesure(R.string.stats_plus_longue, "longest_trip_meters", ::texteDistance) else null,
       mesure(R.string.stats_sans_pause, "longest_drive_seconds", ::texteDuree),
-      journee?.let { R.string.stats_plus_grosse_journee to "${texteDistance(it.getInt("meters"))}\n${texteJour(LocalDate.parse(it.getString("day")))}" },
-      mesure(R.string.stats_detours, "detours", Int::toString),
       mesure(R.string.stats_gagne, "saved_seconds", ::texteDuree),
-      mesure(R.string.stats_recalculs, "reroutes", Int::toString),
+      mesure(R.string.stats_detours, "detours", ::texteNombre),
+      mesure(R.string.stats_recalculs, "reroutes", ::texteNombre),
+    ),
+    groupe(
+      R.string.stats_cout, n("fuel_cents") + n("toll_cents"), ::textePrix,
       mesure(R.string.stats_carburant, "fuel_cents", ::textePrix),
       mesure(R.string.stats_peages, "toll_cents", ::textePrix),
     ),

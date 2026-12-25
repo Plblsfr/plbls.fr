@@ -78,12 +78,12 @@ Détails :
 - Services : `api/<service>/` → ce service (et `web/vigie/` → vigie) ; `api/commun/` → tous les services Rust ; `packages/ui/` → ui.
   Les fichiers `.md` de ces dossiers ne comptent pas pour un service.
   La CI recopie leur version dans `api/<service>/Cargo.toml`, `Cargo.lock`, `packages/ui/package.json` et `package-lock.json` : ne plus y modifier
-  la version à la main (pour une majeure, modifier `.version`). Le tag `<service>-vX.Y.Z` doit reprendre la version fusionnée par la PR de version.
+  la version à la main (pour une majeure, modifier `.version`). Le tag `<service>-vX.Y.Z`, créé par la CI, reprend la version fusionnée par la PR de version.
 - Virage : `apps/virage/` → virage, lue dans `.version` par Gradle au build ([`docs/virage`](../virage/README.md#livrer-une-version)).
   Une fusion qui ne touche que `docs/`, `scripts/`, la CI… ne change rien.
 - À chaque fusion, la CI recalcule `.version` (toutes les fusions depuis la dernière modification de `.version` sur `main`) et met à jour une PR
   unique `ci/version` (« chore(version) ») : `main` est protégée, la CI n'y pousse pas. Cette PR ne modifie que `.version` et les manifestes des services, et regroupe les entrées de `changelog.d/` dans une section de `CHANGELOG.md` à ses versions (une section par PR de version fusionnée ; les notes de version des utilisateurs se publient dans l'administration d'Estompe, voir `docs/estompe/release.md`) :
-  dans `ci.yml`, seul le job `version-seule` tourne et vérifie qu'aucun autre fichier ne change. Ne la fusionner (« merge ») qu'au moment de livrer, juste avant la PR `release/…` et les tags : chaque fusion de cette PR est une montée de version.
+  dans `ci.yml`, seul le job `version-seule` tourne et vérifie qu'aucun autre fichier ne change. Ne la fusionner (« merge ») qu'au moment de livrer, après l'éventuelle PR `release/…` : chaque fusion de cette PR est une montée de version, et la CI crée aussitôt le tag de chaque élément monté (job `tags` de `livraison.yml`).
   Ne pas modifier `.version` dans une autre PR, sauf pour une version majeure (les fusions pas encore comptées repartent alors de cette valeur).
   Au build, `bump-version.mjs --apply` recopie la version `app` dans `tauri.conf.json`, `Cargo.toml` et `Cargo.lock` de `windows` et `android`
   (l'espace de travail seulement) ; l'app ne propose la mise à jour que si la version publiée a augmenté.
@@ -94,7 +94,7 @@ Détails :
 ## Release et livraison
 
 Branche `release/…`, notes de version (administration › Nouveautés), forçage de mise à jour, tags `estompe-api-v*` et `estompe-app-v*` (paquets, jamais de release GitHub) : voir `docs/estompe/release.md` (lu par `/estompe-release`).
-Ne jamais écraser ni supprimer un tag existant ; pousser un tag seul (`push origin <tag>`), jamais `--tags`.
+Les tags sont créés par la CI à la fusion de la PR de version. Ne jamais écraser ni supprimer un tag existant ; en secours, pousser un tag seul (`push origin <tag>`), jamais `--tags`.
 
 ## Git et GitHub
 

@@ -69,6 +69,7 @@ import org.maplibre.android.style.layers.PropertyFactory.iconOpacity
 import org.maplibre.android.style.layers.PropertyFactory.iconPitchAlignment
 import org.maplibre.android.style.layers.PropertyFactory.iconRotate
 import org.maplibre.android.style.layers.PropertyFactory.iconRotationAlignment
+import org.maplibre.android.style.layers.PropertyFactory.iconSize
 import org.maplibre.android.style.layers.PropertyFactory.lineCap
 import org.maplibre.android.style.layers.PropertyFactory.lineColor
 import org.maplibre.android.style.layers.PropertyFactory.lineJoin
@@ -111,6 +112,9 @@ private const val ALERTES = "alertes"
 private const val DEBUTS = "alertes-debuts"
 private const val NATURE = "nature"
 private const val ARRIVEE = "arrivee"
+private const val DRAPEAU_MS = 200L
+private const val DRAPEAU_DEBUT = 0.4f
+private const val POINTS_ANIMES = 400
 private const val FLECHE = "fleche"
 private const val CAP_GPS = "mapbox-property-gps-bearing"
 private const val PAS_DEGRES = 3
@@ -159,7 +163,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     maxLines = tailles.lignesRue
     gravity = Gravity.CENTER
     ellipsize = TextUtils.TruncateAt.END
-    setBackgroundResource(R.drawable.pilule)
+    habiller(tailles.habit)
     setPadding(16.dp, 6.dp, 16.dp, 6.dp)
     isVisible = false
   }
@@ -179,6 +183,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   private var montre = 0.0
   private var avance = false
   private var glissement: ValueAnimator? = null
+  private var trait: ValueAnimator? = null
   private var perdue = false
   private var arrivee: Lieu? = null
   private var alertes: List<Alerte> = emptyList()
@@ -191,7 +196,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   private var enDessin = false
   private var posee: Location? = null
   private var apercu: Runnable? = null
-  private val etiquettes = Etiquettes(contexte, tailles.etiquette)
+  private val etiquettes = Etiquettes(contexte, tailles)
   private val deplacee = MutableStateFlow(false)
   val ecartee = deplacee.asStateFlow()
   var derniere: Location? = null
@@ -240,8 +245,8 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   fun appliquerStyle(sombre: Boolean) {
     this.sombre = sombre
     grandsNoms = contexte.virage.reglages[Reglage.GRANDS_NOMS]
-    attribution.setTextColor(if (sombre) 0xFFF1ECE6.toInt() else 0xFF3D3833.toInt())
-    attribution.setBackgroundColor(if (sombre) 0xB31E1B19.toInt() else 0xB3FFFDFB.toInt())
+    attribution.setTextColor(if (sombre) 0xFFF4F0FA.toInt() else 0xFF3D3833.toInt())
+    attribution.setBackgroundColor(if (sombre) 0xB3191728.toInt() else 0xB3FFFDFB.toInt())
     moteur?.setStyle(Style.Builder().fromUri(adresseStyle(sombre))) { style ->
       poserCartouches(style)
       if (grandsNoms) agrandirLesNoms(style)
@@ -262,12 +267,12 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     val ecran = contexte.resources.displayMetrics
     fun px(dp: Float) = dp * ecran.density
     val pinceau = Paint(Paint.ANTI_ALIAS_FLAG)
-    listOf("cartouche-rouge" to 0xFFD0302A, "cartouche-jaune" to if (sombre) 0xFFE8CB4A else 0xFFFFDE4A).forEach { (nom, fond) ->
+    listOf("cartouche-rouge" to contexte.getColor(R.color.rouge), "cartouche-jaune" to (if (sombre) 0xFFE8CB4A else 0xFFFFDE4A).toInt()).forEach { (nom, fond) ->
       val dessin = Bitmap.createBitmap(px(20f).toInt(), px(16f).toInt(), Bitmap.Config.ARGB_8888).also { it.density = ecran.densityDpi }
       Canvas(dessin).apply {
         scale(ecran.density, ecran.density)
         drawRoundRect(0f, 0f, 20f, 16f, 4f, 4f, pinceau.apply { color = Color.WHITE })
-        drawRoundRect(1.5f, 1.5f, 18.5f, 14.5f, 2.5f, 2.5f, pinceau.apply { color = fond.toInt() })
+        drawRoundRect(1.5f, 1.5f, 18.5f, 14.5f, 2.5f, 2.5f, pinceau.apply { color = fond })
       }
       val cadre = ImageContent(px(5f), px(1.5f), px(15f), px(14.5f))
       style.addImage(nom, dessin, listOf(ImageStretches(px(5f), px(15f))), listOf(ImageStretches(px(5f), px(11f))), cadre)
@@ -277,8 +282,6 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   fun nommerRue(nom: String) {
     rue.isVisible = nom.isNotEmpty()
     rue.text = nom
-    rue.setTextColor(contexte.getColor(R.color.encre_inverse))
-    rue.backgroundTintList = contexte.getColorStateList(R.color.encre)
   }
 
   private val Int.dp get() = (this * contexte.resources.displayMetrics.density).toInt()
@@ -345,9 +348,10 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     }
   }
 
-  fun tracer(trajets: List<Trajet>, choisi: Int = 0): Boolean {
+  fun tracer(trajets: List<Trajet>, choisi: Int = 0, retard: Long? = null): Boolean {
     val nouveaux = trajets != this.trajets
     if (!nouveaux && choisi == this.choisi) return false
+    trait?.cancel()
     val memeTrace = suivie != null && trajets.getOrNull(choisi)?.trace === suivie?.points
     this.trajets = trajets
     this.choisi = choisi
@@ -360,11 +364,26 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     palier = 0.0
     fait = emptyList()
     queue = emptyList()
-    moteur?.style?.let(::dessinerTrajets)
+    if (retard != null && trajets.isNotEmpty() && trajets.all { it.trace.size > 1 }) surligner(retard) else moteur?.style?.let(::dessinerTrajets)
     dessinerFait()
     dessinerQueue()
     return nouveaux
   }
+
+  private fun surligner(retard: Long) {
+    attenuerLesRoutes()
+    val allegees = trajets.map { alleger(it.trace, POINTS_ANIMES) }
+    val ligne = Ligne(allegees[choisi])
+    trait = animer(TRACE_MS, TRACER, retard) { part ->
+      val style = moteur?.style ?: return@animer
+      if (part == 1f) return@animer dessinerTrajets(style)
+      val traces = allegees.map { tronconner(it, false) } + if (part > 0) listOf(tronconner(ligne.entre(0.0, part * ligne.longueur), true)) else emptyList()
+      style.getSourceAs<GeoJsonSource>(TRAJETS)?.setGeoJson(FeatureCollection.fromFeatures(traces))
+    }
+  }
+
+  private fun tronconner(trace: List<Point>, choisi: Boolean) =
+    Feature.fromGeometry(LineString.fromLngLats(trace)).apply { addBooleanProperty(CHOISI, choisi) }
 
   private fun attenuerLesRoutes() {
     if (attenuees == trajets.isNotEmpty()) return
@@ -383,7 +402,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
         val ligne = suivie.takeIf { indice == choisi && palier > 0 }
         val traces = if (ligne == null) listOf(trajet.trace to (indice == choisi))
         else listOf(ligne.entre(0.0, palier) to false, ligne.entre(palier, ligne.longueur) to true)
-        traces.map { (trace, rose) -> Feature.fromGeometry(LineString.fromLngLats(trace)).apply { addBooleanProperty(CHOISI, rose) } }
+        traces.map { (trace, rose) -> tronconner(trace, rose) }
       },
     )
     style.getSourceAs<GeoJsonSource>(TRAJETS)?.let {
@@ -467,7 +486,15 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     moteur?.style?.let(::dessinerArrivee)
   }
 
-  fun viser(lieu: Lieu): Boolean = (lieu != arrivee).also { arriver(lieu) }
+  fun viser(lieu: Lieu): Boolean {
+    val deplace = arrivee?.memeEndroit(lieu) != true
+    return (lieu != arrivee).also {
+      arriver(lieu)
+      if (deplace) animer(DRAPEAU_MS, POSER) { part ->
+        moteur?.style?.getLayer(ARRIVEE)?.setProperties(iconSize(DRAPEAU_DEBUT + (1 - DRAPEAU_DEBUT) * part), iconOpacity(part))
+      }
+    }
+  }
 
   fun etiqueter(liste: List<Etiquette?>): Boolean = etiquettes.changer(liste, moteur?.style)
 
@@ -608,7 +635,16 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     cadrage = nouveau
     val composant = moteur?.locationComponent ?: return
     composant.zoomWhileTracking(nouveau.zoom, CADRAGE_MS)
-    composant.paddingWhileTracking(nouveau.marges(vue.width, vue.height), CADRAGE_MS)
+    composant.paddingWhileTracking(
+      nouveau.marges(vue.width, vue.height), CADRAGE_MS,
+      object : MapLibreMap.CancelableCallback {
+        override fun onCancel() {
+          if (cadrage === nouveau) cadrage = null
+        }
+
+        override fun onFinish() = Unit
+      },
+    )
   }
 
   fun recentrer() {
@@ -654,7 +690,8 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
         marges = nouvelles
         carte.getMapAsync { if (suit()) recentrer() else appliquerMarges() }
       }
-      rue.maxWidth = (zone.width() - 2 * tailles.cotesRue.dp).coerceAtLeast(tailles.largeurRue.dp)
+      val largeurRue = (zone.width() - 2 * tailles.cotesRue.dp).coerceAtLeast(tailles.largeurRue.dp)
+      if (largeurRue != rue.maxWidth) rue.maxWidth = largeurRue
       rue.translationX = zone.exactCenterX() - largeur / 2f
       rue.translationY = (zone.bottom - hauteur - tailles.hausseRue.dp).toFloat()
       attribution.translationX = zone.left.toFloat()

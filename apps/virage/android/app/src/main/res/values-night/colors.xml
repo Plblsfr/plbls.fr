@@ -1,17 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <color name="papier">#1E1B19</color>
-  <color name="encre">#F1ECE6</color>
-  <color name="encre_inverse">#131110</color>
-  <color name="gris">#A9A097</color>
+  <color name="papier">#191728</color>
+  <color name="encre">#F4F0FA</color>
+  <color name="encre_inverse">#191728</color>
+  <color name="gris">#ABA8BD</color>
   <color name="onde">#33F5AEC4</color>
   <color name="attention">#F0BF62</color>
-  <color name="attention_doux">#33280F</color>
-  <color name="danger">#F08A80</color>
-  <color name="danger_doux">#3A1A17</color>
-  <color name="papier_2">#24211E</color>
-  <color name="papier_3">#2C2724</color>
-  <color name="surface">#2C2724</color>
-  <color name="choix">#5E2B40</color>
-  <color name="rose_signe">#F0A3BB</color>
+  <color name="attention_doux">#3B323A</color>
+  <color name="danger">#FF8A7F</color>
+  <color name="papier_2">#221F35</color>
+  <color name="papier_3">#36324F</color>
+  <color name="surface">#221F35</color>
+  <color name="panneau">#191728</color>
+  <color name="filet">#17F4F0FA</color>
+  <color name="choix">#7C3D57</color>
+  <color name="autre_trace">#A9A097</color>
+  <color name="rose_signe">#F6C6D6</color>
 </resources>

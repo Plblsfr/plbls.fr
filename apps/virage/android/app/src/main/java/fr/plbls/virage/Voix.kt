@@ -12,7 +12,19 @@ import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 
 private const val MUET = "muet"
+private const val ALERTES_SEULES = "alertes_seules"
 private val DECIMALE = Regex("(\\d)\\.(\\d)")
+
+enum class Diction(val titre: Int) {
+  TOUT(R.string.voix_tout),
+  ALERTES(R.string.voix_alertes),
+  RIEN(R.string.voix_rien),
+  ;
+
+  fun dit(parole: Parole) = this == TOUT || this == ALERTES && parole == Parole.ALERTE
+}
+
+fun prononcer(texte: String) = texte.replace(DECIMALE, "$1,$2").replace('\u00a0', ' ').replace("\u202f", "")
 
 class Voix(private val contexte: Context) {
   private val reglages = contexte.getSharedPreferences("reglages", Context.MODE_PRIVATE)
@@ -33,6 +45,8 @@ class Voix(private val contexte: Context) {
   private var numero = 0L
   val muette = MutableStateFlow(reglages.getBoolean(MUET, false))
   val absente = MutableStateFlow(false)
+  private val sonore get() = if (reglages.getBoolean(ALERTES_SEULES, false)) Diction.ALERTES else Diction.TOUT
+  val diction get() = if (muette.value) Diction.RIEN else sonore
 
   fun ouvrir() {
     if (moteur != null) return
@@ -69,7 +83,7 @@ class Voix(private val contexte: Context) {
   fun dire(texte: String) = dire(Parole.ALERTE) { texte }
 
   fun dire(parole: Parole, texte: () -> String?) {
-    if (muette.value) return
+    if (!diction.dit(parole)) return
     file.ajouter(parole, SystemClock.elapsedRealtime(), texte)
     parler()
   }
@@ -79,7 +93,7 @@ class Voix(private val contexte: Context) {
     while (true) {
       val texte = file.suivant(SystemClock.elapsedRealtime()) ?: return rendreLeSon()
       if (audio.requestAudioFocus(attention) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return file.reporter()
-      if (moteur?.speak(texte.replace(DECIMALE, "$1,$2"), TextToSpeech.QUEUE_FLUSH, null, "${++numero}") == TextToSpeech.SUCCESS) return
+      if (moteur?.speak(prononcer(texte), TextToSpeech.QUEUE_FLUSH, null, "${++numero}") == TextToSpeech.SUCCESS) return
       file.finir()
     }
   }
@@ -100,13 +114,17 @@ class Voix(private val contexte: Context) {
     }
   }
 
-  fun basculer() {
-    muette.value = !muette.value
-    reglages.edit { putBoolean(MUET, muette.value) }
-    if (muette.value) {
-      file.vider()
-      moteur?.stop()
+  fun basculer() = choisir(if (muette.value) sonore else Diction.RIEN)
+
+  fun choisir(choix: Diction) {
+    muette.value = choix == Diction.RIEN
+    reglages.edit {
+      putBoolean(MUET, muette.value)
+      if (choix != Diction.RIEN) putBoolean(ALERTES_SEULES, choix == Diction.ALERTES)
     }
+    if (choix == Diction.TOUT) return
+    file.vider()
+    moteur?.stop()
   }
 
   fun fermer() {

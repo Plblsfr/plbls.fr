@@ -57,6 +57,11 @@ class Ligne(val points: List<Point>) {
   }
 }
 
+fun alleger(points: List<Point>, nombre: Int): List<Point> {
+  val pas = (points.size + nombre - 1) / nombre
+  return points.filterIndexed { i, _ -> i % pas == 0 || i == points.lastIndex }
+}
+
 fun Point.capVers(autre: Point): Double {
   val est = (autre.longitude() - longitude()) * cos(latitude() * PI / 180)
   return (atan2(est, autre.latitude() - latitude()) * 180 / PI).mod(360.0)

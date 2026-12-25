@@ -7,10 +7,9 @@
   <color name="onde">#33A3304F</color>
   <color name="attention">#855400</color>
   <color name="attention_doux">#F8EBCF</color>
-  <color name="danger">#B4322B</color>
-  <color name="danger_doux">#F8DCD8</color>
-  <color name="exces">#B4322B</color>
-  <color name="encre_exces">#FFFDFB</color>
+  <color name="rouge">#D0302A</color>
+  <color name="encre_rouge">#FFFDFB</color>
+  <color name="danger">@color/rouge</color>
   <color name="rose">#F6C6D6</color>
   <color name="rose_fonce">#D0688A</color>
   <color name="violet">#3A3550</color>
@@ -18,13 +17,17 @@
   <color name="papier_2">#EFE9E3</color>
   <color name="papier_3">#E6DFD8</color>
   <color name="surface">#FFFDFB</color>
+  <color name="panneau">#FFFDFB</color>
+  <color name="filet">#1716130F</color>
   <color name="choix">#F6C6D6</color>
   <color name="rose_signe">#B5446B</color>
+  <color name="autre_trace">#8C837B</color>
   <color name="signal">#F0BF62</color>
   <color name="encre_signal">#16130F</color>
   <color name="zone">#1F5FD6</color>
   <color name="encre_zone">#FFFDFB</color>
   <color name="bandeau">#232428</color>
-  <color name="encre_bandeau">#FFFFFF</color>
+  <color name="encre_bandeau">#F4F2F5</color>
   <color name="gris_bandeau">#C9C5D3</color>
+  <color name="filet_bandeau">#17FFFFFF</color>
 </resources>

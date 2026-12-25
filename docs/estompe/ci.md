@@ -101,7 +101,10 @@ documentation seule ne lance que `conventions`, ce `front` léger (et `changelog
   `ci/version` et ouvre ou met à jour la PR « chore(version) » (secret `CI_PAT` : avec `GITHUB_TOKEN`, la PR ne déclencherait aucune CI).
   Une seule PR de version à la fois : des fusions rapprochées, ou un run annulé par la file d'attente, ne perdent aucune montée.
   Pour mettre à jour `ci/version`, il y fusionne `main` en reprenant tout l'arbre de `main` (`git read-tree --reset`) puis ses fichiers de version : un conflit, même sur un fichier supprimé dans `main`, ne le bloque pas.
-  Ne fusionner cette PR qu'au moment de livrer, avant de poser un tag de livraison (`estompe-api-v*`, `estompe-app-v*`, `<service>-v*`). Relancé, il ne fait rien de plus. Ignoré si le message du commit contient `[skip ci]`.
+  Ne fusionner cette PR qu'au moment de livrer : sa fusion pose les tags (job `tags`). Relancé, il ne fait rien de plus. Ignoré si le message du commit contient `[skip ci]`.
+- `tags` (`scripts/ci-tags.sh`) : à chaque push sur `main`, cherche la dernière fusion de `ci/version` et pose sur ce commit le tag annoté de chaque version de son `.version` qui n'en a pas encore
+  (`estompe-api-v*`, `estompe-app-v*`, `<composant>-v*`), un par un, ce qui lance les livraisons. Aucun tag existant n'est touché ; un run annulé ou en échec est rattrapé par la fusion suivante ou un lancement manuel sur `main`.
+  Pousse avec `CI_PAT` : un tag poussé avec `GITHUB_TOKEN` ne lancerait aucun workflow, et le ruleset `tags de livraison` réserve leur création aux admins, donc le jeton doit être celui d'un admin.
 - `estompe-ffmpeg-miroir` : copie l'archive ffmpeg épinglée dans `apps/estompe/windows/scripts/ffmpeg.json` (autobuild BtbN, purgé en amont au bout d'une
   quinzaine de jours) dans la pré-release `ffmpeg-<tag>` du dépôt (`scripts/estompe/ffmpeg-miroir.sh`, somme SHA-256 vérifiée), d'où `fetch-ffmpeg.mjs` la
   télécharge en premier. Ne fait rien si la release a déjà l'archive. Pour changer de ffmpeg, épingler un autobuild encore publié chez BtbN : le miroir est posé à la fusion.
@@ -116,7 +119,7 @@ Un tag ne déclenche que son composant. Lancé à la main sur `main`, tout est r
   `contents: read`, `release` `contents: write`. Un workflow appelé ne peut que réduire les droits de
   l'appelant : les jobs `image-*` de `livraison.yml` et de `ci.yml` lui accordent donc `contents: write` (plafond de `release`, qui ne
   tourne que sur un tag ; sur une PR, `build` reste en lecture).
-- `actions/checkout` avec `persist-credentials: false` partout, sauf `estompe-version`, qui pousse `ci/version` avec `CI_PAT`.
+- `actions/checkout` avec `persist-credentials: false` partout, sauf `estompe-version` et `tags`, qui poussent `ci/version` et les tags de livraison avec `CI_PAT`.
 - Les valeurs venues d'entrées, de sorties ou de secrets passent par `env:` et sont lues `"$VAR"` dans les scripts, jamais interpolées
   `${{ … }}` dans un `run:`.
 - Connexion à ghcr.io : secret `PACKAGES_PAT`, jamais au niveau du dépôt (un `workflow_dispatch` lancé depuis n'importe quelle

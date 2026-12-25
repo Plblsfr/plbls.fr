@@ -43,6 +43,7 @@ class Bandeau(contexte: Context) : LinearLayout(contexte) {
   init {
     gravity = Gravity.CENTER_VERTICAL
     setBackgroundResource(R.drawable.bandeau)
+    elevation = VOITURE.habit.relief.dp.toFloat()
     setPadding(BORD_DP.dp, 0, BORD_DP.dp, 0)
     addView(ImageView(contexte).apply { setImageResource(R.drawable.ic_musique) }, LayoutParams(ICONE_DP.dp, ICONE_DP.dp).apply { marginEnd = ECART_ICONE_DP.dp })
     addView(

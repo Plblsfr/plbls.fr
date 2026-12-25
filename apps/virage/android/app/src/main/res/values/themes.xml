@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
   <style name="Theme.Virage" parent="android:Theme.DeviceDefault.DayNight">
     <item name="android:windowNoTitle">true</item>
     <item name="android:windowActionBar">false</item>
@@ -8,6 +8,57 @@
     <item name="android:colorBackgroundFloating">@color/surface</item>
     <item name="android:fontFamily">@font/instrument</item>
     <item name="android:textColor">@color/encre</item>
+    <item name="android:spotShadowAlpha">@dimen/ombre</item>
+    <item name="android:alertDialogTheme">@style/Fenetre</item>
+    <item name="android:datePickerDialogTheme">@style/Fenetre.Date</item>
+  </style>
+
+  <style name="Fenetre.Fond" parent="android:Theme.Material.Light.Dialog.Alert" />
+
+  <style name="Fenetre" parent="Fenetre.Fond">
+    <item name="android:buttonBarNegativeButtonStyle">@style/Fenetre.Refuser</item>
+    <item name="android:buttonBarNeutralButtonStyle">@style/Fenetre.Retirer</item>
+    <item name="android:buttonBarPositiveButtonStyle">@style/Fenetre.Accepter</item>
+    <item name="android:colorAccent">@color/rose_fonce</item>
+    <item name="android:colorBackground">@color/papier</item>
+    <item name="android:dialogCornerRadius">28dp</item>
+    <item name="android:fontFamily">@font/instrument</item>
+    <item name="android:textColorPrimary">@color/encre</item>
+    <item name="android:windowTitleStyle">@style/Fenetre.Titre</item>
+  </style>
+
+  <style name="Fenetre.Date">
+    <item name="android:datePickerStyle">@style/Fenetre.Calendrier</item>
+    <item name="android:windowMinWidthMajor">0dp</item>
+    <item name="android:windowMinWidthMinor">0dp</item>
+  </style>
+
+  <style name="Fenetre.Calendrier" parent="android:Widget.Material.DatePicker">
+    <item name="android:headerBackground">@color/papier_2</item>
+  </style>
+
+  <style name="Fenetre.Titre" parent="">
+    <item name="android:fontFamily">@font/bricolage</item>
+    <item name="android:textColor">@color/encre</item>
+    <item name="android:textFontWeight">600</item>
+    <item name="android:textSize">20sp</item>
+  </style>
+
+  <style name="Fenetre.Refuser" parent="Puce">
+    <item name="android:background">@drawable/pilule_fenetre</item>
+    <item name="android:backgroundTint">@color/papier_3</item>
+    <item name="android:minHeight">64dp</item>
+  </style>
+
+  <style name="Fenetre.Accepter" parent="Fenetre.Refuser">
+    <item name="android:backgroundTint">@color/encre</item>
+    <item name="android:layout_marginStart">8dp</item>
+    <item name="android:textColor">@color/encre_inverse</item>
+  </style>
+
+  <style name="Fenetre.Retirer" parent="Fenetre.Refuser">
+    <item name="android:backgroundTint">@android:color/transparent</item>
+    <item name="android:textColor">@color/danger</item>
   </style>
 
   <style name="Theme.Virage.Voiture" parent="">
@@ -44,6 +95,7 @@
   <style name="Rubrique">
     <item name="android:accessibilityHeading">true</item>
     <item name="android:fontFamily">@font/bricolage</item>
+    <item name="android:paddingHorizontal">@dimen/marge_groupe</item>
     <item name="android:paddingTop">28dp</item>
     <item name="android:paddingBottom">10dp</item>
     <item name="android:textColor">@color/encre</item>
@@ -51,9 +103,49 @@
     <item name="android:textSize">20sp</item>
   </style>
 
+  <style name="Explication">
+    <item name="android:paddingHorizontal">@dimen/marge_groupe</item>
+    <item name="android:paddingBottom">10dp</item>
+    <item name="android:textColor">@color/gris</item>
+    <item name="android:textSize">15sp</item>
+  </style>
+
+  <style name="Lignes">
+    <item name="android:divider">@drawable/separation</item>
+    <item name="android:dividerPadding">@dimen/marge_groupe</item>
+    <item name="android:orientation">vertical</item>
+    <item name="android:showDividers">middle</item>
+  </style>
+
+  <style name="Groupe" parent="Lignes">
+    <item name="android:background">@drawable/groupe</item>
+    <item name="android:clipToOutline" tools:targetApi="31">true</item>
+  </style>
+
+  <style name="Bloc">
+    <item name="android:orientation">vertical</item>
+    <item name="android:paddingVertical">14dp</item>
+  </style>
+
+  <style name="Libelle">
+    <item name="android:paddingHorizontal">@dimen/marge_groupe</item>
+    <item name="android:paddingBottom">10dp</item>
+    <item name="android:textColor">@color/encre</item>
+    <item name="android:textFontWeight">600</item>
+    <item name="android:textSize">17sp</item>
+  </style>
+
+  <style name="Defilement">
+    <item name="android:clipToPadding">false</item>
+    <item name="android:paddingHorizontal">@dimen/marge_groupe</item>
+    <item name="android:scrollbars">none</item>
+  </style>
+
   <style name="Rond">
     <item name="android:background">@drawable/pilule</item>
     <item name="android:backgroundTint">@android:color/transparent</item>
+    <item name="android:padding">13dp</item>
+    <item name="android:scaleType">fitCenter</item>
     <item name="android:tint">@color/encre</item>
   </style>
 </resources>

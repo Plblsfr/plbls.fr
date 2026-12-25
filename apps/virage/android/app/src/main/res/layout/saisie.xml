@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent"
+  android:layout_height="wrap_content"
+  android:orientation="vertical"
+  android:paddingHorizontal="24dp"
+  android:paddingTop="16dp"
+  android:paddingBottom="12dp">
+
+  <EditText
+    android:id="@+id/champ"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/carre"
+    android:backgroundTint="@color/papier_3"
+    android:importantForAutofill="no"
+    android:inputType="textCapSentences"
+    android:minHeight="52dp"
+    android:paddingHorizontal="16dp"
+    android:textColor="@color/encre"
+    android:textColorHint="@color/gris"
+    android:textSize="17sp" />
+
+  <TextView
+    android:id="@+id/erreur"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:accessibilityLiveRegion="polite"
+    android:paddingTop="8dp"
+    android:textColor="@color/danger"
+    android:textSize="14sp"
+    android:visibility="gone" />
+</LinearLayout>

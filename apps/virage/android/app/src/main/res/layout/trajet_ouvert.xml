@@ -6,9 +6,10 @@
   android:layout_marginHorizontal="12dp"
   android:layout_marginBottom="12dp"
   android:background="@drawable/pilule"
-  android:backgroundTint="@color/papier"
+  android:backgroundTint="@color/surface"
   android:clickable="true"
   android:elevation="6dp"
+  android:foreground="@drawable/filet"
   android:orientation="vertical"
   android:paddingBottom="16dp"
   android:visibility="gone">
@@ -29,10 +30,11 @@
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
       android:fontFamily="@font/bricolage"
+      android:fontFeatureSettings="tnum"
       android:maxLines="1"
       android:textColor="@color/encre"
       android:textFontWeight="600"
-      android:textSize="30sp" />
+      android:textSize="28sp" />
 
     <LinearLayout
       android:layout_width="0dp"
@@ -45,6 +47,7 @@
         android:id="@+id/reste_ouvert"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:fontFeatureSettings="tnum"
         android:textColor="@color/encre"
         android:textFontWeight="600"
         android:textSize="17sp" />
@@ -53,6 +56,7 @@
         android:id="@+id/retard"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:fontFeatureSettings="tnum"
         android:textColor="@color/gris"
         android:textSize="15sp" />
     </LinearLayout>
@@ -80,13 +84,14 @@
       android:layout_height="24dp"
       android:importantForAccessibility="no"
       android:src="@drawable/ic_carburant"
-      android:tint="@color/rose_signe" />
+      android:tint="@color/encre" />
 
     <TextView
       android:id="@+id/heure_etape"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
       android:layout_marginStart="12dp"
+      android:fontFeatureSettings="tnum"
       android:textColor="@color/encre"
       android:textFontWeight="600"
       android:textSize="17sp" />
@@ -158,7 +163,7 @@
     android:layout_height="wrap_content"
     android:layout_marginHorizontal="20dp"
     android:layout_marginTop="12dp"
-    android:backgroundTint="@color/danger_doux"
+    android:backgroundTint="@color/papier_3"
     android:text="@string/arreter"
-    android:textColor="@color/danger" />
+    android:textColor="@color/encre" />
 </LinearLayout>

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <dimen name="marge_panneau">20dp</dimen>
+  <dimen name="marge_groupe">20dp</dimen>
   <dimen name="marge_signe">32dp</dimen>
   <dimen name="hauteur_barre">80dp</dimen>
   <dimen name="colonne">340dp</dimen>
@@ -9,6 +10,10 @@
   <dimen name="bande_compteur">128dp</dimen>
   <dimen name="hauteur_compteur">140dp</dimen>
   <dimen name="place_saisie">400dp</dimen>
-  <dimen name="signe">60dp</dimen>
+  <dimen name="marge_consigne">16dp</dimen>
+  <dimen name="glissement">90dp</dimen>
+  <dimen name="glissement_court">16dp</dimen>
+  <dimen name="signe">72dp</dimen>
   <dimen name="signe_reduit">40dp</dimen>
+  <item name="ombre" type="dimen" format="float">0.16</item>
 </resources>

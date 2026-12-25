@@ -22,17 +22,18 @@ class ChoixTest {
 
   @Test
   fun ecritUnTotalEtLesEcarts() {
-    assertEquals("environ 26 €", texteTotal(rapide.totalCents))
-    assertEquals("moins de 1 €", texteTotal(60))
-    assertEquals("+ 1 h 21, − 10 €", texteEcart(gratuit, rapide))
-    assertEquals("− 1 h 21, + 10 €", texteEcart(rapide, gratuit))
-    assertEquals("même durée", texteEcart(rapide.copy(dureeS = 7250, peageCents = 1040), rapide))
+    assertEquals("environ 26\u00a0€", texteTotal(rapide.totalCents))
+    assertEquals("moins de 1\u00a0€", texteTotal(60))
+    assertEquals("+\u00a01\u00a0h\u00a021, −\u00a010\u00a0€", texteEcart(gratuit, rapide))
+    assertEquals("−\u00a01\u00a0h\u00a021, +\u00a010\u00a0€", texteEcart(rapide, gratuit))
+    assertEquals("−\u00a01\u00a0h\u00a021, +\u00a05\u00a0€", texteEcart(rapide.copy(peageCents = 770, carburantCents = 1343), gratuit.copy(carburantCents = 1560)))
+    assertEquals("même durée", texteEcart(rapide.copy(dureeS = 7250, peageCents = 1020), rapide))
   }
 
   @Test
   fun poseLEcartLaOuLesTrajetsDifferent() {
     assertEquals(listOf(point(2.0, 2.0), point(2.0, 3.0), point(2.0, 4.0)), ecartee(gratuit.trace, listOf(rapide.trace)))
-    assertEquals(listOf(null, Etiquette("+ 1 h 21, − 10 €", point(2.0, 3.0))), etiqueter(listOf(rapide, gratuit), 0))
+    assertEquals(listOf(null, Etiquette("+\u00a01\u00a0h\u00a021, −\u00a010\u00a0€", point(2.0, 3.0))), etiqueter(listOf(rapide, gratuit), 0))
     assertEquals(listOf(null), etiqueter(listOf(rapide), 0))
     assertEquals(listOf(null, null), etiqueter(listOf(rapide, rapide), 0))
   }
@@ -67,7 +68,7 @@ class ChoixTest {
   fun ditLAgeDuPrix() {
     val midi = "2026-12-24T12:00:00Z"
     fun age(jour: Int) = agePrix(midi, LocalDate.of(2026, 12, jour))
-    assertEquals(listOf("Prix d'aujourd'hui", "Prix d'hier", "Prix d'il y a 3 jours"), listOf(24, 25, 27).map(::age))
+    assertEquals(listOf("Prix d’aujourd’hui", "Prix d’hier", "Prix d’il y a 3\u00a0jours"), listOf(24, 25, 27).map(::age))
     assertEquals("", agePrix(""))
   }
 }

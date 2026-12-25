@@ -1,51 +1,108 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
   android:layout_width="match_parent"
   android:layout_height="wrap_content"
-  android:layout_marginTop="8dp"
-  android:background="@drawable/carte_trajet"
-  android:minHeight="64dp"
-  android:orientation="vertical"
-  android:paddingHorizontal="16dp"
-  android:paddingVertical="12dp">
+  android:layout_marginStart="-22dp"
+  android:layout_marginEnd="-22dp"
+  android:background="?android:selectableItemBackground"
+  android:clipChildren="false"
+  android:clipToPadding="false"
+  android:paddingHorizontal="22dp"
+  android:paddingVertical="16dp">
+
+  <ImageView
+    android:layout_width="3dp"
+    android:layout_height="match_parent"
+    android:layout_marginStart="-20dp"
+    android:layout_marginVertical="4dp"
+    android:background="@drawable/barre"
+    android:backgroundTint="@color/autre_trace"
+    android:importantForAccessibility="no" />
+
+  <ImageView
+    android:id="@+id/trace_choisie"
+    android:layout_width="7dp"
+    android:layout_height="match_parent"
+    android:layout_marginStart="-22dp"
+    android:layout_marginVertical="4dp"
+    android:alpha="0"
+    android:background="@drawable/barre"
+    android:backgroundTint="@color/rose_signe"
+    android:importantForAccessibility="no" />
 
   <LinearLayout
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="horizontal">
+    android:clipChildren="false"
+    android:orientation="vertical">
+
+    <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:clipChildren="false"
+      android:orientation="horizontal">
+
+      <TextView
+        android:id="@+id/duree"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="-4dp"
+        android:background="@drawable/surligneur"
+        android:fontFamily="@font/bricolage"
+        android:fontFeatureSettings="tnum"
+        android:includeFontPadding="false"
+        android:paddingStart="4dp"
+        android:paddingEnd="5dp"
+        android:textColor="@color/encre"
+        android:textFontWeight="600"
+        android:textSize="28sp" />
+
+      <TextView
+        android:id="@+id/total"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_weight="1"
+        android:fontFamily="@font/bricolage"
+        android:fontFeatureSettings="tnum"
+        android:gravity="end"
+        android:textColor="@color/encre"
+        android:textFontWeight="600"
+        android:textSize="20sp" />
+    </LinearLayout>
+
+    <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:orientation="horizontal">
+
+      <TextView
+        android:id="@+id/genre"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:textColor="@color/encre"
+        android:textFontWeight="600"
+        android:textSize="17sp" />
+
+      <TextView
+        android:id="@+id/distance"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:fontFeatureSettings="tnum"
+        android:textColor="@color/encre"
+        android:textFontWeight="500"
+        android:textSize="17sp" />
+    </LinearLayout>
 
     <TextView
-      android:id="@+id/heure_arrivee"
-      android:layout_width="0dp"
+      android:id="@+id/couts"
+      android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:layout_marginEnd="12dp"
-      android:layout_weight="1"
-      android:drawablePadding="6dp"
-      android:fontFamily="@font/bricolage"
-      android:textColor="@color/encre"
-      android:textFontWeight="600"
-      android:textSize="22sp" />
-
-    <TextView
-      android:id="@+id/total"
-      android:layout_width="wrap_content"
-      android:layout_height="wrap_content"
-      android:textColor="@color/encre"
-      android:textFontWeight="600"
-      android:textSize="18sp" />
+      android:layout_marginTop="2dp"
+      android:fontFeatureSettings="tnum"
+      android:textColor="@color/gris"
+      android:textSize="15sp" />
   </LinearLayout>
-
-  <TextView
-    android:id="@+id/genre"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:textColor="@color/encre"
-    android:textSize="16sp" />
-
-  <TextView
-    android:id="@+id/couts"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:textColor="@color/encre"
-    android:textSize="14sp" />
-</LinearLayout>
+</FrameLayout>

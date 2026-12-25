@@ -2,7 +2,7 @@
   import { Bouton, Icon, Modal, Progression, octets, pluriel } from '@plbls/ui-svelte'
   import { pellicule } from './pellicule.svelte'
 
-  let { onclose }: { onclose: () => void } = $props()
+  let { depot = true, onclose }: { depot?: boolean; onclose: () => void } = $props()
 
   const ACCEPTE = 'image/*,video/*,.heic,.heif,.dng,.cr2,.cr3,.nef,.arw,.raf,.rw2,.orf,.mkv'
   let survol = $state(false)
@@ -43,8 +43,8 @@
   const fermer = () => { if (!pellicule.importEnCours) pellicule.nettoyerImports(); onclose() }
 </script>
 
-<Modal title="Importer des photos et des vidéos" onclose={fermer}>
-  <div
+<Modal title={depot ? 'Importer des photos et des vidéos' : 'Ajouter à Pellicule'} onclose={fermer}>
+  {#if depot}<div
     class="pel-depot"
     class:survol
     role="region"
@@ -62,7 +62,7 @@
     </div>
     <input bind:this={fichiers} type="file" multiple accept={ACCEPTE} hidden onchange={(e) => { ajouter(e.currentTarget.files); e.currentTarget.value = '' }} />
     <input bind:this={dossier} type="file" webkitdirectory hidden onchange={(e) => { ajouter(e.currentTarget.files); e.currentTarget.value = '' }} />
-  </div>
+  </div>{/if}
 
   {#if pellicule.imports.length}
     <div class="pel-import-etat" role="status">

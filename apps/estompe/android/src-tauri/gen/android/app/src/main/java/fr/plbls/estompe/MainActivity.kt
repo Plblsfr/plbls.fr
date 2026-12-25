@@ -66,7 +66,7 @@ import kotlin.concurrent.thread
  * - pipState(json) : état du lecteur 2Gether ({active, square, playing}) pour l'image dans l'image ; le natif répond par window.estompePip(évènement) : toggle, next, close, enter, leave, unavailable ;
  * - installApk(url, sha256) puis installState() : télécharge la mise à jour, vérifie sa somme SHA-256 (ignorée si vide) et ouvre l'installeur Android (« busy » en cours, « done » une fois lancé, sinon le message d'erreur) ; installProgress() : avancement du téléchargement de 0 à 1 (0 si la taille est inconnue).
  * Canal window.EstompeSession (addWebMessageListener, origine https://tauri.localhost et cadre principal seulement, jamais les iframes) :
- * messages JSON { id, op } avec op login, renew, logout, adopt ou screenshot, réponse { id, status, … } ; le refresh token n'en sort jamais.
+ * messages JSON { id, op } avec op login, renew, logout, adopt, screenshot, recues ou recueLire (photos ouvertes ou partagées avec Plbls), réponse { id, status, … } ; le refresh token n'en sort jamais.
  */
 class EstompeNative(private val activity: MainActivity) {
   @Volatile var token = ""
@@ -103,6 +103,8 @@ class EstompeNative(private val activity: MainActivity) {
         "renew" -> session.renouveler()
         "logout" -> { session.deconnecter(); JSONObject().put("status", 200) }
         "screenshot" -> JSONObject().put("status", 200).put("image", screenshot())
+        "recues" -> Recues.prendre(activity)
+        "recueLire" -> Recues.lire(activity, m.getInt("numero"), m.getLong("position"))
         else -> JSONObject().put("status", 400).put("error", "opération inconnue")
       }
     } catch (e: JSONException) {
@@ -265,6 +267,7 @@ class MainActivity : TauriActivity() {
     ContextCompat.registerReceiver(this, pipReceiver, IntentFilter().apply { PIP_EVENTS.forEach { addAction(PIP_PREFIX + it) } }, ContextCompat.RECEIVER_NOT_EXPORTED)
     keepAuthUrl(intent)
     keepOpenUrl(intent)
+    if (savedInstanceState == null) Recues.garder(this, intent)
     ensureChannels(this)
     native.diffusion.preparer()
     try {
@@ -281,6 +284,7 @@ class MainActivity : TauriActivity() {
     // app déjà lancée : la page change de conversation sans recharger
     keepOpenUrl(intent)
     if (native.openUrl.isNotEmpty()) webView?.evaluateJavascript("location.hash = ${JSONObject.quote(native.takeOpenUrl().removePrefix("/"))}", null)
+    if (Recues.garder(this, intent)) webView?.evaluateJavascript("window.__estompeRecues?.()", null)
   }
 
   // seules les adresses internes « /#/… » (envoyées par notre serveur) sont acceptées

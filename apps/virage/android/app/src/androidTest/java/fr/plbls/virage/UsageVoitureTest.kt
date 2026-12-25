@@ -114,7 +114,7 @@ class UsageVoitureTest {
     val virer = Manoeuvre(10, 1, 60.0, 0, "Rue de la Gare", "", "", "", "")
     virage.guidage.value = Guidage(virer, null, 800, 3200, 480, 1_798_000_000_000, horsRoute = false, arrive = false)
     virage.gpsPerdu.value = true
-    assertEquals("GPS perdu, position estimée|Dans environ 800 m, Rue de la Gare", modele().message())
+    assertEquals("GPS perdu, position estimée|Dans environ 800\u00a0m, Rue de la Gare", modele().message())
     virage.guidage.value = virage.guidage.value!!.copy(horsRoute = true)
     assertEquals("GPS perdu|Hors du trajet", modele().message())
     assertEquals(listOf("Où aller", null, null, null), modele().actionStrip!!.actions.map { it.title?.toString() })

@@ -18,10 +18,19 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   Les textes de la carte sont en Instrument Sans, embarquée dans `assets/polices` en fichiers de glyphes MapLibre (`<police>/<plage>.pbf`), pour s'afficher aussi sans réseau. Pour les refaire :
   `fonttools varLib.instancer res/font/instrument_variable.ttf wdth=100 wght=500` (600 pour SemiBold), puis `build-glyphs` du paquet npm `fontnik`, en gardant les plages `0-255`, `256-511` et `8192-8447`.
   Les cartouches des numéros de routes sont dessinés par `Carte.kt`.
+- **Textes** : dans `strings.xml`, apostrophe courbe (’), espace insécable (`\u00a0`) avant `:`, `;`, `!`, `?`, `»`, après `«` et entre un nombre et son unité, espace fine (`\u202f`) dans les milliers, pas de point après une phrase seule,
+  sauf dans les textes lus par la voix (`…_voix`). `MotsTest.kt` le vérifie. `prononcer` (`Voix.kt`) remet des espaces ordinaires avant de lire un texte à voix haute.
 - **Design** : celui de plbls.fr ([direction artistique](../estompe/direction-artistique.md)). Ses couleurs sont recopiées dans `res/values/colors.xml`
   et `res/values-night/colors.xml`, ses polices sont dans `res/font`, avec leurs licences dans `assets/licences`.
   Android, contrairement à un navigateur, ne choisit pas la coupe de Bricolage Grotesque selon la taille du texte : `bricolage.xml` fixe `opsz` à 20, sans quoi tout prend la coupe d'affiche, plus serrée.
+  `papier` est le fond des pages, `panneau` celui du panneau du bas, `surface` celui de tout ce qui flotte sur la carte, avec un contour (`filet.xml`). Le rose est réservé à ce qui est choisi (trajet, consigne, option),
+  `rouge` est le seul rouge. Deux rayons : 28 dp pour ce qui flotte, 20 dp pour les cartes. `CouleursTest.kt` refuse un texte dont le contraste passe sous 4,5.
+  Les icônes ont une grille de 24 et un trait de 2, sauf les flèches de guidage ; `SignesTest.kt` le vérifie.
+  Sur le téléphone, six tailles de texte (13, 15, 17, 20, 28 et 42 sp), des chiffres de même largeur partout où ils changent, et 12 dp autour de ce qui flotte sur la carte ; le loup ne se montre qu'à l'accueil et à l'arrivée.
   Dans la voiture, Android Auto dessine lui-même les boutons et les panneaux : seuls la carte, le marqueur et la couleur principale sont à nous.
+  Tout ce que Virage pose sur cette carte (rue, musique, compteur, étiquettes) est du même gris foncé (`bandeau`), jour et nuit, proche de celui d'Android Auto : `Habit` dans `Cadran.kt` choisit les couleurs selon l'écran, pas selon le mode.
+- **Mouvement** (`Mouvement.kt`) : 160 ms pour une couleur, 280 ms pour un panneau, une alerte ou une consigne, 700 ms pour le tracé du trajet, qui se dessine en même temps que le surligneur, une fois à l'ouverture du choix et une fois par changement.
+  Rien ne bouge en continu, rien n'anime une taille, et tout s'affiche d'un coup quand Android a les animations éteintes.
 - **Voiture** : Android for Cars App Library, catégorie `NAVIGATION`, `NavigationTemplate`. La carte est une `MapView` posée dans une `Presentation`,
   sur un écran virtuel branché sur la `Surface` que fournit Android Auto.
 - **Position** : service de localisation d'Android, sans Google Play Services. Elle n'est ni enregistrée ni écrite dans les logs, sauf dans le journal des trajets avec le réglage « Garder les positions ». Un trajet, une étape ou une recherche de lieux proches partent d'une position de moins de 30 s ;
@@ -49,8 +58,8 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   haut de « Où aller » jusqu'à « Ignorer », au recentrage ou au départ d'un trajet. Le point touché est gardé tel quel ; la Géoplateforme le reçoit pour donner l'adresse voisine, à 100 m au plus. Un drapeau marque la destination exacte,
   alors que le tracé s'arrête à la route la plus proche.
 - **Trajets** : `POST /trajets` d'[Escale](../escale/README.md) (Valhalla, péages, carburant) donne le plus rapide et, s'il a un péage, le même sans
-  péage ou sans bouchon. Chaque trajet donne d'abord son heure d'arrivée et un seul total, péage et carburant, puis le détail. Sur le téléphone,
-  les deux tracés portent sur la carte ce qui les sépare (« + 1 h 21, − 8 € ») et se choisissent au doigt (`Etiquettes.kt`) ; pendant le calcul, la carte montre déjà la destination. Dans la voiture, l'écran de choix donne
+  péage ou sans bouchon. Chaque trajet donne sa durée, son heure d'arrivée et un seul total, péage et carburant, puis le détail. Sur le téléphone, la durée vient d'abord,
+  un trait à gauche reprend la couleur du tracé sur la carte et un coup de surligneur rose marque le trajet choisi ; les deux tracés portent sur la carte ce qui les sépare (« + 1 h 21, − 8 € ») et se choisissent au doigt (`Etiquettes.kt`) ; pendant le calcul, la carte montre déjà la destination. Dans la voiture, l'écran de choix donne
   aussi l'heure, le total et le détail de chaque trajet, le conseillé en premier, et montre les tracés et leur écart sur la carte à côté de la liste (Android Auto récent, API 7). Escale ne vérifie les bouchons que sur 200 km : au-delà, le trajet dit « Bouchons inconnus après 200 km ». En route, le bouton de recherche du téléphone et « Où aller » dans la voiture changent de destination ; le trajet en cours continue jusqu'au choix.
 - **Chercher en roulant** : sur le téléphone, la recherche, les stations et le choix du trajet laissent en haut une consigne réduite (flèche, distance, rue), le compteur, les alertes et la proposition de détour. La recherche s'ouvre alors en demi-page, avec les raccourcis,
   et le clavier attend un appui dans le champ tant que la voiture avance. Quand le clavier laisse moins de 400 dp, sur un petit écran ou à l'horizontale, l'alerte s'efface pendant la saisie, et le compteur aussi en hauteur.
@@ -83,18 +92,18 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   affiché (`attenuerLesRoutes` dans `Carte.kt`), pour qu'il ressorte sur les autoroutes. Le gris avance avec la flèche, image par image : seul le dernier bout de route (quelques dizaines de mètres)
   est alors redessiné, et rien à l'arrêt. `CadenceTest` mesure l'écart entre les deux.
 - **Flèche** : tant que la voiture suit le trajet, la flèche est posée sur le tracé et avancée d'une seconde, le temps que la carte s'anime. Hors du trajet, elle montre la position du GPS.
-- **Chauffe** : en suivant la voiture, la carte est redessinée environ 30 fois par seconde, quelle que soit la fréquence de l'écran, et pas du tout tant que la voiture est à l'arrêt. L'écran du téléphone reste allumé pendant un
+- **Chauffe** : en suivant la voiture, la carte est redessinée environ 30 fois par seconde, quelle que soit la fréquence de l'écran, et pas du tout tant que la voiture est à l'arrêt. La page du téléphone ne se remet en page que si quelque chose change (`EcranTelephoneTest`). L'écran du téléphone reste allumé pendant un
   trajet, sauf si la voiture affiche déjà la carte. `CadenceTest` compte les images dessinées en route et à l'arrêt.
 - **Alertes** : pendant un trajet, `GET /alertes` d'Escale est relu toutes les 2 min (30 s après un échec) pour les 50 prochains kilomètres, ou
   autour de la voiture sans destination. `Alertes.kt` ne retient que celles du trajet et du bon sens, puis les annonce une seule fois, à 1500, 800 ou 400 m selon la
   vitesse ; les travaux, les voies fermées et les bouchons TomTom de moins de 2 min s'affichent sans voix. Sans destination, il regarde 800 m droit devant. Le téléphone montre un bandeau, la voiture
-  une alerte Android Auto de 5 s (rien avant l'API 5), puis une étiquette au-dessus du compteur, jamais les deux ensemble, tant que l'alerte est à moins de 1500 m ou en cours (« encore 2,3 km »). Le retard des bouchons s'ajoute à l'heure d'arrivée ;
+  une alerte Android Auto de 5 s (rien avant l'API 5), puis une étiquette au-dessus du compteur, avec le signe posé sur la carte, jamais les deux ensemble, tant que l'alerte est à moins de 1500 m ou en cours (« encore 2,3 km »). Le retard des bouchons s'ajoute à l'heure d'arrivée ;
   dans un bouchon, il baisse avec la longueur qui reste. Dans la voiture, une alerte n'ouvre pas sa fenêtre tant qu'un détour est proposé : Android Auto n'en montre qu'une, et le bouton « Prendre » disparaîtrait.
 - **Questions dans la voiture** : détour, reprise et « Aller ici ? » restent 10 s à l'écran, puis le choix attend dans « Où aller ».
 - **Retard au-delà de 50 km** (`Circulation.kt`, sans Android) : les bouchons en route ne sont lus que sur 50 km, alors qu'Escale les compte sur 200 km. L'appli part donc du retard donné par le serveur, retire celui des
   bouchons déjà lus et garde le reste pour plus loin, jusqu'à ce que la lecture les atteigne. Aucun appel TomTom de plus. Un bouchon lointain qui se dissipe compte encore jusqu'à ce que la lecture dépasse ces 200 km, sauf si le serveur redonne le trajet entre-temps.
 - **Limitation de vitesse** (`Limitation.kt`) : elle vient des données OpenStreetMap de Valhalla. Avec une destination, elle arrive avec le trajet ; sans destination ou hors du trajet, le
-  téléphone la lit lui-même dans la carte routière qu'il a gardée, à partir des huit dernières positions, qui ne sortent pas du téléphone ; à l'arrêt, une seule suffit. Le panneau mord sur le rond de la vitesse (`Cadran.kt`, commun au téléphone et à la voiture), qui passe
+  téléphone la lit lui-même dans la carte routière qu'il a gardée, à partir des huit dernières positions, qui ne sortent pas du téléphone ; à l'arrêt, une seule suffit. Le panneau et le gendarme mordent sur le rond de la vitesse, avec 3 dp d'écart (`Cadran.kt`, commun au téléphone et à la voiture), qui passe
   au rouge au-delà de 5 km/h de trop ; au bout de 4 s, la voix le dit une fois. Pas de panneau quand la limite est inconnue. Deux cas l'abaissent, et une étiquette dit lequel :
   - **Temporaire** : limitation de chantier publiée par Bison Futé, sur son tronçon et dans son sens. Elle ne couvre que les routes nationales non concédées ;
   - **Pluie** : 110 au lieu de 130, 100 au lieu de 110, 80 au lieu de 90 sur une route à double sens. `GET /meteo` d'Escale est relu toutes les 5 min avec la position arrondie au dixième de degré
@@ -113,8 +122,8 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   Maison ouvre directement le choix des trajets s'il n'y en a qu'une, sinon l'appli les liste d'abord. Le cœur d'une destination l'ajoute aux favoris. Dans la voiture, « Où aller » les liste sous un champ de recherche, puis
   demande de choisir le trajet ; en roulant, Android Auto bloque le clavier et ne laisse que la dictée.
   Un appui long sur un dernier trajet propose de le retirer ; « Tout effacer », dans la recherche, peut être annulé pendant 6 s.
-- **Paramètres** (`EcranParametres.kt`, valeurs dans `Reglages.kt`) : ouverts par la roue dentée de l'accueil, ou par « Modifier » après un appui long sur Maison, Travail ou Favoris. Ils règlent la flèche, le compteur,
-  le panneau de limitation, leur affichage sans destination, la voix, la taille des noms de rues, le nom de la rue où tu roules, le carburant et la consommation (qui servent au coût du trajet ; 6,5 L/100 km sans réglage), les lieux gardés et les préférences de trajet. La voiture les suit en une seconde. Les péages sont exclus ; les
+- **Paramètres** (`EcranParametres.kt`, valeurs dans `Reglages.kt`) : ouverts par la roue dentée de l'accueil, ou par « Modifier » après un appui long sur Maison, Travail ou Favoris. Ils règlent, dans l'ordre de l'écran, les lieux gardés, les préférences de trajet, le carburant et la consommation (qui servent au coût du trajet ; 6,5 L/100 km sans réglage), la voix, le compteur,
+  le panneau de limitation, leur affichage sans destination, la carte (jour ou nuit, taille des noms de rues, nom de la rue où tu roules, téléchargement en Wi-Fi seulement) et la flèche. Chaque section est un groupe de lignes sur un fond `surface` (styles `Groupe` et `Lignes`, `interrupteur.xml` pour une ligne à bascule), les statistiques aussi. Une pilule sert à choisir, une ligne avec icône à agir, une ligne avec chevron à ouvrir une page, une ligne rouge à effacer. Un lieu supprimé se remet avec « Annuler » pendant 8 s. La voiture les suit en une seconde. Les péages sont exclus ; les
   autoroutes et les ferries sont évités quand un autre chemin existe. Un trajet en cours garde les préférences de son départ.
 - **Jour et nuit** (`Ecran.kt`) : réglage Automatique, Jour ou Nuit. Automatique suit le thème du téléphone et passe en sombre au coucher du soleil pendant un trajet, avec ou sans destination ; l'appli reste ensuite en sombre
   jusqu'au lever du soleil, même trajet fini. Le téléphone calcule l'heure du coucher à partir de sa position, sans réseau. Dans la voiture, Android Auto décide.
@@ -162,8 +171,9 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   reste utilisée jusqu'à ce que toutes les tuiles voulues de la nouvelle soient sur le téléphone, puis elle est effacée.
   Une tuile urbaine dense (Utrecht, 25 km de côté) pèse 6 Mo sur le téléphone et 2 Mo à télécharger ; le total pour un long trajet en France reste à mesurer.
 - **Lieux proches** : stations (par prix, pour le carburant choisi), parkings et bornes à moins de 15 km. Les stations sont aussi sur la carte, comme pour le carburant sur le trajet. En toucher un calcule le trajet.
-- **Voix** : une consigne immédiate coupe la parole au reste ; une alerte coupée est redite ensuite. Une annonce qui a dû attendre est dite avec la distance du moment, et jetée seulement si la suivante ou la manœuvre l'a rendue inutile ; une alerte est jetée au bout de 10 s (`FileVocale.kt`). Quand Android refuse ou reprend le son (appel téléphonique), la voix se tait ; elle redit au retour du son la consigne encore valable. Deux alertes de même nom à plus de 300 m l'une de l'autre sont dites toutes les deux. Synthèse vocale du téléphone, en français. GrapheneOS n'en fournit pas : installer un moteur de synthèse, sinon l'appli prévient et
+- **Voix** : « Tout », « Alertes seulement » (zones de danger, incidents, détours et vitesse, sans les virages) ou « Rien » ; le bouton de la carte coupe et remet le dernier choix. Elle tutoie : `tutoyer` (`Trajets.kt`) réécrit les phrases de Valhalla, qui vouvoie. Une consigne immédiate coupe la parole au reste ; une alerte coupée est redite ensuite. Une annonce qui a dû attendre est dite avec la distance du moment, et jetée seulement si la suivante ou la manœuvre l'a rendue inutile ; une alerte est jetée au bout de 10 s (`FileVocale.kt`). Quand Android refuse ou reprend le son (appel téléphonique), la voix se tait ; elle redit au retour du son la consigne encore valable. Deux alertes de même nom à plus de 300 m l'une de l'autre sont dites toutes les deux. Synthèse vocale du téléphone, en français. GrapheneOS n'en fournit pas : installer un moteur de synthèse, sinon l'appli prévient et
   guide sans parler.
+- **Lecteur d'écran** (TalkBack, sur le téléphone) : il annonce une fois chaque nouvelle manœuvre, l'arrivée, chaque nouvelle alerte, l'entrée dans une zone de danger et un détour proposé, jamais la distance qui baisse.
 - **Connexion** : compte plbls.fr dans le navigateur (code et PKCE, client Keycloak `plbls-virage`), jamais dans la voiture. Elle est obligatoire : sans elle, le téléphone
   n'affiche que sa présentation et « Se connecter », et la voiture renvoie au téléphone. La position est demandée ensuite, avec sa raison ; les notifications, au premier trajet. Une session gardée ouvre l'appli même sans réseau, et une session refusée en route ne coupe rien tant que le service de trajet tourne. Le jeton de
   renouvellement est chiffré par une clé du Keystore Android. Le compte doit avoir la permission
@@ -178,15 +188,15 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 
 ## Statistiques
 
-Paramètres › Statistiques (`EcranStatistiques.kt`) montre les conduites comptées par [Sablier](../sablier/README.md) : total, mois et semaine en cours, ou entre deux dates.
+Paramètres › Statistiques (`EcranStatistiques.kt`) montre les trajets comptés par [Sablier](../sablier/README.md) : total, mois et semaine en cours, ou entre deux dates, en trois groupes (distance, temps, coût estimé).
 L'écran lit `GET /virage` de Sablier (`SABLIER_PUBLIC_URL`), qui demande `sablier:access` en plus de `virage:access`.
 
 - **Accord** : éteint par défaut, donné sur cet écran, retiré à la déconnexion. Sans lui, rien n'est mesuré ni envoyé. Le retirer jette ce qui attend sur le téléphone et propose d'effacer ce qui a été envoyé.
-- **Conduite** : du départ à l'arrêt du service de trajet, avec ou sans destination, donc aussi en veille dans Android Auto. Moins de 200 m ne compte pas.
+- **Trajet compté** : du départ à l'arrêt du service de trajet, avec ou sans destination, donc aussi en veille dans Android Auto. Moins de 200 m ne compte pas.
 - **Mesures** (`Roulage.kt`) : la distance vient de la vitesse, aucune position n'est lue. La vitesse maximale demande deux positions précises de suite et ne se compare jamais à la limitation. Un arrêt de 30 min ou plus
   est un stationnement, pas du temps à l'arrêt ; 10 min d'arrêt font une pause. La nuit va de 22 h à 6 h. Le temps dans les bouchons, le carburant et les péages ne sont connus qu'avec une destination, au prorata du trajet suivi.
-- **Envoi** (`Statistiques.kt`) : un résumé par conduite, sans aucun lieu, à [Escale](../escale/README.md#statistiques-de-conduite). Sans réseau il attend, et repart à la fin de la conduite suivante ou à l'ouverture de l'écran.
-  La conduite en cours est sauvée chaque minute : si Android ferme l'appli, elle est comptée au redémarrage.
+- **Envoi** (`Statistiques.kt`) : un résumé par trajet, sans aucun lieu, à [Escale](../escale/README.md#statistiques-de-conduite). Sans réseau il attend, et repart à la fin du trajet suivant ou à l'ouverture de l'écran.
+  Le trajet en cours est sauvé chaque minute : si Android ferme l'appli, il est compté au redémarrage.
 
 ## Compiler
 
@@ -246,7 +256,7 @@ Deux numéros, tous deux automatiques :
   ([règles](../estompe/AGENTS.md#version-montée-à-la-livraison)) ;
 - le numéro interne (`versionCode`), que Google Play exige toujours plus grand, est celui de l'exécution du workflow.
 
-Pour livrer : fusionner la PR `chore(version)`, puis pousser le tag `virage-vX.Y.Z` à cette version (`scripts/creer-tags.bat` le propose). Le workflow `virage-livraison` produit alors
+Pour livrer : fusionner la PR `chore(version)` : la CI crée le tag `virage-vX.Y.Z` à cette version (en secours, `scripts/creer-tags.bat`). Le workflow `virage-livraison` produit alors
 `app-release.aab` (Google Play) et `app-release.apk` (téléphone seul), à récupérer dans ses Artifacts. Un tag différent de `.version` est refusé. Le lancer à la main donne un build d'essai de la branche choisie.
 
 En local : `VIRAGE_KEYSTORE=/chemin/virage.jks VIRAGE_KEYSTORE_PASSWORD=… ./gradlew bundleRelease assembleRelease -PversionCode=2`.

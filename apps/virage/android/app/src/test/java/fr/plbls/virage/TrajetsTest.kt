@@ -27,7 +27,7 @@ class TrajetsTest {
   @Test
   fun previentQuandLeNumeroManque() {
     fun detail(numero: String?) = lireLieux(ressource("geocodage.json"), numero).first().detail
-    assertEquals("74000, Annecy, n° 12 introuvable, milieu de la rue", detail("12"))
+    assertEquals("74000, Annecy, n°\u00a012 introuvable, milieu de la rue", detail("12"))
     assertEquals("74000, Annecy", detail(null))
   }
 
@@ -99,12 +99,29 @@ class TrajetsTest {
   }
 
   @Test
+  fun lesConsignesTutoient() {
+    mapOf(
+      "Prenez la sortie 12." to "Prends la sortie 12.",
+      "Entrez dans le rond-point et prenez la 2e sortie." to "Entre dans le rond-point et prends la 2e sortie.",
+      "Quittez le rond-point dans Rue de Lyon. Continuez sur D 909." to "Quitte le rond-point dans Rue de Lyon. Continue sur D 909.",
+      "Insérez-vous à gauche vers Annecy." to "Insère-toi à gauche vers Annecy.",
+      "Serrez à droite. Ensuite, Vous êtes arrivé à votre destination." to "Serre à droite. Ensuite, Tu es à destination.",
+      "Vous arriverez à votre destination." to "Tu arriveras à destination.",
+      "Vous êtes arrivé à Maison." to "Tu es à Maison.",
+      "Votre destination est sur la droite." to "Ta destination est sur la droite.",
+      "Tournez à droite vers Allez-et-Cazeneuve." to "Tourne à droite vers Allez-et-Cazeneuve.",
+      "Tournez à droite dans Rue Prenez." to "Tourne à droite dans Rue Prenez.",
+      "" to "",
+    ).forEach { (vous, tu) -> assertEquals(tu, tutoyer(vous)) }
+  }
+
+  @Test
   fun litLeNumeroDeSortieEtLesVoies() {
     fun lire(type: Int, suite: String) = lireManoeuvre(JSONObject("""{"type":$type,"debut":0,"duree_s":1,"texte":"Prenez la sortie 12.",$suite}"""), 1)
     val sortie = lire(20, """"numero":"12","panneau":"Lyon","voies":[[2,0],[32,32]]""")
     assertEquals(listOf("12", "Lyon", listOf(Voie(2, 0), Voie(32, 32))), listOf(sortie.numero, sortie.nom, sortie.voies))
     assertEquals("12" to "", lire(20, """"numero":"12"""").run { numero to nom })
-    assertEquals("" to "Prenez la sortie 12.", lire(27, """"numero":"12"""").run { numero to nom })
+    assertEquals("" to "Prends la sortie 12.", lire(27, """"numero":"12"""").run { numero to nom })
     assertEquals(emptyList<Voie>(), lire(10, """"voies":[[2,0],[64,0]]""").voies)
     assertEquals("" to emptyList<Voie>(), lire(20, """"rue":"A 75"""").run { numero to voies })
   }
@@ -167,9 +184,9 @@ class TrajetsTest {
         {"nom":"Avia","adresse":"Aire B","ville":"Nevers","lat":47,"lon":3.1,"prix_mil":1899,"prix_maj_at":"2020-01-01T08:00:00Z","distance_m":900,"detour_s":0}]}""",
       ),
     )
-    assertEquals(Lieu("Rue A", "Détour de 3 min, Moulins", 46.5, 3.3, "1,689 €", 84000, Sorte.CARBURANT), loin)
+    assertEquals(Lieu("Rue A", "Détour de 3\u00a0min, Moulins", 46.5, 3.3, "1,689\u00a0€", 84000, Sorte.CARBURANT), loin)
     assertEquals("Avia" to "Sans détour, Aire B, Nevers", pres.nom to pres.detail)
-    assertTrue(pres.note.startsWith("Prix d'il y a "))
+    assertTrue(pres.note.startsWith("Prix d’il y a "))
   }
 
   @Test
@@ -182,9 +199,10 @@ class TrajetsTest {
 
   @Test
   fun ecritDureesDistancesEtPrix() {
-    assertEquals(listOf("1 min", "41 min", "1 h 04", "2 h 00"), listOf(10, 2460, 3840, 7190).map(::texteDuree))
-    assertEquals(listOf("850 m", "1,2 km", "49 km"), listOf(852, 1234, 49_200).map(::texteDistance))
-    assertEquals("5,90 €", textePrix(590))
+    assertEquals(listOf("1\u00a0min", "41\u00a0min", "1\u00a0h\u00a004", "2\u00a0h\u00a000"), listOf(10, 2460, 3840, 7190).map(::texteDuree))
+    assertEquals(listOf("850\u00a0m", "1,2\u00a0km", "49\u00a0km", "1\u202f284\u00a0km"), listOf(852, 1234, 49_200, 1_284_300).map(::texteDistance))
+    assertEquals("5,90\u00a0€", textePrix(590))
+    assertEquals("1 h 04, 1268,40 €", prononcer("${texteDuree(3840)}, ${textePrix(126_840)}"))
   }
 
   @Test
