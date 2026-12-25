@@ -172,7 +172,7 @@
   {/if}
 {/snippet}
 
-{#snippet detail()}{#if lieu}<span class:grf-lieu={montrerStatut}>{lieu}{montrerStatut ? ' · ' : ''}</span>{/if}{#if montrerStatut}<span class="grf-statut {statut.classe}" role="status" title={griffon.erreur || undefined}>{statut.texte}</span>{/if}{/snippet}
+{#snippet detail()}{#if lieu && statut.texte !== 'Non enregistré'}<span class:grf-lieu={montrerStatut}>{lieu}{montrerStatut ? ' · ' : ''}</span>{/if}{#if montrerStatut}<span class="grf-statut {statut.classe}" role="status" title={griffon.erreur || undefined}>{statut.texte}</span>{/if}{/snippet}
 {#snippet outils()}
   {#if dossier}{#if menuDossier(dossier).length}<BoutonIcone icone="more" label="Options du dossier" aria-haspopup="menu" onclick={(e) => menuFrom(e.currentTarget, menuDossier(dossier))} />{/if}
   {:else if vue === 'corbeille' && corbeillePleine}<Bouton variante="contour" compact danger onclick={() => void viderCorbeille()} aria-label="Vider la corbeille">Vider</Bouton>{/if}
