@@ -1,4 +1,5 @@
 export { default as Alerte } from './composants/Alerte.svelte'
+export { default as Annonce } from './composants/Annonce.svelte'
 export { default as Attente } from './composants/Attente.svelte'
 export { default as BarreActions } from './composants/BarreActions.svelte'
 export { default as Bouton } from './composants/Bouton.svelte'

@@ -16,6 +16,7 @@
   type Props = {
     titre: string
     onmenu?: () => void
+    nonLus?: number
     retour?: RetourEntete
     detail?: string | Snippet
     outils?: Snippet
@@ -23,7 +24,7 @@
     action?: Snippet
   }
 
-  let { titre, onmenu, retour, detail, outils, recherche, action }: Props = $props()
+  let { titre, onmenu, nonLus, retour, detail, outils, recherche, action }: Props = $props()
 
   let ouverte = $state(false)
   let champ = $state<HTMLInputElement>()
@@ -59,7 +60,7 @@
 
 <header class="entete" class:entete--cherche={montree}>
   <div class="entete-bande">
-    {#if onmenu}<BoutonIcone icone="menu" label="Menu" class="entete-menu" onclick={onmenu} />{/if}
+    {#if onmenu}<BoutonIcone icone="menu" label="Menu" {nonLus} class="entete-menu" onclick={onmenu} />{/if}
     {#if retour?.href}<a class="v-ib entete-retour" href={retour.href} data-retour={retour.vers ?? ''} aria-label={retour.label} title={retour.label} onclick={retour.onclick}><Icon name="gauche" size={18} /></a>
     {:else if retour}<BoutonIcone icone="gauche" label={retour.label} class="entete-retour" onclick={retour.onclick} />{/if}
     <div class="entete-titre">
@@ -128,7 +129,7 @@
     .entete--cherche .entete-recherche :global(.plbls-input) { height: 44px; }
     .entete--cherche :global(.entete-fermer) { display: inline-grid; }
     .entete--cherche .entete-bande > :global(:not(.entete-recherche)), .entete--cherche .entete-action { display: none; }
-    .entete-action { order: 1; width: auto; justify-content: center; padding: 8px var(--espace-4) calc(10px + env(safe-area-inset-bottom)); background: var(--papier); box-shadow: 0 -1px 0 var(--trait); }
+    .entete-action { order: 1; width: auto; justify-content: center; padding: 8px var(--espace-4) calc(10px + var(--bas, env(safe-area-inset-bottom))); background: var(--papier); box-shadow: 0 -1px 0 var(--trait); }
     .entete-action > :global(*) { max-width: 480px; min-height: 48px; font-size: 15px; }
   }
   @media (max-width: 360px) {
