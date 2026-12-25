@@ -15,13 +15,13 @@
 .grf-arbre-ligne { display: flex; align-items: center; padding-left: calc(var(--niveau, 0) * 14px); border-radius: var(--r-s); }
 .grf-arbre-ligne .nav-item { min-width: 0; }
 .grf-arbre-ligne.active .nav-item { background: var(--rose-doux); color: var(--encre); }
-.grf-deplier { display: inline-grid; place-items: center; flex: none; width: 20px; height: 28px; padding: 0; border: 0; background: transparent; color: var(--gris); cursor: pointer; border-radius: var(--r-xs); }
+.grf-deplier { display: inline-grid; place-items: center; flex: none; width: max(20px, var(--cible)); height: max(28px, var(--cible)); padding: 0; border: 0; background: transparent; color: var(--gris); cursor: pointer; border-radius: var(--r-xs); }
 .grf-deplier:hover { color: var(--encre); }
 .grf-compte { color: var(--gris); font-size: 12px; font-variant-numeric: tabular-nums; }
 
 .grf-tags { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 8px; }
 .grf-tag { display: inline-flex; align-items: baseline; gap: 4px; color: var(--info); text-decoration: none; font-weight: 500; }
-.grf-tags .grf-tag { padding: 2px 8px; border-radius: var(--r-p); background: var(--info-fond); font-size: 13px; }
+.grf-tags .grf-tag { align-items: center; min-height: var(--cible); padding: 2px 8px; border-radius: var(--r-p); background: var(--info-fond); font-size: 13px; }
 .grf-tags .grf-tag.active { background: var(--info); color: var(--surface); }
 .grf-tag small { font-size: 11px; opacity: 0.75; }
 

@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeEach } from 'vitest'
+import { afterEach, describe, expect, it, beforeEach, vi } from 'vitest'
 import { ctx, ctxmenu, placeMenu, selectAll, selectionIn } from './ctxmenu.svelte'
 
 describe('placeMenu', () => {
@@ -38,6 +38,49 @@ describe('ctx', () => {
     const div = document.createElement('div')
     ctx(div, () => [])
     expect(right(div).defaultPrevented).toBe(false)
+  })
+})
+
+describe('appui long du doigt', () => {
+  const run = vi.fn()
+  const toucher = (el: Element, type: string, x = 40, y = 60) => {
+    const e = Object.assign(new Event(type, { bubbles: true, cancelable: true }), { touches: type === 'touchend' ? [] : [{ clientX: x, clientY: y }] })
+    el.dispatchEvent(e)
+    return e
+  }
+  let lien: HTMLAnchorElement
+  beforeEach(() => {
+    vi.useFakeTimers()
+    ctxmenu.at = null
+    document.body.innerHTML = '<div><a href="/x">lien</a></div>'
+    lien = document.querySelector('a')!
+    ctx(lien.parentElement!, () => [{ label: 'Parent', run }])
+    ctx(lien, () => [{ label: 'Copier', run }])
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('ouvre le menu de l\'élément touché après une demi-seconde, sans suivre le lien au relâchement', () => {
+    toucher(lien, 'touchstart')
+    vi.advanceTimersByTime(499)
+    expect(ctxmenu.at).toBeNull()
+    vi.advanceTimersByTime(1)
+    expect(ctxmenu.at).toMatchObject({ x: 40, y: 60, tactile: true, items: [{ label: 'Copier' }] })
+    expect(toucher(lien, 'touchend').defaultPrevented).toBe(true)
+    expect(toucher(lien, 'touchend').defaultPrevented).toBe(false)
+  })
+  it('laisse passer un toucher court et un défilement', () => {
+    toucher(lien, 'touchstart')
+    expect(toucher(lien, 'touchend').defaultPrevented).toBe(false)
+    toucher(lien, 'touchstart')
+    toucher(lien, 'touchmove', 40, 75)
+    vi.advanceTimersByTime(1000)
+    expect(ctxmenu.at).toBeNull()
+  })
+  it('tolère un doigt qui tremble', () => {
+    toucher(lien, 'touchstart')
+    toucher(lien, 'touchmove', 44, 63)
+    vi.advanceTimersByTime(500)
+    expect(ctxmenu.at).not.toBeNull()
   })
 })
 

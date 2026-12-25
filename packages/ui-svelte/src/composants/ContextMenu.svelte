@@ -10,6 +10,7 @@
   let opener: Element | null = null
   let largeur = 0
   let gardeSaisie = $state(false)
+  let nouvelAppui = false
   let valeurs = $state<Record<string, number>>({})
   const SAISIE = 'input, textarea, [contenteditable="true"]'
   const FOCUSABLES = 'button, input'
@@ -24,6 +25,7 @@
     if (!at || !el) return
     opener = at.opener ?? document.activeElement
     valeurs = {}
+    nouvelAppui = false
     largeur = window.innerWidth
     pos = placeMenu(at.x, at.up ? at.y - el.offsetHeight : flipY(at.y, el.offsetHeight, window.innerHeight, at.haut), el.offsetWidth, el.offsetHeight, window.innerWidth, window.innerHeight)
     gardeSaisie = !!at.tactile && !!document.activeElement?.matches(SAISIE)
@@ -31,9 +33,11 @@
   })
 
   $effect(() => {
-    const onGlisse = (e: Event) => { if (ctxmenu.at && !el?.contains(e.target as Node)) close(true) }
-    window.addEventListener('touchmove', onGlisse, { capture: true, passive: true })
-    return () => window.removeEventListener('touchmove', onGlisse, { capture: true })
+    const fin = new AbortController()
+    const options = { capture: true, passive: true, signal: fin.signal }
+    window.addEventListener('touchstart', () => (nouvelAppui = true), options)
+    window.addEventListener('touchmove', (e) => { if (ctxmenu.at && (nouvelAppui || !ctxmenu.at.tactile) && !el?.contains(e.target as Node)) close(true) }, options)
+    return () => fin.abort()
   })
 
   function key(e: KeyboardEvent) {

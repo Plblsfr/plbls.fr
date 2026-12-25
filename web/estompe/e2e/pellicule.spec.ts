@@ -54,7 +54,7 @@ test('sélection, nouvel album, partage et corbeille', async ({ page }) => {
   await photo(page, 'IMG_1004.jpg').click()
   await expect(page.getByText('2 sélectionnés')).toBeVisible()
   await page.getByRole('button', { name: 'Ajouter à un album' }).click()
-  await page.getByRole('menuitem', { name: 'Nouvel album…' }).click()
+  await page.getByRole('menuitem', { name: 'Créer un album' }).click()
   await page.getByLabel('Nom de l’album').fill('Noël')
   await page.getByRole('button', { name: 'Créer', exact: true }).click()
   await expect(page.getByText('2 éléments ajoutés à « Noël »')).toBeVisible()
