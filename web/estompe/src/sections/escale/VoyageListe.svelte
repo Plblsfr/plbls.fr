@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Bouton } from '@plbls/ui-svelte'
+  import { Attente, Icon, Bouton } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
@@ -7,7 +7,7 @@
   import Apercu from './Apercu.svelte'
   import { pointsApercu } from './feuille'
   import { duree, km, periode } from './formats'
-  import { horsReseau, voyages } from './voyages.svelte'
+  import { voyages } from './voyages.svelte'
 
   let filtre = $state<'avenir' | 'passes'>('avenir')
   let creation = $state(false)
@@ -15,10 +15,20 @@
 
   $effect(() => {
     untrack(() => {
-      void voyages.chargerListe().catch((e) => { erreur = horsReseau(e) ? 'Pas de réseau : seuls les voyages enregistrés sur cet appareil sont lisibles.' : 'La liste des voyages n’a pas pu être chargée.' })
+      void lire()
       void voyages.chargerVehicules().catch(() => {})
     })
   })
+
+  async function lire() {
+    try {
+      await voyages.chargerListe()
+      erreur = ''
+    } catch {
+      const suite = voyages.gardes.length ? 'Ceux gardés sur cet appareil restent lisibles.' : 'Rien n’est effacé.'
+      erreur = !navigator.onLine ? `Tu n’as pas de réseau. ${suite}` : `Voyages ne répond pas. ${suite}`
+    }
+  }
 
   const JOUR = 86_400_000
   const fin = (v: VoyageResume) => (v.depart_at ? Date.parse(v.depart_at) + Math.max(0, (v.resume?.jours ?? 1) - 1) * JOUR : null)
@@ -57,15 +67,16 @@
       <Bouton disabled={creation} onclick={nouveau}><Icon name="plus" size={16} />Nouveau voyage</Bouton>
     </header>
     <div class="voy-jours" role="group" aria-label="Filtrer les voyages">
-      <button type="button" class="voy-chip" aria-pressed={filtre === 'avenir'} onclick={() => (filtre = 'avenir')}>À venir · {avenir.length}</button>
-      <button type="button" class="voy-chip" aria-pressed={filtre === 'passes'} onclick={() => (filtre = 'passes')}>Passés · {passes.length}</button>
+      <button type="button" class="voy-chip" aria-pressed={filtre === 'avenir'} onclick={() => (filtre = 'avenir')}>À venir{voyages.listeChargee ? ` · ${avenir.length}` : ''}</button>
+      <button type="button" class="voy-chip" aria-pressed={filtre === 'passes'} onclick={() => (filtre = 'passes')}>Passés{voyages.listeChargee ? ` · ${passes.length}` : ''}</button>
     </div>
-    {#if erreur}
-      <p class="v-note" role="status">{erreur}</p>
-      {#if voyages.gardes.length}
+    {#if erreur || !voyages.listeChargee}
+      <Attente {erreur} reessayer={lire} texte="Lecture de tes voyages…" />
+      {#if erreur && voyages.gardes.length}
         <ul class="voy-gardes">{#each voyages.gardes as g (g.id)}<li><a class="voy-garde" href={hrefs.voyages(g.partage ? 'partage' : 'v', g.id, g.partage ? undefined : 'feuille')}><Icon name="voiture" size={18} />{g.titre}</a></li>{/each}</ul>
       {/if}
     {/if}
+    {#if voyages.listeChargee}
     <div class="voy-grille">
       {#each affiches as v (v.id)}
         {@const g = voyages.apercus[v.id]}
@@ -87,9 +98,10 @@
         <button type="button" class="voy-tuile voy-tuile--nouveau" disabled={creation} onclick={nouveau}>
           <Icon name="plus" size={28} /><span class="voy-tuile-titre">Préparer un voyage</span><span class="voy-lab">Départ, étapes, nuits : on calcule le reste</span>
         </button>
-      {:else if !affiches.length && voyages.listeChargee}
+      {:else if !affiches.length}
         <p class="v-note">Aucun voyage passé.</p>
       {/if}
     </div>
+    {/if}
   </div>
 </div>

@@ -42,7 +42,7 @@
     if (e.key === 'ArrowDown') { e.preventDefault(); actif = (actif + 1) % lieux.length; ouvert = true }
     else if (e.key === 'ArrowUp') { e.preventDefault(); actif = (actif - 1 + lieux.length) % lieux.length }
     else if (e.key === 'Enter' && actif >= 0) { e.preventDefault(); choisir(lieux[actif]) }
-    else if (e.key === 'Escape') { ouvert = false }
+    else if (e.key === 'Escape') { if (ouvert) e.preventDefault(); ouvert = false }
   }
 </script>
 

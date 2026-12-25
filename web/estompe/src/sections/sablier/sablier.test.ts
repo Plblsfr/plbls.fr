@@ -251,7 +251,7 @@ describe('état de la section', () => {
     let panne = true
     const etat = new EtatSablier(fauxClient({ trophees: async () => { if (panne) throw new TypeError('Failed to fetch'); return trophees() } }), () => AUJOURDHUI)
     await etat.ouvrir()
-    expect(etat.erreur).toBe('Les stats sont injoignables pour le moment.')
+    expect(etat.erreur).toBe('Les stats ne répondent pas. Rien n’est perdu.')
     expect(etat.charge).toBe(false)
     panne = false
     await etat.ouvrir()

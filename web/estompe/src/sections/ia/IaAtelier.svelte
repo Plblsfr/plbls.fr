@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte'
-  import { Alerte, Bouton, BoutonIcone, EtatVide, Icon, Interrupteur, Loader, Segments, menuFrom } from '@plbls/ui-svelte'
+  import { Alerte, Attente, Bouton, BoutonIcone, EtatVide, Icon, Interrupteur, Segments, menuFrom } from '@plbls/ui-svelte'
   import { renderDocument } from '../../lib/markdown'
   import { hrefs, router } from '../../lib/route.svelte'
   import { ESPACE_IA } from './ia'
@@ -14,8 +14,10 @@
   let { id, onmenu }: { id?: string; onmenu: () => void } = $props()
 
   let vive = $state<Vive | null>(null)
-  let chargement = $state(true)
+  let charge = $state(false)
+  let panne = $state('')
   let erreur = $state('')
+  let panneSession = $state('')
   let saisie = $state('')
   let fil = $state<HTMLElement>()
   let champ = $state<HTMLTextAreaElement>()
@@ -42,17 +44,40 @@
 
   saisie = ia.prendreBrouillon('atelier')?.texte ?? ''
 
-  void atelier.charger().then(() => {
-    dossier ||= atelier.index.projets[0] ?? ''
-    modele = harnais === 'pi' ? atelier.index.modelePi : atelier.index.modeleClaude
-  }, (e) => (erreur = texteErreur(e))).finally(() => (chargement = false))
+  async function charger() {
+    try {
+      await atelier.charger()
+      dossier ||= atelier.index.projets[0] ?? ''
+      modele = harnais === 'pi' ? atelier.index.modelePi : atelier.index.modeleClaude
+      charge = true
+      panne = ''
+    } catch (e) {
+      panne = texteErreur(e)
+    }
+  }
+  void charger()
+
+  async function lireSession() {
+    const cible = id
+    if (!cible) return
+    try {
+      const v = await atelier.lire(cible)
+      if (id !== cible) return
+      vive = v
+      panneSession = ''
+      void enBas()
+    } catch (e) {
+      if (id === cible) panneSession = texteErreur(e)
+    }
+  }
 
   $effect(() => {
-    const cible = id
+    void id
     erreur = ''
+    panneSession = ''
     vive = null
     collant = true
-    if (cible) void atelier.lire(cible).then((v) => { if (id === cible) vive = v; void enBas() }, (e) => (erreur = texteErreur(e)))
+    if (id) void lireSession()
     else void tick().then(() => champ?.focus())
   })
 
@@ -173,14 +198,14 @@
 
 <div class="ia-atelier">
   <section class="ia-centre at-centre">
-    {#if chargement}
-      <div class="at-attente"><Loader /></div>
+    {#if !charge}
+      <Attente titre="L’Atelier ne s’ouvre pas" erreur={panne} reessayer={charger} texte="Ouverture de l’Atelier…" />
     {:else if atelier.etat && !atelier.etat.disponible}
       <EtatVide icone="commande" titre="Atelier indisponible" texte="L’Atelier lance Pi ou Claude Code sur cet ordinateur : il n’existe que dans l’application Windows." />
     {:else}
       <div class="at-fil" class:vide={!vive} bind:this={fil} onscroll={defilement}>
         {#if id && !vive}
-          <div class="at-attente">{#if erreur}<Alerte ton="danger">{erreur}</Alerte>{:else}<Loader />{/if}</div>
+          <Attente titre="Cette session ne s’ouvre pas" erreur={panneSession} reessayer={lireSession} texte="Lecture de la session…" />
         {:else if vive}
           <div class="at-colonne">
             {#each vive.session.tours as t, i (i)}
@@ -260,7 +285,6 @@
   .at-titre { display: flex; flex-direction: column; min-width: 0; }
   .at-titre .v-note { display: inline-flex; align-items: center; gap: 4px; }
   .at-centre { position: relative; min-height: 0; }
-  .at-attente { flex: 1; display: grid; place-items: center; padding: var(--espace-6); }
   .at-fil { flex: 1; min-height: 0; overflow-y: auto; padding: var(--espace-6) var(--espace-4) var(--espace-4); }
   .at-fil.vide { display: flex; align-items: flex-end; justify-content: center; }
   .at-colonne { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--espace-4); }

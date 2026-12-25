@@ -45,7 +45,7 @@ describe('SablierDonnees', () => {
     await fireEvent.click(vue.getByRole('button', { name: 'Télécharger mes données' }))
     expect(vue.getByRole('button', { name: 'Préparation du fichier…' })).toBeDisabled()
     finir(new TypeError('Failed to fetch'))
-    expect(await vue.findByRole('alert')).toHaveTextContent('L’export a échoué. Les stats sont injoignables pour le moment.')
+    expect(await vue.findByRole('alert')).toHaveTextContent('L’export a échoué. Les stats ne répondent pas. Rien n’est perdu.')
     expect(vue.getByRole('button', { name: 'Réessayer l’export' })).toBeEnabled()
     expect(enregistres).toEqual([])
   })

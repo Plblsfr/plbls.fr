@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Alerte, Bouton, EtatVide, Loader, pluriel, saisir } from '@plbls/ui-svelte'
+  import { Attente, Bouton, EtatVide, pluriel, saisir } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
@@ -37,10 +37,8 @@
 
 <section class="pel-page">
   <header class="pel-page-tete"><h1>Albums</h1><Bouton compact icone="plus" onclick={nouveau}>Nouvel album</Bouton></header>
-  {#if pellicule.erreurAlbums}
-    <Alerte ton="danger">{pellicule.erreurAlbums}{#snippet action()}<Bouton variante="lien" compact onclick={() => pellicule.chargerAlbums()}>Réessayer</Bouton>{/snippet}</Alerte>
-  {:else if !pellicule.albums}
-    <Loader text="Chargement des albums" />
+  {#if !pellicule.albums}
+    <Attente titre="Les albums ne s’affichent pas" texte="Lecture des albums…" erreur={pellicule.erreurAlbums} reessayer={() => pellicule.chargerAlbums()} />
   {:else}
     <h2 class="pel-sous-titre">Mes albums</h2>
     {#if miens.length}{@render liste(miens)}{:else}<EtatVide discret>Aucun album. Choisis des photos puis « Ajouter à un album », ou crée-en un.</EtatVide>{/if}

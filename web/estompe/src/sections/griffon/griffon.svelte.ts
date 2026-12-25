@@ -1,3 +1,4 @@
+import { DELAI_RELANCE } from '@plbls/ui-svelte'
 import { platform } from '../../lib/platform'
 import { conflit, griffonApi, horsLigne, message, type ClientGriffon, type Dossier, type Genre, type Note, type Partages, type Resultat, type Role, type Synchro } from './api'
 import { depotPour, type Depot } from './depot'
@@ -50,6 +51,7 @@ export class EtatGriffon {
   file = $state.raw<Operation[]>([])
   curseur = $state(0)
   charge = $state(false)
+  lu = $state(false)
   reseau = $state<EtatReseau>('inconnu')
   synchronisation = $state(false)
   erreur = $state('')
@@ -60,6 +62,7 @@ export class EtatGriffon {
   private depot: Depot | null = null
   private envoi: Promise<void> | null = null
   private enCours = false
+  private synchro: Promise<void> | null = null
   private minuteurEcriture: unknown = null
   private minuteurSauvegarde: unknown = null
   private boucle: unknown = null
@@ -89,6 +92,7 @@ export class EtatGriffon {
       this.file = e.file
       this.curseur = e.curseur
       this.charge = true
+      this.lu = e.curseur > 0
     }
     await this.synchroniser()
     this.charge = true
@@ -97,7 +101,7 @@ export class EtatGriffon {
   demarrerBoucle() {
     if (this.boucle !== null) return
     const tourner = () => {
-      this.boucle = this.planifier(() => { void this.synchroniser().finally(tourner) }, PERIODE_SYNCHRO)
+      this.boucle = this.planifier(() => { void this.synchroniser().finally(tourner) }, this.lu && this.reseau === 'hors-ligne' ? DELAI_RELANCE : PERIODE_SYNCHRO)
     }
     tourner()
   }
@@ -114,6 +118,8 @@ export class EtatGriffon {
     this.file = []
     this.curseur = 0
     this.charge = false
+    this.lu = false
+    this.synchro = null
     this.reseau = 'inconnu'
     this.erreur = ''
     this.partages = null
@@ -149,7 +155,14 @@ export class EtatGriffon {
     this.minuteurEcriture = this.planifier(() => { this.minuteurEcriture = null; void this.envoyer() }, attendre)
   }
 
-  async synchroniser(): Promise<void> {
+  synchroniser(): Promise<void> {
+    if (this.synchro) return this.synchro
+    const p = this.unTour().finally(() => { if (this.synchro === p) this.synchro = null })
+    this.synchro = p
+    return p
+  }
+
+  private async unTour(): Promise<void> {
     if (!this.sub) return
     const tour = this.tour
     this.synchronisation = true
@@ -172,6 +185,7 @@ export class EtatGriffon {
     }
     if (tour !== this.tour) return
     this.reseau = 'en-ligne'
+    this.lu = true
     this.erreur = ''
     const notes = { ...this.notes }
     const dossiers = { ...this.dossiers }

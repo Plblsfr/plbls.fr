@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, BoutonIcone } from '@plbls/ui-svelte'
+  import { Attente, Icon, BoutonIcone } from '@plbls/ui-svelte'
   import { onMount, untrack } from 'svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { moyenneAvant } from './calculs'
@@ -29,22 +29,25 @@
   })
   const moyenne = $derived(detail && cle && tirelire.historique ? moyenneAvant(tirelire.historique.periods, cle, detail.period.start) : null)
 
-  function charger() {
-    if (vue === 'accueil') {
-      void tirelire.chargerResume(periode)
-      if (!tirelire.periodes) void tirelire.chargerPeriodes()
-      if (!tirelire.reglage) void tirelire.chargerReglage()
-    } else if (vue === 'categorie' && cle) {
-      void tirelire.chargerDetail(cle, periode)
-      void tirelire.chargerResume(periode)
-      if (!tirelire.historique) void tirelire.chargerHistorique()
-    } else if (vue === 'evolution') void tirelire.chargerHistorique()
-    else if (vue === 'abonnements') void tirelire.chargerAbonnements()
+  function charger(): Promise<unknown> {
+    if (vue === 'accueil') return Promise.all([
+      tirelire.chargerResume(periode),
+      tirelire.periodes ? null : tirelire.chargerPeriodes(),
+      tirelire.reglage ? null : tirelire.chargerReglage(),
+    ])
+    if (vue === 'categorie' && cle) return Promise.all([
+      tirelire.chargerDetail(cle, periode),
+      tirelire.chargerResume(periode),
+      tirelire.historique ? null : tirelire.chargerHistorique(),
+    ])
+    if (vue === 'evolution') return tirelire.chargerHistorique()
+    if (vue === 'abonnements') return tirelire.chargerAbonnements()
+    return Promise.resolve()
   }
 
   $effect(() => {
     const cleChargement = [vue, cle, periode, tirelire.version, pret].join()
-    untrack(() => { if (pret && cleChargement) charger() })
+    untrack(() => { if (pret && cleChargement) void charger() })
   })
 
   $effect(() => {
@@ -62,30 +65,15 @@
   onMount(() => { void tirelire.ouvrir() })
 </script>
 
-{#snippet erreur(titre: string, message: string, reessayer: () => void)}
-  <section class="tir-etat" role="alert">
-    <span class="tir-rond"><Icon name="alerte" size={22} /></span>
-    <h2>{titre}</h2>
-    <p class="tir-texte">{message}</p>
-    <button class="tir-bouton tir-bouton--plein" onclick={reessayer}><Icon name="actualise" size={16} />Réessayer</button>
-  </section>
-{/snippet}
-
-{#snippet attente(texte: string)}
-  <div class="tir-etat"><Loader text={texte} /></div>
-{/snippet}
-
 <div class="tir" data-vue={vue}>
   <div class="tir-defile">
     {#if vue === 'import'}
       <TirelireImport {onmenu} {requete} />
     {:else if vue === 'reglages'}
       <TirelireReglages reglage={tirelire.reglage} />
-    {:else if !tirelire.releves && tirelire.erreur}
+    {:else if !tirelire.donnees && !tirelire.charge}
       <header class="tir-tete"><BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} /><h1 class="tir-tete-texte">Tirelire</h1></header>
-      {@render erreur('Tirelire ne répond pas', `${tirelire.erreur} Le reste de l’app fonctionne normalement.`, () => void tirelire.chargerReleves())}
-    {:else if !tirelire.charge}
-      {@render attente('Chargement de Tirelire…')}
+      <Attente titre="Tirelire ne répond pas" texte="Ouverture de Tirelire…" erreur={tirelire.erreur || tirelire.erreurComptes} reessayer={() => tirelire.ouvrir()} />
     {:else if vide}
       <header class="tir-tete"><BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} /><h1 class="tir-tete-texte">Bienvenue</h1></header>
       <section class="tir-etat" aria-label="Premier lancement">
@@ -98,12 +86,10 @@
       <TirelireQuestions periode={tirelire.derniere} frequentes={tirelire.frequentes} />
     {:else if vue === 'evolution'}
       {#if tirelire.historique}<TirelireEvolution historique={tirelire.historique} categories={tirelire.categories} {onmenu} />
-      {:else if tirelire.erreurHistorique}{@render erreur('Évolution indisponible', tirelire.erreurHistorique, charger)}
-      {:else}{@render attente('Calcul de l’évolution…')}{/if}
+      {:else}<Attente titre="L’évolution ne s’affiche pas" texte="Calcul de l’évolution…" erreur={tirelire.erreurHistorique} reessayer={charger} />{/if}
     {:else if vue === 'abonnements'}
       {#if tirelire.abonnements}<TirelireAbonnements abonnements={tirelire.abonnements} categories={tirelire.categories} {onmenu} />
-      {:else if tirelire.erreurAbonnements}{@render erreur('Abonnements indisponibles', tirelire.erreurAbonnements, charger)}
-      {:else}{@render attente('Recherche des paiements réguliers…')}{/if}
+      {:else}<Attente titre="Les abonnements ne s’affichent pas" texte="Recherche des paiements réguliers…" erreur={tirelire.erreurAbonnements} reessayer={charger} />{/if}
     {:else if vue === 'categorie'}
       {#if detail}
         <TirelireCategorie {detail} {part} {moyenne} categories={tirelire.categories} occupe={tirelire.occupe} erreur={tirelire.erreurReponse}
@@ -113,8 +99,7 @@
           <h2>Catégorie ou période introuvable</h2>
           <a class="tir-bouton tir-bouton--plein" href={hrefs.tirelire()}>Voir la période la plus récente</a>
         </section>
-      {:else if tirelire.erreurDetail}{@render erreur('Opérations indisponibles', tirelire.erreurDetail, charger)}
-      {:else}{@render attente('Chargement des opérations…')}{/if}
+      {:else}<Attente titre="Les dépenses ne s’affichent pas" texte="Lecture des dépenses…" erreur={tirelire.erreurDetail} reessayer={charger} />{/if}
     {:else if resume?.period}
       {#key resume.period.id}
         <TirelireAccueil resume={{ ...resume, period: resume.period }} precedent={tirelire.precedent(resume)} periodes={tirelire.periodes} categories={tirelire.categories} reglage={tirelire.reglage} {onmenu} />
@@ -126,10 +111,8 @@
         <p class="tir-texte">Aucun relevé importé ne couvre cette période.</p>
         <a class="tir-bouton tir-bouton--plein" href={hrefs.tirelire()}>Voir la période la plus récente</a>
       </section>
-    {:else if tirelire.erreurResume}
-      {@render erreur('Dépenses indisponibles', tirelire.erreurResume, charger)}
     {:else}
-      {@render attente('Calcul des dépenses…')}
+      <Attente titre="Les dépenses ne s’affichent pas" texte="Calcul des dépenses…" erreur={tirelire.erreurResume} reessayer={charger} />
     {/if}
   </div>
   {#if avecBarre(vue)}<TirelireBarre actif={ongletActif(vue)} />{/if}

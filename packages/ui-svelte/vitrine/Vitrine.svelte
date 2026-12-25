@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import { Alerte, Bouton, BoutonIcone, ChampDate, ChampRecherche, ConfirmModal, ContextMenu, confirmer, ctx, EtatVide, Etiquette, Icon, Interrupteur, Loader, LogoChargement, menuFrom, Modal, NOMS_ICONES, Progression, Puce, pieger, saisir, Segments, Squelette } from '../src/index'
+  import { Alerte, Attente, Bouton, BoutonIcone, ChampDate, ChampRecherche, ConfirmModal, ContextMenu, confirmer, ctx, EtatVide, Etiquette, Icon, Interrupteur, Loader, LogoChargement, menuFrom, Modal, NOMS_ICONES, Progression, Puce, pieger, saisir, Segments, Squelette } from '../src/index'
   import type { MenuItem } from '../src/index'
   import { type Fiche, FICHES } from '../doc/fiches'
 
@@ -95,6 +95,12 @@
   <Alerte ton="danger">Impossible de charger l’historique.
     {#snippet action()}<Bouton variante="lien" compact>Réessayer</Bouton>{/snippet}
   </Alerte>
+{/snippet}
+
+{#snippet demoAttente()}
+  <Attente texte="Chargement des notes…" reessayer={() => {}} />
+  <Attente erreur="Impossible de lire tes notes." reessayer={() => {}} />
+  <Attente titre="Griffon ne répond pas" erreur reessayer={() => {}} />
 {/snippet}
 
 {#snippet demoEtatVide()}
@@ -202,7 +208,7 @@
       <Segments label="Thème" bind:valeur={theme} options={THEMES} />
     </header>
     {#each FICHES as f (f.nom)}
-      {@const demos: Record<string, Snippet> = { Bouton: demoBouton, BoutonIcone: demoBoutonIcone, Interrupteur: demoInterrupteur, ChampRecherche: demoChampRecherche, ChampDate: demoChampDate, Segments: demoSegments, Alerte: demoAlerte, EtatVide: demoEtatVide, Loader: demoLoader, Squelette: demoSquelette, Progression: demoProgression, Etiquette: demoEtiquette, Puce: demoPuce, Icon: demoIcon, LogoChargement: demoLogoChargement, Modal: demoModal, ConfirmModal: demoConfirmModal, ContextMenu: demoContextMenu, 'confirmer · saisir': confirmerSaisir, 'ctx · menuFrom': ctxMenuFrom, 'pieger · bouclerTab · surcoucheOuverte': focus }}
+      {@const demos: Record<string, Snippet> = { Bouton: demoBouton, BoutonIcone: demoBoutonIcone, Interrupteur: demoInterrupteur, ChampRecherche: demoChampRecherche, ChampDate: demoChampDate, Segments: demoSegments, Alerte: demoAlerte, Attente: demoAttente, EtatVide: demoEtatVide, Loader: demoLoader, Squelette: demoSquelette, Progression: demoProgression, Etiquette: demoEtiquette, Puce: demoPuce, Icon: demoIcon, LogoChargement: demoLogoChargement, Modal: demoModal, ConfirmModal: demoConfirmModal, ContextMenu: demoContextMenu, 'confirmer · saisir': confirmerSaisir, 'ctx · menuFrom': ctxMenuFrom, 'pieger · bouclerTab · surcoucheOuverte': focus }}
       <section class="v-card fiche" id="vitrine-{f.nom}">
         <h2>{f.nom}</h2>
         <p>{f.resume}</p>

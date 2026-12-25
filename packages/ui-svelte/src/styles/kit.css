@@ -117,7 +117,13 @@
 .plbls-toast { gap: 12px; padding: 12px 14px; border-radius: var(--r); background: var(--encre); color: var(--papier); box-shadow: var(--o3); }
 .plbls-toast--succes::before { background: var(--rose); }
 .plbls-toast--erreur::before { background: var(--danger); }
-.plbls-toast__fermer { color: var(--papier); }
+.plbls-toast__action { min-height: 32px; padding: 0 6px; border-radius: var(--r-xs); color: var(--papier); }
+.plbls-toast__fermer { min-width: 32px; min-height: 32px; margin: -6px -6px -6px 0; border-radius: var(--r-xs); color: var(--papier); opacity: 0.75; }
+.plbls-toast :is(.plbls-toast__action, .plbls-toast__fermer):focus-visible { outline: 2px solid var(--papier); outline-offset: 1px; box-shadow: none; }
+@media (pointer: coarse) {
+  .plbls-toast { padding-block: 6px; }
+  .plbls-toast__action, .plbls-toast__fermer { min-width: 44px; min-height: 44px; margin-block: 0; }
+}
 .plbls-tooltip { padding: 6px 10px; border-radius: var(--r-xs); background: var(--encre); color: var(--papier); font-size: 12.5px; }
 .plbls-dropdown__menu { padding: 6px; border-radius: var(--r); box-shadow: var(--o2); }
 .plbls-dropdown__item { min-height: 34px; padding: 0 10px; border-radius: var(--r-xs); color: var(--encre-2); }

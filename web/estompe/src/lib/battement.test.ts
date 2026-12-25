@@ -222,6 +222,6 @@ describe('valeurs du battement', () => {
 
   it('ne compte une session que connectée', () => {
     for (const p of ['ready', 'sections', 'admin', 'activate', 'denied'] as const) expect(sessionOuverte(p)).toBe(true)
-    for (const p of ['loading', 'login', 'error'] as const) expect(sessionOuverte(p)).toBe(false)
+    for (const p of ['loading', 'login', 'panne'] as const) expect(sessionOuverte(p)).toBe(false)
   })
 })

@@ -287,24 +287,27 @@ export async function simulerTirelire(page: Page, p: Profil & { tirelire?: boole
     if (reponse && (methode === 'POST' || methode === 'PUT')) {
       const o = srv.operations.find((x) => x.id === Number(reponse[2]))
       if (!o) return inconnu()
-      const c = corps() as { category: CleCategorie; scope?: 'operation' | 'merchant' }
+      const { mois: _a, ...vueAvant } = o
+      const c = corps() as { category: CleCategorie | null; scope?: 'operation' | 'merchant' }
       const m = srv.commercants.find((x) => x.id === o.merchant_id)!
+      const before = { ...vueAvant, merchant_category: m.category }
       if (c.scope === 'merchant') {
         m.category = c.category
         m.ambiguous = false
         for (const x of srv.operations) if (x.merchant_id === m.id && x.category_source !== 'manuelle') { x.category = c.category; x.category_source = 'commercant' }
       }
       o.category = c.category
-      o.category_source = 'manuelle'
+      o.category_source = c.category ? 'manuelle' : null
       srv.appliquer()
       const { mois: _m, ...vue } = o
-      return json(route, { operation: vue, questions: srv.questions() })
+      return json(route, { operation: vue, before, questions: srv.questions() })
     }
     const marchand = /^\/merchants\/(\d+)$/.exec(url.pathname)
     if (marchand && methode === 'PATCH') {
       const m = srv.commercants.find((x) => x.id === Number(marchand[1]))
       if (!m) return inconnu()
-      const c = corps() as { ambiguous?: boolean }
+      const c = corps() as { ambiguous?: boolean; category?: CleCategorie | null }
+      if (c.category !== undefined) m.category = c.category
       if (c.ambiguous !== undefined) m.ambiguous = c.ambiguous
       srv.appliquer()
       return json(route, { merchant: { id: m.id, name: m.name, category: m.category, ambiguous: m.ambiguous, suggestion: m.suggestion, naf: null, operations: srv.operations.filter((o) => o.merchant_id === m.id).length }, questions: srv.questions() })

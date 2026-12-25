@@ -1,23 +1,34 @@
 <script lang="ts" generics="P extends Record<string, any>">
   import type { Component } from 'svelte'
-  import { Alerte, Bouton, Loader } from '@plbls/ui-svelte'
+  import { Attente, Bouton } from '@plbls/ui-svelte'
+  import { app } from '../lib/store.svelte'
+  import { NOMS_SERVICES, type Service } from '../lib/services'
 
-  let { charger, ...props }: { charger: () => Promise<{ default: Component<P> }> } & P = $props()
+  let { charger, service, ...props }: { charger: () => Promise<{ default: Component<P> }>; service?: Service } & P = $props()
   // svelte-ignore state_referenced_locally
-  const chargement = charger()
+  let chargement = $state.raw(charger())
+  async function recharger() {
+    const essai = charger()
+    await essai
+    chargement = essai
+  }
+
+  const nom = $derived(service ? NOMS_SERVICES[service] : '')
+  const lisibleSansService = $derived(service === 'griffon' || service === 'escale')
+  const enPanne = $derived(!!service && !!app.pannes[service] && !lisibleSansService)
+  const attendu = $derived(!!service && service !== 'escale' && !!app.attentes[service] && !app.pannes[service])
 </script>
 
-{#await chargement}
-  <div class="attente"><Loader label="Ouverture en cours" /></div>
-{:then { default: Espace }}
-  <Espace {...props as unknown as P} />
-{:catch}
-  <div class="attente">
-    <Alerte ton="danger">Cette page n'a pas pu être chargée. Vérifie ta connexion, puis recharge l'app.</Alerte>
-    <Bouton onclick={() => location.reload()}>Recharger</Bouton>
-  </div>
-{/await}
-
-<style>
-  .attente { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; }
-</style>
+{#if enPanne || attendu}
+  <Attente titre="{nom} ne répond pas" texte="Ouverture de {nom}…" erreur={enPanne} reessayer={() => app.redemander()} />
+{:else}
+  {#await chargement}
+    <Attente titre="Cette page n’a pas pu s’ouvrir" texte="Ouverture en cours…" reessayer={recharger} />
+  {:then { default: Espace }}
+    <Espace {...props as unknown as P} />
+  {:catch}
+    <Attente titre="Cette page n’a pas pu s’ouvrir" erreur="Vérifie ta connexion. Si ça dure, recharge l’app." reessayer={recharger}>
+      {#snippet action()}<Bouton variante="contour" onclick={() => location.reload()}>Recharger l’app</Bouton>{/snippet}
+    </Attente>
+  {/await}
+{/if}

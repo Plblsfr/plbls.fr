@@ -69,6 +69,7 @@
 .pel-vis-media { max-width: 100cqw; max-height: 100cqh; rotate: var(--rotation, 0deg); }
 .pel-vis-media[data-rotation="90"], .pel-vis-media[data-rotation="270"] { max-width: 100cqh; max-height: 100cqw; }
 .pel-vis-note { color: #c8c8c8; }
+.pel-vis-attente { width: min(420px, calc(100% - 32px)); margin: auto; border-radius: var(--r-m); background: var(--papier); color: var(--encre); }
 .pel-vis-nav { position: absolute; top: 50%; translate: 0 -50%; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgb(255 255 255 / 0.12); color: #fff; cursor: pointer; }
 .pel-vis-nav:hover { background: rgb(255 255 255 / 0.22); }
 .pel-vis-prec { left: 12px; }
@@ -100,8 +101,10 @@
 .pel-personne:hover strong { text-decoration: underline; }
 .pel-visage { display: block; width: 100%; aspect-ratio: 1; margin-bottom: 6px; border-radius: 50%; background-color: var(--papier-2); background-repeat: no-repeat; }
 .pel-carte { position: relative; flex: 1; min-height: 100%; }
+.pel-carte-fond, .pel-carte-fond.maplibregl-map { position: absolute; inset: 0; }
 .pel-defile:has(> .pel-carte) { display: flex; }
-.pel-carte-erreur { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 360px; padding: 16px; border-radius: var(--r-m); background: var(--papier); color: var(--gris); text-align: center; }
+.pel-carte-panne { position: absolute; left: 16px; right: 16px; top: 16px; z-index: 1; display: flex; justify-content: center; }
+.pel-carte-panne > * { max-width: 460px; }
 .pel-frise { position: absolute; right: 0; top: 76px; bottom: 16px; z-index: 2; width: 56px; cursor: pointer; touch-action: none; user-select: none; }
 .pel:has(.pel-frise) .pel-defile { scrollbar-width: none; }
 .pel:has(.pel-frise) .pel-defile::-webkit-scrollbar { display: none; }
@@ -135,7 +138,7 @@
 @media (hover: none) { .pel-personne-coche { opacity: 1; } }
 .pel-personne-case.on .pel-visage { outline: 3px solid var(--rose); outline-offset: 2px; }
 .pel-personnes-cachees .pel-visage { opacity: 0.6; }
-.pel-squelette { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 4px; }
+.pel-squelette { display: grid; width: 100%; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 4px; }
 .pel-squelette > * { aspect-ratio: 1; }
 
 .pel-ed { --papier: #0e0d0c; --papier-2: #1d1a18; --surface: #171513; --encre: #f7f3ee; --encre-2: #d8d0c8; --gris: #b5ada5; --trait: #2a2724; --pel-actif: #3a2a2f; --pel-rose: #f6c6d6; color-scheme: dark; position: fixed; inset: 0; z-index: 61; display: grid; grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); background: #0e0d0c; color: #f7f3ee; }

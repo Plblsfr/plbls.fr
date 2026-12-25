@@ -1,7 +1,8 @@
 <script lang="ts">
   import { Icon, Bouton, Alerte } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
-  import { api } from '../lib/api'
+  import { api, ApiError } from '../lib/api'
+  import { messageOf } from '../lib/ui'
   import { BACKGROUNDS, FX_LABEL, prepareBackground } from '../lib/camerafx'
   import { prefs, type CameraFx } from '../lib/prefs.svelte'
   import { voice } from '../blocks/vocal/voice.svelte'
@@ -29,11 +30,12 @@
       prefs.cameraFx = 'image'
       changed()
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Image refusée.'
+      error = messageOf(err, err instanceof ApiError || !(err instanceof Error) ? 'L’image n’a pas pu être envoyée. Réessaie dans un moment.' : err.message)
     }
   }
   async function removeCustom() {
-    await api.deleteCameraBackground().catch(() => {})
+    error = ''
+    try { await api.deleteCameraBackground() } catch (e) { error = messageOf(e, 'L’image n’a pas pu être retirée. Réessaie dans un moment.'); return }
     prefs.customBg = ''
     if (prefs.cameraBg === 'custom') prefs.cameraBg = BACKGROUNDS[0].id
     changed()

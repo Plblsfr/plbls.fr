@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { Alerte, Bouton, BoutonIcone, confirmer, EtatVide, Etiquette, Icon, Squelette } from '@plbls/ui-svelte'
+  import { Alerte, Attente, Bouton, BoutonIcone, confirmer, EtatVide, Etiquette, Icon, Squelette } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import VigieFormulaire from './VigieFormulaire.svelte'
+  import { messageOf } from '../../lib/ui'
   import { ETATS, vigieApi, type Surveillance } from './api'
 
   let liste = $state.raw<Surveillance[] | null>(null)
@@ -16,13 +17,13 @@
       liste = await vigieApi.lister()
       erreurListe = ''
     } catch (e) {
-      erreurListe = (e as Error).message
+      erreurListe = messageOf(e, 'Impossible de lire les surveillances pour le moment.')
     }
   }
 
   onMount(() => {
     void charger()
-    const t = setInterval(() => { if (!document.hidden) void charger() }, 10_000)
+    const t = setInterval(() => { if (liste && !document.hidden) void charger() }, 10_000)
     return () => clearInterval(t)
   })
 
@@ -33,7 +34,7 @@
       await action()
       await charger()
     } catch (e) {
-      erreurAction = (e as Error).message
+      erreurAction = messageOf(e, 'Action impossible')
     } finally {
       occupee = null
     }
@@ -60,9 +61,9 @@
   <Bouton icone="plus" onclick={() => (edition = 'nouvelle')}>Ajouter</Bouton>
 </div>
 {#if erreurAction}<Alerte ton="danger">{erreurAction}</Alerte>{/if}
-{#if erreurListe}<Alerte ton="danger">{erreurListe}</Alerte>{/if}
+{#if liste && erreurListe}<Alerte ton="attention">Ces états datent un peu : la dernière vérification n’a pas pu être lue.</Alerte>{/if}
 {#if !liste}
-  {#if !erreurListe}<Squelette forme="bloc" nombre={3} hauteur="72px" label="Chargement des surveillances" />{/if}
+  <Attente erreur={erreurListe} reessayer={charger}><Squelette forme="bloc" nombre={3} hauteur="72px" label="Chargement des surveillances" /></Attente>
 {:else if !liste.length}
   <EtatVide icone="cible" titre="Aucune surveillance" texte="Ajoute un site ou un port : il sera vérifié aussitôt." />
 {/if}

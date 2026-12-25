@@ -5,7 +5,7 @@
   import { overlayAccelerator } from './overlay'
   import { checkGlobalPtt } from './ptt-global'
   import { ajouterJeu, CADENCES, CODECS, DUREE_MAX_S, DUREE_MIN_S, dureeTampon, nomExecutable, partUtilisee, QUALITES, QUOTA_MIN_GO, raccourciLisible, RESOLUTIONS, taille, type Qualite } from './replay'
-  import { chargerClips, chargerMateriel, ouvrirDossier, regler, replay, texteErreur } from './replay.svelte'
+  import { chargerClips, chargerMateriel, choisirDossier, ouvrirDossier, regler, replay, texteErreur } from './replay.svelte'
 
   void chargerMateriel()
   void chargerClips()
@@ -52,10 +52,6 @@
   async function exclureFichier() {
     const chemin = await choisir('replay_choisir_executable')
     if (chemin) exclure(chemin)
-  }
-  async function changerDossier() {
-    const dossier = await choisir('replay_choisir_dossier')
-    if (dossier) regler({ dossier })
   }
   const nombre = (e: Event, min: number, defaut: number) => Math.max(min, Math.round(Number((e.currentTarget as HTMLInputElement).value)) || defaut)
 </script>
@@ -177,7 +173,7 @@
   <div class="p-carte">
     <div class="p-ligne">
       <span class="p-grow v-ell" title={r.dossier ?? undefined}>Dossier des clips : <span class="v-mono">{r.dossier ?? 'Vidéos/Estompe'}</span>{r.dossier ? '' : ' (par défaut)'}</span>
-      <Bouton variante="contour" compact onclick={changerDossier}>Changer…</Bouton>
+      <Bouton variante="contour" compact onclick={choisirDossier}>Changer…</Bouton>
       {#if r.dossier}<Bouton variante="discret" compact onclick={() => regler({ dossier: null })}>Par défaut</Bouton>{/if}
       <Bouton variante="discret" compact onclick={ouvrirDossier}><Icon name="external" size={16} />Ouvrir</Bouton>
     </div>

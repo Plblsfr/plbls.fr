@@ -9,7 +9,7 @@ import { collectWatchers } from './stage'
 import { diffuserApercu } from './apercu'
 import { gainOf, ownerOf } from '../../lib/volume'
 import { shouldSubscribe } from './stage'
-import { notify } from '../../lib/ui'
+import { messageOf, notify } from '../../lib/ui'
 import { platform, type CaptureSource } from '../../lib/platform'
 import { debug } from '../../lib/debuglog.svelte'
 import type { Room, Track as LkTrack, LocalVideoTrack, AudioCaptureOptions, VideoCaptureOptions, TrackPublishOptions } from 'livekit-client'
@@ -205,6 +205,7 @@ class VoiceController {
   retourAuto = $state(false)
   private retour: ReturnType<typeof setTimeout> | undefined
   private refuse = false
+  private essai = 0
   private offKeys: (() => void) | null = null
   private processor: { setGain(v: number): void; setGate(open: boolean): void; level(): number } | null = null
   private poll: ReturnType<typeof setInterval> | null = null
@@ -214,6 +215,7 @@ class VoiceController {
     if (this.channelId === channelId && this.state !== 'idle') return
     if (!opts.retour) this.oublierPerdu()
     this.refuse = false
+    const essai = ++this.essai
     // déplacement : l'ancienne salle n'est quittée qu'une fois la nouvelle connectée (jamais « déconnecté » entre les deux)
     const old = opts.swap ? this.room : null
     if (old) this.quittees.add(old)
@@ -224,6 +226,7 @@ class VoiceController {
     let attempt: Room | undefined
     try {
       const [{ Room, RoomEvent, Track, DisconnectReason }, t] = await Promise.all([import('livekit-client'), api.voiceToken(channelId)])
+      if (essai !== this.essai) return
       const room = new Room({
         adaptiveStream: true, // la résolution reçue suit la taille de la tuile (grande tuile = haute qualité)
         dynacast: true, // les couches que personne ne regarde ne sont pas encodées
@@ -297,7 +300,8 @@ class VoiceController {
           const { muted, deafened } = this
           this.reset()
           const nom = reason === undefined ? '' : DisconnectReason[reason]
-          if (!etabli || SORTIES_VOULUES.has(nom)) return
+          if (SORTIES_VOULUES.has(nom)) return
+          if (!etabli) return this.manquer(channelId)
           const ailleurs = nom === 'DUPLICATE_IDENTITY'
           this.perdu = { channelId, muted, deafened, motif: ailleurs ? 'Tu as rejoint le vocal depuis un autre appareil.' : 'Vocal coupé : la connexion est perdue.' }
           if (!ailleurs) this.programmerRetour(0)
@@ -347,16 +351,21 @@ class VoiceController {
       this.son('arrivee')
       if (opts.camera) await this.toggleCamera()
     } catch (e) {
-      if (attempt && this.room !== attempt) return // tentative périmée (une autre a pris le relais) : ne pas couper la nouvelle salle
+      if (essai !== this.essai || (attempt && this.room !== attempt)) return // tentative périmée (une autre a pris le relais) : ne pas couper la nouvelle salle
       console.warn('connexion au vocal impossible', e)
       debug.log('error', 'vocal', `connexion impossible : ${errText(e)}`)
       await this.quitter()
       this.refuse = e instanceof ApiError && e.status >= 400 && e.status < 500
-      this.error =
-        e instanceof ApiError && e.code === 'voice_full' ? 'Salon vocal complet (10 participants maximum).'
-        : e instanceof ApiError ? e.message
-        : 'Connexion au vocal impossible.'
+      if (!this.refuse) return this.manquer(channelId)
+      this.error = e instanceof ApiError && e.code === 'voice_full' ? 'Salon vocal complet (10 participants maximum).' : messageOf(e, 'Connexion au vocal impossible.')
     }
+  }
+
+  private manquer(channelId: string) {
+    this.error = 'Le vocal ne répond pas.'
+    if (this.perdu) return
+    this.perdu = { channelId, muted: false, deafened: false, motif: 'Le vocal ne répond pas.' }
+    this.programmerRetour(1)
   }
 
   oublierPerdu() {
@@ -1076,6 +1085,7 @@ class VoiceController {
   }
 
   async leave() {
+    this.essai++
     this.oublierPerdu()
     await this.quitter()
   }

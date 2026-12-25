@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, Modal, Alerte, Bouton } from '@plbls/ui-svelte'
+  import { Attente, Icon, Modal, Alerte, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { messageOf, notify } from '../../lib/ui'
   import { serviceName, serviceOf } from './arr'
@@ -14,21 +14,27 @@
   let chosen = $state<number[]>([])
   let search = $state(true)
   let unavailable = $state('')
+  let panne = $state('')
   let error = $state('')
   let busy = $state(false)
 
   const service = $derived(serviceOf(kind))
   const nom = $derived(serviceName(service))
 
-  $effect(() => {
-    let gone = false
-    void entracteApi.sendOptions(kind).then((o) => {
-      if (gone) return
+  async function lire() {
+    try {
+      const o = await entracteApi.sendOptions(kind)
       options = o
       initial = initialChoice(o)
       choice = initialChoice(o)
       if (!choice) unavailable = `${nom} ne déclare aucun emplacement ou aucun profil de qualité.`
-    }).catch((e) => { if (!gone) unavailable = messageOf(e, `Les réglages de ${nom} sont indisponibles.`) })
+      panne = ''
+    } catch (e) { panne = messageOf(e, `Les réglages de ${nom} ne répondent pas.`) }
+  }
+
+  $effect(() => {
+    let gone = false
+    void lire()
     if (kind === 'series') {
       void entracteApi.series(tmdbId).then((s) => {
         if (gone) return
@@ -63,7 +69,7 @@
     {#if unavailable}
       <Alerte ton="danger">{unavailable} Le titre peut être ajouté avec les réglages habituels de {nom}.</Alerte>
     {:else if !options || !choice}
-      <Loader />
+      <Attente erreur={panne && `${panne} Tu peux aussi ajouter ce titre tout de suite, avec les réglages habituels de ${nom}.`} reessayer={lire} texte="Lecture des réglages…" />
     {:else}
       <p class="v-note">L’ajout ne crée pas de demande : le titre entre dans la bibliothèque dès qu’un fichier est importé.</p>
       <label class="adm-champ"><span>Emplacement</span>
@@ -87,7 +93,7 @@
     {#if error}<Alerte ton="danger">{error}</Alerte>{/if}
     <div class="v-actions">
       <Bouton variante="contour" onclick={onclose}>Annuler</Bouton>
-      <Bouton type="submit" disabled={busy || (!choice && !unavailable) || (seasons.length > 0 && !chosen.length)}><Icon name="plus" size={16} /> Ajouter à {nom}</Bouton>
+      <Bouton type="submit" disabled={busy || (!choice && !unavailable && !panne) || (seasons.length > 0 && !chosen.length)}><Icon name="plus" size={16} /> Ajouter à {nom}</Bouton>
     </div>
   </form>
 </Modal>

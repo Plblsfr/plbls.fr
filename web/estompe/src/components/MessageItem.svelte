@@ -12,6 +12,7 @@
   import { notify } from '../lib/ui'
   import { prefs } from '../lib/prefs.svelte'
   import { emojis } from '../blocks/emojis/emojis.svelte'
+  import { spoilers } from '../lib/spoilers'
   import type { Message, Read } from '../lib/types'
   import Avatar from './Avatar.svelte'
   import { openProfile } from '../lib/profile.svelte'
@@ -205,17 +206,6 @@
     actif = true
     const el = e.currentTarget as HTMLElement
     below = el.getBoundingClientRect().top - (el.closest('.messages')?.getBoundingClientRect().top ?? 0) < 36
-  }
-
-  // Spoilers : cliquables et accessibles au clavier ; tabindex est retiré par l'assainissement, on le pose ici.
-  function spoilers(node: HTMLElement, _html: string) {
-    const mark = () => node.querySelectorAll<HTMLElement>('.spoiler').forEach((s) => (s.tabIndex = 0))
-    mark()
-    const toggle = (e: Event) => (e.target as HTMLElement).closest('.spoiler')?.classList.toggle('revealed')
-    const key = (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') toggle(e) }
-    node.addEventListener('click', toggle)
-    node.addEventListener('keydown', key)
-    return { update: mark, destroy() { node.removeEventListener('click', toggle); node.removeEventListener('keydown', key) } }
   }
 </script>
 

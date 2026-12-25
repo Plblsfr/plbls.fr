@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, Modal, Alerte, Bouton } from '@plbls/ui-svelte'
+  import { Attente, Icon, Modal, Alerte, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { messageOf, notify } from '../../lib/ui'
   import { bytes, episodeCode, serviceName, titleLabel, type ArrImportFile, type ArrQueueItem } from './arr'
@@ -9,20 +9,20 @@
   let files = $state<ArrImportFile[] | null>(null)
   let chosen = $state<string[]>([])
   let error = $state('')
+  let panne = $state('')
   let busy = $state(false)
 
   const service = $derived(serviceName(item.service))
   const importable = (f: ArrImportFile) => !!f.title && (item.service === 'radarr' || f.episodes.length > 0)
 
-  $effect(() => {
-    let gone = false
-    void entracteApi.arrImportable(item.service, item.id).then((r) => {
-      if (gone) return
+  async function lire() {
+    try {
+      const r = await entracteApi.arrImportable(item.service, item.id)
       files = r.items
       chosen = r.items.filter((f) => importable(f) && !f.rejections.length).map((f) => f.name)
-    }).catch((e) => { if (!gone) { files = []; error = messageOf(e, `${service} ne retrouve pas les fichiers de ce téléchargement.`) } })
-    return () => { gone = true }
-  })
+    } catch (e) { panne = messageOf(e, `${service} ne retrouve pas les fichiers de ce téléchargement.`) }
+  }
+  $effect(() => { void lire() })
 
   const toggle = (nom: string) => { chosen = chosen.includes(nom) ? chosen.filter((n) => n !== nom) : [...chosen, nom] }
 
@@ -43,9 +43,9 @@
 <Modal title="Importer « {titleLabel(item)} »" wide {onclose}>
   <form class="imp" onsubmit={(e) => { e.preventDefault(); void send() }}>
     {#if !files}
-      <Loader />
+      <Attente erreur={panne} reessayer={lire} texte="Recherche des fichiers…" />
     {:else if !files.length}
-      {#if !error}<p class="v-note">{service} ne trouve aucun fichier dans ce téléchargement.</p>{/if}
+      <p class="v-note">{service} ne trouve aucun fichier dans ce téléchargement.</p>
     {:else}
       <p class="v-note">Fichiers trouvés par {service} dans le téléchargement. Un fichier qu’il ne rattache à aucun titre ne peut pas être importé d’ici.</p>
       <ul class="adm-sous">

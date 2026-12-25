@@ -12,7 +12,7 @@
 .thread-start-title { margin: 0; font-family: var(--f-titre); font-size: 20px; font-weight: 700; color: var(--encre); }
 .thread-alert { align-items: center; margin: 8px 24px 8px 72px; font-size: 14px; }
 .thread-alert .alerte-icone { color: var(--danger); }
-.skel-list { display: grid; gap: 18px; padding: 18px 24px 18px 30px; opacity: 0; animation: skel-in 0s linear 300ms forwards; }
+.skel-list { width: 100%; display: grid; text-align: left; gap: 18px; padding: 18px 24px 18px 30px; opacity: 0; animation: skel-in 0s linear 300ms forwards; }
 .skel-msg { display: flex; align-items: center; gap: 10px; }
 .skel-av { flex: none; width: 36px; height: 36px; border-radius: 12px; }
 .skel-lines { display: grid; gap: 6px; flex: 1; min-width: 0; }
@@ -265,8 +265,6 @@ a.lien-apercu:focus-visible, .lien-apercu a:focus-visible { outline: none; box-s
 .pin-card .msg-body { font-size: 14px; }
 .pin-files { display: flex; align-items: center; gap: 6px; color: var(--gris); font-size: 13px; }
 .pin-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.pins-empty { display: grid; justify-items: center; gap: 6px; padding: 32px 12px; border: 1.5px dashed var(--trait-fort); border-radius: var(--r-l); color: var(--gris); text-align: center; }
-.pins-empty p { margin: 0; }
 
 .gifp, .ep { position: absolute; z-index: 6; overflow: hidden; border-radius: var(--r-l); background: var(--surface); box-shadow: var(--o2); }
 .gif-anchor .gifp, .emoji-anchor .ep { left: auto; right: 0; bottom: calc(100% + 14px); }

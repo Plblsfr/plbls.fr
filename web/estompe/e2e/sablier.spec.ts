@@ -274,11 +274,11 @@ test('Sablier injoignable après le démarrage : la section le dit, « Réessaye
   let panne = true
   await page.route(`${SABLIER}/trophies`, (route) => (panne ? route.abort('connectionrefused') : route.fallback()))
   await stats(page).click()
-  await expect(page.getByRole('alert')).toContainText('Les stats sont injoignables pour le moment.')
+  await expect(page.getByRole('alert')).toContainText('Les stats ne répondent pas. Rien n’est perdu.')
   await page.getByRole('link', { name: 'Le Salon' }).click()
   await expect(page.getByRole('heading', { name: 'général', level: 1 })).toBeVisible()
   await stats(page).click()
-  await expect(page.getByRole('alert')).toContainText('Les stats sont injoignables pour le moment.')
+  await expect(page.getByRole('alert')).toContainText('Les stats ne répondent pas. Rien n’est perdu.')
   panne = false
   await page.getByRole('button', { name: 'Réessayer' }).click()
   await expect(page.getByRole('heading', { name: 'Ton mois de novembre, domaine par domaine', level: 2 })).toBeVisible()
