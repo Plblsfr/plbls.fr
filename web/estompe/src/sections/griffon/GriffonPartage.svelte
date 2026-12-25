@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { Modal, Icon, Loader, Alerte, BoutonIcone, Bouton } from '@plbls/ui-svelte'
+  import { Attente, Modal, Icon, Alerte, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
+  import { notify } from '../../lib/ui'
   import { griffon } from './griffon.svelte'
 
   let { genre, id, onclose }: { genre: 'note' | 'folder'; id: string; onclose: () => void } = $props()
@@ -28,8 +29,9 @@
     erreur = (await griffon.partager(genre, id, adresse, r)) ?? ''
   }
 
-  async function retirer(p: string) {
-    erreur = (await griffon.retirerPartage(p)) ?? ''
+  async function retirer(p: { id: string; email: string; role: 'read' | 'write' }) {
+    erreur = (await griffon.retirerPartage(p.id)) ?? ''
+    if (!erreur) notify.annulable(`${p.email} n’a plus accès.`, async () => { const e = await griffon.partager(genre, id, p.email, p.role); if (e) notify.fail(e) })
   }
 </script>
 
@@ -45,9 +47,9 @@
       <Bouton type="submit" disabled={!valide || occupe}><Icon name="plus" size={16} />Partager</Bouton>
     </div>
   </form>
-  {#if erreur || griffon.erreurPartages}<Alerte ton="danger">{erreur || griffon.erreurPartages}</Alerte>{/if}
-  {#if !griffon.partages && !griffon.erreurPartages}
-    <Loader />
+  {#if erreur}<Alerte ton="danger">{erreur}</Alerte>{/if}
+  {#if !griffon.partages}
+    <Attente texte="Lecture des partages…" erreur={griffon.erreurPartages} reessayer={() => griffon.chargerPartages()} />
   {:else if donnes.length}
     <ul class="grf-partages" aria-label="Personnes ayant accès">
       {#each donnes as p (p.id)}
@@ -57,7 +59,7 @@
             <option value="read">Lecture</option>
             <option value="write">Écriture</option>
           </select>
-          <BoutonIcone icone="x" label="Retirer l’accès de {p.email}" titre="Retirer l’accès" tailleIcone={16} onclick={() => void retirer(p.id)} />
+          <BoutonIcone icone="x" label="Retirer l’accès de {p.email}" titre="Retirer l’accès" tailleIcone={16} onclick={() => void retirer(p)} />
         </li>
       {/each}
     </ul>

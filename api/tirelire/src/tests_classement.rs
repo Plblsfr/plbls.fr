@@ -1052,6 +1052,9 @@ async fn questions_reponses_et_corrections() {
         .await;
     assert_eq!(r.statut, StatusCode::OK);
     assert_eq!(classee(&e, jeux[1]).await, c("shopping", "manuelle"));
+    assert_eq!(r.json()["before"]["category"], "loisirs");
+    assert_eq!(r.json()["before"]["category_source"], "commercant");
+    assert_eq!(r.json()["before"]["merchant_category"], "loisirs");
     assert_eq!(classee(&e, jeux[0]).await, c("loisirs", "commercant"));
     let r = e
         .envoyer(

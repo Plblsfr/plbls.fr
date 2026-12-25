@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer, Alerte, Progression, BoutonIcone, Etiquette, Bouton, Loader } from '@plbls/ui-svelte'
+  import { Attente, Icon, confirmer, Alerte, Progression, BoutonIcone, Etiquette, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import BadgeAdmin from '../blocks/badges/BadgeAdmin.svelte'
   import AdminReports from '../blocks/signalements/AdminReports.svelte'
@@ -11,11 +11,14 @@
   import { adresseMisesAJour } from '../lib/config'
   import { adminSection } from '../lib/admin'
   import { app } from '../lib/store.svelte'
+  import EspaceDiffere from './EspaceDiffere.svelte'
   import AccesAdmin from './acces/AccesAdmin.svelte'
   import VigieAdmin from '../sections/vigie/VigieAdmin.svelte'
-  import { garderPlace } from '../lib/place.svelte'
   import { hrefs, router } from '../lib/route.svelte'
-  import type { AdminBadge, AdminError, AdminLive, AdminLogEntry, AdminOverview, AdminStats, AdminUser } from '../lib/types'
+  import { Lecture } from '../lib/lecture.svelte'
+  import { notify } from '../lib/ui'
+  import type { AdminUser, AdminBadge, AdminOverview } from '../lib/types'
+  import { garderPlace } from '../lib/place.svelte'
 
   let { section, onmenu }: { section?: string; onmenu: () => void } = $props()
   const current = $derived(adminSection(section, app.adminSections))
@@ -23,22 +26,23 @@
   const title = $derived(label.charAt(0).toUpperCase() + label.slice(1))
 
   const UPDATES = adresseMisesAJour()
-  let error = $state('')
   let info = $state('')
   let query = $state(router.parametre('q'))
-  let users = $state<AdminUser[]>([])
-  let ov = $state<AdminOverview | null>(null)
-  let badges = $state<AdminBadge[]>([])
+  const users = new Lecture(() => api.adminUsers(query.trim()))
+  const resume = new Lecture(() => api.adminOverview())
+  const badges = new Lecture(() => api.adminBadges())
+  const chiffres = new Lecture(() => api.adminStats(), 'Impossible de lire les chiffres pour le moment.')
+  const direct = new Lecture(() => api.adminLive(), 'Impossible de savoir qui est là pour le moment.')
+  const journal = new Lecture(() => api.adminLog())
+  const erreurs = new Lecture(() => api.adminErrors())
+  const ov = $derived(resume.data)
+  const stats = $derived(chiffres.data)
+  const live = $derived(direct.data)
   let bot = $state({ to: '', content: '' })
-  let stats = $state<AdminStats | null>(null)
-  let live = $state<AdminLive | null>(null)
   let installers = $state({ windows: '…', android: '…' })
-  let log = $state<AdminLogEntry[]>([])
-  let errors = $state<AdminError[]>([])
 
-  const fail = (e: unknown) => (error = String((e as Error).message ?? e))
-  const load = (f: () => Promise<unknown>) => f().then(() => (error = '')).catch(fail)
-  const act = (f: () => Promise<unknown>, reload: () => Promise<unknown>) => load(async () => { await f(); await reload() })
+  const fail = (e: unknown) => notify.error(e, 'Action impossible')
+  const act = async (f: () => Promise<unknown>, reload: () => Promise<unknown>) => { try { await f(); await reload() } catch (e) { fail(e) } }
   const when = (d: string) => new Date(d).toLocaleString('fr-FR')
   const yes = (b: boolean) => (b ? 'configuré' : 'non configuré')
   const mb = (n: number) => `${Math.round(n / (1 << 20))} Mo`
@@ -47,35 +51,34 @@
   const version = (file: string) =>
     fetch(`${UPDATES}/${file}`).then((r) => r.json()).then((j) => String(j.version ?? '—')).catch(() => '—')
 
-  const loadUsers = () => api.adminUsers(query.trim()).then((l) => (users = l))
-  const loadServers = () => api.adminOverview().then((o) => (ov = o))
-  const loadBadges = () => api.adminBadges().then((l) => (badges = l))
-  const loadLog = async () => { log = await api.adminLog(); errors = await api.adminErrors() }
-
   const suspend = async (u: AdminUser) =>
-    (u.suspended || (await confirmer({ titre: 'Suspendre le compte', message: `Suspendre ${u.pseudo} ? Il ne pourra plus utiliser Plbls.`, action: 'Suspendre', destructif: true }))) && act(() => api.suspendUser(u.id, !u.suspended), loadUsers)
+    (u.suspended || (await confirmer({ titre: 'Suspendre le compte', message: `Suspendre ${u.pseudo} ? Il ne pourra plus utiliser Plbls.`, action: 'Suspendre', destructif: true }))) && act(() => api.suspendUser(u.id, !u.suspended), users.lire)
   const dropServer = async (id: string, name: string) =>
-    (await confirmer({ titre: 'Supprimer le serveur', message: `Supprimer définitivement le serveur « ${name} » et tous ses messages ?`, action: 'Supprimer le serveur', destructif: true, saisie: { label: 'Saisis le nom du serveur pour confirmer', exiger: name } })) && act(() => api.adminDeleteServer(id), loadServers)
+    (await confirmer({ titre: 'Supprimer le serveur', message: `Supprimer définitivement le serveur « ${name} » et tous ses messages ?`, action: 'Supprimer le serveur', destructif: true, saisie: { label: 'Saisis le nom du serveur pour confirmer', exiger: name } })) && act(() => api.adminDeleteServer(id), resume.lire)
   const sendBot = async () => {
     const target = bot.to.trim() ? bot.to.trim() : 'tous les comptes'
     if (!(await confirmer({ titre: 'Envoyer le message', message: `Envoyer ce message en privé à ${target} ?`, action: 'Envoyer' }))) return
-    void load(async () => { const r = await api.botMessage(bot.content.trim(), bot.to.trim()); info = `${r.sent} message(s) envoyé(s)`; bot.content = '' })
+    try {
+      const r = await api.botMessage(bot.content.trim(), bot.to.trim())
+      info = `${r.sent} message(s) envoyé(s)`
+      bot.content = ''
+    } catch (e) { fail(e) }
   }
 
   $effect(() => { if (current) app.adminVue = current })
   $effect(() => {
     info = ''
-    if (current === 'users') void load(loadUsers)
-    else if (current === 'servers') void load(loadServers)
-    else if (current === 'badges') void load(loadBadges)
-    else if (current === 'logs') void load(loadLog)
+    if (current === 'users') void users.lire()
+    else if (current === 'servers') void resume.lire()
+    else if (current === 'badges') void badges.lire()
+    else if (current === 'logs') { void journal.lire(); void erreurs.lire() }
     else if (current === 'stats') {
-      void load(async () => { stats = await api.adminStats(); await loadServers() })
+      void chiffres.lire()
+      void resume.lire()
       void version('latest.json').then((v) => (installers.windows = v))
       void version('android.json').then((v) => (installers.android = v))
-      const poll = () => api.adminLive().then((l) => (live = l)).catch(fail)
-      void poll()
-      const t = setInterval(poll, 5000)
+      void direct.lire()
+      const t = setInterval(() => { if (live && !document.hidden) void direct.lire() }, 5000)
       return () => clearInterval(t)
     }
   })
@@ -87,23 +90,23 @@
   {#if current === 'stats'}<span class="v-note adm-live"><span class="adm-pt" aria-hidden="true"></span>actualisé toutes les 5 s</span>{/if}
 </header>
 <div class="adm-page" use:garderPlace>
-  {#if error}<Alerte ton="danger">{error}</Alerte>{/if}
   {#if info}<Alerte ton="ok">{info}</Alerte>{/if}
 
   {#if current === 'users'}
     <section class="v-card adm-card">
       <div class="adm-h">
         <h2 class="adm-t grow">Utilisateurs</h2>
-        <form class="adm-search" role="search" onsubmit={(e) => { e.preventDefault(); router.regler({ q: query.trim() }); void load(loadUsers) }}>
+        <form class="adm-search" role="search" onsubmit={(e) => { e.preventDefault(); router.regler({ q: query.trim() }); void users.recommencer() }}>
           <input class="plbls-input" type="search" placeholder="Rechercher un pseudo" aria-label="Rechercher un pseudo" bind:value={query} />
           <Bouton type="submit" compact>Rechercher</Bouton>
         </form>
       </div>
+      {#if users.data}
       <div class="adm-scroll">
         <table class="adm-tb">
           <thead><tr><th scope="col">Pseudo</th><th scope="col">Inscrit</th><th scope="col">Activité</th><th scope="col"><span class="v-ell adm-sr">Actions</span></th></tr></thead>
           <tbody>
-            {#each users as u (u.id)}
+            {#each users.data as u (u.id)}
               <tr class:off={u.suspended}>
                 <td><b>{u.pseudo}</b>{#if u.suspended} <span class="v-tag dgr"><Icon name="interdit" size={12} />suspendu</span>{/if}</td>
                 <td class="v-mono">inscrit le {new Date(u.created_at).toLocaleDateString('fr-FR')}</td>
@@ -114,16 +117,18 @@
           </tbody>
         </table>
       </div>
+      {:else}<Attente erreur={users.erreur} reessayer={users.lire} />{/if}
     </section>
 
   {:else if current === 'servers'}
     <section class="v-card adm-card">
       <h2 class="adm-t">Serveurs</h2>
+      {#if ov}
       <div class="adm-scroll">
         <table class="adm-tb">
           <thead><tr><th scope="col">Serveur</th><th scope="col">Membres</th><th scope="col">Messages</th><th scope="col">Dernier message</th><th scope="col"><span class="adm-sr">Actions</span></th></tr></thead>
           <tbody>
-            {#each ov?.servers ?? [] as s (s.id)}
+            {#each ov.servers ?? [] as s (s.id)}
               <tr>
                 <td><span class="adm-srv"><ServerIcon server={{ id: s.id, name: s.name, icon_version: 0 }} /><b>{s.name}</b></span></td>
                 <td class="v-mono">{s.members} membres · {s.channels} salons</td>
@@ -135,10 +140,11 @@
           </tbody>
         </table>
       </div>
+      {:else}<Attente erreur={resume.erreur} reessayer={resume.lire} />{/if}
     </section>
 
   {:else if current === 'badges'}
-    <BadgeAdmin {badges} reload={loadBadges} {fail} />
+    {#if badges.data}<BadgeAdmin badges={badges.data} reload={badges.lire} {fail} />{:else}<Attente texte="Lecture des badges…" erreur={badges.erreur} reessayer={badges.lire} />{/if}
 
   {:else if current === 'reports'}
     <AdminReports {fail} />
@@ -179,7 +185,7 @@
           <span class="v-note">{#if ov}sur {Math.round(ov.config.settings.max_storage / (1 << 30))} Go · {/if}{num(stats.files)} fichier(s)</span></div>
         <div class="adm-st" class:dgr={stats.errors_24h > 0}><span class="v-eyebrow">Erreurs 24 h</span><b>{stats.errors_24h}</b><a class="v-note" href={hrefs.admin('logs')}>Voir les logs</a></div>
       </div>
-    {/if}
+    {:else}<Attente texte="Lecture des chiffres…" erreur={chiffres.erreur} reessayer={chiffres.lire} />{/if}
     <div class="adm-grid">
       <section class="v-card adm-card">
         <div class="adm-h"><h2 class="adm-t grow">En direct</h2>{#if live}<span class="v-mono v-mute">{live.connections} connexion(s) temps réel</span>{/if}</div>
@@ -197,7 +203,7 @@
               </li>
             {:else}<li class="v-note">Aucun</li>{/each}
           </ul>
-        {:else}<p class="v-note">Chargement…</p>{/if}
+        {:else}<Attente erreur={direct.erreur} reessayer={direct.lire} />{/if}
       </section>
       {#if ov}
         <div class="adm-col">
@@ -223,25 +229,28 @@
             </ul>
           </section>
         </div>
-      {/if}
+      {:else}<Attente texte="Lecture de la configuration…" erreur={resume.erreur} reessayer={resume.lire} />{/if}
     </div>
 
   {:else if current === 'logs'}
     <section class="v-card adm-card">
       <h2 class="adm-t">Actions d'administration</h2>
+      {#if journal.data}
       <div class="adm-scroll">
         <table class="adm-tb">
           <thead><tr><th scope="col">Date</th><th scope="col">Par</th><th scope="col">Action</th><th scope="col">Cible</th></tr></thead>
           <tbody>
-            {#each log as l}<tr><td class="v-mono v-mute">{when(l.at)}</td><td><b>{l.actor}</b></td><td>{l.action}</td><td class="v-note">{l.target || '—'}</td></tr>{:else}<tr><td colspan="4" class="v-note">Aucune</td></tr>{/each}
+            {#each journal.data as l}<tr><td class="v-mono v-mute">{when(l.at)}</td><td><b>{l.actor}</b></td><td>{l.action}</td><td class="v-note">{l.target || '—'}</td></tr>{:else}<tr><td colspan="4" class="v-note">Aucune</td></tr>{/each}
           </tbody>
         </table>
       </div>
+      {:else}<Attente erreur={journal.erreur} reessayer={journal.lire} />{/if}
     </section>
     <section class="v-card adm-card">
       <h2 class="adm-t">Erreurs serveur (30 jours)</h2>
-      {#if errors.length}
-        <pre class="adm-pre">{#each errors as e}<span class="v-mute">{when(e.at)}</span>  <b>{e.status}</b>  {e.method} {e.path}{'\n'}{/each}</pre>
+      {#if !erreurs.data}<Attente erreur={erreurs.erreur} reessayer={erreurs.lire} />
+      {:else if erreurs.data.length}
+        <pre class="adm-pre">{#each erreurs.data as e}<span class="v-mute">{when(e.at)}</span>  <b>{e.status}</b>  {e.method} {e.path}{'\n'}{/each}</pre>
       {:else}<p class="v-note">Aucune</p>{/if}
     </section>
 
@@ -252,7 +261,7 @@
     <AccesAdmin />
 
   {:else if current === 'composants'}
-    {#await import('@plbls/ui-svelte/vitrine')}<Loader />{:then { default: Vitrine }}<Vitrine />{:catch e}<Alerte ton="danger">{String(e)}</Alerte>{/await}
+    <EspaceDiffere charger={() => import('@plbls/ui-svelte/vitrine')} />
   {/if}
 </div>
 

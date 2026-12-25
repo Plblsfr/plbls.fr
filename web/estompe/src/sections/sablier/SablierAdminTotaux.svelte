@@ -1,11 +1,10 @@
 <script lang="ts">
-  import { Loader, Bouton, Alerte } from '@plbls/ui-svelte'
+  import { Attente } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { messageDe } from './admin.svelte'
   import { duree, jourCourt, nombre } from './formats'
   import { intitule } from './periodes'
   import { adminApi, type Totaux } from './sablier'
-  import SablierErreur from './SablierErreur.svelte'
   import SablierPeriode, { suivrePeriode } from './SablierPeriode.svelte'
   import { NavigationPeriode } from './sablier.svelte'
   import { barresParJour } from './stats'
@@ -16,10 +15,9 @@
 
   async function charger() {
     const moi = ++tour
-    erreur = ''
     try {
       const t = await adminApi.totaux(etat.periode, etat.date)
-      if (moi === tour) totaux = t
+      if (moi === tour) { totaux = t; erreur = '' }
     } catch (e) {
       if (moi === tour) erreur = messageDe(e)
     }
@@ -42,12 +40,10 @@
 
 <section class="sab-sec" aria-label="Totaux globaux">
   <SablierPeriode {etat} />
-  {#if erreur && !totaux}
-    <SablierErreur message={erreur} onretry={() => void charger()} />
-  {:else if !totaux}
-    <div class="sab-attente"><Loader text="Calcul des totaux…" /></div>
+  {#if !totaux}
+    <Attente titre="Les stats ne s’affichent pas" erreur={erreur} reessayer={() => charger()} texte="Calcul des totaux…" />
   {:else}
-    {#if erreur}<Alerte ton="danger">{erreur}{#snippet action()}<Bouton variante="contour" compact onclick={() => void charger()}>Réessayer</Bouton>{/snippet}</Alerte>{/if}
+    {#if erreur}<Attente {erreur} reessayer={charger} />{/if}
     <p class="sab-note">{intitule(etat.periode, etat.date, etat.aujourdhui)} · tout plbls.fr, sans classement entre personnes</p>
     {#if tuiles.length}
       <div class="sab-g sab-g4">

@@ -1,18 +1,18 @@
 <script lang="ts">
-  import { Icon, Loader, EtatVide, Bouton } from '@plbls/ui-svelte'
+  import { Attente, Icon, EtatVide, Bouton } from '@plbls/ui-svelte'
+  import { messageOf, notify } from '../../lib/ui'
   import { garderPlace } from '../../lib/place.svelte'
-  import { notify } from '../../lib/ui'
   import RegieDeposit from './RegieDeposit.svelte'
   import { bytes, regieApi, type Deposit, type Deposits } from './regie'
 
   let data = $state<Deposits | null>(null)
-  let failed = $state(false)
+  let erreur = $state('')
   let busy = $state(false)
   let opened = $state('')
   let picker = $state<HTMLInputElement>()
 
   async function load() {
-    try { data = await regieApi.deposits(); failed = false } catch (e) { failed = true; notify.error(e, 'Les dépôts sont indisponibles') }
+    try { data = await regieApi.deposits(); erreur = '' } catch (e) { erreur = messageOf(e, 'Impossible de lire les dépôts pour le moment. Les fichiers déjà envoyés sont gardés.') }
   }
   $effect(() => { void load() })
 
@@ -45,9 +45,9 @@
   <p class="v-note rg-aide">Dépose le .torrent donné par le tracker, puis ses fichiers : ils sont vérifiés, mis en partage dans qBittorrent, et peuvent rejoindre la bibliothèque.</p>
 
   {#if !data}
-    {#if failed}<EtatVide icone="alerte">Les dépôts n’ont pas pu être lus.</EtatVide>{:else}<Loader />{/if}
+    <Attente {erreur} reessayer={load} texte="Lecture des dépôts…" />
   {:else if !data.items.length}
-    <EtatVide icone="envoie">Aucun dépôt.</EtatVide>
+    <EtatVide icone="envoie">Aucun dépôt pour l’instant. « Déposer un .torrent » en commence un.</EtatVide>
   {:else}
     <ul class="rg-list">
       {#each data.items as d (d.id)}

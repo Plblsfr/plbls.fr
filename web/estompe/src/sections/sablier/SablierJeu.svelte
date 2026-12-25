@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, Bouton, Alerte } from '@plbls/ui-svelte'
+  import { Attente, Icon } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { garderPlace } from '../../lib/place.svelte'
   import { hrefs } from '../../lib/route.svelte'
@@ -9,7 +9,6 @@
   import SablierActivite from './SablierActivite.svelte'
   import SablierAnnonce from './SablierAnnonce.svelte'
   import SablierCarte from './SablierCarte.svelte'
-  import SablierErreur from './SablierErreur.svelte'
   import SablierPeriode, { suivrePeriode } from './SablierPeriode.svelte'
   import SablierSerieJours from './SablierSerieJours.svelte'
   import SablierVitrine from './SablierVitrine.svelte'
@@ -29,11 +28,9 @@
 
 <div class="film-page sab" use:garderPlace>
   <div class="sab-page">
-    {#if !pret && sablier.erreur}
+    {#if !pret}
       <h1 class="sab-h1">Tes <span class="sab-hl">stats</span></h1>
-      <SablierErreur message={sablier.erreur} onretry={() => void sablier.ouvrir()} />
-    {:else if !pret}
-      <div class="sab-attente"><Loader text="Ouverture des stats…" /></div>
+      <Attente titre="Les stats ne s’affichent pas" erreur={sablier.erreur} reessayer={() => sablier.ouvrir()} texte="Lecture des stats…" />
     {:else if vide}
       <h1 class="sab-h1">Tes <span class="sab-hl">stats</span></h1>
       <div class="sab-vide">
@@ -61,10 +58,7 @@
         <h2 class="sab-h2">{t.avant}<span class="sab-hl">{t.fort}</span>, domaine par domaine</h2>
         <SablierPeriode />
         {#if sablier.erreur}
-          <Alerte ton="danger">
-            {sablier.erreur}
-            {#snippet action()}<Bouton variante="contour" compact onclick={() => void sablier.chargerStats()}>Réessayer</Bouton>{/snippet}
-          </Alerte>
+          <Attente erreur={sablier.erreur} reessayer={() => sablier.chargerStats()} />
         {/if}
         <div class="sab-g sab-g2">
           {#each liste as c (c.domaine)}

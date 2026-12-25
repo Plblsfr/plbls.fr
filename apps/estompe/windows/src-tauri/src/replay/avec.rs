@@ -163,7 +163,9 @@ pub fn replay_partage(app: AppHandle, etat: State<Replay>, actif: bool, suspendr
 
 #[tauri::command(async)]
 pub fn replay_clips(app: AppHandle, etat: State<Replay>) -> Result<Vec<Clip>, String> {
-    Ok(galerie::lister(&dossier(&app, &etat)?))
+    let dossier = dossier(&app, &etat)?;
+    galerie::verifier_lisible(&dossier, etat.reglages().dossier.is_some())?;
+    Ok(galerie::lister(&dossier))
 }
 
 #[tauri::command(async)]

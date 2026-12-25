@@ -1,12 +1,11 @@
 <script lang="ts">
-  import { Loader, Bouton } from '@plbls/ui-svelte'
+  import { Attente, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { router } from '../../lib/route.svelte'
   import { filtrerJournal, NOM_ACTION, nomCible } from './admin'
   import { messageDe } from './admin.svelte'
   import { dateHeure } from './formats'
   import { adminApi, type EntreeJournal } from './sablier'
-  import SablierErreur from './SablierErreur.svelte'
 
   let entrees = $state.raw<EntreeJournal[] | null>(null)
   let suite = $state<number | null>(null)
@@ -17,11 +16,11 @@
   async function charger(avant: number | null = null) {
     if (attente) return
     attente = true
-    erreur = ''
     try {
       const page = await adminApi.journal(avant)
       entrees = avant && entrees ? [...entrees, ...page.entries] : page.entries
       suite = page.next_before
+      erreur = ''
     } catch (e) {
       erreur = messageDe(e)
     } finally {
@@ -34,10 +33,8 @@
 
 <section class="sab-sec" aria-label="Journal des consultations">
   <p class="sab-note">Une ligne par ouverture des stats d’une personne par un admin, et par effacement. Le journal ne se modifie pas et ne s’efface pas d’ici.</p>
-  {#if erreur && !entrees}
-    <SablierErreur message={erreur} onretry={() => void charger()} />
-  {:else if !entrees}
-    <div class="sab-attente"><Loader text="Ouverture du journal…" /></div>
+  {#if !entrees}
+    <Attente titre="Les stats ne s’affichent pas" erreur={erreur} reessayer={() => charger()} texte="Lecture du journal…" />
   {:else if !entrees.length}
     <div class="sab-vide"><h2 class="sab-h2">Aucune consultation notée</h2></div>
   {:else}
@@ -59,7 +56,7 @@
     {/if}
     {#if erreur}<p class="sab-note sab-erreur" role="alert">{erreur}</p>{/if}
     {#if suite !== null}
-      <div class="sab-ligne"><Bouton variante="contour" compact disabled={attente} onclick={() => void charger(suite)}>{attente ? 'Chargement…' : 'Plus anciens'}</Bouton></div>
+      <div class="sab-ligne"><Bouton variante="contour" compact disabled={attente} onclick={() => void charger(suite)}>{attente ? 'Lecture…' : 'Plus anciens'}</Bouton></div>
     {/if}
   {/if}
 </section>

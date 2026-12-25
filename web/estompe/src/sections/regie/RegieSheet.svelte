@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { Icon, Loader, EtatVide, ChampRecherche, Segments, Bouton } from '@plbls/ui-svelte'
+  import { Attente, Icon, EtatVide, ChampRecherche, Segments, Bouton } from '@plbls/ui-svelte'
+  import { messageOf, notify } from '../../lib/ui'
   import { garderPlace } from '../../lib/place.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
-  import { notify } from '../../lib/ui'
   import { LIBRARIES, regieApi, sheetGroups, sheetText, sheetTitle, type LibraryKey, type LibraryTitle, type Sheet } from './regie'
 
   const adresse = $derived(router.page.name === 'regie' ? router.page : { id: undefined, detail: undefined })
@@ -16,6 +16,9 @@
   let sheet = $state<Sheet | null>(null)
   let loading = $state(false)
   let group = $state('')
+  let erreurMot = $state('')
+  let erreurFiche = $state('')
+  const erreur = $derived(ouverte ? erreurFiche : erreurMot)
 
   const groups = $derived(sheet ? sheetGroups(sheet) : [])
   const text = $derived(sheet ? sheetText(sheet, group) : '')
@@ -26,12 +29,13 @@
     const tour = ++recherche
     query = q
     found = null
+    erreurMot = ''
     searching = !!q
     if (!q) return
     try {
       const r = await regieApi.library(s, q)
       if (tour === recherche) found = r.items
-    } catch (err) { if (tour === recherche) notify.error(err, 'La recherche a échoué') } finally { if (tour === recherche) searching = false }
+    } catch (err) { if (tour === recherche) erreurMot = messageOf(err, 'La recherche ne répond pas.') } finally { if (tour === recherche) searching = false }
   }
   $effect(() => { void chercher(service, mot) })
   $effect(() => { void lire(service, ouverte) })
@@ -49,6 +53,7 @@
     const tour = ++lecture
     sheet = null
     group = ''
+    erreurFiche = ''
     loading = !!id
     if (!id) return
     try {
@@ -57,7 +62,7 @@
       sheet = fiche
       const g = sheetGroups(sheet)
       if (g.length > 1) group = g[0]
-    } catch (err) { if (tour === lecture) notify.error(err, 'La fiche est indisponible') } finally { if (tour === lecture) loading = false }
+    } catch (err) { if (tour === lecture) erreurFiche = messageOf(err, 'Impossible de lire cette fiche pour le moment.') } finally { if (tour === lecture) loading = false }
   }
 
   const copy = () => navigator.clipboard.writeText(text).then(() => notify.ok('Fiche copiée.')).catch((e) => notify.error(e, 'Copie impossible'))
@@ -75,8 +80,8 @@
     <Bouton type="submit" compact disabled={searching || !query.trim()}>Chercher</Bouton>
   </form>
 
-  {#if searching || loading}
-    <Loader />
+  {#if (searching && !ouverte) || loading || erreur}
+    <Attente {erreur} reessayer={() => (ouverte ? lire(service, ouverte) : chercher(service, mot))} texte={loading ? 'Lecture de la fiche…' : 'Recherche…'} />
   {:else if sheet}
     <section class="film-section">
       <div class="film-section-head">

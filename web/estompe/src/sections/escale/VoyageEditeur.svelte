@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { Icon, Modal, Bouton, Interrupteur } from '@plbls/ui-svelte'
+  import { Attente, EtatVide, Icon, Modal, confirmer, Bouton, Interrupteur } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
+  import { ApiError } from '../../lib/api'
   import { garderPlace } from '../../lib/place.svelte'
   import { fermableParRetour } from '../../lib/retour'
   import { hrefs, router } from '../../lib/route.svelte'
-  import { notify } from '../../lib/ui'
+  import { messageOf, notify } from '../../lib/ui'
   import type { Etape, EtapeEntree, Hebergement, Hotel, Jour, Options, Position, ReglesNuit, TypeEtape } from './api'
   import Carte, { type HotelCarte, type Marqueur } from './Carte.svelte'
   import CoutsJour from './CoutsJour.svelte'
@@ -31,6 +32,7 @@
   let fond = $state<Fond>('plan')
   let modal = $state<'' | 'partage' | 'gps'>('')
   let erreur = $state('')
+  let absent = $state(false)
   const saisie = $derived(!!formulaire)
   $effect(() => { if (saisie) return fermableParRetour(() => (formulaire = null)) })
   $effect(() => { if (posePoint) return fermableParRetour(() => (posePoint = null)) })
@@ -40,12 +42,24 @@
   $effect(() => {
     const cible = id
     erreur = ''
+    absent = false
     formulaire = null
     untrack(() => {
-      void voyages.ouvrir(cible).catch((e) => { erreur = e?.status === 404 ? 'Ce voyage n’existe pas ou n’est pas à toi.' : 'Le voyage n’a pas pu être ouvert.' })
+      void lire(cible)
       void voyages.chargerVehicules().catch(() => {})
     })
   })
+
+  async function lire(cible = id) {
+    try {
+      await voyages.ouvrir(cible)
+      if (cible === id) erreur = ''
+    } catch (e) {
+      if (cible !== id) return
+      if (e instanceof ApiError && e.status === 404) absent = true
+      else erreur = messageOf(e, 'Voyages ne répond pas. Tes voyages ne sont pas effacés.')
+    }
+  }
 
   const v = $derived(voyages.ouvert?.id === id ? voyages.ouvert : null)
   const lecture = $derived(voyages.horsLigne)
@@ -127,7 +141,7 @@
   }
 
   async function supprimerEtape(e: Etape) {
-    if (!v) return
+    if (!v || !(await confirmer({ titre: `Supprimer « ${e.nom || TYPES[e.type]} » ?`, message: e.type === 'nuit' ? 'La nuit, son hôtel et son prix seront effacés.' : 'L’étape sera effacée et la route recalculée.', action: 'Supprimer', destructif: true }))) return
     await remplacer(v.etapes.filter((x) => x.id !== e.id).map(versEntree))
   }
 
@@ -172,14 +186,16 @@
 
 </script>
 
-{#if erreur}
-  <div class="voy-page"><div class="voy-page-col"><a class="voy-retour" href={hrefs.voyages()} data-retour><Icon name="gauche" size={18} />Mes voyages</a><p class="v-note" role="alert">{erreur}</p></div></div>
+{#if absent}
+  <div class="voy-page"><div class="voy-page-col"><EtatVide icone="voiture" titre="Ce voyage n’existe plus" texte="Il a été supprimé, ou il n’est pas à toi.">{#snippet action()}<a class="plbls-button" href={hrefs.voyages()}>Mes voyages</a>{/snippet}</EtatVide></div></div>
+{:else if erreur && !v}
+  <div class="voy-page"><div class="voy-page-col"><a class="voy-retour" href={hrefs.voyages()} data-retour><Icon name="gauche" size={18} />Mes voyages</a><Attente titre="Ce voyage ne s’ouvre pas" {erreur} reessayer={() => lire()} /></div></div>
 {:else}
   <div class="voy-editeur" class:voy-editeur--replie={replie} style:--voy-bas={avecRuban ? `${hautRuban + 32}px` : undefined}>
     <Carte bind:this={carte} traces={tracesCarte} {marqueurs} hotels={hotelsCarte} hotelChoisi={nuitDuJour?.hebergement?.id ?? ''} {cercle} {fond} pose={!!formulaire || !!posePoint} onclic={clic} onhotel={(hid) => { const h = listeHotels.find((x) => x.id === hid); if (h && nuitDuJour && !lecture) void choisirHotel(nuitDuJour, h) }} onmarqueur={(eid) => { const e = v?.etapes.find((x) => x.id === eid); if (e && !lecture) { replie = false; formulaire = { edition: e, lieu: null } } }} label="Carte du voyage {v?.titre ?? ''}" />
 
     {#if !v}
-      <div class="voy-panneau voy-surface" aria-busy="true"><p class="voy-lab">Chargement du voyage…</p></div>
+      <div class="voy-panneau voy-surface" aria-busy="true"><Attente texte="Lecture du voyage…" reessayer={() => lire()} /></div>
     {:else if replie}
       <button type="button" class="voy-pilule voy-surface" onclick={() => (replie = false)} aria-expanded="false">{v.titre} <span class="voy-lab">{v.etapes.length} étape{v.etapes.length > 1 ? 's' : ''}</span></button>
     {:else}
@@ -235,7 +251,7 @@
                   </button>
                   <div class="voy-creux">
                     {#if !e.fixee}<NuitRegles etape={e} calcul={nuitCalc} {perime} pose={posePoint?.id === e.id} desactive={lecture || voyages.enCours} onchanger={(r) => void majNuit(e, r)} onpoint={() => (posePoint = e)} />{/if}
-                    <Hebergements liste={listeHotels} choisi={e.hebergement} fixee={e.fixee} hotel={e.hotel} chargement={nuitLibre && !!voyages.hebergements && !voyages.hebergements.liste.length && !voyages.hebergements.erreur && voyages.hebergements.maj_at === null} erreur={nuitLibre ? (voyages.hebergements?.erreur ?? '') : perime || !nuitCalc ? 'Les hébergements apparaissent une fois l’itinéraire calculé.' : ''} desactive={lecture || voyages.enCours} onchoisir={(h) => void choisirHotel(e, h)} onhotel={(h) => void majHotel(e, h)} onliberer={() => void patchEtape(e.id, { hebergement_id: null })} />
+                    <Hebergements liste={listeHotels} choisi={e.hebergement} fixee={e.fixee} hotel={e.hotel} chargement={nuitLibre && !!voyages.hebergements && !voyages.hebergements.liste.length && !voyages.hebergements.erreur && voyages.hebergements.maj_at === null} erreur={nuitLibre ? (voyages.hebergements?.erreur ?? '') : perime || !nuitCalc ? 'Les hébergements apparaissent une fois l’itinéraire calculé.' : ''} desactive={lecture || voyages.enCours} reessayer={nuitLibre && nuitCalc ? () => voyages.chercherHebergements({ lat: nuitCalc.lat, lon: nuitCalc.lon }, nuitCalc.rayon_km) : undefined} onchoisir={(h) => void choisirHotel(e, h)} onhotel={(h) => void majHotel(e, h)} onliberer={() => void patchEtape(e.id, { hebergement_id: null })} />
                   </div>
                 </li>
               {:else}

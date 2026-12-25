@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { confirmer, ChampDate, Etiquette, Bouton } from '@plbls/ui-svelte'
-  import Attente from './Attente.svelte'
+  import { Attente, confirmer, ChampDate, Etiquette, Bouton } from '@plbls/ui-svelte'
   import { charger, ecrire, enc, executer, nomCompte, quand, versIso, type Catalogue, type GroupeDetail, type GroupeResume } from '../../lib/acces.svelte'
   import { router } from '../../lib/route.svelte'
   import ChoixCompte from './ChoixCompte.svelte'
@@ -39,7 +38,7 @@
   <section class="v-card perm-carte">
     <h2 class="perm-t2">Groupes</h2>
     {#if groupes.data === null}
-      <Attente error={groupes.error} retry={groupes.reload} />
+      <Attente erreur={groupes.error} reessayer={groupes.reload} />
     {:else}
       <div class="perm-lignes">
         {#each groupes.data as g (g.id)}
@@ -63,7 +62,7 @@
   {#if !choisi}
     <section class="v-card perm-carte perm-vide"><p class="v-note">Choisis un groupe.</p></section>
   {:else if detail.data === null}
-    <section class="v-card perm-carte"><Attente error={detail.error} retry={detail.reload} /></section>
+    <section class="v-card perm-carte"><Attente erreur={detail.error} reessayer={detail.reload} /></section>
   {:else}
     {@const g = detail.data}
     <section class="v-card perm-carte acc-fiche">

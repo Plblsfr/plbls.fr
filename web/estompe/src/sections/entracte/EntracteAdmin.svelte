@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { Icon, Loader, saisir, EtatVide, Segments, type OptionSegment, Bouton } from '@plbls/ui-svelte'
+  import { Attente, Icon, saisir, EtatVide, Segments, type OptionSegment, Bouton } from '@plbls/ui-svelte'
   import { entracteApi, filmsApi } from '../../lib/api'
+  import { Lecture } from '../../lib/lecture.svelte'
+  import { messageOf, notify } from '../../lib/ui'
   import { garderPlace } from '../../lib/place.svelte'
   import { fermableParRetour } from '../../lib/retour'
   import { hrefs, router } from '../../lib/route.svelte'
-  import { notify } from '../../lib/ui'
   import AcceptModal from './AcceptModal.svelte'
   import ArrCatalog from './ArrCatalog.svelte'
   import ArrDownloads from './ArrDownloads.svelte'
@@ -31,8 +32,13 @@
   const requester = $derived(router.parametre('q'))
   let requests = $state<EntracteRequest[] | null>(null)
   let failed = $state<EntracteRequest[]>([])
-  let rejected = $state<FilmReject[] | null>(null)
-  let status = $state<EntracteStatus | null>(null)
+  const lectureEcartes = new Lecture<FilmReject[]>(async () => (await filmsApi.rejects()).items, 'Impossible de lire les fichiers écartés pour le moment.')
+  const rejected = $derived(lectureEcartes.data)
+  const lectureEtat = new Lecture<EntracteStatus>(() => entracteApi.status(), 'Impossible de lire l’état d’Entracte pour le moment.')
+  const status = $derived(lectureEtat.data)
+  let panneDemandes = $state('')
+  let panneTitres = $state('')
+  let panneFile = $state('')
   let busy = $state('')
   let accepting = $state<EntracteRequest | null>(null)
   let titles = $state<ArrTitle[] | null>(null)
@@ -54,17 +60,19 @@
       const r = await entracteApi.arrTitles()
       titles = r.items
       titleErrors = r.errors
-    } catch { titles = [] }
+      panneTitres = ''
+    } catch (e) { panneTitres = messageOf(e, 'Impossible de lire le catalogue pour le moment.') }
   }
   async function loadQueue() {
     try {
       const r = await entracteApi.arrQueue()
       queue = r.items
       queueErrors = r.errors
-    } catch { queue = [] }
+      panneFile = ''
+    } catch (e) { panneFile = messageOf(e, 'Impossible de lire les téléchargements pour le moment.') }
   }
-  const reloadArr = () => { void loadTitles(); void loadQueue() }
-  $effect(() => { if (arrOn) reloadArr() })
+  const reloadArr = () => Promise.all([loadTitles(), loadQueue()])
+  $effect(() => { if (arrOn) void reloadArr() })
   $effect(() => {
     if (!arrOn || sheet || releases || (tab !== 'demandes' && tab !== 'telechargements')) return
     const minuteur = setInterval(() => { if (!document.hidden) void loadQueue() }, RAFRAICHIR)
@@ -93,7 +101,7 @@
   const date = (s: string | null) => (s ? new Date(s).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }) : 'jamais')
 
   async function loadRequests() {
-    try { requests = (await entracteApi.adminRequests({ state: filtre, requester: requester.trim() })).items } catch (e) { requests = []; notify.error(e, 'Les demandes sont indisponibles') }
+    try { requests = (await entracteApi.adminRequests({ state: filtre, requester: requester.trim() })).items; panneDemandes = '' } catch (e) { requests = null; panneDemandes = messageOf(e, 'Impossible de lire les demandes pour le moment.'); return }
     void loadFailed()
   }
   async function loadFailed() {
@@ -101,9 +109,6 @@
       failed = failedSends((await entracteApi.adminRequests({ state: 'acceptee' })).items)
       films.pending = (await entracteApi.adminRequests({ state: 'en_attente' })).items.length
     } catch { failed = [] }
-  }
-  async function loadStatus() {
-    try { status = await entracteApi.status() } catch (e) { notify.error(e, 'État indisponible') }
   }
   const rubriques = $derived<OptionSegment<Rubrique>[]>([
     { valeur: 'demandes', label: 'Demandes' },
@@ -121,8 +126,8 @@
   const FILTRES: ['' | RequestState, string][] = [['en_attente', 'En attente'], ['acceptee', 'Acceptées'], ['refusee', 'Refusées'], ['disponible', 'Disponibles'], ['', 'Toutes']]
   const visibles = $derived((requests ?? []).filter((r) => !failed.some((f) => f.id === r.id)))
   $effect(() => { if (tab === 'demandes') { filtre; requester; void loadRequests() } })
-  $effect(() => { if (tab === 'ecartes') void filmsApi.rejects().then((r) => (rejected = r.items)).catch((e) => { rejected = []; notify.error(e, 'Liste indisponible') }) })
-  $effect(() => { void loadStatus() })
+  $effect(() => { if (tab === 'ecartes') void lectureEcartes.lire() })
+  void lectureEtat.lire()
 
   function accepted(out: EntracteRequest) {
     if (out.send_error) notify.fail(`Acceptée, mais l’envoi a échoué : ${out.send_error}`)
@@ -140,7 +145,7 @@
   }
 
   async function sync() {
-    try { await entracteApi.sync(); notify.ok('Synchronisation lancée.'); await loadStatus() } catch (e) { notify.error(e, 'Synchronisation impossible') }
+    try { await entracteApi.sync(); notify.ok('Synchronisation lancée.'); await lectureEtat.lire() } catch (e) { notify.error(e, 'Synchronisation impossible') }
   }
 </script>
 
@@ -158,7 +163,7 @@
 
   <section class="adm-etat" aria-label="État des services">
     {#if !status}
-      <Loader />
+      <Attente erreur={lectureEtat.erreur} reessayer={lectureEtat.lire} texte="Lecture de l’état des services…" />
     {:else}
       {#each status.sync as s (s.source)}
         <div class="adm-carte" class:erreur={!!s.error}>
@@ -211,7 +216,7 @@
         <label class="film-search"><Icon name="perso" size={16} /><span class="v-sr">Demandeur</span><input class="plbls-input" type="search" placeholder="Demandeur" maxlength="60" bind:value={() => requester, (v) => router.regler({ q: v })} /></label>
       </div>
       {#if !requests}
-        <Loader />
+        <Attente erreur={panneDemandes} reessayer={loadRequests} texte="Lecture des demandes…" />
       {:else if !visibles.length}
         <EtatVide icone="ok">Aucune demande.</EtatVide>
       {:else}
@@ -254,14 +259,14 @@
       {/if}
     </section>
   {:else if tab === 'telechargements'}
-    <ArrDownloads {queue} errors={queueErrors} onreload={reloadArr} onsheet={openSheet} />
+    <ArrDownloads {queue} panne={panneFile} errors={queueErrors} onreload={reloadArr} onsheet={openSheet} />
   {:else if tab === 'manquants'}
     <ArrMissing onsheet={openSheet} onreleases={openReleases} />
   {:else if tab === 'catalogue'}
-    <ArrCatalog {titles} errors={titleErrors} queue={queue ?? []} onsheet={openSheet} onreload={reloadArr} />
+    <ArrCatalog {titles} panne={panneTitres} errors={titleErrors} queue={queue ?? []} onsheet={openSheet} onreload={reloadArr} />
   {:else if tab === 'ecartes'}
     {#if !rejected}
-      <Loader />
+      <Attente erreur={lectureEcartes.erreur} reessayer={lectureEcartes.lire} />
     {:else if !rejected.length}
       <EtatVide icone="ok">Aucun fichier écarté.</EtatVide>
     {:else}
@@ -278,5 +283,5 @@
   {/if}
 </div>
 {/if}
-{#if accepting}<AcceptModal request={accepting} onclose={() => (accepting = null)} ondone={(r) => { accepted(r); reloadArr() }} />{/if}
+{#if accepting}<AcceptModal request={accepting} onclose={() => (accepting = null)} ondone={(r) => { accepted(r); void reloadArr() }} />{/if}
 

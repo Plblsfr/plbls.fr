@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, Modal, Alerte, Etiquette, Bouton } from '@plbls/ui-svelte'
+  import { Attente, Icon, Modal, Alerte, Etiquette, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { garderPlace } from '../../lib/place.svelte'
   import { messageOf, notify } from '../../lib/ui'
@@ -77,7 +77,7 @@
 <div class="film-page" use:garderPlace>
   {#if !sheet}
     <div class="film-filters"><Bouton variante="contour" compact onclick={onclose}><Icon name="gauche" size={14} /> Retour</Bouton></div>
-    {#if error}<Alerte ton="danger">{error}</Alerte>{:else}<Loader />{/if}
+    <Attente titre="Cette fiche ne s’affiche pas" erreur={error} reessayer={load} />
   {:else}
     <div class="adm-tete">
       <Bouton variante="contour" compact onclick={onclose}><Icon name="gauche" size={14} /> Retour</Bouton>

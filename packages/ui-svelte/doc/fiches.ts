@@ -177,6 +177,41 @@ export const FICHES: Fiche[] = [
     accessibilite: '`danger` pose `role="alert"` (annoncé tout de suite), les autres tons `role="status"`.',
   },
   {
+    nom: 'Attente',
+    famille: 'Retour',
+    resume: 'Tout ce qui se passe entre « je lis » et « voilà » : j’attends, c’est long au bout de dix secondes, en panne. En panne, il redemande tout seul toutes les dix secondes et au retour dans l’app. Règles : une liste pas encore lue vaut `null`, jamais `[]`, et `EtatVide` ne s’affiche qu’après une lecture réussie ; une seule balise `Attente` pour l’attente et la panne ; ce qui est déjà affiché le reste quand une relecture rate ; un refus définitif (introuvable, pas le droit) se dit avec `EtatVide` ou `Alerte`, sans réessayer.',
+    remplace: '`{#if erreur}<Alerte>… Réessayer{:else}<Loader />`, `EtatVide icone="alerte"` pour une lecture ratée, les écrans « Le service ne répond pas » locaux.',
+    props: [
+      { nom: 'reessayer', type: '() => unknown', role: 'Relit la donnée. **Rendre la promesse** : tant qu’elle court, la panne reste affichée et aucun autre essai ne part.' },
+      { nom: 'erreur', type: 'string \\| boolean \\| null', role: 'Pourquoi la lecture a raté. Vide : la lecture est en cours. `true` : phrase par défaut.' },
+      { nom: 'texte', type: 'string', defaut: `'Chargement…'`, role: 'Ce qu’on attend, sous le logo animé.' },
+      { nom: 'titre', type: 'string', role: 'Ce qui est en panne (« Griffon ne répond pas »). Avec un titre, l’attente prend toute la page ; sans titre, elle tient dans une liste.' },
+      { nom: 'children', type: 'Snippet', role: 'Dessin d’attente à la place du logo, par exemple un `Squelette`.' },
+      { nom: 'action', type: 'Snippet', role: 'Autre bouton à côté de « Réessayer », en panne seulement.' },
+    ],
+    exemple: `<script lang="ts">
+  let notes = $state<Note[] | null>(null)
+  let erreur = $state('')
+
+  async function lire() {
+    try { notes = await api.notes(); erreur = '' }
+    catch (e) { erreur = messageOf(e, 'Impossible de lire tes notes.') }
+  }
+  void lire()
+</script>
+
+{#if !notes}
+  <Attente texte="Chargement des notes…" {erreur} reessayer={lire} />
+{:else if !notes.length}
+  <EtatVide titre="Ta première note" />
+{:else}
+  …
+{/if}
+
+<Attente titre="Griffon ne répond pas" texte="Ouverture de Griffon…" {erreur} reessayer={lire} />`,
+    accessibilite: 'La panne est annoncée tout de suite (`role="alert"`), l’attente et « C’est plus long que d’habitude. » poliment (`role="status"`).',
+  },
+  {
     nom: 'EtatVide',
     famille: 'Retour',
     resume: 'Ce qu’affiche une liste ou une page sans contenu.',
@@ -335,6 +370,13 @@ const nom = await saisir({ titre: 'Renommer', saisie: { label: 'Nom', valeur: an
     resume: '`use:ctx={() => MenuItem[]}` ouvre le menu au clic droit (liste vide : menu natif ; le menu natif reste sur les champs et les liens). `menuFrom(el, items, up?)` l’ancre sous (ou au-dessus de) un élément. `MenuItem` : `{ label, run, danger?, sep?, checked? }`, ou `{ label, curseur: { valeur, min, max, pas?, unite?, onchange }, sep? }` pour un réglage qui laisse le menu ouvert.',
     props: [],
     exemple: `menuFrom(bouton, [{ label: 'Paramètres', run: ouvrir }], true)`,
+  },
+  {
+    nom: 'relancer',
+    famille: 'Utilitaires',
+    resume: '`relancer(essai, delai?)` : refait un essai toutes les dix secondes tant qu’on ne l’arrête pas, jamais deux à la fois, jamais app cachée, et tout de suite au retour dans l’app ou du réseau. `Attente` s’en sert ; à prendre directement pour ce qui ne se voit pas.',
+    props: [],
+    exemple: `$effect(() => { if (enPanne) return relancer(relire) })`,
   },
   {
     nom: 'pieger · bouclerTab · surcoucheOuverte',

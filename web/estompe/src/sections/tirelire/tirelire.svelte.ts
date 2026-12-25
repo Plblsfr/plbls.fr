@@ -1,5 +1,7 @@
 import { introuvable, messageErreur, tirelireApi, type Abonnements, type Banque, type Categorie, type Compte, type Liaisons, type CleCategorie, type ClientTirelire, type DetailCategorie, type Historique, type Operation, type Periode, type Portee, type Question, type Reglage, type Releve, type Resume } from './api'
-import { apresReponse, cartesDe, frequentesDe, portees, restantes, type Carte } from './calculs'
+import { notify } from '../../lib/ui'
+import { apresReponse, cartesDe, frequentesDe, nomDe, portees, restantes, titreOperation, type Carte } from './calculs'
+import { pluriel } from './formats'
 import { lots, type Issue } from './envoi'
 import type { CleDetail } from './vues'
 
@@ -38,6 +40,7 @@ export class EtatTirelire {
   erreurSuppression = $state('')
   version = $state(0)
   comptes = $state.raw<Compte[] | null>(null)
+  erreurComptes = $state('')
   liaisons = $state.raw<Liaisons | null>(null)
   erreurBanque = $state('')
   banques = $state.raw<Banque[] | null>(null)
@@ -78,6 +81,7 @@ export class EtatTirelire {
     this.questionsImport = null
     this.erreurSuppression = ''
     this.comptes = null
+    this.erreurComptes = ''
     this.liaisons = null
     this.erreurBanque = ''
     this.banques = null
@@ -89,12 +93,12 @@ export class EtatTirelire {
     this.oublier()
   }
 
-  private oublier(garderDetail = false) {
+  private oublier() {
     for (const k of ['resume', 'detail', 'historique', 'abonnements'] as const) this.tours[k]++
     this.resumes = {}
     this.erreurResume = ''
     this.resumeAbsent = false
-    if (!garderDetail) this.detail = null
+    this.detail = null
     this.erreurDetail = ''
     this.detailAbsent = false
     this.historique = null
@@ -105,17 +109,22 @@ export class EtatTirelire {
   }
 
   async ouvrir() {
-    if (this.releves) return
-    await Promise.all([this.chargerReleves(), this.chargerComptes(), this.chargerCategories()])
+    await Promise.all([
+      this.releves ? null : this.chargerReleves(),
+      this.comptes ? null : this.chargerComptes(),
+      this.chargerCategories(),
+    ])
   }
 
   async chargerComptes() {
     const tour = ++this.tours.comptes
     try {
       const comptes = await this.api.comptes()
-      if (tour === this.tours.comptes) this.comptes = comptes
-    } catch {
-      if (tour === this.tours.comptes) this.comptes = this.comptes ?? []
+      if (tour !== this.tours.comptes) return
+      this.comptes = comptes
+      this.erreurComptes = ''
+    } catch (e) {
+      if (tour === this.tours.comptes) this.erreurComptes = messageErreur(e)
     }
   }
 
@@ -267,8 +276,7 @@ export class EtatTirelire {
       if (tour === this.tours.detail) this.detail = d
     } catch (e) {
       if (tour !== this.tours.detail) return
-      this.detail = null
-      if (introuvable(e)) this.detailAbsent = true
+      if (introuvable(e)) { this.detail = null; this.detailAbsent = true }
       else this.erreurDetail = messageErreur(e)
     }
   }
@@ -317,12 +325,13 @@ export class EtatTirelire {
     this.erreurReponse = ''
     const { portee, marquer } = portees(demander, carte.question)
     try {
-      if (marquer && carte.question.merchant_id !== null) await this.api.marquerAmbigu(carte.question.merchant_id, marquer)
+      if (marquer && carte.question.merchant_id !== null) await this.api.reglerCommercant(carte.question.merchant_id, { ambiguous: marquer })
       const r = await this.api.repondre(carte.operation.id, { category: categorie, scope: portee })
       this.faites = apresReponse(this.cartes, this.faites, carte, portee)
       this.repondues++
       this.compteQuestions = r.questions
       this.oublier()
+      this.dire(r.before, categorie, portee, marquer, carte.question.count)
       return true
     } catch (e) {
       this.erreurReponse = messageErreur(e)
@@ -330,6 +339,31 @@ export class EtatTirelire {
     } finally {
       this.occupe = false
     }
+  }
+
+  private oublierSaufDetail() {
+    const detail = this.detail
+    this.oublier()
+    this.detail = detail
+  }
+
+  private dire(avant: Operation | undefined, categorie: CleCategorie, portee: Portee, marque = false, nombre = 0) {
+    if (!avant) return
+    const nom = portee === 'merchant' ? (avant.merchant_name?.trim() || titreOperation(avant)) : titreOperation(avant)
+    const quoi = portee === 'operation' ? `« ${nom} » rangée` : nombre ? `${nom} : ${pluriel(nombre, 'dépense rangée', 'dépenses rangées')}` : `${nom} : dépenses rangées`
+    notify.annulable(`${quoi} dans ${nomDe(categorie, this.categories)}.`, () => this.remettre(avant, portee, marque))
+  }
+
+  private async remettre(avant: Operation, portee: Portee, marque: boolean) {
+    if (avant.merchant_id !== null && (portee === 'merchant' || marque)) {
+      const ambiguous = !marque && avant.merchant_ambiguous
+      if (ambiguous) await this.api.classer(avant.id, { category: null, scope: 'merchant' })
+      await this.api.reglerCommercant(avant.merchant_id, { ambiguous, category: avant.merchant_category ?? null })
+    }
+    const r = await this.api.classer(avant.id, { category: avant.category_source === 'manuelle' ? avant.category : null, scope: 'operation' })
+    this.compteQuestions = r.questions
+    this.oublierSaufDetail()
+    if (this.questions) await this.chargerQuestions()
   }
 
   async reclasser(operation: Operation, categorie: CleCategorie, portee: Portee): Promise<boolean> {
@@ -340,7 +374,8 @@ export class EtatTirelire {
       const r = await this.api.classer(operation.id, { category: categorie, scope: portee })
       this.compteQuestions = r.questions
       this.questions = null
-      this.oublier(true)
+      this.oublierSaufDetail()
+      this.dire(r.before, categorie, portee)
       return true
     } catch (e) {
       this.erreurReponse = messageErreur(e)

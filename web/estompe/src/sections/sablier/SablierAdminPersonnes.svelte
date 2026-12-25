@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, Bouton } from '@plbls/ui-svelte'
+  import { Attente, Icon, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
@@ -9,7 +9,6 @@
   import { confirmerEffacementDe } from './effacement'
   import { duree, ilYA, jourLocal, jourLong } from './formats'
   import type { Personne } from './sablier'
-  import SablierErreur from './SablierErreur.svelte'
 
   const recherche = $derived(router.parametre('q'))
   let enCours = $state('')
@@ -35,10 +34,8 @@
   }
 </script>
 
-{#if admin.erreur && !admin.personnes}
-  <SablierErreur message={admin.erreur} onretry={() => void admin.charger()} />
-{:else if !admin.personnes}
-  <div class="sab-attente"><Loader text="Ouverture des personnes…" /></div>
+{#if !admin.personnes}
+  <Attente titre="Les stats ne s’affichent pas" erreur={admin.erreur} reessayer={() => admin.charger()} texte="Lecture des personnes…" />
 {:else}
   <section class="sab-sec" aria-label="Personnes">
     <div class="sab-alerte"><Icon name="oeil" size={18} /><p>Ouvrir les stats d’une personne est noté au journal. Elle voit ton nom et la date dans « Partage et données ».</p></div>

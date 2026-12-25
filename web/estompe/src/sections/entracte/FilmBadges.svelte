@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { Icon, Loader, EtatVide, Segments } from '@plbls/ui-svelte'
+  import { Attente, Icon, EtatVide, Segments } from '@plbls/ui-svelte'
   import { filmsApi } from '../../lib/api'
+  import { Lecture } from '../../lib/lecture.svelte'
   import { garderPlace } from '../../lib/place.svelte'
-  import { notify } from '../../lib/ui'
   import FilmPoster from './FilmPoster.svelte'
   import FilmBadgeCarte from './FilmBadgeCarte.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
@@ -16,22 +16,18 @@
     { id: 'season', label: 'Saisons' },
     { id: 'series', label: 'Séries' },
   ]
-  let items = $state<FilmBadge[]>([])
-  let loading = $state(true)
+  const badges = new Lecture<FilmBadge[]>(async () => (await filmsApi.badges()).items, 'Impossible de lire tes badges pour le moment.')
+  const items = $derived(badges.data ?? [])
   const filtre = $derived(router.parametre('genre') as GenreBadge | '')
   const ouvert = $derived(cle ? items.find((b) => cleBadge(b) === cle) : undefined)
 
   const visibles = $derived(filtre ? items.filter((b) => b.kind === filtre) : items)
   const compte = (id: GenreBadge | '') => (id ? items.filter((b) => b.kind === id).length : items.length)
 
-  $effect(() => {
-    let actif = true
-    filmsApi.badges().then((r) => { if (actif) items = r.items }, (e) => notify.error(e, 'Les badges sont indisponibles')).finally(() => { if (actif) loading = false })
-    return () => { actif = false }
-  })
+  void badges.lire()
 
   $effect(() => {
-    if (!cle || loading || ouvert) return
+    if (!cle || !badges.data || ouvert) return
     const ref = lireCleBadge(cle)
     router.remplacer(ref ? hrefs.films('item', ref.title_id) : hrefs.films('badges'))
   })
@@ -46,8 +42,8 @@
     {/if}
   </div>
   <p class="v-note film-badges-regle">Un badge se gagne en regardant vraiment : au moins 90 % de la durée lue. L’intro passée avec « Passer l’intro » et la fin passée avec « Épisode suivant » comptent ; avancer à la main, non. Une saison compte quand tous ses épisodes sont regardés, une série quand toutes ses saisons le sont.</p>
-  {#if loading && !items.length}
-    <Loader />
+  {#if !badges.data}
+    <Attente erreur={badges.erreur} reessayer={badges.lire} texte="Lecture de tes badges…" />
   {:else if !items.length}
     <EtatVide icone="medaille">Aucun badge pour l’instant. Termine un film ou une saison pour gagner le premier.</EtatVide>
   {:else}

@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { Loader, Icon, type IconName, Modal } from '@plbls/ui-svelte'
-  import { onDestroy, onMount, untrack } from 'svelte'
+  import { Attente, Icon, type IconName, Modal } from '@plbls/ui-svelte'
+  import { untrack, onDestroy, onMount } from 'svelte'
   import CreateJoinModal from './CreateJoinModal.svelte'
   import NewDMModal from './NewDMModal.svelte'
   import { app } from '../lib/store.svelte'
@@ -9,7 +9,7 @@
   import { garderRecherche, rechercheGardee, searchNav } from '../lib/search.svelte'
   import { clearRecentSearches, excerpt, fold, highlightTerms, recentSearches, rememberSearch, suggestions, type Scope } from '../lib/search'
   import { dayOf, timeOf } from '../lib/format'
-  import { notify } from '../lib/ui'
+  import { messageOf, notify } from '../lib/ui'
   import { platform } from '../lib/platform'
   import { openSettings, SETTINGS_TABS } from '../lib/settings.svelte'
   import { openProfile } from '../lib/profile.svelte'
@@ -38,6 +38,7 @@
   let results = $state<Message[]>(gardee?.results ?? [])
   let more = $state(gardee?.more ?? false)
   let busy = $state(false)
+  let erreur = $state('')
   let searched = $state(gardee?.searched ?? '')
   let recents = $state(recentSearches())
   let active = $state(-1)
@@ -153,9 +154,10 @@
       results = older ? [...results, ...page.messages] : page.messages
       more = page.has_more
       searched = q
+      erreur = ''
       if (!older) recents = rememberSearch(q)
     } catch (e) {
-      if (mine === seq) notify.error(e, 'Recherche impossible')
+      if (mine === seq) erreur = messageOf(e, 'La recherche ne répond pas pour le moment.')
     } finally {
       if (mine === seq) busy = false
     }
@@ -240,7 +242,7 @@
       <form class="barre" onsubmit={(e) => { e.preventDefault(); void run() }}>
         <span class="barre-icone" aria-hidden="true"><Icon name="cherche" size={20} /></span>
         <!-- svelte-ignore a11y_autofocus -->
-        <input id="search-input" class="champ" type="search" placeholder={largeur > 700 ? 'Aller à, agir ou chercher : « expression », -exclu, de:pseudo…' : 'Aller à, agir ou chercher…'} bind:value={query} {onkeydown} oninput={() => (active = -1)} maxlength="200" autofocus autocomplete="off" aria-label="Rechercher" aria-controls={sections.length ? 'palette-liste' : undefined} aria-activedescendant={active >= 0 ? `palette-${active}` : undefined} {@attach (n) => { const t = setTimeout(() => n.focus()); return () => clearTimeout(t) }} />
+        <input id="search-input" class="champ" type="search" placeholder={largeur > 700 ? 'Aller à, agir ou chercher : « expression », -exclu, de:pseudo…' : 'Aller à, agir ou chercher…'} bind:value={query} {onkeydown} oninput={() => { active = -1; erreur = '' }} maxlength="200" autofocus autocomplete="off" aria-label="Rechercher" aria-controls={sections.length ? 'palette-liste' : undefined} aria-activedescendant={active >= 0 ? `palette-${active}` : undefined} {@attach (n) => { const t = setTimeout(() => n.focus()); return () => clearTimeout(t) }} />
         {#if query}<button type="button" class="v-ib sm effacer" aria-label="Effacer la saisie" onclick={() => { query = ''; active = -1; document.getElementById('search-input')?.focus() }}><Icon name="x" size={16} /></button>{/if}
         <button class="plbls-button plbls-button--compact" class:is-busy={busy} disabled={!query.trim()}>Chercher</button>
       </form>
@@ -285,8 +287,9 @@
               </button>
             {/each}
           {/each}
-          {#if more}<div bind:this={sentinel} class="suite"><Loader /></div>{/if}
-          {#if !results.length && !busy}
+          {#if !results.length && (busy || erreur)}<Attente texte="Recherche dans les messages…" {erreur} reessayer={() => run()} />{/if}
+          {#if more}<div bind:this={sentinel} class="suite"><Attente texte="Suite des résultats…" {erreur} reessayer={() => run(true)} /></div>{/if}
+          {#if !results.length && !busy && !erreur}
             {#if searched}
               <div class="vide"><Icon name="cherche" size={28} /><b>Aucun résultat pour « {searched} ».</b>{#if scope !== 'all'}<span class="v-note">Essaie d'élargir à « Partout ».</span>{/if}</div>
             {:else if recents.length}

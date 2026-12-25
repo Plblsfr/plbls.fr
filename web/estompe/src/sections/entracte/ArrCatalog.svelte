@@ -1,18 +1,19 @@
 <script lang="ts">
-  import { Icon, Loader, EtatVide, Segments, ChampRecherche, Bouton } from '@plbls/ui-svelte'
+  import { Attente, Icon, EtatVide, Segments, ChampRecherche, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
+  import { messageOf } from '../../lib/ui'
   import { router } from '../../lib/route.svelte'
-  import { notify } from '../../lib/ui'
   import ArrAdd from './ArrAdd.svelte'
   import { bytes, filterTitles, serviceName, serviceOf, titleLabel, titleState, type ArrError, type ArrQueueItem, type ArrService, type ArrTitle, type CatalogFilter } from './arr'
   import type { RequestKind, SearchResult } from './entracte'
 
-  let { titles, errors, queue, onsheet, onreload }: { titles: ArrTitle[] | null; errors: ArrError[]; queue: ArrQueueItem[]; onsheet: (service: ArrService, id: number) => void; onreload: () => void } = $props()
+  let { titles, errors, panne = '', queue, onsheet, onreload }: { titles: ArrTitle[] | null; errors: ArrError[]; panne?: string; queue: ArrQueueItem[]; onsheet: (service: ArrService, id: number) => void; onreload: () => unknown } = $props()
 
   const PAS = 60
   let q = $state('')
   let results = $state<SearchResult[] | null>(null)
   let searching = $state(false)
+  let panneRecherche = $state('')
   let adding = $state<{ kind: RequestKind; tmdbId: number; title: string } | null>(null)
   const filtre = $derived({ service: router.parametre('type'), state: router.parametre('etat'), text: router.parametre('q') } as CatalogFilter)
   let limite = $state(PAS)
@@ -26,9 +27,11 @@
     const texte = q.trim()
     if (texte.length < 2) return
     searching = true
+    results = null
     try {
       results = (await entracteApi.search(texte)).items.filter((r) => r.kind !== 'episode')
-    } catch (e) { results = []; notify.error(e, 'La recherche est indisponible') } finally { searching = false }
+      panneRecherche = ''
+    } catch (e) { panneRecherche = messageOf(e, 'La recherche ne répond pas.') } finally { searching = false }
   }
 </script>
 
@@ -38,8 +41,8 @@
     <ChampRecherche class="film-search cat-cherche" label="Film ou série à ajouter" placeholder="Un film ou une série à ajouter à Radarr ou Sonarr" maxlength={100} bind:valeur={q} />
     <Bouton compact type="submit" disabled={searching || q.trim().length < 2}>Chercher</Bouton>
   </form>
-  {#if searching}
-    <Loader />
+  {#if searching || panneRecherche}
+    <Attente erreur={panneRecherche} reessayer={find} texte="Recherche…" />
   {:else if results}
     {#if !results.length}
       <p class="v-note">Aucun film ni série de ce nom.</p>
@@ -70,7 +73,7 @@
   </div>
   {#each errors as e (e.service)}<p class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> {serviceName(e.service)} ne répond pas : {e.message}</p>{/each}
   {#if !titles}
-    <Loader />
+    <Attente erreur={panne} reessayer={onreload} texte="Lecture du catalogue…" />
   {:else if !visibles.length}
     <EtatVide icone="film">Aucun titre.</EtatVide>
   {:else}

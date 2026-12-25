@@ -75,7 +75,7 @@ test('sélection, nouvel album, partage et corbeille', async ({ page }) => {
   await page.getByRole('link', { name: 'Photos', exact: true }).first().click()
   await page.getByRole('button', { name: 'Choisir tout ce jour' }).first().click()
   await page.getByRole('button', { name: 'Mettre à la corbeille' }).click()
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Mettre à la corbeille' }).click()
+  await expect(page.getByRole('button', { name: 'Annuler' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Aujourd’hui' })).toHaveCount(0)
   await page.getByRole('link', { name: 'Corbeille', exact: true }).first().click()
   await expect(page.getByRole('button', { name: /^Photo / })).toHaveCount(4)
@@ -166,7 +166,7 @@ test('personnes : seule ou avec d’autres, photos ensemble, réunir et ignorer'
 
   await page.getByRole('button', { name: 'Choisir Sans nom' }).click()
   await page.getByRole('toolbar', { name: 'Personnes choisies' }).getByRole('button', { name: 'Ignorer' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Ignorer' }).click()
+  await expect(page.getByRole('button', { name: 'Annuler' })).toBeVisible()
   await expect(page.getByRole('link', { name: /Sans nom/ })).toHaveCount(0)
   await page.getByRole('button', { name: 'Personnes ignorées' }).click()
   await page.getByRole('list', { name: 'Personnes ignorées' }).getByRole('button', { name: 'Rétablir' }).click()
@@ -193,7 +193,7 @@ test('sélection par mois et par plage, suppression définitive et vidage de la 
   await photo(page, 'IMG_1006.jpg').click({ modifiers: ['Shift'] })
   await expect(page.getByText('6 sélectionnés')).toBeVisible()
   await page.getByRole('button', { name: 'Mettre à la corbeille' }).click()
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Mettre à la corbeille' }).click()
+  await expect(page.getByRole('button', { name: 'Annuler' })).toBeVisible()
 
   await page.getByRole('link', { name: 'Corbeille', exact: true }).first().click()
   await expect(page.getByRole('button', { name: /^Photo / })).toHaveCount(6)

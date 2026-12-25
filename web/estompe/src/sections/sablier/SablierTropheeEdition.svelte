@@ -1,12 +1,11 @@
 <script lang="ts">
-  import { Icon, NOMS_ICONES, traceIcone, type IconName, Loader, Interrupteur, Alerte, Segments, Bouton } from '@plbls/ui-svelte'
+  import { Attente, EtatVide, Icon, NOMS_ICONES, traceIcone, type IconName, Interrupteur, Alerte, Segments, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { router, hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import { choisirExploit, choisirStat, cleDepuisNom, decimale, estSerie, exploitDe, formulaireDe, formulaireVide, ICONES_SUGGEREES, MAX_PALIERS, NOM_DOMAINE_COURT, NOM_GRAIN, statDe, UNITE_SAISIE, uniteDe, versRequete, type Erreurs, type Formulaire } from './admin'
   import { messageDe } from './admin.svelte'
   import { adminApi, type Catalogue, type GenreTrophee, type GrainTrophee, type TropheeAdmin } from './sablier'
-  import SablierErreur from './SablierErreur.svelte'
 
   let { id }: { id: number | null } = $props()
   let catalogue = $state.raw<Catalogue | null>(null)
@@ -14,19 +13,19 @@
   let f = $state<Formulaire | null>(null)
   let erreurs = $state.raw<Erreurs>({})
   let chargement = $state('')
+  let absent = $state(false)
   let refus = $state('')
   let envoi = $state(false)
   let toutes = $state(false)
   let cleLibre = $state(true)
 
   async function charger() {
-    chargement = ''
     try {
       const [c, liste] = await Promise.all([adminApi.catalogue(), id === null ? Promise.resolve([]) : adminApi.trophees()])
       catalogue = c
       if (id === null) { f = formulaireVide(c); return }
       const t = liste.find((x) => x.id === id)
-      if (!t) { chargement = 'Ce trophée n’existe pas.'; return }
+      if (!t) { absent = true; return }
       original = t
       f = formulaireDe(t, c)
     } catch (e) {
@@ -69,10 +68,10 @@
 
 <section class="sab-sec" aria-label={id === null ? 'Créer un trophée' : 'Modifier un trophée'}>
   <div class="sab-ligne"><a class="plbls-button plbls-button--contour plbls-button--compact" href={retour} data-retour><Icon name="gauche" size={16} />Trophées</a></div>
-  {#if chargement}
-    <SablierErreur message={chargement} onretry={() => void charger()} />
+  {#if absent}
+    <EtatVide titre="Ce trophée n’existe plus" texte="Il a peut-être été supprimé." />
   {:else if !f}
-    <div class="sab-attente"><Loader text="Ouverture du trophée…" /></div>
+    <Attente titre="Les stats ne s’affichent pas" erreur={chargement} reessayer={() => charger()} texte="Lecture du trophée…" />
   {:else}
     <h2 class="sab-h2">{original ? `Modifier « ${original.name} »` : 'Nouveau trophée'}</h2>
     <form class="sab-sec" novalidate onsubmit={enregistrerTrophee}>

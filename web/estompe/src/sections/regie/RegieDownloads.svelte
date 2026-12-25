@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer, menuFrom, EtatVide, ChampRecherche } from '@plbls/ui-svelte'
+  import { Attente, Icon, confirmer, menuFrom, EtatVide, ChampRecherche } from '@plbls/ui-svelte'
   import { garderPlace } from '../../lib/place.svelte'
   import { router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
@@ -66,12 +66,12 @@
     </dl>
   {/if}
 
-  {#if suivi.data?.error || suivi.failed}
-    <p class="v-well v-note rg-err" role="alert"><Icon name="alerte" size={14} /> {suivi.data?.error ? `qBittorrent : ${suivi.data.error}` : `Suivi interrompu : ${suivi.failed}`}</p>
+  {#if suivi.data && (suivi.data.error || suivi.failed)}
+    <p class="v-well v-note rg-err" role="alert"><Icon name="alerte" size={14} /> {suivi.data.error ? `qBittorrent : ${suivi.data.error}` : 'La Régie ne répond pas. Ce qui suit date de la dernière lecture, et l’app réessaie toute seule.'}</p>
   {/if}
 
   {#if !suivi.data}
-    {#if !suivi.failed}<Loader />{/if}
+    <Attente titre="Les téléchargements ne s’affichent pas" erreur={suivi.failed} reessayer={() => suivi.start()} texte="Lecture des téléchargements…" />
   {:else if suivi.data.torrents}
     <div class="film-filters">
       <div class="rg-filtres" role="group" aria-label="État">

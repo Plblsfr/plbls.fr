@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer, EtatVide, Alerte, Etiquette, Segments, Bouton } from '@plbls/ui-svelte'
+  import { Icon, Loader, confirmer, EtatVide, Etiquette, Segments, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { garderPlace } from '../../lib/place.svelte'
   import { messageOf, notify } from '../../lib/ui'
@@ -9,6 +9,7 @@
 
   let items = $state<ArrRelease[] | null>(null)
   let error = $state('')
+  let cherche = $state(false)
   let busy = $state('')
   let sent = $state<string[]>([])
   let filtre = $state<ReleaseFilter>({ approved: '', resolution: '', language: '', sort: 'score' })
@@ -24,15 +25,15 @@
   async function load() {
     const moi = ++tour
     items = null
-    error = ''
+    cherche = true
     try {
       const r = await entracteApi.arrReleases(target)
-      if (moi === tour) items = r.items
+      if (moi === tour) { items = r.items; error = '' }
     } catch (e) {
-      if (moi === tour) { items = []; error = messageOf(e, `${service} n’a pas répondu : la recherche sur les indexeurs a échoué ou a pris trop de temps.`) }
-    }
+      if (moi === tour) error = messageOf(e, `${service} n’a pas répondu : la recherche sur les indexeurs a échoué ou a pris trop de temps.`)
+    } finally { if (moi === tour) cherche = false }
   }
-  $effect(() => { void target; void load(); return () => { tour++ } })
+  $effect(() => { void target; error = ''; void load(); return () => { tour++ } })
 
   async function grab(r: ArrRelease) {
     if (!r.approved && !(await confirmer({ titre: 'Forcer cette release', message: `${service} l’a rejetée : ${r.rejections.join(' ; ') || 'motif inconnu'}. Elle sera téléchargée quand même.`, action: 'Télécharger quand même', destructif: true }))) return
@@ -52,13 +53,16 @@
   <div class="film-filters">
     <Bouton variante="contour" compact onclick={onclose}><Icon name="gauche" size={14} /> Retour</Bouton>
     <div class="grow adm-body"><span class="v-eyebrow">Recherche interactive · {service}</span><h2 class="v-titre film-filters-title">{target.label}</h2></div>
-    <Bouton variante="contour" compact disabled={!items} onclick={() => void load()}><Icon name="actualise" size={14} /> Interroger à nouveau</Bouton>
+    <Bouton variante="contour" compact disabled={cherche} onclick={() => void load()}><Icon name="actualise" size={14} /> Interroger à nouveau</Bouton>
   </div>
 
   {#if !items}
-    <div class="v-empty" role="status"><Loader /><p class="v-note">{service} interroge tous ses indexeurs : compter de dix secondes à plus d’une minute.</p></div>
+    {#if error}
+      <EtatVide icone="alerte" titre="La recherche n’a pas abouti" texte={error}>{#snippet action()}<Bouton icone="actualise" occupe={cherche} onclick={() => void load()}>Réessayer</Bouton>{/snippet}</EtatVide>
+    {:else}
+      <Loader text="{service} interroge tous ses indexeurs. Compte de dix secondes à plus d’une minute." />
+    {/if}
   {:else}
-    {#if error}<Alerte ton="danger">{error}</Alerte>{/if}
     {#if items.length}
       <div class="film-filters">
         <Segments class="adm-filtres" label="Décision" bind:valeur={filtre.approved} options={ETATS.map(([valeur, label]) => ({ valeur, label, compte: valeur === 'yes' ? acceptees : valeur === 'no' ? (items?.length ?? 0) - acceptees : (items?.length ?? 0) }))} />
@@ -74,7 +78,7 @@
       </div>
     {/if}
     {#if !visibles.length}
-      <EtatVide icone="cherche">{items.length ? 'Aucune release ne passe ces filtres.' : error ? 'Aucun résultat.' : 'Les indexeurs n’ont rien trouvé pour ce titre.'}</EtatVide>
+      <EtatVide icone="cherche">{items.length ? 'Aucune release ne passe ces filtres.' : 'Les indexeurs n’ont rien trouvé pour ce titre.'}</EtatVide>
     {:else}
       <ul class="adm-list">
         {#each visibles as r (r.guid)}

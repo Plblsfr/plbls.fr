@@ -2,7 +2,7 @@
   import LiensLegaux from './LiensLegaux.svelte'
   import { garderPlace } from '../lib/place.svelte'
   import { evenements } from '../lib/evenement.svelte'
-  import { Icon, Interrupteur, surcoucheOuverte, BoutonIcone, Bouton, BoutonFichier } from '@plbls/ui-svelte'
+  import { confirmer, Icon, Interrupteur, surcoucheOuverte, BoutonIcone, Bouton, BoutonFichier } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { hrefs, router } from '../lib/route.svelte'
   import CameraPreview from './CameraPreview.svelte'
@@ -65,8 +65,8 @@
     avatarBusy = true
     try {
       await api.setAvatar(await squareAvatar(file))
-    } catch {
-      notify.info('Image impossible à utiliser comme avatar.')
+    } catch (e) {
+      notify.error(e, 'Cette photo n’a pas pu être enregistrée')
     } finally {
       avatarBusy = false
     }
@@ -76,19 +76,21 @@
     serverAvatarBusy = sid
     try {
       await api.setServerAvatar(sid, await squareAvatar(file))
-    } catch {
-      notify.info('Image impossible à utiliser comme photo de serveur.')
+    } catch (e) {
+      notify.error(e, 'Cette photo n’a pas pu être enregistrée')
     } finally {
       serverAvatarBusy = ''
     }
   }
   async function removeServerAvatar(sid: string) {
+    if (!(await confirmer({ titre: 'Retirer ta photo de ce serveur ?', message: 'On y verra de nouveau ta photo de profil. Pour remettre celle-ci, il faudra la choisir de nouveau.', action: 'Retirer la photo', destructif: true }))) return
     serverAvatarBusy = sid
-    try { await api.deleteServerAvatar(sid) } finally { serverAvatarBusy = '' }
+    try { await api.deleteServerAvatar(sid); notify.ok('Photo retirée.') } catch (e) { notify.error(e, 'La photo n’a pas pu être retirée') } finally { serverAvatarBusy = '' }
   }
   async function removeAvatar() {
+    if (!(await confirmer({ titre: 'Retirer ta photo de profil ?', message: 'Tes initiales s’afficheront à la place. Pour remettre cette photo, il faudra la choisir de nouveau.', action: 'Retirer la photo', destructif: true }))) return
     avatarBusy = true
-    try { await api.deleteAvatar() } finally { avatarBusy = false }
+    try { await api.deleteAvatar(); notify.ok('Photo retirée.') } catch (e) { notify.error(e, 'La photo n’a pas pu être retirée') } finally { avatarBusy = false }
   }
 
   let mics = $state<MediaDeviceInfo[]>([])

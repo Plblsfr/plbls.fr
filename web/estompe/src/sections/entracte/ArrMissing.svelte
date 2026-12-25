@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer, EtatVide, Segments, Bouton } from '@plbls/ui-svelte'
+  import { Attente, Icon, confirmer, EtatVide, Segments, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
+  import { messageOf, notify } from '../../lib/ui'
   import { router } from '../../lib/route.svelte'
-  import { notify } from '../../lib/ui'
   import { episodeCode, serviceName, since, splitMissing, titleLabel, type ArrError, type ArrMissing, type ArrService, type ReleaseTarget } from './arr'
 
   let { onsheet, onreleases }: { onsheet: (service: ArrService, id: number) => void; onreleases: (t: ReleaseTarget) => void } = $props()
@@ -12,6 +12,7 @@
   let errors = $state<ArrError[]>([])
   const type = $derived(router.parametre('type') as '' | ArrService)
   let busy = $state('')
+  let panne = $state('')
 
   const parts = $derived(splitMissing(items ?? []))
   const total = (s: ArrService) => totals[s] ?? 0
@@ -23,7 +24,8 @@
       items = r.items
       totals = r.totals
       errors = r.errors
-    } catch (e) { items = []; notify.error(e, 'Les titres manquants sont indisponibles') }
+      panne = ''
+    } catch (e) { panne = messageOf(e, 'Impossible de lire les titres manquants pour le moment.') }
   }
   $effect(() => { void load() })
 
@@ -51,7 +53,7 @@
   {#each errors as e (e.service)}<p class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> {serviceName(e.service)} ne répond pas : {e.message}</p>{/each}
 
   {#if !items}
-    <Loader />
+    <Attente erreur={panne} reessayer={load} texte="Lecture des titres manquants…" />
   {:else if !items.length}
     <EtatVide icone="ok">Rien ne manque.</EtatVide>
   {:else}

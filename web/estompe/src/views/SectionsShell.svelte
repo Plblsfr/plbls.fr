@@ -50,13 +50,13 @@
   <main class="main" id="main" tabindex="-1">
     <Particules />
     {#if stats}
-      <EspaceDiffere charger={ESPACES.sablier} section={route.name === 'stats' ? route.section : undefined} id={route.name === 'stats' ? route.id : undefined} detail={route.name === 'stats' ? route.detail : undefined} onmenu={() => (nav = true)} />
+      <EspaceDiffere charger={ESPACES.sablier} service="stats" section={route.name === 'stats' ? route.section : undefined} id={route.name === 'stats' ? route.id : undefined} detail={route.name === 'stats' ? route.detail : undefined} onmenu={() => (nav = true)} />
     {:else if comptes}
-      <EspaceDiffere charger={ESPACES.tirelire} section={route.name === 'tirelire' ? route.section : undefined} id={route.name === 'tirelire' ? route.id : undefined} requete={route.name === 'tirelire' ? route.requete : undefined} onmenu={() => (nav = true)} />
+      <EspaceDiffere charger={ESPACES.tirelire} service="tirelire" section={route.name === 'tirelire' ? route.section : undefined} id={route.name === 'tirelire' ? route.id : undefined} requete={route.name === 'tirelire' ? route.requete : undefined} onmenu={() => (nav = true)} />
     {:else if notes}
-      <EspaceDiffere charger={ESPACES.griffon} section={route.name === 'griffon' ? route.section : undefined} id={route.name === 'griffon' ? route.id : undefined} requete={route.name === 'griffon' ? route.requete : undefined} onmenu={() => (nav = true)} />
+      <EspaceDiffere charger={ESPACES.griffon} service="griffon" section={route.name === 'griffon' ? route.section : undefined} id={route.name === 'griffon' ? route.id : undefined} requete={route.name === 'griffon' ? route.requete : undefined} onmenu={() => (nav = true)} />
     {:else if films}
-      <EspaceDiffere charger={ESPACES.films} section={route.name === 'films' ? route.section : undefined} id={route.name === 'films' ? route.id : undefined} onmenu={() => (nav = true)} />
+      <EspaceDiffere charger={ESPACES.films} service="movies" section={route.name === 'films' ? route.section : undefined} id={route.name === 'films' ? route.id : undefined} onmenu={() => (nav = true)} />
     {/if}
   </main>
 </div>

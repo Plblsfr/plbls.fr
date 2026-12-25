@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Attente from './Attente.svelte'
+  import { Attente } from '@plbls/ui-svelte'
   import { ACTIONS, charger, enc, libellesPermissions, type Catalogue, type EntreeJournal } from '../../lib/acces.svelte'
   import { router } from '../../lib/route.svelte'
   import LigneJournal from './LigneJournal.svelte'
@@ -21,7 +21,7 @@
       </select>
     </div>
   </div>
-  {#if lignes.data === null}<Attente error={lignes.error} retry={lignes.reload} />
+  {#if lignes.data === null}<Attente erreur={lignes.error} reessayer={lignes.reload} />
   {:else if lignes.data.length === 0}<p class="v-note">Aucune modification.</p>
   {:else}<ul class="acc-journal">{#each lignes.data as l (l.id)}<LigneJournal ligne={l} {noms} />{/each}</ul>{/if}
 </section>

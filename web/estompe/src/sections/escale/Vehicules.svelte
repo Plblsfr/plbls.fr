@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { Icon, confirmer, Bouton, Interrupteur } from '@plbls/ui-svelte'
+  import { Attente, Icon, confirmer, Bouton, Interrupteur } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
   import { garderPlace } from '../../lib/place.svelte'
   import { hrefs } from '../../lib/route.svelte'
+  import { Lecture } from '../../lib/lecture.svelte'
   import { notify } from '../../lib/ui'
   import type { Carburant, Vehicule } from './api'
   import { CARBURANTS } from './feuille'
@@ -20,7 +21,8 @@
   let envoi = $state(false)
   let erreur = $state('')
 
-  $effect(() => { untrack(() => void voyages.chargerVehicules().catch((e) => notify.error(e, 'Véhicules indisponibles'))) })
+  const lecture = new Lecture(async () => { await voyages.chargerVehicules(); return true }, 'Impossible de lire tes véhicules pour le moment.')
+  $effect(() => { untrack(() => void lecture.lire()) })
 
   function editer(v: Vehicule | null) {
     choisi = v?.id ?? 'nouveau'
@@ -74,6 +76,9 @@
     <a class="voy-retour" href={hrefs.voyages()} data-retour><Icon name="gauche" size={18} />Mes voyages</a>
     <h1 class="voy-titre voy-titre--grand">Mes véhicules</h1>
     <p class="voy-intro">La consommation et le carburant servent au coût d’essence ; l’autonomie, aux pleins conseillés ; la classe, au tarif du péage.</p>
+    {#if !lecture.data}
+      <Attente erreur={lecture.erreur} reessayer={lecture.lire} texte="Lecture de tes véhicules…" />
+    {:else}
     <div class="voy-vehicules">
       <div class="voy-vehicules-liste">
         {#each voyages.vehicules as v (v.id)}
@@ -106,5 +111,6 @@
         <p class="v-note">Ajoute un véhicule pour estimer le carburant et les pleins.</p>
       {/if}
     </div>
+    {/if}
   </div>
 </div>

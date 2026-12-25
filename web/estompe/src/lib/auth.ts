@@ -1,5 +1,6 @@
 import { config } from './config'
 import { clearLastView } from './lastview'
+import { oublierServices } from './services'
 import { platform } from './platform'
 
 const GATEWAY = config.gatewayUrl
@@ -11,6 +12,7 @@ export const registerUrl = (back = location.href) => `${GATEWAY}/auth/register?r
 /** Déconnexion : POST vers le gateway (le cookie de session est sur .plbls.fr), qui redirige ensuite. */
 export async function logout(back = location.origin) {
   clearLastView()
+  oublierServices()
   if (platform.auth) {
     await platform.auth.logout()
     location.reload() // retour à l'écran de connexion
