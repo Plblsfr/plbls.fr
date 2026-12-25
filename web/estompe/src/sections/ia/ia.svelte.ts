@@ -1,9 +1,13 @@
 import type { Places } from '../../lib/place.svelte'
 import { confirmer } from '@plbls/ui-svelte'
 import { platform } from '../../lib/platform'
-import { REFLEXION_MAX, aResumer, appelEcrit, consigneBase, messagesResume, repetition, FORMATS, FORMATS_VIDEO, INDEX_VIDE, familleVideo, imagesVideo, roleVideo, type FamilleVideo, type RoleVideo, type Telechargement, cheminsParties, corpsEchantillonnage, reglagesModele, type Publication, type ReglagesModele, RECHERCHES_MAX, avecImages, outilImage, outilVideo, outilWeb, type VideoMessage, appelDansTexte, lireRequeteWeb, estModeleSvg, messagesSvg, VERROUILLAGE_MS, dimensionsSource, familleImage, lireAppel, lireOutil, messagesOpenAi, nouvelId, resumer, roleImage, sourcesConversation, type Action, type Composant, type Conversation, type Morceau, type Etat, type FichierHf, type Genre, type ImageMessage, type Index, type Message, type Modele, type Outils, type RechercheWeb, type ResultatWeb, type RoleImage, type Stats, type Brouillon, type Mode, type ChoixStrata, type GenreProduction } from './ia'
+import { prefs } from '../../lib/prefs.svelte'
+import { hrefs, router } from '../../lib/route.svelte'
+import { notify } from '../../lib/ui'
+import { REFLEXION_MAX, aResumer, appelEcrit, consigneBase, messagesResume, repetition, FORMATS, FORMATS_VIDEO, INDEX_VIDE, familleVideo, imagesVideo, roleVideo, type RoleVideo, type Telechargement, cheminsParties, corpsEchantillonnage, reglagesModele, type Publication, type ReglagesModele, RECHERCHES_MAX, avecImages, outilImage, outilVideo, outilWeb, type VideoMessage, appelDansTexte, lireRequeteWeb, estModeleSvg, messagesSvg, DELAIS_VERROU, ESPACE_IA, PREAVIS_VERROU_MS, SAISIE_VIDE, avisMemoire, direErreur, fichierLocal, motsDiscussion, nomParmi, projecteurPar, saisieVide, tailleConseillee, type Conseillee, type DelaiVerrou, type Interrompu, type Materiel, type Saisie, dimensionsSource, familleImage, lireAppel, lireOutil, messagesOpenAi, nouvelId, resumer, roleImage, sourcesConversation, type Action, type Composant, type Conversation, type Morceau, type Etat, type FichierHf, type Genre, type ImageMessage, type Index, type Message, type Modele, type Outils, type RechercheWeb, type ResultatWeb, type RoleImage, type Stats, type Mode, type ChoixStrata, type GenreProduction } from './ia'
 
 export interface Travail { id: string; libelle: string; recu: number; total: number | null; erreur?: string }
+export interface Preparation { genre: 'texte' | 'images' | 'videos'; conseil: Conseillee; enCours: boolean; premier: boolean; erreur: string }
 export interface LoraActive { fichier: string; poids: number }
 export interface ReglagesAction { modele: string; etapes: number; guidage: number; loras: LoraActive[] }
 export interface ReglagesImage { creation: ReglagesAction; retouche: ReglagesAction; negatif: string; format: number; graine: number; echantillonneur: string; planificateur: string; force: number }
@@ -26,6 +30,8 @@ const pilote = () => {
 
 export const appeler = <T = void>(cmd: string, args?: Record<string, unknown>) => pilote().invoke<T>(cmd, args)
 
+const REPRISE_RESEAU_MS = 15_000
+
 export const texteErreur = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 const vuesVides = () => ({ filtre: 'tout' as GenreProduction | 'tout', recherche: '', genre: 'texte' as Genre, modele: '', mode: 'discuter' as Mode })
@@ -36,12 +42,17 @@ class EspaceIa {
   modeles = $state<Modele[]>([])
   travaux = $state<Travail[]>([])
   erreur = $state('')
-  enCours = $state<Record<string, { conv: Conversation; requete: string }>>({})
+  enCours = $state<Record<string, { conv: Conversation; requete: string; debut: number }>>({})
   stats = $state<{ modele: string; valeurs: Stats } | null>(null)
   generation = $state<{ id: string; invite: string; part: number; action: Action; conv?: string } | null>(null)
   reglages = $state<ReglagesImage>({ creation: { modele: '', etapes: 20, guidage: 7, loras: [] }, retouche: { modele: '', etapes: 20, guidage: 7, loras: [] }, negatif: '', format: 0, graine: -1, echantillonneur: '', planificateur: '', force: 0.6 })
   video = $state<VideoEnCours | null>(null)
-  brouillon = $state<Brouillon | null>(null)
+  brouillons = $state<Record<string, Saisie>>({})
+  preparation = $state<Preparation | null>(null)
+  materiel = $state<Materiel>({ ram_totale: null, vram_totale: null })
+  pannes = $state({ images: '', videos: '' })
+  bientot = $state(false)
+  nouveau = $state(false)
   strata = $state<ChoixStrata[]>([])
   journalStrata = $state<{ id: string; lignes: string[] } | null>(null)
   reglagesVideo = $state<ReglagesVideoActifs>({ modele: '', format: 2, duree: 5, ips: 24, etapes: 20, guidage: 5, decalage: 5, graine: -1, negatif: '' })
@@ -51,29 +62,86 @@ class EspaceIa {
   private annulees = new Set<string>()
   private webAutorise = false
   private minuterie: ReturnType<typeof setTimeout> | undefined
+  private repriseReseau: ReturnType<typeof setTimeout> | undefined
+  private fermeture = false
+  private brouillonsLus = false
 
-  prendreBrouillon(mode: Mode): Brouillon | null {
-    const b = this.brouillon
-    if (b?.mode !== mode) return null
-    this.brouillon = null
-    return b
+  constructor() {
+    if (typeof addEventListener === 'function') addEventListener('online', () => void this.reprendreReseau())
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.hidden) void this.garderBrouillons().catch(() => {}) })
+  }
+
+  saisie(cle: string): Saisie {
+    return this.brouillons[cle] ?? SAISIE_VIDE
+  }
+
+  ecrire(cle: string, s: Partial<Saisie>) {
+    const suite = { ...this.saisie(cle), ...s }
+    if (saisieVide(suite)) delete this.brouillons[cle]
+    else this.brouillons[cle] = suite
+  }
+
+  private async garderBrouillons() {
+    if (this.ouvert && this.brouillonsLus) await appeler('ia_ecrire', { nom: 'brouillons', texte: JSON.stringify(this.brouillons) })
+  }
+
+  private async lireBrouillons() {
+    if (this.brouillonsLus) return
+    const brut = await pilote().invoke<ArrayBuffer | null>('ia_lire', { nom: 'brouillons' }).catch(() => null)
+    try {
+      this.brouillons = { ...(brut?.byteLength ? JSON.parse(new TextDecoder().decode(brut)) : {}), ...this.brouillons }
+    } catch {}
+    this.brouillonsLus = true
   }
 
   get ouvert() { return !!this.etat?.deverrouille }
 
   async actualiser() {
-    this.etat = await appeler<Etat>('ia_etat')
-    if (this.etat.deverrouille) await this.charger()
+    const etat = await appeler<Etat>('ia_etat')
+    if (etat.deverrouille) await this.charger()
+    this.etat = etat
+    this.activite()
   }
 
   private async charger() {
     const brut = await pilote().invoke<ArrayBuffer>('ia_lire', { nom: 'index' })
     this.index = brut.byteLength ? { ...INDEX_VIDE, ...JSON.parse(new TextDecoder().decode(brut)) } : { ...INDEX_VIDE }
     await this.chargerModeles()
+    await this.lireBrouillons()
+    void appeler<Materiel | null>('ia_ressources').then((m) => { if (m) this.materiel = { ram_totale: m.ram_totale, vram_totale: m.vram_totale } }, () => {})
     if (!this.reglages.creation.modele) this.choisirModeleImage('creation', this.index.modeleImages)
     if (!this.reglages.retouche.modele) this.choisirModeleImage('retouche', this.index.modeleRetouche)
     if (!this.reglagesVideo.modele) this.choisirModeleVideo(this.index.modeleVideos ?? this.modelesVideo('modele')[0]?.fichier ?? '')
-    this.activite()
+  }
+
+  nom(fichier: string): string {
+    return nomParmi(fichier, this.modeles)
+  }
+
+  options(liste: Modele[]) {
+    return liste.map((m) => ({ valeur: m.fichier, label: this.nom(m.fichier), note: [m.genre === 'texte' && projecteurPar(m.fichier, this.modeles) && 'lit aussi les photos', this.lent(m) && 'répond lentement'].filter(Boolean).join(', ') }))
+  }
+
+  get modelesTexte() {
+    return this.modeles.filter((m) => m.genre === 'texte' && !m.projecteur && !m.manquantes)
+  }
+
+  get modeleTexteActif() {
+    return (this.modelesTexte.find((m) => m.fichier === this.index.modele) ?? this.modelesTexte[0])?.fichier ?? ''
+  }
+
+  pret(genre: Preparation['genre']) {
+    if (this.preparation?.genre === genre && this.preparation.enCours && this.preparation.premier) return false
+    return genre === 'texte' ? !!this.etat?.texte.installe && !!this.modelesTexte.length : !!this.etat?.images.installe && !!(genre === 'images' ? this.modelesImages('modele') : this.modelesVideo('modele')).length
+  }
+
+  enRoute(t: Telechargement) {
+    return this.travaux.some((x) => x.id === `hf-${fichierLocal(t)}`)
+  }
+
+  lent(m: Modele): boolean {
+    const vitesse = this.index.vitesses?.[m.fichier]
+    return vitesse ? vitesse < 6 : avisMemoire(m.taille, this.materiel) === 'lent'
   }
 
   modelesImages(role: RoleImage) {
@@ -147,29 +215,74 @@ class EspaceIa {
     await this.actualiser()
   }
 
+  async demanderVerrou() {
+    if (this.travaux.length && !(await confirmer({ titre: 'Verrouiller l’IA', message: 'Un téléchargement est en cours. Verrouiller va l’arrêter. Tu pourras le reprendre où il en était.', action: 'Verrouiller quand même' }))) return
+    await this.verrouiller()
+  }
+
   async verrouiller() {
+    if (this.fermeture) return
+    this.fermeture = true
     clearTimeout(this.minuterie)
+    clearTimeout(this.repriseReseau)
+    try {
+      for (const t of this.travaux) this.avancerInterrompu(t.id, { recu: t.recu, total: t.total, erreur: undefined })
+      await Promise.all([this.garderBrouillons(), this.index.interrompus?.length ? this.enregistrerIndex(this.index) : undefined]).catch(() => {})
+      await appeler('ia_verrouiller')
+      this.oublierTout()
+      this.brouillons = {}
+      this.brouillonsLus = false
+      await this.actualiser()
+    } finally {
+      this.fermeture = false
+    }
+  }
+
+  private oublierTout() {
+    this.etat = this.etat && { ...this.etat, deverrouille: false }
+    this.bientot = false
     this.webAutorise = false
+    this.preparation = null
+    this.pannes = { images: '', videos: '' }
     this.index = { ...INDEX_VIDE }
     this.modeles = []
     this.vues = vuesVides()
     this.places.clear()
     for (const vider of this.auVerrouillage) vider()
-    await appeler('ia_verrouiller')
-    await this.actualiser()
   }
 
   async effacer() {
     await appeler('ia_effacer')
-    this.vues = vuesVides()
-    this.places.clear()
-    this.index = { ...INDEX_VIDE }
+    this.oublierTout()
+    this.brouillons = {}
+    this.brouillonsLus = false
     await this.actualiser()
+  }
+
+  get delaiVerrou(): DelaiVerrou {
+    return prefs.iaVerrou ?? (platform.id() === 'android' ? 'dix' : 'heure')
   }
 
   activite() {
     clearTimeout(this.minuterie)
-    if (this.ouvert) this.minuterie = setTimeout(() => void this.verrouiller(), VERROUILLAGE_MS)
+    this.bientot = false
+    const ms = DELAIS_VERROU.find((d) => d.valeur === this.delaiVerrou)?.ms
+    if (!this.ouvert || !ms) return
+    this.minuterie = setTimeout(() => {
+      this.bientot = true
+      this.minuterie = setTimeout(() => void this.verrouiller(), PREAVIS_VERROU_MS)
+    }, ms - PREAVIS_VERROU_MS)
+  }
+
+  private annoncer(texte: string, section: string, vue: (section: string) => boolean) {
+    if (!this.ouvert) return
+    const r = router.current
+    const ici = r.name === 'space' && r.space === ESPACE_IA
+    if (ici && !document.hidden && vue(r.section ?? '')) return
+    const href = hrefs.space(ESPACE_IA, section)
+    if (!ici) this.nouveau = true
+    notify.ok(texte, { label: 'Voir', run: () => router.go(href) })
+    if (!document.hasFocus() && prefs.desktopNotifications) void platform.notifications.show({ title: texte, body: '', href, conv: '', tag: 'ia', icon: '' }).catch(() => {})
   }
 
   async enregistrerIndex(index: Index) {
@@ -187,9 +300,21 @@ class EspaceIa {
     await this.enregistrerIndex(resumer(this.index, c))
   }
 
+  async completerRecherche() {
+    const anciennes = this.index.conversations.filter((x) => x.recherche === undefined)
+    if (!anciennes.length) return
+    for (const c of anciennes) {
+      const lue = await this.lireConversation(c.id).catch(() => null)
+      if (!this.ouvert) return
+      this.index = { ...this.index, conversations: this.index.conversations.map((x) => (x.id === c.id && x.recherche === undefined ? { ...x, recherche: lue ? motsDiscussion(lue) : '' } : x)) }
+    }
+    await this.enregistrerIndex(this.index)
+  }
+
   async supprimerConversation(id: string) {
     this.arreterConversation(id)
     delete this.enCours[id]
+    delete this.brouillons[`c-${id}`]
     await appeler('ia_supprimer', { nom: `conv-${id}` })
     await this.enregistrerIndex({ ...this.index, conversations: this.index.conversations.filter((c) => c.id !== id) })
   }
@@ -207,7 +332,10 @@ class EspaceIa {
   private async suivre<T>(id: string, libelle: string, cmd: string, args: Record<string, unknown>): Promise<T> {
     const travail: Travail = { id, libelle, recu: 0, total: null }
     this.travaux = [...this.travaux, travail]
-    const maj = (t: Partial<Travail>) => (this.travaux = this.travaux.map((x) => (x.id === id ? { ...x, ...t } : x)))
+    const maj = (t: Partial<Travail>) => {
+      this.travaux = this.travaux.map((x) => (x.id === id ? { ...x, ...t } : x))
+      this.activite()
+    }
     try {
       const canal = await pilote().canal<{ recu: number; total: number | null }>((a) => maj(a))
       return await appeler<T>(cmd, { ...args, canal })
@@ -228,7 +356,7 @@ class EspaceIa {
   }
 
   async installerMoteur(genre: Genre) {
-    await this.suivre(`moteur-${genre}`, genre === 'texte' ? 'Moteur de texte (llama.cpp)' : 'Moteur d’images et de vidéos (stable-diffusion.cpp)', 'ia_moteur_installer', { genre })
+    await this.suivre(`moteur-${genre}`, genre === 'texte' ? 'Moteur des discussions' : 'Moteur des images et des vidéos', 'ia_moteur_installer', { genre })
     await this.actualiser()
   }
 
@@ -268,17 +396,114 @@ class EspaceIa {
     await this.chargerStrata()
   }
 
-  async telecharger(genre: Genre, depot: string, f: FichierHf) {
+  private avancerInterrompu(id: string, t: Partial<Interrompu>) {
+    this.index = { ...this.index, interrompus: this.index.interrompus?.map((x) => (x.id === id ? { ...x, ...t } : x)) }
+  }
+
+  get interrompus(): Interrompu[] {
+    return (this.index.interrompus ?? []).filter((i) => !this.travaux.some((t) => t.id === i.id))
+  }
+
+  private sansInterrompu(id: string) {
+    return this.enregistrerIndex({ ...this.index, interrompus: this.index.interrompus?.filter((x) => x.id !== id) })
+  }
+
+  async telecharger(genre: Genre, depot: string, f: FichierHf, annonce = true): Promise<boolean> {
     const chemins = cheminsParties(f.chemin, f.parties)
+    const fichier = f.chemin.split('/').pop() ?? f.chemin
+    const id = `hf-${depot.replace('/', '__')}--${fichier}`
+    if (this.travaux.some((t) => t.id === id)) return false
+    const deja = this.index.interrompus?.find((x) => x.id === id)
+    const entree: Interrompu = { id, genre, depot, fichier: f, libelle: nomParmi(`${depot.replace('/', '__')}--${fichier}`, this.modeles), recu: deja?.recu ?? 0, total: deja?.total ?? f.taille }
+    await this.enregistrerIndex({ ...this.index, interrompus: [...(this.index.interrompus ?? []).filter((x) => x.id !== id), entree] })
     try {
-      for (const [i, chemin] of chemins.entries()) {
-        const nom = chemin.split('/').pop() ?? chemin
-        const libelle = chemins.length > 1 ? `${f.chemin.split('/').pop()} (partie ${i + 1}/${chemins.length})` : nom
-        await this.suivre(`hf-${depot.replace('/', '__')}--${nom}`, libelle, 'ia_hf_telecharger', { genre, depot, chemin })
-      }
-    } finally {
+      for (const [i, chemin] of chemins.entries()) await this.suivre(id, chemins.length > 1 ? `${entree.libelle} (partie ${i + 1} sur ${chemins.length})` : entree.libelle, 'ia_hf_telecharger', { genre, depot, chemin, id })
+      await this.sansInterrompu(id)
       await this.chargerModeles()
+      if (annonce) this.annoncer(`${entree.libelle} est prêt`, 'modeles', (s) => s === 'modeles')
+      return true
+    } catch (e) {
+      if (this.fermeture || !this.ouvert) return false
+      const erreur = texteErreur(e)
+      if (this.annulees.delete(id)) await this.sansInterrompu(id)
+      else {
+        this.avancerInterrompu(id, { erreur })
+        await this.enregistrerIndex(this.index)
+        if (direErreur(erreur)?.genre === 'reseau') this.planifierReprise()
+      }
+      await this.chargerModeles()
+      return false
     }
+  }
+
+  reprendre(i: Interrompu) {
+    return this.telecharger(i.genre, i.depot, i.fichier)
+  }
+
+  async abandonner(i: Interrompu) {
+    await appeler('ia_hf_abandonner', { genre: i.genre, depot: i.depot, chemins: cheminsParties(i.fichier.chemin, i.fichier.parties) })
+    await this.sansInterrompu(i.id)
+  }
+
+  private planifierReprise() {
+    clearTimeout(this.repriseReseau)
+    this.repriseReseau = setTimeout(() => void this.reprendreReseau(), REPRISE_RESEAU_MS)
+  }
+
+  private async reprendreReseau() {
+    clearTimeout(this.repriseReseau)
+    if (!this.ouvert) return
+    const p = this.preparation
+    if (p && !p.enCours && direErreur(p.erreur)?.genre === 'reseau') return this.preparer(p.genre, p.conseil)
+    for (const i of this.interrompus.filter((x) => direErreur(x.erreur ?? '')?.genre === 'reseau')) await this.reprendre(i)
+  }
+
+  present(t: Telechargement) {
+    return this.modeles.some((m) => m.fichier === fichierLocal(t) && !m.manquantes)
+  }
+
+  async preparer(genre: Preparation['genre'], conseil: Conseillee) {
+    if (this.preparation?.enCours) return
+    const moteur = genre === 'texte' ? this.etat?.texte : this.etat?.images
+    const premier = !moteur?.installe || !this.modeles.some((m) => m.genre === genre && !m.projecteur)
+    this.preparation = { genre, conseil, premier, enCours: true, erreur: '' }
+    const finir = (erreur: string | null) => {
+      if (this.preparation) this.preparation = erreur === null ? null : { genre, conseil, premier, enCours: false, erreur }
+    }
+    try {
+      if (!moteur?.installe) await this.installerMoteur(genre)
+      for (const { genre: g, telechargement: t } of conseil.fichiers) {
+        if (!this.preparation) return
+        if (this.present(t) || (await this.telecharger(g, t.depot, t.fichier, false))) continue
+        return finir(this.index.interrompus?.find((x) => x.id === `hf-${fichierLocal(t)}`)?.erreur ?? null)
+      }
+      const modele = conseil.fichiers[0] && fichierLocal(conseil.fichiers[0].telechargement)
+      if (modele && genre === 'texte' && premier) await this.enregistrerIndex({ ...this.index, modele })
+      if (modele && genre === 'images') this.choisirModeleImage('creation', modele)
+      if (modele && genre === 'videos') this.choisirModeleVideo(modele)
+      finir(null)
+      this.annoncer('Ton IA est prête', genre === 'texte' ? '' : genre, (s) => (genre === 'texte' ? s === '' || s === 'discussion' || s.startsWith('c-') : s === genre))
+    } catch (e) {
+      const erreur = texteErreur(e)
+      finir(erreur === 'annulé' ? null : erreur)
+      if (this.preparation && direErreur(erreur)?.genre === 'reseau') this.planifierReprise()
+    }
+  }
+
+  get avancePreparation(): { recu: number; total: number } | null {
+    const p = this.preparation
+    if (!p) return null
+    const recu = p.conseil.fichiers.reduce((n, { telechargement: t }) => {
+      if (this.present(t)) return n + (t.fichier.taille ?? 0)
+      const id = `hf-${fichierLocal(t)}`
+      const e = this.travaux.find((x) => x.id === id) ?? this.index.interrompus?.find((x) => x.id === id)
+      return n + (e?.total ? Math.min(1, e.recu / e.total) * (t.fichier.taille ?? 0) : 0)
+    }, 0)
+    return { recu, total: tailleConseillee(p.conseil) }
+  }
+
+  arreterPreparation() {
+    for (const t of this.travaux) if (t.id.startsWith('moteur-') || this.preparation?.conseil.fichiers.some((f) => t.id === `hf-${fichierLocal(f.telechargement)}`)) this.annuler(t.id)
   }
 
   async verifierMoteur() {
@@ -286,7 +511,7 @@ class EspaceIa {
   }
 
   async mettreAJourMoteur() {
-    await this.suivre('moteur-texte-maj', 'Mise à jour de llama.cpp', 'ia_moteur_mettre_a_jour', {})
+    await this.suivre('moteur-texte-maj', 'Mise à jour du moteur des discussions', 'ia_moteur_mettre_a_jour', {})
     await this.actualiser()
   }
 
@@ -317,9 +542,9 @@ class EspaceIa {
     await this.chargerModeles()
   }
 
-  async envoyer(c: Conversation, projecteur: string | null, direct = false) {
+  async envoyer(c: Conversation, projecteur: string | null, direct = false, anciens: Message[] = []) {
     const requete = nouvelId()
-    this.enCours[c.id] = { conv: c, requete }
+    this.enCours[c.id] = { conv: c, requete, debut: Date.now() }
     const vive = this.enCours[c.id].conv
     vive.maj = Date.now()
     const avant = $state.snapshot(vive) as Conversation
@@ -327,7 +552,7 @@ class EspaceIa {
     const reponse = vive.messages[vive.messages.length - 1]
     this.activite()
     try {
-      await this.enregistrerConversation(avant)
+      await this.enregistrerConversation({ ...avant, messages: [...avant.messages, ...anciens] })
       let permis: Outils = { creation: true, retouche: true }
       if (direct) reponse.outil = JSON.stringify({ invite: avant.messages.at(-1)?.texte ?? '' })
       else {
@@ -345,8 +570,16 @@ class EspaceIa {
       const garder = this.enCours[c.id]?.requete === requete
       if (garder) delete this.enCours[c.id]
       vive.maj = Date.now()
+      if (reponse.erreur && anciens.length && anciens.some((m) => m.texte || m.images?.length || m.videos?.length)) {
+        const { erreur } = reponse
+        vive.messages.splice(vive.messages.length - 1, 1, ...anciens)
+        vive.messages[vive.messages.length - 1].erreur = erreur
+      }
       if (reponse.vitesse) this.index = { ...this.index, vitesses: { ...this.index.vitesses, [c.modele]: reponse.vitesse } }
-      if (garder && this.ouvert) await this.enregistrerConversation($state.snapshot(vive) as Conversation)
+      if (garder && this.ouvert) {
+        await this.enregistrerConversation($state.snapshot(vive) as Conversation)
+        if (reponse.images?.length || reponse.videos?.length) this.annoncer(reponse.videos?.length ? 'Ta vidéo est prête' : 'Ton image est prête', `c-${c.id}`, (s) => s === `c-${c.id}`)
+      }
     }
   }
 
@@ -479,7 +712,7 @@ class EspaceIa {
     if (!requete) return echec('Recherche vide : donne des mots-clés.')
     if (faites >= RECHERCHES_MAX) return echec(`Limite de ${RECHERCHES_MAX} recherches atteinte : réponds avec les résultats déjà obtenus.`)
     if (!this.webAutorise) {
-      if (refus.fait || !(await confirmer({ titre: 'Autoriser la recherche sur internet ?', message: `Le modèle veut chercher « ${requete} » sur DuckDuckGo. Si tu acceptes, ses recherches quittent l’appareil sans autre question jusqu’au verrouillage de l’espace IA ou la fermeture de Plbls.`, action: 'Autoriser' }))) {
+      if (refus.fait || !(await confirmer({ titre: 'Autoriser la recherche sur internet ?', message: `L’IA veut chercher « ${requete} » sur DuckDuckGo. Si tu acceptes, ses recherches quittent l’appareil sans autre question jusqu’au verrouillage de l’espace IA ou la fermeture de Plbls.`, action: 'Autoriser' }))) {
         refus.fait = true
         return echec('L’utilisateur a refusé la recherche sur internet : réponds sans, et précise que tu n’as pas pu vérifier en ligne.')
       }
@@ -534,15 +767,6 @@ class EspaceIa {
     return (familleVideo(fichier)?.composants ?? []).map((c) => ({ ...c, fichier: this.modelesVideo(c.role).find((m) => c.motif.test(m.fichier))?.fichier ?? '' }))
   }
 
-  presentVideo(t: Telechargement) {
-    return this.modeles.some((m) => m.genre === 'videos' && m.fichier === `${t.depot.replace('/', '__')}--${t.fichier.chemin.split('/').pop()}`)
-  }
-
-  async telechargerFamilleVideo(f: FamilleVideo) {
-    for (const t of [f.modele, ...f.composants.map((c) => c.telechargement)]) if (!this.presentVideo(t)) await this.telecharger('videos', t.depot, t.fichier)
-    if (!this.reglagesVideo.modele || !familleVideo(this.reglagesVideo.modele)) this.choisirModeleVideo(this.modelesVideo('modele').find((m) => f.motif.test(m.fichier))?.fichier ?? '')
-  }
-
   async urlMedia(nom: string, type: string): Promise<string> {
     const brut = await pilote().invoke<ArrayBuffer>('ia_lire', { nom })
     return URL.createObjectURL(new Blob([brut], { type }))
@@ -571,6 +795,7 @@ class EspaceIa {
       const requete = { id, modele, bruit: fichier('bruit') || null, vae: fichier('vae'), t5xxl: fichier('encodeur'), invite, negatif: negatif || r.negatif, largeur, hauteur, images: imagesVideo(r.duree, r.ips), ips: r.ips, etapes: r.etapes, guidage: r.guidage, decalage: r.decalage, graine: r.graine, source: famille.depart === 'aucune' ? null : source, ...(famille.rapide && r.etapes === famille.rapide.sigmas.length - 1 ? famille.rapide : {}) }
       const v = await appeler<{ nom: string; format: string; images: number; ips: number }>('ia_video', { requete, canal })
       await this.enregistrerIndex({ ...this.index, modeleVideos: modele, videos: [{ ...v, invite, modele, largeur, hauteur, date: Date.now() }, ...this.index.videos] })
+      if (!conv) this.annoncer('Ta vidéo est prête', `v-${v.nom}`, (s) => s === 'videos' || s.startsWith('v-'))
       return { nom: v.nom, invite, format: v.format }
     } finally {
       this.annulees.delete(id)
@@ -595,6 +820,7 @@ class EspaceIa {
       })
       const nom = await appeler<string>('ia_generer', { requete: { id, ...p, vae: p.vae || null, encodeur: p.encodeur || null, vision: p.vision || null, echantillonneur: p.echantillonneur || null, planificateur: p.planificateur || null }, canal })
       await this.enregistrerIndex({ ...this.index, [action === 'creation' ? 'modeleImages' : 'modeleRetouche']: p.modele, images: [{ nom, invite: p.invite, modele: p.modele, largeur: p.largeur, hauteur: p.hauteur, date: Date.now() }, ...this.index.images] })
+      if (!conv) this.annoncer('Ton image est prête', `i-${nom}`, (s) => s === 'images' || s.startsWith('i-'))
       return nom
     } finally {
       this.annulees.delete(id)

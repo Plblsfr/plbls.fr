@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { tick } from 'svelte'
   import { Bouton, Icon, confirmer } from '@plbls/ui-svelte'
-  import { pinValide } from './ia'
+  import { direErreur, pinValide } from './ia'
   import { ia, texteErreur } from './ia.svelte'
 
   const creation = $derived(!ia.etat?.configure)
@@ -71,9 +72,10 @@
     try {
       await ia.ouvrir(pin, creation)
     } catch (err) {
-      echouer(texteErreur(err))
+      echouer(direErreur(texteErreur(err))?.texte ?? '')
     } finally {
       occupe = false
+      await tick()
       champ?.focus()
     }
   }
@@ -98,7 +100,7 @@
       pin = ''
       erreur = ''
     } catch (err) {
-      erreur = texteErreur(err)
+      erreur = direErreur(texteErreur(err))?.texte ?? ''
     }
   }
 </script>
@@ -117,7 +119,7 @@
         {:else if confirmation}
           Retape le même code pour le confirmer.
         {:else}
-          Discussions, fichiers et images sont chiffrés avec ce code, sur cet appareil. <strong>Sans lui, ils sont perdus.</strong>
+          Une IA qui tourne sur ton appareil. Rien n’est envoyé au serveur de Plbls. Discussions, fichiers et images sont chiffrés avec ce code, sur cet appareil. <strong>Sans lui, ils sont perdus.</strong>
         {/if}
       </p>
     </div>
