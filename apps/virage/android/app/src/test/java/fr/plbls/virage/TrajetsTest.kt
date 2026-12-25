@@ -56,6 +56,7 @@ class TrajetsTest {
     assertEquals(590, rapide.peageCents)
     assertTrue(rapide.peageEstime)
     assertEquals(listOf("A41"), rapide.routes)
+    assertEquals(listOf(3, null), listOf(rapide.radars, sansPeage.radars))
     assertEquals(3, rapide.trace.size)
     assertEquals(45.564601, rapide.trace[0].latitude(), 1e-6)
     assertEquals(5.917781, rapide.trace[0].longitude(), 1e-6)
