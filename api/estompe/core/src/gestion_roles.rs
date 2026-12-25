@@ -44,6 +44,10 @@ pub fn router() -> OpenApiRouter<AppState> {
             "/servers/{id}/channels/{cid}/overrides/{rid}",
             put(definir_surcharge),
         )
+        .route(
+            "/servers/{id}/channels/{cid}/private",
+            get(lire_prive).put(definir_prive),
+        )
         .route("/servers/{id}/audit-log", get(journal));
     for (methode, chemin, resume, reponses) in DOC {
         let op = openapi::operation("serveurs", resume, reponses, chemin);
@@ -146,6 +150,27 @@ const DOC: &[Doc] = &[
                 "409",
                 "`override_changed` : permissions du salon changées entre-temps",
             ),
+        ],
+    ),
+    (
+        HttpMethod::Get,
+        "/servers/{id}/channels/{cid}/private",
+        "Qui voit le salon : privé ou non, rôles et membres qui y ont accès (permission `manage_channels`)",
+        &[
+            ("200", "ok"),
+            ("403", "Refusé"),
+            ("404", "Introuvable, ou non visible par l'utilisateur"),
+        ],
+    ),
+    (
+        HttpMethod::Put,
+        "/servers/{id}/channels/{cid}/private",
+        "Rendre un salon privé ou le rouvrir à tous, et choisir qui y entre (permission `manage_channels` et « Voir le salon » ; on ne change que les rôles sous son rôle le plus élevé ; l'auteur garde l'accès)",
+        &[
+            ("204", "ok"),
+            ("400", "Corps invalide"),
+            ("403", "Refusé"),
+            ("404", "Salon, rôle ou membre introuvable"),
         ],
     ),
     (
@@ -759,6 +784,205 @@ async fn enregistrer_surcharge(
     Ok(())
 }
 
+struct QuiVoit {
+    prive: bool,
+    roles: Vec<String>,
+    membres: Vec<String>,
+}
+
+async fn qui_voit(pool: &PgPool, serveur: &str, salon: &str) -> Result<QuiVoit, Response> {
+    let existe: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM channels WHERE id=$2::uuid AND server_id=$1::uuid)",
+    )
+    .bind(serveur)
+    .bind(salon)
+    .fetch_one(pool)
+    .await
+    .map_err(bd)?;
+    if !existe {
+        return Err(non_trouve("salon introuvable"));
+    }
+    let surcharges: Vec<(String, bool, i64, i64)> = sqlx::query_as(
+        "SELECT r.id::text, r.is_default, o.allow, o.deny FROM channel_overrides o JOIN roles r ON r.id = o.role_id
+         WHERE o.channel_id=$1::uuid ORDER BY r.position",
+    )
+    .bind(salon)
+    .fetch_all(pool)
+    .await
+    .map_err(bd)?;
+    let membres = sqlx::query_scalar(
+        "SELECT o.user_id::text FROM channel_member_overrides o JOIN server_members m ON m.user_id = o.user_id AND m.server_id=$1::uuid
+         WHERE o.channel_id=$2::uuid AND o.allow & $3 <> 0 ORDER BY 1",
+    )
+    .bind(serveur)
+    .bind(salon)
+    .bind(roles::VIEW_CHANNEL as i64)
+    .fetch_all(pool)
+    .await
+    .map_err(bd)?;
+    Ok(QuiVoit {
+        prive: surcharges
+            .iter()
+            .any(|(_, defaut, _, deny)| *defaut && *deny as Perm & roles::VIEW_CHANNEL != 0),
+        roles: surcharges
+            .into_iter()
+            .filter(|(_, defaut, allow, _)| !defaut && *allow as Perm & roles::VIEW_CHANNEL != 0)
+            .map(|(id, ..)| id)
+            .collect(),
+        membres,
+    })
+}
+
+async fn lire_prive(
+    State(state): State<AppState>,
+    ActiveUser(u): ActiveUser,
+    Path(p): Params,
+) -> Result<Response, Response> {
+    let pool = pool(&state)?;
+    let (sv, _) = acces(&state, &u, param(&p, "id"), roles::MANAGE_CHANNELS).await?;
+    let v = qui_voit(pool, &sv.id, &id_salon(&p)?).await?;
+    Ok(write_json(
+        StatusCode::OK,
+        &json!({ "private": v.prive, "roles": v.roles, "members": v.membres }),
+    ))
+}
+
+async fn definir_prive(
+    State(state): State<AppState>,
+    ActiveUser(u): ActiveUser,
+    Path(p): Params,
+    body: Body,
+) -> Result<Response, Response> {
+    let pool = pool(&state)?;
+    let (sv, acc) = acces(&state, &u, param(&p, "id"), roles::MANAGE_CHANNELS).await?;
+    let cid = id_salon(&p)?;
+    let avant = qui_voit(pool, &sv.id, &cid).await?;
+    let e = decode(body).await?;
+    let prive = booleen(&e, "private").ok_or_else(mauvais)?;
+    let mut choisis = liste(&e, "roles").ok_or_else(mauvais)?;
+    let mut membres = liste(&e, "members").ok_or_else(mauvais)?;
+    choisis.sort();
+    choisis.dedup();
+    membres.sort();
+    membres.dedup();
+    if !roles::can_grant(acc.base(), roles::VIEW_CHANNEL) {
+        return Ok(write_err(
+            StatusCode::FORBIDDEN,
+            "forbidden",
+            "tu ne peux modifier que des permissions que tu as",
+        ));
+    }
+    if prive {
+        let changes = choisis
+            .iter()
+            .filter(|r| !avant.roles.contains(r))
+            .chain(avant.roles.iter().filter(|r| !choisis.contains(r)));
+        for rid in changes {
+            let ligne = role_pour(pool, &sv.id, rid).await?;
+            if !roles::can_manage_role(acc.top(), ligne.position) {
+                return Ok(role_au_dessus());
+            }
+        }
+        let connus: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM server_members WHERE server_id=$1::uuid AND user_id::text = ANY($2)",
+        )
+        .bind(&sv.id)
+        .bind(&membres)
+        .fetch_one(pool)
+        .await
+        .map_err(bd)?;
+        if connus as usize != membres.len() {
+            return Ok(non_trouve("membre introuvable"));
+        }
+        membres.push(u.id.clone());
+    }
+    enregistrer_prive(pool, &sv.id, &cid, prive, &choisis, &membres)
+        .await
+        .map_err(bd)?;
+    let salon = libelle(pool, "SELECT name FROM channels WHERE id=$1::uuid", &cid)
+        .await
+        .unwrap_or_default();
+    audit::audit(pool, &sv.id, &u.id, "channel.override", &salon).await;
+    signaler(&state, pool, &sv.id, "").await;
+    Ok(sans_contenu())
+}
+
+async fn enregistrer_prive(
+    pool: &PgPool,
+    serveur: &str,
+    salon: &str,
+    prive: bool,
+    choisis: &[String],
+    membres: &[String],
+) -> Result<(), sqlx::Error> {
+    let voir = roles::VIEW_CHANNEL as i64;
+    let mut tx = pool.begin().await?;
+    if prive {
+        sqlx::query(
+            "INSERT INTO channel_overrides (channel_id, role_id, allow, deny) SELECT $1::uuid, id, 0, $3 FROM roles WHERE server_id=$2::uuid AND is_default
+             ON CONFLICT (channel_id, role_id) DO UPDATE SET allow = channel_overrides.allow & ~$3::bigint, deny = channel_overrides.deny | $3",
+        )
+        .bind(salon)
+        .bind(serveur)
+        .bind(voir)
+        .execute(&mut *tx)
+        .await?;
+        sqlx::query(
+            "UPDATE channel_overrides SET allow = allow & ~$2::bigint WHERE channel_id=$1::uuid AND NOT (role_id::text = ANY($3))",
+        )
+        .bind(salon)
+        .bind(voir)
+        .bind(choisis)
+        .execute(&mut *tx)
+        .await?;
+        sqlx::query(
+            "INSERT INTO channel_overrides (channel_id, role_id, allow, deny) SELECT $1::uuid, id, $3, 0 FROM roles WHERE server_id=$2::uuid AND NOT is_default AND id::text = ANY($4)
+             ON CONFLICT (channel_id, role_id) DO UPDATE SET allow = channel_overrides.allow | $3, deny = channel_overrides.deny & ~$3::bigint",
+        )
+        .bind(salon)
+        .bind(serveur)
+        .bind(voir)
+        .bind(choisis)
+        .execute(&mut *tx)
+        .await?;
+        sqlx::query(
+            "UPDATE channel_member_overrides SET allow = allow & ~$2::bigint WHERE channel_id=$1::uuid AND NOT (user_id::text = ANY($3))",
+        )
+        .bind(salon)
+        .bind(voir)
+        .bind(membres)
+        .execute(&mut *tx)
+        .await?;
+        sqlx::query(
+            "INSERT INTO channel_member_overrides (channel_id, user_id, allow) SELECT $1::uuid, user_id, $3 FROM server_members WHERE server_id=$2::uuid AND user_id::text = ANY($4)
+             ON CONFLICT (channel_id, user_id) DO UPDATE SET allow = channel_member_overrides.allow | $3, deny = channel_member_overrides.deny & ~$3::bigint",
+        )
+        .bind(salon)
+        .bind(serveur)
+        .bind(voir)
+        .bind(membres)
+        .execute(&mut *tx)
+        .await?;
+    } else {
+        sqlx::query(
+            "UPDATE channel_overrides SET deny = deny & ~$2::bigint WHERE channel_id=$1::uuid AND role_id IN (SELECT id FROM roles WHERE is_default)",
+        )
+        .bind(salon)
+        .bind(voir)
+        .execute(&mut *tx)
+        .await?;
+    }
+    for table in ["channel_overrides", "channel_member_overrides"] {
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "DELETE FROM {table} WHERE channel_id=$1::uuid AND allow = 0 AND deny = 0"
+        )))
+        .bind(salon)
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await
+}
+
 pub(crate) fn premier_parametre(requete: &str, nom: &str) -> String {
     requete
         .split('&')
@@ -1329,6 +1553,101 @@ mod tests {
             code(&e, "alice", "POST", &roles, r#"{"name":"de trop"}"#).await,
             (409, "too_many_roles".into())
         );
+    }
+
+    #[tokio::test]
+    async fn salon_prive_modifiable() {
+        let Some(Cadre {
+            e,
+            sid,
+            base,
+            tous,
+            moderateur,
+            ami,
+            ..
+        }) = cadre().await
+        else {
+            return;
+        };
+        let chef = nouveau_role(&e, "alice", &sid, "Chefs", &["manage_channels"]).await;
+        let vip = nouveau_role(&e, "alice", &sid, "VIP", &[]).await;
+        let porte = format!("{base}/members/{moderateur}/roles/{chef}");
+        assert_eq!(code(&e, "alice", "PUT", &porte, "").await.0, 204);
+        let (s, v) = appel(
+            &e,
+            "alice",
+            "POST",
+            &format!("{base}/channels"),
+            Some(r#"{"name":"salle","kind":"text"}"#),
+        )
+        .await;
+        assert_eq!(s, StatusCode::CREATED, "{v}");
+        let salon = v["id"].as_str().unwrap().to_string();
+        let chemin = format!("{base}/channels/{salon}/private");
+        let voit = async |qui: &str| {
+            let (_, v) = appel(&e, qui, "GET", &base, None).await;
+            v["channels"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|c| c["id"] == salon.as_str())
+        };
+        let acces = |prive: bool, roles: &[&str], membres: &[&str]| {
+            json!({ "private": prive, "roles": roles, "members": membres }).to_string()
+        };
+
+        assert_eq!(code(&e, "ami", "GET", &chemin, "").await.0, 403);
+        assert_eq!(
+            code(&e, "ami", "PUT", &chemin, &acces(true, &[], &[]))
+                .await
+                .0,
+            403
+        );
+        assert_eq!(
+            code(&e, "mod", "PUT", &chemin, &acces(true, &[], &[]))
+                .await
+                .0,
+            204
+        );
+        assert!(!voit("ami").await && voit("mod").await);
+
+        assert_eq!(
+            code(&e, "mod", "PUT", &chemin, &acces(true, &[&chef], &[]))
+                .await
+                .0,
+            403
+        );
+        assert_eq!(
+            code(&e, "alice", "PUT", &chemin, &acces(true, &[&vip], &[&ami]))
+                .await
+                .0,
+            204
+        );
+        assert!(voit("ami").await);
+        let (_, v) = appel(&e, "alice", "GET", &chemin, None).await;
+        assert_eq!(v["private"], true);
+        assert_eq!(v["roles"], json!([vip]));
+        assert!(v["members"].as_array().unwrap().contains(&json!(ami)));
+
+        assert_eq!(
+            code(&e, "alice", "PUT", &chemin, &acces(true, &[&vip], &[]))
+                .await
+                .0,
+            204
+        );
+        assert!(!voit("ami").await);
+        assert_eq!(
+            code(&e, "alice", "PUT", &chemin, &acces(true, &[&tous], &[&sid]))
+                .await,
+            (404, "not_found".into())
+        );
+        assert_eq!(
+            code(&e, "alice", "PUT", &chemin, &acces(false, &[], &[]))
+                .await
+                .0,
+            204
+        );
+        assert!(voit("ami").await);
     }
 
     #[tokio::test]
