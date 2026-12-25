@@ -169,7 +169,7 @@
 <style>
   .pin { gap: 20px; }
   .pin-tete { display: flex; align-items: center; justify-content: space-between; }
-  .pin-etape, .pin-aide { font-family: var(--f-mono); font-size: 12px; color: var(--gris); }
+  .pin-etape, .pin-aide { font-family: var(--f-mono); font-size: 14px; color: var(--gris); }
   .pin-titre { display: flex; flex-direction: column; gap: 6px; }
   .pin-titre h1 { margin: 0; font-family: var(--f-titre); font-size: 28px; font-weight: 700; line-height: 1.1; letter-spacing: -0.03em; }
   .pin-titre p { margin: 0; }

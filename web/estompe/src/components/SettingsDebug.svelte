@@ -75,7 +75,7 @@
   .debug-cherche { flex: 1 1 200px; min-width: 0; }
   .debug-pousse { flex: 1; }
   .debug-vider { color: var(--danger); }
-  .debug-log { height: 16rem; overflow: auto; padding: 12px; border-radius: var(--r); background: var(--encre); color: var(--papier); font-size: 11.5px; line-height: 1.6; letter-spacing: 0; white-space: pre-wrap; word-break: break-word; }
+  .debug-log { height: 16rem; overflow: auto; padding: 12px; border-radius: var(--r); background: var(--encre); color: var(--papier); font-size: var(--t-min); line-height: 1.6; letter-spacing: 0; white-space: pre-wrap; word-break: break-word; }
   .debug-warn { color: var(--attention-fond); font-weight: 600; }
   .debug-error { color: var(--danger-fond); font-weight: 700; }
   .debug-vide { opacity: 0.75; }

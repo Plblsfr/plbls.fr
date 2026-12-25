@@ -278,7 +278,7 @@
             <h3 class="groupe">{g.group}</h3>
             {#each g.items as { m, href } (m.id)}
               <button class="hit" onclick={() => open(m, href)}>
-                <span class="hit-tete"><b>{app.nomDe(m.author.id, m.author.pseudo, m.channel_id ? app.channel(m.channel_id)?.server.id : undefined)}</b><span class="v-mono v-mute2">{dayOf(m.created_at)} {timeOf(m.created_at)}</span></span>
+                <span class="hit-tete"><b>{app.nomDe(m.author.id, m.author.pseudo, m.channel_id ? app.channel(m.channel_id)?.server.id : undefined)}</b><span class="v-mono v-mute">{dayOf(m.created_at)} {timeOf(m.created_at)}</span></span>
                 <span class="hit-texte">{#each excerpt(m.content, terms) as p}{#if p.hit}<mark>{p.text}</mark>{:else}{p.text}{/if}{/each}</span>
                 {#if m.attachments.length}<span class="v-note hit-pj"><Icon name="trombone" size={14} /> {m.attachments.length} fichier{m.attachments.length > 1 ? 's' : ''}</span>{/if}
               </button>

@@ -58,5 +58,5 @@
   .frise:focus-visible { outline: var(--focus); outline-offset: 4px; }
   i { flex: 1 1 0; min-width: 0; border-radius: 2px; }
   .choisi { outline: 2px solid var(--encre); }
-  .legende { display: flex; justify-content: space-between; margin: 6px 0 0; color: var(--gris); font-size: 13px; }
+  .legende { display: flex; justify-content: space-between; margin: 6px 0 0; color: var(--gris); font-size: 14px; }
 </style>

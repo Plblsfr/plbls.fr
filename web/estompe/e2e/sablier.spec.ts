@@ -422,6 +422,19 @@ test('C6 et C7 : parcours admin, de la liste à une personne (bandeau, journal),
   await expect(trophees).toContainText('9 trophées, 7 actifs.')
 })
 
+test('formulaire de trophée : en bas de page, aucun message ne couvre « Enregistrer »', async ({ page }) => {
+  await simuler(page, { admin: true }, toutVu())
+  await page.goto('/#/stats/admin/trophees/nouveau')
+  const enregistrer = page.getByRole('region', { name: 'Créer un trophée' }).getByRole('button', { name: 'Enregistrer' })
+  await page.getByRole('button', { name: 'Icône casque' }).click()
+  await expect(page.locator('.plbls-toast')).toBeVisible()
+  expect(await enregistrer.evaluate((b) => {
+    const defile = b.closest('.film-page')!
+    defile.scrollTop = defile.scrollHeight
+    return document.querySelector('.plbls-toast-pile')!.getBoundingClientRect().top - b.getBoundingClientRect().bottom
+  })).toBeGreaterThan(100)
+})
+
 test('administration : annuaire local signalé, ses propres stats sans ligne au journal', async ({ page }) => {
   const srv = await simuler(page, { admin: true, annuaireLocal: true }, toutVu())
   const avant = srv.journal.length

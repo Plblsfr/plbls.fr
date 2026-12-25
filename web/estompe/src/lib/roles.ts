@@ -58,6 +58,8 @@ export function nameColor(detail: ServerDetail | undefined, member: Pick<Member,
   return rolesOf(detail, member).find((r) => r.color)?.color
 }
 
+export const couleurLisible = (couleur?: string) => couleur ? `oklch(from ${couleur} clamp(var(--nom-min), l, var(--nom-max)) c h)` : undefined
+
 /** Position du rôle le plus élevé d'un membre (0 : seulement « @tout le monde »). */
 export const topPosition = (detail: ServerDetail | undefined, member: Pick<Member, 'roles'> | undefined) => rolesOf(detail, member)[0]?.position ?? 0
 

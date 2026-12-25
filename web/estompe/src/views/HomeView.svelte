@@ -141,7 +141,7 @@
                   <button class="ligne mention" onclick={() => router.go(`${l.href}/${m.message_id}`)}>
                     <Avatar pseudo={m.author.pseudo} userId={m.author.id} serverId={m.server_id ?? ''} size="sm" />
                     <span class="ligne-corps">
-                      <span class="ligne-meta"><span class="v-ell"><b>{app.nomDe(m.author.id, m.author.pseudo, m.server_id)}</b> {l.dm ? 'en message privé' : 'dans'} {#if !l.dm}<b>{l.nom}</b>{/if}</span><span class="v-mono v-mute2">{quand(m.created_at)}</span></span>
+                      <span class="ligne-meta"><span class="v-ell"><b>{app.nomDe(m.author.id, m.author.pseudo, m.server_id)}</b> {l.dm ? 'en message privé' : 'dans'} {#if !l.dm}<b>{l.nom}</b>{/if}</span><span class="v-mono">{quand(m.created_at)}</span></span>
                       <span class="v-ell">{m.content || 'Pièce jointe'}</span>
                     </span>
                   </button>
@@ -234,7 +234,7 @@
   .ligne.mention:hover { background: color-mix(in srgb, var(--rose) 60%, var(--rose-doux)); }
   .ligne:focus-visible, .personne:focus-visible { outline: none; box-shadow: var(--anneau); }
   .ligne-corps { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
-  .ligne-meta { display: flex; align-items: baseline; gap: 8px; color: var(--gris); font-size: 13px; }
+  .ligne-meta { display: flex; align-items: baseline; gap: 8px; color: var(--gris); font-size: 14px; }
   .ligne-meta > .v-ell { flex: 1; }
   .ligne-meta b { color: var(--encre); }
   .ligne-icone { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 8px; background: var(--papier-2); color: var(--gris); }

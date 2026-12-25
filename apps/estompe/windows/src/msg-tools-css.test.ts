@@ -65,7 +65,7 @@ it('badge BOT : sur la ligne du pseudo, hauteur fixe, contraste AA via les jeton
   expect(line('src/styles/messagerie.css', '.msg-head {')).toContain('display: flex')
   const badge = line('src/styles/gabarit.css', '.role-badge {')
   expect(badge).toContain('flex: none')
-  expect(badge).toContain('height: 18px')
+  expect(badge).toContain('height: 20px')
   expect(badge).toContain('background: var(--info-fond); color: var(--info)')
 })
 

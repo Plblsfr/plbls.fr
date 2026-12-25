@@ -6,7 +6,7 @@
   import RoleBadge from './RoleBadge.svelte'
   import BadgeInline from '../blocks/badges/BadgeInline.svelte'
   import { timeOf, isBot } from '../lib/format'
-  import { nameColor } from '../lib/roles'
+  import { couleurLisible, nameColor } from '../lib/roles'
   import { QUICK_REACTIONS, reactionTitle } from '../blocks/emojis/emoji'
   import EmojiPicker from '../blocks/emojis/EmojiPicker.svelte'
   import { notify } from '../lib/ui'
@@ -44,7 +44,7 @@
   const canRemove = $derived(mine || manage)
   const canReact = $derived(app.canConv(convKey, 'add_reactions'))
   const serverId = $derived(convKey.startsWith('c:') ? app.channel(convKey.slice(2))?.server.id : undefined)
-  const authorColor = $derived(serverId ? nameColor(app.details[serverId], app.details[serverId]?.members.find((x) => x.id === m.author.id)) : undefined)
+  const authorColor = $derived(serverId ? couleurLisible(nameColor(app.details[serverId], app.details[serverId]?.members.find((x) => x.id === m.author.id))) : undefined)
   let body = $state<HTMLElement>()
 
   // Pose l'image des emojis personnalisés (téléchargée avec l'authentification) sur leurs <span class="cemoji">.
