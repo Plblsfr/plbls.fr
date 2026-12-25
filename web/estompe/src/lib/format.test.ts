@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { enumerer, phraseVocal, pseudoPropose } from './format'
+import { enumerer, gameOfName, phraseVocal, pseudoPropose } from './format'
+
+describe('gameOfName', () => {
+  it('retrouve le jeu dans le nom d\'un clip, avec des espaces ou des traits bas', () => {
+    expect(['Counter-Strike 2 2026-12-25 03-31-45.mp4', 'Counter-Strike_2_2026-12-25_03-31-45.mp4', 'Hades 2026-12-25 03-31-45 (montage).mp4'].map(gameOfName)).toEqual(['Counter-Strike 2', 'Counter-Strike 2', 'Hades'])
+  })
+  it('ne reconnaît rien dans un autre fichier', () => {
+    expect(['vacances.mp4', 'Hades 2026-12-25 03-31-45.png', 'Doublé sur le pont.mp4'].map(gameOfName)).toEqual(['', '', ''])
+  })
+})
 
 describe('phraseVocal', () => {
   it('ne dit rien quand personne n\'est en vocal', () => {

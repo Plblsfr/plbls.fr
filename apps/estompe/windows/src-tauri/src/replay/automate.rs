@@ -5,6 +5,14 @@ pub struct Jeu {
     pub nom: String,
 }
 
+pub fn motif(code: &str) -> &'static str {
+    match code {
+        "capture-refusee" => "ce jeu ne se laisse pas enregistrer en plein écran, essaie son mode « fenêtré sans bordure »",
+        "sans-encodeur" => "ta carte graphique ne sait pas enregistrer ce jeu avec ces réglages",
+        _ => "la carte graphique ne répond pas",
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pause {
     PremierPlan,
@@ -134,6 +142,13 @@ mod tests {
         let mut a = Automate::default();
         a.configurer(true, false);
         a
+    }
+
+    #[test]
+    fn motif_lisible_pour_chaque_panne() {
+        assert!(motif("capture-refusee").contains("sans bordure"));
+        assert!(motif("sans-encodeur").contains("réglages"));
+        assert_eq!(motif("inconnu"), "la carte graphique ne répond pas");
     }
 
     #[test]

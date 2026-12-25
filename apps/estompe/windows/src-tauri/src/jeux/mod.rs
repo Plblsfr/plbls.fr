@@ -21,6 +21,11 @@ pub fn regle(exe: &str, chemin: &str, ajoutes: &[String], exclus: &[String]) -> 
     }
 }
 
+#[cfg_attr(not(all(windows, feature = "instant-replay")), allow(dead_code))]
+pub fn ecarte(nom: &str, exclus: &[String]) -> bool {
+    exclus.iter().any(|e| e.trim().to_lowercase() == nom.trim().to_lowercase())
+}
+
 #[cfg_attr(not(windows), allow(dead_code))]
 const NOT_GAMES: &[&str] = &[
     "explorer.exe", "estompe.exe", "applicationframehost.exe", "searchhost.exe", "shellexperiencehost.exe",
@@ -164,7 +169,27 @@ mod detection {
             super::Regle::Ajoute => known_game(&exe, &path).unwrap_or_else(|| exe.trim_end_matches(".exe").to_string()),
             super::Regle::Aucune => classify(h)?,
         };
-        Some(Cible { fenetre: h as isize, pid, nom })
+        (!super::ecarte(&nom, exclus)).then_some(Cible { fenetre: h as isize, pid, nom })
+    }
+
+    #[cfg(feature = "instant-replay")]
+    pub fn fenetres() -> Vec<(String, String)> {
+        unsafe extern "system" fn each(h: HWND, l: LPARAM) -> i32 {
+            let trouvees = &mut *(l as *mut Vec<(String, String)>);
+            if IsWindowVisible(h) == 0 || GetAncestor(h, GA_ROOT) != h || GetWindowLongW(h, GWL_EXSTYLE) as u32 & WS_EX_TOOLWINDOW != 0 || GetWindowTextLengthW(h) == 0 {
+                return 1;
+            }
+            if let Some(chemin) = exe_path(pid_of(h)) {
+                let exe = exe_name(&chemin);
+                if !super::hors_jeu(&exe) && !trouvees.iter().any(|t| t.1.eq_ignore_ascii_case(&chemin)) {
+                    trouvees.push((known_game(&exe, &chemin).unwrap_or_else(|| title_of(h)), chemin));
+                }
+            }
+            1
+        }
+        let mut trouvees = Vec::new();
+        unsafe { EnumWindows(Some(each), &mut trouvees as *mut _ as LPARAM) };
+        trouvees
     }
 
     pub fn foreground() -> Foreground {
@@ -179,7 +204,7 @@ mod detection {
 #[cfg(windows)]
 pub use detection::foreground;
 #[cfg(all(windows, feature = "instant-replay"))]
-pub use detection::cible;
+pub use detection::{cible, fenetres};
 
 #[cfg(test)]
 mod tests {
@@ -195,6 +220,14 @@ mod tests {
         assert_eq!(regle("launcher.exe", r"C:\x\launcher.exe", &ajoutes, &exclus), Regle::Exclu);
         assert_eq!(regle("jeu.exe", r"D:\Jeux\Mon Jeu\jeu.exe", &ajoutes, &["JEU.exe".to_string()]), Regle::Exclu);
         assert_eq!(regle("cs2.exe", r"C:\cs2.exe", &[], &[]), Regle::Aucune);
+    }
+
+    #[test]
+    fn jeu_ecarte_par_son_nom() {
+        let exclus = ["Rocket League".to_string(), "launcher.exe".to_string()];
+        assert!(ecarte("rocket league ", &exclus));
+        assert!(!ecarte("Rocket", &exclus));
+        assert!(!ecarte("", &exclus));
     }
 
     #[test]

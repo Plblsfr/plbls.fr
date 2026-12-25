@@ -164,11 +164,11 @@ describe('mode orchestré', () => {
   it('exige les trois rôles et un relecteur d’un autre éditeur', () => {
     const qwen = { modele: 'llama.cpp/qwen', editeur: 'Qwen' }
     const gemma = { modele: 'llama.cpp/gemma', editeur: 'Google' }
-    expect(problemeRoles(vide, locaux)).toMatch(/rôle Dev/)
+    expect(problemeRoles(vide, locaux)).toMatch(/rôle Écriture/)
     expect(problemeRoles({ dev: [qwen], review: [{ ...qwen, editeur: ' qwen ' }], controle: [gemma] }, locaux)).toMatch(/autre éditeur que Qwen/)
     expect(problemeRoles({ dev: [qwen], review: [gemma], controle: [{ ...gemma, editeur: '' }] }, locaux)).toMatch(/éditeur de gemma/)
     expect(problemeRoles({ dev: [qwen], review: [gemma], controle: [gemma] }, locaux)).toBe('')
-    expect(problemeRoles({ dev: [qwen], review: [gemma], controle: [gemma] }, ['llama.cpp/qwen'])).toMatch(/rôle Review/)
+    expect(problemeRoles({ dev: [qwen], review: [gemma], controle: [gemma] }, ['llama.cpp/qwen'])).toMatch(/rôle Relecture/)
     expect(rolesConnus({ dev: [qwen], review: [gemma], controle: [] }, ['llama.cpp/qwen'])).toEqual({ dev: [qwen], review: [], controle: [] })
   })
 

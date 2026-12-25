@@ -32,7 +32,7 @@ use self::capture::Capture;
 use self::encodeur::{Destination, Encodeur, Envoi, Parametres};
 use self::gpu::{Appareil, Convertisseur};
 use self::materiel::Gpu;
-use super::automate::{Automate, Etat, Jeu};
+use super::automate::{motif, Automate, Etat, Jeu};
 use super::cadence::{encodeur_muet, Cadence, Entree, Perte, Pertes};
 use super::ecriture::{FileEcriture, Tache};
 use super::galerie::Horodatage;
@@ -73,7 +73,7 @@ impl Moteur {
     }
 
     pub fn envoyer(&self, message: Message) -> Result<(), String> {
-        self.tx.send(message).map_err(|_| "moteur de l'instant replay arrêté".to_string())
+        self.tx.send(message).map_err(|_| "l'enregistrement des clips est arrêté : relance Plbls".to_string())
     }
 
     pub fn etat(&self) -> EtatPublic {
@@ -324,7 +324,7 @@ impl Controleur {
                     debuglog::log("info", SOURCE, &format!("clip enregistré : {} ({} octets, {:.1} s)", ecrit.clip.nom, ecrit.clip.taille_octets, ecrit.clip.duree_s));
                     let _ = emetteur.emit("replay://clip", &ecrit.clip);
                     if ecrit.quota_atteint {
-                        let _ = emetteur.emit("replay://erreur", Erreur::nouvelle("quota", "Quota du dossier des clips atteint : supprime d'anciens clips pour continuer à enregistrer."));
+                        let _ = emetteur.emit("replay://erreur", Erreur::nouvelle("quota", "La place réservée aux clips est pleine : supprime d'anciens clips pour continuer à enregistrer."));
                     }
                 }
                 Err(e) => {
@@ -358,7 +358,7 @@ impl Controleur {
             let permis = self.garde.permis();
             let gpu = materiel::gpu(permis);
             if !permis {
-                self.alerter(Erreur::nouvelle("amf-desactive", "Encodeur AMF désactivé après un arrêt brutal pendant son essai : l'instant replay utilise l'encodeur de Windows jusqu'à la prochaine mise à jour."));
+                self.alerter(Erreur::nouvelle("amf-desactive", "Plbls s'est arrêté pendant l'essai de ta carte graphique : les clips passent par Windows jusqu'à la prochaine mise à jour."));
             }
             if !gpu.as_ref().is_ok_and(|g| g.amf.h264.is_some() || g.amf.hevc.is_some()) {
                 self.entree = Entree::Reserve;
@@ -454,7 +454,7 @@ impl Controleur {
                             None => self.echouer("gpu-sature", "l'encodeur matériel n'encode aucune image".into()),
                         }
                     } else if code == IMAGE_CHANGEE {
-                        self.alerter(Erreur::nouvelle(code, "L'image du jeu a changé de taille : le tampon de l'instant replay redémarre."));
+                        self.alerter(Erreur::nouvelle(code, "L'image du jeu a changé de taille : les secondes d'avant ne sont plus gardées."));
                     } else {
                         self.echouer(code, raison);
                     }
@@ -476,17 +476,19 @@ impl Controleur {
     }
 
     fn echouer(&mut self, code: &'static str, raison: String) {
-        if self.automate.echec(raison.clone()) {
-            self.alerter(Erreur::nouvelle(code, format!("Instant replay arrêté : {raison}.")));
+        let suite = if self.automate.echec(motif(code).into()) {
+            self.alerter(Erreur::nouvelle(code, format!("Clips arrêtés : {}.", motif(code))));
+            "arrêt"
         } else {
-            debuglog::log("warn", SOURCE, &format!("pause pendant le partage d'écran : {raison}"));
-        }
+            "pause pendant le partage d'écran"
+        };
+        debuglog::log("warn", SOURCE, &format!("{suite} ({code}) : {raison}"));
     }
 
     fn sauvegarder(&mut self) {
         let instantane = self.tampon.lock().ok().and_then(|t| t.instantane(self.reglages.duree_s as i64 * UNITE_TEMPS));
         let Some(instantane) = instantane.filter(|i| !i.video.is_empty()) else {
-            return self.alerter(Erreur::nouvelle("tampon-vide", "Rien à enregistrer : le tampon de l'instant replay est vide."));
+            return self.alerter(Erreur::nouvelle("tampon-vide", "Rien à enregistrer : aucun jeu n'est suivi pour l'instant."));
         };
         let jeu = self.automate.jeu().map_or_else(|| self.dernier_jeu.clone(), |j| j.nom.clone());
         let tache = Tache { instantane, jeu, dossier: self.dossier.clone(), quota: self.reglages.quota_octets, date: Horodatage::maintenant() };
@@ -574,7 +576,8 @@ impl Controleur {
         let (c, pid) = (contexte(), jeu.pid);
         fils.push(std::thread::spawn(move || son::jeu(pid, AUDIO_JEU_KBPS, c, pret)));
         if let Err(e) = attente.recv().map_err(|e| e.to_string()).and_then(|r| r) {
-            self.alerter(Erreur::nouvelle("son-indisponible", format!("Son du jeu non enregistré (Windows 10 2004 ou plus requis) : {e}.")));
+            debuglog::log("warn", SOURCE, &format!("son du jeu : {e}"));
+            self.alerter(Erreur::nouvelle("son-indisponible", "Le son du jeu n'est pas enregistré : mets Windows à jour."));
         }
         let mut micro_par_defaut = false;
         if r.micro {
@@ -583,7 +586,10 @@ impl Controleur {
             fils.push(std::thread::spawn(move || son::micro(libelle, reduction, gain, AUDIO_MICRO_KBPS, c, pret)));
             match attente.recv().map_err(|e| e.to_string()).and_then(|r| r) {
                 Ok(defaut) => micro_par_defaut = defaut,
-                Err(e) => self.alerter(Erreur::nouvelle("micro-indisponible", format!("Micro non enregistré : {e}."))),
+                Err(e) => {
+                    debuglog::log("warn", SOURCE, &format!("micro : {e}"));
+                    self.alerter(Erreur::nouvelle("micro-indisponible", "Ta voix n'est pas enregistrée : le micro ne répond pas."));
+                }
             }
         }
 

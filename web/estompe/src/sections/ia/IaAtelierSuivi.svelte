@@ -1,12 +1,13 @@
 <script lang="ts">
-  import { Alerte, BoutonIcone, Etiquette, Progression } from '@plbls/ui-svelte'
+  import { Alerte, Etiquette, Progression } from '@plbls/ui-svelte'
+  import IaPanneau from './IaPanneau.svelte'
   import { STATUTS, avancement, libelleFenetre, nomModele, texteActivite, texteDuree, type EtatOrchestre, type SessionAtelier, type UsageModele } from './atelier'
 
   let { session, etat, maintenant, onfermer }: { session: SessionAtelier; etat: EtatOrchestre | null; maintenant: number; onfermer: () => void } = $props()
 
   const suivi = $derived(session.suivi)
   const av = $derived(avancement(etat))
-  const usage = $derived(Object.entries({ ...suivi?.usage }).concat(Object.entries(etat?.usageClaude ?? {}).map(([m, u]) => [`${m} (dev)`, u] as [string, UsageModele])))
+  const usage = $derived(Object.entries({ ...suivi?.usage }).concat(Object.entries(etat?.usageClaude ?? {}).map(([m, u]) => [`${m} (code)`, u] as [string, UsageModele])))
   const locaux = $derived(Object.entries(etat?.modeles ?? {}).filter(([m]) => !m.startsWith('claude/')))
   const dernierControle = $derived(etat?.controles.at(-1))
   const nombre = (n: number) => n.toLocaleString('fr-FR')
@@ -17,14 +18,12 @@
     const memeJour = d.toDateString() === new Date(maintenant).toDateString()
     return memeJour ? `à ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : `le ${d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' })} à ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
   }
-  const nomUsage = (m: string) => (m.endsWith(' (dev)') ? `${nomModele(m.slice(0, -6))} (dev)` : nomModele(m))
+  const nomUsage = (m: string) => (m.endsWith(' (code)') ? `${nomModele(m.slice(0, -7))} (code)` : nomModele(m))
 </script>
 
-<aside class="ia-panneau at-suivi" aria-label="Suivi de la session">
-  <div class="ia-ligne"><h2 class="at-titre-panneau">Suivi</h2><BoutonIcone icone="x" taille="sm" label="Fermer le suivi" onclick={onfermer} /></div>
-
+<IaPanneau titre="Suivi de la session" {onfermer}>
   <section>
-    <h2>Abonnement Claude</h2>
+    <h3>Abonnement Claude</h3>
     {#if suivi?.abonnement?.fenetres.length}
       {#each suivi.abonnement.fenetres as f (f.nom)}
         {@const pct = Math.round(f.utilisation * 100)}
@@ -43,7 +42,7 @@
 
   {#if session.harnais === 'orchestre'}
     <section>
-      <h2>Avancement</h2>
+      <h3>Avancement</h3>
       {#if etat?.activite}
         <div class="at-activite" role="status"><span class="at-pulse" aria-hidden="true"></span><span class="grow">{texteActivite(etat.activite)}</span><span class="at-chiffre">{texteDuree(Math.max(0, maintenant - etat.activite.debut))}</span></div>
       {/if}
@@ -60,7 +59,7 @@
           {/each}
         </ul>
       {:else}
-        <p class="ia-detail">{session.tours.length > 2 || etat ? 'Aucune tâche lancée.' : 'Opus prépare son plan : les tâches apparaîtront ici une fois le plan validé.'}</p>
+        <p class="ia-detail">{session.tours.length > 2 || etat ? 'Aucune tâche lancée.' : 'Claude prépare son plan : les tâches apparaîtront ici une fois le plan validé.'}</p>
       {/if}
       {#if dernierControle}
         <div class="at-controle">
@@ -72,12 +71,12 @@
   {/if}
 
   <section>
-    <h2>Modèles Claude</h2>
+    <h3>Modèles Claude</h3>
     {#if usage.length}
       {#each usage as [m, u] (m)}
         <div class="at-modele">
           <div class="ia-ligne"><strong>{nomUsage(m)}</strong><span class="at-chiffre" title="Coût au tarif public, à titre indicatif : l’abonnement ne le facture pas">{dollars(u.cout)}</span></div>
-          <span class="v-note">{jetons(u.sortie)} jetons écrits · {jetons(u.entree + u.cache)} lus · {nombre(u.tours)} appel{u.tours > 1 ? 's' : ''}</span>
+          <span class="v-note" title="Le jeton est un morceau de mot">{jetons(u.sortie)} jetons écrits · {jetons(u.entree + u.cache)} lus · {nombre(u.tours)} appel{u.tours > 1 ? 's' : ''}</span>
         </div>
       {/each}
       <span class="v-note">Montants au tarif public, à titre indicatif.</span>
@@ -88,7 +87,7 @@
 
   {#if session.harnais === 'orchestre'}
     <section>
-      <h2>Modèles locaux</h2>
+      <h3>Modèles locaux</h3>
       {#if locaux.length}
         {#each locaux as [m, s] (m)}
           <div class="at-modele">
@@ -101,11 +100,9 @@
       {/if}
     </section>
   {/if}
-</aside>
+</IaPanneau>
 
 <style>
-  .at-suivi { display: flex; }
-  .at-titre-panneau { font-size: 14px !important; color: var(--encre) !important; }
   .at-fenetre, .at-modele, .at-controle { display: flex; flex-direction: column; gap: 4px; }
   .at-chiffre { font-variant-numeric: tabular-nums; color: var(--gris); }
   .at-activite { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--r-s); background: var(--papier-2); }

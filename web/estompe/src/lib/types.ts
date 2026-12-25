@@ -122,7 +122,7 @@ export interface CustomEmoji { id: string; server_id: string; name: string; crea
 export interface SoundboardSound { id: string; server_id: string; name: string; created_by: string }
 export interface GifResult { id: string; title: string; preview: string; url: string; width: number; height: number }
 export interface MessagePage { messages: Message[]; has_more: boolean }
-export interface DM { id: string; other: Person; online: boolean }
+export interface DM { id: string; other: Person; online: boolean; last_message?: { id: string; author_id: string; content: string; created_at: string } | null }
 export interface Mention {
   message_id: string
   channel_id?: string

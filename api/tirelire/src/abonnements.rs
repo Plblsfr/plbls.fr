@@ -15,6 +15,7 @@ pub struct Paiement {
     pub categorie: Option<String>,
     pub date: NaiveDate,
     pub montant: i64,
+    pub carte: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -169,6 +170,44 @@ fn abonnement(suite: &[&Paiement], cadence: Cadence) -> Abonnement {
     }
 }
 
+type Serie<'a> = (Vec<&'a Paiement>, Cadence);
+
+fn serie<'a>(g: &[&'a Paiement], arrete: NaiveDate) -> Option<Serie<'a>> {
+    [Cadence::Mensuelle, Cadence::Annuelle]
+        .into_iter()
+        .find_map(|c| Some((chaine(g, c)?, c)))
+        .filter(|(suite, c)| c.active(suite[suite.len() - 1].date, arrete))
+}
+
+fn couvrent(series: &[Serie], tous: &[&Paiement]) -> bool {
+    let Some(debut) = series.iter().map(|(s, _)| s[0].date).min() else {
+        return false;
+    };
+    let depuis = tous.iter().filter(|p| p.date >= debut).count();
+    let couverts: usize = series.iter().map(|(s, _)| s.len()).sum();
+    couverts * 10 >= depuis * 8
+}
+
+fn series(mut v: Vec<&Paiement>, arrete: NaiveDate) -> Vec<Serie<'_>> {
+    if v.iter().all(|p| !p.carte) {
+        v.sort_by_key(|p| (p.date, p.montant));
+        if let Some(s) = serie(&v, arrete)
+            && couvrent(std::slice::from_ref(&s), &v)
+        {
+            return vec![s];
+        }
+    }
+    let trouvees: Vec<Serie> = grappes(v.clone())
+        .iter()
+        .filter_map(|g| serie(g, arrete))
+        .collect();
+    if couvrent(&trouvees, &v) {
+        trouvees
+    } else {
+        Vec::new()
+    }
+}
+
 pub fn detecter(paiements: &[Paiement], arrete: NaiveDate) -> Vec<Abonnement> {
     let mut par_commercant: BTreeMap<i64, Vec<&Paiement>> = BTreeMap::new();
     for p in paiements.iter().filter(|p| p.date <= arrete) {
@@ -176,13 +215,7 @@ pub fn detecter(paiements: &[Paiement], arrete: NaiveDate) -> Vec<Abonnement> {
     }
     let mut trouves: Vec<Abonnement> = par_commercant
         .into_values()
-        .flat_map(grappes)
-        .filter_map(|g| {
-            [Cadence::Mensuelle, Cadence::Annuelle]
-                .into_iter()
-                .find_map(|c| Some((chaine(&g, c)?, c)))
-        })
-        .filter(|(suite, c)| c.active(suite[suite.len() - 1].date, arrete))
+        .flat_map(|v| series(v, arrete))
         .map(|(suite, c)| abonnement(&suite, c))
         .collect();
     trouves.sort_by(|a, b| {
@@ -213,7 +246,48 @@ mod tests {
             categorie: Some("abonnements".into()),
             date: d(date),
             montant,
+            carte: false,
         }
+    }
+
+    fn carte(commercant: i64, date: &str, montant: i64) -> Paiement {
+        Paiement {
+            carte: true,
+            ..p(commercant, date, montant)
+        }
+    }
+
+    #[test]
+    fn supermarche_ecarte_meme_avec_des_montants_qui_se_repetent() {
+        let mut v = Vec::new();
+        for (i, mois) in ["01", "02", "03", "04"].into_iter().enumerate() {
+            let decalage = i64::try_from(i).unwrap() * 900;
+            v.push(carte(12, &format!("2025-{mois}-04"), 4_200));
+            v.push(carte(12, &format!("2025-{mois}-12"), 6_000 + decalage));
+            v.push(carte(12, &format!("2025-{mois}-22"), 9_900 + decalage));
+        }
+        assert!(detecter(&v, d("2025-04-30")).is_empty());
+    }
+
+    #[test]
+    fn montant_qui_change_suivi_sans_carte_seulement() {
+        let dates = ["2025-01-06", "2025-02-06", "2025-03-06", "2025-04-06"];
+        let montants = [6_100, 8_900, 4_700, 7_300];
+        let factures: Vec<Paiement> = dates
+            .iter()
+            .zip(montants)
+            .map(|(j, m)| p(13, j, m))
+            .collect();
+        let a = detecter(&factures, d("2025-04-30"));
+        assert_eq!(a.len(), 1, "{a:?}");
+        assert_eq!(a[0].cadence, Cadence::Mensuelle);
+        assert_eq!((a[0].occurrences, a[0].montant), (4, 7_300));
+        let pleins: Vec<Paiement> = dates
+            .iter()
+            .zip(montants)
+            .map(|(j, m)| carte(14, j, m))
+            .collect();
+        assert!(detecter(&pleins, d("2025-04-30")).is_empty());
     }
 
     #[test]
@@ -244,7 +318,7 @@ mod tests {
         assert_eq!(a.derniere, d("2025-04-05"));
         assert_eq!(a.prochaine, Some(d("2025-05-05")));
         assert_eq!(a.json()["cadence"], "monthly");
-        assert_eq!(a.json()["category_name"], "Abonnements et télécom");
+        assert_eq!(a.json()["category_name"], "Abonnements");
     }
 
     #[test]
@@ -293,14 +367,15 @@ mod tests {
             p(7, "2025-02-14", 1_299),
             p(7, "2025-02-20", 1_250),
             p(7, "2025-03-16", 1_299),
+            p(7, "2025-04-15", 1_299),
             p(8, "2025-01-15", 1_000),
             p(9, "2025-02-15", 1_000),
             p(10, "2025-03-15", 1_000),
         ];
-        let a = detecter(&v, d("2025-03-31"));
+        let a = detecter(&v, d("2025-04-20"));
         assert_eq!(a.len(), 1, "{a:?}");
         assert_eq!(a[0].commercant, 7);
-        assert_eq!(a[0].occurrences, 3);
+        assert_eq!(a[0].occurrences, 4);
         assert_eq!(a[0].montant, 1_299);
     }
 

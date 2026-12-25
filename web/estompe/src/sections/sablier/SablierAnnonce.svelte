@@ -7,16 +7,16 @@
   import { sablier } from './sablier.svelte'
   import { estExploit, textePalier } from './stats'
 
-  let vus = $state(0)
   let envoi = $state(false)
+  const plusieurs = $derived(sablier.annonces.length > 1)
   const trophee = $derived(sablier.annonces[0])
   const recap = $derived(trophee ? null : sablier.recapAnnonce)
-  const total = $derived(vus + sablier.annonces.length)
 
-  function suivant() {
-    if (!trophee) return
-    vus++
-    void sablier.tropheeVu(trophee.id)
+  const toutVu = () => void sablier.tropheesVus(sablier.annonces.map((t) => t.id))
+
+  function voirCollection() {
+    toutVu()
+    router.go(hrefs.stats('trophees'))
   }
 
   async function afficher() {
@@ -42,11 +42,20 @@
   }
 </script>
 
-{#if trophee}
+{#if plusieurs}
+  <Modal title="{sablier.annonces.length} trophées débloqués" onclose={toutVu}>
+    <div class="sab-annonce" data-annonce="trophees">
+      <ul class="sab-medailles">
+        {#each sablier.annonces as t (t.id)}<li class="sab-gagne"><SablierMedaille icone={t.icon} taille="g" pose /><span>{t.name}</span></li>{/each}
+      </ul>
+      <p class="sab-note">Ils sont privés tant que tu ne les affiches pas sur ton profil.</p>
+      <div class="sab-annonce-actions"><Bouton onclick={voirCollection}>Voir ma collection</Bouton></div>
+    </div>
+  </Modal>
+{:else if trophee}
   {#key trophee.id}
-    <Modal title="Trophée débloqué" onclose={suivant}>
+    <Modal title="Trophée débloqué" onclose={toutVu}>
       <div class="sab-annonce" data-annonce="trophee">
-        {#if total > 1}<p class="sab-note">{vus + 1} sur {total}</p>{/if}
         <SablierMedaille icone={trophee.icon} taille="xl" pose />
         <h3 class="sab-h1"><span class="sab-hl sab-hl--pose">{trophee.name}</span></h3>
         {#if !estExploit(trophee)}<div class="sab-pal" role="img" aria-label={textePalier(trophee)}>{#each { length: trophee.tiers } as _, i (i)}<i class:on={i < trophee.tier}></i>{/each}</div>{/if}
@@ -54,7 +63,7 @@
         <p class="sab-note">Débloqué le {jourLong(trophee.unlocked_at)}. {trophee.shared ? 'Affiché sur ton profil.' : 'Privé tant que tu ne l’affiches pas sur ton profil.'}</p>
         <div class="sab-annonce-actions">
           {#if !trophee.shared}<Bouton variante="contour" disabled={envoi} onclick={afficher}>L’afficher sur mon profil</Bouton>{/if}
-          <Bouton onclick={suivant}>{sablier.annonces.length > 1 ? 'Suivant' : 'Fermer'}</Bouton>
+          <Bouton onclick={toutVu}>Fermer</Bouton>
         </div>
       </div>
     </Modal>

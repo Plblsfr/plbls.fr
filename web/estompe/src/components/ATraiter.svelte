@@ -6,7 +6,7 @@
 
   const VISIBLES = 6
   let tout = $state(false)
-  const lignes = $derived(page || tout ? aTraiter.lignes : aTraiter.lignes.slice(0, VISIBLES))
+  const lignes = $derived(page || tout || aTraiter.lignes.length <= VISIBLES + 1 ? aTraiter.lignes : aTraiter.lignes.slice(0, VISIBLES))
   const reste = $derived(aTraiter.lignes.length - lignes.length)
   $effect(() => { if (page) void aTraiter.relire() })
 </script>

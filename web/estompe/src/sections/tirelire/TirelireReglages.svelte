@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Attente, Icon } from '@plbls/ui-svelte'
+  import { Attente, Bouton, Icon } from '@plbls/ui-svelte'
+  import { hrefs } from '../../lib/route.svelte'
   import type { ModePeriode, Reglage } from './api'
   import { tirelire } from './tirelire.svelte'
 
@@ -26,7 +27,7 @@
   }
 </script>
 
-<div class="tir-corps tir-etroit">
+<div class="tir-corps tir-etroit" style:padding-top="12px">
   <p class="tir-texte">Une période regroupe les dépenses comptées ensemble sur l’accueil et dans l’évolution.</p>
   {#if !reglage}
     <Attente texte="Lecture du réglage…" erreur={tirelire.erreurReglage} reessayer={() => tirelire.chargerReglage()} />
@@ -36,14 +37,14 @@
         <legend class="tir-etiquette">Une période commence</legend>
         <label class="tir-option">
           <input type="radio" name="periode" value="calendaire" checked={choisi === 'calendaire'} onchange={() => (mode = 'calendaire')} />
-          <span><span class="tir-fort">Le 1er du mois</span><span class="tir-note">Mois calendaire, du 1er au dernier jour</span></span>
+          <span><span class="tir-fort">Le 1er du mois</span><span class="tir-note">Du 1er au dernier jour du mois</span></span>
         </label>
         <label class="tir-option">
           <input type="radio" name="periode" value="jour" checked={choisi === 'jour'} onchange={() => (mode = 'jour')} />
           <span>
             <span class="tir-fort">Un jour fixe</span><span class="tir-note">Par exemple le jour où tombe ton salaire</span>
             {#if choisi === 'jour'}
-              <select aria-label="Jour de début" value={debut} onchange={(e) => (jour = Number(e.currentTarget.value))}>
+              <select class="plbls-select" aria-label="Jour de début" value={debut} onchange={(e) => (jour = Number(e.currentTarget.value))}>
                 {#each JOURS as j (j)}<option value={j}>le {j === 1 ? '1er' : j} du mois</option>{/each}
               </select>
             {/if}
@@ -55,8 +56,12 @@
         </label>
       </fieldset>
       {#if tirelire.erreurReglage}<p class="tir-alerte" role="alert"><Icon name="alerte" size={18} />{tirelire.erreurReglage}</p>{/if}
-      {#if enregistre && !change}<p class="tir-note" role="status">Réglage enregistré.</p>{/if}
-      <button class="tir-bouton tir-bouton--plein" type="submit" disabled={!change || enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</button>
+      {#if enregistre && !change}
+        <p class="tir-note" role="status">Réglage enregistré.</p>
+        <a class="plbls-button" href={hrefs.tirelire()}>Voir mon mois</a>
+      {:else}
+        <Bouton type="submit" disabled={!change} occupe={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</Bouton>
+      {/if}
     </form>
   {/if}
 </div>

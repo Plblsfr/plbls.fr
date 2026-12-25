@@ -3,7 +3,7 @@ import { app } from '../../../../web/estompe/src/lib/store.svelte'
 import { voice } from '../../../../web/estompe/src/blocks/vocal/voice.svelte'
 import { prefs } from '../../../../web/estompe/src/lib/prefs.svelte'
 import { avatars } from '../../../../web/estompe/src/blocks/avatars/avatars.svelte'
-import { registerGlobalPtt } from './ptt-global'
+import { registerGlobalPtt } from './ptt-global.svelte'
 import { notify } from '../../../../web/estompe/src/lib/ui'
 import { overlayItems, overlayPlacement, overlayPosition, overlaySize, overlayVisible, type OverlayState } from './overlay'
 

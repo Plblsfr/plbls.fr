@@ -10,7 +10,7 @@ afterEach(() => { vi.unstubAllGlobals(); setTokenProvider(null); setUnauthorized
 
 describe('fichier', () => {
   it('lit le nom annoncé par Content-Disposition, sinon le nom par défaut', () => {
-    expect(nomDeFichier('attachment; filename="sablier-export-2026-11-18.json"', 'x.json')).toBe('sablier-export-2026-11-18.json')
+    expect(nomDeFichier('attachment; filename="mes-stats-2026-11-18.json"', 'x.json')).toBe('mes-stats-2026-11-18.json')
     expect(nomDeFichier("attachment; filename*=UTF-8''r%C3%A9cap.json", 'x.json')).toBe('récap.json')
     expect(nomDeFichier(null, 'x.json')).toBe('x.json')
   })

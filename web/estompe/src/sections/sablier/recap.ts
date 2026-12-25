@@ -101,10 +101,10 @@ function messagerie(r: Recap, nom: NomSalon): Ecran | null {
 function virage(r: Recap): Ecran | null {
   const v = r.virage
   if (!v || v.trips <= 0) return null
-  const titre: Morceau[] = [{ texte: 'en ' }, { texte: pluriel(v.trips, 'conduite', 'conduites'), fort: true }, { texte: '.' }]
+  const titre: Morceau[] = [{ texte: 'en ' }, { texte: pluriel(v.trips, 'trajet', 'trajets'), fort: true }, { texte: '.' }]
   return ecran('virage', 'Virage', [{ texte: distance(v.meters) }], titre, [
     v.average_speed_kmh ? `${nombre(v.average_speed_kmh)} km/h de moyenne en roulant.` : '',
-    v.trips >= 2 && v.longest_trip_meters > 0 ? `Ta plus longue conduite : ${distance(v.longest_trip_meters)}.` : '',
+    v.trips >= 2 && v.longest_trip_meters > 0 ? `Ton plus long trajet : ${distance(v.longest_trip_meters)}.` : '',
     v.traffic_seconds >= 60 ? `${duree(v.traffic_seconds)} dans les bouchons.` : '',
   ])
 }
@@ -114,11 +114,11 @@ function trophees(r: Recap): Ecran | null {
   const quandDebloques = r.kind === 'year' ? `en ${r.period.slice(0, 4)}` : enMois(r.from)
   if (!r.trophies.length && serie < 2) return null
   let e: Ecran
-  if (!r.trophies.length) e = ecran('trophees', 'Séries de jours', [{ texte: pluriel(serie, 'jour', 'jours') }], [{ texte: 'd’affilée, ta ' }, { texte: 'plus longue série', fort: true }, { texte: r.kind === 'year' ? ' de l’année.' : ' du mois.' }], [])
+  if (!r.trophies.length) e = ecran('trophees', 'Jours d’affilée', [{ texte: pluriel(serie, 'jour', 'jours') }], [{ texte: 'd’affilée, ton ' }, { texte: 'meilleur enchaînement', fort: true }, { texte: r.kind === 'year' ? ' de l’année.' : ' du mois.' }], [])
   else {
     const debloques = r.trophies.length >= 2 ? 'débloqués' : 'débloqué'
     const titre: Morceau[] = serie >= 2
-      ? [{ texte: `${debloques} ${quandDebloques}, et une série de ` }, { texte: pluriel(serie, 'jour', 'jours'), fort: true }, { texte: '.' }]
+      ? [{ texte: `${debloques} ${quandDebloques}, et ` }, { texte: pluriel(serie, 'jour', 'jours'), fort: true }, { texte: ' d’affilée.' }]
       : [{ texte: `${debloques} ` }, { texte: quandDebloques, fort: true }, { texte: '.' }]
     e = ecran('trophees', 'Trophées', [{ texte: pluriel(r.trophies.length, 'trophée', 'trophées') }], titre, [])
   }
@@ -131,7 +131,7 @@ export function titreRecap(r: Pick<Recap, 'kind' | 'period' | 'from'>): string {
   return r.kind === 'year' ? `Récap · année ${r.period.slice(0, 4)}` : `Récap · ${MOIS[versDate(r.from).getUTCMonth()]} ${r.period.slice(0, 4)}`
 }
 
-export function ecransDuRecap(r: Recap, nom: NomSalon): Ecran[] {
+export function ecransDuRecap(r: Recap, nom: NomSalon, doigt = false): Ecran[] {
   const suite = [usage(r), entracte(r), messagerie(r, nom), virage(r), trophees(r)].filter((e): e is Ecran => e !== null)
   const total = suite.length + 1
   const de = deMois(r.from)
@@ -140,7 +140,7 @@ export function ecransDuRecap(r: Recap, nom: NomSalon): Ecran[] {
     ? [{ texte: 'Ton année ' }, { texte: r.period.slice(0, 4), fort: true }]
     : [{ texte: `Ton mois ${de.slice(0, coupe)}` }, { texte: de.slice(coupe), fort: true }]
   const ouverture = ecran('ouverture', r.kind === 'year' ? 'Récap de l’année' : 'Récap du mois', grand, [], [
-    total >= 2 ? `${resumeAnnonce(total)}. Touche à droite pour avancer, à gauche pour revenir.` : 'Peu de choses à raconter sur cette période.',
+    total >= 2 ? `${resumeAnnonce(total)}. ${doigt ? 'Glisse, ou touche à droite pour avancer.' : 'Flèche droite pour avancer, flèche gauche pour revenir.'}` : 'Peu de choses à raconter sur cette période.',
   ])
   return [ouverture, ...suite]
 }

@@ -18,14 +18,13 @@ un Dock unique et une palette de commandes. Les styles sont posés au-dessus de 
 ## Principes
 
 1. **Trois calques** : navigation, contenu, et une marge à onglets (Membres, Épinglés) masquable par Ctrl+. ; sa largeur est mémorisée.
-   La navigation est un rail d'encre étiqueté (services, puis serveurs) : déplié dans un service, dont les rubriques deviennent des onglets en haut du contenu ;
-   replié en icônes dans la messagerie, à côté du panneau des salons. Le choix replié ou déplié de chaque contexte est mémorisé ; le bouton du rail l'anime (le rail s'élargit ou se resserre, le contenu glisse avec lui). Deux autres présentations se choisissent dans les paramètres : un lanceur « Applications » qui retire les services de la liste (épinglables), une barre d'espaces en haut avec les services en onglets, ou un arbre en une colonne (applications en grille, salons sous leur serveur).
+   La navigation est un rail d'encre étiqueté (services, puis serveurs), déplié au départ, à côté du panneau de ce qui est ouvert. Le choix replié ou déplié est mémorisé ; le bouton du rail l'anime (le rail s'élargit ou se resserre, le contenu glisse avec lui). Une autre présentation se choisit dans les paramètres sur ordinateur : une barre d'espaces en haut avec les services en onglets.
 2. **Le rose surligne** l'actif, une mention, une sélection, la voix qui parle ; `--rose-fonce` pour les aplats et traits, `--rose-texte` dès qu'il y a du texte, `--rose-doux` pour le survol.
    Les états (`--ok`, `--attention`, `--danger`, `--info`) ont un fond et une encre, toujours doublés d'une icône.
-3. **Un seul Dock** d'encre en bas du panneau, ou du rail dans un service : vocal, musique partagée, écoute personnelle, mise à jour, puis ma carte ; rail replié, il se réduit à ma carte, aux réglages et aux boutons du vocal.
+3. **Un seul Dock** d'encre en bas du panneau, ou du menu sur téléphone (sans ma carte, reprise par l'onglet « Moi ») : vocal, musique partagée, écoute personnelle, mise à jour, puis ma carte ; rail replié, il se réduit à ma carte, aux réglages et aux boutons du vocal.
 4. **Tout passe par Ctrl K** : la palette va à un serveur, un salon, un MP ou un espace, lance une action existante, ou cherche dans les messages avec les filtres.
 5. **Lisible sans couleur** : présence par formes (disque, demi-lune, barre, anneau), contraste AA dans tous les thèmes, cibles de 44 px au toucher, focus visible.
-6. **Un code, quatre écrans** : sous 1200 px la marge passe par-dessus le contenu, sous 900 px la navigation devient un tiroir avec barre d'onglets et la marge une feuille.
+6. **Un code, quatre écrans** : sous 1200 px la marge passe par-dessus le contenu, sous 900 px la navigation devient un tiroir unique (services en grille, salons dépliés sous leur serveur) avec barre d'onglets et la marge une feuille.
 
 ## Typographie, formes, mouvement
 

@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { Icon } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { TAILLE_OVERLAY, type EtatOverlay } from './replay'
 
-  let st = $state<EtatOverlay>({ indicateur: false, messages: [] })
+  let st = $state<EtatOverlay>({ indicateur: false, micro: false, messages: [] })
 
   onMount(() => {
     let off = () => {}
@@ -19,7 +20,7 @@
 </svelte:head>
 
 <div class="ro" style:--ind="{TAILLE_OVERLAY.indicateur}px" style:--ligne="{TAILLE_OVERLAY.ligne}px" style:--ecart="{TAILLE_OVERLAY.ecart}px">
-  {#if st.indicateur}<div class="ro-ind" role="status"><span class="ro-pt" aria-hidden="true"></span>Replay</div>{/if}
+  {#if st.indicateur}<div class="ro-ind" role="status"><span class="ro-pt" aria-hidden="true"></span>Clips{#if st.micro}<span aria-hidden="true">·</span><Icon name="mic" size={13} />micro{/if}</div>{/if}
   {#each st.messages as m (m.id)}
     <div class="ro-msg ro-{m.genre}" role={m.genre === 'erreur' ? 'alert' : 'status'}><span class="ro-pt" aria-hidden="true"></span><span class="ro-txt">{m.texte}</span></div>
   {/each}

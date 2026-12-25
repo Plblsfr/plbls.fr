@@ -1,10 +1,27 @@
 import type { Etape, EtapeEntree, Jour, Options, Position, ReglesNuit, TypeEtape } from './api'
+import { local, minutesEnHeure } from './formats'
 import { enFrance } from './geo'
 
-export const TYPES: Record<TypeEtape, string> = { depart: 'Départ', arret: 'Arrêt', passage: 'Passage', nuit: 'Nuit', destination: 'Arrivée' }
+export const TYPES: Record<TypeEtape, string> = { depart: 'Départ', arret: 'Arrêt', passage: 'Passer par', nuit: 'Nuit', destination: 'Arrivée' }
 export const OPTIONS_DEFAUT: Options = { eviter_peages: false, eviter_autoroutes: false, eviter_ferries: false }
 export const NUIT_DEFAUT: ReglesNuit = { heure_limite: '19:00', conduite_max_min: null, distance_max_km: null, point: null, rayon_km: 15, reprise: '08:00' }
 export const REGLES = { heure_limite: '19:00', conduite_max_min: 420, distance_max_km: 600 }
+
+export function heureNuit(depart: string, arrivee: string): string {
+  const [a, b] = [local(depart), local(arrivee)]
+  const limite = REGLES.heure_limite
+  if (a.slice(0, 10) !== b.slice(0, 10) || b.slice(11) > limite) return limite
+  const milieu = local(new Date((Date.parse(depart) + Date.parse(arrivee)) / 2).toISOString()).slice(11)
+  const [h, m] = milieu.split(':').map(Number)
+  return minutesEnHeure(Math.round((h * 60 + m) / 30) * 30)
+}
+
+export function titreAuto(v: { titre: string; etapes: { type: TypeEtape; nom: string }[] }): string {
+  if (v.titre !== 'Nouveau voyage') return ''
+  const de = v.etapes.find((e) => e.type === 'depart')?.nom.trim()
+  const a = v.etapes.find((e) => e.type === 'destination')?.nom.trim()
+  return de && a ? `${de}, ${a}`.slice(0, 120) : ''
+}
 
 export function versEntree(e: Etape | EtapeEntree): EtapeEntree {
   const s: EtapeEntree = { type: e.type, nom: e.nom, lat: e.lat, lon: e.lon }

@@ -1,4 +1,4 @@
-use super::types::{Clip, Disponibilite, EtatPublic, Options, Reglages, Stockage};
+use super::types::{Clip, Disponibilite, EtatPublic, Fenetre, Options, Reglages, Stockage};
 
 const ABSENT: &str = "instant replay absent de ce build";
 
@@ -82,6 +82,11 @@ pub async fn replay_choisir_executable() -> Result<Option<String>, String> {
 
 #[tauri::command]
 pub async fn replay_choisir_dossier() -> Result<Option<String>, String> {
+    absent()
+}
+
+#[tauri::command]
+pub fn replay_fenetres() -> Result<Vec<Fenetre>, String> {
     absent()
 }
 

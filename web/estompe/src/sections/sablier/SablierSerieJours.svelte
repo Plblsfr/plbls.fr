@@ -15,14 +15,14 @@
 </script>
 
 {#if liste.length}
-  <section class="sab-serie" aria-label="Série de jours">
+  <section class="sab-serie" aria-label="Jours d’affilée">
     <div class="sab-col sab-grow sab-serie-texte">
-      <div class="sab-card-tete"><Icon name="flamme" size={18} />Série en cours, toutes activités</div>
+      <div class="sab-card-tete"><Icon name="flamme" size={18} />Jours d’affilée, toutes activités</div>
       {#if globale?.etat === 'en-cours'}
         <p class="sab-serie-num" data-serie="global">{globale.nombre} <small>{globale.unite}</small></p>
         <p class="sab-note">{globale.record}. {REGLE}</p>
       {:else}
-        <p class="sab-h2" data-serie="global">Pas de série en cours</p>
+        <p class="sab-h2" data-serie="global">Aucun pour le moment</p>
         <p class="sab-note">{globale ? `${globale.record}. ` : ''}{REGLE}</p>
       {/if}
       {#if autres.length}
@@ -38,6 +38,11 @@
         <div class="sab-cal" role="img" aria-label="Du {jourSansAnnee(jours[0].jour)} au {jourSansAnnee(aujourdhui)} : {pluriel(actifs, 'jour actif', 'jours actifs')} sur {ecoules}">
           {#each jours as j (j.jour)}<span data-etat={j.etat} data-auj={j.aujourdhui ? '' : undefined}>{j.numero}</span>{/each}
         </div>
+        <ul class="sab-ligne sab-legende">
+          <li><i data-etat="serie"></i>D’affilée</li>
+          <li><i data-etat="actif"></i>Jour actif</li>
+          <li><i data-etat="vide"></i>Rien ce jour-là</li>
+        </ul>
       </div>
     {/if}
   </section>

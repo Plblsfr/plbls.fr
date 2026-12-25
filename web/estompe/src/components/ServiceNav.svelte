@@ -1,10 +1,10 @@
 <script lang="ts">
   import type { OngletsService } from '../lib/ongletsservice'
 
-  let { service }: { service: OngletsService } = $props()
+  let { service, integre = false }: { service: OngletsService; integre?: boolean } = $props()
 </script>
 
-<div class="side-head"><h2 class="v-ell">{service.titre}</h2></div>
+{#if !integre}<div class="side-head"><h2 class="v-ell">{service.titre}</h2></div>{/if}
 <nav class="side-list" aria-label={service.titre}>
   {#each service.liens as l, i (l.href)}
     {#if l.groupe && l.groupe !== service.liens[i - 1]?.groupe}<div class="side-title">{l.groupe}</div>{/if}

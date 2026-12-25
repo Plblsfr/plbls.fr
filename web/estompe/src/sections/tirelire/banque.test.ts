@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../lib/api'
 import type { ClientTirelire, Compte, Liaison } from './api'
-import { dansApp, filtrer, ibanCourt, ouvrirLien, retourDe } from './banque'
+import { dansApp, etatBanque, filtrer, ibanCourt, ouvrirLien, premiereLecture, retourDe } from './banque'
 import { CATEGORIES, releve } from './essais'
 import { EtatTirelire } from './tirelire.svelte'
 
@@ -90,7 +90,7 @@ describe('liaison bancaire', () => {
     const api = client({ synchroniser: vi.fn(async () => { throw new ApiError(429, 'too_soon', '') }) })
     const etat = new EtatTirelire(api)
     expect(await etat.synchroniser(1)).toBe(false)
-    expect(etat.erreurBanque).toBe('Déjà synchronisé il y a moins d’un quart d’heure.')
+    expect(etat.erreurBanque).toBe('Déjà mis à jour il y a moins d’un quart d’heure.')
     expect(api.liaisons).toHaveBeenCalled()
   })
 
@@ -118,5 +118,29 @@ describe('liaison bancaire', () => {
     await etat.attendrePremiereSynchro(5, 0)
     expect(api.liaisons).toHaveBeenCalledTimes(3)
     expect(api.periodes).toHaveBeenCalled()
+  })
+})
+
+describe('accès à la banque et première lecture', () => {
+  const jour = 86_400_000
+  const maintenant = Date.parse('2026-12-25T12:00:00Z')
+  const lien = (plus: Partial<Liaison> = {}): Liaison => ({ id: 1, bank: 'Ma Banque', country: 'FR', state: 'active', error: null, created_at: '2026-06-01T00:00:00Z', synced_at: '2026-12-24T00:00:00Z', valid_until: new Date(maintenant + 100 * jour).toISOString(), accounts: [{ id: 1, name: 'Courant', iban: 'FR76', synced_from: null, synced_through: '2026-11-20', operations: 12 }], ...plus })
+
+  it('prévient dix jours avant la fin, puis dit depuis quand rien n’est lu', () => {
+    expect(etatBanque([lien()], maintenant)).toBeNull()
+    expect(etatBanque([lien({ valid_until: new Date(maintenant + 9 * jour).toISOString() })], maintenant)).toMatchObject({ fini: false, jour: '2027-01-03' })
+    expect(etatBanque([lien({ state: 'expiree' })], maintenant)).toMatchObject({ fini: true, jour: '2026-11-20' })
+    expect(etatBanque([lien({ valid_until: new Date(maintenant - jour).toISOString() })], maintenant)?.fini).toBe(true)
+  })
+
+  it('une banque reconnectée ne laisse pas l’ancienne alerte', () => {
+    expect(etatBanque([lien({ state: 'expiree' }), lien({ id: 2 })], maintenant)).toBeNull()
+  })
+
+  it('en cours, prête ou ratée', () => {
+    expect(premiereLecture([])).toBeNull()
+    expect(premiereLecture([lien({ synced_at: null })])).toBe('en_cours')
+    expect(premiereLecture([lien({ synced_at: null, error: 'rate_limited' })])).toBe('ratee')
+    expect(premiereLecture([lien()])).toBe('prete')
   })
 })

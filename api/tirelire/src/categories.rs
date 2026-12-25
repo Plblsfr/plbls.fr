@@ -39,7 +39,7 @@ pub const CATEGORIES: [Categorie; 12] = [
     c("restaurants", "Restaurants", Genre::Depense, 2),
     c("transport", "Transport", Genre::Depense, 3),
     c("sante", "Santé", Genre::Depense, 4),
-    c("abonnements", "Abonnements et télécom", Genre::Depense, 5),
+    c("abonnements", "Abonnements", Genre::Depense, 5),
     c("loisirs", "Loisirs", Genre::Depense, 6),
     c("shopping", "Shopping", Genre::Depense, 7),
     c("impots_banque", "Impôts et banque", Genre::Depense, 8),

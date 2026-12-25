@@ -12,9 +12,9 @@ pub enum Perte {
 impl Perte {
     pub fn erreur(self) -> (&'static str, &'static str) {
         match self {
-            Self::Retard => ("capture-en-retard", "L'instant replay perd des images : la capture prend du retard."),
-            Self::Encodeur => ("encodeur-sature", "L'instant replay perd des images : l'encodeur vidéo ne suit pas. Baisse sa résolution ou sa cadence."),
-            Self::Conversion => ("conversion", "L'instant replay perd des images : la conversion sur la carte graphique échoue."),
+            Self::Retard => ("capture-en-retard", "Le clip risque de saccader : ton PC est très occupé."),
+            Self::Encodeur => ("encodeur-sature", "Le clip risque de saccader : baisse la résolution ou les images par seconde dans les réglages des clips."),
+            Self::Conversion => ("conversion", "Le clip risque de saccader : la carte graphique ne suit pas."),
         }
     }
 }

@@ -81,6 +81,11 @@ export function leJour(jour: string): string {
   return d ? `${quantieme(d)} ${MOIS_COURT.format(d)}` : jour
 }
 
+export function jourMois(jour: string): string {
+  const d = lire(jour)
+  return d ? `${quantieme(d)} ${MOIS_LONG.format(d)}` : jour
+}
+
 export function moisSeul(jour: string): string {
   const d = lire(jour)
   return d ? MOIS_LONG.format(d) : jour

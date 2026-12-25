@@ -69,6 +69,11 @@ describe('peutValider', () => {
     expect(peutValider({ titre: 'x', case: 'Je comprends' }, '', false)).toBe(false)
     expect(peutValider({ titre: 'x', case: 'Je comprends' }, '', true)).toBe(true)
   })
+  it('refuse un champ obligatoire vide', () => {
+    const motif = { titre: 'x', saisie: { label: 'Motif', requis: 'Dis pourquoi.' } }
+    expect(peutValider(motif, '  ', false)).toBe(false)
+    expect(peutValider(motif, 'déjà là', false)).toBe(true)
+  })
   it('valide d\'office sans condition', () => {
     expect(peutValider({ titre: 'x' }, '', false)).toBe(true)
   })

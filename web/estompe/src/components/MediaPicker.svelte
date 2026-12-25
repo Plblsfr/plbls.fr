@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Loader, Modal, Interrupteur, Bouton } from '@plbls/ui-svelte'
+  import { Loader, Modal, Interrupteur, Bouton, Segments } from '@plbls/ui-svelte'
   import CameraPreview from './CameraPreview.svelte'
   import CameraFxControls from './CameraFxControls.svelte'
   import { platform, type CaptureSource } from '../lib/platform'
@@ -19,7 +19,7 @@
   // Choix effectif : ramené aux plafonds du serveur (affichés grisés dans les listes).
   const eff = $derived(clampScreen(prefs.screenRes, prefs.screenFps, voice.maxScreen))
   const resOk = (r: ScreenRes) => SCREEN_RES[r].height <= voice.maxScreen.height
-  const resNote = (r: ScreenRes) => resOk(r) ? '' : SCREEN_RES[r].height > voice.limits.height ? ' (pas proposé ici)' : ' (plus grand que ton écran)'
+  const resNote = (r: ScreenRes) => resOk(r) ? undefined : SCREEN_RES[r].height > voice.limits.height ? 'Pas proposé ici' : 'Plus grand que ton écran'
   const kind = $derived(voice.picker)
   const close = () => voice.closePicker()
   let shot = $state<HTMLVideoElement>() // aperçu de l'écran choisi
@@ -129,17 +129,13 @@
         <details class="advanced">
           <summary>Détails</summary>
         <div class="plbls-field">
-          <label class="plbls-field__label" for="pq">Taille de l'image</label>
-          <select id="pq" class="plbls-select" value={eff.res} onchange={(e) => (prefs.screenRes = e.currentTarget.value as ScreenRes)}>
-            {#each Object.keys(SCREEN_RES) as r (r)}<option value={r} disabled={!resOk(r as ScreenRes)}>{RES_LABEL[r as ScreenRes]}{resNote(r as ScreenRes)}</option>{/each}
-          </select>
+          <span class="plbls-field__label">Résolution</span>
+          <Segments mode="radios" label="Résolution" valeur={eff.res} options={(Object.keys(SCREEN_RES) as ScreenRes[]).map((r) => ({ valeur: r, label: RES_LABEL[r], desactive: !resOk(r), titre: resNote(r) }))} onchange={(r) => (prefs.screenRes = r)} />
         </div>
         <div class="plbls-field">
-          <label class="plbls-field__label" for="pf">Images par seconde</label>
-          <select id="pf" class="plbls-select" value={eff.fps} onchange={(e) => (prefs.screenFps = Number(e.currentTarget.value) as ScreenFps)}>
-            {#each SCREEN_FPS as f (f)}<option value={f} disabled={f > voice.limits.fps}>{f}{f > voice.limits.fps ? ' (pas proposé ici)' : ''}</option>{/each}
-          </select>
-<p class="small v-mute">Ta connexion doit pouvoir envoyer environ {mbps(screenBitrate(eff.res, eff.fps))}. Plus d'images : plus fluide. Une plus grande taille : plus net.</p>
+          <span class="plbls-field__label">Images par seconde</span>
+          <Segments mode="radios" label="Images par seconde" valeur={eff.fps} options={SCREEN_FPS.map((f) => ({ valeur: f, label: String(f), desactive: f > voice.limits.fps, titre: f > voice.limits.fps ? 'Pas proposé ici' : undefined }))} onchange={(f) => (prefs.screenFps = f)} />
+          <p class="small v-mute">Ta connexion doit pouvoir envoyer environ {mbps(screenBitrate(eff.res, eff.fps))}. Plus d'images : plus fluide. Une plus grande résolution : plus net.</p>
         </div>
         </details>
         <Interrupteur bind:checked={prefs.screenMotion}>Plutôt fluide que net (jeux, vidéos)</Interrupteur>

@@ -1,7 +1,7 @@
 import type { Voyage, VoyagePartage } from './api'
 
 export type VoyageGarde = (Voyage | VoyagePartage) & { garde_at: string }
-export interface EntreeIndex { id: string; titre: string; garde_at: string; partage?: boolean }
+export interface EntreeIndex { id: string; titre: string; garde_at: string; partage?: boolean; message?: string; de?: { id: string; pseudo: string } }
 export interface Index { compte: string; voyages: EntreeIndex[] }
 
 export const CLE_INDEX = 'estompe-voyages-index'

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Attente, Icon, confirmer, EtatVide, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
+  import ArrRaisons from './ArrRaisons.svelte'
   import { messageOf, notify } from '../../lib/ui'
   import { introAnalysed, introCoverage, introLabel, introPending, introTone, outroShare, type IntroAdmin, type IntroDetail, type IntroSeason, type IntroSeries } from './entracte'
   import { clock } from './films'
@@ -58,6 +59,19 @@
     }
   }
 
+  async function analyseTout() {
+    busy = 'tout'
+    try {
+      let saisons = 0
+      for (const s of intros?.items ?? []) if (!introPending(s)) saisons += (await entracteApi.introAnalyze(s.id)).queued
+      notify.ok(saisons ? `${saisons} saison${saisons > 1 ? 's' : ''} en file.` : 'Tout est déjà en file.')
+    } catch (e) { notify.error(e, 'L’analyse n’a pas pu être lancée') } finally {
+      busy = ''
+      details = {}
+      await load()
+    }
+  }
+
   async function clear(s: IntroSeries) {
     if (!(await confirmer({ titre: `Effacer les intros de « ${s.title} »`, message: 'Le bouton « Passer l’intro » disparaît pour cette série jusqu’à la prochaine analyse, et « Épisode suivant » n’apparaît plus que dans les deux dernières minutes.', action: 'Effacer', destructif: true }))) return
     busy = s.id
@@ -73,12 +87,12 @@
   <Attente erreur={panne} reessayer={load} texte="Lecture des intros…" />
 {:else}
   <section class="film-section">
-    <div class="film-section-head"><h2 class="v-titre">Intro et générique de fin</h2><Bouton variante="contour" compact onclick={() => void load()}><Icon name="actualise" size={14} /> Actualiser</Bouton></div>
+    <div class="film-section-head"><h2 class="v-titre">Intro et générique de fin</h2>{#if intros.available && intros.items.length}<Bouton variante="contour" compact disabled={!!busy || intros.items.every(introPending)} onclick={() => void analyseTout()}>Tout analyser</Bouton>{/if}<Bouton variante="contour" compact onclick={() => void load()}><Icon name="actualise" size={14} /> Actualiser</Bouton></div>
     <label class="adm-switch">
       <input type="checkbox" role="switch" checked={intros.mode === 'automatique'} disabled={busy === 'mode'} onchange={(e) => void setMode(e.currentTarget.checked)} />
       <span><span class="v-lbl">Détection automatique</span><span class="v-note">Après chaque synchronisation, les saisons jamais analysées sont mises en file : intro et générique de fin sont cherchés ensemble. Désactivée : l’analyse se lance série par série ou saison par saison, ci-dessous.</span></span>
     </label>
-    {#if !intros.available}<p class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> Chromaprint est indisponible sur le serveur (ni ffmpeg, ni fpcalc) : aucune analyse ne peut aboutir.</p>{/if}
+    {#if !intros.available}<p class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> L’outil d’analyse manque sur la machine qui lit les films : aucune analyse ne peut aboutir.</p>{/if}
   </section>
   {#if !intros.items.length}
     <EtatVide icone="film">Aucune série dans la bibliothèque.</EtatVide>
@@ -88,7 +102,7 @@
         <li class="adm-intro">
           <div class="adm-intro-tete">
             <strong class="grow v-ell">{s.title}{s.year ? ` (${s.year})` : ''}</strong>
-            <Bouton compact disabled={busy === s.id || introPending(s)} onclick={() => void analyse(s)}>{introAnalysed(s) ? 'Tout réanalyser' : 'Analyser'}</Bouton>
+            <Bouton variante="contour" compact disabled={busy === s.id || introPending(s)} onclick={() => void analyse(s)}>{introAnalysed(s) ? 'Tout réanalyser' : 'Analyser'}</Bouton>
             {#if introAnalysed(s)}
               <Bouton variante="contour" compact danger disabled={busy === s.id} aria-label={`Effacer les intros de ${s.title}`} onclick={() => void clear(s)}>Effacer</Bouton>
             {/if}
@@ -117,10 +131,10 @@
                     {#if x.state === 'trouvee' || x.state === 'rien'}
                       <Bouton variante="contour" compact aria-expanded={open === k} aria-label={`Épisodes de la saison ${x.number} de ${s.title}`} onclick={() => void toggle(s, x)}>Épisodes <Icon name={open === k ? 'bas' : 'droite'} size={14} /></Bouton>
                     {/if}
-                    <Bouton variante="contour" compact disabled={busy === k || busy === s.id || x.state === 'en_file' || x.state === 'en_cours'} aria-label={`Analyser la saison ${x.number} de ${s.title}`} onclick={() => void analyse(s, x)}><Icon name="actualise" size={14} /></Bouton>
+                    <Bouton variante="contour" compact disabled={busy === k || busy === s.id || x.state === 'en_file' || x.state === 'en_cours'} aria-label={`Analyser la saison ${x.number} de ${s.title}`} onclick={() => void analyse(s, x)}><Icon name="actualise" size={14} /> Analyser</Bouton>
                   </span>
                 </div>
-                {#if x.error}<span class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> {x.error}</span>{/if}
+                {#if x.error}<span class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> <ArrRaisons messages={[x.error]} service="Entracte" defaut="L’analyse a échoué." /></span>{/if}
                 {#if open === k}
                   {#if !d}
                     <Attente erreur={panneDetail} reessayer={() => loadDetail(s.id)} />

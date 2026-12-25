@@ -1,19 +1,20 @@
 <script lang="ts">
-  import { ChampDate, Icon, Bouton } from '@plbls/ui-svelte'
+  import { ChampDate, Icon, Bouton, Segments } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
   import { fermableParRetour } from '../../lib/retour'
-  import type { Etape, EtapeEntree, TypeEtape } from './api'
-  import { insertion, NUIT_DEFAUT, nouvelleEtape, TYPES, typeParDefaut, typesPossibles, versEntree } from './etapes'
+  import type { Etape, EtapeEntree, Jour, TypeEtape } from './api'
+  import { heureNuit, insertion, NUIT_DEFAUT, nouvelleEtape, TYPES, typeParDefaut, typesPossibles, versEntree } from './etapes'
   import { enFrance } from './geo'
   import { local, vers } from './formats'
   import type { Lieu } from './geocodage'
   import RechercheLieu from './RechercheLieu.svelte'
 
-  let { etapes, edition = null, typeInitial = null, jour = 0, lieu = null, contexte = '', enCours = false, onlieu, onannuler, onvalider, onsupprimer }: {
+  let { etapes, edition = null, typeInitial = null, jour = 0, trajet = null, lieu = null, contexte = '', enCours = false, onlieu, onannuler, onvalider, onsupprimer }: {
     etapes: Etape[]
     edition?: Etape | null
     typeInitial?: TypeEtape | null
     jour?: number
+    trajet?: Pick<Jour, 'depart' | 'arrivee'> | null
     lieu?: Lieu | null
     contexte?: string
     enCours?: boolean
@@ -32,14 +33,19 @@
   let arrivee = $state('')
   let erreur = $state('')
 
+  const demain = () => `${local(new Date(Date.now() + 86_400_000).toISOString()).slice(0, 10)}T09:00`
+
   $effect(() => {
     const e = edition
-    type = e?.type ?? (typeInitial && typesPossibles(etapes).includes(typeInitial) ? typeInitial : typeParDefaut(etapes))
-    nom = e?.nom ?? ''
-    depart = local(e?.depart_at) || ''
-    dureeMin = e?.duree_min ?? 20
-    arrivee = e ? (e.nuit.heure_limite ?? '') : (NUIT_DEFAUT.heure_limite ?? '')
-    erreur = ''
+    const voulu = typeInitial
+    untrack(() => {
+      type = e?.type ?? (voulu && typesPossibles(etapes).includes(voulu) ? voulu : typeParDefaut(etapes))
+      nom = e?.nom ?? ''
+      depart = local(e?.depart_at) || demain()
+      dureeMin = e?.duree_min ?? 20
+      arrivee = e ? (e.nuit.heure_limite ?? '') : trajet ? heureNuit(trajet.depart.heure, trajet.arrivee.heure) : (NUIT_DEFAUT.heure_limite ?? '')
+      erreur = ''
+    })
   })
   $effect(() => { const l = lieu; if (l) untrack(() => { if (!nom || !edition) nom = l.nom }) })
 
@@ -84,27 +90,27 @@
     {#if contexte}<span class="voy-lab">{contexte}</span>{/if}
   </div>
   {#if types.length > 1}
-    <div class="voy-segment" role="group" aria-label="Type d’étape" style:--n={types.length}>
-      {#each types as t (t)}<button type="button" aria-pressed={type === t} onclick={() => (type = t)}>{TYPES[t]}</button>{/each}
-    </div>
+    <Segments class="voy-plein" label="Type d’étape" options={types.map((t) => ({ valeur: t, label: TYPES[t] }))} bind:valeur={type} />
   {/if}
   <div class="voy-champ">
     <span>Lieu{type === 'nuit' ? ' (facultatif)' : ''}</span>
-    <RechercheLieu valeur={position?.nom ?? ''} placeholder="Ville, adresse…" onchoix={(l) => onlieu(l)} note={position ? `Point : ${position.lat.toFixed(4)}, ${position.lon.toFixed(4)} · touche la carte pour le déplacer` : 'ou touche la carte pour poser un point'} />
+    <RechercheLieu valeur={position?.nom ?? ''} placeholder="Ville, adresse…" onchoix={(l) => onlieu(l)} note={position ? 'Touche la carte pour ajuster le point.' : 'Ou touche la carte pour poser un point.'} />
     {#if type === 'nuit' && position}<Bouton variante="lien" onclick={() => onlieu(null)}>Placer plutôt d’après l’heure d’arrivée</Bouton>{/if}
   </div>
   <label class="voy-champ">Nom affiché<input class="plbls-input" maxlength="120" placeholder={TYPES[type]} bind:value={nom} /></label>
   {#if type === 'depart'}
-    <label class="voy-champ">Date et heure du départ<ChampDate type="datetime-local" required bind:value={depart} /></label>
+    <label class="voy-champ">Date et heure du départ<ChampDate type="datetime-local" bind:value={depart} /></label>
+    {#if erreur}<p class="voy-erreur" role="alert">{erreur}</p>{/if}
+    <p class="voy-lab">Tu pourras changer la date plus tard.</p>
   {:else if type === 'arret'}
     <label class="voy-champ">Durée de l’arrêt<select class="plbls-input" bind:value={dureeMin}>{#each DUREES as d (d)}<option value={d}>{d < 60 ? `${d} min` : `${Math.floor(d / 60)} h${d % 60 ? ` ${d % 60}` : ''}`}</option>{/each}</select></label>
   {:else if type === 'passage'}
-    <p class="voy-lab">Un point de passage oriente l’itinéraire sans arrêt.</p>
+    <p class="voy-lab">La route passe par là, sans t’y arrêter.</p>
   {:else if type === 'nuit' && !position}
     <label class="voy-champ">Arriver à l’hôtel vers<ChampDate type="time" bind:value={arrivee} /></label>
     <p class="voy-lab">La nuit se place là où tu seras à cette heure ; l’app propose ensuite les hôtels autour. Durée de conduite et distance maximales se règlent après l’ajout.</p>
   {/if}
-  {#if erreur}<p class="voy-erreur" role="alert">{erreur}</p>{/if}
+  {#if erreur && type !== 'depart'}<p class="voy-erreur" role="alert">{erreur}</p>{/if}
   <div class="voy-actions">
     {#if edition && onsupprimer && edition.type !== 'depart'}<Bouton variante="discret" danger onclick={onsupprimer}>Supprimer</Bouton>{/if}
     <span class="grow"></span>

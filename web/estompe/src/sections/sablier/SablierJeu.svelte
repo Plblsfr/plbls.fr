@@ -8,12 +8,13 @@
   import { titre } from './periodes'
   import SablierActivite from './SablierActivite.svelte'
   import SablierAnnonce from './SablierAnnonce.svelte'
+  import SablierAttente from './SablierAttente.svelte'
   import SablierCarte from './SablierCarte.svelte'
   import SablierPeriode, { suivrePeriode } from './SablierPeriode.svelte'
+  import SablierMedaille from './SablierMedaille.svelte'
   import SablierSerieJours from './SablierSerieJours.svelte'
-  import SablierVitrine from './SablierVitrine.svelte'
   import { sablier } from './sablier.svelte'
-  import { aucuneActivite, cartes, vueTrophees, type NomSalon } from './stats'
+  import { aucuneActivite, cartes, collection, vueTrophees, type NomSalon } from './stats'
 
   suivrePeriode(sablier)
   onMount(() => { void sablier.ouvrir() })
@@ -22,7 +23,9 @@
   const pret = $derived(sablier.charge && !!sablier.stats && !!sablier.trophees && !!sablier.series)
   const vide = $derived(aucuneActivite(sablier.stats, sablier.trophees))
   const t = $derived(titre(sablier.periode, sablier.date))
-  const liste = $derived(sablier.stats ? cartes(sablier.stats, nomSalon, sablier.aujourdhui) : [])
+  const echelle = $derived(Math.max(0, ...(sablier.activite ?? []).map((j) => j.seconds)))
+  const liste = $derived(sablier.statsAJour ? cartes(sablier.statsAJour, nomSalon, sablier.aujourdhui, undefined, echelle) : [])
+  const proches = $derived(sablier.trophees ? collection(sablier.trophees).proches : [])
   const aDebloquer = $derived(sablier.trophees ? vueTrophees(sablier.trophees, 'all', sablier.date).total : 0)
 </script>
 
@@ -48,20 +51,43 @@
         </div>
       {/if}
     {:else if sablier.stats && sablier.trophees && sablier.series}
-      <SablierSerieJours series={sablier.series} activite={sablier.activite} aujourdhui={sablier.aujourdhui} />
-      {#if sablier.activite}<SablierActivite activite={sablier.activite} aujourdhui={sablier.aujourdhui} />{/if}
-      <SablierVitrine trophees={sablier.trophees} aujourdhui={sablier.aujourdhui} />
       <section class="sab-sec" aria-label="Stats par domaine">
-        <h2 class="sab-h2">{t.avant}<span class="sab-hl">{t.fort}</span>, domaine par domaine</h2>
+        <h2 class="sab-h2">{t.avant}<span class="sab-hl">{t.fort}</span></h2>
         <SablierPeriode />
         {#if sablier.erreur}
           <Attente erreur={sablier.erreur} reessayer={() => sablier.chargerStats()} />
+        {:else if !sablier.statsAJour}
+          <SablierAttente />
+        {:else}
+          <div class="sab-g sab-g2">
+            {#each liste as c (c.domaine)}
+              <SablierCarte carte={c} periode={sablier.periode} date={sablier.date} aujourdhui={sablier.aujourdhui} ailleurs={sablier.ailleurs[c.domaine] ?? null} onaller={(a) => sablier.aller(a.periode, a.date)} />
+            {/each}
+          </div>
         {/if}
-        <div class="sab-g sab-g2">
-          {#each liste as c (c.domaine)}
-            <SablierCarte carte={c} periode={sablier.periode} date={sablier.date} aujourdhui={sablier.aujourdhui} ailleurs={sablier.ailleurs[c.domaine] ?? null} onaller={(a) => sablier.aller(a.periode, a.date)} />
-          {/each}
+      </section>
+      <SablierSerieJours series={sablier.series} activite={sablier.activite} aujourdhui={sablier.aujourdhui} />
+      {#if sablier.activite}<SablierActivite activite={sablier.activite} aujourdhui={sablier.aujourdhui} />{/if}
+      <section class="sab-sec" aria-label="Presque là">
+        <div class="sab-tete">
+          <h2 class="sab-h2">{proches.length ? 'Presque là' : 'Trophées'}</h2>
+          <a class="plbls-button plbls-button--contour" href={hrefs.stats('trophees')}>Voir tous mes trophées</a>
         </div>
+        {#if proches.length}
+          <ul class="sab-g sab-g-proches">
+            {#each proches as p (p.id)}
+              <li class="sab-tro" data-proche={p.key}>
+                <SablierMedaille icone={p.icone} taille="g" matiere={p.matiere} anneau={{ pct: p.pct ?? 100, vers: p.vers }} />
+                <div class="sab-col">
+                  <p class="sab-surtitre sab-mat" data-matiere={p.vers}>{p.cible} · {p.pct} %</p>
+                  <p class="sab-h3">{p.nom}</p>
+                  <p class="sab-proche-num">{p.avancement}</p>
+                  <p class="sab-note">{p.description}</p>
+                </div>
+              </li>
+            {/each}
+          </ul>
+        {/if}
       </section>
     {/if}
   </div>

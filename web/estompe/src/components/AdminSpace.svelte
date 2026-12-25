@@ -269,6 +269,7 @@
   .adm-tb tbody tr:last-child td { border-bottom: 0; }
   .adm-tb tr.off td { background: var(--danger-fond); }
   .adm-act { text-align: right; white-space: nowrap; }
+  @media (max-width: 1200px) { .adm-act { white-space: normal; } .adm-act .plbls-button { white-space: nowrap; } }
   .adm-act .plbls-button, .adm-tb td :global(.v-tag), .adm-kv .v-mono, :global(.entete-detail:has(.adm-pt)) { font-size: 14px; }
   .adm-doux { color: var(--gris); }
   .adm-seul { display: none; }

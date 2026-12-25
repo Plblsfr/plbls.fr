@@ -24,7 +24,15 @@ pub struct Annexe {
     pub ips: u32,
     pub pistes_audio: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voix: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origine: Option<String>,
+}
+
+impl Annexe {
+    pub fn avec_voix(&self) -> bool {
+        self.voix.unwrap_or(self.pistes_audio > 1)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -101,10 +109,19 @@ pub fn chemin_libre(dossier: &Path, base: &str) -> PathBuf {
         .unwrap_or_else(|| dossier.join(format!("{base}.mp4")))
 }
 
+fn par_defaut(videos: PathBuf) -> PathBuf {
+    let ancien = videos.join("Estompe");
+    if ancien.is_dir() {
+        ancien
+    } else {
+        videos.join("Plbls")
+    }
+}
+
 pub fn dossier_effectif(reglage: Option<&str>, videos: Option<PathBuf>) -> Result<PathBuf, String> {
     match reglage {
         Some(d) => Ok(PathBuf::from(d)),
-        None => videos.map(|v| v.join("Estompe")).ok_or_else(|| "dossier Vidéos introuvable : choisir un dossier pour les clips".to_string()),
+        None => videos.map(par_defaut).ok_or_else(|| "dossier Vidéos introuvable : choisir un dossier pour les clips".to_string()),
     }
 }
 
@@ -179,6 +196,7 @@ pub fn lister(dossier: &Path) -> Vec<Clip> {
             hauteur: a.as_ref().map_or(0, |a| a.hauteur),
             ips: a.as_ref().map_or(0, |a| a.ips),
             pistes_audio: a.as_ref().map_or(0, |a| a.pistes_audio),
+            voix: a.as_ref().is_some_and(Annexe::avec_voix),
             origine: a.as_ref().and_then(|a| a.origine.clone()),
             jeu: a.map(|a| a.jeu),
         }
@@ -371,9 +389,26 @@ pub(crate) mod tests {
 
     #[test]
     fn dossier_par_defaut_ou_choisi() {
-        assert_eq!(dossier_effectif(None, Some(PathBuf::from("/v"))), Ok(PathBuf::from("/v/Estompe")));
+        assert_eq!(dossier_effectif(None, Some(PathBuf::from("/v"))), Ok(PathBuf::from("/v/Plbls")));
         assert_eq!(dossier_effectif(Some("/clips"), None), Ok(PathBuf::from("/clips")));
         assert!(dossier_effectif(None, None).is_err());
+    }
+
+    #[test]
+    fn ancien_dossier_par_defaut_garde_tant_qu_il_existe() {
+        let videos = dossier_test("videos");
+        assert_eq!(dossier_effectif(None, Some(videos.clone())), Ok(videos.join("Plbls")));
+        fs::create_dir_all(videos.join("Estompe")).unwrap();
+        assert_eq!(dossier_effectif(None, Some(videos.clone())), Ok(videos.join("Estompe")));
+        fs::remove_dir_all(&videos).unwrap();
+    }
+
+    #[test]
+    fn voix_reconnue_sur_un_ancien_clip() {
+        let lire = |suite: &str| serde_json::from_str::<Annexe>(&format!(r#"{{"jeu":"Jeu","date":"","dureeS":1.0,"codec":"h264","largeur":2,"hauteur":2,"ips":30,{suite}}}"#)).unwrap().avec_voix();
+        assert!(lire(r#""pistesAudio":2"#));
+        assert!(!lire(r#""pistesAudio":1"#));
+        assert!(lire(r#""pistesAudio":1,"voix":true"#));
     }
 
     #[test]
@@ -407,7 +442,7 @@ pub(crate) mod tests {
         let a = clip(&d, "Jeu 2026-01-01 10-00-00.mp4", 10);
         clip(&d, "copie.mp4", 5);
         creer_annexes(&d).unwrap();
-        let info = Annexe { jeu: "Jeu".into(), date: "2026-01-01T10:00:00".into(), duree_s: 30.5, codec: Codec::Hevc, largeur: 2560, hauteur: 1440, ips: 144, pistes_audio: 2, origine: None };
+        let info = Annexe { jeu: "Jeu".into(), date: "2026-01-01T10:00:00".into(), duree_s: 30.5, codec: Codec::Hevc, largeur: 2560, hauteur: 1440, ips: 144, pistes_audio: 2, voix: None, origine: None };
         fs::write(annexe(&d, Path::new(&a), "json"), serde_json::to_vec(&info).unwrap()).unwrap();
         fs::write(annexe(&d, Path::new(&a), "jpg"), b"jpg").unwrap();
         for derive in ["montage.json", "apercu.mp4", "piste1.m4a"] {

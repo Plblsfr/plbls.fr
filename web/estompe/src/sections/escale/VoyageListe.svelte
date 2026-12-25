@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { Attente, Icon, Bouton, BoutonIcone, Modal, ctx, menuFrom, type MenuItem } from '@plbls/ui-svelte'
+  import { Attente, Icon, Bouton, BoutonIcone, Etiquette, Modal, Segments, ctx, menuFrom, type MenuItem } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
   import { completerEntete } from '../../lib/entete.svelte'
   import { garderPlace } from '../../lib/place.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
+  import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
   import { voyagesApi, type Voyage, type VoyageResume } from './api'
   import Apercu from './Apercu.svelte'
@@ -11,9 +12,11 @@
   import { confirmerSuppression, demanderTitre } from './dialogues'
   import { pointsApercu } from './feuille'
   import { duree, km, periode } from './formats'
+  import { decoderPolyline6 } from './polyline'
+  import { fin, ordonner, passe } from './ordre'
   import { voyages } from './voyages.svelte'
 
-  const filtre = $derived(router.parametre('filtre') === 'passes' ? 'passes' : 'avenir')
+  const filtre = $derived(['passes', 'recus'].includes(router.parametre('filtre')) ? router.parametre('filtre') : 'avenir')
   let recherche = $state('')
   let creation = $state(false)
   let erreur = $state('')
@@ -36,14 +39,23 @@
     }
   }
 
-  const JOUR = 86_400_000
-  const fin = (v: VoyageResume) => (v.depart_at ? Date.parse(v.depart_at) + Math.max(0, (v.resume?.jours ?? 1) - 1) * JOUR : null)
-  const passe = (v: VoyageResume) => { const f = fin(v); return f !== null && f < Date.now() - JOUR }
   const cherche = $derived(recherche.trim().toLowerCase())
-  const trouves = $derived(voyages.liste.filter((v) => v.titre.toLowerCase().includes(cherche)))
-  const avenir = $derived(trouves.filter((v) => !passe(v)))
-  const passes = $derived(trouves.filter(passe))
-  const affiches = $derived(filtre === 'avenir' ? avenir : passes)
+  const dates = (v: VoyageResume) => (v.depart_at ? periode(v.depart_at, new Date(fin(v) ?? Date.parse(v.depart_at)).toISOString()) : 'Date à fixer')
+  const trouve = (...textes: string[]) => textes.join(' ').toLowerCase().includes(cherche)
+  const trouves = $derived(voyages.liste.filter((v) => trouve(v.titre, dates(v))))
+  const avenir = $derived(ordonner(trouves.filter((v) => !passe(v)), 'avenir'))
+  const passes = $derived(ordonner(trouves.filter(passe), 'passes'))
+  const affiches = $derived(filtre === 'passes' ? passes : filtre === 'avenir' ? avenir : [])
+  const recus = $derived(voyages.gardes.flatMap((g) => {
+    if (!g.partage || !g.message) return []
+    const v = voyages.apercus[g.id]
+    const jours = v?.calcul?.jours ?? []
+    const quand = periode(jours[0]?.depart.heure ?? null, jours.at(-1)?.arrivee.heure ?? null)
+    const de = g.de ? app.nomDuCompte(g.de.id, g.de.pseudo) : ''
+    return trouve(g.titre, quand, de) ? [{ ...g, v, quand, de }] : []
+  }))
+  const bouts = (trace: string) => { const p = decoderPolyline6(trace); return p.length ? [{ ...p[0], genre: 'depart' as const }, { ...p.at(-1)!, genre: 'arrivee' as const }] : [] }
+  const chiffres = (jours: number, distance: number, temps: number) => `${km(distance)} · ${jours} jour${jours > 1 ? 's' : ''} · ${duree(temps)}`
   const horsLigne = $derived(new Set(voyages.gardes.map((g) => g.id)))
 
   function etat(v: VoyageResume): string {
@@ -85,18 +97,39 @@
   completerEntete(() => ({ recherche: { label: 'Rechercher un voyage', valeur: recherche, oninput: (v) => (recherche = v) }, action }))
 </script>
 
-{#snippet action()}<Bouton disabled={creation} onclick={nouveau}><Icon name="plus" size={16} />Nouveau voyage</Bouton>{/snippet}
+{#snippet action()}<Bouton disabled={creation} onclick={nouveau}><Icon name="plus" size={16} />Préparer un voyage</Bouton>{/snippet}
 
 <div class="voy-page" use:garderPlace>
   <div class="voy-page-col voy-page-col--large">
-    <div class="voy-jours" role="group" aria-label="Filtrer les voyages">
-      <button type="button" class="voy-chip" aria-pressed={filtre === 'avenir'} onclick={() => router.regler({ filtre: '' })}>À venir{voyages.listeChargee ? ` · ${avenir.length}` : ''}</button>
-      <button type="button" class="voy-chip" aria-pressed={filtre === 'passes'} onclick={() => router.regler({ filtre: 'passes' })}>Passés{voyages.listeChargee ? ` · ${passes.length}` : ''}</button>
-    </div>
+    <Segments class="voy-filtres" label="Filtrer les voyages" valeur={filtre} onchange={(f) => router.regler({ filtre: f === 'avenir' ? '' : f })} options={[
+      { valeur: 'avenir', label: 'À venir', compte: voyages.listeChargee ? avenir.length : '' },
+      { valeur: 'passes', label: 'Passés', compte: voyages.listeChargee ? passes.length : '' },
+      { valeur: 'recus', label: 'Reçus', compte: recus.length },
+    ]} />
+    {#if filtre === 'recus'}
+      {#if recus.length}
+        <div class="voy-grille">
+          {#each recus as r (r.id)}
+            <a class="voy-tuile" href={hrefs.voyages('partage', r.id, undefined, `m=${encodeURIComponent(r.message!)}`)}>
+              <div class="voy-tuile-apercu">
+                {#if r.v?.calcul}<Apercu trace={r.v.calcul.apercu} points={pointsApercu(r.v)} label="Aperçu de l’itinéraire {r.titre}" />{:else}<span class="voy-tuile-vide" aria-hidden="true"><Icon name="voiture" size={40} /></span>{/if}
+              </div>
+              <div class="voy-tuile-corps">
+                <p class="voy-lab">{r.quand}</p>
+                <p class="voy-tuile-titre">{r.titre}</p>
+                {#if r.de}<p class="voy-lab">Envoyé par {r.de}</p>{/if}
+              </div>
+            </a>
+          {/each}
+        </div>
+      {:else}
+        <p class="v-note">{cherche ? 'Aucun voyage reçu ne porte ce nom.' : 'Les voyages qu’on t’envoie dans un message apparaissent ici dès que tu les as ouverts sur cet appareil.'}</p>
+      {/if}
+    {:else}
     {#if erreur || !voyages.listeChargee}
       <Attente {erreur} reessayer={lire} texte="Lecture de tes voyages…" />
       {#if erreur && voyages.gardes.length}
-        <ul class="voy-gardes">{#each voyages.gardes as g (g.id)}<li><a class="voy-garde" href={hrefs.voyages(g.partage ? 'partage' : 'v', g.id, g.partage ? undefined : 'feuille')}><Icon name="voiture" size={18} />{g.titre}</a></li>{/each}</ul>
+        <ul class="voy-gardes">{#each voyages.gardes as g (g.id)}<li><a class="voy-garde" href={g.partage ? hrefs.voyages('partage', g.id, undefined, `m=${encodeURIComponent(g.message ?? '')}`) : hrefs.voyages('v', g.id, 'feuille')}><Icon name="voiture" size={18} />{g.titre}</a></li>{/each}</ul>
       {/if}
     {/if}
     {#if voyages.listeChargee}
@@ -106,14 +139,14 @@
         <div class="voy-tuile-cadre">
         <a class="voy-tuile" href={hrefs.voyages('v', v.id)} use:ctx={() => menu(v)}>
           <div class="voy-tuile-apercu">
-            {#if g?.calcul}<Apercu trace={g.calcul.apercu} points={pointsApercu(g)} label="Aperçu de l’itinéraire {v.titre}" />{:else}<span class="voy-tuile-vide" aria-hidden="true"><Icon name="voiture" size={40} /></span>{/if}
+            {#if v.resume?.apercu}<Apercu trace={v.resume.apercu} points={g?.calcul?.apercu === v.resume.apercu ? pointsApercu(g) : bouts(v.resume.apercu)} label="Aperçu de l’itinéraire {v.titre}" />{:else if g?.calcul}<Apercu trace={g.calcul.apercu} points={pointsApercu(g)} label="Aperçu de l’itinéraire {v.titre}" />{:else}<span class="voy-tuile-vide" aria-hidden="true"><Icon name="voiture" size={40} /></span>{/if}
           </div>
           <div class="voy-tuile-corps">
-            <p class="voy-lab">{v.depart_at ? periode(v.depart_at, new Date(fin(v) ?? Date.parse(v.depart_at)).toISOString()) : 'Date à fixer'}</p>
+            <p class="voy-lab">{dates(v)}</p>
             <p class="voy-tuile-titre">{v.titre}</p>
             <p class="voy-tuile-pied">
-              <span>{v.resume ? `${km(v.resume.distance_m)} · ${v.resume.jours} jour${v.resume.jours > 1 ? 's' : ''} · ${duree(v.resume.duree_conduite_s)}` : 'Itinéraire à calculer'}</span>
-              <span class="voy-badge">{etat(v)}</span>
+              <span>{v.resume ? chiffres(v.resume.jours, v.resume.distance_m, v.resume.duree_conduite_s) : 'Itinéraire à calculer'}</span>
+              <Etiquette>{etat(v)}</Etiquette>
             </p>
           </div>
         </a>
@@ -130,6 +163,7 @@
         <p class="v-note">Aucun voyage passé.</p>
       {/if}
     </div>
+    {/if}
     {/if}
   </div>
 </div>

@@ -4,7 +4,7 @@
   import { notify, messageOf } from '../../lib/ui'
   import { garderPlace } from '../../lib/place.svelte'
   import RegieDeposit from './RegieDeposit.svelte'
-  import { bytes, regieApi, type Deposit, type Deposits } from './regie'
+  import { bytes, depositComplete, regieApi, type Deposit, type Deposits } from './regie'
 
   let data = $state<Deposits | null>(null)
   let erreur = $state('')
@@ -20,7 +20,18 @@
   async function create(e: Event & { currentTarget: HTMLInputElement }) {
     const fichier = e.currentTarget.files?.[0]
     e.currentTarget.value = ''
-    if (!fichier) return
+    if (fichier) await deposer(fichier)
+  }
+
+  function lacher(e: DragEvent) {
+    if (!e.dataTransfer?.types.includes('Files')) return
+    e.preventDefault()
+    const fichier = [...e.dataTransfer.files].find((f) => /\.torrent$/i.test(f.name))
+    if (!fichier) notify.fail('Glisse un fichier .torrent.')
+    else if (!busy && data) void deposer(fichier)
+  }
+
+  async function deposer(fichier: File) {
     busy = true
     try {
       const d = await regieApi.createDeposit(fichier)
@@ -38,7 +49,9 @@
   completerEntete(() => ({ detail: data ? `${bytes(data.used) || '0 o'} sur ${bytes(data.limit)}` : undefined, action }))
 </script>
 
-{#snippet action()}<Bouton disabled={busy || !data} onclick={() => picker?.click()}><Icon name="plus" size={16} />Déposer un .torrent</Bouton>{/snippet}
+{#snippet action()}<Bouton variante={data?.items.some((d) => d.state === 'upload' && !depositComplete(d)) ? 'contour' : 'rose'} disabled={busy || !data} onclick={() => picker?.click()}><Icon name="plus" size={16} />Déposer un .torrent</Bouton>{/snippet}
+
+<svelte:window ondragover={(e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault() }} ondrop={lacher} />
 
 <div class="film-page" use:garderPlace>
   <input class="v-sr" type="file" accept=".torrent,application/x-bittorrent" aria-label="Fichier .torrent" bind:this={picker} onchange={create} />
@@ -47,7 +60,7 @@
   {#if !data}
     <Attente {erreur} reessayer={load} texte="Lecture des dépôts…" />
   {:else if !data.items.length}
-    <EtatVide icone="envoie">Aucun dépôt pour l’instant. « Déposer un .torrent » en commence un.</EtatVide>
+    <EtatVide icone="envoie">Aucun dépôt pour l’instant. Glisse un .torrent ici, ou choisis-le avec le bouton.</EtatVide>
   {:else}
     <ul class="rg-list">
       {#each data.items as d (d.id)}

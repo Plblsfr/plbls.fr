@@ -4,6 +4,7 @@ import { prefs } from '../../../../web/estompe/src/lib/prefs.svelte'
 import { debugStore, invoke } from '../../crates/core/ts/tauri'
 import { iaTauri } from '../../crates/core/ts/ia'
 import { ESPACE_IA } from '../../../../web/estompe/src/sections/ia/ia'
+import { ia } from '../../../../web/estompe/src/sections/ia/ia.svelte'
 import IaNav from '../../../../web/estompe/src/sections/ia/IaNav.svelte'
 import IaPage from '../../../../web/estompe/src/sections/ia/IaPage.svelte'
 import { contenusIa, pagesIa } from '../../../../web/estompe/src/sections/ia/recherche'
@@ -19,7 +20,7 @@ import { overlayUi, startOverlay, toggleOverlay } from './overlay.svelte'
 import { demarrerMontage } from './montage.svelte'
 import FenetreBarre from './FenetreBarre.svelte'
 import { remplacerMenusNatifs } from './menus'
-import { globalPtt } from './ptt-global'
+import { globalPtt } from './ptt-global.svelte'
 import { ESPACE } from './replay'
 import { startReplayOverlay } from './replay-overlay.svelte'
 import { contenusClips, demarrerReplay, pagesClips, replay } from './replay.svelte'
@@ -43,7 +44,7 @@ export const platform: Platform = {
   debugStore,
   screenshot: { auto: true, capture: captureSelf },
   spaces: [{ id: ESPACE, title: 'Clips', icon: 'clips', visible: () => replay.present, nav: ReplayNav, page: ReplayGalerie, pages: pagesClips, contenus: contenusClips },
-    { id: ESPACE_IA, title: 'IA locale', icon: 'ia', visible: () => true, nav: IaNav, page: IaPage, pages: pagesIa, contenus: contenusIa }],
+    { id: ESPACE_IA, title: 'IA locale', icon: 'ia', visible: () => true, pastille: () => (ia.nouveau ? 'Du nouveau dans l’IA locale' : ''), nav: IaNav, page: IaPage, pages: pagesIa, contenus: contenusIa }],
   ia: iaTauri(true),
   slots: { settingsIndex: { voice: ['Overlay natif', "Masquer le contenu des messages dans l'overlay", 'Afficher le jeu en cours aux autres'], debug: ['Mesures de performance', "Options d'économie de mémoire de WebView2"] }, settingsUpdate: UpdateSettings, settingsPtt: SettingsOverlay, settingsShare: SettingsShare, settingsDebug: SettingsMesures },
   installer() { remplacerMenusNatifs() },

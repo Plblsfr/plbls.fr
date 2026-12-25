@@ -20,6 +20,9 @@ export function raisonNuit(raison: RaisonNuit, etape?: Pick<Etape, 'nuit'>): str
   return 'la fin du trajet'
 }
 
+export const avecCarburant = (j: Pick<Jour, 'carburant'>) => !!j.carburant && j.carburant.source !== 'aucune'
+export const total = (cents: number, sansMention = false, complet = true) => (complet || sansMention ? euros(cents) : `${euros(cents)}, hors carburant`)
+
 export const peageTexte = (j: Jour) => (j.peage.statut === 'aucun' ? 'sans péage' : `péage ${euros(j.peage.montant_cents)} (${STATUTS_PEAGE[j.peage.statut]})`)
 
 function heureAuKm(j: Jour, kmVoulu: number): string {
@@ -42,7 +45,7 @@ function heureAuKm(j: Jour, kmVoulu: number): string {
 
 export function lignesDuJour(v: Pick<Voyage, 'etapes'>, j: Jour, dernier: boolean): LigneFeuille[] {
   const routes = j.grandes_routes.length ? ` · ${j.grandes_routes.join(', ')}` : ''
-  const lignes: LigneFeuille[] = [{ instant: j.depart.heure, heure: heure(j.depart.heure), genre: 'depart', titre: j.depart.nom, detail: `${j.index ? 'Départ de l’étape' : 'Départ'}${routes}` }]
+  const lignes: LigneFeuille[] = [{ instant: j.depart.heure, heure: heure(j.depart.heure), genre: 'depart', titre: j.depart.nom, detail: `${j.index ? 'Départ du jour' : 'Départ'}${routes}` }]
   for (const p of j.passages) {
     const etape = v.etapes.find((e) => e.id === p.etape_id)
     const detail = p.type === 'arret' ? `Arrêt · ${duree(Math.max(0, Date.parse(p.depart) - Date.parse(p.arrivee)) / 1000)}` : 'Point de passage'
@@ -58,7 +61,7 @@ export function lignesDuJour(v: Pick<Voyage, 'etapes'>, j: Jour, dernier: boolea
     const etape = v.etapes.find((e) => e.id === j.nuit?.etape_id)
     const h = j.nuit.hebergement
     const prix = j.hotel?.prix_nuit_cents != null ? ` · ${euros(j.hotel.prix_nuit_cents)} la nuit` : ''
-    lignes.push({ instant: j.nuit.heure, heure: heure(j.nuit.heure), genre: 'nuit', titre: `Nuit · ${h?.nom || (j.nuit.fixee ? j.arrivee.nom : 'à choisir')}`, detail: `${j.arrivee.nom} · arrêt fixé par ${raisonNuit(j.nuit.raison, etape)}${prix} · ${peageTexte(j)}` })
+    lignes.push({ instant: j.nuit.heure, heure: heure(j.nuit.heure), genre: 'nuit', titre: `Nuit · ${h?.nom || (j.nuit.fixee ? j.arrivee.nom : j.arrivee.nom ? `dormir vers ${j.arrivee.nom}` : 'à choisir')}`, detail: `${j.arrivee.nom ? `${j.arrivee.nom} · ` : ''}arrêt fixé par ${raisonNuit(j.nuit.raison, etape)}${prix} · ${peageTexte(j)}` })
   } else {
     lignes.push({ instant: j.arrivee.heure, heure: heure(j.arrivee.heure), genre: 'arrivee', titre: j.arrivee.nom, detail: `${dernier ? 'Arrivée' : 'Fin du jour'} · ${peageTexte(j)}` })
   }
@@ -71,6 +74,7 @@ export function feuilleDeRoute(v: Voyage | VoyagePartage): Feuille {
   const veh = c?.vehicule ?? v.vehicule
   const hotels = jours.reduce((s, j) => s + (j.hotel?.montant_cents ?? 0), 0)
   const aSaisir = jours.some((j) => j.nuit && j.hotel?.prix_nuit_cents == null)
+  const complet = jours.every(avecCarburant)
   return {
     titre: v.titre,
     periode: periode(jours[0]?.depart.heure ?? null, jours.at(-1)?.arrivee.heure ?? null),
@@ -80,14 +84,14 @@ export function feuilleDeRoute(v: Voyage | VoyagePartage): Feuille {
       titre: `${dateLongue(j.depart.heure)} · ${km(j.distance_m)} · ${duree(j.duree_conduite_s)}`,
       resume: `${km(j.distance_m)} · ${duree(j.duree_conduite_s)} de route`,
       lignes: lignesDuJour(v, j, i === jours.length - 1),
-      total: euros(j.total_cents),
+      total: total(j.total_cents, false, avecCarburant(j)),
       hotelASaisir: !!j.nuit && j.hotel?.prix_nuit_cents == null,
     })),
     couts: c ? [
-      { label: veh ? CARBURANTS[veh.carburant] : 'Carburant', valeur: euros(c.totaux.carburant_cents) },
+      { label: veh ? CARBURANTS[veh.carburant] : 'Carburant', valeur: complet ? euros(c.totaux.carburant_cents) : 'prix inconnu' },
       { label: 'Péage', valeur: euros(c.totaux.peage_cents) },
       { label: 'Hôtel', valeur: aSaisir && !hotels ? 'à saisir' : euros(c.totaux.hotel_cents) },
-      { label: 'Total', valeur: euros(c.totaux.total_cents) },
+      { label: 'Total', valeur: total(c.totaux.total_cents, false, complet) },
     ] : [],
     credits: CREDITS,
   }
@@ -124,19 +128,20 @@ export function resumeCarte(v: Voyage | VoyagePartage): ResumeCarte | null {
     const quand = (iso: string) => (j.index ? jourCourt(iso) : heure(iso))
     if (!j.index) lignes.push({ quand: heure(j.depart.heure), texte: j.depart.nom })
     for (const p of j.passages) if (p.type === 'arret') lignes.push({ quand: quand(p.arrivee), texte: p.nom })
-    if (j.nuit) lignes.push({ quand: quand(j.nuit.heure), texte: `Nuit · ${[...new Set([j.nuit.hebergement?.nom, j.arrivee.nom].filter(Boolean))].join(', ')}` })
+    if (j.nuit) lignes.push({ quand: quand(j.nuit.heure), texte: ['Nuit', [...new Set([j.nuit.hebergement?.nom, j.arrivee.nom].filter(Boolean))].join(', ')].filter(Boolean).join(' · ') })
     else lignes.push({ quand: quand(j.arrivee.heure), texte: `${j.arrivee.nom}${j.index ? ` · arrivée ${heure(j.arrivee.heure)}` : ''}` })
   }
   const carburant = c.vehicule ? CARBURANTS[c.vehicule.carburant] : 'Carburant'
   const hotels = c.jours.some((j) => j.nuit && j.hotel?.prix_nuit_cents == null) && !c.totaux.hotel_cents ? 'à saisir' : euros(c.totaux.hotel_cents)
+  const complet = c.jours.every(avecCarburant)
   return {
     titre: v.titre,
     periode: periode(premier, c.jours.at(-1)?.arrivee.heure ?? null),
     distance: km(c.totaux.distance_m),
     route: duree(c.totaux.duree_conduite_s),
-    cout: euros(c.totaux.total_cents),
+    cout: total(c.totaux.total_cents, false, complet),
     lignes,
-    couts: `${carburant} ${euros(c.totaux.carburant_cents)} · Péage ${euros(c.totaux.peage_cents)} · Hôtel ${hotels}`,
+    couts: `${carburant} ${complet ? euros(c.totaux.carburant_cents) : 'prix inconnu'} · Péage ${euros(c.totaux.peage_cents)} · Hôtel ${hotels}`,
   }
 }
 

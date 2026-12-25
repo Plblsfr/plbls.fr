@@ -159,7 +159,14 @@ pub struct Clip {
     pub hauteur: u32,
     pub ips: u32,
     pub pistes_audio: u32,
+    pub voix: bool,
     pub origine: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, PartialEq)]
+pub struct Fenetre {
+    pub nom: String,
+    pub chemin: String,
 }
 
 #[derive(Clone, Debug, Serialize, PartialEq)]

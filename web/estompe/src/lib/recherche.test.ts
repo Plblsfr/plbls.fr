@@ -21,6 +21,15 @@ describe('RechercheVive', () => {
     expect(vive.resultats).toEqual(['Le Phare'])
     expect(vive.enCours).toBe(false)
   })
+  it('relance le même mot quand les données ont changé, sans vider la liste', async () => {
+    const { retours, source, vive } = banc()
+    void vive.lancer('phare')
+    retours.phare.ok(['Le Phare'])
+    await attendre()
+    void vive.relancer('phare')
+    expect(source).toHaveBeenCalledTimes(2)
+    expect(vive.resultats).toEqual(['Le Phare'])
+  })
   it('ouvre le premier résultat, même demandé avant la réponse, sans chercher deux fois', async () => {
     const { retours, source, vive } = banc()
     const ouvrir = vi.fn()

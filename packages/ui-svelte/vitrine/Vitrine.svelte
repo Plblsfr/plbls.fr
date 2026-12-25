@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import { Alerte, Attente, Bouton, BoutonIcone, ChampDate, ChampRecherche, ChoixPersonne, ConfirmModal, ContextMenu, confirmer, ctx, EntetePage, EtatVide, Etiquette, garder, Icon, Interrupteur, Loader, LogoChargement, menuFrom, Modal, NOMS_ICONES, Progression, Puce, pieger, saisir, Segments, Squelette, BarreActions, BoutonFichier, PanneauReglages } from '../src/index'
+  import { Alerte, Annonce, Attente, Bouton, BoutonIcone, ChampDate, ChampRecherche, ChoixPersonne, ConfirmModal, ContextMenu, confirmer, ctx, EntetePage, EtatVide, Etiquette, garder, Icon, Interrupteur, Loader, LogoChargement, menuFrom, Modal, NOMS_ICONES, Progression, Puce, pieger, saisir, Segments, Squelette, BarreActions, BoutonFichier, PanneauReglages } from '../src/index'
   import type { MenuItem } from '../src/index'
   import { type Fiche, FICHES } from '../doc/fiches'
 
@@ -135,6 +135,11 @@
   <Segments label="Type de salon" mode="radios" apparence="puces" bind:valeur={puces[0]} options={[{ valeur: 'texte', label: 'Texte', icone: 'hash' }, { valeur: 'vocal', label: 'Vocal', icone: 'volume' }, { valeur: 'cinema', label: 'Cinéma', icone: 'film' }]} />
 {/snippet}
 
+{#snippet demoAnnonce()}
+  <Annonce icone="etincelle" onclick={() => {}} onecarter={() => {}}>Nouveautés : <strong>La recherche va plus vite</strong></Annonce>
+  <Annonce icone="telecharge">Version <strong>2.4.0</strong>{#snippet action()}<Bouton compact>Mettre à jour</Bouton>{/snippet}</Annonce>
+{/snippet}
+
 {#snippet demoAlerte()}
   <Alerte>Les nouveautés sont publiées chaque semaine.</Alerte>
   <Alerte ton="ok" titre="Enregistré">Vos réglages sont à jour.</Alerte>
@@ -256,7 +261,7 @@
       <Segments label="Thème" bind:valeur={theme} options={THEMES} />
     </header>
     {#each FICHES as f (f.nom)}
-      {@const demos: Record<string, Snippet> = { Bouton: demoBouton, BoutonIcone: demoBoutonIcone, BoutonFichier: demoBoutonFichier, BarreActions: demoBarreActions, Interrupteur: demoInterrupteur, ChampRecherche: demoChampRecherche, ChampDate: demoChampDate, Segments: demoSegments, PanneauReglages: demoPanneauReglages, Alerte: demoAlerte, Attente: demoAttente, EtatVide: demoEtatVide, Loader: demoLoader, Squelette: demoSquelette, Progression: demoProgression, Etiquette: demoEtiquette, Puce: demoPuce, Icon: demoIcon, LogoChargement: demoLogoChargement, Modal: demoModal, ConfirmModal: demoConfirmModal, ContextMenu: demoContextMenu, 'confirmer · garder · saisir': confirmerSaisir, 'ctx · menuFrom': ctxMenuFrom, 'pieger · bouclerTab · surcoucheOuverte': focus }}
+      {@const demos: Record<string, Snippet> = { Bouton: demoBouton, BoutonIcone: demoBoutonIcone, BoutonFichier: demoBoutonFichier, BarreActions: demoBarreActions, Interrupteur: demoInterrupteur, ChampRecherche: demoChampRecherche, ChampDate: demoChampDate, Segments: demoSegments, PanneauReglages: demoPanneauReglages, Annonce: demoAnnonce, Alerte: demoAlerte, Attente: demoAttente, EtatVide: demoEtatVide, Loader: demoLoader, Squelette: demoSquelette, Progression: demoProgression, Etiquette: demoEtiquette, Puce: demoPuce, Icon: demoIcon, LogoChargement: demoLogoChargement, Modal: demoModal, ConfirmModal: demoConfirmModal, ContextMenu: demoContextMenu, 'confirmer · garder · saisir': confirmerSaisir, 'ctx · menuFrom': ctxMenuFrom, 'pieger · bouclerTab · surcoucheOuverte': focus }}
       <section class="v-card fiche" id="vitrine-{f.nom}">
         <h2>{f.nom}</h2>
         <p>{f.resume}</p>

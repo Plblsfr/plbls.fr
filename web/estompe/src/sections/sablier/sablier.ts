@@ -98,6 +98,7 @@ export interface Virage extends Plage {
 
 export interface Stats {
   usage: Usage
+  avant?: Usage
   entracte: Entracte | SansAcces
   messaging: Messagerie
   virage: Virage | SansAcces
@@ -257,7 +258,7 @@ export const sablierApi = {
   partager: (choix: ChoixPartage) => appel<Partage>('PUT', '/sharing', choix),
   profil: (id: string) => appel<Profil>('GET', `/profiles/${enc(id)}`),
   vues: () => appel<Vue[]>('GET', '/views'),
-  exporter: () => fichierAt(SABLIER_URL, '/export', 'sablier-export.json', options),
+  exporter: () => fichierAt(SABLIER_URL, '/export', 'mes-stats.json', options),
   effacer: () => appel<void>('DELETE', '/data', { confirm: MOT_EFFACER }),
 }
 
@@ -281,7 +282,8 @@ export function enregistrer(blob: Blob, nom: string) {
 export interface LienSablier { id: string | undefined; label: string; icon: IconName; nouveau: string }
 
 export const liensSablier = (nonVus: { trophies: number; recaps: number }, admin: boolean): LienSablier[] => [
-  { id: undefined, label: 'Jeu et trophées', icon: 'trophee', nouveau: nonVus.trophies > 0 ? 'Nouveau trophée' : '' },
+  { id: undefined, label: 'Mes stats', icon: 'stats', nouveau: '' },
+  { id: 'trophees', label: 'Trophées', icon: 'trophee', nouveau: nonVus.trophies > 0 ? 'Nouveau trophée' : '' },
   { id: 'recaps', label: 'Récaps', icon: 'histoire', nouveau: nonVus.recaps > 0 ? 'Nouveau récap' : '' },
   { id: 'partage', label: 'Partage et données', icon: 'curseurs', nouveau: '' },
   ...(admin ? [{ id: 'admin', label: 'Administration', icon: 'bouclier' as IconName, nouveau: '' }] : []),

@@ -739,12 +739,13 @@ class VoiceController {
     this.offGlobal = null
     await release?.()
     if (off || !platform.globalPtt || !prefs.ptt || document.hasFocus() || seq !== this.globalSeq) return
+    const deja = platform.globalPtt.refus(prefs.pttKey)
     try {
       const unregister = await platform.globalPtt.register(prefs.pttKey, set)
       if (seq === this.globalSeq) this.offGlobal = unregister
       else await unregister()
     } catch (e) {
-      notify.info((e as Error).message)
+      if (!deja) notify.info((e as Error).message)
     }
   }
 
