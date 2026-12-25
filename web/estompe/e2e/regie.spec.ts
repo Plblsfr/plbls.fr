@@ -255,7 +255,7 @@ test('Téléchargements : suivi en direct, pause, priorité d’un fichier, supp
 test('Dépôts : .torrent, fichiers, vérification, remplacement d’un fichier non conforme, import', async ({ page }) => {
   const s = await simuler(page, true)
   await page.goto('/#/regie/deposits')
-  await expect(page.getByText('Aucun dépôt.')).toBeVisible()
+  await expect(page.getByText('Aucun dépôt pour l’instant.')).toBeVisible()
   await page.getByLabel('Fichier .torrent').setInputFiles({ name: 'film.torrent', mimeType: 'application/x-bittorrent', buffer: Buffer.from('d4:infoe') })
   const carte = page.locator('.rg-depot')
   await expect(carte).toContainText('Film.2024')
