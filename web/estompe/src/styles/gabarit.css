@@ -28,6 +28,14 @@
 .side-add { opacity: 0; transition: opacity var(--d) var(--sortie); }
 .side-title--add:hover .side-add, .side-add:focus-visible { opacity: 1; }
 @media (hover: none) { .side-add { opacity: 1; } }
+.nav-ligne { position: relative; }
+.nav-plus.v-ib { position: absolute; right: 4px; top: 50%; width: 28px; height: 28px; translate: 0 -50%; opacity: 0; }
+@media (hover: hover) {
+  .nav-ligne:hover > .nav-plus, .nav-plus[aria-expanded='true'] { opacity: 1; }
+  .nav-ligne:hover > .nav-item { padding-right: 38px; }
+}
+@media (hover: none) { .nav-plus.v-ib { display: none; } }
+.vp-plus.v-ib { width: max(26px, var(--cible)); height: max(26px, var(--cible)); margin: -2px -6px -2px 0; }
 .side-vide { margin: 0; padding: var(--espace-3); font-size: 13px; color: var(--gris); }
 
 .nav-item { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; min-height: 36px; padding: 4px 10px; border: 0; border-radius: var(--r-s); background: transparent; color: var(--gris); font: inherit; font-size: 14.5px; text-align: left; text-decoration: none; cursor: pointer; transition: background var(--d) var(--sortie), color var(--d) var(--sortie); }
@@ -123,7 +131,7 @@
 .dock .vptt kbd { background: transparent; color: inherit; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dock-texte) 30%, transparent); }
 
 .me-bar { display: flex; align-items: center; gap: 4px; padding: 8px; border-radius: var(--r); background: var(--surface); box-shadow: var(--o1); }
-.me-id { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; padding: 2px 8px 2px 2px; border: 0; border-radius: var(--r-s); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.me-id { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; min-height: var(--cible); padding: 2px 8px 2px 2px; border: 0; border-radius: var(--r-s); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .me-id:hover, .me-id[aria-expanded='true'] { background: var(--papier-2); }
 .me-id:focus-visible { outline: none; box-shadow: var(--anneau); }
 .me-id .av { margin: 0; }
@@ -150,8 +158,7 @@ html[data-theater] .marge, html[data-theater] .tabbar, html[data-theater] .marge
 
 @media (pointer: coarse) {
   .nav-item, .vp { min-height: 44px; }
-  .main-search { height: 44px; }
-  .dock .vbtn { height: 44px; }
+  .main-search, .dock .vbtn { height: 44px; }
 }
 
 :root[data-density='compacte'] .nav-item { min-height: 30px; padding-block: 2px; font-size: 14px; }

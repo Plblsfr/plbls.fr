@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Icon, Interrupteur } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
   import type { Categorie, CleCategorie } from './api'
   import { choixDe, demanderParDefaut, nomDe, raisonDe, type Carte } from './calculs'
@@ -41,11 +41,8 @@
 </div>
 
 {#if q.merchant_id !== null}
-  <label class="tir-case">
-    <input type="checkbox" bind:checked={demander} />
-    <span>
-      <span class="tir-fort">Toujours me demander pour ce commerçant</span>
-      <span class="tir-note">{demander ? 'Décoche pour appliquer ta réponse à toutes ses opérations' : 'Ta réponse vaudra pour toutes ses opérations'}</span>
-    </span>
-  </label>
+  <Interrupteur class="tir-case" bind:checked={demander}>
+    <span class="tir-fort">Toujours me demander pour ce commerçant</span>
+    <span class="tir-note">{demander ? 'Éteins pour appliquer ta réponse à toutes ses opérations' : 'Ta réponse vaudra pour toutes ses opérations'}</span>
+  </Interrupteur>
 {/if}

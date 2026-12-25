@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer, Bouton } from '@plbls/ui-svelte'
+  import { Icon, confirmer, Bouton, Interrupteur } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
@@ -94,7 +94,7 @@
           <label class="voy-champ">Consommation (L/100 km)<input class="plbls-input" inputmode="decimal" required bind:value={conso} /></label>
           <label class="voy-champ">Autonomie (km)<input class="plbls-input" inputmode="numeric" required bind:value={autonomie} /></label>
           <label class="voy-champ">Classe de péage<select class="plbls-input" bind:value={classe}>{#each CLASSES as label, i (i)}<option value={i + 1}>{label}</option>{/each}</select></label>
-          <label class="voy-case voy-champ--large"><input type="checkbox" bind:checked={defaut} />Véhicule par défaut des nouveaux voyages</label>
+          <Interrupteur class="voy-champ--large" bind:checked={defaut}>Véhicule par défaut des nouveaux voyages</Interrupteur>
           {#if erreur}<p class="voy-erreur voy-champ--large" role="alert">{erreur}</p>{/if}
           <div class="voy-actions voy-champ--large">
             {#if choisi !== 'nouveau'}<Bouton variante="discret" danger onclick={supprimer}>Supprimer</Bouton>{/if}

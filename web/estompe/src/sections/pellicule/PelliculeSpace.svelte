@@ -4,7 +4,7 @@
   import { SvelteSet } from 'svelte/reactivity'
   import { hrefs, router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
-  import { message, pelliculeApi, type Media, type Recherche } from './api'
+  import { message, pelliculeApi, type Album, type Media, type Recherche } from './api'
   import { analyseur } from './analyseur.svelte'
   import PelliculeAlbums from './PelliculeAlbums.svelte'
   import PelliculeAnalyse from './PelliculeAnalyse.svelte'
@@ -15,6 +15,7 @@
   import PelliculeGrille from './PelliculeGrille.svelte'
   import PelliculeImport from './PelliculeImport.svelte'
   import PelliculePartage from './PelliculePartage.svelte'
+  import PelliculeVersAlbum from './PelliculeVersAlbum.svelte'
   import PelliculeVisionneuse from './PelliculeVisionneuse.svelte'
   import { pellicule } from './pellicule.svelte'
   import { FILTRE, joursRestants, restant, vueDe } from './vues'
@@ -86,15 +87,23 @@
     await agir(() => pellicule.supprimer(liste))
   }
 
+  const ALBUMS_AU_MENU = 10
+  let aRanger = $state<Media[] | null>(null)
+
+  const ajouter = (liste: Media[], a: Album) => agir(async () => { const n = await pellicule.ajouterAuAlbum(a, liste); notify.ok(`${pluriel(n, 'élément ajouté', 'éléments ajoutés')} à « ${a.name} »`) })
+
+  async function dansUnNouvelAlbum(liste: Media[]) {
+    const nom = (await saisir({ titre: 'Créer un album', action: 'Créer', saisie: { label: 'Nom de l’album' } }))?.trim()
+    if (nom) await agir(async () => ajouter(liste, await pellicule.creerAlbum(nom)), false)
+  }
+
+  const rangeables = $derived((pellicule.albums ?? []).filter((a) => a.role !== 'read'))
+
   async function versAlbum(liste: Media[], el: HTMLElement) {
     if (!pellicule.albums) await pellicule.chargerAlbums()
-    const ajouter = (a: Parameters<typeof pellicule.ajouterAuAlbum>[0]) => agir(async () => { const n = await pellicule.ajouterAuAlbum(a, liste); notify.ok(`${pluriel(n, 'élément ajouté', 'éléments ajoutés')} à « ${a.name} »`) })
-    const entrees: MenuItem[] = (pellicule.albums ?? []).filter((a) => a.role !== 'read').map((a) => ({ label: a.name, run: () => void ajouter(a) }))
-    entrees.push({ label: 'Nouvel album…', sep: entrees.length > 0, run: async () => {
-      const nom = (await saisir({ titre: 'Nouvel album', action: 'Créer', saisie: { label: 'Nom de l’album' } }))?.trim()
-      if (nom) await agir(async () => ajouter(await pellicule.creerAlbum(nom)), false)
-    } })
-    menuFrom(el, entrees)
+    if (rangeables.length > ALBUMS_AU_MENU) { aRanger = liste; return }
+    const entrees: MenuItem[] = [{ label: 'Créer un album', run: () => void dansUnNouvelAlbum(liste) }]
+    menuFrom(el, entrees.concat(rangeables.map((a, i) => ({ label: a.name, sep: i === 0, run: () => void ajouter(liste, a) }))))
   }
 
   async function effacer(liste: Media[]) {
@@ -258,6 +267,10 @@
     ondelete={(m) => corbeille([m])}
     onrestore={(m) => agir(() => pellicule.restaurer([m]))}
   />
+{/if}
+{#if aRanger}
+  {@const liste = aRanger}
+  <PelliculeVersAlbum albums={rangeables} onchoisir={(a) => { aRanger = null; void ajouter(liste, a) }} oncreer={() => { aRanger = null; void dansUnNouvelAlbum(liste) }} onclose={() => (aRanger = null)} />
 {/if}
 {#if importer}<PelliculeImport onclose={() => (importer = false)} />{/if}
 {#if partage && detail}<PelliculePartage album={detail.album} partages={detail.shares} onchange={(p) => detail && (detail.shares = p)} onclose={() => (partage = false)} />{/if}

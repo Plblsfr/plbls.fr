@@ -244,6 +244,6 @@
   .pc-ban-a :global(.plbls-button) { min-width: 0; }
   .pc-actions { display: flex; gap: 8px; }
   .pc-actions :global(.plbls-button) { flex: 1; }
-  @media (pointer: coarse) { .pc-x { padding: 8px; margin: -6px -8px -6px 0; } .pc-chip, .pc-add { min-height: 36px; } }
+  @media (pointer: coarse) { .pc-add { min-height: 44px; } }
   @media (max-width: 640px) { .pc-back.modal { place-items: end center; padding: 0; } .pc-back.modal .pc { width: 100%; border-radius: var(--r-xl) var(--r-xl) 0 0; max-height: 92dvh; } }
 </style>

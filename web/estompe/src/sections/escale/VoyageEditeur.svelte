@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Modal, confirmer, saisir, Bouton } from '@plbls/ui-svelte'
+  import { Icon, Modal, Bouton, Interrupteur } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
@@ -18,6 +18,7 @@
   import RechercheLieu from './RechercheLieu.svelte'
   import { FONDS, type Fond } from './style-ign'
   import VoyageEnvoi from './VoyageEnvoi.svelte'
+  import { confirmerSuppression, demanderTitre } from './dialogues'
   import { voyages } from './voyages.svelte'
 
   let { id }: { id: string } = $props()
@@ -119,12 +120,12 @@
 
   async function renommer() {
     if (!v) return
-    const titre = await saisir({ titre: 'Renommer le voyage', saisie: { label: 'Titre', valeur: v.titre }, action: 'Renommer' })
-    if (titre?.trim() && titre.trim() !== v.titre) await ecrire(() => voyages.modifier({ titre: titre.trim().slice(0, 120) }), 'Le voyage n’a pas pu être renommé')
+    const titre = await demanderTitre(v.titre)
+    if (titre) await ecrire(() => voyages.modifier({ titre }), 'Le voyage n’a pas pu être renommé')
   }
 
   async function supprimer() {
-    if (!v || !(await confirmer({ titre: `Supprimer « ${v.titre} » ?`, message: 'Le voyage, ses étapes et sa feuille de route hors ligne seront effacés. Les cards déjà envoyées ne s’ouvriront plus.', action: 'Supprimer', destructif: true }))) return
+    if (!v || !(await confirmerSuppression(v.titre))) return
     await ecrire(async () => { await voyages.supprimer(v.id); router.go(hrefs.voyages()) }, 'Le voyage n’a pas pu être supprimé')
   }
 
@@ -261,9 +262,9 @@
           {#if debutJour && !lecture && !global}
             <details class="voy-details">
               <summary>Options de route du jour</summary>
-              <label class="voy-case"><input type="checkbox" checked={debutJour.options.eviter_peages} onchange={(ev) => majOptions({ ...debutJour.options, eviter_peages: ev.currentTarget.checked })} />Éviter les péages</label>
-              <label class="voy-case"><input type="checkbox" checked={debutJour.options.eviter_autoroutes} onchange={(ev) => majOptions({ ...debutJour.options, eviter_autoroutes: ev.currentTarget.checked })} />Éviter les autoroutes</label>
-              <label class="voy-case"><input type="checkbox" checked={debutJour.options.eviter_ferries} onchange={(ev) => majOptions({ ...debutJour.options, eviter_ferries: ev.currentTarget.checked })} />Éviter les ferries</label>
+              <Interrupteur checked={debutJour.options.eviter_peages} onchange={(oui) => majOptions({ ...debutJour.options, eviter_peages: oui })}>Éviter les péages</Interrupteur>
+              <Interrupteur checked={debutJour.options.eviter_autoroutes} onchange={(oui) => majOptions({ ...debutJour.options, eviter_autoroutes: oui })}>Éviter les autoroutes</Interrupteur>
+              <Interrupteur checked={debutJour.options.eviter_ferries} onchange={(oui) => majOptions({ ...debutJour.options, eviter_ferries: oui })}>Éviter les ferries</Interrupteur>
               <p class="voy-lab">Autoroutes et ferries : une préférence de l’itinéraire, pas une garantie.</p>
             </details>
             <details class="voy-details">
@@ -275,7 +276,7 @@
                 </select>
               </label>
               <a class="voy-lab" href={hrefs.voyages('vehicules')}>Gérer mes véhicules</a>
-              <label class="voy-case"><input type="checkbox" checked={v.pauses.actives} onchange={(ev) => void ecrire(() => voyages.modifier({ pauses: { ...v.pauses, actives: ev.currentTarget.checked } }), 'Les pauses n’ont pas pu être changées')} />Pauses automatiques</label>
+              <Interrupteur checked={v.pauses.actives} onchange={(actives) => void ecrire(() => voyages.modifier({ pauses: { ...v.pauses, actives } }), 'Les pauses n’ont pas pu être changées')}>Pauses automatiques</Interrupteur>
               {#if v.pauses.actives}
                 <div class="voy-regles-reglages">
                   <label class="voy-mini">Toutes les (min)<input type="number" min="30" max="480" step="10" value={v.pauses.toutes_min} onchange={(ev) => { const n = Math.round(Number(ev.currentTarget.value)); if (n >= 30 && n <= 480) void ecrire(() => voyages.modifier({ pauses: { ...v.pauses, toutes_min: n } }), 'Les pauses n’ont pas pu être changées') }} /></label>
