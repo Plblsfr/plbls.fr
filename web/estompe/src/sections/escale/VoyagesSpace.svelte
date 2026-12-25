@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Attente, Icon } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
+  import { garderPlace } from '../../lib/place.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import { messageOf } from '../../lib/ui'
@@ -32,11 +33,11 @@
   {:else if section === 'partage' && id}
     {#key `${id}:${message}`}<VoyagePartage {id} {message} />{/key}
   {:else if section === 'v' && id && detail === 'feuille'}
-    <div class="voy-page"><div class="voy-page-col voy-page-col--large">
+    <div class="voy-page" use:garderPlace><div class="voy-page-col voy-page-col--large">
       {#if voyages.ouvert?.id === id}
-        <FeuilleDeRoute voyage={voyages.ouvert} gardeAt={voyages.horsLigne ? voyages.gardeAt : ''} retour={hrefs.voyages('v', id)} />
+        <FeuilleDeRoute voyage={voyages.ouvert} gardeAt={voyages.horsLigne ? voyages.gardeAt : ''} retour={hrefs.voyages('v', id, undefined, requete)} />
       {:else}
-        <a class="voy-retour" href={hrefs.voyages()}><Icon name="gauche" size={18} />Mes voyages</a>
+        <a class="voy-retour" href={hrefs.voyages()} data-retour><Icon name="gauche" size={18} />Mes voyages</a>
         <Attente titre="Cette feuille de route ne s’ouvre pas" texte="Lecture de la feuille de route…" {erreur} reessayer={() => lire(id)} />
       {/if}
     </div></div>

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { Attente, Icon, confirmer, EtatVide, Etiquette, Segments, Bouton } from '@plbls/ui-svelte'
+  import { untrack } from 'svelte'
   import { api } from '../../lib/api'
+  import { router } from '../../lib/route.svelte'
   import { REPORT_CATEGORIES, REPORT_PLATFORMS, REPORT_STATUS, formatReport, label } from './report'
   import { notify } from '../../lib/ui'
   import { telecharger } from '../../lib/telechargements.svelte'
@@ -11,8 +13,10 @@
 
   const when = (d: string) => new Date(d).toLocaleString('fr-FR')
   const TONE: Record<ReportStatus, string> = { new: 'info', in_progress: 'att', resolved: 'ok', rejected: 'dgr', duplicate: '' }
-  let filters = $state({ status: '', category: '', platform: '', author: '', q: '' })
-  const lecture = new Lecture(() => api.adminReports($state.snapshot(filters)), 'Impossible de lire les signalements pour le moment.')
+  const FILTRES = { status: 'statut', category: 'categorie', platform: 'plateforme', author: 'auteur', q: 'q' } as const
+  const filters = $derived(Object.fromEntries(Object.entries(FILTRES).map(([k, cle]) => [k, router.parametre(cle)])) as Record<keyof typeof FILTRES, string>)
+  const filtrer = (k: keyof typeof FILTRES) => (v: string) => router.regler({ [FILTRES[k]]: v })
+  const lecture = new Lecture(() => api.adminReports(filters), 'Impossible de lire les signalements pour le moment.')
   const list = $derived(lecture.data ?? [])
   let open = $state<Report | null>(null)
   let shots = $state<{ id: string; url: string }[]>([])
@@ -35,7 +39,17 @@
       void load()
     } catch (e) { fail(e) }
   }
-  const close = () => { shots.forEach((s) => URL.revokeObjectURL(s.url)); shots = []; open = null }
+  function vider() {
+    shots.forEach((s) => URL.revokeObjectURL(s.url))
+    shots = []
+    open = null
+  }
+  const choisi = $derived(router.parametre('signalement'))
+  $effect(() => {
+    const id = choisi
+    untrack(() => { if (id) void show(id); else vider() })
+  })
+  const close = () => router.fermerFiche('signalement')
 
   async function save() {
     if (!open) return
@@ -58,11 +72,11 @@
 <section class="v-card rp-card">
   <form class="rp-filtres" onsubmit={(e) => { e.preventDefault(); void lecture.recommencer() }}>
     <h2 class="rp-t">Signalements</h2>
-    <select class="plbls-select" aria-label="Statut" bind:value={filters.status}><option value="">Tous statuts</option>{#each Object.entries(REPORT_STATUS) as [id, l] (id)}<option value={id}>{l}</option>{/each}</select>
-    <select class="plbls-select" aria-label="Catégorie" bind:value={filters.category}><option value="">Toutes catégories</option>{#each REPORT_CATEGORIES.slice(1) as c (c.id)}<option value={c.id}>{c.label}</option>{/each}</select>
-    <select class="plbls-select" aria-label="Plateforme" bind:value={filters.platform}><option value="">Toutes plateformes</option>{#each REPORT_PLATFORMS as p (p.id)}<option value={p.id}>{p.label}</option>{/each}</select>
-    <input class="plbls-input" type="search" placeholder="Auteur" aria-label="Auteur" bind:value={filters.author} />
-    <input class="plbls-input" type="search" placeholder="Rechercher" aria-label="Rechercher" bind:value={filters.q} />
+    <select class="plbls-select" aria-label="Statut" bind:value={() => filters.status, filtrer('status')}><option value="">Tous statuts</option>{#each Object.entries(REPORT_STATUS) as [id, l] (id)}<option value={id}>{l}</option>{/each}</select>
+    <select class="plbls-select" aria-label="Catégorie" bind:value={() => filters.category, filtrer('category')}><option value="">Toutes catégories</option>{#each REPORT_CATEGORIES.slice(1) as c (c.id)}<option value={c.id}>{c.label}</option>{/each}</select>
+    <select class="plbls-select" aria-label="Plateforme" bind:value={() => filters.platform, filtrer('platform')}><option value="">Toutes plateformes</option>{#each REPORT_PLATFORMS as p (p.id)}<option value={p.id}>{p.label}</option>{/each}</select>
+    <input class="plbls-input" type="search" placeholder="Auteur" aria-label="Auteur" bind:value={() => filters.author, filtrer('author')} />
+    <input class="plbls-input" type="search" placeholder="Rechercher" aria-label="Rechercher" bind:value={() => filters.q, filtrer('q')} />
     <Bouton type="submit" compact><Icon name="filtre" size={16} />Filtrer</Bouton>
   </form>
 
@@ -70,7 +84,7 @@
     <ul class="rp-list">
       {#each list as r (r.id)}
         <li>
-          <button class="rp-row" aria-current={open?.id === r.id ? 'true' : undefined} onclick={() => void show(r.id)}>
+          <button class="rp-row" aria-current={open?.id === r.id ? 'true' : undefined} onclick={() => router.ouvrirFiche('signalement', r.id)}>
             <span class="rp-row-t">
               <b class="v-ell">{r.title}</b>
               <span class="v-mono v-mute">{r.author} · {when(r.created_at)} · {label(REPORT_CATEGORIES, r.category)}</span>
@@ -118,7 +132,7 @@
                 <option value="">Signalement d'origine…</option>
                 {#each list.filter((r) => r.id !== open?.id) as r (r.id)}<option value={r.id}>{r.title} ({r.author})</option>{/each}
               </select>
-              {#if open.duplicate_of}<Bouton variante="contour" compact onclick={() => void show(open!.duplicate_of!)}>Voir l'original</Bouton>{/if}
+              {#if open.duplicate_of}<Bouton variante="contour" compact onclick={() => router.ouvrirFiche('signalement', open!.duplicate_of!)}>Voir l'original</Bouton>{/if}
             </div>
           {/if}
           <div class="plbls-field">

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onDestroy } from 'svelte'
   import { Alerte, Bouton, BoutonIcone, Etiquette, EtatVide, Icon, Modal, Progression, confirmer, ctx, BoutonFichier } from '@plbls/ui-svelte'
+  import { garderPlace } from '../../lib/place.svelte'
+  import { fermableParRetour } from '../../lib/retour'
   import { hrefs, router } from '../../lib/route.svelte'
   import { ECHANTILLONNEURS, ESPACE_IA, FORMATS, LIBELLES_ACTION, PLANIFICATEURS, nomLisible, type ImageGeneree, type Piece } from './ia'
   import { lirePiece } from './fichiers'
@@ -17,6 +19,7 @@
   let invite = $state('')
   let sources = $state<Piece[]>([])
   let panneau = $state(false)
+  $effect(() => { if (panneau && matchMedia('(max-width: 1180px)').matches) return fermableParRetour(() => (panneau = false)) })
   let erreur = $state('')
   let urls = $state<Record<string, string>>({})
   let ouverte = $state<ImageGeneree | null>(null)
@@ -110,7 +113,7 @@
 {:else}
   <div class="ia-atelier">
     <section class="ia-centre">
-      <div class="ia-galerie-zone">
+      <div class="ia-galerie-zone" use:garderPlace={ia.places}>
         {#if generation || ia.index.images.length}
           <div class="ia-galerie" aria-label="Images générées">
             {#if generation}

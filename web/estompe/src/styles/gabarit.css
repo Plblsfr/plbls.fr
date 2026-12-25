@@ -73,6 +73,7 @@
 .vp-mod { color: var(--attention); }
 .vp-mod + .vp-mod { margin-left: -4px; }
 
+.av[data-initiales]::before { content: attr(data-initiales); }
 .av-c1 { background: var(--av-1); color: var(--av-1-t); }
 .av-c2 { background: var(--av-2); color: var(--av-2-t); }
 .av-c3 { background: var(--av-3); color: var(--av-3-t); }

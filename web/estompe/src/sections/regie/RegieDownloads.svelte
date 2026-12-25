@@ -1,5 +1,7 @@
 <script lang="ts">
   import { Attente, Icon, confirmer, menuFrom, EtatVide, ChampRecherche } from '@plbls/ui-svelte'
+  import { garderPlace } from '../../lib/place.svelte'
+  import { router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import RegieLimits from './RegieLimits.svelte'
   import RegieTorrent from './RegieTorrent.svelte'
@@ -9,8 +11,8 @@
   const suivi = new Suivi()
   $effect(() => { suivi.start(); return () => suivi.stop() })
 
-  let group = $state<TorrentGroup | ''>('')
-  let query = $state('')
+  const group = $derived(router.parametre('etat') as TorrentGroup | '')
+  const query = $derived(router.parametre('q'))
   let busy = $state('')
   let deplie = $state('')
   let opened = $state('')
@@ -51,7 +53,7 @@
   }
 </script>
 
-<div class="film-page">
+<div class="film-page" use:garderPlace>
   <h2 class="v-sr">Téléchargements</h2>
   {#if transfer}
     <dl class="rg-bandeau" aria-label="Session qBittorrent">
@@ -73,12 +75,12 @@
   {:else if suivi.data.torrents}
     <div class="film-filters">
       <div class="rg-filtres" role="group" aria-label="État">
-        <button aria-pressed={group === ''} onclick={() => (group = '')}>Tous <span>{all.length}</span></button>
+        <button aria-pressed={group === ''} onclick={() => router.regler({ etat: '' })}>Tous <span>{all.length}</span></button>
         {#each GROUPS.filter((g) => counts[g.id] || group === g.id) as g (g.id)}
-          <button aria-pressed={group === g.id} onclick={() => (group = g.id)}>{g.label} <span>{counts[g.id]}</span></button>
+          <button aria-pressed={group === g.id} onclick={() => router.regler({ etat: g.id })}>{g.label} <span>{counts[g.id]}</span></button>
         {/each}
       </div>
-      <ChampRecherche class="film-search" label="Filtrer les téléchargements" placeholder="Titre, tracker, catégorie" maxlength={80} bind:valeur={query} />
+      <ChampRecherche class="film-search" label="Filtrer les téléchargements" placeholder="Titre, tracker, catégorie" maxlength={80} bind:valeur={() => query, (v) => router.regler({ q: v })} />
     </div>
 
     {#if !shown.length}

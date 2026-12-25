@@ -1,4 +1,6 @@
-import { fermerDerniere } from '@plbls/ui-svelte'
+import { fermableParRetour, fermerDerniere } from '@plbls/ui-svelte'
+import { platform } from './platform'
+import { estAnnexe } from './historique'
 import { hrefs, router } from './route.svelte'
 
 export { fermableParRetour } from '@plbls/ui-svelte'
@@ -25,9 +27,34 @@ export function tiroirParRetour(tiroir: Tiroir): () => void {
   }
 }
 
+export const tiroirOuvert = (fermer: () => void) => (platform.retourNatif ? undefined : fermableParRetour(fermer))
+
+export function suivrePleinEcran() {
+  let retirer: (() => void) | undefined
+  document.addEventListener('fullscreenchange', () => {
+    retirer?.()
+    retirer = document.fullscreenElement ? fermableParRetour(() => void document.exitFullscreen().catch(() => {})) : undefined
+  })
+}
+
+export function suivrePopovers() {
+  const retraits = new WeakMap<HTMLElement, () => void>()
+  document.addEventListener('toggle', (e) => {
+    const el = e.target
+    if (!(el instanceof HTMLElement) || el.popover !== 'auto') return
+    retraits.get(el)?.()
+    if ((e as ToggleEvent).newState !== 'open') return
+    const retirer = fermableParRetour(() => {
+      retirer()
+      if (el.matches(':popover-open')) el.hidePopover()
+    })
+    retraits.set(el, retirer)
+  }, true)
+}
+
 function tiroirVisible(): Tiroir | undefined {
   const tiroir = tiroirs.at(-1)
-  if (!tiroir || document.documentElement.hasAttribute('data-theater')) return undefined
+  if (!tiroir || estAnnexe(router.adresse) || document.documentElement.hasAttribute('data-theater')) return undefined
   return typeof matchMedia === 'function' && matchMedia('(max-width: 900px)').matches ? tiroir : undefined
 }
 

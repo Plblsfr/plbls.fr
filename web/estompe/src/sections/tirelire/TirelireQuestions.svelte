@@ -17,7 +17,7 @@
 
 <div class="tir-questions">
   <header class="tir-tete">
-    <a class="tir-ib" href={hrefs.tirelire()} aria-label="Fermer"><Icon name="x" size={20} /></a>
+    <a class="tir-ib" href={hrefs.tirelire()} data-retour aria-label="Fermer"><Icon name="x" size={20} /></a>
     <h1 class="tir-tete-texte">À confirmer</h1>
     {#if courante}<span class="tir-note" style:padding-right="12px">{faites + 1} sur {total}</span>{/if}
   </header>
@@ -43,7 +43,7 @@
       <span class="tir-fini-rond"><Icon name="ok" size={32} /></span>
       <h2>Tout est classé</h2>
       <p class="tir-texte">{tirelire.repondues ? `${pluriel(tirelire.repondues, 'réponse enregistrée', 'réponses enregistrées')}. ` : ''}{periode ? `${titreDe(periode)} est à jour.` : 'Tes dépenses sont à jour.'}</p>
-      <a class="tir-bouton" href={hrefs.tirelire()}>Retour au mois</a>
+      <a class="tir-bouton" href={hrefs.tirelire()} data-retour>Retour au mois</a>
     </section>
   {/if}
 </div>

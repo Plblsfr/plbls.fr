@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onDestroy } from 'svelte'
   import { Alerte, Bouton, BoutonIcone, Etiquette, EtatVide, Icon, Modal, Progression, confirmer, ctx, BoutonFichier } from '@plbls/ui-svelte'
+  import { garderPlace } from '../../lib/place.svelte'
+  import { fermableParRetour } from '../../lib/retour'
   import { FAMILLES_VIDEO, FORMATS_VIDEO, familleVideo, imagesVideo, nomLisible, taille, tailleFamille, type FamilleVideo, type Piece, type Telechargement, type VideoGeneree } from './ia'
   import { lirePiece } from './fichiers'
   import { ia, texteErreur } from './ia.svelte'
@@ -23,6 +25,7 @@
   let invite = $state('')
   let source = $state<Piece | null>(null)
   let panneau = $state(false)
+  $effect(() => { if (panneau && matchMedia('(max-width: 1180px)').matches) return fermableParRetour(() => (panneau = false)) })
   let erreur = $state('')
   let urls = $state<Record<string, string>>({})
   let ouverte = $state<VideoGeneree | null>(null)
@@ -120,7 +123,7 @@
 {:else}
   <div class="ia-atelier">
     <section class="ia-centre">
-      <div class="ia-galerie-zone">
+      <div class="ia-galerie-zone" use:garderPlace={ia.places}>
         {#if video || ia.index.videos.length}
           <div class="ia-galerie" aria-label="Vidéos générées">
             {#if video}

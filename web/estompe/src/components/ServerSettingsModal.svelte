@@ -1,9 +1,10 @@
 <script lang="ts">
   import { Attente, Icon, confirmer, garder, menuFrom, type MenuItem, surcoucheOuverte, BoutonIcone, Etiquette, Bouton, BoutonFichier, BarreActions } from '@plbls/ui-svelte'
+  import { garderPlace } from '../lib/place.svelte'
+  import { fermableParRetour } from '../lib/retour'
   import type { IconName } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { app } from '../lib/store.svelte'
-  import { fermableParRetour } from '../lib/retour'
   import { sizeLabel } from '../lib/files'
   import { api } from '../lib/api'
   import { router, hrefs } from '../lib/route.svelte'
@@ -22,7 +23,7 @@
   import ChannelPerms from './ChannelPerms.svelte'
   import { openNewChannel } from '../lib/channel-create.svelte'
 
-  let { detail, onclose }: { detail: ServerDetail; onclose: () => void } = $props()
+  let { detail, section = '', onclose }: { detail: ServerDetail; section?: string; onclose: () => void } = $props()
 
   const owner = $derived(detail.server.owner_id === app.meId)
   const sid = $derived(detail.server.id)
@@ -35,7 +36,6 @@
   const canBan = $derived(app.can(sid, 'ban_members'))
   const manager = $derived(canServer || canChannels || canInvites || canRoles || canAudit || canBan || owner)
   type Tab = 'overview' | 'emojis' | 'sounds' | 'channels' | 'roles' | 'audit' | 'bans'
-  let tab = $state<Tab>('overview')
   const sections = $derived(([
     ['overview', "Vue d'ensemble", 'info', true],
     ['emojis', 'Emojis', 'sourire', true],
@@ -45,12 +45,13 @@
     ['bans', 'Bannis', 'interdit', canBan],
     ['audit', 'Journal', 'file', canAudit],
   ] as [Tab, string, IconName, boolean][]).filter((x) => x[3]))
+  const tab = $derived<Tab>(sections.find((x) => x[0] === section)?.[0] ?? 'overview')
   const tabLabel = $derived(sections.find((x) => x[0] === tab)?.[1] ?? '')
   const role = $derived(owner ? 'Tu es propriétaire' : manager ? 'Tu gères ce serveur' : 'Tu es membre')
   const auditIcon = (a: string): IconName => a === 'member.ban' || a === 'member.kick' ? 'interdit' : a.startsWith('member.timeout') || a === 'member.untimeout' ? 'horloge' : a === 'member.warn' ? 'alerte' : a.startsWith('member') ? 'perso' : a.startsWith('role') ? 'couronne' : a.startsWith('channel') ? 'hash' : a.startsWith('voice') ? 'vol' : a.startsWith('message') ? 'corbeille' : 'reglages'
   const auditTone = (a: string) => a === 'member.ban' || a === 'member.kick' || a.startsWith('message') ? 'dgr' : a === 'member.timeout' || a === 'member.warn' ? 'att' : ''
   const short = (d: string) => new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
-  $effect(() => fermableParRetour(() => void fermer()))
+  $effect(() => { if (dirty) return fermableParRetour(() => void fermer()) })
   function onkey(e: KeyboardEvent) {
     if (e.key !== 'Escape' || e.defaultPrevented || cropping) return
     if (surcoucheOuverte()) return
@@ -96,7 +97,7 @@
   const aGarder = () => dirty || !!roles?.aGarder()
   const quitter = async () => (await (roles?.quitter() ?? true)) && (!dirty || (await garder(`Le serveur « ${detail.server.name} » a été modifié.`, save)))
   const fermer = async () => { if (await quitter()) onclose() }
-  const changerSection = async (id: Tab) => { if (await (roles?.quitter() ?? true)) tab = id }
+  const changerSection = async (id: Tab) => { if (await (roles?.quitter() ?? true)) router.remplacer(hrefs.reglagesServeur(sid, id)) }
   function retenirLien(e: MouseEvent) {
     const lien = (e.target as Element | null)?.closest?.<HTMLAnchorElement>('a[href^="#"]')
     if (!lien || !aGarder() || e.ctrlKey || e.metaKey || e.shiftKey) return
@@ -208,8 +209,7 @@
   async function leave() {
     await run(async () => {
       if (!(await quitterServeur(detail.server.id, detail.server.name))) return
-      onclose()
-      router.go(hrefs.home())
+      router.remplacer(hrefs.home())
     })
   }
 
@@ -217,8 +217,7 @@
     await run(async () => {
       await api.deleteServer(detail.server.id)
       app.dropServer(detail.server.id)
-      onclose()
-      router.go(hrefs.home())
+      router.remplacer(hrefs.home())
     }, 'Serveur supprimé')
   }
 </script>
@@ -253,7 +252,7 @@
     {#if tab === 'roles' && canRoles}
       <div class="ssp-roles"><RolesSettings bind:this={roles} {detail} /></div>
     {:else}
-    <div class="ssp-body">
+    <div class="ssp-body" use:garderPlace>
     {#if tab === 'audit' && canAudit}
       <section class="v-card ssp-card">
         <div class="ssp-sec-h">

@@ -1,69 +1,88 @@
 <script lang="ts">
   import { Attente, Icon, EtatVide, ChampRecherche, Segments, Bouton } from '@plbls/ui-svelte'
+  import { untrack } from 'svelte'
+  import { garderPlace } from '../../lib/place.svelte'
   import { DELAI_RECHERCHE, RechercheVive } from '../../lib/recherche.svelte'
+  import { hrefs, router } from '../../lib/route.svelte'
   import { messageOf, notify } from '../../lib/ui'
   import { LIBRARIES, regieApi, sheetGroups, sheetText, sheetTitle, type LibraryKey, type LibraryTitle, type Sheet } from './regie'
 
-  let service = $state<LibraryKey>('radarr')
+  const adresse = $derived(router.page.name === 'regie' ? router.page : { id: undefined, detail: undefined })
+  const service = $derived<LibraryKey>(LIBRARIES.find((l) => l.key === adresse.id)?.key ?? 'radarr')
+  const ouverte = $derived(Number(adresse.detail) || 0)
+  const mot = $derived(router.parametre('q'))
+  const href = (id?: number, q = mot) => hrefs.regie('sheet', service, id) + (q ? `?${new URLSearchParams({ q })}` : '')
   let query = $state('')
   let sheet = $state<Sheet | null>(null)
   let loading = $state(false)
   let group = $state('')
   let erreur = $state('')
-  let demandee: LibraryTitle
   const vive = new RechercheVive(async (q) => (await regieApi.library(service, q)).items)
 
   const groups = $derived(sheet ? sheetGroups(sheet) : [])
   const text = $derived(sheet ? sheetText(sheet, group) : '')
   const placeholder = $derived(service === 'radarr' ? 'Titre du film' : service === 'sonarr' ? 'Titre de la série' : 'Album ou artiste')
 
-  function choose(s: LibraryKey) {
-    service = s
-    vive.vider()
-    sheet = null
-    query = ''
-    erreur = ''
+  $effect(() => { void service; untrack(() => vive.vider()) })
+  $effect(() => {
+    void service
+    const q = mot
+    untrack(() => {
+      if (q !== query.trim()) query = q
+      void vive.lancer(q)
+    })
+  })
+  $effect(() => { void lire(service, ouverte) })
+
+  const chercher = (saisie: string) => router.remplacer(href(undefined, saisie.trim()))
+  const ouvrir = (t: LibraryTitle) => router.go(href(t.id))
+  const quitter = () => router.remonter(href(), hrefs.regie('sheet'))
+
+  function valider(e: SubmitEvent) {
+    e.preventDefault()
+    if (!query.trim()) return
+    chercher(query)
+    void vive.premier(query, ouvrir)
   }
 
-  function chercher(q: string) {
+  let lecture = 0
+  async function lire(s: LibraryKey, id: number) {
+    const tour = ++lecture
     sheet = null
-    erreur = ''
-    void vive.lancer(q)
-  }
-
-  async function open(t: LibraryTitle) {
-    loading = true
     group = ''
-    demandee = t
+    erreur = ''
+    loading = !!id
+    if (!id) return
     try {
-      sheet = await regieApi.sheet(service, t.id)
-      const g = sheetGroups(sheet)
+      const fiche = await regieApi.sheet(s, id)
+      if (tour !== lecture) return
+      sheet = fiche
+      const g = sheetGroups(fiche)
       if (g.length > 1) group = g[0]
-      erreur = ''
-    } catch (err) { erreur = messageOf(err, 'Impossible de lire cette fiche pour le moment.') } finally { loading = false }
+    } catch (err) { if (tour === lecture) erreur = messageOf(err, 'Impossible de lire cette fiche pour le moment.') } finally { if (tour === lecture) loading = false }
   }
 
   const copy = () => navigator.clipboard.writeText(text).then(() => notify.ok('Fiche copiée.')).catch((e) => notify.error(e, 'Copie impossible'))
 </script>
 
-<div class="film-page">
+<div class="film-page" use:garderPlace>
   <div class="film-filters">
     <h2 class="v-titre film-filters-title">Fiche technique</h2>
-    <Segments label="Bibliothèque" valeur={service} onchange={(v) => choose(v)} options={LIBRARIES.map((l) => ({ valeur: l.key, label: l.label }))} />
+    <Segments label="Bibliothèque" valeur={service} onchange={(v) => router.remplacer(hrefs.regie('sheet', v))} options={LIBRARIES.map((l) => ({ valeur: l.key, label: l.label }))} />
   </div>
   <p class="v-note rg-aide">Cherche un titre de la bibliothèque : sa fiche (fichier, vidéo, audio, sous-titres, liens) se copie telle quelle dans le formulaire d’un tracker.</p>
 
-  <form class="film-filters" onsubmit={(e) => { e.preventDefault(); void vive.premier(query, open) }}>
+  <form class="film-filters" onsubmit={valider}>
     <ChampRecherche class="film-search" label="Chercher dans la bibliothèque" {placeholder} maxlength={80} delai={DELAI_RECHERCHE} onrecherche={chercher} bind:valeur={query} />
   </form>
 
   {#if loading || erreur}
-    <Attente {erreur} reessayer={() => open(demandee)} texte="Lecture de la fiche…">{#snippet action()}<Bouton variante="contour" compact onclick={() => (erreur = '')}>Retour aux résultats</Bouton>{/snippet}</Attente>
+    <Attente {erreur} reessayer={() => lire(service, ouverte)} texte="Lecture de la fiche…">{#snippet action()}<Bouton variante="contour" compact onclick={quitter}>Retour aux résultats</Bouton>{/snippet}</Attente>
   {:else if sheet}
     <section class="film-section">
       <div class="film-section-head">
         <h2 class="v-titre rg-wrap">{sheetTitle(sheet)}</h2>
-        <Bouton variante="contour" compact onclick={() => (sheet = null)}>Retour aux résultats</Bouton>
+        <Bouton variante="contour" compact onclick={quitter}>Retour aux résultats</Bouton>
         <Bouton compact onclick={() => void copy()}><Icon name="copie" size={14} /> Copier</Bouton>
       </div>
       {#if groups.length > 1}
@@ -84,7 +103,7 @@
     {:else}
       <ul class="rg-list">
         {#each vive.resultats as t (t.id)}
-          <li><button class="rg-resultat" onclick={() => void open(t)}><span class="grow rg-body"><strong class="rg-wrap">{t.title}{t.year ? ` (${t.year})` : ''}</strong>{#if t.detail}<span class="v-note">{t.detail}</span>{/if}</span><Icon name="droite" size={16} /></button></li>
+          <li><button class="rg-resultat" onclick={() => ouvrir(t)}><span class="grow rg-body"><strong class="rg-wrap">{t.title}{t.year ? ` (${t.year})` : ''}</strong>{#if t.detail}<span class="v-note">{t.detail}</span>{/if}</span><Icon name="droite" size={16} /></button></li>
         {/each}
       </ul>
     {/if}

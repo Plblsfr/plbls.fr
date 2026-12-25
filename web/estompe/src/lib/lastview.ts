@@ -1,27 +1,44 @@
-/** Dernière vue ouverte (serveur/salon ou message privé), propre au compte : l'app mobile et la PWA s'y rouvrent (EST-28). */
+import { estAnnexe } from './historique'
+import { hrefs, parseHash } from './route.svelte'
+
+/** Dernière page ouverte et dernière conversation, propres au compte : l'app mobile et la PWA s'y rouvrent (EST-28). */
 const KEY = 'estompe:lastview'
+type Vue = { userId?: string; href?: string; conv?: string }
+
+function lire(userId: string): Vue {
+  try {
+    const vue = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Vue
+    return vue.userId === userId ? vue : {}
+  } catch { return {} }
+}
 
 export const saveLastView = (userId: string, href: string) => {
-  try { localStorage.setItem(KEY, JSON.stringify({ userId, href })) } catch { /* stockage indisponible : ignoré */ }
+  const r = parseHash(href)
+  if (r.name === 'join' || estAnnexe(href)) return
+  const conv = r.name === 'channel' || r.name === 'dm' ? href : lire(userId).conv
+  try { localStorage.setItem(KEY, JSON.stringify({ userId, href: r.name === 'space' ? hrefs.space(r.space) : href, conv })) } catch { /* stockage indisponible : ignoré */ }
 }
 
 export const clearLastView = () => {
   try { localStorage.removeItem(KEY) } catch { /* ignoré */ }
 }
 
-/** Conversation de la dernière vue (« c:salon » ou « d:message privé »), ou null : destination proposée à l'envoi d'un replay. */
-export function lastViewConv(userId: string, servers: { id: string }[], dms: { id: string }[]): string | null {
-  const [kind, id, channel] = (lastViewHref(userId, servers, dms) ?? '').replace(/^#\//, '').split('/').map(decodeURIComponent)
-  if (kind === 'dm') return `d:${id}`
-  return kind === 's' && channel ? `c:${channel}` : null
+const accessible = (href: string | undefined, servers: { id: string }[], dms: { id: string }[]) => {
+  const r = parseHash(href ?? '')
+  if (r.name === 'channel') return servers.some((x) => x.id === r.serverId)
+  return r.name === 'dm' ? dms.some((x) => x.id === r.id) : r.name !== 'home'
 }
 
-/** Adresse à rouvrir, ou null (rien de mémorisé, autre compte, serveur ou message privé disparu). */
+/** Conversation de la dernière vue (« c:salon » ou « d:message privé »), ou null : destination proposée à l'envoi d'un replay. */
+export function lastViewConv(userId: string, servers: { id: string }[], dms: { id: string }[]): string | null {
+  const { href, conv = href } = lire(userId)
+  const r = accessible(conv, servers, dms) ? parseHash(conv!) : undefined
+  if (r?.name === 'dm') return `d:${r.id}`
+  return r?.name === 'channel' && r.channelId ? `c:${r.channelId}` : null
+}
+
+/** Adresse à rouvrir, ou null (rien de mémorisé, autre compte, serveur ou message privé disparu). Un service retiré ramène à l'accueil (Shell). */
 export function lastViewHref(userId: string, servers: { id: string }[], dms: { id: string }[]): string | null {
-  let saved: { userId?: string; href?: string } = {}
-  try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') } catch { /* ignoré */ }
-  if (saved.userId !== userId || !saved.href) return null
-  const [kind, id] = saved.href.replace(/^#\//, '').split('/').slice(0, 2).map(decodeURIComponent)
-  const list = kind === 's' ? servers : kind === 'dm' ? dms : []
-  return list.some((x) => x.id === id) ? saved.href : null
+  const { href } = lire(userId)
+  return accessible(href, servers, dms) ? href! : null
 }

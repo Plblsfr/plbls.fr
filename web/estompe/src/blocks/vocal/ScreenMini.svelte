@@ -8,7 +8,7 @@
 
   type Coin = 'bas-droite' | 'bas-gauche' | 'haut-droite' | 'haut-gauche'
 
-  const route = $derived(router.current)
+  const route = $derived(router.page)
   const surScene = $derived(route.name === 'channel' && route.channelId === voice.channelId)
   const tile = $derived(voice.state === 'connected' && !surScene ? fluxApercu(voice.tiles, voice.pinned, app.meId) : undefined)
   const salon = $derived(app.channel(voice.channelId ?? ''))

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Attente, Icon, BoutonIcone } from '@plbls/ui-svelte'
   import { onMount, untrack } from 'svelte'
+  import { garderPlace } from '../../lib/place.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { moyenneAvant } from './calculs'
   import TirelireAbonnements from './TirelireAbonnements.svelte'
@@ -66,7 +67,7 @@
 </script>
 
 <div class="tir" data-vue={vue}>
-  <div class="tir-defile">
+  <div class="tir-defile" use:garderPlace>
     {#if vue === 'import'}
       <TirelireImport {onmenu} {requete} />
     {:else if vue === 'reglages'}

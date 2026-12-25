@@ -1,7 +1,9 @@
 <script lang="ts">
   import { Attente, EtatVide, Icon, Bouton } from '@plbls/ui-svelte'
+  import { untrack } from 'svelte'
   import EditeurNote from './EditeurNote.svelte'
   import { api } from '../../lib/api'
+  import { router } from '../../lib/route.svelte'
   import { RUBRIQUES, dateNote, decouperLigne, titreNote } from '../../lib/nouveautes.svelte'
   import { Lecture } from '../../lib/lecture.svelte'
   import type { ChangelogEntry } from '../../lib/types'
@@ -12,28 +14,35 @@
   const lecture = new Lecture(() => api.adminChangelog(), 'Impossible de lire les notes pour le moment.')
   const notes = $derived(lecture.data ?? [])
   let edition = $state<{ note: ChangelogEntry | null } | null>(null)
+  const ouverte = $derived(router.parametre('note'))
+  const chargees = $derived(!!lecture.data)
 
   const sujets = $derived([...new Set([...SUJETS, ...notes.flatMap((n) => RUBRIQUES.flatMap(({ cle }) => n[cle].map((l) => decouperLigne(l).sujet))).filter(Boolean)])])
 
   const charger = lecture.lire
   void charger()
+  $effect(() => {
+    const id = ouverte
+    const note = chargees ? untrack(() => notes.find((n) => n.id === id)) : undefined
+    edition = id === 'nouvelle' ? { note: null } : note ? { note } : null
+  })
 </script>
 
 {#if edition}
   {#key edition}
-    <EditeurNote note={edition.note} {sujets} onfermer={() => (edition = null)} onchange={charger} />
+    <EditeurNote note={edition.note} {sujets} onfermer={() => router.fermerFiche('note')} onchange={charger} />
   {/key}
 {:else}
   <section class="v-card adm-card">
     <div class="nva-h">
       <h2 class="adm-t grow">Notes de version</h2>
-      <Bouton compact onclick={() => (edition = { note: null })}><Icon name="plus" size={16} />Nouvelle note</Bouton>
+      <Bouton compact onclick={() => router.ouvrirFiche('note', 'nouvelle')}><Icon name="plus" size={16} />Nouvelle note</Bouton>
     </div>
     <p class="v-note">Publiées, elles apparaissent dans Paramètres › Nouveautés, avec une pastille et un encart chez chaque utilisateur jusqu'à ce qu'il les lise. Un brouillon n'est visible qu'ici.</p>
     {#if lecture.data}<ul class="nva-liste">
       {#each notes as n (n.id)}
         <li>
-          <button class="nva-item" onclick={() => (edition = { note: n })}>
+          <button class="nva-item" onclick={() => router.ouvrirFiche('note', n.id)}>
             <span class="nva-item-t"><b>{titreNote(n)}</b>{#if n.title && n.version}<span class="v-mono v-mute">v{n.version}</span>{/if}</span>
             <span class="v-note">{[n.highlights.length && `${n.highlights.length} à la une`, ...RUBRIQUES.map((r) => n[r.cle].length && `${n[r.cle].length} ${r.titre.toLowerCase()}`)].filter(Boolean).join(' · ') || 'introduction seule'}</span>
             <span class="v-tag" class:ok={!!n.published_at}>{n.published_at ? dateNote(n.published_at) : 'brouillon'}</span>

@@ -147,7 +147,7 @@ test('C4 et C5 : pastille, annonces à l’ouverture, récap parcouru au clavier
   await expect(recap.locator('[data-ecran="messaging"]')).toContainText('# général reste ton salon.')
   await page.keyboard.press('Escape')
   await expect(recap).toHaveCount(0)
-  await expect(page).toHaveURL(/#\/stats\/recaps$/)
+  await expect(page).toHaveURL(/#\/stats$/)
   await expect(page.getByRole('img', { name: 'Nouveau récap' })).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Stats', exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Stats, du nouveau' })).toHaveCount(0)

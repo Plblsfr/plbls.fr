@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte'
   import { Alerte, Bouton, BoutonIcone, Etiquette, EtatVide, Icon, Interrupteur, Progression, menuFrom, BoutonFichier } from '@plbls/ui-svelte'
+  import { fermableParRetour } from '../../lib/retour'
   import { renderDocument } from '../../lib/markdown'
   import { platform } from '../../lib/platform'
   import { hrefs, router } from '../../lib/route.svelte'
@@ -20,6 +21,7 @@
   let pieces = $state<Piece[]>([])
   let erreur = $state('')
   let panneau = $state(false)
+  $effect(() => { if (panneau && matchMedia('(max-width: 1180px)').matches) return fermableParRetour(() => (panneau = false)) })
   let lecture = $state(false)
   let modeImage = $state(false)
   let fil = $state<HTMLElement>()
@@ -103,6 +105,8 @@
     const cible = id
     untrack(() => charger(cible))
   })
+
+  $effect(() => { if (fil && conv?.id) void enBas(true) })
 
   $effect(() => {
     const dernier = conv?.messages.at(-1)
