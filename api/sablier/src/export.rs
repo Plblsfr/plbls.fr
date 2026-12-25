@@ -198,10 +198,8 @@ pub async fn exporter(State(state): State<AppState>, p: Personne) -> Result<Resp
     h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     h.insert(
         header::CONTENT_DISPOSITION,
-        HeaderValue::from_str(&format!(
-            "attachment; filename=\"mes-stats-{jour}.json\""
-        ))
-        .map_err(|_| interne())?,
+        HeaderValue::from_str(&format!("attachment; filename=\"mes-stats-{jour}.json\""))
+            .map_err(|_| interne())?,
     );
     Ok(r)
 }
