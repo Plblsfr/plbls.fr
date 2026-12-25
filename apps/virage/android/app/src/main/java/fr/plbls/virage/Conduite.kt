@@ -98,7 +98,7 @@ private suspend fun Virage.suivre(route: EnRoute?, voix: Voix, relances: Relance
       etapeRestante = null
     }
     if (guide.surLeTrajet) relances.revenir()
-    guidage.value = etape.copy(rejoindre = relances.loin).avecRetard(circulation.retardS.value)
+    guidage.value = etape.copy(rejoindre = relances.loin).avecRetard(circulation)
     arrive = etape.arrive
     consigne?.let { voix.dire(if (it.urgente) Parole.CONSIGNE else Parole.ANNONCE) { if (suivie === guide.ligne) redire(it) else null } }
     if (etape.horsRoute && !position.estimee && recalcul?.isActive != true && relances.demander(SystemClock.elapsedRealtime(), position.point())) {
@@ -122,7 +122,12 @@ private fun Virage.redire(consigne: Consigne) = consigne.redire()?.also {
 
 private fun Float.kmh() = (this * 3.6).roundToInt()
 
-fun Guidage.avecRetard(secondes: Int) = copy(resteS = resteS + secondes, heure = heure + secondes / 60 * 60_000L)
+private fun Guidage.avecRetard(circulation: Circulation) = circulation.retardS.value.let { secondes ->
+  copy(
+    resteS = resteS + secondes, heure = heure + secondes / 60 * 60_000L,
+    etape = etape?.run { copy(heure = heure + circulation.retardJusqua(metres) / 60 * 60_000L) },
+  )
+}
 
 fun Virage.surLaRoute(position: Location): Location {
   val ligne = suivie?.takeUnless { guidage.value?.horsRoute == true } ?: return position

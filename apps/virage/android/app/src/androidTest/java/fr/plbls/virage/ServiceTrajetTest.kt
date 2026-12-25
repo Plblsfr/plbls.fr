@@ -1,8 +1,10 @@
 package fr.plbls.virage
 
 import android.Manifest
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.Intent
+import android.graphics.drawable.BitmapDrawable
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -42,6 +44,17 @@ class ServiceTrajetTest {
   }
 
   @Test
+  fun laNotificationMontreLaManoeuvreEtLArrivee() {
+    rouler()
+    attendre { notifications.activeNotifications.single().notification.extras.getString(Notification.EXTRA_TITLE) == "250 m, Rue de Rivoli" }
+    val notification = notifications.activeNotifications.single().notification
+    assertEquals("Arrivée ${texteHeure(1_798_000_000_000)} · 8 min · 3,2 km", notification.extras.getString(Notification.EXTRA_TEXT))
+    val dessin = (notification.getLargeIcon().loadDrawable(contexte) as BitmapDrawable).bitmap
+    val rose = contexte.getColor(R.color.rose_signe)
+    assertTrue((0 until dessin.width).any { x -> (0 until dessin.height).any { y -> dessin.getPixel(x, y) == rose } })
+  }
+
+  @Test
   fun laDestinationResteAReprendreApresLeDebranchement() {
     rouler()
     val route = EnRoute(Lieu("Lyon", "", 45.76, 4.84), etape = Lieu("Station", "", 46.1, 4.7))
@@ -52,6 +65,7 @@ class ServiceTrajetTest {
     verifierLArret()
     assertNull(contexte.virage.enRoute.value)
     assertEquals(route, contexte.virage.carnet.reprise.value?.route)
+    assertEquals(false, contexte.virage.carnet.reprise.value?.enCours)
     contexte.virage.carnet.oublier()
   }
 
@@ -78,7 +92,7 @@ class ServiceTrajetTest {
     instrumentation.runOnMainSync { ServiceTrajet.demarrer(contexte) }
     attendre { ServiceTrajet.enCours.value && notifications.activeNotifications.size == 1 }
     val virer = Manoeuvre(10, 1, 60.0, 0, "Rue de Rivoli", "", "", "", "")
-    contexte.virage.guidage.value = Guidage(virer, null, 250, 3200, 480, 1_798_000_000_000, horsRoute = false, arrive = false)
+    instrumentation.runOnMainSync { contexte.virage.guidage.value = Guidage(virer, null, 250, 3200, 480, 1_798_000_000_000, horsRoute = false, arrive = false) }
     SystemClock.sleep(STABILISATION_MS)
   }
 

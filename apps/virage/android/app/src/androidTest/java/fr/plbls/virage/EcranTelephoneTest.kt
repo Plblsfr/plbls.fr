@@ -1,0 +1,116 @@
+package fr.plbls.virage
+
+import android.Manifest
+import android.content.Intent
+import android.os.SystemClock
+import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
+import androidx.core.view.isVisible
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+private const val DELAI_MS = 60_000L
+
+@RunWith(AndroidJUnit4::class)
+class EcranTelephoneTest {
+  private val instrumentation = InstrumentationRegistry.getInstrumentation()
+  private val contexte = instrumentation.targetContext
+  private val virage = contexte.virage
+  private val lyon = Lieu("Lyon", "", 45.76, 4.84)
+  private var ouvert: EcranTelephone? = null
+
+  @Before
+  fun rouler() {
+    instrumentation.uiAutomation.run {
+      grantRuntimePermission(contexte.packageName, Manifest.permission.ACCESS_COARSE_LOCATION)
+      grantRuntimePermission(contexte.packageName, Manifest.permission.ACCESS_FINE_LOCATION)
+      grantRuntimePermission(contexte.packageName, Manifest.permission.POST_NOTIFICATIONS)
+    }
+    virage.session.connecte.value = true
+    contexte.startActivity(Intent(contexte, EcranTelephone::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    attendre {
+      surLEcran { ouvert = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).firstNotNullOfOrNull { it as? EcranTelephone } }
+      ouvert != null
+    }
+    surLEcran { virage.partir(EnRoute(lyon)) }
+    attendre { ServiceTrajet.enCours.value }
+  }
+
+  @After
+  fun ranger() {
+    surLEcran {
+      ServiceTrajet.arreter(contexte)
+      virage.carnet.oublier()
+      virage.atteinte.value = null
+      ouvert?.finish()
+    }
+  }
+
+  @Test
+  fun laConsigneResteVisiblePendantLaRecherche() {
+    guider(arrive = false)
+    surLEcran { vue(R.id.chercher).performClick() }
+    attendre { vue(R.id.resultats).isShown }
+    surLEcran {
+      assertEquals(listOf(true, true, true, false), listOf(R.id.consigne, R.id.vide, R.id.puces, R.id.ensuite).map { vue(it).isShown })
+      assertEquals("250 m", texte(R.id.dans))
+    }
+  }
+
+  @Test
+  fun choisirUnLieuFermeLaSaisie() {
+    surLEcran { vue(R.id.recherche).requestFocus() }
+    attendre { vue(R.id.lieux).isShown }
+    surLEcran { (vue(R.id.lieux) as ViewGroup).getChildAt(0).performClick() }
+    attendre { vue(R.id.retour).isShown }
+    surLEcran { assertEquals(false, vue(R.id.recherche).hasFocus()) }
+  }
+
+  @Test
+  fun lAccueilOublieLHeureDArriveeEtProposeDeSeGarer() {
+    guider(arrive = true)
+    surLEcran { ServiceTrajet.arreter(contexte) }
+    attendre { !ServiceTrajet.enCours.value && virage.guidage.value == null }
+    surLEcran {
+      assertEquals(contexte.getString(R.string.arrive) to "Lyon", texte(R.id.titre) to texte(R.id.detail))
+      assertEquals(listOf(true, true, false, false), listOf(R.id.garer, R.id.trajet, R.id.arreter, R.id.reprendre).map { vue(it).isVisible })
+    }
+  }
+
+  @Test
+  fun lArretVouluGardeLaDestination() {
+    guider(arrive = false)
+    surLEcran { vue(R.id.arreter_trajet).performClick() }
+    attendre { !ServiceTrajet.enCours.value && vue(R.id.reprendre).isVisible }
+    surLEcran {
+      assertEquals(contexte.getString(R.string.pret), texte(R.id.titre))
+      assertEquals(listOf(false, false), listOf(R.id.garer, R.id.arreter).map { vue(it).isVisible })
+    }
+  }
+
+  private fun guider(arrive: Boolean) = surLEcran {
+    val virer = Manoeuvre(10, 1, 60.0, 0, "Rue de Rivoli", "", "", "", "")
+    virage.guidage.value = Guidage(virer, virer, 250, if (arrive) 10 else 3200, 480, 1_798_000_000_000, horsRoute = false, arrive = arrive)
+  }
+
+  private fun surLEcran(faire: () -> Unit) = instrumentation.runOnMainSync(faire)
+
+  private fun vue(id: Int): View = ouvert!!.findViewById(id)
+
+  private fun texte(id: Int) = (vue(id) as TextView).text.toString()
+
+  private fun attendre(condition: () -> Boolean) {
+    val fin = SystemClock.uptimeMillis() + DELAI_MS
+    while (SystemClock.uptimeMillis() < fin && !condition()) SystemClock.sleep(200)
+    assertTrue(condition())
+  }
+}

@@ -1,5 +1,6 @@
 package fr.plbls.virage
 
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -9,9 +10,15 @@ class CarnetTest {
 
   @Test
   fun relitLaReprise() {
-    val sansEtape = Reprise(EnRoute(lyon, eviterPeages = true, eviterFerries = true), 1_798_000_000_000)
+    val sansEtape = Reprise(EnRoute(lyon, eviterPeages = true, eviterFerries = true), 1_798_000_000_000, enCours = true)
     val avecEtape = Reprise(EnRoute(lyon, etape = Lieu("Station", "", 46.1, 4.7), eviterAutoroutes = true), 5)
     listOf(sansEtape, avecEtape).forEach { assertEquals(it, relireReprise(ecrireReprise(it))) }
     assertNull(relireReprise(null))
+  }
+
+  @Test
+  fun uneAncienneRepriseNeRepartPasSeule() {
+    val ancienne = JSONObject(ecrireReprise(Reprise(EnRoute(lyon), 5, enCours = true))).apply { remove("en_cours") }
+    assertEquals(false, relireReprise(ancienne.toString())?.enCours)
   }
 }

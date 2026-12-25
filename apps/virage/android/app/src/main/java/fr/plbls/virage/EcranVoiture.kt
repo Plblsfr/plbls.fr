@@ -62,7 +62,7 @@ private const val OFFRE_MS = 30_000L
 private const val MARGE_DP = 12
 
 class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, DefaultLifecycleObserver {
-  private val carte = Carte(contexte, lifecycle, contexte.isDarkMode)
+  private val carte = Carte(contexte, lifecycle, contexte.isDarkMode, VOITURE)
   private var affichage: VirtualDisplay? = null
   private var fenetre: Presentation? = null
   private var largeur = 0
@@ -75,8 +75,8 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
   private var ecarte = false
   private var offerte: EnRoute? = null
   private val signalees = mutableMapOf<String, Long>()
-  private val cadran = Cadran(contexte).apply { gravity = Gravity.END }
-  private val etiquette = contexte.pilule()
+  private val cadran = Cadran(contexte, tailles = VOITURE).apply { gravity = Gravity.END }
+  private val etiquette = contexte.pilule(VOITURE.etiquette)
   private val bandeau = Bandeau(contexte)
   private val coin = LinearLayout(contexte).apply {
     orientation = LinearLayout.VERTICAL
@@ -131,11 +131,12 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
         carContext.virage.enRoute.collect {
           if (it != null) ecarte = false
           carte.tracer(listOfNotNull(it?.trajet))
-          carte.arriver(it?.arrivee)
+          carte.arriver(carContext.virage.drapeau)
           carte.guider(it != null)
         }
       }
       launch { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { carContext.virage.suivreMusique(bandeau::montrer) } }
+      launch { carContext.virage.atteinte.collect { carte.arriver(carContext.virage.drapeau) } }
       launch { carContext.virage.guidage.collect(::annoncer) }
       launch { carContext.virage.proche.collect(::alerter) }
       launch { carContext.virage.proposition.collect { if (it != null) proposer(it) } }
@@ -151,7 +152,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
     carte.nommerRue(carContext.virage.rueVisible())
     cadran.montrer(position, carContext.virage.vitesse.value)
     cadran.isVisible = carContext.virage.cadranVisible()
-    carte.signaler(carContext.virage.bulletin.value?.alertes.orEmpty(), carContext.virage.reserveAlertes())
+    carte.signaler(carContext.virage.bulletin.value?.alertes.orEmpty())
     if (!localise) {
       localise = true
       invalidate()
@@ -172,6 +173,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
     cadran.limiter(carContext.virage.vitesse.value)
     cadran.isVisible = localise && carContext.virage.cadranVisible()
     etiquette.isVisible = proche != null && proche.signalee && !proche.zone
+    bandeau.alleger(etiquette.isVisible)
     if (proche == null || !etiquette.isVisible) return
     val nature = nature(proche.alerte.genre)
     etiquette.backgroundTintList = carContext.getColorStateList(nature.fond)
@@ -321,6 +323,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
     if (libre.isEmpty) return
     carte.marges(libre, largeur, hauteur)
     bandeau.placer(libre, hauteur)
+    etiquette.maxWidth = (libre.width() - 2 * MARGE_DP * carContext.resources.displayMetrics.density).roundToInt()
     if (coin.translationX == 0f) collerADroite(libre)
     coin.translationY = libre.bottom - hauteur - 2 * MARGE_DP * carContext.resources.displayMetrics.density
   }
@@ -360,7 +363,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
           object : AlertCallback {
             override fun onCancel(raison: Int) = Unit
 
-            override fun onDismiss() = carte.arriver(virage.enRoute.value?.arrivee)
+            override fun onDismiss() = carte.arriver(virage.drapeau)
           },
         )
         .build(),

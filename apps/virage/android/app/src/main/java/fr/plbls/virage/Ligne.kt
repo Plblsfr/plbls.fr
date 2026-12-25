@@ -53,10 +53,13 @@ class Ligne(val points: List<Point>) {
 
   fun cap(metres: Double): Double {
     val a = point((metres - 25).coerceAtLeast(0.0))
-    val b = point((metres + 25).coerceAtMost(longueur))
-    val est = (b.longitude() - a.longitude()) * cos(a.latitude() * PI / 180)
-    return (atan2(est, b.latitude() - a.latitude()) * 180 / PI).mod(360.0)
+    return a.capVers(point((metres + 25).coerceAtMost(longueur)))
   }
+}
+
+fun Point.capVers(autre: Point): Double {
+  val est = (autre.longitude() - longitude()) * cos(latitude() * PI / 180)
+  return (atan2(est, autre.latitude() - latitude()) * 180 / PI).mod(360.0)
 }
 
 fun Ligne.aContresens(lieu: Double, cap: Int?) = cap != null && ecartDeCap(cap.toDouble(), cap(lieu)) > ANGLE_CONTRESENS
