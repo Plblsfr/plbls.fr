@@ -20,7 +20,7 @@ export interface Contenu { id: string; titre: string; detail?: string; mots?: st
 export interface Groupe { id: string; titre: string; icone: IconName; q: string; items: Contenu[] }
 export type Source = { id: string; titre: string; icone: IconName } & ({ lire(): Promise<Contenu[]> } | { chercher(q: string): Promise<Contenu[]> })
 
-const autour = (extrait: string) => extrait.slice(Math.max(0, extrait.indexOf('\ue000') - 12)).replace(/[\ue000\ue001]/g, '').trim()
+const autour = (extrait: string) => extrait.slice(extrait.lastIndexOf(' ', extrait.indexOf('\ue000') - 12) + 1).replace(/[\ue000\ue001]/g, '').trim()
 const vers = (href: string) => () => router.go(href)
 const depense = (o: Operation) => (o.category || o.direction === 'debit' ? hrefCategorie(o.category ?? 'a_confirmer', o.counted_date) : hrefMois(o.counted_date))
 
