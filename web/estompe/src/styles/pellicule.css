@@ -239,3 +239,8 @@
 .pel-ed[data-large] .pel-ed-defile, .pel-ed[data-large] .pel-ed-filtres { flex-wrap: wrap; justify-content: flex-start; gap: 8px; margin: 0; padding: 0; }
 .pel-ed[data-large] .pel-ed-pastille { width: 54px; }
 .pel-ed .plbls-button.v-rose, .pel-ed .plbls-button.v-rose:hover:not(:disabled, [aria-disabled='true']) { background: var(--pel-rose); color: #2a1018; }
+
+@media (max-width: 350px) {
+  .pel-barre .plbls-button svg { display: none; }
+  .pel-barre-titre { min-width: 25%; }
+}
