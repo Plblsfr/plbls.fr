@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { Attente, EtatVide, Icon, Modal, confirmer, Bouton, Interrupteur } from '@plbls/ui-svelte'
+  import { Icon, Modal, confirmer, Bouton, BoutonIcone, Attente, EtatVide, Interrupteur } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
+  import { completerEntete } from '../../lib/entete.svelte'
   import { ApiError } from '../../lib/api'
   import { garderPlace } from '../../lib/place.svelte'
   import { fermableParRetour } from '../../lib/retour'
@@ -184,12 +185,17 @@
   const entete = $derived([joursCalcul.length ? periode(joursCalcul[0].depart.heure, joursCalcul.at(-1)!.arrivee.heure) : '', vehicule ? `${vehicule.nom} ${CARBURANTS[vehicule.carburant].toLowerCase()}` : ''].filter(Boolean).join(' · '))
   const contexteForm = $derived(j ? `${jourDeDate(j.date)}${formulaire?.edition ? '' : ` · après ${etapesDuJour.filter((e) => e.type !== 'nuit' || e === etapesDuJour[0]).at(-1)?.nom || 'le départ'}`}` : '')
 
+
+  const retour = { label: 'Mes voyages', href: hrefs.voyages() }
+  completerEntete(() => (v ? { titre: v.titre, retour, detail: entete || undefined, outils: lecture ? undefined : outils } : { retour }))
 </script>
+
+{#snippet outils()}<BoutonIcone icone="crayon" label="Renommer le voyage" onclick={renommer} />{/snippet}
 
 {#if absent}
   <div class="voy-page"><div class="voy-page-col"><EtatVide icone="voiture" titre="Ce voyage n’existe plus" texte="Il a été supprimé, ou il n’est pas à toi.">{#snippet action()}<a class="plbls-button" href={hrefs.voyages()}>Mes voyages</a>{/snippet}</EtatVide></div></div>
 {:else if erreur && !v}
-  <div class="voy-page"><div class="voy-page-col"><a class="voy-retour" href={hrefs.voyages()} data-retour><Icon name="gauche" size={18} />Mes voyages</a><Attente titre="Ce voyage ne s’ouvre pas" {erreur} reessayer={() => lire()} /></div></div>
+  <div class="voy-page"><div class="voy-page-col"><Attente titre="Ce voyage ne s’ouvre pas" {erreur} reessayer={() => lire()} /></div></div>
 {:else}
   <div class="voy-editeur" class:voy-editeur--replie={replie} style:--voy-bas={avecRuban ? `${hautRuban + 32}px` : undefined}>
     <Carte bind:this={carte} traces={tracesCarte} {marqueurs} hotels={hotelsCarte} hotelChoisi={nuitDuJour?.hebergement?.id ?? ''} {cercle} {fond} pose={!!formulaire || !!posePoint} onclic={clic} onhotel={(hid) => { const h = listeHotels.find((x) => x.id === hid); if (h && nuitDuJour && !lecture) void choisirHotel(nuitDuJour, h) }} onmarqueur={(eid) => { const e = v?.etapes.find((x) => x.id === eid); if (e && !lecture) { replie = false; formulaire = { edition: e, lieu: null } } }} label="Carte du voyage {v?.titre ?? ''}" />
@@ -204,10 +210,7 @@
           <EtapeForm etapes={v.etapes} edition={formulaire.edition} typeInitial={formulaire.type ?? null} {jour} lieu={formulaire.lieu} contexte={contexteForm} enCours={voyages.enCours} onlieu={(l) => { if (formulaire) formulaire = { ...formulaire, lieu: l } }} onannuler={() => (formulaire = null)} onvalider={remplacer} onsupprimer={formulaire.edition ? () => void supprimerEtape(formulaire!.edition!) : undefined} />
         {:else}
           <div class="voy-panneau-tete">
-            <div class="grow">
-              {#if entete}<p class="voy-surtitre">{entete}</p>{/if}
-              <h1 class="voy-titre voy-titre--panneau"><button type="button" class="voy-titre-bouton" disabled={lecture} onclick={renommer} aria-label="Renommer le voyage {v.titre}">{v.titre}</button></h1>
-            </div>
+            <h2 class="voy-titre grow">Étapes</h2>
             <button type="button" class="voy-icone" aria-label="Replier le panneau" aria-expanded="true" onclick={() => (replie = true)}><Icon name="gauche" size={18} /></button>
           </div>
 

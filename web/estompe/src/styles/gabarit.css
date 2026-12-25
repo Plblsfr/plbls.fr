@@ -10,6 +10,7 @@
 .side { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--papier-2); box-shadow: inset -1px 0 0 var(--trait); }
 .app[data-espaces] { grid-template-rows: auto minmax(0, 1fr); }
 .app[data-espaces] .main-head { padding-top: 0; }
+.app[data-espaces] { --entete-haut: 0px; }
 .side--integre { --papier: var(--dock-fond); --rose-texte: var(--dock-rose); --attention: var(--dock-attention); --encre: var(--dock-texte); --encre-2: color-mix(in srgb, var(--dock-texte) 84%, var(--dock-fond)); --gris: color-mix(in srgb, var(--dock-texte) 68%, var(--dock-fond)); --surface: color-mix(in srgb, var(--dock-texte) 12%, transparent); --papier-2: color-mix(in srgb, var(--dock-texte) 9%, transparent); --papier-3: color-mix(in srgb, var(--dock-texte) 14%, transparent); --trait: color-mix(in srgb, var(--dock-texte) 14%, transparent); --o1: none; color: var(--encre); background: transparent; box-shadow: none; }
 .side--integre .side-head { min-height: 40px; padding: 0 0 0 10px; box-shadow: none; }
 .side--integre .side-head h2 { font-size: 13.5px; font-weight: 600; letter-spacing: 0; color: var(--gris); }
@@ -169,6 +170,7 @@ html[data-theater] .marge, html[data-theater] .tabbar, html[data-theater] .marge
 :root[data-density='compacte'] .dock { gap: 8px; padding: 8px; }
 :root[data-density='compacte'] .dock > * + * { padding-top: 8px; }
 :root[data-density='compacte'] .main-head { min-height: 52px; }
+:root[data-density='compacte'] { --entete-hauteur: 52px; }
 @media (pointer: coarse) { :root[data-density='compacte'] .nav-item, :root[data-density='compacte'] .vp { min-height: 44px; } }
 
 :root[data-rail-anim] .rail { view-transition-name: rail; }
@@ -184,7 +186,6 @@ html[data-theater] .marge, html[data-theater] .tabbar, html[data-theater] .marge
 ::view-transition-new(rail) { animation: var(--d-l) var(--sortie) both vt-rail-vient; mix-blend-mode: normal; }
 @keyframes vt-rail-part { 50%, to { opacity: 0; } }
 @keyframes vt-rail-vient { 0%, 35% { opacity: 0; } to { opacity: 1; } }
-.main > .svc ~ .main-head--service { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (min-width: 900.02px) { .nav-drawer { display: contents; } .app[data-arbre] { grid-template-columns: auto minmax(0, 1fr); } }
 @media (min-width: 1200px) { .app[data-arbre][data-marge='ouverte'] { grid-template-columns: auto minmax(0, 1fr) var(--marge-l, 320px); } }
 @media (min-width: 900.02px) { .app:has(> .main > .film-player) { grid-template-columns: minmax(0, 1fr); } .app:has(> .main > .film-player) > .nav-drawer { display: none; } }
@@ -199,7 +200,6 @@ html[data-theater] .marge, html[data-theater] .tabbar, html[data-theater] .marge
   .nav-drawer > .rail { box-shadow: none; }
   .app[data-arbre] .nav-drawer > .rail { flex: 1; width: auto; }
   .app[data-espaces] .nav-drawer { top: calc(48px + env(safe-area-inset-top)); padding-top: 0; }
-  .main > .svc ~ * .burger, .main > .svc ~ .film-rubriques { display: none; }
   .burger { display: inline-grid; }
   .main-head { padding-left: var(--espace-2); gap: 6px; }
   .main-head-sujet { display: none; }

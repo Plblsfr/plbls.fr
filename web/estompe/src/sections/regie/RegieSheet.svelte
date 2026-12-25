@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { Attente, Icon, EtatVide, ChampRecherche, Segments, Bouton } from '@plbls/ui-svelte'
+  import { Attente, Icon, EtatVide, Segments, Bouton } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
+  import { completerEntete } from '../../lib/entete.svelte'
   import { garderPlace } from '../../lib/place.svelte'
   import { DELAI_RECHERCHE, RechercheVive } from '../../lib/recherche.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
@@ -34,12 +35,14 @@
   })
   $effect(() => { void lire(service, ouverte) })
 
-  const chercher = (saisie: string) => router.remplacer(href(undefined, saisie.trim()))
+  function chercher(saisie: string) {
+    const q = saisie.trim()
+    if (q !== mot || !ouverte) router.remplacer(href(undefined, q))
+  }
   const ouvrir = (t: LibraryTitle) => router.go(href(t.id))
   const quitter = () => router.remonter(href(), hrefs.regie('sheet'))
 
-  function valider(e: SubmitEvent) {
-    e.preventDefault()
+  function valider() {
     if (!query.trim()) return
     chercher(query)
     void vive.premier(query, ouvrir)
@@ -63,18 +66,15 @@
   }
 
   const copy = () => navigator.clipboard.writeText(text).then(() => notify.ok('Fiche copiée.')).catch((e) => notify.error(e, 'Copie impossible'))
+
+  completerEntete(() => ({ recherche: { label: 'Chercher dans la bibliothèque', placeholder, maxlength: 80, valeur: query, delai: DELAI_RECHERCHE, oninput: (v) => (query = v), onrecherche: chercher, onkeydown: (e) => { if (e.key === 'Enter') valider() } } }))
 </script>
 
 <div class="film-page" use:garderPlace>
   <div class="film-filters">
-    <h2 class="v-titre film-filters-title">Fiche technique</h2>
     <Segments label="Bibliothèque" valeur={service} onchange={(v) => router.remplacer(hrefs.regie('sheet', v))} options={LIBRARIES.map((l) => ({ valeur: l.key, label: l.label }))} />
   </div>
   <p class="v-note rg-aide">Cherche un titre de la bibliothèque : sa fiche (fichier, vidéo, audio, sous-titres, liens) se copie telle quelle dans le formulaire d’un tracker.</p>
-
-  <form class="film-filters" onsubmit={valider}>
-    <ChampRecherche class="film-search" label="Chercher dans la bibliothèque" {placeholder} maxlength={80} delai={DELAI_RECHERCHE} onrecherche={chercher} bind:valeur={query} />
-  </form>
 
   {#if loading || erreur}
     <Attente {erreur} reessayer={() => lire(service, ouverte)} texte="Lecture de la fiche…">{#snippet action()}<Bouton variante="contour" compact onclick={quitter}>Retour aux résultats</Bouton>{/snippet}</Attente>

@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Attente, Icon, Squelette, type IconName, Modal, confirmer, saisir, BoutonIcone, Bouton, Alerte } from '@plbls/ui-svelte'
+  import { Icon, type IconName, Modal, confirmer, saisir, BoutonIcone, Bouton, Alerte, EtatVide, Attente, Squelette } from '@plbls/ui-svelte'
+  import Entete from '../../../../web/estompe/src/components/Entete.svelte'
   import VideoPlayer from '../../../../web/estompe/src/blocks/videos/VideoPlayer.svelte'
   import { garderPlace } from '../../../../web/estompe/src/lib/place.svelte'
   import { hrefs, router } from '../../../../web/estompe/src/lib/route.svelte'
@@ -13,12 +14,14 @@
   import { dateClip, detailsClip, dureeClip, ESPACE, jeuDe, PAGE_REGLAGES, partUtilisee, raccourciLisible, taille, trierClips, type Clip } from './replay'
   import { chargerClips, choisirDossier, ouvrirDossier, renommerClip, replay, supprimerClips, texteErreur, urlFichier } from './replay.svelte'
 
-  let { section, onmenu }: { section?: string; onmenu: () => void } = $props()
+  let { section }: { section?: string } = $props()
 
   void chargerClips()
   void chargerProjets()
 
-  const clips = $derived(trierClips(replay.clips, section))
+  let recherche = $state('')
+  const cherche = $derived(recherche.trim().toLowerCase())
+  const clips = $derived(trierClips(replay.clips, section).filter((c) => [c.nom, jeuDe(c), dateClip(c.date)].join(' ').toLowerCase().includes(cherche)))
   let lu = $state<Clip | null>(null)
   let illisible = $state(false)
   let envoye = $state<Clip | null>(null)
@@ -62,23 +65,13 @@
   const sansExtension = (nom: string) => nom.replace(/\.mp4$/i, '')
 </script>
 
+{#if section === PAGE_REGLAGES}<Entete titre="Réglages de l’instant replay" />
+{:else}<Entete titre={section ?? 'Tous les clips'} recherche={{ label: 'Rechercher un clip', placeholder: 'Nom, jeu ou date', valeur: recherche, oninput: (v) => (recherche = v) }} />{/if}
 {#if editeur.id}
-  {#key editeur.id}<ReplayEditeur {onmenu} />{/key}
+  {#key editeur.id}<ReplayEditeur />{/key}
 {:else if section === PAGE_REGLAGES}
-<header class="main-head">
-  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
-  <div class="main-head-t"><h1 class="v-ell">Réglages de l’instant replay</h1></div>
-</header>
 <div class="p-corps"><SettingsReplay /></div>
 {:else}
-<header class="main-head">
-  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
-  <div class="main-head-t"><h1 class="v-ell">{section ?? 'Clips'}</h1></div>
-  <div class="main-head-actions">
-    <Bouton variante="contour" compact onclick={ouvrirDossier}><Icon name="external" size={16} />Ouvrir le dossier</Bouton>
-    <BoutonIcone icone="reglages" label="Réglages de l’instant replay" onclick={ouvrirReglages} />
-  </div>
-</header>
 <div class="rg-page" use:garderPlace>
   {#if replay.stockage}
     {@const s = replay.stockage}
@@ -163,6 +156,8 @@
         </li>
       {/each}
     </ul>
+  {:else if cherche}
+    <EtatVide icone="cherche" titre="Aucun clip trouvé" texte="Essaie un autre nom, un autre jeu ou une autre date." />
   {:else}
     <div class="v-empty">
       <Icon name="clap" size={32} />

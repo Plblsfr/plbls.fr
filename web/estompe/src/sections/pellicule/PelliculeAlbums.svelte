@@ -3,6 +3,7 @@
   import { onMount } from 'svelte'
   import PersonneCompte from '../../components/PersonneCompte.svelte'
   import { enumerer } from '../../lib/format'
+  import { completerEntete } from '../../lib/entete.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
@@ -16,6 +17,8 @@
   const miens = $derived((pellicule.albums ?? []).filter((a) => a.role === 'owner'))
   const recus = $derived((pellicule.albums ?? []).filter((a) => a.role !== 'owner'))
 
+  completerEntete(() => ({ action }))
+
   async function nouveau() {
     const nom = (await saisir({ titre: 'Nouvel album', action: 'Créer', saisie: { label: 'Nom de l’album' } }))?.trim()
     if (!nom) return
@@ -23,6 +26,7 @@
   }
 </script>
 
+{#snippet action()}<Bouton icone="plus" onclick={nouveau}>Nouvel album</Bouton>{/snippet}
 {#snippet liste(albums: Album[])}
   <ul class="pel-albums">
     {#each albums as a (a.id)}
@@ -41,7 +45,6 @@
 {/snippet}
 
 <section class="pel-page">
-  <header class="pel-page-tete"><h1>Albums</h1><Bouton compact icone="plus" onclick={nouveau}>Nouvel album</Bouton></header>
   {#if !pellicule.albums}
     <Attente titre="Les albums ne s’affichent pas" texte="Lecture des albums…" erreur={pellicule.erreurAlbums} reessayer={() => pellicule.chargerAlbums()} />
   {:else}

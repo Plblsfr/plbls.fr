@@ -4,12 +4,14 @@
   import AdminSpace from '../components/AdminSpace.svelte'
   import { adminSection } from '../lib/admin'
   import { logout } from '../lib/auth'
+  import { poserEntete } from '../lib/entete.svelte'
   import { router, hrefs } from '../lib/route.svelte'
   import { app } from '../lib/store.svelte'
   import { tiroirOuvert, tiroirParRetour } from '../lib/retour'
   import { tiroirTactile } from '../lib/tiroirtactile'
 
   let nav = $state(false)
+  poserEntete({ menu: () => (nav = true) })
   $effect(() => tiroirParRetour({ ouvert: () => nav, ouvrir: () => (nav = true) }))
   $effect(() => { if (nav) return tiroirOuvert(() => (nav = false)) })
   const route = $derived(router.current)
@@ -40,7 +42,7 @@
   <button class="scrim" aria-label="Fermer le menu" onclick={() => (nav = false)}></button>
   <main class="main" id="main" tabindex="-1">
     <Particules />
-    <AdminSpace {section} onmenu={() => (nav = true)} />
+    <AdminSpace {section} />
   </main>
 </div>
 

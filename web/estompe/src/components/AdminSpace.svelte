@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { Attente, Icon, confirmer, Alerte, Progression, BoutonIcone, Etiquette, Bouton, Segments } from '@plbls/ui-svelte'
-  import { onMount } from 'svelte'
+  import { Icon, confirmer, Alerte, Progression, Etiquette, Bouton, Attente, Segments } from '@plbls/ui-svelte'
   import BadgeAdmin from '../blocks/badges/BadgeAdmin.svelte'
   import AdminReports from '../blocks/signalements/AdminReports.svelte'
   import NouveautesAdmin from './nouveautes/NouveautesAdmin.svelte'
   import LimitesAdmin from './limites/LimitesAdmin.svelte'
   import EvenementsAdmin from './evenements/EvenementsAdmin.svelte'
   import ChoixCompteEstompe from './ChoixCompteEstompe.svelte'
+  import Entete from './Entete.svelte'
   import ServerIcon from './ServerIcon.svelte'
   import { api } from '../lib/api'
   import { adresseMisesAJour } from '../lib/config'
@@ -21,7 +21,7 @@
   import type { AdminUser, AdminBadge, AdminOverview } from '../lib/types'
   import { garderPlace } from '../lib/place.svelte'
 
-  let { section, onmenu }: { section?: string; onmenu: () => void } = $props()
+  let { section }: { section?: string } = $props()
   const current = $derived(adminSection(section, app.adminSections))
   const label = $derived(app.adminSections.find((s) => s.id === current)?.label ?? '')
   const title = $derived(label.charAt(0).toUpperCase() + label.slice(1))
@@ -88,23 +88,15 @@
   })
 </script>
 
-<header class="main-head">
-  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
-  <h1 class="grow"><span class="v-mute adm-fil">Estompe ›</span> {title}</h1>
-  {#if current === 'stats'}<span class="v-note adm-live"><span class="adm-pt" aria-hidden="true"></span>actualisé toutes les 5 s</span>{/if}
-</header>
+{#snippet suivi()}<span class="adm-pt" aria-hidden="true"></span>Actualisé toutes les 5 secondes{/snippet}
+
+<Entete titre={title} detail={current === 'stats' ? suivi : undefined}
+  recherche={current === 'users' ? { label: 'Rechercher par nom, pseudo ou adresse', placeholder: 'Nom, pseudo ou adresse', valeur: query, delai: 300, oninput: (v) => (query = v), onrecherche: (v) => { router.regler({ q: v.trim() }); void users.recommencer() } } : undefined} />
 <div class="adm-page" use:garderPlace>
   {#if info}<Alerte ton="ok">{info}</Alerte>{/if}
 
   {#if current === 'users'}
     <section class="v-card adm-card">
-      <div class="adm-h">
-        <h2 class="adm-t grow">Utilisateurs</h2>
-        <form class="adm-search" role="search" onsubmit={(e) => { e.preventDefault(); router.regler({ q: query.trim() }); void users.recommencer() }}>
-          <input class="plbls-input" type="search" placeholder="Nom, pseudo ou adresse" aria-label="Rechercher par nom, pseudo ou adresse" bind:value={query} />
-          <Bouton type="submit" compact>Rechercher</Bouton>
-        </form>
-      </div>
       {#if users.data}
       <div class="adm-scroll">
         <table class="adm-tb">
@@ -126,7 +118,6 @@
 
   {:else if current === 'servers'}
     <section class="v-card adm-card">
-      <h2 class="adm-t">Serveurs</h2>
       {#if ov}
       <div class="adm-scroll">
         <table class="adm-tb">
@@ -266,23 +257,18 @@
     <AccesAdmin />
 
   {:else if current === 'composants'}
-    <EspaceDiffere charger={() => import('@plbls/ui-svelte/vitrine')} />
+    <EspaceDiffere dedans charger={() => import('@plbls/ui-svelte/vitrine')} />
   {/if}
 </div>
 
 <style>
-  .main-head h1 { font-family: var(--f-titre); font-size: 20px; letter-spacing: -0.02em; }
-  .adm-fil { font-family: var(--f-texte); font-size: 14px; font-weight: 500; }
-  .adm-live { display: inline-flex; align-items: center; gap: 6px; padding-right: 8px; }
-  .adm-pt { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+  .adm-pt { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--ok); }
   .adm-page { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 20px; padding: 24px; background: var(--papier); scrollbar-width: thin; }
   .adm-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   .adm-narrow { max-width: 720px; }
   .adm-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .adm-t { margin: 0; font-family: var(--f-titre); font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
   .adm-t2 { margin: 10px 0 0; font-family: var(--f-titre); font-size: 17px; font-weight: 700; }
-  .adm-search { display: flex; gap: 8px; flex-wrap: wrap; }
-  .adm-search input { width: 240px; max-width: 100%; height: 36px; }
   .adm-scroll { overflow-x: auto; }
   .adm-tb { width: 100%; border-collapse: collapse; font-size: 14px; }
   .adm-tb th { padding: 8px 10px; border-bottom: 1px solid var(--trait); color: var(--gris); font-family: var(--f-mono); font-size: var(--t-min); font-weight: 600; letter-spacing: 0.08em; text-align: left; text-transform: uppercase; white-space: nowrap; }
@@ -318,5 +304,5 @@
   .adm-pre { margin: 0; padding: 12px; overflow: auto; max-height: 24rem; border-radius: var(--r); background: var(--encre); color: var(--papier); font-family: var(--f-mono); font-size: var(--t-min); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
   .adm-pre .v-mute { color: color-mix(in srgb, var(--papier) 65%, transparent); }
   @media (max-width: 960px) { .adm-grid { grid-template-columns: minmax(0, 1fr); } }
-  @media (max-width: 720px) { .adm-page { padding: 16px; } .adm-search input { width: 100%; } .adm-search { flex: 1 1 100%; } }
+  @media (max-width: 720px) { .adm-page { padding: 16px; } }
 </style>

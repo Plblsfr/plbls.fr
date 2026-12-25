@@ -26,7 +26,6 @@
 
   const fromList = $derived(section === 'continue')
   const accueil = $derived(!section)
-  const heading = $derived(({ movies: 'Films', series: 'Séries', continue: 'Reprendre' } as Record<string, string>)[section ?? ''] ?? '')
   const affiches = $derived(fromList ? films.resume : items)
   const filtering = $derived(!!(genre || year))
   const gridHeading = $derived(accueil ? (filtering ? genre || 'Résultats' : 'Ajouts récents') : '')
@@ -97,10 +96,8 @@
 </script>
 
 <div class="film-page" bind:this={page} tabindex="-1" use:garderPlace>
-  {#if !accueil}
+  {#if !accueil && !fromList}
     <div class="film-filters">
-      <h2 class="v-titre film-filters-title">{heading}</h2>
-      {#if !fromList}
         <label class="film-filter"><span class="v-sr">Genre</span>
           <select class="plbls-select film-select" bind:value={() => genre, (v) => router.regler({ genre: v })}><option value="">Tous les genres</option>{#each genres as g (g)}<option value={g}>{g}</option>{/each}</select>
         </label>
@@ -110,7 +107,6 @@
         <label class="film-filter"><span class="v-sr">Tri</span>
           <select class="plbls-select film-select" bind:value={() => sort, (v) => router.regler({ tri: v === 'recent' ? '' : v })}><option value="recent">Ajout récent</option><option value="title">Titre</option><option value="year">Année</option></select>
         </label>
-      {/if}
     </div>
   {/if}
 

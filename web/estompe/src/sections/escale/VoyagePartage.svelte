@@ -2,6 +2,7 @@
   import { Attente, Icon, Modal, Bouton } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
   import PersonneCompte from '../../components/PersonneCompte.svelte'
+  import { completerEntete } from '../../lib/entete.svelte'
   import { ApiError } from '../../lib/api'
   import { garderPlace } from '../../lib/place.svelte'
   import { hrefs } from '../../lib/route.svelte'
@@ -57,13 +58,18 @@
     cadre = voyage.id
     carte.cadrer(decoderPolyline6(voyage.calcul.apercu))
   })
+
+  completerEntete(() => (voyage && feuille
+    ? { titre: 'Feuille de route', retour: { label: 'Retour au voyage', onclick: () => (feuille = false) }, action: imprimer }
+    : { titre: voyage?.titre ?? 'Voyage partagé', detail: f?.periode || undefined, retour: { label: 'Mes voyages', href: hrefs.voyages() } }))
 </script>
 
+{#snippet imprimer()}<Bouton onclick={() => window.print()}><Icon name="telecharge" size={16} />Imprimer</Bouton>{/snippet}
+
 {#if absent || erreur}
-  <div class="voy-page" use:garderPlace><div class="voy-page-col"><a class="voy-retour" href={hrefs.voyages()} data-retour><Icon name="gauche" size={18} />Mes voyages</a>{#if absent}<p class="v-note" role="alert">{absent}</p>{:else}<Attente titre="Ce voyage ne s’ouvre pas" {erreur} reessayer={lire} />{/if}</div></div>
+  <div class="voy-page" use:garderPlace><div class="voy-page-col">{#if absent}<p class="v-note" role="alert">{absent}</p>{:else}<Attente titre="Ce voyage ne s’ouvre pas" {erreur} reessayer={lire} />{/if}</div></div>
 {:else if voyage && feuille}
   <div class="voy-page" use:garderPlace><div class="voy-page-col voy-page-col--large">
-    <button type="button" class="voy-retour" onclick={() => (feuille = false)}><Icon name="gauche" size={18} />Retour au voyage</button>
     <FeuilleDeRoute {voyage} />
   </div></div>
 {:else}
@@ -78,8 +84,7 @@
           <span class="voy-badge">lecture seule</span>
         </div>
         <div>
-          <p class="voy-surtitre">{[f.periode, voyage.calcul ? `${km(voyage.calcul.totaux.distance_m)} · ${duree(voyage.calcul.totaux.duree_conduite_s)} de route` : ''].filter(Boolean).join(' · ')}</p>
-          <h1 class="voy-titre voy-titre--panneau">{voyage.titre}</h1>
+          <p class="voy-surtitre">{[ voyage.calcul ? `${km(voyage.calcul.totaux.distance_m)} · ${duree(voyage.calcul.totaux.duree_conduite_s)} de route` : ''].filter(Boolean).join(' · ')}</p>
         </div>
         {#each f.jours as j (j.index)}
           <h2 class="voy-lab voy-partage-jour">{j.titre.split(' · ')[0]}</h2>

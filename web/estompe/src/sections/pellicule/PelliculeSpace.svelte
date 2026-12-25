@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { Alerte, Attente, Bouton, BoutonIcone, ChampRecherche, EtatVide, Progression, Segments, Squelette, confirmer, menuFrom, pluriel, saisir, type MenuItem } from '@plbls/ui-svelte'
-  import { tick, untrack } from 'svelte'
+  import { Alerte, Bouton, BoutonIcone, EtatVide, Segments, Squelette, confirmer, menuFrom, pluriel, saisir, type MenuItem, Attente, Progression } from '@plbls/ui-svelte'
+  import { untrack, tick } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
+  import Entete from '../../components/Entete.svelte'
   import { garderPlace } from '../../lib/place.svelte'
   import { fermableParRetour } from '../../lib/retour'
   import { hrefs, router } from '../../lib/route.svelte'
@@ -22,7 +23,7 @@
   import { pellicule } from './pellicule.svelte'
   import { FILTRE, joursRestants, restant, vueDe } from './vues'
 
-  let { section, id, onmenu }: { section?: string; id?: string; onmenu: () => void } = $props()
+  let { section, id }: { section?: string; id?: string } = $props()
 
   const vue = $derived(vueDe(section, id))
   const filtre = $derived(vue in FILTRE ? FILTRE[vue as keyof typeof FILTRE] : null)
@@ -185,6 +186,7 @@
     const d = detail
     if (!d || d.album.role !== 'owner') return []
     return [
+      { label: 'Partager…', run: () => (partage = true) },
       { label: 'Renommer', run: async () => {
         const nom = (await saisir({ titre: 'Renommer l’album', action: 'Renommer', saisie: { label: 'Nom', valeur: d.album.name } }))?.trim()
         if (nom) await agir(async () => { d.album = await pelliculeApi.modifierAlbum(d.album.id, { name: nom }); void pellicule.chargerAlbums() })
@@ -200,6 +202,9 @@
   let boutonAlbum = $state<HTMLButtonElement>()
   let boutonMenu = $state<HTMLButtonElement>()
   let boutonPersonne = $state<HTMLButtonElement>()
+  const titre = $derived(vue === 'album' ? (detail?.album.name ?? 'Album') : vue === 'personne' ? (ensemble ? nomsEnsemble.join(' et ') : (personne?.name ?? 'Sans nom')) : TITRES[vue])
+  const retour = $derived(vue === 'album' ? { label: 'Albums', href: hrefs.pellicule('albums') } : vue === 'personne' ? { label: 'Personnes', href: hrefs.pellicule('personnes') } : undefined)
+  const importable = $derived((vue === 'photos' && !(liste?.charge && !medias.length)) || vue === 'favoris' || vue === 'archive' || (vue === 'album' && peutAjouter && !!medias.length))
   const selectionAMoi = $derived(selection.every((m) => pellicule.aMoi(m)))
   const enRoute = $derived(pellicule.imports.filter((i) => i.suivi.etat !== 'fini' && i.suivi.etat !== 'present').length)
   const rates = $derived(pellicule.imports.filter((i) => i.suivi.etat === 'erreur').length)
@@ -207,9 +212,17 @@
   const tousArchives = $derived(selection.length > 0 && selection.every((m) => m.archived))
 </script>
 
+{#snippet outils()}
+  {#if vue === 'personne' && personne}<BoutonIcone icone="more" label="Options de la personne" bind:element={boutonPersonne} onclick={() => menuFrom(boutonPersonne!, menuPersonne())} />{/if}
+  {#if detail?.album.role === 'owner'}<Bouton compact variante="contour" icone="gens" class="pel-partager" onclick={() => (partage = true)}>Partager</Bouton>{/if}
+  {#if menuAlbum().length}<BoutonIcone icone="more" label="Options de l’album" bind:element={boutonMenu} onclick={() => menuFrom(boutonMenu!, menuAlbum())} />{/if}
+  {#if vue === 'corbeille' && medias.length}<Bouton compact variante="contour" danger occupe={occupe} onclick={viderCorbeille} aria-label="Vider la corbeille">Vider</Bouton>{/if}
+{/snippet}
+{#snippet importation()}<Bouton icone="envoie" onclick={() => (importer = true)}>Importer{#if pellicule.importEnCours}…{/if}</Bouton>{/snippet}
+
 <div class="pel">
-  <header class="pel-barre" data-selection={selection.length ? '' : undefined}>
-    {#if selection.length}
+  {#if selection.length}
+    <header class="pel-barre">
       <BoutonIcone icone="x" label="Annuler la sélection" onclick={() => choisis.clear()} />
       <span class="grow pel-barre-titre">{pluriel(selection.length, 'sélectionné', 'sélectionnés')}</span>
       {#if selection.length < medias.length}<Bouton compact variante="contour" onclick={() => choisir(medias.map((m) => m.id), true)}>Tout sélectionner</Bouton>{/if}
@@ -231,19 +244,11 @@
         {/if}
       {/if}
       {#if menuAlbum().length}<BoutonIcone icone="more" label="Options de l’album" bind:element={boutonMenu} onclick={() => menuFrom(boutonMenu!, menuAlbum())} />{/if}
-    {:else}
-      <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
-      {#if vue === 'album'}<BoutonIcone icone="gauche" label="Albums" onclick={() => router.remonter(hrefs.pellicule('albums'))} />{/if}
-      {#if vue === 'personne'}<BoutonIcone icone="gauche" label="Personnes" onclick={() => router.remonter(hrefs.pellicule('personnes'))} />{/if}
-      <h1 class="grow v-ell pel-barre-titre">{vue === 'album' ? (detail?.album.name ?? 'Album') : vue === 'personne' ? (ensemble ? nomsEnsemble.join(' et ') : (personne?.name ?? 'Sans nom')) : TITRES[vue]}</h1>
-      {#if vue !== 'corbeille'}<ChampRecherche bind:valeur={q} label="Rechercher dans tes photos" placeholder="Rechercher" delai={400} class="pel-cherche" onrecherche={chercher} />{/if}
-      {#if vue === 'personne' && personne}<BoutonIcone icone="more" label="Options de la personne" bind:element={boutonPersonne} onclick={() => menuFrom(boutonPersonne!, menuPersonne())} />{/if}
-      {#if detail?.album.role === 'owner'}<Bouton compact variante="contour" icone="gens" onclick={() => (partage = true)}>Partager</Bouton>{/if}
-      {#if menuAlbum().length}<BoutonIcone icone="more" label="Options de l’album" bind:element={boutonMenu} onclick={() => menuFrom(boutonMenu!, menuAlbum())} />{/if}
-      {#if vue === 'corbeille' && medias.length}<Bouton compact variante="contour" danger icone="corbeille" occupe={occupe} onclick={viderCorbeille}>Vider la corbeille</Bouton>{/if}
-      {#if vue === 'photos' || (detail && peutAjouter && medias.length)}<Bouton compact icone="envoie" onclick={() => (importer = true)}>Importer</Bouton>{/if}
-    {/if}
-  </header>
+    </header>
+  {:else}
+    <Entete {titre} {retour} {outils} detail={vue === 'album' && detail ? pluriel(detail.album.count, 'élément') : undefined} action={importable ? importation : undefined}
+      recherche={{ label: 'Rechercher dans tes photos', valeur: q, delai: 400, oninput: (v) => (q = v), onrecherche: chercher, onfermer: () => { if (vue === 'recherche') router.remonter(hrefs.pellicule()) } }} />
+  {/if}
   {#if pellicule.imports.length && !importer}
     {@const total = pellicule.imports.length}
     <div class="pel-analyse pel-bandeau" role="group" aria-label="Import en cours">

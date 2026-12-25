@@ -56,7 +56,6 @@
 </script>
 
 <section class="v-card adm-card">
-  <h2 class="adm-t">Limites de stockage</h2>
   <p class="v-note">Appliquées dès l'envoi suivant, sans redémarrage. Les tailles de fichier, de vidéo, de vocal, d'image et d'emoji sont aussi transmises aux applications ouvertes.</p>
   {#if stockage && occupe !== null}
     <div class="lim-usage">
@@ -99,7 +98,6 @@
 
 <style>
   .adm-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-  .adm-t { margin: 0; font-family: var(--f-titre); font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
   .adm-card > p { margin: 0; }
   .lim-usage { display: flex; flex-direction: column; gap: 4px; max-width: 420px; }
   .lim-usage b { font-family: var(--f-titre); font-size: 24px; letter-spacing: -0.03em; }

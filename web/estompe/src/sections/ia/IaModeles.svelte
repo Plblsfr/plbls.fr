@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Alerte, Attente, Bouton, BoutonIcone, ChampRecherche, EtatVide, Etiquette, Icon, Segments, confirmer, Loader } from '@plbls/ui-svelte'
+  import { Alerte, Bouton, BoutonIcone, EtatVide, Etiquette, Icon, Segments, confirmer, Attente } from '@plbls/ui-svelte'
+  import { completerEntete } from '../../lib/entete.svelte'
   import { onMount } from 'svelte'
   import { ARCHITECTURES_STRATA, AVIS, CONTEXTES, estimerModele, etalonnage, kilo, memoireContexte, nomLisible, taille, usageModele, type Depot, type FichierHf, type Genre, type Memoire, type Modele } from './ia'
   import { garderPlace } from '../../lib/place.svelte'
@@ -7,7 +8,7 @@
   import IaTravaux from './IaTravaux.svelte'
   import IaStrata from './IaStrata.svelte'
 
-  let { onmenu, importable }: { onmenu: () => void; importable: boolean } = $props()
+  let { importable }: { importable: boolean } = $props()
 
   const vues = $derived(ia.vues)
   const genre = $derived(vues.genre)
@@ -21,6 +22,8 @@
   const strata = $derived(genre === 'texte' && !!ia.etat?.strata?.installe)
   const locaux = $derived(ia.modeles.filter((m) => m.genre === genre))
   const options = $derived([{ valeur: 'texte' as Genre, label: 'Texte et fichiers' }, ...(ia.etat?.images.disponible ? [{ valeur: 'images' as Genre, label: 'Images' }, { valeur: 'loras' as Genre, label: 'LoRAs' }, { valeur: 'videos' as Genre, label: 'Vidéos' }] : [])])
+
+  const exemple = $derived(genre === 'texte' ? 'Par exemple : gemma 3, qwen3, mistral' : genre === 'loras' ? 'Par exemple : z-image lora, sdxl style' : genre === 'videos' ? 'Par exemple : wan2.2 gguf' : 'Par exemple : z-image, qwen image edit, sdxl')
 
   async function tenter(f: () => Promise<unknown>) {
     erreur = ''
@@ -111,20 +114,20 @@
   }
 
   const present = (f: FichierHf) => !!depot && ia.modeles.some((m) => m.fichier === `${depot?.replace('/', '__')}--${f.chemin.split('/').pop()}` && !m.manquantes)
+
+  completerEntete(() => ({ recherche: { label: 'Rechercher un modèle sur Hugging Face', placeholder: exemple, valeur: vues.modele, delai: 400, oninput: (v) => (vues.modele = v), onrecherche: (v) => void chercher(v) }, action: importable ? action : undefined }))
 </script>
 
-<header class="main-head">
-  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
-  <div class="main-head-t"><h1 class="v-ell">Modèles</h1></div>
-</header>
+{#snippet action()}<Bouton icone="dossier" onclick={() => tenter(() => ia.importer(genre))}>Importer un fichier</Bouton>{/snippet}
 
 <div class="ia-page" use:garderPlace={ia.places}>
   {#if options.length > 1}<Segments {options} bind:valeur={vues.genre} label="Type de modèle" onchange={changerGenre} />{/if}
   {#if erreur}<Alerte ton="danger">{erreur}</Alerte>{/if}
   <IaTravaux prefixe="hf-" />
 
+  {#if !vues.modele.trim()}
   <section>
-    <div class="ia-titre"><h2 class="side-title">Sur cet appareil</h2>{#if importable}<Bouton variante="contour" compact icone="dossier" onclick={() => tenter(() => ia.importer(genre))}>Importer un fichier…</Bouton>{/if}</div>
+    <h2 class="side-title">Sur cet appareil</h2>
     {#if locaux.length}
       <ul class="ia-liste">
         {#each locaux as m (m.fichier)}
@@ -142,10 +145,10 @@
   </section>
 
   {#if strata}<IaStrata {tenter} />{/if}
+  {/if}
 
   <section>
     <h2 class="side-title">Hugging Face</h2>
-    <ChampRecherche label="Rechercher un modèle sur Hugging Face" placeholder={genre === 'texte' ? 'Par exemple : gemma 3, qwen3, mistral' : genre === 'loras' ? 'Par exemple : z-image lora, sdxl style' : genre === 'videos' ? 'Par exemple : wan2.2 gguf' : 'Par exemple : z-image, qwen image edit, sdxl'} bind:valeur={vues.modele} delai={400} onrecherche={chercher} />
     {#if !depot && (cherche || panne)}
       <Attente erreur={panne} reessayer={() => chercher(vues.modele)} texte="Recherche…" />
     {:else if depot}
@@ -184,7 +187,7 @@
         <EtatVide discret>Aucun dépôt trouvé.</EtatVide>
       {/if}
     {:else}
-      <p class="v-note">La recherche interroge Hugging Face : seuls les mots cherchés et les fichiers téléchargés transitent. Tes discussions ne quittent jamais cet appareil.</p>
+      <p class="v-note">Cherche un modèle à télécharger avec la recherche en haut de la page. Elle interroge Hugging Face : seuls les mots cherchés et les fichiers téléchargés transitent. Tes discussions ne quittent jamais cet appareil.</p>
     {/if}
   </section>
 </div>

@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { Attente, Icon, BoutonIcone } from '@plbls/ui-svelte'
+  import { Icon, Attente } from '@plbls/ui-svelte'
   import { onMount, untrack } from 'svelte'
+  import Entete from '../../components/Entete.svelte'
   import { garderPlace } from '../../lib/place.svelte'
-  import { hrefs } from '../../lib/route.svelte'
+  import { hrefs, router } from '../../lib/route.svelte'
   import { moyenneAvant } from './calculs'
   import TirelireAbonnements from './TirelireAbonnements.svelte'
   import TirelireAccueil from './TirelireAccueil.svelte'
@@ -13,13 +14,15 @@
   import TirelireQuestions from './TirelireQuestions.svelte'
   import TirelireReglages from './TirelireReglages.svelte'
   import { tirelire } from './tirelire.svelte'
-  import { avecBarre, cleDetail, ongletActif, periodeDe, periodeValide, vueDe } from './vues'
+  import { avecBarre, cleDetail, hrefMois, ongletActif, periodeDe, periodeValide, vueDe } from './vues'
 
-  let { section, id, requete, onmenu }: { section?: string; id?: string; requete?: string; onmenu: () => void } = $props()
+  let { section, id, requete }: { section?: string; id?: string; requete?: string } = $props()
 
   const vue = $derived(vueDe(section, id))
   const cle = $derived(vue === 'categorie' ? cleDetail(id) : undefined)
   const periode = $derived(vue === 'categorie' ? periodeDe(requete) : section === 'mois' ? periodeValide(id) : undefined)
+  const titre = $derived(vue === 'reglages' ? 'Périodes' : vue === 'questions' ? 'À confirmer' : vue === 'categorie' ? 'Catégorie' : undefined)
+  const retour = $derived(vue === 'reglages' ? { label: 'Retour', onclick: () => router.revenir(hrefs.tirelire()) } : titre ? { label: 'Retour au mois', href: hrefMois(periode), vers: hrefs.tirelire() } : undefined)
   const pret = $derived(tirelire.donnees)
   const vide = $derived(tirelire.charge && !tirelire.donnees)
   const resume = $derived(tirelire.resume(periode))
@@ -67,16 +70,15 @@
 </script>
 
 <div class="tir" data-vue={vue}>
+  <Entete {titre} {retour} />
   <div class="tir-defile" use:garderPlace>
     {#if vue === 'import'}
-      <TirelireImport {onmenu} {requete} />
+      <TirelireImport {requete} />
     {:else if vue === 'reglages'}
       <TirelireReglages reglage={tirelire.reglage} />
     {:else if !tirelire.donnees && !tirelire.charge}
-      <header class="tir-tete"><BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} /><h1 class="tir-tete-texte">Tirelire</h1></header>
       <Attente titre="Tirelire ne répond pas" texte="Ouverture de Tirelire…" erreur={tirelire.erreur || tirelire.erreurComptes} reessayer={() => tirelire.ouvrir()} />
     {:else if vide}
-      <header class="tir-tete"><BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} /><h1 class="tir-tete-texte">Bienvenue</h1></header>
       <section class="tir-etat" aria-label="Premier lancement">
         <span class="tir-rond"><Icon name="tirelire" size={26} /></span>
         <h2>Aucune opération pour l’instant</h2>
@@ -86,10 +88,10 @@
     {:else if vue === 'questions'}
       <TirelireQuestions periode={tirelire.derniere} frequentes={tirelire.frequentes} />
     {:else if vue === 'evolution'}
-      {#if tirelire.historique}<TirelireEvolution historique={tirelire.historique} categories={tirelire.categories} {onmenu} />
+      {#if tirelire.historique}<TirelireEvolution historique={tirelire.historique} categories={tirelire.categories} />
       {:else}<Attente titre="L’évolution ne s’affiche pas" texte="Calcul de l’évolution…" erreur={tirelire.erreurHistorique} reessayer={charger} />{/if}
     {:else if vue === 'abonnements'}
-      {#if tirelire.abonnements}<TirelireAbonnements abonnements={tirelire.abonnements} categories={tirelire.categories} {onmenu} />
+      {#if tirelire.abonnements}<TirelireAbonnements abonnements={tirelire.abonnements} categories={tirelire.categories} />
       {:else}<Attente titre="Les abonnements ne s’affichent pas" texte="Recherche des paiements réguliers…" erreur={tirelire.erreurAbonnements} reessayer={charger} />{/if}
     {:else if vue === 'categorie'}
       {#if detail}
@@ -103,7 +105,7 @@
       {:else}<Attente titre="Les dépenses ne s’affichent pas" texte="Lecture des dépenses…" erreur={tirelire.erreurDetail} reessayer={charger} />{/if}
     {:else if resume?.period}
       {#key resume.period.id}
-        <TirelireAccueil resume={{ ...resume, period: resume.period }} precedent={tirelire.precedent(resume)} periodes={tirelire.periodes} categories={tirelire.categories} reglage={tirelire.reglage} {onmenu} />
+        <TirelireAccueil resume={{ ...resume, period: resume.period }} precedent={tirelire.precedent(resume)} periodes={tirelire.periodes} categories={tirelire.categories} reglage={tirelire.reglage} />
       {/key}
     {:else if tirelire.resumeAbsent}
       <section class="tir-etat" aria-label="Introuvable">

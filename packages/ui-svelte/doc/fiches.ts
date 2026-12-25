@@ -168,6 +168,25 @@ export const FICHES: Fiche[] = [
     exemple: `<ChampDate type="datetime-local" label="Début" bind:value={debut} min={maintenant} />`,
   },
   {
+    nom: 'EntetePage',
+    famille: 'Navigation',
+    resume: 'Bande du haut d’une page : menu, retour, nom de la page, puis la recherche et l’action principale, toujours aux mêmes places.',
+    remplace: '`.main-head`, `.svc`, `.grf-barre`, `.pel-barre`, `.tir-tete`, `.voy-tete`, `.sab-tete`, `.film-filters-title` et les autres titres posés sous la bande.',
+    props: [
+      { nom: 'titre', type: 'string', role: 'Nom de la page, dans le seul `h1`. Deux lignes au plus ; le toucher le montre en entier.' },
+      { nom: 'onmenu', type: '() => void', role: 'Ouvre le menu : le bouton se montre sous 900 px.' },
+      { nom: 'retour', type: '{ label: string; href?: string; vers?: string; onclick?: () => void }', role: 'Flèche vers la page du dessus, pour une fiche ou un album. `vers` : une autre adresse d’où l’on peut venir.' },
+      { nom: 'detail', type: 'string \\| Snippet', role: 'Une ligne sous le titre : un nombre, un état.' },
+      { nom: 'outils', type: 'Snippet', role: 'Actions secondaires, avant la recherche.' },
+      { nom: 'recherche', type: 'RechercheEntete \\| RechercheOuvrir', role: 'Champ de la page (props de `ChampRecherche`, plus `onfermer`), ou `{ label, raccourci, ouvrir }` pour un bouton qui ouvre une autre recherche.' },
+      { nom: 'action', type: 'Snippet', role: 'Un seul `Bouton`, l’action principale : à droite sur ordinateur, dans une barre en bas sous 720 px.' },
+    ],
+    exemple: `<EntetePage titre="Albums" onmenu={ouvrirMenu} recherche={{ label: 'Rechercher dans tes photos', valeur: q, oninput: chercher }}>
+  {#snippet action()}<Bouton icone="plus" onclick={nouvelAlbum}>Nouvel album</Bouton>{/snippet}
+</EntetePage>`,
+    accessibilite: 'Un seul `h1` par page. Sous 720 px, la loupe ouvre le champ dans la bande et lui donne le focus ; Échap, Retour et la flèche le ferment et rendent le focus. Son parent doit être une colonne flex dont la zone du milieu défile : la barre du bas prend sa place dans la page et ne recouvre rien.',
+  },
+  {
     nom: 'Segments',
     famille: 'Navigation',
     resume: 'Choix d’une valeur parmi quelques options : contrôle segmenté, onglets, puces ou liens, avec la sémantique ARIA du mode.',

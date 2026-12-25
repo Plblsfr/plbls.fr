@@ -1,9 +1,10 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte'
-  import { Alerte, Bouton, BoutonIcone, Etiquette, EtatVide, Icon, Interrupteur, Progression, menuFrom, BoutonFichier } from '@plbls/ui-svelte'
+  import { Alerte, Bouton, BoutonIcone, EtatVide, Icon, Interrupteur, Progression, menuFrom, BoutonFichier } from '@plbls/ui-svelte'
   import { fermableParRetour } from '../../lib/retour'
   import { renderDocument } from '../../lib/markdown'
   import { platform } from '../../lib/platform'
+  import { completerEntete } from '../../lib/entete.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { CHOIX_OUTILS, CONTEXTES, ESPACE_IA, type ChoixOutil, LIBELLES_ACTION, citer, numeros, sourcesRecherches, type Source, estModeleSvg, estStrata, extraireSvg, contientImages, nomLisible, nouvelleConversation, projecteurPar, quantification, taille, tempsParJeton, titreDepuis, LECTURE_DEBORDEMENT, lignesRessources, memoireContexte, placeMemoire, kilo, type Memoire, type Ressources, type Conversation, type Message, type Piece } from './ia'
   import { appeler, ia, texteErreur } from './ia.svelte'
@@ -14,7 +15,7 @@
   import IaReglagesModele from './IaReglagesModele.svelte'
   import IaSvg from './IaSvg.svelte'
 
-  let { id, onmenu }: { id?: string; onmenu: () => void } = $props()
+  let { id }: { id?: string } = $props()
 
   let conv = $state<Conversation | null>(null)
   let saisie = $state('')
@@ -222,7 +223,18 @@
     void tick().then(() => document.getElementById('ia-ctx')?.focus())
   }
   const nombre = (n: number) => n.toLocaleString('fr-FR', { maximumFractionDigits: 1 })
+
+  completerEntete(() => ({ titre: conv?.titre ?? 'Discussion', detail: 'Sur cet appareil : rien n’en sort', outils }))
 </script>
+
+{#snippet outils()}
+  {#if actuel}
+    <button type="button" class="ia-etat-modele" class:plein={(remplissage ?? 0) >= 90} onclick={reglerContexte} title="Régler la taille du contexte">
+      <span class="v-ell">{nomLisible(actuel.fichier)}</span>{#if charge}<span>{nombre(charge.vitesse)} tok/s</span>{/if}<span><b>Contexte</b> {contexteUtilise ?? (total ? kilo(total) : 'auto')}</span>
+    </button>
+  {/if}
+  <BoutonIcone icone="panneau" label="Modèle et réglages" class="ia-bascule" actif={panneau} onclick={() => (panneau = !panneau)} disabled={!conv} />
+{/snippet}
 
 {#snippet listeSources(liste: Source[])}
   <ol class="ia-liens">
@@ -231,19 +243,6 @@
     {/each}
   </ol>
 {/snippet}
-
-<header class="main-head">
-  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
-  <div class="main-head-t ia-titre"><h1 class="v-ell">{conv?.titre ?? 'Discussion'}</h1><Etiquette icone="cadenas" titre="Rien ne quitte cet appareil">sur cet appareil</Etiquette></div>
-  <div class="main-head-actions">
-    {#if actuel}
-      <button type="button" class="ia-etat-modele" class:plein={(remplissage ?? 0) >= 90} onclick={reglerContexte} title="Régler la taille du contexte">
-        <span class="v-ell">{nomLisible(actuel.fichier)}</span>{#if charge}<span>{nombre(charge.vitesse)} tok/s</span>{/if}<span><b>Contexte</b> {contexteUtilise ?? (total ? kilo(total) : 'auto')}</span>
-      </button>
-    {/if}
-    <BoutonIcone icone="panneau" label="Modèle et réglages" class="ia-bascule" actif={panneau} onclick={() => (panneau = !panneau)} disabled={!conv} />
-  </div>
-</header>
 
 <div class="ia-atelier">
 <section class="ia-centre">
@@ -429,11 +428,10 @@
   .ia-etat-modele:hover { color: var(--noir); border-color: var(--noir); }
   .ia-etat-modele b { font-weight: 600; color: var(--noir); }
   .ia-etat-modele.plein, .ia-etat-modele.plein b { color: var(--attention); }
-  @media (max-width: 1280px) { .ia-etat-modele .v-ell { display: none; } }
+  @media (max-width: 1600px) { .ia-etat-modele .v-ell { display: none; } }
   .ia-budget { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
   .ia-budget .alerte { color: var(--attention); }
   .ia-budget .danger { color: var(--danger); }
-  .ia-titre { display: flex; align-items: center; gap: var(--espace-3); min-width: 0; }
   .ia-fil { flex: 1; min-height: 0; overflow-y: auto; padding: var(--espace-6) var(--espace-4); }
   .ia-colonne { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--espace-6); }
   .ia-msg { display: flex; gap: 14px; }

@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { completerEntete } from '../../lib/entete.svelte'
   import { onDestroy } from 'svelte'
-  import { Alerte, Bouton, BoutonIcone, Etiquette, EtatVide, Icon, Modal, Progression, confirmer, ctx, BoutonFichier } from '@plbls/ui-svelte'
+  import { Alerte, Bouton, BoutonIcone, EtatVide, Modal, Progression, confirmer, ctx, BoutonFichier } from '@plbls/ui-svelte'
   import { garderPlace } from '../../lib/place.svelte'
   import { fermableParRetour } from '../../lib/retour'
   import { FAMILLES_VIDEO, FORMATS_VIDEO, familleVideo, imagesVideo, nomLisible, taille, tailleFamille, type FamilleVideo, type Piece, type Telechargement, type VideoGeneree } from './ia'
@@ -10,7 +11,6 @@
   import IaTravaux from './IaTravaux.svelte'
   import IaReglagesVideo from './IaReglagesVideo.svelte'
 
-  let { onmenu }: { onmenu: () => void } = $props()
 
   const ETAPES: Record<string, string> = { preparation: 'Chargement du modèle', lecture: 'Lecture de la description', generation: 'Génération', decodage: 'Décodage des images', encodage: 'Assemblage de la vidéo' }
 
@@ -90,7 +90,11 @@
   const complete = (f: FamilleVideo) => [f.modele, ...f.composants.map((c) => c.telechargement)].every((t) => ia.presentVideo(t))
   const nombre = (n: number) => n.toLocaleString('fr-FR', { maximumFractionDigits: 1 })
   const duree = (v: VideoGeneree) => (v.ips ? `${nombre(v.images / v.ips)} s` : `${v.images} images`)
+
+  completerEntete(() => ({ detail: 'Sur cet appareil : rien n’en sort', outils }))
 </script>
+
+{#snippet outils()}<BoutonIcone icone="panneau" label="Modèle et réglages" class="ia-bascule" actif={panneau} onclick={() => (panneau = !panneau)} disabled={!modeles.length} />{/snippet}
 
 {#snippet conseilles()}
   <ul class="ia-familles">
@@ -102,14 +106,6 @@
     {/each}
   </ul>
 {/snippet}
-
-<header class="main-head">
-  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
-  <div class="main-head-t ia-titre"><h1 class="v-ell">Vidéos</h1><Etiquette icone="cadenas" titre="Rien ne quitte cet appareil">sur cet appareil</Etiquette></div>
-  <div class="main-head-actions">
-    <BoutonIcone icone="panneau" label="Modèle et réglages" class="ia-bascule" actif={panneau} onclick={() => (panneau = !panneau)} disabled={!modeles.length} />
-  </div>
-</header>
 
 {#if !ia.etat?.images.installe}
   <IaMoteur genre="images" />
@@ -236,7 +232,6 @@
 
 <style>
   .ia-sous-titre { margin: 0; font-size: 12px; font-weight: 600; color: var(--gris); }
-  .ia-titre { display: flex; align-items: center; gap: var(--espace-3); min-width: 0; }
   .ia-accueil { display: flex; flex-direction: column; gap: var(--espace-3); max-width: 640px; width: 100%; box-sizing: border-box; margin: var(--espace-6) auto; padding: 0 var(--espace-4); overflow-y: auto; }
   .ia-familles { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
   .ia-familles li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--trait); }

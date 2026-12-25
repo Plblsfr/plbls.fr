@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Icon, BoutonIcone } from '@plbls/ui-svelte'
+  import { Icon } from '@plbls/ui-svelte'
+  import { completerEntete } from '../../lib/entete.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import type { Categorie, CleCategorie, Periode, Reglage, Resume } from './api'
   import { abregeDe, couleur, descriptionAnneau, ecartTotal, lignes, moisDe, segmentsDe, titreDe, trier, voisines } from './calculs'
@@ -7,8 +8,8 @@
   import TirelireAnneau from './TirelireAnneau.svelte'
   import { hrefCategorie, hrefMois } from './vues'
 
-  let { resume, precedent = null, periodes = null, categories = null, reglage = null, onmenu }: {
-    resume: Resume & { period: Periode }; precedent?: Resume | null; periodes?: Periode[] | null; categories?: Categorie[] | null; reglage?: Reglage | null; onmenu?: () => void
+  let { resume, precedent = null, periodes = null, categories = null, reglage = null }: {
+    resume: Resume & { period: Periode }; precedent?: Resume | null; periodes?: Periode[] | null; categories?: Categorie[] | null; reglage?: Reglage | null
   } = $props()
 
   let choisi = $state<CleCategorie | null>(null)
@@ -24,27 +25,22 @@
   const etat = $derived(resume.period.current && resume.known_through ? `en cours · relevés jusqu’au ${leJour(resume.known_through)}` : resume.period.complete ? '' : 'période incomplète')
   const modeTexte = $derived(!reglage ? '' : reglage.period === 'jour' ? `du ${reglage.start_day === 1 ? '1er' : reglage.start_day} de chaque mois` : reglage.period === 'paie' ? 'à partir du jour de la paie' : 'mois calendaires')
   const aConfirmer = $derived(resume.to_confirm.amount > 0 || resume.questions > 0)
+
+  completerEntete(() => ({ titre: titreDe(resume.period), detail: etat || undefined, outils: periodesVoisines }))
 </script>
 
-<header class="tir-mois">
-  {#if onmenu}<BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />{/if}
-  <div class="tir-mois-nav">
+{#snippet periodesVoisines()}
   {#if nav.precedente}
     <a class="tir-ib" href={lienVers(nav.precedente)} aria-label="Période précédente : {titreDe(nav.precedente)}"><Icon name="gauche" size={20} /></a>
   {:else}
     <span class="tir-ib" role="link" aria-disabled="true" aria-label="Pas de période précédente"><Icon name="gauche" size={20} /></span>
   {/if}
-  <div class="tir-mois-titre">
-    <h1>{titreDe(resume.period)}</h1>
-    {#if etat}<span>{etat}</span>{/if}
-  </div>
   {#if nav.suivante}
     <a class="tir-ib" href={lienVers(nav.suivante)} aria-label="Période suivante : {titreDe(nav.suivante)}"><Icon name="droite" size={20} /></a>
   {:else}
     <span class="tir-ib" role="link" aria-disabled="true" aria-label="Pas de période suivante"><Icon name="droite" size={20} /></span>
   {/if}
-  </div>
-</header>
+{/snippet}
 
 <div class="tir-corps">
   <div class="tir-accueil">

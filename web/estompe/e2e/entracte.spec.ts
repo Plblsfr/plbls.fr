@@ -138,7 +138,7 @@ async function simuler(page: Page, p: Profil) {
 test('Entracte seul : la section Entracte, sans messagerie', async ({ page }) => {
   const s = await simuler(page, { estompe: false, entracte: true })
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Entracte', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Accueil d’Entracte', level: 1 })).toBeVisible()
   await expect(page.locator('.film-card strong', { hasText: 'Le Film du soir' })).toBeVisible()
   await expect(page).toHaveURL(/#\/films/)
   await expect(page.getByRole('navigation', { name: 'Navigation principale' })).toHaveCount(0)
@@ -161,7 +161,7 @@ test('Historique : un jour par section, les épisodes d’une série regroupés'
     episode(6, 'aaaa', 'Les Veilleurs', hier),
   ] })
   await page.goto('/#/films/seen')
-  await expect(page.getByRole('heading', { name: 'Historique', level: 2 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Historique', level: 1 })).toBeVisible()
   await expect(page.getByText('6 titres vus')).toBeVisible()
   const aujourdhui = page.getByRole('region', { name: 'Aujourd’hui' })
   await expect(aujourdhui.locator('.film-vu')).toHaveCount(2)
@@ -192,7 +192,7 @@ test('Estompe et Entracte : la section Entracte remplace l’onglet films', asyn
   const entree = page.getByRole('link', { name: 'Entracte, films et séries' })
   await expect(entree).toBeVisible()
   await entree.click()
-  await expect(page.getByRole('heading', { name: 'Entracte', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Accueil d’Entracte', level: 1 })).toBeVisible()
   await expect(page.locator('.film-card strong', { hasText: 'Le Film du soir' })).toBeVisible()
   await expect(page.getByRole('searchbox', { name: 'Rechercher un film ou une série' })).toBeVisible()
 })
@@ -449,7 +449,7 @@ test('Rubriques : les compteurs ne sont pas relus à chaque navigation', async (
   await expect.poll(compteurs).toBe(2)
   for (const [rubrique, titre] of [['movies', 'Films'], ['series', 'Séries'], ['seen', 'Historique'], ['continue', 'Reprendre']]) {
     await page.goto(`/#/films/${rubrique}`)
-    await expect(page.getByRole('heading', { name: titre, level: 2 })).toBeVisible()
+    await expect(page.getByRole('heading', { name: titre, level: 1 })).toBeVisible()
   }
   expect(compteurs()).toBe(2)
 })
@@ -476,15 +476,12 @@ test.describe('téléphone', () => {
   test('Administration : l’onglet actif est amené dans la vue', async ({ page }) => {
     await simuler(page, { estompe: false, entracte: true, admin: true })
     await page.goto('/#/films/admin')
-    await expect(page.locator('.film-rubrique.active')).toContainText('Administration')
-    await expect.poll(() => dansLaVue(page, '.film-rubrique.active')).toBe(true)
+    await expect(page.getByRole('heading', { name: 'Administration d’Entracte', level: 1 })).toBeVisible()
     await page.getByRole('button', { name: 'Ajouter un titre' }).click()
     await expect(page.locator('.adm-onglets [aria-pressed="true"]')).toHaveText('Catalogue')
     await expect.poll(() => dansLaVue(page, '.adm-onglets [aria-pressed="true"]')).toBe(true)
     expect(await page.locator('.film-page').evaluate((e) => e.scrollLeft)).toBe(0)
     expect((await page.locator('.adm-onglets').boundingBox())!.height).toBeGreaterThan(40)
-    await page.locator('.film-rubrique', { hasText: 'Films' }).click()
-    await expect.poll(() => dansLaVue(page, '.film-rubrique.active')).toBe(true)
-    if (process.env.CAPTURES) { await page.goto('/#/films/admin'); await expect.poll(() => dansLaVue(page, '.film-rubrique.active')).toBe(true); await page.screenshot({ path: `${process.env.CAPTURES}/administration-telephone.png`, animations: 'disabled' }) }
+    if (process.env.CAPTURES) await page.screenshot({ path: `${process.env.CAPTURES}/administration-telephone.png`, animations: 'disabled' })
   })
 })

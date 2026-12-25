@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Icon, Modal, confirmer, ChampRecherche, Bouton, BoutonFichier } from '@plbls/ui-svelte'
+  import { Icon, Modal, confirmer, Bouton, BoutonFichier } from '@plbls/ui-svelte'
+  import { completerEntete } from '../../lib/entete.svelte'
   import Avatar from '../../components/Avatar.svelte'
   import BadgeIcon from './BadgeIcon.svelte'
   import ChoixCompteEstompe, { type CompteChoisi } from '../../components/ChoixCompteEstompe.svelte'
@@ -108,14 +109,16 @@
     } catch (e) { fail(e) }
   }
   const count = (n: number) => (n === 0 ? 'Aucun détenteur' : n === 1 ? '1 détenteur' : `${n} détenteurs`)
+
+  completerEntete(() => ({ recherche: { label: 'Rechercher un badge', valeur: query, oninput: (v) => router.regler({ q: v }) }, action }))
 </script>
 
+{#snippet action()}<Bouton onclick={() => show()}><Icon name="plus" size={16} />Nouveau badge</Bouton>{/snippet}
+
 <div class="bar">
-  <ChampRecherche class="bar-q" label="Rechercher un badge" bind:valeur={() => query, (v) => router.regler({ q: v })} />
   <select class="plbls-select bar-sort" aria-label="Trier par" bind:value={() => sort, (v) => router.regler({ tri: v === 'order' ? '' : v })}>
     {#each BADGE_SORTS as [v, label]}<option value={v}>{label}</option>{/each}
   </select>
-  <Bouton onclick={() => show()}><Icon name="plus" size={16} />Nouveau badge</Bouton>
 </div>
 
 <ul class="grid">
@@ -203,7 +206,6 @@
 
 <style>
   .bar { display: flex; flex-wrap: wrap; gap: 8px; }
-  :global(.bar-q) { flex: 1 1 14rem; }
   .bar-sort { width: auto; flex: 0 1 220px; }
   .grow { flex: 1 1 auto; min-width: 0; }
   .grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: 12px; }

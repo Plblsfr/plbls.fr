@@ -1,13 +1,14 @@
 <script lang="ts">
-  import { Attente, Icon, confirmer, saisir, menuFrom, type MenuItem, BoutonIcone, Bouton, ChampRecherche } from '@plbls/ui-svelte'
+  import { Attente, Icon, confirmer, saisir, menuFrom, type MenuItem, BoutonIcone, Bouton, pluriel } from '@plbls/ui-svelte'
   import { flushSync, onMount, untrack } from 'svelte'
+  import Entete from '../../components/Entete.svelte'
   import { garderPlace } from '../../lib/place.svelte'
-  import { DELAI_RECHERCHE, RechercheVive } from '../../lib/recherche.svelte'
   import { fermableParRetour } from '../../lib/retour'
+  import { DELAI_RECHERCHE, RechercheVive } from '../../lib/recherche.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import { subConnu } from '../../lib/services'
-  import { messageOf, notify } from '../../lib/ui'
+  import { notify } from '../../lib/ui'
   import type { Dossier, Note, Resultat } from './api'
   import GriffonArbre from './GriffonArbre.svelte'
   import GriffonDeplacer from './GriffonDeplacer.svelte'
@@ -19,7 +20,7 @@
   import { griffon } from './griffon.svelte'
   import { hrefDossier, hrefNote, hrefRecherche, hrefTag, requeteDe, vueDe } from './vues'
 
-  let { section, id, requete, onmenu }: { section?: string; id?: string; requete?: string; onmenu: () => void } = $props()
+  let { section, id, requete }: { section?: string; id?: string; requete?: string } = $props()
 
   const vue = $derived(vueDe(section, id))
   const filtre = $derived(requeteDe(requete))
@@ -187,8 +188,7 @@
     else router.go(hrefRecherche(q))
   }
 
-  function valider(e: SubmitEvent) {
-    e.preventDefault()
+  function valider() {
     if (!recherche.trim()) return
     chercher(recherche)
     void vive.premier(recherche, (r) => router.go(hrefNote(r.id)))
@@ -200,6 +200,15 @@
   let enLigne = $state(navigator.onLine)
   const recentes = $derived(griffon.recentes.slice(0, 10))
   const statut = $derived(griffon.reseau === 'hors-ligne' ? { texte: `${enLigne ? 'Griffon ne répond pas' : 'Hors ligne'}${griffon.enAttente ? ` · ${griffon.enAttente} en attente` : ''}`, classe: 'grf-statut--hors' } : griffon.enAttente || griffon.synchronisation ? { texte: 'Enregistrement…', classe: '' } : { texte: 'Enregistré', classe: 'grf-statut--ok' })
+  const note = $derived(vue === 'note' && id ? griffon.notes[id] : undefined)
+  const corbeillePleine = $derived(!!(griffon.corbeille.notes.length || griffon.corbeille.dossiers.length))
+  const vierge = $derived(griffon.charge && vue === 'accueil' && !griffon.liste.length && !Object.keys(griffon.dossiers).length)
+  const titre = $derived(note ? note.title || 'Sans titre' : dossier ? dossier.name : vue === 'tag' ? `#${id}` : { recherche: 'Recherche', partages: 'Partagées avec moi', corbeille: 'Corbeille', lien: 'Note introuvable' }[vue as string] ?? 'Mes notes')
+  const parent = $derived(griffon.dossiers[(note ? note.folder_id : dossier?.parent_id) ?? ''])
+  const racine = $derived((note ?? dossier)?.role !== 'owner' && (note ?? dossier) ? { label: 'Partagées avec moi', href: hrefs.griffon('partages') } : { label: 'Mes notes', href: hrefs.griffon() })
+  const retour = $derived(note?.deleted_at ? { label: 'Corbeille', href: hrefs.griffon('corbeille') } : parent ? { label: parent.name, href: hrefDossier(parent.id) } : note || dossier || vue === 'tag' || vue === 'lien' ? racine : undefined)
+  const lieu = $derived([note || parent ? retour?.label : '', vue === 'tag' ? pluriel(notesTag.length, 'note') : '', (note ?? dossier)?.role === 'read' ? 'Lecture seule' : ''].filter(Boolean).join(' · '))
+  const montrerStatut = $derived(note ? note.role !== 'read' : statut.classe !== 'grf-statut--ok')
 </script>
 
 {#snippet restaurer(x: Note | Dossier)}
@@ -208,14 +217,22 @@
   {/if}
 {/snippet}
 
+{#snippet detail()}{lieu}{#if montrerStatut}{lieu ? ' · ' : ''}<span class="grf-statut {statut.classe}" role="status" title={griffon.erreur || undefined}>{statut.texte}</span>{/if}{/snippet}
+{#snippet outils()}
+  {#if dossier}{#if menuDossier(dossier).length}<BoutonIcone icone="more" label="Options du dossier" aria-haspopup="menu" onclick={(e) => menuFrom(e.currentTarget, menuDossier(dossier))} />{/if}
+  {:else}
+    {#if vue === 'corbeille' && corbeillePleine}<Bouton variante="contour" compact danger onclick={() => void viderCorbeille()} aria-label="Vider la corbeille">Vider</Bouton>{/if}
+    {#if !retour}<Bouton variante="contour" compact icone="dossier" class="grf-arbre-bouton" aria-expanded={arbre} onclick={() => (arbre = !arbre)}>Dossiers</Bouton>{/if}
+  {/if}
+{/snippet}
+{#snippet action()}<Bouton icone="plus" onclick={() => nouvelleNote()}>Écrire une note</Bouton>{/snippet}
+
 <div class="grf" data-vue={vue} data-arbre={arbre ? 'ouvert' : 'ferme'}>
+  <Entete {titre} {retour} detail={lieu || montrerStatut ? detail : undefined} {outils} action={vue === 'corbeille' || vue === 'lien' || vierge ? undefined : action}
+    recherche={{ label: 'Rechercher dans les notes', maxlength: 200, delai: DELAI_RECHERCHE, valeur: recherche, oninput: (v) => (recherche = v), onrecherche: chercher, onkeydown: (e) => { if (e.key === 'Enter') valider() }, onfermer: () => { if (vue === 'recherche') router.remonter(hrefs.griffon()) } }} />
   <aside class="grf-cote" aria-label="Dossiers de Griffon">
-    <div class="grf-cote-tete">
-      <Bouton class="grow" onclick={() => nouvelleNote()}><Icon name="plus" size={16} />Nouvelle note</Bouton>
-      <BoutonIcone icone="dossier" label="Nouveau dossier" onclick={() => void nouveauDossier(null)} />
-    </div>
     <nav class="side-list grf-cote-liste" aria-label="Dossiers et tags">
-      <p class="grf-cote-titre">Dossiers</p>
+      <div class="grf-cote-tete"><p class="grf-cote-titre">Dossiers</p><Bouton variante="discret" compact icone="plus" onclick={() => void nouveauDossier(null)}>Créer un dossier</Bouton></div>
       <GriffonArbre parent={null} actif={dossierActif} {ouverts} menu={menuDossier} />
       {#if griffon.lu && !griffon.sousDossiers(null).length}<p class="grf-cote-vide">Aucun dossier.</p>{/if}
       {#if griffon.partagesRecus.dossiers.length}
@@ -233,15 +250,6 @@
   <button class="grf-voile" aria-label="Fermer les dossiers" tabindex={arbre ? 0 : -1} onclick={() => (arbre = false)}></button>
 
   <div class="grf-principal">
-    <header class="grf-barre">
-      <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
-      <BoutonIcone icone="dossier" label="Dossiers" class="grf-arbre-bouton" aria-expanded={arbre} onclick={() => (arbre = !arbre)} />
-      <form class="grf-recherche" role="search" onsubmit={valider}>
-        <ChampRecherche arrondi label="Rechercher dans les notes" maxlength={200} delai={DELAI_RECHERCHE} onrecherche={chercher} bind:valeur={recherche} />
-      </form>
-      <span class="grf-statut {statut.classe}" role="status" title={griffon.erreur || undefined}>{statut.texte}</span>
-    </header>
-
     <div class="grf-defile" use:garderPlace>
       {#if !griffon.lu && !(vue === 'note' && id && griffon.notes[id])}
         <Attente titre={enLigne ? 'Griffon ne répond pas' : 'Tu n’as pas de connexion'} texte="Ouverture de tes notes…" erreur={griffon.erreur || (griffon.reseau === 'hors-ligne' && 'Tes notes ne sont pas encore sur cet appareil. Elles s’affichent ici dès que ça revient.') || !!app.pannes.griffon} reessayer={relire} />
@@ -251,29 +259,15 @@
         {/key}
       {:else if vue === 'dossier' && dossier}
         <section class="grf-page">
-          <header class="grf-page-tete">
-            <nav class="grf-fil" aria-label="Emplacement">
-              {#if dossier.role === 'owner'}<a href={hrefs.griffon()}>Mes notes</a>{:else}<a href={hrefs.griffon('partages')}>Partagées</a>{/if}
-              {#each griffon.chemin(dossier.parent_id) as c (c.id)}<span aria-hidden="true">/</span><a href={hrefDossier(c.id)}>{c.name}</a>{/each}
-            </nav>
-            <div class="grf-page-titre">
-              <h1 class="v-ell">{dossier.name}</h1>
-              {#if dossier.role === 'read'}<span class="grf-puce">Peut lire</span>{/if}
-              {#if dossier.role !== 'read'}<Bouton compact onclick={() => nouvelleNote(dossier.id)}><Icon name="plus" size={14} />Note</Bouton>{/if}
-              {#if menuDossier(dossier).length}<BoutonIcone icone="more" label="Options du dossier" aria-haspopup="menu" onclick={(e) => menuFrom(e.currentTarget, menuDossier(dossier))} />{/if}
-            </div>
-            <GriffonPersonnes genre="folder" id={dossier.id} role={dossier.role} onpartager={() => (fenetre = { type: 'partager', genre: 'folder', id: dossier.id })} />
-          </header>
+          <GriffonPersonnes genre="folder" id={dossier.id} role={dossier.role} onpartager={() => (fenetre = { type: 'partager', genre: 'folder', id: dossier.id })} />
           <GriffonListe dossiers={griffon.sousDossiers(dossier.id)} notes={lignes(griffon.notesDe(dossier.id))} vide="Ce dossier est vide." {menuDossier} {menuNote} />
         </section>
       {:else if vue === 'tag' && id}
         <section class="grf-page">
-          <header class="grf-page-tete"><div class="grf-page-titre"><h1>#{id}</h1><span class="v-note">{notesTag.length} note{notesTag.length > 1 ? 's' : ''}</span></div></header>
           <GriffonListe notes={lignes(notesTag)} vide="Aucune note ne porte ce tag." {menuNote} />
         </section>
       {:else if vue === 'recherche'}
         <section class="grf-page">
-          <header class="grf-page-tete"><div class="grf-page-titre"><h1>Recherche</h1>{#if filtre.q}<span class="v-note v-ell">« {filtre.q} »</span>{/if}</div></header>
           {#if rechercheLocale}<p class="v-note">{enLigne ? 'Griffon ne répond pas' : 'Hors ligne'} : recherche dans les notes gardées sur cet appareil.</p>{/if}
           {#if !filtre.q}<p class="grf-vide">Tape un mot dans la barre de recherche.</p>
           {:else if vive.erreur || !resultats}<Attente texte="Recherche…" erreur={vive.erreur} reessayer={() => vive.lancer(filtre.q)} />
@@ -281,7 +275,6 @@
         </section>
       {:else if vue === 'partages'}
         <section class="grf-page">
-          <header class="grf-page-tete"><div class="grf-page-titre"><h1>Partagées avec moi</h1></div></header>
           <GriffonListe dossiers={griffon.partagesRecus.dossiers} notes={lignes(griffon.partagesRecus.notes)} vide="Personne ne t’a encore partagé de note." {menuDossier} {menuNote} />
           {#if griffon.partages?.given.length}
             <h2 class="grf-sous-titre">Ce que je partage</h2>
@@ -304,13 +297,7 @@
         </section>
       {:else if vue === 'corbeille'}
         <section class="grf-page">
-          <header class="grf-page-tete">
-            <div class="grf-page-titre">
-              <h1>Corbeille</h1>
-              {#if griffon.corbeille.notes.length || griffon.corbeille.dossiers.length}<Bouton variante="contour" compact onclick={() => void viderCorbeille()}><Icon name="corbeille" size={14} />Vider</Bouton>{/if}
-            </div>
-            <p class="v-note">Les éléments supprimés y restent quelques semaines avant d’être effacés.</p>
-          </header>
+          <p class="v-note">Les éléments supprimés y restent quelques semaines avant d’être effacés.</p>
           <GriffonListe dossiers={griffon.corbeille.dossiers} notes={lignes(griffon.corbeille.notes)} vide="La corbeille est vide." {menuDossier} {menuNote} action={restaurer} />
         </section>
       {:else if vue === 'lien' && id}
@@ -321,15 +308,12 @@
         </section>
       {:else}
         <section class="grf-page">
-          <header class="grf-page-tete">
-            <div class="grf-page-titre"><h1>Mes notes</h1></div>
-          </header>
-          {#if !griffon.liste.length && !Object.keys(griffon.dossiers).length}
+          {#if vierge}
             <div class="grf-etat">
               <span class="grf-rond"><Icon name="griffon" size={26} /></span>
               <h2>Ta première note</h2>
               <p>Écris en Markdown enrichi : tâches, encadrés, liens entre notes avec [[titre]], images et aperçus de liens. Tout reste lisible hors ligne.</p>
-              <Bouton onclick={() => nouvelleNote(null)}><Icon name="plus" size={16} />Nouvelle note</Bouton>
+              <Bouton onclick={() => nouvelleNote(null)}><Icon name="plus" size={16} />Écrire une note</Bouton>
             </div>
           {:else}
             <GriffonListe dossiers={griffon.sousDossiers(null)} notes={lignes(griffon.notesDe(null))} vide="Aucune note à la racine." {menuDossier} {menuNote} />

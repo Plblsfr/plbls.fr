@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Attente, EtatVide, Etiquette, Bouton, BoutonIcone, confirmer } from '@plbls/ui-svelte'
   import { filmsApi } from '../../lib/api'
+  import { completerEntete } from '../../lib/entete.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { messageOf, notify } from '../../lib/ui'
   import { garderPlace } from '../../lib/place.svelte'
@@ -63,13 +64,10 @@
   }
 
   $effect(() => { void load(0) })
+  completerEntete(() => (total ? { detail: `${total} ${total > 1 ? 'titres vus' : 'titre vu'}` } : {}))
 </script>
 
 <div class="film-page" bind:this={page} tabindex="-1" use:garderPlace>
-  <div class="film-filters">
-    <h2 class="v-titre film-filters-title">Historique</h2>
-    {#if total > 0}<span class="v-note">{total} {total > 1 ? 'titres vus' : 'titre vu'}</span>{/if}
-  </div>
   {#if erreur || (loading && !items.length)}
     <Attente {erreur} reessayer={() => load(0)} texte="Lecture de ton historique…" />
   {:else if !days.length}

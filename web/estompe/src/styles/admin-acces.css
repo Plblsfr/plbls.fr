@@ -5,9 +5,6 @@
 .acc-onglets > [aria-selected='true'] { background: var(--encre); color: var(--papier); box-shadow: none; }
 .acc-sur { margin: 0; font-size: 12.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gris); }
 .acc-annuaire { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.acc-cherche { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px; border-radius: var(--r-p); background: var(--surface); box-shadow: 0 0 0 1px var(--trait-fort); color: var(--gris); }
-.acc-cherche:focus-within { box-shadow: 0 0 0 1.5px var(--encre), var(--halo); }
-.acc-cherche input { flex: 1; align-self: stretch; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--encre); font: inherit; }
 .acc-compte { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 12px; border: 0; border-radius: var(--r); background: none; color: var(--encre); font: inherit; text-align: left; cursor: pointer; }
 .acc-compte:hover { background: var(--papier-2); }
 .acc-compte[aria-current='true'] { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--encre); }

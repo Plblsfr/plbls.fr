@@ -1,6 +1,6 @@
 <script lang="ts" module>
   import type { StyleSpecification } from 'maplibre-gl'
-  import { lireStyle } from './style-ign'
+  import { lireStyle, styleIgn, varianteDeTheme, type Fond, type Variante } from './style-ign'
 
   let base: Promise<StyleSpecification> | null = null
   const chargerBase = () => (base ??= lireStyle().catch((e) => { base = null; throw e }))
@@ -17,7 +17,6 @@
   import type { GeoJSONSource, Map as CarteML, Marker } from 'maplibre-gl'
   import { decoderPolyline6 } from './polyline'
   import { bornes, cercle as cercleGeo, FRANCE, ligne, placeLibre, type Collection, type Entite } from './geo'
-  import { styleIgn, varianteDeTheme, type Fond, type Variante } from './style-ign'
   import type { Position } from './api'
 
   let { traces = [], marqueurs = [], hotels = [], hotelChoisi = '', cercle = null, fond = 'plan', pose = false, onclic, onhotel, onmarqueur, label = 'Carte du voyage' }: {

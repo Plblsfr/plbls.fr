@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Attente } from '@plbls/ui-svelte'
+  import Entete from '../../components/Entete.svelte'
   import { platform } from '../../lib/platform'
   import { ia, texteErreur } from './ia.svelte'
   import IaAccueil from './IaAccueil.svelte'
@@ -12,8 +13,10 @@
   import IaVideos from './IaVideos.svelte'
   import IaVerrou from './IaVerrou.svelte'
 
-  let { section, onmenu }: { section?: string; onmenu: () => void } = $props()
+  let { section }: { section?: string } = $props()
   let erreur = $state('')
+  const TITRES: Record<string, string> = { bibliotheque: 'Bibliothèque', modeles: 'Modèles', parametres: 'Réglages de l’IA', atelier: 'Atelier', images: 'Images', videos: 'Vidéos' }
+  const titre = $derived(!section ? 'Accueil de l’IA' : (TITRES[section] ?? (section.startsWith('a-') ? 'Atelier' : 'Discussion')))
 
   const charger = () => ia.actualiser().then(() => (erreur = ''), (e) => (erreur = texteErreur(e)))
   void charger()
@@ -24,26 +27,27 @@
 <svelte:window onpointerdown={activite} onkeydown={activite} />
 
 <div class="ia-espace">
+  <Entete {titre} />
   {#if erreur || !ia.etat}
     <Attente titre="L’espace IA ne s’ouvre pas" {erreur} reessayer={charger} texte="Ouverture de l’espace IA…" />
   {:else if !ia.ouvert}
     <IaVerrou />
   {:else if !section}
-    <IaAccueil {onmenu} />
+    <IaAccueil />
   {:else if section === 'bibliotheque'}
-    <IaBibliotheque {onmenu} />
+    <IaBibliotheque />
   {:else if section === 'modeles'}
-    <IaModeles {onmenu} importable={!!platform.ia?.importer} />
+    <IaModeles importable={!!platform.ia?.importer} />
   {:else if section === 'parametres'}
-    <IaParametres {onmenu} />
+    <IaParametres />
   {:else if (section === 'atelier' || section?.startsWith('a-')) && ia.etat.outils}
-    <IaAtelier id={section?.startsWith('a-') ? section.slice(2) : undefined} {onmenu} />
+    <IaAtelier id={section?.startsWith('a-') ? section.slice(2) : undefined} />
   {:else if section === 'images' && ia.etat.images.disponible}
-    <IaImages {onmenu} />
+    <IaImages />
   {:else if section === 'videos' && ia.etat.images.disponible}
-    <IaVideos {onmenu} />
+    <IaVideos />
   {:else}
-    <IaDiscussion id={section?.startsWith('c-') ? section.slice(2) : undefined} {onmenu} />
+    <IaDiscussion id={section?.startsWith('c-') ? section.slice(2) : undefined} />
   {/if}
 </div>
 
@@ -82,11 +86,11 @@
     .ia-ligne { display: flex; justify-content: space-between; gap: 8px; }
     .ia-ligne span + span { color: var(--gris); }
     .ia-panneau .ia-ligne { align-items: center; }
-    .main-head-actions .ia-bascule, .ia-panneau .ia-fermer { display: none; }
+    .entete-outils .ia-bascule, .ia-panneau .ia-fermer { display: none; }
   }
   @media (max-width: 1180px) {
     .ia-espace :global {
-      .main-head-actions .ia-bascule, .ia-panneau .ia-fermer { display: inline-flex; }
+      .entete-outils .ia-bascule, .ia-panneau .ia-fermer { display: inline-flex; }
       .ia-panneau { display: none; position: absolute; top: 0; right: 0; bottom: 0; z-index: 5; width: min(320px, 100%); box-shadow: var(--o3); }
       .ia-panneau.ouvert { display: flex; }
     }

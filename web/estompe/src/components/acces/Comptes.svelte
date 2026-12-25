@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { Attente, Icon, Etiquette, pluriel } from '@plbls/ui-svelte'
+  import { Etiquette, pluriel, Attente } from '@plbls/ui-svelte'
+  import { completerEntete } from '../../lib/entete.svelte'
   import { charger, enc, initiales, nomPersonne, quand, teinte, type Catalogue, type CompteResume, type PageComptes } from '../../lib/acces.svelte'
-  import { hrefs, router } from '../../lib/route.svelte'
+  import { router } from '../../lib/route.svelte'
   import FicheCompte from './FicheCompte.svelte'
 
   let { catalogue }: { catalogue: Catalogue } = $props()
@@ -17,15 +18,12 @@
   const page = charger<PageComptes>(() => `/accounts?limit=100${recherche ? `&q=${enc(recherche)}` : ''}`)
   const resume = (c: CompteResume) =>
     [c.roles_count ? pluriel(c.roles_count, 'rôle') : '', c.groups_count ? pluriel(c.groups_count, 'groupe') : '', c.denies_count ? `${c.denies_count} refus` : ''].filter(Boolean).join(' · ') || (c.last_seen_at ? `vu ${quand(c.last_seen_at)}` : 'jamais venu')
+
+  completerEntete(() => ({ recherche: { label: 'Rechercher un compte', placeholder: 'Nom, pseudo ou adresse', valeur: q, oninput: (v) => (q = v) } }))
 </script>
 
 <div class="perm-cols acc-cols" class:acc-ouvert={!!choisi}>
   <section class="acc-annuaire" aria-label="Comptes">
-    <label class="acc-cherche">
-      <Icon name="cherche" size={16} />
-      <span class="v-sr">Rechercher un compte</span>
-      <input id="acc-q" type="search" bind:value={q} placeholder="Nom, pseudo ou adresse" autocomplete="off" />
-    </label>
     {#if page.data === null}
       <Attente erreur={page.error} reessayer={page.reload} />
     {:else}

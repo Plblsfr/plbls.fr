@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { BoutonIcone, ChampRecherche } from '@plbls/ui-svelte'
+  import { Bouton } from '@plbls/ui-svelte'
+  import Entete from '../../components/Entete.svelte'
   import FilmDetail from './FilmDetail.svelte'
   import FilmPlayer from './FilmPlayer.svelte'
   import FilmHistory from './FilmHistory.svelte'
@@ -9,13 +10,14 @@
   import EntracteAdmin from './EntracteAdmin.svelte'
   import { app } from '../../lib/store.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
+  import { notify } from '../../lib/ui'
   import { films, type Etape } from './films.svelte'
-  import { hrefRecherche, rubriqueActive, rubriques } from './entracte'
+  import { entracte } from './entracte.svelte'
+  import { hrefRecherche } from './entracte'
 
-  let { section, id, onmenu }: { section?: string; id?: string; onmenu: () => void } = $props()
+  let { section, id }: { section?: string; id?: string } = $props()
 
   const droits = $derived(app.entracteMe?.permissions)
-  const links = $derived(rubriques(droits, films))
   const demandes = $derived(section === 'search' || (section === 'requests' && !!droits?.request))
 
   function chercher(texte: string) {
@@ -30,28 +32,22 @@
     etape = vers
   })
 
-  let barre = $state<HTMLElement>()
-  $effect(() => {
-    section
-    links.length
-    barre?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
-  })
+  const TITRES: Record<string, string> = { movies: 'Films', series: 'Séries', continue: 'Reprendre', search: 'Recherche', requests: 'Mes demandes', seen: 'Historique', badges: 'Badges', badge: 'Badges', item: 'Fiche', admin: 'Administration d’Entracte' }
+  const titre = $derived(TITRES[section ?? ''] ?? 'Accueil d’Entracte')
+  const prevenir = $derived((demandes || section === 'admin') && entracte.push === 'off')
+
+  const notifier = async () => {
+    if (await entracte.enablePush().catch(() => false)) notify.ok('Tu seras prévenu de l’avancée des demandes.')
+    else notify.fail('Les notifications ne sont pas disponibles sur cet appareil ou ont été refusées.')
+  }
 </script>
 
 {#if section === 'watch' && id}
   <FilmPlayer {id} />
 {:else}
-  <header class="main-head film-head">
-    <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
-    <h1>Entracte</h1>
-    <ChampRecherche class="film-search film-search--tete" label="Rechercher un film ou une série" placeholder="Un film, une série, même absent du serveur…" maxlength={100} valeur={demandes ? router.parametre('q') : ''} oninput={chercher} />
-  </header>
-  <nav bind:this={barre} class="film-rubriques" aria-label="Rubriques d’Entracte">
-    {#each links as l (l.label)}
-      {@const actif = rubriqueActive(l.id, section)}
-      <a class="film-rubrique" class:active={actif} href={hrefs.films(l.id)} aria-current={actif ? 'page' : undefined}>{l.label}{#if l.alerte}<span class="film-rubrique-n">{l.count}</span>{/if}</a>
-    {/each}
-  </nav>
+  {#snippet outils()}<Bouton variante="contour" compact icone="cloche" title="Être prévenu de l’avancée des demandes" onclick={() => void notifier()}>Me prévenir</Bouton>{/snippet}
+  <Entete {titre} retour={section === 'continue' ? { label: 'Accueil d’Entracte', href: hrefs.films() } : undefined} outils={prevenir ? outils : undefined}
+    recherche={{ label: 'Rechercher un film ou une série', placeholder: 'Un film, une série, même absent du serveur…', maxlength: 100, valeur: demandes ? router.parametre('q') : '', oninput: chercher, onfermer: () => { if (section === 'search') router.remonter(hrefs.films()) } }} />
   {#if section === 'item' && id}
     <FilmDetail {id} />
   {:else if demandes}

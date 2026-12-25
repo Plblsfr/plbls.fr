@@ -1,6 +1,6 @@
 <script lang="ts">
   import Particules from '../components/evenements/Particules.svelte'
-  import { Attente, BoutonIcone, Icon, menuFrom } from '@plbls/ui-svelte'
+  import { Attente, Icon, menuFrom } from '@plbls/ui-svelte'
   import { tick, untrack } from 'svelte'
   import { app } from '../lib/store.svelte'
   import { notify } from '../lib/ui'
@@ -10,7 +10,6 @@
   import ServerRail from '../components/ServerRail.svelte'
   import SidePanel from '../components/SidePanel.svelte'
   import Dock from '../components/Dock.svelte'
-  import ServiceBande from '../components/ServiceBande.svelte'
   import EspacesBarre from '../components/EspacesBarre.svelte'
   import { aTraiter } from '../lib/atraiter.svelte'
   import { prefs } from '../lib/prefs.svelte'
@@ -27,6 +26,7 @@
   import JoinView from './JoinView.svelte'
   import SansAcces from './SansAcces.svelte'
   import EspaceDiffere from '../components/EspaceDiffere.svelte'
+  import Entete from '../components/Entete.svelte'
   import { ESPACES } from '../lib/espaces'
   import { voyages } from '../sections/escale/voyages.svelte'
   import CreateJoinModal from '../components/CreateJoinModal.svelte'
@@ -53,12 +53,14 @@
   import Marge from '../components/Marge.svelte'
   import { marge, ongletEffectif } from '../lib/marge.svelte'
   import { menuMoi } from '../components/SidePanel.svelte'
-  import { tiroirOuvert, tiroirParRetour } from '../lib/retour'
+  import { poserEntete } from '../lib/entete.svelte'
+  import { tiroirParRetour, tiroirOuvert } from '../lib/retour'
   import { tiroirTactile } from '../lib/tiroirtactile'
 
   const AILLEURS = 'Tes autres services marchent : ils sont dans le menu. Tes messages reviennent ici dès que ça répond.'
 
   let nav = $state(false)
+  poserEntete({ menu: () => (nav = true), chercher: openSearch })
   let modal = $state<'' | 'create' | 'dm'>('')
   $effect(() => tiroirParRetour({ ouvert: () => nav, ouvrir: () => (nav = true) }))
 
@@ -189,36 +191,35 @@
         <button class="v-btn sm" onclick={() => (voice.state === 'idle' ? voice.oublierPerdu() : void voice.leave())}>Quitter</button>
       </div>
     {/if}
-    {#if !page}<ServiceBande onmenu={() => (nav = true)} />{/if}
     {#if reglages}
       <SettingsModal section={router.current.name === 'parametres' ? router.current.section : undefined} onclose={() => router.quitterAnnexe(hrefs.home())} />
     {:else if reglagesServeur !== undefined && detail}
       {#key serverId}<ServerSettingsModal {detail} section={reglagesServeur} onclose={() => router.quitterAnnexe(hrefs.channel(serverId))} />{/key}
     {:else if route.name === 'admin' && app.adminSections.length}
-      <EspaceDiffere charger={ESPACES.admin} section={route.section} onmenu={() => (nav = true)} />
+      <EspaceDiffere charger={ESPACES.admin} section={route.section} />
     {:else if ouvert && route.name === 'films'}
-      <EspaceDiffere charger={ESPACES.films} service="movies" section={route.section} id={route.id} onmenu={() => (nav = true)} />
+      <EspaceDiffere charger={ESPACES.films} service="movies" section={route.section} id={route.id} />
     {:else if ouvert && route.name === 'regie'}
-      <EspaceDiffere charger={ESPACES.regie} service="regie" section={route.section} onmenu={() => (nav = true)} />
+      <EspaceDiffere charger={ESPACES.regie} service="regie" section={route.section} />
     {:else if ouvert && route.name === 'stats'}
-      <EspaceDiffere charger={ESPACES.sablier} service="stats" section={route.section} id={route.id} detail={route.detail} onmenu={() => (nav = true)} />
+      <EspaceDiffere charger={ESPACES.sablier} service="stats" section={route.section} id={route.id} detail={route.detail} />
     {:else if ouvert && route.name === 'tirelire'}
-      <EspaceDiffere charger={ESPACES.tirelire} service="tirelire" section={route.section} id={route.id} requete={route.requete} onmenu={() => (nav = true)} />
+      <EspaceDiffere charger={ESPACES.tirelire} service="tirelire" section={route.section} id={route.id} requete={route.requete} />
     {:else if ouvert && route.name === 'griffon'}
-      <EspaceDiffere charger={ESPACES.griffon} service="griffon" section={route.section} id={route.id} requete={route.requete} onmenu={() => (nav = true)} />
+      <EspaceDiffere charger={ESPACES.griffon} service="griffon" section={route.section} id={route.id} requete={route.requete} />
     {:else if ouvert && route.name === 'pellicule'}
-      <EspaceDiffere charger={ESPACES.pellicule} service="pellicule" section={route.section} id={route.id} onmenu={() => (nav = true)} />
+      <EspaceDiffere charger={ESPACES.pellicule} service="pellicule" section={route.section} id={route.id} />
     {:else if ouvert && route.name === 'voyages'}
-      <EspaceDiffere charger={ESPACES.voyages} service="escale" section={route.section} id={route.id} detail={route.detail} requete={route.requete} onmenu={() => (nav = true)} />
+      <EspaceDiffere charger={ESPACES.voyages} service="escale" section={route.section} id={route.id} detail={route.detail} requete={route.requete} />
     {:else if route.name === 'space' && space?.visible()}
-      <space.page section={route.section} onmenu={() => (nav = true)} />
+      <space.page section={route.section} />
     {:else if messagerieEnPanne}
-      <header class="main-head"><BoutonIcone icone="menu" label="Menu" class="burger" onclick={() => (nav = true)} /></header>
+      <Entete titre="Messages" />
       <Attente titre="La messagerie ne répond pas" erreur={AILLEURS} reessayer={() => app.redemander()} />
     {:else if route.name === 'join'}
       {#key route.code}<JoinView code={route.code} />{/key}
     {:else if introuvable || dmPerdu}
-      <SansAcces nom={route.name} onmenu={() => (nav = true)} />
+      <SansAcces nom={route.name} />
     {:else if convKey}
       {#key convKey}
         <ChatView
@@ -235,11 +236,12 @@
     {:else if channel?.kind === 'videos' || channel?.kind === 'music'}
       {#key channel.id}<VideosView {channel} {serverId} onmenu={() => (nav = true)} />{/key}
     {:else if route.name === 'admin' && app.attentes.vigie && !app.pannes.vigie}
+      <Entete titre="Administration" />
       <Attente titre="Plbls ne répond pas" texte="Ouverture de la page…" reessayer={() => app.redemander()} />
     {:else if service || route.name === 'admin' || route.name === 'space'}
-      <SansAcces nom={route.name} entete={route.name === 'space'} onmenu={() => (nav = true)} />
+      <SansAcces nom={route.name} />
     {:else}
-      <HomeView onmenu={() => (nav = true)} oncreate={() => { nav = false; modal = 'create' }} onecrire={() => (modal = 'dm')} />
+      <HomeView oncreate={() => { nav = false; modal = 'create' }} onecrire={() => (modal = 'dm')} />
     {/if}
     <ScreenMini />
   </main>

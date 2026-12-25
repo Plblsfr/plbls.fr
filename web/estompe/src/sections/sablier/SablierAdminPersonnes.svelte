@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { Attente, ChampRecherche, Icon, Bouton } from '@plbls/ui-svelte'
+  import { Attente, Icon, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import PersonneCompte from '../../components/PersonneCompte.svelte'
+  import { completerEntete } from '../../lib/entete.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
@@ -33,6 +34,8 @@
       enCours = ''
     }
   }
+
+  completerEntete(() => ({ recherche: { label: 'Chercher une personne', valeur: recherche, oninput: (v) => router.regler({ q: v }) } }))
 </script>
 
 {#if !admin.personnes}
@@ -40,7 +43,6 @@
 {:else}
   <section class="sab-sec" aria-label="Personnes">
     <div class="sab-alerte"><Icon name="oeil" size={18} /><p>Ouvrir les stats d’une personne est noté au journal. Elle voit ton nom et la date dans « Partage et données ».</p></div>
-    <ChampRecherche label="Chercher une personne" bind:valeur={() => recherche, (v) => router.regler({ q: v })} />
     {#if connus.length}
       <div class="sab-card sab-card--tableau"><div class="sab-scroll">
         <table class="sab-table">

@@ -8,7 +8,6 @@
   import IaTravaux from './IaTravaux.svelte'
   import IaVersionMoteur from './IaVersionMoteur.svelte'
 
-  let { onmenu }: { onmenu: () => void } = $props()
   let erreur = $state('')
   const android = platform.id() === 'android'
   if (ia.etat?.outils) void atelier.charger().catch((e) => (erreur = texteErreur(e)))
@@ -31,11 +30,6 @@
     if (await confirmer({ titre: 'Tout effacer', message: 'Effacer définitivement les discussions, images et vidéos de l’espace IA, puis choisir un nouveau code PIN ? Les modèles téléchargés et les moteurs sont gardés.', action: 'Tout effacer', destructif: true })) await tenter(() => ia.effacer())
   }
 </script>
-
-<header class="main-head">
-  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
-  <div class="main-head-t"><h1 class="v-ell">Paramètres</h1></div>
-</header>
 
 <div class="ia-page">
   {#if erreur}<Alerte ton="danger">{erreur}</Alerte>{/if}

@@ -35,19 +35,8 @@
 .tir-ib { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--r-p); background: transparent; color: var(--encre); cursor: pointer; }
 .tir-ib:hover:not([aria-disabled='true']) { background: var(--papier-2); }
 .tir-ib[aria-disabled='true'] { color: var(--gris); opacity: 0.45; cursor: default; }
-.tir .burger { width: 44px; height: 44px; }
-
-.tir-tete { display: flex; align-items: center; gap: 4px; min-height: 56px; padding: calc(12px + env(safe-area-inset-top)) 12px 4px; }
-.tir-tete-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.tir-tete h1, .tir-titre { font-family: var(--f-titre); font-size: 22px; font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; }
-.tir-tete-bloc { display: flex; flex-direction: column; gap: 4px; width: 100%; max-width: 640px; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top)) 24px 8px; }
-.tir-tete-bloc .tir-tete-ligne { display: flex; align-items: center; gap: 4px; }
-
-.tir-mois { display: flex; align-items: center; gap: 4px; min-height: 60px; padding: calc(12px + env(safe-area-inset-top)) 12px 0; }
-.tir-mois-nav { flex: 1; min-width: 0; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; max-width: 520px; margin: 0 auto; }
-.tir-mois-titre { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; }
-.tir-mois-titre h1 { font-family: var(--f-titre); font-size: 18px; font-weight: 600; line-height: 1.2; }
-.tir-mois-titre span { font-size: 12.5px; color: var(--gris); }
+.tir-titre { font-family: var(--f-titre); font-size: 22px; font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; }
+.tir-intro { display: flex; flex-direction: column; gap: 4px; width: 100%; max-width: 640px; margin: 0 auto; padding: 16px 24px 12px; }
 
 .tir-note { font-size: 14px; color: var(--gris); }
 .tir-texte { font-size: 14px; color: var(--encre-2); }

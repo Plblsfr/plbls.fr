@@ -46,10 +46,7 @@
 
 <div class="film-page sab" use:garderPlace>
   <div class="sab-page">
-    <header class="sab-sec">
-      <h1 class="sab-h1">Partage et <span class="sab-hl">données</span></h1>
       <p class="sab-note">Tout est privé par défaut. Ce que tu actives ici apparaît sur ton profil, pour le mois en cours et le total, aux personnes qui peuvent déjà l’ouvrir.</p>
-    </header>
     {#if !sablier.partage}
       <Attente titre="Les stats ne s’affichent pas" erreur={sablier.erreurPartage} reessayer={() => sablier.chargerPartage()} texte="Lecture des réglages…" />
     {:else}

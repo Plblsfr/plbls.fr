@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { completerEntete } from '../../lib/entete.svelte'
   import { Icon } from '@plbls/ui-svelte'
   import { fermableParRetour } from '../../lib/retour'
   import { hrefs } from '../../lib/route.svelte'
@@ -8,8 +9,8 @@
   import TirelireChoix from './TirelireChoix.svelte'
   import { hrefMois } from './vues'
 
-  let { detail, part = null, moyenne = null, categories = null, retour, occupe = false, erreur = '', onreclasser }: {
-    detail: DetailCategorie; part?: number | null; moyenne?: number | null; categories?: Categorie[] | null; retour?: string; occupe?: boolean; erreur?: string
+  let { detail, part = null, moyenne = null, categories = null, occupe = false, erreur = '', onreclasser }: {
+    detail: DetailCategorie; part?: number | null; moyenne?: number | null; categories?: Categorie[] | null; occupe?: boolean; erreur?: string
     onreclasser: (o: Operation, cle: CleCategorie, portee: Portee) => Promise<boolean>
   } = $props()
 
@@ -30,16 +31,12 @@
     essayee = o.id
     if (await onreclasser(o, cle, o.merchant_id === null ? 'operation' : portee)) ouverte = null
   }
-</script>
 
-<header class="tir-tete">
-  <a class="tir-ib" href={retour ?? hrefMois(detail.period.id)} data-retour={hrefs.tirelire()} aria-label="Retour au mois"><Icon name="gauche" size={20} /></a>
-  <span class="tir-note" style:font-size="15px">{titreDe(detail.period)}</span>
-</header>
+  completerEntete(() => ({ titre: detail.category.name, detail: titreDe(detail.period), retour: { label: 'Retour au mois', href: hrefMois(detail.period.id), vers: hrefs.tirelire() } }))
+</script>
 
 <div class="tir-corps tir-etroit" style:padding="0" style:flex="1">
   <section style:padding="12px 24px 20px" style:display="flex" style:flex-direction="column" style:gap="4px">
-    <h1 class="tir-titre">{detail.category.name}</h1>
     <p class="tir-gros">{eurosRonds(detail.total)}</p>
     {#if sous}<p class="tir-texte">{sous}</p>{/if}
   </section>

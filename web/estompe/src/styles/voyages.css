@@ -7,10 +7,6 @@
 .voy-lab { font-size: 14px; color: var(--gris); }
 .voy-surtitre { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gris); }
 .voy-titre { font: 700 20px/1.15 var(--font-titre); letter-spacing: -0.01em; }
-.voy-titre--grand { font-size: 34px; }
-.voy-titre--panneau { margin-top: 2px; font-size: 26px; }
-.voy-titre-bouton { padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; min-height: 44px; }
-.voy-titre-bouton:disabled { cursor: default; }
 .voy-rose { color: var(--rose-texte); }
 .voy-heure { font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .voy-erreur { font-size: 14px; color: var(--danger); }
@@ -59,8 +55,6 @@
 .voy-page { flex: 1; min-height: 0; overflow-y: auto; }
 .voy-page-col { display: flex; flex-direction: column; gap: 20px; max-width: 1040px; margin: 0 auto; padding: 28px 24px 48px; }
 .voy-page-col--large { max-width: 1200px; }
-.voy-entete { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
-.voy-entete .plbls-button { min-height: 44px; }
 .voy-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; }
 .voy-tuile { display: flex; flex-direction: column; overflow: hidden; border: 0; border-radius: var(--rayon-l); background: var(--surface); box-shadow: var(--ombre-2); color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; transition: box-shadow var(--duree); }
 .voy-tuile-cadre { position: relative; display: grid; }
@@ -234,7 +228,7 @@ button.voy-pin::after { content: ''; position: absolute; inset: -10px; }
 .voy-feuille-tete { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
 .voy-feuille-tete .voy-badge { flex-basis: auto; }
 .voy-feuille-titres { flex: 1; min-width: 200px; }
-.voy-feuille-titres h1 { font-size: 30px; }
+.voy-feuille-titres h2 { font-size: 30px; }
 .voy-feuille-meta { color: var(--gris); font-size: 14px; text-align: right; }
 .voy-feuille-apercu { overflow: hidden; border-radius: var(--rayon); aspect-ratio: 720 / 260; }
 .voy-feuille-jour { display: flex; flex-direction: column; gap: 10px; }
@@ -261,7 +255,6 @@ button.voy-pin::after { content: ''; position: absolute; inset: -10px; }
 
 @media (max-width: 720px) {
   .voy-page-col { padding: 16px 14px 32px; gap: 14px; }
-  .voy-titre--grand { font-size: 28px; }
   .voy-grille { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .voy-tuile { flex-direction: row; align-items: stretch; }
   .voy-tuile-apercu { flex: none; width: 112px; aspect-ratio: auto; }
@@ -270,6 +263,7 @@ button.voy-pin::after { content: ''; position: absolute; inset: -10px; }
   .voy-tuile-plus.v-ib { top: 4px; right: 4px; background: none; box-shadow: none; }
   .voy-tuile-titre { font-size: 17px; }
   .voy-tuile--nouveau { min-height: 72px; flex-direction: row; }
+  .voy-tuile + .voy-tuile--nouveau { display: none; }
   .voy-vehicule-form { grid-template-columns: minmax(0, 1fr); padding: 16px; }
   .voy-panneau { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 62%; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); border-radius: var(--rayon-xl) var(--rayon-xl) 0 0; }
   .voy-panneau-pied { bottom: calc(-16px - env(safe-area-inset-bottom)); margin: auto -16px calc(-16px - env(safe-area-inset-bottom)); padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }

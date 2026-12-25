@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte'
-  import { Alerte, Bouton, BoutonIcone, Etiquette, EtatVide, Icon, Modal, Progression, confirmer, ctx, BoutonFichier } from '@plbls/ui-svelte'
+  import { Alerte, Bouton, BoutonIcone, EtatVide, Modal, Progression, confirmer, ctx, BoutonFichier } from '@plbls/ui-svelte'
+  import { completerEntete } from '../../lib/entete.svelte'
   import { garderPlace } from '../../lib/place.svelte'
   import { fermableParRetour } from '../../lib/retour'
   import { hrefs, router } from '../../lib/route.svelte'
@@ -12,7 +13,6 @@
   import IaReglagesAction from './IaReglagesAction.svelte'
   import Lightbox from '../../components/Lightbox.svelte'
 
-  let { onmenu }: { onmenu: () => void } = $props()
 
   const r = ia.reglages
   const modeles = $derived(ia.modelesImages('modele'))
@@ -93,15 +93,11 @@
     await ia.supprimerImage(i.nom).catch((e) => (erreur = texteErreur(e)))
   }
 
+
+  completerEntete(() => ({ detail: 'Sur cet appareil : rien n’en sort', outils }))
 </script>
 
-<header class="main-head">
-  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
-  <div class="main-head-t ia-titre"><h1 class="v-ell">Images</h1><Etiquette icone="cadenas" titre="Rien ne quitte cet appareil">sur cet appareil</Etiquette></div>
-  <div class="main-head-actions">
-    <BoutonIcone icone="panneau" label="Modèle et réglages" class="ia-bascule" actif={panneau} onclick={() => (panneau = !panneau)} disabled={!modeles.length} />
-  </div>
-</header>
+{#snippet outils()}<BoutonIcone icone="panneau" label="Modèle et réglages" class="ia-bascule" actif={panneau} onclick={() => (panneau = !panneau)} disabled={!modeles.length} />{/snippet}
 
 {#if !ia.etat?.images.installe}
   <IaMoteur genre="images" />
@@ -208,7 +204,6 @@
 
 <style>
   .ia-sous-titre { margin: 0; font-size: 12px; font-weight: 600; color: var(--gris); }
-  .ia-titre { display: flex; align-items: center; gap: var(--espace-3); min-width: 0; }
   .ia-galerie-zone { flex: 1; min-height: 0; overflow-y: auto; padding: var(--espace-4); }
   .ia-galerie { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
   .ia-vignette { aspect-ratio: 1; padding: 0; border: 0; border-radius: var(--r-s); overflow: hidden; background: var(--papier-2); cursor: pointer; }

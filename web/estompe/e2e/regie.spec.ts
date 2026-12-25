@@ -155,14 +155,14 @@ test('Sans regie:admin : aucune entrée Régie, et #/regie dit que la page est r
   await expect(page.getByRole('link', { name: /Régie/ })).toHaveCount(0)
   await page.goto('/#/regie')
   await expect(page.getByRole('heading', { name: 'Cette page est réservée aux administrateurs' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Régie', level: 1 })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Santé', level: 1 })).toHaveCount(0)
 })
 
 test('Avec regie:admin : santé des services, indexeurs, disques et téléchargements bloqués', async ({ page }) => {
   const s = await simuler(page, true)
   await page.goto('/')
   await page.getByRole('link', { name: 'Régie, administration des médias' }).click()
-  await expect(page.getByRole('heading', { name: 'Régie', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Santé', level: 1 })).toBeVisible()
   await expect(page.getByText('5 à traiter')).toBeVisible()
 
   const services = page.locator('section', { has: page.getByRole('heading', { name: 'Services' }) }).getByRole('listitem')

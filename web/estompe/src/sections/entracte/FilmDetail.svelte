@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Attente, EtatVide, Icon, Etiquette, confirmer, Segments, Bouton, BoutonIcone } from '@plbls/ui-svelte'
   import { ApiError, filmsApi } from '../../lib/api'
+  import { completerEntete } from '../../lib/entete.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import { messageOf, notify } from '../../lib/ui'
@@ -36,6 +37,7 @@
   const short = (e: FilmItem) => (e.season != null && e.episode != null ? `S${e.season}E${e.episode}` : '')
   const vus = $derived(episodes.filter((e) => e.progress?.seen).length)
   const retour = $derived(item?.kind === 'series' ? { href: hrefs.films('series'), label: 'Séries' } : item?.kind === 'movie' ? { href: hrefs.films('movies'), label: 'Films' } : { href: hrefs.films(), label: 'Bibliothèque' })
+  completerEntete(() => (item ? { titre: item.title, retour } : { retour }))
   const serieVue = $derived(tous.length > 0 && tous.every((e) => e.progress?.seen))
   const saisonVue = $derived(episodes.length > 0 && vus === episodes.length)
   let envoi = false
@@ -112,12 +114,11 @@
   <div class="film-page film-page--flush" use:garderPlace>
     <div class="film-hero">
       <span class="film-hero-art"><FilmPoster id={item.id} {title} image={item.backdrop} type="fond" width={1280} /></span>
-      <a class="film-back plbls-button plbls-button--compact film-btn-clair" href={retour.href} data-retour><Icon name="gauche" size={14} /> {retour.label}</a>
       <div class="film-hero-body">
         {#if item.kind !== 'series' || item.poster}<span class="film-card-art film-body-poster"><FilmPoster id={item.id} {title} image={item.poster} width={480} /></span>{/if}
         <div class="film-info">
           <p class="v-eyebrow">{facts}</p>
-          <h1>{title}</h1>
+          <h2>{title}</h2>
           {#if item.overview}<p class="film-overview">{item.overview}</p>{/if}
           {#if play || item.kind !== 'series' || tous.length}
             {@const verb = `${started ? 'Reprendre' : 'Regarder'} seul`}

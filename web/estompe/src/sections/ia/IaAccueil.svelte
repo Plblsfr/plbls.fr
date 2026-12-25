@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte'
-  import { Alerte, Bouton, BoutonIcone, Etiquette, Icon, Segments, menuFrom, BoutonFichier } from '@plbls/ui-svelte'
+  import { Alerte, Bouton, BoutonIcone, Icon, Segments, menuFrom, BoutonFichier } from '@plbls/ui-svelte'
+  import { completerEntete } from '../../lib/entete.svelte'
   import { garderPlace } from '../../lib/place.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { ESPACE_IA, nomLisible, productions, type GenreProduction, type Mode, type Piece } from './ia'
@@ -8,7 +9,6 @@
   import { atelier } from './atelier.svelte'
   import { lirePiece } from './fichiers'
 
-  let { onmenu }: { onmenu: () => void } = $props()
 
   const MODES: { valeur: Mode; label: string; section: string; aide: string; texte: string }[] = [
     { valeur: 'discuter', label: 'Discuter', section: 'discussion', aide: 'Pose une question, colle un texte ou joins un fichier…', texte: 'Images, PDF, Word, texte ou code : tout reste sur cet appareil.' },
@@ -84,12 +84,9 @@
       envoyer()
     }
   }
-</script>
 
-<header class="main-head">
-  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
-  <div class="main-head-t ia-titre"><h1 class="v-ell">IA locale</h1><Etiquette icone="cadenas" titre="Rien ne quitte cet appareil">sur cet appareil</Etiquette></div>
-</header>
+  completerEntete(() => ({ detail: 'Sur cet appareil : rien n’en sort' }))
+</script>
 
 <div class="ia-comptoir" use:garderPlace={ia.places}>
   <h2 class="ia-question">Qu’est-ce qu’on fait ?</h2>
@@ -129,9 +126,8 @@
 </div>
 
 <style>
-  .ia-titre { display: flex; align-items: center; gap: var(--espace-3); min-width: 0; }
   .ia-comptoir { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--espace-4); width: 100%; max-width: calc(760px + 2 * var(--espace-4)); margin: 0 auto; box-sizing: border-box; padding: clamp(var(--espace-4), 8vh, 72px) var(--espace-4) var(--espace-6); }
-  .ia-question { margin: 0; font-family: var(--f-titre); font-size: clamp(30px, 4vw, 44px); line-height: 1.05; letter-spacing: -0.02em; }
+  .ia-question { margin: 0; font-family: var(--f-titre); font-size: 28px; line-height: 1.05; letter-spacing: -0.02em; }
   .ia-comptoir form.ia-saisie { padding: 0; margin: 0; max-width: none; }
   .ia-comptoir div.ia-boite { border-radius: var(--r-xl); box-shadow: var(--o2); padding: 12px; }
   .ia-comptoir .ia-saisie textarea { min-height: 72px; font-size: 16px; }

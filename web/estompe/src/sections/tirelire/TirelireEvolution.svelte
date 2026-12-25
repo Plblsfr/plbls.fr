@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { Icon, BoutonIcone } from '@plbls/ui-svelte'
+  import { Icon } from '@plbls/ui-svelte'
   import { router } from '../../lib/route.svelte'
   import type { Categorie, Historique } from './api'
   import { hauteur, milieu, mouvements, moyenneHistorique, titreDe } from './calculs'
   import { ecartRond, eurosRonds, moisSeul, sensDe } from './formats'
   import { hrefMois } from './vues'
 
-  let { historique, categories = null, onmenu }: { historique: Historique; categories?: Categorie[] | null; onmenu?: () => void } = $props()
+  let { historique, categories = null }: { historique: Historique; categories?: Categorie[] | null } = $props()
 
   const points = $derived(historique.periods)
   const choisi = $derived(points.findIndex((p) => p.id === router.parametre('periode')))
@@ -18,11 +18,7 @@
   const nom = (i: number) => `${titreDe(points[i])}${points[i].current ? ' (en cours)' : ''}`
 </script>
 
-<header class="tir-tete-bloc">
-  <div class="tir-tete-ligne">
-    {#if onmenu}<BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />{/if}
-    <h1 class="tir-titre">Évolution</h1>
-  </div>
+<header class="tir-intro">
   <p class="tir-note" style:font-size="14px">Dépenses des {points.length} dernières périodes · touche une barre pour la voir</p>
 </header>
 

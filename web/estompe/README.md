@@ -42,7 +42,11 @@ système de Chromium doivent être présentes).
   espaces de plateforme, administration) puis les serveurs. Il est replié en icônes à côté du panneau (`SidePanel`), qui montre partout la navigation
   de ce qui est ouvert : salons d'un serveur, messages privés, onglets d'un service (`ServiceNav`, liens de `ongletsService` de `lib/ongletsservice.ts`,
   communs avec les panneaux de `SectionsShell` : `rubriques`, `liensSablier`, `LIENS_REGIE`, `ONGLETS`) ou menu d'un espace de plateforme.
-  Dans un service, une bande en haut du contenu (`ServiceBande`) garde le titre, le bouton du menu et les actions du service. Le bouton du rail le déplie,
+  Dans un service, dans l'administration et sur l'accueil, chaque page commence par le même en-tête : `Entete`, posé une fois par le service, rend `EntetePage` de `@plbls/ui-svelte`
+  avec le nom de la page (celui de son onglet par défaut), la recherche puis l'action principale ; sans recherche propre, le champ ouvre la recherche globale. Une page ouverte
+  dans le service complète cet en-tête (titre, retour, détail, outils, recherche, action) avec `completerEntete(() => ({ … }))` de `lib/entete.svelte.ts` ; la coquille donne
+  le bouton du menu et la recherche globale avec `poserEntete`. Sous 720 px, une loupe ouvre la recherche dans la bande et l'action passe en bas de l'écran.
+  Le bouton du rail le déplie,
   mémorisé dans `prefs.railReplie` (clé `messagerie`), avec une transition de vue (`animerRail` : le rail, le panneau et le contenu sont nommés le temps
   de l'animation par `data-rail-anim`, sans animation si l'API manque ou si le mouvement est réduit) ; sous 900 px, le tiroir montre le rail replié et le panneau.
   Paramètres › Apparence › Navigation (`prefs.navigation`, `ModeNav` de `lib/rail.ts`) choisit la présentation du rail : `classique` (ci-dessus) ;
@@ -51,8 +55,6 @@ système de Chromium doivent être présentes).
   (`EspacesBarre`, onglet « Discussions » pour la messagerie, `data-espaces` sur `.app`) et le rail ne garde que messages privés et serveurs ; `arbre`, où le rail déplié montre les services en grille et intègre le panneau
   (`SidePanel` avec `integre`, rendu sous le serveur actif, les messages privés ou, sous la grille, le service ou l’espace ouvert, couleurs du rail par ses jetons) : plus de panneau à côté,
   le Dock passe en bas du rail (`data-arbre` sur `.app`). Le bouton du rail le replie en icônes avec le panneau à côté, comme la présentation classique ; sous 900 px, le tiroir montre l'arbre déplié (`railReplie` reçoit le mode). La liste des services du rail, du lanceur et de la barre vient de `servicesNav` (`lib/servicesnav.ts`).
-  Sous la bande, l'en-tête d'un service qui ne fait que le nommer (`main-head--service` : Stats, Régie) est masqué à l'écran mais garde son titre pour
-  les lecteurs d'écran, et les boutons de menu des services cèdent la place à celui de la bande.
 - `src/components/acces` (avec `src/lib/acces.svelte.ts`) : administration d'aegis, section « accès » de l'espace d'administration, ouverte au droit `acces` de `GET /me` ; les appels passent par le relais `/admin/acces` du backend.
 - `src/sections/entracte` : section Entracte (films et séries, API à part, [`docs/entracte`](../../docs/entracte/README.md)). L'app est
   celle de plbls.fr : la messagerie d'Estompe et Entracte en sont deux sections, chacune affichée selon les permissions. Au démarrage,

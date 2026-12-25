@@ -84,7 +84,7 @@ export interface Space {
   icon: IconName
   visible(): boolean
   nav: Component
-  page: Component<{ section?: string; onmenu: () => void }>
+  page: Component<{ section?: string }>
   pages?(): PageEspace[]
   contenus?(): Promise<ContenuEspace[]>
 }

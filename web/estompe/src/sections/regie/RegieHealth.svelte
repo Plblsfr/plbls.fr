@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { Attente, Icon, confirmer, Etiquette, Bouton } from '@plbls/ui-svelte'
-  import { messageOf, notify } from '../../lib/ui'
+  import { Icon, confirmer, Etiquette, Bouton, BoutonIcone, Attente } from '@plbls/ui-svelte'
+  import { completerEntete } from '../../lib/entete.svelte'
   import { garderPlace } from '../../lib/place.svelte'
+  import { notify, messageOf } from '../../lib/ui'
   import { bytes, indexerState, problems, regieApi, serviceName, serviceState, sortIndexers, speed, type Blocked, type Indexer, type RegieStatus } from './regie'
 
   let status = $state<RegieStatus | null>(null)
@@ -46,15 +47,13 @@
       await load()
     } catch (e) { notify.error(e, 'Le téléchargement n’a pas pu être retiré') } finally { busy = '' }
   }
+
+  completerEntete(() => ({ detail: status ? (count ? `${count} à traiter` : 'Tout va bien') : undefined, outils }))
 </script>
 
-<div class="film-page" use:garderPlace>
-  <div class="film-filters">
-    <h2 class="v-titre film-filters-title">Santé des médias</h2>
-    {#if status}<span class="v-tag {count ? 'att' : 'ok'}">{count ? `${count} à traiter` : 'Tout va bien'}</span>{/if}
-    <Bouton variante="contour" compact disabled={loading} onclick={() => void load()}><Icon name="actualise" size={14} /> Actualiser</Bouton>
-  </div>
+{#snippet outils()}<BoutonIcone icone="actualise" label="Actualiser" disabled={loading} onclick={() => void load()} />{/snippet}
 
+<div class="film-page" use:garderPlace>
   {#if !status}
     <Attente {erreur} reessayer={load} texte="Lecture de l’état des services…" />
   {:else}

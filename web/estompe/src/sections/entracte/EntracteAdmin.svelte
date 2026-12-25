@@ -162,12 +162,6 @@
   <ArrSheet service={sheet.service} id={sheet.id} queue={queue ?? []} onclose={() => router.remonter(hrefs.films('admin', tab))} onreleases={openReleases} onchanged={reloadArr} />
 {:else}
 <div class="film-page" bind:this={page} use:garderPlace>
-  <div class="film-filters">
-    <h2 class="v-titre film-filters-title">Administration d’Entracte</h2>
-    {#if arrOn}<Bouton variante="contour" compact onclick={() => choisir('catalogue')}><Icon name="plus" size={14} /> Ajouter un titre</Bouton>{/if}
-    <Bouton variante="contour" compact onclick={() => void sync()}><Icon name="actualise" size={14} /> Synchroniser maintenant</Bouton>
-  </div>
-
   <section class="adm-etat" aria-label="État des services">
     {#if !status}
       <Attente erreur={lectureEtat.erreur} reessayer={lectureEtat.lire} texte="Lecture de l’état des services…" />
@@ -189,7 +183,11 @@
     {/if}
   </section>
 
-  <Segments class="adm-onglets" label="Rubrique" valeur={tab} onchange={choisir} options={rubriques} />
+  <div class="film-filters">
+    <Segments class="adm-onglets grow" label="Rubrique" valeur={tab} onchange={choisir} options={rubriques} />
+    {#if arrOn}<Bouton variante="contour" compact onclick={() => choisir('catalogue')}><Icon name="plus" size={14} /> Ajouter un titre</Bouton>{/if}
+    <Bouton variante="contour" compact onclick={() => void sync()}><Icon name="actualise" size={14} /> Synchroniser maintenant</Bouton>
+  </div>
 
   {#if tab === 'demandes'}
     {#if failed.length}

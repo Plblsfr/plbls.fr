@@ -12,10 +12,12 @@
   import { router, hrefs } from '../lib/route.svelte'
   import { logout } from '../lib/auth'
   import { app } from '../lib/store.svelte'
-  import { tiroirOuvert, tiroirParRetour } from '../lib/retour'
+  import { poserEntete } from '../lib/entete.svelte'
+  import { tiroirParRetour, tiroirOuvert } from '../lib/retour'
   import { tiroirTactile } from '../lib/tiroirtactile'
 
   let nav = $state(false)
+  poserEntete({ menu: () => (nav = true) })
   $effect(() => tiroirParRetour({ ouvert: () => nav, ouvrir: () => (nav = true) }))
   $effect(() => { if (nav) return tiroirOuvert(() => (nav = false)) })
   const route = $derived(router.current)
@@ -52,15 +54,15 @@
   <main class="main" id="main" tabindex="-1">
     <Particules />
     {#if stats}
-      <EspaceDiffere charger={ESPACES.sablier} service="stats" section={route.name === 'stats' ? route.section : undefined} id={route.name === 'stats' ? route.id : undefined} detail={route.name === 'stats' ? route.detail : undefined} onmenu={() => (nav = true)} />
+      <EspaceDiffere charger={ESPACES.sablier} service="stats" section={route.name === 'stats' ? route.section : undefined} id={route.name === 'stats' ? route.id : undefined} detail={route.name === 'stats' ? route.detail : undefined} />
     {:else if comptes}
-      <EspaceDiffere charger={ESPACES.tirelire} service="tirelire" section={route.name === 'tirelire' ? route.section : undefined} id={route.name === 'tirelire' ? route.id : undefined} requete={route.name === 'tirelire' ? route.requete : undefined} onmenu={() => (nav = true)} />
+      <EspaceDiffere charger={ESPACES.tirelire} service="tirelire" section={route.name === 'tirelire' ? route.section : undefined} id={route.name === 'tirelire' ? route.id : undefined} requete={route.name === 'tirelire' ? route.requete : undefined} />
     {:else if notes}
-      <EspaceDiffere charger={ESPACES.griffon} service="griffon" section={route.name === 'griffon' ? route.section : undefined} id={route.name === 'griffon' ? route.id : undefined} requete={route.name === 'griffon' ? route.requete : undefined} onmenu={() => (nav = true)} />
+      <EspaceDiffere charger={ESPACES.griffon} service="griffon" section={route.name === 'griffon' ? route.section : undefined} id={route.name === 'griffon' ? route.id : undefined} requete={route.name === 'griffon' ? route.requete : undefined} />
     {:else if films}
-      <EspaceDiffere charger={ESPACES.films} service="movies" section={route.name === 'films' ? route.section : undefined} id={route.name === 'films' ? route.id : undefined} onmenu={() => (nav = true)} />
+      <EspaceDiffere charger={ESPACES.films} service="movies" section={route.name === 'films' ? route.section : undefined} id={route.name === 'films' ? route.id : undefined} />
     {:else if manque}
-      <SansAcces nom={route.name} onmenu={() => (nav = true)} />
+      <SansAcces nom={route.name} />
     {/if}
   </main>
 </div>

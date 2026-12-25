@@ -4,7 +4,7 @@
   import { app } from './lib/store.svelte'
   import { prefs } from './lib/prefs.svelte'
   import { appliquerDecor, evenements } from './lib/evenement.svelte'
-  import { hrefs, router } from './lib/route.svelte'
+  import { router } from './lib/route.svelte'
   import { sectionOuverte, sessionOuverte, suivreUtilisation } from './lib/battement'
   import { platform } from './lib/platform'
   import { titrePage } from './lib/servicesnav'
