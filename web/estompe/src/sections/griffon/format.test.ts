@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { apercu, liens, lire, tags, type Bloc, type ContenuBloc } from './format'
+import { apercu, epurer, liens, lire, tags, type Bloc, type ContenuBloc } from './format'
 
 const sansIds = (blocs: Bloc[]): ContenuBloc[] => blocs.map(({ id: _, ...b }) => b as ContenuBloc)
 
@@ -76,5 +76,11 @@ describe('aperçu', () => {
     expect(apercu('# T\n\nVoir [[A|alias]] et **[[B]]**\n\n- [ ] tâche')).toBe('Voir alias et B tâche')
     expect(apercu('Un ==mot== cité[^1].\n\n[^1]: La source.')).toBe('Un mot cité. La source.')
     expect(apercu('x'.repeat(200), 10)).toBe(`${'x'.repeat(9)}…`)
+    expect(apercu('| Poste | Prix |\n| --- | ---: |\n| Meubles | 3 |')).toBe('Poste · Prix Meubles · 3')
+    expect(apercu('## Ingrédients')).toBe('Ingrédients')
+    expect(epurer('Voici\n```mermaid\nflowchart LR\n  A --> B\n```')).toBe('Voici\nSchéma')
+    expect(apercu('![](griffon:file/x)')).toBe('Photo')
+    expect(apercu('```mermaid\nflowchart LR\n```')).toBe('Schéma')
+    expect(epurer('Courses\n- [ ] Beurre **salé** et [[Liste|la liste]]')).toBe('Courses\nBeurre salé et la liste')
   })
 })

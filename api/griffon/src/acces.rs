@@ -123,11 +123,7 @@ pub fn titre(brut: &str) -> Result<String, Response> {
     if t.chars().any(char::is_control) {
         return Err(crate::http::invalide("titre invalide"));
     }
-    Ok(if t.is_empty() {
-        SANS_TITRE.into()
-    } else {
-        t.into()
-    })
+    Ok(t.into())
 }
 
 pub fn nom_dossier(brut: &str) -> Result<String, Response> {

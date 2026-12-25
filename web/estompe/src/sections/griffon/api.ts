@@ -37,7 +37,7 @@ export interface Dossier {
 }
 
 export interface Synchro { cursor: number; folders: Dossier[]; notes: Note[]; visible: { folders: string[]; notes: string[] } }
-export interface Conflit { note: Note; copy: Note }
+export interface Conflit { note: Note; copy?: Note }
 export interface Resultat { id: string; folder_id: string | null; title: string; snippet: string; tags: string[]; updated_at: string }
 export interface Fichier { id: string; note_id: string; name: string; type: string; size: number; created_at: string }
 export type Genre = 'note' | 'folder'
@@ -45,7 +45,7 @@ export interface PartageDonne { id: string; kind: Genre; target_id: string; acco
 export interface PartageRecu { id: string; kind: Genre; target_id: string; owner?: string; owner_name: string; role: 'read' | 'write'; created_at: string }
 export interface Partages { given: PartageDonne[]; received: PartageRecu[] }
 
-export interface EcritureNote { title: string; content: string; folder_id: string | null; version: number; device?: string }
+export interface EcritureNote { title: string; content: string; folder_id: string | null; version: number; device?: string; merge?: boolean }
 
 export const FICHIER_MAX = 10 * 1024 * 1024
 export const TYPES_FICHIER = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'application/pdf']
@@ -79,7 +79,7 @@ export type ClientGriffon = typeof griffonApi
 export const conflit = (e: unknown): Conflit | null => {
   if (!(e instanceof ApiError) || e.status !== 409 || e.code !== 'conflict') return null
   const d = e.data as Partial<Conflit>
-  return d.note && d.copy ? { note: d.note, copy: d.copy } : null
+  return d.note ? { note: d.note, copy: d.copy } : null
 }
 
 export const horsLigne = (e: unknown) => !(e instanceof ApiError) || e.status === 0 || e.status >= 500 || e.status === 429 || e.status === 408

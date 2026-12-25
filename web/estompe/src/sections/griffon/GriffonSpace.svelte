@@ -1,58 +1,45 @@
 <script lang="ts">
-  import { Attente, Icon, confirmer, saisir, menuFrom, type MenuItem, BoutonIcone, Bouton, pluriel } from '@plbls/ui-svelte'
-  import { flushSync, onMount, untrack } from 'svelte'
+  import { Attente, Icon, confirmer, menuFrom, BoutonIcone, Bouton, pluriel } from '@plbls/ui-svelte'
+  import { onMount, untrack } from 'svelte'
   import Entete from '../../components/Entete.svelte'
   import { garderPlace } from '../../lib/place.svelte'
-  import { fermableParRetour } from '../../lib/retour'
   import { DELAI_RECHERCHE, RechercheVive } from '../../lib/recherche.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import { subConnu } from '../../lib/services'
   import { notify } from '../../lib/ui'
   import type { Dossier, Note, Resultat } from './api'
-  import GriffonArbre from './GriffonArbre.svelte'
   import GriffonDeplacer from './GriffonDeplacer.svelte'
   import GriffonListe, { type Ligne } from './GriffonListe.svelte'
   import GriffonNote from './GriffonNote.svelte'
   import GriffonPartage from './GriffonPartage.svelte'
   import GriffonPersonnes from './GriffonPersonnes.svelte'
-  import { apresJet, jeter, recuperer } from './gestes'
-  import { griffon } from './griffon.svelte'
-  import { hrefDossier, hrefNote, hrefRecherche, hrefTag, requeteDe, vueDe } from './vues'
+  import { menuDossier, menuNote, nouvelleNote, panneau, recuperer } from './gestes.svelte'
+  import { chercherLocalement, griffon } from './griffon.svelte'
+  import { hrefDossier, hrefNote, hrefRecherche, requeteDe, vueDe } from './vues'
 
   let { section, id, requete }: { section?: string; id?: string; requete?: string } = $props()
 
   const vue = $derived(vueDe(section, id))
   const filtre = $derived(requeteDe(requete))
-  const dossierActif = $derived(vue === 'dossier' ? (id ?? null) : vue === 'note' && id ? (griffon.notes[id]?.folder_id ?? null) : null)
-
-  let arbre = $state(false)
-  $effect(() => { if (arbre) return fermableParRetour(() => (arbre = false)) })
-  let ouverts = $state<Record<string, boolean>>({})
-  let fenetre = $state<{ type: 'deplacer' | 'partager'; genre: 'note' | 'folder'; id: string } | null>(null)
   let recherche = $state('')
   let demandee = ''
   let rechercheLocale = $state(false)
   const vive = new RechercheVive<Resultat>(async (q) => {
     const r = await griffon.chercher(q, filtre.tag || undefined)
     rechercheLocale = r.local
-    return r.resultats.filter((x) => griffon.notes[x.id])
+    return r.resultats
   }, 0)
-  const resultats = $derived<Ligne[] | null>(vive.resultats && vive.resultats.map((x) => ({ note: griffon.notes[x.id], extrait: x.snippet })).filter((l) => !!l.note))
-
-  $effect(() => {
-    const d = dossierActif
-    if (!d) return
-    untrack(() => {
-      const suivant = { ...ouverts }
-      for (const c of griffon.chemin(d)) if (c.id !== d) suivant[c.id] = true
-      ouverts = suivant
-    })
+  const resultats = $derived.by<Ligne[]>(() => {
+    if (!filtre.q) return []
+    const locaux = chercherLocalement(griffon.liste, filtre.q, filtre.tag || undefined)
+    const vus = new Set(locaux.map((x) => x.id))
+    return [...locaux, ...(vive.resultats ?? []).filter((x) => !vus.has(x.id))].flatMap((x) => (griffon.notes[x.id] && !griffon.notes[x.id].deleted_at ? [{ note: griffon.notes[x.id], extrait: x.snippet }] : []))
   })
 
   $effect(() => {
     const ici = vue
-    untrack(() => { arbre = false; if (ici !== 'recherche') { recherche = demandee = ''; vive.vider() } })
+    untrack(() => { if (ici !== 'recherche') { recherche = demandee = ''; vive.vider() } })
   })
 
   $effect(() => {
@@ -68,8 +55,11 @@
     const c = griffon.conflits[0]
     if (!c) return
     untrack(() => {
-      notify.info(`« ${c.titre || 'Sans titre'} » a été modifiée ailleurs : ta version est enregistrée dans une copie.`)
-      if (vue === 'note' && id === c.de) router.remplacer(hrefNote(c.vers))
+      if (c.ligne) notify.fail('Vous avez modifié la même ligne : ta version est dans une copie.', { label: 'Voir ma version', run: () => router.go(hrefNote(c.vers)) })
+      else {
+        notify.info(`« ${c.titre || 'Sans titre'} » a été modifiée ailleurs : ta version est enregistrée dans une copie.`)
+        if (vue === 'note' && id === c.de) router.remplacer(hrefNote(c.vers))
+      }
       griffon.oublierConflit(c.de)
     })
   })
@@ -80,20 +70,22 @@
     untrack(() => { if (n) router.remplacer(hrefNote(n.id)) })
   })
 
-  async function rattraper(absent: () => boolean) {
+  async function rattraper(absent: () => boolean, message: string) {
     await griffon.synchroniser()
-    if (absent()) router.remplacer(hrefs.griffon())
+    if (!absent()) return
+    router.remplacer(hrefs.griffon())
+    notify.info(message)
   }
 
   $effect(() => {
     if (vue !== 'note' || !id || !griffon.lu) return
-    if (!griffon.notes[id]) untrack(() => void rattraper(() => vue === 'note' && !!id && !griffon.notes[id]))
+    if (!griffon.notes[id]) untrack(() => void rattraper(() => vue === 'note' && !!id && !griffon.notes[id], 'Cette note n’existe plus.'))
   })
 
   $effect(() => {
     if (vue !== 'dossier' || !id || !griffon.lu) return
     const d = griffon.dossiers[id]
-    if (!d || d.deleted_at) untrack(() => void rattraper(() => vue === 'dossier' && !!id && (!griffon.dossiers[id] || !!griffon.dossiers[id].deleted_at)))
+    if (!d || d.deleted_at) untrack(() => void rattraper(() => vue === 'dossier' && !!id && (!griffon.dossiers[id] || !!griffon.dossiers[id].deleted_at), 'Ce dossier n’existe plus.'))
   })
 
   $effect(() => {
@@ -117,6 +109,7 @@
     document.addEventListener('visibilitychange', visibilite)
     window.addEventListener('pagehide', visibilite)
     return () => {
+      panneau.fenetre = null
       griffon.arreterBoucle()
       void griffon.sauvegarderMaintenant()
       window.removeEventListener('online', revenu)
@@ -125,53 +118,6 @@
       window.removeEventListener('pagehide', visibilite)
     }
   })
-
-  function nouvelleNote(dossier: string | null = dossierActif, titre = '') {
-    const d = dossier && griffon.dossiers[dossier]?.role !== 'read' ? dossier : null
-    const href = hrefNote(griffon.creerNote(d, titre))
-    router.go(href)
-    flushSync()
-    document.querySelector<HTMLElement>('.grf-note-titre')?.focus()
-  }
-
-  async function nouveauDossier(parent: string | null) {
-    const nom = await saisir({ titre: parent ? 'Nouveau sous-dossier' : 'Nouveau dossier', action: 'Créer', saisie: { label: 'Nom du dossier' } })
-    if (!nom?.trim()) return
-    const d = griffon.creerDossier(parent, nom.trim().slice(0, 200))
-    if (parent) ouverts = { ...ouverts, [parent]: true }
-    router.go(hrefDossier(d))
-  }
-
-  async function renommer(d: Dossier) {
-    const nom = await saisir({ titre: 'Renommer le dossier', action: 'Renommer', saisie: { label: 'Nom du dossier', valeur: d.name } })
-    if (nom?.trim()) griffon.renommerDossier(d.id, nom.trim().slice(0, 200))
-  }
-
-  async function supprimerDossier(d: Dossier) {
-    const dedans = vue === 'dossier' && griffon.descendants(d.id).has(id ?? '')
-    if (await jeter(d) && dedans) apresJet(d.parent_id)
-  }
-
-  function menuDossier(d: Dossier): MenuItem[] {
-    if (d.deleted_at) return d.role === 'owner' ? [{ label: 'Restaurer', run: () => recuperer(d) }] : []
-    const items: MenuItem[] = []
-    if (d.role !== 'read') {
-      items.push({ label: 'Nouvelle note ici', run: () => nouvelleNote(d.id) }, { label: 'Nouveau sous-dossier', run: () => void nouveauDossier(d.id) })
-      items.push({ label: 'Renommer…', sep: true, run: () => void renommer(d) }, { label: 'Déplacer…', run: () => (fenetre = { type: 'deplacer', genre: 'folder', id: d.id }) })
-    }
-    if (d.role === 'owner') items.push({ label: 'Partager…', run: () => (fenetre = { type: 'partager', genre: 'folder', id: d.id }) })
-    if (d.role !== 'read') items.push({ label: 'Mettre à la corbeille', danger: true, sep: true, run: () => void supprimerDossier(d) })
-    return items
-  }
-
-  function menuNote(n: Note): MenuItem[] {
-    if (n.deleted_at) return n.role === 'owner' ? [{ label: 'Restaurer', run: () => recuperer(n) }] : []
-    const items: MenuItem[] = [{ label: 'Ouvrir', run: () => router.go(hrefNote(n.id)) }]
-    if (n.role !== 'read') items.push({ label: 'Déplacer…', run: () => (fenetre = { type: 'deplacer', genre: 'note', id: n.id }) })
-    if (n.role === 'owner') items.push({ label: 'Partager…', run: () => (fenetre = { type: 'partager', genre: 'note', id: n.id }) })
-    if (n.role !== 'read') items.push({ label: 'Mettre à la corbeille', danger: true, sep: true, run: () => void jeter(n) })
-    return items
-  }
 
   async function viderCorbeille() {
     const ok = await confirmer({ titre: 'Vider la corbeille ?', message: 'Les notes, dossiers et fichiers joints de ta corbeille seront effacés définitivement.', action: 'Vider', destructif: true })
@@ -198,9 +144,18 @@
   const dossier = $derived(vue === 'dossier' && id ? griffon.dossiers[id] : undefined)
   const notesTag = $derived(vue === 'tag' && id ? griffon.liste.filter((n) => !n.deleted_at && n.tags.includes(id.toLowerCase())).sort((a, b) => b.updated_at.localeCompare(a.updated_at)) : [])
   let enLigne = $state(navigator.onLine)
-  const recentes = $derived(griffon.recentes.slice(0, 10))
-  const statut = $derived(griffon.reseau === 'hors-ligne' ? { texte: `${enLigne ? 'Griffon ne répond pas' : 'Hors ligne'}${griffon.enAttente ? ` · ${griffon.enAttente} en attente` : ''}`, classe: 'grf-statut--hors' } : griffon.enAttente || griffon.synchronisation ? { texte: 'Enregistrement…', classe: '' } : { texte: 'Enregistré', classe: 'grf-statut--ok' })
   const note = $derived(vue === 'note' && id ? griffon.notes[id] : undefined)
+  const statut = $derived(note && griffon.refus[note.id] ? { texte: 'Non enregistré', classe: 'grf-statut--hors' } : griffon.reseau === 'hors-ligne' ? { texte: `${enLigne ? 'Griffon ne répond pas' : 'Hors ligne'}${griffon.enAttente ? ` · ${griffon.enAttente} en attente` : ''}`, classe: 'grf-statut--hors' } : griffon.enAttente ? { texte: 'Enregistrement…', classe: '' } : { texte: 'Enregistré', classe: 'grf-statut--ok' })
+  const partagee = $derived(!!note && (note.role !== 'owner' || [note.id, ...griffon.chemin(note.folder_id).map((d) => d.id)].some((x) => griffon.partages?.given.some((p) => p.target_id === x))))
+  const tete = $derived(griffon.recentes.slice(0, 5))
+  const rangees = $derived(!!griffon.sousDossiers(null).length || griffon.liste.some((n) => !n.deleted_at && n.folder_id))
+  const horsDossier = $derived(griffon.notesDe(null).filter((n) => !tete.includes(n)))
+
+  $effect(() => {
+    if (!partagee) return
+    const t = setInterval(() => { if (document.visibilityState === 'visible') void griffon.synchroniser() }, 5000)
+    return () => clearInterval(t)
+  })
   const corbeillePleine = $derived(!!(griffon.corbeille.notes.length || griffon.corbeille.dossiers.length))
   const vierge = $derived(griffon.charge && vue === 'accueil' && !griffon.liste.length && !Object.keys(griffon.dossiers).length)
   const titre = $derived(note ? note.title || 'Sans titre' : dossier ? dossier.name : vue === 'tag' ? `#${id}` : { recherche: 'Recherche', partages: 'Partagées avec moi', corbeille: 'Corbeille', lien: 'Note introuvable' }[vue as string] ?? 'Mes notes')
@@ -208,7 +163,7 @@
   const racine = $derived((note ?? dossier)?.role !== 'owner' && (note ?? dossier) ? { label: 'Partagées avec moi', href: hrefs.griffon('partages') } : { label: 'Mes notes', href: hrefs.griffon() })
   const retour = $derived(note?.deleted_at ? { label: 'Corbeille', href: hrefs.griffon('corbeille') } : parent ? { label: parent.name, href: hrefDossier(parent.id) } : note || dossier || vue === 'tag' || vue === 'lien' ? racine : undefined)
   const lieu = $derived([note || parent ? retour?.label : '', vue === 'tag' ? pluriel(notesTag.length, 'note') : '', (note ?? dossier)?.role === 'read' ? 'Lecture seule' : ''].filter(Boolean).join(' · '))
-  const montrerStatut = $derived(note ? note.role !== 'read' : statut.classe !== 'grf-statut--ok')
+  const montrerStatut = $derived(note ? note.role !== 'read' || !!griffon.refus[note.id] : statut.classe === 'grf-statut--hors')
 </script>
 
 {#snippet restaurer(x: Note | Dossier)}
@@ -217,60 +172,38 @@
   {/if}
 {/snippet}
 
-{#snippet detail()}{lieu}{#if montrerStatut}{lieu ? ' · ' : ''}<span class="grf-statut {statut.classe}" role="status" title={griffon.erreur || undefined}>{statut.texte}</span>{/if}{/snippet}
+{#snippet detail()}{#if lieu && statut.texte !== 'Non enregistré'}<span class:grf-lieu={montrerStatut}>{lieu}{montrerStatut ? ' · ' : ''}</span>{/if}{#if montrerStatut}<span class="grf-statut {statut.classe}" role="status" title={griffon.erreur || undefined}>{statut.texte}</span>{/if}{/snippet}
 {#snippet outils()}
   {#if dossier}{#if menuDossier(dossier).length}<BoutonIcone icone="more" label="Options du dossier" aria-haspopup="menu" onclick={(e) => menuFrom(e.currentTarget, menuDossier(dossier))} />{/if}
-  {:else}
-    {#if vue === 'corbeille' && corbeillePleine}<Bouton variante="contour" compact danger onclick={() => void viderCorbeille()} aria-label="Vider la corbeille">Vider</Bouton>{/if}
-    {#if !retour}<Bouton variante="contour" compact icone="dossier" class="grf-arbre-bouton" aria-expanded={arbre} onclick={() => (arbre = !arbre)}>Dossiers</Bouton>{/if}
-  {/if}
+  {:else if vue === 'corbeille' && corbeillePleine}<Bouton variante="contour" compact danger onclick={() => void viderCorbeille()} aria-label="Vider la corbeille">Vider</Bouton>{/if}
 {/snippet}
 {#snippet action()}<Bouton icone="plus" onclick={() => nouvelleNote()}>Écrire une note</Bouton>{/snippet}
 
-<div class="grf" data-vue={vue} data-arbre={arbre ? 'ouvert' : 'ferme'}>
+<div class="grf" data-vue={vue}>
   <Entete {titre} {retour} detail={lieu || montrerStatut ? detail : undefined} {outils} action={vue === 'corbeille' || vue === 'lien' || vierge ? undefined : action}
     recherche={{ label: 'Rechercher dans les notes', maxlength: 200, delai: DELAI_RECHERCHE, valeur: recherche, oninput: (v) => (recherche = v), onrecherche: chercher, onkeydown: (e) => { if (e.key === 'Enter') valider() }, onfermer: () => { if (vue === 'recherche') router.remonter(hrefs.griffon()) } }} />
-  <aside class="grf-cote" aria-label="Dossiers de Griffon">
-    <nav class="side-list grf-cote-liste" aria-label="Dossiers et tags">
-      <div class="grf-cote-tete"><p class="grf-cote-titre">Dossiers</p><Bouton variante="discret" compact icone="plus" onclick={() => void nouveauDossier(null)}>Créer un dossier</Bouton></div>
-      <GriffonArbre parent={null} actif={dossierActif} {ouverts} menu={menuDossier} />
-      {#if griffon.lu && !griffon.sousDossiers(null).length}<p class="grf-cote-vide">Aucun dossier.</p>{/if}
-      {#if griffon.partagesRecus.dossiers.length}
-        <p class="grf-cote-titre">Partagés avec moi</p>
-        <GriffonArbre parent={null} racines={griffon.partagesRecus.dossiers} actif={dossierActif} {ouverts} menu={menuDossier} />
-      {/if}
-      {#if griffon.tags.length}
-        <p class="grf-cote-titre">Tags</p>
-        <div class="grf-tags">
-          {#each griffon.tags as t (t.tag)}<a class="grf-tag" class:active={vue === 'tag' && id === t.tag} href={hrefTag(t.tag)}>#{t.tag}<small>{t.nombre}</small></a>{/each}
-        </div>
-      {/if}
-    </nav>
-  </aside>
-  <button class="grf-voile" aria-label="Fermer les dossiers" tabindex={arbre ? 0 : -1} onclick={() => (arbre = false)}></button>
-
   <div class="grf-principal">
     <div class="grf-defile" use:garderPlace>
       {#if !griffon.lu && !(vue === 'note' && id && griffon.notes[id])}
         <Attente titre={enLigne ? 'Griffon ne répond pas' : 'Tu n’as pas de connexion'} texte="Ouverture de tes notes…" erreur={griffon.erreur || (griffon.reseau === 'hors-ligne' && 'Tes notes ne sont pas encore sur cet appareil. Elles s’affichent ici dès que ça revient.') || !!app.pannes.griffon} reessayer={relire} />
       {:else if vue === 'note' && id && griffon.notes[id]}
         {#key id}
-          <GriffonNote {id} ondeplacer={() => (fenetre = { type: 'deplacer', genre: 'note', id })} onpartager={() => (fenetre = { type: 'partager', genre: 'note', id })} />
+          <GriffonNote {id} ondeplacer={() => (panneau.fenetre = { type: 'deplacer', genre: 'note', id })} onpartager={() => (panneau.fenetre = { type: 'partager', genre: 'note', id })} />
         {/key}
       {:else if vue === 'dossier' && dossier}
         <section class="grf-page">
-          <GriffonPersonnes genre="folder" id={dossier.id} role={dossier.role} onpartager={() => (fenetre = { type: 'partager', genre: 'folder', id: dossier.id })} />
+          <GriffonPersonnes genre="folder" id={dossier.id} role={dossier.role} onpartager={() => (panneau.fenetre = { type: 'partager', genre: 'folder', id: dossier.id })} />
           <GriffonListe dossiers={griffon.sousDossiers(dossier.id)} notes={lignes(griffon.notesDe(dossier.id))} vide="Ce dossier est vide." {menuDossier} {menuNote} />
         </section>
       {:else if vue === 'tag' && id}
         <section class="grf-page">
-          <GriffonListe notes={lignes(notesTag)} vide="Aucune note ne porte ce tag." {menuNote} />
+          <GriffonListe notes={lignes(notesTag)} vide="Aucune note ne porte ce mot-clé." {menuNote} />
         </section>
       {:else if vue === 'recherche'}
         <section class="grf-page">
           {#if rechercheLocale}<p class="v-note">{enLigne ? 'Griffon ne répond pas' : 'Hors ligne'} : recherche dans les notes gardées sur cet appareil.</p>{/if}
           {#if !filtre.q}<p class="grf-vide">Tape un mot dans la barre de recherche.</p>
-          {:else if vive.erreur || !resultats}<Attente texte="Recherche…" erreur={vive.erreur} reessayer={() => vive.lancer(filtre.q)} />
+          {:else if !resultats.length && (vive.erreur || !vive.resultats)}<Attente texte="Recherche…" erreur={vive.erreur} reessayer={() => vive.lancer(filtre.q)} />
           {:else}<GriffonListe notes={resultats} vide="Aucune note ne correspond." {menuNote} />{/if}
         </section>
       {:else if vue === 'partages'}
@@ -287,7 +220,7 @@
                       <span class="grf-item-ico" aria-hidden="true"><Icon name={p.kind === 'note' ? 'file' : 'dossier'} size={18} /></span>
                       <span class="grf-item-corps"><strong class="v-ell">{'name' in cible ? cible.name : cible.title || 'Sans titre'}</strong><small>Avec {app.nomDuCompte(p.account, p.name || p.email)} · {p.role === 'write' ? 'peut modifier' : 'peut lire'}</small></span>
                     </a>
-                    <BoutonIcone icone="reglages" label="Gérer le partage" tailleIcone={16} onclick={() => (fenetre = { type: 'partager', genre: p.kind, id: p.target_id })} />
+                    <BoutonIcone icone="reglages" label="Gérer le partage" tailleIcone={16} onclick={() => (panneau.fenetre = { type: 'partager', genre: p.kind, id: p.target_id })} />
                   </li>
                 {/if}
               {/each}
@@ -297,7 +230,7 @@
         </section>
       {:else if vue === 'corbeille'}
         <section class="grf-page">
-          <p class="v-note">Les éléments supprimés y restent quelques semaines avant d’être effacés.</p>
+          <p class="v-note">Les notes et les dossiers y sont gardés trente jours, puis effacés.</p>
           <GriffonListe dossiers={griffon.corbeille.dossiers} notes={lignes(griffon.corbeille.notes)} vide="La corbeille est vide." {menuDossier} {menuNote} action={restaurer} />
         </section>
       {:else if vue === 'lien' && id}
@@ -312,14 +245,25 @@
             <div class="grf-etat">
               <span class="grf-rond"><Icon name="griffon" size={26} /></span>
               <h2>Ta première note</h2>
-              <p>Écris en Markdown enrichi : tâches, encadrés, liens entre notes avec [[titre]], images et aperçus de liens. Tout reste lisible hors ligne.</p>
+              <p>Écris tes listes, tes recettes, tes idées. Coche, ajoute des photos, partage avec qui tu veux. Tout reste lisible sans réseau.</p>
               <Bouton onclick={() => nouvelleNote(null)}><Icon name="plus" size={16} />Écrire une note</Bouton>
             </div>
+          {:else if !rangees}
+            <GriffonListe notes={lignes(griffon.notesDe(null))} vide="Aucune note pour l’instant." {menuNote} />
           {:else}
-            <GriffonListe dossiers={griffon.sousDossiers(null)} notes={lignes(griffon.notesDe(null))} vide="Aucune note à la racine." {menuDossier} {menuNote} />
-            {#if recentes.some((n) => n.folder_id)}
+            {#if tete.length}
               <h2 class="grf-sous-titre">Récentes</h2>
-              <GriffonListe notes={lignes(recentes)} {menuNote} />
+              <GriffonListe notes={lignes(tete)} {menuNote} />
+            {:else}<p class="grf-vide">Aucune note pour l’instant.</p>{/if}
+            {#if griffon.sousDossiers(null).length}
+              <div class="grf-page-dossiers">
+                <h2 class="grf-sous-titre">Dossiers</h2>
+                <GriffonListe dossiers={griffon.sousDossiers(null)} {menuDossier} {menuNote} />
+              </div>
+            {/if}
+            {#if horsDossier.length}
+              <h2 class="grf-sous-titre">Hors d’un dossier</h2>
+              <GriffonListe notes={lignes(horsDossier)} {menuNote} />
             {/if}
           {/if}
         </section>
@@ -328,8 +272,8 @@
   </div>
 </div>
 
-{#if fenetre?.type === 'deplacer'}
-  <GriffonDeplacer genre={fenetre.genre} id={fenetre.id} onclose={() => (fenetre = null)} />
-{:else if fenetre?.type === 'partager'}
-  <GriffonPartage genre={fenetre.genre} id={fenetre.id} onclose={() => (fenetre = null)} />
+{#if panneau.fenetre?.type === 'deplacer'}
+  <GriffonDeplacer genre={panneau.fenetre.genre} id={panneau.fenetre.id} onclose={() => (panneau.fenetre = null)} />
+{:else if panneau.fenetre?.type === 'partager'}
+  <GriffonPartage genre={panneau.fenetre.genre} id={panneau.fenetre.id} onclose={() => (panneau.fenetre = null)} />
 {/if}

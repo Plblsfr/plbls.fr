@@ -10,15 +10,17 @@
   import { apercu } from './format'
   import type GriffonEditeur from './GriffonEditeur.svelte'
   import GriffonPersonnes from './GriffonPersonnes.svelte'
-  import { apresJet, jeter, recuperer } from './gestes'
+  import { apresJet, jeter, recuperer } from './gestes.svelte'
   import { griffon } from './griffon.svelte'
   import { telecharger } from '../../lib/telechargements.svelte'
+  import { router } from '../../lib/route.svelte'
   import { hrefNote, hrefTag, quand } from './vues'
 
   let { id, ondeplacer, onpartager }: { id: string; ondeplacer: () => void; onpartager: () => void } = $props()
 
   const note = $derived(griffon.notes[id])
   const lecture = $derived(!note || note.role === 'read' || !!note.deleted_at)
+  const refus = $derived(griffon.refus[id])
   const retro = $derived(note ? griffon.retroliens(id) : [])
   const titres = $derived(griffon.liste.filter((n) => !n.deleted_at && n.id !== id && n.title).map((n) => n.title))
 
@@ -65,7 +67,7 @@
 
   function exporter() {
     if (!note) return
-    void telecharger({ blob: new Blob([note.content], { type: 'text/markdown;charset=utf-8' }), nom: `${(note.title || 'note').replace(/[\\/:*?"<>|]+/g, '-').slice(0, 120)}.md` })
+    void telecharger({ blob: new Blob([note.content], { type: 'text/plain;charset=utf-8' }), nom: `${(note.title || 'note').replace(/[\\/:*?"<>|]+/g, '-').slice(0, 120)}.txt` })
   }
 
   async function supprimer() {
@@ -78,7 +80,7 @@
 
   function menu(el: Element) {
     if (!note) return
-    const items: MenuItem[] = [{ label: 'Exporter en Markdown', run: exporter }]
+    const items: MenuItem[] = [{ label: 'Enregistrer le texte', run: exporter }]
     if (!lecture) items.unshift({ label: 'Déplacer…', run: ondeplacer })
     if (note.role === 'owner' && !note.deleted_at) items.splice(1, 0, { label: 'Partager…', run: onpartager })
     if (!lecture) items.push({ label: 'Mettre à la corbeille', danger: true, sep: true, run: () => void supprimer() })
@@ -96,6 +98,12 @@
         {#snippet action()}{#if note.role === 'owner'}<Bouton compact onclick={() => recuperer(note)}><Icon name="retablis" size={14} />Restaurer</Bouton>{/if}{/snippet}
       </Alerte>
     {/if}
+    {#if refus}
+      <Alerte ton="danger" class="grf-bandeau">
+        Tes derniers changements ne sont pas enregistrés : {refus.raison}
+        <div class="grf-garder"><Bouton compact onclick={() => router.go(hrefNote(griffon.garderMonTexte(id)))}>Garder mon texte dans une nouvelle note</Bouton></div>
+      </Alerte>
+    {/if}
     {#if dictee.actif || dictee.erreur}
       <p class="grf-dictee" role="status" aria-live="polite">
         {#if dictee.erreur}{dictee.erreur}{:else}<span class="grf-onde" aria-hidden="true"></span>{dictee.partiel || 'Je t’écoute…'}{/if}
@@ -107,7 +115,7 @@
       placeholder="Sans titre"
       aria-label="Titre"
       readonly={lecture}
-      value={note.title}
+      value={note.title === 'Sans titre' ? '' : note.title}
       maxlength={300}
       oninput={(e) => griffon.modifierNote(id, { title: e.currentTarget.value.replace(/\n/g, ' ') })}
       onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); editeur?.focaliser() } }}

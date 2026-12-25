@@ -79,7 +79,9 @@ marked.use({
 const ALLOWED_TAGS = ['p', 'br', 'strong', 'em', 'del', 'code', 'pre', 'blockquote', 'ul', 'ol', 'li', 'a', 'span', 'input']
 const ALLOWED_ATTR = ['href', 'class', 'rel', 'target', 'type', 'checked', 'disabled']
 
-DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+const messages = DOMPurify(window)
+
+messages.addHook('afterSanitizeAttributes', (node) => {
   if (node.tagName === 'A') {
     node.setAttribute('target', '_blank')
     node.setAttribute('rel', 'noopener noreferrer nofollow ugc')
@@ -97,7 +99,7 @@ export function renderMarkdown(src: string, pseudos: Iterable<string> = [], emoj
   knownPseudos = new Set([...pseudos].map((p) => p.toLowerCase()))
   knownEmojis = new Set(emojiNames)
   const html = marked.parse(src, { async: false }) as string
-  return DOMPurify.sanitize(html, {
+  return messages.sanitize(html, {
     ALLOWED_TAGS,
     ALLOWED_ATTR,
     ALLOWED_URI_REGEXP: /^(?:https?:|mailto:)/i,
@@ -138,7 +140,7 @@ const TAGS_DOCUMENT = [...ALLOWED_TAGS, 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr'
 
 /** Rend une réponse de modèle (Atelier, discussions) : titres, tableaux et séparateurs en plus, sans mentions ni emojis. */
 export function renderDocument(src: string): string {
-  return DOMPurify.sanitize(documents.parse(src, { async: false }) as string, {
+  return messages.sanitize(documents.parse(src, { async: false }) as string, {
     ALLOWED_TAGS: TAGS_DOCUMENT,
     ALLOWED_ATTR: [...ALLOWED_ATTR, 'align'],
     ALLOWED_URI_REGEXP: /^(?:https?:|mailto:)/i,
