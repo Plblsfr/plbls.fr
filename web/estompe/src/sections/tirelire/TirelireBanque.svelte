@@ -147,6 +147,8 @@
     {#if choix}
       {@render choisirBanque()}
     {:else}
+      <span class="tir-rond tir-depart-dessin" aria-hidden="true"><Icon name="tirelire" size={26} /></span>
+      <h2 class="tir-titre">Ajoute tes dépenses</h2>
       <p class="tir-texte">Tu te connectes chez ta banque, Tirelire ne voit jamais ton mot de passe. Le lien passe par Enable Banking, une entreprise agréée.</p>
       <Bouton bloc bind:element={lanceur} onclick={() => void ouvrirChoix()}>Relier ma banque</Bouton>
       {@render fichier?.()}

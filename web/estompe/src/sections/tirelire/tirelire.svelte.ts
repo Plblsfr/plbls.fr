@@ -346,6 +346,7 @@ export class EtatTirelire {
     try {
       if (marquer && carte.question.merchant_id !== null) await this.api.reglerCommercant(carte.question.merchant_id, { ambiguous: marquer })
       const r = await this.api.repondre(carte.operation.id, { category: categorie, scope: portee })
+      if (marquer) this.questions = this.questions?.map((q) => (q.merchant_id === carte.question.merchant_id ? { ...q, reason: 'ambigu' as const } : q)) ?? null
       this.faites = apresReponse(this.cartes, this.faites, carte, portee)
       this.repondues++
       this.compteQuestions = r.questions

@@ -52,6 +52,7 @@ describe('état de Tirelire', () => {
     expect(api.reglerCommercant).toHaveBeenCalledWith(4, { ambiguous: true })
     expect(api.repondre).toHaveBeenLastCalledWith(11, { category: 'courses', scope: 'operation' })
     expect(etat.aFaire.map((c) => c.operation.id)).toEqual([12, 13])
+    expect(etat.aFaire.map((c) => c.question.reason)).toEqual(['ambigu', 'introuvable'])
     await etat.repondre(etat.aFaire[0], 'transport', false)
     expect(api.repondre).toHaveBeenLastCalledWith(12, { category: 'transport', scope: 'merchant' })
     expect(api.reglerCommercant).toHaveBeenCalledTimes(1)

@@ -43,7 +43,7 @@
   const recherche = $derived(vue === 'accueil' && pret ? {
     label: 'Rechercher une dépense', maxlength: 100, delai: 300, valeur: saisie,
     oninput: (v: string) => (saisie = v), onrecherche: (v: string) => router.regler({ q: v.trim() }), onfermer: () => router.regler({ q: undefined }),
-    onkeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') void premier() },
+    onkeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); void premier() } },
   } : undefined)
   const moyenne = $derived(detail && cle && tirelire.historique ? moyenneAvant(tirelire.historique.periods, cle, detail.period.start) : null)
 

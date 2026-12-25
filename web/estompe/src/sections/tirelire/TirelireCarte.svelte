@@ -24,16 +24,16 @@
 </section>
 
 <div class="tir-q-choix">
-  {#if erreur}<p class="tir-alerte" role="alert"><Icon name="alerte" size={18} />{erreur}</p>{/if}
-  {#if idee}
-    <p class="tir-note tir-fort">C’était plutôt…</p>
-    <Bouton bloc class="tir-q-idee" disabled={occupe} onclick={() => onrepondre(idee, demander)}>{nomDe(idee, categories)}</Bouton>
-  {/if}
-  <TirelireChoix {categories} {occupe} sauf={idee} libelle="Toutes les catégories" onchoisir={(cle) => onrepondre(cle, demander)} />
   {#if q.merchant_id !== null}
     <Interrupteur class="tir-case" bind:checked={demander}>
       <span class="tir-fort">Toujours me demander pour ce commerçant</span>
       <span class="tir-note">{porteeReponse(demander, q.count)}</span>
     </Interrupteur>
   {/if}
+  {#if erreur}<p class="tir-alerte" role="alert"><Icon name="alerte" size={18} />{erreur}</p>{/if}
+  {#if idee}
+    <p class="tir-note tir-fort">C’était plutôt…</p>
+    <Bouton bloc class="tir-q-idee" disabled={occupe} onclick={() => onrepondre(idee, demander)}>{nomDe(idee, categories)}</Bouton>
+  {/if}
+  <TirelireChoix {categories} {occupe} sauf={idee} libelle="Toutes les catégories" onchoisir={(cle) => onrepondre(cle, demander)} />
 </div>

@@ -26,27 +26,26 @@
   const modeTexte = $derived(!reglage ? '' : reglage.period === 'jour' ? `du ${reglage.start_day === 1 ? '1er' : reglage.start_day} de chaque mois` : reglage.period === 'paie' ? 'à partir du jour de la paie' : 'du 1er au dernier jour du mois')
   const aConfirmer = $derived(resume.to_confirm.amount > 0 || resume.questions > 0)
 
-  completerEntete(() => ({ titre: titreDe(resume.period), detail: etat || undefined, outils: periodesVoisines }))
+  completerEntete(() => ({ titre: titreDe(resume.period), detail: etat || undefined }))
 </script>
-
-{#snippet periodesVoisines()}
-  {#if nav.precedente}
-    <a class="v-ib tir-voisine" href={lienVers(nav.precedente)} aria-label="Période précédente : {titreDe(nav.precedente)}"><Icon name="gauche" size={20} /></a>
-  {:else}
-    <span class="v-ib tir-voisine" role="link" aria-disabled="true" aria-label="Pas de période précédente"><Icon name="gauche" size={20} /></span>
-  {/if}
-  {#if nav.suivante}
-    <a class="v-ib tir-voisine" href={lienVers(nav.suivante)} aria-label="Période suivante : {titreDe(nav.suivante)}"><Icon name="droite" size={20} /></a>
-  {:else}
-    <span class="v-ib tir-voisine" role="link" aria-disabled="true" aria-label="Pas de période suivante"><Icon name="droite" size={20} /></span>
-  {/if}
-{/snippet}
 
 <div class="tir-corps">
   <div class="tir-accueil">
     <section class="tir-anneau-zone" aria-label="Répartition">
-      <TirelireAnneau segments={segmentsDe(liste, resume)} {choisi} description={descriptionAnneau(liste, resume)}
-        titre={ligne ? ligne.nom : 'dépensé'} montant={eurosRonds(ligne ? ligne.montant : resume.total)} />
+      <div class="tir-periode">
+        {#if nav.precedente}
+          <a class="v-ib tir-voisine" href={lienVers(nav.precedente)} aria-label="Période précédente : {titreDe(nav.precedente)}"><Icon name="gauche" size={20} /></a>
+        {:else}
+          <span class="v-ib tir-voisine" role="link" aria-disabled="true" aria-label="Pas de période précédente"><Icon name="gauche" size={20} /></span>
+        {/if}
+        <TirelireAnneau segments={segmentsDe(liste, resume)} {choisi} description={descriptionAnneau(liste, resume)}
+          titre={ligne ? ligne.nom : 'dépensé'} montant={eurosRonds(ligne ? ligne.montant : resume.total)} />
+        {#if nav.suivante}
+          <a class="v-ib tir-voisine" href={lienVers(nav.suivante)} aria-label="Période suivante : {titreDe(nav.suivante)}"><Icon name="droite" size={20} /></a>
+        {:else}
+          <span class="v-ib tir-voisine" role="link" aria-disabled="true" aria-label="Pas de période suivante"><Icon name="droite" size={20} /></span>
+        {/if}
+      </div>
       <div class="tir-sous-anneau">
         {#if avant && ecart !== null}<p class="tir-compare tir-{sensDe(ecart)}">{comparaison(ecart, avant.phrase)}</p>{/if}
         {#if resume.average}<p class="tir-note">{texteMoyenne(resume.average.periods.length)} : {eurosRonds(resume.average.total)}</p>{/if}

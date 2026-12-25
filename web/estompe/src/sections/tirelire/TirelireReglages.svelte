@@ -27,7 +27,7 @@
   }
 </script>
 
-<div class="tir-corps tir-etroit">
+<div class="tir-corps tir-etroit" style:padding-top="12px">
   <p class="tir-texte">Une période regroupe les dépenses comptées ensemble sur l’accueil et dans l’évolution.</p>
   {#if !reglage}
     <Attente texte="Lecture du réglage…" erreur={tirelire.erreurReglage} reessayer={() => tirelire.chargerReglage()} />

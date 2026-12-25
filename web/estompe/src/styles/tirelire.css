@@ -32,6 +32,11 @@
 .tir-corps { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 980px; margin: 0 auto; padding: 0 16px 24px; }
 .tir-etroit { max-width: 640px; }
 
+.tir-periode { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; }
+.tir-defile .v-ib { width: 44px; height: 44px; border-radius: 50%; }
+@media (max-width: 720px) { .tir-defile .plbls-button { min-height: 44px; } }
+.tir-periode .tir-voisine { color: var(--encre); }
+.tir-periode .tir-voisine[aria-disabled='true'] { color: var(--gris); }
 .tir-voisine[aria-disabled='true'] { opacity: 0.4; cursor: default; }
 .tir-voisine[aria-disabled='true']:hover { background: transparent; color: var(--gris); }
 .tir-titre { font-family: var(--f-titre); font-size: 22px; font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; }
@@ -93,7 +98,7 @@ button.tir-anneau { cursor: pointer; }
 }
 
 @container tir (min-width: 760px) {
-  .tir-accueil { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); column-gap: 32px; align-items: start; }
+  .tir-accueil { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); column-gap: 32px; align-items: start; padding-top: 16px; }
   .tir-accueil > .tir-anneau-zone { grid-row: span 3; position: sticky; top: 0; padding-top: 8px; }
   .tir-anneau { width: 260px; }
 }
@@ -105,7 +110,7 @@ button.tir-anneau { cursor: pointer; }
 .tir-op:hover, .tir-op[aria-expanded='true'] { background: var(--papier); }
 .tir-op-initiale { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 10px; font-weight: 700; font-size: 14px; color: var(--encre); }
 .tir-op-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.tir-op-nom { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tir-op-nom { font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
 .tir-op-info { font-size: 14px; color: var(--gris); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tir-op-montant { font-weight: 600; white-space: nowrap; }
 .tir-reclasser { display: flex; flex-direction: column; gap: 10px; padding: 12px 8px 16px; border-bottom: 1px solid var(--trait); background: var(--papier); }
@@ -127,7 +132,7 @@ button.tir-anneau { cursor: pointer; }
 .tir-carte-q .tir-q-montant { font-family: var(--f-titre); font-weight: 500; font-size: 32px; letter-spacing: -0.02em; }
 .tir-q-choix { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px 24px; }
 .tir-q-choix .tir-q-idee { min-height: 56px; font-size: 17px; }
-.tir-case { margin: 4px 0 0; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 12px 16px; border: 1px solid var(--trait); border-radius: 16px; background: var(--surface); font-size: 14px; cursor: pointer; }
+.tir-case { margin: 0 0 4px; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 12px 16px; border: 1px solid var(--trait); border-radius: 16px; background: var(--surface); font-size: 14px; cursor: pointer; }
 .tir-case .plbls-toggle__texte { display: flex; flex-direction: column; }
 .tir-fini { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; }
 .tir-fini-rond { display: grid; place-items: center; width: 72px; height: 72px; border-radius: var(--r-p); background: var(--rose-doux); color: var(--rose-texte); }
@@ -138,6 +143,7 @@ button.tir-anneau { cursor: pointer; }
 .tir-danger { color: var(--danger); }
 .tir-banniere { width: 100%; max-width: 980px; margin: 0 auto; padding: 12px 16px 0; }
 .tir-lecture { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.tir-depart-dessin { align-self: center; }
 .tir-depart { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 380px; margin: 0 auto; padding: 16px 8px; text-align: center; }
 .tir-operations:focus { outline: none; }
 .tir-carte { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 16px; border: 1px solid var(--trait); border-radius: 20px; background: var(--surface); }
