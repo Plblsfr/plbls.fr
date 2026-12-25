@@ -1,4 +1,4 @@
-use estompe_block_apercu_liens::{Erreur, Fetcher};
+use estompe_block_apercu_liens::{Erreur, Fetcher, oembed_officiel};
 use estompe_block_musique::{Musique, est_id_video};
 
 use crate::source::{Source, analyser, titre_de_repli};
@@ -15,10 +15,11 @@ pub struct Bases {
 
 impl Bases {
     pub fn production() -> Self {
+        let officiel = |f| oembed_officiel(f).unwrap_or_default().to_string();
         Self {
-            oembed_youtube: "https://www.youtube.com/oembed".into(),
-            oembed_vimeo: "https://vimeo.com/api/oembed.json".into(),
-            oembed_dailymotion: "https://www.dailymotion.com/services/oembed".into(),
+            oembed_youtube: officiel("youtube"),
+            oembed_vimeo: officiel("vimeo"),
+            oembed_dailymotion: officiel("dailymotion"),
             miniatures: "https://i.ytimg.com".into(),
         }
     }

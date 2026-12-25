@@ -343,9 +343,9 @@ test.describe('vocal (vrai LiveKit, micro et caméra factices)', () => {
     // sourdine casque : l'autre voit l'indicateur
     const bobTile = alice.locator('.stage .ptile').filter({ hasText: 'bob' })
     await vc(bob).getByRole('button', { name: 'Couper le son' }).click()
-    await expect(bobTile.getByRole('img', { name: 'Sourdine casque' })).toBeVisible({ timeout: 10_000 })
+    await expect(bobTile.getByRole('img', { name: "N'entend pas" })).toBeVisible({ timeout: 10_000 })
     await vc(bob).getByRole('button', { name: 'Réactiver le son' }).click()
-    await expect(bobTile.getByRole('img', { name: 'Sourdine casque' })).toHaveCount(0, { timeout: 10_000 })
+    await expect(bobTile.getByRole('img', { name: "N'entend pas" })).toHaveCount(0, { timeout: 10_000 })
 
     // micro coupé : indicateur visible
     await vc(bob).getByRole('button', { name: /Couper le micro/ }).click()
