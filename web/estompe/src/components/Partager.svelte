@@ -5,6 +5,7 @@
 </script>
 
 <script lang="ts" generics="R extends string">
+  import { tick } from 'svelte'
   import { Alerte, Attente, Bouton, BoutonIcone, Modal } from '@plbls/ui-svelte'
   import { envoyerA, personnesProposees, type Destinataire } from '../lib/destinataires'
   import { router } from '../lib/route.svelte'
@@ -54,6 +55,7 @@
 
   async function ajouter(e: SubmitEvent) {
     e.preventDefault()
+    const formulaire = e.currentTarget as HTMLFormElement
     if (!pret || occupe) return
     occupe = true
     erreur = ''
@@ -68,7 +70,11 @@
       recherche = ''
       adresse = ''
       parAdresse = false
-    } finally { occupe = false }
+    } finally {
+      occupe = false
+      await tick()
+      formulaire.querySelector('input')?.focus()
+    }
   }
 
   async function changer(p: Partage<R>, r: R) {

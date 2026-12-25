@@ -1,7 +1,8 @@
 import { Editor } from '@tiptap/core'
 import { describe, expect, it, vi } from 'vitest'
 import { commandes } from './commandes'
-import { diagrammes } from './diagrammes'
+import { diagrammes, nettoyerSchema } from './diagrammes'
+import { renderMarkdown } from '../../lib/markdown'
 import { extensionsGriffon, versDoc, versMarkdown } from './schema'
 
 const monter = (md: string, rendre: (s: string) => Promise<string>) => {
@@ -21,9 +22,14 @@ describe('diagrammes Mermaid', () => {
     e.destroy()
   })
 
+  it('garde les classes du schéma, que les messages retirent', () => {
+    expect(nettoyerSchema('<svg><rect class="node"></rect></svg>')).toContain('class="node"')
+    expect(renderMarkdown('[a](https://exemple.fr)')).toContain('target="_blank"')
+  })
+
   it('signale un diagramme invalide', async () => {
     const e = monter('```mermaid\nnimporte quoi\n```', async () => { throw new Error('Parse error on line 1\ndétail') })
-    await vi.waitFor(() => expect(e.view.dom.querySelector('.grf-diagramme-erreur')).toHaveTextContent('Diagramme invalide : Parse error on line 1'))
+    await vi.waitFor(() => expect(e.view.dom.querySelector('.grf-diagramme-erreur')).toHaveTextContent('Ce schéma ne peut pas être dessiné'))
     e.destroy()
   })
 

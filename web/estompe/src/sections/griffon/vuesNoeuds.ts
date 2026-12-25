@@ -290,7 +290,7 @@ export function vues(ctx: Contexte, abonnes: Abonnes): Vues {
           media.append(attente)
           void ctx.image(src).then((u) => {
             if (source !== src) return
-            if (!u) { attente.textContent = 'Image indisponible hors ligne'; return }
+            if (!u) { attente.textContent = navigator.onLine ? 'Image introuvable' : 'Image indisponible hors ligne'; return }
             const img = el('img', 'grf-img')
             img.src = u
             img.alt = alt
