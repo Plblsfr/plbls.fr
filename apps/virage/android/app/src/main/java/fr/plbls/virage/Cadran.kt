@@ -36,6 +36,7 @@ val VOITURE = Tailles(
 
 class Cadran @JvmOverloads constructor(contexte: Context, attributs: AttributeSet? = null, private val tailles: Tailles = TELEPHONE) :
   LinearLayout(contexte, attributs) {
+  var direGpsPerdu = true
   private val motif = contexte.pilule(tailles.etiquette)
   private val vitesse = rond(tailles.vitesse, 600)
   private val limite = rond(tailles.limite, 700).apply {
@@ -90,7 +91,7 @@ class Cadran @JvmOverloads constructor(contexte: Context, attributs: AttributeSe
     limite.text = etat?.limite?.toString()
     limite.contentDescription = etat?.limite?.let { context.getString(R.string.limite, it) }
     val texte = context.virage.run {
-      getString(R.string.gps_perdu).takeIf { gpsPerdu.value } ?: alertesPerdues() ?: etat?.motif?.let { getString(it.titre) } ?: alertesReduites()
+      getString(R.string.gps_perdu).takeIf { direGpsPerdu && gpsPerdu.value } ?: alertesPerdues() ?: etat?.motif?.let { getString(it.titre) } ?: alertesReduites()
     }
     motif.isVisible = texte != null
     motif.text = texte

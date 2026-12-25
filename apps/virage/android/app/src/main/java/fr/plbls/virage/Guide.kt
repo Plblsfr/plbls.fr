@@ -33,6 +33,8 @@ private const val ABORDS_M = 30.0
 private const val ANGLE_MIN = 45
 private const val VOIES_M = 400
 private const val VOIES_BRETELLE_M = 2000
+private const val PAS_CAP = 15
+private const val TOUR = 360
 
 data class Voie(val directions: Int, val prise: Int)
 
@@ -52,6 +54,8 @@ data class Manoeuvre(
   val voies: List<Voie> = emptyList(),
 )
 
+data class Passage(val metres: Double, val heure: Long)
+
 data class Guidage(
   val prochaine: Manoeuvre,
   val suivante: Manoeuvre?,
@@ -65,9 +69,12 @@ data class Guidage(
   val rue: String = "",
   val bretelle: Boolean = false,
   val rejoindre: Boolean = false,
+  val etape: Passage? = null,
+  val versLaRoute: Int? = null,
 ) {
+  val suit get() = !horsRoute && !arrive
   val voies get() = prochaine.voies.takeIf {
-    !horsRoute && !arrive && distanceM <= if (prochaine.type in BRETELLES) VOIES_BRETELLE_M else VOIES_M
+    suit && distanceM <= if (prochaine.type in BRETELLES) VOIES_BRETELLE_M else VOIES_M
   }.orEmpty()
 }
 
@@ -110,7 +117,13 @@ class Guide(private val trajet: Trajet) {
       ecarts++
     }
     dernierEcart = ecart
-    return situer(vitesse, maintenant)
+    val (guidage, consigne) = situer(vitesse, maintenant)
+    return guidage.copy(versLaRoute = if (horsRoute) cap?.let { versLaRoute(latitude, longitude, ecart, lieu, it) } else null) to consigne
+  }
+
+  private fun versLaRoute(latitude: Double, longitude: Double, ecart: Double, lieu: Double, cap: Int): Int {
+    val vise = if (ecart < ECART_M) ligne.cap(lieu) else Point.fromLngLat(longitude, latitude).capVers(ligne.point(lieu))
+    return ((vise - cap) / PAS_CAP).roundToInt().mod(TOUR / PAS_CAP) * PAS_CAP
   }
 
   fun estimer(vitesse: Double, maintenant: Long): Pair<Guidage, Consigne?> {
@@ -137,10 +150,13 @@ class Guide(private val trajet: Trajet) {
     }
     if (ecarts == 0) limite = limites.lastOrNull { it.first <= parcouru }?.second
     val secondes = resteS(rang, distance)
+    fun heure(reste: Int) = (maintenant + reste * 1000L) / MINUTE_MS * MINUTE_MS
+    val etape = (rang until manoeuvres.lastIndex).firstOrNull { manoeuvres[it].type in ARRIVEES }
     return Guidage(
       manoeuvres[rang], manoeuvres.getOrNull(rang + if (sortDuRond(rang + 1)) 2 else 1), arrondir(distance), arrondir(reste), secondes,
-      (maintenant + secondes * 1000L) / MINUTE_MS * MINUTE_MS, horsRoute, arrive, limite,
+      heure(secondes), horsRoute, arrive, limite,
       manoeuvres[(rang - 1).coerceAtLeast(0)].rue, bretelle = surBretelle(parcouru),
+      etape = etape?.let { Passage(departs[it], heure(secondes - manoeuvres.drop(it).sumOf(Manoeuvre::dureeS).roundToInt())) },
     ) to voix
   }
 
