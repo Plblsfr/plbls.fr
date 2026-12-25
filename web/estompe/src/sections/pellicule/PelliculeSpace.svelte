@@ -207,7 +207,7 @@
 
   let boutonMenu = $state<HTMLButtonElement>()
   let boutonPersonne = $state<HTMLButtonElement>()
-  const ici = $derived(zone ? (pellicule.lieux?.filter((l) => dansZone(l, zone)).length ?? medias.length) : 0)
+  const ici = $derived(!zone ? 0 : liste?.charge && !liste.next ? medias.length : (pellicule.lieux?.filter((l) => dansZone(l, zone)).length ?? medias.length))
   const titre = $derived(zone ? `${pluriel(ici, 'photo')} ici` : vue === 'album' ? (detail?.album.name ?? 'Album') : vue === 'personne' ? (ensemble ? nomsEnsemble.join(' et ') : (personne?.name ?? 'Sans nom')) : TITRES[vue])
   const retour = $derived(zone ? { label: 'Carte', href: hrefs.pellicule('carte') } : vue === 'album' ? { label: 'Albums', href: hrefs.pellicule('albums') } : vue === 'personne' ? { label: 'Personnes', href: hrefs.pellicule('personnes') } : undefined)
   const importable = $derived((vue === 'photos' && !(liste?.charge && !medias.length)) || vue === 'favoris' || vue === 'archive' || (vue === 'album' && peutAjouter && !!medias.length))

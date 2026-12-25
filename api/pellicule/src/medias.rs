@@ -180,7 +180,9 @@ pub async fn lister(
         return invalide("faces : solo ou group");
     }
     let Some(zone) = zone_de(q.zone.as_deref()) else {
-        return invalide("zone : latitude et longitude minimales puis maximales, séparées par des virgules");
+        return invalide(
+            "zone : latitude et longitude minimales puis maximales, séparées par des virgules",
+        );
     };
     let requete = crate::recherche::analyser(q.q.as_deref().unwrap_or(""));
     let lignes = sqlx::query_as::<_, Media>(sqlx::AssertSqlSafe(format!(
