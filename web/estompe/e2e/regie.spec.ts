@@ -322,3 +322,14 @@ test('Fiche technique : recherche d’un film et texte à copier', async ({ page
   await page.getByRole('button', { name: 'Retour aux résultats' }).click()
   await expect(page.getByRole('button', { name: /Le Film du dimanche/ })).toBeVisible()
 })
+
+test('Fiche technique au téléphone : toucher un résultat garde la fiche ouverte', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 })
+  await simuler(page, true)
+  await page.goto('/#/regie/sheet')
+  await page.getByRole('button', { name: 'Ouvrir la recherche' }).click()
+  await page.getByLabel('Chercher dans la bibliothèque').fill('dimanche')
+  await page.getByRole('button', { name: /Le Film du dimanche \(1987\)/ }).click()
+  await page.waitForTimeout(600)
+  await expect(page.getByLabel('Fiche technique')).toContainText('Le Film du dimanche (1987)')
+})

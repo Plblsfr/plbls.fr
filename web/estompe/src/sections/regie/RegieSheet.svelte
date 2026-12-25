@@ -45,7 +45,7 @@
 
   function chercher(saisie: string) {
     const q = saisie.trim()
-    if (q !== mot || !ouverte) router.remplacer(href(filtre, undefined, q))
+    if (ouverte ? q && q !== mot : true) router.remplacer(href(filtre, undefined, q))
   }
   const ouvrir = (t: LibraryTitle & { service: LibraryKey }) => router.go(href(t.service, t.id))
   const quitter = () => router.remonter(href(filtre), hrefs.regie('sheet'))
