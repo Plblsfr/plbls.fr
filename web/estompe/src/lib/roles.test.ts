@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { couleurLisible, outranks, groupMembers, groupesMembres, nameColor, rolesOf, topPosition, PERM_GROUPS, isTimedOut, shownName } from './roles'
+import { BOT_ID } from './format'
 import type { Role, ServerDetail } from './types'
 
 const role = (id: string, position: number, o: Partial<Role> = {}): Role => ({ id, name: id, color: '', icon: '', position, hoist: false, permissions: [], is_default: false, ...o })
@@ -53,9 +54,10 @@ describe('modération', () => {
     expect(isTimedOut(undefined, now)).toBe(false)
   })
   it('préfère le pseudo de serveur', () => {
-    expect(shownName({ pseudo: 'bob', nickname: 'Bobby' })).toBe('Bobby')
-    expect(shownName({ pseudo: 'bob', nickname: '' })).toBe('bob')
-    expect(shownName({ pseudo: 'bob' })).toBe('bob')
+    expect(shownName({ id: 'b', pseudo: 'bob', nickname: 'Bobby' })).toBe('Bobby')
+    expect(shownName({ id: 'b', pseudo: 'bob', nickname: '' })).toBe('bob')
+    expect(shownName({ id: 'b', pseudo: 'bob' })).toBe('bob')
+    expect(shownName({ id: BOT_ID, pseudo: 'Estompe' })).toBe('Plbls')
   })
 })
 

@@ -771,7 +771,7 @@ class VoiceController {
   /** Dans l'app Windows, la liste maison (écrans, fenêtres, aperçus) est la méthode par défaut ; `'system'` force le sélecteur du système en repli. */
   async pickScreen(mode?: 'system' | 'alpha') {
     const own = !!platform.capture && mode !== 'system'
-    debug.log('info', 'partage', `sélecteur ${own ? 'Estompe' : 'système'}`)
+    debug.log('info', 'partage', `sélecteur ${own ? 'Plbls' : 'système'}`)
     this.error = ''
     this.dropPreview()
     if (own) {

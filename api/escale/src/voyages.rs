@@ -753,7 +753,7 @@ pub async fn lire_partage(
             partage::Refus::Indisponible => write_err(
                 StatusCode::BAD_GATEWAY,
                 "estompe_unavailable",
-                "Estompe injoignable",
+                "La messagerie ne répond pas",
             ),
         })?;
     if auteur.sub != v.user_sub {

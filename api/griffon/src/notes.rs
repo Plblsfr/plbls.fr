@@ -244,7 +244,7 @@ async fn modifier_(
             StatusCode::CONFLICT,
             &json!({
                 "error": "conflict",
-                "message": "la note a changé ailleurs : vos modifications sont dans une copie",
+                "message": "la note a changé ailleurs : tes modifications sont dans une copie",
                 "note": n,
                 "copy": copie,
             }),

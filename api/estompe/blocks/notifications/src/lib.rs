@@ -744,7 +744,7 @@ async fn essai(State(etat): State<AppState>, ActiveUser(user): ActiveUser) -> Re
         Err(e) => return bd(e),
     };
     let n = Notification {
-        title: "Estompe".into(),
+        title: "Plbls".into(),
         body: "Notification de test : tout fonctionne.".into(),
         tag: "test".into(),
         url: "/#/".into(),

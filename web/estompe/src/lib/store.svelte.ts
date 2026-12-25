@@ -23,7 +23,7 @@ import { emojis } from '../blocks/emojis/emojis.svelte'
 import { soundboard } from '../blocks/soundboard/soundboard.svelte'
 import { nouveautes } from './nouveautes.svelte'
 import { evenements } from './evenement.svelte'
-import { isBot } from './format'
+import { isBot, NOM_BOT } from './format'
 import { showNotification } from '../blocks/notifications/notify'
 import { reproposerNotifications, setupNotifications } from '../blocks/notifications/push'
 import { lastViewHref } from './lastview'
@@ -435,7 +435,7 @@ export class AppStore {
   }
 
   nomDe(id: string, pseudo: string, serveur?: string): string {
-    if (isBot(id)) return 'Plbls'
+    if (isBot(id)) return NOM_BOT
     const c = this.annuaire.get(id)
     if (!c) return pseudo
     if (serveur && this.details[serveur]) return c.surnoms[serveur] || c.pseudo

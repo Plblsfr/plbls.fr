@@ -111,7 +111,7 @@ async fn verifier(state: &AppState, sub: &str) -> Result<(), Response> {
         Ok(false) => Err(write_err(
             StatusCode::FORBIDDEN,
             "forbidden",
-            "accès à Estompe non accordé",
+            "accès à la messagerie non accordé",
         )),
         Ok(true) => Ok(()),
     }
@@ -797,7 +797,7 @@ mod tests {
             (s, v["error"].as_str()),
             (StatusCode::FORBIDDEN, Some("forbidden"))
         );
-        assert_eq!(v["message"], "accès à Estompe non accordé");
+        assert_eq!(v["message"], "accès à la messagerie non accordé");
         let (s, v) = activer(&e.app, "boom", "boomboom").await;
         assert_eq!(
             (s, v["error"].as_str()),
