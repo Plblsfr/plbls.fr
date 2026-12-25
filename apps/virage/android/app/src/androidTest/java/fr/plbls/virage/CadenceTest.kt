@@ -17,6 +17,7 @@ import androidx.core.view.children
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlin.math.abs
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -126,6 +127,50 @@ class CadenceTest {
     val pire = ecarts.max()
     Log.i("CadenceTest", "${ecarts.size} images, ${fleches.size} positions de la flèche, écart moyen ${ecarts.average()} m, pire $pire m")
     assertTrue("$pire m entre la flèche et la partie parcourue", pire < METRES_PAR_S / 3)
+  }
+
+  @Test
+  fun laFlechePrendSaPlaceQuandLeCadrageChangeEnPleinMouvement() {
+    listOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION).forEach {
+      instrumentation.uiAutomation.grantRuntimePermission(contexte.packageName, it)
+    }
+    val lecteur = ImageReader.newInstance(LARGEUR, HAUTEUR, PixelFormat.RGBA_8888, 3)
+    lecteur.setOnImageAvailableListener({ it.acquireLatestImage()?.close() }, Handler(contexte.mainLooper))
+    val toutDroit = listOf(0.0 to 0.0, 0.0 to 300.0)
+    lateinit var ecran: EcranVoiture
+    lateinit var controle: ScreenController
+    lateinit var carte: Carte
+    instrumentation.runOnMainSync {
+      contexte.virage.session.connecte.value = false
+      ecran = EcranVoiture(TestCarContext.createCarContext(contexte.createConfigurationContext(Configuration().apply { densityDpi = DENSITE })))
+      controle = ScreenController(ecran)
+      controle.moveToState(Lifecycle.State.RESUMED)
+      ecran.onSurfaceAvailable(SurfaceContainer(lecteur.surface, LARGEUR, HAUTEUR, DENSITE))
+      ecran.onStableAreaChanged(Rect(0, 0, LARGEUR, HAUTEUR))
+      carte = lire(ecran, "carte")
+    }
+    var secondes = 0
+    while (!carte.suit() && secondes++ < CHARGEMENT_S) compter(ecran, 1, 0f)
+    compter(ecran, MESURE_S, 0f)
+    instrumentation.runOnMainSync {
+      assertTrue("la carte ne suit pas la voiture", carte.suit())
+      carte.guider(true)
+    }
+    repeat(MESURE_S) {
+      instrumentation.runOnMainSync { carte.montrerLaSuite(toutDroit) }
+      SystemClock.sleep(1000)
+    }
+    var ecart = 0.0
+    instrumentation.runOnMainSync {
+      val bords = lire<Rect>(carte, "marges")
+      val zone = Zone(bords.left, bords.top, LARGEUR - bords.right, HAUTEUR - bords.bottom)
+      val voulues = cadrer(toutDroit, zone, HAUTEUR, latitudeVoiture, 1f).marges(LARGEUR, HAUTEUR)
+      val posees = lire<MapLibreMap>(carte, "moteur").cameraPosition.padding!!
+      ecart = voulues.zip(posees).maxOf { (voulue, posee) -> abs(voulue - posee) }
+      controle.moveToState(Lifecycle.State.DESTROYED)
+    }
+    Log.i("CadenceTest", "$ecart px entre les marges voulues et celles de la carte")
+    assertTrue("$ecart px entre les marges voulues et celles de la carte", ecart < 1)
   }
 
   @Suppress("UNCHECKED_CAST")
