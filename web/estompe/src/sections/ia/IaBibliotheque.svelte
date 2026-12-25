@@ -41,7 +41,7 @@
 <style>
   .ia-biblio { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--espace-4); width: 100%; max-width: calc(960px + 2 * var(--espace-4)); margin: 0 auto; box-sizing: border-box; padding: var(--espace-4); }
   .ia-biblio-outils { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--espace-3); }
-  ul { margin: 0; padding: 0; list-style: none; border: 1px solid var(--trait); border-radius: var(--r-l); background: var(--surface); overflow: hidden; }
+  ul { flex: none; margin: 0; padding: 0; list-style: none; border: 1px solid var(--trait); border-radius: var(--r-l); background: var(--surface); overflow: hidden; }
   li + li { border-top: 1px solid var(--trait); }
   li a { display: flex; align-items: center; gap: var(--espace-3); min-height: 44px; padding: 8px 14px; color: var(--encre); text-decoration: none; }
   li a:hover { background: var(--surface-2); }

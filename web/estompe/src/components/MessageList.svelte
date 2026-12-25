@@ -234,7 +234,7 @@
     noteLecture ??= setTimeout(retenirLecture, 150)
     if (!stick) tenirAncre()
     const suivait = stick
-    stick = suitLeBas(stick, dernier, el.scrollTop, el.scrollHeight - el.scrollTop - el.clientHeight, barreTenue || performance.now() - geste < 600)
+    stick = !reprise && suitLeBas(stick, dernier, el.scrollTop, el.scrollHeight - el.scrollTop - el.clientHeight, barreTenue || performance.now() - geste < 600)
     if (suivait && stick) el.scrollTop = el.scrollHeight
     dernier = el.scrollTop
     scrollTop = el.scrollTop
@@ -291,7 +291,8 @@
 
   let positionne = false
   let aReprendre = untrack(() => ('messageId' in router.current && router.current.messageId ? undefined : lectures.get(convKey)))
-  if (aReprendre) {
+  let reprise = !!aReprendre
+  if (reprise) {
     stick = false
     positionne = true
   }
@@ -307,6 +308,7 @@
     const t = await amener(rows.findIndex((r) => r.m?.id === id), () => el.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`))
     if (t) el.scrollTop += t.getBoundingClientRect().top - el.getBoundingClientRect().top - y
     else allerEnBas()
+    reprise = false
   }
   $effect(() => {
     const id = nonLu?.id
