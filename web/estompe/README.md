@@ -131,7 +131,7 @@ système de Chromium doivent être présentes).
     client et horloge injectables ; troisième argument `consultation` pour la vue d'administration : ni annonce, ni `/unseen`, ni
     `POST /seen`). `admin.svelte.ts` : liste des personnes de l'administration (`admin`). `ouvrir` charge trophées, séries, activité par jour
     (`GET /usage?period=year` de l'année en cours, et de la précédente si le premier jour d'activité la précède ; pas en consultation ;
-    un échec masque les calendriers sans bloquer la section), stats et non vus ; `choisir`, `reculer`, `avancer`, `aller` rechargent tous les domaines ; `tropheeVu` et `lireRecap` envoient `POST /seen`
+    un échec masque les calendriers sans bloquer la section), stats et non vus ; `choisir`, `reculer`, `avancer`, `aller` rechargent tous les domaines (la semaine lit aussi la précédente, pour l’écart) ; `tropheesVus` et `lireRecap` envoient `POST /seen`
     puis relisent `/unseen` (pastille du rail et de la navigation : `sablier.pastille`, `sablier.nonVus`) ; `chargerRecaps`,
     `chargerPartage`, `partager`. Sablier injoignable : `erreur` et l'écran `SablierErreur` avec « Réessayer », le reste de l'app continue.
   - Styles : `src/styles/sablier.css` (classes `sab-*`, jetons de l'app, requêtes de conteneur). Icônes des trophées : noms d'`Icon.svelte`,

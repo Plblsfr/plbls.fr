@@ -10,6 +10,8 @@ const MOTS: Record<string, string> = {
   [hrefs.films('movies')]: 'cinéma',
   [hrefs.films('seen')]: 'déjà vus regardés',
   [hrefs.films('requests')]: 'demander un film une série',
+  [hrefs.stats()]: 'temps actif cette semaine chiffres',
+  [hrefs.stats('trophees')]: 'médailles collection',
   [hrefs.stats('recaps')]: 'bilan mois année',
   [hrefs.stats('partage')]: 'ce que je montre de mes stats confidentialité',
   [hrefs.tirelire('evolution')]: 'graphique historique',

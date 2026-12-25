@@ -1,5 +1,7 @@
 import { fireEvent, render, waitFor, within } from '@testing-library/svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import Entete from '../../components/Entete.svelte'
+import { router } from '../../lib/route.svelte'
 import { app } from '../../lib/store.svelte'
 import { AUJOURDHUI, entracte, fauxClient, messagerie, statsPleines, statsVides, usage } from './essais'
 import SablierJeu from './SablierJeu.svelte'
@@ -24,38 +26,86 @@ afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); sablier.reinitialise
 const sansAnnonce = () => ({ unlocked: [], in_progress: [], hidden_remaining: 0 })
 
 describe('SablierJeu', () => {
-  it('C1 : la section s’ouvre sur le mode jeu et trophées', async () => {
-    brancher({ trophees: async () => ({ ...(await fauxClient().trophees()), unlocked: (await fauxClient().trophees()).unlocked.map((t) => ({ ...t, seen: true })) }) })
+  const toutVu = async () => ({ ...(await fauxClient().trophees()), unlocked: (await fauxClient().trophees()).unlocked.map((t) => ({ ...t, seen: true })) })
+
+  it('C1 : la page s’ouvre sur les chiffres de la semaine, puis les jours d’affilée, l’année et les trophées les plus proches', async () => {
+    brancher({ trophees: async () => toutVu() })
     const vue = render(SablierSpace)
     expect(vue.getAllByRole('heading', { level: 1 })).toHaveLength(1)
-    expect(await vue.findByRole('heading', { level: 2, name: 'Ton mois de novembre, domaine par domaine' })).toBeInTheDocument()
-    const tro = within(vue.getByRole('region', { name: 'Trophées' }))
-    expect(tro.getByText('3 débloqués sur 8')).toBeInTheDocument()
-    expect(tro.getAllByText('Encore un épisode')).toHaveLength(1)
-    expect(tro.getByRole('progressbar', { name: 'Cinéphile, palier 2' })).toHaveAttribute('aria-valuenow', '76')
-    expect(tro.getByText('Bronze · palier 1 sur 4')).toBeInTheDocument()
-    expect(tro.getByText('Argent · palier 2 sur 4')).toBeInTheDocument()
-    expect(tro.getByText('Débloqué le 3 sept.')).toBeInTheDocument()
-    expect(tro.getByText('4 trophées cachés')).toBeInTheDocument()
-    expect(tro.getByText('Caché, trouvé')).toBeInTheDocument()
-    expect(within(tro.getByRole('list', { name: 'Médailles par matière' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Bronze · 1', 'Argent · 1', 'Or · 0', 'Exploits · 2'])
+    expect(await vue.findByRole('heading', { level: 2, name: 'Ta semaine' })).toBeInTheDocument()
+    expect(vue.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['Stats par domaine', 'Jours d’affilée', 'Activité des douze derniers mois', 'Presque là'])
     const proches = within(vue.getByRole('region', { name: 'Presque là' }))
     expect(proches.getByText('Vers l’argent · 76 %')).toBeInTheDocument()
     expect(proches.getByText('38 / 50')).toBeInTheDocument()
     expect(proches.queryByRole('progressbar')).toBeNull()
-    const serie = within(vue.getByRole('region', { name: 'Série de jours' }))
-    expect(serie.getByText('jours d’affilée')).toBeInTheDocument()
+    expect(proches.getByRole('link', { name: 'Voir tous mes trophées' })).toHaveAttribute('href', '#/stats/trophees')
+    const serie = within(vue.getByRole('region', { name: 'Jours d’affilée' }))
+    expect(serie.getByText('Jours d’affilée, toutes activités')).toBeInTheDocument()
     expect(serie.getByText(/^Record : 41 jours\./)).toBeInTheDocument()
     expect(serie.getByText('Messagerie · 5 jours')).toBeInTheDocument()
     expect(serie.queryByText(/Entracte/)).toBeNull()
     expect(serie.getByRole('img', { name: 'Du 26 oct. au 18 nov. : 2 jours actifs sur 24' })).toBeInTheDocument()
     const annee = within(vue.getByRole('region', { name: 'Activité des douze derniers mois' }))
-    expect(annee.getByRole('img', { name: '2 jours actifs du 17 nov. 2025 au 18 nov. 2026, une case par jour, une colonne par semaine' })).toBeInTheDocument()
+    const grille = annee.getByRole('slider', { name: '2 jours actifs du 17 nov. 2025 au 18 nov. 2026, une case par jour, une colonne par semaine' })
     expect(vue.container.querySelectorAll('.sab-chaleur-grille i')).toHaveLength(371)
-    expect(vue.container.querySelector('.sab-chaleur-grille i[title="dim. 8 nov. · 4 h 10"]')?.getAttribute('data-n')).toBe('4')
-    expect(vue.getByRole('button', { name: 'Mois', pressed: true })).toBeInTheDocument()
-    expect(vue.getByRole('button', { name: 'Mois suivant' })).toBeDisabled()
-    expect(vue.getByRole('button', { name: 'Mois précédent' })).toBeEnabled()
+    expect(annee.getByText('Touche un jour pour voir sa durée.')).toBeInTheDocument()
+    await fireEvent.keyDown(grille, { key: 'ArrowLeft' })
+    await fireEvent.keyDown(grille, { key: 'ArrowLeft' })
+    expect(annee.getByText('mercredi 11 novembre, pas d’activité')).toBeInTheDocument()
+    expect(vue.getByRole('button', { name: 'Semaine', pressed: true })).toBeInTheDocument()
+    expect(vue.getByRole('button', { name: 'Semaine suivante' })).toBeDisabled()
+    expect(vue.getByRole('button', { name: 'Semaine précédente' })).toBeEnabled()
+  })
+
+  it('tant que les chiffres de la période choisie ne sont pas lus, aucun chiffre de l’ancienne ne reste', async () => {
+    let panne = false
+    const s = statsPleines()
+    brancher({ trophees: async () => sansAnnonce(), usage: async (p) => { if (panne && p === 'month') throw new TypeError('Failed to fetch'); return s.usage } })
+    const vue = render(SablierJeu)
+    expect(await vue.findByText('31 h 20')).toBeInTheDocument()
+    panne = true
+    await fireEvent.click(vue.getByRole('button', { name: 'Mois' }))
+    expect(vue.queryByText('31 h 20')).toBeNull()
+    expect(await vue.findByRole('alert')).toHaveTextContent('Les stats ne répondent pas. Rien n’est perdu.')
+    expect(vue.queryByText('31 h 20')).toBeNull()
+    panne = false
+    await fireEvent.click(vue.getByRole('button', { name: 'Réessayer' }))
+    expect(await vue.findByText('31 h 20')).toBeInTheDocument()
+  })
+
+  it('les trophées ont leur page : débloqués d’abord, cherchés par leur nom, marqués vus', async () => {
+    const marquer = vi.fn(async () => {})
+    brancher({ marquerVus: marquer })
+    render(Entete)
+    const vue = render(SablierSpace, { section: 'trophees' })
+    const tro = within(await vue.findByRole('region', { name: 'Trophées' }))
+    await waitFor(() => expect(marquer).toHaveBeenCalledWith({ trophies: [2] }))
+    expect(document.querySelector('[data-annonce]')).toBeNull()
+    expect(tro.getByText('3 débloqués sur 8')).toBeInTheDocument()
+    expect(tro.getByRole('button', { name: 'Débloqués', pressed: true })).toBeInTheDocument()
+    expect(tro.getByText('Débloqué le 3 sept.')).toBeInTheDocument()
+    expect(tro.queryByText('Cinéphile')).toBeNull()
+    expect(within(tro.getByRole('list', { name: 'Médailles par matière' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Bronze · 1', 'Argent · 1', 'Or · 0', 'Exploits · 2'])
+    await fireEvent.click(tro.getByRole('button', { name: 'Tous' }))
+    expect(await tro.findByRole('progressbar', { name: 'Cinéphile, palier 2' })).toHaveAttribute('aria-valuenow', '76')
+    expect(tro.getByText('4 trophées cachés')).toBeInTheDocument()
+    await fireEvent.input(vue.getAllByRole('searchbox', { name: 'Chercher un trophée' })[0], { target: { value: 'cine' } })
+    await waitFor(() => expect(tro.getAllByRole('listitem')).toHaveLength(1))
+    expect(tro.getByText('Cinéphile')).toBeInTheDocument()
+  })
+
+  it('plusieurs trophées à annoncer : une seule fenêtre, et la fermer les marque tous vus', async () => {
+    const marquer = vi.fn(async () => {})
+    brancher({ marquerVus: marquer, trophees: async () => ({ ...(await fauxClient().trophees()), unlocked: (await fauxClient().trophees()).unlocked.map((t) => ({ ...t, seen: false })) }) })
+    render(SablierJeu)
+    const annonce = await waitFor(() => { const a = document.querySelector<HTMLElement>('[data-annonce="trophees"]'); expect(a).not.toBeNull(); return a! })
+    expect(annonce.closest('plbls-modal')?.getAttribute('title')).toBe('3 trophées débloqués')
+    expect(within(annonce).getAllByRole('listitem').map((li) => li.textContent?.trim())).toEqual(['Encore un épisode', 'Premier jour', 'Signature'])
+    await fireEvent.click(within(annonce).getByRole('button', { name: 'Voir ma collection' }))
+    await waitFor(() => expect(marquer).toHaveBeenCalledWith({ trophies: [2, 21, 28] }))
+    expect(marquer).toHaveBeenCalledTimes(1)
+    expect(router.current).toMatchObject({ name: 'stats', section: 'trophees' })
+    expect(document.querySelector('[data-annonce]')).toBeNull()
   })
 
   it('C2 : une stat nulle n’est pas rendue, un domaine sans accès n’a que sa carte courte', async () => {
@@ -83,7 +133,7 @@ describe('SablierJeu', () => {
     const carte = await waitFor(() => { const c = vue.container.querySelector('[data-domaine="entracte"][data-etat="vide"]'); expect(c).not.toBeNull(); return c as HTMLElement })
     expect(carte.textContent).toContain('Rien regardé cette semaine')
     await fireEvent.click(await within(carte).findByRole('button', { name: 'Voir novembre' }))
-    await vue.findByRole('heading', { level: 2, name: 'Ton mois de novembre, domaine par domaine' })
+    await vue.findByRole('heading', { level: 2, name: 'Ton mois de novembre' })
     await waitFor(() => expect(vue.container.querySelector('[data-domaine="entracte"][data-etat="pleine"]')).not.toBeNull())
   })
 
@@ -103,7 +153,7 @@ describe('SablierJeu', () => {
     await waitFor(() => expect(lus).toHaveLength(3))
     expect(lus.map((l) => l.split(' ')[0]).sort()).toEqual(['entracte', 'messaging', 'usage'])
     expect(new Set(lus.map((l) => l.slice(l.indexOf(' ') + 1)))).toEqual(new Set(['year 2026-11-18']))
-    expect(await vue.findByRole('heading', { level: 2, name: 'Ton année 2026, domaine par domaine' })).toBeInTheDocument()
+    expect(await vue.findByRole('heading', { level: 2, name: 'Ton année 2026' })).toBeInTheDocument()
     expect(vue.getByRole('button', { name: 'Année précédente' })).toBeDisabled()
     expect(vue.getByRole('button', { name: 'Année suivante' })).toBeDisabled()
     await fireEvent.click(vue.getByRole('button', { name: 'Mois' }))
@@ -128,8 +178,8 @@ describe('SablierJeu', () => {
   it('série arrêtée et activité illisible : le record seul, ni calendrier ni grille', async () => {
     brancher({ trophees: async () => sansAnnonce(), series: async () => ({ global: { current: 0, best: 9 }, entracte: null, messaging: { current: 0, best: 9 } }), usage: async (p) => { if (p === 'year') throw new TypeError('Failed to fetch'); return statsPleines().usage } })
     const vue = render(SablierJeu)
-    const serie = within(await vue.findByRole('region', { name: 'Série de jours' }))
-    expect(serie.getByText('Pas de série en cours')).toBeInTheDocument()
+    const serie = within(await vue.findByRole('region', { name: 'Jours d’affilée' }))
+    expect(serie.getByText('Aucun pour le moment')).toBeInTheDocument()
     expect(serie.getByText(/^Record : 9 jours\./)).toBeInTheDocument()
     expect(serie.queryByRole('img')).toBeNull()
     expect(vue.queryByRole('region', { name: 'Activité des douze derniers mois' })).toBeNull()
@@ -171,7 +221,7 @@ describe('SablierJeu', () => {
   it('navigation : « Administration » seulement avec sablier:admin', () => {
     app.sablierMe = { sub: 'kc-moi', name: 'moi', email: '', permissions: { access: true, admin: false }, sections: ['stats'] }
     const sans = render(SablierNav)
-    expect(sans.getAllByRole('link').map((a) => a.textContent?.trim())).toEqual(['Jeu et trophées', 'Récaps', 'Partage et données'])
+    expect(sans.getAllByRole('link').map((a) => a.textContent?.trim())).toEqual(['Mes stats', 'Trophées', 'Récaps', 'Partage et données'])
     sans.unmount()
     app.sablierMe = { sub: 'kc-moi', name: 'moi', email: '', permissions: { access: true, admin: true }, sections: ['stats', 'admin'] }
     const avec = render(SablierNav)

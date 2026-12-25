@@ -302,7 +302,7 @@ test('export : la fenêtre d’enregistrement propose le nom annoncé et reçoit
   await page.getByRole('button', { name: 'Télécharger mes données' }).click()
   await expect.poll(() => page.evaluate(() => (window as unknown as { __fichier: { ferme: boolean } }).__fichier.ferme)).toBe(true)
   const fichier = await page.evaluate(() => (window as unknown as { __fichier: { nom: string; contenu: string } }).__fichier)
-  expect(fichier.nom).toBe('sablier-export-2026-11-18.json')
+  expect(fichier.nom).toBe('mes-stats-2026-11-18.json')
   expect(JSON.parse(fichier.contenu)).toEqual(exportDe(srv))
   expect(srv.appels.filter((a) => a.chemin === '/export')).toHaveLength(1)
 })
@@ -314,7 +314,7 @@ test('export sans fenêtre d’enregistrement : le téléchargement porte le nom
   const attente = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Télécharger mes données' }).click()
   const fichier = await attente
-  expect(fichier.suggestedFilename()).toBe('sablier-export-2026-11-18.json')
+  expect(fichier.suggestedFilename()).toBe('mes-stats-2026-11-18.json')
   const chemin = await fichier.path()
   expect(JSON.parse(await readFile(chemin, 'utf8'))).toEqual(exportDe(srv))
   await expect(page.getByRole('button', { name: 'Télécharger mes données' })).toBeEnabled()

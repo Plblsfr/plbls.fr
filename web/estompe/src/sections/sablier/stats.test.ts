@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { AUJOURDHUI, entracte, messagerie, series, statsPleines, statsVides, trophees, usage, virage, virageRempli } from './essais'
-import { aucuneActivite, barresParJour, carteEntracte, carteMessagerie, carteUsage, carteVirage, cartes, cartesSeries, collection, estVide, grilleActivite, matiereDe, quatreSemaines, SALON_SUPPRIME, vueTrophees, type NomSalon } from './stats'
+import { aucuneActivite, barresParJour, carteEntracte, carteMessagerie, carteUsage, carteVirage, cartes, cartesSeries, collection, ecartSemaine, estVide, filtrerPieces, grilleActivite, matiereDe, quatreSemaines, SALON_SUPPRIME, vueTrophees, type NomSalon } from './stats'
 
 const nom: NomSalon = (_s, salon) => ({ c1: 'général', v1: 'Canapé' })[salon] ?? null
 const labels = (c: { lignes: { label: string }[] }) => c.lignes.map((l) => l.label)
@@ -18,11 +18,11 @@ describe('choix des stats à afficher', () => {
     expect(maigre.chiffre).toEqual({ valeur: '1 h', unite: 'regardées' })
   })
 
-  it('Virage : vitesses, conduites sans destination et mesures non nulles seulement ; rien sans accès', () => {
+  it('Virage : vitesses, trajets sans destination et mesures non nulles seulement ; rien sans accès', () => {
     const c = carteVirage(virageRempli())
     expect(c.chiffre).toEqual({ valeur: '842 km', unite: 'parcourus' })
-    expect(c.tuiles).toEqual([{ label: 'Conduites', valeur: '14' }, { label: 'Vitesse moyenne', valeur: '73 km/h' }, { label: 'Vitesse maximale', valeur: '131 km/h' }])
-    expect(labels(c)).toEqual(['Temps à rouler', 'Temps à l’arrêt', 'Dans les bouchons', 'Sans destination', 'Plus longue conduite', 'Plus long moment sans pause', 'Plus grosse journée', 'Détours acceptés', 'Recalculs', 'Carburant estimé', 'Péages estimés'])
+    expect(c.tuiles).toEqual([{ label: 'Trajets', valeur: '14' }, { label: 'Vitesse moyenne', valeur: '73 km/h' }, { label: 'Vitesse maximale', valeur: '131 km/h' }])
+    expect(labels(c)).toEqual(['Temps à rouler', 'Temps à l’arrêt', 'Dans les bouchons', 'Sans destination', 'Plus long trajet', 'Plus long moment sans pause', 'Plus grosse journée', 'Détours acceptés', 'Recalculs', 'Carburant estimé', 'Péages estimés'])
     expect(c.lignes).toContainEqual({ label: 'Détours acceptés', valeur: '2 · 21 min de gagné' })
     expect(c.lignes).toContainEqual({ label: 'Péages estimés', valeur: '23 €' })
     expect(carteVirage(virage()).etat).toBe('vide')
@@ -49,7 +49,7 @@ describe('choix des stats à afficher', () => {
     expect(c.parts.map((p) => [p.label, p.valeur])).toEqual([['# général', '281'], [SALON_SUPPRIME, '139'], ['Privés', '118']])
     expect(c.lignes.find((l) => l.label === 'En vocal')?.valeur).toBe('9 h 20 · salon « Canapé »')
     const inconnu = carteMessagerie(statsPleines().messaging, () => null)
-    expect(inconnu.parts[0]).toMatchObject({ label: SALON_SUPPRIME, valeur: '281' })
+    expect(inconnu.parts.map((p) => [p.label, p.valeur])).toEqual([['salons supprimés', '420'], ['Privés', '118']])
     expect(inconnu.lignes.find((l) => l.label === 'En vocal')?.valeur).toBe(`9 h 20 · ${SALON_SUPPRIME}`)
   })
 
@@ -63,7 +63,9 @@ describe('choix des stats à afficher', () => {
   it('regroupe les salons au-delà des trois premiers', () => {
     const salons = [5, 4, 3, 2, 1].map((n, i) => ({ server: 's1', channel: i === 0 ? 'c1' : `x${i}`, messages: n * 10 }))
     const c = carteMessagerie(messagerie({ total: 150, by_channel: salons }), nom)
-    expect(c.parts.map((p) => [p.label, p.valeur])).toEqual([['# général', '50'], [SALON_SUPPRIME, '40'], [SALON_SUPPRIME, '30'], ['Autres salons', '30']])
+    expect(c.parts.map((p) => [p.label, p.valeur])).toEqual([['salons supprimés', '100'], ['# général', '50']])
+    const connus = carteMessagerie(messagerie({ total: 150, by_channel: salons.map((s) => ({ ...s, channel: 'c1' })) }), nom)
+    expect(connus.parts.map((p) => [p.label, p.valeur])).toEqual([['# général', '50'], ['# général', '40'], ['# général', '30'], ['Autres salons', '30']])
   })
 
   it('carte d’utilisation : jours actifs sur jours écoulés, parts par section et plateforme seulement s’il y en a plusieurs', () => {
@@ -72,7 +74,8 @@ describe('choix des stats à afficher', () => {
     expect(c.lignes[0]).toEqual({ label: 'Jours actifs', valeur: '16 sur 18' })
     expect(c.parts.map((p) => p.label)).toEqual(['Entracte', 'Messagerie'])
     expect(c.etiquettes).toEqual(['Windows 89 %', 'Android 11 %'])
-    expect(c.barres?.liste).toHaveLength(18)
+    expect(c.barres?.liste).toHaveLength(30)
+    expect(c.barres?.liste.filter((b) => b.hauteur === 0)).toHaveLength(12)
     const seule = carteUsage(usage({ seconds: 600, active_days: 1, by_day: [{ day: '2026-11-18', seconds: 600 }], longest_day: { day: '2026-11-18', seconds: 600 }, by_section: [{ section: 'messagerie', seconds: 600 }], by_platform: [{ platform: 'web', seconds: 600 }] }), AUJOURDHUI)
     expect(seule.parts).toEqual([])
     expect(seule.etiquettes).toEqual([])
@@ -85,7 +88,7 @@ describe('choix des stats à afficher', () => {
   it('séries : sans accès absentes, arrêtées en carte courte, jamais commencées absentes', () => {
     const liste = cartesSeries(series())
     expect(liste.map((s) => `${s.cle}:${s.etat}`)).toEqual(['global:en-cours', 'messaging:en-cours', 'entracte:arretee'])
-    expect(liste[0]).toMatchObject({ nombre: '12', unite: 'jours d’affilée', record: 'Record : 41 jours' })
+    expect(liste[0]).toMatchObject({ nombre: '12', unite: 'jours', record: 'Record : 41 jours' })
     expect(cartesSeries({ global: { current: 0, best: 0 }, entracte: null, messaging: { current: 0, best: 0 } })).toEqual([])
   })
 
@@ -129,10 +132,10 @@ describe('choix des stats à afficher', () => {
     expect(g.cases[0]).toMatchObject({ jour: '2025-11-17', niveau: 1, futur: false })
     expect(g.cases.at(-1)).toMatchObject({ jour: '2026-11-22', futur: true, niveau: 0 })
     const jour = (j: string) => g.cases.find((c) => c.jour === j)!
-    expect(jour('2026-11-17')).toMatchObject({ niveau: 4, titre: 'mar. 17 nov. · 1 h 06' })
+    expect(jour('2026-11-17')).toMatchObject({ niveau: 4, titre: 'mardi 17 novembre, 1 h 06' })
     expect(jour(AUJOURDHUI)).toMatchObject({ niveau: 1, aujourdhui: true })
     expect(jour('2026-11-19')).toMatchObject({ niveau: 0, futur: true })
-    expect(jour('2026-11-10').titre).toBe('mar. 10 nov. · pas d’activité')
+    expect(jour('2026-11-10').titre).toBe('mardi 10 novembre, pas d’activité')
     expect(g.actifs).toBe(3)
     expect(g.mois).toHaveLength(53)
     expect(g.mois.filter(Boolean)).toEqual(['déc.', 'janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.'])
@@ -148,6 +151,31 @@ describe('choix des stats à afficher', () => {
     expect(q.find((j) => j.aujourdhui)?.numero).toBe(18)
     expect(etats(quatreSemaines(jours, AUJOURDHUI, 2))['15']).toBe('actif')
     expect(etats(quatreSemaines([...jours, { day: AUJOURDHUI, seconds: 60 }], AUJOURDHUI, 4))['18']).toBe('serie')
+  })
+
+  it('la semaine a ses sept barres dès lundi, avec leur jour, et la même échelle que celle qu’on lui donne', () => {
+    const b = barresParJour(usage({ period: 'week', from: '2026-11-16', to: '2026-11-22', by_day: [{ day: '2026-11-16', seconds: 3600 }] }), '2026-11-16', 7200)
+    expect(b.map((x) => x.repere).join('')).toBe('LMMJVSD')
+    expect(b[0]).toMatchObject({ hauteur: 50, texte: 'lundi 16 novembre, 1 h' })
+    expect(b[1]).toMatchObject({ hauteur: 0, texte: 'mardi 17 novembre, pas encore là' })
+  })
+
+  it('écart avec la semaine d’avant : à pareil jour tant que la semaine n’est pas finie, rien sans semaine d’avant', () => {
+    const avant = usage({ period: 'week', from: '2026-11-09', to: '2026-11-15', seconds: 9000, by_day: [{ day: '2026-11-09', seconds: 3600 }, { day: '2026-11-11', seconds: 3600 }, { day: '2026-11-14', seconds: 1800 }] })
+    const cette = usage({ period: 'week', from: '2026-11-16', to: '2026-11-22', seconds: 4800 })
+    expect(ecartSemaine(cette, avant, AUJOURDHUI)).toBe('40 min de moins que la semaine dernière à pareil jour')
+    expect(ecartSemaine({ ...cette, seconds: 7230 }, avant, AUJOURDHUI)).toBe('Autant que la semaine dernière à pareil jour')
+    expect(ecartSemaine({ ...cette, seconds: 14_640 }, avant, '2026-12-02')).toBe('1 h 34 de plus que la semaine d’avant')
+    expect(ecartSemaine({ ...cette, first_day: '2026-11-16' }, avant, AUJOURDHUI)).toBeUndefined()
+    expect(ecartSemaine(cette, undefined, AUJOURDHUI)).toBeUndefined()
+  })
+
+  it('trophées filtrés : débloqués du plus récent au plus ancien, en cours du plus proche, cherchés par leur nom', () => {
+    const { pieces } = collection(trophees())
+    const cles = (voir: 'debloques' | 'cours' | 'tous', mot = '') => filtrerPieces(pieces, voir, mot, (s) => s.toLowerCase()).map((p) => p.key)
+    expect(cles('debloques')).toEqual(['encore_un_episode', 'signature', 'premier_jour'])
+    expect(cles('cours')).toEqual(['cinephile', 'encore_un_episode'])
+    expect(cles('tous', 'ciné')).toEqual(['cinephile'])
   })
 
   it('reconnaît une personne sans aucune activité', () => {

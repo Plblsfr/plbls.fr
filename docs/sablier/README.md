@@ -411,7 +411,7 @@ Le journal n'est pas une donnée de la personne consultée : il n'est ni purgé 
 
 ## Export
 
-`GET /export` (`sablier:access`) rend un fichier JSON (`Content-Disposition: attachment; filename="sablier-export-AAAA-MM-JJ.json"`)
+`GET /export` (`sablier:access`) rend un fichier JSON (`Content-Disposition: attachment; filename="mes-stats-AAAA-MM-JJ.json"`)
 avec tout ce que Sablier garde de la personne de la session : agrégats par jour (`aggregates`, sous leurs noms de stockage), trophées
 débloqués (`trophies`, un par palier), récaps figés (`recaps`), réglages de partage (`sharing`), badges d'Entracte avec leur partage
 (`badges`), évènements bruts encore conservés

@@ -13,7 +13,7 @@
     $effect(() => {
       void router.visite
       const { periode, date } = etat
-      untrack(() => { if (cheminDe(router.adresse) === chemin) router.regler({ periode: periode === 'month' && date === etat.aujourdhui ? '' : periode, date: date === etat.aujourdhui ? '' : date }) })
+      untrack(() => { if (cheminDe(router.adresse) === chemin) router.regler({ periode: periode === etat.defaut && date === etat.aujourdhui ? '' : periode, date: date === etat.aujourdhui ? '' : date }) })
     })
   }
 </script>

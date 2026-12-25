@@ -199,7 +199,7 @@ pub async fn exporter(State(state): State<AppState>, p: Personne) -> Result<Resp
     h.insert(
         header::CONTENT_DISPOSITION,
         HeaderValue::from_str(&format!(
-            "attachment; filename=\"sablier-export-{jour}.json\""
+            "attachment; filename=\"mes-stats-{jour}.json\""
         ))
         .map_err(|_| interne())?,
     );
@@ -258,7 +258,7 @@ mod tests {
         let aujourd_hui = e.state.aujourd_hui().await.unwrap();
         assert_eq!(
             r.entetes["content-disposition"].to_str().unwrap(),
-            format!("attachment; filename=\"sablier-export-{aujourd_hui}.json\"")
+            format!("attachment; filename=\"mes-stats-{aujourd_hui}.json\"")
         );
         let (texte, export) = (r.texte(), r.json());
         assert_eq!(export["sub"], "sub-alice");

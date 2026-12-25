@@ -12,6 +12,7 @@
 
   let { id, onclose, etat = sablier, absent }: { id: number; onclose: () => void; etat?: EtatSablier; absent?: string } = $props()
   const BALAYAGE = 48
+  const doigt = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
   let recap = $state.raw<Recap | null>(null)
   let erreur = $state('')
   let introuvable = $state(false)
@@ -21,7 +22,7 @@
   let balaye = false
 
   const nomSalon: NomSalon = (serveur, salon) => app.details[serveur]?.channels.find((c) => c.id === salon)?.name ?? null
-  const ecrans = $derived<Ecran[]>(recap ? ecransDuRecap(recap, nomSalon) : [])
+  const ecrans = $derived<Ecran[]>(recap ? ecransDuRecap(recap, nomSalon, doigt) : [])
   const ecran = $derived(ecrans[i])
   const dernier = $derived(i === ecrans.length - 1)
 
@@ -101,7 +102,7 @@
         {#if ecran.texte}<p class="sab-story-p">{ecran.texte}</p>{/if}
         {#if ecran.trophees.length}
           <ul class="sab-ligne" aria-label="Trophées débloqués" style:list-style="none" style:margin="0" style:padding="0">
-            {#each ecran.trophees as t, n (n)}<li title={t.name}><SablierMedaille icone={t.icon} pose /><span class="v-sr">{t.name}</span></li>{/each}
+            {#each ecran.trophees as t, n (n)}<li class="sab-gagne"><SablierMedaille icone={t.icon} pose /><span>{t.name}</span></li>{/each}
             {#if ecran.reste > 0}<li><span class="sab-etiquette">+ {ecran.reste}</span></li>{/if}
           </ul>
         {/if}

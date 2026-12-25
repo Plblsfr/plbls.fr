@@ -39,7 +39,10 @@ describe('formulaire de trophée', () => {
 
   it('refuse comme le serveur : clé, longueurs, icône, seuils croissants et positifs, six paliers au plus', () => {
     const erreurs = (f: Formulaire) => { const r = versRequete(f, c, ICONES); return r.ok ? {} : r.erreurs }
-    expect(Object.keys(erreurs(tiers({ cle: 'Mélo mane', nom: ' ', description: 'x'.repeat(201), icone: 'inconnue' }))).sort()).toEqual(['cle', 'description', 'icone', 'nom'])
+    expect(Object.keys(erreurs(tiers({ cle: 'Mélo mane', nom: ' ', description: 'x'.repeat(201), icone: 'inconnue' }))).sort()).toEqual(['description', 'icone', 'nom'])
+    expect(erreurs(tiers({ nom: '' })).nom).toBe('Donne un nom au trophée.')
+    expect(erreurs(tiers({ cle: '', nom: '🎉' })).nom).toBe('Ajoute au nom au moins une lettre ou un chiffre.')
+    expect(erreurs(tiers({ description: ' ' })).description).toBe('Écris une description.')
     expect(erreurs(tiers({ seuils: ['10', '10'] })).seuils).toBe('Les paliers doivent être strictement croissants.')
     expect(erreurs(tiers({ seuils: ['0'] })).seuils).toBe('Chaque palier est un nombre d’heures supérieur à zéro.')
     expect(erreurs(tiers({ stat: 'messaging.messages', seuils: ['1,5'] })).seuils).toBe('Chaque palier est un nombre entier supérieur à zéro.')
@@ -97,7 +100,7 @@ describe('listes de l’administration', () => {
     const liste = tropheesAdmin()
     expect(ligneTrophee(liste[0], c)).toEqual({ type: 'Paliers', code: false, stat: 'Temps actif', periode: 'Tout', seuils: '24 h · 100 h · 500 h · 2 000 h' })
     expect(ligneTrophee(liste[1], c)).toEqual({ type: 'Exploit', code: true, stat: 'Long appel', periode: '—', seuils: '3 h' })
-    expect(ligneTrophee(liste[2], c)).toMatchObject({ type: 'Série de jours', periode: '—', seuils: '3 · 7' })
+    expect(ligneTrophee(liste[2], c)).toMatchObject({ type: 'Jours d’affilée', periode: '—', seuils: '3 · 7' })
     expect(resumeTrophees(liste)).toBe('3 trophées, 2 actifs.')
   })
 

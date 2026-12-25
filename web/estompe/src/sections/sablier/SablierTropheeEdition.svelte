@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { Attente, EtatVide, Icon, NOMS_ICONES, traceIcone, type IconName, Interrupteur, Alerte, Segments, Bouton } from '@plbls/ui-svelte'
-  import { onMount } from 'svelte'
+  import { Attente, BarreActions, confirmer, EtatVide, Icon, NOMS_ICONES, traceIcone, type IconName, Interrupteur, Alerte, Segments, Bouton } from '@plbls/ui-svelte'
+  import { onMount, tick } from 'svelte'
+  import { ApiError } from '../../lib/api'
   import { completerEntete } from '../../lib/entete.svelte'
   import { router, hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
@@ -18,17 +19,39 @@
   let refus = $state('')
   let envoi = $state(false)
   let toutes = $state(false)
-  let cleLibre = $state(true)
+  let initial = ''
+  let formulaire = $state<HTMLFormElement>()
+  const cle = () => `sablier.trophee.${id ?? 'nouveau'}`
+  const curseur = (champ: HTMLInputElement) => champ.focus()
+
+  function ouvrir(vierge: Formulaire) {
+    initial = JSON.stringify(vierge)
+    const brouillon = sessionStorage.getItem(cle())
+    f = brouillon ? { ...vierge, ...(JSON.parse(brouillon) as Formulaire) } : vierge
+  }
+  const oublier = () => { initial = JSON.stringify(f); sessionStorage.removeItem(cle()) }
+  $effect(() => {
+    if (!f) return
+    const texte = JSON.stringify(f)
+    if (texte === initial) sessionStorage.removeItem(cle())
+    else sessionStorage.setItem(cle(), texte)
+  })
+
+  async function annuler() {
+    if (JSON.stringify(f) !== initial && !(await confirmer({ titre: 'Abandonner ce trophée ?', message: 'Ce que tu as écrit sera perdu.', action: 'Abandonner', annuler: 'Continuer', destructif: true }))) return
+    oublier()
+    router.remonter(retour)
+  }
 
   async function charger() {
     try {
       const [c, liste] = await Promise.all([adminApi.catalogue(), id === null ? Promise.resolve([]) : adminApi.trophees()])
       catalogue = c
-      if (id === null) { f = formulaireVide(c); return }
+      if (id === null) { ouvrir(formulaireVide(c)); return }
       const t = liste.find((x) => x.id === id)
       if (!t) { absent = true; return }
       original = t
-      f = formulaireDe(t, c)
+      ouvrir(formulaireDe(t, c))
     } catch (e) {
       chargement = messageDe(e)
     }
@@ -43,7 +66,12 @@
   function nommer(nom: string) {
     if (!f) return
     f.nom = nom
-    if (id === null && cleLibre) f.cle = cleDepuisNom(nom)
+    if (id === null) f.cle = cleDepuisNom(nom)
+  }
+
+  async function montrerErreur() {
+    await tick()
+    formulaire?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
   }
 
   async function enregistrerTrophee(e: SubmitEvent) {
@@ -51,16 +79,18 @@
     if (!f || envoi) return
     refus = ''
     const r = versRequete($state.snapshot(f), catalogue, NOMS_ICONES, original)
-    if (!r.ok) { erreurs = r.erreurs; return }
+    if (!r.ok) { erreurs = r.erreurs; await montrerErreur(); return }
     erreurs = {}
-    if (original && !Object.keys(r.corps).length) { router.remonter(retour); return }
+    if (original && !Object.keys(r.corps).length) { oublier(); router.remonter(retour); return }
     envoi = true
     try {
       const t = original ? await adminApi.modifier(original.id, r.corps) : await adminApi.creer(r.corps)
       notify.ok(original ? `« ${t.name} » est modifié.` : `« ${t.name} » est créé.`)
+      oublier()
       router.remonter(retour)
     } catch (err) {
-      refus = messageDe(err)
+      if (err instanceof ApiError && err.status === 409) { erreurs = { nom: 'Un trophée utilise déjà ce nom. Choisis-en un autre.' }; await montrerErreur() }
+      else refus = messageDe(err)
     } finally {
       envoi = false
     }
@@ -75,12 +105,12 @@
   {:else if !f}
     <Attente titre="Les stats ne s’affichent pas" erreur={chargement} reessayer={() => charger()} texte="Lecture du trophée…" />
   {:else}
-    <form class="sab-sec" novalidate onsubmit={enregistrerTrophee}>
+    <form class="sab-sec" novalidate onsubmit={enregistrerTrophee} bind:this={formulaire}>
       <div class="sab-g sab-g2">
         <div class="sab-card">
           <div class="plbls-field">
             <label class="plbls-field__label" for="sab-t-nom">Nom</label>
-            <input id="sab-t-nom" class="plbls-input" class:plbls-input--error={erreurs.nom} type="text" maxlength="60" value={f.nom} oninput={(e) => nommer(e.currentTarget.value)} aria-invalid={!!erreurs.nom} aria-describedby={erreurs.nom ? 'sab-e-nom' : undefined} />
+            <input id="sab-t-nom" class="plbls-input" class:plbls-input--error={erreurs.nom} type="text" maxlength="60" use:curseur value={f.nom} oninput={(e) => nommer(e.currentTarget.value)} aria-invalid={!!erreurs.nom} aria-describedby={erreurs.nom ? 'sab-e-nom' : undefined} />
             {#if erreurs.nom}<p class="plbls-field__message" id="sab-e-nom">{erreurs.nom}</p>{/if}
           </div>
           <div class="plbls-field">
@@ -88,13 +118,6 @@
             <input id="sab-t-desc" class="plbls-input" class:plbls-input--error={erreurs.description} type="text" maxlength="200" bind:value={f.description} aria-invalid={!!erreurs.description} aria-describedby={erreurs.description ? 'sab-e-desc' : undefined} />
             {#if erreurs.description}<p class="plbls-field__message" id="sab-e-desc">{erreurs.description}</p>{/if}
           </div>
-          {#if !original}
-            <div class="plbls-field">
-              <label class="plbls-field__label" for="sab-t-cle">Clé</label>
-              <input id="sab-t-cle" class="plbls-input" class:plbls-input--error={erreurs.cle} type="text" maxlength="60" autocapitalize="none" spellcheck="false" bind:value={f.cle} oninput={() => (cleLibre = false)} aria-invalid={!!erreurs.cle} aria-describedby="sab-a-cle" />
-              <p class="plbls-field__aide" id="sab-a-cle">{erreurs.cle ?? 'Identifiant stable du trophée, il ne se modifie plus ensuite.'}</p>
-            </div>
-          {/if}
           <div class="plbls-field">
             <span class="plbls-field__label" id="sab-t-icone">Icône</span>
             <div class="sab-ligne" role="group" aria-labelledby="sab-t-icone">
@@ -112,13 +135,13 @@
           {#if !original}
             <div class="plbls-field">
               <span class="plbls-field__label">Genre</span>
-              <Segments class="sab-onglets" label="Genre" bind:valeur={f.genre} options={[{ valeur: 'tiers' as GenreTrophee, label: 'Paliers' }, { valeur: 'exploit' as GenreTrophee, label: 'Exploit codé' }]} />
+              <Segments class="sab-onglets" label="Genre" bind:valeur={f.genre} options={[{ valeur: 'tiers' as GenreTrophee, label: 'Paliers' }, { valeur: 'exploit' as GenreTrophee, label: 'Exploit particulier' }]} />
             </div>
           {/if}
           {#if f.genre === 'tiers'}
             <div class="plbls-field">
-              <label class="plbls-field__label" for="sab-t-stat">Stat du catalogue</label>
-              <select id="sab-t-stat" class="plbls-select" value={f.stat} onchange={(e) => { if (f) f = choisirStat($state.snapshot(f), catalogue, e.currentTarget.value) }}>
+              <label class="plbls-field__label" for="sab-t-stat">Ce qui est compté</label>
+              <select id="sab-t-stat" class="plbls-select" aria-invalid={!!erreurs.stat} value={f.stat} onchange={(e) => { if (f) f = choisirStat($state.snapshot(f), catalogue, e.currentTarget.value) }}>
                 {#each (catalogue?.stats ?? []).filter((s) => s.tiers) as s (s.key)}<option value={s.key}>{NOM_DOMAINE_COURT[s.domain]} · {s.label.toLowerCase()}</option>{/each}
               </select>
               {#if erreurs.stat}<p class="plbls-field__message">{erreurs.stat}</p>{/if}
@@ -126,7 +149,7 @@
             {#if !estSerie(f.stat)}
               <div class="plbls-field">
                 <label class="plbls-field__label" for="sab-t-periode">Période</label>
-                <select id="sab-t-periode" class="plbls-select" value={f.periode} onchange={(e) => { if (f) f.periode = e.currentTarget.value as GrainTrophee }}>
+                <select id="sab-t-periode" class="plbls-select" aria-invalid={!!erreurs.periode} value={f.periode} onchange={(e) => { if (f) f.periode = e.currentTarget.value as GrainTrophee }}>
                   {#each catalogue?.periods ?? [] as p (p)}<option value={p}>{NOM_GRAIN[p]}</option>{/each}
                 </select>
                 {#if erreurs.periode}<p class="plbls-field__message">{erreurs.periode}</p>{/if}
@@ -151,8 +174,8 @@
             {#if original}<div class="sab-alerte" role="note"><Icon name="trophee" size={18} /><p>Un seuil abaissé débloque à l’enregistrement les personnes dont l’historique l’atteint ; un seuil relevé ne retire rien. Un trophée déjà débloqué le reste.</p></div>{/if}
           {:else}
             <div class="plbls-field">
-              <label class="plbls-field__label" for="sab-t-exploit">Exploit codé</label>
-              <select id="sab-t-exploit" class="plbls-select" value={f.exploit} onchange={(e) => { if (f) f = choisirExploit($state.snapshot(f), catalogue, e.currentTarget.value) }}>
+              <label class="plbls-field__label" for="sab-t-exploit">Exploit particulier</label>
+              <select id="sab-t-exploit" class="plbls-select" aria-invalid={!!erreurs.exploit} value={f.exploit} onchange={(e) => { if (f) f = choisirExploit($state.snapshot(f), catalogue, e.currentTarget.value) }}>
                 {#each catalogue?.exploits ?? [] as x (x.key)}<option value={x.key}>{NOM_DOMAINE_COURT[x.domain]} · {x.label.toLowerCase()}</option>{/each}
               </select>
               {#if exploit}<p class="plbls-field__aide">Condition : {exploit.condition}.</p>{/if}
@@ -160,7 +183,7 @@
             </div>
             {#if exploit && exploit.default_parameter !== null}
               <div class="plbls-field">
-                <label class="plbls-field__label" for="sab-t-param">Paramètre{UNITE_SAISIE[exploit.unit] ? `, ${UNITE_SAISIE[exploit.unit]}` : ''}</label>
+                <label class="plbls-field__label" for="sab-t-param">Valeur à atteindre{UNITE_SAISIE[exploit.unit] ? `, ${UNITE_SAISIE[exploit.unit]}` : ''}</label>
                 <input id="sab-t-param" class="plbls-input" class:plbls-input--error={erreurs.parametre} type="text" inputmode={decimale(exploit.unit) ? 'decimal' : 'numeric'} bind:value={f.parametre} aria-invalid={!!erreurs.parametre} />
                 {#if erreurs.parametre}<p class="plbls-field__message" role="alert">{erreurs.parametre}</p>{/if}
               </div>
@@ -169,10 +192,10 @@
         </div>
       </div>
       {#if refus}<Alerte ton="danger">Le serveur a refusé : {refus}</Alerte>{/if}
-      <div class="sab-ligne sab-ligne--fin">
-        <a class="plbls-button plbls-button--contour" href={retour} data-retour>Annuler</a>
+      <BarreActions active={false}>
+        <Bouton variante="contour" onclick={() => void annuler()}>Annuler</Bouton>
         <Bouton type="submit" disabled={envoi}>{envoi ? 'Enregistrement…' : 'Enregistrer'}</Bouton>
-      </div>
+      </BarreActions>
     </form>
   {/if}
 </section>

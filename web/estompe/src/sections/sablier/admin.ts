@@ -74,7 +74,7 @@ export function ligneTrophee(t: TropheeAdmin, c: Catalogue | null): LigneTrophee
   }
   const s = statDe(c, t.stat)
   return {
-    type: estSerie(t.stat) ? 'Série de jours' : 'Paliers', code: false, stat: majuscule(s?.label ?? t.stat ?? ''),
+    type: estSerie(t.stat) ? 'Jours d’affilée' : 'Paliers', code: false, stat: majuscule(s?.label ?? t.stat ?? ''),
     periode: estSerie(t.stat) || !t.period ? '—' : GRAIN_COURT[t.period],
     seuils: t.thresholds.map((v) => texteSeuil(v, s?.unit ?? 'count')).join(' · '),
   }
@@ -149,14 +149,16 @@ export function versRequete(f: Formulaire, c: Catalogue | null, icones: readonly
   const erreurs: Erreurs = {}
   const nom = f.nom.trim()
   const description = f.description.trim()
-  if (!original && !CLE.test(f.cle)) erreurs.cle = 'De 1 à 60 caractères : minuscules sans accent, chiffres, tiret ou tiret bas.'
-  if (nom.length < 1 || nom.length > 60) erreurs.nom = 'De 1 à 60 caractères.'
-  if (description.length < 1 || description.length > 200) erreurs.description = 'De 1 à 200 caractères.'
+  if (!nom) erreurs.nom = 'Donne un nom au trophée.'
+  else if (nom.length > 60) erreurs.nom = 'Raccourcis le nom : 60 caractères au plus.'
+  else if (!original && !CLE.test(f.cle)) erreurs.nom = 'Ajoute au nom au moins une lettre ou un chiffre.'
+  if (!description) erreurs.description = 'Écris une description.'
+  else if (description.length > 200) erreurs.description = 'Raccourcis la description : 200 caractères au plus.'
   if (!ICONE.test(f.icone) || !icones.includes(f.icone)) erreurs.icone = 'Choisis une icône de la liste.'
   const complet: SaisieTrophee = { key: f.cle, name: nom, description, icon: f.icone, hidden: f.cache, active: f.actif, kind: f.genre }
   if (f.genre === 'tiers') {
     const stat = statDe(c, f.stat)
-    if (!stat?.tiers) erreurs.stat = 'Choisis une stat du catalogue.'
+    if (!stat?.tiers) erreurs.stat = 'Choisis ce qui est compté.'
     if (!c?.periods.includes(f.periode)) erreurs.periode = 'Choisis une période.'
     const seuils = f.seuils.map((s) => depuisSaisie(s, stat?.unit ?? 'count'))
     if (seuils.length < 1 || seuils.length > MAX_PALIERS) erreurs.seuils = `De 1 à ${MAX_PALIERS} paliers.`
@@ -167,7 +169,7 @@ export function versRequete(f: Formulaire, c: Catalogue | null, icones: readonly
     complet.thresholds = seuils.filter((v): v is number => v !== null)
   } else {
     const exploit = exploitDe(c, f.exploit)
-    if (!exploit) erreurs.exploit = 'Choisis un exploit du registre.'
+    if (!exploit) erreurs.exploit = 'Choisis un exploit.'
     complet.exploit = f.exploit
     if (exploit && exploit.default_parameter !== null) {
       const p = depuisSaisie(f.parametre, exploit.unit)
