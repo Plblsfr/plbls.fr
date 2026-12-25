@@ -33,7 +33,7 @@
         {#each s.players as p (p.id)}
           <li>
             <Avatar pseudo={p.pseudo} userId={p.id} {serverId} size="sm" />
-            <span class="name">{p.pseudo}{p.id === app.meId ? ' (toi)' : ''}</span>
+            <span class="name">{app.nomDe(p.id, p.pseudo, serverId)}{p.id === app.meId ? ' (toi)' : ''}</span>
             {#if p.id === s.host}<Etiquette ton="rose">Hôte</Etiquette>{:else if !p.connected}<Etiquette>absent</Etiquette>{/if}
             {#if isHost && p.id !== s.host}<Bouton variante="discret" compact onclick={() => void api.drawVote(channelId, 'kick', p.id).catch(fail)}>Exclure</Bouton>{/if}
           </li>

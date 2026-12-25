@@ -50,10 +50,10 @@ components:
       description: "`{id, size, offset}` : `offset` octets reçus sur `size`."
       type: object
     Album:
-      description: "`{id, owner, name, cover_id, count, role, created_at, updated_at}`. `role` : `owner`, `add` ou `read`."
+      description: "`{id, owner, owner_name, shared_with, name, cover_id, count, role, created_at, updated_at}`. `role` : `owner`, `add` ou `read`. `owner` : `sub` du propriétaire ; `owner_name` : son nom au moment du partage, vide dans ses propres albums. `shared_with` : `[{account, name}]`, rempli pour le propriétaire seulement."
       type: object
     Share:
-      description: "`{id, email, role, created_at}`. `role` : `read` (voir) ou `add` (voir et ajouter ses propres médias)."
+      description: "`{id, account, name, email, role, created_at}`. `account` : `sub` du destinataire (`null` pour un partage d'avant dont l'adresse n'a pas de compte) ; `email` ne porte une adresse que si le propriétaire l'a lui-même donnée (partages d'avant), sinon il vaut `name`. `role` : `read` (voir) ou `add` (voir et ajouter ses propres médias)."
       type: object
   parameters:
     id: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -410,13 +410,16 @@ paths:
   /albums/{id}/shares:
     parameters: [{$ref: "#/components/parameters/id"}]
     post:
-      summary: Partager un album avec une adresse e-mail
-      description: "Corps `{email, role}`. Un partage existant change de rôle. Propriétaire seulement."
+      summary: Partager un album avec une personne (ou changer son rôle)
+      description: "Corps `{account ou email, name, role}` : `account` est le `sub` du destinataire, `email` l'adresse exacte de son compte (ancienne forme, toujours acceptée) ; un seul des deux. `name` (facultatif, 100 caractères) est le nom que le propriétaire voit. aegis doit connaître le compte et lui donner `pellicule:access`. Un partage existant change de rôle. Propriétaire seulement."
       responses:
         "201": {description: Share}
         "400": {$ref: "#/components/responses/400"}
         "403": {$ref: "#/components/responses/403"}
-        "404": {$ref: "#/components/responses/404"}
+        "404": {description: "`not_found` : album introuvable ; `unknown_account` : personne n'utilise Pellicule avec cette adresse (même réponse pour un compte sans accès), ou compte disparu"}
+        "409": {description: "`no_access` : le compte `account` n'a pas accès à Pellicule"}
+        "429": {description: "`too_many_unknown` : plus de 10 adresses inconnues en une heure"}
+        "503": {description: "`aegis_unavailable` : la personne n'a pas pu être vérifiée"}
   /albums/{id}/shares/{share}:
     parameters:
       - {$ref: "#/components/parameters/id"}

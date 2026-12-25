@@ -15,7 +15,7 @@
   const sid = $derived(detail.server.id)
   const owner = $derived(detail.server.owner_id === app.meId)
   const sons = $derived(soundboard.duServeur(sid))
-  const author = (id: string) => detail.members.find((m) => m.id === id)?.pseudo ?? 'ancien membre'
+  const author = (id: string) => app.nomDe(id, 'ancien membre', detail.server.id)
   const canEdit = (s: { created_by: string }) => owner || s.created_by === app.meId
   let pending = $state<{ file: File; url: string; name: string; prise?: Prise } | null>(null)
   const rec = new Recorder()

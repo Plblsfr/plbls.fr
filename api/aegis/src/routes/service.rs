@@ -393,7 +393,10 @@ async fn verifier_comptes(
 
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct DemandeComptes {
+    #[serde(default)]
     pub subs: Vec<String>,
+    #[serde(default)]
+    pub emails: Vec<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
@@ -401,6 +404,8 @@ pub struct CompteConnu {
     pub sub: String,
     pub display_name: Option<String>,
     pub in_keycloak: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub email: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
@@ -413,7 +418,8 @@ pub const COMPTES_MAX: usize = 500;
 #[utoipa::path(post, path = "/v1/accounts/lookup", tag = "service", request_body = DemandeComptes,
     summary = "Lesquels de ces comptes sont dans l'annuaire ?",
     description = "Lecture seule : ne rend que les comptes connus de l'annuaire, avec leur nom et leur présence dans Keycloak, \
-sans e-mail, et n'en inscrit aucun. De 1 à 500 `sub` par appel.",
+sans e-mail, et n'en inscrit aucun. De 1 à 500 `sub` par appel. Avec `emails` à la place de `subs`, rend les comptes de ces \
+adresses exactes, chacun avec l'adresse demandée ; une adresse seule absente de l'annuaire est cherchée dans Keycloak.",
     security(("serviceToken" = [])),
     responses((status = 200, body = ComptesConnus), (status = 400, body = ErrorBody), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody)))]
 async fn comptes(
@@ -422,18 +428,28 @@ async fn comptes(
     Json(d): Json<DemandeComptes>,
 ) -> ApiResult<Json<ComptesConnus>> {
     caller.service()?;
-    if d.subs.is_empty() || d.subs.len() > COMPTES_MAX {
+    let par_email = !d.emails.is_empty();
+    let n = d.subs.len() + d.emails.len();
+    if n == 0 || n > COMPTES_MAX || (par_email && !d.subs.is_empty()) {
         return Err(ApiError::BadRequest(format!(
-            "de 1 à {COMPTES_MAX} comptes par appel"
+            "de 1 à {COMPTES_MAX} comptes par appel, par `subs` ou par `emails`"
         )));
     }
-    let mut accounts: Vec<CompteConnu> = annuaire::par_sub(&state.db, &d.subs)
-        .await?
-        .into_values()
+    let trouves: Vec<annuaire::Compte> = if par_email {
+        annuaire::par_email(&state, &d.emails).await?
+    } else {
+        annuaire::par_sub(&state.db, &d.subs)
+            .await?
+            .into_values()
+            .collect()
+    };
+    let mut accounts: Vec<CompteConnu> = trouves
+        .into_iter()
         .map(|c| CompteConnu {
             sub: c.sub,
             display_name: c.display_name,
             in_keycloak: c.in_keycloak,
+            email: c.email.filter(|_| par_email),
         })
         .collect();
     accounts.sort_by(|a, b| a.sub.cmp(&b.sub));

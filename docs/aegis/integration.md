@@ -36,7 +36,8 @@ Authorization: Bearer <jeton>
    permission, triés et sans doublon ; aucun compte inscrit.
 
    Annuaire : `POST /v1/accounts/lookup {"subs": [...]}` (1 à 500 `sub`) → `{"accounts": [{"sub", "display_name", "in_keycloak"}]}`,
-   comptes connus seulement, sans e-mail. Lecture seule : un `sub` inconnu n'est pas inscrit.
+   comptes connus seulement, sans e-mail. Lecture seule : un `sub` inconnu n'est pas inscrit. `{"emails": [...]}` à la place de `subs`
+   cherche des adresses exactes et ajoute `email` à chaque compte trouvé ; ne jamais rendre cette réponse telle quelle à un membre.
 
 4. **Invalidation** : s'abonner à `<prefix>:invalidation` sur le Redis partagé (`<prefix>` = `AEGIS_REDIS_PREFIX`, `aegis` par défaut) et vider son cache à chaque
    message (`compte` : ce `sub` ; `tout` : tout le cache). Un utilisateur Redis en lecture seule de ce canal suffit :

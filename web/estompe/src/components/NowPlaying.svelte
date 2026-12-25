@@ -159,7 +159,7 @@
       <button class="v-ib np-play" disabled={!canDrive} onclick={() => command({ action: s.playing ? 'pause' : 'play', position: pos })} aria-label={s.playing ? 'Pause' : 'Lecture'}><Icon name={s.playing ? 'pause' : 'play'} size={26} /></button>
       <BoutonIcone icone="next" label="Suivant" tailleIcone={22} disabled={!canDrive || (!s.queue.length && s.repeat !== 'all')} onclick={() => act('ended', { rev: s.rev })} />
     </div>
-    <p class="small np-act" aria-live="polite">{music.player?.suspended ? 'Synchronisation suspendue quelques secondes : trop d’évènements.' : lastAction(s)}</p>
+    <p class="small np-act" aria-live="polite">{music.player?.suspended ? 'Synchronisation suspendue quelques secondes : trop d’évènements.' : lastAction({ ...s, by: app.nomDuPseudo(`c:${channelId}`, s.by) })}</p>
 
     {#if queueOpen}
       {#if s.queue.length}

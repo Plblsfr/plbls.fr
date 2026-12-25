@@ -222,7 +222,7 @@
       {#key convKey}
         <ChatView
           {convKey}
-          title={route.name === 'dm' ? (app.dms.find((d) => d.id === route.id)?.other.pseudo ?? '…') : (channel?.name ?? '')}
+          title={route.name === 'dm' ? (app.nomDm(route.id) ?? '…') : (channel?.name ?? '')}
           isDM={route.name === 'dm'}
           sujet={route.name === 'dm' ? '' : [channel?.topic, channel?.slowmode ? `mode lent ${channel.slowmode} s` : ''].filter(Boolean).join(' · ')}
           margeDispo={!!detail}

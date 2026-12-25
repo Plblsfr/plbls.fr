@@ -22,6 +22,8 @@
   import LinkCard from '../blocks/apercu-liens/LinkCard.svelte'
   import VoyageCard from '../sections/escale/VoyageCard.svelte'
   import { lienVoyage, sansLienVoyage } from '../sections/escale/lien'
+  import { lienPartage, sansLienPartage } from '../lib/partage'
+  import PartageCard from './PartageCard.svelte'
   import { voyagesActifs } from '../sections/escale/voyages.svelte'
   import { fermeDehors, placePopup, popupAt } from '../lib/popup'
 
@@ -29,7 +31,9 @@
 
   const MAX_READERS = 5
   let seen = $state(false)
-  const readTitle = $derived(readers.map((r) => `${r.pseudo} · ${timeOf(r.read_at)}`).join('\n'))
+  const readTitle = $derived(readers.map((r) => `${nom(r.user_id, r.pseudo)} · ${timeOf(r.read_at)}`).join('\n'))
+
+  const nom = (id: string, pseudo: string) => app.nomDe(id, pseudo, serverId)
 
   const mine = $derived(m.author.id === app.meId && !m.system)
   const mentioned = $derived(!mine && !m.system && !!app.meId && m.mentions?.includes(app.meId))
@@ -86,8 +90,10 @@
   let lienIntegre = $state(false)
   const voyage = $derived(voyagesActifs() ? lienVoyage(m.content) : null)
   let voyageIntegre = $state(false)
-  const texte = $derived(voyage && voyageIntegre ? sansLienVoyage(m.content) : lienIntegre && link ? m.content.replace(link, '').trim() : m.content)
-  const html = $derived(renderMarkdown(texte, pseudos, emojis.names()))
+  const partage = $derived(voyage ? null : lienPartage(m.content))
+  let partageIntegre = $state(false)
+  const texte = $derived(voyage && voyageIntegre ? sansLienVoyage(m.content) : partage && partageIntegre ? sansLienPartage(m.content) : lienIntegre && link ? m.content.replace(link, '').trim() : m.content)
+  const html = $derived(renderMarkdown(texte, pseudos, emojis.names(), (p) => app.nomDuPseudo(convKey, p)))
 
   let editing = $state(false)
   let draft = $state('')
@@ -222,19 +228,19 @@
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 <article class="msg" class:cont class:head={!cont} class:first={!cont} class:mine class:system={m.system} class:ment={mentioned} class:v-anim-monte={fresh} class:editing data-id={m.id} tabindex="0" use:ctx={menu} onmouseenter={placeTools} onfocusin={() => (actif = true)} onpointerdown={() => (actif = true)}>
   <div class="msg-gutter">
-    {#if !cont && !m.system}<button class="profile-link msg-av" onclick={() => openProfile(m.author.id, serverId)} aria-label="Profil de {m.author.pseudo}"><Avatar pseudo={m.author.pseudo} userId={m.author.id} {serverId} /></button>{/if}
+    {#if !cont && !m.system}<button class="profile-link msg-av" onclick={() => openProfile(m.author.id, serverId)} aria-label="Profil de {nom(m.author.id, m.author.pseudo)}"><Avatar pseudo={m.author.pseudo} userId={m.author.id} {serverId} /></button>{/if}
     {#if m.pinned_at && (cont || m.system)}<span class="pinned" role="img" aria-label="Message épinglé" title="Message épinglé"><Icon name="epingle" size={13} /></span>{/if}
     {#if cont || m.system}<time class="msg-t" datetime={m.created_at} title={fullDate}>{timeOf(m.created_at)}</time>{/if}
   </div>
   <div class="msg-col">
     {#if m.reply_to}
       <button class="reply-ref" onclick={() => jumpTo(m.reply_to!.id)} title="Aller au message">
-        <Icon name="repondre" size={14} /><span class="reply-author">{m.reply_to.author.pseudo}</span><span class="reply-text">{m.reply_to.content}</span>
+        <Icon name="repondre" size={14} /><span class="reply-author">{nom(m.reply_to.author.id, m.reply_to.author.pseudo)}</span><span class="reply-text">{m.reply_to.content}</span>
       </button>
     {/if}
     {#if !cont && !m.system}
       <div class="msg-head">
-        <button class="profile-link msg-author" style:color={authorColor} onclick={() => openProfile(m.author.id, serverId)}>{m.author.pseudo}</button>
+        <button class="profile-link msg-author" style:color={authorColor} onclick={() => openProfile(m.author.id, serverId)}>{nom(m.author.id, m.author.pseudo)}</button>
         {#if isBot(m.author.id)}<RoleBadge kind="bot" />{/if}
         <BadgeInline userId={m.author.id} />
         {#if m.pinned_at}<span class="pinned" role="img" aria-label="Message épinglé" title="Message épinglé"><Icon name="epingle" size={13} /></span>{/if}
@@ -270,7 +276,7 @@
           {#each m.attachments as a (a.id)}{#if a.kind === 'voice'}<VoiceMessage attachment={a} {mine} />{:else}<AttachmentView attachment={a} />{/if}{/each}
         </div>
       {/if}
-      {#if voyage}<VoyageCard id={voyage} message={m.id} onintegre={(v) => (voyageIntegre = v)} />{:else if link}<LinkCard url={link} message={m.id} onintegre={(v) => (lienIntegre = v)} />{/if}
+      {#if voyage}<VoyageCard id={voyage} message={m.id} onintegre={(v) => (voyageIntegre = v)} />{:else if partage}<PartageCard genre={partage.genre} id={partage.id} onintegre={(v) => (partageIntegre = v)} />{:else if link}<LinkCard url={link} message={m.id} onintegre={(v) => (lienIntegre = v)} />{/if}
     {/if}
 
     {#if m.reactions.length || readers.length}
@@ -278,7 +284,7 @@
         {#if m.reactions.length}
           <div class="reactions">
             {#each m.reactions as r (r.emoji)}
-              <button class="react" class:me={r.me} onclick={() => react(r.emoji)} oncontextmenu={(e) => { e.preventDefault(); e.stopPropagation(); who = r.emoji }} title={reactionTitle(r, app.meId)} aria-pressed={r.me} aria-label="{r.emoji} {r.count}">{@render emo(r.emoji)} {r.count}</button>
+              <button class="react" class:me={r.me} onclick={() => react(r.emoji)} oncontextmenu={(e) => { e.preventDefault(); e.stopPropagation(); who = r.emoji }} title={reactionTitle(r, app.meId, nom)} aria-pressed={r.me} aria-label="{r.emoji} {r.count}">{@render emo(r.emoji)} {r.count}</button>
             {/each}
             {#if canReact}<button class="react-add" data-picker onclick={togglePicker} aria-label="Ajouter une réaction" aria-expanded={picker} title="Ajouter une réaction"><Icon name="sourire" size={15} /></button>{/if}
             {#if whoReaction}
@@ -286,7 +292,7 @@
                 <div class="v-seg msg-pop-tabs">
                   {#each m.reactions as r (r.emoji)}<button class:on={r.emoji === who} aria-pressed={r.emoji === who} onclick={() => (who = r.emoji)}>{@render emo(r.emoji)} {r.count}</button>{/each}
                 </div>
-                {#each whoReaction.users as u (u.id)}<div class="v-mi msg-pop-who"><Avatar pseudo={u.pseudo} userId={u.id} {serverId} size="sm" />{u.id === app.meId ? 'Toi' : u.pseudo}</div>{/each}
+                {#each whoReaction.users as u (u.id)}<div class="v-mi msg-pop-who"><Avatar pseudo={u.pseudo} userId={u.id} {serverId} size="sm" />{u.id === app.meId ? 'Toi' : nom(u.id, u.pseudo)}</div>{/each}
                 <div class="v-sep"></div>
                 <button class="v-mi" onclick={() => (who = null)}>Fermer</button>
               </div>
@@ -295,14 +301,14 @@
         {/if}
         {#if readers.length}
           <div class="readers">
-            <button class="readers-btn" onclick={() => (seen = !seen)} title={readTitle} aria-label="Vu par {readers.map((r) => r.pseudo).join(', ')}" aria-expanded={seen}>
+            <button class="readers-btn" onclick={() => (seen = !seen)} title={readTitle} aria-label="Vu par {readers.map((r) => nom(r.user_id, r.pseudo)).join(', ')}" aria-expanded={seen}>
               {#each readers.slice(0, MAX_READERS) as r (r.user_id)}<Avatar pseudo={r.pseudo} userId={r.user_id} {serverId} />{/each}
               {#if readers.length > MAX_READERS}<span class="readers-more">+{readers.length - MAX_READERS}</span>{/if}
             </button>
             {#if seen}
               <div class="v-menu msg-pop" use:popupAt use:fermeDehors={{ fermer: () => (seen = false), garder: '.readers-btn' }}>
                 <div class="v-mh">Vu par</div>
-                {#each readers as r (r.user_id)}<div class="v-mi msg-pop-who"><Avatar pseudo={r.pseudo} userId={r.user_id} {serverId} size="sm" /><span class="grow">{r.pseudo}</span><span class="v-mono v-mute2">{timeOf(r.read_at)}</span></div>{/each}
+                {#each readers as r (r.user_id)}<div class="v-mi msg-pop-who"><Avatar pseudo={r.pseudo} userId={r.user_id} {serverId} size="sm" /><span class="grow">{nom(r.user_id, r.pseudo)}</span><span class="v-mono v-mute2">{timeOf(r.read_at)}</span></div>{/each}
                 <div class="v-sep"></div>
                 <button class="v-mi" onclick={() => (seen = false)}>Fermer</button>
               </div>

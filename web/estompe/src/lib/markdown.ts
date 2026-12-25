@@ -3,6 +3,7 @@ import DOMPurify from 'dompurify'
 
 /** Pseudos mentionnables (en minuscules) pendant un rendu : seuls ceux-là sont mis en évidence. */
 let knownPseudos: Set<string> = new Set()
+let nomDuPseudo = (pseudo: string) => pseudo
 let knownEmojis: Set<string> = new Set()
 
 const escapeHtml = (s: string) =>
@@ -39,7 +40,7 @@ const mention: TokenizerAndRendererExtension = {
     return { type: 'mention', raw: '@' + name, text: name }
   },
   renderer(token) {
-    return `<span class="mention">@${escapeHtml(token.text as string)}</span>`
+    return `<span class="mention">@${escapeHtml(nomDuPseudo(token.text as string))}</span>`
   },
 }
 
@@ -91,7 +92,8 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
 })
 
 /** Rend le markdown d'un message en HTML assaini. `pseudos` : pseudos des participants (mentions). */
-export function renderMarkdown(src: string, pseudos: Iterable<string> = [], emojiNames: Iterable<string> = []): string {
+export function renderMarkdown(src: string, pseudos: Iterable<string> = [], emojiNames: Iterable<string> = [], nom: (pseudo: string) => string = (p) => p): string {
+  nomDuPseudo = nom
   knownPseudos = new Set([...pseudos].map((p) => p.toLowerCase()))
   knownEmojis = new Set(emojiNames)
   const html = marked.parse(src, { async: false }) as string

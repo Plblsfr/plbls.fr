@@ -1,17 +1,17 @@
 <script lang="ts">
   import { Modal, Alerte, Bouton } from '@plbls/ui-svelte'
   import { onDestroy } from 'svelte'
+  import ChoixDestinataire from '../../../../web/estompe/src/components/ChoixDestinataire.svelte'
   import { ApiError } from '../../../../web/estompe/src/lib/api'
+  import { conversationAvec, personnesProposees, salonsProposes } from '../../../../web/estompe/src/lib/destinataires'
   import { app } from '../../../../web/estompe/src/lib/store.svelte'
-  import type { ConvKey } from '../../../../web/estompe/src/lib/types'
   import { messageOf, notify } from '../../../../web/estompe/src/lib/ui'
   import { decisionEnvoi, taille, type Clip } from './replay'
   import { envoyerClip, texteErreur, TropGros } from './replay.svelte'
 
   let { clip, onclose }: { clip: Clip; onclose: () => void } = $props()
 
-  let filtre = $state('')
-  let cible = $state<ConvKey>('')
+  let choix = $state<string[]>([])
   let leger = $state(false)
   let occupe = $state(false)
   let erreur = $state('')
@@ -19,23 +19,16 @@
   onDestroy(() => (monte = false))
 
   const mode = $derived(leger ? 'leger' : decisionEnvoi(clip, app.limits.video))
-  const destinations = $derived.by(() => {
-    const out: { cle: ConvKey; nom: string; ou: string }[] = []
-    for (const s of app.servers) for (const c of app.details[s.id]?.channels ?? []) {
-      if (c.kind === 'text' && app.canConv(`c:${c.id}`, 'send_messages') && app.canConv(`c:${c.id}`, 'attach_files')) out.push({ cle: `c:${c.id}`, nom: `# ${c.name}`, ou: s.name })
-    }
-    for (const d of app.dms) out.push({ cle: `d:${d.id}`, nom: d.other.pseudo, ou: 'Message privé' })
-    const q = filtre.trim().toLowerCase()
-    return q ? out.filter((d) => `${d.nom} ${d.ou}`.toLowerCase().includes(q)) : out
-  })
+  const gens = $derived([...personnesProposees(), ...salonsProposes(['send_messages', 'attach_files'])])
 
   async function envoyer() {
+    const cible = gens.find((d) => d.cle === choix[0])
     if (!cible || mode === 'refus' || occupe) return
     occupe = true
     erreur = ''
     try {
-      await envoyerClip(clip, cible, mode)
-      notify.ok(`Clip « ${clip.nom} » envoyé.`)
+      await envoyerClip(clip, (await conversationAvec(cible)).key, mode)
+      notify.ok(`Clip « ${clip.nom} » envoyé à ${cible.nom}.`)
       if (monte) onclose()
     } catch (e) {
       if (e instanceof TropGros && mode !== 'leger') leger = true
@@ -45,7 +38,7 @@
   }
 </script>
 
-<Modal title="Envoyer dans un salon" onclose={onclose}>
+<Modal title="Envoyer le clip" onclose={onclose}>
   <div class="re">
     <p class="v-note re-clip"><strong class="v-ell">{clip.nom}</strong> · {taille(clip.tailleOctets)}</p>
     {#if mode === 'refus'}
@@ -56,23 +49,13 @@
       {:else if mode === 'h264'}
         <p class="v-note">{clip.codec === 'h264' ? 'Les pistes du jeu et du micro sont réunies en une seule avant l’envoi.' : 'Le clip est converti en H.264 avant l’envoi, pour être lisible sur le web et sur Android.'} Le clip d’origine n’est pas modifié.</p>
       {/if}
-      <div class="plbls-field">
-        <label class="plbls-field__label" for="re-filtre">Salon ou conversation</label>
-        <input id="re-filtre" class="plbls-input" type="search" placeholder="Chercher…" bind:value={filtre} />
-      </div>
-      <div class="re-liste" role="radiogroup" aria-label="Destination">
-        {#each destinations as d (d.cle)}
-          <button class="re-dest" role="radio" aria-checked={cible === d.cle} onclick={() => (cible = d.cle)}><span class="v-ell">{d.nom}</span><span class="v-note v-ell">{d.ou}</span></button>
-        {:else}
-          <p class="v-note">Aucun salon où tu peux joindre un fichier.</p>
-        {/each}
-      </div>
+      <ChoixDestinataire label="Envoyer à" placeholder="Une personne, un salon…" {gens} bind:choix desactive={occupe} vide="Personne ni salon où envoyer un fichier." introuvable="Personne ni salon à ce nom." />
       {#if erreur}<Alerte ton="danger">{erreur}</Alerte>{/if}
       {#if occupe}<p class="v-note" role="status">{mode === 'direct' ? 'Envoi en cours…' : 'Conversion puis envoi en cours… Tu peux fermer cette fenêtre : l’envoi continue.'}</p>{/if}
     {/if}
     <div class="v-actions">
       <Bouton variante="contour" onclick={onclose}>{mode === 'refus' || occupe ? 'Fermer' : 'Annuler'}</Bouton>
-      {#if mode !== 'refus'}<Bouton disabled={!cible || occupe} onclick={envoyer}>{mode === 'leger' ? 'Réencoder et envoyer' : 'Envoyer'}</Bouton>{/if}
+      {#if mode !== 'refus'}<Bouton disabled={!choix.length || occupe} onclick={envoyer}>{mode === 'leger' ? 'Réencoder et envoyer' : 'Envoyer'}</Bouton>{/if}
     </div>
   </div>
 </Modal>
@@ -80,10 +63,5 @@
 <style>
   .re { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   .re-clip { display: flex; gap: 6px; margin: 0; }
-  .re :global(.v-alert), .re .plbls-field, .re p { margin: 0; }
-  .re-liste { display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow-y: auto; scrollbar-width: thin; }
-  .re-dest { display: flex; align-items: baseline; gap: 10px; min-height: 36px; padding: 4px 10px; border: 0; border-radius: var(--r-s); background: transparent; color: var(--encre); font: inherit; text-align: left; cursor: pointer; }
-  .re-dest:hover { background: var(--papier-2); }
-  .re-dest[aria-checked='true'] { background: var(--rose); }
-  .re-dest:focus-visible { outline: none; box-shadow: var(--anneau-in); }
+  .re :global(.v-alert), .re p { margin: 0; }
 </style>

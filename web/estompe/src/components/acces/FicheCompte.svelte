@@ -130,7 +130,7 @@
             <Bouton type="submit">Copier…</Bouton>
           </form>
         {:else}
-          <ChoixCompte id="acc-copie" onPick={(x) => (source = x.sub === sub ? null : x)} />
+          <ChoixCompte id="acc-copie" label="Compte à copier" onPick={(x) => (source = x.sub === sub ? null : x)} />
         {/if}
       </div>
     {/if}

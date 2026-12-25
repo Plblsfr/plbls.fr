@@ -286,6 +286,7 @@ async fn serveur_defaut_et_non_membre() {
     assert_eq!(salons[1]["name"], "général");
     assert_eq!(salons[1]["permissions"].as_array().unwrap().len(), 25);
     assert_eq!(v["members"][0]["pseudo"], "alice");
+    assert_eq!(v["members"][0]["sub"], "sub-alice");
     assert_eq!(v["members"][0]["online"], false);
     assert_eq!(v["members"][0]["roles"], json!([]));
     assert_eq!(v["members"][0]["timeout_until"], Value::Null);

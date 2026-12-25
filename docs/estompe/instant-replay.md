@@ -234,8 +234,8 @@ l'espace est masqué et aucune autre commande `replay_*` n'est appelée.
   atteint (toujours avec confirmation), ouvrir le dossier, espace utilisé. Elle se recharge sur `replay://clip`. Les actions d'un clip sont la liste `ACTIONS`
   de `ReplayGalerie.svelte`, les travaux en cours la liste `replay.travaux` (envois, et exports de l'éditeur avec leur progression et leur annulation).
   « Modifier » ouvre l'éditeur de clips dans le même espace : voir [`editeur-clips.md`](editeur-clips.md).
-- **Envoyer dans un salon** : choix d'un salon texte où l'on peut joindre un fichier, ou d'une conversation privée, puis envoi par `uploadAttachment` et
-  `app.send`. `decisionEnvoi` choisit : tel quel (H.264, une piste audio, sous la limite), `replay_vers_h264` (HEVC, deux pistes ou codec inconnu), réencodage
+- **Envoyer à quelqu'un** : choix d'une personne de ses serveurs (la conversation se crée à l'envoi) ou d'un salon texte où l'on peut joindre un fichier
+  (`ChoixDestinataire`), puis envoi par `uploadAttachment` et `app.send`. `decisionEnvoi` choisit : tel quel (H.264, une piste audio, sous la limite), `replay_vers_h264` (HEVC, deux pistes ou codec inconnu), réencodage
   plus léger proposé au-delà de la limite (`max_video_size` de `GET /me`, passé en `tailleMaxOctets`), refus quand le débit qui tiendrait est sous 300 kbit/s.
 - **Partage d'écran** : `replay_partage` suit `voice.screen` (partage natif ou de la webview) tant que la fonction est activée. `suspendre` n'est pas utilisé :
   le front ne mesure pas les i/s du partage.

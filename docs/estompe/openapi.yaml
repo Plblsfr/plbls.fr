@@ -1315,6 +1315,7 @@ paths:
                         - $ref: "#/components/schemas/Person"
                         - type: object
                           properties:
+                            sub: {type: string, description: "identifiant du compte plbls.fr (`sub`), pour désigner la personne aux autres services"}
                             online: {type: boolean}
                             roles: {type: array, items: {type: string, format: uuid}, description: "rôles du membre, du plus élevé au plus bas, hors « @tout le monde »"}
                             nickname: {type: string, description: "pseudo propre au serveur, vide sans"}
@@ -2588,7 +2589,11 @@ components:
       type: object
       properties:
         id: {type: string, format: uuid}
-        other: {$ref: "#/components/schemas/Person"}
+        other:
+          allOf:
+            - $ref: "#/components/schemas/Person"
+            - type: object
+              properties: {sub: {type: string, description: "identifiant du compte plbls.fr (`sub`), pour désigner la personne aux autres services"}}
         online: {type: boolean, description: L'interlocuteur a une connexion temps réel ouverte}
     Mention:
       type: object

@@ -22,6 +22,7 @@ import { emojis } from '../blocks/emojis/emojis.svelte'
 import { soundboard } from '../blocks/soundboard/soundboard.svelte'
 import { nouveautes } from './nouveautes.svelte'
 import { evenements } from './evenement.svelte'
+import { isBot } from './format'
 import { showNotification } from '../blocks/notifications/notify'
 import { setupNotifications } from '../blocks/notifications/push'
 import { lastViewHref } from './lastview'
@@ -40,7 +41,7 @@ import type { DraftFile } from './drafts.svelte'
 import { adminSections, autorise, rightsOf, type Right } from './admin'
 import { convKeyOf, channelKey, dmKey, defaultNotifySettings, isVoiceKind } from './types'
 import { sonde } from './sonde'
-import type { Capacites, Me, Status, NotifySettings, PermKey, Channel, ConvKey, DM, Mention, Message, MessagePage, NewPoll, Read, Server, ServerDetail, VoiceParticipant, WatchState, WatchView, SessionKind } from './types'
+import type { Capacites, Me, Status, NotifySettings, PermKey, Person, Channel, Connu, ConvKey, DM, Mention, Message, MessagePage, NewPoll, Read, Server, ServerDetail, VoiceParticipant, WatchState, WatchView, SessionKind } from './types'
 
 /** `sections` : la personne n'a qu'Entracte (sans messagerie) ; ni WebSocket ni appel aux routes de la messagerie. */
 export type Phase = 'loading' | 'login' | 'denied' | 'admin' | 'activate' | 'ready' | 'sections' | 'error' | 'offline'
@@ -98,6 +99,23 @@ export class AppStore {
   servers = $state<Server[]>([])
   details = $state<Record<string, ServerDetail>>({})
   dms = $state<DM[]>([])
+  annuaire = $derived.by(() => {
+    const gens = new Map<string, Connu>()
+    const ajouter = (p: Person): Connu => {
+      const c = gens.get(p.id) ?? { id: p.id, pseudo: p.pseudo, surnoms: {} }
+      c.sub ??= p.sub
+      gens.set(p.id, c)
+      return c
+    }
+    for (const d of this.dms) ajouter(d.other)
+    for (const [sid, det] of Object.entries(this.details)) for (const m of det.members) {
+      const c = ajouter(m)
+      c.serveur ??= det.server.name
+      if (m.nickname) c.surnoms[sid] = m.nickname
+    }
+    return gens
+  })
+  private parSub = $derived(new Map([...this.annuaire.values()].filter((c) => c.sub).map((c) => [c.sub!, c])))
   convs = $state<Record<ConvKey, Conv>>({})
   online = $state<Record<string, true>>({})
   voice = $state<Record<string, VoiceParticipant[]>>({})
@@ -342,6 +360,48 @@ export class AppStore {
     void avatars.load()
     api.statuses().then((s) => (this.statuses = s)).catch(() => {})
     api.banners().then((b) => (this.banners = b)).catch(() => {})
+  }
+
+  nomDe(id: string, pseudo: string, serveur?: string): string {
+    const c = this.annuaire.get(id)
+    if (!c) return pseudo
+    if (serveur && this.details[serveur]) return c.surnoms[serveur] || c.pseudo
+    return Object.values(c.surnoms)[0] || c.pseudo
+  }
+
+  nomDm(id: string): string | undefined {
+    const d = this.dms.find((x) => x.id === id)
+    return d && this.nomDe(d.other.id, d.other.pseudo)
+  }
+
+  nomDuPseudo(key: ConvKey | null, pseudo: string): string {
+    const serveur = key?.startsWith('c:') ? this.channel(key.slice(2))?.server.id : undefined
+    const p = serveur ? this.details[serveur].members.find((m) => m.pseudo.toLowerCase() === pseudo.toLowerCase()) : this.dms.find((d) => `d:${d.id}` === key)?.other
+    return p && p.pseudo.toLowerCase() === pseudo.toLowerCase() ? this.nomDe(p.id, p.pseudo, serveur) : pseudo
+  }
+
+  duCompte(sub: string | null | undefined): Connu | undefined {
+    return sub ? this.parSub.get(sub) : undefined
+  }
+
+  nomDuCompte(sub: string | null | undefined, nom: string): string {
+    const c = this.duCompte(sub)
+    return c ? this.nomDe(c.id, c.pseudo) : nom
+  }
+
+  gens = $derived.by((): (Connu & { nom: string; ecrit: boolean })[] => {
+    const contacts = new Set(this.dms.map((d) => d.other.id))
+    const tous = [...this.annuaire.values()].filter((c) => c.id !== this.meId && !isBot(c.id)).map((c) => ({ ...c, nom: this.nomDe(c.id, c.pseudo), ecrit: contacts.has(c.id) }))
+    const autres = tous.filter((c) => !c.ecrit).sort((a, b) => a.nom.localeCompare(b.nom, 'fr', { sensitivity: 'base' }))
+    return [...tous.filter((c) => c.ecrit), ...autres]
+  })
+
+  async ouvrirDm(id: string): Promise<DM> {
+    const deja = this.dms.find((d) => d.other.id === id)
+    if (deja) return deja
+    const dm = await api.openDM(this.annuaire.get(id)?.pseudo ?? '')
+    this.addDm(dm)
+    return dm
   }
 
   addDm(dm: DM) {
@@ -953,9 +1013,10 @@ export class AppStore {
     if (t && userId in t) delete t[userId]
   }
 
-  /** Pseudos des personnes qui écrivent dans la conversation. */
+  /** Noms des personnes qui écrivent dans la conversation. */
   typingNames(key: ConvKey): string[] {
-    return Object.values(this.typing[key] ?? {})
+    const serveur = key.startsWith('c:') ? this.channel(key.slice(2))?.server.id : undefined
+    return Object.entries(this.typing[key] ?? {}).map(([id, pseudo]) => this.nomDe(id, pseudo, serveur))
   }
 
   private onMessageUpdated(m: Message) {

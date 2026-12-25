@@ -12,6 +12,7 @@
 
   let { message: m, convKey, pseudos }: { message: Message; convKey: string; pseudos: string[] } = $props()
   const poll = $derived(m.poll!)
+  const serveurId = $derived(convKey.startsWith('c:') ? app.channel(convKey.slice(2))?.server.id : undefined)
 
   // Horloge réveillée à l'échéance du sondage : la carte passe en résultats sans nouveau rendu.
   let now = $state(Date.now())
@@ -26,7 +27,7 @@
   const winners = $derived(closed ? pollWinners(poll.options) : [])
   const canManage = $derived(poll.created_by.id === app.meId || app.canConv(convKey, 'manage_messages') || app.isAdmin)
 
-  let voters = $state<Record<string, { pseudo: string }[]> | null>(null)
+  let voters = $state<Record<string, { id: string; pseudo: string }[]> | null>(null)
   const toggleVoters = () => (voters ? (voters = null) : api.pollVotes(m.id).then((v) => (voters = v), (e) => notify.error(e, 'Votants indisponibles')))
   async function remove() {
     if (!(await confirmer({ titre: 'Supprimer ce sondage ?', message: 'Le sondage et ses votes seront supprimés pour tout le monde.', action: 'Supprimer', destructif: true }))) return
@@ -36,7 +37,7 @@
 
 <section class="poll-card" class:closed aria-label="Sondage">
   <header class="poll-head">
-    <span class="poll-by"><Icon name="sondage" size={15} /> Sondage lancé par <span class="poll-author">{poll.created_by.pseudo}</span>{#if isBot(poll.created_by.id)} <RoleBadge kind="bot" />{/if} · <time datetime={m.created_at}>{timeOf(m.created_at)}</time>{#if closed} <Etiquette>Clos</Etiquette>{/if}</span>
+    <span class="poll-by"><Icon name="sondage" size={15} /> Sondage lancé par <span class="poll-author">{app.nomDe(poll.created_by.id, poll.created_by.pseudo, serveurId)}</span>{#if isBot(poll.created_by.id)} <RoleBadge kind="bot" />{/if} · <time datetime={m.created_at}>{timeOf(m.created_at)}</time>{#if closed} <Etiquette>Clos</Etiquette>{/if}</span>
     {#if canManage}
       <span class="poll-tools">
         {#if !closed}<button class="v-btn sm sec" onclick={() => api.closePoll(m.id).catch((e) => notify.error(e, 'Clôture impossible'))}>Clore</button>{/if}
@@ -44,7 +45,7 @@
       </span>
     {/if}
   </header>
-  <div class="poll-question msg-body">{@html renderMarkdown(m.content, pseudos, emojis.names())}</div>
+  <div class="poll-question msg-body">{@html renderMarkdown(m.content, pseudos, emojis.names(), (p) => app.nomDuPseudo(convKey, p))}</div>
   <div class="poll-opts">
     {#each poll.options as o (o.id)}
       {@const pct = total ? Math.round((o.votes / total) * 100) : 0}
@@ -53,7 +54,7 @@
         <span class="poll-bar" style="width: {pct}%"></span>
         <span class="poll-label">{#if o.me}<Icon name="ok" size={15} />{/if}{#if winners.includes(o.id)}<Icon name="trophee" size={15} /><span class="v-sr">Gagnant :</span>{/if}<span class="poll-label-text">{o.label}</span></span><span class="poll-pct">{pct} % · {o.votes}</span>
       </button>
-      {#if voters?.[o.id]}<span class="poll-voters">{voters[o.id].map((v) => v.pseudo).join(', ')}</span>{/if}
+      {#if voters?.[o.id]}<span class="poll-voters">{voters[o.id].map((v) => app.nomDe(v.id, v.pseudo, serveurId)).join(', ')}</span>{/if}
     {/each}
   </div>
   <footer class="poll-foot">

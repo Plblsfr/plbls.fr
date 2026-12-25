@@ -87,6 +87,33 @@ export const FICHES: Fiche[] = [
     accessibilite: 'Le champ est de type `search` (rôle `searchbox`) ; le bouton d’effacement rend le focus au champ.',
   },
   {
+    nom: 'ChoixPersonne',
+    famille: 'Saisie',
+    resume: 'Choisir une ou plusieurs personnes (ou un salon) : photo, nom affiché, pseudo en petit, et un champ qui filtre sans se soucier des accents ni des majuscules.',
+    remplace: 'Les `<select>` de membres, les champs « adresse e-mail » et les listes de conversations recopiées. Dans Estompe, passer par `components/ChoixDestinataire.svelte`, qui fournit les personnes et leur photo.',
+    props: [
+      { nom: 'gens', type: '{ cle, nom, pseudo?, detail?, groupe?, mots? }[]', role: 'Personnes proposées, dans l’ordre voulu (les derniers contacts d’abord). `groupe` : titre au-dessus des lignes qui se suivent. `mots` : texte cherché sans être affiché.' },
+      { nom: 'photo', type: 'Snippet<[personne]>', role: 'Photo de la ligne, fournie par l’app.' },
+      { nom: 'label', type: 'string', role: 'Nom accessible du champ et de la liste.' },
+      { nom: 'placeholder', type: 'string', defaut: `'Nom ou pseudo'`, role: 'Texte indicatif.' },
+      { nom: 'choix', type: 'string[]', defaut: '[]', role: 'Clés choisies, liable (`bind:choix`).' },
+      { nom: 'multiple', type: 'boolean', defaut: 'false', role: 'Plusieurs personnes : toucher ajoute ou retire, les noms choisis se lisent sous le champ.' },
+      { nom: 'onchoix', type: '(personne) => void', role: 'Appelé à chaque choix, pour agir tout de suite.' },
+      { nom: 'action', type: 'string', role: 'Mot affiché au bout de chaque ligne quand la toucher agit (« Envoyer », « Ajouter »).' },
+      { nom: 'occupe', type: 'string', role: 'Clé de la ligne en cours : la liste attend.' },
+      { nom: 'desactive', type: 'boolean', defaut: 'false', role: 'Aucun choix possible.' },
+      { nom: 'recherche', type: 'string', defaut: `''`, role: 'Texte du champ, liable.' },
+      { nom: 'filtrer', type: 'boolean', defaut: 'true', role: '`false` quand le serveur a déjà cherché.' },
+      { nom: 'vide / introuvable', type: 'string', role: 'Phrase sans personne à proposer, et phrase quand le texte ne donne rien.' },
+      { nom: 'element', type: 'HTMLInputElement', role: 'Liable (`bind:element`) pour donner le focus.' },
+      { nom: '…', type: '`id`, `autofocus`, `maxlength`', role: 'Transmis au champ.' },
+    ],
+    exemple: `<ChoixPersonne label="Nouveau propriétaire" gens={membres} bind:choix>
+  {#snippet photo(p)}<Avatar pseudo={p.nom} userId={p.cle} size="sm" />{/snippet}
+</ChoixPersonne>`,
+    accessibilite: 'Le focus reste dans le champ (`aria-activedescendant`) : flèches et Page haut/bas pour parcourir, Entrée pour choisir, Échap pour vider le texte puis fermer la fenêtre. Liste `listbox`, `aria-multiselectable` si `multiple`. Lignes de 48 px.',
+  },
+  {
     nom: 'ChampDate',
     famille: 'Saisie',
     resume: 'Champ de date, de date et heure ou d’heure avec calendrier dessiné (même format de valeur que l’`<input>` natif).',

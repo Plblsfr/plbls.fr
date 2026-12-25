@@ -1,5 +1,6 @@
 import type { FilmBadge } from '../sections/entracte/badges'
-export interface Person { id: string; pseudo: string }
+export interface Person { id: string; pseudo: string; sub?: string }
+export interface Connu extends Person { surnoms: Record<string, string>; serveur?: string }
 export interface AdminLive {
   connections: number
   online: { pseudo: string; platform: string; version: string }[]

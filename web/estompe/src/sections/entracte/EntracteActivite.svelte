@@ -1,11 +1,14 @@
 <script lang="ts">
   import { Icon, Loader, confirmer, EtatVide, Etiquette, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
+  import PersonneCompte from '../../components/PersonneCompte.svelte'
+  import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
-  import { ago, coverage, cpuLabel, gauges, octets, personName, runningEncodes, transcodeQuality, type ActivityHistoryItem, type ActivitySystem, type ActivityTasks, type ActivityTranscode, type ActivityUsers } from './activite'
+  import { ago, coverage, cpuLabel, gauges, octets, personName as nomEntracte, runningEncodes, transcodeQuality, type ActivityHistoryItem, type ActivitySystem, type ActivityTasks, type ActivityTranscode, type ActivityUser, type ActivityUsers } from './activite'
   import { clock } from './films'
 
   const RAFRAICHIR = 5_000
+  const personName = (u: ActivityUser | null | undefined) => app.nomDuCompte(u?.sub, nomEntracte(u))
 
   let tasks = $state<ActivityTasks | null>(null)
   let system = $state<ActivitySystem | null>(null)
@@ -114,7 +117,7 @@
       <tbody>
         {#each users.items as u (u.sub)}
           <tr>
-            <td class="v-ell"><span class="adm-presence" class:actif={u.active} aria-hidden="true"></span>{u.name || u.sub}{#if u.streams}{' '}<Etiquette ton="info">{u.streams === 1 ? 'regarde' : `${u.streams} lectures`}</Etiquette>{/if}{#if u.active}{' '}<span class="v-sr">(actif)</span>{/if}</td>
+            <td class="v-ell"><span class="adm-presence" class:actif={u.active} aria-hidden="true"></span><PersonneCompte sub={u.sub} nom={u.name || u.sub} detail />{#if u.streams}{' '}<Etiquette ton="info">{u.streams === 1 ? 'regarde' : `${u.streams} lectures`}</Etiquette>{/if}{#if u.active}{' '}<span class="v-sr">(actif)</span>{/if}</td>
             <td title={date(u.last_seen)}>{ago(u.last_seen, now)}</td>
             <td class="adm-num">{u.playbacks}</td>
             <td class="adm-num">{u.downloads}</td>
@@ -132,7 +135,7 @@
     <label class="film-search"><Icon name="perso" size={16} /><span class="v-sr">Personne</span>
       <select class="plbls-input" bind:value={person}>
         <option value="">Tout le monde</option>
-        {#each users?.items ?? [] as u (u.sub)}<option value={u.sub}>{u.name || u.sub}</option>{/each}
+        {#each users?.items ?? [] as u (u.sub)}<option value={u.sub}>{personName(u)}</option>{/each}
       </select>
     </label>
   </div>
@@ -146,7 +149,7 @@
         <li class="adm-item">
           <span class="grow adm-body">
             <strong class="v-ell">{h.title.name}</strong>
-            <span class="v-note">{personName(h.user)} · {date(h.requested_at)} · {octets(h.size)}</span>
+            <span class="v-note"><PersonneCompte sub={h.user?.sub} nom={personName(h.user)} /> · {date(h.requested_at)} · {octets(h.size)}</span>
           </span>
         </li>
       {/each}

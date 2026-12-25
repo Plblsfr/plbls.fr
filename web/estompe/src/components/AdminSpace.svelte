@@ -1,11 +1,12 @@
 <script lang="ts">
-  import { Icon, confirmer, Alerte, Progression, BoutonIcone, Etiquette, Bouton, Loader } from '@plbls/ui-svelte'
+  import { Icon, confirmer, Alerte, Progression, BoutonIcone, Etiquette, Bouton, Loader, Segments } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import BadgeAdmin from '../blocks/badges/BadgeAdmin.svelte'
   import AdminReports from '../blocks/signalements/AdminReports.svelte'
   import NouveautesAdmin from './nouveautes/NouveautesAdmin.svelte'
   import LimitesAdmin from './limites/LimitesAdmin.svelte'
   import EvenementsAdmin from './evenements/EvenementsAdmin.svelte'
+  import ChoixCompteEstompe from './ChoixCompteEstompe.svelte'
   import ServerIcon from './ServerIcon.svelte'
   import { api } from '../lib/api'
   import { adresseMisesAJour } from '../lib/config'
@@ -28,7 +29,9 @@
   let users = $state<AdminUser[]>([])
   let ov = $state<AdminOverview | null>(null)
   let badges = $state<AdminBadge[]>([])
-  let bot = $state({ to: '', content: '' })
+  let bot = $state({ tous: false, content: '' })
+  let botA = $state<string[]>([])
+  let botNom = $state({ pseudo: '', nom: '' })
   let stats = $state<AdminStats | null>(null)
   let live = $state<AdminLive | null>(null)
   let installers = $state({ windows: '…', android: '…' })
@@ -56,9 +59,10 @@
   const dropServer = async (id: string, name: string) =>
     (await confirmer({ titre: 'Supprimer le serveur', message: `Supprimer définitivement le serveur « ${name} » et tous ses messages ?`, action: 'Supprimer le serveur', destructif: true, saisie: { label: 'Saisis le nom du serveur pour confirmer', exiger: name } })) && act(() => api.adminDeleteServer(id), loadServers)
   const sendBot = async () => {
-    const target = bot.to.trim() ? bot.to.trim() : 'tous les comptes'
+    if (!bot.tous && !botA.length) return
+    const target = bot.tous ? 'tous les comptes' : botNom.nom
     if (!(await confirmer({ titre: 'Envoyer le message', message: `Envoyer ce message en privé à ${target} ?`, action: 'Envoyer' }))) return
-    void load(async () => { const r = await api.botMessage(bot.content.trim(), bot.to.trim()); info = `${r.sent} message(s) envoyé(s)`; bot.content = '' })
+    void load(async () => { const r = await api.botMessage(bot.content.trim(), bot.tous ? '' : botNom.pseudo); info = `${r.sent} message(s) envoyé(s)`; bot.content = '' })
   }
 
   $effect(() => {
@@ -156,14 +160,15 @@
       <p class="v-note">Messages privés envoyés par le compte « Estompe » (lecture seule pour les utilisateurs).</p>
       <form class="adm-form" onsubmit={(e) => { e.preventDefault(); sendBot() }}>
         <div class="plbls-field">
-          <label class="plbls-field__label" for="adm-to">Destinataire</label>
-          <input id="adm-to" class="plbls-input" placeholder="Pseudo du destinataire (vide : tous les comptes)" bind:value={bot.to} maxlength="20" />
+          <span class="plbls-field__label">Envoyer à</span>
+          <Segments label="Envoyer à" bind:valeur={bot.tous} options={[{ valeur: false, label: 'Une personne' }, { valeur: true, label: 'Tous les comptes' }]} />
+          {#if !bot.tous}<ChoixCompteEstompe label="Destinataire" bind:choix={botA} onchoix={(c) => (botNom = c)} />{/if}
         </div>
         <div class="plbls-field">
           <label class="plbls-field__label" for="adm-msg">Message</label>
           <textarea id="adm-msg" class="plbls-input plbls-textarea" rows="4" placeholder="Message" bind:value={bot.content} required maxlength="4000"></textarea>
         </div>
-        <div class="adm-f"><span class="v-note grow">Confirmation avant envoi</span><Bouton type="submit"><Icon name="envoi" size={16} />Envoyer</Bouton></div>
+        <div class="adm-f"><span class="v-note grow">Confirmation avant envoi</span><Bouton type="submit" disabled={!bot.content.trim() || (!bot.tous && !botA.length)}><Icon name="envoi" size={16} />Envoyer</Bouton></div>
       </form>
     </section>
 

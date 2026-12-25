@@ -1,8 +1,8 @@
 export const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🎉']
 
 /** Texte de l'infobulle d'une réaction : « Toi, bob et 2 autres ont réagi avec 👍 ». */
-export function reactionTitle(r: { emoji: string; users: { id: string; pseudo: string }[] }, meId: string, max = 3): string {
-  const names = r.users.map((u) => (u.id === meId ? 'Toi' : u.pseudo))
+export function reactionTitle(r: { emoji: string; users: { id: string; pseudo: string }[] }, meId: string, nom: (id: string, pseudo: string) => string = (_, p) => p, max = 3): string {
+  const names = r.users.map((u) => (u.id === meId ? 'Toi' : nom(u.id, u.pseudo)))
   const shown = names.slice(0, max)
   const rest = names.length - shown.length
   if (rest > 0) shown.push(`${rest} autre${rest > 1 ? 's' : ''}`)

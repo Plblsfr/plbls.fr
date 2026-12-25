@@ -7,14 +7,15 @@
 
   let { envoi: e, pseudos }: { envoi: Envoi; pseudos: string[] } = $props()
 
-  const html = $derived(renderMarkdown(e.content, pseudos, emojis.names()))
+  const serveurId = $derived(e.key.startsWith('c:') ? app.channel(e.key.slice(2))?.server.id : undefined)
+  const html = $derived(renderMarkdown(e.content, pseudos, emojis.names(), (p) => app.nomDuPseudo(e.key, p)))
 </script>
 
 <article class="msg mine head envoi" class:envoi--echec={!!e.erreur} data-envoi={e.id}>
   <div class="msg-gutter"></div>
   <div class="msg-col">
     {#if e.reponse}
-      <span class="reply-ref"><Icon name="repondre" size={14} /><span class="reply-author">{e.reponse.author.pseudo}</span><span class="reply-text">{e.reponse.content}</span></span>
+      <span class="reply-ref"><Icon name="repondre" size={14} /><span class="reply-author">{app.nomDe(e.reponse.author.id, e.reponse.author.pseudo, serveurId)}</span><span class="reply-text">{e.reponse.content}</span></span>
     {/if}
     {#if e.content}<div class="msg-body">{@html html}</div>{/if}
     {#if e.fichiers.length}

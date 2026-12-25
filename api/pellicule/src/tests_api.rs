@@ -1320,3 +1320,198 @@ async fn reponses_distinguees_par_origine_dans_le_cache() {
     assert_eq!(avec.entetes["access-control-allow-origin"], origine);
     assert_eq!(avec.entetes.get_all("vary").iter().count(), 1);
 }
+
+async fn album_neuf(e: &Env) {
+    let r = e
+        .envoyer(
+            "alice",
+            "POST",
+            "/albums",
+            &json!({"id": N1, "name": "Vacances"}),
+        )
+        .await;
+    assert_eq!(r.statut, StatusCode::CREATED);
+}
+
+async fn partager(e: &Env, qui: &str, corps: Value) -> crate::testutil::Rep {
+    let mut v = json!({"role": "read"});
+    v.as_object_mut()
+        .unwrap()
+        .extend(corps.as_object().unwrap().clone());
+    e.envoyer(qui, "POST", &format!("/albums/{N1}/shares"), &v)
+        .await
+}
+
+#[tokio::test]
+async fn partage_avec_un_compte() {
+    let Some(e) = env().await else { return };
+    album_neuf(&e).await;
+    let r = partager(
+        &e,
+        "alice",
+        json!({"account": "sub-bruno", "name": "Bruno"}),
+    )
+    .await;
+    assert_eq!(r.statut, StatusCode::CREATED, "{}", r.texte());
+    assert_eq!(r.json()["account"], "sub-bruno");
+    assert_eq!(r.json()["name"], "Bruno");
+    assert!(
+        !r.texte().contains("bruno@x.fr"),
+        "une adresse que le propriétaire n'a pas donnée ne se lit pas"
+    );
+    let donnes = e.get("alice", "/albums").await;
+    assert!(!donnes.texte().contains("bruno@x.fr"));
+    assert_eq!(
+        donnes.json()[0]["shared_with"],
+        json!([{"account": "sub-bruno", "name": "Bruno"}])
+    );
+    let recus = e.get("bruno", "/albums").await.json();
+    assert_eq!(recus[0]["owner"], "sub-alice");
+    assert_eq!(recus[0]["owner_name"], "alice");
+    assert_eq!(recus[0]["shared_with"], json!([]));
+    assert_eq!(
+        e.get("bruno", &format!("/albums/{N1}")).await.statut,
+        StatusCode::OK
+    );
+    assert_eq!(
+        e.get("chloe", &format!("/albums/{N1}")).await.statut,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(e.get("chloe", "/albums").await.json(), json!([]));
+    assert_eq!(
+        partager(&e, "bruno", json!({"account": "sub-chloe"}))
+            .await
+            .statut,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        partager(&e, "chloe", json!({"account": "sub-bruno"}))
+            .await
+            .statut,
+        StatusCode::NOT_FOUND
+    );
+    let r = partager(&e, "alice", json!({"email": "bruno@x.fr", "role": "add"})).await;
+    assert_eq!(
+        r.statut,
+        StatusCode::CREATED,
+        "même personne : un seul partage"
+    );
+    assert_eq!(r.json()["role"], "add");
+    assert_eq!(r.json()["name"], "Bruno");
+    let id = r.json()["id"].as_str().unwrap().to_string();
+    let chemin = format!("/albums/{N1}/shares/{id}");
+    assert_eq!(
+        e.appel(Some("chloe"), "DELETE", &chemin).await.statut,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        e.appel(Some("bruno"), "DELETE", &chemin).await.statut,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        e.get("bruno", &format!("/albums/{N1}")).await.statut,
+        StatusCode::NOT_FOUND
+    );
+}
+
+#[tokio::test]
+async fn partage_refuse_sans_compte_ni_acces() {
+    let Some(e) = env().await else { return };
+    album_neuf(&e).await;
+    for (corps, statut, code) in [
+        (json!({}), StatusCode::BAD_REQUEST, "invalid"),
+        (
+            json!({"account": "sub-bruno", "email": "bruno@x.fr"}),
+            StatusCode::BAD_REQUEST,
+            "invalid",
+        ),
+        (
+            json!({"email": "bruno"}),
+            StatusCode::BAD_REQUEST,
+            "invalid",
+        ),
+        (
+            json!({"account": "sub-alice"}),
+            StatusCode::BAD_REQUEST,
+            "invalid",
+        ),
+        (
+            json!({"account": "sub-bruno", "name": "x".repeat(101)}),
+            StatusCode::BAD_REQUEST,
+            "invalid",
+        ),
+        (
+            json!({"account": "sub-inconnu"}),
+            StatusCode::NOT_FOUND,
+            "unknown_account",
+        ),
+        (
+            json!({"account": "sub-personne"}),
+            StatusCode::CONFLICT,
+            "no_access",
+        ),
+    ] {
+        let r = partager(&e, "alice", corps.clone()).await;
+        assert_eq!(r.statut, statut, "{corps} : {}", r.texte());
+        assert_eq!(r.json()["error"], code, "{corps}");
+    }
+    let sans_acces = partager(&e, "alice", json!({"email": "personne@x.fr"})).await;
+    let inconnue = partager(&e, "alice", json!({"email": "zoe@x.fr"})).await;
+    assert_eq!(inconnue.statut, StatusCode::NOT_FOUND);
+    assert_eq!(
+        (sans_acces.statut, sans_acces.texte()),
+        (inconnue.statut, inconnue.texte()),
+        "un compte sans accès ne se distingue pas d'une adresse inconnue"
+    );
+    for _ in 0..8 {
+        partager(&e, "alice", json!({"email": "zoe@x.fr"})).await;
+    }
+    assert_eq!(
+        partager(&e, "alice", json!({"email": "bruno@x.fr"}))
+            .await
+            .statut,
+        StatusCode::TOO_MANY_REQUESTS
+    );
+    assert_eq!(
+        e.get("alice", "/albums").await.json()[0]["shared_with"],
+        json!([])
+    );
+    e.droits.lock().unwrap().insert("panne".into(), vec![]);
+    assert_eq!(
+        partager(&e, "alice", json!({"account": "sub-bruno"}))
+            .await
+            .statut,
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+}
+
+#[tokio::test]
+async fn ancien_partage_par_adresse_rattache_au_compte() {
+    let Some(e) = env().await else { return };
+    album_neuf(&e).await;
+    sqlx::query(
+        "INSERT INTO album_partages (id, album_id, email, role)
+         VALUES (gen_random_uuid(), $1::uuid, 'bruno@x.fr', 'read')",
+    )
+    .bind(N1)
+    .execute(e.state.pool())
+    .await
+    .unwrap();
+    let chemin = format!("/albums/{N1}");
+    assert_eq!(e.get("bruno", &chemin).await.statut, StatusCode::OK);
+    assert_eq!(
+        e.get("alice", "/albums").await.json()[0]["shared_with"],
+        json!([{"account": "sub-bruno", "name": "bruno@x.fr"}])
+    );
+    assert_eq!(e.get("bruno", &chemin).await.statut, StatusCode::OK);
+    sqlx::query("UPDATE album_partages SET compte = 'sub-chloe'")
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    assert_eq!(
+        e.get("bruno", &chemin).await.statut,
+        StatusCode::NOT_FOUND,
+        "une adresse reprise par un autre compte n'ouvre plus le partage"
+    );
+    assert_eq!(e.get("chloe", &chemin).await.statut, StatusCode::OK);
+}

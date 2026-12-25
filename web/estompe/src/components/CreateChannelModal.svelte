@@ -1,11 +1,13 @@
 <script lang="ts">
   import { Modal, Icon, Interrupteur, Segments, Bouton } from '@plbls/ui-svelte'
   import { api } from '../lib/api'
+  import { membresProposes } from '../lib/destinataires'
   import { app } from '../lib/store.svelte'
   import { notify, messageOf } from '../lib/ui'
   import { router, hrefs } from '../lib/route.svelte'
   import { SLOW, MAX_TOPIC, channelCreate, channelNameError } from '../lib/channel-create.svelte'
   import { isVoiceKind, type ChannelKind } from '../lib/types'
+  import ChoixDestinataire from './ChoixDestinataire.svelte'
 
   let { serverId, kind: initial, after, onclose }: { serverId: string; kind: ChannelKind; after?: string; onclose: () => void } = $props()
 
@@ -35,7 +37,7 @@
   const error = $derived(serverError || channelNameError(name, kind, detail?.channels ?? []))
   const valid = $derived(!channelNameError(name, kind, detail?.channels ?? []) && !serverError)
   const roles = $derived((detail?.roles ?? []).filter((r) => !r.is_default))
-  const members = $derived((detail?.members ?? []).filter((m) => m.id !== app.meId))
+  const members = $derived(membresProposes(serverId, (m) => m.id !== app.meId))
   const icon = $derived(ALL_KINDS.find((k) => k.kind === kind)!.icon)
   const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id])
 
@@ -109,11 +111,7 @@
         </fieldset>
         <fieldset class="cc-pick">
           <legend class="v-lbl">Membres ayant accès (tu y as toujours accès)</legend>
-          <div class="chips">
-            {#each members as m (m.id)}
-              <button type="button" class="v-chip" class:line={!memberIds.includes(m.id)} aria-pressed={memberIds.includes(m.id)} onclick={() => (memberIds = toggle(memberIds, m.id))}>{#if memberIds.includes(m.id)}<Icon name="ok" size={14} />{/if}<span class="v-ell">{m.nickname || m.pseudo}</span></button>
-            {:else}<span class="v-note">Aucun autre membre.</span>{/each}
-          </div>
+          <ChoixDestinataire label="Membres ayant accès" gens={members} multiple bind:choix={memberIds} vide="Aucun autre membre." introuvable="Personne de ce nom sur ce serveur." />
         </fieldset>
       {/if}
     </div>

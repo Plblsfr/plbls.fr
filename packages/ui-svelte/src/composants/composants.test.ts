@@ -6,6 +6,7 @@ import Alerte from './Alerte.svelte'
 import Bouton from './Bouton.svelte'
 import BoutonIcone from './BoutonIcone.svelte'
 import ChampRecherche from './ChampRecherche.svelte'
+import ChoixPersonne from './ChoixPersonne.svelte'
 import ContextMenu from './ContextMenu.svelte'
 import EtatVide from './EtatVide.svelte'
 import Etiquette from './Etiquette.svelte'
@@ -252,5 +253,59 @@ describe('ContextMenu', () => {
     expect(screen.getByText('150 %')).toBeInTheDocument()
     expect(screen.getByRole('menu')).toBeInTheDocument()
     ctxmenu.at = null
+  })
+})
+
+describe('ChoixPersonne', () => {
+  const gens = [
+    { cle: 'theo', nom: 'Théo Martin', pseudo: 'tmartin' },
+    { cle: 'ines', nom: 'Inès', pseudo: 'ines' },
+    { cle: 'zoe', nom: 'Zoé (Lyon)', pseudo: 'mzo' },
+    { cle: 'c1', nom: '# général', groupe: 'Salons', mots: 'Famille' },
+  ]
+  const photo = createRawSnippet(() => ({ render: () => '<i></i>' }))
+  const noms = () => screen.queryAllByRole('option').map((o) => o.querySelector('b')?.textContent)
+
+  it('propose tout le monde à l\'ouverture et filtre sur le nom et le pseudo, sans accents ni majuscules', async () => {
+    render(ChoixPersonne, { label: 'Envoyer à', gens, photo, introuvable: 'Personne de ce nom.' })
+    expect(noms()).toEqual(['Théo Martin', 'Inès', 'Zoé (Lyon)', '# général'])
+    const champ = screen.getByRole('searchbox', { name: 'Envoyer à' })
+    for (const [q, attendu] of [['THEO', ['Théo Martin']], ['martin', ['Théo Martin']], ['tmar', ['Théo Martin']], ['lyon', ['Zoé (Lyon)']], ['mzo', ['Zoé (Lyon)']], ['famille', ['# général']], ['#gen', ['# général']], ['@inès', ['Inès']], ['xyz', []]] as const) {
+      await fireEvent.input(champ, { target: { value: q } })
+      expect(noms(), q).toEqual(attendu)
+    }
+    expect(screen.getByRole('status')).toHaveTextContent('Personne de ce nom.')
+  })
+
+  it('se pilote au clavier : flèches, Entrée, Échap', async () => {
+    const onchoix = vi.fn()
+    render(ChoixPersonne, { label: 'Envoyer à', gens, photo, onchoix })
+    const champ = screen.getByRole('searchbox')
+    await fireEvent.keyDown(champ, { key: 'Enter' })
+    expect(onchoix).not.toHaveBeenCalled()
+    await fireEvent.keyDown(champ, { key: 'ArrowDown' })
+    await fireEvent.keyDown(champ, { key: 'ArrowDown' })
+    expect(document.getElementById(champ.getAttribute('aria-activedescendant')!)).toHaveTextContent('Inès')
+    await fireEvent.keyDown(champ, { key: 'Enter' })
+    expect(onchoix).toHaveBeenLastCalledWith(gens[1])
+    expect(screen.getByRole('option', { selected: true })).toHaveTextContent('Inès')
+    await fireEvent.input(champ, { target: { value: 'zoe' } })
+    await fireEvent.keyDown(champ, { key: 'Enter' })
+    expect(onchoix).toHaveBeenLastCalledWith(gens[2])
+    await fireEvent.keyDown(champ, { key: 'Escape' })
+    expect(champ).toHaveValue('')
+  })
+
+  it('choisit plusieurs personnes, et rien pendant qu\'une ligne travaille', async () => {
+    const onchoix = vi.fn()
+    const { rerender } = render(ChoixPersonne, { label: 'Membres', gens, photo, multiple: true, onchoix })
+    await fireEvent.click(screen.getByRole('option', { name: /Théo/ }))
+    await fireEvent.click(screen.getByRole('option', { name: /Inès/ }))
+    expect(screen.getByText('2 personnes : Théo Martin, Inès')).toBeInTheDocument()
+    await fireEvent.click(screen.getByRole('option', { name: /Théo/ }))
+    expect(screen.getAllByRole('option', { selected: true })).toHaveLength(1)
+    await rerender({ occupe: 'ines' })
+    await fireEvent.click(screen.getByRole('option', { name: /Zoé/ }))
+    expect(onchoix).toHaveBeenCalledTimes(3)
   })
 })

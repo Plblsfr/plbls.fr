@@ -235,12 +235,9 @@ li[data-checked='true'] .grf-echeance-puce.grf-retard { background: var(--papier
 .grf-choix-ligne:hover:not(:disabled) { background: var(--papier-2); }
 .grf-choix-ligne.grf-ici { color: var(--gris); cursor: default; }
 .grf-choix-ligne small { color: var(--gris); }
+.grf-item-gens { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .grf-actions { display: flex; justify-content: flex-end; gap: var(--espace-2); margin-top: var(--espace-3); }
 .grf-formulaire { display: flex; flex-direction: column; gap: var(--espace-3); margin-bottom: var(--espace-3); }
-.grf-ligne-form { display: flex; flex-wrap: wrap; gap: var(--espace-2); }
-.grf-ligne-form .plbls-input { min-width: 200px; }
-.grf-partages { display: flex; flex-direction: column; margin: var(--espace-2) 0 0; padding: 0; list-style: none; border-top: 1px solid var(--trait); }
-.grf-partage { display: flex; align-items: center; gap: var(--espace-2); padding: 6px 0; border-bottom: 1px solid var(--trait); }
 
 @media (max-width: 760px) {
   .grf { grid-template-columns: minmax(0, 1fr); }

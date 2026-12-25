@@ -3,8 +3,12 @@
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
   import { notify } from '../lib/ui'
-  import { PERM_GROUPS, rankOf } from '../lib/roles'
+  import { membresProposes } from '../lib/destinataires'
+  import { PERM_GROUPS, rankOf, shownName } from '../lib/roles'
   import type { PermKey, Role, ServerDetail } from '../lib/types'
+
+  import Avatar from './Avatar.svelte'
+  import ChoixDestinataire from './ChoixDestinataire.svelte'
 
   let { detail }: { detail: ServerDetail } = $props()
 
@@ -80,11 +84,7 @@
 
   const members = $derived(selected ? detail.members.filter((m) => m.roles?.includes(selected.id)) : [])
   const manageable = (id: string) => owner ? true : myTop > rankOf(detail, id)
-  const matches = $derived(
-    selected && query.trim()
-      ? detail.members.filter((m) => !m.roles?.includes(selected.id) && manageable(m.id) && m.pseudo.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 6)
-      : [],
-  )
+  const proposes = $derived(selected ? membresProposes(sid, (m) => !m.roles?.includes(selected.id) && manageable(m.id)) : [])
   const setMember = (uid: string, on: boolean) => run(async () => { await api.setMemberRole(sid, uid, selected!.id, on); query = '' })
 </script>
 
@@ -174,22 +174,15 @@
           <div class="chips">
             {#each members as m (m.id)}
               <span class="v-chip">
-                <span class="v-ell">{m.pseudo}</span>
-                {#if editable && manageable(m.id)}<button type="button" class="chip-x" onclick={() => setMember(m.id, false)} aria-label="Retirer {m.pseudo} du rôle"><Icon name="x" size={12} /></button>{/if}
+                <Avatar pseudo={m.pseudo} userId={m.id} serverId={sid} size="sm" /><span class="v-ell">{shownName(m)}</span>
+                {#if editable && manageable(m.id)}<button type="button" class="chip-x" onclick={() => setMember(m.id, false)} aria-label="Retirer {shownName(m)} du rôle"><Icon name="x" size={12} /></button>{/if}
               </span>
             {:else}
               <span class="v-note">Personne n'a ce rôle.</span>
             {/each}
           </div>
           {#if editable}
-            <input class="plbls-input" bind:value={query} placeholder="Ajouter un membre…" aria-label="Rechercher un membre à ajouter" />
-            {#if matches.length}
-              <div class="chips">
-                {#each matches as m (m.id)}
-                  <button type="button" class="v-chip line" onclick={() => setMember(m.id, true)}><Icon name="plus" size={12} />Ajouter {m.pseudo}</button>
-                {/each}
-              </div>
-            {/if}
+            <ChoixDestinataire label="Ajouter un membre" placeholder="Ajouter un membre : nom ou pseudo" gens={proposes} action="Ajouter" vide="Tout le monde a déjà ce rôle." introuvable="Personne de ce nom sur ce serveur." bind:recherche={query} onchoix={(d) => void setMember(d.cle, true)} />
           {/if}
         </section>
       {/if}

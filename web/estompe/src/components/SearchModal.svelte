@@ -22,7 +22,7 @@
   const { convKey, serverId } = untrack(() => ({ convKey: searchNav.convKey, serverId: searchNav.serverId }))
   const inDM = convKey.startsWith('d:')
   const channelName = convKey.startsWith('c:') ? app.channel(convKey.slice(2))?.channel.name : undefined
-  const dmName = inDM ? app.dms.find((d) => d.id === convKey.slice(2))?.other.pseudo : undefined
+  const dmName = inDM ? app.nomDm(convKey.slice(2)) : undefined
   const serverName = serverId ? app.servers.find((s) => s.id === serverId)?.name : undefined
 
   const scopes = $derived<[Scope, string, string][]>([
@@ -97,7 +97,7 @@
       }
     }
     if (prefixe !== '#') {
-      for (const d of app.dms) out.push({ id: `d:${d.id}`, groupe: 'aller', icone: 'arobase', label: d.other.pseudo, detail: 'Message privé', run: () => go(hrefs.dm(d.id)) })
+      for (const d of app.dms) out.push({ id: `d:${d.id}`, groupe: 'aller', icone: 'arobase', label: app.nomDe(d.other.id, d.other.pseudo), detail: 'Message privé', run: () => go(hrefs.dm(d.id)) })
     }
     return out
   })
@@ -202,7 +202,7 @@
 
   /** Salon (avec son serveur) ou conversation privée d'un message : titre de groupe et adresse. */
   function where(m: Message): { group: string; href: string } {
-    if (m.dm_id) return { group: `@ ${app.dms.find((d) => d.id === m.dm_id)?.other.pseudo ?? 'Message privé'}`, href: hrefs.dm(m.dm_id) }
+    if (m.dm_id) return { group: `@ ${app.nomDm(m.dm_id) ?? 'Message privé'}`, href: hrefs.dm(m.dm_id) }
     const c = app.channel(m.channel_id!)
     return { group: c ? `${c.server.name} › # ${c.channel.name}` : 'Salon', href: c ? hrefs.channel(c.server.id, c.channel.id) : '' }
   }
@@ -276,7 +276,7 @@
             <h3 class="groupe">{g.group}</h3>
             {#each g.items as { m, href } (m.id)}
               <button class="hit" onclick={() => open(m, href)}>
-                <span class="hit-tete"><b>{m.author.pseudo}</b><span class="v-mono v-mute2">{dayOf(m.created_at)} {timeOf(m.created_at)}</span></span>
+                <span class="hit-tete"><b>{app.nomDe(m.author.id, m.author.pseudo, m.channel_id ? app.channel(m.channel_id)?.server.id : undefined)}</b><span class="v-mono v-mute2">{dayOf(m.created_at)} {timeOf(m.created_at)}</span></span>
                 <span class="hit-texte">{#each excerpt(m.content, terms) as p}{#if p.hit}<mark>{p.text}</mark>{:else}{p.text}{/if}{/each}</span>
                 {#if m.attachments.length}<span class="v-note hit-pj"><Icon name="trombone" size={14} /> {m.attachments.length} fichier{m.attachments.length > 1 ? 's' : ''}</span>{/if}
               </button>

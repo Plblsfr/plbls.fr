@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Modal, Icon, confirmer, Interrupteur, Bouton } from '@plbls/ui-svelte'
   import { api } from '../lib/api'
+  import { membresProposes } from '../lib/destinataires'
   import { app } from '../lib/store.svelte'
   import { notify } from '../lib/ui'
   import { SLOW } from '../lib/channel-create.svelte'
@@ -34,7 +35,7 @@
   }
   const save = () => run(() => api.channelModeration(serverId, channelId, slowmode, locked), 'Salon mis à jour')
   const clean = async () => {
-    if (!(await confirmer({ titre: 'Supprimer des messages', message: `Supprimer les ${last} derniers messages${author ? ' de ce membre' : ''} de « ${channel?.name} » ? Cette action est définitive.`, action: 'Supprimer les messages', destructif: true }))) return
+    if (!(await confirmer({ titre: 'Supprimer des messages', message: `Supprimer les ${last} derniers messages${author ? ` de ${app.nomDe(author, 'ce membre', serverId)}` : ''} de « ${channel?.name} » ? Cette action est définitive.`, action: 'Supprimer les messages', destructif: true }))) return
     void run(async () => { const r = await api.bulkDelete(channelId, { last, author: author || undefined }); notify.info(`${r.deleted.length} message(s) supprimé(s)`) }, 'Messages supprimés')
   }
 </script>
@@ -65,7 +66,7 @@
             <label class="plbls-field__label" for="c-author">Auteur</label>
             <select id="c-author" class="plbls-select" bind:value={author}>
               <option value="">Tout le monde</option>
-              {#each detail?.members ?? [] as m (m.id)}<option value={m.id}>{m.pseudo}</option>{/each}
+              {#each membresProposes(serverId) as m (m.cle)}<option value={m.cle}>{m.nom}{m.pseudo !== m.nom ? ` (${m.pseudo})` : ''}</option>{/each}
             </select>
           </div>
         </div>

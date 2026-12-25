@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { Icon, Bouton } from '@plbls/ui-svelte'
+  import { Alerte, Icon, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
+  import Avatar from '../../components/Avatar.svelte'
   import { router, hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import { NOM_ACTION } from './admin'
@@ -10,12 +11,17 @@
   import { enregistrer, sablierApi, type Vue } from './sablier'
   import { sablier } from './sablier.svelte'
 
+  const VUES_COURTES = 10
+
   let export_ = $state<'' | 'cours' | 'echec'>('')
   let erreurExport = $state('')
   let effacement = $state(false)
   let vues = $state.raw<Vue[]>([])
+  let erreurVues = $state(false)
+  let toutes = $state(false)
 
-  onMount(() => { sablierApi.vues().then((v) => (vues = v), () => {}) })
+  const chargerVues = () => sablierApi.vues().then((v) => { vues = v; erreurVues = false }, () => { erreurVues = true })
+  onMount(() => { void chargerVues() })
 
   async function exporter() {
     if (export_ === 'cours') return
@@ -65,13 +71,18 @@
   </div>
 </section>
 
-{#if vues.length}
+{#if vues.length || erreurVues}
   <section class="sab-sec" aria-label="Journal des consultations">
     <div class="sab-tete"><h2 class="sab-h2">Qui a consulté mes stats</h2><p class="sab-note">Chaque fois qu’un admin ouvre tes stats, c’est noté ici.</p></div>
+    {#if erreurVues}
+      <Alerte ton="danger">Impossible de lire qui a consulté tes stats.{#snippet action()}<Bouton variante="lien" compact onclick={() => void chargerVues()}>Réessayer</Bouton>{/snippet}</Alerte>
+    {:else}
     <ul class="sab-card sab-card--serre">
-      {#each vues as v, n (n)}
-        <li class="sab-reg sab-reg--fixe"><span class="sab-col sab-grow" style:gap="0"><b>{v.admin_name}</b><span class="sab-note">{NOM_ACTION[v.action]}</span></span><span class="sab-note">{dateHeure(v.date)}</span></li>
+      {#each toutes ? vues : vues.slice(0, VUES_COURTES) as v, n (n)}
+        <li class="sab-reg sab-reg--fixe"><Avatar pseudo={v.admin_name} size="sm" /><span class="sab-col sab-grow" style:gap="0"><b>{v.admin_name}</b><span class="sab-note">{NOM_ACTION[v.action]}</span></span><span class="sab-note">{dateHeure(v.date)}</span></li>
       {/each}
     </ul>
+    {#if vues.length > VUES_COURTES && !toutes}<div class="sab-ligne"><Bouton variante="contour" onclick={() => (toutes = true)}>Voir les {vues.length}</Bouton></div>{/if}
+    {/if}
   </section>
 {/if}

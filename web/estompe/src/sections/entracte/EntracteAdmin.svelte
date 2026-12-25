@@ -1,6 +1,8 @@
 <script lang="ts">
-  import { Icon, Loader, saisir, EtatVide, Segments, type OptionSegment, Bouton } from '@plbls/ui-svelte'
+  import { Icon, Loader, saisir, EtatVide, Segments, type OptionSegment, Bouton, ChampRecherche, sansAccents } from '@plbls/ui-svelte'
   import { entracteApi, filmsApi } from '../../lib/api'
+  import PersonneCompte from '../../components/PersonneCompte.svelte'
+  import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
   import AcceptModal from './AcceptModal.svelte'
   import ArrCatalog from './ArrCatalog.svelte'
@@ -79,7 +81,7 @@
   const date = (s: string | null) => (s ? new Date(s).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }) : 'jamais')
 
   async function loadRequests() {
-    try { requests = (await entracteApi.adminRequests({ state: filtre, requester: requester.trim() })).items } catch (e) { requests = []; notify.error(e, 'Les demandes sont indisponibles') }
+    try { requests = (await entracteApi.adminRequests({ state: filtre })).items } catch (e) { requests = []; notify.error(e, 'Les demandes sont indisponibles') }
     void loadFailed()
   }
   async function loadFailed() {
@@ -106,8 +108,9 @@
     page?.querySelector('.adm-onglets [aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
   })
   const FILTRES: ['' | RequestState, string][] = [['en_attente', 'En attente'], ['acceptee', 'Acceptées'], ['refusee', 'Refusées'], ['disponible', 'Disponibles'], ['', 'Toutes']]
-  const visibles = $derived((requests ?? []).filter((r) => !failed.some((f) => f.id === r.id)))
-  $effect(() => { if (tab === 'requests') { filtre; requester; void loadRequests() } })
+  const correspond = (r: EntracteRequest, q: string) => (r.requesters ?? []).some((x) => sansAccents(`${app.nomDuCompte(x.sub, x.name)} ${x.name}`).includes(q))
+  const visibles = $derived((requests ?? []).filter((r) => !failed.some((f) => f.id === r.id) && (!requester.trim() || correspond(r, sansAccents(requester)))))
+  $effect(() => { if (tab === 'requests') { filtre; void loadRequests() } })
   $effect(() => { if (tab === 'rejected') void filmsApi.rejects().then((r) => (rejected = r.items)).catch((e) => { rejected = []; notify.error(e, 'Liste indisponible') }) })
   $effect(() => { void loadStatus() })
 
@@ -130,6 +133,10 @@
     try { await entracteApi.sync(); notify.ok('Synchronisation lancée.'); await loadStatus() } catch (e) { notify.error(e, 'Synchronisation impossible') }
   }
 </script>
+
+{#snippet demandeurs(r: EntracteRequest)}
+  <span class="adm-demandeurs">{#each r.requesters ?? [] as x, i (x.sub ?? i)}<PersonneCompte sub={x.sub} nom={x.name || 'Quelqu’un'} />{/each}</span>
+{/snippet}
 
 {#if releases}
   <ArrReleases target={releases} onclose={() => (releases = null)} ondone={() => void loadQueue()} />
@@ -176,7 +183,8 @@
             <span class="adm-art"><EntractePoster url={r.poster_url} title={r.title} seed={r.id} /></span>
             <span class="grow adm-body">
               <strong>{r.title}{r.year ? ` (${r.year})` : ''}</strong>
-              <span class="v-note">{seasonsLabel(r)} · {date(r.created_at)} · {(r.requesters ?? []).map((x) => x.name || 'quelqu’un').join(', ')}</span>
+              <span class="v-note">{seasonsLabel(r)} · {date(r.created_at)}</span>
+              {@render demandeurs(r)}
               {#if r.reason}<span class="v-note">Motif : {r.reason}</span>{/if}
               {#if r.send_error}<span class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> Envoi à {r.kind === 'movie' ? 'Radarr' : 'Sonarr'} en échec : {r.send_error}</span>{/if}
             </span>
@@ -195,7 +203,7 @@
       <div class="film-filters">
         <h2 class="v-titre film-filters-title">Demandes</h2>
         <Segments class="adm-filtres" label="État" bind:valeur={filtre} options={FILTRES.map(([valeur, label]) => ({ valeur, label, compte: valeur === 'en_attente' && films.pending ? films.pending : undefined }))} />
-        <label class="film-search"><Icon name="perso" size={16} /><span class="v-sr">Demandeur</span><input class="plbls-input" type="search" placeholder="Demandeur" maxlength="60" bind:value={requester} /></label>
+        <ChampRecherche label="Personne qui demande" maxlength={60} bind:valeur={requester} />
       </div>
       {#if !requests}
         <Loader />
@@ -210,7 +218,8 @@
             <span class="adm-art"><EntractePoster url={r.poster_url} title={r.title} seed={r.id} /></span>
             <span class="grow adm-body">
               <strong>{r.title}{r.year ? ` (${r.year})` : ''}</strong>
-              <span class="v-note">{seasonsLabel(r)} · {date(r.created_at)} · {(r.requesters ?? []).map((x) => x.name || 'quelqu’un').join(', ')}</span>
+              <span class="v-note">{seasonsLabel(r)} · {date(r.created_at)}</span>
+              {@render demandeurs(r)}
               {#if r.reason}<span class="v-note">Motif : {r.reason}</span>{/if}
               {#if r.send_error}<span class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> Envoi à {r.kind === 'movie' ? 'Radarr' : 'Sonarr'} en échec : {r.send_error}</span>{/if}
               {#if suivi.kind === 'downloading'}

@@ -1,49 +1,33 @@
 <script lang="ts">
-  import { BoutonIcone, Bouton, Modal } from '@plbls/ui-svelte'
-  import { notify } from '../../lib/ui'
+  import Partager, { type Cible, type Resultat } from '../../components/Partager.svelte'
+  import { contenuPartage } from '../../lib/partage'
+  import { ApiError } from '../../lib/api'
   import { message, pelliculeApi, type Album, type Partage } from './api'
 
   let { album, partages, onchange, onclose }: { album: Album; partages: Partage[]; onchange: (p: Partage[]) => void; onclose: () => void } = $props()
 
-  let email = $state('')
-  let role = $state<'read' | 'add'>('read')
-  let envoi = $state(false)
-
-  async function partager(e: SubmitEvent) {
-    e.preventDefault()
-    const adresse = email.trim()
-    if (!adresse) return
-    envoi = true
+  async function partager(qui: Cible, droit: 'read' | 'add'): Promise<Resultat> {
     try {
-      const p = await pelliculeApi.partager(album.id, adresse, role)
-      onchange([...partages.filter((x) => x.id !== p.id && x.email !== p.email), p])
-      email = ''
-    } catch (err) { notify.fail(message(err, 'Le partage a échoué.')) } finally { envoi = false }
+      const p = await pelliculeApi.partager(album.id, qui, droit)
+      onchange([...partages.filter((x) => x.id !== p.id), p])
+      return { compte: p.account }
+    } catch (e) {
+      return { erreur: e instanceof ApiError && e.code === 'unknown_account' ? e.message : message(e, 'Le partage a échoué.') }
+    }
   }
 
-  async function retirer(p: Partage) {
-    try { await pelliculeApi.retirerPartage(album.id, p.id); onchange(partages.filter((x) => x.id !== p.id)) } catch (err) { notify.fail(message(err, 'Impossible de retirer ce partage.')) }
+  async function retirer(id: string): Promise<string | null> {
+    try { await pelliculeApi.retirerPartage(album.id, id); onchange(partages.filter((x) => x.id !== id)); return null } catch (e) { return message(e, 'Impossible de retirer ce partage.') }
   }
 </script>
 
-<Modal title={`Partager « ${album.name} »`} {onclose}>
-  <form onsubmit={partager}>
-    <p class="v-note">La personne retrouve l’album dans « Partagés avec moi ». Avec « Ajout de photos », elle peut aussi y mettre les siennes.</p>
-    <div class="pel-ligne-form">
-      <input class="plbls-input grow" type="email" autocomplete="email" placeholder="adresse@exemple.fr" aria-label="Adresse e-mail" bind:value={email} />
-      <select class="plbls-select" aria-label="Droit" bind:value={role}>
-        <option value="read">Lecture</option>
-        <option value="add">Ajout de photos</option>
-      </select>
-      <Bouton type="submit" icone="plus" disabled={!email.trim()} occupe={envoi}>Partager</Bouton>
-    </div>
-  </form>
-  {#if partages.length}
-    <ul class="pel-partages" aria-label="Personnes ayant accès">
-      {#each partages as p (p.id)}
-        <li><span class="grow v-ell">{p.email}</span><small>{p.role === 'add' ? 'Ajout de photos' : 'Lecture'}</small><BoutonIcone icone="x" label={`Retirer le partage avec ${p.email}`} tailleIcone={16} onclick={() => retirer(p)} /></li>
-      {/each}
-    </ul>
-  {:else}<p class="v-note">Cet album n’est partagé avec personne.</p>{/if}
-  {#snippet pied()}<Bouton variante="contour" onclick={onclose}>Fermer</Bouton>{/snippet}
-</Modal>
+<Partager
+  nom={album.name}
+  explication="La personne retrouve l’album dans « Partagés avec moi »."
+  droits={[{ valeur: 'read', label: 'Peut regarder' }, { valeur: 'add', label: 'Peut ajouter des photos' }]}
+  {partages}
+  contenu={contenuPartage('album', album.id, album.name)}
+  {partager}
+  {retirer}
+  {onclose}
+/>

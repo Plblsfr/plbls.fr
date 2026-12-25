@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { Loader, Bouton } from '@plbls/ui-svelte'
+  import { ChampRecherche, Loader, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
+  import PersonneCompte from '../../components/PersonneCompte.svelte'
   import { filtrerJournal, NOM_ACTION, nomCible } from './admin'
   import { messageDe } from './admin.svelte'
   import { dateHeure } from './formats'
@@ -40,16 +41,13 @@
   {:else if !entrees.length}
     <div class="sab-vide"><h2 class="sab-h2">Aucune consultation notée</h2></div>
   {:else}
-    <div class="plbls-field">
-      <label class="plbls-field__label" for="sab-filtre">Filtrer</label>
-      <input id="sab-filtre" class="plbls-input" type="search" placeholder="Admin ou personne consultée" bind:value={filtre} />
-    </div>
+    <ChampRecherche label="Admin ou personne consultée" bind:valeur={filtre} />
     {#if visibles.length}
       <div class="sab-card sab-card--tableau"><div class="sab-scroll">
         <table class="sab-table">
           <thead><tr><th scope="col">Date</th><th scope="col">Admin</th><th scope="col">Action</th><th scope="col">Personne</th></tr></thead>
           <tbody>
-            {#each visibles as e (e.id)}<tr><td>{dateHeure(e.date)}</td><th scope="row">{e.admin_name}</th><td>{NOM_ACTION[e.action]}</td><td>{nomCible(e)}</td></tr>{/each}
+            {#each visibles as e (e.id)}<tr><td>{dateHeure(e.date)}</td><th scope="row"><PersonneCompte sub={e.admin_sub} nom={e.admin_name} /></th><td>{NOM_ACTION[e.action]}</td><td><PersonneCompte sub={e.target_sub} nom={nomCible(e)} /></td></tr>{/each}
           </tbody>
         </table>
       </div></div>

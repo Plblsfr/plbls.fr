@@ -1,117 +1,59 @@
 <script lang="ts">
-  import { Modal, Icon, Alerte, Bouton } from '@plbls/ui-svelte'
-  import { app } from '../lib/store.svelte'
+  import { Alerte, Bouton, Modal, sansAccents } from '@plbls/ui-svelte'
   import { api, ApiError } from '../lib/api'
-  import { router, hrefs } from '../lib/route.svelte'
+  import { personnesProposees, type Destinataire } from '../lib/destinataires'
+  import { hrefs, router } from '../lib/route.svelte'
+  import { app } from '../lib/store.svelte'
+  import type { DM } from '../lib/types'
   import { messageOf } from '../lib/ui'
-  import Avatar from './Avatar.svelte'
+  import ChoixDestinataire from './ChoixDestinataire.svelte'
 
   let { onclose }: { onclose: () => void } = $props()
 
-  let pseudo = $state('')
+  let recherche = $state('')
   let error = $state('')
-  let busy = $state(false)
+  let occupe = $state('')
 
-  // Pseudos déjà croisés (membres de tes serveurs, conversations) pour l'autocomplétion.
-  const known = $derived.by(() => {
-    const out = new Map<string, { id: string; pseudo: string; ou: string }>()
-    for (const d of app.dms) out.set(d.other.pseudo, { id: d.other.id, pseudo: d.other.pseudo, ou: 'conversation existante' })
-    for (const det of Object.values(app.details)) for (const m of det.members) if (!out.has(m.pseudo)) out.set(m.pseudo, { id: m.id, pseudo: m.pseudo, ou: det.server.name })
-    out.delete(app.pseudo)
-    return [...out.values()].sort((a, b) => a.pseudo.localeCompare(b.pseudo, 'fr', { sensitivity: 'base' }))
-  })
+  const gens = $derived(personnesProposees().map((d) => ({ ...d, groupe: undefined })))
+  const saisi = $derived(recherche.trim().replace(/^@/, ''))
+  const horsServeurs = $derived(/^[A-Za-z0-9_.-]{3,20}$/.test(saisi) && !gens.some((d) => sansAccents(d.pseudo ?? '') === sansAccents(saisi)))
 
-  let ouvert = $state(false)
-  let active = $state(-1)
-  const proposes = $derived.by(() => {
-    const q = pseudo.trim().toLowerCase()
-    if (!q) return []
-    return known.filter((k) => k.pseudo.toLowerCase().includes(q) && k.pseudo.toLowerCase() !== q).slice(0, 6)
-  })
-  const liste = $derived(ouvert && proposes.length > 0)
-
-  function choisir(p: string) {
-    pseudo = p
-    ouvert = false
-    active = -1
-    document.getElementById('dm-pseudo')?.focus()
-  }
-
-  function onkeydown(e: KeyboardEvent) {
-    if (!liste) return
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault()
-      const n = proposes.length
-      active = e.key === 'ArrowDown' ? (active + 1) % n : active <= 0 ? n - 1 : active - 1
-    } else if (e.key === 'Enter' && active >= 0) {
-      e.preventDefault()
-      choisir(proposes[active].pseudo)
-    } else if (e.key === 'Escape') {
-      e.preventDefault()
-      e.stopPropagation()
-      ouvert = false
-      active = -1
-    }
-  }
-
-  async function submit(e: Event) {
-    e.preventDefault()
-    busy = true
+  async function ouvrir(cle: string, trouver: () => Promise<DM>) {
+    if (occupe) return
+    occupe = cle
     error = ''
     try {
-      const dm = await api.openDM(pseudo.trim())
-      app.addDm(dm)
+      const dm = await trouver()
       onclose()
       router.go(hrefs.dm(dm.id))
     } catch (err) {
-      error = err instanceof ApiError && err.code === 'user_not_found' ? 'Aucun utilisateur avec ce pseudo.'
-        : err instanceof ApiError && err.code === 'self_dm' ? 'Tu ne peux pas t\'écrire à toi-même.'
+      error = err instanceof ApiError && err.code === 'user_not_found' ? `Personne ne s’appelle « ${saisi} ».`
+        : err instanceof ApiError && err.code === 'self_dm' ? 'Tu ne peux pas t’écrire à toi-même.'
         : messageOf(err)
     } finally {
-      busy = false
+      occupe = ''
     }
   }
+
+  const ecrire = (d: Destinataire) => ouvrir(d.cle, () => app.ouvrirDm(d.personne!))
+  const ecrireAuPseudo = () => ouvrir('pseudo', async () => {
+    const dm = await api.openDM(saisi)
+    app.addDm(dm)
+    return dm
+  })
 </script>
 
 <Modal title="Nouveau message privé" {onclose}>
-  <form class="ndm" onsubmit={submit}>
+  <form class="ndm" onsubmit={(e) => { e.preventDefault(); if (horsServeurs) void ecrireAuPseudo() }}>
     {#if error}<Alerte ton="danger">{error}</Alerte>{/if}
-    <div class="plbls-field">
-      <label class="plbls-field__label" for="dm-pseudo">Pseudo</label>
-      <div class="ndm-champ">
-        <span class="ndm-arobase" aria-hidden="true"><Icon name="arobase" size={16} /></span>
-        <input id="dm-pseudo" class="plbls-input" bind:value={pseudo} autocomplete="off" required role="combobox" aria-autocomplete="list" aria-expanded={liste} aria-controls="dm-known" aria-activedescendant={liste && active >= 0 ? `dm-known-${active}` : undefined} oninput={() => { ouvert = true; active = -1 }} onblur={() => setTimeout(() => (ouvert = false), 150)} {onkeydown} />
-      </div>
-    </div>
-    {#if liste}
-      <ul class="v-menu ndm-liste" id="dm-known" role="listbox" aria-label="Pseudos connus">
-        {#each proposes as k, i (k.pseudo)}
-          <li class="v-mi ndm-option" class:on={i === active} id="dm-known-{i}" role="option" tabindex="-1" aria-selected={i === active} onpointerdown={(e) => { e.preventDefault(); choisir(k.pseudo) }}>
-            <Avatar pseudo={k.pseudo} userId={k.id} size="sm" status={app.presenceOf(k.id)} />
-            <b class="v-ell">{k.pseudo}</b>
-            <span class="v-mute v-ell ndm-ou">{k.ou}</span>
-          </li>
-        {/each}
-      </ul>
+    <ChoixDestinataire id="dm-pseudo" label="À qui écrire ?" {gens} {occupe} autofocus bind:recherche vide="Personne dans tes serveurs pour l’instant. Écris un pseudo exact." onchoix={(d) => void ecrire(d)} />
+    {#if horsServeurs}
+      <div class="ndm-hors"><Bouton variante="contour" type="submit" disabled={!!occupe}>Écrire au pseudo « {saisi} »</Bouton></div>
     {/if}
-    <div class="v-actions ndm-pied">
-      <Bouton variante="contour" onclick={onclose}>Annuler</Bouton>
-      <button class="plbls-button" class:is-busy={busy} disabled={busy || !pseudo.trim()}>Ouvrir la conversation</button>
-    </div>
   </form>
 </Modal>
 
 <style>
   .ndm { display: flex; flex-direction: column; gap: 12px; }
-  .ndm .plbls-field { margin: 0; }
-  .ndm-champ { position: relative; }
-  .ndm-champ .plbls-input { width: 100%; padding-left: 36px; }
-  .ndm-arobase { position: absolute; left: 12px; top: 50%; display: inline-flex; color: var(--gris); transform: translateY(-50%); pointer-events: none; }
-  .ndm-liste { margin: 0; list-style: none; min-width: 0; }
-  .ndm-option { height: auto; min-height: 40px; }
-  .ndm-ou { margin-left: auto; font-size: 12px; }
-  .ndm-pied { margin-top: 4px; }
-  @media (pointer: coarse) {
-    .ndm-option, .ndm-pied :global(.plbls-button) { min-height: 44px; }
-  }
+  .ndm-hors :global(.plbls-button) { min-height: 44px; }
 </style>

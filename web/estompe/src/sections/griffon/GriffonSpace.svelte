@@ -10,6 +10,7 @@
   import GriffonListe, { type Ligne } from './GriffonListe.svelte'
   import GriffonNote from './GriffonNote.svelte'
   import GriffonPartage from './GriffonPartage.svelte'
+  import GriffonPersonnes from './GriffonPersonnes.svelte'
   import { griffon } from './griffon.svelte'
   import { hrefDossier, hrefNote, hrefRecherche, hrefTag, requeteDe, vueDe } from './vues'
 
@@ -73,19 +74,24 @@
     untrack(() => { if (n) router.go(hrefNote(n.id)) })
   })
 
+  async function rattraper(absent: () => boolean) {
+    await griffon.synchroniser()
+    if (absent()) router.go(hrefs.griffon())
+  }
+
   $effect(() => {
     if (vue !== 'note' || !id || !griffon.charge) return
-    if (!griffon.notes[id]) untrack(() => router.go(hrefs.griffon()))
+    if (!griffon.notes[id]) untrack(() => void rattraper(() => vue === 'note' && !!id && !griffon.notes[id]))
   })
 
   $effect(() => {
     if (vue !== 'dossier' || !id || !griffon.charge) return
     const d = griffon.dossiers[id]
-    if (!d || d.deleted_at) untrack(() => router.go(hrefs.griffon()))
+    if (!d || d.deleted_at) untrack(() => void rattraper(() => vue === 'dossier' && !!id && (!griffon.dossiers[id] || !!griffon.dossiers[id].deleted_at)))
   })
 
   $effect(() => {
-    if (vue === 'partages') untrack(() => { void griffon.chargerPartages() })
+    if (vue === 'partages' || griffon.charge) untrack(() => { void griffon.chargerPartages() })
   })
 
   onMount(() => {
@@ -239,10 +245,11 @@
             </nav>
             <div class="grf-page-titre">
               <h1 class="v-ell">{dossier.name}</h1>
-              {#if dossier.role === 'read'}<span class="grf-puce">Lecture seule</span>{/if}
+              {#if dossier.role === 'read'}<span class="grf-puce">Peut lire</span>{/if}
               {#if dossier.role !== 'read'}<Bouton compact onclick={() => nouvelleNote(dossier.id)}><Icon name="plus" size={14} />Note</Bouton>{/if}
               {#if menuDossier(dossier).length}<BoutonIcone icone="more" label="Options du dossier" aria-haspopup="menu" onclick={(e) => menuFrom(e.currentTarget, menuDossier(dossier))} />{/if}
             </div>
+            <GriffonPersonnes genre="folder" id={dossier.id} role={dossier.role} onpartager={() => (fenetre = { type: 'partager', genre: 'folder', id: dossier.id })} />
           </header>
           <GriffonListe dossiers={griffon.sousDossiers(dossier.id)} notes={lignes(griffon.notesDe(dossier.id))} vide="Ce dossier est vide." {menuDossier} {menuNote} />
         </section>
@@ -273,7 +280,7 @@
                   <li class="grf-item">
                     <a class="grf-item-lien" href={p.kind === 'note' ? hrefNote(p.target_id) : hrefDossier(p.target_id)}>
                       <span class="grf-item-ico" aria-hidden="true"><Icon name={p.kind === 'note' ? 'file' : 'dossier'} size={18} /></span>
-                      <span class="grf-item-corps"><strong class="v-ell">{'name' in cible ? cible.name : cible.title || 'Sans titre'}</strong><small>{p.email} · {p.role === 'write' ? 'écriture' : 'lecture'}</small></span>
+                      <span class="grf-item-corps"><strong class="v-ell">{'name' in cible ? cible.name : cible.title || 'Sans titre'}</strong><small>Avec {app.nomDuCompte(p.account, p.name || p.email)} · {p.role === 'write' ? 'peut modifier' : 'peut lire'}</small></span>
                     </a>
                     <BoutonIcone icone="reglages" label="Gérer le partage" tailleIcone={16} onclick={() => (fenetre = { type: 'partager', genre: p.kind, id: p.target_id })} />
                   </li>

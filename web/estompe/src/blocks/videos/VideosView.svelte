@@ -33,7 +33,7 @@
   const shown = $derived(filterPosts(posts, filter, sort, board?.lists))
   const sources = $derived([...new Set(posts.map((p) => sourceOf(p.provider)))])
   const artists = $derived([...new Set(posts.map(artistOf).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr')))
-  const authors = $derived([...new Map(posts.map((p) => [p.author.id, p.author.pseudo])).entries()])
+  const authors = $derived([...new Map(posts.map((p) => [p.author.id, app.nomDe(p.author.id, p.author.pseudo, serverId)])).entries()])
   const upcoming = $derived((board?.sessions ?? []).filter((s) => sessionPhase(s) === 'upcoming' || (s.started_at && Date.now() - Date.parse(s.starts_at) < 3 * 3600_000)).slice(0, 2))
   const key = $derived(channelKey(channel.id))
   const canSend = $derived(app.can(serverId, 'send_messages', channel.id))

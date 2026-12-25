@@ -230,18 +230,21 @@ paths:
   /shares:
     get:
       summary: Partages donnés et reçus
+      description: "`Share` donné : `{id, kind, target_id, account, name, email, role, created_at}`, reçu : `{id, kind, target_id, owner, owner_name, role, created_at}`. `account` et `owner` : `sub` du compte, ce qui permet à Estompe de montrer la bonne personne. `email` ne porte une adresse que si le propriétaire l'a lui-même donnée (partages d'avant), sinon il vaut `name`."
       responses:
         "200": {description: "`{given: [Share], received: [Share]}`"}
     post:
-      summary: Partager une note ou un dossier avec une adresse e-mail (ou changer son rôle)
-      description: "Corps `{kind, target_id, email, role}`. L'adresse est celle du compte du destinataire ; 200 partages au plus par personne."
+      summary: Partager une note ou un dossier avec une personne (ou changer son rôle)
+      description: "Corps `{kind, target_id, account ou email, name, role}` : `account` est le `sub` du destinataire, `email` l'adresse exacte de son compte (ancienne forme, toujours acceptée) ; un seul des deux. `name` (facultatif, 100 caractères) est le nom que le propriétaire voit, rendu à lui seul. aegis doit connaître le compte et lui donner `griffon:access`. 200 partages au plus par personne."
       responses:
         "201": {description: Share}
         "200": {description: "partage existant : rôle mis à jour"}
         "400": {$ref: "#/components/responses/400"}
         "403": {$ref: "#/components/responses/403"}
-        "404": {$ref: "#/components/responses/404"}
-        "409": {description: "`deleted` ou `too_many_shares`"}
+        "404": {description: "`not_found` : élément introuvable ; `unknown_account` : personne n'utilise Griffon avec cette adresse (même réponse pour un compte sans accès), ou compte disparu"}
+        "409": {description: "`deleted`, `too_many_shares`, ou `no_access` : le compte `account` n'a pas accès à Griffon"}
+        "429": {description: "`too_many_unknown` : plus de 10 adresses inconnues en une heure"}
+        "503": {description: "`aegis_unavailable` : la personne n'a pas pu être vérifiée"}
   /shares/{id}:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     delete:

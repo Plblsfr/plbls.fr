@@ -9,6 +9,7 @@
   import { Dictee } from './dictee.svelte'
   import { apercu } from './format'
   import type GriffonEditeur from './GriffonEditeur.svelte'
+  import GriffonPersonnes from './GriffonPersonnes.svelte'
   import { griffon } from './griffon.svelte'
   import { telecharger } from '../../lib/telechargements.svelte'
   import { hrefDossier, hrefNote, hrefTag, quand } from './vues'
@@ -94,7 +95,7 @@
         {#each chemin as d (d.id)}<span aria-hidden="true">/</span><a href={hrefDossier(d.id)}>{d.name}</a>{/each}
       </nav>
       <div class="grf-note-outils">
-        {#if note.role === 'read'}<span class="grf-puce">Lecture seule</span>{:else if note.role === 'write'}<span class="grf-puce">Partagée avec toi</span>{/if}
+        {#if note.role === 'read'}<span class="grf-puce">Peut lire</span>{/if}
         {#if dictee.disponible && !lecture}
           <button class="v-ib grf-micro" class:grf-enregistre={dictee.actif} aria-pressed={dictee.actif} aria-label={dictee.actif ? 'Arrêter la dictée' : 'Dicter'} title={dictee.actif ? 'Arrêter la dictée' : 'Dicter (sur l’appareil)'} onclick={basculerDictee}><Icon name={dictee.actif ? 'micoff' : 'mic'} size={18} /></button>
         {/if}
@@ -118,6 +119,7 @@
       onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); editeur?.focaliser() } }}
     ></textarea>
     <p class="grf-meta">Modifiée {quand(note.updated_at)}{note.tags.length ? ' · ' : ''}{#each note.tags as t, i (t)}{i ? ' ' : ''}<a class="grf-tag" href={hrefTag(t)}>#{t}</a>{/each}</p>
+    {#if !note.deleted_at}<GriffonPersonnes genre="note" {id} role={note.role} {onpartager} />{/if}
     {#await chargement}
       <p class="grf-meta">Chargement de l’éditeur…</p>
     {:then { default: Editeur }}
