@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Icon, Loader, confirmer } from '@plbls/ui-svelte'
-  import { onMount } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import { fermableParRetour } from '../../lib/retour'
   import { hrefs, router } from '../../lib/route.svelte'
   import { TIRELIRE_URL, type Liaison } from './api'
@@ -16,7 +16,8 @@
   $effect(() => { if (choix) return fermableParRetour(annulerChoix) })
   const liaisons = $derived(tirelire.liaisons)
   const liste = $derived(filtrer(tirelire.banques ?? [], recherche))
-  const message = $derived(retour ? RETOURS[retour] : null)
+  let revenue = $state<Retour | null>(null)
+  const message = $derived(revenue ? RETOURS[revenue] : null)
 
   async function ouvrirChoix() {
     choix = true
@@ -46,9 +47,13 @@
   }
 
   onMount(() => {
-    if (retour) router.remplacer(hrefs.tirelire('import'))
-    if (retour === 'liee') void tirelire.attendrePremiereSynchro()
-    else void tirelire.chargerLiaisons()
+    if (retour !== 'liee') void tirelire.chargerLiaisons()
+  })
+  $effect(() => {
+    if (!retour) return
+    revenue = retour
+    router.remplacer(hrefs.tirelire('import'))
+    if (revenue === 'liee') void untrack(() => tirelire.attendrePremiereSynchro())
   })
 </script>
 
