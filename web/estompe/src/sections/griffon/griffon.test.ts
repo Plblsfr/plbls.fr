@@ -60,6 +60,36 @@ describe('état de Griffon', () => {
     expect(etat.partagesRecus.notes.map((n) => n.id)).toEqual(['partagee'])
   })
 
+  it('n’envoie une note neuve qu’à partir du premier mot, et l’oublie si on la quitte vide', async () => {
+    const { etat, api, depot } = monter()
+    await etat.ouvrir('sub-a')
+    const vide = etat.creerNote(null)
+    await etat.synchroniser()
+    await etat.sauvegarderMaintenant()
+    expect(etat.notes[vide]).toBeDefined()
+    expect(depot.etat?.notes).toEqual([])
+    const ecrite = etat.creerNote(null)
+    expect(etat.notes[vide]).toBeUndefined()
+    etat.modifierNote(ecrite, { title: 'Liste' })
+    etat.modifierNote(ecrite, { title: 'Liste de courses' })
+    etat.quitterVide(ecrite)
+    await etat.envoyer()
+    expect(api.creerNote.mock.calls.map((c) => c[0])).toEqual([{ id: ecrite, folder_id: null, title: 'Liste de courses', content: '' }])
+    expect(api.supprimerNote).not.toHaveBeenCalled()
+    const quittee = etat.creerNote(null)
+    etat.quitterVide(quittee)
+    expect(Object.keys(etat.notes)).toEqual([ecrite])
+  })
+
+  it('crée la note neuve avant d’y joindre un fichier', async () => {
+    const { etat, api } = monter(client({ joindre: vi.fn(async () => ({ id: 'f1' })) }))
+    await etat.ouvrir('sub-a')
+    const id = etat.creerNote(null)
+    await etat.joindre(id, new Blob(['x'], { type: 'image/png' }), 'x.png')
+    await etat.envoyer()
+    expect(api.creerNote.mock.invocationCallOrder[0]).toBeLessThan(api.joindre.mock.invocationCallOrder[0])
+  })
+
   it('crée et écrit hors ligne, puis envoie au retour du réseau sans fausse alerte de conflit', async () => {
     let enLigne = false
     const api = client({ synchroniser: vi.fn(async () => { if (!enLigne) throw horsLigne(); return synchro([]) }) })

@@ -117,14 +117,16 @@ pub(super) async fn statistiques(
     serveur_acces(&state, param(&p, "id"), &u.id, 0).await?;
     let lignes = sqlx::query_as::<_, (String, i64)>(
         "SELECT user_id::text, SUM(secs)::bigint FROM (
-            SELECT user_id, seconds AS secs FROM voice_stats WHERE server_id=$1::uuid
+            SELECT user_id, seconds AS secs FROM voice_stats WHERE server_id=$1::uuid AND user_id=$3::uuid
             UNION ALL
             SELECT v.user_id, LEAST(EXTRACT(EPOCH FROM now()-v.since)::bigint, $2::bigint)
-            FROM voice_sessions v JOIN channels c ON c.id=v.channel_id WHERE c.server_id=$1::uuid
+            FROM voice_sessions v JOIN channels c ON c.id=v.channel_id
+            WHERE c.server_id=$1::uuid AND v.user_id=$3::uuid
          ) t GROUP BY user_id",
     )
     .bind(param(&p, "id"))
     .bind(SESSION_MAX)
+    .bind(&u.id)
     .fetch_all(pool)
     .await
     .map_err(bd)?;

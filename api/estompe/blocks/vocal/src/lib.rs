@@ -266,7 +266,7 @@ pub fn routes_avec(presences: Presences) -> OpenApiRouter<AppState> {
             "/servers/{id}/voice/stats",
             HttpMethod::Get,
             operation(
-                "Temps passé en vocal (secondes) par membre dans ce serveur, session en cours comprise",
+                "Son propre temps passé en vocal (secondes) dans ce serveur, session en cours comprise",
                 &[("200", "ok"), ("404", "not_found")],
                 "/servers/{id}/voice/stats",
             ),
