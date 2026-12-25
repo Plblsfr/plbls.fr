@@ -162,9 +162,9 @@
   .voice-msg { display: flex; align-items: center; gap: 10px; width: min(380px, 100%); padding: 6px 12px 6px 6px; border-radius: var(--r-p); background: var(--surface); box-shadow: var(--o1); }
   .voice-msg.apercu { flex: 1; min-width: 0; width: auto; }
   .apercu .wave { min-width: 24px; }
-  .vm-play { display: grid; place-items: center; width: 36px; height: 36px; flex: none; padding: 0; border: 0; border-radius: 50%; background: var(--encre); color: var(--rose); cursor: pointer; }
+  .vm-play { display: grid; place-items: center; width: max(36px, var(--cible)); height: max(36px, var(--cible)); flex: none; padding: 0; border: 0; border-radius: 50%; background: var(--encre); color: var(--rose); cursor: pointer; }
   .vm-play:focus-visible { outline: none; box-shadow: var(--anneau); }
-  .wave { flex: 1; min-width: 80px; height: 32px; display: flex; align-items: center; gap: 2px; border: 0; padding: 0; background: transparent; cursor: pointer; color: var(--gris-2); }
+  .wave { flex: 1; min-width: 48px; height: max(32px, var(--cible)); display: flex; align-items: center; gap: 2px; border: 0; padding: 0; background: transparent; cursor: pointer; color: var(--gris-2); }
   .wave span { flex: 1; max-width: 3px; min-height: 3px; border-radius: 2px; background: var(--trait-fort); }
   .wave span.done { background: var(--encre); }
   .time { min-width: 3ch; font-family: var(--f-mono); font-size: 12px; font-variant-numeric: tabular-nums; color: var(--encre-2); }

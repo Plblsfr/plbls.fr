@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Modal, Bouton } from '@plbls/ui-svelte'
+  import { Modal, Bouton, Interrupteur } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
   import { notify } from '../../lib/ui'
   import { limitBytes, limitInput, regieApi, type GlobalTransfer } from './regie'
@@ -27,7 +27,7 @@
     <p class="v-note">Limites globales de qBittorrent, en Ko/s. Vide : sans limite.{transfer.alternative ? ' Les valeurs affichées sont celles du mode alternatif, actif.' : ''}</p>
     <label class="plbls-field"><span>Réception (Ko/s)</span><input class="plbls-input" inputmode="decimal" aria-invalid={d === null} bind:value={download} /></label>
     <label class="plbls-field"><span>Envoi (Ko/s)</span><input class="plbls-input" inputmode="decimal" aria-invalid={u === null} bind:value={upload} /></label>
-    <label class="rg-case"><input type="checkbox" bind:checked={alternative} /> Mode alternatif (limites réduites réglées dans qBittorrent)</label>
+    <Interrupteur bind:checked={alternative}>Mode alternatif (limites réduites réglées dans qBittorrent)</Interrupteur>
     <div class="v-actions">
       <Bouton variante="contour" onclick={onclose}>Annuler</Bouton>
       <Bouton type="submit" disabled={busy || d === null || u === null}>Enregistrer</Bouton>
@@ -38,5 +38,4 @@
 <style>
   .rg-form { display: flex; flex-direction: column; gap: var(--espace-3); }
   .rg-form .v-note { margin: 0; }
-  .rg-case { display: flex; align-items: center; gap: var(--espace-2); }
 </style>

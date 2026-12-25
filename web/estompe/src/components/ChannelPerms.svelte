@@ -112,6 +112,6 @@
   .tri .h { background: var(--surface); color: var(--encre); box-shadow: var(--o1); }
   .pt { display: block; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
   .cp-help { font-size: 12px; padding-top: 8px; }
-  @media (pointer: coarse) { .tri button { width: 44px; height: 40px; } }
+  @media (pointer: coarse) { .tri button { width: 44px; height: 44px; } }
   @media (max-width: 560px) { .channel-perms { margin-left: 0; } .cp-legend { display: none; } }
 </style>

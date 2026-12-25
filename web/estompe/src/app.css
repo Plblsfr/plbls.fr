@@ -54,7 +54,6 @@ video.preview { width: 100%; max-width: none; aspect-ratio: 16 / 9; background: 
 .conn-banner { background: var(--noir); color: var(--creme); text-align: center; padding: 6px; font-size: 13px; }
 .conn-vocal { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--espace-2) var(--espace-3); padding: 8px 12px; }
 .conn-vocal .v-btn { background: transparent; color: var(--creme); border-color: currentColor; }
-@media (pointer: coarse) { .conn-vocal .v-btn { min-height: 44px; } }
 
 /* Tableau admin */
 .table-wrap { overflow-x: auto; }
@@ -126,14 +125,10 @@ html[data-theater] .app, html[data-theater] .app[data-arbre][data-marge='ouverte
 /* Modales (kit) : plus larges, corps défilant ; titres de groupes de réglages */
 plbls-modal .plbls-modal { max-width: 560px; }
 plbls-modal[data-wide] .plbls-modal { max-width: 760px; }
-plbls-modal .plbls-modal__corps { max-height: min(76dvh, 720px); overflow-y: auto; }
+plbls-modal .plbls-modal__corps { max-height: min(76dvh, var(--vvh, 100dvh) - 116px, 720px); overflow-y: auto; }
 /* Paramètres : taille fixe, seul le contenu de l'onglet défile (EST-35) */
 plbls-modal[data-wide] .plbls-modal__corps { height: min(560px, 76dvh); max-height: none; overflow: hidden; }
 
-/* Écran tactile : cibles de 44 px */
-@media (pointer: coarse) {
-  .plbls-button--compact:not(.plbls-button--lien) { min-height: 44px; }
-}
 
 
 

@@ -27,17 +27,26 @@ describe('section Voyages (Escale)', () => {
   it('retire l’entrée Voyages du rail sans accès à Escale', () => {
     Element.prototype.scrollIntoView ??= () => {}
     app.escale = true
-    const avec = render(ServerRail, { onadd: () => {}, replie: false, onbascule: () => {} })
+    const avec = render(ServerRail, { onadd: () => {}, onserver: () => {}, replie: false, onbascule: () => {} })
     expect(avec.container.querySelector('a[href="#/voyages"]')).not.toBeNull()
     avec.unmount()
     app.escale = false
-    const sans = render(ServerRail, { onadd: () => {}, replie: false, onbascule: () => {} })
+    const sans = render(ServerRail, { onadd: () => {}, onserver: () => {}, replie: false, onbascule: () => {} })
     expect(sans.container.querySelector('a[href^="#/voyages"]')).toBeNull()
   })
 })
 
 describe('état des voyages hors ligne (C11)', () => {
   afterEach(() => localStorage.clear())
+
+  it('renomme un voyage depuis la liste sans l’ouvrir', async () => {
+    const { fabrique } = avecDepots()
+    const etat = new EtatVoyages(fausseApi({ modifier: vi.fn(async (_id: string, p: { titre?: string }) => ({ ...voyageEssai, ...p })) }), fabrique)
+    etat.liste = [{ id: ID_VOYAGE, titre: 'Avant', depart_at: null, updated_at: '', calcule_at: null, resume: null }]
+    await etat.renommer(ID_VOYAGE, 'Après')
+    expect(etat.liste[0].titre).toBe('Après')
+    expect(etat.ouvert).toBeNull()
+  })
 
   it('enregistre le voyage calculé puis le relit sans réseau', async () => {
     const { depots, fabrique } = avecDepots()

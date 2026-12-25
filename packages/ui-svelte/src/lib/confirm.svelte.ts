@@ -13,7 +13,7 @@ type Reponse = { ok: boolean; refus?: boolean; valeur: string }
 export const confirmation = $state<{ en: (Demande & { resoudre: (r: Reponse) => void }) | null }>({ en: null })
 
 export function peutValider(d: Demande, valeur: string, coche: boolean): boolean {
-  if (d.saisie?.exiger !== undefined && valeur.trim() !== d.saisie.exiger) return false
+  if (d.saisie?.exiger !== undefined && valeur.trim().toLowerCase() !== d.saisie.exiger.trim().toLowerCase()) return false
   return !d.case || coche
 }
 

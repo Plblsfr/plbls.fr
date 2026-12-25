@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, BoutonIcone, Bouton } from '@plbls/ui-svelte'
+  import { Icon, BoutonIcone, Bouton, Interrupteur } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { api, filmsApi, requestAt } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
@@ -129,7 +129,7 @@
       {#each BUFFER_PREFS as [v, nom] (v)}<option value={v}>Préchargement : {nom}</option>{/each}
     </select>
     {#if reseauConnu}
-      <label class="lecteur-case" title="Hors Wi-Fi, le préchargement reste au réglage normal"><input type="checkbox" checked={wifiOnly} onchange={(e) => { wifiOnly = e.currentTarget.checked; player?.setWifiOnly(wifiOnly) }} /> Wi-Fi seulement</label>
+      <Interrupteur class="lecteur-case" title="Hors Wi-Fi, le préchargement reste au réglage normal" checked={wifiOnly} onchange={(v) => { wifiOnly = v; player?.setWifiOnly(v) }}>Wi-Fi seulement</Interrupteur>
     {/if}
   {/if}
   {#if player && player.captions !== null}
@@ -153,7 +153,7 @@
         <span class="watch-pill" class:att={player?.suspended} aria-live="polite"><Icon name={player?.suspended ? 'alerte' : 'ok'} size={14} />{player?.suspended ? 'Synchronisation suspendue quelques secondes : trop d’évènements.' : action || 'Lecture synchronisée'}</span>
         <span class="grow"></span>
         {#if isHost && s.provider !== 'film'}
-          <label class="plbls-checkbox watch-host"><input class="plbls-checkbox__input" type="checkbox" checked={s.host_only} onchange={(e) => void api.watchHostOnly(channelId, e.currentTarget.checked, kind).catch(fail)} /><span class="plbls-checkbox__case"></span><span class="plbls-checkbox__texte">Seul l'hôte pilote</span></label>
+          <Interrupteur class="watch-host" checked={s.host_only} onchange={(v) => void api.watchHostOnly(channelId, v, kind).catch(fail)}>Seul l'hôte pilote</Interrupteur>
         {:else if s.host_only}<span class="v-tag"><Icon name="cadenas" size={12} /> Seul l'hôte pilote</span>{/if}
         {#if canDrive && queued}<Bouton variante="contour" compact onclick={stop}><Icon name="suivant" size={14} /> {s.provider === 'film' ? 'Épisode suivant' : 'Suivante'}</Bouton>{/if}
         {#if player}<Bouton variante="contour" compact onclick={() => player?.reload()} title="Recharger la vidéo chez moi seulement">Recharger</Bouton>{/if}

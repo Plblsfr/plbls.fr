@@ -27,7 +27,7 @@
 .voy-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid var(--trait); border-radius: var(--rayon-pilule); background: var(--surface); color: var(--noir); font: 500 13px var(--font-texte); cursor: pointer; white-space: nowrap; }
 .voy-chip:hover { background: var(--creme-creux); }
 .voy-chip[aria-pressed='true'], .voy-chip[aria-selected='true'] { background: var(--rose); border-color: var(--rose-fonce); }
-.voy-chip--plat { border-color: transparent; min-height: 40px; }
+.voy-chip--plat { border-color: transparent; min-height: max(40px, var(--cible)); }
 .voy-jours { display: flex; flex-wrap: wrap; gap: 6px; }
 .voy-jours-liste { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .voy-jours-liste .voy-etape { grid-template-columns: minmax(0, 1fr) auto; }
@@ -48,7 +48,6 @@
 .voy-mini--large input { width: 100%; }
 .voy-mini--plein { flex-basis: 100%; }
 .voy-mini--plein input { width: 100%; flex: 1; }
-.voy-case { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; cursor: pointer; }
 .voy-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .voy-actions .plbls-button, .voy-panneau-pied .plbls-button { min-height: 44px; }
 
@@ -65,6 +64,8 @@
 .voy-entete .plbls-button { min-height: 44px; }
 .voy-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; }
 .voy-tuile { display: flex; flex-direction: column; overflow: hidden; border: 0; border-radius: var(--rayon-l); background: var(--surface); box-shadow: var(--ombre-2); color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; transition: box-shadow var(--duree); }
+.voy-tuile-cadre { position: relative; display: grid; }
+.voy-tuile-plus.v-ib { position: absolute; top: 10px; right: 10px; background: var(--surface); box-shadow: var(--ombre-1); }
 .voy-tuile:hover { box-shadow: var(--ombre-3); }
 .voy-tuile-apercu { aspect-ratio: 16 / 9; background: var(--creme-creux); }
 .voy-tuile-apercu .voy-apercu { display: block; width: 100%; height: 100%; }
@@ -266,7 +267,9 @@ button.voy-pin::after { content: ''; position: absolute; inset: -10px; }
   .voy-grille { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .voy-tuile { flex-direction: row; align-items: stretch; }
   .voy-tuile-apercu { flex: none; width: 112px; aspect-ratio: auto; }
-  .voy-tuile-corps { padding: 10px 12px; }
+  .voy-tuile-corps { flex: 1; min-width: 0; padding: 10px 12px; }
+  .voy-tuile-cadre .voy-tuile-corps { padding-right: 56px; }
+  .voy-tuile-plus.v-ib { top: 4px; right: 4px; background: none; box-shadow: none; }
   .voy-tuile-titre { font-size: 17px; }
   .voy-tuile--nouveau { min-height: 72px; flex-direction: row; }
   .voy-vehicule-form { grid-template-columns: minmax(0, 1fr); padding: 16px; }

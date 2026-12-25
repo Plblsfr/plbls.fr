@@ -348,6 +348,5 @@
   }
   @media (pointer: coarse) {
     .entree, .hit, .recent { min-height: 44px; }
-    .opts .v-seg > button { height: 40px; }
   }
 </style>

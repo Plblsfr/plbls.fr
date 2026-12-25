@@ -5,7 +5,7 @@ Chaque composant a une démonstration dans la vitrine (`npm run vitrine --worksp
 
 ## Sommaire
 
-- **Actions** : [Bouton](#bouton), [BoutonIcone](#boutonicone)
+- **Actions** : [Bouton](#bouton), [BoutonIcone](#boutonicone), [BoutonFichier](#boutonfichier), [BarreActions](#barreactions)
 - **Saisie** : [Interrupteur](#interrupteur), [ChampRecherche](#champrecherche), [ChampDate](#champdate)
 - **Navigation** : [Segments](#segments)
 - **Retour** : [Alerte](#alerte), [EtatVide](#etatvide), [Loader](#loader), [Squelette](#squelette), [Progression](#progression)
@@ -63,11 +63,57 @@ Bouton carré qui ne montre qu’une icône (`v-ib`). Le nom accessible est obli
 
 **Accessibilité** : Sans `actif`, aucun `aria-pressed` n’est posé : un bouton d’action ne se lit pas comme une bascule.
 
+### BoutonFichier
+
+Vrai bouton (`Bouton`, ou `BoutonIcone` sans contenu) qui ouvre le choix de fichier : Tab s’y arrête, Entrée l’ouvre.
+
+**Remplace** : Les `label.plbls-button` et `label.v-ib` posés autour d’un `input type="file" hidden`, que le clavier saute.
+
+| Prop | Type | Défaut | Rôle |
+|---|---|---|---|
+| `onfichiers` | `(fichiers: File[]) => void` |  | Appelé avec les fichiers choisis, jamais avec une liste vide. Le même fichier peut être choisi deux fois de suite. |
+| `accept` | `string` |  | Types proposés (`image/*`, `audio/*`…). À vérifier aussi dans `onfichiers`. |
+| `multiple` | `boolean` | `false` | Plusieurs fichiers à la fois. |
+| `children` | `Snippet` |  | Texte du bouton. Absent : le bouton n’est qu’une icône. |
+| `label` | `string` | `'Choisir un fichier'` | Nom du bouton quand il n’est qu’une icône. |
+| `icone` | `IconName` |  | Icône ; le trombone quand le bouton n’est qu’une icône. |
+| `variante` | `comme Bouton` | `'contour'` | Variante du bouton avec texte. |
+| `…` | `props de Bouton` |  | `compact`, `occupe`, `disabled`, `aria-label`, `class`. |
+
+```svelte
+<BoutonFichier compact accept="image/*" onfichiers={([image]) => envoyer(image)}>Changer la photo</BoutonFichier>
+<BoutonFichier label="Joindre des fichiers" multiple onfichiers={ajouter} />
+```
+
+### BarreActions
+
+Barre collée en bas de la zone qui défile : le bouton qui termine reste visible, au-dessus du clavier du téléphone.
+
+**Remplace** : `.perm-barre.acc-barre` de l’éditeur de rôle, `.ssp-save` des paramètres du serveur, `.actions` des rôles d’un serveur.
+
+| Prop | Type | Défaut | Rôle |
+|---|---|---|---|
+| `children` | `Snippet` |  | Les boutons, le principal en dernier (`Bouton` sans variante). |
+| `message` | `string` | `''` | Ce qui attend, lu à voix haute quand il change : « 2 modifications ». |
+| `active` | `boolean` | `true` | Barre sombre et bouton principal rose : quelque chose est à enregistrer. `false` : barre claire, au repos. |
+
+```svelte
+<form class="formulaire">
+  …
+  <BarreActions active={modifie} message={modifie ? 'Modifications non enregistrées' : ''}>
+    <Bouton variante="contour" disabled={!modifie} onclick={annuler}>Annuler</Bouton>
+    <Bouton type="submit" disabled={!modifie}>Enregistrer</Bouton>
+  </BarreActions>
+</form>
+```
+
+**Accessibilité** : La mettre en dernier dans l’élément qui défile (`overflow-y: auto`) ou dans son contenu direct, sans parent en `overflow: hidden` entre les deux : elle s’arrête à la marge intérieure basse de cet élément. Dans une fenêtre `Modal`, ne pas s’en servir : une rangée `.v-actions` en dernier y est déjà collée en bas.
+
 ## Saisie
 
 ### Interrupteur
 
-Case à cocher dessinée en interrupteur (`plbls-toggle`), avec son libellé.
+Interrupteur fin et rose, avec son libellé : pour allumer ou éteindre un réglage. Une case à cocher sert à choisir plusieurs éléments dans une liste.
 
 **Remplace** : Les quatre lignes `label.plbls-toggle > input + piste + texte` copiées dans chaque écran de réglages.
 

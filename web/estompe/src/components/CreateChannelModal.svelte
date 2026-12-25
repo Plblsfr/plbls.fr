@@ -36,7 +36,8 @@
   const valid = $derived(!channelNameError(name, kind, detail?.channels ?? []) && !serverError)
   const roles = $derived((detail?.roles ?? []).filter((r) => !r.is_default))
   const members = $derived((detail?.members ?? []).filter((m) => m.id !== app.meId))
-  const icon = $derived(ALL_KINDS.find((k) => k.kind === kind)!.icon)
+  const choisi = $derived(ALL_KINDS.find((k) => k.kind === kind)!)
+  const icon = $derived(choisi.icon)
   const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id])
 
   async function fermer(e?: Event) {
@@ -77,16 +78,6 @@
 <Modal title="Créer un salon" onclose={fermer}>
   <form class="cc" onsubmit={(e) => { e.preventDefault(); void create() }}>
     {#if detail}<p class="v-note cc-in">dans {detail.server.name}</p>{/if}
-    <div class="cc-cards" role="radiogroup" aria-label="Type de salon">
-      {#each KINDS as k (k.kind)}
-        <label class="cc-card" class:on={kind === k.kind}>
-          <input type="radio" name="cc-kind" value={k.kind} bind:group={kind} onchange={() => (serverError = '')} />
-          <span class="cc-card-h"><Icon name={k.icon} size={22} /><strong class="grow">{k.label}</strong><span class="cc-rad" aria-hidden="true"></span></span>
-          <span class="v-note">{k.hint}</span>
-        </label>
-      {/each}
-    </div>
-
     <div class="plbls-field">
       <label class="plbls-field__label" for="cc-name">Nom du salon</label>
       <span class="cc-name">
@@ -100,6 +91,17 @@
           <Icon name={priv ? 'lock' : icon} size={16} /><span class="v-ell">{name.trim() || 'nom-du-salon'}</span>
         </span>
       </span>
+    </div>
+
+    <div class="cc-cards" role="radiogroup" aria-label="Type de salon">
+      {#each KINDS as k (k.kind)}
+        <label class="cc-card" class:on={kind === k.kind}>
+          <input type="radio" name="cc-kind" value={k.kind} bind:group={kind} onchange={() => (serverError = '')} />
+          <span class="cc-card-h"><Icon name={k.icon} size={22} /><strong class="grow">{k.label}</strong><span class="cc-rad" aria-hidden="true"></span></span>
+          <span class="v-note">{k.hint}</span>
+        </label>
+      {/each}
+      <p class="v-note cc-aide">{choisi.hint}</p>
     </div>
 
     <div class="cc-priv">
@@ -157,7 +159,7 @@
   .cc-in { margin: -8px 0 0; }
   .cc-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .cc-card { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: var(--r); background: var(--surface); box-shadow: inset 0 0 0 1px var(--trait-fort); cursor: pointer; transition: background var(--d) var(--sortie), box-shadow var(--d) var(--sortie); }
-  .cc-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .cc-card:nth-last-child(2):nth-child(odd) { grid-column: 1 / -1; }
   .cc-card:hover { background: var(--papier-2); }
   .cc-card.on { background: var(--rose-doux); box-shadow: inset 0 0 0 2px var(--encre); }
   .cc-card input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
@@ -165,6 +167,7 @@
   .cc-card-h { display: flex; align-items: center; gap: 8px; }
   .cc-rad { width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--trait-fort); flex: none; }
   .cc-card.on .cc-rad { box-shadow: inset 0 0 0 5px var(--encre); background: var(--surface); }
+  .cc-aide { display: none; }
   .cc-name { position: relative; display: flex; align-items: center; color: var(--gris); }
   .cc-name :global(svg) { position: absolute; left: 14px; pointer-events: none; }
   .cc-name input { flex: 1; min-width: 0; padding-left: 38px; }
@@ -181,10 +184,15 @@
   .cc-adv > summary:focus-visible { outline: none; box-shadow: var(--anneau); border-radius: var(--r-xs); }
   .cc-adv-b { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
   @media (max-width: 720px) {
-    .cc-cards { grid-template-columns: minmax(0, 1fr); }
+    .cc-cards { grid-template-columns: repeat(auto-fit, minmax(56px, 1fr)); gap: 6px; }
+    .cc-card, .cc-card:nth-last-child(2):nth-child(odd) { grid-column: auto; align-items: center; padding: 10px 2px; }
+    .cc-card-h { flex-direction: column; gap: 4px; font-size: 12px; }
+    .cc-card .v-note, .cc-rad { display: none; }
+    .cc-aide { display: block; grid-column: 1 / -1; margin: 0; }
     .cc-pick { padding-left: 0; }
     :global(plbls-modal:has(.cc) .plbls-modal__fond) { padding: 0; }
-    :global(plbls-modal:has(.cc) .plbls-modal) { display: flex; flex-direction: column; max-width: none; width: 100%; height: 100dvh; max-height: none; border-radius: 0; }
-    :global(plbls-modal:has(.cc) .plbls-modal__corps) { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
+    :global(plbls-modal:has(.cc) .plbls-modal) { display: flex; flex-direction: column; max-width: none; width: 100%; height: var(--vvh, 100dvh); max-height: none; border-radius: 0; }
+    :global(plbls-modal:has(.cc) .plbls-modal__corps) { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+    .cc .v-actions { padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
   }
 </style>
