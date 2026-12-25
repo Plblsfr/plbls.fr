@@ -189,6 +189,8 @@ fun texteEcart(trajet: Trajet, choisi: Trajet): String {
   return if (euros == 0) duree else "$duree, ${signe(euros)} ${euros.absoluteValue} €"
 }
 
+fun totalTrajet(trajet: Trajet): String? = if (trajet.genre == HORS_RESEAU) null else texteTotal(trajet.totalCents)
+
 fun texteTotal(cents: Int): String = if (cents < 100) "moins de 1 €" else "environ ${(cents / 100.0).roundToInt()} €"
 
 fun texteDistance(metres: Int): String = when {

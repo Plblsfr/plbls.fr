@@ -72,13 +72,19 @@ class Circulation {
 
   fun avancer() {
     procheS = reperees.sumOf { it.retardS(parcouru) }
-    val dela = reperees.filter { it.debut >= vuM }.sumOf { it.retardS(parcouru) }
-    retard.value = procheS - dela + max(resteLoin(), dela)
+    retard.value = retardJusqua(Double.MAX_VALUE)
     fermees.value = reperees.filter { it.fermee && it.debut > parcouru }.map { it.alerte.points.first() }
   }
 
-  private fun resteLoin(): Int =
-    if (max(vuM, parcouru) >= finM) 0 else (loinS * ((finM - parcouru) / (finM - vuM)).coerceAtMost(1.0)).roundToInt()
+  fun retardJusqua(metres: Double): Int {
+    val (dela, proche) = reperees.filter { it.debut < metres }.partition { it.debut >= vuM }
+    return proche.sumOf { it.retardS(parcouru) } + max(resteLoin(metres), dela.sumOf { it.retardS(parcouru) })
+  }
+
+  private fun resteLoin(jusqua: Double = Double.MAX_VALUE): Int {
+    val (debut, fin) = max(vuM, parcouru) to min(finM, jusqua)
+    return if (debut >= fin) 0 else (loinS * (fin - debut) / (finM - vuM)).roundToInt()
+  }
 }
 
 fun fermetureNouvelle(fermetures: List<Point>, connues: List<Point>) =

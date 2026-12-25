@@ -25,6 +25,8 @@ import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.maplibre.android.camera.CameraPosition
@@ -34,6 +36,7 @@ import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.location.LocationComponentActivationOptions
 import org.maplibre.android.location.LocationComponentConstants
 import org.maplibre.android.location.LocationComponentOptions
+import org.maplibre.android.location.OnCameraTrackingChangedListener
 import org.maplibre.android.location.modes.CameraMode
 import org.maplibre.android.location.modes.RenderMode
 import org.maplibre.android.gestures.StandardScaleGestureDetector
@@ -162,6 +165,8 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   private var posee: Location? = null
   private var apercu: Runnable? = null
   private val etiquettes = Etiquettes(contexte, tailles.etiquette)
+  private val deplacee = MutableStateFlow(false)
+  val ecartee = deplacee.asStateFlow()
   var derniere: Location? = null
     private set
 
@@ -182,11 +187,21 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
         object : MapLibreMap.OnScaleListener {
           override fun onScaleBegin(geste: StandardScaleGestureDetector) {
             zoomChoisi = true
+            deplacee.value = true
           }
 
           override fun onScale(geste: StandardScaleGestureDetector) = Unit
 
           override fun onScaleEnd(geste: StandardScaleGestureDetector) = Unit
+        },
+      )
+      it.locationComponent.addOnCameraTrackingChangedListener(
+        object : OnCameraTrackingChangedListener {
+          override fun onCameraTrackingDismissed() {
+            deplacee.value = true
+          }
+
+          override fun onCameraTrackingChanged(mode: Int) = Unit
         },
       )
       appliquerStyle(sombre)
@@ -417,10 +432,10 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
 
   fun etiqueter(liste: List<Etiquette?>): Boolean = etiquettes.changer(liste, moteur?.style)
 
-  fun comparer(offre: Proposition?, couvert: Int = 0) {
+  fun comparer(offre: Proposition?) {
     if (offre == null || offre.quitte.isEmpty() || !suit()) return rendreLaVue()
     garderLaVue()
-    cadrer(autour(offre.quitte), couvert)
+    cadrer(autour(offre.quitte))
     apercu = vue.postDelayed(APERCU_MS, action = ::rendreLaVue)
   }
 
@@ -500,7 +515,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     style.addLayer(SymbolLayer(DEBUTS, DEBUTS).withProperties(iconImage(get(NATURE))).apply { minZoom = 9f })
   }
 
-  fun cadrer(points: List<Point> = trajets.flatMap(Trajet::trace), couvert: Int = 0) {
+  fun cadrer(points: List<Point> = trajets.flatMap(Trajet::trace)) {
     val moteur = moteur ?: return
     val but = arrivee?.let { LatLng(it.latitude, it.longitude) }
     val lieux = points.map { LatLng(it.latitude(), it.longitude()) }.ifEmpty { listOfNotNull(derniere?.let { LatLng(it.latitude, it.longitude) }, but) }.distinct()
@@ -509,8 +524,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     if (lieux.size == 1) return moteur.animateCamera(CameraUpdateFactory.newLatLngZoom(lieux.first(), ZOOM_ARRIVEE))
     val zone = LatLngBounds.Builder().includes(lieux).build()
     val marge = (MARGE_CADRAGE_DP * contexte.resources.displayMetrics.density).toInt()
-    val haut = maxOf(marges.top, couvert)
-    moteur.animateCamera(CameraUpdateFactory.newLatLngBounds(zone, 0.0, 0.0, marges.left + marge, haut + marge, marges.right + marge, marges.bottom + marge))
+    moteur.animateCamera(CameraUpdateFactory.newLatLngBounds(zone, 0.0, 0.0, marges.left + marge, marges.top + marge, marges.right + marge, marges.bottom + marge))
   }
 
   fun placer(position: Location) {
@@ -564,6 +578,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     appliquerMarges()
     composant.cameraMode = CameraMode.NONE
     composant.setCameraMode(CameraMode.TRACKING_GPS, TRANSITION_MS, cadrage?.zoom ?: if (guide) ZOOM_GUIDE else ZOOM_SUIVI, null, if (guide) INCLINAISON else 0.0, null)
+    deplacee.value = false
   }
 
   fun zoomer(pas: Double) {

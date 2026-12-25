@@ -105,10 +105,10 @@ suspend fun Virage.contourner(voix: Voix) = enRoute.collectLatest { route ->
 }
 
 private suspend fun Virage.attendreLeCalme() {
-  suspend fun attendre(secondes: Int) = guidage.first {
-    it != null && surLeTrajet() && calme(it.distanceM, positions.replayCache.lastOrNull()?.speed?.toDouble() ?: 0.0, secondes)
+  suspend fun attendre(secondes: Int, malgreAlerte: Boolean) = guidage.first {
+    it != null && surLeTrajet() && (malgreAlerte || proche.value?.zone != false) && calme(it.distanceM, positions.replayCache.lastOrNull()?.speed?.toDouble() ?: 0.0, secondes)
   }
-  withTimeoutOrNull(PATIENCE_CALME_MS) { attendre(CALME_S) } ?: attendre(CALME_COURT_S)
+  withTimeoutOrNull(PATIENCE_CALME_MS) { attendre(CALME_S, false) } ?: attendre(CALME_COURT_S, true)
 }
 
 private fun Virage.surLeTrajet() = guidage.value?.horsRoute == false && !gpsPerdu.value
@@ -124,6 +124,8 @@ private fun Context.ecartOffre(offre: Proposition): String {
 
 fun Context.etiqueterOffre(offre: Proposition?): List<Etiquette> =
   listOfNotNull(offre?.quitte?.let { it.getOrNull(it.size / 2) }?.let { Etiquette(ecartOffre(offre), it) })
+
+fun Context.arriveeOffre(offre: Proposition): String = offre.route.trajet?.let { arriveeTrajet(it, offre.faite) }.orEmpty()
 
 fun Context.texteOffre(offre: Proposition): String =
   listOfNotNull(getString(R.string.detour_ferme).takeIf { offre.fermeture }, ecartOffre(offre), peageOffre(offre)).joinToString(", ")

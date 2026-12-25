@@ -29,6 +29,8 @@
   <string name="position_coupee_detail">Sans elle, Virage ne peut pas te placer sur la carte.</string>
   <string name="ouvrir_reglages">Ouvrir les réglages</string>
   <string name="gps_perdu">GPS perdu</string>
+  <string name="gps_estime">GPS perdu, position estimée</string>
+  <string name="environ">Environ %s</string>
   <string name="position_attendue">Position en attente</string>
   <string name="position_attendue_detail">Si rien ne vient, touche « Rouler sans destination » sur le téléphone, à l\'arrêt.</string>
   <string name="point_carte">Point sur la carte</string>
@@ -40,12 +42,12 @@
   <string name="aucun_lieu">Aucun lieu trouvé. Ajoute la ville ou vérifie l\'orthographe.</string>
   <string name="recherche_impossible">Recherche impossible pour le moment. Vérifie ta connexion et ton compte, ou ajoute la ville.</string>
   <string name="calcul">Calcul du trajet…</string>
+  <string name="heure_arrivee">Arrivée %s</string>
   <string name="deux_trajets">Choisis ton trajet.</string>
   <string name="un_trajet">Aucun péage sur ce trajet.</string>
   <string name="un_trajet_peage">Un seul trajet possible, avec péage.</string>
   <string name="rapide">Le plus rapide</string>
   <string name="sans_peage">Sans péage</string>
-  <string name="arrivee_a">Arrivée %s</string>
   <string name="genre_duree_distance">%1$s, %2$s, %3$s</string>
   <string name="peage">Péage %s</string>
   <string name="peage_aucun">Aucun péage</string>
@@ -67,6 +69,7 @@
   <string name="service_indisponible">Le calcul des trajets ne répond pas. Réessaie plus tard.</string>
   <string name="sans_reseau">Pas de réponse. Vérifie ta connexion à Internet.</string>
   <string name="arrive">Tu es arrivé</string>
+  <string name="arrivee_a">Arrivée %1$s · %2$s</string>
   <string name="hors_route">Hors du trajet</string>
   <string name="recalcul">Recalcul en cours…</string>
   <string name="rejoindre">Rejoins la route tracée</string>
@@ -85,7 +88,10 @@
   <string name="alertes_perdues_voix">Virage ne reçoit plus les alertes.</string>
   <string name="alertes_revenues_voix">Virage reçoit de nouveau les alertes.</string>
   <string name="encore">encore %s</string>
-  <string name="retard_trafic">%1$s, dont %2$s de bouchons</string>
+  <string name="retard_trafic">dont %s de bouchons</string>
+  <string name="voir_trajet">Voir le trajet</string>
+  <string name="replier_trajet">Replier</string>
+  <string name="chercher">Chercher</string>
   <string name="carburants">Carburant</string>
   <string name="parkings">Parking</string>
   <string name="recharge">Recharge</string>
@@ -105,7 +111,7 @@
   <string name="aucune_station">Aucune station à moins de 8 min de détour.</string>
   <string name="etape_ajoutee">Étape ajoutée : %s</string>
   <string name="retirer_etape">Retirer l\'étape</string>
-  <string name="retirer_cette_etape">Retirer l\'étape : %s</string>
+  <string name="etape_a">Étape %s</string>
   <string name="trajet_fini">Aucun trajet en cours.</string>
   <string name="sans_bouchon">Sans bouchon</string>
   <string name="bouchons">%s de bouchons</string>

@@ -173,19 +173,19 @@ fun titreTrajet(trajet: Trajet) = when (trajet.genre) {
 }
 
 fun Context.arriveeTrajet(trajet: Trajet, depuis: Long = System.currentTimeMillis()): String =
-  getString(R.string.arrivee_a, texteHeure(depuis + trajet.totalS * 1000L))
+  getString(R.string.heure_arrivee, texteHeure(depuis + trajet.totalS * 1000L))
 
 fun Context.coutsTrajet(trajet: Trajet): List<String> =
-  if (trajet.genre == HORS_RESEAU) listOf(getString(R.string.couts_inconnus)) else etatTrajet(trajet) + texteTotal(trajet.totalCents) + detailCouts(trajet)
+  if (trajet.genre == HORS_RESEAU) listOf(getString(R.string.couts_inconnus)) else etatTrajet(trajet) + detailCouts(trajet)
 
-fun Context.etatTrajet(trajet: Trajet): List<String> = listOfNotNull(
+private fun Context.etatTrajet(trajet: Trajet): List<String> = listOfNotNull(
   getString(R.string.route_fermee).takeIf { trajet.fermeture },
   texteDuree(trajet.retardS).takeIf { trajet.retardS >= 60 }?.let { getString(R.string.bouchons, it) },
   getString(if (trajet.retardS >= 60) R.string.bouchons_partiels else R.string.bouchons_inconnus).takeIf { trajet.bouchonsInconnus },
   trajet.bouchonsJusquaM?.let { getString(R.string.bouchons_jusqua, texteDistance(it)) },
 )
 
-fun Context.detailCouts(trajet: Trajet): String =
+private fun Context.detailCouts(trajet: Trajet): String =
   "${textePeage(trajet)}, ${getString(R.string.carburant, textePrix(trajet.carburantCents)).replaceFirstChar(Char::lowercase)}"
 
 fun Context.textePeage(trajet: Trajet): String = when {
