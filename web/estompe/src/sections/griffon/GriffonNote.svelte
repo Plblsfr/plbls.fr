@@ -101,7 +101,7 @@
     {#if refus}
       <Alerte ton="danger" class="grf-bandeau">
         Tes derniers changements ne sont pas enregistrés : {refus.raison}
-        {#snippet action()}<Bouton compact onclick={() => router.go(hrefNote(griffon.garderMonTexte(id)))}>Garder mon texte dans une nouvelle note</Bouton>{/snippet}
+        <div class="grf-garder"><Bouton compact onclick={() => router.go(hrefNote(griffon.garderMonTexte(id)))}>Garder mon texte dans une nouvelle note</Bouton></div>
       </Alerte>
     {/if}
     {#if dictee.actif || dictee.erreur}

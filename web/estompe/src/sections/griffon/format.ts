@@ -200,6 +200,7 @@ export const LOCAL = 'griffon:local/'
 
 export function epurer(texte: string): string {
   return texte
+    .replace(/^[ \t]*```mermaid[\s\S]*?^[ \t]*```[ \t]*$/gm, 'Schéma')
     .replace(/^[ \t]*\|?[ \t]*:?-{3,}[-:| \t]*$/gm, '')
     .replace(/!?\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2')
     .replace(/!?\[\[([^\]]+)\]\]/g, '$1')
