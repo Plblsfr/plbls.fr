@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { Loader, EtatVide, Etiquette, Bouton, BoutonIcone, confirmer } from '@plbls/ui-svelte'
+  import { Attente, EtatVide, Etiquette, Bouton, BoutonIcone, confirmer } from '@plbls/ui-svelte'
   import { filmsApi } from '../../lib/api'
   import { hrefs } from '../../lib/route.svelte'
-  import { notify } from '../../lib/ui'
+  import { messageOf, notify } from '../../lib/ui'
   import FilmPoster from './FilmPoster.svelte'
   import { films } from './films.svelte'
   import { episodeLabel, episodesLabel, historyDays, shortDuration, type FilmItem, type HistoryEntry } from './films'
@@ -10,6 +10,7 @@
   let items = $state<FilmItem[]>([])
   let total = $state(0)
   let loading = $state(true)
+  let erreur = $state('')
   let turn = 0
 
   const days = $derived(historyDays(items, new Date()))
@@ -32,7 +33,12 @@
       if (mine !== turn) return
       items = start ? [...items, ...r.items.filter((i) => !items.some((d) => d.id === i.id))] : r.items
       total = r.total
-    } catch (e) { if (mine === turn) notify.error(e, 'L’historique est indisponible') } finally { if (mine === turn) loading = false }
+      erreur = ''
+    } catch (e) {
+      if (mine !== turn) return
+      if (start) notify.error(e, 'La suite de l’historique ne s’affiche pas')
+      else erreur = messageOf(e, 'Impossible de lire ton historique pour le moment. Rien n’est effacé.')
+    } finally { if (mine === turn) loading = false }
   }
 
   let page: HTMLElement
@@ -63,10 +69,10 @@
     <h2 class="v-titre film-filters-title">Historique</h2>
     {#if total > 0}<span class="v-note">{total} {total > 1 ? 'titres vus' : 'titre vu'}</span>{/if}
   </div>
-  {#if loading && !items.length}
-    <Loader />
+  {#if erreur || (loading && !items.length)}
+    <Attente {erreur} reessayer={() => load(0)} texte="Lecture de ton historique…" />
   {:else if !days.length}
-    <EtatVide icone="film">Rien pour l’instant.</EtatVide>
+    <EtatVide icone="film">Aucun film vu pour l’instant. Ce que tu regardes jusqu’au bout s’affiche ici, jour par jour.</EtatVide>
   {:else}
     {#each days as d (d.key)}
       <section class="film-jour" aria-label={d.label}>

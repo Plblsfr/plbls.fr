@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { Icon, confirmer, Bouton } from '@plbls/ui-svelte'
+  import { Attente, Icon, confirmer, Bouton, Interrupteur } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
   import { hrefs } from '../../lib/route.svelte'
+  import { Lecture } from '../../lib/lecture.svelte'
   import { notify } from '../../lib/ui'
   import type { Carburant, Vehicule } from './api'
   import { CARBURANTS } from './feuille'
@@ -19,7 +20,8 @@
   let envoi = $state(false)
   let erreur = $state('')
 
-  $effect(() => { untrack(() => void voyages.chargerVehicules().catch((e) => notify.error(e, 'Véhicules indisponibles'))) })
+  const lecture = new Lecture(async () => { await voyages.chargerVehicules(); return true }, 'Impossible de lire tes véhicules pour le moment.')
+  $effect(() => { untrack(() => void lecture.lire()) })
 
   function editer(v: Vehicule | null) {
     choisi = v?.id ?? 'nouveau'
@@ -73,6 +75,9 @@
     <a class="voy-retour" href={hrefs.voyages()}><Icon name="gauche" size={18} />Mes voyages</a>
     <h1 class="voy-titre voy-titre--grand">Mes véhicules</h1>
     <p class="voy-intro">La consommation et le carburant servent au coût d’essence ; l’autonomie, aux pleins conseillés ; la classe, au tarif du péage.</p>
+    {#if !lecture.data}
+      <Attente erreur={lecture.erreur} reessayer={lecture.lire} texte="Lecture de tes véhicules…" />
+    {:else}
     <div class="voy-vehicules">
       <div class="voy-vehicules-liste">
         {#each voyages.vehicules as v (v.id)}
@@ -94,7 +99,7 @@
           <label class="voy-champ">Consommation (L/100 km)<input class="plbls-input" inputmode="decimal" required bind:value={conso} /></label>
           <label class="voy-champ">Autonomie (km)<input class="plbls-input" inputmode="numeric" required bind:value={autonomie} /></label>
           <label class="voy-champ">Classe de péage<select class="plbls-input" bind:value={classe}>{#each CLASSES as label, i (i)}<option value={i + 1}>{label}</option>{/each}</select></label>
-          <label class="voy-case voy-champ--large"><input type="checkbox" bind:checked={defaut} />Véhicule par défaut des nouveaux voyages</label>
+          <Interrupteur class="voy-champ--large" bind:checked={defaut}>Véhicule par défaut des nouveaux voyages</Interrupteur>
           {#if erreur}<p class="voy-erreur voy-champ--large" role="alert">{erreur}</p>{/if}
           <div class="voy-actions voy-champ--large">
             {#if choisi !== 'nouveau'}<Bouton variante="discret" danger onclick={supprimer}>Supprimer</Bouton>{/if}
@@ -105,5 +110,6 @@
         <p class="v-note">Ajoute un véhicule pour estimer le carburant et les pleins.</p>
       {/if}
     </div>
+    {/if}
   </div>
 </div>

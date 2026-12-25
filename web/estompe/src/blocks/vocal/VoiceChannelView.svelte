@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Loader, Icon, Modal, Alerte, BoutonIcone, Bouton } from '@plbls/ui-svelte'
+  import { Attente, Icon, Modal, Alerte, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import { onDestroy } from 'svelte'
   import { app } from '../../lib/store.svelte'
   import { voice } from './voice.svelte'
@@ -23,6 +23,7 @@
 
   const serverId = $derived(app.channel(channel.id)?.server.id)
   const here = $derived(voice.channelId === channel.id && voice.state !== 'idle')
+  const recommencer = async () => { await voice.leave(); void voice.join(channel.id) }
   const connecting = $derived(voice.channelId === channel.id && voice.state === 'connecting')
   const people = $derived.by(() => {
     const list = (app.voice[channel.id] ?? []).filter((p) => !p.user_id.endsWith('#screen')) // participant du partage natif : pas une personne en plus
@@ -166,7 +167,8 @@
       </div>
       {#if voice.error && !voice.perdu}<Alerte ton="danger">{voice.error}</Alerte>{/if}
       {#if connecting}
-        <Loader label="Connexion au vocal" />
+        <Attente texte="Connexion au salon…" reessayer={recommencer} />
+        <Bouton variante="contour" onclick={() => void voice.leave()}>Annuler</Bouton>
       {:else if app.can(serverId, 'connect', channel.id)}
         <button class="plbls-button v-rose join-go" onclick={() => voice.join(channel.id)}><Icon name={cinema ? 'film' : 'vol'} /> Rejoindre le salon</button>
       {:else}

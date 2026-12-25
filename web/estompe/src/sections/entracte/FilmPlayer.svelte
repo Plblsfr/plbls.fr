@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Bouton } from '@plbls/ui-svelte'
+  import { Icon, Bouton, Interrupteur } from '@plbls/ui-svelte'
   import { onMount, untrack } from 'svelte'
   import { filmsApi, requestAt } from '../../lib/api'
   import { hrefs, router } from '../../lib/route.svelte'
@@ -263,10 +263,10 @@
         </select>
       </div>
       {#if reseauConnu}
-        <label class="film-pref-check"><input type="checkbox" checked={wifiOnly} onchange={(e) => preferWifi(e.currentTarget.checked)} /> Préchargement long en Wi-Fi seulement</label>
+        <Interrupteur class="film-pref-check" checked={wifiOnly} onchange={preferWifi}>Préchargement long en Wi-Fi seulement</Interrupteur>
       {/if}
       <p class="film-pref-note">Garde la suite du film sur cet appareil jusqu'à la fermeture du titre. Sans effet quand le fichier est lu tel quel : le navigateur décide alors seul.</p>
-      <label class="film-pref-check"><input type="checkbox" checked={autoNext} onchange={(e) => preferNext(e.currentTarget.checked)} /> Enchaîner les épisodes</label>
+      <Interrupteur class="film-pref-check" checked={autoNext} onchange={preferNext}>Enchaîner les épisodes</Interrupteur>
     </section>
   {/if}
 {/snippet}

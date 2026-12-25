@@ -79,6 +79,7 @@ export interface Operation {
   merchant_id: number | null
   merchant_name: string | null
   merchant_ambiguous: boolean
+  merchant_category?: CleCategorie | null
   category: CleCategorie | null
   category_source: SourceCategorie | null
 }
@@ -127,8 +128,8 @@ export interface Question { merchant_id: number | null; merchant_name: string | 
 export interface Questions { questions: Question[]; total: number }
 
 export type Portee = 'operation' | 'merchant'
-export interface Classement { category: CleCategorie; scope: Portee }
-export interface ResultatClassement { operation: Operation; questions: number }
+export interface Classement { category: CleCategorie | null; scope: Portee }
+export interface ResultatClassement { operation: Operation; before?: Operation; questions: number }
 export interface Commercant { id: number; name: string; category: CleCategorie | null; ambiguous: boolean; suggestion: CleCategorie | null; naf: string | null; operations: number }
 
 const periodeDe = (periode?: string) => (periode ? `?period=${encodeURIComponent(periode)}` : '')
@@ -162,7 +163,7 @@ export const tirelireApi = {
   lier: (banque: string) => envoyer<{ url: string }>('POST', '/bank/links', { bank: banque }),
   synchroniser: (id: number) => envoyer<Synchro>('POST', `/bank/links/${id}/sync`),
   delier: (id: number) => requestAt<void>(TIRELIRE_URL, 'DELETE', `/bank/links/${id}`),
-  marquerAmbigu: (commercant: number, ambigu: boolean) => envoyer<{ merchant: Commercant; questions: number }>('PATCH', `/merchants/${commercant}`, { ambiguous: ambigu }),
+  reglerCommercant: (commercant: number, reglage: { ambiguous: boolean; category?: CleCategorie | null }) => envoyer<{ merchant: Commercant; questions: number }>('PATCH', `/merchants/${commercant}`, reglage),
 }
 
 export type ClientTirelire = typeof tirelireApi

@@ -1,29 +1,26 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer, EtatVide, Segments, Etiquette, Bouton } from '@plbls/ui-svelte'
+  import { Attente, Icon, confirmer, EtatVide, Segments, Etiquette, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
+  import { Lecture } from '../../lib/lecture.svelte'
   import { notify } from '../../lib/ui'
   import ArrImport from './ArrImport.svelte'
   import { bytes, eventLabel, eventTone, queueLabel, queueTone, serviceName, since, titleLabel, type ArrBlocked, type ArrError, type ArrHistory, type ArrQueueItem, type ArrService } from './arr'
 
-  let { queue, errors, onreload, onsheet }: { queue: ArrQueueItem[] | null; errors: ArrError[]; onreload: () => void; onsheet: (service: ArrService, id: number) => void } = $props()
+  let { queue, errors, panne = '', onreload, onsheet }: { queue: ArrQueueItem[] | null; errors: ArrError[]; panne?: string; onreload: () => unknown; onsheet: (service: ArrService, id: number) => void } = $props()
 
   let vue = $state<'queue' | 'history' | 'blocklist'>('queue')
   let service = $state<'' | ArrService>('')
-  let history = $state<ArrHistory[] | null>(null)
-  let blocked = $state<ArrBlocked[] | null>(null)
+  const lectureHistorique = new Lecture<ArrHistory[]>(async () => (await entracteApi.arrHistory()).items, 'Impossible de lire l’historique pour le moment.')
+  const lectureNoire = new Lecture<ArrBlocked[]>(async () => (await entracteApi.arrBlocklist()).items, 'Impossible de lire la liste noire pour le moment.')
+  const history = $derived(lectureHistorique.data)
+  const blocked = $derived(lectureNoire.data)
   let busy = $state('')
   let importing = $state<ArrQueueItem | null>(null)
 
   const garde = <T extends { service: ArrService }>(l: T[] | null) => (l ?? []).filter((x) => !service || x.service === service)
   const cle = (x: { service: ArrService; id: number }) => `${x.service}:${x.id}`
 
-  async function loadHistory() {
-    try { history = (await entracteApi.arrHistory()).items } catch (e) { history = []; notify.error(e, 'L’historique est indisponible') }
-  }
-  async function loadBlocked() {
-    try { blocked = (await entracteApi.arrBlocklist()).items } catch (e) { blocked = []; notify.error(e, 'La liste noire est indisponible') }
-  }
-  $effect(() => { if (vue === 'history') void loadHistory(); else if (vue === 'blocklist') void loadBlocked() })
+  $effect(() => { if (vue === 'history') void lectureHistorique.lire(); else if (vue === 'blocklist') void lectureNoire.lire() })
 
   async function remove(q: ArrQueueItem, autre: boolean) {
     const nom = titleLabel(q)
@@ -39,7 +36,7 @@
 
   async function unblock(b: ArrBlocked) {
     busy = cle(b)
-    try { await entracteApi.arrUnblock(b.service, b.id); notify.ok('Release sortie de la liste noire.') } catch (e) { notify.error(e, 'La release n’a pas pu être retirée de la liste') } finally { busy = ''; await loadBlocked() }
+    try { await entracteApi.arrUnblock(b.service, b.id); notify.ok('Release sortie de la liste noire.') } catch (e) { notify.error(e, 'La release n’a pas pu être retirée de la liste') } finally { busy = ''; await lectureNoire.lire() }
   }
 
   async function search(h: ArrHistory) {
@@ -61,7 +58,7 @@
 
   {#if vue === 'queue'}
     {#if !queue}
-      <Loader />
+      <Attente erreur={panne} reessayer={onreload} texte="Lecture des téléchargements…" />
     {:else if !garde(queue).length}
       <EtatVide icone="ok">Aucun téléchargement en cours.</EtatVide>
     {:else}
@@ -95,7 +92,7 @@
     {/if}
   {:else if vue === 'history'}
     {#if !history}
-      <Loader />
+      <Attente erreur={lectureHistorique.erreur} reessayer={lectureHistorique.lire} />
     {:else if !garde(history).length}
       <EtatVide icone="horloge">Aucun évènement récent.</EtatVide>
     {:else}
@@ -111,7 +108,7 @@
       </ul>
     {/if}
   {:else if !blocked}
-    <Loader />
+    <Attente erreur={lectureNoire.erreur} reessayer={lectureNoire.lire} />
   {:else if !garde(blocked).length}
     <EtatVide icone="ok">Aucune release sur la liste noire.</EtatVide>
   {:else}

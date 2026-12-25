@@ -15,6 +15,3 @@
 @media (prefers-reduced-motion: reduce) {
   .acces-carte { animation: none; }
 }
-@media (pointer: coarse) {
-  .acces-carte .plbls-button { min-height: 44px; }
-}

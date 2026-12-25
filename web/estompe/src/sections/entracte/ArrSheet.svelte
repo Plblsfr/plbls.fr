@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, Modal, Alerte, Etiquette, Bouton } from '@plbls/ui-svelte'
+  import { Attente, Icon, Modal, Alerte, Etiquette, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { messageOf, notify } from '../../lib/ui'
   import { bytes, episodeCode, eventLabel, eventTone, serviceName, since, titleLabel, titleState, type ArrEpisode, type ArrHistory, type ArrQueueItem, type ArrSeason, type ArrService, type ArrSheet, type ReleaseTarget } from './arr'
@@ -76,7 +76,7 @@
 <div class="film-page">
   {#if !sheet}
     <div class="film-filters"><Bouton variante="contour" compact onclick={onclose}><Icon name="gauche" size={14} /> Retour</Bouton></div>
-    {#if error}<Alerte ton="danger">{error}</Alerte>{:else}<Loader />{/if}
+    <Attente titre="Cette fiche ne s’affiche pas" erreur={error} reessayer={load} />
   {:else}
     <div class="adm-tete">
       <Bouton variante="contour" compact onclick={onclose}><Icon name="gauche" size={14} /> Retour</Bouton>

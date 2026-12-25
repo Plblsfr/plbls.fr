@@ -5,13 +5,13 @@ Chaque composant a une démonstration dans la vitrine (`npm run vitrine --worksp
 
 ## Sommaire
 
-- **Actions** : [Bouton](#bouton), [BoutonIcone](#boutonicone)
+- **Actions** : [Bouton](#bouton), [BoutonIcone](#boutonicone), [BoutonFichier](#boutonfichier), [BarreActions](#barreactions)
 - **Saisie** : [Interrupteur](#interrupteur), [ChampRecherche](#champrecherche), [ChoixPersonne](#choixpersonne), [ChampDate](#champdate)
 - **Navigation** : [Segments](#segments)
-- **Retour** : [Alerte](#alerte), [EtatVide](#etatvide), [Loader](#loader), [Squelette](#squelette), [Progression](#progression)
+- **Retour** : [Alerte](#alerte), [Attente](#attente), [EtatVide](#etatvide), [Loader](#loader), [Squelette](#squelette), [Progression](#progression)
 - **Affichage** : [Etiquette](#etiquette), [Puce](#puce), [Icon](#icon), [LogoChargement](#logochargement)
 - **Surcouches** : [Modal](#modal), [ConfirmModal](#confirmmodal), [ContextMenu](#contextmenu)
-- **Utilitaires** : [confirmer · saisir](#confirmer--saisir), [ctx · menuFrom](#ctx--menufrom), [pieger · bouclerTab · surcoucheOuverte](#pieger--bouclertab--surcoucheouverte), [fermableParRetour · fermerDerniere](#fermableparretour--fermerderniere), [octets · duree · pluriel](#octets--duree--pluriel)
+- **Utilitaires** : [confirmer · saisir](#confirmer--saisir), [ctx · menuFrom](#ctx--menufrom), [relancer](#relancer), [pieger · bouclerTab · surcoucheOuverte](#pieger--bouclertab--surcoucheouverte), [fermableParRetour · fermerDerniere](#fermableparretour--fermerderniere), [octets · duree · pluriel](#octets--duree--pluriel)
 
 ## Actions
 
@@ -63,11 +63,57 @@ Bouton carré qui ne montre qu’une icône (`v-ib`). Le nom accessible est obli
 
 **Accessibilité** : Sans `actif`, aucun `aria-pressed` n’est posé : un bouton d’action ne se lit pas comme une bascule.
 
+### BoutonFichier
+
+Vrai bouton (`Bouton`, ou `BoutonIcone` sans contenu) qui ouvre le choix de fichier : Tab s’y arrête, Entrée l’ouvre.
+
+**Remplace** : Les `label.plbls-button` et `label.v-ib` posés autour d’un `input type="file" hidden`, que le clavier saute.
+
+| Prop | Type | Défaut | Rôle |
+|---|---|---|---|
+| `onfichiers` | `(fichiers: File[]) => void` |  | Appelé avec les fichiers choisis, jamais avec une liste vide. Le même fichier peut être choisi deux fois de suite. |
+| `accept` | `string` |  | Types proposés (`image/*`, `audio/*`…). À vérifier aussi dans `onfichiers`. |
+| `multiple` | `boolean` | `false` | Plusieurs fichiers à la fois. |
+| `children` | `Snippet` |  | Texte du bouton. Absent : le bouton n’est qu’une icône. |
+| `label` | `string` | `'Choisir un fichier'` | Nom du bouton quand il n’est qu’une icône. |
+| `icone` | `IconName` |  | Icône ; le trombone quand le bouton n’est qu’une icône. |
+| `variante` | `comme Bouton` | `'contour'` | Variante du bouton avec texte. |
+| `…` | `props de Bouton` |  | `compact`, `occupe`, `disabled`, `aria-label`, `class`. |
+
+```svelte
+<BoutonFichier compact accept="image/*" onfichiers={([image]) => envoyer(image)}>Changer la photo</BoutonFichier>
+<BoutonFichier label="Joindre des fichiers" multiple onfichiers={ajouter} />
+```
+
+### BarreActions
+
+Barre collée en bas de la zone qui défile : le bouton qui termine reste visible, au-dessus du clavier du téléphone.
+
+**Remplace** : `.perm-barre.acc-barre` de l’éditeur de rôle, `.ssp-save` des paramètres du serveur, `.actions` des rôles d’un serveur.
+
+| Prop | Type | Défaut | Rôle |
+|---|---|---|---|
+| `children` | `Snippet` |  | Les boutons, le principal en dernier (`Bouton` sans variante). |
+| `message` | `string` | `''` | Ce qui attend, lu à voix haute quand il change : « 2 modifications ». |
+| `active` | `boolean` | `true` | Barre sombre et bouton principal rose : quelque chose est à enregistrer. `false` : barre claire, au repos. |
+
+```svelte
+<form class="formulaire">
+  …
+  <BarreActions active={modifie} message={modifie ? 'Modifications non enregistrées' : ''}>
+    <Bouton variante="contour" disabled={!modifie} onclick={annuler}>Annuler</Bouton>
+    <Bouton type="submit" disabled={!modifie}>Enregistrer</Bouton>
+  </BarreActions>
+</form>
+```
+
+**Accessibilité** : La mettre en dernier dans l’élément qui défile (`overflow-y: auto`) ou dans son contenu direct, sans parent en `overflow: hidden` entre les deux : elle s’arrête à la marge intérieure basse de cet élément. Dans une fenêtre `Modal`, ne pas s’en servir : une rangée `.v-actions` en dernier y est déjà collée en bas.
+
 ## Saisie
 
 ### Interrupteur
 
-Case à cocher dessinée en interrupteur (`plbls-toggle`), avec son libellé.
+Interrupteur fin et rose, avec son libellé : pour allumer ou éteindre un réglage. Une case à cocher sert à choisir plusieurs éléments dans une liste.
 
 **Remplace** : Les quatre lignes `label.plbls-toggle > input + piste + texte` copiées dans chaque écran de réglages.
 
@@ -212,6 +258,46 @@ Message posé dans la page : information, succès, attention ou erreur, avec ic�
 ```
 
 **Accessibilité** : `danger` pose `role="alert"` (annoncé tout de suite), les autres tons `role="status"`.
+
+### Attente
+
+Tout ce qui se passe entre « je lis » et « voilà » : j’attends, c’est long au bout de dix secondes, en panne. En panne, il redemande tout seul toutes les dix secondes et au retour dans l’app. Règles : une liste pas encore lue vaut `null`, jamais `[]`, et `EtatVide` ne s’affiche qu’après une lecture réussie ; une seule balise `Attente` pour l’attente et la panne ; ce qui est déjà affiché le reste quand une relecture rate ; un refus définitif (introuvable, pas le droit) se dit avec `EtatVide` ou `Alerte`, sans réessayer.
+
+**Remplace** : `{#if erreur}<Alerte>… Réessayer{:else}<Loader />`, `EtatVide icone="alerte"` pour une lecture ratée, les écrans « Le service ne répond pas » locaux.
+
+| Prop | Type | Défaut | Rôle |
+|---|---|---|---|
+| `reessayer` | `() => unknown` |  | Relit la donnée. **Rendre la promesse** : tant qu’elle court, la panne reste affichée et aucun autre essai ne part. |
+| `erreur` | `string \| boolean \| null` |  | Pourquoi la lecture a raté. Vide : la lecture est en cours. `true` : phrase par défaut. |
+| `texte` | `string` | `'Chargement…'` | Ce qu’on attend, sous le logo animé. |
+| `titre` | `string` |  | Ce qui est en panne (« Griffon ne répond pas »). Avec un titre, l’attente prend toute la page ; sans titre, elle tient dans une liste. |
+| `children` | `Snippet` |  | Dessin d’attente à la place du logo, par exemple un `Squelette`. |
+| `action` | `Snippet` |  | Autre bouton à côté de « Réessayer », en panne seulement. |
+
+```svelte
+<script lang="ts">
+  let notes = $state<Note[] | null>(null)
+  let erreur = $state('')
+
+  async function lire() {
+    try { notes = await api.notes(); erreur = '' }
+    catch (e) { erreur = messageOf(e, 'Impossible de lire tes notes.') }
+  }
+  void lire()
+</script>
+
+{#if !notes}
+  <Attente texte="Chargement des notes…" {erreur} reessayer={lire} />
+{:else if !notes.length}
+  <EtatVide titre="Ta première note" />
+{:else}
+  …
+{/if}
+
+<Attente titre="Griffon ne répond pas" texte="Ouverture de Griffon…" {erreur} reessayer={lire} />
+```
+
+**Accessibilité** : La panne est annoncée tout de suite (`role="alert"`), l’attente et « C’est plus long que d’habitude. » poliment (`role="status"`).
 
 ### EtatVide
 
@@ -418,6 +504,14 @@ await confirmer({ titre: 'Supprimer le serveur ?', destructif: true, saisie: { l
 
 ```svelte
 menuFrom(bouton, [{ label: 'Paramètres', run: ouvrir }], true)
+```
+
+### relancer
+
+`relancer(essai, delai?)` : refait un essai toutes les dix secondes tant qu’on ne l’arrête pas, jamais deux à la fois, jamais app cachée, et tout de suite au retour dans l’app ou du réseau. `Attente` s’en sert ; à prendre directement pour ce qui ne se voit pas.
+
+```svelte
+$effect(() => { if (enPanne) return relancer(relire) })
 ```
 
 ### pieger · bouclerTab · surcoucheOuverte

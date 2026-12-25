@@ -10,7 +10,3 @@
   {@render children()}
   {#if pied}<div class="v-actions modal-pied">{@render pied()}</div>{/if}
 </plbls-modal>
-
-<style>
-  .modal-pied { margin-top: 20px; }
-</style>

@@ -1,4 +1,5 @@
 import { api } from './api'
+import { messageOf } from './ui'
 import type { ChangelogEntry, ChangelogInput, EtapeBienvenue } from './types'
 
 export const RUBRIQUES = [
@@ -205,6 +206,7 @@ class Nouveautes {
   entries = $state.raw<ChangelogEntry[]>([])
   unread = $state(0)
   chargees = $state(false)
+  erreur = $state('')
   ecartee = $state(false)
   private surlignees = $state(0)
 
@@ -229,7 +231,8 @@ class Nouveautes {
       this.entries = Array.isArray(c.entries) ? c.entries : []
       this.unread = c.unread
       this.chargees = true
-    } catch { /* la liste reste celle d'avant */ }
+      this.erreur = ''
+    } catch (e) { this.erreur = messageOf(e, 'Impossible de lire les nouveautés pour le moment.') }
   }
 
   estNouvelle(index: number): boolean {

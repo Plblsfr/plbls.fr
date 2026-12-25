@@ -29,6 +29,10 @@
 
   let voters = $state<Record<string, { id: string; pseudo: string }[]> | null>(null)
   const toggleVoters = () => (voters ? (voters = null) : api.pollVotes(m.id).then((v) => (voters = v), (e) => notify.error(e, 'Votants indisponibles')))
+  async function arreter() {
+    if (!(await confirmer({ titre: 'Arrêter le vote ?', message: 'Plus personne ne pourra voter. On ne peut pas rouvrir un sondage.', action: 'Arrêter le vote', destructif: true }))) return
+    await api.closePoll(m.id).then(() => notify.ok('Vote arrêté.'), (e) => notify.error(e, 'Le vote n’a pas pu être arrêté'))
+  }
   async function remove() {
     if (!(await confirmer({ titre: 'Supprimer ce sondage ?', message: 'Le sondage et ses votes seront supprimés pour tout le monde.', action: 'Supprimer', destructif: true }))) return
     await app.deleteMessage(convKey, m.id).catch((e) => notify.error(e, 'Suppression impossible'))
@@ -40,7 +44,7 @@
     <span class="poll-by"><Icon name="sondage" size={15} /> Sondage lancé par <span class="poll-author">{app.nomDe(poll.created_by.id, poll.created_by.pseudo, serveurId)}</span>{#if isBot(poll.created_by.id)} <RoleBadge kind="bot" />{/if} · <time datetime={m.created_at}>{timeOf(m.created_at)}</time>{#if closed} <Etiquette>Clos</Etiquette>{/if}</span>
     {#if canManage}
       <span class="poll-tools">
-        {#if !closed}<button class="v-btn sm sec" onclick={() => api.closePoll(m.id).catch((e) => notify.error(e, 'Clôture impossible'))}>Clore</button>{/if}
+        {#if !closed}<button class="v-btn sm sec" onclick={arreter}>Arrêter le vote</button>{/if}
         <BoutonIcone icone="corbeille" label="Supprimer le sondage" taille="sm" onclick={remove} />
       </span>
     {/if}

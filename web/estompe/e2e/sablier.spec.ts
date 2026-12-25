@@ -36,7 +36,7 @@ test('Sablier muet : la messagerie s’ouvre sans l’attendre, un lien direct a
   await expect(page.getByRole('link', { name: 'Le Salon' })).toBeVisible()
   await expect(stats(page)).toHaveCount(0)
   await page.goto('/#/stats')
-  await expect(page.getByRole('main').getByText('Ouverture du service…').first()).toBeVisible()
+  await expect(page.getByRole('main').getByText('Ouverture de Stats…').first()).toBeVisible()
   repondre()
   await expect(page.getByRole('heading', { name: 'Ta vitrine', level: 1 })).toBeVisible()
   await expect(stats(page).first()).toBeVisible()
@@ -255,11 +255,11 @@ test('C6 : rien de public par défaut ; une stat partagée paraît sur le profil
   expect(srv.appels.some((a) => a.chemin === '/profiles/u-camille')).toBe(true)
 })
 
-test('C7 : Sablier arrêté, l’app démarre, la messagerie et Entracte s’ouvrent, sans section Stats', async ({ page }) => {
+test('C7 : Sablier arrêté, l’app démarre, la messagerie et Entracte s’ouvrent, les stats gardent leur icône', async ({ page }) => {
   await simuler(page, { arrete: true, sectionEntracte: true })
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Accueil', level: 1 })).toBeVisible()
-  await expect(stats(page)).toHaveCount(0)
+  await expect(stats(page)).toBeVisible()
   await page.getByRole('link', { name: 'Le Salon' }).click()
   await expect(page.getByRole('heading', { name: 'général', level: 1 })).toBeVisible()
   await page.getByRole('link', { name: 'Entracte, films et séries' }).click()
@@ -274,11 +274,11 @@ test('Sablier injoignable après le démarrage : la section le dit, « Réessaye
   let panne = true
   await page.route(`${SABLIER}/trophies`, (route) => (panne ? route.abort('connectionrefused') : route.fallback()))
   await stats(page).click()
-  await expect(page.getByRole('alert')).toContainText('Les stats sont injoignables pour le moment.')
+  await expect(page.getByRole('alert')).toContainText('Les stats ne répondent pas. Rien n’est perdu.')
   await page.getByRole('link', { name: 'Le Salon' }).click()
   await expect(page.getByRole('heading', { name: 'général', level: 1 })).toBeVisible()
   await stats(page).click()
-  await expect(page.getByRole('alert')).toContainText('Les stats sont injoignables pour le moment.')
+  await expect(page.getByRole('alert')).toContainText('Les stats ne répondent pas. Rien n’est perdu.')
   panne = false
   await page.getByRole('button', { name: 'Réessayer' }).click()
   await expect(page.getByRole('heading', { name: 'Ton mois de novembre, domaine par domaine', level: 2 })).toBeVisible()
@@ -330,7 +330,7 @@ test('C2 et C4 : journal des consultations, puis effacement confirmé par EFFACE
   await expect(boite).toContainText('Effacer toutes tes stats ?')
   const valider = boite.getByRole('button', { name: 'Effacer définitivement' })
   await expect(valider).toBeDisabled()
-  await boite.getByLabel('Écris EFFACER pour confirmer').fill('effacer')
+  await boite.getByLabel('Écris EFFACER pour confirmer').fill('efface')
   await expect(valider).toBeDisabled()
   await boite.getByRole('button', { name: 'Annuler' }).click()
   await expect(boite).toHaveCount(0)

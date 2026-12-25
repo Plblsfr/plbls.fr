@@ -9,12 +9,11 @@
   import type { Status } from '../lib/types'
 
   const STATUSES: [Status, string][] = [['online', 'En ligne'], ['idle', 'Absent'], ['dnd', 'Ne pas déranger']]
-  export const menuMoi = (serverId: string, extra: MenuItem[] = []): MenuItem[] => [
+  export const menuMoi = (serverId: string): MenuItem[] => [
     ...STATUSES.map(([st, label]) => ({ label, checked: (app.statuses[app.meId] ?? 'online') === st, run: () => void app.setStatus(st).catch((err) => notify.error(err, 'Changement de statut impossible')) })),
     { label: 'Voir mon profil', sep: true, run: () => openProfile(app.meId, serverId) },
-    { label: 'Paramètres du compte', run: () => openSettings('account') },
+    { label: 'Paramètres', run: () => openSettings('account') },
     { label: 'Signaler un bug', run: () => void openReport() },
-    ...extra,
   ]
 </script>
 
@@ -40,7 +39,7 @@
   import { outranks } from '../lib/roles'
   import { api } from '../lib/api'
   import { channelMod } from '../lib/moderation.svelte'
-  import type { Channel, ChannelKind, ConvKey } from '../lib/types'
+  import type { Channel, ChannelKind, ConvKey, DM, VoiceParticipant } from '../lib/types'
   import { channelCreate, openNewChannel } from '../lib/channel-create.svelte'
   import { videos } from '../blocks/videos/videos.svelte'
   import { sessionPhase, when } from '../blocks/videos/videos'
@@ -78,13 +77,21 @@
       ...(app.can(sid, 'disconnect_members') ? [{ label: 'Déconnecter du vocal', danger: true, run: () => void api.voiceDisconnect(c.id, userId).catch(fail) }] : []),
     ]
   }
+  const menuVocal = (c: Channel, p: VoiceParticipant): MenuItem[] => [
+    ...participantMenu({
+      self: p.user_id === app.meId, muted: !!prefs.mutedVoice[p.user_id], canModerate: outranks(detail, app.meId, p.user_id), canMute: app.can(serverId, 'mute_members', c.id), canDeafen: app.can(serverId, 'deafen_members', c.id), mod: p,
+      setMuted: (m) => voice.setUserMuted(p.user_id, m), volume: { valeur: prefs.volumes[p.user_id] ?? 100, onchange: (v) => voice.setUserVolume(p.user_id, v) }, moderate: (m) => void voice.moderate(c.id, p.user_id, m),
+    }),
+    ...voiceModItems(c, p.user_id),
+  ]
   const ouvrirEcran = (c: Channel, userId: string) => {
     if (detail) router.go(hrefs.channel(detail.server.id, c.id))
     void voice.openScreen(c.id, userId)
   }
   // Glisser un participant sur un autre salon vocal le déplace.
   let dragged = $state<{ from: string; user: string } | null>(null)
-  const canDrag = (c: Channel, userId: string) => !!detail && app.can(detail.server.id, 'move_members') && outranks(detail, app.meId, userId) && vocal.length > 1
+  const alaSouris = typeof matchMedia !== 'function' || !matchMedia('(pointer: coarse)').matches
+  const canDrag = (c: Channel, userId: string) => alaSouris && !!detail && app.can(detail.server.id, 'move_members') && outranks(detail, app.meId, userId) && vocal.length > 1
   const canCreate = $derived(!!detail && app.can(detail.server.id, 'manage_channels'))
   const createItem = (kind: ChannelKind, after?: string): MenuItem[] => (detail && canCreate ? [{ label: 'Créer un salon', run: () => openNewChannel(detail.server.id, kind, after) }] : [])
   const SECTION: Record<ChannelKind, string> = { text: 'texte', voice: 'vocal', videos: 'vidéos ou musique', music: 'musique', cinema: 'cinéma' }
@@ -96,6 +103,12 @@
     ...copy('Copier le nom du salon', c.name),
     ...createItem(c.kind, c.id),
     ...(detail && !isVoiceKind(c.kind) && (app.can(detail.server.id, 'manage_channels') || app.can(detail.server.id, 'manage_messages', c.id)) ? [{ label: 'Modération du salon…', run: () => (channelMod.at = { serverId: detail.server.id, channelId: c.id }) }] : []),
+  ]
+
+  const dmMenu = (d: DM): MenuItem[] => [
+    ...marquerLu(dmKey(d.id)),
+    { label: 'Voir le profil', run: () => openProfile(d.other.id) },
+    ...copy('Copier le pseudo', d.other.pseudo),
   ]
 
   const enVocal = $derived(voice.state !== 'idle' && !!voiceChannel)
@@ -110,6 +123,10 @@
     <span class="row">{#if icon}<Icon name={icon} size={12} />{/if}{label}</span>
     {#if canCreate}<BoutonIcone icone="plus" label="Créer un salon {SECTION[kind]}" taille="sm" tailleIcone={14} class="side-add" onclick={() => openNewChannel(detail!.server.id, kind)} />{/if}
   </div>
+{/snippet}
+
+{#snippet plus(nom: string, items: () => MenuItem[])}
+  <BoutonIcone icone="more" label="Actions de {nom}" taille="sm" tailleIcone={15} class="nav-plus" tabindex={-1} aria-haspopup="menu" onclick={(e) => menuFrom(e.currentTarget, items())} />
 {/snippet}
 
 {#snippet indic(k: string)}
@@ -133,19 +150,25 @@
       {@render title('Salons texte', 'text')}
       {#each text as c (c.id)}
         {@const k = channelKey(c.id)}
-        <a class="nav-item" use:ctx={() => channelMenu(c)} class:fresh={channelCreate.fresh === c.id} class:active={activeChannel === c.id} class:unread={app.unread[k]} href={hrefs.channel(detail.server.id, c.id)} aria-current={activeChannel === c.id ? 'page' : undefined}>
-          <Icon name={c.locked ? 'lock' : 'hash'} size={16} /><span class="v-ell">{c.name}</span>
-          {@render indic(k)}
-        </a>
+        <div class="nav-ligne">
+          <a class="nav-item" use:ctx={() => channelMenu(c)} class:fresh={channelCreate.fresh === c.id} class:active={activeChannel === c.id} class:unread={app.unread[k]} href={hrefs.channel(detail.server.id, c.id)} aria-current={activeChannel === c.id ? 'page' : undefined}>
+            <Icon name={c.locked ? 'lock' : 'hash'} size={16} /><span class="v-ell">{c.name}</span>
+            {@render indic(k)}
+          </a>
+          {@render plus(c.name, () => channelMenu(c))}
+        </div>
       {/each}
       {#if vids.length}
         {@render title('Esquisses', 'videos', 'edit')}
         {#each vids as c (c.id)}
           {@const k = channelKey(c.id)}
-          <a class="nav-item" use:ctx={() => channelMenu(c)} class:fresh={channelCreate.fresh === c.id} class:active={activeChannel === c.id} class:unread={app.unread[k]} href={hrefs.channel(detail.server.id, c.id)} aria-current={activeChannel === c.id ? 'page' : undefined}>
-            <Icon name={c.kind === 'music' ? 'headphones' : 'video'} size={16} /><span class="v-ell">{c.name}</span>
-            {@render indic(k)}
-          </a>
+          <div class="nav-ligne">
+            <a class="nav-item" use:ctx={() => channelMenu(c)} class:fresh={channelCreate.fresh === c.id} class:active={activeChannel === c.id} class:unread={app.unread[k]} href={hrefs.channel(detail.server.id, c.id)} aria-current={activeChannel === c.id ? 'page' : undefined}>
+              <Icon name={c.kind === 'music' ? 'headphones' : 'video'} size={16} /><span class="v-ell">{c.name}</span>
+              {@render indic(k)}
+            </a>
+            {@render plus(c.name, () => channelMenu(c))}
+          </div>
         {/each}
         {#each upcoming as { s, c } (s.id)}
           <a class="nav-item session-item" href={hrefs.channel(detail.server.id, c.id)} title="Séance « {s.title} »">
@@ -155,21 +178,21 @@
       {/if}
       {@render title('Salons vocaux', 'voice')}
       {#each vocal as c (c.id)}
-        <a class="nav-item" use:ctx={() => channelMenu(c)} class:fresh={channelCreate.fresh === c.id} class:active={activeChannel === c.id} class:occupe={app.voice[c.id]?.length} class:drop={!!dragged && dragged.from !== c.id} href={hrefs.channel(detail.server.id, c.id)} aria-current={activeChannel === c.id ? 'page' : undefined} onclick={() => { if (app.can(detail.server.id, 'connect', c.id)) void voice.join(c.id) }}
-          ondragover={(e) => { if (dragged && dragged.from !== c.id) e.preventDefault() }}
-          ondrop={(e) => { e.preventDefault(); if (dragged && dragged.from !== c.id) void api.voiceMove(dragged.from, dragged.user, c.id).catch(fail); dragged = null }}>
-          <Icon name={c.kind === 'cinema' ? 'film' : 'volume'} size={16} /><span class="v-ell">{c.name}</span>{#if app.cinema[c.id]}<span class="side-live" title="Film en cours : {app.cinema[c.id].state.meta?.title ?? ''}" role="img" aria-label="Film en cours"><Icon name="film" size={13} /></span>{/if}{#if app.watch[c.id]}<span class="side-live" title="Regarde une vidéo ensemble" role="img" aria-label="Regarde une vidéo ensemble"><Icon name="play" size={12} /></span>{/if}{#if app.music[c.id]}<span class="side-live" title="Écoute de la musique ensemble" role="img" aria-label="Écoute de la musique ensemble"><Icon name="note" size={13} /></span>{/if}
-          {#if oldestSince(app.voice[c.id]) !== null}<VoiceTimer since={oldestSince(app.voice[c.id])!} />{/if}
-        </a>
+        <div class="nav-ligne">
+          <a class="nav-item" use:ctx={() => channelMenu(c)} class:fresh={channelCreate.fresh === c.id} class:active={activeChannel === c.id} class:occupe={app.voice[c.id]?.length} class:drop={!!dragged && dragged.from !== c.id} href={hrefs.channel(detail.server.id, c.id)} aria-current={activeChannel === c.id ? 'page' : undefined} onclick={() => { if (app.can(detail.server.id, 'connect', c.id)) void voice.join(c.id) }}
+            ondragover={(e) => { if (dragged && dragged.from !== c.id) e.preventDefault() }}
+            ondrop={(e) => { e.preventDefault(); if (dragged && dragged.from !== c.id) void api.voiceMove(dragged.from, dragged.user, c.id).catch(fail); dragged = null }}>
+            <Icon name={c.kind === 'cinema' ? 'film' : 'volume'} size={16} /><span class="v-ell">{c.name}</span>{#if app.cinema[c.id]}<span class="side-live" title="Film en cours : {app.cinema[c.id].state.meta?.title ?? ''}" role="img" aria-label="Film en cours"><Icon name="film" size={13} /></span>{/if}{#if app.watch[c.id]}<span class="side-live" title="Regarde une vidéo ensemble" role="img" aria-label="Regarde une vidéo ensemble"><Icon name="play" size={12} /></span>{/if}{#if app.music[c.id]}<span class="side-live" title="Écoute de la musique ensemble" role="img" aria-label="Écoute de la musique ensemble"><Icon name="note" size={13} /></span>{/if}
+            {#if oldestSince(app.voice[c.id]) !== null}<VoiceTimer since={oldestSince(app.voice[c.id])!} />{/if}
+          </a>
+          {@render plus(c.name, () => channelMenu(c))}
+        </div>
         {#if app.on('musique') && app.music[c.id] && !(musiqueIci && voice.channelId === c.id)}<div class="side-musique"><MusicMini channelId={c.id} /></div>{/if}
         {#if app.voice[c.id]?.length}
           <ul class="sub-list">
             {#each app.voice[c.id] as p (p.user_id)}
               {@const nom = app.nomDe(p.user_id, p.pseudo, detail.server.id)}
-              <li class="vp" class:parle={!!voice.speaking[p.user_id]} use:apercuEcran={{ channelId: c.id, userId: p.user_id, pseudo: nom, actif: !!p.screen }} draggable={canDrag(c, p.user_id)} ondragstart={(e) => { if (!canDrag(c, p.user_id)) return e.preventDefault(); dragged = { from: c.id, user: p.user_id }; e.dataTransfer?.setData('text/plain', p.pseudo) }} ondragend={() => (dragged = null)} use:ctx={() => [...participantMenu({
-                self: p.user_id === app.meId, muted: !!prefs.mutedVoice[p.user_id], canModerate: outranks(detail, app.meId, p.user_id), canMute: app.can(detail.server.id, 'mute_members', c.id), canDeafen: app.can(detail.server.id, 'deafen_members', c.id), mod: p,
-                setMuted: (m) => voice.setUserMuted(p.user_id, m), volume: { valeur: prefs.volumes[p.user_id] ?? 100, onchange: (v) => voice.setUserVolume(p.user_id, v) }, moderate: (m) => void voice.moderate(c.id, p.user_id, m),
-              }), ...voiceModItems(c, p.user_id)]}><Avatar pseudo={p.pseudo} userId={p.user_id} serverId={detail.server.id} size="sm" speaking={!!voice.speaking[p.user_id]} /><span class="v-ell grow">{nom}</span>{#if voice.channelId === c.id}<Watchers list={voice.watchersOf(p.user_id)} />{/if}{#if p.screen}<button type="button" class="vp-ico vp-rose vp-ecran" aria-label="Regarder le partage d'écran de {nom}" title="Regarder le partage d'écran" disabled={!app.can(detail.server.id, 'connect', c.id)} onclick={() => ouvrirEcran(c, p.user_id)}><Icon name="monitor" size={14} /></button>{:else if p.camera}<span class="vp-ico vp-rose" role="img" aria-label="Caméra allumée" title="Caméra allumée"><Icon name="camera" size={14} /></span>{/if}{#if voice.channelId === c.id}{#if voice.states[p.user_id]?.deaf}<span class="vp-ico" role="img" aria-label="Sourdine casque" title="Sourdine casque"><Icon name="headphones-off" size={14} /></span>{:else if voice.states[p.user_id]?.muted}<span class="vp-ico" role="img" aria-label="Micro coupé" title="Micro coupé"><Icon name="mic-off" size={14} /></span>{/if}{/if}{#if modere(p)}<span class="vp-ico vp-mod" aria-hidden="true"><Icon name="bouclier" size={13} /></span>{/if}{#if p.sound_off}<span class="vp-ico vp-mod" role="img" aria-label="Son coupé par un modérateur" title="Son coupé par un modérateur"><Icon name="headphones-off" size={14} /></span>{/if}{#if p.mic_off}<span class="vp-ico vp-mod" role="img" aria-label="Micro coupé par un modérateur" title="Micro coupé par un modérateur"><Icon name="mic-off" size={14} /></span>{/if}</li>
+              <li class="vp" class:parle={!!voice.speaking[p.user_id]} use:apercuEcran={{ channelId: c.id, userId: p.user_id, pseudo: nom, actif: !!p.screen }} draggable={canDrag(c, p.user_id)} ondragstart={(e) => { if (!canDrag(c, p.user_id)) return e.preventDefault(); dragged = { from: c.id, user: p.user_id }; e.dataTransfer?.setData('text/plain', p.pseudo) }} ondragend={() => (dragged = null)} use:ctx={() => menuVocal(c, p)}><Avatar pseudo={p.pseudo} userId={p.user_id} serverId={detail.server.id} size="sm" speaking={!!voice.speaking[p.user_id]} /><span class="v-ell grow">{nom}</span>{#if voice.channelId === c.id}<Watchers list={voice.watchersOf(p.user_id)} />{/if}{#if p.screen}<button type="button" class="vp-ico vp-rose vp-ecran" aria-label="Regarder le partage d'écran de {nom}" title="Regarder le partage d'écran" disabled={!app.can(detail.server.id, 'connect', c.id)} onclick={() => ouvrirEcran(c, p.user_id)}><Icon name="monitor" size={14} /></button>{:else if p.camera}<span class="vp-ico vp-rose" role="img" aria-label="Caméra allumée" title="Caméra allumée"><Icon name="camera" size={14} /></span>{/if}{#if voice.channelId === c.id}{#if voice.states[p.user_id]?.deaf}<span class="vp-ico" role="img" aria-label="Sourdine casque" title="Sourdine casque"><Icon name="headphones-off" size={14} /></span>{:else if voice.states[p.user_id]?.muted}<span class="vp-ico" role="img" aria-label="Micro coupé" title="Micro coupé"><Icon name="mic-off" size={14} /></span>{/if}{/if}{#if modere(p)}<span class="vp-ico vp-mod" aria-hidden="true"><Icon name="bouclier" size={13} /></span>{/if}{#if p.sound_off}<span class="vp-ico vp-mod" role="img" aria-label="Son coupé par un modérateur" title="Son coupé par un modérateur"><Icon name="headphones-off" size={14} /></span>{/if}{#if p.mic_off}<span class="vp-ico vp-mod" role="img" aria-label="Micro coupé par un modérateur" title="Micro coupé par un modérateur"><Icon name="mic-off" size={14} /></span>{/if}{#if p.user_id !== app.meId}<BoutonIcone icone="more" label="Volume et actions pour {nom}" taille="sm" tailleIcone={15} class="v-survol vp-plus" aria-haspopup="menu" onclick={(e) => menuFrom(e.currentTarget, menuVocal(c, p))} />{/if}</li>
             {/each}
           </ul>
         {/if}
@@ -186,13 +209,17 @@
       {#each app.dms as d (d.id)}
         {@const k = dmKey(d.id)}
         {@const pr = app.presenceOf(d.other.id)}
-        <a class="nav-item dm-item" use:ctx={() => copy('Copier le pseudo', d.other.pseudo)} class:active={route.name === 'dm' && route.id === d.id} class:unread={app.unread[k]} href={hrefs.dm(d.id)} aria-current={route.name === 'dm' && route.id === d.id ? 'page' : undefined}>
-          <Avatar pseudo={d.other.pseudo} userId={d.other.id} size="sm" status={pr} />
-          <span class="v-ell">{app.nomDe(d.other.id, d.other.pseudo)}</span>{#if isBot(d.other.id)}<RoleBadge kind="bot" />{/if}
-          {@render indic(k)}
-        </a>
+        {@const nom = app.nomDe(d.other.id, d.other.pseudo)}
+        <div class="nav-ligne">
+          <a class="nav-item dm-item" use:ctx={() => dmMenu(d)} class:active={route.name === 'dm' && route.id === d.id} class:unread={app.unread[k]} href={hrefs.dm(d.id)} aria-current={route.name === 'dm' && route.id === d.id ? 'page' : undefined}>
+            <Avatar pseudo={d.other.pseudo} userId={d.other.id} size="sm" status={pr} />
+            <span class="v-ell">{nom}</span>{#if isBot(d.other.id)}<RoleBadge kind="bot" />{/if}
+            {@render indic(k)}
+          </a>
+          {@render plus(nom, () => dmMenu(d))}
+        </div>
       {:else}
-        <p class="side-vide">Aucune conversation. Utilise le bouton « + » pour écrire à quelqu'un.</p>
+        <p class="side-vide">{#if app.phase === 'panne'}Tes conversations reviennent dès que la messagerie répond.{:else}Aucune conversation. Utilise le bouton « + » pour écrire à quelqu'un.{/if}</p>
       {/each}
     </div>
   {/if}

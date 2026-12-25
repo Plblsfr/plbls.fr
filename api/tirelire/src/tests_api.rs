@@ -271,6 +271,7 @@ async fn detail_d_une_operation() {
             "merchant_id": o["merchant_id"],
             "merchant_name": "Jeux En Ligne Fictifs Fictiville",
             "merchant_ambiguous": false,
+            "merchant_category": null,
             "category": null,
             "category_source": null,
         })

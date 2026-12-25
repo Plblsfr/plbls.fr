@@ -1,20 +1,20 @@
 <script lang="ts">
-  import { Alerte, Bouton, EtatVide, Loader, pluriel, saisir } from '@plbls/ui-svelte'
+  import { Attente, Bouton, EtatVide, pluriel, saisir } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import PersonneCompte from '../../components/PersonneCompte.svelte'
   import { enumerer } from '../../lib/format'
   import { hrefs, router } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
-  import type { Album, Media } from './api'
+  import type { Album } from './api'
   import PelliculeImage from './PelliculeImage.svelte'
   import { pellicule } from './pellicule.svelte'
+  import { couverture } from './vues'
 
   onMount(() => { void pellicule.chargerAlbums() })
 
   const miens = $derived((pellicule.albums ?? []).filter((a) => a.role === 'owner'))
   const recus = $derived((pellicule.albums ?? []).filter((a) => a.role !== 'owner'))
-  const couverture = (a: Album) => (a.cover_id ? ({ id: a.cover_id, rotation: 0, thumbnail: true, preview: true } as Media) : null)
 
   async function nouveau() {
     const nom = (await saisir({ titre: 'Nouvel album', action: 'Créer', saisie: { label: 'Nom de l’album' } }))?.trim()
@@ -42,10 +42,8 @@
 
 <section class="pel-page">
   <header class="pel-page-tete"><h1>Albums</h1><Bouton compact icone="plus" onclick={nouveau}>Nouvel album</Bouton></header>
-  {#if pellicule.erreurAlbums}
-    <Alerte ton="danger">{pellicule.erreurAlbums}{#snippet action()}<Bouton variante="lien" compact onclick={() => pellicule.chargerAlbums()}>Réessayer</Bouton>{/snippet}</Alerte>
-  {:else if !pellicule.albums}
-    <Loader text="Chargement des albums" />
+  {#if !pellicule.albums}
+    <Attente titre="Les albums ne s’affichent pas" texte="Lecture des albums…" erreur={pellicule.erreurAlbums} reessayer={() => pellicule.chargerAlbums()} />
   {:else}
     <h2 class="pel-sous-titre">Mes albums</h2>
     {#if miens.length}{@render liste(miens)}{:else}<EtatVide discret>Aucun album. Choisis des photos puis « Ajouter à un album », ou crée-en un.</EtatVide>{/if}

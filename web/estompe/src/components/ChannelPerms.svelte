@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Attente, Icon } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
+  import { Lecture } from '../lib/lecture.svelte'
   import { notify } from '../lib/ui'
   import { PERM_GROUPS } from '../lib/roles'
   import type { Override, PermKey, ServerDetail } from '../lib/types'
@@ -18,14 +19,12 @@
   const TITLES = { text: ['Salons texte'], voice: ['Salons vocaux'], cinema: ['Salons vocaux'], videos: ['Salons texte', 'Esquisses'], music: ['Salons texte', 'Esquisses'] }
   const groups = $derived(PERM_GROUPS.filter((g) => TITLES[channel?.kind ?? 'text'].includes(g.title)))
 
-  let overrides = $state<Override[]>([])
+  const lecture = new Lecture<Override[]>(() => api.channelOverrides(sid, channelId), 'Impossible de lire les permissions de ce salon pour le moment.')
+  const overrides = $derived(lecture.data ?? [])
   // svelte-ignore state_referenced_locally
   let roleId = $state(roles.find((r) => r.is_default)?.id ?? roles[0]?.id ?? '')
 
-  onMount(() => { void load() })
-  async function load() {
-    overrides = await api.channelOverrides(sid, channelId).catch((e) => { notify.error(e); return [] })
-  }
+  onMount(() => { void lecture.lire() })
 
   const current = $derived(overrides.find((o) => o.role_id === roleId) ?? { role_id: roleId, allow: [], deny: [] })
   const stateOf = (key: PermKey): 'allow' | 'deny' | 'inherit' => (current.allow.includes(key) ? 'allow' : current.deny.includes(key) ? 'deny' : 'inherit')
@@ -40,7 +39,7 @@
     if (value === 'deny') deny.push(key)
     try {
       await api.setOverride(sid, channelId, roleId, allow, deny)
-      await load()
+      await lecture.lire()
     } catch (e) {
       notify.error(e, 'Permission non modifiée')
     }
@@ -60,6 +59,9 @@
       <span class="tri"><span class="r"><Icon name="x" size={14} /></span></span>refuser
     </span>
   </div>
+  {#if !lecture.data}
+    <Attente erreur={lecture.erreur} reessayer={lecture.lire} texte="Lecture des permissions…" />
+  {:else}
   {#each groups as g (g.title)}
     {#each g.perms as p (p.key)}
       <div class="cp-row">
@@ -76,6 +78,7 @@
       </div>
     {/each}
   {/each}
+  {/if}
   <p class="v-note cp-help">« Hériter » applique les permissions du rôle sur le serveur. Pour réserver un salon : refuse « Voir le salon » à « @tout le monde », puis autorise-le au rôle voulu.</p>
 </div>
 
@@ -97,6 +100,6 @@
   .tri .h { background: var(--surface); color: var(--encre); box-shadow: var(--o1); }
   .pt { display: block; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
   .cp-help { font-size: 12px; padding-top: 8px; }
-  @media (pointer: coarse) { .tri button { width: 44px; height: 40px; } }
+  @media (pointer: coarse) { .tri button { width: 44px; height: 44px; } }
   @media (max-width: 560px) { .channel-perms { margin-left: 0; } .cp-legend { display: none; } }
 </style>

@@ -9,7 +9,7 @@ import { ApiError, filmsApi } from '../../lib/api'
 import type { FilmPlayback } from '../../sections/entracte/films'
 import type { WatchState } from '../../lib/types'
 
-vi.mock('../../vendor/plbls-ui/plbls-ui.esm.min.js', () => ({ toast: { show: vi.fn(), clear: vi.fn() } }))
+vi.mock('../../vendor/plbls-ui/plbls-ui.esm.min.js', () => ({ toast: { show: vi.fn(), remove: vi.fn() } }))
 vi.mock('../../lib/api', async (original) => ({
   ...(await original<typeof import('../../lib/api')>()),
   filmsApi: { playback: vi.fn(), close: vi.fn(async () => {}), progress: vi.fn(async () => {}), base: '' },
@@ -326,18 +326,63 @@ describe('Music2gether', () => {
 })
 
 describe('notify', () => {
-  afterEach(() => vi.useRealTimers())
+  afterEach(() => {
+    vi.useRealTimers()
+    for (const t of affiches()) fermer(t as string)
+  })
 
-  it('regroupe les notifications identiques avec un compteur et en limite trois à la fois', () => {
-    vi.useFakeTimers()
-    const show = vi.mocked(toast.show)
-    show.mockClear()
+  const affiches = () => {
+    const vus = new Map<number, unknown[]>()
+    vi.mocked(toast.show).mock.calls.forEach((c, i) => vus.set(vi.mocked(toast.show).mock.results[i].value as number, c))
+    for (const [id] of vi.mocked(toast.remove).mock.calls) vus.delete(id)
+    return [...vus.values()].map((c) => c[0])
+  }
+  const fermer = (texte: string) => {
+    const i = vi.mocked(toast.show).mock.calls.findLastIndex((c) => c[0] === texte)
+    vi.mocked(toast.remove).mock.calls.push([vi.mocked(toast.show).mock.results[i].value as number])
+    vi.mocked(toast.show).mock.calls[i][3]?.onclose?.()
+  }
+  beforeEach(() => {
+    let id = 0
+    vi.mocked(toast.show).mockReset().mockImplementation(() => ++id)
+    vi.mocked(toast.remove).mockReset()
+  })
+
+  it('compte les erreurs identiques et les garde jusqu’à ce qu’on les ferme', () => {
     for (let i = 0; i < 12; i++) notify.fail('Trop de demandes')
-    expect(show).toHaveBeenLastCalledWith('Trop de demandes (×12)', 'erreur', 5000)
+    expect(toast.show).toHaveBeenLastCalledWith('Trop de demandes (×12)', 'erreur', 0, expect.anything())
+    expect(affiches()).toEqual(['Trop de demandes (×12)'])
+  })
+
+  it('montre deux erreurs au plus, la plus ancienne revient quand on en ferme une', () => {
     for (const m of ['a', 'b', 'c']) notify.fail(m)
-    expect(show.mock.calls.slice(-3).map((c) => c[0])).toEqual(['Trop de demandes (×12)', 'a', 'b'])
-    vi.advanceTimersByTime(6000)
-    expect(show).toHaveBeenLastCalledWith('c', 'erreur', 5000)
+    expect(affiches()).toEqual(['b', 'c'])
+    fermer('c')
+    expect(affiches().sort()).toEqual(['a', 'b'])
+    fermer('a')
+    fermer('b')
+    expect(affiches()).toEqual([])
+  })
+
+  it('une panne ne donne qu’un message, même quand plusieurs demandes ratent', () => {
+    notify.error(new ApiError(503, 'http_503', 'Service Unavailable'), 'La photo n’a pas pu être archivée')
+    notify.error(new TypeError('Failed to fetch'), 'L’album n’a pas pu être créé.')
+    expect(affiches()).toEqual(['L’album n’a pas pu être créé. Réessaie dans un moment.'])
+  })
+
+  it('une annonce s’affiche même par-dessus des erreurs, et porte « Annuler » dix secondes', async () => {
+    notify.fail('a')
+    notify.fail('b')
+    const annuler = vi.fn(async () => { throw new ApiError(409, 'conflit', 'Trop tard.') })
+    notify.annulable('Photo archivée.', annuler)
+    expect(affiches()).toEqual(['a', 'b', 'Photo archivée.'])
+    const [, , duree, options] = vi.mocked(toast.show).mock.lastCall!
+    expect(duree).toBe(10_000)
+    expect(options?.action?.label).toBe('Annuler')
+    fermer('Photo archivée.')
+    options?.action?.run()
+    await vi.waitFor(() => expect(affiches()).toContain('Trop tard.'))
+    expect(annuler).toHaveBeenCalledOnce()
   })
 })
 

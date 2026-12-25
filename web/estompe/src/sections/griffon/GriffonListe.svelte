@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, ctx, type MenuItem } from '@plbls/ui-svelte'
+  import { BoutonIcone, Icon, ctx, menuFrom, type MenuItem } from '@plbls/ui-svelte'
   import type { Snippet } from 'svelte'
   import PersonneCompte from '../../components/PersonneCompte.svelte'
   import { app } from '../../lib/store.svelte'
@@ -36,26 +36,30 @@
   {:else if donnes.length}<small class="grf-item-gens v-ell">Avec {enumerer(donnes.map((p) => app.nomDuCompte(p.account, p.name || p.email)))}</small>{/if}
 {/snippet}
 
+{#snippet plus(nom: string, items: MenuItem[])}
+  {#if items.length}<BoutonIcone icone="more" label="Actions de « {nom} »" class="v-survol" aria-haspopup="menu" onclick={(e) => menuFrom(e.currentTarget, items)} />{/if}
+{/snippet}
+
 {#if !dossiers.length && !notes.length}
   <p class="grf-vide">{vide}</p>
 {:else}
   <ul class="grf-liste">
     {#each dossiers as d (d.id)}
-      <li class="grf-item" use:ctx={() => menuDossier?.(d) ?? []}>
-        <a class="grf-item-lien" href={d.deleted_at ? undefined : hrefDossier(d.id)} aria-disabled={d.deleted_at ? 'true' : undefined}>
+      <li class="grf-item">
+        <a class="grf-item-lien" use:ctx={() => menuDossier?.(d) ?? []} href={d.deleted_at ? undefined : hrefDossier(d.id)} aria-disabled={d.deleted_at ? 'true' : undefined}>
           <span class="grf-item-ico" aria-hidden="true"><Icon name="dossier" size={18} /></span>
           <span class="grf-item-corps">
             <strong class="v-ell">{d.name}</strong>
             <small>{d.deleted_at ? `Supprimé ${quand(d.deleted_at)}` : 'Dossier'}{d.role === 'read' ? ' · peut lire' : d.role === 'write' ? ' · peut modifier' : ''}</small>{@render gens('folder', d.id, d.role)}
           </span>
         </a>
-        {#if action}{@render action(d)}{/if}
+        {#if action}{@render action(d)}{:else}{@render plus(d.name, menuDossier?.(d) ?? [])}{/if}
       </li>
     {/each}
     {#each notes as l (l.note.id)}
       {@const n = l.note}
-      <li class="grf-item" use:ctx={() => menuNote?.(n) ?? []}>
-        <a class="grf-item-lien" href={hrefNote(n.id)}>
+      <li class="grf-item">
+        <a class="grf-item-lien" use:ctx={() => menuNote?.(n) ?? []} href={hrefNote(n.id)}>
           <span class="grf-item-ico" aria-hidden="true"><Icon name="file" size={18} /></span>
           <span class="grf-item-corps">
             <strong class="v-ell">{n.title || 'Sans titre'}</strong>
@@ -65,7 +69,7 @@
             <small>{n.deleted_at ? `Supprimée ${quand(n.deleted_at)}` : quand(n.updated_at)}{n.role === 'read' ? ' · peut lire' : n.role === 'write' ? ' · peut modifier' : ''}{n.tags.length ? ` · ${n.tags.map((t) => `#${t}`).join(' ')}` : ''}</small>{@render gens('note', n.id, n.role)}
           </span>
         </a>
-        {#if action}{@render action(n)}{/if}
+        {#if action}{@render action(n)}{:else}{@render plus(n.title || 'Sans titre', menuNote?.(n) ?? [])}{/if}
       </li>
     {/each}
   </ul>

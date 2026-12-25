@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, EtatVide, BoutonIcone, Segments, Bouton } from '@plbls/ui-svelte'
+  import { Attente, Icon, EtatVide, BoutonIcone, Segments, Bouton } from '@plbls/ui-svelte'
   import MessageList from '../../components/MessageList.svelte'
   import Composer from '../../components/Composer.svelte'
   import VideoCard from './VideoCard.svelte'
@@ -72,7 +72,7 @@
 {:else}
   <div class="vbody-wrap">
     {#if !board}
-      <Loader />
+      <Attente titre={isMusic ? 'Impossible de charger la musique' : 'Impossible de charger les vidéos'} texte={isMusic ? 'Lecture des morceaux…' : 'Lecture des vidéos…'} erreur={videos.erreurs[channel.id]} reessayer={() => videos.load(channel.id)} />
     {:else if tab === 'videos'}
       {#if canSend}
         <form class="vpublish" onsubmit={publish}>

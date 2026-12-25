@@ -19,5 +19,6 @@
   contenu={contenuPartage(genre === 'note' ? 'note' : 'dossier', id, nom)}
   partager={(qui, droit) => griffon.partager(genre, id, qui, droit)}
   retirer={(p) => griffon.retirerPartage(p)}
+  relire={() => griffon.chargerPartages()}
   {onclose}
 />

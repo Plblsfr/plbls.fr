@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Alerte, Bouton, Loader } from '@plbls/ui-svelte'
+  import { Attente } from '@plbls/ui-svelte'
   import { platform } from '../../lib/platform'
   import { ia, texteErreur } from './ia.svelte'
   import IaAccueil from './IaAccueil.svelte'
@@ -24,10 +24,8 @@
 <svelte:window onpointerdown={activite} onkeydown={activite} />
 
 <div class="ia-espace">
-  {#if erreur}
-    <div class="acces"><div class="acces-carte"><Alerte ton="danger">{erreur}</Alerte><Bouton onclick={charger}>Réessayer</Bouton></div></div>
-  {:else if !ia.etat}
-    <div class="acces"><Loader /></div>
+  {#if erreur || !ia.etat}
+    <Attente titre="L’espace IA ne s’ouvre pas" {erreur} reessayer={charger} texte="Ouverture de l’espace IA…" />
   {:else if !ia.ouvert}
     <IaVerrou />
   {:else if !section}
@@ -62,7 +60,7 @@
     .ia-pieces { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
     .ia-pieces li { display: inline-flex; align-items: center; gap: 6px; max-width: 260px; }
     .ia-pieces img { width: 28px; height: 28px; object-fit: cover; border-radius: var(--r-xs); }
-    .ia-joindre { cursor: pointer; width: 40px; height: 40px; border-radius: 999px; }
+    .ia-joindre { width: 40px; height: 40px; border-radius: 999px; }
     .ia-envoi { width: 40px; height: 40px; border-radius: 999px; background: var(--rose-fonce); color: var(--papier); }
     .ia-envoi:disabled { background: var(--papier-3); color: var(--gris); }
     .ia-md table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 8px 0; font-size: 13px; }

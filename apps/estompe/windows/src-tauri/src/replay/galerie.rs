@@ -156,6 +156,13 @@ fn fichiers(dossier: &Path) -> Vec<(PathBuf, u64, i64)> {
     liste
 }
 
+pub fn verifier_lisible(dossier: &Path, choisi: bool) -> Result<(), String> {
+    match fs::read_dir(dossier) {
+        Err(e) if choisi || e.kind() != std::io::ErrorKind::NotFound => Err(format!("dossier des clips inaccessible : {e}")),
+        _ => Ok(()),
+    }
+}
+
 pub fn lister(dossier: &Path) -> Vec<Clip> {
     let clips = fichiers(dossier).into_iter().rev().map(|(chemin, taille, modifie)| {
         let a: Option<Annexe> = fs::read(annexe(dossier, &chemin, "json")).ok().and_then(|o| serde_json::from_slice(&o).ok());
@@ -347,6 +354,19 @@ pub(crate) mod tests {
         clip(&d, "Jeu 1 (2).mp4", 1);
         assert_eq!(chemin_libre(&d, "Jeu 1"), d.join("Jeu 1 (3).mp4"));
         let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn dossier_absent_vide_ou_en_panne() {
+        let d = dossier_test("lisible");
+        assert_eq!(verifier_lisible(&d, true), Ok(()));
+        let absent = d.join("debranche");
+        assert_eq!(verifier_lisible(&absent, false), Ok(()));
+        assert!(verifier_lisible(&absent, true).unwrap_err().starts_with("dossier des clips inaccessible"));
+        let fichier = d.join("fichier");
+        fs::write(&fichier, b"x").unwrap();
+        assert!(verifier_lisible(&fichier, false).is_err());
+        fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]

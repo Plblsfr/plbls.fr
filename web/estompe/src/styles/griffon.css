@@ -15,22 +15,22 @@
 .grf-arbre-ligne { display: flex; align-items: center; padding-left: calc(var(--niveau, 0) * 14px); border-radius: var(--r-s); }
 .grf-arbre-ligne .nav-item { min-width: 0; }
 .grf-arbre-ligne.active .nav-item { background: var(--rose-doux); color: var(--encre); }
-.grf-deplier { display: inline-grid; place-items: center; flex: none; width: 20px; height: 28px; padding: 0; border: 0; background: transparent; color: var(--gris); cursor: pointer; border-radius: var(--r-xs); }
+.grf-deplier { display: inline-grid; place-items: center; flex: none; width: max(20px, var(--cible)); height: max(28px, var(--cible)); padding: 0; border: 0; background: transparent; color: var(--gris); cursor: pointer; border-radius: var(--r-xs); }
 .grf-deplier:hover { color: var(--encre); }
 .grf-compte { color: var(--gris); font-size: 12px; font-variant-numeric: tabular-nums; }
 
 .grf-tags { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 8px; }
 .grf-tag { display: inline-flex; align-items: baseline; gap: 4px; color: var(--info); text-decoration: none; font-weight: 500; }
-.grf-tags .grf-tag { padding: 2px 8px; border-radius: var(--r-p); background: var(--info-fond); font-size: 13px; }
+.grf-tags .grf-tag { align-items: center; min-height: var(--cible); padding: 2px 8px; border-radius: var(--r-p); background: var(--info-fond); font-size: 13px; }
 .grf-tags .grf-tag.active { background: var(--info); color: var(--surface); }
 .grf-tag small { font-size: 11px; opacity: 0.75; }
 
 .grf-principal { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .grf-barre { display: flex; align-items: center; gap: var(--espace-2); min-height: 56px; padding: calc(10px + env(safe-area-inset-top)) 16px 6px; border-bottom: 1px solid var(--trait); }
 .grf-arbre-bouton { display: none; }
-.grf-recherche { flex: 1; min-width: 0; max-width: 520px; display: flex; align-items: center; gap: var(--espace-2); height: 38px; padding: 0 12px; border-radius: var(--r-p); background: var(--papier-2); color: var(--gris); }
+.grf-recherche { flex: 1; min-width: 0; max-width: 520px; display: flex; align-items: center; gap: var(--espace-2); height: max(38px, var(--cible)); padding: 0 12px; border-radius: var(--r-p); background: var(--papier-2); color: var(--gris); }
 .grf-recherche:focus-within { box-shadow: var(--anneau-in); }
-.grf-recherche input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--encre); font: inherit; font-size: 14px; outline: none; }
+.grf-recherche input { flex: 1; align-self: stretch; min-width: 0; border: 0; background: transparent; color: var(--encre); font: inherit; font-size: 14px; outline: none; }
 .grf-statut { margin-left: auto; flex: none; font-size: 12.5px; color: var(--gris); white-space: nowrap; }
 .grf-statut--ok::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--ok); vertical-align: 1px; }
 .grf-statut--hors { padding: 2px 10px; border-radius: var(--r-p); background: var(--attention-fond); color: var(--attention); font-weight: 600; }

@@ -5,14 +5,15 @@
 </script>
 
 <script lang="ts" generics="R extends string">
-  import { Alerte, Bouton, BoutonIcone, confirmer, Loader, Modal } from '@plbls/ui-svelte'
+  import { Alerte, Attente, Bouton, BoutonIcone, Modal } from '@plbls/ui-svelte'
   import { envoyerA, personnesProposees, type Destinataire } from '../lib/destinataires'
   import { router } from '../lib/route.svelte'
   import { app } from '../lib/store.svelte'
+  import { notify } from '../lib/ui'
   import ChoixDestinataire from './ChoixDestinataire.svelte'
   import PersonneCompte from './PersonneCompte.svelte'
 
-  let { nom, explication, droits, partages, erreur: panne = '', contenu, partager, retirer, onclose }: {
+  let { nom, explication, droits, partages, erreur: panne = '', contenu, partager, retirer, relire, onclose }: {
     nom: string
     explication: string
     droits: { valeur: R; label: string }[]
@@ -21,6 +22,7 @@
     contenu: string
     partager: (qui: Cible, droit: R) => Promise<Resultat>
     retirer: (id: string) => Promise<string | null>
+    relire?: () => unknown
     onclose: () => void
   } = $props()
 
@@ -75,9 +77,12 @@
   }
 
   async function enlever(p: Partage<R>) {
-    if (!(await confirmer({ titre: `Retirer l’accès de ${nomDe(p)} ?`, message: `${nomDe(p)} ne pourra plus ouvrir « ${nom} ».`, action: 'Retirer l’accès', destructif: true }))) return
     fait = null
     erreur = (await retirer(p.id)) ?? ''
+    if (!erreur) notify.annulable(`${nomDe(p)} n’a plus accès.`, async () => {
+      const r = await partager(p.account ? { account: p.account, name: p.name } : { email: p.email }, p.role)
+      if (r.erreur) notify.fail(r.erreur)
+    })
   }
 </script>
 
@@ -86,7 +91,7 @@
     {#if fait}
       <Alerte ton="ok">{fait.texte}{#snippet action()}{#if fait?.href}<Bouton variante="lien" compact onclick={() => { const h = fait!.href!; onclose(); router.go(h) }}>Voir la conversation</Bouton>{/if}{/snippet}</Alerte>
     {/if}
-    {#if erreur || panne}<Alerte ton="danger">{erreur || panne}</Alerte>{/if}
+    {#if erreur}<Alerte ton="danger">{erreur}</Alerte>{/if}
     <form class="partager-form" onsubmit={ajouter}>
       <p class="v-note">{explication}</p>
       {#if parAdresse}
@@ -103,9 +108,9 @@
         <Bouton type="submit" disabled={!pret} {occupe}>{choisi && !parAdresse ? `Partager avec ${choisi.nom}` : 'Partager'}</Bouton>
       </div>
     </form>
-    {#if !partages && !panne}
-      <Loader />
-    {:else if partages?.length}
+    {#if !partages}
+      <Attente texte="Lecture des partages…" erreur={panne} reessayer={() => relire?.()} />
+    {:else if partages.length}
       <ul class="partager-gens" aria-label="Personnes ayant accès">
         {#each partages as p (p.id)}
           <li>

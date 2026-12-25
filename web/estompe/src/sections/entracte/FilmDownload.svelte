@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { Icon, Loader, Modal, Bouton } from '@plbls/ui-svelte'
+  import { Attente, Icon, Modal, Bouton } from '@plbls/ui-svelte'
   import { telecharger } from '../../lib/telechargements.svelte'
-  import { notify } from '../../lib/ui'
+  import { messageOf } from '../../lib/ui'
   import { fullTitle, type FilmItem } from './films'
   import { absolue, extension, taille, telechargementsApi, type LienTelechargement } from './telechargements'
 
@@ -9,13 +9,17 @@
 
   let ouvert = $state(false)
   let lien = $state<LienTelechargement | null>(null)
+  let erreur = $state('')
 
-  async function ouvrir() {
+  function ouvrir() {
     ouvert = true
     lien = null
-    try {
-      lien = await telechargementsApi.lien(item.id)
-    } catch (e) { notify.error(e, 'Ce titre est indisponible'); ouvert = false }
+    erreur = ''
+    void lire()
+  }
+
+  async function lire() {
+    try { lien = await telechargementsApi.lien(item.id) } catch (e) { erreur = messageOf(e, 'Le téléchargement ne répond pas pour le moment.') }
   }
 
   function lancer() {
@@ -37,7 +41,7 @@
   <Modal title={`Télécharger « ${fullTitle(item)} »`} onclose={() => (ouvert = false)}>
     <div class="film-dl">
       {#if !lien}
-        <Loader />
+        <Attente {erreur} reessayer={lire} texte="Préparation du téléchargement…" />
       {:else}
         <p class="film-dl-fichier"><span class="v-mono">{lien.name}</span></p>
         <p>{[extension(lien.name), taille(lien.size)].filter(Boolean).join(' · ')}</p>

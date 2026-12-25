@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Modal, Icon, BoutonIcone, Segments, Bouton, Alerte } from '@plbls/ui-svelte'
+  import { Modal, Icon, BoutonIcone, Segments, Bouton, Alerte, Interrupteur, BoutonFichier } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { api } from '../../lib/api'
   import { platform } from '../../lib/platform'
@@ -102,7 +102,7 @@
             <div class="rp-shot"><img src={s.url} alt={s.name} /><BoutonIcone icone="x" label="Retirer {s.name}" taille="sm" tailleIcone={14} onclick={() => remove(i)} /></div>
           {/each}
           {#if platform.screenshot && !platform.screenshot.auto}<button type="button" class="plbls-button plbls-button--compact plbls-button--contour rp-add" onclick={capture}><Icon name="ecran" size={16} />Capturer la fenêtre</button>{/if}
-          <label class="plbls-button plbls-button--compact plbls-button--discret rp-add"><Icon name="plus" size={16} />Ajouter des images<input type="file" accept="image/*" multiple hidden onchange={(e) => { addFiles([...(e.currentTarget.files ?? [])]); e.currentTarget.value = '' }} /></label>
+          <BoutonFichier variante="discret" compact icone="plus" class="rp-add" accept="image/*" multiple onfichiers={addFiles}>Ajouter des images</BoutonFichier>
         </div>
         <p class="v-note">Tu peux aussi glisser-déposer ou coller des images.</p>
       </fieldset>
@@ -115,11 +115,9 @@
           {/each}
         </div>
       </details>
-      <label class="plbls-checkbox rp-tech">
-        <input class="plbls-checkbox__input" type="checkbox" bind:checked={withLogs} disabled={!debug.enabled || !debug.entries.length} />
-        <span class="plbls-checkbox__case" aria-hidden="true"></span>
-        <span class="plbls-checkbox__texte v-note"><b>Joindre les logs</b> (dernières lignes du mode debug, sans jeton ni contenu de message){#if !debug.enabled} — active le mode debug dans les paramètres, reproduis le bug, puis signale-le.{/if}</span>
-      </label>
+      <Interrupteur class="rp-tech" bind:checked={withLogs} disabled={!debug.enabled || !debug.entries.length}>
+        <span class="v-note"><b>Joindre les logs</b> (dernières lignes du mode debug, sans jeton ni contenu de message){#if !debug.enabled} — active le mode debug dans les paramètres, reproduis le bug, puis signale-le.{/if}</span>
+      </Interrupteur>
 
       <div class="v-actions">
         <Bouton variante="contour" onclick={onclose}>Annuler</Bouton>
@@ -140,12 +138,12 @@
   .rp-shot { position: relative; }
   .rp-shot img { display: block; height: 54px; border-radius: var(--r-s); box-shadow: var(--o1); }
   .rp-shot :global(button) { position: absolute; top: -8px; right: -8px; background: var(--surface); color: var(--encre); box-shadow: var(--o2); border-radius: 50%; }
-  .rp-add { height: 54px; }
+  @media (pointer: coarse) { .rp-shot :global(button) { top: -16px; right: -16px; box-shadow: none; border: 9px solid transparent; background-clip: padding-box; } }
+  .rp-shots :global(.rp-add) { height: 54px; }
   .rp-det { border-top: 1px solid var(--trait); padding-top: 10px; }
   .rp-det > summary { cursor: pointer; }
   .rp-det > summary:focus-visible { outline: none; box-shadow: var(--anneau); border-radius: var(--r-xs); }
   .rp-det-b { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
   .rp-tech { display: flex; overflow-wrap: anywhere; }
   textarea { resize: vertical; }
-  @media (pointer: coarse) { .rp-shot :global(button) { width: 36px; height: 36px; } }
 </style>

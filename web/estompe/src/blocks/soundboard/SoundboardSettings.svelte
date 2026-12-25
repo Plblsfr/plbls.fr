@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, BoutonIcone, Bouton } from '@plbls/ui-svelte'
+  import { Attente, confirmer, Icon, BoutonIcone, Bouton, BoutonFichier } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
@@ -44,12 +44,6 @@
     if (!FORMATS_SON.includes(file.type)) return notify.fail('Son MP3, OGG ou WAV attendu')
     if (file.size > SON_TAILLE_MAX) return notify.fail(`Son trop lourd : ${sizeLabel(SON_TAILLE_MAX)} au plus`)
     pending = { file, url: URL.createObjectURL(file), name: nomPropose(file.name) }
-  }
-  const pick = (e: Event) => {
-    const input = e.currentTarget as HTMLInputElement
-    const file = input.files?.[0]
-    input.value = ''
-    stage(file)
   }
   async function enregistrer() {
     ouverture = true
@@ -99,7 +93,9 @@
     await soundboard.load()
   }, 'Son ajouté')
   const rename = (id: string) => run(async () => { await api.renameSound(sid, id, renaming[id].trim()); delete renaming[id]; await soundboard.load() })
-  const remove = (id: string) => run(async () => { await api.deleteSound(sid, id); await soundboard.load() })
+  const remove = async (id: string, nom: string) => {
+    if (await confirmer({ titre: `Supprimer le son « ${nom} » ?`, message: 'Plus personne ne pourra le jouer sur ce serveur. On ne peut pas revenir en arrière.', action: 'Supprimer', destructif: true })) void run(async () => { await api.deleteSound(sid, id); await soundboard.load() }, 'Son supprimé.')
+  }
 </script>
 
 <section class="v-card sb">
@@ -144,7 +140,7 @@
       <span class="grow sb-col"><b>Glisse un son ici</b><span class="v-note">MP3, OGG ou WAV · {sizeLabel(SON_TAILLE_MAX)} au plus</span></span>
       <div class="sb-acts">
         <Bouton variante="contour" compact icone="mic" occupe={ouverture} onclick={enregistrer}>Enregistrer</Bouton>
-        <label class="plbls-button plbls-button--compact plbls-button--contour">Ajouter un son<input type="file" accept={FORMATS_SON.join(',')} hidden onchange={pick} /></label>
+        <BoutonFichier compact accept={FORMATS_SON.join(',')} onfichiers={([f]) => stage(f)}>Ajouter un son</BoutonFichier>
       </div>
     </div>
   {/if}
@@ -161,11 +157,11 @@
       </div>
       {#if canEdit(s)}
         <button class="v-ib sm" onclick={() => (s.id in renaming ? void rename(s.id) : (renaming[s.id] = s.name))} aria-label={s.id in renaming ? 'Valider le nom' : `Renommer ${s.name}`} title={s.id in renaming ? 'Valider' : 'Renommer'}><Icon name={s.id in renaming ? 'ok' : 'crayon'} size={14} /></button>
-        <BoutonIcone icone="corbeille" label="Supprimer {s.name}" titre="Supprimer" taille="sm" tailleIcone={14} class="dgr" onclick={() => remove(s.id)} />
+        <BoutonIcone icone="corbeille" label="Supprimer {s.name}" titre="Supprimer" taille="sm" tailleIcone={14} class="dgr" onclick={() => remove(s.id, s.name)} />
       {/if}
     </div>
   {:else}
-    <p class="v-note">Aucun son pour l'instant : ajoute le premier !</p>
+    {#if soundboard.lue}<p class="v-note">Aucun son pour l'instant : ajoute le premier !</p>{:else}<Attente texte="Lecture des sons…" erreur={soundboard.erreur} reessayer={() => soundboard.load()} />{/if}
   {/each}
 </section>
 
@@ -192,5 +188,4 @@
   :global(:root[data-motion='reduit']) .sb-chrono i { animation: none; }
   .sb-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; box-shadow: 0 1px 0 var(--trait); }
   .sb-row:last-child { box-shadow: none; }
-  @media (pointer: coarse) { .sb-row :global(.v-ib) { width: 44px; height: 44px; } }
 </style>

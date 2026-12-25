@@ -1,8 +1,10 @@
 <script lang="ts">
-  import { Icon, Modal, Bouton } from '@plbls/ui-svelte'
+  import { Attente, Icon, Modal, Bouton } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
   import PersonneCompte from '../../components/PersonneCompte.svelte'
+  import { ApiError } from '../../lib/api'
   import { hrefs } from '../../lib/route.svelte'
+  import { messageOf } from '../../lib/ui'
   import type { VoyagePartage } from './api'
   import Carte, { type Marqueur } from './Carte.svelte'
   import ExportGps from './ExportGps.svelte'
@@ -16,17 +18,30 @@
 
   let voyage = $state.raw<VoyagePartage | null>(null)
   let erreur = $state('')
+  let absent = $state('')
   let feuille = $state(false)
   let gps = $state(false)
   let carte = $state<ReturnType<typeof Carte>>()
 
   $effect(() => {
-    const cle = `${id}:${message}`
+    void `${id}:${message}`
     voyage = null
     erreur = ''
-    if (!message) { erreur = 'Ce lien de voyage n’indique pas de message.'; return }
-    untrack(() => voyages.partage(id, message)).then((v) => { if (cle === `${id}:${message}`) voyage = v }, () => { if (cle === `${id}:${message}`) erreur = 'Ce voyage n’est pas ou plus partagé avec toi.' })
+    absent = message ? '' : 'Ce lien est incomplet. Ouvre le voyage depuis le message où il a été partagé.'
+    if (message) untrack(() => void lire())
   })
+
+  async function lire() {
+    const cle = `${id}:${message}`
+    try {
+      const lu = await voyages.partage(id, message)
+      if (cle === `${id}:${message}`) { voyage = lu; erreur = '' }
+    } catch (e) {
+      if (cle !== `${id}:${message}`) return
+      if (e instanceof ApiError && (e.status === 403 || e.status === 404)) absent = 'Ce voyage n’est pas ou plus partagé avec toi.'
+      else erreur = messageOf(e, 'Voyages ne répond pas. Le voyage n’est pas effacé.')
+    }
+  }
 
   const f = $derived(voyage ? feuilleDeRoute(voyage) : null)
   const jours = $derived(voyage?.calcul?.jours ?? [])
@@ -43,8 +58,8 @@
   })
 </script>
 
-{#if erreur}
-  <div class="voy-page"><div class="voy-page-col"><a class="voy-retour" href={hrefs.voyages()}><Icon name="gauche" size={18} />Mes voyages</a><p class="v-note" role="alert">{erreur}</p></div></div>
+{#if absent || erreur}
+  <div class="voy-page"><div class="voy-page-col"><a class="voy-retour" href={hrefs.voyages()}><Icon name="gauche" size={18} />Mes voyages</a>{#if absent}<p class="v-note" role="alert">{absent}</p>{:else}<Attente titre="Ce voyage ne s’ouvre pas" {erreur} reessayer={lire} />{/if}</div></div>
 {:else if voyage && feuille}
   <div class="voy-page"><div class="voy-page-col voy-page-col--large">
     <button type="button" class="voy-retour" onclick={() => (feuille = false)}><Icon name="gauche" size={18} />Retour au voyage</button>
@@ -55,7 +70,7 @@
     <Carte bind:this={carte} traces={jours.map((j) => ({ geometrie: j.geometrie, actif: true }))} {marqueurs} label="Carte de l’itinéraire partagé {voyage?.titre ?? ''}" />
     <section class="voy-panneau voy-surface" aria-label="Voyage partagé" aria-busy={!voyage}>
       {#if !voyage || !f}
-        <p class="voy-lab">Chargement du voyage…</p>
+        <Attente texte="Lecture du voyage…" reessayer={lire} />
       {:else}
         <div class="voy-partage-tete">
           <span class="grow">Partagé par <strong><PersonneCompte sub={voyage.proprietaire.id} nom={voyage.proprietaire.pseudo} /></strong></span>

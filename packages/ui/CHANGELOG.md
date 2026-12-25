@@ -1,5 +1,10 @@
 # Changelog
 
+## Non publié
+
+- `toast.show` accepte une action (`{ action: { label, run } }`) et une fonction appelée à la fermeture (`onclose`) ; une durée de 0 garde
+  le message jusqu'à ce qu'on le ferme. Le survol et le focus suspendent le délai.
+
 ## 2.0.1
 
 Livraison seulement : styles et JS inchangés.
