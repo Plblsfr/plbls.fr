@@ -241,7 +241,7 @@ export async function simulerTirelire(page: Page, p: Profil & { tirelire?: boole
       const jour = p.current && avant ? new Date(Date.parse(avant.start) + Date.parse(srv.connu()!) - Date.parse(p.start)).toISOString().slice(0, 10) : null
       let memeJour: Record<string, unknown> | undefined
       if (avant && jour) {
-        const date = jour < avant.end ? jour : avant.end
+        const date = [jour, avant.end].sort()[0]
         const m = srv.resume({ ...avant, end: date })
         memeJour = { date, total: m.total, difference: r.total - m.total, change_bp: null, categories: m.categories, to_confirm: { key: 'a_confirmer', name: 'À classer', amount: m.aConfirmer, share_bp: m.part(m.aConfirmer), operations: m.sans } }
       }

@@ -23,7 +23,7 @@
 .side-head .sv-icon { width: 28px; height: 28px; border-radius: var(--r-s); font-size: var(--t-min); }
 .side-name { all: unset; display: inline-flex; align-items: center; gap: var(--espace-1); max-width: 100%; min-height: var(--cible); cursor: pointer; border-radius: var(--r-xs); }
 .side-name:focus-visible { box-shadow: var(--anneau); }
-.side-name .icon { color: var(--gris); }
+.side-name .icon { flex: none; color: var(--gris); }
 .side-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; padding: var(--espace-2) 10px; }
 .side-title { display: flex; align-items: center; gap: 6px; padding: 16px 10px 6px; font-family: var(--f-mono); font-size: var(--t-min); font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gris); }
 .side-title--add { justify-content: space-between; padding-top: 10px; padding-bottom: 0; }
@@ -194,7 +194,7 @@ html[data-theater] .marge, html[data-theater] .tabbar, html[data-theater] .marge
 @media (min-width: 1200px) { .app[data-sans-panneau][data-marge='ouverte'] { grid-template-columns: auto minmax(0, 1fr) var(--marge-l, 320px); } }
 @media (min-width: 900.02px) { .app:has(> .main > .film-player) { grid-template-columns: minmax(0, 1fr); } .app:has(> .main > .film-player) > .nav-drawer { display: none; } }
 @media (min-width: 1200px) { .app[data-marge='ouverte']:has(> .main > .film-player) { grid-template-columns: minmax(0, 1fr) var(--marge-l, 320px); } }
-@media (max-width: 1360px) { .app { --rail-l: 228px; --side-l: 224px; } .side .me-bar .v-ib:disabled { display: none; } }
+@media (max-width: 1360px) { .app { --rail-l: 228px; --side-l: 224px; } .me-bar .v-ib:disabled { display: none; } }
 @media (max-width: 900px) {
   .app { grid-template-columns: minmax(0, 1fr); }
   .nav-drawer { position: fixed; z-index: var(--z-barre); inset: 0 auto 0 0; display: flex; width: min(416px, 94vw); overflow: hidden; padding-top: env(safe-area-inset-top); background: var(--papier); border-radius: 0 var(--r-xl) var(--r-xl) 0; box-shadow: none; transform: translateX(-100%); transition: transform var(--d-l) var(--sortie), box-shadow var(--d-l) var(--sortie); }
