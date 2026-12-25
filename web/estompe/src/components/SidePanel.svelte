@@ -54,7 +54,7 @@
   } = $props()
 
   const route = $derived(router.page)
-  const service = $derived(ongletsService(route))
+  const service = $derived(app.manque(route.name) ? undefined : ongletsService(route))
   const space = $derived(route.name === 'space' ? platform.spaces.find((s) => s.id === route.space) : undefined)
   const detail = $derived(serverId ? app.details[serverId] : undefined)
   const voiceChannel = $derived(voice.channelId ? app.channel(voice.channelId) : null)

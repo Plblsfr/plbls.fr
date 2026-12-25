@@ -1,8 +1,8 @@
 import { fireEvent, render, waitFor } from '@testing-library/svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { router } from '../../lib/route.svelte'
 import { api } from '../../lib/api'
 import { compterEffectifs, FILTRES_EFFECTIFS, permissionsModifiees, resumeModifications, type Explication } from '../../lib/acces.svelte'
+import { router } from '../../lib/route.svelte'
 import AccesAdmin from './AccesAdmin.svelte'
 
 const catalogue = {
@@ -17,9 +17,15 @@ const catalogue = {
   }],
 }
 const alice = { sub: 'sub-alice', email: 'alice@plbls.fr', display_name: 'Alice', last_seen_at: '2026-11-09T09:00:00Z', in_keycloak: true }
+const bob = { ...alice, sub: 'sub-bob', email: 'bob@plbls.fr', display_name: 'Bob' }
 const reponses: Record<string, unknown> = {
+  '/accounts/sub-bob': { account: bob, bindings: [], groups: [], rules: [], group_bindings: [] },
+  '/accounts/sub-bob/effective': { account: bob, permissions: ['estompe:gifs.use', 'estompe:polls.create'].map((permission) => ({ permission, state: 'non_defini', allow: [], deny: [], rules: [] })) },
+  '/permissions/estompe%3Apolls.create/holders': [
+    { rule: { id: 'h', subject_kind: 'role', subject_id: 'anim', permission: 'estompe:polls.create', resource: '*', effect: 'allow', expires_at: null, note: '', granted_by: '', created_at: '', obsolete: false }, subject_label: 'Animation', account: null },
+  ],
   '/catalog': catalogue,
-  '/accounts?limit=100': { accounts: [{ ...alice, roles_count: 1, groups_count: 0, allows_count: 0, denies_count: 1 }], total: 1, from_keycloak: 0 },
+  '/accounts?limit=100': { accounts: [{ ...alice, roles_count: 1, groups_count: 0, allows_count: 0, denies_count: 1, can_enter: true }, { ...bob, roles_count: 0, groups_count: 0, allows_count: 0, denies_count: 0, can_enter: false }], total: 2, from_keycloak: 0 },
   '/accounts/sub-alice': { account: alice, bindings: [], groups: [], rules: [], group_bindings: [] },
   '/accounts/sub-alice/effective': {
     account: alice,
@@ -58,19 +64,43 @@ describe('AccesAdmin', () => {
     const appel = relais()
     const { findByText, findAllByText, getByText, queryByText, getAllByText } = render(AccesAdmin)
     await fireEvent.click(await findByText('alice@plbls.fr'))
-    expect(await findByText('Refusé')).toBeTruthy()
+    expect(await findByText('estompe:polls.create')).toBeTruthy()
+    await fireEvent.click(getByText('Ce qui le distingue · 2'))
+    expect(getByText('Refusé')).toBeTruthy()
     expect(getByText('Partiel')).toBeTruthy()
     expect(await findByText('Les copains')).toBeTruthy()
     expect((await findAllByText(/Tout le monde/)).length).toBeGreaterThan(0)
     expect(getByText(/règle directe/)).toBeTruthy()
-    expect(getByText('Ce qui le distingue · 2')).toBeTruthy()
     expect(queryByText('estompe:polls.create')).toBeNull()
     await fireEvent.click(getByText('Toutes · 3'))
     expect(getByText('estompe:polls.create')).toBeTruthy()
     await fireEvent.click(getAllByText('Pourquoi ?')[0])
-    expect(await findByText(/Le refus l'emporte toujours/)).toBeTruthy()
+    expect(await findByText(/Un refus l'emporte toujours/)).toBeTruthy()
     await waitFor(() => expect(appel).toHaveBeenCalledWith('POST', '/simulate', { sub: 'sub-alice', permission: 'estompe:gifs.use', resource: null }))
     expect(await findByText('refus explicite')).toBeTruthy()
+  })
+
+  it("signale qui ne peut pas entrer, et donne l'accès d'un geste", async () => {
+    const appel = relais()
+    const { findByText, findByRole } = render(AccesAdmin)
+    expect(await findByText('Ne peut pas entrer')).toBeTruthy()
+    await fireEvent.click(await findByText('Bob'))
+    expect(await findByText('Bob ne peut pas entrer dans Plbls.')).toBeTruthy()
+    await fireEvent.click(await findByRole('button', { name: "Donner l'accès" }))
+    await waitFor(() => expect(appel).toHaveBeenCalledWith('POST', '/accounts/sub-bob/access', undefined))
+  })
+
+  it('dit quel rôle donne un droit manquant, et le donne seul', async () => {
+    const appel = relais()
+    const { findByText, findByLabelText, findByRole, getByText, queryByText } = render(AccesAdmin)
+    await fireEvent.click(await findByText('Bob'))
+    await fireEvent.input(await findByLabelText('Que veux-tu vérifier ?'), { target: { value: 'creer sond' } })
+    expect(queryByText('estompe:gifs.use')).toBeNull()
+    await fireEvent.click(getByText('Pourquoi ?'))
+    expect(await findByText(/Refusé : aucun de ses rôles ne le donne. Le rôle « Animation » le donne./)).toBeTruthy()
+    expect(await findByRole('button', { name: 'Donner le rôle Animation' })).toBeTruthy()
+    await fireEvent.click(await findByRole('button', { name: 'Donner ce droit seulement' }))
+    await waitFor(() => expect(appel).toHaveBeenCalledWith('POST', '/rules', expect.objectContaining({ subject_id: 'sub-bob', permission: 'estompe:polls.create', resource: '*', effect: 'allow' })))
   })
 
   it('range « Tout retirer » dans le menu des autres actions', async () => {
@@ -112,7 +142,7 @@ describe('droits effectifs', () => {
 
   it('ne garde dans « ce qui le distingue » que ce qui ne vient pas seulement de « Tout le monde »', () => {
     expect(perms.filter(FILTRES_EFFECTIFS.distingue.garde).map((p) => p.permission)).toEqual(['b'])
-    expect(compterEffectifs(perms)).toEqual({ distingue: 1, autorise: 1, refuse: 1, tout: 3 })
+    expect(compterEffectifs(perms)).toEqual({ distingue: 1, autorise: 1, refuse: 2, tout: 3 })
   })
 })
 

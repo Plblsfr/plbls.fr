@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { installeur, isAndroidBrowser } from './browser'
+  import { appareil, installeur } from './browser'
 </script>
 
-{#if isAndroidBrowser()}
+{#if appareil() === 'android'}
   <p class="muted small">APK à installer à la main (autoriser les sources inconnues) ; une fois installée, l'app propose elle-même les mises à jour.</p>
   <a class="plbls-button plbls-button--compact plbls-button--contour" href={installeur('Estompe.apk')} download>Télécharger pour Android</a>
 {:else}

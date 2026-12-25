@@ -69,7 +69,23 @@ paths:
                   sub: {type: string, description: "identifiant du compte dans le gateway"}
                   id: {type: string, format: uuid}
                   pseudo: {type: string}
+                  account_name: {type: string, description: "nom du compte, tant que le pseudo n'est pas choisi"}
+                  access_requests: {type: object, additionalProperties: {type: string, enum: [pending, refused]}, description: "demandes d'accès par service (`POST /me/access-requests`)"}
         "401": {$ref: "#/components/responses/Unauthorized"}
+  /me/access-requests:
+    post:
+      tags: [compte]
+      summary: Demander l'accès à Plbls ou à un service, même sans compte Estompe. Une demande par service ; les administrateurs des accès reçoivent un message privé
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [service], properties: {service: {type: string, enum: [estompe, films, stats, tirelire, griffon, pellicule, voyages]}}}}}
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {type: object, properties: {state: {type: string, enum: [pending, refused, granted]}}}}}}
+        "400": {description: service inconnu}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: "`suspended`"}
+        "429": {description: "`rate_limited` : 10 / min"}
+        "503": {description: permission_unavailable}
   /activate:
     post:
       tags: [compte]
@@ -771,9 +787,9 @@ paths:
   /admin/users:
     get:
       tags: [administration]
-      summary: "Recherche de comptes par pseudo (`?q=`, 50 au plus, compte système exclu). Permission `estompe:admin`"
+      summary: "Recherche de comptes par pseudo, nom ou adresse (`?q=`, 50 au plus, compte système exclu ; nom et adresse lus dans aegis). Permission `estompe:admin`"
       responses:
-        "200": {description: "ok — [{id, pseudo, created_at, suspended, servers, messages}]"}
+        "200": {description: "ok — [{id, pseudo, sub, name, created_at, suspended, servers, messages}]"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {description: forbidden}
   /admin/users/{id}/suspension:
@@ -887,7 +903,7 @@ paths:
   /admin/acces/accounts:
     get:
       tags: [administration]
-      summary: "Annuaire des comptes (recherche par e-mail, nom ou sub). Relayé vers `/v1/admin/accounts` d'aegis (via `/api/aegis` du gateway) avec le justificatif de l'appelant ; permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`, sans compte Estompe"
+      summary: "Annuaire des comptes (recherche par e-mail, nom, sub ou pseudo) ; `pseudo` et `user_id` ajoutés à chaque compte. Relayé vers `/v1/admin/accounts` d'aegis (via `/api/aegis` du gateway) avec le justificatif de l'appelant ; permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`, sans compte Estompe"
       responses:
         "200": {description: "réponse d'aegis"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -911,6 +927,33 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {description: forbidden}
         "503": {description: permission_unavailable}
+  /admin/acces/accounts/{sub}/access:
+    post:
+      tags: [administration]
+      summary: "Donner l'accès à Plbls : les rôles « Messagerie » et « Membre complet » d'un coup. Relayé vers `/v1/admin/accounts/{sub}/access` d'aegis (via `/api/aegis` du gateway) avec le justificatif de l'appelant ; permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`, sans compte Estompe"
+      responses:
+        "200": {description: "réponse d'aegis"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: forbidden}
+        "503": {description: permission_unavailable}
+  /admin/acces/requests:
+    get:
+      tags: [administration]
+      summary: "Demandes d'accès sans réponse, les plus anciennes d'abord ; une demande dont l'accès est donné disparaît. Permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`"
+      responses:
+        "200": {description: "ok — [{id, sub, service, permission, name, created_at, user_id}]"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: forbidden}
+        "503": {description: permission_unavailable}
+  /admin/acces/requests/{id}:
+    delete:
+      tags: [administration]
+      summary: "Refuser une demande d'accès : la personne le lit sur sa page. Journalisé. Même droit"
+      responses:
+        "204": {description: ok}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: forbidden}
+        "404": {description: not_found}
   /admin/acces/accounts/{sub}/copy:
     post:
       tags: [administration]
@@ -1522,6 +1565,38 @@ paths:
                     target_id: {type: string, description: identifiant du membre visé, vide sinon}
                     reason: {type: string}
         "403": {$ref: "#/components/responses/Forbidden"}
+  /server-invites/{code}:
+    parameters: [{name: code, in: path, required: true, schema: {type: string}}]
+    get:
+      tags: [serveurs]
+      summary: Lire un lien d'invitation, sans compte. À qui est connecté, ajoute `server_id` (déjà membre, sinon null) et `opens_access` (le lien peut aussi lui ouvrir Plbls)
+      security: []
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {type: object, required: [name, icon_version, members, invited_by], properties: {name: {type: string}, icon_version: {type: integer, description: "0 : aucune image"}, members: {type: integer}, invited_by: {type: string, description: pseudo}, server_id: {type: string, format: uuid, nullable: true}, opens_access: {type: boolean}}}}}}
+        "404": {description: "`invalid_code` : invitation inconnue, révoquée, expirée ou épuisée"}
+        "429": {description: "`rate_limited` : 60 / min par adresse, 600 / min en tout"}
+  /server-invites/{code}/icon:
+    parameters: [{name: code, in: path, required: true, schema: {type: string}}]
+    get:
+      tags: [serveurs]
+      summary: Image du serveur d'un lien d'invitation en cours, sans compte
+      security: []
+      responses:
+        "200": {description: image}
+        "404": {description: "`invalid_code` : invitation inconnue, révoquée, expirée ou épuisée"}
+        "429": {description: "`rate_limited` : 60 / min par adresse, 600 / min en tout"}
+  /server-invites/{code}/access:
+    parameters: [{name: code, in: path, required: true, schema: {type: string}}]
+    post:
+      tags: [compte]
+      summary: Entrer dans Plbls par le lien d'un administrateur, avant d'avoir choisi son pseudo. Donne au plus les rôles « Messagerie » et « Membre complet », si l'auteur du lien administre encore les accès ; compte pour une utilisation du lien
+      responses:
+        "200": {description: "accès donné, ou déjà là — `{granted: true}`"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: "`access_required` : ce lien ne donne pas l'accès, il faut le demander"}
+        "404": {description: "`invalid_code` : invitation inconnue, révoquée, expirée ou épuisée"}
+        "429": {description: "`rate_limited` : 10 / min"}
+        "503": {description: permission_unavailable}
   /server-invites/{code}/join:
     parameters: [{name: code, in: path, required: true, schema: {type: string}}]
     post:
@@ -2524,7 +2599,7 @@ components:
         deny: {$ref: "#/components/schemas/Permissions"}
     ServerInvite:
       type: object
-      properties: {code: {type: string}, created_at: {type: string}, created_by: {type: string, description: pseudo du créateur}, uses: {type: integer}, max_uses: {type: integer, nullable: true}, expires_at: {type: string, format: date-time, nullable: true}}
+      properties: {code: {type: string}, created_at: {type: string}, created_by: {type: string, description: pseudo du créateur}, uses: {type: integer}, max_uses: {type: integer, nullable: true}, expires_at: {type: string, format: date-time, nullable: true}, opens_access: {type: boolean, description: "créé par un administrateur des accès : ouvre aussi Plbls à qui le reçoit"}}
     Invitation:
       type: object
       properties:

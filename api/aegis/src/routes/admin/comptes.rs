@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use super::{LiaisonVue, RegleVue, SQL_LIAISONS, SQL_REGLES};
 use crate::{
-    AppState,
+    AppState, acces,
     annuaire::{self, Compte},
     auth::Caller,
     cache::Portee,
@@ -27,6 +27,7 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(voir))
         .routes(routes!(effectifs))
         .routes(routes!(simuler))
+        .routes(routes!(ouvrir))
         .routes(routes!(copier))
         .routes(routes!(purger))
 }
@@ -34,6 +35,7 @@ pub fn router() -> OpenApiRouter<AppState> {
 #[derive(Debug, Deserialize, IntoParams)]
 struct Recherche {
     q: Option<String>,
+    subs: Option<String>,
     limit: Option<i64>,
     offset: Option<i64>,
 }
@@ -49,6 +51,7 @@ pub struct CompteResume {
     pub groups_count: i64,
     pub allows_count: i64,
     pub denies_count: i64,
+    pub can_enter: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
@@ -58,19 +61,35 @@ pub struct PageComptes {
     pub from_keycloak: usize,
 }
 
-const SQL_LISTE: &str = "SELECT a.sub, a.email, a.display_name, a.last_seen_at, a.in_keycloak,
+const SQL_LISTE: &str = "WITH portes AS (
+        SELECT ru.subject_kind, ru.subject_id, ru.effect FROM rules ru JOIN permissions p ON p.name = ru.permission
+        WHERE ru.permission = $6 AND ru.resource = '*' AND p.obsolete_at IS NULL AND (ru.expires_at IS NULL OR ru.expires_at > now())
+    ), sujets AS (
+        SELECT sub, 'account' AS kind, sub AS id FROM accounts
+        UNION ALL SELECT sub, 'group', group_id::text FROM group_members WHERE expires_at IS NULL OR expires_at > now()
+    ), sources AS (
+        SELECT * FROM sujets
+        UNION ALL SELECT s.sub, 'role', b.role_id::text FROM role_bindings b JOIN sujets s ON s.kind = b.subject_kind AND s.id = b.subject_id
+            WHERE b.scope_type IS NULL AND (b.expires_at IS NULL OR b.expires_at > now())
+        UNION ALL SELECT a.sub, 'role', r.id::text FROM accounts a CROSS JOIN roles r WHERE r.system = 'tout-le-monde'
+    ), entrees AS (
+        SELECT s.sub, bool_or(p.effect = 'allow') AND NOT bool_or(p.effect = 'deny') AS entre
+        FROM sources s JOIN portes p ON p.subject_kind = s.kind AND p.subject_id = s.id GROUP BY s.sub
+    )
+    SELECT a.sub, a.email, a.display_name, a.last_seen_at, a.in_keycloak,
     (SELECT count(*) FROM role_bindings b WHERE b.subject_kind = 'account' AND b.subject_id = a.sub) AS roles_count,
     (SELECT count(*) FROM group_members m WHERE m.sub = a.sub) AS groups_count,
     (SELECT count(*) FROM rules r WHERE r.subject_kind = 'account' AND r.subject_id = a.sub AND r.effect = 'allow') AS allows_count,
     (SELECT count(*) FROM rules r WHERE r.subject_kind = 'account' AND r.subject_id = a.sub AND r.effect = 'deny') AS denies_count,
-    count(*) OVER () AS total
-    FROM accounts a
-    WHERE $1 = '' OR a.sub = $1 OR lower(a.email) LIKE '%' || $2 || '%' OR lower(a.display_name) LIKE '%' || $2 || '%'
-    ORDER BY a.email IS NULL, lower(a.email), a.sub LIMIT $3 OFFSET $4";
+    coalesce(e.entre, false) AS can_enter, count(*) OVER () AS total
+    FROM accounts a LEFT JOIN entrees e ON e.sub = a.sub
+    WHERE $1 = '' OR a.sub = $1 OR a.sub = ANY($5) OR lower(a.email) LIKE '%' || $2 || '%' OR lower(a.display_name) LIKE '%' || $2 || '%'
+    ORDER BY can_enter, a.last_seen_at IS NULL, a.email IS NULL, lower(a.email), a.sub LIMIT $3 OFFSET $4";
 
 async fn chercher(
     state: &AppState,
     q: &str,
+    subs: &[String],
     limit: i64,
     offset: i64,
 ) -> sqlx::Result<(Vec<CompteResume>, i64)> {
@@ -80,6 +99,8 @@ async fn chercher(
         .bind(commun::sql::echapper_like(&q.to_lowercase()))
         .bind(limit)
         .bind(offset)
+        .bind(subs)
+        .bind(acces::ENTRER)
         .fetch_all(&state.db)
         .await?;
     let total = lignes
@@ -98,6 +119,7 @@ async fn chercher(
                 groups_count: l.try_get("groups_count")?,
                 allows_count: l.try_get("allows_count")?,
                 denies_count: l.try_get("denies_count")?,
+                can_enter: l.try_get("can_enter")?,
             })
         })
         .collect::<sqlx::Result<Vec<_>>>()?;
@@ -106,7 +128,8 @@ async fn chercher(
 
 #[utoipa::path(get, path = "/v1/admin/accounts", tag = "admin", params(Recherche),
     summary = "Annuaire des comptes : recherche par e-mail, nom ou sub",
-    description = "Si rien n'est trouvé localement, la recherche interroge Keycloak (via la passerelle) par début d'e-mail \
+    description = "Les comptes qui ne peuvent pas entrer dans Plbls (`can_enter: false`) viennent en premier. `subs` ajoute ces comptes \
+aux résultats de `q`, séparés par des virgules (100 au plus). Si rien n'est trouvé localement, la recherche interroge Keycloak (via la passerelle) par début d'e-mail \
 et enregistre les comptes trouvés.",
     responses((status = 200, body = PageComptes), (status = 403, body = ErrorBody)))]
 async fn lister(
@@ -116,9 +139,17 @@ async fn lister(
 ) -> ApiResult<Json<PageComptes>> {
     caller.exiger_admin(&state).await?;
     let q = r.q.unwrap_or_default().trim().to_string();
+    let subs: Vec<String> = r
+        .subs
+        .unwrap_or_default()
+        .split(',')
+        .filter(|s| !s.is_empty())
+        .take(100)
+        .map(str::to_string)
+        .collect();
     let limit = r.limit.unwrap_or(50).clamp(1, 200);
     let offset = r.offset.unwrap_or(0).max(0);
-    let (mut accounts, mut total) = chercher(&state, &q, limit, offset).await?;
+    let (mut accounts, mut total) = chercher(&state, &q, &subs, limit, offset).await?;
     let mut from_keycloak = 0;
     if accounts.is_empty() && !q.is_empty() && offset == 0 {
         from_keycloak = annuaire::chercher_keycloak(&state, &q)
@@ -128,7 +159,7 @@ async fn lister(
                 0
             });
         if from_keycloak > 0 {
-            (accounts, total) = chercher(&state, &q, limit, offset).await?;
+            (accounts, total) = chercher(&state, &q, &subs, limit, offset).await?;
         }
     }
     Ok(Json(PageComptes {
@@ -262,6 +293,32 @@ async fn simuler(
         .map(str::trim)
         .filter(|r| !r.is_empty());
     Ok(Json(decider(&s.permission, res, &regles, Utc::now())))
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct AccesOuvert {
+    pub roles: Vec<String>,
+    pub can_enter: bool,
+}
+
+#[utoipa::path(post, path = "/v1/admin/accounts/{sub}/access", tag = "admin", params(("sub" = String, Path)),
+    summary = "Donne l'accès à Plbls : les rôles « Messagerie » et « Membre complet » d'un coup",
+    description = "`can_enter: false` si un refus l'emporte encore. 409 si aucun de ces deux rôles ne donne l'accès.",
+    responses((status = 200, body = AccesOuvert), (status = 403, body = ErrorBody), (status = 409, body = ErrorBody)))]
+async fn ouvrir(
+    State(state): State<AppState>,
+    caller: Caller,
+    Path(sub): Path<String>,
+) -> ApiResult<Json<AccesOuvert>> {
+    let acteur = caller.exiger_admin(&state).await?;
+    let mut tx = state.db.begin().await?;
+    let roles = acces::accorder(&mut tx, &sub, &acteur, "access.grant", json!({})).await?;
+    tx.commit().await?;
+    state.cache.invalider(Portee::Compte(&sub)).await;
+    Ok(Json(AccesOuvert {
+        roles,
+        can_enter: acces::peut_entrer(&state, &sub).await?,
+    }))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, ToSchema)]

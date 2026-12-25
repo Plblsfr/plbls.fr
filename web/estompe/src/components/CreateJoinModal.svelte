@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Modal, Icon, Alerte } from '@plbls/ui-svelte'
+  import { codeInvitation, LIEN_MORT } from '../lib/arrivee'
   import { app } from '../lib/store.svelte'
   import { api, ApiError } from '../lib/api'
   import { router, hrefs } from '../lib/route.svelte'
@@ -12,12 +13,6 @@
   let invite = $state('')
   let busy = $state(false)
   let error = $state('')
-
-  /** Accepte un lien complet (…/#/join/CODE) ou le code seul. */
-  function codeFrom(input: string): string {
-    const m = /([A-Za-z0-9]{5}-[A-Za-z0-9]{5})\s*$/.exec(input.trim())
-    return (m ? m[1] : input.trim()).toUpperCase()
-  }
 
   async function create(e: Event) {
     e.preventDefault()
@@ -40,13 +35,13 @@
     busy = true
     error = ''
     try {
-      const s = await api.joinServer(codeFrom(invite))
+      const s = await api.joinServer(codeInvitation(invite))
       await app.refreshServers()
       onclose()
       router.go(hrefs.channel(s.id))
       notify.ok(`Tu as rejoint « ${s.name} »`)
     } catch (err) {
-      error = err instanceof ApiError && err.status === 404 ? 'Invitation invalide ou révoquée.' : messageOf(err)
+      error = err instanceof ApiError && err.status === 404 ? LIEN_MORT : messageOf(err)
     } finally {
       busy = false
     }

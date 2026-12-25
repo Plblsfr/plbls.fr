@@ -6,7 +6,8 @@ Dans Estompe : **Administration › accès** (droit `acces` de `GET /me` : permi
 
 | Onglet | Contenu |
 | --- | --- |
-| **Comptes** | Annuaire (recherche par e-mail, nom ou sub, repli sur Keycloak), nombre de rôles, groupes et refus, comptes supprimés de Keycloak. La fiche d'un compte tient en une vue |
+| **Comptes** | Annuaire (recherche par e-mail, nom, pseudo ou sub, repli sur Keycloak), d'abord les comptes marqués « Ne peut pas entrer », nombre de rôles, groupes et refus, comptes supprimés de Keycloak. La fiche d'un compte tient en une vue |
+| Fiche › « … ne peut pas entrer dans Plbls » | « Donner l'accès » accorde les rôles « Messagerie » et « Membre complet » d'un coup, « Choisir un autre rôle » ouvre le formulaire, « Refuser » répond à une demande d'accès |
 | Fiche › D'où viennent ses droits | « Tout le monde », rôles du compte (portée, expiration), groupes, rôles hérités des groupes et règles directes, chacun en puce retirable ; « + Rôle », « + Groupe » et « + Règle directe » ouvrent le formulaire sur place |
 | Fiche › Ce qu'il peut faire | Permissions groupées par application : autorisé, partiel (ressources autorisées et refusées), refusé ou non défini, avec l'origine en une ligne. Filtres avec compteurs : « Ce qui le distingue » (par défaut : seules les permissions qu'une règle autre que « Tout le monde » touche), « Autorisées », « Refusées », « Toutes » |
 | Fiche › Pourquoi ? | Sur chaque permission : les règles qui mènent à la décision et leur origine, puis la réponse d'aegis (`POST /simulate`), partout ou sur une ressource choisie |
