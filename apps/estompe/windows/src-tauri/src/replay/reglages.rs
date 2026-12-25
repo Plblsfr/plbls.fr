@@ -56,7 +56,7 @@ impl Reglages {
             return Err("niveau de réduction de bruit inconnu".into());
         }
         if self.quota_octets < QUOTA_MIN {
-            return Err("quota trop petit (1 Go au moins)".into());
+            return Err("place maximale trop petite (1 Go au moins)".into());
         }
         if self.micro_libelle.as_ref().is_some_and(|l| l.chars().count() > 256) {
             return Err("libellé du micro trop long".into());
