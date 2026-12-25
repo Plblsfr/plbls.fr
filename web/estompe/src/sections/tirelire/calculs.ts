@@ -135,7 +135,7 @@ export function groupesAbonnements(liste: Abonnement[], categories?: Categorie[]
   const groupe = (cadence: Abonnement['cadence']) => liste.filter((a) => a.cadence === cadence).toSorted((a, b) => b.monthly - a.monthly || a.name.localeCompare(b.name))
   const quand = (a: Abonnement, premier: boolean) => (a.cadence === 'yearly' ? `en ${moisSeul(a.next)}` : `${premier ? 'prochain ' : ''}le ${leJour(a.next)}`)
   const ligne = (a: Abonnement, i: number): LigneAbonnement => ({
-    id: `${a.merchant_id ?? ''}-${a.name}-${a.cadence}`, nom: a.name, info: [a.category_name ?? (a.category ? nomDe(a.category, categories) : ''), quand(a, i === 0)].filter(Boolean).join(' · '),
+    id: `${a.cadence}-${i}`, nom: a.name, info: [a.category_name ?? (a.category ? nomDe(a.category, categories) : ''), quand(a, i === 0)].filter(Boolean).join(' · '),
     montant: euros(a.amount), cadence: a.cadence === 'yearly' ? `${eurosCompacts(a.monthly)} / mois` : 'mensuel',
   })
   return [{ titre: 'Chaque mois', lignes: groupe('monthly').map(ligne) }, { titre: 'Chaque année', lignes: groupe('yearly').map(ligne) }].filter((g) => g.lignes.length)

@@ -29,6 +29,17 @@ describe('focus', () => {
     expect(e.defaultPrevented).toBe(false)
   })
 
+  it('pieger prend le curseur à l’ouverture et le rend à la fermeture', () => {
+    document.body.innerHTML = '<button id="a">ouvrir</button><div id="b"><button id="u">1</button></div>'
+    const [ouvrir, boite] = [document.getElementById('a')!, document.getElementById('b')!]
+    ouvrir.focus()
+    const action = pieger(boite)
+    expect(document.activeElement).toBe(boite)
+    document.getElementById('u')!.focus()
+    action.destroy()
+    expect(document.activeElement).toBe(ouvrir)
+  })
+
   it('repère une modale, une boîte modale ou un menu ouvert', () => {
     document.body.innerHTML = '<main></main>'
     expect(surcoucheOuverte()).toBe(false)

@@ -59,7 +59,7 @@
 .pel-import-erreurs li { display: flex; flex-direction: column; }
 .pel-import-erreurs span { color: var(--danger); }
 
-.pel-vis { position: fixed; inset: 0; z-index: 60; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); background: #0b0b0c; color: #f2f2f2; }
+.pel-vis { outline: none; position: fixed; inset: 0; z-index: 60; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); background: #0b0b0c; color: #f2f2f2; }
 .pel-vis-barre { grid-column: 1 / -1; display: flex; align-items: center; gap: 4px; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; }
 .pel-vis-barre .v-ib { color: inherit; }
 .pel-vis-titre { font-size: 14px; color: #c8c8c8; }
@@ -92,6 +92,7 @@
 
 .pel-cherche { width: min(280px, 40vw); }
 .pel-analyse { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; color: var(--encre-2); }
+.pel-bandeau { padding: 6px 16px; border-bottom: 1px solid var(--trait); }
 .pel-analyse > span { flex: 1 1 auto; }
 .pel-analyse > .v-prog { flex: 1 1 100%; }
 .pel-personnes { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 16px; }
@@ -126,6 +127,7 @@
 @media (max-width: 720px) {
   .pel-cherche { width: 100%; order: 10; flex: 1 1 100%; }
   .pel-barre { flex-wrap: wrap; }
+  .pel-barre-titre { min-width: 28%; }
   .pel:has(.pel-frise) .pel-page { padding-right: 48px; }
   .pel-frise { width: 44px; }
 }
@@ -139,7 +141,7 @@
 .pel-squelette { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 4px; }
 .pel-squelette > * { aspect-ratio: 1; }
 
-.pel-ed { --papier: #0e0d0c; --papier-2: #1d1a18; --surface: #171513; --encre: #f7f3ee; --encre-2: #d8d0c8; --gris: #b5ada5; --trait: #2a2724; --pel-actif: #3a2a2f; --pel-rose: #f6c6d6; color-scheme: dark; position: fixed; inset: 0; z-index: 61; display: grid; grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); background: #0e0d0c; color: #f7f3ee; }
+.pel-ed { outline: none; --papier: #0e0d0c; --papier-2: #1d1a18; --surface: #171513; --encre: #f7f3ee; --encre-2: #d8d0c8; --gris: #b5ada5; --trait: #2a2724; --pel-actif: #3a2a2f; --pel-rose: #f6c6d6; color-scheme: dark; position: fixed; inset: 0; z-index: 61; display: grid; grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); background: #0e0d0c; color: #f7f3ee; }
 .pel-ed-barre { display: flex; align-items: center; gap: 6px; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; }
 .pel-ed-barre h1 { margin: 0 6px; font-size: 15px; font-weight: 600; }
 .pel-ed-barre h1 span { margin-left: 10px; font-weight: 400; color: var(--gris); }
@@ -238,3 +240,8 @@
 .pel-ed[data-large] .pel-ed-defile, .pel-ed[data-large] .pel-ed-filtres { flex-wrap: wrap; justify-content: flex-start; gap: 8px; margin: 0; padding: 0; }
 .pel-ed[data-large] .pel-ed-pastille { width: 54px; }
 .pel-ed .plbls-button.v-rose, .pel-ed .plbls-button.v-rose:hover:not(:disabled, [aria-disabled='true']) { background: var(--pel-rose); color: #2a1018; }
+
+@media (max-width: 350px) {
+  .pel-barre .plbls-button svg { display: none; }
+  .pel-barre-titre { min-width: 25%; }
+}
