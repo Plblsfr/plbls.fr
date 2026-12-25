@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Icon, confirmer, menuFrom, type MenuItem, BoutonIcone, Bouton, Alerte } from '@plbls/ui-svelte'
-  import { onDestroy } from 'svelte'
+  import { onDestroy, untrack } from 'svelte'
   import { api } from '../../lib/api'
   import { platform } from '../../lib/platform'
   import { hrefs, router } from '../../lib/route.svelte'
@@ -26,11 +26,12 @@
   const tags = $derived(griffon.tags.map((t) => t.tag))
   const dictee = new Dictee(() => platform.dictee)
   void dictee.verifier()
-  onDestroy(() => { void dictee.arreter() })
+  const ouverte = untrack(() => id)
+  onDestroy(() => { void dictee.arreter(); queueMicrotask(() => griffon.quitterVide(ouverte)) })
 
   $effect(() => {
-    const ici = id
-    return () => { void dictee.arreter(); griffon.quitterVide(ici) }
+    id
+    return () => { void dictee.arreter() }
   })
 
   function basculerDictee() {
