@@ -153,6 +153,21 @@ paths:
         "404": { description: "`not_found` : relevé inconnu ou d'une autre personne" }
         "502": { $ref: "#/components/responses/502" }
         "503": { $ref: "#/components/responses/503" }
+  /operations:
+    get:
+      summary: "Chercher ses opérations par mots (`tirelire:access`)"
+      description: |
+        `{operations: [Operation]}`, de la plus récente à la plus ancienne (date comptée), 50 au plus, tous mois confondus.
+        Chaque mot de `q` doit se trouver, même en partie, dans le libellé ou le nom du commerçant, sans tenir compte des accents ni de la casse.
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, maxLength: 100 } }
+      responses:
+        "200": { description: "`{operations: [Operation]}`" }
+        "400": { description: "`invalid` : aucun mot, ou plus de 100 caractères" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
   /operations/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: integer } }

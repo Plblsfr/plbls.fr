@@ -338,7 +338,7 @@ Un identifiant d'une autre personne répond 404.
 ## Comptes, relevés et opérations
 
 `GET /accounts` rend les comptes de la personne (banque, IBAN, BIC, numéro, référence, titulaire, compte d'épargne, nombre de relevés),
-`GET /statements` ses relevés du plus récent au plus ancien, avec leur rapport de contrôle, `GET /operations/{id}` une opération,
+`GET /statements` ses relevés du plus récent au plus ancien, avec leur rapport de contrôle, `GET /operations?q=` ses opérations par mots du libellé ou du commerçant (sans accents ni casse, 50 au plus), `GET /operations/{id}` une opération,
 avec la date à laquelle elle compte (`counted_date` : date d'achat d'un paiement par carte, sinon date d'opération), son commerçant et
 sa catégorie.
 
