@@ -15,6 +15,9 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 - **Carte** : MapLibre Native et le Plan IGN de la Géoplateforme (`data.geopf.fr`, sans clé), comme les Voyages d'Estompe ([`docs/escale`](../escale/README.md)).
   Les styles (dossier `assets`) viennent de celui d'Estompe, allégé pour la conduite, aux couleurs de plbls.fr le jour et prune la nuit : `node scripts/virage/styles.mjs` les produit, à relancer quand il change.
   Le téléphone et la voiture partagent `Carte.kt`.
+  Les textes de la carte sont en Instrument Sans, embarquée dans `assets/polices` en fichiers de glyphes MapLibre (`<police>/<plage>.pbf`), pour s'afficher aussi sans réseau. Pour les refaire :
+  `fonttools varLib.instancer res/font/instrument_variable.ttf wdth=100 wght=500` (600 pour SemiBold), puis `build-glyphs` du paquet npm `fontnik`, en gardant les plages `0-255`, `256-511` et `8192-8447`.
+  Les cartouches des numéros de routes sont dessinés par `Carte.kt`.
 - **Design** : celui de plbls.fr ([direction artistique](../estompe/direction-artistique.md)). Ses couleurs sont recopiées dans `res/values/colors.xml`
   et `res/values-night/colors.xml`, ses polices sont dans `res/font`, avec leurs licences dans `assets/licences`.
   Dans la voiture, Android Auto dessine lui-même les boutons et les panneaux : seuls la carte, le marqueur et la couleur principale sont à nous.

@@ -5,6 +5,9 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Resources
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.PointF
 import android.graphics.Rect
 import android.location.Location
@@ -34,6 +37,8 @@ import org.maplibre.android.location.LocationComponentOptions
 import org.maplibre.android.location.modes.CameraMode
 import org.maplibre.android.location.modes.RenderMode
 import org.maplibre.android.gestures.StandardScaleGestureDetector
+import org.maplibre.android.maps.ImageContent
+import org.maplibre.android.maps.ImageStretches
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
@@ -191,6 +196,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     attribution.setTextColor(if (sombre) 0xFFF1ECE6.toInt() else 0xFF3D3833.toInt())
     attribution.setBackgroundColor(if (sombre) 0xB31E1B19.toInt() else 0xB3FFFDFB.toInt())
     moteur?.setStyle(Style.Builder().fromUri(adresseStyle(sombre))) { style ->
+      poserCartouches(style)
       if (grandsNoms) agrandirLesNoms(style)
       dessinerTrajets(style)
       dessinerAlertes(style)
@@ -201,6 +207,22 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
 
   private fun agrandirLesNoms(style: Style) = style.layers.filterIsInstance<SymbolLayer>().filter { it.sourceLayer.startsWith("toponyme_routier") }
     .forEach { couche -> couche.textSize.value?.let { couche.setProperties(textSize(it * AGRANDI)) } }
+
+  private fun poserCartouches(style: Style) {
+    val ecran = contexte.resources.displayMetrics
+    fun px(dp: Float) = dp * ecran.density
+    val pinceau = Paint(Paint.ANTI_ALIAS_FLAG)
+    listOf("cartouche-rouge" to 0xFFD0302A, "cartouche-jaune" to if (sombre) 0xFFE8CB4A else 0xFFFFDE4A).forEach { (nom, fond) ->
+      val dessin = Bitmap.createBitmap(px(20f).toInt(), px(16f).toInt(), Bitmap.Config.ARGB_8888).also { it.density = ecran.densityDpi }
+      Canvas(dessin).apply {
+        scale(ecran.density, ecran.density)
+        drawRoundRect(0f, 0f, 20f, 16f, 4f, 4f, pinceau.apply { color = Color.WHITE })
+        drawRoundRect(1.5f, 1.5f, 18.5f, 14.5f, 2.5f, 2.5f, pinceau.apply { color = fond.toInt() })
+      }
+      val cadre = ImageContent(px(5f), px(1.5f), px(15f), px(14.5f))
+      style.addImage(nom, dessin, listOf(ImageStretches(px(5f), px(15f))), listOf(ImageStretches(px(5f), px(11f))), cadre)
+    }
+  }
 
   fun nommerRue(nom: String) {
     rue.isVisible = nom.isNotEmpty()
