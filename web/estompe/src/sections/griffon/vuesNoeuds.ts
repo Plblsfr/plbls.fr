@@ -3,6 +3,7 @@ import type { NodeViewRenderer, NodeViewRendererProps } from '@tiptap/core'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { mount, unmount } from 'svelte'
 import GriffonEcheance from './GriffonEcheance.svelte'
+import GriffonPdf from './GriffonPdf.svelte'
 import { CALLOUTS, ECHEANCE } from './format'
 import { estPdf, hrefLienNote, titreDuLien, type Vues } from './schema'
 
@@ -17,6 +18,10 @@ export interface Contexte {
   apercu: (url: string) => Promise<Apercu | null>
   listeTitres: string
   ouvrir: (href: string) => void
+  agrandir: (src: string, url: string, nom: string) => void
+  ouvrirPdf?: (src: string, nom: string) => Promise<void>
+  telecharger: (src: string, nom: string) => Promise<void>
+  tactile: boolean
 }
 
 type Rafraichir = () => void
@@ -271,12 +276,14 @@ export function vues(ctx: Contexte, abonnes: Abonnes): Vues {
     let node = p.node
     let choisi = false
     let source = ''
+    let pdf: ReturnType<typeof mount> | null = null
     const rendre = () => {
       const { src, alt } = node.attrs as { src: string; alt: string }
       if (src !== source) {
         source = src
+        if (pdf) { void unmount(pdf); pdf = null }
         media.replaceChildren()
-        if (estPdf(src, alt)) media.append(el('span', 'grf-pdf', `PDF · ${alt}`))
+        if (estPdf(src, alt)) pdf = mount(GriffonPdf, { target: media, props: { nom: alt, ouvrir: ctx.ouvrirPdf && (() => ctx.ouvrirPdf!(src, alt)), telecharger: () => ctx.telecharger(src, alt) } })
         else if (/^https?:\/\//i.test(src)) media.append(el('span', 'grf-img-absente', `Image externe non chargée : ${src}`))
         else {
           const attente = el('span', 'grf-img-absente', 'Chargement de l’image…')
@@ -288,12 +295,18 @@ export function vues(ctx: Contexte, abonnes: Abonnes): Vues {
             img.src = u
             img.alt = alt
             img.loading = 'lazy'
+            img.tabIndex = 0
+            img.setAttribute('role', 'button')
+            const agrandir = () => ctx.agrandir(src, u, String(node.attrs.alt ?? ''))
+            img.addEventListener('click', agrandir)
+            img.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); agrandir() } })
             media.replaceChildren(img)
+            rendre()
           })
         }
       }
       const img = media.querySelector('img')
-      if (img) img.alt = alt
+      if (img) { img.alt = alt; img.setAttribute('aria-label', `Agrandir ${alt || 'l’image'}`) }
       const edition = ctx.modifiable() && choisi
       if (edition) {
         if (input.parentNode !== legende) legende.replaceChildren(input)
@@ -308,8 +321,9 @@ export function vues(ctx: Contexte, abonnes: Abonnes): Vues {
       update: (n: PMNode) => { if (n.type !== node.type) return false; node = n; rendre(); return true },
       selectNode: () => { choisi = true; fig.classList.add('grf-choisi'); rendre() },
       deselectNode: () => { choisi = false; fig.classList.remove('grf-choisi'); rendre() },
-      stopEvent: arretSurChamp(fig),
+      stopEvent: (e) => arretSurChamp(fig)(e) || (e.target instanceof HTMLImageElement && (ctx.tactile || e.type === 'keydown')),
       ignoreMutation: () => true,
+      destroy: () => { if (pdf) void unmount(pdf) },
     }
   }
 

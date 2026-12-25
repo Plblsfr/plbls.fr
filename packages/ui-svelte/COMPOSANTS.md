@@ -391,7 +391,7 @@ menuFrom(bouton, [{ label: 'Paramètres', run: ouvrir }], true)
 
 ### pieger · bouclerTab · surcoucheOuverte
 
-`use:pieger` garde la tabulation dans une boîte maison (`bouclerTab(e, boite)` pour un gestionnaire existant). `surcoucheOuverte()` dit si une modale, une boîte modale ou un menu est ouvert : un raccourci global (Échap d’un panneau, espace d’un lecteur) ne doit pas agir dessous.
+`use:pieger` met le curseur dans une boîte maison à l’ouverture, y garde la tabulation et rend le curseur à la fermeture (`bouclerTab(e, boite)` pour un gestionnaire existant). `surcoucheOuverte()` dit si une modale, une boîte modale ou un menu est ouvert : un raccourci global (Échap d’un panneau, espace d’un lecteur) ne doit pas agir dessous.
 
 **Remplace** : Les pièges à focus recopiés (ConfirmModal, ProfileModal, Lightbox) et les `document.querySelector('plbls-modal, [aria-modal="true"], [role="menu"]')` répétés.
 

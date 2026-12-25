@@ -2,7 +2,7 @@ import { fireEvent, render, waitFor } from '@testing-library/svelte'
 import { describe, expect, it, vi } from 'vitest'
 import GriffonEditeur from './GriffonEditeur.svelte'
 
-const monter = (contenu: string, lectureSeule = false) => {
+const monter = (contenu: string, lectureSeule = false, plus: Record<string, unknown> = {}) => {
   const onchange = vi.fn()
   const vue = render(GriffonEditeur, {
     contenu,
@@ -10,9 +10,11 @@ const monter = (contenu: string, lectureSeule = false) => {
     onchange,
     existe: (t: string) => t === 'Recettes',
     image: async () => null,
+    fichier: async () => null,
     inclusion: (t: string) => (t === 'Recettes' ? { titre: 'Recettes', apercu: 'Tarte aux pommes', href: '#/griffon/note/r' } : null),
     joindre: async () => null,
     apercu: async () => null,
+    ...plus,
   })
   return { vue, onchange, dernier: () => onchange.mock.calls.at(-1)?.[0] as string | undefined }
 }
@@ -38,6 +40,32 @@ describe('éditeur de Griffon', () => {
     await waitFor(() => expect(vue.getByRole('checkbox')).toBeInTheDocument())
     await fireEvent.click(vue.getByRole('checkbox'))
     await waitFor(() => expect(dernier()).toBe('- [x] lait'))
+  })
+
+  it('cocher ne met pas le curseur dans le texte et ne touche que la ligne cochée', async () => {
+    const { vue, dernier } = monter('- [ ] Pain\n  - [ ] Complet\n- [ ] Lait')
+    await waitFor(() => expect(vue.getByRole('checkbox', { name: 'Cocher Complet' })).toBeInTheDocument())
+    await fireEvent.click(vue.getByRole('checkbox', { name: 'Cocher Complet' }))
+    await waitFor(() => expect(dernier()).toBe('- [ ] Pain\n  - [x] Complet\n- [ ] Lait'))
+    expect(prose(vue.container).contains(document.activeElement)).toBe(false)
+  })
+
+  it('s’ouvre même quand plusieurs notes portent le même titre', async () => {
+    const { vue } = monter('Un texte à lire', false, { titres: ['Courses', 'Courses', 'Idées', 'Courses'] })
+    await waitFor(() => expect(prose(vue.container)).toHaveTextContent('Un texte à lire'))
+    expect([...vue.container.querySelectorAll('datalist option')].map((o) => o.getAttribute('value'))).toEqual(['Courses', 'Idées'])
+  })
+
+  it('ouvre un PDF joint et agrandit une image, même en lecture seule', async () => {
+    const onglet = { location: { href: '' }, close: vi.fn() }
+    const open = vi.spyOn(window, 'open').mockReturnValue(onglet as unknown as Window)
+    const { vue } = monter('![facture.pdf](griffon:file/f1)\n\n![ticket](griffon:file/i1)', true, { image: async (s: string) => `blob:${s}` })
+    await fireEvent.click(await vue.findByRole('button', { name: 'Ouvrir facture.pdf' }))
+    await waitFor(() => expect(onglet.location.href).toBe('blob:griffon:file/f1'))
+    expect(vue.getByRole('button', { name: 'Télécharger facture.pdf' })).toBeEnabled()
+    await fireEvent.click(await vue.findByRole('button', { name: 'Agrandir ticket' }))
+    expect(await vue.findByRole('dialog', { name: 'ticket' })).toBeInTheDocument()
+    open.mockRestore()
   })
 
   it('change l’échéance avec le calendrier commun', async () => {
