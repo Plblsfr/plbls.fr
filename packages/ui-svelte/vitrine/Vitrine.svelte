@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import { Alerte, Bouton, BoutonIcone, ChampDate, ChampRecherche, ConfirmModal, ContextMenu, confirmer, ctx, EtatVide, Etiquette, Icon, Interrupteur, Loader, LogoChargement, menuFrom, Modal, NOMS_ICONES, Progression, Puce, pieger, saisir, Segments, Squelette } from '../src/index'
+  import { Alerte, BarreActions, Bouton, BoutonFichier, BoutonIcone, ChampDate, ChampRecherche, ConfirmModal, ContextMenu, confirmer, ctx, EtatVide, Etiquette, Icon, Interrupteur, Loader, LogoChargement, menuFrom, Modal, NOMS_ICONES, Progression, Puce, pieger, saisir, Segments, Squelette } from '../src/index'
   import type { MenuItem } from '../src/index'
   import { type Fiche, FICHES } from '../doc/fiches'
 
@@ -17,6 +17,7 @@
 
   let occupe = $state(false)
   let bascule = $state(false)
+  let fichiers = $state('')
   let interrupteur = $state(true)
   let recherche = $state('')
   let lancee = $state('')
@@ -62,6 +63,21 @@
     <BoutonIcone icone="mic-off" label="Micro" taille="lg" />
     <BoutonIcone icone="edit" label="Modifier" disabled />
   </div>
+{/snippet}
+
+{#snippet demoBoutonFichier()}
+  <div class="ligne">
+    <BoutonFichier compact accept="image/*" onfichiers={(f) => (fichiers = f.map((x) => x.name).join(', '))}>Choisir une image</BoutonFichier>
+    <BoutonFichier label="Joindre des fichiers" multiple onfichiers={(f) => (fichiers = f.map((x) => x.name).join(', '))} />
+    <span class="v-note">{fichiers || 'Aucun fichier choisi'}</span>
+  </div>
+{/snippet}
+
+{#snippet demoBarreActions()}
+  <BarreActions active={interrupteur} message={interrupteur ? 'Modifications non enregistrées' : 'Aucune modification'}>
+    <Bouton variante="contour" disabled={!interrupteur} onclick={() => (interrupteur = false)}>Annuler</Bouton>
+    <Bouton disabled={!interrupteur} onclick={() => (interrupteur = false)}>Enregistrer</Bouton>
+  </BarreActions>
 {/snippet}
 
 {#snippet demoInterrupteur()}
@@ -202,7 +218,7 @@
       <Segments label="Thème" bind:valeur={theme} options={THEMES} />
     </header>
     {#each FICHES as f (f.nom)}
-      {@const demos: Record<string, Snippet> = { Bouton: demoBouton, BoutonIcone: demoBoutonIcone, Interrupteur: demoInterrupteur, ChampRecherche: demoChampRecherche, ChampDate: demoChampDate, Segments: demoSegments, Alerte: demoAlerte, EtatVide: demoEtatVide, Loader: demoLoader, Squelette: demoSquelette, Progression: demoProgression, Etiquette: demoEtiquette, Puce: demoPuce, Icon: demoIcon, LogoChargement: demoLogoChargement, Modal: demoModal, ConfirmModal: demoConfirmModal, ContextMenu: demoContextMenu, 'confirmer · saisir': confirmerSaisir, 'ctx · menuFrom': ctxMenuFrom, 'pieger · bouclerTab · surcoucheOuverte': focus }}
+      {@const demos: Record<string, Snippet> = { Bouton: demoBouton, BoutonIcone: demoBoutonIcone, BoutonFichier: demoBoutonFichier, BarreActions: demoBarreActions, Interrupteur: demoInterrupteur, ChampRecherche: demoChampRecherche, ChampDate: demoChampDate, Segments: demoSegments, Alerte: demoAlerte, EtatVide: demoEtatVide, Loader: demoLoader, Squelette: demoSquelette, Progression: demoProgression, Etiquette: demoEtiquette, Puce: demoPuce, Icon: demoIcon, LogoChargement: demoLogoChargement, Modal: demoModal, ConfirmModal: demoConfirmModal, ContextMenu: demoContextMenu, 'confirmer · saisir': confirmerSaisir, 'ctx · menuFrom': ctxMenuFrom, 'pieger · bouclerTab · surcoucheOuverte': focus }}
       <section class="v-card fiche" id="vitrine-{f.nom}">
         <h2>{f.nom}</h2>
         <p>{f.resume}</p>

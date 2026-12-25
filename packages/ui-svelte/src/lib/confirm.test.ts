@@ -40,9 +40,10 @@ describe('confirmer', () => {
 
 describe('peutValider', () => {
   const double = { titre: 'Supprimer', saisie: { label: 'Nom', exiger: 'Mon serveur' } }
-  it('exige le nom exact pour la double confirmation', () => {
+  it('exige le nom, sans tenir compte des majuscules, pour la double confirmation', () => {
     expect(peutValider(double, '', false)).toBe(false)
-    expect(peutValider(double, 'mon serveur', false)).toBe(false)
+    expect(peutValider(double, 'mon serv', false)).toBe(false)
+    expect(peutValider(double, 'mon serveur', false)).toBe(true)
     expect(peutValider(double, ' Mon serveur ', false)).toBe(true)
   })
   it('exige la case quand elle est demandée', () => {
