@@ -371,7 +371,7 @@ paths:
     get:
       summary: "Export de toutes ses données, en un fichier JSON (`sablier:access`)"
       description: |
-        Réponse `Content-Disposition: attachment; filename="sablier-export-AAAA-MM-JJ.json"` (en-tête lisible par le front :
+        Réponse `Content-Disposition: attachment; filename="mes-stats-AAAA-MM-JJ.json"` (en-tête lisible par le front :
         `Access-Control-Expose-Headers`). Contient tout ce que Sablier garde de la personne, et rien d'une autre : `aggregates`
         (agrégats par jour, noms de stats internes), `trophies` (un par palier débloqué), `recaps` (contenus figés, forme de
         `GET /recaps/{id}`), `sharing` (clés des stats et des trophées partagés), `events` (évènements bruts encore conservés, du plus

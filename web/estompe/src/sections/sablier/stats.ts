@@ -1,4 +1,4 @@
-import { ajouterJours, avancement, distance, duree, euros, jourCourt, jourLong, joursEntre, MOIS_COURTS, nombre, part, pluriel, versDate } from './formats'
+import { ajouterJours, avancement, distance, duree, euros, jourCourt, jourDeSemaine, jourLong, joursEntre, MOIS_COURTS, nomMois, nombre, part, pluriel, versDate } from './formats'
 import { contient, debutDe } from './periodes'
 import type { Domaine, Entracte, JourDuree, Messagerie, Periode, Salon, SansAcces, Serie, Series, Stats, TropheeDebloque, TropheeEnCours, Trophees, Usage, Virage } from './sablier'
 
@@ -24,12 +24,13 @@ const NOM_PLATEFORME: Record<string, string> = { web: 'Web', pwa: 'App web', win
 export interface Tuile { label: string; valeur: string }
 export interface Ligne { label: string; valeur: string }
 export interface Part { label: string; part: number; valeur: string }
-export interface Barre { hauteur: number; actif: boolean }
+export interface Barre { jour: string; hauteur: number; actif: boolean; repere: string; texte: string }
 
 export interface Carte {
   domaine: Domaine
   etat: 'pleine' | 'vide' | 'sans-acces'
   chiffre?: { valeur: string; unite: string }
+  ecart?: string
   barres?: { liste: Barre[]; description: string }
   tuiles: Tuile[]
   parts: Part[]
@@ -41,29 +42,44 @@ export interface Carte {
 const carte = (domaine: Domaine, etat: Carte['etat']): Carte => ({ domaine, etat, tuiles: [], parts: [], lignes: [], etiquettes: [] })
 const garder = <T extends { n: number }>(liste: T[]): T[] => liste.filter((x) => x.n > 0)
 
-const JOURS_MIN_BARRES = 5
+export const jourDit = (jour: string, secondes: number): string => `${jourDeSemaine(jour)} ${nomMois(jour)}, ${secondes > 0 ? duree(secondes) : 'pas d’activité'}`
 
-export function barresParJour(usage: Pick<Usage, 'period' | 'from' | 'to' | 'by_day'>, aujourdhui: string): Barre[] {
+export function barresParJour(usage: Pick<Usage, 'period' | 'from' | 'to' | 'by_day'>, aujourdhui: string, echelle = 0): Barre[] {
   if (usage.period !== 'week' && usage.period !== 'month') return []
-  const fin = usage.to > aujourdhui ? aujourdhui : usage.to
-  const jours = joursEntre(usage.from, fin)
-  if (jours < JOURS_MIN_BARRES) return []
   const parJour = new Map(usage.by_day.map((j) => [j.day, j.seconds]))
-  const max = Math.max(1, ...usage.by_day.map((j) => j.seconds))
-  return Array.from({ length: jours }, (_, i) => {
-    const s = parJour.get(ajouterJours(usage.from, i)) ?? 0
-    return { hauteur: s > 0 ? Math.max(8, Math.round((s / max) * 100)) : 4, actif: s > 0 }
+  const max = Math.max(1, echelle, ...usage.by_day.map((j) => j.seconds))
+  return Array.from({ length: joursEntre(usage.from, usage.to) }, (_, i) => {
+    const jour = ajouterJours(usage.from, i)
+    const s = parJour.get(jour) ?? 0
+    const quantieme = versDate(jour).getUTCDate()
+    return {
+      jour,
+      hauteur: s > 0 ? Math.max(8, Math.round((s / max) * 100)) : jour > aujourdhui ? 0 : 4,
+      actif: s > 0,
+      repere: usage.period === 'week' ? 'LMMJVSD'[i] : quantieme % 7 === 1 ? String(quantieme) : '',
+      texte: jour > aujourdhui ? `${jourDeSemaine(jour)} ${nomMois(jour)}, pas encore là` : jourDit(jour, s),
+    }
   })
 }
 
-export function carteUsage(u: Usage, aujourdhui: string): Carte {
+export function ecartSemaine(u: Usage, avant: Usage | undefined, aujourdhui: string): string | undefined {
+  if (u.period !== 'week' || !avant || !u.first_day || u.first_day > avant.to) return undefined
+  const enCours = u.to >= aujourdhui
+  const limite = enCours ? ajouterJours(aujourdhui, -7) : avant.to
+  const ecart = u.seconds - avant.by_day.reduce((n, j) => (j.day <= limite ? n + j.seconds : n), 0)
+  const quand = enCours ? 'la semaine dernière à pareil jour' : 'la semaine d’avant'
+  return Math.abs(ecart) < 60 ? `Autant que ${quand}` : `${duree(Math.abs(ecart))} de ${ecart > 0 ? 'plus' : 'moins'} que ${quand}`
+}
+
+export function carteUsage(u: Usage, aujourdhui: string, avant?: Usage, echelle = 0): Carte {
   if (u.seconds <= 0) return carte('usage', 'vide')
   const c = carte('usage', 'pleine')
   c.chiffre = { valeur: duree(u.seconds), unite: 'de temps actif' }
-  const barres = barresParJour(u, aujourdhui)
+  c.ecart = ecartSemaine(u, avant, aujourdhui)
+  const barres = barresParJour(u, aujourdhui, Math.max(echelle, ...(avant?.by_day.map((j) => j.seconds) ?? [])))
   const fin = u.to > aujourdhui ? aujourdhui : u.to
   const ecoules = joursEntre(u.from, fin)
-  if (barres.length && u.by_day.length >= 2) c.barres = { liste: barres, description: `Temps actif par jour du ${jourCourt(u.from)} au ${jourCourt(fin)}, ${pluriel(u.active_days, 'jour actif', 'jours actifs')}` }
+  if (barres.length) c.barres = { liste: barres, description: `Temps actif par jour du ${jourCourt(u.from)} au ${jourCourt(fin)}, ${pluriel(u.active_days, 'jour actif', 'jours actifs')}` }
   if (u.active_days > 0) c.lignes.push({ label: 'Jours actifs', valeur: u.period === 'all' || ecoules < u.active_days ? nombre(u.active_days) : `${nombre(u.active_days)} sur ${nombre(ecoules)}` })
   if (u.longest_day && u.longest_day.seconds > 0 && u.active_days >= 2) c.lignes.push({ label: 'Journée la plus longue', valeur: `${jourCourt(u.longest_day.day)} · ${duree(u.longest_day.seconds)}` })
   if (u.period === 'all' && u.first_day) c.lignes.push({ label: 'Premier jour d’activité', valeur: jourLong(u.first_day) })
@@ -100,11 +116,18 @@ export function carteEntracte(e: Entracte | SansAcces): Carte {
 const SALONS_DETAILLES = 3
 
 export function partsMessages(m: Messagerie, nom: NomSalon, absent = SALON_SUPPRIME): Part[] {
-  const salons = m.by_channel.filter((s) => s.messages > 0)
-  const tete = salons.slice(0, SALONS_DETAILLES)
-  const autres = salons.slice(SALONS_DETAILLES).reduce((n, s) => n + s.messages, 0)
+  const connus: { label: string; n: number }[] = []
+  const perdus: number[] = []
+  for (const s of m.by_channel.filter((s) => s.messages > 0)) {
+    const label = salonTexte(s, nom, '')
+    if (label) connus.push({ label, n: s.messages })
+    else perdus.push(s.messages)
+  }
+  if (perdus.length) connus.push({ label: perdus.length > 1 ? absent.replace('salon supprimé', 'salons supprimés').replace('inaccessible', 'inaccessibles') : absent, n: perdus.reduce((a, b) => a + b, 0) })
+  const salons = connus.sort((a, b) => b.n - a.n)
+  const autres = salons.slice(SALONS_DETAILLES).reduce((n, s) => n + s.n, 0)
   const lignes = [
-    ...tete.map((s) => ({ label: salonTexte(s, nom, absent), n: s.messages })),
+    ...salons.slice(0, SALONS_DETAILLES),
     { label: 'Privés', n: m.private },
     { label: 'Autres salons', n: autres },
   ].filter((l) => l.n > 0)
@@ -141,7 +164,7 @@ export function carteVirage(v: Virage | SansAcces): Carte {
   const c = carte('virage', 'pleine')
   c.chiffre = { valeur: distance(v.meters), unite: v.meters >= 2000 ? 'parcourus' : 'parcouru' }
   c.tuiles = [
-    { label: v.trips >= 2 ? 'Conduites' : 'Conduite', valeur: nombre(v.trips) },
+    { label: v.trips >= 2 ? 'Trajets' : 'Trajet', valeur: nombre(v.trips) },
     ...(v.average_speed_kmh ? [{ label: 'Vitesse moyenne', valeur: `${nombre(v.average_speed_kmh)} km/h` }] : []),
     ...(v.top_speed_kmh > 0 ? [{ label: 'Vitesse maximale', valeur: `${nombre(v.top_speed_kmh)} km/h` }] : []),
   ]
@@ -150,8 +173,8 @@ export function carteVirage(v: Virage | SansAcces): Carte {
   ligne('Temps à l’arrêt', v.stopped_seconds, duree(v.stopped_seconds))
   ligne('Dans les bouchons', v.traffic_seconds, duree(v.traffic_seconds))
   ligne('De nuit', v.night_seconds, duree(v.night_seconds))
-  ligne('Sans destination', v.trips_without_destination, pluriel(v.trips_without_destination, 'conduite', 'conduites'))
-  if (v.trips >= 2) ligne('Plus longue conduite', v.longest_trip_meters, distance(v.longest_trip_meters))
+  ligne('Sans destination', v.trips_without_destination, pluriel(v.trips_without_destination, 'trajet', 'trajets'))
+  if (v.trips >= 2) ligne('Plus long trajet', v.longest_trip_meters, distance(v.longest_trip_meters))
   ligne('Plus long moment sans pause', v.longest_drive_seconds, duree(v.longest_drive_seconds))
   if (v.biggest_day && v.biggest_day.meters < v.meters) ligne('Plus grosse journée', v.biggest_day.meters, `${jourCourt(v.biggest_day.day)} · ${distance(v.biggest_day.meters)}`)
   ligne('Détours acceptés', v.detours, `${nombre(v.detours)}${v.saved_seconds > 0 ? ` · ${duree(v.saved_seconds)} de gagné` : ''}`)
@@ -161,8 +184,8 @@ export function carteVirage(v: Virage | SansAcces): Carte {
   return c
 }
 
-export function cartes(stats: Stats, nom: NomSalon, aujourdhui: string, absent = SALON_SUPPRIME): Carte[] {
-  const liste = [carteUsage(stats.usage, aujourdhui), carteEntracte(stats.entracte), carteMessagerie(stats.messaging, nom, absent), ...(stats.virage.access ? [carteVirage(stats.virage)] : [])]
+export function cartes(stats: Stats, nom: NomSalon, aujourdhui: string, absent = SALON_SUPPRIME, echelle = 0): Carte[] {
+  const liste = [carteUsage(stats.usage, aujourdhui, stats.avant, echelle), carteEntracte(stats.entracte), carteMessagerie(stats.messaging, nom, absent), ...(stats.virage.access ? [carteVirage(stats.virage)] : [])]
   const rang = { pleine: 0, vide: 1, 'sans-acces': 2 }
   return liste.map((c, i) => ({ c, i })).sort((a, b) => rang[a.c.etat] - rang[b.c.etat] || a.i - b.i).map((x) => x.c)
 }
@@ -178,7 +201,7 @@ export const TEXTE_VIDE: Record<Domaine, { rien: string; jamais: string }> = {
   usage: { rien: 'Pas de temps actif', jamais: 'Pas encore de temps actif' },
   entracte: { rien: 'Rien regardé', jamais: 'Rien regardé pour l’instant' },
   messaging: { rien: 'Ni message ni vocal', jamais: 'Ni message ni vocal pour l’instant' },
-  virage: { rien: 'Aucune conduite', jamais: 'Aucune conduite pour l’instant' },
+  virage: { rien: 'Aucun trajet', jamais: 'Aucun trajet pour l’instant' },
 }
 
 export const SANS_ACCES: Partial<Record<Domaine, { titre: string; texte: string }>> = {
@@ -197,7 +220,7 @@ export function cartesSeries(s: Series): CarteSerie[] {
   for (const { cle, titre, icone, serie } of sources) {
     if (!serie || (serie.current <= 0 && serie.best <= 0)) continue
     const record = `Record : ${pluriel(serie.best, 'jour', 'jours')}`
-    if (serie.current > 0) liste.push({ cle, titre, icone, etat: 'en-cours', nombre: nombre(serie.current), unite: cle === 'global' ? (serie.current >= 2 ? 'jours d’affilée' : 'jour') : serie.current >= 2 ? 'jours' : 'jour', record })
+    if (serie.current > 0) liste.push({ cle, titre, icone, etat: 'en-cours', nombre: nombre(serie.current), unite: serie.current >= 2 ? 'jours' : 'jour', record })
     else liste.push({ cle, titre, icone, etat: 'arretee', nombre: '', unite: '', record })
   }
   return liste.sort((a, b) => Number(a.etat === 'arretee') - Number(b.etat === 'arretee'))
@@ -293,6 +316,14 @@ function piece(t: Base, p: { value: number; next_threshold: number; unit: Trophe
   }
 }
 
+export type FiltrePieces = 'debloques' | 'cours' | 'tous'
+
+export function filtrerPieces(pieces: Piece[], voir: FiltrePieces, mot: string, plat: (s: string) => string): Piece[] {
+  return pieces
+    .filter((p) => (voir === 'debloques' ? !!p.debloque : voir === 'cours' ? p.pct !== null : true) && plat(`${p.nom} ${p.description}`).includes(mot))
+    .sort((a, b) => (voir === 'debloques' ? Number(a.pct !== null) - Number(b.pct !== null) : 0) || (voir === 'cours' ? 0 : (b.debloque ?? '').localeCompare(a.debloque ?? '')) || (b.pct ?? -1) - (a.pct ?? -1))
+}
+
 export function collection(t: Trophees): Collection {
   const vue = vueTrophees(t, 'all', '')
   const suites = new Map(t.in_progress.map((x) => [x.id, x]))
@@ -325,7 +356,7 @@ export function grilleActivite(jours: JourDuree[], aujourdhui: string, semaines 
     return {
       jour, futur, aujourdhui: jour === aujourdhui,
       niveau: s > 0 ? (Math.min(4, Math.max(1, Math.ceil((s / max) * 4))) as CaseJour['niveau']) : 0,
-      titre: futur ? jourCourt(jour) : `${jourCourt(jour)} · ${s > 0 ? duree(s) : 'pas d’activité'}`,
+      titre: futur ? `${jourDeSemaine(jour)} ${nomMois(jour)}, pas encore là` : jourDit(jour, s),
     }
   })
   let precedent = -1

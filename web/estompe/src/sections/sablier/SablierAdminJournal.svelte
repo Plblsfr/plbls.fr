@@ -41,14 +41,14 @@
   {:else}
     <ChampRecherche label="Admin ou personne consultée" bind:valeur={() => filtre, (v) => router.regler({ q: v })} />
     {#if visibles.length}
-      <div class="sab-card sab-card--tableau"><div class="sab-scroll">
-        <table class="sab-table">
+      <div class="sab-card sab-card--tableau">
+        <table class="sab-table sab-table--liste sab-table--journal">
           <thead><tr><th scope="col">Date</th><th scope="col">Admin</th><th scope="col">Action</th><th scope="col">Personne</th></tr></thead>
           <tbody>
             {#each visibles as e (e.id)}<tr><td>{dateHeure(e.date)}</td><th scope="row"><PersonneCompte sub={e.admin_sub} nom={e.admin_name} /></th><td>{NOM_ACTION[e.action]}</td><td><PersonneCompte sub={e.target_sub} nom={nomCible(e)} /></td></tr>{/each}
           </tbody>
         </table>
-      </div></div>
+      </div>
     {:else}
       <p class="sab-note">Aucune ligne chargée ne correspond à ce filtre.</p>
     {/if}

@@ -11,7 +11,7 @@ describe('découpage du récap en écrans', () => {
     const e = ecransDuRecap(recap(), nom)
     expect(e.map((x) => x.cle)).toEqual(['ouverture', 'usage', 'entracte', 'messaging', 'trophees'])
     expect(texte(e[0].grand)).toBe('Ton mois d’octobre')
-    expect(e[0].texte).toBe('Cinq écrans. Touche à droite pour avancer, à gauche pour revenir.')
+    expect(e[0].texte).toBe('Cinq écrans. Flèche droite pour avancer, flèche gauche pour revenir.')
     expect(texte(e[1].grand)).toBe('31 h')
     expect(texte(e[1].titre)).toBe('de temps actif, sur 16 jours du mois.')
     expect(e[1].texte).toBe('Ta plus longue journée : samedi 17, avec 4 h 10. Surtout sur Windows.')
@@ -22,15 +22,15 @@ describe('découpage du récap en écrans', () => {
     expect(texte(e[3].titre)).toBe('dont 96 samedi 31, ta journée la plus bavarde.')
     expect(e[3].texte).toBe('# général reste ton salon. 9 h 20 en vocal, avec un appel de 2 h 35. Ton emoji du mois : 🎉')
     expect(texte(e[4].grand)).toBe('1 trophée')
-    expect(texte(e[4].titre)).toBe('débloqué en octobre, et une série de 41 jours.')
+    expect(texte(e[4].titre)).toBe('débloqué en octobre, et 41 jours d’affilée.')
     expect(e[4].trophees).toHaveLength(1)
   })
 
-  it('raconte les conduites de Virage, sans la vitesse maximale', () => {
+  it('raconte les trajets de Virage, sans la vitesse maximale', () => {
     const e = ecransDuRecap(recap({ virage: virageRempli() }), nom).find((x) => x.cle === 'virage')!
     expect(texte(e.grand)).toBe('842 km')
-    expect(texte(e.titre)).toBe('en 14 conduites.')
-    expect(e.texte).toBe('73 km/h de moyenne en roulant. Ta plus longue conduite : 312 km. 1 h 30 dans les bouchons.')
+    expect(texte(e.titre)).toBe('en 14 trajets.')
+    expect(e.texte).toBe('73 km/h de moyenne en roulant. Ton plus long trajet : 312 km. 1 h 30 dans les bouchons.')
     expect(ecransDuRecap(recap({ virage: virage() }), nom).map((x) => x.cle)).not.toContain('virage')
   })
 

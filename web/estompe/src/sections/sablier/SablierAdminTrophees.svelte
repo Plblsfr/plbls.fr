@@ -6,7 +6,7 @@
   import { notify } from '../../lib/ui'
   import { ligneTrophee, resumeTrophees } from './admin'
   import { messageDe } from './admin.svelte'
-  import { nombre } from './formats'
+  import { pluriel } from './formats'
   import { adminApi, type Catalogue, type TropheeAdmin } from './sablier'
 
   let trophees = $state.raw<TropheeAdmin[] | null>(null)
@@ -37,33 +37,30 @@
   completerEntete(() => ({ action }))
 </script>
 
-{#snippet action()}<a class="plbls-button" href={hrefs.stats('admin', 'trophees', 'nouveau')}><Icon name="plus" size={16} />Nouveau trophée</a>{/snippet}
+{#snippet action()}<a class="plbls-button" href={hrefs.stats('admin', 'trophees', 'nouveau')}><Icon name="plus" size={16} />Créer un trophée</a>{/snippet}
 
 <section class="sab-sec" aria-label="Configuration des trophées">
   {#if !trophees}
     <Attente titre="Les stats ne s’affichent pas" erreur={erreur} reessayer={() => charger()} texte="Lecture des trophées…" />
   {:else}
     <p class="sab-note">{resumeTrophees(trophees)} Un trophée désactivé n’est plus affiché et revient s’il est réactivé.</p>
-    <div class="sab-card sab-card--tableau"><div class="sab-scroll">
-      <table class="sab-table">
-        <thead><tr><th scope="col">Trophée</th><th scope="col">Type</th><th scope="col">Stat</th><th scope="col">Période</th><th scope="col">Seuils</th><th scope="col">Débloqué par</th><th scope="col">Actif</th><th scope="col"><span class="v-sr">Action</span></th></tr></thead>
+    <div class="sab-card sab-card--tableau">
+      <table class="sab-table sab-table--liste sab-table--trophees">
+        <thead><tr><th scope="col">Trophée</th><th scope="col">Ce qui est compté</th><th scope="col">Débloqué</th><th scope="col">Actif</th><th scope="col"><span class="v-sr">Ouvrir</span></th></tr></thead>
         <tbody>
           {#each trophees as t (t.id)}
             {@const l = ligneTrophee(t, catalogue)}
             <tr data-trophee={t.key}>
-              <th scope="row"><span class="sab-ligne sab-ligne--fixe"><Icon name={icone(t.icon)} size={18} />{t.name}{#if t.hidden}<span class="sab-etiquette sab-etiquette--rose">caché</span>{/if}</span></th>
-              <td>{l.type}{#if l.code}<span class="sab-etiquette sab-etiquette--marge">codé</span>{/if}</td>
-              <td>{l.stat}</td>
-              <td>{l.periode}</td>
-              <td>{l.seuils}</td>
-              <td>{nombre(t.unlocked_by)}</td>
-              <td><Interrupteur role="switch" aria-label="{t.name} actif" checked={t.active} disabled={envoi === t.id} onchange={(coche, champ) => void activer(t, coche, champ)} /></td>
-              <td class="sab-table-action"><a class="plbls-button plbls-button--contour plbls-button--compact" href={hrefs.stats('admin', 'trophees', t.id)} aria-label="Modifier {t.name}">Modifier</a></td>
+              <th scope="row"><a class="sab-lien" href={hrefs.stats('admin', 'trophees', t.id)}><span class="v-sr">Modifier</span> <Icon name={icone(t.icon)} size={18} /><span>{t.name}</span>{#if t.hidden}<span class="sab-etiquette sab-etiquette--rose">caché</span>{/if}</a></th>
+              <td>{l.code ? `Exploit particulier : ${l.stat}` : `${l.stat} : ${l.seuils.replaceAll(' · ', ', ')}`}{l.code && l.seuils !== '—' ? ` (${l.seuils})` : ''}{l.periode !== '—' && t.period !== 'all' ? ` · ${l.periode.toLowerCase()}` : ''}</td>
+              <td>{t.unlocked_by ? `Débloqué par ${pluriel(t.unlocked_by, 'personne', 'personnes')}` : 'Personne ne l’a encore'}</td>
+              <td class="sab-table-actif"><Interrupteur role="switch" aria-label="{t.name} actif" checked={t.active} disabled={envoi === t.id} onchange={(coche, champ) => void activer(t, coche, champ)} /></td>
+              <td class="sab-table-action" aria-hidden="true"><Icon name="droite" size={18} /></td>
             </tr>
           {/each}
         </tbody>
       </table>
-    </div></div>
-    <p class="sab-note">Les exploits « codés » ont une logique propre : l’admin les nomme, les décrit, choisit l’icône et le paramètre, les active ou les désactive, sans toucher à la condition.</p>
+    </div>
+    <p class="sab-note">Un exploit particulier a sa propre condition : tu peux le renommer, le décrire, changer son icône et sa valeur, l’activer ou le désactiver, mais pas changer la condition.</p>
   {/if}
 </section>

@@ -3,6 +3,7 @@
   import { router, hrefs } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import SablierAdmin from './SablierAdmin.svelte'
+  import SablierCollection from './SablierCollection.svelte'
   import SablierJeu from './SablierJeu.svelte'
   import SablierPartage from './SablierPartage.svelte'
   import SablierRecap from './SablierRecap.svelte'
@@ -16,6 +17,8 @@
 {#if section === 'recaps'}
   <SablierRecaps />
   {#if recap !== null}{#key recap}<SablierRecap id={recap} onclose={() => router.remonter(hrefs.stats('recaps'), hrefs.stats())} />{/key}{/if}
+{:else if section === 'trophees'}
+  <SablierCollection />
 {:else if section === 'partage'}
   <SablierPartage />
 {:else if section === 'admin' && app.sablierMe?.permissions.admin}
