@@ -164,7 +164,7 @@
       <Alerte ton="ok">Accès donné. {nom} peut entrer.</Alerte>
     {:else if !entre}
       <Alerte ton="attention" class="acc-demande" titre="{nom} ne peut pas entrer dans Plbls.">
-        Donner l'accès ajoute les rôles « Messagerie » et « Membre complet ».
+        Donner l'accès ajoute les rôles «&nbsp;Messagerie&nbsp;» et «&nbsp;Membre complet&nbsp;».
         {#snippet action()}
           <Bouton {occupe} onclick={donnerAcces}>Donner l'accès</Bouton>
           {#if demandeEntree}<Bouton variante="contour" disabled={occupe} onclick={() => refuserDemande(demandeEntree)}>Refuser</Bouton>{/if}
