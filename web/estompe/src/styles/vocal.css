@@ -260,8 +260,8 @@ html[data-theater] .watch-player .lecteur-fin :is(.vbtn.off, .vsplit:has(.off)) 
 .film-search .plbls-input { width: 100%; height: 36px; min-height: max(36px, var(--cible)); padding-block: 0; padding-left: 36px; font-size: 14px; }
 .film-filter { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--gris); }
 .film-select { width: auto; height: 36px; min-height: max(36px, var(--cible)); padding-block: 0; }
-.film-section-head { display: flex; align-items: baseline; gap: 10px; }
-.film-section-head h2 { flex: 1; margin: 0; }
+.film-section-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
+.film-section-head h2 { flex: 1 1 auto; margin: 0; }
 .film-all { display: inline-flex; align-items: center; min-height: var(--cible); color: var(--gris); text-decoration: none; }
 .film-all:hover { color: var(--encre); text-decoration: underline; }
 .film-all:focus-visible { outline: none; border-radius: var(--r-xs); box-shadow: var(--anneau); }

@@ -131,7 +131,7 @@
 <style>
   .rg-aide { margin: 0; }
   .rg-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--espace-2); }
-  .rg-resultat { display: flex; align-items: center; gap: var(--espace-2); width: 100%; padding: var(--espace-2) var(--espace-3); border: 0; border-radius: var(--r); background: var(--surface); box-shadow: var(--o1); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .rg-resultat { display: flex; align-items: center; gap: var(--espace-2); width: 100%; min-height: var(--cible); padding: var(--espace-2) var(--espace-3); border: 0; border-radius: var(--r); background: var(--surface); box-shadow: var(--o1); color: inherit; font: inherit; text-align: left; cursor: pointer; }
   .rg-resultat:focus-visible { outline: none; box-shadow: var(--anneau-in); }
   .rg-body { display: flex; flex-direction: column; min-width: 0; }
   .rg-body .v-note { margin: 0; }
