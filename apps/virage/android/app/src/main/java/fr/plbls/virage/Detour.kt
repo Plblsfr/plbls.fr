@@ -123,6 +123,7 @@ suspend fun Virage.reprendre(route: EnRoute): Essai<List<Trajet>> = trajets(rout
 
 fun Virage.partir(route: EnRoute) {
   carnet.noter(route.arrivee)
+  atteinte.value = null
   enRoute.value = route
   carnet.retenir(route)
   ServiceTrajet.demarrer(this)

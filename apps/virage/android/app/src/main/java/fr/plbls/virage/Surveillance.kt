@@ -16,6 +16,23 @@ private const val HORIZON_M = 50_000.0
 private const val AUTOUR = 0.2
 private const val DEVANT_M = 800.0
 private const val ANCIEN_MS = 6 * 60_000L
+private const val PANNE_MS = 60_000L
+
+class Panne {
+  private var depuis: Long? = null
+  private var dite = false
+
+  fun avancer(enPanne: Boolean, maintenant: Long): Int? {
+    if (!enPanne) {
+      depuis = null
+      return R.string.alertes_revenues_voix.takeIf { dite }.also { dite = false }
+    }
+    val debut = depuis ?: maintenant.also { depuis = it }
+    if (dite || maintenant - debut < PANNE_MS) return null
+    dite = true
+    return R.string.alertes_perdues_voix
+  }
+}
 
 suspend fun Virage.surveiller(voix: Voix) = coroutineScope {
   launch {
@@ -25,6 +42,7 @@ suspend fun Virage.surveiller(voix: Voix) = coroutineScope {
     }
   }
   val veille = Veille()
+  val panne = Panne()
   enRoute.collectLatest { route ->
     circulation.suivre(route, System.currentTimeMillis())
     val ligne = circulation.ligne
@@ -44,6 +62,8 @@ suspend fun Virage.surveiller(voix: Voix) = coroutineScope {
       val (prochaine, texte) = veille.avancer(reperees, metres, position.speed.toDouble(), System.currentTimeMillis())
       proche.value = prochaine.takeUnless { guidage.value?.horsRoute == true }
       if (texte != null && guidage.value?.horsRoute != true) voix.dire(texte)
+      val maintenant = System.currentTimeMillis()
+      panne.avancer(alertes?.enPanne(maintenant) == true, maintenant)?.let { voix.dire(getString(it)) }
     }
   }
 }
@@ -77,17 +97,14 @@ private fun alertesLointaines(session: Session, ligne: Ligne, debut: Double): Li
 private fun troncon(ligne: Ligne, de: Double, a: Double) =
   cadre(ligne.points.filterIndexed { i, _ -> ligne.cumul[i] in de..a } + ligne.point(de.coerceAtLeast(0.0)) + ligne.point(a))
 
-fun Virage.reserveAlertes(maintenant: Long = System.currentTimeMillis()): String? {
-  val trajet = getString(R.string.trajet_du_telephone).takeUnless { circulation.confirmee }
-  return listOfNotNull(trajet, bulletin.value?.let { reserve(it, maintenant) }).joinToString(" · ").ifEmpty { null }
+fun Bulletin.enPanne(maintenant: Long) = maintenant - recu > ANCIEN_MS
+
+fun Virage.alertesPerdues(maintenant: Long = System.currentTimeMillis()): String? = bulletin.value?.takeIf { it.enPanne(maintenant) }?.let {
+  if (it.recu == 0L) getString(R.string.alertes_absentes) else getString(R.string.alertes_anciennes, ((maintenant - it.recu) / 60_000).toInt())
 }
 
-private fun Virage.reserve(recu: Bulletin, maintenant: Long): String? {
-  val age = maintenant - recu.recu
-  return when {
-    recu.recu == 0L -> getString(R.string.alertes_absentes)
-    age > ANCIEN_MS -> getString(R.string.alertes_anciennes, (age / 60_000).toInt())
-    recu.manquantes.isNotEmpty() -> getString(R.string.alertes_partielles)
-    else -> null
-  }
+fun Virage.alertesReduites(): String? = when {
+  !circulation.confirmee -> getString(R.string.bouchons_inconnus)
+  bulletin.value?.manquantes.orEmpty().isNotEmpty() -> getString(R.string.alertes_partielles)
+  else -> null
 }

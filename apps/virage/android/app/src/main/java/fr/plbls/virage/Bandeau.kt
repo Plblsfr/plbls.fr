@@ -21,7 +21,7 @@ private const val COLONNE_MIN_DP = 160
 private const val LARGEUR_MAX_DP = 420
 private const val LARGEUR_MIN_DP = 160
 private const val COMPTEUR_DP = 140
-private const val HAUTEUR_DP = 58
+private const val HAUTEUR_DP = 64
 private const val ICONE_DP = 24
 private const val BORD_DP = 18
 private const val ECART_ICONE_DP = 13
@@ -37,8 +37,8 @@ fun placeBandeau(gaucheLibre: Int, basLibre: Int, largeurLibre: Int) = if (gauch
 }
 
 class Bandeau(contexte: Context) : LinearLayout(contexte) {
-  private val titre = ligne(19f, 600, R.color.encre_bandeau)
-  private val artiste = ligne(15f, 400, R.color.gris_bandeau)
+  private val titre = ligne(24f, 600, R.color.encre_bandeau)
+  private val artiste = ligne(18f, 400, R.color.gris_bandeau)
 
   init {
     gravity = Gravity.CENTER_VERTICAL
@@ -53,6 +53,10 @@ class Bandeau(contexte: Context) : LinearLayout(contexte) {
       },
     )
     isVisible = false
+  }
+
+  fun alleger(alerte: Boolean) {
+    artiste.isVisible = !alerte && artiste.text.isNotEmpty()
   }
 
   fun montrer(musique: Musique?) {

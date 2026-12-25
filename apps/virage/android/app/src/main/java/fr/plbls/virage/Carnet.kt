@@ -12,7 +12,7 @@ private const val DERNIERS = "derniers"
 private const val DERNIERS_MAX = 8
 private const val REPRISE = "reprise"
 private const val GARDE_MS = 4 * 3_600_000L
-private const val REPENTIR_MS = 10_000L
+private const val REPENTIR_MS = 10 * 60_000L
 
 enum class Repere(val nom: Int, val liste: Int, val demande: Int, val ajouter: Int, val icone: Int) {
   MAISON(R.string.maison, R.string.maisons, R.string.choisir_maison, R.string.ajouter_maison, R.drawable.ic_maison),
@@ -20,7 +20,7 @@ enum class Repere(val nom: Int, val liste: Int, val demande: Int, val ajouter: I
   FAVORI(R.string.favori, R.string.favoris, R.string.choisir_favori, R.string.ajouter_favori, R.drawable.ic_favori),
 }
 
-data class Reprise(val route: EnRoute, val jusqua: Long)
+data class Reprise(val route: EnRoute, val jusqua: Long, val enCours: Boolean = false)
 
 class Carnet(private val contexte: Context) {
   private val memoire = contexte.getSharedPreferences("carnet", Context.MODE_PRIVATE)
@@ -62,7 +62,7 @@ class Carnet(private val contexte: Context) {
   }
 
   fun retenir(route: EnRoute, maintenant: Long = System.currentTimeMillis()) =
-    garderReprise(Reprise(route.copy(trajet = null), maintenant + (route.trajet?.totalS ?: 0) * 1000L + GARDE_MS))
+    garderReprise(Reprise(route.copy(trajet = null), maintenant + (route.trajet?.totalS ?: 0) * 1000L + GARDE_MS, enCours = true))
 
   fun retenirEtape(etape: Lieu?) {
     gardee.value?.let { if (it.route.etape != etape) garderReprise(it.copy(route = it.route.copy(etape = etape))) }
@@ -70,6 +70,10 @@ class Carnet(private val contexte: Context) {
 
   fun arreter(maintenant: Long = System.currentTimeMillis()) {
     gardee.value?.let { garderReprise(it.copy(jusqua = maintenant + REPENTIR_MS)) }
+  }
+
+  fun poser() {
+    gardee.value?.let { garderReprise(it.copy(enCours = false)) }
   }
 
   fun finir() = garderReprise(null)
@@ -104,7 +108,7 @@ fun relire(texte: String?): List<Lieu> = texte?.let(::JSONArray).objets().map {
 }
 
 fun ecrireReprise(reprise: Reprise): String = reprise.route.run {
-  JSONObject().put("lieux", JSONArray(ecrireLieux(listOfNotNull(arrivee, etape)))).put("jusqua", reprise.jusqua)
+  JSONObject().put("lieux", JSONArray(ecrireLieux(listOfNotNull(arrivee, etape)))).put("jusqua", reprise.jusqua).put("en_cours", reprise.enCours)
     .put("eviter_peages", eviterPeages).put("eviter_autoroutes", eviterAutoroutes).put("eviter_ferries", eviterFerries).toString()
 }
 
@@ -117,5 +121,5 @@ fun relireReprise(texte: String?): Reprise? = texte?.let(::JSONObject)?.run {
     eviterAutoroutes = getBoolean("eviter_autoroutes"),
     eviterFerries = getBoolean("eviter_ferries"),
   )
-  Reprise(route, getLong("jusqua"))
+  Reprise(route, getLong("jusqua"), optBoolean("en_cours"))
 }
