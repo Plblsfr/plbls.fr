@@ -20,9 +20,6 @@
   <color name="panneau">#FFFDFB</color>
   <color name="filet">#1716130F</color>
   <color name="choix">#F6C6D6</color>
-  <color name="piste">#CFC5BB</color>
-  <color name="contour_piste">#8C837B</color>
-  <color name="pouce">@color/surface</color>
   <color name="rose_signe">#B5446B</color>
   <color name="signal">#F0BF62</color>
   <color name="encre_signal">#16130F</color>
