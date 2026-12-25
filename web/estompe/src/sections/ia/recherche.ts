@@ -15,6 +15,7 @@ export const pagesIa = (): PageEspace[] => [
 ]
 
 export async function contenusIa(): Promise<ContenuEspace[]> {
+  if (!ia.etat) await ia.actualiser()
   if (!ia.ouvert) return []
   return productions(ia.index, ia.etat?.outils && atelier.etat?.disponible ? atelier.index.sessions : [])
     .map((p) => ({ id: p.cle, titre: p.titre, detail: GENRES[p.genre], ouvrir: () => router.go(hrefs.space(ESPACE_IA, p.section)) }))

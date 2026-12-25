@@ -524,7 +524,7 @@
   .ailleurs { margin: 4px 10px; }
   .groupe { margin: 8px 10px 2px; font-size: 12px; font-weight: 600; color: var(--gris); overflow-wrap: anywhere; }
   .hit { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 10px; border-radius: var(--r-s); color: var(--encre); font-size: 14px; cursor: pointer; }
-  .hit.on { background: var(--papier-2); }
+  .hit.on { background: var(--rose-doux); }
   .hit-corps { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .hit-tete { display: flex; align-items: baseline; gap: 8px; }
   .hit-date { flex: none; font-size: 12px; }
