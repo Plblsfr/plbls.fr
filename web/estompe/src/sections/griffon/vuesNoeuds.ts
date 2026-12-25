@@ -4,6 +4,8 @@ import type { Node as PMNode } from '@tiptap/pm/model'
 import { mount, unmount } from 'svelte'
 import GriffonEcheance from './GriffonEcheance.svelte'
 import GriffonPdf from './GriffonPdf.svelte'
+import GriffonRefus from './GriffonRefus.svelte'
+import type { RefusFichier } from './depot'
 import { CALLOUTS, ECHEANCE } from './format'
 import { estPdf, hrefLienNote, titreDuLien, type Vues } from './schema'
 
@@ -21,6 +23,9 @@ export interface Contexte {
   agrandir: (src: string, url: string, nom: string) => void
   ouvrirPdf?: (src: string, nom: string) => Promise<void>
   telecharger: (src: string, nom: string) => Promise<void>
+  refus: (src: string) => RefusFichier | undefined
+  reessayer: (src: string) => void
+  retirer: (src: string) => void
   tactile: boolean
 }
 
@@ -276,20 +281,33 @@ export function vues(ctx: Contexte, abonnes: Abonnes): Vues {
     let node = p.node
     let choisi = false
     let source = ''
-    let pdf: ReturnType<typeof mount> | null = null
+    let piece: ReturnType<typeof mount> | null = null
+    let refuse: RefusFichier | undefined
+    let ouvert = false
+    const retirer = () => {
+      const pos = typeof p.getPos === 'function' ? p.getPos() : undefined
+      if (typeof pos !== 'number') return
+      ctx.retirer(source)
+      p.editor.view.dispatch(p.editor.state.tr.delete(pos, pos + node.nodeSize))
+    }
     const rendre = () => {
       const { src, alt } = node.attrs as { src: string; alt: string }
-      if (src !== source) {
+      const refus = ctx.refus(src)
+      const modifiable = !!refus && ctx.modifiable()
+      if (src !== source || refus !== refuse || modifiable !== ouvert) {
         source = src
-        if (pdf) { void unmount(pdf); pdf = null }
+        refuse = refus
+        ouvert = modifiable
+        if (piece) { void unmount(piece); piece = null }
         media.replaceChildren()
-        if (estPdf(src, alt)) pdf = mount(GriffonPdf, { target: media, props: { nom: alt, ouvrir: ctx.ouvrirPdf && (() => ctx.ouvrirPdf!(src, alt)), telecharger: () => ctx.telecharger(src, alt) } })
+        if (refus) piece = mount(GriffonRefus, { target: media, props: { refus, ...(modifiable ? { reessayer: () => ctx.reessayer(src), retirer } : {}) } })
+        else if (estPdf(src, alt)) piece = mount(GriffonPdf, { target: media, props: { nom: alt, ouvrir: ctx.ouvrirPdf && (() => ctx.ouvrirPdf!(src, alt)), telecharger: () => ctx.telecharger(src, alt) } })
         else if (/^https?:\/\//i.test(src)) media.append(el('span', 'grf-img-absente', `Image externe non chargée : ${src}`))
         else {
           const attente = el('span', 'grf-img-absente', 'Chargement de l’image…')
           media.append(attente)
           void ctx.image(src).then((u) => {
-            if (source !== src) return
+            if (source !== src || refuse) return
             if (!u) { attente.textContent = navigator.onLine ? 'Image introuvable' : 'Image indisponible hors ligne'; return }
             const img = el('img', 'grf-img')
             img.src = u
@@ -307,15 +325,16 @@ export function vues(ctx: Contexte, abonnes: Abonnes): Vues {
       }
       const img = media.querySelector('img')
       if (img) { img.alt = alt; img.setAttribute('aria-label', `Agrandir ${alt || 'l’image'}`) }
-      const edition = ctx.modifiable() && choisi
+      const edition = ctx.modifiable() && choisi && !refus
       if (edition) {
         if (input.parentNode !== legende) legende.replaceChildren(input)
         if (document.activeElement !== input) input.value = alt
       } else legende.textContent = estPdf(src, alt) ? '' : alt
-      legende.hidden = !edition && (!alt || estPdf(src, alt))
+      legende.hidden = !edition && (!alt || !!refus || estPdf(src, alt))
     }
     rendre()
     input.addEventListener('input', () => majAttrs(p, { alt: input.value }))
+    const fin = abonnes.ajouter(rendre)
     return {
       dom: fig,
       update: (n: PMNode) => { if (n.type !== node.type) return false; node = n; rendre(); return true },
@@ -323,7 +342,7 @@ export function vues(ctx: Contexte, abonnes: Abonnes): Vues {
       deselectNode: () => { choisi = false; fig.classList.remove('grf-choisi'); rendre() },
       stopEvent: (e) => arretSurChamp(fig)(e) || (e.target instanceof HTMLImageElement && (ctx.tactile || e.type === 'keydown')),
       ignoreMutation: () => true,
-      destroy: () => { if (pdf) void unmount(pdf) },
+      destroy: () => { fin(); if (piece) void unmount(piece) },
     }
   }
 

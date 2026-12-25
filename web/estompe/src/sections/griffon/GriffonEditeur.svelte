@@ -14,6 +14,7 @@
   import { notify } from '../../lib/ui'
   import { TYPES_FICHIER } from './api'
   import { commandes, filtrer, type Commande } from './commandes'
+  import type { RefusFichier } from './depot'
   import { diagrammes } from './diagrammes'
   import { RaccourcisGriffon, suggestion, TagsGriffon, type EtatMenu, type PiloteMenu, type Proposition } from './extensionsEditeur'
   import { extensionsGriffon, LIEN_TAG, versDoc, versMarkdown } from './schema'
@@ -28,6 +29,9 @@
     fichier,
     inclusion,
     joindre,
+    refusFichiers = {},
+    reessayerFichier = () => {},
+    retirerFichier = () => {},
     apercu,
     titres: tousLesTitres = [],
     tags = [],
@@ -40,6 +44,9 @@
     fichier: (src: string) => Promise<Blob | null>
     inclusion: (titre: string) => Inclusion | null
     joindre: (f: File) => Promise<string | null>
+    refusFichiers?: Record<string, RefusFichier>
+    reessayerFichier?: (src: string) => void
+    retirerFichier?: (src: string) => void
     apercu: (url: string) => Promise<Apercu | null>
     titres?: string[]
     tags?: string[]
@@ -175,9 +182,14 @@
       const src = await joindre(f)
       if (!src) continue
       const n = { type: 'imageGriffon', attrs: { src, alt: f.type === 'application/pdf' ? f.name : '' } }
-      if (p === undefined) e.chain().focus().insertContent(n).run()
-      else { e.chain().insertContentAt(p, n).run(); p += 1 }
+      if (p === undefined) {
+        e.chain().focus().insertContent(n).run()
+        p = e.state.selection.to
+      } else { e.chain().insertContentAt(p, n).run(); p += 1 }
     }
+    if (p === undefined || p === pos) return
+    if (!e.state.doc.resolve(p).nodeAfter?.isTextblock) e.commands.insertContentAt(p, { type: 'paragraph' })
+    e.commands.setTextSelection(p + 1)
   }
 
   const MARKDOWN_COLLE = /\n\s*\n|^\s*(#{1,6} |[-*+] |\d+[.)] |> |```|~~~|\|)|\[\[/m
@@ -188,7 +200,7 @@
       element: hote,
       editable: !lectureSeule,
       content: versDoc(contenu),
-      extensions: extensionsGriffon(vues({ modifiable: () => !!editor?.isEditable, existe, image, inclusion, apercu, listeTitres: liste, ouvrir, agrandir: (src, url, nom) => { agrandie = { src, url, nom } }, ouvrirPdf: platform.ouvrirFichier && ouvrirPdf, telecharger: telechargerFichier, tactile }, abonnes), [
+      extensions: extensionsGriffon(vues({ modifiable: () => !!editor?.isEditable, existe, image, inclusion, apercu, listeTitres: liste, ouvrir, agrandir: (src, url, nom) => { agrandie = { src, url, nom } }, ouvrirPdf: platform.ouvrirFichier && ouvrirPdf, telecharger: telechargerFichier, refus: (src) => refusFichiers[src], reessayer: (src) => reessayerFichier(src), retirer: (src) => retirerFichier(src), tactile }, abonnes), [
         Placeholder.configure({
           includeChildren: true,
           placeholder: ({ node, editor: e }) => (node.type.name === 'heading' ? `Titre ${node.attrs.level}` : node.type.name === 'paragraph' ? (e.isEmpty ? 'Écris ici, ou tape « / » pour insérer un bloc' : 'Tape « / » pour les commandes') : ''),
@@ -278,6 +290,7 @@
 
   $effect(() => {
     titres
+    refusFichiers
     abonnes.notifier()
   })
 

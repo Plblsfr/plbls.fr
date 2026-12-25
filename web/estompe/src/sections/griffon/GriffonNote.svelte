@@ -4,14 +4,12 @@
   import { api } from '../../lib/api'
   import { platform } from '../../lib/platform'
   import { completerEntete } from '../../lib/entete.svelte'
-  import { notify } from '../../lib/ui'
-  import { FICHIER_MAX, TYPES_FICHIER } from './api'
   import { Dictee } from './dictee.svelte'
   import { apercu } from './format'
   import type GriffonEditeur from './GriffonEditeur.svelte'
   import GriffonPersonnes from './GriffonPersonnes.svelte'
   import { apresJet, jeter, recuperer } from './gestes.svelte'
-  import { griffon } from './griffon.svelte'
+  import { griffon, refusAvantEnvoi } from './griffon.svelte'
   import { telecharger } from '../../lib/telechargements.svelte'
   import { router } from '../../lib/route.svelte'
   import { hrefNote, hrefTag, quand } from './vues'
@@ -47,10 +45,8 @@
     void dictee.demarrer((t) => editeur?.insererTexte(t))
   }
 
-  async function joindre(f: File): Promise<string | null> {
-    if (!TYPES_FICHIER.includes(f.type)) { notify.fail('Seules les images PNG, JPEG, GIF, WebP et les PDF peuvent être joints.'); return null }
-    if (f.size > FICHIER_MAX) { notify.fail('Un fichier joint ne doit pas dépasser 10 Mo.'); return null }
-    return griffon.joindre(id, f, f.name)
+  function joindre(f: File): Promise<string> {
+    return griffon.joindre(id, f, f.name, refusAvantEnvoi(f))
   }
 
   const inclusion = (titre: string) => {
@@ -138,6 +134,9 @@
         fichier={(s) => griffon.fichier(s)}
         {inclusion}
         {joindre}
+        refusFichiers={griffon.refusFichiers}
+        reessayerFichier={(s) => griffon.reessayerFichier(s)}
+        retirerFichier={(s) => void griffon.retirerFichier(s)}
         apercu={apercuLien}
         {titres}
         {tags}
