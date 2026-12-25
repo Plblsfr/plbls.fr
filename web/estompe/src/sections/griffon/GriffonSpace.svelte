@@ -195,7 +195,7 @@
 {#snippet outils()}
   {#if dossier}{#if menuDossier(dossier).length}<BoutonIcone icone="more" label="Options du dossier" aria-haspopup="menu" onclick={(e) => menuFrom(e.currentTarget, menuDossier(dossier))} />{/if}
   {:else}
-    {#if vue === 'corbeille' && corbeillePleine}<Bouton variante="contour" compact danger onclick={() => void viderCorbeille()}>Vider</Bouton>{/if}
+    {#if vue === 'corbeille' && corbeillePleine}<Bouton variante="contour" compact danger onclick={() => void viderCorbeille()} aria-label="Vider la corbeille">Vider</Bouton>{/if}
     {#if !retour}<Bouton variante="contour" compact icone="dossier" class="grf-arbre-bouton" aria-expanded={arbre} onclick={() => (arbre = !arbre)}>Dossiers</Bouton>{/if}
   {/if}
 {/snippet}

@@ -161,7 +161,7 @@
   {#if vue === 'personne' && personne}<BoutonIcone icone="more" label="Options de la personne" bind:element={boutonPersonne} onclick={() => menuFrom(boutonPersonne!, menuPersonne())} />{/if}
   {#if detail?.album.role === 'owner'}<Bouton compact variante="contour" icone="gens" class="pel-partager" onclick={() => (partage = true)}>Partager</Bouton>{/if}
   {#if menuAlbum().length}<BoutonIcone icone="more" label="Options de l’album" bind:element={boutonMenu} onclick={() => menuFrom(boutonMenu!, menuAlbum())} />{/if}
-  {#if vue === 'corbeille' && medias.length}<Bouton compact variante="contour" danger occupe={occupe} onclick={viderCorbeille}>Vider</Bouton>{/if}
+  {#if vue === 'corbeille' && medias.length}<Bouton compact variante="contour" danger occupe={occupe} onclick={viderCorbeille} aria-label="Vider la corbeille">Vider</Bouton>{/if}
 {/snippet}
 {#snippet importation()}<Bouton icone="envoie" onclick={() => (importer = true)}>Importer{#if pellicule.importEnCours}…{/if}</Bouton>{/snippet}
 

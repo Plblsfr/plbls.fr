@@ -161,7 +161,7 @@ test('Historique : un jour par section, les épisodes d’une série regroupés'
     episode(6, 'aaaa', 'Les Veilleurs', hier),
   ] })
   await page.goto('/#/films/seen')
-  await expect(page.getByRole('heading', { name: 'Historique', level: 2 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Historique', level: 1 })).toBeVisible()
   await expect(page.getByText('6 titres vus')).toBeVisible()
   const aujourdhui = page.getByRole('region', { name: 'Aujourd’hui' })
   await expect(aujourdhui.locator('.film-vu')).toHaveCount(2)

@@ -74,8 +74,8 @@
         <ChampRecherche {...reste} arrondi bind:element={champ} onkeydown={(e) => { onkeydown?.(e); if (e.key === 'Escape' && ouverte) { e.preventDefault(); fermer() } }} />
       </div>
     {:else if lanceur}
-      <button type="button" class="entete-recherche entete-lanceur" class:entete-recherche--large={!action} aria-label={lanceur.label} aria-keyshortcuts={lanceur.raccourci?.replace('Ctrl ', 'Control+')} onclick={lanceur.ouvrir}>
-        <Icon name="cherche" size={16} /><span class="v-ell">{lanceur.label}</span>{#if lanceur.raccourci}<kbd class="v-kbd">{lanceur.raccourci}</kbd>{/if}
+      <button type="button" class="entete-recherche entete-lanceur" class:entete-recherche--large={!action} aria-keyshortcuts={lanceur.raccourci?.replace('Ctrl ', 'Control+')} onclick={lanceur.ouvrir}>
+        <Icon name="cherche" size={16} /><span class="v-ell">{lanceur.label}</span>{#if lanceur.raccourci}<kbd class="v-kbd" aria-hidden="true">{lanceur.raccourci}</kbd>{/if}
       </button>
     {/if}
     {#if recherche}<BoutonIcone icone="cherche" label="Ouvrir la recherche" class="entete-loupe" bind:element={loupe} onclick={ouvrir} />{/if}
@@ -108,11 +108,12 @@
 
   @media (max-width: 1100px) {
     .entete { --champ: 180px; }
-    .entete-outils > :global(.plbls-button:has(svg)) { width: 44px; min-width: 44px; height: 44px; padding: 0; gap: 0; font-size: 0; }
+    .entete-outils > :global(.plbls-button:has(svg):not(:only-child)) { width: 44px; min-width: 44px; height: 44px; padding: 0; gap: 0; font-size: 0; }
   }
   @media (max-width: 900px) {
     .entete { padding-left: var(--espace-2); }
     .entete-bande { gap: 6px; }
+    .entete-bande > :global(.v-ib) { flex: none; width: 44px; height: 44px; }
     .entete :global(.entete-menu) { display: inline-grid; }
     .entete :global(.entete-retour) { margin-left: 0; }
   }
@@ -129,5 +130,8 @@
     .entete--cherche .entete-bande > :global(:not(.entete-recherche)), .entete--cherche .entete-action { display: none; }
     .entete-action { order: 1; width: auto; justify-content: center; padding: 8px var(--espace-4) calc(10px + env(safe-area-inset-bottom)); background: var(--papier); box-shadow: 0 -1px 0 var(--trait); }
     .entete-action > :global(*) { max-width: 480px; min-height: 48px; font-size: 15px; }
+  }
+  @media (max-width: 360px) {
+    .entete-outils > :global(.plbls-button:has(svg)) { width: 44px; min-width: 44px; height: 44px; padding: 0; gap: 0; font-size: 0; }
   }
 </style>

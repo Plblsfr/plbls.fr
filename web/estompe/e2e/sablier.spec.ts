@@ -364,7 +364,7 @@ test('C6 et C7 : parcours admin, de la liste à une personne (bandeau, journal),
   await expect(page).toHaveURL(/#\/stats\/admin$/)
   const personnes = page.getByRole('region', { name: 'Personnes', exact: true })
   await expect(personnes).toContainText('Ouvrir les stats d’une personne est noté au journal.')
-  await personnes.getByLabel('Chercher une personne').fill('cam')
+  await page.getByRole('searchbox', { name: 'Chercher une personne' }).fill('cam')
   await expect(personnes.getByRole('rowheader')).toHaveText(['Camille'])
   expect(srv.appels.some((a) => a.chemin.startsWith('/admin/people/'))).toBe(false)
   await personnes.getByRole('link', { name: 'Voir ses stats, Camille' }).click()
