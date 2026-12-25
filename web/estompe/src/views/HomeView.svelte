@@ -1,14 +1,14 @@
 <script lang="ts">
-  import { Icon, EtatVide, BoutonIcone, Bouton } from '@plbls/ui-svelte'
+  import { Icon, EtatVide, Bouton } from '@plbls/ui-svelte'
   import Avatar from '../components/Avatar.svelte'
+  import Entete from '../components/Entete.svelte'
   import { app } from '../lib/store.svelte'
   import { voice } from '../blocks/vocal/voice.svelte'
   import { hrefs, router } from '../lib/route.svelte'
-  import { openSearch } from '../lib/search.svelte'
   import { STATUS_LABEL, timeOf } from '../lib/format'
   import { convKeyOf, type ConvKey, type Mention } from '../lib/types'
 
-  let { onmenu, oncreate }: { onmenu: () => void; oncreate: () => void } = $props()
+  let { oncreate }: { oncreate: () => void } = $props()
 
   let now = $state(Date.now())
   $effect(() => {
@@ -96,13 +96,7 @@
 
 </script>
 
-<header class="main-head">
-  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
-  <h1 class="grow">Accueil</h1>
-  <button class="v-btn sec sm palette" onclick={openSearch} aria-label="Rechercher ou aller à…" aria-keyshortcuts="Control+K">
-    <Icon name="cherche" size={16} /><span class="palette-libelle">Rechercher ou aller à…</span><span class="v-kbd">Ctrl K</span>
-  </button>
-</header>
+<Entete titre="Accueil" />
 
 <div class="accueil">
   <div class="contenu">
@@ -208,8 +202,6 @@
 </div>
 
 <style>
-  .palette { gap: 10px; color: var(--gris); }
-  .palette .v-kbd { margin-left: 4px; }
   .accueil { flex: 1; min-height: 0; overflow: auto; }
   .contenu { display: flex; flex-direction: column; gap: 28px; max-width: 1100px; padding: 32px 40px 48px; }
   .salut { display: flex; flex-direction: column; gap: 6px; }
@@ -242,12 +234,7 @@
   @media (max-width: 900px) {
     .contenu { padding: 24px 16px 40px; gap: 20px; }
   }
-  @media (max-width: 560px) {
-    .palette-libelle, .palette .v-kbd { display: none; }
-    .palette { padding: 0 10px; }
-  }
   @media (pointer: coarse) {
     .ligne, .personne { min-height: 44px; }
-    .palette { min-height: 44px; min-width: 44px; }
   }
 </style>

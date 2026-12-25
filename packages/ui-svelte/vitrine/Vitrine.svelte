@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import { Alerte, Bouton, BoutonIcone, ChampDate, ChampRecherche, ConfirmModal, ContextMenu, confirmer, ctx, EtatVide, Etiquette, Icon, Interrupteur, Loader, LogoChargement, menuFrom, Modal, NOMS_ICONES, Progression, Puce, pieger, saisir, Segments, Squelette } from '../src/index'
+  import { Alerte, Bouton, BoutonIcone, ChampDate, ChampRecherche, ConfirmModal, ContextMenu, confirmer, ctx, EntetePage, EtatVide, Etiquette, Icon, Interrupteur, Loader, LogoChargement, menuFrom, Modal, NOMS_ICONES, Progression, Puce, pieger, saisir, Segments, Squelette } from '../src/index'
   import type { MenuItem } from '../src/index'
   import { type Fiche, FICHES } from '../doc/fiches'
 
@@ -79,6 +79,14 @@
   <div class="ligne">
     <ChampDate label="Jour" bind:value={date} />
     <ChampDate type="datetime-local" label="Début" bind:value={heure} />
+  </div>
+{/snippet}
+
+{#snippet demoEntetePage()}
+  <div class="page">
+    <EntetePage titre="Albums" detail="4 albums" onmenu={() => (retour = 'Menu')} recherche={{ label: 'Rechercher dans tes photos', placeholder: 'Rechercher', valeur: recherche, oninput: (v) => (recherche = v) }}>
+      {#snippet action()}<Bouton icone="plus" onclick={() => (retour = 'Nouvel album')}>Nouvel album</Bouton>{/snippet}
+    </EntetePage>
   </div>
 {/snippet}
 
@@ -222,6 +230,7 @@
 </div>
 
 <style>
+  .page { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--trait); border-radius: var(--r); }
   .vitrine { display: grid; grid-template-columns: 220px minmax(0, 1fr); align-items: start; }
   .vitrine.autonome { grid-template-columns: 240px minmax(0, 1fr); min-height: 100dvh; }
   .sommaire { position: sticky; top: 0; display: flex; flex-direction: column; gap: 2px; max-height: 100dvh; padding: 24px 16px; overflow-y: auto; border-right: 1px solid var(--trait); }

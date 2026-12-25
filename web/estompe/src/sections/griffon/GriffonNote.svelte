@@ -3,6 +3,7 @@
   import { onDestroy } from 'svelte'
   import { api } from '../../lib/api'
   import { platform } from '../../lib/platform'
+  import { completerEntete } from '../../lib/entete.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import { FICHIER_MAX, TYPES_FICHIER } from './api'
@@ -17,7 +18,6 @@
 
   const note = $derived(griffon.notes[id])
   const lecture = $derived(!note || note.role === 'read' || !!note.deleted_at)
-  const chemin = $derived(note ? griffon.chemin(note.folder_id) : [])
   const retro = $derived(note ? griffon.retroliens(id) : [])
   const titres = $derived(griffon.liste.filter((n) => !n.deleted_at && n.id !== id && n.title).map((n) => n.title))
 
@@ -70,6 +70,8 @@
     router.go(dossier && griffon.dossiers[dossier] && !griffon.dossiers[dossier].deleted_at ? hrefDossier(dossier) : hrefs.griffon())
   }
 
+  completerEntete(() => ({ outils }))
+
   function menu(el: Element) {
     if (!note) return
     const items: MenuItem[] = [{ label: 'Exporter en Markdown', run: exporter }]
@@ -80,6 +82,8 @@
   }
 </script>
 
+{#snippet outils()}<BoutonIcone icone="more" label="Options de la note" aria-haspopup="menu" onclick={(e) => menu(e.currentTarget)} />{/snippet}
+
 {#if note}
   <article class="grf-note" aria-label={note.title || 'Sans titre'}>
     {#if note.deleted_at}
@@ -88,19 +92,6 @@
         {#snippet action()}{#if note.role === 'owner'}<Bouton compact onclick={() => griffon.restaurerNote(id)}><Icon name="retablis" size={14} />Restaurer</Bouton>{/if}{/snippet}
       </Alerte>
     {/if}
-    <header class="grf-note-tete">
-      <nav class="grf-fil" aria-label="Emplacement">
-        {#if note.role === 'owner'}<a href={hrefs.griffon()}>Mes notes</a>{:else}<a href={hrefs.griffon('partages')}>Partagées</a>{/if}
-        {#each chemin as d (d.id)}<span aria-hidden="true">/</span><a href={hrefDossier(d.id)}>{d.name}</a>{/each}
-      </nav>
-      <div class="grf-note-outils">
-        {#if note.role === 'read'}<span class="grf-puce">Lecture seule</span>{:else if note.role === 'write'}<span class="grf-puce">Partagée avec toi</span>{/if}
-        {#if dictee.disponible && !lecture}
-          <button class="v-ib grf-micro" class:grf-enregistre={dictee.actif} aria-pressed={dictee.actif} aria-label={dictee.actif ? 'Arrêter la dictée' : 'Dicter'} title={dictee.actif ? 'Arrêter la dictée' : 'Dicter (sur l’appareil)'} onclick={basculerDictee}><Icon name={dictee.actif ? 'micoff' : 'mic'} size={18} /></button>
-        {/if}
-        <BoutonIcone icone="more" label="Options de la note" aria-haspopup="menu" onclick={(e) => menu(e.currentTarget)} />
-      </div>
-    </header>
     {#if dictee.actif || dictee.erreur}
       <p class="grf-dictee" role="status" aria-live="polite">
         {#if dictee.erreur}{dictee.erreur}{:else}<span class="grf-onde" aria-hidden="true"></span>{dictee.partiel || 'Je t’écoute…'}{/if}
@@ -117,7 +108,9 @@
       oninput={(e) => griffon.modifierNote(id, { title: e.currentTarget.value.replace(/\n/g, ' ') })}
       onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); editeur?.focaliser() } }}
     ></textarea>
-    <p class="grf-meta">Modifiée {quand(note.updated_at)}{note.tags.length ? ' · ' : ''}{#each note.tags as t, i (t)}{i ? ' ' : ''}<a class="grf-tag" href={hrefTag(t)}>#{t}</a>{/each}</p>
+    <p class="grf-meta">Modifiée {quand(note.updated_at)}{note.tags.length ? ' · ' : ''}{#each note.tags as t, i (t)}{i ? ' ' : ''}<a class="grf-tag" href={hrefTag(t)}>#{t}</a>{/each}
+      {#if dictee.disponible && !lecture}<Bouton variante="contour" compact class={dictee.actif ? 'grf-micro grf-enregistre' : 'grf-micro'} icone={dictee.actif ? 'micoff' : 'mic'} aria-pressed={dictee.actif} title={dictee.actif ? undefined : 'La voix est transcrite sur cet appareil'} onclick={basculerDictee}>{dictee.actif ? 'Arrêter la dictée' : 'Dicter'}</Bouton>{/if}
+    </p>
     {#await chargement}
       <p class="grf-meta">Chargement de l’éditeur…</p>
     {:then { default: Editeur }}

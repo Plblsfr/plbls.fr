@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Alerte, Bouton, EtatVide, Loader, pluriel, saisir } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
+  import { completerEntete } from '../../lib/entete.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import type { Album, Media } from './api'
@@ -13,6 +14,8 @@
   const recus = $derived((pellicule.albums ?? []).filter((a) => a.role !== 'owner'))
   const couverture = (a: Album) => (a.cover_id ? ({ id: a.cover_id, rotation: 0, thumbnail: true, preview: true } as Media) : null)
 
+  completerEntete(() => ({ action }))
+
   async function nouveau() {
     const nom = (await saisir({ titre: 'Nouvel album', action: 'Créer', saisie: { label: 'Nom de l’album' } }))?.trim()
     if (!nom) return
@@ -20,6 +23,7 @@
   }
 </script>
 
+{#snippet action()}<Bouton icone="plus" onclick={nouveau}>Nouvel album</Bouton>{/snippet}
 {#snippet liste(albums: Album[])}
   <ul class="pel-albums">
     {#each albums as a (a.id)}
@@ -36,7 +40,6 @@
 {/snippet}
 
 <section class="pel-page">
-  <header class="pel-page-tete"><h1>Albums</h1><Bouton compact icone="plus" onclick={nouveau}>Nouvel album</Bouton></header>
   {#if pellicule.erreurAlbums}
     <Alerte ton="danger">{pellicule.erreurAlbums}{#snippet action()}<Bouton variante="lien" compact onclick={() => pellicule.chargerAlbums()}>Réessayer</Bouton>{/snippet}</Alerte>
   {:else if !pellicule.albums}

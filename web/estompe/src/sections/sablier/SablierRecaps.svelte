@@ -16,10 +16,7 @@
 
 <div class="film-page sab">
   <div class="sab-page">
-    <header class="sab-sec">
-      <h1 class="sab-h1">Tes <span class="sab-hl">récaps</span></h1>
-      <p class="sab-note">Un récap par mois et par année terminés, figé le 1er du mois suivant. Le prochain arrive le {prochainRecap(sablier.aujourdhui)}.</p>
-    </header>
+    <p class="sab-note">Un récap par mois et par année terminés, figé le 1er du mois suivant. Le prochain arrive le {prochainRecap(sablier.aujourdhui)}.</p>
     {#if sablier.erreurRecaps && !rangement}
       <SablierErreur message={sablier.erreurRecaps} onretry={() => void sablier.chargerRecaps()} />
     {:else if !rangement}

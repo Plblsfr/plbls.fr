@@ -28,12 +28,10 @@
 <div class="film-page sab">
   <div class="sab-page">
     {#if !pret && sablier.erreur}
-      <h1 class="sab-h1">Tes <span class="sab-hl">stats</span></h1>
       <SablierErreur message={sablier.erreur} onretry={() => void sablier.ouvrir()} />
     {:else if !pret}
       <div class="sab-attente"><Loader text="Ouverture des stats…" /></div>
     {:else if vide}
-      <h1 class="sab-h1">Tes <span class="sab-hl">stats</span></h1>
       <div class="sab-vide">
         <Icon name="sablier" size={44} />
         <h2 class="sab-h2">Rien à raconter pour l’instant</h2>
@@ -51,7 +49,6 @@
         </div>
       {/if}
     {:else if sablier.stats && sablier.trophees && sablier.series}
-      <h1 class="sab-h1">Ta <span class="sab-hl">vitrine</span></h1>
       <SablierSerieJours series={sablier.series} activite={sablier.activite} aujourdhui={sablier.aujourdhui} />
       {#if sablier.activite}<SablierActivite activite={sablier.activite} aujourdhui={sablier.aujourdhui} />{/if}
       <SablierVitrine trophees={sablier.trophees} aujourdhui={sablier.aujourdhui} />

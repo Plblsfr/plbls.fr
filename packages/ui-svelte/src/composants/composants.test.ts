@@ -1,12 +1,14 @@
 import { fireEvent, render, screen } from '@testing-library/svelte'
-import { createRawSnippet } from 'svelte'
+import { createRawSnippet, tick } from 'svelte'
 import { describe, expect, it, vi } from 'vitest'
 import { ctxmenu } from '../lib/ctxmenu.svelte'
+import { fermerDerniere } from '../lib/retour'
 import Alerte from './Alerte.svelte'
 import Bouton from './Bouton.svelte'
 import BoutonIcone from './BoutonIcone.svelte'
 import ChampRecherche from './ChampRecherche.svelte'
 import ContextMenu from './ContextMenu.svelte'
+import EntetePage from './EntetePage.svelte'
 import EtatVide from './EtatVide.svelte'
 import Etiquette from './Etiquette.svelte'
 import Interrupteur from './Interrupteur.svelte'
@@ -152,6 +154,47 @@ describe('ChampRecherche', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Effacer la recherche' }))
     expect(champ).toHaveValue('')
     expect(document.activeElement).toBe(champ)
+  })
+})
+
+describe('EntetePage', () => {
+  it('montre le titre, le menu, la recherche puis l’action', async () => {
+    const onmenu = vi.fn()
+    const oninput = vi.fn()
+    render(EntetePage, { titre: 'Albums', onmenu, detail: '4 albums', recherche: { label: 'Rechercher', oninput }, action: texte('Nouvel album') })
+    expect(screen.getByRole('heading', { level: 1, name: 'Albums' })).toBeInTheDocument()
+    await fireEvent.click(screen.getByRole('button', { name: 'Menu' }))
+    expect(onmenu).toHaveBeenCalledOnce()
+    const champ = screen.getByRole('searchbox', { name: 'Rechercher' })
+    expect(champ.compareDocumentPosition(screen.getByText('Nouvel album')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await fireEvent.input(champ, { target: { value: 'été' } })
+    expect(oninput).toHaveBeenCalledExactlyOnceWith('été')
+  })
+
+  it('la loupe ouvre le champ, et Retour le vide et le ferme', async () => {
+    const oninput = vi.fn()
+    const onfermer = vi.fn()
+    const { container } = render(EntetePage, { titre: 'Notes', recherche: { label: 'Rechercher', oninput, onfermer } })
+    await fireEvent.click(screen.getByRole('button', { name: 'Rechercher' }))
+    const champ = screen.getByRole('searchbox', { name: 'Rechercher' })
+    expect(document.activeElement).toBe(champ)
+    expect(container.querySelector('.entete--cherche')).not.toBeNull()
+    await fireEvent.input(champ, { target: { value: 'crêpes' } })
+    expect(fermerDerniere()).toBe(true)
+    await tick()
+    expect(champ).toHaveValue('')
+    expect(oninput).toHaveBeenLastCalledWith('')
+    expect(onfermer).toHaveBeenCalledOnce()
+    expect(container.querySelector('.entete--cherche')).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Rechercher' }))
+  })
+
+  it('sans champ à elle, la page ouvre une autre recherche', async () => {
+    const ouvrir = vi.fn()
+    render(EntetePage, { titre: 'Récaps', retour: { label: 'Stats', href: '#/stats' }, recherche: { label: 'Rechercher partout', ouvrir } })
+    expect(screen.getByRole('link', { name: 'Stats' })).toHaveAttribute('href', '#/stats')
+    for (const b of screen.getAllByRole('button', { name: 'Rechercher partout' })) await fireEvent.click(b)
+    expect(ouvrir).toHaveBeenCalledTimes(2)
   })
 })
 

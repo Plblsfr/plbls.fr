@@ -137,12 +137,6 @@
   <ArrSheet service={sheet.service} id={sheet.id} queue={queue ?? []} onclose={() => (sheet = null)} onreleases={openReleases} onchanged={reloadArr} />
 {:else}
 <div class="film-page" bind:this={page}>
-  <div class="film-filters">
-    <h2 class="v-titre film-filters-title">Administration d’Entracte</h2>
-    {#if arrOn}<Bouton variante="contour" compact onclick={() => (tab = 'catalog')}><Icon name="plus" size={14} /> Ajouter un titre</Bouton>{/if}
-    <Bouton variante="contour" compact onclick={() => void sync()}><Icon name="actualise" size={14} /> Synchroniser maintenant</Bouton>
-  </div>
-
   <section class="adm-etat" aria-label="État des services">
     {#if !status}
       <Loader />
@@ -164,7 +158,11 @@
     {/if}
   </section>
 
-  <Segments class="adm-onglets" label="Rubrique" bind:valeur={tab} options={rubriques} />
+  <div class="film-filters">
+    <Segments class="adm-onglets grow" label="Rubrique" bind:valeur={tab} options={rubriques} />
+    {#if arrOn}<Bouton variante="contour" compact onclick={() => (tab = 'catalog')}><Icon name="plus" size={14} /> Ajouter un titre</Bouton>{/if}
+    <Bouton variante="contour" compact onclick={() => void sync()}><Icon name="actualise" size={14} /> Synchroniser maintenant</Bouton>
+  </div>
 
   {#if tab === 'requests'}
     {#if failed.length}

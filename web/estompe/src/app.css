@@ -263,6 +263,7 @@ select option:checked { background: var(--rose); color: var(--noir); }
   .cc-done { top: auto; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); justify-content: space-between; }
   body:has(.app[data-onglets]):not(:has(.composer)) :is(.plbls-toast-pile, .cc-done) { bottom: calc(76px + env(safe-area-inset-bottom)); }
 }
+@media (max-width: 720px) { body:has(.entete-action) .plbls-toast-pile { bottom: calc(74px + env(safe-area-inset-bottom)); } }
 body:has(.composer) :is(.plbls-toast-pile, .cc-done) { top: calc(72px + env(safe-area-inset-top)); bottom: auto; }
 body:has(.composer):has(.cc-done) .plbls-toast-pile { top: calc(132px + env(safe-area-inset-top)); }
 

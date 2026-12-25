@@ -15,10 +15,7 @@
 
 <div class="film-page sab">
   <div class="sab-page">
-    <header class="sab-sec">
-      <h1 class="sab-h1"><span class="sab-hl">Administration</span> des stats</h1>
-      <Segments class="sab-onglets sab-onglets--liens" mode="liens" label="Administration" valeur={actif} options={ONGLETS.map((o) => ({ valeur: o.id, label: o.label, href: hrefs.stats('admin', o.id) }))} />
-    </header>
+    <Segments class="sab-onglets sab-onglets--liens" mode="liens" label="Administration" valeur={actif} options={ONGLETS.map((o) => ({ valeur: o.id, label: o.label, href: hrefs.stats('admin', o.id) }))} />
     {#if actif === 'personnes' && detail}
       {#key detail}<SablierPersonne sub={detail} />{/key}
     {:else if actif === 'personnes'}

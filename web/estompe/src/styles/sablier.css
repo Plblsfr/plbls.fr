@@ -1,5 +1,5 @@
 .sab { container-type: inline-size; container-name: sab; }
-.sab-page { display: flex; flex-direction: column; gap: 36px; width: 100%; min-width: 0; max-width: 1008px; margin: 0 auto; padding: 12px 16px 40px; }
+.sab-page { display: flex; flex-direction: column; gap: 36px; width: 100%; min-width: 0; max-width: 1008px; margin: 0 auto; padding: 0 0 24px; }
 .sab-sec { display: flex; flex-direction: column; gap: var(--espace-4); min-width: 0; }
 .sab-tete { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
 .sab-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
@@ -169,8 +169,6 @@
 .sab-vide p { max-width: 440px; }
 .sab-attente { display: grid; place-items: center; min-height: 240px; }
 .sab-pip { flex: none; width: 9px; height: 9px; margin-left: auto; border-radius: 50%; background: var(--rose-fonce); }
-.sab-pip--coin { position: absolute; top: 7px; right: 7px; margin: 0; box-shadow: 0 0 0 2px var(--papier); }
-.sab-ancre { position: relative; }
 
 .sab-annonce { display: flex; flex-direction: column; align-items: center; gap: var(--espace-4); text-align: center; }
 .sab-annonce p { margin: 0; }
@@ -214,7 +212,6 @@
 
 @container sab (max-width: 760px) {
   .sab-page { gap: 28px; padding: 0 0 32px; }
-  .sab-h1 { font-size: 32px; }
   .sab-g2, .sab-g3 { grid-template-columns: minmax(0, 1fr); }
   .sab-g4, .sab-g--serre { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sab-card { padding: 18px; }

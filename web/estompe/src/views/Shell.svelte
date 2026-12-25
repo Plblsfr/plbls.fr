@@ -9,7 +9,6 @@
   import ServerRail from '../components/ServerRail.svelte'
   import SidePanel from '../components/SidePanel.svelte'
   import Dock from '../components/Dock.svelte'
-  import ServiceBande from '../components/ServiceBande.svelte'
   import EspacesBarre from '../components/EspacesBarre.svelte'
   import { prefs } from '../lib/prefs.svelte'
   import { animerRail, basculerRail, railReplie } from '../lib/rail'
@@ -49,10 +48,12 @@
   import Marge from '../components/Marge.svelte'
   import { marge, ongletEffectif } from '../lib/marge.svelte'
   import { menuMoi } from '../components/SidePanel.svelte'
+  import { poserEntete } from '../lib/entete.svelte'
   import { tiroirParRetour } from '../lib/retour'
   import { tiroirTactile } from '../lib/tiroirtactile'
 
   let nav = $state(false)
+  poserEntete({ menu: () => (nav = true), chercher: openSearch })
   let modal = $state<'' | 'create' | 'dm' | 'settings' | 'server'>('')
   $effect(() => tiroirParRetour({ ouvert: () => nav, ouvrir: () => (nav = true) }))
 
@@ -193,29 +194,28 @@
         <button class="v-btn sm" onclick={() => (voice.state === 'idle' ? voice.oublierPerdu() : void voice.leave())}>Quitter</button>
       </div>
     {/if}
-    {#if !page}<ServiceBande onmenu={() => (nav = true)} />{/if}
     {#if modal === 'settings'}
       <SettingsModal onclose={() => (modal = '')} />
     {:else if modal === 'server' && detail}
       <ServerSettingsModal {detail} onclose={() => (modal = '')} />
     {:else if route.name === 'admin' && app.adminSections.length}
-      <EspaceDiffere charger={ESPACES.admin} section={route.section} onmenu={() => (nav = true)} />
+      <EspaceDiffere charger={ESPACES.admin} section={route.section} />
     {:else if route.name === 'films' && app.movies}
-      <EspaceDiffere charger={ESPACES.films} section={route.section} id={route.id} onmenu={() => (nav = true)} />
+      <EspaceDiffere charger={ESPACES.films} section={route.section} id={route.id} />
     {:else if route.name === 'regie' && app.regie}
-      <EspaceDiffere charger={ESPACES.regie} section={route.section} onmenu={() => (nav = true)} />
+      <EspaceDiffere charger={ESPACES.regie} section={route.section} />
     {:else if route.name === 'stats' && app.stats}
-      <EspaceDiffere charger={ESPACES.sablier} section={route.section} id={route.id} detail={route.detail} onmenu={() => (nav = true)} />
+      <EspaceDiffere charger={ESPACES.sablier} section={route.section} id={route.id} detail={route.detail} />
     {:else if route.name === 'tirelire' && app.tirelire}
-      <EspaceDiffere charger={ESPACES.tirelire} section={route.section} id={route.id} requete={route.requete} onmenu={() => (nav = true)} />
+      <EspaceDiffere charger={ESPACES.tirelire} section={route.section} id={route.id} requete={route.requete} />
     {:else if route.name === 'griffon' && app.griffon}
-      <EspaceDiffere charger={ESPACES.griffon} section={route.section} id={route.id} requete={route.requete} onmenu={() => (nav = true)} />
+      <EspaceDiffere charger={ESPACES.griffon} section={route.section} id={route.id} requete={route.requete} />
     {:else if route.name === 'pellicule' && app.pellicule}
-      <EspaceDiffere charger={ESPACES.pellicule} section={route.section} id={route.id} onmenu={() => (nav = true)} />
+      <EspaceDiffere charger={ESPACES.pellicule} section={route.section} id={route.id} />
     {:else if route.name === 'voyages' && voyagesActifs()}
-      <EspaceDiffere charger={ESPACES.voyages} section={route.section} id={route.id} detail={route.detail} requete={route.requete} onmenu={() => (nav = true)} />
+      <EspaceDiffere charger={ESPACES.voyages} section={route.section} id={route.id} detail={route.detail} requete={route.requete} />
     {:else if route.name === 'space' && space?.visible()}
-      <space.page section={route.section} onmenu={() => (nav = true)} />
+      <space.page section={route.section} />
     {:else if route.name === 'join'}
       <JoinView code={route.code} />
     {:else if convKey}
@@ -236,7 +236,7 @@
     {:else if app.servicesEnCours && SERVICES.includes(route.name)}
       <div class="acces-attente"><Loader size="lg" text="Ouverture du service…" /></div>
     {:else}
-      <HomeView onmenu={() => (nav = true)} oncreate={() => ouvrir('create')} />
+      <HomeView oncreate={() => ouvrir('create')} />
     {/if}
     <ScreenMini />
   </main>

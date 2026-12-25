@@ -3,15 +3,11 @@
 :where(.pel) :where(ul) { list-style: none; }
 .pel :focus-visible { outline: 2px solid var(--encre); outline-offset: 2px; }
 
-.pel-barre { display: flex; align-items: center; gap: var(--espace-2); min-height: 56px; padding: calc(10px + env(safe-area-inset-top)) 16px 6px; border-bottom: 1px solid var(--trait); }
-.pel-barre[data-selection] { background: var(--rose-doux); }
-.pel-barre-titre { font-family: var(--f-titre); font-size: 20px; font-weight: 600; letter-spacing: -0.02em; min-width: 0; }
-.pel-barre[data-selection] .pel-barre-titre { font-family: var(--f-texte); font-size: 15px; }
+.pel-barre { display: flex; align-items: center; gap: var(--espace-2); min-height: 60px; padding: env(safe-area-inset-top) var(--espace-6) 0; background: var(--rose-doux); box-shadow: 0 1px 0 var(--trait); }
+.pel-barre-titre { min-width: 0; font-size: 15px; font-weight: 600; }
 
 .pel-defile { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-.pel-page { display: flex; flex-direction: column; gap: 12px; padding: 16px 16px 48px; }
-.pel-page-tete { display: flex; align-items: center; gap: var(--espace-2); }
-.pel-page-tete h1 { flex: 1; font-family: var(--f-titre); font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
+.pel-page { display: flex; flex-direction: column; gap: 12px; padding: 16px 24px 48px; }
 .pel-sous-titre { margin-top: 12px; font-size: 13px; font-weight: 600; color: var(--gris); text-transform: uppercase; letter-spacing: 0.04em; }
 
 .pel-grille { display: flex; flex-direction: column; gap: 20px; }
@@ -89,7 +85,6 @@
   .pel-vis-nav { display: none; }
 }
 
-.pel-cherche { width: min(280px, 40vw); }
 .pel-analyse { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; color: var(--encre-2); }
 .pel-analyse > span { flex: 1 1 auto; }
 .pel-analyse > .v-prog { flex: 1 1 100%; }
@@ -123,7 +118,8 @@
 .pel-vis-etiquettes a:hover, .pel-vis-gens a:hover { background: rgb(255 255 255 / 0.2); }
 .pel-vis-gens { display: flex; flex-wrap: wrap; gap: 4px; }
 @media (max-width: 720px) {
-  .pel-cherche { width: 100%; order: 10; flex: 1 1 100%; }
+  .pel:has(.entete-action) .pel-frise { bottom: calc(74px + env(safe-area-inset-bottom)); }
+  .entete-outils .pel-partager { display: none; }
   .pel-barre { flex-wrap: wrap; }
   .pel:has(.pel-frise) .pel-page { padding-right: 48px; }
   .pel-frise { width: 44px; }

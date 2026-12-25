@@ -7,7 +7,7 @@ Chaque composant a une démonstration dans la vitrine (`npm run vitrine --worksp
 
 - **Actions** : [Bouton](#bouton), [BoutonIcone](#boutonicone)
 - **Saisie** : [Interrupteur](#interrupteur), [ChampRecherche](#champrecherche), [ChampDate](#champdate)
-- **Navigation** : [Segments](#segments)
+- **Navigation** : [EntetePage](#entetepage), [Segments](#segments)
 - **Retour** : [Alerte](#alerte), [EtatVide](#etatvide), [Loader](#loader), [Squelette](#squelette), [Progression](#progression)
 - **Affichage** : [Etiquette](#etiquette), [Puce](#puce), [Icon](#icon), [LogoChargement](#logochargement)
 - **Surcouches** : [Modal](#modal), [ConfirmModal](#confirmmodal), [ContextMenu](#contextmenu)
@@ -132,6 +132,30 @@ Champ de date, de date et heure ou d’heure avec calendrier dessiné (même for
 ```
 
 ## Navigation
+
+### EntetePage
+
+Bande du haut d’une page : menu, retour, nom de la page, puis la recherche et l’action principale, toujours aux mêmes places.
+
+**Remplace** : `.main-head`, `.svc`, `.grf-barre`, `.pel-barre`, `.tir-tete`, `.voy-tete`, `.sab-tete`, `.film-filters-title` et les autres titres posés sous la bande.
+
+| Prop | Type | Défaut | Rôle |
+|---|---|---|---|
+| `titre` | `string` |  | Nom de la page, dans le seul `h1`. Deux lignes au plus ; le toucher le montre en entier. |
+| `onmenu` | `() => void` |  | Ouvre le menu : le bouton se montre sous 900 px. |
+| `retour` | `{ label: string; href?: string; onclick?: () => void }` |  | Flèche vers la page du dessus, pour une fiche ou un album. |
+| `detail` | `string \| Snippet` |  | Une ligne sous le titre : un nombre, un état. |
+| `outils` | `Snippet` |  | Actions secondaires, avant la recherche. |
+| `recherche` | `RechercheEntete \| RechercheOuvrir` |  | Champ de la page (props de `ChampRecherche`, plus `onfermer`), ou `{ label, raccourci, ouvrir }` pour un bouton qui ouvre une autre recherche. |
+| `action` | `Snippet` |  | Un seul `Bouton`, l’action principale : à droite sur ordinateur, dans une barre en bas sous 720 px. |
+
+```svelte
+<EntetePage titre="Albums" onmenu={ouvrirMenu} recherche={{ label: 'Rechercher dans tes photos', valeur: q, oninput: chercher }}>
+  {#snippet action()}<Bouton icone="plus" onclick={nouvelAlbum}>Nouvel album</Bouton>{/snippet}
+</EntetePage>
+```
+
+**Accessibilité** : Un seul `h1` par page. Sous 720 px, la loupe ouvre le champ dans la bande et lui donne le focus ; Échap, Retour et la flèche le ferment et rendent le focus. Son parent doit être une colonne flex dont la zone du milieu défile : la barre du bas prend sa place dans la page et ne recouvre rien.
 
 ### Segments
 

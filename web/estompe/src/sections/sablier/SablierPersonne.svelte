@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Icon, Loader, Bouton, Alerte } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
+  import { completerEntete } from '../../lib/entete.svelte'
   import { router, hrefs } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
@@ -55,14 +56,11 @@
       effacement = false
     }
   }
+
+  completerEntete(() => ({ titre: nom, retour: { label: 'Personnes', href: hrefs.stats('admin', 'personnes') }, detail: etat.premierJour ? `Premier jour d’activité : ${jourLong(etat.premierJour)}` : undefined }))
 </script>
 
 <section class="sab-sec" aria-label="Stats de {nom}">
-  <div class="sab-ligne"><a class="plbls-button plbls-button--contour plbls-button--compact" href={hrefs.stats('admin', 'personnes')}><Icon name="gauche" size={16} />Personnes</a></div>
-  <div class="sab-col" style:gap="0">
-    <h2 class="sab-h2">{nom}</h2>
-    {#if etat.premierJour}<p class="sab-note">Premier jour d’activité : {jourLong(etat.premierJour)}</p>{/if}
-  </div>
   {#if !pret && etat.erreur}
     <SablierErreur message={etat.erreur} onretry={() => void ouvrir()} />
   {:else if !pret}

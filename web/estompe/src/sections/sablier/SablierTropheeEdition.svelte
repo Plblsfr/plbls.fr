@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Icon, NOMS_ICONES, traceIcone, type IconName, Loader, Interrupteur, Alerte, Segments, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
+  import { completerEntete } from '../../lib/entete.svelte'
   import { router, hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import { choisirExploit, choisirStat, cleDepuisNom, decimale, estSerie, exploitDe, formulaireDe, formulaireVide, ICONES_SUGGEREES, MAX_PALIERS, NOM_DOMAINE_COURT, NOM_GRAIN, statDe, UNITE_SAISIE, uniteDe, versRequete, type Erreurs, type Formulaire } from './admin'
@@ -65,16 +66,16 @@
       envoi = false
     }
   }
+
+  completerEntete(() => ({ titre: id === null ? 'Nouveau trophée' : original ? `Modifier « ${original.name} »` : 'Modifier un trophée', retour: { label: 'Trophées', href: retour } }))
 </script>
 
 <section class="sab-sec" aria-label={id === null ? 'Créer un trophée' : 'Modifier un trophée'}>
-  <div class="sab-ligne"><a class="plbls-button plbls-button--contour plbls-button--compact" href={retour}><Icon name="gauche" size={16} />Trophées</a></div>
   {#if chargement}
     <SablierErreur message={chargement} onretry={() => void charger()} />
   {:else if !f}
     <div class="sab-attente"><Loader text="Ouverture du trophée…" /></div>
   {:else}
-    <h2 class="sab-h2">{original ? `Modifier « ${original.name} »` : 'Nouveau trophée'}</h2>
     <form class="sab-sec" novalidate onsubmit={enregistrerTrophee}>
       <div class="sab-g sab-g2">
         <div class="sab-card">

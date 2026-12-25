@@ -46,10 +46,7 @@
 
 <div class="film-page sab">
   <div class="sab-page">
-    <header class="sab-sec">
-      <h1 class="sab-h1">Partage et <span class="sab-hl">données</span></h1>
-      <p class="sab-note">Tout est privé par défaut. Ce que tu actives ici apparaît sur ton profil, pour le mois en cours et le total, aux personnes qui peuvent déjà l’ouvrir.</p>
-    </header>
+    <p class="sab-note">Tout est privé par défaut. Ce que tu actives ici apparaît sur ton profil, pour le mois en cours et le total, aux personnes qui peuvent déjà l’ouvrir.</p>
     {#if sablier.erreurPartage && !sablier.partage}
       <SablierErreur message={sablier.erreurPartage} onretry={() => void sablier.chargerPartage()} />
     {:else if !sablier.partage}

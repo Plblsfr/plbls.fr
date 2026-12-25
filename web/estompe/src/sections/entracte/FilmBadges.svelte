@@ -44,12 +44,11 @@
 </script>
 
 <div class="film-page">
-  <div class="film-filters">
-    <h2 class="v-titre film-filters-title">Badges</h2>
-    {#if items.length}
+  {#if items.length}
+    <div class="film-filters">
       <Segments label="Type de badge" bind:valeur={filtre} options={FILTRES.filter((f) => !f.id || compte(f.id)).map((f) => ({ valeur: f.id, label: f.label, compte: compte(f.id) }))} />
-    {/if}
-  </div>
+    </div>
+  {/if}
   <p class="v-note film-badges-regle">Un badge se gagne en regardant vraiment : au moins 90 % de la durée lue. L’intro passée avec « Passer l’intro » et la fin passée avec « Épisode suivant » comptent ; avancer à la main, non. Une saison compte quand tous ses épisodes sont regardés, une série quand toutes ses saisons le sont.</p>
   {#if loading && !items.length}
     <Loader />
