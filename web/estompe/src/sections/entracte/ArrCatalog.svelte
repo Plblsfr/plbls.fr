@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Attente, Icon, EtatVide, Segments, ChampRecherche, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
-  import { messageOf } from '../../lib/ui'
+  import { DELAI_RECHERCHE, RechercheVive } from '../../lib/recherche.svelte'
   import { router } from '../../lib/route.svelte'
   import ArrAdd from './ArrAdd.svelte'
   import { bytes, filterTitles, serviceName, serviceOf, titleLabel, titleState, type ArrError, type ArrQueueItem, type ArrService, type ArrTitle, type CatalogFilter } from './arr'
@@ -11,9 +11,7 @@
 
   const PAS = 60
   let q = $state('')
-  let results = $state<SearchResult[] | null>(null)
-  let searching = $state(false)
-  let panneRecherche = $state('')
+  const vive = new RechercheVive<SearchResult>(async (texte) => (await entracteApi.search(texte)).items.filter((r) => r.kind !== 'episode'), 2)
   let adding = $state<{ kind: RequestKind; tmdbId: number; title: string } | null>(null)
   const filtre = $derived({ service: router.parametre('type'), state: router.parametre('etat'), text: router.parametre('q') } as CatalogFilter)
   let limite = $state(PAS)
@@ -23,39 +21,33 @@
   const connu = (r: SearchResult) => (titles ?? []).find((t) => t.service === serviceOf(r.kind === 'movie' ? 'movie' : 'series') && t.tmdb_id === r.tmdb_id)
   $effect(() => { void filtre.service; void filtre.state; void filtre.text; limite = PAS })
 
-  async function find() {
-    const texte = q.trim()
-    if (texte.length < 2) return
-    searching = true
-    results = null
-    try {
-      results = (await entracteApi.search(texte)).items.filter((r) => r.kind !== 'episode')
-      panneRecherche = ''
-    } catch (e) { panneRecherche = messageOf(e, 'La recherche ne répond pas.') } finally { searching = false }
+  function ouvrir(r: SearchResult) {
+    const deja = connu(r)
+    if (deja) onsheet(deja.service, deja.id)
+    else adding = { kind: r.kind === 'movie' ? 'movie' : 'series', tmdbId: r.tmdb_id, title: r.title }
   }
 </script>
 
 <section class="film-section">
   <h2 class="v-titre">Ajouter un titre</h2>
-  <form class="film-filters" onsubmit={(e) => { e.preventDefault(); void find() }}>
-    <ChampRecherche class="film-search cat-cherche" label="Film ou série à ajouter" placeholder="Un film ou une série à ajouter à Radarr ou Sonarr" maxlength={100} bind:valeur={q} />
-    <Bouton compact type="submit" disabled={searching || q.trim().length < 2}>Chercher</Bouton>
+  <form class="film-filters" onsubmit={(e) => { e.preventDefault(); void vive.premier(q, ouvrir) }}>
+    <ChampRecherche class="film-search cat-cherche" label="Film ou série à ajouter" placeholder="Un film ou une série à ajouter à Radarr ou Sonarr" maxlength={100} delai={DELAI_RECHERCHE} onrecherche={(t) => void vive.lancer(t)} bind:valeur={q} />
   </form>
-  {#if searching || panneRecherche}
-    <Attente erreur={panneRecherche} reessayer={find} texte="Recherche…" />
-  {:else if results}
-    {#if !results.length}
+  {#if vive.erreur || (vive.enCours && !vive.resultats)}
+    <Attente erreur={vive.erreur} reessayer={() => vive.lancer(q)} texte="Recherche…" />
+  {:else if vive.resultats}
+    {#if !vive.resultats.length}
       <p class="v-note">Aucun film ni série de ce nom.</p>
     {:else}
       <ul class="adm-list">
-        {#each results.slice(0, 12) as r (`${r.kind}:${r.tmdb_id}`)}
+        {#each vive.resultats.slice(0, 12) as r (`${r.kind}:${r.tmdb_id}`)}
           {@const deja = connu(r)}
           <li class="adm-item">
             <span class="grow adm-body"><strong>{r.title}{r.year ? ` (${r.year})` : ''}</strong><span class="v-note">{r.kind === 'movie' ? 'Film' : 'Série'}{deja ? ` · déjà dans ${serviceName(deja.service)}` : r.present ? ' · dans la bibliothèque' : ''}</span></span>
             {#if deja}
-              <Bouton variante="contour" compact aria-label={`Gérer ${r.title}`} onclick={() => onsheet(deja.service, deja.id)}>Gérer</Bouton>
+              <Bouton variante="contour" compact aria-label={`Gérer ${r.title}`} onclick={() => ouvrir(r)}>Gérer</Bouton>
             {:else}
-              <Bouton compact aria-label={`Ajouter ${r.title}`} onclick={() => (adding = { kind: r.kind === 'movie' ? 'movie' : 'series', tmdbId: r.tmdb_id, title: r.title })}><Icon name="plus" size={14} /> Ajouter…</Bouton>
+              <Bouton compact aria-label={`Ajouter ${r.title}`} onclick={() => ouvrir(r)}><Icon name="plus" size={14} /> Ajouter…</Bouton>
             {/if}
           </li>
         {/each}
@@ -95,7 +87,7 @@
     {/if}
   {/if}
 </section>
-{#if adding}<ArrAdd kind={adding.kind} tmdbId={adding.tmdbId} title={adding.title} onclose={() => (adding = null)} ondone={() => { results = null; q = ''; onreload() }} />{/if}
+{#if adding}<ArrAdd kind={adding.kind} tmdbId={adding.tmdbId} title={adding.title} onclose={() => (adding = null)} ondone={() => { vive.vider(); q = ''; onreload() }} />{/if}
 
 <style>
   :global(.cat-cherche) { flex: 1 1 320px; max-width: 560px; }

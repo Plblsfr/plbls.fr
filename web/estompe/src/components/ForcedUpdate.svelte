@@ -61,7 +61,7 @@
   progress::-webkit-progress-value { background: var(--rose-fonce); border-radius: var(--r-p); }
   progress::-moz-progress-bar { background: var(--rose-fonce); border-radius: var(--r-p); }
   .pied { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; padding: 16px 28px; border-top: 1px solid var(--trait); background: var(--surface-2); }
-  .compte { position: fixed; left: 50%; top: 16px; z-index: var(--z-notification); width: min(560px, calc(100% - 32px)); transform: translateX(-50%); font-size: 13.5px; }
+  .compte { position: fixed; left: 50%; top: 16px; z-index: var(--z-notification); width: min(560px, calc(100% - 32px)); transform: translateX(-50%); font-size: 14px; }
   .minuteur { flex: none; padding: 4px 8px; border-radius: 6px; background: var(--rose); color: var(--encre); font-weight: 700; }
   @media (prefers-reduced-motion: reduce) {
     .boite { animation: none; }

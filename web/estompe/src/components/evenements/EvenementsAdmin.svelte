@@ -183,9 +183,9 @@
   .evt-logo > span, .evt-titre span { color: var(--c-accent); }
   .evt-texte { display: flex; flex-direction: column; gap: 6px; margin-bottom: 30%; }
   .evt-texte p { margin: 0; }
-  .evt-surtitre { font-family: var(--f-mono); font-size: 11.5px; opacity: 0.75; }
+  .evt-surtitre { font-family: var(--f-mono); font-size: var(--t-min); opacity: 0.75; }
   .evt-titre { font-family: var(--f-titre); font-size: 24px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; }
-  .evt-message { font-size: 13px; opacity: 0.8; overflow-wrap: anywhere; }
+  .evt-message { font-size: 14px; opacity: 0.8; overflow-wrap: anywhere; }
   @media (max-width: 960px) { .evt-grille { grid-template-columns: minmax(0, 1fr); } .evt-apercu { position: static; } }
   @media (max-width: 520px) { .evt-dates { grid-template-columns: minmax(0, 1fr); } }
 </style>

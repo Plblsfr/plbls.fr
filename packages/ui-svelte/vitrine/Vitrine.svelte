@@ -261,7 +261,7 @@
   .demo { display: grid; gap: 12px; padding: 20px; border-radius: var(--r); background: var(--papier); }
   .ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th { padding: 6px 8px; border-bottom: 1px solid var(--trait); color: var(--gris); font-family: var(--f-mono); font-size: 11px; font-weight: 400; text-align: left; text-transform: uppercase; }
+  th { padding: 6px 8px; border-bottom: 1px solid var(--trait); color: var(--gris); font-family: var(--f-mono); font-size: var(--t-min); font-weight: 400; text-align: left; text-transform: uppercase; }
   td { padding: 6px 8px; border-bottom: 1px solid var(--trait); vertical-align: top; }
   pre { margin: 0; padding: 14px; overflow-x: auto; border-radius: var(--r); background: var(--papier-2); font-family: var(--f-mono); font-size: 12px; }
   .icones { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }

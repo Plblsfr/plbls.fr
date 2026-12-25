@@ -430,7 +430,7 @@
   .ia-etat-modele b { font-weight: 600; color: var(--noir); }
   .ia-etat-modele.plein, .ia-etat-modele.plein b { color: var(--attention); }
   @media (max-width: 1280px) { .ia-etat-modele .v-ell { display: none; } }
-  .ia-budget { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; }
+  .ia-budget { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
   .ia-budget .alerte { color: var(--attention); }
   .ia-budget .danger { color: var(--danger); }
   .ia-titre { display: flex; align-items: center; gap: var(--espace-3); min-width: 0; }
@@ -443,7 +443,7 @@
   .ia-texte { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   .ia-msg.assistant .ia-texte { white-space: normal; }
   .ia-msg.assistant .ia-texte :global(pre) { overflow-x: auto; padding: 10px; border-radius: var(--r-s); background: var(--papier-2); }
-  .ia-reflexion { border-left: 2px solid var(--trait-fort); padding-left: 12px; color: var(--gris); font-size: 13.5px; }
+  .ia-reflexion { border-left: 2px solid var(--trait-fort); padding-left: 12px; color: var(--gris); font-size: 14px; }
   .ia-reflexion summary { cursor: pointer; }
   .ia-sources { display: flex; flex-direction: column; gap: 4px; }
   .ia-liens { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -451,7 +451,7 @@
   .ia-liens a:hover { background: var(--papier-2); }
   .ia-lien-titre { min-width: 0; flex: 0 1 auto; }
   .ia-liens .v-note { flex: none; }
-  .ia-msg :global(.ia-cite), .ia-cite { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--papier-3); color: var(--encre-2); font-size: 11px; font-weight: 600; line-height: 1; text-decoration: none; vertical-align: 2px; }
+  .ia-msg :global(.ia-cite), .ia-cite { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--papier-3); color: var(--encre-2); font-size: var(--t-min); font-weight: 600; line-height: 1; text-decoration: none; vertical-align: 2px; }
   .ia-msg :global(a.ia-cite:hover) { background: var(--trait-fort); }
   .ia-reflexion p { white-space: pre-wrap; margin: 6px 0 0; }
   .ia-images-msg { display: flex; flex-wrap: wrap; gap: 12px; }

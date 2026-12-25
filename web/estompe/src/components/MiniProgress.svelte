@@ -21,7 +21,7 @@
 
 <style>
   .mini-progress { gap: 6px; padding: 0 8px 0 28px; }
-  .mini-time { flex: none; min-width: 3.2em; padding: 0; border: 0; background: none; color: inherit; font-family: var(--f-mono); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .mini-time { flex: none; min-width: 3.2em; padding: 0; border: 0; background: none; color: inherit; font-family: var(--f-mono); font-size: var(--t-min); font-variant-numeric: tabular-nums; }
   .mini-time:first-child { text-align: left; }
   button.mini-time { text-align: right; cursor: pointer; }
   button.mini-time:disabled { cursor: default; }

@@ -40,7 +40,7 @@
 <style>
   .film-sub { margin: 0 0 var(--espace-2) var(--espace-2); }
   .film-notif { margin: var(--espace-3) var(--espace-2) 0; }
-  .film-tmdb { margin: var(--espace-4) var(--espace-2) 0; font-size: 0.75rem; }
+  .film-tmdb { margin: var(--espace-4) var(--espace-2) 0; }
   .film-nav-sep { height: 1px; margin: var(--espace-2); border: 0; background: var(--trait-fort); }
   .film-nav-alerte { min-width: 20px; padding: 1px 6px; border-radius: var(--r-p); background: var(--rose-texte); color: var(--surface); font-size: 12px; font-weight: 600; text-align: center; }
 </style>

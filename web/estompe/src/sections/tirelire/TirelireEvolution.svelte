@@ -35,9 +35,10 @@
         <span class="tir-texte">{point ? nom(ici) : ''}</span>
         <strong>{point ? eurosRonds(point.total) : ''}</strong>
       </div>
+      {#if moyenne !== null && max > 0}<p class="tir-note tir-moyenne-texte"><span aria-hidden="true"></span>En moyenne {eurosRonds(moyenne)}</p>{/if}
       <div class="tir-barres">
         {#if moyenne !== null && max > 0}
-          <div class="tir-moyenne" style:bottom="{hauteur(moyenne, max)}%"><span>moy. {eurosRonds(moyenne)}</span></div>
+          <div class="tir-moyenne" style:bottom="{hauteur(moyenne, max)}%"></div>
         {/if}
         {#each points as p, i (p.id)}
           <button class="tir-barre" class:tir-barre--encours={p.current} aria-pressed={i === ici} aria-label="{nom(i)} : {eurosRonds(p.total)}" onclick={() => router.regler({ periode: p.id })}>

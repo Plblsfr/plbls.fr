@@ -6,6 +6,7 @@ import { iaTauri } from '../../crates/core/ts/ia'
 import { ESPACE_IA } from '../../../../web/estompe/src/sections/ia/ia'
 import IaNav from '../../../../web/estompe/src/sections/ia/IaNav.svelte'
 import IaPage from '../../../../web/estompe/src/sections/ia/IaPage.svelte'
+import { contenusIa, pagesIa } from '../../../../web/estompe/src/sections/ia/recherche'
 import { auth } from './auth'
 import { dicteeWindows } from './dictee'
 import { enregistrementWindows } from './enregistrement'
@@ -21,7 +22,7 @@ import { remplacerMenusNatifs } from './menus'
 import { globalPtt } from './ptt-global'
 import { ESPACE } from './replay'
 import { startReplayOverlay } from './replay-overlay.svelte'
-import { demarrerReplay, replay } from './replay.svelte'
+import { contenusClips, demarrerReplay, pagesClips, replay } from './replay.svelte'
 import ReplayGalerie from './ReplayGalerie.svelte'
 import ReplayNav from './ReplayNav.svelte'
 import ReplayOverlay from './ReplayOverlay.svelte'
@@ -41,10 +42,10 @@ export const platform: Platform = {
   chrome: FenetreBarre,
   debugStore,
   screenshot: { auto: true, capture: captureSelf },
-  spaces: [{ id: ESPACE, title: 'Clips', icon: 'clips', visible: () => replay.present, nav: ReplayNav, page: ReplayGalerie },
-    { id: ESPACE_IA, title: 'IA locale', icon: 'ia', visible: () => true, nav: IaNav, page: IaPage }],
+  spaces: [{ id: ESPACE, title: 'Clips', icon: 'clips', visible: () => replay.present, nav: ReplayNav, page: ReplayGalerie, pages: pagesClips, contenus: contenusClips },
+    { id: ESPACE_IA, title: 'IA locale', icon: 'ia', visible: () => true, nav: IaNav, page: IaPage, pages: pagesIa, contenus: contenusIa }],
   ia: iaTauri(true),
-  slots: { settingsUpdate: UpdateSettings, settingsPtt: SettingsOverlay, settingsShare: SettingsShare, settingsDebug: SettingsMesures },
+  slots: { settingsIndex: { voice: ['Overlay natif', "Masquer le contenu des messages dans l'overlay", 'Afficher le jeu en cours aux autres'], debug: ['Mesures de performance', "Options d'économie de mémoire de WebView2"] }, settingsUpdate: UpdateSettings, settingsPtt: SettingsOverlay, settingsShare: SettingsShare, settingsDebug: SettingsMesures },
   installer() { remplacerMenusNatifs() },
   start() {
     startOverlay() // overlay des participants du salon vocal

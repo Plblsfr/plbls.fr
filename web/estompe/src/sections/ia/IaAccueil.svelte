@@ -138,7 +138,7 @@
   .ia-modele { display: inline-block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
   .ia-recents { display: flex; flex-direction: column; gap: 10px; margin-top: var(--espace-4); }
   .ia-recents h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--gris); }
-  .ia-recents a { font-size: 13px; }
+  .ia-recents a { font-size: 14px; }
   .ia-recents ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
   .ia-recents li a { display: flex; flex-direction: column; gap: 6px; height: 100%; box-sizing: border-box; padding: 12px 14px; border: 1px solid var(--trait); border-radius: var(--r-l); background: var(--surface); color: var(--encre); text-decoration: none; }
   .ia-recents li a:hover { border-color: var(--trait-fort); }
