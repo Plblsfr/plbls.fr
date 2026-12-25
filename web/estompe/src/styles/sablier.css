@@ -111,7 +111,7 @@
 .sab-serie-num { font-family: var(--f-titre); font-size: clamp(64px, 12cqw, 96px); font-weight: 700; line-height: 0.9; letter-spacing: -0.05em; }
 .sab-serie-num small { font-family: var(--f-texte); font-size: 20px; font-weight: 500; letter-spacing: 0; }
 .sab-serie-cal { flex: none; gap: 10px; }
-.sab-serie-cal .sab-h3 { font-size: 13px; }
+.sab-serie-cal .sab-h3 { font-size: 14px; }
 .sab-cal { display: grid; grid-template-columns: repeat(7, 34px); gap: 6px; font-size: 12px; font-weight: 600; text-align: center; }
 .sab-cal--tete { font-weight: 500; }
 .sab-cal > span[data-etat] { display: grid; place-items: center; height: 34px; border-radius: var(--r-s); background: color-mix(in srgb, var(--encre) 8%, transparent); }

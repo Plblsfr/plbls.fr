@@ -1,5 +1,4 @@
-import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -7,7 +6,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const MINIMUM = 12;
 const EN_PX = { px: 1, rem: 16, pt: 4 / 3 };
 
-export const ignore = (fichier) => /(^|\/)(vendor|mediapipe)\/|src-tauri\/gen\/|^apps\/virage\/|\.test\.[jt]s$/.test(fichier);
+export const ignore = (fichier) => /(^|\/)(node_modules|dist|target|vendor|mediapipe)(\/|$)|src-tauri\/gen(\/|$)|^apps\/virage(\/|$)|\.test\.[jt]s$/.test(fichier);
 
 export function tropPetites(texte) {
   const trouvees = [];
@@ -21,9 +20,7 @@ export function tropPetites(texte) {
 }
 
 function main() {
-  const fichiers = execFileSync('git', ['ls-files', '-z', '--', '*.css', '*.scss', '*.svelte', '*.html', '*.ts', '*.js'], { cwd: root, encoding: 'utf8' })
-    .split('\0')
-    .filter((f) => f && !ignore(f) && existsSync(join(root, f)));
+  const fichiers = globSync('{web,packages,apps}/**/*.{css,scss,svelte,html,ts,js}', { cwd: root, exclude: ignore });
   const problemes = fichiers.flatMap((f) => tropPetites(readFileSync(join(root, f), 'utf8')).map(({ ligne, regle }) => `${f}:${ligne} : ${regle}`));
   if (problemes.length) {
     console.error(`Texte sous ${MINIMUM} px, écrire var(--t-min) :\n${problemes.map((p) => `  ${p}`).join('\n')}`);

@@ -631,7 +631,7 @@
   .ed-page .v-alert { align-items: center; }
   .ed-clips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .ed-clip { display: flex; align-items: center; gap: 6px; max-width: 340px; min-width: 0; padding: 2px 4px 2px 10px; border-radius: var(--r-p); background: var(--papier-2); color: var(--encre-2); font-size: 13px; cursor: grab; }
-  .ed-clip.actif { background: var(--rose); color: var(--encre); }
+  .ed-clip.actif { --gris: var(--encre); background: var(--rose); color: var(--encre); }
   .ed-ecran { display: grid; place-items: center; min-height: 160px; border-radius: var(--r-l); background: #000; overflow: hidden; }
   .ed-cadre { position: relative; overflow: hidden; background: #000; touch-action: none; user-select: none; }
   .ed-toile { position: absolute; }
