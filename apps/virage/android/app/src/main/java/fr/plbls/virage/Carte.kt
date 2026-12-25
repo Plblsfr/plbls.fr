@@ -635,7 +635,16 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     cadrage = nouveau
     val composant = moteur?.locationComponent ?: return
     composant.zoomWhileTracking(nouveau.zoom, CADRAGE_MS)
-    composant.paddingWhileTracking(nouveau.marges(vue.width, vue.height), CADRAGE_MS)
+    composant.paddingWhileTracking(
+      nouveau.marges(vue.width, vue.height), CADRAGE_MS,
+      object : MapLibreMap.CancelableCallback {
+        override fun onCancel() {
+          if (cadrage === nouveau) cadrage = null
+        }
+
+        override fun onFinish() = Unit
+      },
+    )
   }
 
   fun recentrer() {
