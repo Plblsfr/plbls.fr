@@ -256,7 +256,7 @@ Deux numéros, tous deux automatiques :
   ([règles](../estompe/AGENTS.md#version-montée-à-la-livraison)) ;
 - le numéro interne (`versionCode`), que Google Play exige toujours plus grand, est celui de l'exécution du workflow.
 
-Pour livrer : fusionner la PR `chore(version)`, puis pousser le tag `virage-vX.Y.Z` à cette version (`scripts/creer-tags.bat` le propose). Le workflow `virage-livraison` produit alors
+Pour livrer : fusionner la PR `chore(version)` : la CI crée le tag `virage-vX.Y.Z` à cette version (en secours, `scripts/creer-tags.bat`). Le workflow `virage-livraison` produit alors
 `app-release.aab` (Google Play) et `app-release.apk` (téléphone seul), à récupérer dans ses Artifacts. Un tag différent de `.version` est refusé. Le lancer à la main donne un build d'essai de la branche choisie.
 
 En local : `VIRAGE_KEYSTORE=/chemin/virage.jks VIRAGE_KEYSTORE_PASSWORD=… ./gradlew bundleRelease assembleRelease -PversionCode=2`.

@@ -20,7 +20,7 @@
 Avant toute release, l'agent vérifie la chaîne de livraison (workflows, Dockerfile, caches, contenu produit) et pas seulement les tests : un tag ne se rejoue pas.
 Détail : `/estompe-release`, étape « 1 bis ». Exemple vécu (`app-v0.84.3`) : `tauri build` écrasait `web/estompe/dist` (alors `frontend/dist`) (le site servait le build Windows) et le cache de l'installeur, dont la clé ignore le workflow, sautait la reconstruction du front web.
 
-Un tag annoté, créé sur `main` après la fusion de la PR `release/…`, livre un élément sous forme de paquets (images Docker de
+Un tag annoté, créé par la CI sur la fusion de la PR de version (`ci/version`, job `tags` de `livraison.yml`), livre un élément sous forme de paquets (images Docker de
 `ghcr.io`, installeur Windows et APK embarqués dans l'image web) ; il ne crée **aucune release GitHub** :
 
 | Tag | Livre | Version lue dans `.version` |
@@ -28,5 +28,5 @@ Un tag annoté, créé sur `main` après la fusion de la PR `release/…`, livre
 | `estompe-api-vX.Y.Z` | image Docker de l'API (`ghcr.io/plblsfr/estompe`, `latest` + `X.Y.Z`) | `api` |
 | `estompe-app-vX.Y.Z` | web (image `ghcr.io/plblsfr/web`), installeur Windows, APK Android | `app` |
 
-Livrer l'un, l'autre ou les deux = poser le ou les tags voulus (les deux sur le même commit pour tout livrer). Il n'y a plus de tag `v*`.
-Ne jamais écraser ni supprimer un tag existant ; pousser un tag seul (`push origin <tag>`), jamais `--tags`.
+La fusion de la PR de version livre tous les éléments qu'elle monte. La PR `release/…` (mise à jour forcée) se fusionne donc avant elle. Il n'y a plus de tag `v*`.
+Ne jamais écraser ni supprimer un tag existant ; en secours, pousser un tag seul (`push origin <tag>`), jamais `--tags`.

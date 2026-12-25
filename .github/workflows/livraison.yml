@@ -1,5 +1,5 @@
 # Livraison : après une fusion dans main, publie seulement ce que la fusion a changé (images :edge, PR de version d'Estompe,
-# image de job d'Estompe, caches partagés) sans rejouer les tests de la PR ; sur un tag <composant>-vX.Y.Z, publie ce composant.
+# tags des versions fusionnées, image de job d'Estompe, caches partagés) sans rejouer les tests de la PR ; sur un tag <composant>-vX.Y.Z, publie ce composant.
 # Les apps natives d'Estompe (Windows, Android, image web) partent du tag estompe-app-v* : estompe-livraison-app.yml.
 name: livraison
 on:
@@ -181,7 +181,7 @@ jobs:
     secrets: inherit
 
   # Joint dist/ (archives + fichiers seuls) à la release GitHub du tag `ui-v*`.
-  # Publier : fusionner la PR de version (ci/version, qui monte package.json), ajouter la section du CHANGELOG.md, puis  git tag ui-v0.3.0 && git push origin ui-v0.3.0
+  # Publier : ajouter la section du CHANGELOG.md, puis fusionner la PR de version (ci/version, qui monte package.json) : le job tags pose le tag.
   ui-dist:
     if: startsWith(github.ref, 'refs/tags/ui-v')
     runs-on: ubuntu-latest
@@ -303,9 +303,21 @@ jobs:
           git add -A -- "${fichiers[@]}" "${journal[@]}"
           git commit -m "$title"
           git push origin "$b"
-          body="Versions calculées par livraison.yml (job estompe-version) d'après toutes les fusions dans main depuis la dernière PR de version, jusqu'à $sha : éléments d'Estompe et services (security, aegis, entracte, sablier, regie, tirelire, griffon, escale, pellicule, vigie, ui), et Virage. Chaque élément ne monte qu'une fois par PR de version : minor si au moins une fusion feat/ l'a touché, sinon patch, quel que soit le nombre de fusions. Chaque nouvelle fusion met à jour cette PR au lieu d'en ouvrir une autre : ne la fusionner qu'au moment de livrer. La fusion de cette PR ne change aucune version : elle ne modifie que .version et les manifestes des services ($(echo "${fichiers[@]:1}" | sed 's/ /, /g')), et regroupe les entrées de changelog.d/ dans une section de CHANGELOG.md à ces versions (fichiers supprimés). Les notes de version visibles par les utilisateurs se rédigent dans l'administration d'Estompe (Nouveautés), pas dans le dépôt."
+          body="Versions calculées par livraison.yml (job estompe-version) d'après toutes les fusions dans main depuis la dernière PR de version, jusqu'à $sha : éléments d'Estompe et services (security, aegis, entracte, sablier, regie, tirelire, griffon, escale, pellicule, vigie, ui), et Virage. Chaque élément ne monte qu'une fois par PR de version : minor si au moins une fusion feat/ l'a touché, sinon patch, quel que soit le nombre de fusions. Chaque nouvelle fusion met à jour cette PR au lieu d'en ouvrir une autre : ne la fusionner qu'au moment de livrer, car sa fusion crée le tag de chaque version montée (job tags) et lance donc toutes les livraisons. La fusion de cette PR ne change aucune version : elle ne modifie que .version et les manifestes des services ($(echo "${fichiers[@]:1}" | sed 's/ /, /g')), et regroupe les entrées de changelog.d/ dans une section de CHANGELOG.md à ces versions (fichiers supprimés). Les notes de version visibles par les utilisateurs se rédigent dans l'administration d'Estompe (Nouveautés), pas dans le dépôt."
           pr="$(gh pr list --head "$b" --base main --state open --json number --jq '.[0].number // empty')"
           if [ -n "$pr" ]; then gh pr edit "$pr" --title "$title" --body "$body"; else gh pr create --base main --head "$b" --title "$title" --body "$body"; fi
+
+  tags:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.CI_PAT }}
+      - run: |
+          git config user.name "estompe-ci" && git config user.email "ci@plbls.fr"
+          scripts/ci-tags.sh
 
   # Image de job des builds natifs d'Estompe : incrémenter :4 ici, dans deploy/estompe/ci/Dockerfile et dans estompe-livraison-app.yml
   estompe-ci-image:
