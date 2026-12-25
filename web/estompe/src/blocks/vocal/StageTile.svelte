@@ -173,7 +173,7 @@
   .ptile-ask-txt { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; margin: 0; font-size: 13px; }
   .ptile-tag { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: var(--r-xs); background: var(--rose); color: var(--encre); font-size: var(--t-min); font-weight: 600; flex: none; }
   .ptile-mods { display: inline-flex; }
-  .tile-tools { position: absolute; top: 10px; right: 10px; z-index: 4; display: flex; gap: 4px; opacity: 0; transition: opacity var(--d) var(--sortie); }
+  .tile-tools { position: absolute; top: 10px; right: 10px; z-index: 4; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: calc(100% - 20px); opacity: 0; transition: opacity var(--d) var(--sortie); }
   .ptile:hover .tile-tools, .ptile:focus-within .tile-tools { opacity: 1; }
   @media (hover: none) { .tile-tools { opacity: 1; } }
   .tile-tools button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 32px; height: 32px; padding: 0 8px; border: 0; border-radius: var(--r-s); background: var(--surface); color: var(--encre); box-shadow: var(--o1); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: background var(--d) var(--sortie); }

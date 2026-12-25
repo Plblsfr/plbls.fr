@@ -33,7 +33,7 @@ input[type='range'] { accent-color: var(--rose-fonce); }
 .stack { display: grid; gap: var(--espace-3); }
 
 /* Application : rail des serveurs, panneau latéral, conversation, membres */
-@media (pointer: coarse) { input, textarea, select { font-size: 16px !important; } }
+@media (pointer: coarse) { input, textarea:not(.grf-note-titre), select { font-size: 16px !important; } }
 .dot { --pr-int: 0 0 #0000; position: relative; width: 9px; height: 9px; border-radius: 50%; background: var(--encre); flex-shrink: 0; box-shadow: var(--pr-int); }
 .dot.online { background: var(--ok); }
 .dot.off { --pr-int: inset 0 0 0 2px var(--gris-2); background: transparent; }

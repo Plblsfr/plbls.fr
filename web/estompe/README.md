@@ -175,9 +175,8 @@ système de Chromium doivent être présentes).
 - `src/sections/griffon` : section Griffon (notes en Markdown étendu, API à part : service `griffon`, permission `griffon:access`,
   [`docs/griffon`](../../docs/griffon/README.md)), `#/griffon[/<vue>[/<id>]]`, route `griffon`. Affichée selon `GET /me` de Griffon ;
   `griffonUrl` : `GRIFFON_PUBLIC_URL` de l'image, `VITE_GRIFFON_URL` au build des apps ; sans elle, pas de section. Entrée dans le rail
-  (`ServerRail`), onglets dans `ServiceNav`.
-  - `GriffonSpace` : arbre des dossiers (`GriffonArbre`), partagés avec moi, tags, recherche (les vues Notes, Partagées et
-    Corbeille sont dans `ServiceNav`, pas dans ce panneau) ; vues accueil, dossier, note, tag,
+  (`ServerRail`), panneau `GriffonNav` (Notes, Partagées, Corbeille, arbre des dossiers `GriffonArbre`, partagés avec moi, tags), dans `SidePanel` sur ordinateur et dans le menu au téléphone.
+  - `GriffonSpace` : recherche ; vues accueil, dossier, note, tag,
     recherche, partages, corbeille et lien `[[Titre]]` (`vues.ts`). Sous 760 px, le panneau devient un tiroir.
   - `GriffonNote` : fil d'Ariane, titre, tags, éditeur, rétroliens, menu (déplacer : `GriffonDeplacer`, partager : `GriffonPartage`,
     exporter en Markdown, corbeille) et bouton de dictée quand la plateforme en a une.

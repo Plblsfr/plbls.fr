@@ -190,7 +190,7 @@ html[data-theater] .marge, html[data-theater] .tabbar, html[data-theater] .marge
 @media (min-width: 1200px) { .app[data-sans-panneau][data-marge='ouverte'] { grid-template-columns: auto minmax(0, 1fr) var(--marge-l, 320px); } }
 @media (min-width: 900.02px) { .app:has(> .main > .film-player) { grid-template-columns: minmax(0, 1fr); } .app:has(> .main > .film-player) > .nav-drawer { display: none; } }
 @media (min-width: 1200px) { .app[data-marge='ouverte']:has(> .main > .film-player) { grid-template-columns: minmax(0, 1fr) var(--marge-l, 320px); } }
-@media (max-width: 1200px) { .app { --rail-l: 228px; --side-l: 224px; } .side .me-bar .v-ib:disabled { display: none; } }
+@media (max-width: 1360px) { .app { --rail-l: 228px; --side-l: 224px; } .side .me-bar .v-ib:disabled { display: none; } }
 @media (max-width: 900px) {
   .app { grid-template-columns: minmax(0, 1fr); }
   .nav-drawer { position: fixed; z-index: var(--z-barre); inset: 0 auto 0 0; display: flex; width: min(416px, 94vw); overflow: hidden; padding-top: env(safe-area-inset-top); background: var(--papier); border-radius: 0 var(--r-xl) var(--r-xl) 0; box-shadow: none; transform: translateX(-100%); transition: transform var(--d-l) var(--sortie), box-shadow var(--d-l) var(--sortie); }
