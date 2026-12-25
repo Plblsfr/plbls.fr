@@ -34,7 +34,7 @@ describe('FilmBadges', () => {
     await fireEvent.click(vue.getByRole('button', { name: 'Film terminé : Le Grand Film. Ouvrir' }))
     await waitFor(() => expect(vue.container.ownerDocument.querySelector('.film-badge-anim canvas')).toBeTruthy())
     expect(vue.getByText('Envoyer dans une conversation')).toBeTruthy()
-    await fireEvent.click(vue.getByRole('button', { name: /bob/ }))
+    await fireEvent.click(vue.getByRole('option', { name: /bob/ }))
     await waitFor(() => expect(envoi).toHaveBeenCalledTimes(1))
     const [id, contenu] = envoi.mock.calls[0]
     expect(id).toBe('dm1')

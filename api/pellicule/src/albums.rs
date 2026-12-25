@@ -424,7 +424,10 @@ async fn partager_(
     rattacher(state, p).await?;
     let adresse = c.email.as_deref().and_then(comptes::courriel_valide);
     if let Some(adresse) = &adresse {
-        sqlx::query("UPDATE album_partages SET compte = $3 WHERE album_id = $1 AND email = $2 AND compte IS NULL")
+        sqlx::query(
+            "UPDATE album_partages s SET compte = $3 WHERE s.album_id = $1 AND s.email = $2 AND s.compte IS NULL
+             AND NOT EXISTS (SELECT 1 FROM album_partages x WHERE x.album_id = $1 AND x.compte = $3)",
+        )
             .bind(a.id)
             .bind(adresse)
             .bind(&compte)

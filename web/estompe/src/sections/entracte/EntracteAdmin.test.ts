@@ -337,7 +337,7 @@ describe('EntracteAdmin : activité', () => {
     expect(lignes[1].querySelector('button')).toBeNull()
     expect(vue.getByText('1 actif dans les 5 dernières minutes · gardé 90 jours')).toBeTruthy()
     const alice = vue.getByRole('cell', { name: /Alice/ }).closest('tr')!
-    expect([...alice.querySelectorAll('td')].map((c) => c.textContent?.trim())).toEqual(['Alice regarde (actif)', 'à l’instant', '4', '0', '120'])
+    expect([...alice.querySelectorAll('td')].map((c) => c.textContent?.trim())).toEqual(['ALAlice regarde (actif)', 'à l’instant', '4', '0', '120'])
     const telecharge = (await vue.findByText('Les Marées')).closest('li')!
     expect(telecharge.textContent).toContain('Dora')
     expect(telecharge.textContent).toContain('4,5 Go')
