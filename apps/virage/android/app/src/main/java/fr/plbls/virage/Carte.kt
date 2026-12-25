@@ -159,7 +159,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     maxLines = tailles.lignesRue
     gravity = Gravity.CENTER
     ellipsize = TextUtils.TruncateAt.END
-    setBackgroundResource(R.drawable.pilule)
+    habiller(tailles.habit)
     setPadding(16.dp, 6.dp, 16.dp, 6.dp)
     isVisible = false
   }
@@ -191,7 +191,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   private var enDessin = false
   private var posee: Location? = null
   private var apercu: Runnable? = null
-  private val etiquettes = Etiquettes(contexte, tailles.etiquette)
+  private val etiquettes = Etiquettes(contexte, tailles)
   private val deplacee = MutableStateFlow(false)
   val ecartee = deplacee.asStateFlow()
   var derniere: Location? = null
@@ -277,8 +277,6 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   fun nommerRue(nom: String) {
     rue.isVisible = nom.isNotEmpty()
     rue.text = nom
-    rue.setTextColor(contexte.getColor(R.color.encre_inverse))
-    rue.backgroundTintList = contexte.getColorStateList(R.color.encre)
   }
 
   private val Int.dp get() = (this * contexte.resources.displayMetrics.density).toInt()

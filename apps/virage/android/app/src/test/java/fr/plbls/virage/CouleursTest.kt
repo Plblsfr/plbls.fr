@@ -30,7 +30,7 @@ class CouleursTest {
       listOf("papier", "surface", "panneau").map { "danger" to it } +
       listOf(
         "encre_inverse" to "encre", "encre_rouge" to "rouge", "rose_signe" to "surface", "attention" to "attention_doux", "encre_signal" to "signal",
-        "encre_zone" to "zone", "gris_bandeau" to "bandeau",
+        "encre_zone" to "zone", "gris_bandeau" to "bandeau", "encre_bandeau" to "bandeau",
       )
     val illisibles = listOf("jour" to jour, "nuit" to jour + lire("values-night")).flatMap { (mode, palette) ->
       fun couleur(nom: String): String = palette.getValue(nom).let { if (it.startsWith("@color/")) couleur(it.removePrefix("@color/")) else it }
@@ -38,4 +38,7 @@ class CouleursTest {
     }
     assertEquals(emptyList<String>(), illisibles)
   }
+
+  @Test
+  fun laMatiereDeLaVoitureNeChangePasLaNuit() = assertEquals(emptyList<String>(), lire("values-night").keys.filter { it.endsWith("bandeau") })
 }

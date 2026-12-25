@@ -26,6 +26,7 @@
   <color name="zone">#1F5FD6</color>
   <color name="encre_zone">#FFFDFB</color>
   <color name="bandeau">#232428</color>
-  <color name="encre_bandeau">#FFFFFF</color>
+  <color name="encre_bandeau">#F4F2F5</color>
   <color name="gris_bandeau">#C9C5D3</color>
+  <color name="filet_bandeau">#17FFFFFF</color>
 </resources>

@@ -26,18 +26,31 @@ private const val PIED_VITESSE = 0.1f
 private const val SERRE_UNITE = 0.22f
 private const val PART_MARGE = 0.7f
 
+class Habit(
+  val etiquette: Int, val fond: Int, val encre: Int, val cadran: Int, val vitesse: Int, val unite: Int, val graisse: Int, val relief: Int,
+)
+
 class Tailles(
   val rond: Int, val panneau: Int, val debord: Int, val hausse: Int, val hausseRadar: Int, val vitesse: Float, val vitesseLongue: Float,
   val unite: Float, val limite: Float, val limiteLongue: Float, val etiquette: Float, val rue: Float, val lignesRue: Int, val largeurRue: Int, val cotesRue: Int, val hausseRue: Int,
+  val habit: Habit,
 )
 
 val TELEPHONE = Tailles(
   rond = 68, panneau = 46, debord = 24, hausse = 16, hausseRadar = 38, vitesse = 28f, vitesseLongue = 23f, unite = 13f, limite = 20f, limiteLongue = 16.5f,
   etiquette = 14f, rue = 18f, lignesRue = 1, largeurRue = 120, cotesRue = 108, hausseRue = 28,
+  habit = Habit(
+    etiquette = R.drawable.etiquette, fond = R.color.encre, encre = R.color.encre_inverse, cadran = R.drawable.cadran, vitesse = R.color.encre, unite = R.color.gris,
+    graisse = 400, relief = 0,
+  ),
 )
 val VOITURE = Tailles(
   rond = 84, panneau = 60, debord = 38, hausse = 17, hausseRadar = 51, vitesse = 32f, vitesseLongue = 28f, unite = 16f, limite = 24f, limiteLongue = 24f,
   etiquette = 24f, rue = 24f, lignesRue = 2, largeurRue = 176, cotesRue = 138, hausseRue = 8,
+  habit = Habit(
+    etiquette = R.drawable.bandeau, fond = R.color.bandeau, encre = R.color.encre_bandeau, cadran = R.drawable.cadran_voiture, vitesse = R.color.encre_bandeau,
+    unite = R.color.gris_bandeau, graisse = 600, relief = 6,
+  ),
 )
 
 private class Mordu(cadran: Drawable, private val morsure: Path) : DrawableWrapper(cadran) {
@@ -50,7 +63,7 @@ private class Mordu(cadran: Drawable, private val morsure: Path) : DrawableWrapp
 class Cadran @JvmOverloads constructor(contexte: Context, attributs: AttributeSet? = null, private val tailles: Tailles = TELEPHONE) :
   LinearLayout(contexte, attributs) {
   var direGpsPerdu = true
-  private val motif = contexte.pilule(tailles.etiquette)
+  private val motif = contexte.pilule(tailles)
   private val vitesse = chiffres(600).apply { fontFeatureSettings = "tnum" }
   private val unite = TextView(contexte).apply {
     typeface = Typeface.create(contexte.resources.getFont(R.font.instrument), 500, false)
@@ -66,7 +79,7 @@ class Cadran @JvmOverloads constructor(contexte: Context, attributs: AttributeSe
     addView(vitesse)
     addView(unite, LayoutParams(-2, -2).apply { topMargin = -(SERRE_UNITE * tailles.vitesse.roundToInt().dp).roundToInt() })
   }
-  private var fond: List<Any>? = null
+  private var fond: Pair<Int, List<View>>? = null
   private val limite = chiffres(700).apply {
     elevation = 6.dp.toFloat()
     setBackgroundResource(R.drawable.limite)
@@ -117,9 +130,9 @@ class Cadran @JvmOverloads constructor(contexte: Context, attributs: AttributeSe
       radar.placer(if (limite.isVisible) tailles.panneau + ECART_DP else 0, 0)
     }
     val exces = etat?.exces == true
-    colorer(if (exces) R.drawable.cadran_exces else R.drawable.cadran)
-    vitesse.setTextColor(context.getColor(if (exces) R.color.encre_rouge else R.color.encre))
-    unite.setTextColor(context.getColor(if (exces) R.color.encre_rouge else R.color.gris))
+    colorer(if (exces) R.drawable.cadran_exces else tailles.habit.cadran)
+    vitesse.setTextColor(context.getColor(if (exces) R.color.encre_rouge else tailles.habit.vitesse))
+    unite.setTextColor(context.getColor(if (exces) R.color.encre_rouge else tailles.habit.unite))
     limite.text = etat?.limite?.toString()
     limite.calibrer(etat?.limite ?: 0, tailles.limite, tailles.limiteLongue)
     limite.contentDescription = etat?.limite?.let { context.getString(R.string.limite, it) }
@@ -128,13 +141,11 @@ class Cadran @JvmOverloads constructor(contexte: Context, attributs: AttributeSe
     }
     motif.isVisible = texte != null
     motif.text = texte
-    motif.backgroundTintList = context.getColorStateList(R.color.encre)
-    motif.setTextColor(context.getColor(R.color.encre_inverse))
   }
 
   private fun colorer(dessin: Int) {
     val panneaux = listOf(limite, radar).filter { it.isVisible }
-    val voulu = listOf(dessin, context.getColor(R.color.surface), panneaux)
+    val voulu = dessin to panneaux
     if (voulu == fond) return
     fond = voulu
     rond.gravity = Gravity.CENTER_HORIZONTAL or if (panneaux.isEmpty()) Gravity.CENTER_VERTICAL else Gravity.BOTTOM
@@ -167,12 +178,19 @@ class Cadran @JvmOverloads constructor(contexte: Context, attributs: AttributeSe
   private val Int.dp get() = (this * context.resources.displayMetrics.density).roundToInt()
 }
 
-fun Context.pilule(taille: Float) = TextView(this).apply {
-  val marge = (PART_MARGE * taille * resources.displayMetrics.density).roundToInt()
-  setBackgroundResource(R.drawable.pilule)
-  textSize = taille
+fun Context.pilule(tailles: Tailles) = TextView(this).apply {
+  val marge = (PART_MARGE * tailles.etiquette * resources.displayMetrics.density).roundToInt()
+  textSize = tailles.etiquette
   setPadding(marge, marge / 2, marge, marge / 2)
+  habiller(tailles.habit)
+  typeface = Typeface.create(context.resources.getFont(R.font.instrument), tailles.habit.graisse, false)
   isVisible = false
+}
+
+fun TextView.habiller(habit: Habit) {
+  setBackgroundResource(habit.etiquette)
+  setTextColor(context.getColor(habit.encre))
+  elevation = habit.relief * resources.displayMetrics.density
 }
 
 fun kmh(position: Location) = (position.speed * 3.6).roundToInt()

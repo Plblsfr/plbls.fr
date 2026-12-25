@@ -24,6 +24,7 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   `papier` est le fond des pages, `panneau` celui du panneau du bas, `surface` celui de tout ce qui flotte sur la carte, avec un contour (`filet.xml`). Le rose est réservé à ce qui est choisi (trajet, consigne, option),
   `rouge` est le seul rouge. Deux rayons : 28 dp pour ce qui flotte, 20 dp pour les cartes. `CouleursTest.kt` refuse un texte dont le contraste passe sous 4,5.
   Dans la voiture, Android Auto dessine lui-même les boutons et les panneaux : seuls la carte, le marqueur et la couleur principale sont à nous.
+  Tout ce que Virage pose sur cette carte (rue, musique, compteur, étiquettes) est du même gris foncé (`bandeau`), jour et nuit, proche de celui d'Android Auto : `Habit` dans `Cadran.kt` choisit les couleurs selon l'écran, pas selon le mode.
 - **Voiture** : Android for Cars App Library, catégorie `NAVIGATION`, `NavigationTemplate`. La carte est une `MapView` posée dans une `Presentation`,
   sur un écran virtuel branché sur la `Surface` que fournit Android Auto.
 - **Position** : service de localisation d'Android, sans Google Play Services. Elle n'est ni enregistrée ni écrite dans les logs, sauf dans le journal des trajets avec le réglage « Garder les positions ». Un trajet, une étape ou une recherche de lieux proches partent d'une position de moins de 30 s ;
@@ -90,7 +91,7 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 - **Alertes** : pendant un trajet, `GET /alertes` d'Escale est relu toutes les 2 min (30 s après un échec) pour les 50 prochains kilomètres, ou
   autour de la voiture sans destination. `Alertes.kt` ne retient que celles du trajet et du bon sens, puis les annonce une seule fois, à 1500, 800 ou 400 m selon la
   vitesse ; les travaux, les voies fermées et les bouchons TomTom de moins de 2 min s'affichent sans voix. Sans destination, il regarde 800 m droit devant. Le téléphone montre un bandeau, la voiture
-  une alerte Android Auto de 5 s (rien avant l'API 5), puis une étiquette au-dessus du compteur, jamais les deux ensemble, tant que l'alerte est à moins de 1500 m ou en cours (« encore 2,3 km »). Le retard des bouchons s'ajoute à l'heure d'arrivée ;
+  une alerte Android Auto de 5 s (rien avant l'API 5), puis une étiquette au-dessus du compteur, avec le signe posé sur la carte, jamais les deux ensemble, tant que l'alerte est à moins de 1500 m ou en cours (« encore 2,3 km »). Le retard des bouchons s'ajoute à l'heure d'arrivée ;
   dans un bouchon, il baisse avec la longueur qui reste. Dans la voiture, une alerte n'ouvre pas sa fenêtre tant qu'un détour est proposé : Android Auto n'en montre qu'une, et le bouton « Prendre » disparaîtrait.
 - **Questions dans la voiture** : détour, reprise et « Aller ici ? » restent 10 s à l'écran, puis le choix attend dans « Où aller ».
 - **Retard au-delà de 50 km** (`Circulation.kt`, sans Android) : les bouchons en route ne sont lus que sur 50 km, alors qu'Escale les compte sur 200 km. L'appli part donc du retard donné par le serveur, retire celui des

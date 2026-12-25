@@ -55,7 +55,7 @@ fun trajetTouche(trajets: List<Trajet>, choisi: Int, latitude: Double, longitude
     i to ligne.projeter(latitude, longitude, 0.0, ligne.longueur, ligne.longueur).first
   }.filter { it.second <= toleranceM }.minByOrNull { it.second }?.first
 
-class Etiquettes(private val contexte: Context, private val taille: Float) {
+class Etiquettes(private val contexte: Context, private val tailles: Tailles) {
   private var liste: List<Etiquette?> = emptyList()
   private val densite get() = contexte.resources.displayMetrics.density
 
@@ -85,8 +85,8 @@ class Etiquettes(private val contexte: Context, private val taille: Float) {
     style.addSource(GeoJsonSource(ETIQUETTES, points))
     style.addLayer(
       CircleLayer(POINTS, ETIQUETTES).withProperties(
-        circleRadius(RAYON_DP), circleColor(contexte.getColor(R.color.encre)),
-        circleStrokeWidth(BORD_DP), circleStrokeColor(contexte.getColor(R.color.encre_inverse)),
+        circleRadius(RAYON_DP), circleColor(contexte.getColor(tailles.habit.fond)),
+        circleStrokeWidth(BORD_DP), circleStrokeColor(contexte.getColor(tailles.habit.encre)),
       ),
     )
     style.addLayer(
@@ -104,11 +104,9 @@ class Etiquettes(private val contexte: Context, private val taille: Float) {
     }
   }
 
-  private fun dessiner(texte: String): Bitmap = contexte.pilule(taille).run {
+  private fun dessiner(texte: String): Bitmap = contexte.pilule(tailles).run {
     text = texte
     typeface = Typeface.create(contexte.resources.getFont(R.font.instrument), 600, false)
-    setTextColor(contexte.getColor(R.color.encre_inverse))
-    backgroundTintList = contexte.getColorStateList(R.color.encre)
     measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
     layout(0, 0, measuredWidth, measuredHeight)
     createBitmap(width, height).also {
