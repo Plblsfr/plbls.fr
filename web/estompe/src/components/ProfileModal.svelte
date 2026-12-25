@@ -13,7 +13,7 @@
   import RoleBadge from './RoleBadge.svelte'
   import BadgeRow from '../blocks/badges/BadgeRow.svelte'
   import { notify } from '../lib/ui'
-  import { isTimedOut, nameColor, rankOf, rolesOf, shownName } from '../lib/roles'
+  import { couleurLisible, isTimedOut, nameColor, rankOf, rolesOf, shownName } from '../lib/roles'
   import { STATUS_LABEL, isBot, formatVoiceTotal, voiceTimes } from '../lib/format'
   import SablierProfil from '../sections/sablier/SablierProfil.svelte'
   import { sablierOn } from '../sections/sablier/sablier'
@@ -133,7 +133,7 @@
     <div class="pc-head">
       <Avatar {pseudo} {userId} {serverId} size="lg" status={presence} />
       <div class="pc-name">
-        <h2 class="v-titre v-ell" style:color={nameColor(detail, member) || undefined}>{pseudo}</h2>
+        <h2 class="v-titre v-ell" style:color={couleurLisible(nameColor(detail, member))}>{pseudo}</h2>
         {#if isBot(userId)}<RoleBadge kind="bot" />{/if}
         {#if badges.length}<BadgeRow {badges} />{/if}
       </div>
@@ -224,7 +224,7 @@
   .pc-to { align-self: flex-start; height: auto; min-height: 20px; white-space: normal; margin-top: 4px; }
   .pc-body { display: flex; flex-direction: column; gap: 16px; padding: 16px 24px 24px; }
   .pc-sec { display: flex; flex-direction: column; gap: 6px; }
-  .pc-line { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 13.5px; }
+  .pc-line { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 14px; }
   .pc-line > span { color: var(--gris); min-width: 0; }
   .pc-line > b { font-weight: 600; text-align: right; }
   .pc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -233,7 +233,7 @@
   .pc-x:hover { color: var(--encre); background: var(--papier-3); }
   .pc-x:focus-visible, .pc-add:focus-visible { outline: none; box-shadow: var(--anneau); }
   .pc-hist { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; }
-  .pc-hist p { margin: 0; font-size: 12.5px; }
+  .pc-hist p { margin: 0; font-size: 14px; }
   .pc-ban { gap: 10px; padding: 12px; }
   .pc-ban-l { display: flex; flex-wrap: wrap; gap: 6px; }
   .pc-sw { width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--r-s); box-shadow: inset 0 0 0 1px var(--trait-fort); cursor: pointer; }

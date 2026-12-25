@@ -40,6 +40,11 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 - [x] Le vocal qui n’arrive pas à se connecter le dit, réessaie, et se quitte avec « Annuler ». Non fait : rien. Non vérifié : une vraie coupure du serveur vocal.
 - [x] Clips : un dossier absent n’est plus pris pour un dossier vide. L’app propose d’en choisir un autre. Non fait : rien. Non vérifié : le disque réseau débranché sous Windows.
 - [x] Une carte qui ne se charge pas le dit et se redemande, dans Voyages et dans Pellicule. Non fait : rien. Non vérifié : rien.
+- [x] Des textes plus grands partout. Plus aucun mot sous 12 px, et les phrases d'explication font 14 px, dans toute l'app : menu, barre du bas, messages, lecteur, réglages, voyages, statistiques.
+- [x] Des couleurs qui se lisent dans tous les thèmes, « Nuit » comprise. Le nom d'une personne garde la teinte de son rôle, éclaircie ou foncée selon le thème ; les nombres du menu, ceux de la carte des photos, les cases à cocher, le choix en cours et les graphiques de Tirelire ressortent mieux.
+- [x] Un « Supprimer » discret le reste. Il s'écrit en rouge, sans fond plein, sur une étape, un voyage, un véhicule ou un évènement.
+- [x] La moyenne de tes dépenses s'écrit au-dessus du graphique, et ne cache plus une barre.
+- [x] Retouche photo : « Revenir à l'original » enlève toutes les retouches, « Effacer un détail » nettoie un endroit de la photo. « Rétablir » et « Gomme » n'ont plus qu'un seul sens.
 
 ## api 1.2.2 / applis 1.16.0 - 2026-12-25
 

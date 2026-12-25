@@ -125,5 +125,5 @@
   .dem-corps { flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .dem-corps strong { font-size: 17px; overflow-wrap: anywhere; }
   .dem-ouvrir { text-decoration: none; }
-  .film-tmdb-note { margin: 0; font-size: 0.75rem; }
+  .film-tmdb-note { margin: 0; }
 </style>

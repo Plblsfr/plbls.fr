@@ -30,7 +30,7 @@
 
 <style>
   .tlc { position: fixed; z-index: var(--z-notification); left: max(var(--espace-3), env(safe-area-inset-left)); bottom: max(var(--espace-3), env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: var(--espace-2); width: min(360px, calc(100vw - 2 * var(--espace-3))); }
-  .tlc-ligne { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--espace-2) 10px; padding: 10px 12px; border-radius: var(--r); background: var(--papier); color: var(--encre); box-shadow: 0 6px 24px color-mix(in srgb, var(--encre) 18%, transparent); font-size: 13px; line-height: 1.35; }
+  .tlc-ligne { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--espace-2) 10px; padding: 10px 12px; border-radius: var(--r); background: var(--papier); color: var(--encre); box-shadow: 0 6px 24px color-mix(in srgb, var(--encre) 18%, transparent); font-size: 14px; line-height: 1.35; }
   .tlc-ico { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r-s); background: var(--encre); color: var(--papier); }
   .tlc-texte { display: flex; flex-direction: column; min-width: 0; }
   .tlc-detail { color: var(--encre-2); font-variant-numeric: tabular-nums; }

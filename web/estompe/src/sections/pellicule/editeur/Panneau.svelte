@@ -20,7 +20,7 @@
   const [W, H] = $derived(tailleTournee(ed.r, ed.largeur, ed.hauteur))
   const formats = $derived([{ label: 'Libre', f: null }, { label: 'Original', f: W / H }, { label: 'Carré', f: 1 }, { label: '4:3', f: W < H ? 3 / 4 : 4 / 3 }, { label: '16:9', f: W < H ? 9 / 16 : 16 / 9 }])
   const AXES = { straighten: { label: 'Redresser', max: 45, pas: 0.5, unite: '°' }, tiltX: { label: 'Perspective horizontale', max: 100, pas: 1, unite: '' }, tiltY: { label: 'Perspective verticale', max: 100, pas: 1, unite: '' } }
-  const OUTILS: { cle: Trait['tool']; label: string; icone: IconName }[] = [{ cle: 'erase', label: 'Gomme', icone: 'gomme' }, { cle: 'light', label: 'Lumière', icone: 'soleil' }, { cle: 'color', label: 'Couleur', icone: 'goutte' }, { cle: 'blur', label: 'Flou', icone: 'contraste' }, { cle: 'sharp', label: 'Netteté', icone: 'etincelle' }]
+  const OUTILS: { cle: Trait['tool']; label: string; icone: IconName }[] = [{ cle: 'erase', label: 'Effacer un détail', icone: 'gomme' }, { cle: 'light', label: 'Lumière', icone: 'soleil' }, { cle: 'color', label: 'Couleur', icone: 'goutte' }, { cle: 'blur', label: 'Flou', icone: 'contraste' }, { cle: 'sharp', label: 'Netteté', icone: 'etincelle' }]
   const NOTES: { cle: OutilNote | 'erase'; label: string; icone: IconName }[] = [{ cle: 'pen', label: 'Stylo', icone: 'crayon' }, { cle: 'highlight', label: 'Surligneur', icone: 'surligne' }, { cle: 'arrow', label: 'Flèche', icone: 'fleche' }, { cle: 'text', label: 'Texte', icone: 'texte' }, { cle: 'erase', label: 'Gomme', icone: 'gomme' }]
   const COULEURS = [['#f7f3ee', 'Blanc'], ['#0e0d0c', 'Noir'], ['#f6c6d6', 'Rose'], ['#e8634a', 'Rouge'], ['#f2c14e', 'Jaune'], ['#5fb37a', 'Vert'], ['#5a8fd8', 'Bleu']]
 
@@ -148,7 +148,7 @@
       <Bouton variante="contour" bloc icone="copie" disabled={!Object.keys(copiable(ed.r)).length} onclick={oncopier}>Copier la retouche</Bouton>
       {#if pellicule.retoucheCopiee}<Bouton variante="contour" bloc icone="pinceau" onclick={() => ed.appliquer(pellicule.retoucheCopiee!, 'Retouche collée')}>Coller la retouche</Bouton>{/if}
       <Bouton variante="contour" bloc icone="telecharge" occupe={ed.occupe === 'exporter'} onclick={() => ed.exporter()}>Exporter une copie</Bouton>
-      <Bouton variante="contour" bloc icone="retablis" disabled={ed.vierge} onclick={onretablir}>Rétablir l’original</Bouton>
+      <Bouton variante="contour" bloc icone="retablis" disabled={ed.vierge} onclick={onretablir}>Revenir à l’original</Bouton>
     </div>
     <Historique {ed} />
   {/if}

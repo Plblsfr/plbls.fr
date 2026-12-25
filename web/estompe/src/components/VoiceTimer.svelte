@@ -14,5 +14,5 @@
 <span class="voice-timer" title="Présence dans le salon">{duree((now - since) / 1000)}</span>
 
 <style>
-  .voice-timer { flex: none; margin-left: auto; font-family: var(--f-mono); font-size: 11.5px; font-weight: 400; color: var(--encre-2); font-variant-numeric: tabular-nums; }
+  .voice-timer { flex: none; margin-left: auto; font-family: var(--f-mono); font-size: var(--t-min); font-weight: 400; color: var(--encre-2); font-variant-numeric: tabular-nums; }
 </style>
