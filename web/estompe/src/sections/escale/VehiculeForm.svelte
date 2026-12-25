@@ -66,7 +66,7 @@
   <label class="voy-champ">Classe de péage<select class="plbls-input" bind:value={classePeage}>{#each CLASSES as label, i (i)}<option value={i + 1}>{label}</option>{/each}</select></label>
   <Interrupteur class="voy-champ--large" bind:checked={defaut}>Véhicule par défaut des nouveaux voyages</Interrupteur>
   {#if erreur}<p class="voy-erreur voy-champ--large" role="alert">{erreur}</p>{/if}
-  <div class="voy-actions voy-champ--large">
+  <div class="v-actions voy-actions voy-champ--large">
     {#if vehicule}<Bouton variante="discret" danger onclick={supprimer}>Supprimer</Bouton>{/if}
     <Bouton type="submit" disabled={envoi}>{envoi ? 'Enregistrement…' : 'Enregistrer'}</Bouton>
   </div>

@@ -3,7 +3,6 @@
   import { tick, untrack } from 'svelte'
   import { completerEntete } from '../../lib/entete.svelte'
   import { ApiError } from '../../lib/api'
-  import { garderPlace } from '../../lib/place.svelte'
   import { fermableParRetour } from '../../lib/retour'
   import { hrefs, router } from '../../lib/route.svelte'
   import { messageOf, notify } from '../../lib/ui'
@@ -15,7 +14,7 @@
   import { heuresDesEtapes, joursDesEtapes, manques, TYPES, typeParDefaut, versEntree } from './etapes'
   import ExportGps from './ExportGps.svelte'
   import { avecCarburant, CARBURANTS, frise, total } from './feuille'
-  import { cranSuivant } from './feuillebas'
+  import FeuilleBas from './FeuilleBas.svelte'
   import { duree, euros, heure, jourDeDate, km, periode } from './formats'
   import { nommerPoint, type Lieu } from './geocodage'
   import Hebergements from './Hebergements.svelte'
@@ -35,9 +34,7 @@
   let fond = $state<Fond>('plan')
   let modal = $state<'' | 'partage' | 'gps' | 'voiture'>('')
   let cran = $state(1)
-  let tirage = $state<number | null>(null)
   let panneau = $state<HTMLElement>()
-  let glisse = false
   let vise = ''
   let erreur = $state('')
   let absent = $state(false)
@@ -89,6 +86,8 @@
   const heures = $derived(heuresDesEtapes(joursCalcul))
   const manquants = $derived(v ? manques(v.etapes.map(versEntree)) : [])
   const enCalcul = $derived(voyages.calcul === 'en_cours')
+  const guide = $derived(!v || lecture ? '' : !v.etapes.length ? 'Commence par le départ : cherche un lieu ou touche la carte.' : typeParDefaut(v.etapes) === 'destination' ? 'Ajoute maintenant l’arrivée.' : '')
+  const aFaire = $derived(manquants.filter((m) => !guide || global || (m !== 'Ajoute un départ.' && m !== 'Ajoute une arrivée.')))
   const nuitDuJour = $derived(etapesDuJour.length > 1 ? etapesDuJour.findLast((e) => e.type === 'nuit') : undefined)
   const nuitCalc = $derived(j?.nuit ?? null)
   const nuitLibre = $derived(!!nuitDuJour && !nuitDuJour.fixee && !!nuitCalc && !perime)
@@ -153,29 +152,6 @@
   })
   const ouvrirEtape = (e: Etape) => { formulaire = { edition: e, lieu: null }; void viser('.voy-form input, .voy-form select') }
   const nouvelleAvec = (lieu: Lieu) => { formulaire = { edition: null, lieu }; void viser('button[type="submit"]') }
-
-  const hauteurs = () => { const h = panneau?.parentElement?.clientHeight ?? 0; return [168, Math.round(h * 0.54), h - 8] }
-  function saisir(ev: PointerEvent) {
-    const poignee = ev.currentTarget as HTMLElement
-    const depart = ev.clientY
-    const hauteur = panneau?.offsetHeight ?? 0
-    const fin = new AbortController()
-    glisse = false
-    poignee.setPointerCapture?.(ev.pointerId)
-    poignee.addEventListener('pointermove', (e) => {
-      if (Math.abs(e.clientY - depart) > 6) glisse = true
-      if (glisse) tirage = Math.max(120, Math.min(hauteurs()[2], hauteur + depart - e.clientY))
-    }, { signal: fin.signal })
-    const lacher = () => {
-      fin.abort()
-      if (tirage !== null) cran = cranSuivant(hauteurs(), cran, tirage)
-      tirage = null
-    }
-    poignee.addEventListener('pointerup', lacher, { signal: fin.signal })
-    poignee.addEventListener('pointercancel', lacher, { signal: fin.signal })
-  }
-  const toucher = () => { if (!glisse) cran = (cran + 1) % 3; glisse = false }
-  const recadrer = (e: TransitionEvent) => { if (e.target === panneau && e.propertyName === 'height' && cran < 2 && pointsDuJour.length) carte?.cadrer(pointsDuJour) }
 
   const ecrire = async (faire: () => Promise<unknown>, echec: string) => {
     try { await faire() } catch (e) { notify.error(e, echec) }
@@ -264,7 +240,8 @@
 
 
   const retour = { label: 'Mes voyages', href: hrefs.voyages() }
-  completerEntete(() => (v ? { titre: v.titre, retour, detail: entete || undefined, outils: lecture ? undefined : outils } : { retour }))
+  const etroit = typeof matchMedia === 'function' && matchMedia('(max-width: 350px)').matches
+  completerEntete(() => (v ? { titre: v.titre, retour, detail: (!etroit && entete) || undefined, outils: lecture ? undefined : outils } : { retour }))
 </script>
 
 {#snippet outils()}<BoutonIcone icone="crayon" label="Renommer le voyage" onclick={renommer} />{/snippet}
@@ -282,8 +259,7 @@
     {:else if replie}
       <button type="button" class="voy-pilule voy-surface" onclick={() => (replie = false)} aria-expanded="false">{v.titre} <span class="voy-lab">{v.etapes.length} étape{v.etapes.length > 1 ? 's' : ''}</span></button>
     {:else}
-      <section class="voy-panneau voy-surface" aria-label="Étapes du voyage" bind:this={panneau} data-cran={cran} style:height={tirage === null ? undefined : `${tirage}px`} style:transition={tirage === null ? undefined : 'none'} ontransitionend={recadrer} use:garderPlace>
-        <button type="button" class="voy-poignee" aria-label="Agrandir ou réduire la feuille" onpointerdown={saisir} onclick={toucher}></button>
+      <FeuilleBas label="Étapes du voyage" bind:cran bind:element={panneau} onrecadrer={() => { if (pointsDuJour.length) carte?.cadrer(pointsDuJour) }}>
         {#if formulaire}
           <EtapeForm etapes={v.etapes} edition={formulaire.edition} typeInitial={formulaire.type ?? null} {jour} trajet={j ?? null} lieu={formulaire.lieu} contexte={contexteForm} enCours={voyages.enCours} onlieu={(l) => { if (formulaire) formulaire = { ...formulaire, lieu: l }; if (l) void viser('button[type="submit"]') }} onannuler={() => (formulaire = null)} onvalider={remplacer} onsupprimer={formulaire.edition ? () => void supprimerEtape(formulaire!.edition!) : undefined} />
         {:else}
@@ -305,7 +281,7 @@
 
           {#if !enCalcul}
           {#if voyages.erreurCalcul}<p class="voy-alerte" role="alert">{voyages.erreurCalcul} <Bouton variante="lien" onclick={() => void voyages.calculer()}>Réessayer</Bouton></p>
-          {:else if manquants.length}<ul class="voy-manques">{#each manquants as m (m)}<li>{m}</li>{/each}</ul>
+          {:else if aFaire.length}<ul class="voy-manques">{#each aFaire as m (m)}<li>{m}</li>{/each}</ul>
           {:else if perime && !lecture}<p class="voy-alerte">Itinéraire à recalculer. <Bouton variante="lien" onclick={() => void voyages.calculer()}>Recalculer</Bouton></p>{/if}
           {/if}
 
@@ -356,7 +332,7 @@
           {/if}
 
           {#if !lecture && !global}
-            <RechercheLieu onchoix={nouvelleAvec} note={!v.etapes.length ? 'Commence par le départ : cherche un lieu ou touche la carte.' : typeParDefaut(v.etapes) === 'destination' ? 'Ajoute maintenant l’arrivée.' : ''} />
+            <RechercheLieu onchoix={nouvelleAvec} note={guide} />
             {#if v.etapes.length}<Bouton variante="contour" compact onclick={() => (formulaire = { edition: null, lieu: null, type: 'nuit' })}><Icon name="lune" size={16} />Ajouter une nuit</Bouton>{/if}
           {/if}
 
@@ -397,7 +373,7 @@
             <a class="plbls-button plbls-button--contour plbls-button--compact" href={hrefFeuille}>Feuille de route</a>
           </div>
         {/if}
-      </section>
+      </FeuilleBas>
     {/if}
 
     <div class="voy-outils">

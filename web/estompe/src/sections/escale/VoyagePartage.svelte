@@ -5,6 +5,7 @@
   import { completerEntete } from '../../lib/entete.svelte'
   import { ApiError } from '../../lib/api'
   import { garderPlace } from '../../lib/place.svelte'
+  import FeuilleBas from './FeuilleBas.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { messageOf } from '../../lib/ui'
   import type { VoyagePartage } from './api'
@@ -75,7 +76,7 @@
 {:else}
   <div class="voy-editeur voy-editeur--lecture">
     <Carte bind:this={carte} traces={jours.map((j) => ({ geometrie: j.geometrie, actif: true }))} {marqueurs} label="Carte de l’itinéraire partagé {voyage?.titre ?? ''}" />
-    <section class="voy-panneau voy-surface" aria-label="Voyage partagé" aria-busy={!voyage}>
+    <FeuilleBas label="Voyage partagé" occupe={!voyage}>
       {#if !voyage || !f}
         <Attente texte="Lecture du voyage…" reessayer={lire} />
       {:else}
@@ -83,9 +84,7 @@
           <span class="grow">Partagé par <strong><PersonneCompte sub={voyage.proprietaire.id} nom={voyage.proprietaire.pseudo} /></strong></span>
           <Etiquette>lecture seule</Etiquette>
         </div>
-        <div>
-          <p class="voy-surtitre">{[ voyage.calcul ? `${km(voyage.calcul.totaux.distance_m)} · ${duree(voyage.calcul.totaux.duree_conduite_s)} de route` : ''].filter(Boolean).join(' · ')}</p>
-        </div>
+        {#if voyage.calcul}<p class="voy-resume">{km(voyage.calcul.totaux.distance_m)} · {duree(voyage.calcul.totaux.duree_conduite_s)} de route · {f.couts.at(-1)?.valeur}</p>{/if}
         {#each f.jours as j (j.index)}
           <h2 class="voy-lab voy-partage-jour">{j.titre.split(' · ')[0]}</h2>
           <ol class="voy-etapes voy-etapes--lecture">
@@ -98,11 +97,11 @@
           <dl class="voy-partage-couts">{#each f.couts as c (c.label)}<div class:voy-partage-total={c.label === 'Total'}><dt>{c.label}</dt><dd>{c.valeur}</dd></div>{/each}</dl>
         {/if}
         <div class="voy-panneau-pied">
-          <Bouton disabled={!jours.length} onclick={() => (gps = true)}>Ouvrir dans mon GPS</Bouton>
-          <Bouton variante="contour" onclick={() => (feuille = true)}>Feuille de route</Bouton>
+          <Bouton compact disabled={!jours.length} onclick={() => (gps = true)}>Ouvrir dans mon GPS</Bouton>
+          <Bouton compact variante="contour" onclick={() => (feuille = true)}>Feuille de route</Bouton>
         </div>
       {/if}
-    </section>
+    </FeuilleBas>
   </div>
 {/if}
 
