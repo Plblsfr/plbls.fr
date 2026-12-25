@@ -87,7 +87,7 @@
   li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: var(--r-s); font-size: 14px; }
   li:hover { background: var(--papier-2); }
   .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  label { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 13.5px; color: var(--encre-2); }
+  label { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; color: var(--encre-2); }
   label .plbls-select { flex: 0 1 auto; min-width: 0; max-width: 62%; min-height: 36px; width: auto; text-overflow: ellipsis; }
   label.stack { flex-direction: column; align-items: stretch; }
   label.stack textarea { width: 100%; min-width: 0; }

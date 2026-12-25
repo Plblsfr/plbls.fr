@@ -112,7 +112,7 @@
   .nv-num { flex: none; font-family: var(--f-titre); font-size: 40px; font-weight: 800; line-height: 1; }
   .nv-sur { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .nv-hero .v-eyebrow { color: color-mix(in srgb, var(--dock-texte) 72%, transparent); }
-  .nv-neuf { display: inline-flex; align-items: center; height: 20px; padding: 0 9px; border-radius: var(--r-p); background: var(--rose); color: var(--encre); font-size: 11px; font-weight: 700; white-space: nowrap; }
+  .nv-neuf { display: inline-flex; align-items: center; height: 20px; padding: 0 9px; border-radius: var(--r-p); background: var(--rose); color: var(--encre); font-size: var(--t-min); font-weight: 700; white-space: nowrap; }
   .nv-titre { margin: 0; font-family: var(--f-titre); font-size: clamp(28px, 6cqi, 40px); line-height: 1.05; font-weight: 800; letter-spacing: -0.035em; overflow-wrap: anywhere; }
   .nv-intro { margin: 0; max-width: 60ch; font-size: 15px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
   .nv-hero .nv-intro { color: color-mix(in srgb, var(--dock-texte) 86%, transparent); }
@@ -137,7 +137,7 @@
   .nv-tuile ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
   .nv-tuile li { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 10px 0; border-top: 1px solid var(--trait); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
   .nv-tuile li:last-child { padding-bottom: 0; }
-  .nv-e { padding: 2px 7px; border-radius: var(--r-xs); background: var(--e-fond); color: var(--e); font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+  .nv-e { padding: 2px 7px; border-radius: var(--r-xs); background: var(--e-fond); color: var(--e); font-size: var(--t-min); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 
   .nv-pliee { gap: 0; border-radius: var(--r); background: var(--surface); box-shadow: var(--o1); }
   .nv-pliee.nouvelle { box-shadow: inset 0 0 0 1.5px var(--rose), var(--o1); }

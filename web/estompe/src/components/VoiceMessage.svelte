@@ -165,13 +165,13 @@
   .wave span { flex: 1; max-width: 3px; min-height: 3px; border-radius: 2px; background: var(--trait-fort); }
   .wave span.done { background: var(--encre); }
   .time { min-width: 3ch; font-family: var(--f-mono); font-size: 12px; font-variant-numeric: tabular-nums; color: var(--encre-2); }
-  .speed { height: 24px; padding: 0 6px; border: 0; border-radius: var(--r-xs); background: var(--papier-2); color: var(--encre-2); font-family: var(--f-mono); font-size: 11px; cursor: pointer; }
+  .speed { height: 24px; padding: 0 6px; border: 0; border-radius: var(--r-xs); background: var(--papier-2); color: var(--encre-2); font-family: var(--f-mono); font-size: var(--t-min); cursor: pointer; }
   .speed:focus-visible { outline: none; box-shadow: var(--anneau); }
   .transcript { display: grid; gap: 6px; width: min(380px, 100%); margin-top: 6px; padding: 10px 12px; border-radius: var(--r); background: var(--papier-2); }
   .text { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
   .text.clamp { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .tr-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--gris); font-size: 12px; }
-  .tr-auto { font-family: var(--f-mono); font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; }
+  .tr-auto { font-family: var(--f-mono); font-size: var(--t-min); letter-spacing: 0.06em; text-transform: uppercase; }
   .tr-actions { display: flex; gap: 8px; }
   .link { border: 0; background: transparent; padding: 0; color: var(--encre-2); font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; }
   .unheard { width: 8px; height: 8px; border-radius: 50%; background: var(--rose-fonce); flex: none; }

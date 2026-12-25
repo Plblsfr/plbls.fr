@@ -134,7 +134,7 @@
       const outil = ed.outil
       const trait: Trait = { tool: outil, size: b.size, soft: ed.douceur, points: b.points }
       const defaut = outil === 'erase' ? null : { light: 40, color: 50, blur: 70, sharp: 60 }[outil]
-      ed.faire({ erase: 'Gomme', light: 'Pinceau lumière', color: 'Pinceau couleur', blur: 'Pinceau flou', sharp: 'Pinceau netteté' }[outil], { strokes: [...(ed.r.strokes ?? []), trait], ...(outil !== 'erase' && ed.r.local?.[outil] === undefined ? { local: { ...ed.r.local, [outil]: defaut } } : {}) })
+      ed.faire({ erase: 'Détail effacé', light: 'Pinceau lumière', color: 'Pinceau couleur', blur: 'Pinceau flou', sharp: 'Pinceau netteté' }[outil], { strokes: [...(ed.r.strokes ?? []), trait], ...(outil !== 'erase' && ed.r.local?.[outil] === undefined ? { local: { ...ed.r.local, [outil]: defaut } } : {}) })
     } else if (b) {
       if (b.tool === 'arrow' && b.points.length < 2) return
       ed.faire({ pen: 'Stylo', highlight: 'Surligneur', arrow: 'Flèche', text: 'Texte' }[b.tool], { notes: [...(ed.r.notes ?? []), b] })

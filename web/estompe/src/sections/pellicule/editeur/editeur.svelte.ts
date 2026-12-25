@@ -14,7 +14,7 @@ export const SUGGESTIONS: { cle: CleSuggestion | 'gomme'; titre: string; texte: 
   { cle: 'ameliorer', titre: 'Améliorer', texte: 'Lumière et couleurs en un appui', icone: 'etincelle' },
   { cle: 'ciel', titre: 'Ciel', texte: 'Ciel plus profond', icone: 'nuage' },
   { cle: 'portrait', titre: 'Portrait', texte: 'Flou d’arrière-plan, lumière du visage', icone: 'perso' },
-  { cle: 'gomme', titre: 'Gomme magique', texte: 'Effacer un passant ou un objet', icone: 'gomme' },
+  { cle: 'gomme', titre: 'Effacer un détail', texte: 'Un passant, un objet, une tache', icone: 'gomme' },
   { cle: 'bruit', titre: 'Réduire le bruit', texte: 'Photos de nuit', icone: 'goutte' },
   { cle: 'nb', titre: 'Noir et blanc', texte: 'Conversion dynamique', icone: 'filtre' },
 ]

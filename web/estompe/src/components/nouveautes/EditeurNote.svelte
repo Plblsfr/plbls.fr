@@ -305,14 +305,14 @@
   .ed-lignes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
   .ed-l { display: grid; grid-template-columns: auto 8.5rem minmax(0, 1fr) auto; gap: 8px; align-items: center; }
   .ed-type { display: flex; gap: 2px; padding: 3px; border-radius: var(--r-s); background: var(--papier-2); }
-  .ed-type button { min-height: 34px; padding: 0 9px; border: 0; border-radius: calc(var(--r-s) - 3px); background: none; color: var(--gris); font: inherit; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer; }
+  .ed-type button { min-height: 34px; padding: 0 9px; border: 0; border-radius: calc(var(--r-s) - 3px); background: none; color: var(--gris); font: inherit; font-size: var(--t-min); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer; }
   .ed-type button[aria-checked='true'] { background: var(--e-fond, var(--surface)); color: var(--e, var(--encre)); box-shadow: var(--o1); }
   .ed-texte.alerte { border-color: var(--attention); }
   .ed-outils { display: flex; gap: 2px; }
   .ed-ib { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: var(--r-s); background: none; color: var(--gris); cursor: pointer; }
   .ed-ib:hover:not(:disabled) { background: var(--papier-2); color: var(--encre); }
   .ed-ib:disabled { opacity: 0.35; cursor: default; }
-  .ed-alerte { grid-column: 3 / -1; margin: -2px 0 0; color: var(--attention); font-size: 12px; }
+  .ed-alerte { grid-column: 3 / -1; margin: -2px 0 0; color: var(--attention); font-size: 14px; }
   .nv-new { --e: var(--rose-texte); --e-fond: var(--rose-doux); }
   .nv-improvements { --e: var(--info); --e-fond: var(--info-fond); }
   .nv-fixes { --e: var(--ok); --e-fond: var(--ok-fond); }
@@ -322,7 +322,7 @@
   .ed-cote-t h3 { flex: 1; margin: 0; font-weight: 400; }
   .ed-ecran { overflow: auto; padding: 14px; border-radius: var(--r-l); background: var(--papier-2); min-height: 0; }
   .ed-ecran.telephone { align-self: center; width: 360px; max-width: 100%; box-sizing: border-box; border-radius: 32px; box-shadow: 0 0 0 6px var(--dock-fond); }
-  .ed-verif { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: var(--r); background: var(--surface); box-shadow: var(--o1); color: var(--attention); font-size: 13px; }
+  .ed-verif { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: var(--r); background: var(--surface); box-shadow: var(--o1); color: var(--attention); font-size: 14px; }
   .ed-verif b { color: var(--encre); }
   .ed-verif .ok { color: var(--ok); }
 
