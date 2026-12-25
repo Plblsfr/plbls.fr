@@ -1,3 +1,4 @@
+import { nomsLangues } from '../entracte/arr'
 import { octets } from '@plbls/ui-svelte'
 import type { IconName } from '@plbls/ui-svelte'
 import { requestAt } from '../../lib/api'
@@ -39,7 +40,7 @@ export interface Indexer {
   last_failure: string | null
 }
 export interface Disk { service: ServiceKey; path: string; free: number | null; accessible: boolean }
-export interface Blocked { service: ServiceKey; id: number; title: string; level: 'warning' | 'error'; state: string | null; messages: string[] }
+export interface Blocked { service: ServiceKey; id: number; title: string; media?: TorrentTitle | null; level: 'warning' | 'error'; state: string | null; messages: string[] }
 export interface RegieStatus { services: Service[]; indexers: Indexer[]; disks: Disk[]; queue: Blocked[] }
 export interface IndexerTest { ok: boolean; message: string | null }
 
@@ -72,12 +73,22 @@ export function sortIndexers(items: Indexer[]): Indexer[] {
 export const bytes = (n: number | null) => octets(n)
 export const speed = (octets: number) => `${bytes(octets) || '0 o'}/s`
 
-/** Ce qui demande une action : services en défaut, indexeurs actifs en panne, dossiers inaccessibles, téléchargements bloqués. */
-export function problems(s: RegieStatus): number {
-  return s.services.filter((x) => x.configured && serviceState(x).tone !== 'ok').length
-    + s.indexers.filter((i) => i.enabled && i.failing).length
+/** Alertes d'un service sans celles qui répètent un indexeur déjà listé en panne. */
+export function alertesPropres(x: Service, panne: Indexer[]): Alert[] {
+  if (!panne.length) return x.alerts
+  return x.alerts.filter((a) => !/^Indexer(LongTerm)?Status/.test(a.source) && !panne.some((i) => a.message.includes(i.name)))
+}
+export const indexeursEnPanne = (s: RegieStatus) => s.indexers.filter((i) => i.enabled && i.failing)
+export const serviceEnDefaut = (x: Service, panne: Indexer[]) => x.configured && serviceState({ ...x, alerts: alertesPropres(x, panne) }).tone !== 'ok'
+
+/** Ce qui demande une action : services en défaut, indexeurs actifs en panne, dossiers inaccessibles, téléchargements bloqués ou en erreur. */
+export function problems(s: RegieStatus, enErreur = 0): number {
+  const panne = indexeursEnPanne(s)
+  return s.services.filter((x) => serviceEnDefaut(x, panne)).length
+    + panne.length
     + s.disks.filter((d) => !d.accessible).length
     + s.queue.length
+    + enErreur
 }
 
 export interface TorrentTitle { service: ServiceKey; title: string; detail: string | null }
@@ -136,7 +147,7 @@ export function torrentState(state: string): { group: TorrentGroup; label: strin
     case 'allocating': return { group: 'checking', label: 'Allocation', tone: 'att' }
     case 'uploading': case 'forcedUP': return { group: 'seeding', label: 'Envoi', tone: 'ok' }
     case 'stalledUP': case 'queuedUP': return { group: 'seeding', label: 'En partage', tone: 'ok' }
-    case 'metaDL': case 'forcedMetaDL': return { group: 'downloading', label: 'Métadonnées', tone: 'att' }
+    case 'metaDL': case 'forcedMetaDL': return { group: 'downloading', label: 'Préparation', tone: 'att' }
     case 'stalledDL': return { group: 'downloading', label: 'En attente de sources', tone: 'att' }
     case 'queuedDL': return { group: 'downloading', label: 'En file', tone: '' }
     case 'downloading': case 'forcedDL': return { group: 'downloading', label: 'Réception', tone: 'ok' }
@@ -359,17 +370,17 @@ function fileLines(f: SheetFile): string[] {
   const lignes = [f.name ?? 'Fichier sans nom']
   const general = [f.size ? `Taille : ${bytes(f.size)}` : '', f.quality ? `Qualité : ${f.quality}` : '', f.release_group ? `Groupe : ${f.release_group}` : '', f.edition ? `Édition : ${f.edition}` : ''].filter(Boolean)
   if (general.length) lignes.push(general.join(' · '))
-  if (f.scene_name && f.scene_name !== f.name) lignes.push(`Nom de release : ${f.scene_name}`)
+  if (f.scene_name && f.scene_name !== f.name) lignes.push(`Nom de la version : ${f.scene_name}`)
   if (f.video) {
     const v = f.video
     lignes.push(`Vidéo : ${[v.codec, v.resolution, v.bit_depth ? `${v.bit_depth} bits` : '', v.dynamic_range, v.fps ? `${nombre(v.fps, 3)} i/s` : '', v.bitrate ? debit(v.bitrate) : '', v.scan].filter(Boolean).join(', ')}`)
   }
   if (f.audio) {
     const a = f.audio
-    lignes.push(`Audio : ${[[a.codec, a.channels ? canaux(a.channels) : ''].filter(Boolean).join(' '), a.languages, a.bitrate ? debit(a.bitrate) : '', a.sample_rate ? `${nombre(a.sample_rate / 1000, 1)} kHz` : '', a.bits ? `${a.bits} bits` : '', a.streams && a.streams > 1 ? `${a.streams} pistes` : ''].filter(Boolean).join(', ')}`)
+    lignes.push(`Audio : ${[[a.codec, a.channels ? canaux(a.channels) : ''].filter(Boolean).join(' '), a.languages ? nomsLangues(a.languages) : '', a.bitrate ? debit(a.bitrate) : '', a.sample_rate ? `${nombre(a.sample_rate / 1000, 1)} kHz` : '', a.bits ? `${a.bits} bits` : '', a.streams && a.streams > 1 ? `${a.streams} pistes` : ''].filter(Boolean).join(', ')}`)
   }
-  if (f.languages.length) lignes.push(`Langues : ${f.languages.join(', ')}`)
-  if (f.subtitles) lignes.push(`Sous-titres : ${f.subtitles}`)
+  if (f.languages.length) lignes.push(`Langues : ${nomsLangues(f.languages)}`)
+  if (f.subtitles) lignes.push(`Sous-titres : ${nomsLangues(f.subtitles)}`)
   if (f.duration) lignes.push(`Durée : ${f.duration}`)
   return lignes
 }

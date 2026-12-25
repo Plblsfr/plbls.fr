@@ -321,7 +321,7 @@ async fn etat_agrege_les_services() {
     assert_eq!(
         v["queue"],
         json!([{"service": "radarr", "id": 7, "title": "Film.2024.1080p", "level": "warning", "state": "importBlocked",
-            "messages": ["Qualité inférieure"]}])
+            "media": {"service": "radarr", "title": "Le Film (2024)", "detail": null}, "messages": ["Qualité inférieure"]}])
     );
     assert_eq!(
         v["indexers"],

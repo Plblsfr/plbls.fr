@@ -12,7 +12,7 @@ export interface FilmItem {
   /** Entracte : date du dernier visionnage complet. */
   seen_at?: string | null
 }
-export interface FilmTrack { n: number; label: string | null; language: string | null; forced?: boolean }
+export interface FilmTrack { n: number; label: string | null; language: string | null; forced?: boolean; format?: string }
 export interface FilmDetail extends FilmItem { audio: FilmTrack[]; subtitles: FilmTrack[]; qualities?: Quality[]; image_subtitles?: number | null }
 export type Quality = 'original' | '1080p' | '720p' | '480p'
 /** Formats que le client sait lire tels quels, annoncés à Entracte (lecture directe ou HLS). */
@@ -52,7 +52,7 @@ export const castType = (mode: 'direct' | 'hls'): string => (mode === 'hls' ? 'a
 const CAST_REFUSALS: Record<string, string> = {
   NotFoundError: 'Aucune télé ni appareil de diffusion trouvé sur ce réseau.',
   NotSupportedError: 'Ce titre ne peut pas être diffusé depuis ce navigateur.',
-  InvalidAccessError: 'Appuyez de nouveau sur « Diffuser » pour choisir l’appareil.',
+  InvalidAccessError: 'Touche « Diffuser » encore une fois pour choisir l’appareil.',
 }
 
 /** Message à afficher quand le navigateur refuse d'ouvrir le choix de l'appareil (rien si la personne a seulement fermé le choix). */
@@ -230,7 +230,7 @@ export function remaining(p: FilmProgress): string {
 export const percent = (p: FilmProgress | null) => (p && p.duration > 0 ? `${Math.min(100, (p.position / p.duration) * 100)}%` : '0%')
 
 export function episodeLabel(i: Pick<FilmItem, 'season' | 'episode'>): string {
-  return i.season != null && i.episode != null ? `S${i.season} · E${i.episode}` : ''
+  return i.season != null && i.episode != null ? `S${i.season} É${i.episode}` : ''
 }
 
 export interface HistoryEntry { key: string; item: FilmItem; episodes: FilmItem[]; seen_at: string }
@@ -258,10 +258,10 @@ export function episodesLabel(episodes: Pick<FilmItem, 'season' | 'episode'>[]):
     for (let i = 0; i < tries.length; i++) {
       let fin = i
       while (fin + 1 < tries.length && tries[fin + 1] === tries[fin] + 1) fin++
-      plages.push(fin === i ? `E${tries[i]}` : fin === i + 1 ? `E${tries[i]}, E${tries[fin]}` : `E${tries[i]} à E${tries[fin]}`)
+      plages.push(fin === i ? `É${tries[i]}` : fin === i + 1 ? `É${tries[i]}, É${tries[fin]}` : `É${tries[i]} à É${tries[fin]}`)
       i = fin
     }
-    return `S${saison} · ${plages.join(', ')}`
+    return `S${saison} ${plages.join(', ')}`
   }).join(' ; ')
 }
 
@@ -363,13 +363,21 @@ export function seasonAfter(seasons: FilmItem[], n: number): FilmItem | undefine
 
 export const trackName = (t: FilmTrack) => t.label ?? t.language ?? `Piste ${t.n + 1}`
 
+export function trackNames(tracks: FilmTrack[]): string[] {
+  const bruts = tracks.map(trackName)
+  const noms = bruts.map((n, i) => (tracks[i].format && bruts.filter((x) => x === n).length > 1 ? `${n} · ${tracks[i].format}` : n))
+  return noms.map((n, i) => { const rang = noms.slice(0, i).filter((x) => x === n).length; return rang ? `${n} · ${rang + 1}` : n })
+}
+
+export const spokenTracks = (tracks: FilmTrack[]) => [...new Set(tracks.map((t) => { const n = trackName(t); return n.charAt(0).toLowerCase() + n.slice(1) }))].join(', ')
+
 export const imageSubtitles = (n: number) => n > 1 ? `${n} pistes de sous-titres image non prises en charge` : `${n} piste de sous-titres image non prise en charge`
 
 const REASONS: Record<string, string> = {
   extension_interdite: 'Extension interdite',
-  double_extension: 'Double extension',
-  conteneur_incoherent: 'Conteneur incohérent avec l’extension',
-  sans_flux_video: 'Aucun flux vidéo',
+  double_extension: 'Deux extensions à la suite',
+  conteneur_incoherent: 'Le contenu ne correspond pas à l’extension',
+  sans_flux_video: 'Aucune image dans le fichier',
   nom_suspect: 'Nom suspect',
   serie_sans_tmdb: 'Série ignorée : aucun identifiant TMDB dans Sonarr',
 }

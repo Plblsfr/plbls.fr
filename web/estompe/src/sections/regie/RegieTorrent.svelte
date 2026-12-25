@@ -60,7 +60,7 @@
       <form class="rg-limites" onsubmit={saveLimits}>
         <label class="plbls-field rg-champ"><span>Réception (Ko/s)</span><input class="plbls-input" inputmode="decimal" placeholder="Sans limite" aria-invalid={d === null} bind:value={download} /></label>
         <label class="plbls-field rg-champ"><span>Envoi (Ko/s)</span><input class="plbls-input" inputmode="decimal" placeholder="Sans limite" aria-invalid={u === null} bind:value={upload} /></label>
-        <Bouton type="submit" variante="contour" disabled={busy || d === null || u === null}>Limiter</Bouton>
+        <Bouton type="submit" variante="contour" disabled={busy || d === null || u === null}>Enregistrer</Bouton>
       </form>
     </div>
 
@@ -76,7 +76,7 @@
     {#if !detail}
       <Attente {erreur} reessayer={load} texte="Lecture des fichiers…" />
     {:else if !detail.files.length}
-      <p class="v-note">Les métadonnées du torrent ne sont pas encore reçues.</p>
+      <p class="v-note">La liste des fichiers n’est pas encore arrivée.</p>
     {:else}
       <ul class="rg-fichiers">
         {#each detail.files as f (f.index)}

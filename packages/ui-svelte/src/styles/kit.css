@@ -98,7 +98,8 @@
 .plbls-modal__fond, .confirm-back { inset: var(--vvt, 0px) 0 auto; height: var(--vvh, 100dvh); background: color-mix(in srgb, var(--papier) 55%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 .plbls-modal { border-radius: var(--r-xl); background: var(--surface); box-shadow: var(--o3); }
 .plbls-modal__entete { align-items: flex-start; gap: 12px; padding: 24px 28px 8px; }
-.plbls-modal__entete > h3 { font-family: var(--f-titre); font-size: 20px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; }
+.plbls-modal__entete > h3 { min-width: 0; overflow-wrap: anywhere; font-family: var(--f-titre); font-size: 20px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; }
+.plbls-modal__entete > button { flex: none; }
 .plbls-modal__corps { padding: 12px 28px 20px; border-radius: 0 0 var(--r-xl) var(--r-xl); scroll-padding-bottom: 72px; }
 .plbls-modal__corps .v-actions:last-child { position: sticky; bottom: -20px; z-index: 1; margin: -12px -28px -20px; padding: 12px 28px 20px; background: linear-gradient(transparent, var(--surface) 12px); }
 .plbls-modal__corps > .modal-pied.v-actions { margin-top: 8px; }
@@ -298,7 +299,7 @@ button.v-chip:focus-visible, a.v-chip:focus-visible { outline: none; box-shadow:
 .confirm-icon { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 14px; background: var(--attention-fond); color: var(--attention); }
 .confirm.destructif .confirm-icon { background: var(--danger-fond); color: var(--danger); }
 .confirm-text { display: grid; gap: 4px; min-width: 0; }
-.confirm h3 { margin: 0; font-family: var(--f-titre); font-size: 20px; font-weight: 700; }
+.confirm h3 { margin: 0; overflow-wrap: anywhere; font-family: var(--f-titre); font-size: 20px; font-weight: 700; }
 .confirm p { margin: 0; color: var(--gris); overflow-wrap: anywhere; }
 .confirm-body { display: grid; gap: 12px; padding: 0 28px 20px; }
 .confirm-case { display: inline-flex; align-items: center; gap: 10px; color: var(--encre-2); font-size: 14px; cursor: pointer; }

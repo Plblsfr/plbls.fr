@@ -2,7 +2,8 @@
   import { Attente, Icon, Modal, Alerte, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { messageOf, notify } from '../../lib/ui'
-  import { bytes, episodeCode, serviceName, titleLabel, type ArrImportFile, type ArrQueueItem } from './arr'
+  import ArrRaisons from './ArrRaisons.svelte'
+  import { bytes, episodeCode, nomsLangues, serviceName, titleLabel, type ArrImportFile, type ArrQueueItem } from './arr'
 
   let { item, onclose, ondone }: { item: ArrQueueItem; onclose: () => void; ondone: () => void } = $props()
 
@@ -53,8 +54,8 @@
           <li>
             <label class="adm-coche grow"><input class="adm-case" type="checkbox" checked={chosen.includes(f.name)} disabled={!importable(f)} onchange={() => toggle(f.name)} />
               <span class="adm-body"><span class="adm-mono">{f.name}</span>
-                <span class="v-note">{[f.title, f.episodes.map(episodeCode).filter(Boolean).join(', '), f.quality, f.languages.join(', '), bytes(f.size)].filter(Boolean).join(' · ') || 'non reconnu'}</span>
-                {#if f.rejections.length}<span class="v-note adm-att"><Icon name="alerte" size={14} /> {f.rejections.join(' ; ')}</span>{/if}
+                <span class="v-note">{[f.title, f.episodes.map(episodeCode).filter(Boolean).join(', '), f.quality, nomsLangues(f.languages), bytes(f.size)].filter(Boolean).join(' · ') || 'non reconnu'}</span>
+                {#if f.rejections.length}<span class="v-note adm-att"><Icon name="alerte" size={14} /> <ArrRaisons messages={f.rejections} service={item.service} /></span>{/if}
               </span>
             </label>
           </li>
