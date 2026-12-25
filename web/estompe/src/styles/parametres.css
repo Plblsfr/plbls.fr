@@ -50,7 +50,6 @@ legend.p-sec { margin-bottom: 14px; }
 .p-ligne > input[type='range'] { flex: 0 1 220px; width: 220px; min-width: 0; }
 .p-ligne-son > .plbls-select { flex-basis: 170px; width: 170px; }
 .p-ligne-son > .row { flex-wrap: wrap; }
-.p-touche { width: 220px; max-width: 100%; }
 .p-corps input[type='range'] { accent-color: var(--encre); }
 .p-corps .row { flex-wrap: wrap; min-width: 0; }
 .p-corps .plbls-field { max-width: none; min-width: 0; }

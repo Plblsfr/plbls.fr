@@ -63,11 +63,11 @@ export async function mp4Codec(file: Blob): Promise<string | null> {
  * Envoie une vidéo MP4 jointe à un message, avec sa miniature et sa durée (lue par le serveur). Si la plateforme sait convertir (app Windows), un codec autre que
  * H.264 (HEVC, AV1 : souvent illisibles dans un navigateur) est converti d'abord ; sans encodeur, l'original part tel quel.
  */
-export async function uploadVideoFile(file: File): Promise<Attachment> {
+export async function uploadVideoFile(file: File, onProgress: (sent: number, total: number) => void = () => {}, signal?: AbortSignal): Promise<Attachment> {
   let blob: Blob = file
   if (platform.toH264 && (await mp4Codec(file)) !== 'avc1') blob = await platform.toH264(file).catch(() => file)
   if (blob.size > app.limits.video) throw new Error(`Vidéo trop grosse (${sizeLabel(app.limits.video)} maximum)`)
-  return api.uploadVideo(blob, file.name, await videoThumb(blob), () => {})
+  return api.uploadVideo(blob, file.name, await videoThumb(blob), onProgress, signal)
 }
 
 /** Envoie un fichier (compression des images, vidéo en deux temps) ; lève une erreur si trop gros ou refusé. */

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Loader, Modal, Interrupteur, Bouton } from '@plbls/ui-svelte'
+  import { Loader, Modal, Interrupteur, Bouton, Segments } from '@plbls/ui-svelte'
   import CameraPreview from './CameraPreview.svelte'
   import CameraFxControls from './CameraFxControls.svelte'
   import { platform, type CaptureSource } from '../lib/platform'
@@ -19,7 +19,7 @@
   // Choix effectif : ramené aux plafonds du serveur (affichés grisés dans les listes).
   const eff = $derived(clampScreen(prefs.screenRes, prefs.screenFps, voice.maxScreen))
   const resOk = (r: ScreenRes) => SCREEN_RES[r].height <= voice.maxScreen.height
-  const resNote = (r: ScreenRes) => resOk(r) ? '' : SCREEN_RES[r].height > voice.limits.height ? ' (non proposé par le serveur)' : ' (au-delà de ton écran)'
+  const resNote = (r: ScreenRes) => resOk(r) ? '' : SCREEN_RES[r].height > voice.limits.height ? 'Non proposé par le serveur' : 'Au-delà de ton écran'
   const kind = $derived(voice.picker)
   const close = () => voice.closePicker()
   let shot = $state<HTMLVideoElement>() // aperçu de l'écran choisi
@@ -128,17 +128,13 @@
         </div>
         <details class="advanced">
           <summary>Avancé</summary>
-        <div class="plbls-field">
-          <label class="plbls-field__label" for="pq">Résolution</label>
-          <select id="pq" class="plbls-select" value={eff.res} onchange={(e) => (prefs.screenRes = e.currentTarget.value as ScreenRes)}>
-            {#each Object.keys(SCREEN_RES) as r (r)}<option value={r} disabled={!resOk(r as ScreenRes)}>{RES_LABEL[r as ScreenRes]}{resNote(r as ScreenRes)}</option>{/each}
-          </select>
+        <div class="plbls-field picker-choix">
+          <span class="plbls-field__label">Résolution</span>
+          <Segments mode="radios" label="Résolution" valeur={eff.res} options={(Object.keys(SCREEN_RES) as ScreenRes[]).map((r) => ({ valeur: r, label: RES_LABEL[r], desactive: !resOk(r), titre: resNote(r) || undefined }))} onchange={(r) => (prefs.screenRes = r)} />
         </div>
-        <div class="plbls-field">
-          <label class="plbls-field__label" for="pf">Images par seconde</label>
-          <select id="pf" class="plbls-select" value={eff.fps} onchange={(e) => (prefs.screenFps = Number(e.currentTarget.value) as ScreenFps)}>
-            {#each SCREEN_FPS as f (f)}<option value={f} disabled={f > voice.limits.fps}>{f} i/s{f > voice.limits.fps ? ' (non proposé par le serveur)' : ''}</option>{/each}
-          </select>
+        <div class="plbls-field picker-choix">
+          <span class="plbls-field__label">Images par seconde</span>
+          <Segments mode="radios" label="Images par seconde" valeur={eff.fps} options={SCREEN_FPS.map((f) => ({ valeur: f, label: String(f), desactive: f > voice.limits.fps, titre: f > voice.limits.fps ? 'Non proposé par le serveur' : undefined }))} onchange={(f) => (prefs.screenFps = f)} />
           <p class="small v-mute">Partage : <strong>{RES_LABEL[eff.res]} · {eff.fps} i/s</strong>, environ {mbps(screenBitrate(eff.res, eff.fps))} montants.
             {#if prefs.screenAuto}Si la connexion ou l'ordinateur ne suit pas, la qualité baisse toute seule ({prefs.screenMotion ? 'résolution d\'abord, puis images/s' : 'images/s d\'abord, puis résolution'}).{:else}La qualité choisie est maintenue, même si la connexion est mauvaise.{/if}
             {#if eff.fps > 60}Beaucoup de systèmes plafonnent la capture d'écran à 60 i/s.{/if}

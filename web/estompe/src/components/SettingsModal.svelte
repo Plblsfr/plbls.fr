@@ -2,7 +2,7 @@
   import LiensLegaux from './LiensLegaux.svelte'
   import { garderPlace } from '../lib/place.svelte'
   import { evenements } from '../lib/evenement.svelte'
-  import { confirmer, Icon, Interrupteur, surcoucheOuverte, BoutonIcone, Bouton, BoutonFichier, ChampRecherche } from '@plbls/ui-svelte'
+  import { confirmer, Alerte, Icon, Interrupteur, surcoucheOuverte, BoutonIcone, Bouton, BoutonFichier, ChampRecherche, Segments } from '@plbls/ui-svelte'
   import { lieux } from '../lib/lieux'
   import { classer } from '../lib/search'
   import { app } from '../lib/store.svelte'
@@ -15,16 +15,18 @@
   import { avatars, squareAvatar } from '../blocks/avatars/avatars.svelte'
   import { api } from '../lib/api'
   import Avatar from './Avatar.svelte'
-  import { voice } from '../blocks/vocal/voice.svelte'
+  import { SCREEN_FPS, voice } from '../blocks/vocal/voice.svelte'
   import { micTest, MIC_TEST_MAX_S } from '../lib/mictest.svelte'
   import { onDestroy, onMount } from 'svelte'
   import { logout } from '../lib/auth'
+  import { touchesLisibles } from '../lib/touches'
   import { notify } from '../lib/ui'
   import { platform } from '../lib/platform'
   import { config } from '../lib/config'
   import { updater } from '../lib/updater.svelte'
   import { searchSettings, SETTINGS_ICONS, SETTINGS_TABS, type SettingsTab } from '../lib/settings.svelte'
   import SettingsNotifications from '../blocks/notifications/SettingsNotifications.svelte'
+  import SaisieTouche from './SaisieTouche.svelte'
   import SettingsDebug from './SettingsDebug.svelte'
   import SettingsSons from './SettingsSons.svelte'
   import SettingsTelechargements from './SettingsTelechargements.svelte'
@@ -107,7 +109,6 @@
   let speakers = $state<MediaDeviceInfo[]>([])
   let cams = $state<MediaDeviceInfo[]>([])
   const canSink = typeof HTMLMediaElement !== 'undefined' && 'setSinkId' in HTMLMediaElement.prototype
-  let capturing = $state(false)
   let camTest = $state(false)
 
   async function listDevices() {
@@ -150,16 +151,13 @@
   }
   const restartCamera = () => { prefs.save(); void voice.restartCamera() }
 
-  async function captureKey(e: KeyboardEvent) {
-    e.preventDefault()
-    capturing = false
-    const err = platform.globalPtt ? await platform.globalPtt.check(e.code) : ''
-    if (err) return notify.info(err)
-    prefs.pttKey = e.code
+  function choisirTouche(touche: string) {
+    prefs.pttKey = touche
     pttChanged()
   }
 
   const THEMES = [['auto', 'Système', 'suit l’appareil'], ['light', 'Clair', 'Papier'], ['sepia', 'Sépia', 'Liseuse'], ['dark', 'Sombre', 'Fusain'], ['nuit', 'Nuit', 'Violet de Virage'], ['oled', 'Noir pur', 'Écrans OLED']] as const satisfies readonly (readonly [Theme, string, string])[]
+  const RESOLUTIONS_PARTAGE: { valeur: ScreenRes; label: string }[] = [{ valeur: '720p', label: '720p' }, { valeur: '1080p', label: '1080p' }, { valeur: '1440p', label: '1440p' }, { valeur: '2160p', label: '4K' }]
   const DENSITIES = [['confortable', 'Confortable'], ['compacte', 'Compacte']] as const satisfies readonly (readonly [Density, string])[]
   const NAVIGATIONS = [
     ['classique', 'Classique', 'Services et serveurs dans la même liste, salons à côté.'],
@@ -380,17 +378,8 @@
                   </select>
                 </div>
                 {#if prefs.ptt}
-                  <div class="p-ligne">
-                    <div class="p-grow">
-                      <span>Touche : <kbd>{prefs.pttKey.replace(/^Key/, '')}</kbd></span>
-                      <p class="v-note">{platform.pttNote}</p>
-                    </div>
-                    {#if capturing}
-                      <input class="plbls-input p-touche" readonly placeholder="Appuie sur une touche…" onkeydown={captureKey} onblur={() => (capturing = false)} {@attach (n) => n.focus()} />
-                    {:else}
-                      <Bouton variante="contour" compact onclick={() => (capturing = true)}>Changer</Bouton>
-                    {/if}
-                  </div>
+                  <SaisieTouche simple label="Touche pour parler" valeur={prefs.pttKey} note={platform.pttNote} verifier={platform.globalPtt?.check} onchoisir={choisirTouche} />
+                  {#if platform.globalPtt?.refus(prefs.pttKey)}<Alerte ton="attention">{platform.globalPtt.refus(prefs.pttKey)}</Alerte>{/if}
                 {/if}
               </div>
             </section>
@@ -412,7 +401,7 @@
                 </div>
                 {#if voice.state !== 'idle'}<p class="v-note">Quitte le salon vocal pour tester ton micro.</p>{/if}
                 {#if micTest.live}<p class="v-note">Sans casque, tu risques un écho : baisse le son ou mets un casque.</p>{/if}
-                {#if micTest.recording && prefs.ptt}<p class="v-note">Push-to-talk : maintiens <kbd>{prefs.pttKey.replace(/^Key/, '')}</kbd> pour enregistrer.</p>{/if}
+                {#if micTest.recording && prefs.ptt}<p class="v-note">Push-to-talk : maintiens <kbd>{touchesLisibles(prefs.pttKey)}</kbd> pour enregistrer.</p>{/if}
                 {#if micTest.error}<p class="small p-erreur" role="alert">{micTest.error}</p>{/if}
                 {#if micTest.live || micTest.recording || voice.state !== 'idle'}
                   {@const inCall = voice.state !== 'idle'}
@@ -469,21 +458,12 @@
                   </select>
                 </div>
                 <div class="p-ligne">
-                  <label class="p-grow" for="sq">Résolution du partage d'écran</label>
-                  <select id="sq" class="plbls-select" bind:value={prefs.screenRes} onchange={() => prefs.save()}>
-                    <option value={'720p' satisfies ScreenRes}>720p</option>
-                    <option value={'1080p' satisfies ScreenRes}>1080p</option>
-                    <option value={'1440p' satisfies ScreenRes}>1440p</option>
-                    <option value={'2160p' satisfies ScreenRes}>4K</option>
-                  </select>
+                  <span class="p-grow">Résolution du partage d'écran</span>
+                  <Segments mode="radios" label="Résolution du partage d'écran" bind:valeur={prefs.screenRes} options={RESOLUTIONS_PARTAGE} onchange={() => prefs.save()} />
                 </div>
                 <div class="p-ligne">
-                  <label class="p-grow" for="sf">Images par seconde du partage</label>
-                  <select id="sf" class="plbls-select" bind:value={prefs.screenFps} onchange={() => prefs.save()}>
-                    <option value={30}>30</option>
-                    <option value={60}>60</option>
-                    <option value={120}>120</option>
-                  </select>
+                  <span class="p-grow">Images par seconde du partage</span>
+                  <Segments mode="radios" label="Images par seconde du partage" bind:valeur={prefs.screenFps} options={SCREEN_FPS.map((f) => ({ valeur: f, label: String(f) }))} onchange={() => prefs.save()} />
                 </div>
                 <Interrupteur bind:checked={prefs.screenAudio} onchange={() => prefs.save()}>Partager aussi le son de l'écran (si le navigateur le permet)</Interrupteur>
                 <Interrupteur bind:checked={prefs.shareListening} onchange={() => prefs.save()}>Afficher ce que j'écoute (« 🎵 Écoute … » dans l'activité ; personne ne le voit sinon)</Interrupteur>
