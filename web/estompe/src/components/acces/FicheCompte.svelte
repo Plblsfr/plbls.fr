@@ -156,7 +156,7 @@
       <span class="acc-av acc-av--grand acc-av--{teinte(c.sub)}" aria-hidden="true">{initiales(c)}</span>
       <div class="acc-tete-t">
         <h2 class="perm-t">{nom}</h2>
-        <p class="v-note">{c.display_name && c.email ? `${c.email} · ` : ''}vu {quand(c.last_seen_at)}{#if !c.in_keycloak} · <Etiquette ton="danger">n’a plus de compte plbls.fr</Etiquette>{/if}</p>
+        <p class="v-note">{c.display_name && c.email ? `${c.email} · ` : ''}vu {quand(c.last_seen_at)}{#if !c.in_keycloak}{' '}· <Etiquette ton="danger">n’a plus de compte plbls.fr</Etiquette>{/if}</p>
       </div>
       <div class="acc-tete-a">
         <Bouton variante="contour" compact aria-expanded={ajout === 'copie'} onclick={() => basculer('copie')}>Copier les droits d’une autre personne</Bouton>

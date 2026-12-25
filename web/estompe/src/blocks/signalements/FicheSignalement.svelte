@@ -166,7 +166,7 @@
   </details>
 {/if}
 
-<BarreActions>
+<BarreActions active={false}>
   <button type="button" class="plbls-button plbls-button--discret rp-dgr" onclick={supprimer}>Supprimer</button>
   <Bouton variante="contour" onclick={copier}><Icon name="copie" size={16} />Copier</Bouton>
   <Bouton type="submit" form="rp-traitement">Enregistrer</Bouton>

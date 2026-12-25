@@ -108,8 +108,8 @@
           <tbody>
             {#each users.data as u (u.id)}
               <tr class:off={u.suspended}>
-                <td class="adm-nom"><b>{u.pseudo}</b>{#if u.name}<br /><span class="adm-doux">{u.name}</span>{/if}{#if u.admin} <Etiquette>administrateur</Etiquette>{/if}{#if u.suspended} <span class="v-tag dgr"><Icon name="interdit" size={12} />suspendu</span>{/if}</td>
-                <td class="adm-doux"><span class="adm-seul">Inscrit le </span>{new Date(u.created_at).toLocaleDateString('fr-FR')}</td>
+                <td class="adm-nom"><b>{u.pseudo}</b>{#if u.name}<br /><span class="adm-doux">{u.name}</span>{/if}{#if u.admin}{' '}<Etiquette>administrateur</Etiquette>{/if}{#if u.suspended}{' '}<span class="v-tag dgr"><Icon name="interdit" size={12} />suspendu</span>{/if}</td>
+                <td class="adm-doux"><span class="adm-seul">Inscrit le&nbsp;</span>{new Date(u.created_at).toLocaleDateString('fr-FR')}</td>
                 <td class="adm-doux">{pluriel(u.servers, 'serveur')} · {pluriel(u.messages, 'message')}</td>
                 <td class="adm-act">{#if u.sub && app.adminSections.some((s) => s.id === 'acces')}<a class="plbls-button plbls-button--compact plbls-button--discret" href={hrefs.admin('acces', '', `compte=${encodeURIComponent(u.sub)}`)}>Voir ses droits</a>{/if}{#if u.suspended || !u.admin}<button class="plbls-button plbls-button--compact" class:plbls-button--contour={!u.suspended} onclick={() => suspend(u)}>{u.suspended ? 'Rétablir' : 'Suspendre'}</button>{/if}</td>
               </tr>

@@ -159,7 +159,7 @@
         <span class="v-note">Partout ailleurs (salons, messages privés, Entracte…) : chute légère de {themeApercu?.particules.nom} sur la zone principale et {themeApercu?.accessoire} sur le logo de Plbls.</span>
       </aside>
     </div>
-    <BarreActions>
+    <BarreActions active={false}>
       {#if edition.id}<Bouton variante="discret" danger disabled={occupe} onclick={supprimer}>Supprimer</Bouton>{/if}
       <Bouton variante="contour" disabled={occupe} onclick={annuler}>Annuler</Bouton>
       <Bouton type="submit" form="evt-form" occupe={occupe} disabled={!!erreur}>Enregistrer</Bouton>

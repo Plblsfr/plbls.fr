@@ -35,7 +35,7 @@
             <span class="acc-compte-t">
               <b class="v-ell">{nomPersonne(c)}</b>
               {#if autresNoms(c)}<span class="acc-compte-r v-ell">{autresNoms(c)}</span>{/if}
-              <span class="acc-compte-r">{resume(c)}{#if !c.in_keycloak} · <Etiquette ton="danger">compte supprimé</Etiquette>{/if}</span>
+              <span class="acc-compte-r">{resume(c)}{#if !c.in_keycloak}{' '}· <Etiquette ton="danger">compte supprimé</Etiquette>{/if}</span>
               {#if c.can_enter === false}<Etiquette ton="attention" class="acc-bloque">Ne peut pas entrer</Etiquette>{/if}
             </span>
           </button>
