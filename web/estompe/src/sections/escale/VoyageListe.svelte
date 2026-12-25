@@ -170,4 +170,4 @@
     {/if}
   </div>
 </div>
-{#if aPartager}<Modal title="Partager dans un message" wide onclose={() => (aPartager = null)}><VoyageEnvoi voyage={aPartager} /></Modal>{/if}
+{#if aPartager}<VoyageEnvoi voyage={aPartager} onclose={() => (aPartager = null)} />{/if}
