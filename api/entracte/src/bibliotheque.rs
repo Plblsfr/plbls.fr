@@ -208,7 +208,82 @@ pub async fn fichier_de(
     }))
 }
 
+const LANGUES: &[(&str, &[&str])] = &[
+    ("Français", &["fr", "fre", "fra"]),
+    ("Anglais", &["en", "eng"]),
+    ("Espagnol", &["es", "spa"]),
+    ("Allemand", &["de", "ger", "deu"]),
+    ("Italien", &["it", "ita"]),
+    ("Portugais", &["pt", "por"]),
+    ("Japonais", &["ja", "jpn"]),
+    ("Coréen", &["ko", "kor"]),
+    ("Chinois", &["zh", "chi", "zho"]),
+    ("Russe", &["ru", "rus"]),
+    ("Arabe", &["ar", "ara"]),
+    ("Néerlandais", &["nl", "dut", "nld"]),
+    ("Suédois", &["sv", "swe"]),
+    ("Norvégien", &["no", "nor", "nob"]),
+    ("Danois", &["da", "dan"]),
+    ("Finnois", &["fi", "fin"]),
+    ("Polonais", &["pl", "pol"]),
+    ("Turc", &["tr", "tur"]),
+    ("Hindi", &["hi", "hin"]),
+    ("Grec", &["el", "gre", "ell"]),
+    ("Hébreu", &["he", "heb"]),
+    ("Tchèque", &["cs", "cze", "ces"]),
+    ("Hongrois", &["hu", "hun"]),
+    ("Thaï", &["th", "tha"]),
+    ("Vietnamien", &["vi", "vie"]),
+    ("Ukrainien", &["uk", "ukr"]),
+    ("Roumain", &["ro", "rum", "ron"]),
+];
+
+fn nom_piste(langue: Option<&str>, titre: Option<&str>, force: bool) -> String {
+    let langue = langue.unwrap_or_default().to_lowercase();
+    let titre = titre.unwrap_or_default().to_lowercase();
+    let dit = |mots: &[&str]| mots.iter().any(|m| titre.contains(m));
+    let code = langue.split('-').next().unwrap_or_default();
+    let nom = LANGUES
+        .iter()
+        .find(|(_, codes)| codes.contains(&code))
+        .map(|(nom, _)| *nom)
+        .or_else(|| {
+            if dit(&["fran", "french", "vff", "vfq", "vostfr"]) {
+                Some("Français")
+            } else {
+                dit(&["english", "anglais"]).then_some("Anglais")
+            }
+        })
+        .unwrap_or("Langue inconnue");
+    let precisions: Vec<&str> = [
+        (dit(&["vff", "truefrench"]) || langue == "fr-fr", "France"),
+        (
+            dit(&["vfq", "québec", "quebec", "canad"]) || langue == "fr-ca",
+            "Québec",
+        ),
+        (dit(&["comment"]), "commentaire"),
+        (
+            dit(&["audio desc", "audiodesc", "descripti"]),
+            "audiodescription",
+        ),
+        (dit(&["sdh", "malentendant"]), "malentendants"),
+        (force || dit(&["forc"]), "forcés"),
+    ]
+    .into_iter()
+    .filter_map(|(oui, mot)| oui.then_some(mot))
+    .collect();
+    if precisions.is_empty() {
+        nom.into()
+    } else {
+        format!("{nom} ({})", precisions.join(", "))
+    }
+}
+
 pub fn libelle_audio(a: &crate::ffprobe::Audio) -> String {
+    nom_piste(a.langue.as_deref(), a.titre.as_deref(), false)
+}
+
+pub fn format_audio(a: &crate::ffprobe::Audio) -> String {
     let canaux = match a.canaux {
         1 => "mono".to_string(),
         2 => "stéréo".to_string(),
@@ -216,25 +291,11 @@ pub fn libelle_audio(a: &crate::ffprobe::Audio) -> String {
         8 => "7.1".to_string(),
         n => format!("{n} canaux"),
     };
-    let base = a
-        .titre
-        .clone()
-        .or_else(|| a.langue.clone())
-        .unwrap_or_else(|| "Piste".into());
-    format!("{base} ({}, {canaux})", a.codec.to_uppercase())
+    format!("{}, {canaux}", a.codec.to_uppercase())
 }
 
 pub fn libelle_sous_titre(s: &crate::ffprobe::SousTitre) -> String {
-    let base = s
-        .titre
-        .clone()
-        .or_else(|| s.langue.clone())
-        .unwrap_or_else(|| "Sous-titres".into());
-    if s.externe.is_some() {
-        format!("{base} (externe)")
-    } else {
-        base
-    }
+    nom_piste(s.langue.as_deref(), s.titre.as_deref(), s.force)
 }
 
 pub fn paliers(a: &Analyse) -> Vec<&'static str> {
@@ -252,7 +313,7 @@ pub fn paliers(a: &Analyse) -> Vec<&'static str> {
 pub fn pistes(a: &Analyse) -> Value {
     json!({
         "audio": a.audio.iter().enumerate().map(|(n, p)| json!({
-            "n": n, "label": libelle_audio(p), "language": p.langue,
+            "n": n, "label": libelle_audio(p), "language": p.langue, "format": format_audio(p),
         })).collect::<Vec<_>>(),
         "subtitles": a.sous_titres.iter().enumerate().map(|(n, s)| json!({
             "n": n, "label": libelle_sous_titre(s), "language": s.langue, "forced": s.force,
@@ -461,4 +522,24 @@ pub async fn lancer_synchro(State(state): State<AppState>) -> Response {
 pub async fn webhook(State(state): State<AppState>) -> Response {
     tokio::spawn(async move { crate::catalogue::synchroniser(&state).await });
     http::sans_contenu()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::nom_piste;
+
+    #[test]
+    fn les_pistes_se_lisent_en_francais() {
+        assert_eq!(nom_piste(Some("fre"), None, false), "Français");
+        assert_eq!(
+            nom_piste(Some("eng"), Some("SDH"), false),
+            "Anglais (malentendants)"
+        );
+        assert_eq!(
+            nom_piste(Some("fre"), Some("VFQ"), true),
+            "Français (Québec, forcés)"
+        );
+        assert_eq!(nom_piste(None, Some("French 5.1"), false), "Français");
+        assert_eq!(nom_piste(Some("und"), None, false), "Langue inconnue");
+    }
 }

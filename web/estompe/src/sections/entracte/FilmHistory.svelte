@@ -71,7 +71,9 @@
   {#if erreur || (loading && !items.length)}
     <Attente {erreur} reessayer={() => load(0)} texte="Lecture de ton historique…" />
   {:else if !days.length}
-    <EtatVide icone="film">Aucun film vu pour l’instant. Ce que tu regardes jusqu’au bout s’affiche ici, jour par jour.</EtatVide>
+    <EtatVide icone="film" texte="Ce que tu as vu s’inscrit ici, jour par jour, quand tu l’as regardé jusqu’au bout.">
+      {#snippet action()}<a class="plbls-button plbls-button--contour" href={hrefs.films()}>Voir les films</a>{/snippet}
+    </EtatVide>
   {:else}
     {#each days as d (d.key)}
       <section class="film-jour" aria-label={d.label}>
