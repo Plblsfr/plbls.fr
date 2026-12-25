@@ -219,7 +219,7 @@ test('répondre, épingler et rechercher un message', async () => {
   await expect(alice.getByRole('region', { name: 'Marge' })).toContainText('Rendez-vous à 20h')
   await alice.getByRole('button', { name: 'Messages épinglés' }).click()
 
-  await alice.getByRole('button', { name: 'Rechercher' }).click()
+  await alice.locator('.main').getByRole('button', { name: 'Rechercher' }).click()
   await alice.getByRole('searchbox', { name: 'Rechercher' }).fill('cinéma')
   await alice.getByRole('searchbox', { name: 'Rechercher' }).press('Enter')
   await expect(alice.getByRole('region', { name: 'Résultats' })).toContainText('devant le cinéma')
