@@ -65,6 +65,7 @@ test('sélection, nouvel album, partage et corbeille', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Noël' })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Photo / })).toHaveCount(2)
   await page.getByRole('button', { name: 'Partager' }).click()
+  await page.getByRole('button', { name: 'Quelqu’un hors de tes serveurs ?' }).click()
   await page.getByLabel('Adresse e-mail').fill('camille@exemple.fr')
   await page.getByLabel('Droit').selectOption('add')
   await page.getByRole('button', { name: 'Partager', exact: true }).last().click()
