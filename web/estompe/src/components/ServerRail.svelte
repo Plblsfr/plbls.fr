@@ -197,9 +197,9 @@
   .rail-nom { flex: 1; min-width: 0; font-family: var(--f-titre); font-size: 17px; font-weight: 700; letter-spacing: -0.03em; }
   .rail-bascule { display: grid; place-items: center; flex: none; width: 34px; height: 34px; padding: 0; border: 0; border-radius: var(--r-s); background: transparent; color: var(--rail-doux); cursor: pointer; }
   .rail-cherche { display: flex; align-items: center; gap: 8px; min-height: max(38px, var(--cible)); margin: 8px 0 4px; padding: 0 10px; border: 0; border-radius: var(--r-s); background: var(--rail-survol); color: var(--rail-doux); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
-  .rail-cherche kbd { font-family: var(--f-mono); font-size: 10.5px; }
+  .rail-cherche kbd { font-family: var(--f-mono); font-size: var(--t-min); background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dock-texte) 30%, transparent); }
   .rail-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; scrollbar-width: none; padding-bottom: var(--espace-2); }
-  .rail-titre { margin: 14px 10px 4px; font-family: var(--f-mono); font-size: 10.5px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--rail-doux); }
+  .rail-titre { margin: 14px 10px 4px; font-family: var(--f-mono); font-size: var(--t-min); font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--rail-doux); }
   .rail-item { position: relative; flex: none; display: flex; align-items: center; gap: 10px; min-height: max(38px, var(--cible)); padding: 0 10px; border: 0; border-radius: var(--r-s); background: transparent; color: var(--rail-doux); font: inherit; font-size: 14.5px; text-align: left; text-decoration: none; cursor: pointer; transition: background var(--d) var(--sortie), color var(--d) var(--sortie); }
   .rail-item:hover, .rail-bascule:hover, .rail-cherche:hover { background: var(--rail-survol); color: var(--dock-texte); }
   .rail-item:focus-visible, .rail-bascule:focus-visible, .rail-cherche:focus-visible { outline: 2px solid var(--rose-fonce); outline-offset: -2px; }
@@ -210,10 +210,10 @@
   .rail-item.over { box-shadow: inset 0 3px 0 var(--rose-fonce); }
   .rail-ico { position: relative; display: grid; place-items: center; flex: none; width: 22px; height: 22px; }
   .rail-srv .rail-ico { width: 28px; height: 28px; margin-left: -4px; }
-  .rail-ico :global(.sv-icon) { width: 100%; height: 100%; border-radius: 9px; font-family: var(--f-titre); font-weight: 800; font-size: 11px; }
+  .rail-ico :global(.sv-icon) { width: 100%; height: 100%; border-radius: 9px; font-family: var(--f-titre); font-weight: 800; font-size: var(--t-min); }
   .rail-add { color: var(--rail-doux); font-size: 14px; }
   .rail-add .rail-ico { width: 28px; height: 28px; margin-left: -4px; border-radius: 9px; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--dock-texte) 24%, transparent); }
-  .rail .pip { background: var(--rose-fonce); color: var(--dock-fond); }
+  .rail .pip { background: var(--rose-fonce); color: var(--sur-rose-fonce); }
   .rail-point { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--rose-fonce); }
   .rail-nonlu { background: var(--dock-texte); }
   .rail-voice { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 7px; background: var(--rose); color: var(--encre); }
@@ -224,7 +224,7 @@
   .espaces .rail-logo, .espaces .rail-nom, .espaces .rail-cherche { display: none; }
   .espaces .rail-tete { justify-content: flex-end; }
   .rail-grille { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; flex: none; }
-  .rail-tuile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; min-height: 56px; padding: 8px 2px 6px; box-sizing: border-box; border-radius: var(--r-s); background: color-mix(in srgb, var(--dock-texte) 5%, transparent); color: var(--rail-doux); font-size: 11.5px; text-decoration: none; transition: background var(--d) var(--sortie), color var(--d) var(--sortie); }
+  .rail-tuile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; min-height: 56px; padding: 8px 2px 6px; box-sizing: border-box; border-radius: var(--r-s); background: color-mix(in srgb, var(--dock-texte) 5%, transparent); color: var(--rail-doux); font-size: var(--t-min); text-decoration: none; transition: background var(--d) var(--sortie), color var(--d) var(--sortie); }
   .rail-tuile > span { max-width: 100%; }
   .rail-tuile:hover { background: var(--rail-survol); color: var(--dock-texte); }
   .rail-tuile:focus-visible { outline: 2px solid var(--rose-fonce); outline-offset: -2px; }
@@ -249,8 +249,8 @@
   .lanceur-ico { --logo-corps: #3a3550; position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--r-s); background: #fde8ef; color: #3a3550; }
   .lanceur-ico :global(svg) { width: 30px; height: 30px; }
   .lanceur-ico .rail-point { position: absolute; top: -2px; right: -2px; }
-  .lanceur-app strong { font-size: 13.5px; }
-  .lanceur-sous { margin-top: -4px; font-size: 11.5px; color: var(--gris); }
+  .lanceur-app strong { font-size: 14px; }
+  .lanceur-sous { margin-top: -4px; font-size: var(--t-min); color: var(--gris); }
   .lanceur-epingle { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--r-xs); background: transparent; color: var(--gris); opacity: 0; cursor: pointer; }
   .lanceur-app:hover .lanceur-epingle, .lanceur-epingle:focus-visible, .lanceur-epingle.on { opacity: 1; }
   .lanceur-epingle.on { color: var(--rose-texte); }

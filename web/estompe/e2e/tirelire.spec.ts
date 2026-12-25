@@ -146,7 +146,7 @@ test('évolution et abonnements', async ({ page }) => {
   const barres = page.getByRole('region', { name: 'Dépenses par période' }).getByRole('button')
   await expect(barres).toHaveCount(12)
   await expect(barres.last()).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByText(/^moy\./)).toBeVisible()
+  await expect(page.getByText(/^En moyenne/)).toBeVisible()
   await barres.nth(3).click()
   await expect(barres.nth(3)).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('.tir-graphe-tete')).toContainText('Mars 2026')

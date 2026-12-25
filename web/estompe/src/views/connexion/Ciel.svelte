@@ -86,7 +86,7 @@
   h1 { max-width: 14ch; margin: 0; font-family: var(--f-titre); font-size: clamp(32px, 3.4vw, 48px); font-weight: 700; letter-spacing: -0.04em; line-height: 1; }
   h1.invite { max-width: 18ch; overflow-wrap: anywhere; }
   .atouts { margin: 0; max-width: 40ch; color: var(--c-gris); font-size: 16px; line-height: 1.45; }
-  .pied { font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; }
+  .pied { font-size: var(--t-min); letter-spacing: 0.2em; text-transform: uppercase; }
   @keyframes scintille { to { opacity: 0.6; } }
   @keyframes flotte { to { transform: translateY(8px); } }
   @keyframes derive { to { transform: translateX(170vw); } }

@@ -86,10 +86,10 @@
   .espace.active { background: var(--rose); color: var(--encre); font-weight: 600; }
   .app-pastille { --logo-corps: #3a3550; display: grid; place-items: center; flex: none; width: 26px; height: 26px; margin-left: -4px; border-radius: 7px; background: #fde8ef; color: #3a3550; }
   .espace.active .app-pastille { background: #fff; }
-  .espace .pip { background: var(--rose-fonce); color: var(--dock-fond); }
+  .espace .pip { background: var(--rose-fonce); color: var(--sur-rose-fonce); }
   .espaces-point { position: absolute; top: 6px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--rose-fonce); }
   .espaces-cherche { display: flex; align-items: center; gap: 8px; flex: none; width: 220px; height: 34px; padding: 0 10px; border: 0; border-radius: var(--r-s); background: color-mix(in srgb, var(--dock-texte) 9%, transparent); color: var(--doux); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
-  .espaces-cherche kbd { font-family: var(--f-mono); font-size: 10.5px; }
+  .espaces-cherche kbd { font-family: var(--f-mono); font-size: var(--t-min); background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dock-texte) 30%, transparent); }
   @media (prefers-reduced-motion: reduce) { .espaces-liste { scroll-behavior: auto; } }
   :global(html[data-motion='reduit']) .espaces-liste { scroll-behavior: auto; }
   @media (max-width: 900px) {
