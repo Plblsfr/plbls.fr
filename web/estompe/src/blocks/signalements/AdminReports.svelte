@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { Icon, confirmer, EtatVide, Etiquette, Segments, Bouton } from '@plbls/ui-svelte'
+  import { Attente, Icon, confirmer, EtatVide, Etiquette, Segments, Bouton } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { REPORT_CATEGORIES, REPORT_PLATFORMS, REPORT_STATUS, formatReport, label } from './report'
   import { notify } from '../../lib/ui'
   import { telecharger } from '../../lib/telechargements.svelte'
+  import { Lecture } from '../../lib/lecture.svelte'
   import type { Report, ReportStatus } from '../../lib/types'
 
   let { fail }: { fail: (e: unknown) => void } = $props()
@@ -11,15 +12,16 @@
   const when = (d: string) => new Date(d).toLocaleString('fr-FR')
   const TONE: Record<ReportStatus, string> = { new: 'info', in_progress: 'att', resolved: 'ok', rejected: 'dgr', duplicate: '' }
   let filters = $state({ status: '', category: '', platform: '', author: '', q: '' })
-  let list = $state<Report[]>([])
+  const lecture = new Lecture(() => api.adminReports($state.snapshot(filters)), 'Impossible de lire les signalements pour le moment.')
+  const list = $derived(lecture.data ?? [])
   let open = $state<Report | null>(null)
   let shots = $state<{ id: string; url: string }[]>([])
   let status = $state<ReportStatus>('new')
   let duplicateOf = $state('')
   let notes = $state('')
 
-  const load = () => api.adminReports(filters).then((l) => (list = l)).catch(fail)
-  $effect(() => { void load() })
+  const load = lecture.lire
+  $effect(() => { void lecture.recommencer() })
 
   async function show(id: string) {
     try {
@@ -54,7 +56,7 @@
 </script>
 
 <section class="v-card rp-card">
-  <form class="rp-filtres" onsubmit={(e) => { e.preventDefault(); void load() }}>
+  <form class="rp-filtres" onsubmit={(e) => { e.preventDefault(); void lecture.recommencer() }}>
     <h2 class="rp-t">Signalements</h2>
     <select class="plbls-select" aria-label="Statut" bind:value={filters.status}><option value="">Tous statuts</option>{#each Object.entries(REPORT_STATUS) as [id, l] (id)}<option value={id}>{l}</option>{/each}</select>
     <select class="plbls-select" aria-label="Catégorie" bind:value={filters.category}><option value="">Toutes catégories</option>{#each REPORT_CATEGORIES.slice(1) as c (c.id)}<option value={c.id}>{c.label}</option>{/each}</select>
@@ -80,7 +82,7 @@
             </span>
           </button>
         </li>
-      {:else}<li class="v-note rp-vide">Aucun signalement</li>{/each}
+      {:else}<li class="rp-vide">{#if lecture.data}<p class="v-note">Aucun signalement</p>{:else}<Attente texte="Lecture des signalements…" erreur={lecture.erreur} reessayer={load} />{/if}</li>{/each}
     </ul>
 
     <div class="rp-detail">

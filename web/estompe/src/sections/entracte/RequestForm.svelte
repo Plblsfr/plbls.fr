@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Loader, Icon, Alerte, Bouton } from '@plbls/ui-svelte'
+  import { Attente, Icon, Alerte, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { messageOf, notify } from '../../lib/ui'
   import { requestableSeasons, requestBody, stateLabel, type EntracteRequest, type RequestKind, type RequestableSeries } from './entracte'
@@ -10,20 +10,19 @@
   let chosen = $state<number[]>([])
   let busy = $state(false)
   let error = $state('')
+  let panne = $state('')
 
   const open = $derived(series ? requestableSeasons(series) : [])
   const all = $derived(open.length > 0 && open.every((s) => chosen.includes(s.number)))
 
-  $effect(() => {
-    if (kind !== 'series') return
-    let gone = false
-    void entracteApi.series(tmdbId).then((s) => {
-      if (gone) return
+  async function lire() {
+    try {
+      const s = await entracteApi.series(tmdbId)
       series = s
       chosen = requestableSeasons(s).map((x) => x.number)
-    }).catch((e) => { if (!gone) error = messageOf(e, 'Les saisons de cette série sont indisponibles.') })
-    return () => { gone = true }
-  })
+    } catch (e) { panne = messageOf(e, 'Impossible de lire les saisons de cette série pour le moment.') }
+  }
+  $effect(() => { if (kind === 'series') void lire() })
 
   const toggleAll = () => { chosen = all ? [] : open.map((s) => s.number) }
   const toggle = (n: number) => { chosen = chosen.includes(n) ? chosen.filter((x) => x !== n) : [...chosen, n] }
@@ -47,9 +46,9 @@
 <form class="req" aria-label={`Demander ${title}`} onsubmit={(e) => { e.preventDefault(); void send() }}>
   {#if kind === 'movie'}
     <p class="v-note">Ce film n’est pas sur le serveur. L’administrateur verra ta demande ; tu seras prévenu dès qu’il est disponible, ou si elle est refusée.</p>
-  {:else if !series && !error}
-    <Loader />
-  {:else if series}
+  {:else if !series}
+    <Attente erreur={panne} reessayer={lire} texte="Lecture des saisons…" />
+  {:else}
     <fieldset class="req-saisons">
       <legend>Que veux-tu demander ?</legend>
       {#if open.length > 1}

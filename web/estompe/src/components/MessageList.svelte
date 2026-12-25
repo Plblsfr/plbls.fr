@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Alerte, Bouton } from '@plbls/ui-svelte'
+  import { Icon, Attente, Bouton, EtatVide } from '@plbls/ui-svelte'
   import { tick, onDestroy, onMount, untrack } from 'svelte'
   import { app, idAfter } from '../lib/store.svelte'
   import { continues, dayKey, dayOf } from '../lib/format'
@@ -19,6 +19,8 @@
   const envois = $derived(app.envois.de(convKey))
   const pseudos = $derived([...app.pseudosOf(convKey), ...app.groupMentionsOf(convKey)])
   const readers = $derived(app.readers(convKey))
+
+  const nomConv = $derived(convKey.startsWith('c:') ? `#${app.channel(convKey.slice(2))?.channel.name ?? 'ce salon'}` : `ta conversation avec ${app.dms.find((d) => `d:${d.id}` === convKey)?.other.pseudo ?? 'cette personne'}`)
 
   let el: HTMLElement
   let rowsEl = $state<HTMLElement>()
@@ -168,7 +170,6 @@
   })
 
   async function older() {
-    failed = false
     let repere = null as Repere | null
     try {
       await app.loadOlder(convKey, () => {
@@ -176,12 +177,12 @@
         repere = natif && !stick ? reperer() : null
         if (repere) el.style.overflowAnchor = 'none'
       })
-    } catch (e) {
+    } catch {
       el.style.overflowAnchor = 'auto'
       failed = true
-      notify.error(e, "Impossible de charger l'historique")
       return
     }
+    failed = false
     await tick()
     mesurer()
     if (repere) {
@@ -370,10 +371,14 @@
 {/snippet}
 
 <div class="messages" class:bulles={prefs.density !== 'compacte'} style:overflow-anchor={natif ? 'auto' : 'none'} bind:this={el} {onscroll} onmousedowncapture={startSelection} role="log" aria-live="polite" aria-label="Messages">
-  {#if conv.loading && conv.messages.length === 0}
-    <div class="skel-list" role="status" aria-label="Chargement des messages">
-      {#each [60, 85, 40, 70] as w}<div class="skel-msg"><span class="skel-av v-sk"></span><span class="skel-lines"><span class="skel-line v-sk" style:width="{Math.round(w / 3)}%"></span><span class="skel-line v-sk" style:width="{w}%"></span></span></div>{/each}
-    </div>
+  {#if conv.echec === 'refus'}
+    <EtatVide icone="cadenas" titre="Conversation introuvable" texte="Elle a été supprimée, ou tu n’y as plus accès." />
+  {:else if !conv.loaded && conv.messages.length === 0}
+    <Attente titre="Cette conversation n’a pas pu être chargée" erreur={conv.echec && 'Tes messages ne sont pas perdus. Ils reviennent ici dès que ça répond.'} reessayer={() => app.rouvrir(convKey)}>
+      <div class="skel-list" role="status" aria-label="Chargement des messages">
+        {#each [60, 85, 40, 70] as w}<div class="skel-msg"><span class="skel-av v-sk"></span><span class="skel-lines"><span class="skel-line v-sk" style:width="{Math.round(w / 3)}%"></span><span class="skel-line v-sk" style:width="{w}%"></span></span></div>{/each}
+      </div>
+    </Attente>
   {:else}
     {#if nonLuAuDessus && nbNonLus > 0}
       <div class="nonlu-barre"><div class="nonlu-barre-in" role="status">
@@ -382,11 +387,11 @@
       </div></div>
     {/if}
     {#if failed}
-      <Alerte ton="danger" class="thread-alert">Impossible de charger l'historique.{#snippet action()}<button class="v-btn sm sec" onclick={older} disabled={conv.loading}>Réessayer</button>{/snippet}</Alerte>
+      <Attente class="thread-alert" erreur="Les messages plus anciens n’ont pas pu être chargés." reessayer={older} />
     {:else if conv.hasMore}
       <div class="thread-more"><button class="v-btn sm ghost" onclick={older} disabled={conv.loading}>Charger les messages précédents</button></div>
     {:else if conv.loaded}
-      <div class="thread-start"><span class="thread-start-icon" aria-hidden="true"><Icon name="bulle" size={22} /></span><p class="thread-start-title">Début de la conversation</p></div>
+      <div class="thread-start"><span class="thread-start-icon" aria-hidden="true"><Icon name="bulle" size={22} /></span><p class="thread-start-title">C’est le début de {nomConv}</p>{#if !conv.messages.length && app.canConv(convKey, 'send_messages')}<p class="v-note">Écris le premier message.</p>{/if}</div>
     {/if}
     <div class="cale" bind:this={caleEl} style:height="{win.top}px"></div>
     <div bind:this={rowsEl}>

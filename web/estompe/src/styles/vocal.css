@@ -464,9 +464,6 @@ html[data-theater] .watch-player .lecteur-fin :is(.vbtn.off, .vsplit:has(.off)) 
 .film-seen { display: inline-flex; align-items: center; gap: 6px; }
 .film-seen .icon { color: var(--ok); }
 .film-left { font-size: var(--t-min); color: var(--rose-texte); }
-.film-missing .plbls-button { text-decoration: none; }
-.film-missing { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px; border-radius: var(--r-l); background: var(--surface); box-shadow: var(--o1); }
-.film-missing > .icon { color: var(--danger); }
 .film-player { flex: 1; min-height: 0; }
 .film-player-title { display: flex; flex-direction: column; min-width: 160px; }
 .film-player-sub { font-size: var(--t-min); opacity: 0.7; }

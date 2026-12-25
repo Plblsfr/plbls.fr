@@ -1,12 +1,11 @@
 <script lang="ts">
-  import { Icon, Loader, Interrupteur, Bouton } from '@plbls/ui-svelte'
+  import { Attente, Icon, Interrupteur, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { openProfile } from '../../lib/profile.svelte'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
   import type { ChoixPartage, Domaine, StatPartagee } from './sablier'
   import SablierDonnees from './SablierDonnees.svelte'
-  import SablierErreur from './SablierErreur.svelte'
   import SablierMedaille from './SablierMedaille.svelte'
   import FilmBadgeLigne from '../entracte/FilmBadgeLigne.svelte'
   import { sablier } from './sablier.svelte'
@@ -50,10 +49,8 @@
       <h1 class="sab-h1">Partage et <span class="sab-hl">données</span></h1>
       <p class="sab-note">Tout est privé par défaut. Ce que tu actives ici apparaît sur ton profil, pour le mois en cours et le total, aux personnes qui peuvent déjà l’ouvrir.</p>
     </header>
-    {#if sablier.erreurPartage && !sablier.partage}
-      <SablierErreur message={sablier.erreurPartage} onretry={() => void sablier.chargerPartage()} />
-    {:else if !sablier.partage}
-      <div class="sab-attente"><Loader text="Ouverture des réglages…" /></div>
+    {#if !sablier.partage}
+      <Attente titre="Les stats ne s’affichent pas" erreur={sablier.erreurPartage} reessayer={() => sablier.chargerPartage()} texte="Lecture des réglages…" />
     {:else}
       <section class="sab-sec" aria-label="Stats affichées sur le profil">
         <div class="sab-tete">

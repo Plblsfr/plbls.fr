@@ -3,6 +3,7 @@
   import Avatar from '../../components/Avatar.svelte'
   import BadgeIcon from './BadgeIcon.svelte'
   import { api } from '../../lib/api'
+  import { notify } from '../../lib/ui'
   import { squareAvatar } from '../avatars/avatars.svelte'
   import { BADGE_ICON_ACCEPT, BADGE_SORTS, badgeIconProblem, filterBadges, type BadgeSort } from './badges'
   import type { AdminBadge, AdminUser } from '../../lib/types'
@@ -108,7 +109,12 @@
     } catch (e) { fail(e) }
   }
   const revoke = async (pseudo: string) => {
-    try { await api.revokeBadge(current!.id, pseudo); await reload() } catch (e) { fail(e) }
+    const id = current!.id
+    try {
+      await api.revokeBadge(id, pseudo)
+      await reload()
+      notify.annulable(`Badge retiré à ${pseudo}.`, async () => { await api.grantBadges(id, [pseudo]); await reload() })
+    } catch (e) { fail(e) }
   }
   const count = (n: number) => (n === 0 ? 'Aucun détenteur' : n === 1 ? '1 détenteur' : `${n} détenteurs`)
 </script>

@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { confirmer, Alerte, Progression, Etiquette, Bouton } from '@plbls/ui-svelte'
+  import { Attente, confirmer, Alerte, Progression, Etiquette, Bouton } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { sizeLabel } from '../../lib/files'
   import { UNITES, decomposer, enOctets, type Unite } from '../../lib/limites'
+  import { messageOf } from '../../lib/ui'
   import type { AdminLimit } from '../../lib/types'
 
   let { fail }: { fail: (e: unknown) => void } = $props()
@@ -12,10 +13,11 @@
   let saisies = $state<Record<string, { valeur: string; unite: Unite }>>({})
   let busy = $state('')
   let info = $state('')
+  let echec = $state('')
 
   const remplir = (l: AdminLimit) => (saisies[l.key] = decomposer(l.bytes))
   const charger = () =>
-    api.adminLimits().then((r) => { limites = r.limits; occupe = r.storage_bytes; r.limits.forEach(remplir) }).catch(fail)
+    api.adminLimits().then((r) => { limites = r.limits; occupe = r.storage_bytes; r.limits.forEach(remplir); echec = '' }).catch((e) => { echec = messageOf(e, 'Impossible de lire les limites pour le moment.') })
   void charger()
 
   const octets = (l: AdminLimit) => (saisies[l.key] ? enOctets(saisies[l.key].valeur, saisies[l.key].unite) : null)
@@ -91,7 +93,7 @@
           {#if err}<span id="lim-err-{l.key}" class="lim-err">{err}</span>{/if}
         </form>
       </li>
-    {:else}<li class="v-note">Chargement…</li>{/each}
+    {:else}<li><Attente texte="Lecture des limites…" erreur={echec} reessayer={charger} /></li>{/each}
   </ul>
 </section>
 

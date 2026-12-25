@@ -1,16 +1,23 @@
 import { api } from '../../lib/api'
+import { messageOf } from '../../lib/ui'
 import type { CustomEmoji } from '../../lib/types'
 
 /** Emojis personnalisés des serveurs de l'utilisateur (:nom:) et leurs images (téléchargées avec l'authentification). */
 class Emojis {
   list = $state<CustomEmoji[]>([])
+  lue = $state(false)
+  erreur = $state('')
   private urls = $state<Record<string, string>>({})
   private pending = new Set<string>()
 
   async load() {
     try {
       this.list = await api.emojis()
-    } catch { /* la liste reste celle d'avant */ }
+      this.lue = true
+      this.erreur = ''
+    } catch (e) {
+      this.erreur = messageOf(e, 'Impossible de lire les emojis pour le moment.')
+    }
   }
 
   /** Emoji portant ce nom ; celui du serveur courant est préféré en cas d'homonymes. */

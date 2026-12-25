@@ -1,14 +1,13 @@
 <script lang="ts">
-  import { Icon, Etiquette } from '@plbls/ui-svelte'
+  import { Attente, Icon, Etiquette } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { api } from '../../lib/api'
   import { REPORT_CATEGORIES, REPORT_STATUS, label } from './report'
   import { openReport } from './report.svelte'
-  import { notify } from '../../lib/ui'
-  import type { Report } from '../../lib/types'
+  import { Lecture } from '../../lib/lecture.svelte'
 
-  let list = $state<Report[]>([])
-  onMount(() => { api.myReports().then((l) => (list = l)).catch((e) => notify.error(e, 'Chargement des signalements impossible')) })
+  const lecture = new Lecture(() => api.myReports(), 'Impossible de lire tes signalements pour le moment.')
+  onMount(() => void lecture.lire())
 </script>
 
 <section class="p-section">
@@ -19,15 +18,15 @@
 </section>
 <section class="p-section">
   <h3 class="p-sec">Mes signalements</h3>
-  <ul class="p-carte rep-liste">
-    {#each list as r (r.id)}
+  {#if lecture.data}<ul class="p-carte rep-liste">
+    {#each lecture.data as r (r.id)}
       <li class="p-ligne">
         <strong class="p-grow">{r.title}</strong>
         <Etiquette>{REPORT_STATUS[r.status]}</Etiquette>
         <span class="v-note">{new Date(r.created_at).toLocaleDateString('fr-FR')}{r.category ? ` · ${label(REPORT_CATEGORIES, r.category)}` : ''}</span>
       </li>
     {:else}<li class="p-ligne v-note">Aucun signalement envoyé.</li>{/each}
-  </ul>
+  </ul>{:else}<Attente texte="Lecture de tes signalements…" erreur={lecture.erreur} reessayer={lecture.lire} />{/if}
 </section>
 
 <style>

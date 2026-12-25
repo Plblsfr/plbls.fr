@@ -1,18 +1,24 @@
 import { api } from '../../lib/api'
 import { prefs } from '../../lib/prefs.svelte'
-import { notify } from '../../lib/ui'
+import { messageOf, notify } from '../../lib/ui'
 import type { SoundboardSound } from '../../lib/types'
 import { voice } from '../vocal/voice.svelte'
 import { doitJouer, type Joue } from './sons'
 
 class Soundboard {
   list = $state<SoundboardSound[]>([])
+  lue = $state(false)
+  erreur = $state('')
   private urls = new Map<string, Promise<string>>()
 
   async load() {
     try {
       this.list = await api.sounds()
-    } catch { /* la liste reste celle d'avant */ }
+      this.lue = true
+      this.erreur = ''
+    } catch (e) {
+      this.erreur = messageOf(e, 'Impossible de lire les sons pour le moment.')
+    }
   }
 
   duServeur(serverId: string) {
