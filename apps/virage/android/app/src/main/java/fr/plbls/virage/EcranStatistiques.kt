@@ -50,6 +50,7 @@ class EcranStatistiques : Ecran() {
     findViewById<Button>(R.id.du).setOnClickListener { choisir(du) { du = it } }
     findViewById<Button>(R.id.au).setOnClickListener { choisir(au) { au = it } }
     findViewById<Switch>(R.id.accord).run {
+      decrire(R.string.stats_accord, R.string.stats_accord_detail)
       isChecked = virage.statistiques.accord
       setOnClickListener { if (isChecked) demanderAccord() else retirerAccord() }
     }

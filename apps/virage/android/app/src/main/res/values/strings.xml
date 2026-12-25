@@ -181,6 +181,8 @@
   <string name="parametres">Paramètres</string>
   <string name="ta_fleche">Ta flèche</string>
   <string name="pendant_conduite">Pendant la conduite</string>
+  <string name="carte">Carte</string>
+  <string name="apparence">Jour ou nuit</string>
   <string name="apparence_auto">Automatique</string>
   <string name="apparence_jour">Jour</string>
   <string name="apparence_nuit">Nuit</string>
