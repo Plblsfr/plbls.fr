@@ -304,7 +304,7 @@ test('Dépôts : .torrent, fichiers, vérification, remplacement d’un fichier 
 
   await carte.getByRole('button', { name: 'Supprimer' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Supprimer' }).click()
-  await expect(page.getByText('Aucun dépôt.')).toBeVisible()
+  await expect(page.getByText('Aucun dépôt pour l’instant.')).toBeVisible()
 })
 
 test('Fiche technique : recherche d’un film et texte à copier', async ({ page }) => {
