@@ -422,7 +422,7 @@ const DOC: &[Doc] = &[
         &[
             ("200", "ok — {messages, has_more}"),
             ("400", "`invalid_query` ou paramètre invalide"),
-            ("429", "`too_many_requests` : 30 recherches / minute"),
+            ("429", "`too_many_requests` : 120 recherches / minute"),
         ],
     ),
     (
@@ -436,7 +436,7 @@ const DOC: &[Doc] = &[
                 "`not_text_channel`, `invalid_query` ou paramètre invalide",
             ),
             ("404", "Introuvable, ou non visible par l'utilisateur"),
-            ("429", "`too_many_requests` : 30 recherches / minute"),
+            ("429", "`too_many_requests` : 120 recherches / minute"),
         ],
     ),
     (
@@ -447,7 +447,7 @@ const DOC: &[Doc] = &[
             ("200", "ok — {messages, has_more}"),
             ("400", "`invalid_query` ou paramètre invalide"),
             ("404", "Introuvable, ou non visible par l'utilisateur"),
-            ("429", "`too_many_requests` : 30 recherches / minute"),
+            ("429", "`too_many_requests` : 120 recherches / minute"),
         ],
     ),
 ];
