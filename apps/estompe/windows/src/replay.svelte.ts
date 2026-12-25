@@ -212,7 +212,7 @@ export async function demarrerReplay() {
 export const pagesClips = (): PageEspace[] => [
   ...jeuxDe(replay.clips).map((j) => ({ label: j.jeu, section: encodeURIComponent(j.jeu) })),
   { label: 'Montages en cours', section: PAGE_MONTAGES },
-  { label: 'Réglages des clips', section: PAGE_REGLAGES, mots: 'Activer les clips, Durée gardée, Qualité, Résolution, Images par seconde, Raccourci, Afficher le curseur dans le clip, Enregistrer mon micro, Jeux, Dossier des clips, Place maximale', reglage: true },
+  { label: 'Réglages des clips', section: PAGE_REGLAGES, mots: 'Activer les clips, Durée gardée, Qualité, Résolution, Images par seconde, Raccourci, Montrer la flèche de la souris dans le clip (curseur), Enregistrer mon micro, Jeux, Dossier et place, Dossier des clips, Place maximale', reglage: true },
 ]
 
 export async function contenusClips(): Promise<ContenuEspace[]> {
