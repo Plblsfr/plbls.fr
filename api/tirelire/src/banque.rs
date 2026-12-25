@@ -20,9 +20,10 @@ use crate::{
     chiffrement::{self, Coffre},
     classement,
     cmb::{self, Genre, Sens},
+    droits::Droit,
     enablebanking::{Aspsp, EnableBanking, Panne, Session, Transaction},
     etat::AppState,
-    garde::Personne,
+    garde::{Personne, interdit},
     http::{bd, corps, erreur, identifiant, introuvable, ok, sans_contenu},
     identite::justificatif,
     import, personnes,
@@ -341,9 +342,8 @@ pub async fn lister_liaisons(
     for l in liaisons.iter_mut() {
         ouvrir_liaison(state.coffre(), l).map_err(bd)?;
     }
-    Ok(ok(
-        &json!({ "enabled": state.banque().is_some(), "links": liaisons }),
-    ))
+    let enabled = state.banque().is_some() && (p.droits.bank || !liaisons.is_empty());
+    Ok(ok(&json!({ "enabled": enabled, "links": liaisons })))
 }
 
 #[derive(Deserialize)]
@@ -353,12 +353,22 @@ struct Demande {
     country: Option<String>,
 }
 
+async fn deja_liee(pool: &PgPool, sub: &str) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM liaisons WHERE sub = $1)")
+        .bind(sub)
+        .fetch_one(pool)
+        .await
+}
+
 pub async fn lier(
     State(state): State<AppState>,
     p: Personne,
     octets: axum::body::Bytes,
 ) -> Result<Response, Response> {
     let b = banque_de(&state)?;
+    if !p.droits.bank && !deja_liee(state.pool(), p.sub()).await.map_err(bd)? {
+        return Err(interdit(Droit::Banque));
+    }
     let d: Demande = corps(
         &octets,
         "corps attendu : {\"bank\": \"<nom de la banque>\"}",

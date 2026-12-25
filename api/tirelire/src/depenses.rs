@@ -121,7 +121,7 @@ impl Repartition {
         let ligne = |(l, part): &(Ligne, Option<i64>)| {
             json!({
                 "key": l.cle,
-                "name": categorie(l.cle).map_or("À confirmer", |c| c.nom),
+                "name": categorie(l.cle).map_or("À classer", |c| c.nom),
                 "amount": l.montant,
                 "share_bp": part,
                 "operations": l.operations,
@@ -247,7 +247,7 @@ mod tests {
         assert_eq!(lignes[0]["name"], "Logement");
         assert_eq!(lignes[2]["amount"], -3_000);
         assert_eq!(a_confirmer["key"], "a_confirmer");
-        assert_eq!(a_confirmer["name"], "À confirmer");
+        assert_eq!(a_confirmer["name"], "À classer");
     }
 
     #[test]

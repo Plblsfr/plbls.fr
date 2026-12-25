@@ -210,8 +210,8 @@ pub type DroitsFaux = Arc<Mutex<HashMap<String, Vec<&'static str>>>>;
 pub fn droits_par_defaut() -> DroitsFaux {
     Arc::new(Mutex::new(HashMap::from([
         ("sub-personne".to_string(), vec![]),
-        ("sub-alice".to_string(), vec!["access"]),
-        ("sub-bruno".to_string(), vec!["access"]),
+        ("sub-alice".to_string(), vec!["access", "bank"]),
+        ("sub-bruno".to_string(), vec!["access", "bank"]),
     ])))
 }
 
