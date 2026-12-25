@@ -12,12 +12,31 @@ import org.maplibre.geojson.utils.PolylineUtils
 const val GEOCODAGE = "https://data.geopf.fr/geocodage"
 private const val VOISIN_M = 100
 
-data class Lieu(val nom: String, val detail: String, val latitude: Double, val longitude: Double, val valeur: String = "", val distanceM: Int? = null)
+enum class Sorte(val icone: Int) {
+  LIEU(R.drawable.ic_lieu),
+  VILLE(R.drawable.ic_ville),
+  RUE(R.drawable.ic_rue),
+  GARE(R.drawable.ic_gare),
+  COMMERCE(R.drawable.ic_commerce),
+  CARBURANT(R.drawable.ic_carburant),
+  PARKING(R.drawable.ic_parking),
+  RECHARGE(R.drawable.ic_recharge),
+}
 
-enum class Genre(val code: String, val titre: Int) {
-  CARBURANT("carburant", R.string.carburants),
-  PARKING("parking", R.string.parkings),
-  RECHARGE("recharge", R.string.recharge),
+data class Lieu(
+  val nom: String,
+  val detail: String,
+  val latitude: Double,
+  val longitude: Double,
+  val valeur: String = "",
+  val distanceM: Int? = null,
+  val sorte: Sorte = Sorte.LIEU,
+)
+
+enum class Genre(val code: String, val titre: Int, val sorte: Sorte) {
+  CARBURANT("carburant", R.string.carburants, Sorte.CARBURANT),
+  PARKING("parking", R.string.parkings, Sorte.PARKING),
+  RECHARGE("recharge", R.string.recharge, Sorte.RECHARGE),
 }
 
 enum class Essence(val code: String, val nom: String) {
@@ -41,6 +60,11 @@ fun lireVoisin(reponse: JSONObject, latitude: Double, longitude: Double): Lieu? 
   return lireLieux(reponse).firstOrNull()?.copy(latitude = latitude, longitude = longitude)
 }
 
+fun List<Lieu>.depuis(position: Location?): List<Lieu> = if (position == null) this else {
+  val ici = Point.fromLngLat(position.longitude, position.latitude)
+  map { it.copy(distanceM = ecart(ici, Point.fromLngLat(it.longitude, it.latitude)).roundToInt()) }
+}
+
 fun approche(degres: Double) = String.format(Locale.ROOT, "%.2f", degres)
 
 fun lireLieux(reponse: JSONObject, numero: String? = null): List<Lieu> = lireTrouves(reponse, numero).map { it.lieu }
@@ -51,6 +75,14 @@ fun lireTrouves(reponse: JSONObject, numero: String? = null): List<Trouve> =
     val p = element.optJSONObject("properties") ?: return@mapNotNull null
     val ville = p.premier("city")
     val commune = p.optString("type") == "municipality"
+    val categories = p.optJSONArray("category").textes()
+    val sorte = when {
+      commune || "commune" in categories -> Sorte.VILLE
+      p.optString("type") == "street" -> Sorte.RUE
+      categories.any { it.startsWith("gare") || it == "station de métro" || it == "station de tramway" } -> Sorte.GARE
+      "parking" in categories -> Sorte.PARKING
+      else -> Sorte.LIEU
+    }
     val nom = if (commune) ville else p.premier("name")
     val detail = when {
       p.optString("_type") == "poi" -> listOf(p.premier("category").replaceFirstChar(Char::uppercase), ville)
@@ -60,7 +92,7 @@ fun lireTrouves(reponse: JSONObject, numero: String? = null): List<Trouve> =
       .filter(String::isNotEmpty).joinToString(", ")
     val (longitude, latitude) = point.optDouble(0) to point.optDouble(1)
     if (nom.isEmpty() || latitude.isNaN() || longitude.isNaN()) null
-    else Trouve(Lieu(nom, detail, latitude, longitude), "${p.premier("postcode")} $ville", commune)
+    else Trouve(Lieu(nom, detail, latitude, longitude, sorte = sorte), "${p.premier("postcode")} $ville", commune)
   }.distinctBy { it.lieu.nom to it.lieu.detail }
 
 @Throws(IOException::class, Refus::class, NonConnecte::class)
@@ -91,7 +123,7 @@ fun lireProches(reponse: JSONObject, genre: Genre, essence: Essence): List<Lieu>
         nombre("puissance_kw")?.takeIf { it > 0 }?.let { "$it kW" }.orEmpty(),
       )
     }
-    Lieu(nom, detail, lieu.getDouble("lat"), lieu.getDouble("lon"), valeur, lieu.getInt("distance_m")) to prix
+    Lieu(nom, detail, lieu.getDouble("lat"), lieu.getDouble("lon"), valeur, lieu.getInt("distance_m"), genre.sorte) to prix
   }
   return (if (genre == Genre.CARBURANT) lieux.sortedBy { it.second } else lieux).map { it.first }
 }
@@ -105,7 +137,7 @@ fun lireStations(reponse: JSONObject): List<Lieu> = reponse.optJSONArray("lieux"
   val minutes = (it.getInt("detour_s") / 60.0).roundToInt()
   Lieu(
     it.getString("adresse"), "${it.getString("ville")}, ${if (minutes < 1) "sans détour" else "détour de $minutes min"}",
-    it.getDouble("lat"), it.getDouble("lon"), texteLitre(it.getInt("prix_mil")), it.getInt("distance_m"),
+    it.getDouble("lat"), it.getDouble("lon"), texteLitre(it.getInt("prix_mil")), it.getInt("distance_m"), Sorte.CARBURANT,
   )
 }
 
@@ -115,5 +147,7 @@ private fun JSONObject.premier(cle: String): String =
   optJSONArray(cle)?.optString(0) ?: optString(cle)
 
 fun JSONArray?.tableaux(): List<JSONArray> = this?.let { liste -> (0 until liste.length()).mapNotNull(liste::optJSONArray) }.orEmpty()
+
+fun JSONArray?.textes(): List<String> = this?.let { liste -> (0 until liste.length()).map(liste::optString) }.orEmpty()
 
 fun JSONArray?.objets(): List<JSONObject> = this?.let { liste -> (0 until liste.length()).mapNotNull(liste::optJSONObject) }.orEmpty()

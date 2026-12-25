@@ -17,6 +17,13 @@ class CarnetTest {
   }
 
   @Test
+  fun relitLaSorteDUnLieu() {
+    val gare = lyon.copy(sorte = Sorte.GARE)
+    assertEquals(listOf(gare, lyon), relire(ecrireLieux(listOf(gare, lyon))))
+    assertEquals(listOf(lyon), relire("""[{"nom":"Lyon","detail":"Rhône","lat":45.76,"lon":4.84}]"""))
+  }
+
+  @Test
   fun uneAncienneRepriseNeRepartPasSeule() {
     val ancienne = JSONObject(ecrireReprise(Reprise(EnRoute(lyon), 5, enCours = true))).apply { remove("en_cours") }
     assertEquals(false, relireReprise(ancienne.toString())?.enCours)

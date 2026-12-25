@@ -5,6 +5,7 @@
     <item name="android:windowActionBar">false</item>
     <item name="android:windowBackground">@color/papier</item>
     <item name="android:colorAccent">@color/rose_fonce</item>
+    <item name="android:colorBackgroundFloating">@color/surface</item>
     <item name="android:fontFamily">@font/instrument</item>
     <item name="android:textColor">@color/encre</item>
   </style>
