@@ -37,8 +37,14 @@
     ancre = m.id
   }
 
+  const finDAppuiLong = () => {
+    const oui = appuiLong
+    appuiLong = false
+    return oui
+  }
+
   const cliquer = (e: MouseEvent, m: Media) => {
-    if (appuiLong) { appuiLong = false; return }
+    if (finDAppuiLong()) return
     if (selection || e.ctrlKey || e.metaKey || e.shiftKey) basculer(m, e)
     else onouvrir(m)
   }
@@ -78,7 +84,7 @@
   }
 </script>
 
-<svelte:window onpointerup={lacher} onpointercancel={lacher} />
+<svelte:window onpointerdowncapture={finDAppuiLong} onpointerup={lacher} onpointercancel={lacher} />
 
 {#snippet coche(medias: Media[], label: string)}
   {@const tout = tous(medias)}
@@ -94,7 +100,7 @@
       {#if m.favorite}<span class="pel-fav" aria-label="Favori"><Icon name="coeurplein" size={14} /></span>{/if}
       {#if m.state === 'processing'}<span class="pel-traitement">Traitement…</span>{/if}
     </button>
-    <button type="button" class="pel-coche pel-tuile-coche" class:on aria-pressed={on} aria-label={`Choisir ${m.name}`} onclick={(e) => basculer(m, e)}><Icon name="ok" size={12} /></button>
+    <button type="button" class="pel-coche pel-tuile-coche" class:on aria-pressed={on} aria-label={`Choisir ${m.name}`} onclick={(e) => { if (!finDAppuiLong()) basculer(m, e) }}><Icon name="ok" size={12} /></button>
   </div>
 {/snippet}
 

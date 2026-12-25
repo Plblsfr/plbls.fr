@@ -247,6 +247,24 @@ test('appui long puis glisser au doigt pour choisir plusieurs photos', async ({ 
   await expect(page.getByText('3 photos choisies')).toBeVisible()
 })
 
+test.describe('au doigt', () => {
+  test.use({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true })
+
+  test('un appui long sur le coin d’une photo, sous son cercle caché, la garde choisie au lâcher', async ({ page }) => {
+    await simulerPellicule(page)
+    await page.goto('/#/pellicule')
+    const coin = (await photo(page, 'IMG_1000.jpg').boundingBox())!
+    const doigt = await page.context().newCDPSession(page)
+    await doigt.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: coin.x + 24, y: coin.y + 24 }] })
+    await page.waitForTimeout(700)
+    await doigt.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await page.waitForTimeout(300)
+    await expect(page.getByText('1 photo choisie')).toBeVisible()
+    await page.getByRole('button', { name: 'Choisir IMG_1000.jpg' }).tap()
+    await expect(page.getByText('1 photo choisie')).toHaveCount(0)
+  })
+})
+
 test('frise des années : placée au prorata, elle suit le défilement et y amène', async ({ page }) => {
   const srv = serveurPellicule()
   for (let a = 2016; a <= 2025; a++) for (let k = 0; k < 6; k++) srv.medias.push(fauxMedia(100 + a * 10 + k, `${a}-06-${String(10 + k).padStart(2, '0')}T12:00:00Z`))
