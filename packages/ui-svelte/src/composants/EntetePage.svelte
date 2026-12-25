@@ -37,7 +37,7 @@
   $effect(() => {
     void titre
     if (!filtre?.valeur) etalee = false
-    else if (loupe?.offsetParent) etalee = true
+    else if (ouverte || loupe?.offsetParent) etalee = true
   })
 
   function ouvrir() {

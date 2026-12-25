@@ -263,6 +263,17 @@ describe('EntetePage', () => {
     expect(container.querySelector('.entete--cherche')).toBeNull()
   })
 
+  it('garde le champ ouvert quand la frappe change le titre de la page', async () => {
+    const recherche = { label: 'Rechercher' }
+    const { container, rerender } = render(EntetePage, { titre: 'Notes', recherche })
+    await fireEvent.click(screen.getByRole('button', { name: 'Ouvrir la recherche' }))
+    await rerender({ titre: 'Notes', recherche: { ...recherche, valeur: 'crêpes' } })
+    await rerender({ titre: 'Recherche', recherche: { ...recherche, valeur: 'crêpes' } })
+    expect(container.querySelector('.entete--cherche')).not.toBeNull()
+    await rerender({ titre: 'Notes', recherche: { ...recherche, valeur: '' } })
+    expect(container.querySelector('.entete--cherche')).toBeNull()
+  })
+
   it('sans champ à elle, la page ouvre une autre recherche', async () => {
     const ouvrir = vi.fn()
     render(EntetePage, { titre: 'Récaps', retour: { label: 'Stats', href: '#/stats' }, recherche: { label: 'Rechercher partout', ouvrir } })
