@@ -158,6 +158,10 @@ describe('administration des stats', () => {
     const ligne = within(page.getByRole('rowheader', { name: /Appel fleuve/ }).closest('tr')!)
     expect(ligne.getByText('caché')).toBeInTheDocument()
     expect(ligne.getByText(/^Exploit particulier : .+ \(3 h\)$/)).toBeInTheDocument()
+    expect(ligne.getByText('Personne ne l’a encore')).toBeInTheDocument()
+    const platine = page.getByRole('rowheader', { name: /Platine/ }).closest('tr')!
+    expect(platine).toHaveTextContent('Débloqué par 4 personnes')
+    expect(platine).not.toHaveTextContent('· tout')
     const actif = ligne.getByRole('switch', { name: 'Appel fleuve actif' }) as HTMLInputElement
     expect(actif.checked).toBe(false)
     await fireEvent.click(actif)
