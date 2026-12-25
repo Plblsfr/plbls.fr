@@ -4,10 +4,7 @@ export type Scope = 'all' | 'server' | 'conv'
 export interface SearchContext { pseudos: string[]; channels: string[]; servers: string[] }
 export interface Suggestion { label: string; insert: string }
 
-const FILTERS: [key: string, hint: string][] = [
-  ['de', 'auteur'], ['dans', 'salon'], ['serveur', 'serveur'], ['mentionne', 'personne mentionnée'],
-  ['avant', 'AAAA-MM-JJ'], ['après', 'AAAA-MM-JJ'], ['pendant', 'AAAA-MM-JJ'], ['a', 'fichier, image, vidéo, lien, sondage'], ['épinglé', 'oui'],
-]
+const FILTERS = ['de', 'dans', 'serveur', 'mentionne', 'avant', 'après', 'pendant', 'a', 'épinglé']
 const HAS = ['fichier', 'image', 'vidéo', 'lien', 'sondage']
 
 const ACCENTS = /[àâäéèêëîïôöùûüç]/g
@@ -15,17 +12,13 @@ const PLAIN: Record<string, string> = { à: 'a', â: 'a', ä: 'a', é: 'e', è: 
 /** Minuscules sans accents, de même longueur que le texte (les positions restent valables). */
 export const fold = (s: string) => s.toLowerCase().replace(ACCENTS, (c) => PLAIN[c])
 
-const quote = (v: string) => (/\s/.test(v) ? `"${v}"` : v)
+export const quote = (v: string) => (/\s/.test(v) ? `"${v}"` : v)
 
-/** Propositions pour le dernier mot saisi : une clé de filtre (« de »), ou une valeur (« de:ali »). */
 export function suggestions(input: string, ctx: SearchContext): Suggestion[] {
   const tok = input.split(/\s+/).at(-1) ?? ''
-  if (!tok || tok.startsWith('"') || tok.startsWith('-')) return []
   const cut = tok.indexOf(':')
+  if (cut < 0 || tok.startsWith('"') || tok.startsWith('-')) return []
   const head = input.slice(0, input.length - tok.length)
-  if (cut < 0) {
-    return FILTERS.filter(([k]) => fold(k).startsWith(fold(tok))).map(([k, hint]) => ({ label: `${k}: ${hint}`, insert: `${head}${k}:` }))
-  }
   const key = fold(tok.slice(0, cut))
   const val = fold(tok.slice(cut + 1).replace(/^["#@]/, ''))
   const pool: Record<string, string[]> = { de: ctx.pseudos, mentionne: ctx.pseudos, dans: ctx.channels, serveur: ctx.servers, a: HAS, epingle: ['oui'] }
@@ -40,7 +33,7 @@ export function suggestions(input: string, ctx: SearchContext): Suggestion[] {
 export function highlightTerms(input: string): string[] {
   const terms: string[] = []
   for (const t of input.match(/"[^"]*"|\S+/g) ?? []) {
-    if (t.startsWith('-') || /^[^\s"]+:\S/.test(t) && FILTERS.some(([k]) => fold(k) === fold(t.slice(0, t.indexOf(':'))))) continue
+    if (t.startsWith('-') || /^[^\s"]+:\S/.test(t) && FILTERS.some((k) => fold(k) === fold(t.slice(0, t.indexOf(':'))))) continue
     terms.push(...t.replace(/"/g, '').split(/\s+/))
   }
   // Racines : « réunions » surligne aussi « réunion ».
@@ -76,6 +69,26 @@ export function excerpt(content: string, terms: string[], width = 180): Piece[] 
   if (to < content.length) out.push({ text: '…', hit: false })
   return out
 }
+
+const mots = (s: string) => fold(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+
+export function rang(saisie: string, label: string, proches = ''): number {
+  const q = mots(saisie)
+  if (!q.length) return -1
+  const texte = fold(label)
+  const debuts = mots(`${label} ${proches}`)
+  if (!q.every((m) => texte.includes(m) || debuts.some((d) => d.startsWith(m)))) return -1
+  const titre = mots(label)
+  return titre[0]?.startsWith(q[0]) ? 0 : titre.some((d) => d.startsWith(q[0])) ? 1 : texte.includes(q[0]) ? 2 : 3
+}
+
+type Lire<T> = (e: T) => [label: string, proches?: string]
+const parRang = <T>(liste: readonly T[], saisie: string, lire: Lire<T>) => liste.map((e) => { const r = rang(saisie, ...lire(e)); return { e, r: r < 0 ? 9 : r } }).sort((a, b) => a.r - b.r)
+export const trier = <T>(liste: readonly T[], saisie: string, lire: Lire<T>): T[] => parRang(liste, saisie, lire).map((x) => x.e)
+export const classer = <T>(liste: readonly T[], saisie: string, lire: Lire<T>): T[] => parRang(liste, saisie, lire).filter((x) => x.r < 9).map((x) => x.e)
+
+const palier = (saisie: string, labels: readonly string[]) => Math.min(...labels.map((l) => { const r = rang(saisie, l); return r < 0 ? 2 : r < 2 ? 0 : 1 }))
+export const parForce = <T>(groupes: readonly T[], saisie: string, labels: (g: T) => string[]): T[] => groupes.map((g) => ({ g, p: palier(saisie, labels(g)) })).sort((a, b) => a.p - b.p).map((x) => x.g)
 
 const KEY = 'estompe:recherches'
 const MAX_RECENT = 10

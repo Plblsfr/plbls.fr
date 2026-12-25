@@ -296,7 +296,6 @@ test('Dépôts : .torrent, fichiers, vérification, remplacement d’un fichier 
   await expect(fiche).toContainText('Non reconnu : Unknown Movie')
   await expect(fiche.getByRole('button', { name: 'Importer 1 fichier' })).toBeEnabled()
   await fiche.getByLabel('Chercher un film de la bibliothèque').fill('dimanche')
-  await fiche.getByRole('button', { name: 'Chercher' }).click()
   await fiche.getByRole('button', { name: 'Le Film du dimanche (1987)' }).click()
   await fiche.getByRole('button', { name: 'Importer 2 fichiers' }).click()
   await expect(page.getByText('2 fichiers confiés à Radarr, qui termine l’import.')).toBeVisible()

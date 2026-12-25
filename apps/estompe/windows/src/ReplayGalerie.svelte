@@ -49,6 +49,10 @@
     { id: 'supprimer', label: 'Supprimer', icon: 'corbeille', run: (c) => void supprimer(c) },
   ]
   const lire = (c: Clip) => { illisible = false; lu = c }
+  $effect(() => {
+    const demande = replay.clips.find((c) => c.chemin === replay.aLire)
+    if (demande) { replay.aLire = ''; lire(demande) }
+  })
   async function renommerProjet(p: Projet) {
     const nom = await saisir({ titre: 'Renommer le montage', action: 'Renommer', saisie: { label: 'Nom du montage', valeur: p.nom } })
     if (nom?.trim() && nom.trim() !== p.nom) await tenter(() => invoke('montage_renommer', { projet: p.id, nom }).then(chargerProjets))

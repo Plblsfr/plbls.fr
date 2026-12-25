@@ -4,6 +4,7 @@ import type { IconName } from '@plbls/ui-svelte'
 import type { NetworkDriver } from './reseau'
 import type { CastDriver } from '../sections/entracte/films'
 import type { Available, Remote } from './updater.svelte'
+import type { SettingsTab } from './settings.svelte'
 
 export interface UpdateDriver {
   /** Version installée, si elle ne se lit pas dans le build. */
@@ -84,7 +85,12 @@ export interface Space {
   visible(): boolean
   nav: Component
   page: Component<{ section?: string }>
+  pages?(): PageEspace[]
+  contenus?(): Promise<ContenuEspace[]>
 }
+
+export interface PageEspace { label: string; section?: string; mots?: string; reglage?: boolean }
+export interface ContenuEspace { id: string; titre: string; detail?: string; mots?: string; ouvrir(): void }
 
 export interface SettingsPage {
   id: string
@@ -158,6 +164,7 @@ export interface Platform {
     settingsShare?: Component
     settingsDebug?: Component
     settingsPages?: SettingsPage[]
+    settingsIndex?: Partial<Record<SettingsTab, readonly string[]>>
   }
   /** Barre de fenêtre dessinée par l'app (fenêtre sans décorations système), affichée au-dessus de l'interface. */
   chrome?: Component
