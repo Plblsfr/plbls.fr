@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, ctx } from '@plbls/ui-svelte'
+  import { Icon, ctx, menuFrom } from '@plbls/ui-svelte'
   import type { StageItem } from './stage'
   import { voice } from './voice.svelte'
   import { prefs } from '../../lib/prefs.svelte'
@@ -115,6 +115,7 @@
       <button onclick={onpin} aria-label={big ? 'Détacher' : 'Mettre en grand'} title={big ? 'Détacher : revenir à la grille' : 'Mettre en grand dans la scène'}><Icon name={big ? 'grid' : 'focus'} size={16} /></button>
       <button onclick={fullscreen} aria-label="Plein écran" title="Plein écran de l'écran (double-clic)"><Icon name="agrandir" size={16} /></button>
     {/if}
+    {#if !self}<button onclick={(e) => menuFrom(e.currentTarget, menu())} aria-haspopup="menu" aria-label="Volume et actions pour {item.name}" title="Volume et actions"><Icon name="more" size={16} /></button>{/if}
   </div>
 </li>
 

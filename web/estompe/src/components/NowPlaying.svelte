@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Alerte, BoutonIcone, Bouton } from '@plbls/ui-svelte'
+  import { Icon, Alerte, BoutonIcone, Bouton, Interrupteur } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { api } from '../lib/api'
   import { app } from '../lib/store.svelte'
@@ -111,7 +111,7 @@
           <input type="range" min="0" max="100" value={prefs.musicVolume} oninput={(e) => volume(Number(e.currentTarget.value))} aria-label="Volume de la musique (propre à toi)" />
         </label>
         {#if isHost}
-          <label class="small row"><input type="checkbox" checked={s.host_only} onchange={(e) => void api.watchHostOnly(channelId, e.currentTarget.checked, 'music').catch(fail)} /> Seul l'hôte pilote</label>
+          <Interrupteur checked={s.host_only} onchange={(v) => void api.watchHostOnly(channelId, v, 'music').catch(fail)}>Seul l'hôte pilote</Interrupteur>
         {:else if s.host_only}<span class="small">Seul l'hôte pilote</span>{/if}
         {#if canDrive}<Bouton variante="contour" compact onclick={() => void api.watchStop(channelId, 'music').catch(fail)}>Arrêter la session</Bouton>{/if}
       </div>
