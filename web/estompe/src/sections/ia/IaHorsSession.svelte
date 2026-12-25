@@ -1,11 +1,13 @@
 <script lang="ts">
   import { Icon } from '@plbls/ui-svelte'
+  import { fermableParRetour } from '../../lib/retour'
   import { hrefs, router } from '../../lib/route.svelte'
   import IaNav from './IaNav.svelte'
   import IaPage from './IaPage.svelte'
 
   const section = $derived(router.current.name === 'space' ? router.current.section : undefined)
   let menu = $state(false)
+  $effect(() => { if (menu) return fermableParRetour(() => (menu = false)) })
 </script>
 
 <div class="ia-seul" data-menu={menu ? 'ouvert' : 'ferme'}>

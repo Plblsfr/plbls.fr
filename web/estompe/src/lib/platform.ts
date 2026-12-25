@@ -176,6 +176,8 @@ export interface Platform {
   windows: Record<string, Component>
   /** Rouvre la dernière vue au lancement. */
   restoresLastView(): boolean
+  /** Le bouton Retour passe par la plateforme (`retour()`), pas par l'historique du navigateur. */
+  retourNatif?: boolean
   /** Ouvre la conversation de la notification qui a lancé l'app. */
   openFromNotification(): boolean
   /** Retire la notification de cette conversation. */

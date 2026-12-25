@@ -2,15 +2,16 @@
   import { Attente, Icon, Segments, Bouton } from '@plbls/ui-svelte'
   import { charger, ecrire, executer, lire, type Catalogue, type Effet, type RoleDetail, type RoleResume } from '../../lib/acces.svelte'
   import { messageOf } from '../../lib/ui'
+  import { router } from '../../lib/route.svelte'
   import RoleEditeur from './RoleEditeur.svelte'
 
   let { catalogue }: { catalogue: Catalogue } = $props()
   const roles = charger<RoleResume[]>(() => '/roles')
   let details = $state.raw<Record<string, RoleDetail> | null>(null)
   let erreurDetails = $state('')
-  let choisi = $state<string | null>(null)
+  const choisi = $derived(router.parametre('role'))
   let cible = $state<string | null>(null)
-  let app = $state('')
+  const app = $derived(router.parametre('app'))
   let nom = $state('')
 
   async function lireDetails() {
@@ -38,7 +39,8 @@
     return { effet: (regles.find((x) => x.resource === '*')?.effect ?? '') as Effet | '', exceptions: regles.filter((x) => x.resource !== '*').length }
   }
   const qui = (r: RoleResume) => (r.system === 'tout-le-monde' ? 'tous les comptes' : `${r.accounts_count} compte${r.accounts_count > 1 ? 's' : ''}`)
-  const ouvrir = (id: string, permission: string | null = null) => { cible = permission; choisi = id }
+  const ouvrir = (id: string, permission: string | null = null) => { cible = permission; router.ouvrirFiche('role', id) }
+  const fermer = () => { router.fermerFiche('role'); roles.reload() }
   const creer = async (e: SubmitEvent) => {
     e.preventDefault()
     const r = await executer(ecrire<RoleDetail>('POST', '/roles', { name: nom, rules: [] }), 'Rôle créé')
@@ -47,14 +49,14 @@
 </script>
 
 {#if choisi}
-  {#key choisi}<RoleEditeur id={choisi} {catalogue} {cible} appInitiale={courante?.key} onChange={roles.reload} onBack={() => { choisi = null; roles.reload() }} onDelete={() => { choisi = null; roles.reload() }} />{/key}
+  {#key choisi}<RoleEditeur id={choisi} {catalogue} {cible} appInitiale={courante?.key} onChange={roles.reload} onBack={fermer} onDelete={fermer} />{/key}
 {:else if roles.data === null}
   <Attente erreur={roles.error} reessayer={roles.reload} />
 {:else if details === null}
   <Attente texte="Lecture des rôles…" erreur={erreurDetails} reessayer={lireDetails} />
 {:else}
   <div class="acc-outils">
-    <Segments label="Application" valeur={courante?.key} onchange={(v) => (app = v)} options={catalogue.apps.map((a) => ({ valeur: a.key, label: a.name }))} />
+    <Segments label="Application" valeur={courante?.key} onchange={(v) => router.regler({ app: v })} options={catalogue.apps.map((a) => ({ valeur: a.key, label: a.name }))} />
     <ul class="acc-legende" aria-label="Légende">
       <li><span class="acc-case" data-e="allow"><Icon name="ok" size={12} /></span>autorise</li>
       <li><span class="acc-case" data-e="deny"><Icon name="x" size={12} /></span>refuse</li>

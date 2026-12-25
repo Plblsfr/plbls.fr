@@ -21,14 +21,14 @@ describe('ServiceNav', () => {
     ])
   })
 
-  it('garde Mois actif sur le détail d’une catégorie et Importer sur le réglage des périodes', () => {
+  it('garde Mois actif sur le détail d’une catégorie et sur les périodes', () => {
     aller('#/tirelire/categorie/courses?periode=2026-11-01')
     const vue = afficher()
     expect(within(vue.getByRole('navigation', { name: 'Tirelire' })).getByRole('link', { name: 'Mois' })).toHaveAttribute('aria-current', 'page')
     vue.unmount()
     aller('#/tirelire/reglages')
     const reglages = afficher()
-    expect(onglets(reglages, 'Tirelire').filter(([, , courant]) => courant === 'page')).toEqual([['Importer', '#/tirelire/import', 'page']])
+    expect(onglets(reglages, 'Tirelire').filter(([, , courant]) => courant === 'page')).toEqual([['Mois', '#/tirelire', 'page']])
   })
 
   it('donne à Griffon ses trois liens et garde Notes actif sur une note', () => {

@@ -3,7 +3,7 @@
   import { router } from '../../lib/route.svelte'
   import { LIENS, lienActif, vueDe } from './vues'
 
-  const route = $derived(router.current)
+  const route = $derived(router.page)
   const actif = $derived(lienActif(route.name === 'griffon' ? vueDe(route.section, route.id) : 'accueil'))
 </script>
 

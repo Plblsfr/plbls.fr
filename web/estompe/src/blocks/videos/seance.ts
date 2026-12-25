@@ -1,5 +1,5 @@
 import { api, ApiError } from '../../lib/api'
-import { hrefs } from '../../lib/route.svelte'
+import { hrefs, router } from '../../lib/route.svelte'
 import { app } from '../../lib/store.svelte'
 import type { SessionKind } from '../../lib/types'
 import { salonDuFilm } from '../regarder-ensemble/watch'
@@ -9,7 +9,7 @@ async function entrer(serverId: string, salon: string, kind: SessionKind) {
   if (voice.channelId !== salon || voice.state === 'idle') await voice.join(salon, { muet: true })
   if (voice.channelId !== salon || voice.state === 'idle') throw new ApiError(409, 'voice_failed', voice.error || 'Connexion au vocal impossible.')
   if (kind !== 'music') voice.grand = salon
-  location.hash = hrefs.channel(serverId, salon)
+  router.go(hrefs.channel(serverId, salon))
 }
 
 /** « Regarder ensemble » (ou Music2gether, `kind` music) dans un salon vocal : on le rejoint au besoin, micro coupé, puis la première vidéo est lue et les suivantes forment la file. */

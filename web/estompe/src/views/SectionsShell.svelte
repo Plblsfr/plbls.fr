@@ -12,11 +12,12 @@
   import { router, hrefs } from '../lib/route.svelte'
   import { logout } from '../lib/auth'
   import { app } from '../lib/store.svelte'
-  import { tiroirParRetour } from '../lib/retour'
+  import { tiroirOuvert, tiroirParRetour } from '../lib/retour'
   import { tiroirTactile } from '../lib/tiroirtactile'
 
   let nav = $state(false)
   $effect(() => tiroirParRetour({ ouvert: () => nav, ouvrir: () => (nav = true) }))
+  $effect(() => { if (nav) return tiroirOuvert(() => (nav = false)) })
   const route = $derived(router.current)
   const films = $derived(route.name === 'films' && app.movies)
   const stats = $derived(route.name === 'stats' && app.stats)
@@ -24,7 +25,7 @@
   const notes = $derived(route.name === 'griffon' && app.griffon)
   const nom = $derived(app.entracteMe?.name ?? '')
   const manque = $derived(app.manque(route.name))
-  $effect(() => { if (!manque && !films && !stats && !comptes && !notes) router.go(!app.movies && app.griffon ? hrefs.griffon() : hrefs.films()) })
+  $effect(() => { if (!manque && !films && !stats && !comptes && !notes) router.remplacer(!app.movies && app.griffon ? hrefs.griffon() : hrefs.films()) })
 </script>
 
 <div class="app sections-seules" use:tiroirTactile={{ ouvert: () => nav, regler: (v) => (nav = v) }} data-nav={nav ? 'open' : 'closed'}>

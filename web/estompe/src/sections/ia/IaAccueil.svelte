@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte'
   import { Alerte, Bouton, BoutonIcone, Etiquette, Icon, Segments, menuFrom, BoutonFichier } from '@plbls/ui-svelte'
+  import { garderPlace } from '../../lib/place.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { ESPACE_IA, nomLisible, productions, type GenreProduction, type Mode, type Piece } from './ia'
   import { ia, texteErreur } from './ia.svelte'
@@ -17,7 +18,7 @@
   ]
   const GENRES: Record<GenreProduction, string> = { discussion: 'Discussion', image: 'Image', video: 'Vidéo', atelier: 'Atelier' }
 
-  let mode = $state<Mode>('discuter')
+  const mode = $derived(ia.vues.mode)
   let saisie = $state('')
   let pieces = $state<Piece[]>([])
   let erreur = $state('')
@@ -90,9 +91,9 @@
   <div class="main-head-t ia-titre"><h1 class="v-ell">IA locale</h1><Etiquette icone="cadenas" titre="Rien ne quitte cet appareil">sur cet appareil</Etiquette></div>
 </header>
 
-<div class="ia-comptoir">
+<div class="ia-comptoir" use:garderPlace={ia.places}>
   <h2 class="ia-question">Qu’est-ce qu’on fait ?</h2>
-  {#if disponibles.length > 1}<Segments label="Type de demande" apparence="puces" bind:valeur={mode} options={disponibles.map((m) => ({ valeur: m.valeur, label: m.label }))} onchange={changer} />{/if}
+  {#if disponibles.length > 1}<Segments label="Type de demande" apparence="puces" bind:valeur={ia.vues.mode} options={disponibles.map((m) => ({ valeur: m.valeur, label: m.label }))} onchange={changer} />{/if}
   <form class="ia-saisie" onsubmit={(e) => { e.preventDefault(); envoyer() }} ondragover={(e) => e.preventDefault()} ondrop={(e) => { e.preventDefault(); if (mode !== 'atelier') void ajouter([...(e.dataTransfer?.files ?? [])]) }}>
     {#if erreur}<Alerte ton="danger">{erreur}</Alerte>{/if}
     <div class="ia-boite">

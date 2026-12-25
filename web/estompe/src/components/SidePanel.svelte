@@ -12,7 +12,7 @@
   export const menuMoi = (serverId: string): MenuItem[] => [
     ...STATUSES.map(([st, label]) => ({ label, checked: (app.statuses[app.meId] ?? 'online') === st, run: () => void app.setStatus(st).catch((err) => notify.error(err, 'Changement de statut impossible')) })),
     { label: 'Voir mon profil', sep: true, run: () => openProfile(app.meId, serverId) },
-    { label: 'Paramètres', run: () => openSettings('account') },
+    { label: 'Paramètres', run: () => openSettings() },
     { label: 'Signaler un bug', run: () => void openReport() },
   ]
 </script>
@@ -53,7 +53,7 @@
     integre?: boolean
   } = $props()
 
-  const route = $derived(router.current)
+  const route = $derived(router.page)
   const service = $derived(app.manque(route.name) ? undefined : ongletsService(route))
   const space = $derived(route.name === 'space' ? platform.spaces.find((s) => s.id === route.space) : undefined)
   const detail = $derived(serverId ? app.details[serverId] : undefined)

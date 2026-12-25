@@ -1,13 +1,16 @@
 <script lang="ts">
   import { Alerte, Attente, Bouton, BoutonIcone, confirmer, EtatVide, Etiquette, Icon, Squelette } from '@plbls/ui-svelte'
+  import { fermableParRetour } from '../../lib/retour'
   import { onMount } from 'svelte'
   import VigieFormulaire from './VigieFormulaire.svelte'
-  import { idAdmin } from '../../lib/route.svelte'
+  import { router } from '../../lib/route.svelte'
   import { messageOf } from '../../lib/ui'
   import { ETATS, vigieApi, type Surveillance } from './api'
 
   let liste = $state.raw<Surveillance[] | null>(null)
   let edition = $state.raw<Surveillance | 'nouvelle' | null>(null)
+  const enEdition = $derived(!!edition)
+  $effect(() => { if (enEdition) return fermableParRetour(() => (edition = null)) })
   let occupee = $state<number | null>(null)
   let erreurListe = $state('')
   let erreurAction = $state('')
@@ -22,7 +25,7 @@
     }
   }
 
-  const visee = $derived(Number(idAdmin('vigie')))
+  const visee = $derived(Number(router.parametre('surveillance')))
   const montrer = (el: HTMLElement) => el.scrollIntoView?.({ block: 'center' })
 
   onMount(() => {

@@ -1,12 +1,12 @@
 <script lang="ts">
   import LiensLegaux from './LiensLegaux.svelte'
+  import { garderPlace } from '../lib/place.svelte'
   import { evenements } from '../lib/evenement.svelte'
   import { confirmer, Icon, Interrupteur, surcoucheOuverte, BoutonIcone, Bouton, BoutonFichier, ChampRecherche } from '@plbls/ui-svelte'
   import { lieux } from '../lib/lieux'
-  import { router } from '../lib/route.svelte'
   import { classer } from '../lib/search'
   import { app } from '../lib/store.svelte'
-  import { fermableParRetour } from '../lib/retour'
+  import { hrefs, router } from '../lib/route.svelte'
   import CameraPreview from './CameraPreview.svelte'
   import CameraFxControls from './CameraFxControls.svelte'
   import CameraOverlayControls from './CameraOverlayControls.svelte'
@@ -17,13 +17,13 @@
   import Avatar from './Avatar.svelte'
   import { voice } from '../blocks/vocal/voice.svelte'
   import { micTest, MIC_TEST_MAX_S } from '../lib/mictest.svelte'
-  import { onDestroy } from 'svelte'
+  import { onDestroy, onMount } from 'svelte'
   import { logout } from '../lib/auth'
   import { notify } from '../lib/ui'
   import { platform } from '../lib/platform'
   import { config } from '../lib/config'
   import { updater } from '../lib/updater.svelte'
-  import { settingsNav, searchSettings, SETTINGS_ICONS, SETTINGS_TABS, type SettingsTab } from '../lib/settings.svelte'
+  import { searchSettings, SETTINGS_ICONS, SETTINGS_TABS, type SettingsTab } from '../lib/settings.svelte'
   import SettingsNotifications from '../blocks/notifications/SettingsNotifications.svelte'
   import SettingsDebug from './SettingsDebug.svelte'
   import SettingsSons from './SettingsSons.svelte'
@@ -37,43 +37,29 @@
   const pages = $derived((platform.slots.settingsPages ?? []).filter((p) => p.visible()))
   import { transcriptionOn } from '../blocks/transcription/transcript'
 
-  let { onclose }: { onclose: () => void } = $props()
+  let { section, onclose }: { section?: string; onclose: () => void } = $props()
 
-  // Onglet demandé (lien depuis un message), sinon le dernier ouvert. Sur mobile, on commence par la liste des catégories.
-  const asked = settingsNav.request
-  settingsNav.request = ''
-  const valid = (t: string) => SETTINGS_TABS.some((x) => x.id === t) || pages.some((p) => p.id === t)
-  let tab = $state(valid(asked) ? asked : valid(prefs.settingsTab) ? prefs.settingsTab : 'account')
+  const valid = (t = '') => SETTINGS_TABS.some((x) => x.id === t) || pages.some((p) => p.id === t)
+  const enListe = () => typeof matchMedia !== 'undefined' && matchMedia('(max-width: 700px)').matches
+  const tab = $derived(valid(section) ? section! : valid(prefs.settingsTab) ? prefs.settingsTab : 'account')
   const page = $derived(pages.find((p) => p.id === tab))
-  let view = $state<'list' | 'page'>(asked || !(typeof matchMedia !== 'undefined' && matchMedia('(max-width: 700px)').matches) ? 'page' : 'list')
+  const view = $derived(section ? 'page' : 'list')
   let query = $state('')
   const found = $derived(searchSettings(query, pages, platform.slots.settingsIndex))
   const ailleurs = $derived(query.trim() ? classer(lieux().filter((l) => l.reglage), query, (l) => [l.label, `${l.detail} ${l.mots}`]).slice(0, 5) : [])
-  function partir(href: string) {
-    onclose()
-    router.go(href)
-  }
   function premier(e: SubmitEvent) {
     e.preventDefault()
     if (!query.trim()) return
     if (found.length) go(found[0].id)
-    else if (ailleurs.length) partir(ailleurs[0].href)
+    else if (ailleurs.length) router.go(ailleurs[0].href)
   }
+  onMount(() => { if (!section && !enListe()) router.remplacer(hrefs.parametres(tab)) })
   function go(t: string) {
-    tab = t
-    view = 'page'
     prefs.settingsTab = t
     prefs.save()
+    if (enListe()) router.go(hrefs.parametres(t))
+    else router.remplacer(hrefs.parametres(t))
   }
-  // Un lien « ouvrir tel onglet » reçu pendant que la fenêtre est déjà ouverte.
-  $effect(() => {
-    const t = settingsNav.request
-    if (!t) return
-    settingsNav.request = ''
-    go(t)
-  })
-
-  $effect(() => fermableParRetour(() => { if (view === 'page' && matchMedia('(max-width: 700px)').matches) view = 'list'; else onclose() }))
 
   function keydown(e: KeyboardEvent) {
     if (e.key !== 'Escape' || e.defaultPrevented) return
@@ -207,7 +193,7 @@
         {#if !ailleurs.length}<p class="v-note p-vide">Aucun réglage ne correspond.</p>{/if}
       {/each}
       {#each ailleurs as l (l.href)}
-        <button class="p-onglet" onclick={() => partir(l.href)}>
+        <button class="p-onglet" onclick={() => router.go(l.href)}>
           <Icon name={l.icone} size={18} />
           <span class="p-onglet-txt"><span>{l.label}</span><span class="p-onglet-hits">Dans {l.detail}</span></span>
         </button>
@@ -218,12 +204,12 @@
 
   <div class="p-page">
     <header class="p-top">
-      <Bouton variante="discret" compact class="p-retour" onclick={() => (view = 'list')}>‹ Paramètres</Bouton>
+      <Bouton variante="discret" compact class="p-retour" onclick={() => router.remonter(hrefs.parametres())}>‹ Paramètres</Bouton>
       <h2 class="p-titre" id="set-h">{page?.label ?? SETTINGS_TABS.find((t) => t.id === tab)?.label}{#if page?.badge} <span class="plbls-badge">{page.badge}</span>{/if}</h2>
       <Bouton variante="contour" compact onclick={onclose}><Icon name="x" size={16} />Fermer</Bouton>
     </header>
 
-    <div class="p-corps" aria-labelledby="set-h" role="region">
+    <div class="p-corps" use:garderPlace aria-labelledby="set-h" role="region">
       {#if tab === 'account'}
         <section class="p-compte">
           <Avatar pseudo={app.pseudo} userId={app.meId} size="lg" />

@@ -2,6 +2,7 @@
   import { Attente, Icon, Modal, Bouton } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
   import { ApiError } from '../../lib/api'
+  import { garderPlace } from '../../lib/place.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { messageOf } from '../../lib/ui'
   import type { VoyagePartage } from './api'
@@ -58,9 +59,9 @@
 </script>
 
 {#if absent || erreur}
-  <div class="voy-page"><div class="voy-page-col"><a class="voy-retour" href={hrefs.voyages()}><Icon name="gauche" size={18} />Mes voyages</a>{#if absent}<p class="v-note" role="alert">{absent}</p>{:else}<Attente titre="Ce voyage ne s’ouvre pas" {erreur} reessayer={lire} />{/if}</div></div>
+  <div class="voy-page" use:garderPlace><div class="voy-page-col"><a class="voy-retour" href={hrefs.voyages()} data-retour><Icon name="gauche" size={18} />Mes voyages</a>{#if absent}<p class="v-note" role="alert">{absent}</p>{:else}<Attente titre="Ce voyage ne s’ouvre pas" {erreur} reessayer={lire} />{/if}</div></div>
 {:else if voyage && feuille}
-  <div class="voy-page"><div class="voy-page-col voy-page-col--large">
+  <div class="voy-page" use:garderPlace><div class="voy-page-col voy-page-col--large">
     <button type="button" class="voy-retour" onclick={() => (feuille = false)}><Icon name="gauche" size={18} />Retour au voyage</button>
     <FeuilleDeRoute {voyage} />
   </div></div>

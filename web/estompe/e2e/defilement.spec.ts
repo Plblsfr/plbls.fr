@@ -37,6 +37,11 @@ async function salon(page: Page, ancrageNatif: boolean, telephone = false) {
         if (route.request().method() === 'POST') return json(route, { ...messages[0], id: '9000', author: personnes[0], content: route.request().postDataJSON().content, created_at: new Date().toISOString() })
         const limite = Number(url.searchParams.get('limit') ?? 50)
         const avant = url.searchParams.get('before')
+        const apres = url.searchParams.get('after')
+        if (apres) {
+          const de = messages.findIndex((m) => m.id === apres) + 1
+          return json(route, { messages: messages.slice(de, de + limite), has_more: de + limite < messages.length })
+        }
         const fin = avant ? messages.findIndex((m) => m.id === avant) : messages.length
         if (avant) await new Promise((r) => setTimeout(r, 250))
         return json(route, { messages: messages.slice(Math.max(0, fin - limite), fin), has_more: fin - limite > 0 })
@@ -87,6 +92,20 @@ test('défilement rapide vers le haut : l’historique arrive avant que la liste
     if (await page.evaluate(() => document.querySelector('.messages')!.scrollTop === 0 && !document.querySelector('.thread-start'))) butees++
   }
   expect(butees).toBe(0)
+})
+
+test('rechargée loin dans l’historique, une conversation reprend sur le message lu', async ({ page }) => {
+  await salon(page, true)
+  for (let i = 0; i < 40; i++) {
+    await page.mouse.wheel(0, -400)
+    await page.waitForFunction(() => !document.querySelector('.thread-more button:disabled'))
+  }
+  await page.waitForTimeout(300)
+  const lu = (await etat(page)).visibles[0]
+  expect(Number(lu.id)).toBeLessThan(2450)
+  await page.reload()
+  await expect(page.locator(`[data-id="${lu.id}"]`)).toBeVisible()
+  await expect.poll(async () => Math.abs(((await etat(page)).visibles.find((v) => v.id === lu.id)?.y ?? 9999) - lu.y)).toBeLessThan(40)
 })
 
 test('barre de défilement : tirer le curseur vers le haut après l’avoir tenu un moment éloigne du bas sans y revenir', async ({ page }) => {

@@ -19,9 +19,9 @@ export const phraseDemande = (d: Pick<DemandeAcces, 'name' | 'service'>) =>
 export function lignesATraiter(a: Attentes): ATraiterLigne[] {
   const films = a.films.length
   return [
-    ...a.demandes.map((d) => ({ cle: `d${d.id}`, icone: 'cadenas' as IconName, texte: phraseDemande(d), detail: 'Attend ta réponse', href: hrefs.admin('acces', d.sub), date: d.created_at })),
-    ...a.pannes.map((m) => ({ cle: `v${m.id}`, icone: 'alerte' as IconName, texte: `${m.name} ne répond plus`, detail: 'Surveillances', href: hrefs.admin('vigie', m.id), date: m.since ?? undefined })),
-    ...a.signalements.map((r) => ({ cle: `s${r.id}`, icone: 'flag' as IconName, texte: `Signalement de ${r.author ?? 'quelqu\'un'}`, detail: r.title, href: hrefs.admin('reports', r.id), date: r.created_at })),
+    ...a.demandes.map((d) => ({ cle: `d${d.id}`, icone: 'cadenas' as IconName, texte: phraseDemande(d), detail: 'Attend ta réponse', href: hrefs.admin('acces', '', `compte=${encodeURIComponent(d.sub)}`), date: d.created_at })),
+    ...a.pannes.map((m) => ({ cle: `v${m.id}`, icone: 'alerte' as IconName, texte: `${m.name} ne répond plus`, detail: 'Surveillances', href: hrefs.admin('vigie', '', `surveillance=${m.id}`), date: m.since ?? undefined })),
+    ...a.signalements.map((r) => ({ cle: `s${r.id}`, icone: 'flag' as IconName, texte: `Signalement de ${r.author ?? 'quelqu\'un'}`, detail: r.title, href: hrefs.admin('reports', '', `signalement=${r.id}`), date: r.created_at })),
     ...(films ? [{ cle: 'films', icone: 'entracte' as IconName, texte: films > 1 ? `${films} films ou séries demandés` : `« ${a.films[0].title} » demandé`, detail: 'À accepter dans Entracte', href: hrefs.films('admin') }] : []),
     ...(a.problemes ? [{ cle: 'regie', icone: 'regie' as IconName, texte: a.problemes > 1 ? `Régie a ${a.problemes} problèmes` : 'Régie a un problème', detail: 'Téléchargements et disques', href: hrefs.regie() }] : []),
   ]

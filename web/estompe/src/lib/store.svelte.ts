@@ -27,7 +27,7 @@ import { showNotification } from '../blocks/notifications/notify'
 import { reproposerNotifications, setupNotifications } from '../blocks/notifications/push'
 import { lastViewHref } from './lastview'
 import { DEFAULT_LIMITS, mergeLimits } from './files'
-import { hrefs, parseHash, router } from './route.svelte'
+import { hrefs, router } from './route.svelte'
 import { voice } from '../blocks/vocal/voice.svelte'
 import { suivreNePasDeranger } from './sons'
 import { blockOn } from '../blocks/registry'
@@ -85,6 +85,7 @@ export class AppStore {
   isAdmin = $derived(this.rights.includes('admin'))
   vigie = $state(false)
   adminSections = $derived(adminSections(this.vigie ? [...this.rights, 'vigie'] : this.rights, this.capacites))
+  adminVue = $state<string>()
   peut = (nom: string, ressource = '*') => autorise(this.capacites, `estompe:${nom}`, ressource)
   movies = $state(false)
   attentes = $state<Partial<Record<Service, true>>>({})
@@ -263,8 +264,7 @@ export class AppStore {
     const ici = (this.movies && location.hash.startsWith('#/films')) || (this.stats && location.hash.startsWith('#/stats')) || (this.tirelire && location.hash.startsWith('#/tirelire')) || (this.griffon && location.hash.startsWith('#/griffon')) || (this.pellicule && location.hash.startsWith('#/pellicule')) || (this.escale && location.hash.startsWith('#/voyages')) || location.hash.startsWith('#/join/') || this.manque(router.current.name)
     if (!ici) {
       const cible = hrefs.films()
-      history.replaceState(null, '', cible)
-      router.current = parseHash(cible)
+      router.remplacer(cible)
     }
     this.phase = 'sections'
     if (this.movies) void entracte.start()
@@ -321,10 +321,10 @@ export class AppStore {
       await this.loadAll()
       if (perime()) return
       const fromNotification = platform.openFromNotification()
-      if (fromNotification) router.current = parseHash(location.hash) // hashchange est asynchrone : sans cela, la dernière vue écraserait la cible
+      if (fromNotification) router.relire() // hashchange est asynchrone : sans cela, la dernière vue écraserait la cible
       // app mobile et PWA : on rouvre la dernière vue avant d'afficher quoi que ce soit (un lien ou une notification a priorité)
       const last = !fromNotification && this.phase === 'loading' && platform.restoresLastView() && router.current.name === 'home' ? lastViewHref(this.meId, this.servers, this.dms) : null
-      if (last) { history.replaceState(null, '', last); router.current = parseHash(last) }
+      if (last) router.remplacer(last)
       this.phase = 'ready'
       this.startRealtime()
       void platform.notifications.push?.refresh() // abonnement push à jour (jeton FCM, Web Push)
@@ -362,8 +362,7 @@ export class AppStore {
     this.phase = 'offline'
     if (feuillesHorsLigne().length && !location.hash.startsWith('#/voyages/')) {
       const cible = hrefs.voyages()
-      history.replaceState(null, '', cible)
-      router.current = parseHash(cible)
+      router.remplacer(cible)
     }
   }
 

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Segments } from '@plbls/ui-svelte'
+  import { garderPlace } from '../../lib/place.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { ONGLETS, ongletDe } from './admin'
   import SablierAdminJournal from './SablierAdminJournal.svelte'
@@ -13,7 +14,7 @@
   const actif = $derived(ongletDe(onglet))
 </script>
 
-<div class="film-page sab">
+<div class="film-page sab" use:garderPlace>
   <div class="sab-page">
     <header class="sab-sec">
       <h1 class="sab-h1"><span class="sab-hl">Administration</span> des stats</h1>

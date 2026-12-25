@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Attente, Icon } from '@plbls/ui-svelte'
-  import { hrefs } from '../../lib/route.svelte'
+  import { hrefs, router } from '../../lib/route.svelte'
   import type { ModePeriode, Reglage } from './api'
   import { tirelire } from './tirelire.svelte'
 
@@ -28,7 +28,7 @@
 </script>
 
 <header class="tir-tete">
-  <a class="tir-ib" href={hrefs.tirelire('import')} aria-label="Retour à l’import"><Icon name="gauche" size={20} /></a>
+  <a class="tir-ib" href={hrefs.tirelire()} onclick={(e) => { e.preventDefault(); router.revenir(hrefs.tirelire()) }} aria-label="Retour"><Icon name="gauche" size={20} /></a>
   <h1 class="tir-tete-texte">Périodes</h1>
 </header>
 

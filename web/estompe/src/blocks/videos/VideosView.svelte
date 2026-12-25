@@ -20,7 +20,7 @@
 
   const isMusic = $derived(channel.kind === 'music')
   const TABS = $derived<[Tab, string, 'video' | 'headphones' | 'list' | 'calendar' | 'bulle'][]>([['videos', isMusic ? 'Morceaux' : 'Vidéos', isMusic ? 'headphones' : 'video'], ['lists', isMusic ? 'Playlists' : 'Listes', 'list'], ['sessions', isMusic ? 'Écoutes' : 'Séances', 'calendar'], ['chat', 'Discussion', 'bulle']])
-  const route = $derived<{ messageId?: string; onglet?: string }>(router.current.name === 'channel' ? router.current : {})
+  const route = $derived({ messageId: router.current.name === 'channel' ? router.current.messageId : undefined, onglet: router.parametre('onglet') })
   const tab = $derived(videos.onglet(channel.id, route))
   function choisir(t: Tab) {
     videos.onglets[channel.id] = t

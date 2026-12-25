@@ -15,10 +15,10 @@ describe('à traiter', () => {
       demandes: [{ id: '1', sub: 'kc mallory', service: 'estompe', name: 'Mallory' }, { id: '2', sub: 'kc-nino', service: 'pellicule', name: 'Nino' }] as Attentes['demandes'],
     })
     expect(l.map((x) => [x.texte, x.href])).toEqual([
-      ['Mallory ne peut pas entrer', '#/admin/acces/kc%20mallory'],
-      ['Nino demande l\'accès à Pellicule', '#/admin/acces/kc-nino'],
-      ['Ancien NAS ne répond plus', '#/admin/vigie/4'],
-      ['Signalement de Léa', '#/admin/reports/r1'],
+      ['Mallory ne peut pas entrer', '#/admin/acces?compte=kc%20mallory'],
+      ['Nino demande l\'accès à Pellicule', '#/admin/acces?compte=kc-nino'],
+      ['Ancien NAS ne répond plus', '#/admin/vigie?surveillance=4'],
+      ['Signalement de Léa', '#/admin/reports?signalement=r1'],
       ['2 films ou séries demandés', '#/films/admin'],
       ['Régie a 3 problèmes', '#/regie'],
     ])

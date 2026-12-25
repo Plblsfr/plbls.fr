@@ -35,7 +35,7 @@
   import Bienvenue from '../components/nouveautes/Bienvenue.svelte'
   import { nouveautes } from '../lib/nouveautes.svelte'
   import { saveLastView } from '../lib/lastview'
-  import { openSettings, settingsNav } from '../lib/settings.svelte'
+  import { openSettings } from '../lib/settings.svelte'
   import ProfileModal from '../components/ProfileModal.svelte'
   import { profileNav } from '../lib/profile.svelte'
   import { channelMod, moderation } from '../lib/moderation.svelte'
@@ -53,30 +53,33 @@
   import Marge from '../components/Marge.svelte'
   import { marge, ongletEffectif } from '../lib/marge.svelte'
   import { menuMoi } from '../components/SidePanel.svelte'
-  import { tiroirParRetour } from '../lib/retour'
+  import { tiroirOuvert, tiroirParRetour } from '../lib/retour'
   import { tiroirTactile } from '../lib/tiroirtactile'
 
   const AILLEURS = 'Tes autres services marchent : ils sont dans le menu. Tes messages reviennent ici dès que ça répond.'
 
   let nav = $state(false)
-  let modal = $state<'' | 'create' | 'dm' | 'settings' | 'server'>('')
+  let modal = $state<'' | 'create' | 'dm'>('')
   $effect(() => tiroirParRetour({ ouvert: () => nav, ouvrir: () => (nav = true) }))
 
-  $effect(() => { if (settingsNav.request) ouvrir('settings') })
+  $effect(() => { if (nav) return tiroirOuvert(() => (nav = false)) })
+
   $effect(() => {
     if (!channelCreate.done) return
     const t = setTimeout(() => (channelCreate.done = null), 8000)
     return () => clearTimeout(t)
   })
 
-  const route = $derived(router.current)
+  const route = $derived(router.page)
+  const reglages = $derived(router.current.name === 'parametres')
+  const reglagesServeur = $derived(route.name === 'channel' ? route.reglages : undefined)
   const messagerieEnPanne = $derived(app.phase === 'panne')
   const serverId = $derived(route.name === 'channel' ? route.serverId : '')
   const detail = $derived(serverId ? app.details[serverId] : undefined)
 
   // Salon à afficher : celui de l'URL, sinon le premier salon texte du serveur.
   const channel = $derived.by(() => {
-    if (route.name !== 'channel' || !detail) return undefined
+    if (route.name !== 'channel' || route.reglages !== undefined || !detail) return undefined
     const list = detail.channels
     return list.find((c) => c.id === route.channelId) ?? list.find((c) => c.kind === 'text') ?? list[0]
   })
@@ -92,7 +95,7 @@
     searchNav.serverId = serverId
   })
 
-  const discussion = $derived(channel && !isVoiceKind(channel.kind) && route.name === 'channel' && videos.onglet(channel.id, route) === 'chat')
+  const discussion = $derived(channel && !isVoiceKind(channel.kind) && route.name === 'channel' && videos.onglet(channel.id, { messageId: route.messageId, onglet: router.parametre('onglet') }) === 'chat')
   const convOuverte = $derived(convKey ?? (channel && discussion ? channelKey(channel.id) : null))
 
   $effect(() => {
@@ -103,14 +106,8 @@
   })
 
   $effect(() => marge.demarrer())
-  let routeVue = router.current
-  $effect(() => {
-    const r = route
-    if (r === routeVue) return
-    routeVue = r
-    untrack(() => { nav = false; if (modal === 'settings' || modal === 'server') modal = '' })
-  })
-  const page = $derived(modal === 'settings' || (modal === 'server' && !!detail))
+  $effect(() => { void router.current; nav = false })
+  const page = $derived(reglages || (reglagesServeur !== undefined && !!detail))
   let etroit = $state(false)
   $effect(() => {
     if (typeof matchMedia !== 'function') return
@@ -128,22 +125,12 @@
   const avecMarge = $derived(marge.visible && !!onglet && !page)
   $effect(() => { if (avecMarge && !marge.large) nav = false })
   const onglets = $derived(route.name === 'home' || nav)
-  const ouvrir = (m: typeof modal) => { nav = false; modal = m }
-  async function ouvrirServeur(id: string) {
-    if (serverId !== id) {
-      const arrivee = new Promise((r) => window.addEventListener('hashchange', r, { once: true }))
-      router.go(hrefs.channel(id))
-      await arrivee
-      await tick()
-    }
-    ouvrir('server')
-  }
+  const ouvrirReglages = () => { nav = false; openSettings() }
+  const ouvrirReglagesServeur = (id = serverId) => { nav = false; router.go(hrefs.reglagesServeur(id)) }
   let moiBtn = $state<HTMLElement>()
   const ouvrirMoi = () => menuFrom(moiBtn!, menuMoi(serverId), true)
 
-  $effect(() => {
-    if (route.name === 'channel' || route.name === 'dm') saveLastView(app.meId, location.hash)
-  })
+  $effect(() => saveLastView(app.meId, router.adresse))
 
   $effect(() => { if (app.meId) void voyages.demarrer(app.meId) })
   $effect(() => aTraiter.suivre())
@@ -167,22 +154,22 @@
   if (e.key === 'Escape' && nav && !e.defaultPrevented) nav = false
 }} />
 <a class="skip-link" href="#main" onclick={(e) => { e.preventDefault(); document.getElementById("main")?.focus() }}>Aller au contenu</a>
-{#snippet dock()}<Dock {serverId} onsettings={() => ouvrir('settings')} compact={replie} />{/snippet}
+{#snippet dock()}<Dock {serverId} onsettings={ouvrirReglages} compact={replie} />{/snippet}
 {#snippet panneau(integre: boolean)}
   <SidePanel
     {serverId}
     {integre}
     activeChannel={channel?.id}
     onnewdm={() => (modal = 'dm')}
-    onsettings={() => ouvrir('settings')}
-    onserver={() => ouvrir('server')}
+    onsettings={ouvrirReglages}
+    onserver={() => ouvrirReglagesServeur()}
   />
 {/snippet}
 {#snippet panneauIntegre()}{@render panneau(true)}{/snippet}
 <div class="app" use:tiroirTactile={{ ouvert: () => nav, regler: (v) => (nav = v) }} data-nav={nav ? 'open' : 'closed'} data-marge={avecMarge ? 'ouverte' : 'fermee'} data-onglets={onglets ? '' : undefined} data-arbre={arbre ? '' : undefined} data-espaces={prefs.navigation === 'espaces' ? '' : undefined} style:--marge-l="{marge.largeur}px">
   {#if prefs.navigation === 'espaces'}<EspacesBarre />{/if}
   <div class="nav-drawer" role="presentation" onclick={(e) => { if ((e.target as HTMLElement).closest('a')) nav = false }}>
-    <ServerRail onadd={() => (modal = 'create')} onserver={(id) => void ouvrirServeur(id)} {replie} onbascule={basculer} mode={prefs.navigation} dock={arbre ? dock : undefined} deplie={arbre ? panneauIntegre : undefined} />
+    <ServerRail onadd={() => (modal = 'create')} onserver={ouvrirReglagesServeur} {replie} onbascule={basculer} mode={prefs.navigation} dock={arbre ? dock : undefined} deplie={arbre ? panneauIntegre : undefined} />
     {#if !arbre}{@render panneau(false)}{/if}
   </div>
   {#if app.on('musique')}<MusicDock />{/if}
@@ -203,10 +190,10 @@
       </div>
     {/if}
     {#if !page}<ServiceBande onmenu={() => (nav = true)} />{/if}
-    {#if modal === 'settings'}
-      <SettingsModal onclose={() => (modal = '')} />
-    {:else if modal === 'server' && detail}
-      <ServerSettingsModal {detail} onclose={() => (modal = '')} />
+    {#if reglages}
+      <SettingsModal section={router.current.name === 'parametres' ? router.current.section : undefined} onclose={() => router.quitterAnnexe(hrefs.home())} />
+    {:else if reglagesServeur !== undefined && detail}
+      {#key serverId}<ServerSettingsModal {detail} section={reglagesServeur} onclose={() => router.quitterAnnexe(hrefs.channel(serverId))} />{/key}
     {:else if route.name === 'admin' && app.adminSections.length}
       <EspaceDiffere charger={ESPACES.admin} section={route.section} onmenu={() => (nav = true)} />
     {:else if ouvert && route.name === 'films'}
@@ -252,7 +239,7 @@
     {:else if service || route.name === 'admin' || route.name === 'space'}
       <SansAcces nom={route.name} entete={route.name === 'space'} onmenu={() => (nav = true)} />
     {:else}
-      <HomeView onmenu={() => (nav = true)} oncreate={() => ouvrir('create')} onecrire={() => (modal = 'dm')} />
+      <HomeView onmenu={() => (nav = true)} oncreate={() => { nav = false; modal = 'create' }} onecrire={() => (modal = 'dm')} />
     {/if}
     <ScreenMini />
   </main>
@@ -276,7 +263,7 @@
 {#if channelCreate.done}
   <div class="cc-done" role="status">
     <span class="v-ell">Salon « {channelCreate.done.channel.name} » créé</span>
-    <button class="v-btn sm sec" onclick={() => { channelCreate.done = null; ouvrir('server') }}>Réglages</button>
+    <button class="v-btn sm sec" onclick={() => { channelCreate.done = null; ouvrirReglagesServeur() }}>Réglages</button>
   </div>
 {/if}
 {#if channelMod.at}<ChannelModModal {...channelMod.at} onclose={() => (channelMod.at = null)} />{/if}

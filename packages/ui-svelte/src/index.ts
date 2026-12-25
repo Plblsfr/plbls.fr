@@ -24,6 +24,6 @@ export { confirmation, confirmer, type Demande, garder, peutValider, saisir } fr
 export { ctx, ctxmenu, flipY, type MenuCurseur, type MenuItem, menuFrom, placeMenu, selectAll, selectionIn } from './lib/ctxmenu.svelte'
 export { bouclerTab, FOCUSABLES, focusables, pieger, SURCOUCHES, surcoucheOuverte } from './lib/focus'
 export { DELAI_RELANCE, relancer } from './lib/relance'
-export { fermableParRetour, fermerDerniere } from './lib/retour'
+export { fermableParRetour, fermerDerniere, fermerOuvertes, nombreOuvertes, surOuvertes } from './lib/retour'
 export type { OptionSegment, Ton } from './lib/types'
 export * from './lib/format'

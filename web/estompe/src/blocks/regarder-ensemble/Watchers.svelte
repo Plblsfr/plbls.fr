@@ -1,9 +1,11 @@
 <script lang="ts">
+  import { fermableParRetour } from '../../lib/retour'
   import { Icon } from '@plbls/ui-svelte'
   import Avatar from '../../components/Avatar.svelte'
 
   let { list }: { list: { id: string; name: string }[] } = $props()
   let open = $state(false)
+  $effect(() => { if (open) return fermableParRetour(() => (open = false)) })
 </script>
 
 {#if list.length}

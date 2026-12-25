@@ -32,7 +32,7 @@
   const invitation = $derived((app.phase === 'denied' || app.phase === 'activate' || app.phase === 'sections') && router.current.name === 'join' ? router.current.code : '')
   const dansIa = $derived(!!platform.ia && router.current.name === 'space' && router.current.space === ESPACE_IA)
   $effect(() => {
-    if (connecte && !dansIa) return suivreUtilisation(() => sectionOuverte(app.phase, router.current.name))
+    if (connecte && !dansIa) return suivreUtilisation(() => sectionOuverte(app.phase, router.page.name))
   })
   $effect(() => {
     document.documentElement.dataset.density = prefs.density
@@ -50,7 +50,7 @@
   })
   $effect(() => {
     const n = app.totalNotifs
-    document.title = titrePage(router.current, n)
+    document.title = titrePage(router.page, n)
     // Badge de l'icône (PWA installée, app de bureau) ; absent de certains navigateurs.
     void (n ? navigator.setAppBadge?.(n) : navigator.clearAppBadge?.())?.catch(() => {})
     void platform.notifications.setBadge?.(n)

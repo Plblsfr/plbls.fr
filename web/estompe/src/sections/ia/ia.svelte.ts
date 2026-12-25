@@ -1,6 +1,7 @@
+import type { Places } from '../../lib/place.svelte'
 import { confirmer } from '@plbls/ui-svelte'
 import { platform } from '../../lib/platform'
-import { REFLEXION_MAX, aResumer, appelEcrit, consigneBase, messagesResume, repetition, FORMATS, FORMATS_VIDEO, INDEX_VIDE, familleVideo, imagesVideo, roleVideo, type FamilleVideo, type RoleVideo, type Telechargement, cheminsParties, corpsEchantillonnage, reglagesModele, type Publication, type ReglagesModele, RECHERCHES_MAX, avecImages, outilImage, outilVideo, outilWeb, type VideoMessage, appelDansTexte, lireRequeteWeb, estModeleSvg, messagesSvg, VERROUILLAGE_MS, dimensionsSource, familleImage, lireAppel, lireOutil, messagesOpenAi, nouvelId, resumer, roleImage, sourcesConversation, type Action, type Composant, type Conversation, type Morceau, type Etat, type FichierHf, type Genre, type ImageMessage, type Index, type Message, type Modele, type Outils, type RechercheWeb, type ResultatWeb, type RoleImage, type Stats, type Brouillon, type Mode, type ChoixStrata } from './ia'
+import { REFLEXION_MAX, aResumer, appelEcrit, consigneBase, messagesResume, repetition, FORMATS, FORMATS_VIDEO, INDEX_VIDE, familleVideo, imagesVideo, roleVideo, type FamilleVideo, type RoleVideo, type Telechargement, cheminsParties, corpsEchantillonnage, reglagesModele, type Publication, type ReglagesModele, RECHERCHES_MAX, avecImages, outilImage, outilVideo, outilWeb, type VideoMessage, appelDansTexte, lireRequeteWeb, estModeleSvg, messagesSvg, VERROUILLAGE_MS, dimensionsSource, familleImage, lireAppel, lireOutil, messagesOpenAi, nouvelId, resumer, roleImage, sourcesConversation, type Action, type Composant, type Conversation, type Morceau, type Etat, type FichierHf, type Genre, type ImageMessage, type Index, type Message, type Modele, type Outils, type RechercheWeb, type ResultatWeb, type RoleImage, type Stats, type Brouillon, type Mode, type ChoixStrata, type GenreProduction } from './ia'
 
 export interface Travail { id: string; libelle: string; recu: number; total: number | null; erreur?: string }
 export interface LoraActive { fichier: string; poids: number }
@@ -27,6 +28,8 @@ export const appeler = <T = void>(cmd: string, args?: Record<string, unknown>) =
 
 export const texteErreur = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
+const vuesVides = () => ({ filtre: 'tout' as GenreProduction | 'tout', recherche: '', genre: 'texte' as Genre, modele: '', mode: 'discuter' as Mode })
+
 class EspaceIa {
   etat = $state<Etat | null>(null)
   index = $state<Index>(INDEX_VIDE)
@@ -42,6 +45,8 @@ class EspaceIa {
   strata = $state<ChoixStrata[]>([])
   journalStrata = $state<{ id: string; lignes: string[] } | null>(null)
   reglagesVideo = $state<ReglagesVideoActifs>({ modele: '', format: 2, duree: 5, ips: 24, etapes: 20, guidage: 5, decalage: 5, graine: -1, negatif: '' })
+  vues = $state(vuesVides())
+  readonly places: Places = new Map()
   readonly auVerrouillage = new Set<() => void>()
   private annulees = new Set<string>()
   private webAutorise = false
@@ -147,6 +152,8 @@ class EspaceIa {
     this.webAutorise = false
     this.index = { ...INDEX_VIDE }
     this.modeles = []
+    this.vues = vuesVides()
+    this.places.clear()
     for (const vider of this.auVerrouillage) vider()
     await appeler('ia_verrouiller')
     await this.actualiser()
@@ -154,6 +161,8 @@ class EspaceIa {
 
   async effacer() {
     await appeler('ia_effacer')
+    this.vues = vuesVides()
+    this.places.clear()
     this.index = { ...INDEX_VIDE }
     await this.actualiser()
   }
