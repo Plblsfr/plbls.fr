@@ -7,7 +7,7 @@
     if (!filmsApi.base) return Promise.resolve(null)
     let f = fiches.get(id)
     if (!f) {
-      f = filmsApi.item(id).catch(() => null)
+      f = filmsApi.item(id).catch(() => { fiches.delete(id); return null })
       fiches.set(id, f)
     }
     return f

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer, menuFrom, type MenuItem, BoutonIcone, Bouton, Alerte } from '@plbls/ui-svelte'
+  import { Attente, Icon, menuFrom, type MenuItem, BoutonIcone, Bouton, Alerte } from '@plbls/ui-svelte'
   import { onDestroy, untrack } from 'svelte'
   import { api } from '../../lib/api'
   import { platform } from '../../lib/platform'
@@ -9,6 +9,7 @@
   import { Dictee } from './dictee.svelte'
   import { apercu } from './format'
   import type GriffonEditeur from './GriffonEditeur.svelte'
+  import { apresJet, jeter, recuperer } from './gestes'
   import { griffon } from './griffon.svelte'
   import { telecharger } from '../../lib/telechargements.svelte'
   import { hrefDossier, hrefNote, hrefTag, quand } from './vues'
@@ -22,7 +23,12 @@
   const titres = $derived(griffon.liste.filter((n) => !n.deleted_at && n.id !== id && n.title).map((n) => n.title))
 
   let editeur = $state<ReturnType<typeof GriffonEditeur>>()
-  const chargement = import('./GriffonEditeur.svelte')
+  let chargement = $state.raw(import('./GriffonEditeur.svelte'))
+  async function rechargerEditeur() {
+    const essai = import('./GriffonEditeur.svelte')
+    await essai
+    chargement = essai
+  }
   const tags = $derived(griffon.tags.map((t) => t.tag))
   const dictee = new Dictee(() => platform.dictee)
   void dictee.verifier()
@@ -64,11 +70,8 @@
 
   async function supprimer() {
     if (!note) return
-    const ok = await confirmer({ titre: 'Mettre la note à la corbeille ?', message: note.role === 'owner' ? `« ${note.title || 'Sans titre'} » restera dans la corbeille quelques semaines avant d’être effacée.` : `« ${note.title || 'Sans titre'} » ira dans la corbeille de la personne qui l’a partagée.`, action: 'Mettre à la corbeille', destructif: true })
-    if (!ok) return
     const dossier = note.folder_id
-    griffon.supprimerNote(id)
-    router.go(dossier && griffon.dossiers[dossier] && !griffon.dossiers[dossier].deleted_at ? hrefDossier(dossier) : hrefs.griffon())
+    if (await jeter(note)) apresJet(dossier)
   }
 
   function menu(el: Element) {
@@ -86,7 +89,7 @@
     {#if note.deleted_at}
       <Alerte icone="corbeille" class="grf-bandeau">
         Cette note est dans la corbeille depuis le {new Date(note.deleted_at).toLocaleDateString('fr-FR')}.
-        {#snippet action()}{#if note.role === 'owner'}<Bouton compact onclick={() => griffon.restaurerNote(id)}><Icon name="retablis" size={14} />Restaurer</Bouton>{/if}{/snippet}
+        {#snippet action()}{#if note.role === 'owner'}<Bouton compact onclick={() => recuperer(note)}><Icon name="retablis" size={14} />Restaurer</Bouton>{/if}{/snippet}
       </Alerte>
     {/if}
     <header class="grf-note-tete">
@@ -120,7 +123,7 @@
     ></textarea>
     <p class="grf-meta">Modifiée {quand(note.updated_at)}{note.tags.length ? ' · ' : ''}{#each note.tags as t, i (t)}{i ? ' ' : ''}<a class="grf-tag" href={hrefTag(t)}>#{t}</a>{/each}</p>
     {#await chargement}
-      <p class="grf-meta">Chargement de l’éditeur…</p>
+      <Attente texte="Ouverture de la note…" reessayer={rechargerEditeur} />
     {:then { default: Editeur }}
     {#key id}
       <Editeur
@@ -139,7 +142,7 @@
       />
     {/key}
     {:catch}
-      <p class="grf-meta" role="alert">L’éditeur n’a pas pu être chargé. Recharge la page.</p>
+      <Attente erreur="Cette note n’a pas pu s’ouvrir. Vérifie ta connexion." reessayer={rechargerEditeur} />
     {/await}
     {#if retro.length}
       <section class="grf-retro" aria-label="Notes qui mentionnent celle-ci">

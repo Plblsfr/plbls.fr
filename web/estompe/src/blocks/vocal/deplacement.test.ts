@@ -163,6 +163,45 @@ describe('coupure du vocal', () => {
   })
 })
 
+describe('entrée ratée dans un salon', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+  })
+  afterEach(async () => { await voice.leave(); vi.restoreAllMocks(); vi.useRealTimers(); salles.length = 0 })
+
+  it('le dit sans le texte du serveur, puis entre seul quand le vocal revient', async () => {
+    const jeton = vi.spyOn(api, 'voiceToken').mockRejectedValue(new ApiError(503, '', 'Service Unavailable'))
+    await voice.join('vocal')
+    expect(voice.state).toBe('idle')
+    expect(voice.perdu?.motif).toBe('Le vocal ne répond pas.')
+    expect(voice.retourAuto).toBe(true)
+    jeton.mockResolvedValue({ url: 'wss://lk', token: 't' } as never)
+    await vi.advanceTimersByTimeAsync(4_000)
+    expect(voice.state).toBe('connected')
+    expect(voice.perdu).toBeNull()
+  })
+  it('un refus garde sa raison et ne se retente pas', async () => {
+    const jeton = vi.spyOn(api, 'voiceToken').mockRejectedValue(new ApiError(409, 'voice_full', 'plein'))
+    await voice.join('vocal')
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(jeton).toHaveBeenCalledTimes(1)
+    expect(voice.error).toContain('complet')
+    expect(voice.perdu).toBeNull()
+  })
+  it('« Annuler » pendant l’attente : la réponse tardive n’ouvre pas le salon', async () => {
+    let rendre!: () => void
+    vi.spyOn(api, 'voiceToken').mockImplementation(() => new Promise((r) => { rendre = () => r({ url: 'wss://lk', token: 't' } as never) }))
+    const entree = voice.join('vocal')
+    await vi.advanceTimersByTimeAsync(0)
+    await voice.leave()
+    rendre()
+    await entree
+    expect(voice.state).toBe('idle')
+    expect(salles).toHaveLength(0)
+  })
+})
+
 describe('push-to-talk dans un champ de texte', () => {
   const champ = document.createElement('textarea')
   const touche = (type: string, code: string, key: string) => champ.dispatchEvent(new KeyboardEvent(type, { code, key, bubbles: true }))

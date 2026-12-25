@@ -67,7 +67,8 @@ describe('liaison bancaire', () => {
     expect(vide.donnees).toBe(false)
     const panne = new EtatTirelire(client({ comptes: vi.fn(async () => { throw new ApiError(500, 'internal', '') }) }))
     await panne.ouvrir()
-    expect(panne.charge).toBe(true)
+    expect(panne.charge).toBe(false)
+    expect(panne.erreurComptes).not.toBe('')
   })
 
   it('synchronise, met la liaison à jour et recharge les périodes', async () => {

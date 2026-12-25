@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { Bouton } from '@plbls/ui-svelte'
+  import { Attente, Bouton } from '@plbls/ui-svelte'
   import type { Hebergement, HebergementChoisi, Hotel } from './api'
   import { centimesDe, kmPrecis, saisieEuros } from './formats'
 
-  let { liste = [], choisi = null, fixee = false, hotel, chargement = false, erreur = '', desactive = false, onchoisir, onhotel, onliberer }: {
+  let { liste = [], choisi = null, fixee = false, hotel, chargement = false, erreur = '', desactive = false, reessayer, onchoisir, onhotel, onliberer }: {
     liste?: Hebergement[]
     choisi?: HebergementChoisi | null
     fixee?: boolean
@@ -11,6 +11,7 @@
     chargement?: boolean
     erreur?: string
     desactive?: boolean
+    reessayer?: () => unknown
     onchoisir: (h: Hebergement) => void
     onhotel: (h: Hotel) => void
     onliberer: () => void
@@ -42,8 +43,8 @@
     {#if choisi.site_web}<a class="voy-lab" href={choisi.site_web} target="_blank" rel="noopener noreferrer">Site de l’hébergement</a>{/if}
   {:else if fixee}
     <p class="voy-lab">Nuit à un lieu choisi : saisis le prix de l’hébergement si tu le connais.</p>
-  {:else if chargement}
-    <p class="voy-lab" role="status">Recherche des hébergements…</p>
+  {:else if chargement || (erreur && reessayer)}
+    <Attente {erreur} reessayer={() => reessayer?.()} texte="Recherche des hébergements…" />
   {:else if erreur}
     <p class="voy-lab" role="status">{erreur}</p>
   {:else if !liste.length}

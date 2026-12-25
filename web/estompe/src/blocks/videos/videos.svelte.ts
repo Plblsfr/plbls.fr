@@ -1,4 +1,5 @@
 import { api } from '../../lib/api'
+import { messageOf } from '../../lib/ui'
 import type { VideosBoard } from '../../lib/types'
 
 /** Contenu des salons « Vidéos » ouverts (publications, listes, séances), rechargé à chaque évènement `videos.changed`. */
@@ -9,6 +10,7 @@ class Videos {
   enLecture = $state('')
   onglets = $state<Record<string, OngletVideos>>({})
   boards = $state<Record<string, VideosBoard>>({})
+  erreurs = $state<Record<string, string>>({})
   private loading = new Map<string, Promise<void>>()
   private again = new Set<string>()
 
@@ -20,7 +22,7 @@ class Videos {
   load(cid: string): Promise<void> {
     const cur = this.loading.get(cid)
     if (cur) { this.again.add(cid); return cur } // un évènement est arrivé pendant le chargement : on recharge ensuite
-    const p = api.videos(cid).then((b) => { this.boards[cid] = b }).catch(() => {}).finally(() => {
+    const p = api.videos(cid).then((b) => { this.boards[cid] = b; delete this.erreurs[cid] }).catch((e) => { this.erreurs[cid] = messageOf(e, 'Le reste de Plbls marche. Tout revient ici dès que ça répond.') }).finally(() => {
       this.loading.delete(cid)
       if (this.again.delete(cid)) void this.load(cid)
     })
@@ -41,6 +43,6 @@ class Videos {
     }
   }
 
-  drop(cid: string) { delete this.boards[cid] }
+  drop(cid: string) { delete this.boards[cid]; delete this.erreurs[cid] }
 }
 export const videos = new Videos()

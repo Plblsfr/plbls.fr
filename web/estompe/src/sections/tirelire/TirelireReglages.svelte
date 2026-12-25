@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader } from '@plbls/ui-svelte'
+  import { Attente, Icon } from '@plbls/ui-svelte'
   import { hrefs } from '../../lib/route.svelte'
   import type { ModePeriode, Reglage } from './api'
   import { tirelire } from './tirelire.svelte'
@@ -34,11 +34,8 @@
 
 <div class="tir-corps tir-etroit">
   <p class="tir-texte">Une période regroupe les dépenses comptées ensemble sur l’accueil et dans l’évolution.</p>
-  {#if !reglage && tirelire.erreurReglage}
-    <p class="tir-alerte" role="alert"><Icon name="alerte" size={18} />{tirelire.erreurReglage}</p>
-    <button class="tir-bouton" onclick={() => void tirelire.chargerReglage()}>Réessayer</button>
-  {:else if !reglage}
-    <Loader />
+  {#if !reglage}
+    <Attente texte="Lecture du réglage…" erreur={tirelire.erreurReglage} reessayer={() => tirelire.chargerReglage()} />
   {:else}
     <form onsubmit={enregistrer} style:display="flex" style:flex-direction="column" style:gap="16px">
       <fieldset class="tir-options">

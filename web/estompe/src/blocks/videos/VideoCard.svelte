@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, menuFrom, BoutonIcone, Bouton } from '@plbls/ui-svelte'
+  import { confirmer, Icon, menuFrom, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
@@ -56,6 +56,11 @@
     try { await (had ? api.unreact(post.message_id, '👍') : api.react(post.message_id, '👍')) } catch (e) { videos.reaction(post.message_id, '👍', had, true); fail(e) }
   }
 
+  async function supprimer() {
+    if (!(await confirmer({ titre: music ? 'Supprimer ce morceau ?' : 'Supprimer cette vidéo ?', message: `« ${videoTitle(post)} » disparaîtra du salon et de ses listes, pour tout le monde.`, action: 'Supprimer', destructif: true }))) return
+    await api.deleteMessage(post.message_id).catch((e) => notify.error(e, 'Suppression impossible'))
+  }
+
   async function toggleList(l: VideoList) {
     const ids = l.items.includes(post.message_id) ? l.items.filter((i) => i !== post.message_id) : [...l.items, post.message_id]
     try { await api.videoListItems(channelId, l.id, ids) } catch (e) { fail(e) }
@@ -98,7 +103,7 @@
       <span class="grow"></span>
       {#if canList}<BoutonIcone icone="file-attente" label="Ajouter à une liste" taille="sm" tailleIcone={16} onclick={(e) => listMenu(e.currentTarget)} aria-haspopup="menu" />{/if}
       {#if canOrganize}<BoutonIcone icone="ok" label={post.watched_at ? (music ? 'Marquer comme non écouté' : 'Marquer comme non vue') : (music ? 'Marquer comme écouté par le groupe' : 'Marquer comme vue par le groupe')} taille="sm" tailleIcone={16} onclick={() => void api.videoWatched(channelId, post.message_id, !post.watched_at).catch(fail)} />{/if}
-      {#if canRemove}<BoutonIcone icone="plus3" label="Plus d’actions" taille="sm" tailleIcone={16} onclick={(e) => menuFrom(e.currentTarget, [{ label: 'Supprimer', danger: true, run: () => void api.deleteMessage(post.message_id).catch(fail) }])} aria-haspopup="menu" />{/if}
+      {#if canRemove}<BoutonIcone icone="plus3" label="Plus d’actions" taille="sm" tailleIcone={16} onclick={(e) => menuFrom(e.currentTarget, [{ label: music ? 'Supprimer le morceau' : 'Supprimer la vidéo', danger: true, run: () => void supprimer() }])} aria-haspopup="menu" />{/if}
     </div>
   </div>
 </article>

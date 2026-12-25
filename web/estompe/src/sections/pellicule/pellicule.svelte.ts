@@ -1,8 +1,9 @@
 import { pelliculeApi, message, type Album, type Avancement, type AlbumDetail, type Filtre, type Lieu, type Media, type Modification, type Mois, type PersonneVue, type Recherche } from './api'
 import { collerSur } from './editeur/atelier'
 import type { Reglages } from './editeur/modele'
-import { envoyer, typeDe, type Suivi } from './envoi'
+import { ApiError } from '../../lib/api'
 import { notify } from '../../lib/ui'
+import { envoyer, typeDe, type Suivi } from './envoi'
 import { avant, moisDe } from './vues'
 
 interface Liste { media: Media[]; next: string | null; charge: boolean; enCours: boolean; erreur: string }
@@ -24,6 +25,7 @@ class Pellicule {
   albums = $state<Album[] | null>(null)
   album = $state<AlbumDetail | null>(null)
   erreurAlbum = $state('')
+  albumAbsent = $state(false)
   erreurAlbums = $state('')
   imports = $state<Import[]>([])
   resultats = $state<Liste & { cle: string }>({ ...vide(), cle: '' })
@@ -36,6 +38,7 @@ class Pellicule {
   traitement = $state<Avancement | null>(null)
   private suivi: ReturnType<typeof setTimeout> | undefined
   erreurPersonnes = $state('')
+  erreurCachees = $state('')
   retoucheCopiee = $state.raw<Reglages | null>(null)
   moi = ''
   importInterrompu = $state(0)
@@ -123,7 +126,8 @@ class Pellicule {
   }
 
   async chargerCachees() {
-    try { this.personnesCachees = (await pelliculeApi.personnes(true)).people } catch (e) { throw new Error(message(e, 'Impossible de charger les personnes ignorées.')) }
+    this.erreurCachees = ''
+    try { this.personnesCachees = (await pelliculeApi.personnes(true)).people } catch (e) { this.erreurCachees = message(e, 'Impossible de charger les personnes ignorées.') }
   }
 
   async masquer(p: PersonneVue, oui: boolean) {
@@ -191,6 +195,27 @@ class Pellicule {
     try { this.placer(await pelliculeApi.modifier(m.id, mod)) } catch (e) { this.placer(m); throw new Error(message(e, 'La modification a échoué.')) }
   }
 
+  private nommer(medias: Media[], un: string, plusieurs: string) {
+    const quoi = medias.length > 1 ? `${medias.length} éléments` : medias[0]?.kind === 'video' ? 'Vidéo' : 'Photo'
+    return `${quoi} ${medias.length > 1 ? plusieurs : un}.`
+  }
+
+  async archiver(medias: Media[], archived: boolean) {
+    for (const m of medias) await this.modifier(m, { archived })
+    const retour = async () => { for (const m of medias) await this.modifier({ ...m, archived }, { archived: !archived }) }
+    notify.annulable(archived ? this.nommer(medias, 'archivée', 'archivés') : this.nommer(medias, 'remise dans Photos', 'remis dans Photos'), retour)
+  }
+
+  async jeter(medias: Media[]) {
+    await this.supprimer(medias)
+    notify.annulable(this.nommer(medias, 'à la corbeille', 'à la corbeille'), () => this.reprendre(medias))
+  }
+
+  async recuperer(medias: Media[]) {
+    await this.reprendre(medias)
+    notify.ok(this.nommer(medias, 'restaurée', 'restaurés'))
+  }
+
   async collerRetouche(medias: Media[]) {
     const reglages = this.retoucheCopiee
     if (!reglages) return 0
@@ -207,7 +232,7 @@ class Pellicule {
     }
   }
 
-  async restaurer(medias: Media[]) {
+  private async reprendre(medias: Media[]) {
     for (const m of medias) this.placer(await pelliculeApi.restaurer(m.id).catch((e) => { throw new Error(message(e, 'La restauration a échoué.')) }))
   }
 
@@ -239,7 +264,11 @@ class Pellicule {
   async chargerAlbum(id: string) {
     if (this.album?.album.id !== id) this.album = null
     this.erreurAlbum = ''
-    try { this.album = await pelliculeApi.album(id) } catch (e) { this.erreurAlbum = message(e, 'Impossible d’ouvrir cet album.') }
+    this.albumAbsent = false
+    try { this.album = await pelliculeApi.album(id) } catch (e) {
+      if (e instanceof ApiError && (e.status === 404 || e.status === 403)) this.albumAbsent = true
+      else this.erreurAlbum = message(e, 'Impossible d’ouvrir cet album.')
+    }
   }
 
   async retirerDeAlbum(medias: Media[]) {

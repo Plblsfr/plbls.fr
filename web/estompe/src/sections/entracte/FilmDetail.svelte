@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { Icon, Loader, Etiquette, Segments, Bouton, BoutonIcone } from '@plbls/ui-svelte'
+  import { Attente, EtatVide, Icon, Etiquette, confirmer, Segments, Bouton, BoutonIcone } from '@plbls/ui-svelte'
   import { ApiError, filmsApi } from '../../lib/api'
   import { hrefs, router } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
-  import { notify } from '../../lib/ui'
+  import { messageOf, notify } from '../../lib/ui'
   import { seanceDuFilm } from '../../blocks/videos/seance'
   import WatchPicker from '../../blocks/regarder-ensemble/WatchPicker.svelte'
   import FilmPoster from './FilmPoster.svelte'
@@ -17,7 +17,8 @@
   let seasons = $state<{ season: FilmItem; episodes: FilmItem[] }[]>([])
   let shown = $state(0)
   let picker = $state(false)
-  let failed = $state(false)
+  let absent = $state(false)
+  let erreur = $state('')
 
   const episodes = $derived(seasons[shown]?.episodes ?? [])
   const tous = $derived(seasons.flatMap((s) => s.episodes))
@@ -34,14 +35,31 @@
   const serieVue = $derived(tous.length > 0 && tous.every((e) => e.progress?.seen))
   const saisonVue = $derived(episodes.length > 0 && vus === episodes.length)
   let envoi = false
-  async function marquer(cible: string, titres: FilmItem[], vu: boolean) {
+  async function marquer(cible: string, titres: FilmItem[], vu: boolean, quoi: string) {
     if (envoi) return
+    const changes = titres.filter((t) => !!t.progress?.seen !== vu)
+    const commence = titres.length > 1 ? titres.find((t) => resumeAt(t) > 0) : undefined
+    if (commence || changes.length > 3) {
+      const place = commence ? `Ta place dans ${commence.episode != null ? `l’épisode ${commence.episode}` : `« ${commence.title} »`} sera oubliée.` : 'Tu pourras annuler juste après.'
+      const n = `${changes.length} épisode${changes.length > 1 ? 's' : ''}`
+      if (!(await confirmer({ titre: vu ? `Marquer ${n} comme vu${changes.length > 1 ? 's' : ''} ?` : `Marquer ${n} comme non vu${changes.length > 1 ? 's' : ''} ?`, message: place, action: vu ? 'Marquer comme vu' : 'Marquer comme non vu' }))) return
+    }
     envoi = true
     const avant = titres.map((t) => t.progress)
     for (const t of titres) t.progress = markedProgress(t, vu)
     try {
       await filmsApi.markSeen(cible, vu)
       void films.relire().catch(() => {})
+      notify.annulable(`${vu ? 'Marqué comme vu' : 'Marqué comme non vu'} : ${quoi}.`, async () => {
+        if (changes.length === titres.length) await filmsApi.markSeen(cible, !vu)
+        else for (const t of changes) await filmsApi.markSeen(t.id, !vu)
+        for (const [i, t] of titres.entries()) {
+          const p = avant[i]
+          if (p && !p.seen && p.position > 0) await filmsApi.progress(t.id, p.position, p.duration)
+          t.progress = p
+        }
+        void films.relire().catch(() => {})
+      })
     } catch (e) {
       titres.forEach((t, i) => { t.progress = avant[i] })
       notify.error(e, vu ? 'Le titre n’a pas pu être marqué comme vu' : 'Le titre n’a pas pu être marqué comme non vu')
@@ -54,24 +72,35 @@
   }
   const facts = $derived(item ? [item.kind === 'series' ? 'Série' : '', item.kind === 'series' && seasons.length ? `${seasons.length} saison${seasons.length > 1 ? 's' : ''}` : '', item.year, item.duration ? shortDuration(item.duration) : '', ...item.genres.slice(0, 3)].filter(Boolean).join(' · ') : '')
 
-  $effect(() => {
+  let tour = 0
+  async function lire() {
     const wanted = id
-    let gone = false
-    item = null
-    seasons = []
-    failed = false
-    void (async () => {
+    const mien = ++tour
+    try {
       const it = await filmsApi.item(wanted)
       const list = it.kind === 'series'
         ? await Promise.all((await filmsApi.seasons(wanted)).items.map(async (season) => ({ season, episodes: (await filmsApi.episodes(season.id)).items })))
         : []
-      if (gone) return
+      if (mien !== tour) return
       item = it
       seasons = list
       const cur = pickEpisode(list.flatMap((s) => s.episodes))
       shown = Math.max(0, list.findIndex((s) => s.episodes.some((e) => e.id === cur?.id)))
-    })().catch((e) => { if (!gone) { failed = true; if (!(e instanceof ApiError && e.status === 404)) notify.error(e, 'Ce titre est indisponible') } })
-    return () => { gone = true }
+    } catch (e) {
+      if (mien !== tour) return
+      if (e instanceof ApiError && e.status === 404) absent = true
+      else erreur = messageOf(e, 'Entracte ne répond pas. Ta place dans ce titre est gardée.')
+    }
+  }
+
+  $effect(() => {
+    void id
+    item = null
+    seasons = []
+    absent = false
+    erreur = ''
+    void lire()
+    return () => { tour++ }
   })
 </script>
 
@@ -96,9 +125,9 @@
                 {#if telecharger && item.kind !== 'series'}<FilmDownload item={play} />{/if}
               {/if}
               {#if item.kind === 'series'}
-                <Bouton class="film-btn-clair" onclick={() => void marquer(id, tous, !serieVue)}><Icon name="ok" size={18} /> Marquer la série comme {serieVue ? 'non vue' : 'vue'}</Bouton>
+                <Bouton class="film-btn-clair" onclick={() => void marquer(id, tous, !serieVue, `« ${title} »`)}><Icon name="ok" size={18} /> Marquer la série comme {serieVue ? 'non vue' : 'vue'}</Bouton>
               {:else}
-                <Bouton class="film-btn-clair" onclick={() => item && void marquer(id, [item], !item.progress?.seen)}><Icon name="ok" size={18} /> Marquer comme {item.progress?.seen ? 'non vu' : 'vu'}</Bouton>
+                <Bouton class="film-btn-clair" onclick={() => item && void marquer(id, [item], !item.progress?.seen, `« ${title} »`)}><Icon name="ok" size={18} /> Marquer comme {item.progress?.seen ? 'non vu' : 'vu'}</Bouton>
               {/if}
               {#if prog}
                 <span class="film-progress"><span class="v-mono">{remaining(prog)}</span><span class="film-bar"><span style="width:{percent(prog)}"></span></span></span>
@@ -128,7 +157,7 @@
             <Segments class="film-seasons" label="Saison" bind:valeur={shown} options={seasons.map((s, i) => ({ valeur: i, label: s.season.title }))} />
           {/if}
           <span class="v-mono v-mute film-eps-vus">{vus} vu{vus > 1 ? 's' : ''} sur {episodes.length}</span>
-          {#if episodes.length}<Bouton variante="contour" compact onclick={() => void marquer(seasons[shown].season.id, episodes, !saisonVue)}>Marquer la saison comme {saisonVue ? 'non vue' : 'vue'}</Bouton>{/if}
+          {#if episodes.length}<Bouton variante="contour" compact onclick={() => void marquer(seasons[shown].season.id, episodes, !saisonVue, `« ${seasons[shown].season.title} »`)}>Marquer la saison comme {saisonVue ? 'non vue' : 'vue'}</Bouton>{/if}
           {#if app.entracteMe?.permissions.request}<button class="film-lien film-eps-demande" onclick={demander}>Il manque une saison ? La demander</button>{/if}
         </div>
         <ol class="film-episodes">
@@ -153,7 +182,7 @@
               </a>
               <span class="film-episode-actions">
                 {#if telecharger && e.available !== false}<FilmDownload item={e} compact />{/if}
-                <BoutonIcone icone="ok" actif={!!e.progress?.seen} label="Vu : {short(e)}, {e.title}" titre={e.progress?.seen ? 'Marquer comme non vu' : 'Marquer comme vu'} onclick={() => void marquer(e.id, [e], !e.progress?.seen)} />
+                <BoutonIcone icone="ok" actif={!!e.progress?.seen} label="Vu : {short(e)}, {e.title}" titre={e.progress?.seen ? 'Marquer comme non vu' : 'Marquer comme vu'} onclick={() => void marquer(e.id, [e], !e.progress?.seen, `« ${e.title} »`)} />
               </span>
             </li>
           {/each}
@@ -164,10 +193,10 @@
   {#if picker && play}
     <WatchPicker links={[`film:${seance.film}`]} kind="cinema" position={resumeAt(play)} onclose={() => (picker = false)} />
   {/if}
-{:else if failed}
-  <div class="film-page"><div class="film-missing"><Icon name="alerte" /><span class="grow">Ce titre est indisponible.</span><a class="plbls-button plbls-button--compact plbls-button--contour" href={hrefs.films()}>Retour à la bibliothèque</a></div></div>
+{:else if absent}
+  <div class="film-page"><EtatVide icone="film" titre="Ce titre n’est plus là" texte="Il a été retiré du serveur, ou le lien est incomplet.">{#snippet action()}<a class="plbls-button" href={hrefs.films()}>Retour à la bibliothèque</a>{/snippet}</EtatVide></div>
 {:else}
-  <div class="film-page"><Loader /></div>
+  <div class="film-page"><Attente titre="Ce titre ne s’affiche pas" {erreur} reessayer={lire} /></div>
 {/if}
 
 <style>

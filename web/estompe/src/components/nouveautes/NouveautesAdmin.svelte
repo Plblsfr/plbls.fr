@@ -1,21 +1,21 @@
 <script lang="ts">
-  import { Icon, Bouton } from '@plbls/ui-svelte'
+  import { Attente, EtatVide, Icon, Bouton } from '@plbls/ui-svelte'
   import EditeurNote from './EditeurNote.svelte'
   import { api } from '../../lib/api'
   import { RUBRIQUES, dateNote, decouperLigne, titreNote } from '../../lib/nouveautes.svelte'
+  import { Lecture } from '../../lib/lecture.svelte'
   import type { ChangelogEntry } from '../../lib/types'
 
-  let { fail }: { fail: (e: unknown) => void } = $props()
 
   const SUJETS = ['Général', 'Messagerie', 'Vocal', 'Entracte', 'Voyages', 'Profil']
 
-  let notes = $state<ChangelogEntry[]>([])
-  let chargees = $state(false)
+  const lecture = new Lecture(() => api.adminChangelog(), 'Impossible de lire les notes pour le moment.')
+  const notes = $derived(lecture.data ?? [])
   let edition = $state<{ note: ChangelogEntry | null } | null>(null)
 
   const sujets = $derived([...new Set([...SUJETS, ...notes.flatMap((n) => RUBRIQUES.flatMap(({ cle }) => n[cle].map((l) => decouperLigne(l).sujet))).filter(Boolean)])])
 
-  const charger = () => api.adminChangelog().then((l) => { notes = l; chargees = true }).catch(fail)
+  const charger = lecture.lire
   void charger()
 </script>
 
@@ -30,7 +30,7 @@
       <Bouton compact onclick={() => (edition = { note: null })}><Icon name="plus" size={16} />Nouvelle note</Bouton>
     </div>
     <p class="v-note">Publiées, elles apparaissent dans Paramètres › Nouveautés, avec une pastille et un encart chez chaque utilisateur jusqu'à ce qu'il les lise. Un brouillon n'est visible qu'ici.</p>
-    <ul class="nva-liste">
+    {#if lecture.data}<ul class="nva-liste">
       {#each notes as n (n.id)}
         <li>
           <button class="nva-item" onclick={() => (edition = { note: n })}>
@@ -39,8 +39,8 @@
             <span class="v-tag" class:ok={!!n.published_at}>{n.published_at ? dateNote(n.published_at) : 'brouillon'}</span>
           </button>
         </li>
-      {:else}<li class="v-note">{chargees ? 'Aucune note' : 'Chargement…'}</li>{/each}
-    </ul>
+      {:else}<li><EtatVide icone="info">Aucune note pour le moment.</EtatVide></li>{/each}
+    </ul>{:else}<Attente texte="Lecture des notes…" erreur={lecture.erreur} reessayer={charger} />{/if}
   </section>
 {/if}
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Modal, Loader, Icon, Alerte, Bouton } from '@plbls/ui-svelte'
+  import { Attente, Modal, Icon, Alerte, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { messageOf } from '../../lib/ui'
   import { titleOf, type ArrTitle } from './arr'
@@ -12,24 +12,25 @@
   let existing = $state<ArrTitle | null>(null)
   let initial: SendChoice | null = null
   let unavailable = $state('')
+  let panne = $state('')
   let error = $state('')
   let busy = $state(false)
 
   const avecFichiers = $derived(!!existing && (existing.has_file || !!existing.episode_files))
   const service = $derived(request.kind === 'movie' ? 'Radarr' : 'Sonarr')
 
-  $effect(() => {
-    let gone = false
-    void Promise.all([entracteApi.sendOptions(request.kind), entracteApi.arrTitles().catch(() => null)]).then(([o, titres]) => {
-      if (gone) return
+  async function lire() {
+    try {
+      const [o, titres] = await Promise.all([entracteApi.sendOptions(request.kind), entracteApi.arrTitles().catch(() => null)])
       existing = titleOf(request, titres?.items ?? [])
       options = o
       initial = initialChoice(o, existing)
       choice = initialChoice(o, existing)
       if (!choice) unavailable = `${service} ne déclare aucun emplacement ou aucun profil de qualité.`
-    }).catch((e) => { if (!gone) unavailable = messageOf(e, `Les réglages de ${service} sont indisponibles.`) })
-    return () => { gone = true }
-  })
+      panne = ''
+    } catch (e) { panne = messageOf(e, `Les réglages de ${service} ne répondent pas.`) }
+  }
+  $effect(() => { void lire() })
 
   const toggleTag = (id: number) => { if (choice) choice.tags = choice.tags.includes(id) ? choice.tags.filter((t) => t !== id) : [...choice.tags, id] }
 
@@ -52,7 +53,7 @@
     {#if unavailable}
       <Alerte ton="danger">{unavailable} La demande peut être envoyée avec les réglages habituels de {service}.</Alerte>
     {:else if !options || !choice}
-      <Loader />
+      <Attente erreur={panne && `${panne} Tu peux aussi accepter tout de suite, avec les réglages habituels de ${service}.`} reessayer={lire} texte="Lecture des réglages…" />
     {:else}
       <p class="v-note">{existing ? `Ce titre est déjà dans ${service} : voici ses réglages actuels. Ceux que tu modifies ici lui sont appliqués.` : `Réglages repris de ${service} : ceux que ses titres utilisent déjà le plus. Modifie-les pour ce titre si besoin.`}</p>
       {#if avecFichiers}
@@ -82,7 +83,7 @@
     {#if error}<Alerte ton="danger">{error}</Alerte>{/if}
     <div class="v-actions">
       <Bouton variante="contour" onclick={onclose}>Annuler</Bouton>
-      <Bouton type="submit" disabled={busy || (!choice && !unavailable)}><Icon name="envoi" size={16} /> Accepter et envoyer à {service}</Bouton>
+      <Bouton type="submit" disabled={busy || (!choice && !unavailable && !panne)}><Icon name="envoi" size={16} /> Accepter et envoyer à {service}</Bouton>
     </div>
   </form>
 </Modal>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer } from '@plbls/ui-svelte'
+  import { Attente, Icon, confirmer } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { TIRELIRE_URL, type Liaison } from './api'
@@ -46,15 +46,10 @@
 </script>
 
 {#if !liaisons}
-  {#if tirelire.erreurBanque}
-    <section class="tir-carte" aria-label="Banque">
-      <h2>Banque</h2>
-      <p class="tir-alerte" role="alert"><Icon name="alerte" size={18} />{tirelire.erreurBanque}</p>
-      <button class="tir-bouton" onclick={() => void tirelire.chargerLiaisons()}>Réessayer</button>
-    </section>
-  {:else}
-    <Loader />
-  {/if}
+  <section class="tir-carte" aria-label="Banque">
+    <h2>Banque</h2>
+    <Attente texte="Lecture de tes banques…" erreur={tirelire.erreurBanque} reessayer={() => tirelire.chargerLiaisons()} />
+  </section>
 {:else if liaisons.enabled || liaisons.links.length}
   <section class="tir-carte" aria-label="Banque">
     <h2>Banque</h2>
@@ -98,10 +93,8 @@
         <div class="tir-choix-banque">
           <label class="tir-etiquette" for="tir-banque-recherche">Ta banque</label>
           <input id="tir-banque-recherche" class="tir-champ" type="search" placeholder="Rechercher" autocomplete="off" bind:value={recherche} />
-          {#if tirelire.erreurBanques}
-            <p class="tir-alerte" role="alert"><Icon name="alerte" size={18} />{tirelire.erreurBanques}</p>
-          {:else if !tirelire.banques}
-            <Loader />
+          {#if !tirelire.banques}
+            <Attente texte="Lecture des banques…" erreur={tirelire.erreurBanques} reessayer={() => tirelire.chargerBanques()} />
           {:else if !liste.length}
             <p class="tir-note">Aucune banque ne correspond.</p>
           {:else}

@@ -1,18 +1,17 @@
 <script lang="ts">
-  import { Alerte, Bouton, ChampDate, EtatVide, Etiquette, Icon, Interrupteur, Segments, confirmer } from '@plbls/ui-svelte'
+  import { Alerte, Attente, Bouton, ChampDate, EtatVide, Etiquette, Icon, Interrupteur, Segments, confirmer } from '@plbls/ui-svelte'
   import Accessoire from './Accessoire.svelte'
   import ScenePage from './ScenePage.svelte'
   import { api } from '../../lib/api'
   import { DECORS, MESSAGE_MAX, NOM_MAX, SURTITRE_MAX, THEMES, erreurSaisie, etatDe, jourLocal, propositionDe, surtitreDu, type Decor, type EvenementAdmin, type EvenementSaisie } from '../../lib/evenement'
   import { messageOf } from '../../lib/ui'
+  import { Lecture } from '../../lib/lecture.svelte'
   import { evenements } from '../../lib/evenement.svelte'
 
-  let { fail }: { fail: (e: unknown) => void } = $props()
 
   const ETATS = { 'en-cours': ['en cours', 'ok'], 'a-venir': ['à venir', 'info'], termine: ['terminé', 'neutre'], inactif: ['désactivé', 'neutre'] } as const
 
-  let liste = $state<EvenementAdmin[]>([])
-  let chargee = $state(false)
+  const lecture = new Lecture(() => api.adminEvenements(), 'Impossible de lire les évènements pour le moment.')
   let edition = $state<{ id: string | null; saisie: EvenementSaisie } | null>(null)
   let occupe = $state(false)
   let info = $state('')
@@ -24,7 +23,7 @@
   const themeApercu = $derived(edition ? THEMES[edition.saisie.decor] : null)
   const surtitreApercu = $derived(edition ? surtitreDu(new Date(`${jourApercu}T12:00`), { ...edition.saisie, id: '' }) : '')
 
-  const charger = () => api.adminEvenements().then((l) => { liste = l; chargee = true }).catch(fail)
+  const charger = lecture.lire
   void charger()
 
   const periode = (e: Pick<EvenementSaisie, 'starts_on' | 'ends_on'>) => {
@@ -142,11 +141,13 @@
     </div>
     <p class="v-note">Un évènement actif habille la page de connexion entre ses dates (heure locale de chacun), et fait tomber les particules de son thème (flocons, cœurs, fleurs, feuilles) sur tous les écrans. Hors évènement, aucun décor.</p>
     {#if info}<Alerte ton="ok">{info}</Alerte>{/if}
-    {#if chargee && !liste.length}
+    {#if !lecture.data}
+      <Attente texte="Lecture des évènements…" erreur={lecture.erreur} reessayer={charger} />
+    {:else if !lecture.data.length}
       <EtatVide icone="etoile" texte="Aucun évènement." />
     {:else}
       <ul class="evt-liste">
-        {#each liste as e (e.id)}
+        {#each lecture.data as e (e.id)}
           {@const [etat, ton] = ETATS[etatDe(e, aujourdhui)]}
           <li>
             <button class="evt-item" onclick={() => modifier(e)}>
@@ -155,7 +156,7 @@
               <Etiquette {ton}>{etat}</Etiquette>
             </button>
           </li>
-        {:else}<li class="v-note">Chargement…</li>{/each}
+        {/each}
       </ul>
     {/if}
   </section>

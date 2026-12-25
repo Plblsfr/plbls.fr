@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { Icon, Bouton, Alerte, BoutonFichier } from '@plbls/ui-svelte'
+  import { Icon, Bouton, Alerte, confirmer, BoutonFichier } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
-  import { api } from '../lib/api'
+  import { api, ApiError } from '../lib/api'
+  import { messageOf } from '../lib/ui'
   import { BACKGROUNDS, FX_LABEL, prepareBackground } from '../lib/camerafx'
   import { prefs, type CameraFx } from '../lib/prefs.svelte'
   import { voice } from '../blocks/vocal/voice.svelte'
@@ -25,11 +26,13 @@
       prefs.cameraFx = 'image'
       changed()
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Image refusée.'
+      error = messageOf(err, err instanceof ApiError || !(err instanceof Error) ? 'L’image n’a pas pu être envoyée. Réessaie dans un moment.' : err.message)
     }
   }
   async function removeCustom() {
-    await api.deleteCameraBackground().catch(() => {})
+    if (!(await confirmer({ titre: 'Supprimer ton image de fond ?', message: 'Pour la remettre, il faudra la choisir de nouveau.', action: 'Supprimer l’image', destructif: true }))) return
+    error = ''
+    try { await api.deleteCameraBackground() } catch (e) { error = messageOf(e, 'L’image n’a pas pu être retirée. Réessaie dans un moment.'); return }
     prefs.customBg = ''
     if (prefs.cameraBg === 'custom') prefs.cameraBg = BACKGROUNDS[0].id
     changed()

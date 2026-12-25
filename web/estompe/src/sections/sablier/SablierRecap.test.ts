@@ -100,7 +100,7 @@ describe('SablierRecap', () => {
     const vu = vi.spyOn(sablierApi, 'marquerVus').mockResolvedValue(undefined)
     const onclose = vi.fn()
     const vue = render(SablierRecap, { id: 99, onclose })
-    expect(await vue.findByRole('alert')).toHaveTextContent('Ce récap n’existe pas ou n’est pas le tien.')
+    expect(await vue.findByRole('alert')).toHaveTextContent('Il n’existe pas, ou ce n’est pas le tien.')
     await fireEvent.click(vue.getByRole('button', { name: 'Retour aux récaps' }))
     expect(onclose).toHaveBeenCalled()
     expect(vu).not.toHaveBeenCalled()
