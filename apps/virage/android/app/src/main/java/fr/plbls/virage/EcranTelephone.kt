@@ -733,8 +733,7 @@ class EcranTelephone : Ecran() {
     afficherOffre()
     if (depart.etat.value !is Etat.Choix) dessinerLaCarte()
     if (offre == null) return carte.comparer(null)
-    val carteOffre = findViewById<View>(R.id.offre)
-    if (depart.etat.value == Etat.Accueil && carteOffre.isVisible) carteOffre.doOnNextLayout { it.post { carte.comparer(offre) } }
+    if (depart.etat.value == Etat.Accueil && findViewById<View>(R.id.offre).isVisible) findViewById<View>(R.id.racine).doOnNextLayout { it.post { carte.comparer(offre) } }
     val temps = findViewById<ProgressBar>(R.id.offre_temps)
     temps.max = PROPOSITION_MS.toInt()
     while (true) {
