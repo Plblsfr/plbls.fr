@@ -343,7 +343,7 @@
     {:else if tab === 'channels' && canChannels}
       <section class="v-card ssp-card">
         <div class="ssp-sec-h"><h2 class="ssp-sec-t grow">Salons</h2><Bouton compact onclick={async () => { if (await quitter()) { openNewChannel(detail.server.id); onclose() } }}><Icon name="plus" size={16} />Créer un salon</Bouton></div>
-        {#each [['text', 'Salons texte'], ['videos', 'Esquisses'], ['music', 'Esquisses'], ['voice', 'Salons vocaux'], ['cinema', 'Salons cinéma']] as [kind, title] (kind)}
+        {#each [['text', 'Salons texte'], ['videos', 'Salons de vidéos'], ['music', 'Salons de musique'], ['voice', 'Salons vocaux'], ['cinema', 'Salons cinéma']] as [kind, title] (kind)}
           {@const list = ofKind(kind as ChannelKind)}
           {#if kind === 'text' || kind === 'voice' ? true : kind === 'cinema' ? list.length : kind === 'videos' ? list.length || ofKind('music').length : false}<span class="v-eyebrow ssp-grp">{title}</span>{/if}
           {#each list as c (c.id)}

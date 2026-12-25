@@ -41,7 +41,7 @@ function info(kind: BgKind) {
   }
   const s = session(kind)
   const m = s.state?.meta
-  return { title: m?.title ?? (kind === 'music' ? 'Music2gether' : 'Regarder ensemble'), artist: m?.artist ?? '', cover: m ? coverUrl(m) : '', playing: !!s.state?.playing, position: s.player?.position ?? 0 }
+  return { title: m?.title ?? (kind === 'music' ? 'Écouter ensemble' : 'Regarder ensemble'), artist: m?.artist ?? '', cover: m ? coverUrl(m) : '', playing: !!s.state?.playing, position: s.player?.position ?? 0 }
 }
 
 function actions(kind: BgKind) {

@@ -652,6 +652,19 @@ async fn mentions_ici_code_et_debit() {
     assert_eq!(v["mentions"], json!([c.bob]));
     let v = c.poster("alice", "`@everyone` ```@bob```").await;
     assert_eq!(v["mentions"], json!([]));
+    for (texte, attendu) in [
+        ("@tous venez", json!([c.bob])),
+        ("@Présents ?", json!([c.bob])),
+        ("@presents ?", json!([c.bob])),
+        ("@touspareil", json!([])),
+        ("`@tous`", json!([])),
+    ] {
+        assert_eq!(
+            c.poster("alice", texte).await["mentions"],
+            attendu,
+            "{texte}"
+        );
+    }
     let v = c.poster("alice", "@bob @everyone").await;
     assert_eq!(v["mentions"], json!([c.bob]));
     let groupe: bool =
@@ -675,7 +688,12 @@ async fn mentions_ici_code_et_debit() {
     let v = c.poster("bob", "@everyone").await;
     assert_eq!(v["mentions"], json!([c.alice]));
     let (s, v) = c
-        .api("bob", "POST", &c.chemin(), json!({ "content": "@here" }))
+        .api(
+            "bob",
+            "POST",
+            &c.chemin(),
+            json!({ "content": "@présents" }),
+        )
         .await;
     assert_eq!((s, v["error"].as_str()), (429, Some("rate_limited")));
     let v = c.poster("bob", "sans groupe").await;
@@ -1071,6 +1089,7 @@ async fn mode_lent() {
     assert_eq!((s, v["error"].as_str()), (429, Some("slowmode")));
     let attente: u64 = h[header::RETRY_AFTER].to_str().unwrap().parse().unwrap();
     assert!((1..=61).contains(&attente), "{attente}");
+    assert_eq!(v["retry_after"], json!(attente));
     c.poster("alice", "un").await;
     c.poster("alice", "deux").await;
     c.sql(&format!("UPDATE messages SET created_at = now() - interval '2 minutes' WHERE author_id = '{}'::uuid", c.bob)).await;

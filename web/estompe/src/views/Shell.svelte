@@ -9,6 +9,7 @@
   import { channelKey, dmKey, isVoiceKind } from '../lib/types'
   import ServerRail from '../components/ServerRail.svelte'
   import SidePanel from '../components/SidePanel.svelte'
+  import BarreAppel from '../components/BarreAppel.svelte'
   import Dock from '../components/Dock.svelte'
   import EspacesBarre from '../components/EspacesBarre.svelte'
   import { aTraiter } from '../lib/atraiter.svelte'
@@ -92,6 +93,8 @@
     return null
   })
 
+  const convMarge = $derived(convKey ?? (channel && !isVoiceKind(channel.kind) ? channelKey(channel.id) : null))
+
   $effect(() => {
     searchNav.convKey = convKey ?? ''
     searchNav.serverId = serverId
@@ -125,7 +128,7 @@
   const sansPanneau = $derived(etroit || (!discussions && route.name === 'home'))
   const reduit = () => prefs.reduceMotion || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)
   const basculer = () => void animerRail(document, reduit(), async () => { prefs.menuReplie = !prefs.menuReplie; prefs.save(); await tick() })
-  const onglet = $derived(ongletEffectif(marge.onglet, !!detail && route.name === 'channel', !!convKey))
+  const onglet = $derived(ongletEffectif(marge.onglet, !!detail && route.name === 'channel', !!convMarge))
   const avecMarge = $derived(marge.visible && !!onglet && !page)
   $effect(() => { if (avecMarge && !marge.large) nav = false })
   const onglets = $derived(nav || page || (!convKey && !channel))
@@ -138,6 +141,7 @@
 
   $effect(() => { const moi = app.meId || app.compte.sub; if (moi) void voyages.demarrer(moi) })
   $effect(() => aTraiter.suivre())
+  $effect(() => { if (app.meId && app.servers.length && app.servers.every((s) => app.details[s.id])) untrack(() => voice.rappeler((id) => app.channel(id)?.channel.name)) })
   const demarrage = $derived((Object.keys(app.attentes) as Service[]).some((s) => !app.pannes[s]))
   $effect(() => {
     if (demarrage) return
@@ -182,6 +186,7 @@
 
   <main class="main" id="main" tabindex="-1">
     <Particules />
+    {#if etroit}<BarreAppel onouvrir={() => (nav = true)} />{/if}
     {#if app.coupure}
       <div class="conn-banner" role="status">Reconnexion en cours…</div>
     {:else if voice.reconnexion}
@@ -190,7 +195,7 @@
       <div class="conn-banner conn-vocal" role="alert">
         <span>{voice.perdu.motif}{voice.retourAuto ? ' On réessaie tout seul dans quelques secondes.' : ''}</span>
         <button class="v-btn sm" disabled={voice.state !== 'idle'} onclick={() => void voice.revenir()}>Rejoindre</button>
-        <button class="v-btn sm" onclick={() => (voice.state === 'idle' ? voice.oublierPerdu() : void voice.leave())}>Quitter</button>
+        <button class="v-btn sm" onclick={() => void voice.leave()}>{voice.perdu.rappel ? 'Non merci' : 'Quitter'}</button>
       </div>
     {/if}
     {#if reglages}
@@ -227,9 +232,7 @@
         <ChatView
           {convKey}
           title={route.name === 'dm' ? (app.nomDm(route.id) ?? '…') : (channel?.name ?? '')}
-          isDM={route.name === 'dm'}
           sujet={route.name === 'dm' ? '' : [channel?.topic, channel?.slowmode ? `mode lent ${channel.slowmode} s` : ''].filter(Boolean).join(' · ')}
-          margeDispo={!!detail}
           onmenu={() => (nav = true)}
         />
       {/key}
@@ -247,7 +250,7 @@
     {/if}
     <ScreenMini />
   </main>
-  {#if avecMarge && onglet}<Marge detail={route.name === 'channel' ? detail : undefined} {convKey} {onglet} />{/if}
+  {#if avecMarge && onglet}<Marge detail={route.name === 'channel' ? detail : undefined} convKey={convMarge} {onglet} />{/if}
 
   <nav class="tabbar" aria-label="Onglets">
     <a class="tab" href={hrefs.home()} aria-label={app.totalNotifs ? `Accueil, ${pluriel(app.totalNotifs, 'message')} non lu${app.totalNotifs > 1 ? 's' : ''}` : undefined} aria-current={route.name === 'home' && !reglages && !nav ? 'page' : undefined} onclick={() => (nav = false)}><Icon name="maison" size={22} /><span>Accueil</span>{#if app.totalNotifs}<span class="pip" aria-hidden="true">{badge(app.totalNotifs)}</span>{/if}</a>

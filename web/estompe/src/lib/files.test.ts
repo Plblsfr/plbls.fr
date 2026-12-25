@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_LIMITS, checkSize, fitWithin, mergeLimits, sizeLabel, levelOf, recordingType, seekRatio, swapExt, toWaveform } from './files'
+import { DEFAULT_LIMITS, estVideo, tropLong, tropLourd, fitWithin, mergeLimits, sizeLabel, levelOf, recordingType, seekRatio, swapExt, toWaveform } from './files'
 import { continues } from './format'
 
 describe('fitWithin', () => {
@@ -24,11 +24,21 @@ describe('swapExt', () => {
   })
 })
 
-describe('checkSize', () => {
+describe('estVideo et tropLong', () => {
+  it('reconnaît une vidéo d\'iPhone, même sans type', () => {
+    expect(estVideo({ type: 'video/quicktime', name: 'a.mov' })).toBe(true)
+    expect(estVideo({ type: '', name: 'IMG_4821.MOV' })).toBe(true)
+    expect(estVideo({ type: 'image/png', name: 'a.png' })).toBe(false)
+  })
+  it('compte les signes comme le serveur', () => {
+    expect(tropLong('é'.repeat(4000))).toBe(false)
+    expect(tropLong('😀'.repeat(4001))).toBe(true)
+  })
+})
+
+describe('tropLourd', () => {
   it('refuse au-delà de la limite annoncée', () => {
-    expect(checkSize(10 * 1024 * 1024, DEFAULT_LIMITS.file)).toBeNull()
-    expect(checkSize(10 * 1024 * 1024 + 1, DEFAULT_LIMITS.file)).toBe('Fichier trop gros (10 Mo maximum)')
-    expect(checkSize(65 * 1024, 64 * 1024)).toBe('Fichier trop gros (64 Ko maximum)')
+    expect(tropLourd(DEFAULT_LIMITS)).toBe('Trop lourd : 100 Mo au plus pour une vidéo, 10 Mo pour un autre fichier.')
   })
 })
 

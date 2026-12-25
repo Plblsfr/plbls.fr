@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, ctxmenu, menuFrom, BoutonIcone } from '@plbls/ui-svelte'
+  import { Icon, ctxmenu, menuFrom, Bouton, BoutonIcone } from '@plbls/ui-svelte'
   import Avatar from './Avatar.svelte'
   import Quality from './Quality.svelte'
   import UpdateNotice from './UpdateNotice.svelte'
@@ -23,7 +23,7 @@
   const voiceChannel = $derived(voice.channelId ? app.channel(voice.channelId) : null)
   let meBtn = $state<HTMLElement>()
   const mic = $derived(voice.muted ? 'Réactiver le micro' : 'Couper le micro')
-  const ear = $derived(voice.deafened ? 'Réactiver le son' : 'Sourdine casque')
+  const ear = $derived(voice.deafened ? 'Réactiver le son' : 'Couper le son')
   const openMeMenu = () => menuFrom(meBtn!, menuMoi(serverId), true)
   const enVocal = $derived(voice.state !== 'idle' && !!voiceChannel)
   const voitLeSalon = $derived(router.current.name === 'channel' && router.current.channelId === voice.channelId)
@@ -55,10 +55,10 @@
           <div class="voice-head">
             <span class="live-dot" class:wait={voice.state === 'connecting' || voice.reconnexion} aria-hidden="true"></span>
             <a class="voice-where" href={hrefs.channel(voiceChannel.server.id, voiceChannel.channel.id)}>
-              <strong>{voice.state === 'connecting' ? 'Connexion…' : voice.reconnexion ? 'Reconnexion…' : 'Vocal connecté'}</strong>
+              <strong>{voice.state === 'connecting' ? 'Connexion…' : voice.reconnexion ? 'Reconnexion…' : voice.screen ? 'Tu partages ton écran' : 'Vocal connecté'}</strong>
               <span class="v-ell">{voiceChannel.channel.name} · {voiceChannel.server.name}</span>
             </a>
-            <Quality q={app.meId ? voice.quality[app.meId] : undefined} />
+            {#if voice.screen}<Bouton compact variante="contour" class="voice-stop" aria-label="Arrêter le partage" onclick={() => voice.requestScreen()}>Arrêter</Bouton>{:else}<Quality q={app.meId ? voice.quality[app.meId] : undefined} />{/if}
           </div>
           {#if !voitLeSalon}<VoiceAlerte />{/if}
           <VoiceControls panel />

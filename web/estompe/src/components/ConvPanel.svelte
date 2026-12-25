@@ -6,6 +6,8 @@
   import { emojis } from '../blocks/emojis/emojis.svelte'
   import { timeOf, dayOf } from '../lib/format'
   import { messageOf, notify } from '../lib/ui'
+  import { hrefs, router } from '../lib/route.svelte'
+  import { marge } from '../lib/marge.svelte'
   import { spoilers } from '../lib/spoilers'
   import type { Message } from '../lib/types'
 
@@ -28,11 +30,8 @@
   }
 
   function jump(id: string) {
-    const el = document.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`)
-    if (!el) return notify.info("Ce message est plus haut dans l'historique : remonte la conversation pour le voir.")
-    el.scrollIntoView({ block: 'center', behavior: 'smooth' })
-    el.classList.add('flash')
-    setTimeout(() => el.classList.remove('flash'), 1500)
+    if (!marge.large) marge.fermer()
+    router.remplacer(`${serveurId ? hrefs.channel(serveurId, convKey.slice(2)) : hrefs.dm(convKey.slice(2))}/${id}`)
   }
 
   async function unpin(id: string) {

@@ -52,6 +52,12 @@ function afficher() {
   }
 }
 
+const terminer = () => { for (const m of messages.filter((x) => x.fin)) oublier(m) }
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', terminer)
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') terminer() })
+}
+
 function montrer(genre: Genre, texte: string, { panne = false, action, fin }: { panne?: boolean; action?: ActionMessage; fin?: () => void } = {}) {
   const pareil = messages.find((m) => (panne ? m.panne : m.genre === genre && m.texte === texte && !m.action && !action))
   if (pareil) oublier(pareil)

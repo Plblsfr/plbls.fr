@@ -124,7 +124,7 @@
 {/snippet}
 
 {#snippet states()}
-  {#if st?.deaf}<span class="ptile-st off" role="img" aria-label="Sourdine casque" title="Sourdine casque"><Icon name="casqueoff" size={14} /></span>{:else if st?.muted}<span class="ptile-st off" role="img" aria-label="Micro coupé" title="Micro coupé"><Icon name="micoff" size={14} /></span>{/if}
+  {#if st?.deaf}<span class="ptile-st off" role="img" aria-label="N'entend pas" title="N'entend pas"><Icon name="casqueoff" size={14} /></span>{:else if st?.muted}<span class="ptile-st off" role="img" aria-label="Micro coupé" title="Micro coupé"><Icon name="micoff" size={14} /></span>{/if}
   {@render mods()}
 {/snippet}
 
@@ -180,4 +180,12 @@
   .tile-tools button:hover { background: var(--papier-2); }
   .tile-tools button:focus-visible { outline: none; box-shadow: var(--anneau); }
   @media (pointer: coarse) { .tile-tools button { min-width: 44px; height: 44px; } }
+  @container (max-height: 64px) {
+    .ptile-avatar :global(.av), .ptile-ask .ptile-avatar :global(.av) { width: 40px; height: 40px; font-size: 14px; }
+    .tile-tools, .ptile-ask-txt, .ptile-meta > :global(:not(.v-ell, .ptile-st, .ptile-mod)) { display: none; }
+    .ptile-meta > .v-ell { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+    .ptile-meta:not(:has(.ptile-st, .ptile-mod)) { background: none; box-shadow: none; }
+    .ptile-meta { right: 0; bottom: 0; left: auto; height: 20px; padding: 0 3px; }
+    .ptile-ask { flex-direction: row; max-width: 100%; padding: 6px; }
+  }
 </style>

@@ -1,25 +1,33 @@
 <script lang="ts">
   import { fermableParRetour } from '../lib/retour'
-  import { Loader, Icon, confirmer, BoutonIcone, octets } from '@plbls/ui-svelte'
+  import { Loader, Icon, confirmer, surcoucheOuverte, BoutonIcone, octets } from '@plbls/ui-svelte'
   import PollModal from './PollModal.svelte'
   import VoiceNote from './VoiceNote.svelte'
   import { tick, onMount, onDestroy, untrack } from 'svelte'
   import { app } from '../lib/store.svelte'
-  import { sizeLabel } from '../lib/files'
-  import { api, ApiError } from '../lib/api'
-    import { positionCaractere } from '../lib/curseur'
-  import { ajouterMention, groupesCites, insertMention, mentionAt, SEUIL_CONFIRMATION, suggest } from '../lib/mention'
+  import { estVideo, sizeLabel, tropLong } from '../lib/files'
+  import { api } from '../lib/api'
+  import { ajusterHauteur } from '../lib/champ'
+  import { aLaSouris, auDoigt } from '../lib/pointeur'
+  import { marge } from '../lib/marge.svelte'
+  import { positionCaractere } from '../lib/curseur'
+  import { ajouterMention, GROUPES, groupesCites, insertMention, mentionAt, SEUIL_CONFIRMATION, suggest } from '../lib/mention'
+  import { apercuCitation } from '../lib/markdown'
   import { codeAt, completeCode, emojiByCode, loadEmojiRows, searchEmojis, type EmojiRow } from '../blocks/emojis/emoji'
   import { emojis } from '../blocks/emojis/emojis.svelte'
   import GifPicker from '../blocks/gifs/GifPicker.svelte'
   import EmojiPicker from '../blocks/emojis/EmojiPicker.svelte'
   import type { GifResult } from '../lib/types'
-  import { uploadAttachment } from '../blocks/videos/video'
+  import { avancees, refusFichier, uploadAttachment } from '../blocks/videos/video'
   import { notify } from '../lib/ui'
+  import { prisesGardees } from '../lib/recorder.svelte'
   import Avatar from './Avatar.svelte'
   import { clearDraft, keepSession, markDraft, persistFiles, restoreFiles, sessionFiles, type DraftFile } from '../lib/drafts.svelte'
 
-  let { convKey, placeholder }: { convKey: string; placeholder: string } = $props()
+  let { convKey }: { convKey: string } = $props()
+  const placeholder = 'Écris un message'
+  const DOUBLE_TOUCHER = 800
+  let envoyeA = 0
 
   type Pending = DraftFile
 
@@ -57,15 +65,17 @@
   // svelte-ignore state_referenced_locally
   let seq = Math.max(0, ...files.map((f) => f.key))
   let pollOpen = $state(false)
-  let voiceOn = $state(false)
+  // svelte-ignore state_referenced_locally
+  let voiceOn = $state(prisesGardees.has(convKey))
   let voiceHold = $state<{ x: number; y: number } | null>(null)
   let plus = $state(false)
   $effect(() => { if (plus) return fermableParRetour(() => (plus = false)) })
   let fileInput = $state<HTMLInputElement>()
 
-  const mention = $derived(mentionAt(text, caret))
+  let ecarte = $state<number | null>(null)
+  const mentionLue = $derived(mentionAt(text, caret))
+  const mention = $derived(mentionLue?.start === ecarte ? null : mentionLue)
   const options = $derived(mention ? suggest(mention.query, [...app.pseudosOf(convKey), ...app.groupSuggestionsOf(convKey)], app.pseudo, (p) => app.nomDuPseudo(convKey, p)) : [])
-  const GROUPES: Record<string, string> = { everyone: 'tout le salon', here: 'membres en ligne' }
   const serveurId = $derived(convKey.startsWith('c:') ? app.channel(convKey.slice(2))?.server.id : undefined)
   function personne(pseudo: string): { id: string; pseudo: string } | undefined {
     if (serveurId) return app.details[serveurId]?.members.find((m) => m.pseudo === pseudo)
@@ -73,13 +83,16 @@
     return other?.pseudo === pseudo ? other : undefined
   }
   const canAttach = $derived(app.canConv(convKey, 'attach_files'))
+  const gifs = $derived(app.on('gifs') && app.peut('gifs.use'))
   const canPoll = $derived(app.canConv(convKey, 'create_polls'))
   let rows = $state<EmojiRow[]>([])
   let rowsLoading = $state(false)
-  const code = $derived(codeAt(text, caret))
+  const codeLu = $derived(codeAt(text, caret))
+  const code = $derived(codeLu?.start === ecarte ? null : codeLu)
+  $effect(() => { if (!mentionLue && !codeLu) ecarte = null })
   const codeOptions = $derived(code && rows.length ? searchEmojis(rows, code.query, 8) : [])
-  const uploading = $derived(files.some((f) => !f.id && !f.failed))
-  const canSend = $derived(!uploading && !files.some((f) => f.failed) && (text.trim().length > 0 || files.length > 0))
+  const long = $derived(tropLong(text))
+  const canSend = $derived(!long && !files.some((f) => f.failed) && (text.trim().length > 0 || files.length > 0))
 
   $effect(() => { void options; void codeOptions; sel = 0 })
 
@@ -92,7 +105,7 @@
     suggestX = ta.getBoundingClientRect().left - boite.getBoundingClientRect().left + positionCaractere(ta, debut)
   })
 
-  // Un smiley personnalisé du même nom garde la priorité sur le smiley standard.
+  // Un emoji personnalisé du même nom garde la priorité sur l'emoji standard.
   const known = (name: string) => (emojis.resolve(name) ? undefined : emojiByCode(name))
 
   function needRows(): Promise<EmojiRow[]> {
@@ -110,10 +123,7 @@
     void tick().then(() => { ta.setSelectionRange(r.caret, r.caret); sync() })
   }
 
-  function resize() {
-    ta.style.height = 'auto'
-    ta.style.height = Math.min(ta.scrollHeight, 220) + 'px'
-  }
+  const resize = () => ajusterHauteur(ta, 220)
 
   function sync() {
     caret = ta.selectionStart
@@ -151,7 +161,9 @@
     api.typing(convKey).catch(() => {})
   }
   onMount(() => {
-    resize()
+    if (ta) resize()
+    const actif = document.activeElement
+    if (!surcoucheOuverte() && !actif?.matches('input, textarea, [role="tab"]:focus-visible')) prendreFocus()
     // Redémarrage : les fichiers du brouillon sont renvoyés (jamais deux fois : la session les garde en mémoire).
     if (files.length) ready = true
     else void restoreFiles(convKey).then((fs) => { if (!files.length && fs.length) void addFiles(fs); ready = true })
@@ -164,11 +176,13 @@
 
   $effect(() => {
     const kept = files.filter((f) => f.file && !f.failed).map((f) => f.file!)
-    markDraft(convKey, files.length > 0 || text.length > 0)
+    markDraft(convKey, files.length > 0 || text.length > 0 || voiceOn)
     if (ready) void persistFiles(convKey, kept).then((ok) => {
-      if (!ok && !warned) { warned = true; notify.info('Fichiers trop lourds : gardés pendant la session, perdus au redémarrage') }
+      if (!ok && !warned) { warned = true; notify.info('Fichiers trop lourds pour être gardés : ils se perdent si tu fermes l’app') }
     })
   })
+
+  const prendreFocus = () => { if (aLaSouris()) ta?.focus() }
 
   function pickFiles() {
     plus = false
@@ -199,8 +213,8 @@
   async function addFiles(list: Iterable<File>) {
     if (!canAttach) return
     const attente = [...list].map((file) => {
-      const media = /^(image\/(png|jpe?g|gif|webp)|video\/(mp4|webm))$/.test(file.type)
-      files.push({ key: ++seq, file, name: file.name, size: file.size, preview: media ? URL.createObjectURL(file) : undefined, video: file.type.startsWith('video/') })
+      const media = /^(image\/(png|jpe?g|gif|webp)|video\/(mp4|webm|quicktime))$/.test(file.type)
+      files.push({ key: ++seq, file, name: file.name, size: file.size, preview: media ? URL.createObjectURL(file) : undefined, video: file.type.startsWith('video/') || estVideo(file) })
       return files[files.length - 1]
     })
     await Promise.all(Array.from({ length: ENVOIS_SIMULTANES }, async () => {
@@ -209,17 +223,16 @@
   }
 
   async function televerser(entry: Pending) {
-    const file = entry.file!
     entry.failed = false
+    entry.refus = undefined
     try {
-      const a = await uploadAttachment(file)
+      const a = await uploadAttachment(entry.file!)
       entry.id = a.id
       entry.name = a.name
       entry.size = a.size
     } catch (e) {
       entry.failed = true
-      notify.error(e instanceof ApiError ? e : new Error(), `Envoi de « ${file.name} » impossible`)
-      if (!(e instanceof ApiError) && e instanceof Error && e.message) notify.info(e.message)
+      entry.refus = refusFichier(e)
     }
   }
 
@@ -255,6 +268,7 @@
       if (touches > SEUIL_CONFIRMATION && !(await confirmer({ titre: 'Mentionner beaucoup de monde', message: `Ce message notifie ${touches} personnes. L'envoyer ?`, action: 'Envoyer' }))) return
     }
     void app.envoyer(convKey, text.trim(), files.map((f) => ({ ...f })), reply ?? undefined)
+    envoyeA = Date.now()
     text = ''
     saveDraft('')
     app.reply = null
@@ -268,22 +282,32 @@
   }
 
   function onkeydown(e: KeyboardEvent) {
+    if (e.key === 'Enter' && auDoigt()) return
     if (options.length) {
       if (e.key === 'ArrowDown') { e.preventDefault(); sel = (sel + 1) % options.length; return }
       if (e.key === 'ArrowUp') { e.preventDefault(); sel = (sel - 1 + options.length) % options.length; return }
       if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); pick(options[sel]); return }
-      if (e.key === 'Escape') { e.preventDefault(); caret = 0; return }
+      if (e.key === 'Escape') { e.preventDefault(); ecarte = mentionLue!.start; return }
     }
     if (codeOptions.length) {
       if (e.key === 'ArrowDown') { e.preventDefault(); sel = (sel + 1) % codeOptions.length; return }
       if (e.key === 'ArrowUp') { e.preventDefault(); sel = (sel - 1 + codeOptions.length) % codeOptions.length; return }
       if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); pickCode(codeOptions[sel]); return }
-      if (e.key === 'Escape') { e.preventDefault(); caret = 0; return }
+      if (e.key === 'Escape') { e.preventDefault(); ecarte = codeLu!.start; return }
     }
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); void send() }
   }
 
-  /** Insère un smiley (ou un code de smiley personnalisé) au curseur ; `keep` (Maj+clic) laisse le sélecteur ouvert. */
+  function echap(e: KeyboardEvent) {
+    if (e.key !== 'Escape' || e.defaultPrevented || surcoucheOuverte() || marge.superposee) return
+    if (plus) plus = false
+    else if (reply && !voiceOn) app.reply = null
+    else return
+    e.preventDefault()
+    ta?.focus()
+  }
+
+  /** Insère un emoji (ou le code d'un emoji personnalisé) au curseur ; `keep` (Maj+clic) laisse le sélecteur ouvert. */
   function addEmoji(e: string, keep = false) {
     const at = ta.selectionStart
     text = text.slice(0, at) + e + text.slice(ta.selectionEnd)
@@ -298,13 +322,13 @@
 
   /** Téléphone : appui maintenu pour enregistrer. PC : un clic démarre (voir onclick). */
   function voicePress(e: PointerEvent) {
-    if (e.pointerType === 'mouse') return
+    if (e.pointerType === 'mouse' || Date.now() - envoyeA < DOUBLE_TOUCHER) return
     voiceHold = { x: e.clientX, y: e.clientY }
     voiceOn = true
   }
 
   function voiceClick() {
-    if (voiceOn) return
+    if (voiceOn || Date.now() - envoyeA < DOUBLE_TOUCHER) return
     voiceHold = null
     voiceOn = true
   }
@@ -312,11 +336,11 @@
   async function closeVoice() {
     voiceOn = false
     await tick()
-    ta?.focus()
+    prendreFocus()
   }
 </script>
 
-<svelte:window onpointerdown={(e) => {
+<svelte:window onkeydown={echap} onpointerdown={(e) => {
   const t = e.target as Element
   if (gif && !t.closest?.('.gif-anchor')) closeGif()
   if (emoji && !t.closest?.('.emoji-anchor')) emoji = false
@@ -337,35 +361,36 @@
     <div class="v-menu composer-suggest" role="listbox" aria-label="Mentionner">
       <div class="v-mh" aria-hidden="true">Mentionner</div>
       {#each options as o, i}
-        <button class="v-mi" role="option" aria-selected={i === sel} class:on={i === sel} onmousedown={(e) => { e.preventDefault(); pick(o) }}>{#if !GROUPES[o]}{@const p = personne(o)}{#if p}<Avatar pseudo={p.pseudo} userId={p.id} serverId={serveurId} size="sm" />{/if}{/if}<span class="composer-suggest-main">@{app.nomDuPseudo(convKey, o)}</span>{#if !GROUPES[o] && personne(o)}<span class="composer-suggest-sub">{app.nomDuPseudo(convKey, o) === o ? '' : `${o} · `}{app.presenceOf(personne(o)!.id) === 'off' ? 'hors ligne' : 'en ligne'}</span>{/if}{#if GROUPES[o]}<span class="composer-suggest-sub">{GROUPES[o]}{#if app.groupCountOf(convKey, o) !== null} — {app.groupCountOf(convKey, o)}{o === 'here' ? ' en ligne' : ' personnes'}{/if}</span>{/if}</button>
+        <button class="v-mi" role="option" aria-selected={i === sel} class:on={i === sel} onmousedown={(e) => { e.preventDefault(); pick(o) }}>{#if !GROUPES[o]}{@const p = personne(o)}{#if p}<Avatar pseudo={p.pseudo} userId={p.id} serverId={serveurId} size="sm" />{/if}{/if}<span class="composer-suggest-main">@{app.nomDuPseudo(convKey, o)}</span>{#if !GROUPES[o] && personne(o)}<span class="composer-suggest-sub">{app.nomDuPseudo(convKey, o) === o ? '' : `${o} · `}{app.presenceOf(personne(o)!.id) === 'off' ? 'hors ligne' : 'en ligne'}</span>{/if}{#if GROUPES[o]}<span class="composer-suggest-sub">{GROUPES[o]}{#if app.groupCountOf(convKey, o) !== null} · {app.groupCountOf(convKey, o)}{/if}</span>{/if}</button>
       {/each}
     </div>
   {/if}
   {#if codeOptions.length}
-    <div class="v-menu composer-suggest" role="listbox" aria-label="Smileys">
-      <div class="v-mh" aria-hidden="true">Smileys · :{code?.query}</div>
+    <div class="v-menu composer-suggest" role="listbox" aria-label="Emojis">
+      <div class="v-mh" aria-hidden="true">Emojis · :{code?.query}</div>
       {#each codeOptions as r, i}
         <button class="v-mi" role="option" aria-selected={i === sel} class:on={i === sel} onmousedown={(e) => { e.preventDefault(); pickCode(r) }}><span class="composer-suggest-emoji">{r[0]}</span><span class="composer-suggest-main">:{r[1]}:</span></button>
       {/each}
     </div>
   {:else if code && rowsLoading}
     <div class="v-menu composer-suggest" role="status">
-      <div class="v-mh">Smileys · :{code.query}</div>
+      <div class="v-mh">Emojis · :{code.query}</div>
       <div class="v-mi composer-suggest-attente">Chargement…</div>
     </div>
   {/if}
   {#if pollOpen}<PollModal {convKey} onclose={() => (pollOpen = false)} />{/if}
-  {#if canAttach}<input bind:this={fileInput} type="file" multiple hidden onchange={(e) => { void addFiles([...(e.currentTarget.files ?? [])]); e.currentTarget.value = '' }} />{/if}
+  {#if canAttach}<input bind:this={fileInput} type="file" multiple hidden onchange={(e) => { void addFiles([...(e.currentTarget.files ?? [])]); e.currentTarget.value = ''; prendreFocus() }} />{/if}
 
   <div class="composer-ligne">
     {#if !voiceOn}
-      {#if canAttach || canPoll}
+      {#if canAttach || canPoll || gifs}
         <span class="plus-anchor">
           <BoutonIcone icone="plus" label="Joindre ou créer" titre="Joindre un fichier ou créer un sondage" class="composer-ib" onclick={() => { plus = !plus; gif = false; emoji = false }} aria-haspopup="true" aria-expanded={plus} />
           {#if plus}
             <div class="v-menu composer-plus">
               {#if canAttach}<button class="v-mi" onclick={pickFiles} title="Joindre un fichier ({sizeLabel(app.limits.file)} max)"><Icon name="trombone" size={16} />Joindre un fichier<span class="composer-plus-note">{sizeLabel(app.limits.file)} max</span></button>{/if}
               {#if canPoll}<button class="v-mi" onclick={openPoll} aria-haspopup="dialog" title="Créer un sondage"><Icon name="sondage" size={16} />Sondage</button>{/if}
+              {#if gifs}<button class="v-mi composer-plus-gif" onclick={() => { plus = false; gif = true }} aria-haspopup="dialog"><Icon name="gif" size={16} />GIF</button>{/if}
             </div>
           {/if}
         </span>
@@ -377,7 +402,7 @@
       {/if}
       {#if reply}
         <div class="reply-bar">
-          <Icon name="repondre" size={15} /><span class="reply-bar-text">Réponse à <span class="reply-bar-who">{app.nomDe(reply.author.id, reply.author.pseudo, serveurId)}</span> : {reply.content.slice(0, 80)}</span>
+          <Icon name="repondre" size={15} /><span class="reply-bar-text">Réponse à <span class="reply-bar-who">{app.nomDe(reply.author.id, reply.author.pseudo, serveurId)}</span> : {apercuCitation(reply.content).slice(0, 80)}</span>
           <BoutonIcone icone="x" label="Annuler la réponse" taille="sm" onclick={() => (app.reply = null)} />
         </div>
       {/if}
@@ -389,18 +414,20 @@
               <span class="thumb" class:failed={f.failed} title="{f.name} · {octets(f.size)}">
                 {#if f.video}<video src={f.preview + '#t=0.1'} muted preload="metadata"></video>{:else}<img src={f.preview} alt={f.name} />{/if}
                 {#if f.video}<span class="thumb-badge"><Icon name="film" size={12} /></span>{/if}
-                {#if !f.id && !f.failed}<span class="thumb-wait"><Loader size="sm" label="Envoi de {f.name}" /></span>{:else if f.failed}<button class="thumb-wait thumb-failed" onclick={() => void televerser(f)} aria-label="Réessayer l'envoi de {f.name}" title="Envoi impossible : réessayer">Réessayer</button>{/if}
+                {#if !f.id && !f.failed}<span class="thumb-wait"><Loader size="sm" label="Envoi de {f.name}" /></span>{#if f.file && avancees.has(f.file)}<span class="thumb-pct">{avancees.get(f.file)} %</span>{/if}{:else if f.failed && f.refus?.definitif}<span class="thumb-wait thumb-refus"><Icon name="alerte" size={20} /></span>{:else if f.failed}<button class="thumb-wait thumb-failed" onclick={() => void televerser(f)} aria-label="Réessayer l'envoi de {f.name}" title="Envoi impossible : réessayer">Réessayer</button>{/if}
                 <button class="thumb-x" onclick={() => drop(f)} aria-label="Retirer {f.name}"><Icon name="x" size={13} /></button>
               </span>
             {:else}
               <span class="file-chip" class:expired={f.failed}>
-                <Icon name="trombone" size={15} /> <span class="v-ell">{f.name}</span> {#if f.failed}<button class="file-chip-retry" onclick={() => void televerser(f)} aria-label="Réessayer l'envoi de {f.name}" title="Envoi impossible : réessayer">Réessayer</button>{:else}<span class="file-chip-size">{f.id ? octets(f.size) : 'envoi…'}</span>{/if}
+                <Icon name="trombone" size={15} /> <span class="v-ell">{f.name}</span> {#if f.failed && !f.refus?.definitif}<button class="file-chip-retry" onclick={() => void televerser(f)} aria-label="Réessayer l'envoi de {f.name}" title="Envoi impossible : réessayer">Réessayer</button>{:else}<span class="file-chip-size">{f.id || f.failed ? octets(f.size) : f.file && avancees.has(f.file) ? `${avancees.get(f.file)} %` : 'envoi…'}</span>{/if}
                 <button class="file-chip-x" onclick={() => drop(f)} aria-label="Retirer {f.name}"><Icon name="x" size={13} /></button>
               </span>
             {/if}
           {/each}
         </div>
+        {#each files.filter((f) => f.refus) as f (f.key)}<p class="composer-refus" role="alert">{f.name} : {f.refus!.texte}</p>{/each}
       {/if}
+      {#if long}<p class="composer-refus" role="alert">Message trop long : 4 000 signes au plus.</p>{/if}
 
       {#if voiceOn}
         <VoiceNote {convKey} hold={voiceHold} replyId={reply?.id} onclose={closeVoice} />
@@ -410,7 +437,7 @@
           bind:this={ta}
           bind:value={text}
           rows="1"
-          maxlength="4000"
+          enterkeyhint={auDoigt() ? 'enter' : 'send'}
           {placeholder}
           aria-label={placeholder}
           oninput={() => { sync(); typed(); convert() }}
@@ -419,9 +446,9 @@
           {onkeydown}
           {onpaste}
         ></textarea>
-        {#if text.length > 3500}<span class="composer-count" class:over={text.length >= 3900}>{text.length} / 4000</span>{/if}
+        {#if text.length > 3500}<span class="composer-count" class:over={long}>{[...text.trim()].length} / 4000</span>{/if}
         <span class="gif-anchor">
-          {#if app.on('gifs') && app.peut('gifs.use')}<BoutonIcone icone="gif" label="GIF" class="composer-ib" onclick={() => { gif ? closeGif() : (gif = true); emoji = false; plus = false }} aria-expanded={gif} />{/if}
+          {#if gifs}<BoutonIcone icone="gif" label="GIF" class="composer-ib" onclick={() => { gif ? closeGif() : (gif = true); emoji = false; plus = false }} aria-expanded={gif} />{/if}
           {#if gif}<GifPicker onpick={sendGif} onclose={closeGif} />{/if}
         </span>
         <span class="emoji-anchor">
