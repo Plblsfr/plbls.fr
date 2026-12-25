@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Attente, Icon, Bouton, BoutonIcone, Etiquette, Modal, Segments, ctx, menuFrom, type MenuItem } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
+  import { MediaQuery } from 'svelte/reactivity'
   import { completerEntete } from '../../lib/entete.svelte'
   import { garderPlace } from '../../lib/place.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
@@ -17,6 +18,8 @@
   import { voyages } from './voyages.svelte'
 
   const filtre = $derived(['passes', 'recus'].includes(router.parametre('filtre')) ? router.parametre('filtre') : 'avenir')
+  const telephone = new MediaQuery('max-width: 720px')
+  const cadre = $derived(telephone.current ? { largeur: 270, hauteur: 270, entier: true } : {})
   let recherche = $state('')
   let creation = $state(false)
   let erreur = $state('')
@@ -112,7 +115,7 @@
           {#each recus as r (r.id)}
             <a class="voy-tuile" href={hrefs.voyages('partage', r.id, undefined, `m=${encodeURIComponent(r.message!)}`)}>
               <div class="voy-tuile-apercu">
-                {#if r.v?.calcul}<Apercu trace={r.v.calcul.apercu} points={pointsApercu(r.v)} label="Aperçu de l’itinéraire {r.titre}" />{:else}<span class="voy-tuile-vide" aria-hidden="true"><Icon name="voiture" size={40} /></span>{/if}
+                {#if r.v?.calcul}<Apercu trace={r.v.calcul.apercu} points={pointsApercu(r.v)} {...cadre} label="Aperçu de l’itinéraire {r.titre}" />{:else}<span class="voy-tuile-vide" aria-hidden="true"><Icon name="voiture" size={40} /></span>{/if}
               </div>
               <div class="voy-tuile-corps">
                 <p class="voy-lab">{r.quand}</p>
@@ -139,7 +142,7 @@
         <div class="voy-tuile-cadre">
         <a class="voy-tuile" href={hrefs.voyages('v', v.id)} use:ctx={() => menu(v)}>
           <div class="voy-tuile-apercu">
-            {#if v.resume?.apercu}<Apercu trace={v.resume.apercu} points={g?.calcul?.apercu === v.resume.apercu ? pointsApercu(g) : bouts(v.resume.apercu)} label="Aperçu de l’itinéraire {v.titre}" />{:else if g?.calcul}<Apercu trace={g.calcul.apercu} points={pointsApercu(g)} label="Aperçu de l’itinéraire {v.titre}" />{:else}<span class="voy-tuile-vide" aria-hidden="true"><Icon name="voiture" size={40} /></span>{/if}
+            {#if v.resume?.apercu}<Apercu trace={v.resume.apercu} points={g?.calcul?.apercu === v.resume.apercu ? pointsApercu(g) : bouts(v.resume.apercu)} {...cadre} label="Aperçu de l’itinéraire {v.titre}" />{:else if g?.calcul}<Apercu trace={g.calcul.apercu} points={pointsApercu(g)} {...cadre} label="Aperçu de l’itinéraire {v.titre}" />{:else}<span class="voy-tuile-vide" aria-hidden="true"><Icon name="voiture" size={40} /></span>{/if}
           </div>
           <div class="voy-tuile-corps">
             <p class="voy-lab">{dates(v)}</p>
