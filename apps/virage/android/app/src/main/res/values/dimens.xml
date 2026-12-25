@@ -11,4 +11,5 @@
   <dimen name="place_saisie">400dp</dimen>
   <dimen name="signe">60dp</dimen>
   <dimen name="signe_reduit">40dp</dimen>
+  <item name="ombre" type="dimen" format="float">0.16</item>
 </resources>

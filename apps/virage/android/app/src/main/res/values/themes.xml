@@ -8,6 +8,7 @@
     <item name="android:colorBackgroundFloating">@color/surface</item>
     <item name="android:fontFamily">@font/instrument</item>
     <item name="android:textColor">@color/encre</item>
+    <item name="android:spotShadowAlpha">@dimen/ombre</item>
   </style>
 
   <style name="Theme.Virage.Voiture" parent="">

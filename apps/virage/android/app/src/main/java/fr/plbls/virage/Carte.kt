@@ -240,8 +240,8 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   fun appliquerStyle(sombre: Boolean) {
     this.sombre = sombre
     grandsNoms = contexte.virage.reglages[Reglage.GRANDS_NOMS]
-    attribution.setTextColor(if (sombre) 0xFFF1ECE6.toInt() else 0xFF3D3833.toInt())
-    attribution.setBackgroundColor(if (sombre) 0xB31E1B19.toInt() else 0xB3FFFDFB.toInt())
+    attribution.setTextColor(if (sombre) 0xFFF4F0FA.toInt() else 0xFF3D3833.toInt())
+    attribution.setBackgroundColor(if (sombre) 0xB3191728.toInt() else 0xB3FFFDFB.toInt())
     moteur?.setStyle(Style.Builder().fromUri(adresseStyle(sombre))) { style ->
       poserCartouches(style)
       if (grandsNoms) agrandirLesNoms(style)
@@ -262,12 +262,12 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     val ecran = contexte.resources.displayMetrics
     fun px(dp: Float) = dp * ecran.density
     val pinceau = Paint(Paint.ANTI_ALIAS_FLAG)
-    listOf("cartouche-rouge" to 0xFFD0302A, "cartouche-jaune" to if (sombre) 0xFFE8CB4A else 0xFFFFDE4A).forEach { (nom, fond) ->
+    listOf("cartouche-rouge" to contexte.getColor(R.color.rouge), "cartouche-jaune" to (if (sombre) 0xFFE8CB4A else 0xFFFFDE4A).toInt()).forEach { (nom, fond) ->
       val dessin = Bitmap.createBitmap(px(20f).toInt(), px(16f).toInt(), Bitmap.Config.ARGB_8888).also { it.density = ecran.densityDpi }
       Canvas(dessin).apply {
         scale(ecran.density, ecran.density)
         drawRoundRect(0f, 0f, 20f, 16f, 4f, 4f, pinceau.apply { color = Color.WHITE })
-        drawRoundRect(1.5f, 1.5f, 18.5f, 14.5f, 2.5f, 2.5f, pinceau.apply { color = fond.toInt() })
+        drawRoundRect(1.5f, 1.5f, 18.5f, 14.5f, 2.5f, 2.5f, pinceau.apply { color = fond })
       }
       val cadre = ImageContent(px(5f), px(1.5f), px(15f), px(14.5f))
       style.addImage(nom, dessin, listOf(ImageStretches(px(5f), px(15f))), listOf(ImageStretches(px(5f), px(11f))), cadre)

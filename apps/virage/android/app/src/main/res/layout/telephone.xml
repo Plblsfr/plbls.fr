@@ -59,6 +59,7 @@
           android:backgroundTint="@color/surface"
           android:contentDescription="@string/couper_voix"
           android:elevation="6dp"
+          android:foreground="@drawable/filet"
           android:padding="13dp"
           android:scaleType="fitCenter"
           android:src="@drawable/ic_son"
@@ -140,7 +141,7 @@
           style="@style/Rond"
           android:layout_width="52dp"
           android:layout_height="52dp"
-          android:tint="@color/rose_signe"
+          android:tint="@color/encre"
           android:visibility="gone" />
 
         <ImageButton
@@ -149,10 +150,10 @@
           android:layout_width="52dp"
           android:layout_height="52dp"
           android:layout_marginStart="12dp"
-          android:backgroundTint="@color/danger_doux"
+          android:backgroundTint="@color/papier_3"
           android:contentDescription="@string/arreter"
           android:src="@drawable/ic_effacer"
-          android:tint="@color/danger"
+          android:tint="@color/encre"
           android:visibility="gone" />
       </LinearLayout>
 
@@ -162,7 +163,7 @@
         android:layout_height="wrap_content"
         android:layout_gravity="center_horizontal"
         android:layout_marginTop="16dp"
-        android:indeterminateTint="@color/rose_fonce"
+        android:indeterminateTint="@color/encre"
         android:visibility="gone" />
 
       <LinearLayout
@@ -219,8 +220,8 @@
           android:layout_width="match_parent"
           android:layout_height="wrap_content"
           android:background="@drawable/pilule"
-          android:backgroundTint="@color/surface"
-          android:elevation="3dp"
+          android:backgroundTint="@color/papier_2"
+          android:foreground="@drawable/filet"
           android:gravity="center_vertical"
           android:minHeight="56dp"
           android:orientation="horizontal"
@@ -324,6 +325,7 @@
     android:backgroundTint="@color/surface"
     android:contentDescription="@string/parametres"
     android:elevation="6dp"
+    android:foreground="@drawable/filet"
     android:src="@drawable/ic_reglages"
     android:visibility="gone" />
 
@@ -343,9 +345,10 @@
       android:layout_marginHorizontal="12dp"
       android:layout_marginTop="8dp"
       android:accessibilityLiveRegion="polite"
-      android:background="@drawable/carte_trajet"
+      android:background="@drawable/pilule"
       android:backgroundTint="@color/surface"
       android:elevation="12dp"
+      android:foreground="@drawable/filet"
       android:orientation="vertical"
       android:visibility="gone">
 
@@ -543,7 +546,7 @@
           android:layout_height="4dp"
           android:importantForAccessibility="no"
           android:progressBackgroundTint="@color/papier_3"
-          android:progressTint="@color/rose_fonce" />
+          android:progressTint="@color/encre" />
       </LinearLayout>
 
       <TextView
@@ -574,6 +577,7 @@
       android:backgroundTint="@color/surface"
       android:contentDescription="@string/retour"
       android:elevation="6dp"
+      android:foreground="@drawable/filet"
       android:src="@drawable/ic_retour"
       android:visibility="gone" />
 
@@ -611,6 +615,7 @@
         android:background="@drawable/pilule"
         android:backgroundTint="@color/surface"
         android:elevation="6dp"
+        android:foreground="@drawable/filet"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:visibility="gone">
