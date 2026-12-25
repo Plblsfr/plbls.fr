@@ -173,6 +173,7 @@
 </BarreActions>
 
 <style>
+  p a { display: inline-block; min-height: var(--cible); align-content: center; }
   .rp-head { display: flex; flex-direction: column; gap: 4px; }
   .rp-head h3 { margin: 0; font-size: 22px; overflow-wrap: anywhere; }
   .rp-head p { margin: 0; }

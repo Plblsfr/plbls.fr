@@ -134,6 +134,7 @@ button.acc-case:hover { filter: brightness(0.94); }
 .acc-ligne-journal { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 2px 12px; padding: 10px 4px; border-bottom: 1px solid var(--trait); font-size: 14px; }
 .acc-ligne-journal > .v-note { grid-column: 2; }
 .acc-lien { padding: 0; border: 0; background: none; color: var(--encre); font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.acc .perm-tb .acc-lien { min-height: max(24px, var(--cible)); }
 .acc-lien.v-note { color: var(--gris); font-size: 14px; }
 .acc-lien:focus-visible { outline: none; border-radius: var(--r-xs); box-shadow: var(--anneau); }
 .acc .perm-tb .v-tag, .acc-puces .v-tag { height: 22px; border-radius: var(--r-p); padding: 0 9px; }
