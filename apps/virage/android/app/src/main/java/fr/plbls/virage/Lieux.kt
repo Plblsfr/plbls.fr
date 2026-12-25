@@ -113,7 +113,7 @@ fun lireStations(reponse: JSONObject): List<Lieu> = reponse.optJSONArray("lieux"
   val minutes = (it.getInt("detour_s") / 60.0).roundToInt()
   val (nom, detail) = nommerStation(it.optString("nom"), it.getString("adresse"), it.getString("ville"))
   Lieu(
-    nom, "${if (minutes < 1) "sans détour" else "détour de $minutes min"}, $detail",
+    nom, "${if (minutes < 1) "Sans détour" else "Détour de $minutes min"}, $detail",
     it.getDouble("lat"), it.getDouble("lon"), texteLitre(it.getInt("prix_mil")), it.getInt("distance_m"),
     if (it.isNull("prix_maj_at")) "" else agePrix(it.getString("prix_maj_at")),
   )

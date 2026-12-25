@@ -166,8 +166,8 @@ class TrajetsTest {
         {"nom":"Avia","adresse":"Aire B","ville":"Nevers","lat":47,"lon":3.1,"prix_mil":1899,"prix_maj_at":"2020-01-01T08:00:00Z","distance_m":900,"detour_s":0}]}""",
       ),
     )
-    assertEquals(Lieu("Rue A", "détour de 3 min, Moulins", 46.5, 3.3, "1,689 €", 84000), loin)
-    assertEquals("Avia" to "sans détour, Aire B, Nevers", pres.nom to pres.detail)
+    assertEquals(Lieu("Rue A", "Détour de 3 min, Moulins", 46.5, 3.3, "1,689 €", 84000), loin)
+    assertEquals("Avia" to "Sans détour, Aire B, Nevers", pres.nom to pres.detail)
     assertTrue(pres.note.startsWith("Prix d'il y a "))
   }
 
