@@ -186,7 +186,7 @@ export const FICHES: Fiche[] = [
     exemple: `<EntetePage titre="Albums" onmenu={ouvrirMenu} recherche={{ label: 'Rechercher dans tes photos', valeur: q, oninput: chercher }}>
   {#snippet action()}<Bouton icone="plus" onclick={nouvelAlbum}>Nouvel album</Bouton>{/snippet}
 </EntetePage>`,
-    accessibilite: 'Un seul `h1` par page. Sous 720 px, la loupe ouvre le champ dans la bande et lui donne le focus ; Échap, Retour et la flèche le ferment et rendent le focus. Son parent doit être une colonne flex dont la zone du milieu défile : la barre du bas prend sa place dans la page et ne recouvre rien.',
+    accessibilite: 'Un seul `h1` par page. Le titre se lit en entier d’abord ; quand il ne reste plus 160 px pour le champ, une loupe le remplace, l’ouvre dans la bande et lui donne le focus ; Échap, Retour et la flèche le ferment et rendent le focus. Son parent doit être une colonne flex dont la zone du milieu défile : la barre du bas prend sa place dans la page et ne recouvre rien.',
   },
   {
     nom: 'PanneauReglages',

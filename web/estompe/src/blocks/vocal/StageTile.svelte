@@ -80,6 +80,9 @@
     <figure class="video-tile">
       <!-- svelte-ignore a11y_media_has_caption -->
       <video bind:this={video} use:attach={tile} autoplay playsinline muted class:mirror={self && !tile.screen} class:masque={masque} onresize={measure} onloadedmetadata={measure}></video>
+      {#if masque}
+        <div class="ptile-masque"><Icon name="ecran" size={28} /><strong>Tu partages ton écran</strong><span>Aperçu masqué</span><button class="plbls-button plbls-button--compact" onclick={() => apercu(true)}><Icon name="oeil" size={15} /> Afficher l'aperçu</button></div>
+      {/if}
       <figcaption class="ptile-meta">
         {#if speaking}{@render wave()}{/if}
         <Icon name={tile.screen ? 'ecran' : 'cam'} size={14} />
@@ -88,9 +91,6 @@
         <Quality q={voice.quality[item.userId]} />
         <Watchers list={voice.watchers[tile.sid] ?? []} />
       </figcaption>
-      {#if masque}
-        <div class="ptile-masque"><Icon name="ecran" size={28} /><strong>Tu partages ton écran</strong><span>Aperçu masqué</span><button class="plbls-button plbls-button--compact" onclick={() => apercu(true)}><Icon name="oeil" size={15} /> Afficher l'aperçu</button></div>
-      {/if}
     </figure>
   {:else}
     <div class="ptile-avatar"><Avatar pseudo={item.name} userId={item.userId} {serverId} /></div>

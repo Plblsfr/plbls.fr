@@ -272,9 +272,9 @@ button.voy-pin::after { content: ''; position: absolute; inset: -10px; }
   .voy-panneau { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 52%; z-index: 3; padding: 0 16px calc(16px + env(safe-area-inset-bottom)); border-radius: var(--rayon-xl) var(--rayon-xl) 0 0; transition: height var(--duree); }
   .voy-panneau > * { flex-shrink: 0; }
   .voy-panneau[data-cran='0'] { height: 168px; }
-  .voy-panneau[data-cran='2'], .voy-panneau:has(input:not([type='checkbox'], [type='range']):focus, .voy-recherche:focus-within) { height: calc(100% - 8px); }
-  .voy-panneau:has(.voy-recherche:focus-within) .voy-panneau-pied { display: none; }
-  .voy-panneau:has(.voy-recherche:focus-within) .voy-actions { position: static; }
+  .voy-panneau[data-cran='2'], .voy-panneau:has(input:not([type='checkbox'], [type='range']):is(:focus, [data-quitte]), .voy-recherche:focus-within, .voy-recherche [data-quitte]) { height: calc(100% - 8px); }
+  .voy-panneau:has(.voy-recherche:focus-within, .voy-recherche [data-quitte]) .voy-panneau-pied { display: none; }
+  .voy-panneau:has(.voy-recherche:focus-within, .voy-recherche [data-quitte]) .voy-actions { position: static; }
   .voy-panneau-pied { bottom: calc(-16px - env(safe-area-inset-bottom)); margin: auto -16px calc(-16px - env(safe-area-inset-bottom)); padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
   .voy-poignee { display: block; position: sticky; top: 0; z-index: 2; flex: none; width: auto; height: 44px; margin: 0 -16px -22px; padding: 12px 0 0; border: 0; background: linear-gradient(var(--surface) 28px, transparent 28px); touch-action: none; cursor: grab; }
   .voy-poignee { align-content: start; }

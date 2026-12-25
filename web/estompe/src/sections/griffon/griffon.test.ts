@@ -2,7 +2,7 @@ import { describe, expect, it, type Mock, vi } from 'vitest'
 import { ApiError } from '../../lib/api'
 import type { ClientGriffon, Dossier, Note, Synchro } from './api'
 import { depotMemoire } from './depot'
-import { chercherLocalement, EtatGriffon } from './griffon.svelte'
+import { chercherLocalement, EtatGriffon, refusAvantEnvoi } from './griffon.svelte'
 
 const T = '2026-12-01T10:00:00Z'
 
@@ -261,6 +261,38 @@ describe('état de Griffon', () => {
     expect(etat.notes.a.content).toBe('![x](griffon:file/f1)')
     expect(depot.images.has('f1')).toBe(true)
     expect(api.ecrireNote).toHaveBeenLastCalledWith('a', expect.objectContaining({ content: '![x](griffon:file/f1)' }))
+  })
+
+  it('garde un fichier refusé dans la note, avec sa raison, puis le renvoie', async () => {
+    let refuse = true
+    const api = client({ joindre: vi.fn(async () => { if (refuse) throw new ApiError(403, 'read_only', 'lecture seule'); return { id: 'f1' } }) })
+    const { etat, depot } = monter(api, depotMemoire({ curseur: 1, notes: [note('a')], dossiers: [], file: [] }))
+    await etat.ouvrir('sub-a')
+    const src = await etat.joindre('a', new Blob(['png'], { type: 'image/png' }), 'x.png')
+    etat.modifierNote('a', { content: `![](${src})` })
+    await etat.envoyer()
+    await etat.sauvegarderMaintenant()
+    expect(etat.notes.a.content).toBe(`![](${src})`)
+    expect(depot.etat?.refusFichiers).toEqual({ [src]: { note: 'a', nom: 'x.png', type: 'image/png', raison: 'Tu ne peux plus modifier cette note.', reessayer: true } })
+    refuse = false
+    etat.reessayerFichier(src)
+    expect(etat.refusFichiers).toEqual({})
+    await etat.envoyer()
+    await etat.envoyer()
+    expect(etat.notes.a.content).toBe('![](griffon:file/f1)')
+  })
+
+  it('un fichier trop gros ne part pas et ne se renvoie pas', async () => {
+    const { etat, api } = monter()
+    await etat.ouvrir('sub-a')
+    const id = etat.creerNote(null)
+    const gros = new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'gros.pdf', { type: 'application/pdf' })
+    const src = await etat.joindre(id, gros, gros.name, refusAvantEnvoi(gros))
+    await etat.envoyer()
+    expect(api.joindre).not.toHaveBeenCalled()
+    expect(etat.refusFichiers[src]).toMatchObject({ nom: 'gros.pdf', raison: 'Il dépasse 10 Mo.', reessayer: false })
+    await etat.retirerFichier(src)
+    expect(etat.refusFichiers).toEqual({})
   })
 })
 

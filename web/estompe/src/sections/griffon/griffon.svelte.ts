@@ -2,8 +2,8 @@ import { DELAI_RELANCE } from '@plbls/ui-svelte'
 import { ApiError } from '../../lib/api'
 import type { Cible } from '../../components/Partager.svelte'
 import { platform } from '../../lib/platform'
-import { conflit, griffonApi, horsLigne, message, type ClientGriffon, type Dossier, type Genre, type Note, type PartageDonne, type PartageRecu, type Partages, type Resultat, type Role, type Synchro } from './api'
-import { depotPour, type Depot, type Refus } from './depot'
+import { conflit, FICHIER_MAX, griffonApi, horsLigne, message, type ClientGriffon, type Dossier, type Genre, type Note, type PartageDonne, type PartageRecu, type Partages, type Resultat, type Role, type Synchro, TYPES_FICHIER } from './api'
+import { depotPour, type Depot, type Refus, type RefusFichier } from './depot'
 import { ajouter, apresEcriture, creationEnAttente, enAttente, fusionner, reorienter, type Base, type Operation } from './file'
 import { epurer, FICHIER, LOCAL, liens, nouvelId, tags } from './format'
 
@@ -52,6 +52,20 @@ function raisonDe(e: unknown): string {
   return message(e, 'Griffon les a refusés.')
 }
 
+const MO = 1024 * 1024
+export const refusAvantEnvoi = (f: File): string =>
+  !TYPES_FICHIER.includes(f.type) ? 'Seuls les images PNG, JPEG, GIF, WebP et les PDF peuvent être joints.' : f.size > FICHIER_MAX ? `Il dépasse ${FICHIER_MAX / MO} Mo.` : ''
+
+function raisonFichier(e: unknown): string {
+  const statut = e instanceof ApiError ? e.status : 0
+  if (statut === 413) return `Il dépasse ${FICHIER_MAX / MO} Mo.`
+  if (statut === 400 || statut === 415) return 'Il est vide ou abîmé, ou ce n’est ni une image ni un PDF.'
+  if (conflit(e) || statut === 409) return 'Cette note est dans la corbeille.'
+  if (statut === 403) return 'Tu ne peux plus modifier cette note.'
+  if (statut === 404) return 'Cette note n’existe plus ou n’est plus partagée avec toi.'
+  return message(e, 'Griffon l’a refusé.')
+}
+
 const maintenant = () => new Date().toISOString()
 const parNom = (a: Dossier, b: Dossier) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' })
 const parDate = (a: Note, b: Note) => b.updated_at.localeCompare(a.updated_at)
@@ -66,6 +80,7 @@ export class EtatGriffon {
   reseau = $state<EtatReseau>('inconnu')
   synchronisation = $state(false)
   erreur = $state('')
+  refusFichiers = $state.raw<Record<string, RefusFichier>>({})
   partages = $state.raw<Partages | null>(null)
   erreurPartages = $state('')
   conflits = $state.raw<{ de: string; vers: string; titre: string; ligne?: boolean }[]>([])
@@ -104,6 +119,7 @@ export class EtatGriffon {
       this.dossiers = Object.fromEntries(e.dossiers.map((d) => [d.id, d]))
       this.file = e.file
       this.refus = e.refus ?? {}
+      this.refusFichiers = e.refusFichiers ?? {}
       this.curseur = e.curseur
       this.charge = true
       this.lu = e.curseur > 0
@@ -139,6 +155,7 @@ export class EtatGriffon {
     this.partages = null
     this.conflits = []
     this.refus = {}
+    this.refusFichiers = {}
     this.sub = ''
     this.neuve = ''
     this.depot = null
@@ -158,7 +175,7 @@ export class EtatGriffon {
   async sauvegarderMaintenant() {
     this.arreter(this.minuteurSauvegarde)
     this.minuteurSauvegarde = null
-    await this.depot?.enregistrer({ curseur: this.curseur, notes: this.liste.filter((n) => n.id !== this.neuve), dossiers: Object.values(this.dossiers), file: this.file, refus: this.refus })
+    await this.depot?.enregistrer({ curseur: this.curseur, notes: this.liste.filter((n) => n.id !== this.neuve), dossiers: Object.values(this.dossiers), file: this.file, refus: this.refus, refusFichiers: this.refusFichiers })
   }
 
   private mettreNote(n: Note) { this.notes = { ...this.notes, [n.id]: n } }
@@ -248,6 +265,7 @@ export class EtatGriffon {
         if (horsLigne(e)) { this.reseau = 'hors-ligne'; fini = false }
         else if (!this.resoudre(op, e)) {
           if (op.op === 'creer-note' || op.op === 'ecrire-note') this.refuser(op, e)
+          else if (op.op === 'joindre') this.refuserFichier(op, raisonFichier(e), !(e instanceof ApiError && [400, 413, 415].includes(e.status)))
           else this.erreur = message(e, 'Une modification a été refusée par Griffon.')
         }
       } finally {
@@ -309,6 +327,29 @@ export class EtatGriffon {
     this.refus = { ...this.refus, [op.id]: { raison: raisonDe(e), base } }
   }
 
+  private refuserFichier(op: Operation & { op: 'joindre' }, raison: string, reessayer: boolean) {
+    this.refusFichiers = { ...this.refusFichiers, [`${LOCAL}${op.local}`]: { note: op.id, nom: op.nom, type: op.type, raison, reessayer } }
+    this.sauvegarder()
+  }
+
+  private oublierRefusFichier(src: string) {
+    const { [src]: _, ...reste } = this.refusFichiers
+    this.refusFichiers = reste
+    this.sauvegarder()
+  }
+
+  reessayerFichier(src: string) {
+    const r = this.refusFichiers[src]
+    if (!r) return
+    this.oublierRefusFichier(src)
+    this.enfiler({ op: 'joindre', id: r.note, local: src.slice(LOCAL.length), nom: r.nom, type: r.type })
+  }
+
+  async retirerFichier(src: string) {
+    this.oublierRefusFichier(src)
+    await this.depot?.oublierImage(src.slice(LOCAL.length))
+  }
+
   private oublierRefus(id: string) {
     if (!this.refus[id]) return
     const reste = { ...this.refus }
@@ -351,7 +392,7 @@ export class EtatGriffon {
       case 'restaurer-dossier': this.apresDossier(await this.api.restaurerDossier(op.id)); return
       case 'joindre': {
         const blob = await this.depot?.image(op.local)
-        if (!blob) return
+        if (!blob) { this.refuserFichier(op, 'Il n’est plus sur cet appareil. Joins-le de nouveau.', false); return }
         const f = await this.api.joindre(op.id, blob, op.nom)
         await this.depot?.garderImage(f.id, blob)
         await this.depot?.oublierImage(op.local)
@@ -533,9 +574,13 @@ export class EtatGriffon {
     return true
   }
 
-  async joindre(note: string, fichier: Blob, nom: string): Promise<string> {
+  async joindre(note: string, fichier: Blob, nom: string, refus = ''): Promise<string> {
     const local = nouvelId()
     this.garderNeuve(note)
+    if (refus) {
+      this.refuserFichier({ op: 'joindre', id: note, local, nom, type: fichier.type }, refus, false)
+      return `${LOCAL}${local}`
+    }
     await this.depot?.garderImage(local, fichier)
     this.enfiler({ op: 'joindre', id: note, local, nom, type: fichier.type })
     return `${LOCAL}${local}`

@@ -208,6 +208,16 @@ test.describe('au téléphone', () => {
     await expect(liste.getByRole('link', { name: 'Modifier Cinéphile' })).toBeInViewport()
   })
 
+  test('après avoir écrit dans un champ, un seul appui sur le bouton du bas suffit', async ({ page }) => {
+    await simuler(page, { admin: true }, toutVu())
+    await page.goto('/#/stats/admin/trophees/nouveau')
+    const edition = page.getByRole('region', { name: 'Créer un trophée' })
+    await edition.getByLabel('Description').fill('Du temps actif, ce mois-ci.')
+    await expect(page.getByRole('navigation', { name: 'Onglets' })).toBeHidden()
+    await edition.getByRole('button', { name: 'Enregistrer' }).tap()
+    await expect(edition.getByLabel('Nom')).toBeFocused()
+  })
+
   test('la section tient dans l’écran, ses onglets sont dans le menu avec le rail', async ({ page }) => {
     await simuler(page, { admin: true }, toutVu())
     await page.goto('/#/stats')

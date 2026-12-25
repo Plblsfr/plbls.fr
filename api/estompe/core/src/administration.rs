@@ -571,7 +571,7 @@ async fn erreurs(State(state): State<AppState>, _: Admin) -> Result<Response, Re
 }
 
 async fn bot(_: Admin) -> Result<Response, Response> {
-    Ok(write_json(StatusCode::OK, &json!({ "pseudo": "Estompe" })))
+    Ok(write_json(StatusCode::OK, &json!({ "pseudo": "Plbls" })))
 }
 
 pub async fn ecrire_bot(
@@ -1104,7 +1104,7 @@ mod tests {
     async fn bot_donne_son_pseudo() {
         let Some(e) = env().await else { return };
         let (s, v) = admin(&e, "GET", "/admin/bot", None).await;
-        assert_eq!((s, v), (StatusCode::OK, json!({ "pseudo": "Estompe" })));
+        assert_eq!((s, v), (StatusCode::OK, json!({ "pseudo": "Plbls" })));
     }
 
     struct Salons(String);

@@ -90,7 +90,7 @@ describe('Annonce', () => {
 describe('BarreActions', () => {
   it('annonce ce qui attend et s’assombrit seulement quand elle est active', async () => {
     const { container, rerender } = render(BarreActions, { message: '2 modifications', children: texte('Enregistrer') })
-    const barre = container.querySelector('.v-barre')!
+    const barre = container.querySelector('.v-barre-carte')!
     expect(barre).toHaveClass('active')
     expect(barre.querySelector('[aria-live]')).toHaveTextContent('2 modifications')
     await rerender({ active: false, message: '' })
@@ -260,6 +260,17 @@ describe('EntetePage', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Ouvrir la recherche' }))
     await fireEvent.click(screen.getByRole('button', { name: 'Ouvrir la recherche' }))
     await rerender({ titre: 'Corbeille' })
+    expect(container.querySelector('.entete--cherche')).toBeNull()
+  })
+
+  it('garde le champ ouvert quand la frappe change le titre de la page', async () => {
+    const recherche = { label: 'Rechercher' }
+    const { container, rerender } = render(EntetePage, { titre: 'Notes', recherche })
+    await fireEvent.click(screen.getByRole('button', { name: 'Ouvrir la recherche' }))
+    await rerender({ titre: 'Notes', recherche: { ...recherche, valeur: 'crêpes' } })
+    await rerender({ titre: 'Recherche', recherche: { ...recherche, valeur: 'crêpes' } })
+    expect(container.querySelector('.entete--cherche')).not.toBeNull()
+    await rerender({ titre: 'Notes', recherche: { ...recherche, valeur: '' } })
     expect(container.querySelector('.entete--cherche')).toBeNull()
   })
 

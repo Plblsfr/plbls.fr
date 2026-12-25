@@ -3,7 +3,9 @@ import type { Base, Operation } from './file'
 
 export type Refus = { raison: string; base?: Base }
 
-export interface Etat { curseur: number; notes: Note[]; dossiers: Dossier[]; file: Operation[]; refus?: Record<string, Refus> }
+export interface RefusFichier { note: string; nom: string; type: string; raison: string; reessayer: boolean }
+
+export interface Etat { curseur: number; notes: Note[]; dossiers: Dossier[]; file: Operation[]; refus?: Record<string, Refus>; refusFichiers?: Record<string, RefusFichier> }
 
 export interface Depot {
   charger(): Promise<Etat | null>

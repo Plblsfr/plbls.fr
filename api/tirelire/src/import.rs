@@ -1,8 +1,11 @@
+use std::collections::BTreeSet;
+
 use axum::{
     extract::{Multipart, State},
     http::StatusCode,
     response::Response,
 };
+use chrono::NaiveDate;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use sqlx::{PgConnection, PgPool};
@@ -115,6 +118,59 @@ pub async fn commercant(
     .map(Some)
 }
 
+#[derive(Clone, Debug, sqlx::FromRow)]
+struct Repere {
+    date_operation: NaiveDate,
+    montant: i64,
+    sens: String,
+    libelle: String,
+    commercant_id: Option<i64>,
+    choix: Option<String>,
+}
+
+impl Repere {
+    fn meme_mouvement(&self, autre: &Self) -> bool {
+        self.date_operation == autre.date_operation
+            && self.montant == autre.montant
+            && self.sens == autre.sens
+    }
+
+    fn meme_commercant(&self, autre: &Self) -> bool {
+        self.commercant_id.is_some() && self.commercant_id == autre.commercant_id
+    }
+}
+
+fn reprendre_choix(mut anciennes: Vec<Repere>, nouvelles: &mut [Repere]) {
+    anciennes.sort_by_key(|a| a.choix.is_none());
+    let mut libres: BTreeSet<usize> = (0..nouvelles.len()).collect();
+    let criteres: [fn(&Repere, &Repere) -> bool; 2] = [
+        |a, n| a.libelle == n.libelle && a.commercant_id == n.commercant_id,
+        Repere::meme_commercant,
+    ];
+    for critere in criteres {
+        anciennes.retain(|a| {
+            let trouvee = libres
+                .iter()
+                .copied()
+                .find(|&i| a.meme_mouvement(&nouvelles[i]) && critere(a, &nouvelles[i]));
+            if let Some(i) = trouvee {
+                libres.remove(&i);
+                nouvelles[i].choix.clone_from(&a.choix);
+            }
+            trouvee.is_none()
+        });
+    }
+    let restantes: Vec<Repere> = libres.iter().map(|&i| nouvelles[i].clone()).collect();
+    for i in libres {
+        let n = &mut nouvelles[i];
+        let candidates: Vec<&Repere> = anciennes.iter().filter(|a| a.meme_mouvement(n)).collect();
+        let places = restantes.iter().filter(|r| r.meme_mouvement(n)).count();
+        if places <= candidates.len() && candidates.iter().all(|a| a.choix == candidates[0].choix) {
+            n.choix.clone_from(&candidates[0].choix);
+        }
+    }
+}
+
 async fn enregistrer(
     pool: &PgPool,
     coffre: &Coffre,
@@ -168,16 +224,19 @@ async fn enregistrer(
         tx.rollback().await?;
         return Ok(None);
     };
-    sqlx::query(
+    let anciennes: Vec<Repere> = sqlx::query_as(
         "DELETE FROM operations WHERE compte_id = $1 AND reference IS NOT NULL
-         AND date_operation > $2 AND date_operation <= $3",
+         AND date_operation > $2 AND date_operation <= $3
+         RETURNING date_operation, montant, sens, libelle, commercant_id,
+                   CASE WHEN origine = 'manuelle' THEN categorie END AS choix",
     )
     .bind(compte)
     .bind(r.debut)
     .bind(r.date_arrete)
-    .execute(&mut *tx)
+    .fetch_all(&mut *tx)
     .await?;
-    for (rang, op) in r.operations.iter().enumerate() {
+    let mut nouvelles = Vec::with_capacity(r.operations.len());
+    for op in &r.operations {
         let commercant = commercant(
             &mut tx,
             sub,
@@ -186,10 +245,23 @@ async fn enregistrer(
             op.commercant.as_deref(),
         )
         .await?;
+        nouvelles.push(Repere {
+            date_operation: op.date_operation,
+            montant: op.montant,
+            sens: op.sens.cle().to_string(),
+            libelle: op.libelle.clone(),
+            commercant_id: commercant,
+            choix: None,
+        });
+    }
+    reprendre_choix(anciennes, &mut nouvelles);
+    for (rang, (op, repere)) in r.operations.iter().zip(&nouvelles).enumerate() {
         sqlx::query(
             "INSERT INTO operations (sub, compte_id, releve_id, rang, page, date_operation, date_valeur, date_achat,
-                                     type, section, libelle, details, commercant_brut, montant, sens, commercant_id)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)",
+                                     type, section, libelle, details, commercant_brut, montant, sens, commercant_id,
+                                     categorie, origine)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
+                     $17, CASE WHEN $17::text IS NOT NULL THEN 'manuelle' END)",
         )
         .bind(sub)
         .bind(compte)
@@ -206,7 +278,8 @@ async fn enregistrer(
         .bind(&op.commercant)
         .bind(op.montant)
         .bind(op.sens.cle())
-        .bind(commercant)
+        .bind(repere.commercant_id)
+        .bind(&repere.choix)
         .execute(&mut *tx)
         .await?;
     }
@@ -315,6 +388,80 @@ pub async fn importer(
 mod tests {
     use super::*;
     use crate::testutil::{PASSAGE_ANNEE, TOTAL_FAUX, TROIS_PAGES, pages, pdf};
+
+    fn repere(jour: u32, montant: i64, libelle: &str, choix: Option<&str>) -> Repere {
+        Repere {
+            date_operation: NaiveDate::from_ymd_opt(2026, 3, jour).unwrap(),
+            montant,
+            sens: "debit".into(),
+            libelle: libelle.into(),
+            commercant_id: match libelle.chars().next() {
+                Some('A') => Some(1),
+                Some('B') => Some(2),
+                _ => None,
+            },
+            choix: choix.map(str::to_string),
+        }
+    }
+
+    fn repris(anciennes: &[Repere], nouvelles: &[Repere]) -> Vec<Option<String>> {
+        let mut n = nouvelles.to_vec();
+        reprendre_choix(anciennes.to_vec(), &mut n);
+        n.into_iter().map(|r| r.choix).collect()
+    }
+
+    #[test]
+    fn choix_repris_sans_se_voler() {
+        let n = |jour, montant, libelle| repere(jour, montant, libelle, None);
+        let loisirs = Some("loisirs".to_string());
+        let sante = Some("sante".to_string());
+        assert_eq!(
+            repris(
+                &[repere(3, 500, "A1", Some("loisirs")), n(3, 500, "B1")],
+                &[n(3, 500, "B2"), n(3, 500, "A2")]
+            ),
+            [None, loisirs.clone()],
+            "même commerçant d'abord"
+        );
+        assert_eq!(
+            repris(
+                &[
+                    repere(3, 500, "A1", Some("loisirs")),
+                    repere(3, 500, "A2", Some("sante"))
+                ],
+                &[n(3, 500, "A2"), n(3, 500, "A1")]
+            ),
+            [sante.clone(), loisirs.clone()],
+            "même libellé avant même commerçant"
+        );
+        assert_eq!(
+            repris(
+                &[repere(3, 500, "A1", Some("loisirs"))],
+                &[n(3, 500, "A1"), n(3, 500, "A1")]
+            ),
+            [loisirs.clone(), None],
+            "un choix ne sert qu'une fois"
+        );
+        assert_eq!(
+            repris(
+                &[repere(3, 500, "x", Some("loisirs"))],
+                &[n(4, 500, "x"), n(3, 501, "x"), n(3, 500, "B1")]
+            ),
+            [None, None, loisirs],
+            "même date, même montant"
+        );
+        assert_eq!(
+            repris(
+                &[
+                    repere(3, 500, "x", Some("loisirs")),
+                    repere(3, 500, "y", Some("sante"))
+                ],
+                &[n(3, 500, "A1"), n(3, 500, "B1")]
+            ),
+            [None, None],
+            "deux choix impossibles à départager ne sont pas devinés"
+        );
+    }
 
     #[test]
     fn empreinte_sha256() {

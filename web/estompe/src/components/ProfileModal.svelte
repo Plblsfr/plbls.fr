@@ -138,7 +138,7 @@
         {#if isBot(userId)}<RoleBadge kind="bot" />{/if}
         {#if badges.length}<BadgeRow {badges} />{/if}
       </div>
-      {#if app.annuaire.get(userId)?.pseudo !== pseudo && app.annuaire.has(userId)}<span class="v-mono v-mute">{app.annuaire.get(userId)?.pseudo} · pseudo d'origine</span>{/if}
+      {#if !isBot(userId) && app.annuaire.get(userId)?.pseudo !== pseudo && app.annuaire.has(userId)}<span class="v-mono v-mute">{app.annuaire.get(userId)?.pseudo} · pseudo d'origine</span>{/if}
       <span class="v-note pc-statut"><span class="pc-etat" class:v-surl={presence === 'online'}>{STATUS_LABEL[presence]}</span>{#if activity} · En jeu sur {activity}{/if}</span>
       {#if detail && isTimedOut(member, now)}<span class="v-tag att pc-to"><Icon name="horloge" size={12} />Exclu temporairement jusqu'au {new Date(member!.timeout_until!).toLocaleString('fr-FR')}</span>{/if}
     </div>

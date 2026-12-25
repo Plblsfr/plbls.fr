@@ -27,7 +27,7 @@ impl Calque {
         unsafe {
             let instance = GetModuleHandleW(std::ptr::null());
             let classe = wide("EstompeOverlayNatif");
-            let titre = wide("Estompe — overlay");
+            let titre = wide("Plbls");
             let mut wc: WNDCLASSW = std::mem::zeroed();
             wc.lpfnWndProc = Some(DefWindowProcW);
             wc.hInstance = instance;

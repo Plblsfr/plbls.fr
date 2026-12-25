@@ -1,0 +1,11 @@
+- [x] Tirelire : importer un relevé garde les catégories que tu as choisies à la main, même quand la banque écrit le libellé autrement.
+- [x] Au téléphone, un seul appui suffit sur le bouton du bas après avoir écrit dans un champ. Il se perdait, parce que la barre d’onglets revenait sous le doigt. Non vérifié : vrai téléphone, vrai clavier.
+- [x] Recharger la page garde l’endroit où tu lisais dans une conversation. Une fois sur deux, elle revenait en bas.
+- [x] Griffon dit à sa place quel fichier n’est pas joint, et pourquoi, avec « Réessayer » ou « Retirer ». Choisir plusieurs fichiers les garde tous, et écrire juste après n’efface plus le dernier.
+- [x] Le titre d’une page passe avant la recherche. Dans une petite fenêtre, c’est la recherche qui se réduit, jusqu’à une loupe. La seconde ligne de l’en-tête est plus grande.
+- [x] Au téléphone, les notifications d’un serveur se règlent depuis le menu, sans appui long.
+- [x] Partager un voyage sans itinéraire dit ce qui manque, ou calcule l’itinéraire sur place. Au téléphone, « Mes voyages » montre le tracé entier. Non vérifié : le calcul avec le vrai service d’itinéraires.
+- [x] Les pages légales te tutoient, sans changer de sens ni de date.
+- [x] « Estompe » ne se lit plus à l’écran : notifications, messages d’erreur, écran de bienvenue, badges d’origine et compte des nouveautés disent « Plbls » ou « la messagerie ». Non fait : le nom de l’installeur, dont dépendent les mises à jour.
+- [x] Dans une fenêtre de moins de 1200 px, les Paramètres prennent la place du panneau de la messagerie. La feuille de dessin y fait au moins 400 px de large.
+- [x] La barre des boutons fixes ne laisse plus voir le texte derrière elle, les noms et les textes d’aide trop longs finissent par « … », et dans Régie, les chiffres des téléchargements sont alignés au téléphone.

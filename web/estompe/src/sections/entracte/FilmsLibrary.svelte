@@ -99,10 +99,10 @@
   {#if !accueil && !fromList}
     <div class="film-filters">
         <label class="film-filter"><span class="v-sr">Genre</span>
-          <select class="plbls-select film-select" bind:value={() => genre, (v) => router.regler({ genre: v })}><option value="">Tous les genres</option>{#each genres as g (g)}<option value={g}>{g}</option>{/each}</select>
+          <select class="plbls-select film-select" bind:value={() => genre, (v) => router.regler({ genre: v })}><option value="">Genre</option>{#each genres as g (g)}<option value={g}>{g}</option>{/each}</select>
         </label>
         <label class="film-filter"><span class="v-sr">Année</span>
-          <select class="plbls-select film-select" bind:value={() => year, (v) => router.regler({ annee: v })}>{#each YEARS as y (y.value)}<option value={y.value}>{y.value ? y.label : 'Toutes les années'}</option>{/each}</select>
+          <select class="plbls-select film-select" bind:value={() => year, (v) => router.regler({ annee: v })}>{#each YEARS as y (y.value)}<option value={y.value}>{y.value ? y.label : 'Année'}</option>{/each}</select>
         </label>
         <label class="film-filter"><span class="v-sr">Tri</span>
           <select class="plbls-select film-select" bind:value={() => sort, (v) => router.regler({ tri: v === 'recent' ? '' : v })}><option value="recent">Ajout récent</option><option value="title">Titre</option><option value="year">Année</option></select>

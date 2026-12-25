@@ -796,7 +796,7 @@ pub async fn marquer_disponibles(state: &AppState) {
                     l.get(0),
                     "disponible",
                     &format!("{titre} est disponible"),
-                    "Votre demande est disponible dans Entracte",
+                    "Ta demande est disponible dans Entracte",
                 )
                 .await;
             }

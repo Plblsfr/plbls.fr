@@ -123,18 +123,21 @@
   }
   const page = $derived(reglages || (reglagesServeur !== undefined && !!detail))
   let etroit = $state(false)
-  $effect(() => {
+  let serre = $state(false)
+  const suivreLargeur = (max: number, regler: (v: boolean) => void) => {
     if (typeof matchMedia !== 'function') return
-    const mq = matchMedia('(max-width: 900px)')
-    const suivre = () => (etroit = mq.matches)
+    const mq = matchMedia(`(max-width: ${max}px)`)
+    const suivre = () => regler(mq.matches)
     suivre()
     mq.addEventListener('change', suivre)
     return () => mq.removeEventListener('change', suivre)
-  })
+  }
+  $effect(() => suivreLargeur(900, (v) => (etroit = v)))
+  $effect(() => suivreLargeur(1200, (v) => (serre = v)))
   const discussions = $derived(app.phase !== 'sections')
   const mode = $derived(etroit ? 'tiroir' : discussions ? prefs.navigation : 'classique')
   const replie = $derived(!etroit && prefs.menuReplie)
-  const sansPanneau = $derived(etroit || (!discussions && route.name === 'home'))
+  const sansPanneau = $derived(etroit || (serre && page) || (!discussions && route.name === 'home'))
   const reduit = () => prefs.reduceMotion || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)
   const basculer = () => void animerRail(document, reduit(), async () => { prefs.menuReplie = !prefs.menuReplie; prefs.save(); await tick() })
   const onglet = $derived(ongletEffectif(marge.onglet, !!detail && route.name === 'channel', !!convMarge))
@@ -143,6 +146,11 @@
   const onglets = $derived(nav || page || (!convKey && !channel))
   const ouvrirReglages = () => { nav = false; openSettings() }
   const ouvrirReglagesServeur = (id = serverId) => { nav = false; router.go(hrefs.reglagesServeur(id)) }
+  const tenirSaisie = (e: FocusEvent) => {
+    const champ = e.target as HTMLElement
+    champ.toggleAttribute('data-quitte', true)
+    setTimeout(() => champ.removeAttribute('data-quitte'), 300)
+  }
   let moiBtn = $state<HTMLElement>()
   const ouvrirMoi = () => menuFrom(moiBtn!, menuMoi(serverId), true)
 
@@ -193,7 +201,7 @@
   <SoloDock />
   <button class="scrim" aria-label="Fermer le menu" onclick={() => (nav = false)}></button>
 
-  <main class="main" id="main" tabindex="-1">
+  <main class="main" id="main" tabindex="-1" onfocusout={tenirSaisie}>
     <Particules />
     {#if etroit}<BarreAppel onouvrir={() => (nav = true)} />{/if}
     {#if app.coupure}

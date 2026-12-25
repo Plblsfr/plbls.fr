@@ -43,6 +43,10 @@ html[data-theater] .stage:has(.watch-player .lecteur-haut) .stage-strip { displa
   html:not([data-theater]) .app[data-marge='ouverte'] .stage.focus { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 112px; }
   html:not([data-theater]) .app[data-marge='ouverte'] .stage-strip { grid-template-rows: minmax(0, 1fr); grid-auto-rows: minmax(0, 1fr); grid-auto-flow: column; grid-auto-columns: 168px; overflow-x: auto; overflow-y: hidden; }
 }
+@media (min-width: 900.02px) and (max-width: 1500px) {
+  html:not([data-theater]) .app[data-marge='ouverte'] .stage.dessin:has(.enjeu) { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  html:not([data-theater]) .app[data-marge='ouverte'] .stage.dessin:has(.enjeu) > .stage-strip { display: none; }
+}
 @media (max-width: 760px) {
   .watch-head { order: 1; }
   .stage.activite { grid-template-rows: minmax(0, 1fr) 56px; gap: 8px; }
@@ -51,8 +55,8 @@ html[data-theater] .stage:has(.watch-player .lecteur-haut) .stage-strip { displa
   .activite > .stage-strip > .ptile:has(.ptile-ask) { width: 160px; }
   .stage.dessin:has(.enjeu) { grid-template-rows: minmax(0, 1fr); }
   .stage.dessin:has(.enjeu) > .stage-strip { display: none; }
-  .stage.dessin:has(.chat input:focus) { grid-template-rows: minmax(0, 1fr); padding-bottom: 8px; }
-  .stage.dessin:has(.chat input:focus) :is(.stage-strip, .theater-bar) { display: none; }
+  .stage.dessin:has(.chat input:is(:focus, [data-quitte])) { grid-template-rows: minmax(0, 1fr); padding-bottom: 8px; }
+  .stage.dessin:has(.chat input:is(:focus, [data-quitte])) :is(.stage-strip, .theater-bar) { display: none; }
 }
 @media (max-width: 720px) {
   .theater-bar { left: 8px; right: 8px; gap: 6px; padding: 8px; transform: none; justify-content: center; border-radius: var(--r-xl); }

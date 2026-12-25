@@ -14,7 +14,7 @@
   import { hrefs, router } from '../lib/route.svelte'
   import { garderRecherche, rechercheGardee, searchNav, type Filtre, type IdChoix } from '../lib/search.svelte'
   import { classer, clearRecentSearches, excerpt, fold, highlightTerms, parForce, quote, recentSearches, rememberSearch, suggestions, trier, type Scope } from '../lib/search'
-  import { dayOf, isBot, timeOf } from '../lib/format'
+  import { dayOf, isBot, NOM_BOT, timeOf } from '../lib/format'
   import { messageOf, notify } from '../lib/ui'
   import { platform } from '../lib/platform'
   import { openSettings, SANS_MESSAGERIE, searchSettings } from '../lib/settings.svelte'
@@ -133,10 +133,10 @@
 
   const gens = $derived.by<Entree[]>(() => {
     if (!libre || prefixe === '>' || prefixe === '#' || (!texte && prefixe !== '@')) return []
-    const trouves = texte ? classer(personnes, texte, (p) => [[p.pseudo, ...p.surnoms].join(' ')]) : personnes
+    const trouves = texte ? classer(personnes, texte, (p) => [[isBot(p.id) ? NOM_BOT : p.pseudo, ...p.surnoms].join(' ')]) : personnes
     return trouves.slice(0, texte ? 5 : 50).map((p) => {
       const label = p.surnoms.find((s) => texte && fold(s).includes(texte) && !fold(p.pseudo).includes(texte)) ?? app.nomDe(p.id, p.pseudo)
-      return { id: `p:${p.id}`, personne: p, label, detail: label === p.pseudo ? 'Message privé' : p.pseudo, run: () => void ecrire(p) }
+      return { id: `p:${p.id}`, personne: p, label, detail: label === p.pseudo || isBot(p.id) ? 'Message privé' : p.pseudo, run: () => void ecrire(p) }
     })
   })
 
@@ -204,7 +204,7 @@
   const options = $derived.by<Entree[]>(() => {
     if (choix === 'de') return [
       option('de', 'Moi', `de:${quote(app.pseudo)}`, { personne: { id: app.meId, pseudo: app.pseudo } }),
-      ...personnes.map((p) => option('de', p.pseudo, `de:${quote(p.pseudo)}`, { personne: p, mots: p.surnoms.join(' ') })),
+      ...personnes.map((p) => option('de', isBot(p.id) ? NOM_BOT : p.pseudo, `de:${quote(p.pseudo)}`, { personne: p, mots: p.surnoms.join(' ') })),
     ]
     if (choix === 'dans') return app.servers.flatMap((s) => (app.details[s.id]?.channels ?? []).filter((c) => c.kind === 'text').map((c) => option('dans', `# ${c.name}`, `dans:${quote(`#${c.name}`)} serveur:${quote(s.name)}`, { icone: 'hash', label: c.name, detail: s.name })))
     if (choix === 'date') return [

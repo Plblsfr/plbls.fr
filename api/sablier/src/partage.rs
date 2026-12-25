@@ -299,7 +299,7 @@ pub async fn voir_profil(
     Path(utilisateur): Path<String>,
 ) -> Result<Response, Response> {
     if !uuid_valide(&utilisateur) {
-        return Err(invalide("user : identifiant Estompe (uuid) attendu"));
+        return Err(invalide("user : identifiant de la personne (uuid) attendu"));
     }
     let Some(cible) = profil_visible(&state, p.sub(), &utilisateur).await else {
         return Ok(ok(&Profil::default()));

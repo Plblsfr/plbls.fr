@@ -1,3 +1,4 @@
+import { isBot, NOM_BOT } from './format'
 import type { Member, PermKey, Role, ServerDetail } from './types'
 
 export interface PermInfo { key: PermKey; label: string; desc: string }
@@ -67,7 +68,7 @@ export const topPosition = (detail: ServerDetail | undefined, member: Pick<Membe
 export const isTimedOut = (m: Pick<Member, 'timeout_until'> | undefined, now = Date.now()) => !!m?.timeout_until && Date.parse(m.timeout_until) > now
 
 /** Pseudo affiché sur le serveur : le pseudo de serveur s'il existe. */
-export const shownName = (m: Pick<Member, 'pseudo' | 'nickname'>) => m.nickname || m.pseudo
+export const shownName = (m: Pick<Member, 'id' | 'pseudo' | 'nickname'>) => (isBot(m.id) ? NOM_BOT : m.nickname || m.pseudo)
 
 export interface MemberGroup { role: Role | null; members: Member[] }
 

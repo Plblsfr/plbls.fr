@@ -125,7 +125,7 @@
     ...marquerLu(dmKey(d.id)),
     ...entreeNotifs(dmKey(d.id)),
     { label: 'Voir la fiche', run: () => openProfile(d.other.id) },
-    ...copy('Copier le pseudo', d.other.pseudo),
+    ...(isBot(d.other.id) ? [] : copy('Copier le pseudo', d.other.pseudo)),
   ]
 
   const enVocal = $derived(voice.state !== 'idle' && !!voiceChannel)
@@ -164,7 +164,7 @@
     {#if !integre}
       <div class="side-head">
         <ServerIcon server={detail.server} size="lg" />
-        <h2 class="v-ell"><button class="side-name" bind:this={srvBtn} onclick={() => menuFrom(srvBtn!, serverMenu())} aria-haspopup="menu">{detail.server.name}<Icon name="bas" size={14} /></button></h2>
+        <h2><button class="side-name" title={detail.server.name} bind:this={srvBtn} onclick={() => menuFrom(srvBtn!, serverMenu())} aria-haspopup="menu"><span class="v-ell">{detail.server.name}</span><Icon name="bas" size={14} /></button></h2>
         <BoutonIcone icone="sliders" label="Paramètres du serveur" onclick={onserver} />
       </div>
     {/if}
@@ -220,6 +220,7 @@
         {/if}
       {/each}
       {#if integre && app.can(detail.server.id, 'create_invites')}<button class="nav-item" onclick={() => (invitation.sid = detail.server.id)}><Icon name="plus" size={16} /><span class="v-ell">Inviter des gens</span></button>{/if}
+      {#if integre}<button class="nav-item" aria-haspopup="menu" onclick={(e) => menuFrom(e.currentTarget, choixNotifsServeur(detail.server.id, detail.server.name))}><Icon name="cloche" size={16} /><span class="v-ell">Notifications</span></button>{/if}
       {#if integre}<button class="nav-item" onclick={onserver}><Icon name="sliders" size={16} /><span class="v-ell">Paramètres du serveur</span></button>{/if}
     </div>
   {:else}

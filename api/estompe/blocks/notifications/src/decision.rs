@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use estompe_core::messages::SYSTEME;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -164,7 +165,7 @@ pub fn decider(reglages: &Reglages, e: &Evenement, user: &str, ou: &str) -> Opti
             return None;
         }
         return Some(Notification {
-            title: if ou.is_empty() { "Estompe" } else { ou }.to_string(),
+            title: if ou.is_empty() { "Plbls" } else { ou }.to_string(),
             body: e.rappel.clone(),
             kind: "voice".into(),
             silent: !reglages.sound,
@@ -177,7 +178,11 @@ pub fn decider(reglages: &Reglages, e: &Evenement, user: &str, ou: &str) -> Opti
     if niveau == "none" {
         return None;
     }
-    let auteur = texte(&e.message["author"], "pseudo");
+    let auteur = if e.auteur_id() == SYSTEME {
+        "Plbls"
+    } else {
+        texte(&e.message["author"], "pseudo")
+    };
     let mut n = Notification {
         silent: !reglages.sound,
         url: "/#/".into(),
@@ -194,7 +199,7 @@ pub fn decider(reglages: &Reglages, e: &Evenement, user: &str, ou: &str) -> Opti
         if !reglages.types.voice {
             return None;
         }
-        n.title = "Estompe".into();
+        n.title = "Plbls".into();
         n.tag = format!("voice-{salon}-{}", e.auteur_id());
         n.kind = "voice".into();
         n.body = format!("{auteur} {}", e.vocal);
@@ -392,6 +397,15 @@ mod tests {
             ),
             ("message privé", defaut(), mp(), Some("alice")),
             (
+                "message privé du compte système",
+                defaut(),
+                Evenement {
+                    message: json!({ "id": "7", "author": { "id": SYSTEME, "pseudo": "Estompe" }, "content": "salut" }),
+                    ..mp()
+                },
+                Some("Plbls"),
+            ),
+            (
                 "message privé coupé",
                 avec(|s| s.types.dm = false),
                 mp(),
@@ -409,7 +423,7 @@ mod tests {
                 mp(),
                 Some("Nouveau message de alice"),
             ),
-            ("vocal", defaut(), vocal(salon()), Some("Estompe")),
+            ("vocal", defaut(), vocal(salon()), Some("Plbls")),
             (
                 "vocal coupé",
                 avec(|s| s.types.voice = false),

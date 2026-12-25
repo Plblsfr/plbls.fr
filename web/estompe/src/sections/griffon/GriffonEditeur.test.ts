@@ -56,6 +56,29 @@ describe('éditeur de Griffon', () => {
     expect([...vue.container.querySelectorAll('datalist option')].map((o) => o.getAttribute('value'))).toEqual(['Courses', 'Idées'])
   })
 
+  it('montre un fichier refusé à sa place, avec quoi faire', async () => {
+    const reessayerFichier = vi.fn()
+    const retirerFichier = vi.fn()
+    const src = 'griffon:local/l1'
+    const refus = { note: 'a', nom: 'photo.png', type: 'image/png', raison: 'Tu ne peux plus modifier cette note.', reessayer: true }
+    const { vue, dernier } = monter(`Avant\n\n![](${src})\n\nAprès`, false, { refusFichiers: { [src]: refus }, reessayerFichier, retirerFichier })
+    await waitFor(() => expect(vue.getByRole('alert')).toHaveTextContent('« photo.png » n’est pas joint'))
+    expect(vue.getByRole('alert')).toHaveTextContent(refus.raison)
+    await fireEvent.click(vue.getByRole('button', { name: 'Réessayer' }))
+    expect(reessayerFichier).toHaveBeenCalledWith(src)
+    await fireEvent.click(vue.getByRole('button', { name: 'Retirer' }))
+    expect(retirerFichier).toHaveBeenCalledWith(src)
+    await waitFor(() => expect(dernier()).toBe('Avant\n\nAprès'))
+  })
+
+  it('garde tous les fichiers choisis en une fois', async () => {
+    const { vue, dernier } = monter('', false, { joindre: async (f: File) => `griffon:local/${f.name}` })
+    await waitFor(() => expect(prose(vue.container)).not.toBeNull())
+    const files = ['a', 'b', 'c'].map((n) => new File(['x'], n, { type: 'image/png' }))
+    await fireEvent.change(vue.container.querySelector('input[type="file"]')!, { target: { files } })
+    await waitFor(() => expect(dernier()?.match(/griffon:local\/\w/g)).toEqual(['griffon:local/a', 'griffon:local/b', 'griffon:local/c']))
+  })
+
   it('ouvre un PDF joint et agrandit une image, même en lecture seule', async () => {
     const onglet = { location: { href: '' }, close: vi.fn() }
     const open = vi.spyOn(window, 'open').mockReturnValue(onglet as unknown as Window)

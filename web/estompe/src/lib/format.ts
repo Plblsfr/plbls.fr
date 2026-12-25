@@ -3,6 +3,7 @@ const dayFmt = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric
 
 /** Compte système « Estompe » (migration 014) : seul bot, non usurpable (pseudo unique, id fixé en base). */
 export const BOT_ID = '00000000-0000-0000-0000-000000000001'
+export const NOM_BOT = 'Plbls'
 export const isBot = (userId: string) => userId === BOT_ID
 
 export const timeOf = (iso: string) => timeFmt.format(new Date(iso))

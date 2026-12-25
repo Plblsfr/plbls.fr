@@ -1,7 +1,7 @@
 <script lang="ts">
   import Accessoire from '../components/evenements/Accessoire.svelte'
   import ChampPseudo from '../components/ChampPseudo.svelte'
-  import { Alerte, Bouton } from '@plbls/ui-svelte'
+  import { Alerte, Bouton, Icon } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { logout } from '../lib/auth'
   import { ApiError } from '../lib/api'
@@ -33,7 +33,7 @@
 
 <main class="acces">
   <form class="acces-carte" novalidate onsubmit={submit}>
-    <span class="acces-logo" aria-hidden="true">E<Accessoire /></span>
+    <span class="acces-logo" aria-hidden="true"><Icon name="plbls" size={36} /><Accessoire /></span>
     <h1><span class="v-surl">Bienvenue</span>.</h1>
     <p class="acces-texte">Tu es connecté. Pour activer ton compte Plbls, choisis un pseudo.</p>
     {#if error}<Alerte ton="danger">{error}</Alerte>{/if}

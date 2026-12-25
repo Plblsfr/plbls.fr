@@ -2,7 +2,7 @@
   import type { Position } from './api'
   import { cheminSvg, decoderPolyline6, projeterSvg, simplifier } from './polyline'
 
-  let { trace = '', points = [], label, largeur = 480, hauteur = 270 }: { trace?: string; points?: (Position & { genre: 'depart' | 'nuit' | 'arrivee' | 'arret' })[]; label: string; largeur?: number; hauteur?: number } = $props()
+  let { trace = '', points = [], label, largeur = 480, hauteur = 270, entier = false }: { trace?: string; points?: (Position & { genre: 'depart' | 'nuit' | 'arrivee' | 'arret' })[]; label: string; largeur?: number; hauteur?: number; entier?: boolean } = $props()
 
   const dessin = $derived.by(() => {
     const ligne = simplifier(decoderPolyline6(trace), 0.002)
@@ -11,7 +11,7 @@
   })
 </script>
 
-<svg class="voy-apercu" viewBox="0 0 {largeur} {hauteur}" preserveAspectRatio="xMidYMid slice" role="img" aria-label={label}>
+<svg class="voy-apercu" viewBox="0 0 {largeur} {hauteur}" preserveAspectRatio="xMidYMid {entier ? 'meet' : 'slice'}" role="img" aria-label={label}>
   <rect width={largeur} height={hauteur} class="voy-apercu-fond" />
   {#if dessin.chemin}
     <path d={dessin.chemin} class="voy-apercu-bord" />
