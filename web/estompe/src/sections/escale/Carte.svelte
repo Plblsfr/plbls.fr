@@ -15,11 +15,11 @@
   import { onMount } from 'svelte'
   import type { GeoJSONSource, Map as CarteML, Marker } from 'maplibre-gl'
   import { decoderPolyline6 } from './polyline'
-  import { bornes, cercle as cercleGeo, FRANCE, ligne, type Collection, type Entite } from './geo'
+  import { bornes, cercle as cercleGeo, FRANCE, ligne, placeLibre, type Collection, type Entite } from './geo'
   import { styleIgn, varianteDeTheme, type Fond, type Variante } from './style-ign'
   import type { Position } from './api'
 
-  let { traces = [], marqueurs = [], hotels = [], hotelChoisi = '', cercle = null, fond = 'plan', pose = false, ecartGauche = 0, ecartBas = 0, onclic, onhotel, onmarqueur, label = 'Carte du voyage' }: {
+  let { traces = [], marqueurs = [], hotels = [], hotelChoisi = '', cercle = null, fond = 'plan', pose = false, onclic, onhotel, onmarqueur, label = 'Carte du voyage' }: {
     traces?: TraceCarte[]
     marqueurs?: Marqueur[]
     hotels?: HotelCarte[]
@@ -27,8 +27,6 @@
     cercle?: (Position & { rayon_km: number }) | null
     fond?: Fond
     pose?: boolean
-    ecartGauche?: number
-    ecartBas?: number
     onclic?: (p: Position) => void
     onhotel?: (id: string) => void
     onmarqueur?: (id: string) => void
@@ -43,6 +41,7 @@
   let variante = $state(varianteDeTheme(typeof document === 'undefined' ? null : document.documentElement.dataset.theme, typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches))
   let styleBase: StyleSpecification | null = null
   let dom: Marker[] = []
+  let aCadrer: Position[] = []
   let ml: typeof import('maplibre-gl') | null = null
 
   const jeton = (nom: string, defaut: string) => (getComputedStyle(document.documentElement).getPropertyValue(nom).trim() || defaut)
@@ -140,10 +139,13 @@
 
   export function cadrer(points: Position[]) {
     const b = bornes(points)
-    if (!carte || !b) return
-    const p = { top: 80, right: 80, bottom: 60 + ecartBas, left: 60 + ecartGauche }
-    if (b[0][0] === b[1][0] && b[0][1] === b[1][1]) carte.easeTo({ center: b[0], zoom: 11, padding: p })
-    else carte.fitBounds(b, { padding: p, maxZoom: 13, duration: 600 })
+    if (!b) return
+    if (!carte || !conteneur) { aCadrer = points; return }
+    const boite = (classe: string) => conteneur?.parentElement?.querySelector(`:scope > .${classe}`)?.getBoundingClientRect()
+    const p = placeLibre(conteneur.getBoundingClientRect(), { panneau: boite('voy-panneau'), ruban: boite('voy-ruban'), outils: boite('voy-outils'), zoom: boite('voy-zoom') })
+    const duration = aCadrer.length ? 0 : 600
+    if (b[0][0] === b[1][0] && b[0][1] === b[1][1]) carte.easeTo({ center: b[0], zoom: 11, offset: [(p.left - p.right) / 2, (p.top - p.bottom) / 2], duration })
+    else carte.fitBounds(b, { padding: p, maxZoom: 13, duration })
   }
 
   onMount(() => {
@@ -175,6 +177,8 @@
           if (!pret || !tuileVue) erreur = e.error?.message ?? 'Carte indisponible.'
         })
         carte = c
+        cadrer(aCadrer)
+        aCadrer = []
       } catch (e) {
         erreur = e instanceof Error ? e.message : 'Carte indisponible.'
       }
