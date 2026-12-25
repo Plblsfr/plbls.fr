@@ -1,4 +1,4 @@
-import { PROVIDER_LABEL } from '../regarder-ensemble/providers'
+import { PROVIDER_LABEL, twitchSrc } from '../regarder-ensemble/providers'
 import type { VideoList, VideoPost, WatchSession } from '../../lib/types'
 
 /** Sources avec un lecteur intégré : « Regarder ensemble » est possible. Les autres liens restent de simples cartes. */
@@ -10,6 +10,19 @@ export const videoTitle = (p: Pick<VideoPost, 'provider' | 'title' | 'url'>) =>
 
 /** Lien à donner à « Regarder ensemble » : le fichier direct annoncé par la page, sinon le lien publié. */
 export const playLink = (p: Pick<VideoPost, 'provider' | 'ref' | 'url'>) => (p.provider === 'page' ? p.ref : p.url)
+
+export function lecteurIntegre(p: Pick<VideoPost, 'provider' | 'ref'>): string | null {
+  const ref = encodeURIComponent(p.ref)
+  switch (p.provider) {
+    case 'youtube': return `https://www.youtube-nocookie.com/embed/${ref}?autoplay=1`
+    case 'vimeo': return `https://player.vimeo.com/video/${ref}?autoplay=1&playsinline=1&dnt=1`
+    case 'dailymotion': return `https://www.dailymotion.com/embed/video/${ref}?autoplay=1`
+    case 'twitch_vod': return twitchSrc('vod', p.ref, 0, true)
+    case 'twitch_live': return twitchSrc('live', p.ref, 0, true)
+    case 'twitch_clip': return twitchSrc('clip', p.ref, 0, true)
+    default: return null
+  }
+}
 
 /** Source regroupée pour les filtres : les trois formes de Twitch n'en font qu'une, « page » est un fichier. */
 export const sourceOf = (provider: string) => (provider.startsWith('twitch') ? 'twitch' : provider === 'page' ? 'file' : provider)

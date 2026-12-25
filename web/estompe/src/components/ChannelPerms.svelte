@@ -32,17 +32,17 @@
 
   const STATES: ['inherit' | 'allow' | 'deny', string][] = [['inherit', 'Hériter'], ['allow', 'Autoriser'], ['deny', 'Refuser']]
   async function set(key: PermKey, value: string) {
-    if (value === stateOf(key)) return
+    if (!lecture.data || value === stateOf(key)) return
     const allow = current.allow.filter((k) => k !== key)
     const deny = current.deny.filter((k) => k !== key)
     if (value === 'allow') allow.push(key)
     if (value === 'deny') deny.push(key)
     try {
       await api.setOverride(sid, channelId, roleId, allow, deny)
-      await lecture.lire()
     } catch (e) {
       notify.error(e, 'Permission non modifiée')
     }
+    await lecture.lire()
   }
 </script>
 
@@ -59,7 +59,7 @@
       <span class="tri"><span class="r"><Icon name="x" size={14} /></span></span>refuser
     </span>
   </div>
-  {#if !lecture.data}
+  {#if !lecture.data || lecture.erreur}
     <Attente erreur={lecture.erreur} reessayer={lecture.lire} texte="Lecture des permissions…" />
   {:else}
   {#each groups as g (g.title)}

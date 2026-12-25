@@ -21,6 +21,9 @@ describe('recherche dans les paramètres', () => {
     expect(searchSettings('camera').map((t) => t.id)).toEqual(['voice'])
     expect(searchSettings('micro').find((t) => t.id === 'voice')?.hits).toContain('Volume du micro')
   })
+  it('mène au compte pour le mot de passe, l’e-mail et le pseudo', () => {
+    for (const mot of ['mot de passe', 'e-mail', 'pseudo']) expect(searchSettings(mot).map((t) => t.id)).toContain('account')
+  })
   it('ne renvoie rien quand rien ne correspond', () => {
     expect(searchSettings('zzz')).toEqual([])
   })

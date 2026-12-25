@@ -50,6 +50,7 @@ test('une citation suit la modification puis la suppression du message d\'origin
 
 test('dans son salon vocal, les commandes ne sont affichées qu\'une fois', async () => {
   await p.getByRole('link', { name: 'vocal', exact: true }).click()
+  await p.getByRole('button', { name: 'Rejoindre le salon' }).click()
   await expect(vc(p)).toBeVisible()
   const commandes = p.getByRole('group', { name: 'Commandes vocales' })
   await expect(commandes).toHaveCount(1)

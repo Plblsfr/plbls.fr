@@ -3,11 +3,21 @@ import { messageOf } from '../../lib/ui'
 import type { VideosBoard } from '../../lib/types'
 
 /** Contenu des salons « Vidéos » ouverts (publications, listes, séances), rechargé à chaque évènement `videos.changed`. */
+export const ONGLETS_VIDEOS = ['videos', 'lists', 'sessions', 'chat'] as const
+export type OngletVideos = (typeof ONGLETS_VIDEOS)[number]
+
 class Videos {
+  enLecture = $state('')
+  onglets = $state<Record<string, OngletVideos>>({})
   boards = $state<Record<string, VideosBoard>>({})
   erreurs = $state<Record<string, string>>({})
   private loading = new Map<string, Promise<void>>()
   private again = new Set<string>()
+
+  onglet(cid: string, route: { messageId?: string; onglet?: string }): OngletVideos {
+    if (route.messageId) return 'chat'
+    return ONGLETS_VIDEOS.find((o) => o === route.onglet) ?? this.onglets[cid] ?? 'videos'
+  }
 
   load(cid: string): Promise<void> {
     const cur = this.loading.get(cid)

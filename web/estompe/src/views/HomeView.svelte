@@ -77,7 +77,7 @@
 
   function rejoindre(serverId: string, channelId: string) {
     router.go(hrefs.channel(serverId, channelId))
-    if (!dedans(channelId) && app.can(serverId, 'connect', channelId)) void voice.join(channelId)
+    if (!dedans(channelId) && app.can(serverId, 'connect', channelId)) void voice.join(channelId, { muet: !app.can(serverId, 'speak', channelId) })
   }
 
   const enLigne = $derived(app.dms.filter((d) => app.presenceOf(d.other.id) !== 'off'))

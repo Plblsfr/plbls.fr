@@ -145,6 +145,7 @@ export class AppStore {
   activities = $state<Record<string, string>>({})
   localActivity = $state('')
   notifySettings = $state<NotifySettings>(defaultNotifySettings())
+  notifyLus = $state(false)
   connection = $state<'connecting' | 'open' | 'closed'>('closed')
   /** Vrai quand le temps réel est coupé depuis plus de quelques secondes : affiche le bandeau « Reconnexion en cours… ». */
   coupure = $state(false)
@@ -617,6 +618,7 @@ export class AppStore {
         break
       case 'notify_settings.updated':
         this.notifySettings = d
+        this.notifyLus = true
         break
       case 'notification': // l'activité vocale de son propre salon s'affiche déjà sous les yeux
         if (d.msg && d.conv && !(d.conv === this.current && document.hasFocus())) this.notifs[d.conv as ConvKey] = (this.notifs[d.conv as ConvKey] ?? 0) + 1
@@ -1302,10 +1304,14 @@ export class AppStore {
   async loadNotifySettings() {
     try {
       this.notifySettings = await api.notifySettings()
-    } catch { /* réglages par défaut */ }
+      this.notifyLus = true
+    } catch {
+      this.notifyLus = false
+    }
   }
 
   async saveNotifySettings(patch: Partial<NotifySettings>) {
+    if (!this.notifyLus) throw new Error('réglages non lus')
     const before = this.notifySettings
     this.notifySettings = { ...before, ...patch }
     try {

@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import { Alerte, Attente, Bouton, BoutonIcone, ChampDate, ChampRecherche, ChoixPersonne, ConfirmModal, ContextMenu, confirmer, ctx, EtatVide, Etiquette, Icon, Interrupteur, Loader, LogoChargement, menuFrom, Modal, NOMS_ICONES, Progression, Puce, pieger, saisir, Segments, Squelette, BarreActions, BoutonFichier } from '../src/index'
+  import { Alerte, Attente, Bouton, BoutonIcone, ChampDate, ChampRecherche, ChoixPersonne, ConfirmModal, ContextMenu, confirmer, ctx, EtatVide, Etiquette, garder, Icon, Interrupteur, Loader, LogoChargement, menuFrom, Modal, NOMS_ICONES, Progression, Puce, pieger, saisir, Segments, Squelette, BarreActions, BoutonFichier } from '../src/index'
   import type { MenuItem } from '../src/index'
   import { type Fiche, FICHES } from '../doc/fiches'
 
@@ -197,6 +197,7 @@
   <div class="ligne">
     <Bouton danger onclick={async () => (retour = (await confirmer({ titre: 'Supprimer ce message ?', message: 'Cette action est définitive.', action: 'Supprimer', destructif: true })) ? 'Supprimé' : 'Annulé')}>Confirmer</Bouton>
     <Bouton variante="contour" onclick={async () => (retour = (await saisir({ titre: 'Renommer le salon', saisie: { label: 'Nom', valeur: 'général' } })) ?? 'Annulé')}>Saisir</Bouton>
+    <Bouton variante="contour" onclick={async () => (retour = (await garder('Le rôle « Organisation » a été modifié.', async () => true)) ? 'Parti' : 'Resté')}>Garder</Bouton>
   </div>
   <p class="v-note">Réponse : {retour}</p>
 {/snippet}
@@ -238,7 +239,7 @@
       <Segments label="Thème" bind:valeur={theme} options={THEMES} />
     </header>
     {#each FICHES as f (f.nom)}
-      {@const demos: Record<string, Snippet> = { Bouton: demoBouton, BoutonIcone: demoBoutonIcone, BoutonFichier: demoBoutonFichier, BarreActions: demoBarreActions, Interrupteur: demoInterrupteur, ChampRecherche: demoChampRecherche, ChampDate: demoChampDate, Segments: demoSegments, Alerte: demoAlerte, Attente: demoAttente, EtatVide: demoEtatVide, Loader: demoLoader, Squelette: demoSquelette, Progression: demoProgression, Etiquette: demoEtiquette, Puce: demoPuce, Icon: demoIcon, LogoChargement: demoLogoChargement, Modal: demoModal, ConfirmModal: demoConfirmModal, ContextMenu: demoContextMenu, 'confirmer · saisir': confirmerSaisir, 'ctx · menuFrom': ctxMenuFrom, 'pieger · bouclerTab · surcoucheOuverte': focus }}
+      {@const demos: Record<string, Snippet> = { Bouton: demoBouton, BoutonIcone: demoBoutonIcone, BoutonFichier: demoBoutonFichier, BarreActions: demoBarreActions, Interrupteur: demoInterrupteur, ChampRecherche: demoChampRecherche, ChampDate: demoChampDate, Segments: demoSegments, Alerte: demoAlerte, Attente: demoAttente, EtatVide: demoEtatVide, Loader: demoLoader, Squelette: demoSquelette, Progression: demoProgression, Etiquette: demoEtiquette, Puce: demoPuce, Icon: demoIcon, LogoChargement: demoLogoChargement, Modal: demoModal, ConfirmModal: demoConfirmModal, ContextMenu: demoContextMenu, 'confirmer · garder · saisir': confirmerSaisir, 'ctx · menuFrom': ctxMenuFrom, 'pieger · bouclerTab · surcoucheOuverte': focus }}
       <section class="v-card fiche" id="vitrine-{f.nom}">
         <h2>{f.nom}</h2>
         <p>{f.resume}</p>

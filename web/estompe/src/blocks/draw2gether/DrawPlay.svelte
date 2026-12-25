@@ -145,7 +145,7 @@
   .st { font-size: 12px; color: var(--gris); }
   .st.ok { color: var(--ok); }
   .board { grid-area: board; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-  .paper { position: relative; }
+  .paper { position: relative; width: 100%; max-width: max(400px, (100dvh - 330px) * 4 / 3); margin-inline: auto; }
   .veil { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; padding: 12px; background: color-mix(in srgb, var(--surface) 90%, transparent); border-radius: var(--r-l); overflow: auto; }
   .veil p { margin: 0; font-family: var(--f-titre); font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
   .veil p.v-note { font-family: var(--f-texte); font-size: 14px; font-weight: 400; letter-spacing: 0; }
@@ -169,9 +169,15 @@
   .chat input { width: 100%; box-sizing: border-box; height: 44px; font-size: 16px; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   @media (pointer: coarse) { .sw { width: 44px; height: 44px; } .tools :global(.v-ib), .size > button { min-width: 44px; height: 44px; } }
-  @media (max-width: 760px) {
-    .play { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: 'bar' 'board' 'players' 'chat'; padding: 12px; }
-    .players { flex-direction: row; flex-wrap: wrap; overflow: visible; gap: 6px; }
+  @container dessin (max-width: 959px) {
+    .play { grid-template-columns: minmax(0, 1fr) minmax(180px, 26%); grid-template-rows: auto minmax(120px, 1fr) auto; grid-template-areas: 'bar bar' 'board chat' 'board players'; }
+    .players { max-height: 180px; }
+  }
+  @container dessin (max-width: 619px) {
+    .play { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: 'bar' 'board' 'chat' 'players'; padding: 12px; }
+    .chat { min-height: max-content; }
+    .log { min-height: 72px; max-height: 160px; }
+    .players { flex-direction: row; flex-wrap: wrap; overflow: visible; gap: 6px; max-height: none; }
     .players-h { display: none; }
     .pl { padding: 5px 10px; border-radius: var(--r-p); background: var(--papier-2); font-size: 13px; }
     .word strong { font-size: 20px; letter-spacing: 0.2em; }

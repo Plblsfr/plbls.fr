@@ -77,7 +77,7 @@ export function audioConstraints(): AudioCaptureOptions {
 
 export type VoiceState = 'idle' | 'connecting' | 'connected'
 
-export interface VocalPerdu { channelId: string; muted: boolean; deafened: boolean; motif: string }
+export interface VocalPerdu { channelId: string; muted: boolean; deafened: boolean; avantSourdine: boolean; motif: string }
 
 const RETOURS_MS = [0, 3_000, 8_000, 15_000, 30_000]
 const SORTIES_VOULUES = new Set(['CLIENT_INITIATED', 'PARTICIPANT_REMOVED', 'ROOM_DELETED'])
@@ -99,16 +99,18 @@ export interface VideoTile {
 /** Salon vocal : connexion à LiveKit (chargé à la demande pour ne pas alourdir le démarrage). */
 /** Message affiché quand le micro ne peut pas être ouvert : l'utilisateur reste dans le salon en écoute seule. */
 export function micError(e: unknown): string {
-  return `${micCause(e)} Tu es en écoute seule.`
+  return `${micCause(e)} Les autres ne t’entendent pas.`
 }
 
 /** Cause lisible d'un échec d'ouverture du micro (sans la suite propre au salon vocal). */
 export function micCause(e: unknown): string {
   const name = e instanceof DOMException ? e.name : ''
-  return name === 'NotAllowedError' || name === 'SecurityError' ? `Accès au micro refusé.${platform.micHelp}`
+  return refusMicro(e) ? `Accès au micro refusé.${platform.micHelp}`
     : name === 'NotFoundError' || name === 'OverconstrainedError' ? 'Aucun micro disponible (vérifie le micro choisi dans les Paramètres).'
     : 'Le micro est inutilisable.'
 }
+
+const refusMicro = (e: unknown) => e instanceof DOMException && (e.name === 'NotAllowedError' || e.name === 'SecurityError')
 
 const errText = (e: unknown) => (e instanceof Error ? `${e.name} : ${e.message}` : String(e))
 
@@ -147,6 +149,9 @@ class VoiceController {
   channelId = $state<string | null>(null)
   muted = $state(false)
   error = $state('')
+  micManque = $state<'' | 'refus' | 'panne'>('')
+  grand = $state<string | null>(null)
+  private ouverture: Promise<boolean> | null = null
   /** Identités (ids d'utilisateurs) en train de parler. */
   speaking = $state<Record<string, true>>({})
   private meters = new Map<string, () => void>()
@@ -211,7 +216,7 @@ class VoiceController {
   private poll: ReturnType<typeof setInterval> | null = null
   private lastAbove = 0
 
-  async join(channelId: string, opts: { camera?: boolean; swap?: boolean; retour?: boolean } = {}) {
+  async join(channelId: string, opts: { camera?: boolean; swap?: boolean; retour?: boolean; muet?: boolean } = {}) {
     if (this.channelId === channelId && this.state !== 'idle') return
     if (!opts.retour) this.oublierPerdu()
     this.refuse = false
@@ -220,8 +225,9 @@ class VoiceController {
     const old = opts.swap ? this.room : null
     if (old) this.quittees.add(old)
     else await this.quitter()
-    this.error = ''
+    this.effacerErreur()
     this.state = 'connecting'
+    this.muted = !!opts.muet
     this.channelId = channelId
     let attempt: Room | undefined
     try {
@@ -297,13 +303,13 @@ class VoiceController {
         .on(RoomEvent.Disconnected, (reason) => {
           if (this.room !== room || this.quittees.has(room)) return
           const etabli = this.state === 'connected'
-          const { muted, deafened } = this
+          const { muted, deafened, mutedBeforeDeaf: avantSourdine } = this
           this.reset()
           const nom = reason === undefined ? '' : DisconnectReason[reason]
           if (SORTIES_VOULUES.has(nom)) return
-          if (!etabli) return this.manquer(channelId)
+          if (!etabli) return this.manquer(channelId, !!opts.muet)
           const ailleurs = nom === 'DUPLICATE_IDENTITY'
-          this.perdu = { channelId, muted, deafened, motif: ailleurs ? 'Tu as rejoint le vocal depuis un autre appareil.' : 'Vocal coupé : la connexion est perdue.' }
+          this.perdu = { channelId, muted, deafened, avantSourdine, motif: ailleurs ? 'Tu as rejoint le vocal depuis un autre appareil.' : 'Vocal coupé : la connexion est perdue.' }
           if (!ailleurs) this.programmerRetour(0)
         }) // une salle quittée (déplacement, nouvelle connexion) ne coupe pas la suivante
       this.limits = { fps: t.screen_max_fps ?? 60, height: t.screen_max_height ?? 2160 }
@@ -330,19 +336,10 @@ class VoiceController {
       this.syncSubs()
       debug.log('info', 'vocal', 'connecté')
       if (old) await old.disconnect().catch(() => {})
-      this.muted = false
+      this.muted = !!opts.muet
       this.deafened = false
       this.talking = false
-      try {
-        debug.log('info', 'vocal', 'ouverture du micro')
-        await this.enableMic()
-        debug.log('info', 'vocal', 'micro publié')
-      } catch (e) {
-        // micro inutilisable : on reste dans le salon en écoute seule plutôt que de quitter puis retenter
-        debug.log('error', 'vocal', `micro indisponible, écoute seule : ${errText(e)}`)
-        this.muted = true
-        this.error = micError(e)
-      }
+      if (!opts.muet) await this.ouvrirMicro()
       this.listenKeys()
       this.startPoll()
       this.state = 'connected'
@@ -356,15 +353,15 @@ class VoiceController {
       debug.log('error', 'vocal', `connexion impossible : ${errText(e)}`)
       await this.quitter()
       this.refuse = e instanceof ApiError && e.status >= 400 && e.status < 500
-      if (!this.refuse) return this.manquer(channelId)
+      if (!this.refuse) return this.manquer(channelId, !!opts.muet)
       this.error = e instanceof ApiError && e.code === 'voice_full' ? 'Salon vocal complet (10 participants maximum).' : messageOf(e, 'Connexion au vocal impossible.')
     }
   }
 
-  private manquer(channelId: string) {
+  private manquer(channelId: string, muted: boolean) {
     this.error = 'Le vocal ne répond pas.'
     if (this.perdu) return
-    this.perdu = { channelId, muted: false, deafened: false, motif: 'Le vocal ne répond pas.' }
+    this.perdu = { channelId, muted, deafened: false, avantSourdine: false, motif: 'Le vocal ne répond pas.' }
     this.programmerRetour(1)
   }
 
@@ -383,21 +380,57 @@ class VoiceController {
     const p = this.perdu
     if (!p || this.state !== 'idle') return
     clearTimeout(this.retour)
-    await this.join(p.channelId, { retour: true })
+    await this.join(p.channelId, { retour: true, muet: p.muted })
     if (this.perdu !== p) return
     if (this.channelId !== p.channelId) return this.programmerRetour(this.refuse ? RETOURS_MS.length : essai)
     this.oublierPerdu()
-    if (p.deafened) await this.toggleDeafen(false)
-    else if (p.muted) await this.toggleMute(false)
+    if (p.deafened) await this.remettreSourdine(p.avantSourdine)
+  }
+
+  private async remettreSourdine(avant: boolean) {
+    await this.toggleDeafen(false)
+    this.mutedBeforeDeaf = avant
   }
 
   /** Rejoint un autre salon (déplacé par un modérateur) en gardant son état micro et son. */
   async move(channelId: string) {
-    const { muted, deafened } = this
-    await this.join(channelId, { swap: this.state === 'connected' })
-    if (this.state !== 'connected') return
-    if (deafened) await this.toggleDeafen(false)
-    else if (muted) await this.toggleMute(false)
+    const { muted, deafened, mutedBeforeDeaf } = this
+    await this.join(channelId, { swap: this.state === 'connected', muet: muted })
+    if (this.state === 'connected' && deafened) await this.remettreSourdine(mutedBeforeDeaf)
+  }
+
+  effacerErreur() {
+    this.error = ''
+    this.micManque = ''
+  }
+
+  private async ouvrirMicro(): Promise<boolean> {
+    const room = this.room
+    try {
+      debug.log('info', 'vocal', 'ouverture du micro')
+      await this.enableMic()
+      if (this.room !== room) return false
+      debug.log('info', 'vocal', 'micro publié')
+      this.effacerErreur()
+      return true
+    } catch (e) {
+      debug.log('error', 'vocal', `micro indisponible, écoute seule : ${errText(e)}`)
+      if (this.room !== room) return false
+      this.muted = true
+      this.error = micError(e)
+      this.micManque = refusMicro(e) ? 'refus' : 'panne'
+      return false
+    }
+  }
+
+  private micPublie() {
+    return !!this.room?.localParticipant.getTrackPublication('microphone' as LkTrack.Source.Microphone)
+  }
+
+  private async avoirMicro(): Promise<boolean> {
+    if (this.micPublie()) return true
+    this.ouverture ??= this.ouvrirMicro().finally(() => (this.ouverture = null))
+    return this.ouverture
   }
 
   /** Publie le micro (avec DeepFilterNet3, ou RNNoise à défaut, en mode renforcé), puis applique muet / push-to-talk. */
@@ -440,6 +473,7 @@ class VoiceController {
   async toggleMute(sonore = true) {
     if (!this.room) return
     if (this.deafened) return void (await this.toggleDeafen(sonore)) // réactiver le micro lève aussi la sourdine
+    if (this.muted && (this.ouverture || !(await this.avoirMicro()))) return
     this.muted = !this.muted
     if (sonore) this.son(this.muted ? 'micCoupe' : 'micActive')
     await this.applyMic()
@@ -451,13 +485,10 @@ class VoiceController {
     if (!this.room) return
     this.deafened = !this.deafened
     if (sonore) this.son(this.deafened ? 'casqueCoupe' : 'casqueActive')
-    if (this.deafened) {
-      this.mutedBeforeDeaf = this.muted
-      this.muted = true
-    } else {
-      this.muted = this.mutedBeforeDeaf
-    }
+    if (this.deafened) this.mutedBeforeDeaf = this.muted
+    this.muted = true
     this.applyVolumes()
+    if (!this.deafened && !this.mutedBeforeDeaf && (await this.avoirMicro())) this.muted = false
     await this.applyMic()
     this.publishState()
   }
@@ -567,6 +598,7 @@ class VoiceController {
     if (!lp) return
     const { Track } = await import('livekit-client')
     const t = lp.getTrackPublication(Track.Source.Microphone)?.track
+    if (!t && this.muted) return
     if (t) await lp.unpublishTrack(t)
     await this.enableMic()
   }
@@ -575,7 +607,8 @@ class VoiceController {
     const id = kind === 'audioinput' ? prefs.micId : kind === 'audiooutput' ? prefs.speakerId : prefs.cameraId
     if (!this.room) return
     try {
-      if (kind === 'audioinput') await this.reconfigureMic()
+      if (kind === 'audioinput' && this.micManque) await this.avoirMicro()
+      else if (kind === 'audioinput') await this.reconfigureMic()
       else await this.room.switchActiveDevice(kind, id || 'default')
     } catch {
       this.error = 'Impossible de changer de périphérique.'
@@ -1056,7 +1089,7 @@ class VoiceController {
 
   /** Ouvre le partage d'écran d'un participant : rejoint le salon si besoin, s'abonne au flux et l'affiche en grand. */
   async openScreen(channelId: string, userId: string) {
-    if (this.channelId !== channelId || this.state === 'idle') await this.join(channelId)
+    if (this.channelId !== channelId || this.state === 'idle') await this.join(channelId, { muet: true })
     if (this.channelId !== channelId) return
     const owner = userId.replace(/#screen$/, '')
     this.pinScreenOf = owner
@@ -1102,6 +1135,7 @@ class VoiceController {
   }
 
   private reset() {
+    this.grand = null
     if (this.channelId) this.dropped = { id: this.channelId, at: Date.now() }
     this.processor = null
     this.stopNative()

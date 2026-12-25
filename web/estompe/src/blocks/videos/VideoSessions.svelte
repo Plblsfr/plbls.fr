@@ -100,7 +100,7 @@
       <div class="vsess-rsvp">
         {#each RSVP as [a, label] (a)}<button class="v-chip" aria-pressed={mine === a} onclick={() => answer(s, a)}>{#if mine === a}<Icon name="ok" size={14} />{/if}{label}{c[a] ? ` (${c[a]})` : ''}</button>{/each}
         <span class="grow"></span>
-        {#if s.started_at || live}<Bouton variante="rose" compact onclick={() => void joinSession(serverId, s.voice_channel_id).catch(fail)}><Icon name="lecture" size={14} /> Rejoindre</Bouton>{/if}
+        {#if s.started_at || live}<Bouton variante="rose" compact onclick={() => void joinSession(serverId, s.voice_channel_id, 'watch').catch(fail)}><Icon name="lecture" size={14} /> Rejoindre</Bouton>{/if}
       </div>
       {#if Object.keys(s.rsvps).length}
         <div class="v-note">

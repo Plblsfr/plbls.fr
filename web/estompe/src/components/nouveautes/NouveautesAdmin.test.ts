@@ -33,7 +33,7 @@ const texte = (n: number) => screen.getByLabelText(`Texte de la ligne ${n}`) as 
 const tuiles = () => [...screen.getByRole('complementary', { name: 'Aperçu' }).querySelectorAll('.nv-tuile')].map((t) => [t.querySelector('h5')?.textContent, [...t.querySelectorAll('li')].map((l) => l.textContent)])
 
 async function nouvelle() {
-  render(NouveautesAdmin, { fail: (e: unknown) => { throw e } })
+  render(NouveautesAdmin)
   await screen.findByText('Plbls 0.150.0')
   await fireEvent.click(screen.getByRole('button', { name: /Nouvelle note/ }))
 }

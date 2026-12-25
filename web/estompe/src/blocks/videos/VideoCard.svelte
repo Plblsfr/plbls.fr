@@ -4,7 +4,7 @@
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
   import { PROVIDER_LABEL } from '../regarder-ensemble/providers'
-  import { playable, playLink, videoTitle } from './videos'
+  import { lecteurIntegre, playable, playLink, videoTitle } from './videos'
   import { videos } from './videos.svelte'
   import { voice } from '../vocal/voice.svelte'
   import { solo } from './solo.svelte'
@@ -24,6 +24,17 @@
   // dans un salon vocal où une session est en cours : on peut y ajouter ce titre
   const kind = $derived<SessionKind>(music ? 'music' : 'watch')
   const session = $derived(voice.state !== 'idle' && voice.channelId && app[kind][voice.channelId] ? voice.channelId : '')
+
+  const enLecture = $derived(videos.enLecture === post.message_id)
+  const integre = $derived(lecteurIntegre(post))
+  $effect(() => {
+    const id = post.message_id
+    return () => { if (videos.enLecture === id) videos.enLecture = '' }
+  })
+  function lire() {
+    if (music) void solo.play([post]).catch(fail)
+    else videos.enLecture = post.message_id
+  }
 
   let thumb = $state('')
   let box = $state<HTMLElement>()
@@ -60,18 +71,26 @@
     : [{ label: 'Aucune liste : crée-en une dans l’onglet Listes', run: () => {} }])
 </script>
 
-<article class="vcard" class:seen={!!post.watched_at} class:compact>
+<article class="vcard" class:seen={!!post.watched_at} class:compact class:lit={enLecture}>
   <div class="vthumb" class:music bind:this={box}>
     {#if thumb}<img src={thumb} alt="" loading="lazy" />{:else}<span class="vthumb-ph" aria-hidden="true"><Icon name={music ? 'note' : 'video'} size={28} /></span>{/if}
-    {#if playable(post)}<button class="vplay" onclick={() => onwatch(post)} aria-label={verb} title={verb}><span class="vplay-ic" aria-hidden="true"><Icon name="lecture" size={20} /></span></button>{/if}
+    {#if enLecture}
+      {#if integre}<iframe class="vlecteur" src={integre} title={videoTitle(post)} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      {:else}
+        <!-- svelte-ignore a11y_media_has_caption -->
+        <video class="vlecteur" src={post.ref} controls autoplay playsinline onerror={() => { videos.enLecture = ''; notify.error(null, 'Cette vidéo ne peut pas être lue ici') }}></video>
+      {/if}
+    {:else}
+    {#if playable(post)}<button class="vplay" onclick={lire} aria-label={music ? 'Écouter seul' : 'Regarder seul'} title={music ? 'Écouter seul' : 'Regarder seul, ici'}><span class="vplay-ic" aria-hidden="true"><Icon name="lecture" size={20} /></span></button>{/if}
     <span class="vsrc v-tag">{PROVIDER_LABEL[post.provider] ?? 'Lien'}</span>
     {#if post.watched_at}<span class="vseen v-tag ok"><Icon name="ok" size={12} /> {music ? 'Écouté' : 'Vue'}</span>{/if}
+    {/if}
   </div>
   <div class="vbody">
     <a class="vtitle" href={post.url} target="_blank" rel="noopener noreferrer" title={videoTitle(post)}>{videoTitle(post)}</a>
     <div class="v-note v-ell">{post.site ? `${post.site} · ` : ''}{app.nomDe(post.author.id, post.author.pseudo, serverId)}</div>
     <div class="vbtns row">
-    {#if playable(post)}<Bouton variante="rose" compact onclick={() => onwatch(post)} title="{verb} maintenant"><Icon name={music ? 'note' : 'tele'} size={14} /> {verb}</Bouton>{/if}
+    {#if playable(post)}<Bouton variante="rose" compact onclick={() => onwatch(post)} title="{verb} dans un salon vocal"><Icon name={music ? 'note' : 'tele'} size={14} /> {verb}</Bouton>{/if}
     {#if music}
       <Bouton variante="contour" compact onclick={() => void solo.play([post]).catch(fail)} title="Écouter seul, sans session"><Icon name="casque" size={14} /> Écouter</Bouton>
       {#if solo.current}<Bouton variante="contour" compact onclick={() => void solo.play([post], { append: true }).catch(fail)}><Icon name="plus" size={14} /> À ma file</Bouton>{/if}

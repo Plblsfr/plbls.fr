@@ -660,12 +660,25 @@ describe('messages', () => {
   })
   it('enregistre les réglages et les rétablit en cas d\'erreur', async () => {
     const { api } = await import('./api')
+    await s.loadNotifySettings()
     await s.saveNotifySettings({ sound: false })
     expect(s.notifySettings.sound).toBe(false)
     expect(api.setNotifySettings).toHaveBeenLastCalledWith(expect.objectContaining({ sound: false, preview: true }))
     vi.mocked(api.setNotifySettings).mockRejectedValueOnce(new Error('x'))
     await expect(s.saveNotifySettings({ preview: false })).rejects.toThrow()
     expect(s.notifySettings.preview).toBe(true)
+  })
+  it('n’enregistre aucun réglage de notifications tant qu’ils n’ont pas été lus', async () => {
+    const { api } = await import('./api')
+    vi.mocked(api.notifySettings).mockRejectedValueOnce(new Error('503'))
+    await s.loadNotifySettings()
+    expect(s.notifyLus).toBe(false)
+    vi.mocked(api.setNotifySettings).mockClear()
+    await expect(s.saveNotifySettings({ sound: false })).rejects.toThrow()
+    expect(api.setNotifySettings).not.toHaveBeenCalled()
+    await s.loadNotifySettings()
+    await s.saveNotifySettings({ sound: false })
+    expect(api.setNotifySettings).toHaveBeenCalledTimes(1)
   })
   it('conserve ses propres réactions lors d\'une modification', () => {
     s.convs['c:c1'].messages = [msg({ reactions: [{ emoji: '👍', count: 2, me: true, users: [] }] })]

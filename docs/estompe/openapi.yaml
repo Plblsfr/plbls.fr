@@ -1494,6 +1494,7 @@ paths:
         "400": {description: invalid_override}
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
+        "409": {description: "`override_changed` : l'appel lèverait l'interdiction de voir le salon en même temps qu'il change une autre permission, donc à partir d'une liste périmée ; relire les exceptions, puis lever `view_channel` seul"}
   /servers/{id}/audit-log:
     parameters: [{$ref: "#/components/parameters/ServerId"}]
     get:
