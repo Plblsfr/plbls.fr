@@ -2,6 +2,8 @@
   import { Attente, Icon, Alerte, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { messageOf, notify } from '../../lib/ui'
+  import BoutonPrevenir from './BoutonPrevenir.svelte'
+  import { entracte } from './entracte.svelte'
   import { requestableSeasons, requestBody, stateLabel, type EntracteRequest, type RequestKind, type RequestableSeries } from './entracte'
 
   let { kind, tmdbId, title, onclose, ondone }: { kind: RequestKind; tmdbId: number; title: string; onclose: () => void; ondone: (r: EntracteRequest) => void } = $props()
@@ -11,6 +13,8 @@
   let busy = $state(false)
   let error = $state('')
   let panne = $state('')
+  let envoyee = $state(false)
+  let refus = $state(false)
 
   const open = $derived(series ? requestableSeasons(series) : [])
   const all = $derived(open.length > 0 && open.every((s) => chosen.includes(s.number)))
@@ -23,6 +27,7 @@
     } catch (e) { panne = messageOf(e, 'Impossible de lire les saisons de cette série pour le moment.') }
   }
   $effect(() => { if (kind === 'series') void lire() })
+  $effect(() => { if (envoyee && entracte.push === 'on') onclose() })
 
   const toggleAll = () => { chosen = all ? [] : open.map((s) => s.number) }
   const toggle = (n: number) => { chosen = chosen.includes(n) ? chosen.filter((x) => x !== n) : [...chosen, n] }
@@ -32,9 +37,10 @@
     error = ''
     try {
       const r = await entracteApi.request(requestBody(kind, tmdbId, chosen, series ?? undefined))
-      notify.ok(r.joined_existing ? 'Ce titre était déjà demandé : tu seras prévenu toi aussi.' : 'Demande envoyée à l’administrateur.')
+      notify.ok(r.joined_existing ? 'Ce titre était déjà demandé : ta demande s’y ajoute.' : 'Demande envoyée à l’administrateur.')
       ondone(r)
-      onclose()
+      if (entracte.push === 'off') envoyee = true
+      else onclose()
     } catch (e) {
       error = messageOf(e, 'La demande n’a pas pu être envoyée.')
     } finally {
@@ -44,8 +50,10 @@
 </script>
 
 <form class="req" aria-label={`Demander ${title}`} onsubmit={(e) => { e.preventDefault(); void send() }}>
-  {#if kind === 'movie'}
-    <p class="v-note">Ce film n’est pas sur le serveur. L’administrateur verra ta demande ; tu seras prévenu dès qu’il est disponible, ou si elle est refusée.</p>
+  {#if envoyee}
+    <p class="v-note" role="status">{refus ? 'Tu suivras ta demande dans Mes demandes.' : 'Demande envoyée. Veux-tu être prévenu sur cet appareil ?'}</p>
+  {:else if kind === 'movie'}
+    <p class="v-note">Ce film n’est pas encore disponible. L’administrateur verra ta demande.</p>
   {:else if !series}
     <Attente erreur={panne} reessayer={lire} texte="Lecture des saisons…" />
   {:else}
@@ -66,8 +74,13 @@
   {/if}
   {#if error}<Alerte ton="danger">{error}</Alerte>{/if}
   <div class="req-actions">
-    <Bouton type="submit" disabled={busy || (kind === 'series' && !chosen.length)}><Icon name="envoi" size={16} /> Envoyer la demande</Bouton>
-    <Bouton variante="contour" onclick={onclose}>Annuler</Bouton>
+    {#if envoyee}
+      {#if !refus}<BoutonPrevenir texte="Oui, préviens-moi" onrefus={() => (refus = true)} />{/if}
+      <Bouton variante="contour" onclick={onclose}>Fermer</Bouton>
+    {:else}
+      <Bouton type="submit" disabled={busy || (kind === 'series' && !chosen.length)}><Icon name="envoi" size={16} /> Envoyer la demande</Bouton>
+      <Bouton variante="contour" onclick={onclose}>Annuler</Bouton>
+    {/if}
   </div>
 </form>
 

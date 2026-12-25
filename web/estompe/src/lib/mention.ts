@@ -23,11 +23,15 @@ export function suggest(query: string, pseudos: string[], me: string, nomDe: (ps
 
 export const SEUIL_CONFIRMATION = 10
 
-/** @everyone et @here cités hors code (bloc ou en ligne), comme le serveur. */
-export function groupesCites(text: string): ('everyone' | 'here')[] {
+export type Groupe = 'tous' | 'présents'
+export const GROUPES: Record<string, string> = { tous: 'tout le salon', présents: 'membres en ligne' }
+const MOTS: Record<string, Groupe> = { tous: 'tous', everyone: 'tous', présents: 'présents', presents: 'présents', here: 'présents' }
+export const MOTS_DE_GROUPE = Object.keys(MOTS)
+export const groupeDe = (mot: string): Groupe | undefined => MOTS[mot.toLowerCase()]
+
+export function groupesCites(text: string): Groupe[] {
   const sans = text.replace(/```[\s\S]*?(?:```|$)|`[^`\n]*`/g, ' ')
-  const trouves = new Set([...sans.matchAll(/(?:^|[^A-Za-z0-9_.-])@(everyone|here)(?![\p{L}\p{N}_])/giu)].map((m) => m[1].toLowerCase() as 'everyone' | 'here'))
-  return [...trouves]
+  return [...new Set([...sans.matchAll(/(?:^|[^A-Za-z0-9_.-])@(everyone|here|tous|pr[ée]sents)(?![\p{L}\p{N}_])/giu)].map((m) => groupeDe(m[1])!))]
 }
 
 export function ajouterMention(text: string, pseudo: string): string {

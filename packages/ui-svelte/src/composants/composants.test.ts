@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ctxmenu } from '../lib/ctxmenu.svelte'
 import { fermerDerniere } from '../lib/retour'
 import Alerte from './Alerte.svelte'
+import Annonce from './Annonce.svelte'
 import BarreActions from './BarreActions.svelte'
 import Bouton from './Bouton.svelte'
 import BoutonFichier from './BoutonFichier.svelte'
@@ -17,6 +18,7 @@ import Etiquette from './Etiquette.svelte'
 import Interrupteur from './Interrupteur.svelte'
 import Progression from './Progression.svelte'
 import Puce from './Puce.svelte'
+import PanneauReglages from './PanneauReglages.svelte'
 import Segments from './Segments.svelte'
 import Squelette from './Squelette.svelte'
 
@@ -65,6 +67,24 @@ describe('BoutonFichier', () => {
   })
 })
 
+describe('Annonce', () => {
+  it('ouvre par son texte et s’écarte par sa croix', async () => {
+    const onclick = vi.fn()
+    const onecarter = vi.fn()
+    render(Annonce, { icone: 'etincelle', onclick, onecarter, children: texte('Nouveautés : la recherche') })
+    await fireEvent.click(screen.getByRole('button', { name: 'Nouveautés : la recherche' }))
+    expect(onclick).toHaveBeenCalledOnce()
+    expect(onecarter).not.toHaveBeenCalled()
+    await fireEvent.click(screen.getByRole('button', { name: 'Écarter cette annonce' }))
+    expect(onecarter).toHaveBeenCalledOnce()
+  })
+  it('sans geste, reste un simple texte', () => {
+    render(Annonce, { icone: 'telecharge', children: texte('Installation…') })
+    expect(screen.getByRole('status')).toHaveTextContent('Installation…')
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+})
+
 describe('BarreActions', () => {
   it('annonce ce qui attend et s’assombrit seulement quand elle est active', async () => {
     const { container, rerender } = render(BarreActions, { message: '2 modifications', children: texte('Enregistrer') })
@@ -86,6 +106,15 @@ describe('BoutonIcone', () => {
     expect(b).not.toHaveAttribute('aria-pressed')
     await fireEvent.click(b)
     expect(onclick).toHaveBeenCalledOnce()
+  })
+
+  it('montre et annonce les messages non lus', async () => {
+    const { rerender } = render(BoutonIcone, { icone: 'menu', label: 'Menu', nonLus: 120 })
+    expect(screen.getByRole('button', { name: 'Menu, 120 messages non lus' })).toHaveTextContent('99+')
+    await rerender({ nonLus: 1 })
+    expect(screen.getByRole('button', { name: 'Menu, 1 message non lu' })).toHaveTextContent('1')
+    await rerender({ nonLus: 0 })
+    expect(screen.getByRole('button', { name: 'Menu' })).toHaveTextContent('')
   })
 
   it('garde le libellé accessible quand l\'infobulle est plus courte', () => {
@@ -294,6 +323,18 @@ describe('Etiquette et Progression', () => {
 })
 
 describe('ContextMenu', () => {
+  it('une entrée « sous » remplace le menu par ses choix, au même endroit', async () => {
+    render(ContextMenu)
+    const choisir = vi.fn()
+    ctxmenu.at = { x: 10, y: 10, items: [{ label: 'Notifications', suite: () => [{ label: 'Rien', checked: false, run: choisir }] }] }
+    await tick()
+    await fireEvent.click(screen.getByRole('menuitem', { name: 'Notifications' }))
+    expect(ctxmenu.at).toMatchObject({ x: 10, y: 10 })
+    await fireEvent.click(screen.getByRole('menuitemradio', { name: 'Rien' }))
+    expect(choisir).toHaveBeenCalled()
+    expect(ctxmenu.at).toBeNull()
+  })
+
   const ouvrir = async () => {
     render(ContextMenu)
     ctxmenu.at = { x: 0, y: 0, items: [{ label: 'Répondre', run: () => {} }] }
@@ -327,6 +368,30 @@ describe('ContextMenu', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
+  it('ouvre la suite d\'une entrée à la même place, puis lance le choix', async () => {
+    const rien = vi.fn()
+    render(ContextMenu)
+    ctxmenu.at = { x: 12, y: 20, items: [{ label: 'Notifications', suite: () => [{ label: 'Rien', checked: false, run: rien }] }] }
+    await fireEvent.click(await screen.findByRole('menuitem', { name: 'Notifications' }))
+    expect(ctxmenu.at).toMatchObject({ x: 12, y: 20 })
+    await fireEvent.click(screen.getByRole('menuitemradio', { name: 'Rien' }))
+    expect(rien).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+
+  it('devient un panneau du bas à l\'appui long sur un petit écran, avec ses boutons rapides', async () => {
+    const reagir = vi.fn()
+    await redimensionner(390, 800)
+    render(ContextMenu)
+    ctxmenu.at = { x: 12, y: 20, tactile: true, items: [{ label: 'Réagir', rapides: [{ label: 'Réagir avec 👍', texte: '👍', run: reagir }] }, { label: 'Répondre', run: () => {} }] }
+    expect(await screen.findByRole('menu')).toHaveClass('ctxmenu--bas')
+    await fireEvent.click(screen.getByRole('menuitem', { name: 'Réagir avec 👍' }))
+    expect(reagir).toHaveBeenCalledOnce()
+    ctxmenu.at = { x: 12, y: 20, items: [{ label: 'Répondre', run: () => {} }] }
+    expect(await screen.findByRole('menu')).not.toHaveClass('ctxmenu--bas')
+    ctxmenu.at = null
+  })
+
   it('règle un curseur sans fermer le menu et affiche la valeur', async () => {
     const vus: number[] = []
     render(ContextMenu)
@@ -351,6 +416,35 @@ describe('ContextMenu', () => {
     partager.click()
     expect(lancer).not.toHaveBeenCalled()
     ctxmenu.at = null
+  })
+})
+
+describe('PanneauReglages', () => {
+  const pages = [{ id: 'compte', label: 'Compte', icone: 'perso' as const }, { id: 'sons', label: 'Sons', icone: 'vol' as const }]
+  const monter = () => {
+    const gestes = { onchoisir: vi.fn(), onliste: vi.fn(), onfermer: vi.fn() }
+    render(PanneauReglages, { titre: 'Paramètres', pages, courante: 'sons', enPage: true, titrePage: 'Sons', children: texte('Volume'), ...gestes })
+    return gestes
+  }
+
+  it('montre la page courante sous un seul h1 et mène aux autres', async () => {
+    const g = monter()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Sons')
+    expect(screen.getByRole('button', { name: 'Sons' })).toHaveAttribute('aria-current', 'page')
+    await fireEvent.click(screen.getByRole('button', { name: 'Compte' }))
+    expect(g.onchoisir).toHaveBeenCalledWith('compte')
+    await fireEvent.click(screen.getByRole('button', { name: /^‹ ?Paramètres$/ }))
+    expect(g.onliste).toHaveBeenCalled()
+  })
+
+  it('se ferme avec Échap, sauf sous une fenêtre ouverte', async () => {
+    const g = monter()
+    const fenetre = document.body.appendChild(document.createElement('plbls-modal'))
+    await fireEvent.keyDown(window, { key: 'Escape' })
+    expect(g.onfermer).not.toHaveBeenCalled()
+    fenetre.remove()
+    await fireEvent.keyDown(window, { key: 'Escape' })
+    expect(g.onfermer).toHaveBeenCalledOnce()
   })
 })
 

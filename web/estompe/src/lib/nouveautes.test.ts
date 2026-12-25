@@ -15,7 +15,7 @@ describe('nouveautés', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     api.changelogSeen.mockResolvedValue(undefined)
-    nouveautes.ecartee = false
+    localStorage.clear()
   })
 
   it('titre : le titre, sinon la version, sinon un libellé générique', () => {
@@ -151,8 +151,21 @@ Attention : les voyages repartent de zéro.
     expect(api.changelogSeen).toHaveBeenCalledOnce()
     expect(nouveautes.unread).toBe(0)
     expect(nouveautes.derniere).toBeUndefined()
-    expect(nouveautes.ecartee).toBe(true)
+    expect(nouveautes.annonce).toBeUndefined()
     expect([0, 1, 2].map((i) => nouveautes.estNouvelle(i))).toEqual([true, true, false])
+  })
+
+  it('écarter l’annonce tient jusqu’à la note suivante', async () => {
+    api.changelog.mockResolvedValue({ entries: [note('b'), note('a')], unread: 1, seen_at: null })
+    await nouveautes.load()
+    expect(nouveautes.annonce?.id).toBe('b')
+    nouveautes.ecarter('b')
+    await nouveautes.load()
+    expect(nouveautes.annonce).toBeUndefined()
+    expect(nouveautes.unread).toBe(1)
+    api.changelog.mockResolvedValue({ entries: [note('c'), note('b'), note('a')], unread: 2, seen_at: null })
+    await nouveautes.load()
+    expect(nouveautes.annonce?.id).toBe('c')
   })
 
   it('rien à marquer : aucun appel', async () => {

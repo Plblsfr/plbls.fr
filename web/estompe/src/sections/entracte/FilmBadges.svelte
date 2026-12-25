@@ -40,7 +40,10 @@
       <Segments label="Type de badge" valeur={filtre} onchange={(v) => router.regler({ genre: v })} options={FILTRES.filter((f) => !f.id || compte(f.id)).map((f) => ({ valeur: f.id, label: f.label, compte: compte(f.id) }))} />
     </div>
   {/if}
-  <p class="v-note film-badges-regle">Un badge se gagne en regardant vraiment : au moins 90 % de la durée lue. L’intro passée avec « Passer l’intro » et la fin passée avec « Épisode suivant » comptent ; avancer à la main, non. Une saison compte quand tous ses épisodes sont regardés, une série quand toutes ses saisons le sont.</p>
+  <details class="film-badges-regle">
+    <summary>Comment gagner un badge ?</summary>
+    <p class="v-note">Un badge se gagne en regardant vraiment : au moins 90 % de la durée lue. L’intro passée avec « Passer l’intro » et la fin passée avec « Épisode suivant » comptent ; avancer à la main, non. Une saison compte quand tous ses épisodes sont regardés, une série quand toutes ses saisons le sont.</p>
+  </details>
   {#if !badges.data}
     <Attente erreur={badges.erreur} reessayer={badges.lire} texte="Lecture de tes badges…" />
   {:else if !items.length}
@@ -67,7 +70,9 @@
 {#if ouvert}<FilmBadgeCarte badge={ouvert} onclose={() => router.remonter(hrefs.films('badges'))} />{/if}
 
 <style>
-  .film-badges-regle { max-width: 70ch; margin: 0; }
+  .film-badges-regle { max-width: 70ch; }
+  .film-badges-regle summary { min-height: var(--cible); align-content: center; color: var(--gris); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .film-badges-regle p { margin: var(--espace-2) 0 0; }
   .film-badge { border: 0; background: none; padding: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
   .film-badge:focus-visible { outline: none; box-shadow: var(--anneau); border-radius: var(--r-l); }
   .film-badge-sceau { position: absolute; right: 8px; bottom: 8px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--rose-texte); color: var(--surface); box-shadow: var(--o1); }

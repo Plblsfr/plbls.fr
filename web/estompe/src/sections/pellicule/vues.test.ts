@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Media } from './api'
-import { avant, cadrage, moisA, positionDe, reperes, parMois, plage, restant, joursRestants, lienActif, parAnciennete, parAnnee, parJour, titreJour, vueDe } from './vues'
+import { avant, cadrage, moisA, positionDe, reperes, parMois, plage, aPreparer, albumsNommes, dansZone, enBlocs, jourCourt, zoneDe, joursRestants, lienActif, parAnciennete, parAnnee, parJour, titreJour, vueDe } from './vues'
 
 const m = (id: string, taken_at: string) => ({ id, taken_at }) as Media
 
@@ -36,8 +36,29 @@ describe('vues de Pellicule', () => {
     expect(joursRestants('2026-01-01T00:00:00Z', 30, Date.parse('2026-12-18T00:00:00Z'))).toBe(0)
   })
 
-  it('annonce le temps restant du traitement', () => {
-    expect([null, 30, 600, 3600, 7800].map(restant)).toEqual(['estimation en cours', 'moins d’une minute', 'environ 10 min', 'environ 1 h', 'environ 2 h 10'])
+  it('annonce ce qui reste à préparer', () => {
+    expect([null, 30, 600, 3600, 7800].map((s) => aPreparer(14, s))).toEqual(['', ', moins d’une minute', ', environ 10 minutes', ', environ 1 h', ', environ 2 h 10'].map((d) => `Encore 14 photos à préparer${d}.`))
+    expect(aPreparer(1, 60)).toBe('Encore 1 photo à préparer, environ 1 minute.')
+  })
+
+  it('laisse les jours de moins de quatre photos se suivre', () => {
+    const jour = (cle: string, n: number) => ({ cle, medias: Array.from({ length: n }, (_, k) => m(`${cle}-${k}`, `${cle}T12:00:00`)) })
+    const blocs = enBlocs([jour('2026-12-09', 1), jour('2026-12-08', 3), jour('2026-12-07', 4), jour('2026-12-06', 2)])
+    expect(blocs.map((b) => [b.court, b.jours.length])).toEqual([[true, 2], [false, 1], [true, 1]])
+    expect(jourCourt('2025-02-14', new Date(2026, 11, 18))).toBe('Ven. 14 févr.')
+    expect(jourCourt('2026-12-17', new Date(2026, 11, 18))).toBe('Hier')
+  })
+
+  it('retrouve un album par son nom et les photos d’un coin de carte', () => {
+    const albums = [{ name: 'Lisbonne' }, { name: 'Crozon, août 2026' }] as Parameters<typeof albumsNommes>[0]
+    expect(albumsNommes(albums, 'lisbo').map((a) => a.name)).toEqual(['Lisbonne'])
+    expect(albumsNommes(albums, 'aout crozon').map((a) => a.name)).toEqual(['Crozon, août 2026'])
+    expect(albumsNommes(albums, ' ')).toEqual([])
+    const zone = zoneDe([{ latitude: 38.7, longitude: -9.2 }, { latitude: 38.72, longitude: -9.1 }])
+    expect(dansZone({ latitude: 38.71, longitude: -9.15 }, zone)).toBe(true)
+    expect(dansZone({ latitude: 38.7, longitude: -9.2 }, zone)).toBe(true)
+    expect(dansZone({ latitude: 47.4, longitude: -0.5 }, zone)).toBe(false)
+    expect(dansZone({ latitude: null, longitude: null }, zone)).toBe(false)
   })
 
   it('groupe la frise par année et les souvenirs par ancienneté', () => {

@@ -7,7 +7,7 @@ import { envoyer, typeDe, type Suivi } from './envoi'
 import { avant, moisDe } from './vues'
 
 interface Liste { media: Media[]; next: string | null; charge: boolean; enCours: boolean; erreur: string }
-export interface Import { cle: number; nom: string; taille: number; suivi: Suivi }
+export interface Import { cle: number; nom: string; taille: number; suivi: Suivi; fichier: File; album?: Album }
 
 const vide = (): Liste => ({ media: [], next: null, charge: false, enCours: false, erreur: '' })
 const FILTRES: Filtre[] = ['all', 'favorites', 'archive', 'trash']
@@ -324,18 +324,17 @@ class Pellicule {
   }
 
   importer(fichiers: File[], album?: Album) {
-    const nouveaux = fichiers.filter((f) => typeDe(f.name, f.type)).map((f) => ({ cle: ++this.cle, nom: f.name, taille: f.size, suivi: { etat: 'attente', fait: 0, total: f.size } as Suivi }))
+    const nouveaux: Import[] = fichiers.filter((f) => typeDe(f.name, f.type)).map((f) => ({ cle: ++this.cle, nom: f.name, taille: f.size, suivi: { etat: 'attente', fait: 0, total: f.size }, fichier: f, album }))
     this.imports = [...this.imports, ...nouveaux]
     this.importInterrompu = 0
     this.suivreImport()
-    const valides = fichiers.filter((f) => typeDe(f.name, f.type))
-    nouveaux.forEach((n, i) => {
+    nouveaux.forEach((n) => {
       this.file = this.file.then(async () => {
         const ligne = () => this.imports.find((x) => x.cle === n.cle)
         try {
           let dernier: Suivi | undefined
           const suivre = (s: Suivi) => { const l = ligne(); if (l) l.suivi = s }
-          const r = await envoyer(valides[i], (s) => { if (EN_ROUTE.includes(s.etat)) suivre(s); else dernier = s })
+          const r = await envoyer(n.fichier, (s) => { if (EN_ROUTE.includes(s.etat)) suivre(s); else dernier = s })
           this.placer(r.media)
           if (album) await this.rangerDansAlbum(album, r.media)
           if (dernier) suivre(dernier)
@@ -354,6 +353,14 @@ class Pellicule {
   get importEnCours() { return this.imports.some((i) => EN_ROUTE.includes(i.suivi.etat)) }
 
   nettoyerImports() { this.imports = this.imports.filter((i) => i.suivi.etat !== 'fini' && i.suivi.etat !== 'present') }
+
+  oublierImports() { this.imports = this.imports.filter((i) => EN_ROUTE.includes(i.suivi.etat)) }
+
+  reessayer() {
+    const rates = this.imports.filter((i) => i.suivi.etat === 'erreur')
+    this.imports = this.imports.filter((i) => i.suivi.etat !== 'erreur')
+    for (const album of new Set(rates.map((i) => i.album))) this.importer(rates.filter((i) => i.album === album).map((i) => i.fichier), album)
+  }
 }
 
 export const pellicule = new Pellicule()

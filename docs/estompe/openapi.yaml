@@ -132,7 +132,7 @@ paths:
       tags: [messages]
       summary: Conversations contenant des messages non lus
       responses:
-        "200": {description: ok, content: {application/json: {schema: {type: object, properties: {channels: {type: array, items: {type: string}}, dms: {type: array, items: {type: string}}, counts: {type: object, additionalProperties: {type: integer, maximum: 100}, description: "Messages non lus de chaque conversation, comptés jusqu'à 100"}, last_read: {type: object, additionalProperties: {type: string}, description: "Dernier message lu de chaque conversation listée (\"0\" si aucun) : le client y place la ligne « Nouveaux messages »"}}}}}}
+        "200": {description: ok, content: {application/json: {schema: {type: object, properties: {channels: {type: array, items: {type: string}}, dms: {type: array, items: {type: string}}, counts: {type: object, additionalProperties: {type: integer, maximum: 101}, description: "Messages non lus de chaque conversation, comptés jusqu'à 100"}, last_read: {type: object, additionalProperties: {type: string}, description: "Dernier message lu de chaque conversation listée (\"0\" si aucun) : le client y place la ligne « Nouveaux messages »"}}}}}}
   /channels/{cid}/read:
     post:
       tags: [messages]
@@ -1401,7 +1401,7 @@ paths:
               type: object
               required: [name, kind]
               properties:
-                name: {type: string, minLength: 1, maxLength: 30}
+                name: {type: string, minLength: 1, maxLength: 60}
                 kind: {type: string, enum: [text, voice, videos, music, cinema]}
                 topic: {type: string, maxLength: 200, description: Sujet du salon}
                 slowmode: {type: integer, description: "Mode lent en secondes, salon texte : 0 ou de 5 à 21600"}
@@ -1538,6 +1538,24 @@ paths:
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
         "409": {description: "`override_changed` : l'appel lèverait l'interdiction de voir le salon en même temps qu'il change une autre permission, donc à partir d'une liste périmée ; relire les exceptions, puis lever `view_channel` seul"}
+  /servers/{id}/channels/{cid}/private:
+    parameters: [{$ref: "#/components/parameters/ServerId"}, {$ref: "#/components/parameters/ChannelId"}]
+    get:
+      tags: [serveurs]
+      summary: "Qui voit le salon : privé ou non, rôles et membres qui y ont accès (permission `manage_channels`)"
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {$ref: "#/components/schemas/ChannelAccess"}}}}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+    put:
+      tags: [serveurs]
+      summary: Rendre un salon privé ou le rouvrir à tous, et choisir qui y entre (permission `manage_channels` et « Voir le salon » ; on ne change que les rôles sous son rôle le plus élevé ; l'auteur garde l'accès)
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/ChannelAccess"}}}}
+      responses:
+        "204": {description: ok}
+        "400": {description: Corps invalide}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {description: "Salon, rôle ou membre introuvable"}
   /servers/{id}/audit-log:
     parameters: [{$ref: "#/components/parameters/ServerId"}]
     get:
@@ -1879,7 +1897,7 @@ paths:
         "201": {description: Créé, content: {application/json: {schema: {$ref: "#/components/schemas/Message"}}}}
         "400": {description: "`invalid_message` ou `invalid_files`"}
         "404": {$ref: "#/components/responses/NotFound"}
-        "429": {description: "`too_many_messages` : 20 messages / 10 s"}
+        "429": {description: "`too_many_messages` : 20 messages / 10 s ; `slowmode` : mode lent, `retry_after` (secondes, aussi dans l’en-tête Retry-After) ; `rate_limited` : tout le salon appelé il y a moins de deux minutes"}
   /dms:
     get:
       tags: [messages]
@@ -1974,7 +1992,7 @@ paths:
         Le stockage est plafonné (20 Go par défaut) : au-delà, les plus anciens fichiers sont supprimés du serveur.
         Leur pièce jointe reste sur le message avec `expired: true` et leur téléchargement répond 410.
         Message vocal : `kind` = `voice`, avec `duration_ms` (1 à 300 000) et `waveform` (1 à 100 valeurs de 0 à 100, séparées par des virgules) envoyés avant le fichier ; contenu Opus/Ogg, WebM ou MP4 (AAC), `limits.voice` au plus (5 Mo par défaut). Il s'envoie seul, sans texte ni autre fichier (`invalid_voice`).
-        Vidéo (replay) : `kind` = `video`, taille au plus `limits.video` (`GET /me`, 100 Mo par défaut) au lieu de `limits.file`, et comptée dans les quotas. Le contenu doit être un MP4 : H.264, HEVC ou AV1, avec AAC ou Opus (415 `unsupported_video` sinon) ; la durée est lue par le serveur (`duration_ms`). `thumb` : miniature JPEG de 64 Ko au plus, placée avant le fichier (400 `invalid_thumb`), servie par `GET /files/{id}/thumb` (`thumb: true` sur la pièce jointe). La pièce jointe d'une vidéo se joint comme les autres (permission « joindre des fichiers », mode lent du salon). 4 envois de vidéos simultanés au plus (429 `too_many_video_uploads`).
+        Vidéo (replay) : `kind` = `video`, taille au plus `limits.video` (`GET /me`, 100 Mo par défaut) au lieu de `limits.file`, et comptée dans les quotas. Le contenu doit être un MP4 ou un MOV (vidéo d’iPhone, servie en `video/mp4`) : H.264, HEVC ou AV1, avec AAC ou Opus (415 `unsupported_video` sinon) ; la durée est lue par le serveur (`duration_ms`). `thumb` : miniature JPEG de 64 Ko au plus, placée avant le fichier (400 `invalid_thumb`), servie par `GET /files/{id}/thumb` (`thumb: true` sur la pièce jointe). La pièce jointe d'une vidéo se joint comme les autres (permission « joindre des fichiers », mode lent du salon). 4 envois de vidéos simultanés au plus (429 `too_many_video_uploads`).
       requestBody:
         required: true
         content:
@@ -1992,7 +2010,7 @@ paths:
         "201": {description: ok, content: {application/json: {schema: {$ref: "#/components/schemas/Attachment"}}}}
         "400": {description: "bad_request ou invalid_voice (durée ou forme d'onde hors bornes)"}
         "413": {description: "file_too_large (`limits.file`, `limits.voice` pour un message vocal, `limits.video` pour une vidéo), ou quota_exceeded (quota de stockage du compte, réglé dans l'administration)"}
-        "415": {description: "type_mismatch, unsupported_voice (format de message vocal non pris en charge) ou unsupported_video (MP4 H.264/HEVC/AV1 + AAC/Opus attendu)"}
+        "415": {description: "type_mismatch, unsupported_voice (format de message vocal non pris en charge) ou unsupported_video (MP4 ou MOV H.264/HEVC/AV1 + AAC/Opus attendu)"}
         "429": {description: "too_many_pending_files, ou upload_rate_limited (au-delà des envois par heure ou par jour réglés dans l'administration, 200 Mo et 1 Go par défaut)"}
         "507": {description: "storage_full : le stockage est plein (aucun fichier n'est supprimé pour faire de la place)"}
   /files/{id}:
@@ -2538,6 +2556,12 @@ components:
               messages: {type: array, items: {$ref: "#/components/schemas/Message"}}
               has_more: {type: boolean}
   schemas:
+    ChannelAccess:
+      type: object
+      properties:
+        private: {type: boolean}
+        roles: {type: array, items: {type: string, format: uuid}}
+        members: {type: array, items: {type: string, format: uuid}}
     NotifySettings:
       type: object
       properties:
@@ -2547,7 +2571,7 @@ components:
           properties: {dm: {type: boolean}, mention: {type: boolean}, channel: {type: boolean}, voice: {type: boolean}}
         preview: {type: boolean, description: "false : « Nouveau message de X » sans contenu"}
         sound: {type: boolean}
-        ignore_group: {type: array, items: {type: string, format: uuid}, description: "serveurs dont @everyone et @here sont ignorés (ni notification, ni compteur) ; absent = aucun"}
+        ignore_group: {type: array, items: {type: string, format: uuid}, description: "serveurs dont @tous et @présents sont ignorés (ni notification, ni compteur) ; absent = aucun"}
         general: {type: string, enum: [all, mentions, none], description: "niveau général, après ceux du salon, de la conversation privée et du serveur ; absent = défaut ; en privé, seul none s'applique (sinon tout)"}
         mutes: {type: object, additionalProperties: {type: integer}, description: "sourdines : serveur, salon ou conversation privée → fin en millisecondes depuis l'époque Unix (0 = jusqu'à réactivation) ; une sourdine active coupe tout, avant les niveaux ; les sourdines échues sont ignorées et retirées à l'enregistrement"}
     Error:
@@ -2575,7 +2599,7 @@ components:
       description: |
         Clés de permission. Général : manage_server, manage_roles, manage_channels, create_invites, view_audit_log. Membres : kick_members,
         ban_members, manage_nicknames, timeout_members (exclure temporairement, avertir). Texte : view_channel, send_messages, attach_files (pièces jointes et messages vocaux), add_reactions,
-        mention_everyone (@everyone, @here et @rôle ; @here : membres voyant le salon et connectés ; ignorés dans le code ; une telle mention par membre et par salon toutes les 2 minutes sauf manage_messages, sinon 429 `rate_limited`), manage_messages (supprimer, épingler et clore les sondages des autres), create_polls.
+        mention_everyone (@tous ou @everyone, @présents ou @here, et @rôle ; @présents : membres voyant le salon et connectés ; ignorés dans le code ; une telle mention par membre et par salon toutes les 2 minutes sauf manage_messages, sinon 429 `rate_limited`), manage_messages (supprimer, épingler et clore les sondages des autres), create_polls.
         Vocal : connect, speak, video, share_screen, mute_members, deafen_members, move_members, disconnect_members. Salons vidéos : organize_watch (planifier une séance, marquer une vidéo comme vue ; les autres droits suivent ceux des salons texte). Le créateur du serveur les a toutes.
       items: {type: string}
     Role:
@@ -2678,6 +2702,16 @@ components:
             - type: object
               properties: {sub: {type: string, description: "identifiant du compte plbls.fr (`sub`), pour désigner la personne aux autres services"}}
         online: {type: boolean, description: L'interlocuteur a une connexion temps réel ouverte}
+        last_message:
+          description: "Dernier message de la conversation, null s'il n'y en a pas. Rendu par `GET /dms` seulement ; `content` est vide pour une pièce jointe seule"
+          oneOf:
+            - {type: "null"}
+            - type: object
+              properties:
+                id: {type: string}
+                author_id: {type: string, format: uuid}
+                content: {type: string}
+                created_at: {type: string, format: date-time}
     Mention:
       type: object
       properties:
@@ -2688,7 +2722,7 @@ components:
         author: {$ref: "#/components/schemas/Person"}
         content: {type: string}
         created_at: {type: string, format: date-time}
-        group: {type: boolean, description: "présent si la personne n'est mentionnée que par @everyone ou @here"}
+        group: {type: boolean, description: "présent si la personne n'est mentionnée que par @tous ou @présents"}
     LinkPreview:
       type: object
       properties: {url: {type: string}, title: {type: string}, description: {type: string}, image: {type: string, description: "URI data: (PNG, JPEG, GIF, WebP, 400 Ko max) récupérée par le serveur"}, site_name: {type: string}, video: {type: string, description: "fichier vidéo direct annoncé par la page (https uniquement)"}}

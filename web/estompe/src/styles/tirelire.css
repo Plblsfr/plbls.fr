@@ -205,14 +205,6 @@ button.tir-anneau { cursor: pointer; }
 .tir-option > span { display: flex; flex-direction: column; gap: 2px; }
 .tir-option select { margin-top: 6px; }
 
-.tir-nav-bas { display: none; flex: none; justify-content: space-around; padding: 6px 0 calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--trait); background: var(--surface); }
-.tir-nav-bas a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 64px; min-height: 48px; color: var(--gris); font-size: 12px; }
-.tir-nav-bas a[aria-current='page'] { color: var(--rose-texte); font-weight: 600; }
-.tir-nav-bas a .pip { position: absolute; }
-@media (max-width: 720px) {
-  .tir-nav-bas { display: flex; }
-  .tir:has(input:not([type='radio'], [type='checkbox'], [type='file']):focus) .tir-nav-bas { display: none; }
-}
 .tir-liaisons { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .tir-liaison { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding-top: 10px; border-top: 1px solid var(--trait); }
 .tir-liaison-tete { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }

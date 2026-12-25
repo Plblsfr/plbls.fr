@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { apercuMessage, firstLink, renderDocument, renderMarkdown } from './markdown'
+import { apercuCitation, apercuMessage, firstLink, renderDocument, renderMarkdown } from './markdown'
 
 const r = (s: string, p: string[] = []) => renderMarkdown(s, p)
 
@@ -117,6 +117,14 @@ describe('réponses de modèle', () => {
     expect(html).toContain('<td><code>qwen</code></td>')
     expect(html).toContain('<hr>')
     expect(html).not.toContain('<script>')
+  })
+})
+
+describe('apercuCitation', () => {
+  it('cache un passage que le serveur a coupé au milieu', () => {
+    const coupee = `Fini ! ||${'la fin '.repeat(40)}`.slice(0, 120)
+    expect(apercuCitation(coupee)).toBe('Fini ! passage caché')
+    expect(apercuCitation('a || b')).toBe('a || b')
   })
 })
 

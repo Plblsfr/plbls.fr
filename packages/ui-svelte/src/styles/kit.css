@@ -98,7 +98,8 @@
 .plbls-modal__fond, .confirm-back { inset: var(--vvt, 0px) 0 auto; height: var(--vvh, 100dvh); background: color-mix(in srgb, var(--papier) 55%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 .plbls-modal { border-radius: var(--r-xl); background: var(--surface); box-shadow: var(--o3); }
 .plbls-modal__entete { align-items: flex-start; gap: 12px; padding: 24px 28px 8px; }
-.plbls-modal__entete > h3 { font-family: var(--f-titre); font-size: 20px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; }
+.plbls-modal__entete > h3 { min-width: 0; overflow-wrap: anywhere; font-family: var(--f-titre); font-size: 20px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; }
+.plbls-modal__entete > button { flex: none; }
 .plbls-modal__corps { padding: 12px 28px 20px; border-radius: 0 0 var(--r-xl) var(--r-xl); scroll-padding-bottom: 72px; }
 .plbls-modal__corps .v-actions:last-child { position: sticky; bottom: -20px; z-index: 1; margin: -12px -28px -20px; padding: 12px 28px 20px; background: linear-gradient(transparent, var(--surface) 12px); }
 .plbls-modal__corps > .modal-pied.v-actions { margin-top: 8px; }
@@ -271,6 +272,16 @@ button.v-chip:focus-visible, a.v-chip:focus-visible { outline: none; box-shadow:
 
 .ctxmenu { position: fixed; z-index: var(--z-menu); max-width: min(320px, 92vw); max-height: calc(100dvh - 16px); overflow-y: auto; animation: v-fondu var(--d) var(--sortie); }
 .ctxmenu .v-mi { white-space: nowrap; }
+.ctxmenu--bas { inset: auto 0 var(--clavier, 0px); max-width: none; max-height: min(78dvh, calc(var(--vvh, 100dvh) - 48px)); padding: 20px 12px calc(12px + env(safe-area-inset-bottom)); border-radius: var(--r-xl) var(--r-xl) 0 0; box-shadow: var(--o3); overscroll-behavior: contain; animation: ctxmenu-monte var(--d-l) var(--sortie); }
+.ctxmenu--bas::before { content: ''; position: absolute; left: 50%; top: 8px; width: 40px; height: 4px; margin-left: -20px; border-radius: var(--r-p); background: var(--trait-fort); }
+.ctxmenu--bas .v-mi { min-height: 48px; padding-inline: 14px; font-size: 16px; }
+.ctxmenu-voile { position: fixed; z-index: var(--z-menu); inset: 0; background: rgb(var(--ombre) / 38%); animation: v-fondu var(--d) var(--sortie); }
+.ctxmenu-rapides { display: flex; flex: none; gap: 6px; margin-bottom: 4px; }
+.ctxmenu-rapides .v-mi { flex: 1; justify-content: center; padding: 0; background: var(--papier-2); font-size: 20px; }
+.ctxmenu-rapides .v-mi:is(:hover, :focus-visible) { background: var(--rose-doux); }
+@keyframes ctxmenu-monte { from { transform: translateY(40%); } }
+@media (prefers-reduced-motion: reduce) { .ctxmenu--bas { animation: none; } }
+:root[data-motion='reduit'] .ctxmenu--bas { animation: none; }
 .ctxmenu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ctxmenu .v-mi .icon { flex: none; }
 .ctxmenu .v-mi:disabled { background: transparent; color: var(--gris); cursor: default; }
@@ -288,7 +299,7 @@ button.v-chip:focus-visible, a.v-chip:focus-visible { outline: none; box-shadow:
 .confirm-icon { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 14px; background: var(--attention-fond); color: var(--attention); }
 .confirm.destructif .confirm-icon { background: var(--danger-fond); color: var(--danger); }
 .confirm-text { display: grid; gap: 4px; min-width: 0; }
-.confirm h3 { margin: 0; font-family: var(--f-titre); font-size: 20px; font-weight: 700; }
+.confirm h3 { margin: 0; overflow-wrap: anywhere; font-family: var(--f-titre); font-size: 20px; font-weight: 700; }
 .confirm p { margin: 0; color: var(--gris); overflow-wrap: anywhere; }
 .confirm-body { display: grid; gap: 12px; padding: 0 28px 20px; }
 .confirm-case { display: inline-flex; align-items: center; gap: 10px; color: var(--encre-2); font-size: 14px; cursor: pointer; }

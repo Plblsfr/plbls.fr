@@ -59,7 +59,7 @@ pub fn lire_appareils(sortie: &str) -> u64 {
 
 #[cfg(not(target_os = "android"))]
 pub fn vram(racine: &Path) -> u64 {
-    let Some(exe) = moteur::executable_actif(racine, Genre::Texte).filter(|e| e.is_file()) else { return 0 };
+    let Some(exe) = moteur::executable_actif(racine, Genre::Texte).filter(|e| e.is_file()) else { return vram_systeme() };
     let mut commande = std::process::Command::new(&exe);
     commande.arg("--list-devices").current_dir(exe.parent().unwrap_or(Path::new("."))).stdin(std::process::Stdio::null());
     #[cfg(windows)]
@@ -68,6 +68,27 @@ pub fn vram(racine: &Path) -> u64 {
         commande.creation_flags(0x0800_0000);
     }
     commande.output().map(|s| lire_appareils(&String::from_utf8_lossy(&s.stdout))).unwrap_or(0)
+}
+
+#[cfg(windows)]
+fn vram_systeme() -> u64 {
+    use windows_sys::Win32::System::Registry::{RegGetValueW, HKEY_LOCAL_MACHINE, RRF_RT_REG_QWORD};
+    let large = |t: &str| t.encode_utf16().chain([0]).collect::<Vec<u16>>();
+    let valeur = large("HardwareInformation.qwMemorySize");
+    (0..10)
+        .filter_map(|n| {
+            let cle = large(&format!("SYSTEM\\CurrentControlSet\\Control\\Class\\{{4d36e968-e325-11ce-bfc1-08002be10318}}\\{n:04}"));
+            let (mut octets, mut taille) = (0u64, 8u32);
+            let lu = unsafe { RegGetValueW(HKEY_LOCAL_MACHINE, cle.as_ptr(), valeur.as_ptr(), RRF_RT_REG_QWORD, std::ptr::null_mut(), (&mut octets as *mut u64).cast(), &mut taille) };
+            (lu == 0).then_some(octets)
+        })
+        .max()
+        .unwrap_or(0)
+}
+
+#[cfg(not(any(windows, target_os = "android")))]
+fn vram_systeme() -> u64 {
+    0
 }
 
 #[cfg(target_os = "android")]

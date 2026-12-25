@@ -26,15 +26,16 @@ export const LIENS: { id: IdLien; label: string; href: string }[] = [
 
 export const lienActif = (v: Vue): IdLien => (v === 'album' ? 'albums' : v === 'personne' ? 'personnes' : v === 'recherche' ? 'photos' : v)
 
-export function restant(secondes: number | null): string {
-  if (secondes == null) return 'estimation en cours'
+function duree(secondes: number): string {
   if (secondes < 60) return 'moins d’une minute'
   const min = Math.round(secondes / 60)
-  if (min < 60) return `environ ${min} min`
+  if (min < 60) return `environ ${min} minute${min > 1 ? 's' : ''}`
   const h = Math.floor(min / 60)
   const m = min % 60
   return `environ ${h} h${m ? ` ${String(m).padStart(2, '0')}` : ''}`
 }
+
+export const aPreparer = (n: number, secondes: number | null) => `Encore ${n} photo${n > 1 ? 's' : ''} à préparer${secondes == null ? '' : `, ${duree(secondes)}`}.`
 
 export interface Repere { annee: string; position: number }
 
@@ -155,6 +156,50 @@ export function parMois(jours: Jour[]): MoisGroupe[] {
     mois.push({ cle, titre: t.charAt(0).toUpperCase() + t.slice(1), jours: [j] })
   }
   return mois
+}
+
+export const COURT = 4
+
+export interface Bloc { court: boolean; jours: Jour[] }
+
+export function enBlocs(jours: Jour[]): Bloc[] {
+  const blocs: Bloc[] = []
+  for (const j of jours) {
+    const court = j.medias.length < COURT
+    const dernier = blocs.at(-1)
+    if (court && dernier?.court) dernier.jours.push(j)
+    else blocs.push({ court, jours: [j] })
+  }
+  return blocs
+}
+
+const jourBref = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })
+
+export function jourCourt(cle: string, maintenant = new Date()): string {
+  const t = titreJour(cle, maintenant)
+  if (t === 'Aujourd’hui' || t === 'Hier') return t
+  const [a, m, j] = cle.split('-').map(Number)
+  const bref = jourBref.format(new Date(a, m - 1, j))
+  return bref.charAt(0).toUpperCase() + bref.slice(1)
+}
+
+export const plat = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+
+export function albumsNommes(albums: Album[], recherche: string): Album[] {
+  const mots = plat(recherche).split(/[\s,]+/).filter(Boolean)
+  return mots.length ? albums.filter((a) => mots.every((m) => plat(a.name).includes(m))) : []
+}
+
+export function zoneDe(points: { latitude: number; longitude: number }[]): string {
+  const bornes = (v: number[]) => [Math.min(...v) - 1e-6, Math.max(...v) + 1e-6]
+  const [la0, la1] = bornes(points.map((p) => p.latitude))
+  const [lo0, lo1] = bornes(points.map((p) => p.longitude))
+  return [la0, lo0, la1, lo1].map((v) => v.toFixed(6)).join(',')
+}
+
+export function dansZone(p: { latitude: number | null; longitude: number | null }, zone: string): boolean {
+  const [la0, lo0, la1, lo1] = zone.split(',').map(Number)
+  return p.latitude != null && p.longitude != null && p.latitude >= la0 && p.latitude <= la1 && p.longitude >= lo0 && p.longitude <= lo1
 }
 
 export function plage(ordre: string[], de: string, a: string): string[] {

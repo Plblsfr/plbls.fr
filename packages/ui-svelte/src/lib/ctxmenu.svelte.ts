@@ -3,10 +3,14 @@ import type { IconName } from '../composants/Icon.svelte'
 /** Curseur intégré au menu : `onchange` à chaque mouvement, `unite` écrite après la valeur affichée (« 120 % »). */
 export type MenuCurseur = { valeur: number; min: number; max: number; pas?: number; unite?: string; onchange: (valeur: number) => void }
 
-/** `sep` : trait de séparation au-dessus ; `checked` : entrée en cours (coche) ; `curseur` : réglage sans action, le menu reste ouvert ; `icone` : devant le libellé ; `aide` : une ligne grise dessous ; `inactif` : affichée, mais sans effet. */
-export type MenuItem = { icone?: IconName; aide?: string; inactif?: boolean } & (
-  | { label: string; run: () => void; danger?: boolean; sep?: boolean; checked?: boolean; curseur?: undefined }
-  | { label: string; curseur: MenuCurseur; sep?: boolean; run?: undefined; danger?: undefined; checked?: undefined }
+export type MenuRapide = { label: string; texte: string; run: () => void }
+
+/** `sep` : trait de séparation au-dessus ; `checked` : entrée en cours (coche) ; `icone` : devant le libellé ; `aide` : une ligne grise dessous ; `inactif` : affichée, mais sans effet ; `curseur` : réglage sans action, le menu reste ouvert ; `suite` : ouvre d'autres entrées à la même place ; `rapides` : une rangée de boutons. */
+export type MenuItem = { label: string; sep?: boolean; icone?: IconName; aide?: string; inactif?: boolean } & (
+  | { run: () => void; danger?: boolean; checked?: boolean; curseur?: undefined; suite?: undefined; rapides?: undefined }
+  | { curseur: MenuCurseur; run?: undefined; danger?: undefined; checked?: undefined; suite?: undefined; rapides?: undefined }
+  | { suite: () => MenuItem[]; run?: undefined; danger?: undefined; checked?: undefined; curseur?: undefined; rapides?: undefined }
+  | { rapides: MenuRapide[]; run?: undefined; danger?: undefined; checked?: undefined; curseur?: undefined; suite?: undefined }
 )
 
 /** `up` : le menu s'ouvre vers le haut, son bord bas à `y` (ancré à un élément en bas d'écran). */

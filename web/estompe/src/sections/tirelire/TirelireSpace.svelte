@@ -10,7 +10,6 @@
   import TirelireAbonnements from './TirelireAbonnements.svelte'
   import TirelireAccueil from './TirelireAccueil.svelte'
   import TirelireAlerte from './TirelireAlerte.svelte'
-  import TirelireBarre from './TirelireBarre.svelte'
   import TirelireCategorie from './TirelireCategorie.svelte'
   import TirelireEvolution from './TirelireEvolution.svelte'
   import TirelireImport from './TirelireImport.svelte'
@@ -19,7 +18,7 @@
   import TirelireRecherche from './TirelireRecherche.svelte'
   import TirelireReglages from './TirelireReglages.svelte'
   import { tirelire } from './tirelire.svelte'
-  import { avecBarre, cleDetail, hrefMois, ongletActif, periodeDe, periodeValide, vueDe } from './vues'
+  import { cleDetail, hrefMois, periodeDe, periodeValide, vueDe } from './vues'
 
   let { section, id, requete }: { section?: string; id?: string; requete?: string } = $props()
 
@@ -162,5 +161,4 @@
       <Attente titre="Les dépenses ne s’affichent pas" texte="Calcul des dépenses…" erreur={tirelire.erreurResume} reessayer={charger} />
     {/if}
   </div>
-  {#if avecBarre(vue)}<TirelireBarre actif={ongletActif(vue)} />{/if}
 </div>

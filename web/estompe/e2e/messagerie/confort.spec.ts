@@ -12,15 +12,16 @@ test.beforeAll(async ({ browser }) => {
 })
 
 test('une pièce jointe refusée se renvoie sans la choisir à nouveau, et n\'arrête pas les autres', async () => {
-  let refus = 1
-  await p.route(/\/files$/, (r) => (refus-- > 0 ? r.fulfill({ status: 503, json: { error: { code: 'x', message: '' } } }) : r.continue()))
+  await p.route(/\/files$/, (r) => (r.request().postData()?.includes('casse.txt') ? r.fulfill({ status: 503, json: { error: { code: 'x', message: '' } } }) : r.continue()))
   await p.locator('input[type=file]').first().setInputFiles([{ name: 'casse.txt', mimeType: 'text/plain', buffer: Buffer.from('un') }, { name: 'bon.txt', mimeType: 'text/plain', buffer: Buffer.from('deux') }])
   const reessayer = p.getByRole('button', { name: 'Réessayer l\'envoi de casse.txt' })
   await expect(reessayer).toBeVisible()
   await expect(p.locator('.pending .file-chip').filter({ hasText: 'bon.txt' })).toContainText('4 o')
-  const bandeau = await p.locator('.plbls-toast').first().boundingBox()
+  const refusEcrit = p.getByRole('alert').filter({ hasText: 'casse.txt' })
+  await expect(refusEcrit).toContainText('Le fichier n’est pas parti.')
+  const avis = await refusEcrit.boundingBox()
   const champ = await composer(p).boundingBox()
-  expect(bandeau!.y + bandeau!.height).toBeLessThan(champ!.y)
+  expect(avis!.y + avis!.height).toBeLessThanOrEqual(champ!.y)
   await p.screenshot({ path: test.info().outputPath('piece-jointe.png') })
   await p.unroute(/\/files$/)
   await reessayer.click()

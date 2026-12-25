@@ -8,6 +8,8 @@
   import { griffon } from './griffon.svelte'
   import { hrefTag, LIENS, lienActif, vueDe } from './vues'
 
+  let { integre = false }: { integre?: boolean } = $props()
+
   const route = $derived(router.page)
   const vue = $derived(route.name === 'griffon' ? vueDe(route.section, route.id) : 'accueil')
   const actif = $derived(lienActif(vue))
@@ -22,7 +24,7 @@
   })
 </script>
 
-<div class="side-head"><h2>Griffon</h2></div>
+{#if !integre}<div class="side-head"><h2>Griffon</h2></div>{/if}
 <div class="side-list">
   <nav class="grf-liens" aria-label="Griffon">
     {#each LIENS as l (l.id)}
@@ -35,7 +37,7 @@
   </nav>
   {#if app.griffon && griffon.lu}
     <nav class="grf-liens" aria-label="Dossiers et mots-clés">
-      <div class="side-title grf-titre-dossiers"><span>Dossiers</span><Bouton variante="discret" compact icone="plus" onclick={() => void nouveauDossier(null)}>Nouveau dossier</Bouton></div>
+      <div class="side-title grf-titre-dossiers"><span>Dossiers</span><Bouton variante="discret" compact icone="plus" aria-label="Nouveau dossier" onclick={() => void nouveauDossier(null)}>Nouveau</Bouton></div>
       <GriffonArbre parent={null} actif={dossier} ouverts={panneau.ouverts} menu={menuDossier} />
       {#if vue !== 'partages' && griffon.partagesRecus.dossiers.length}
         <p class="side-title">Partagés avec moi</p>

@@ -1,5 +1,13 @@
+import { sansAccents } from '@plbls/ui-svelte'
+
 export const ESPACE_IA = 'ia'
-export const VERROUILLAGE_MS = 10 * 60_000
+export type DelaiVerrou = 'dix' | 'heure' | 'fermeture'
+export const DELAIS_VERROU: readonly { valeur: DelaiVerrou; label: string; ms: number | null }[] = [
+  { valeur: 'dix', label: '10 min', ms: 10 * 60_000 },
+  { valeur: 'heure', label: '1 heure', ms: 60 * 60_000 },
+  { valeur: 'fermeture', label: 'En fermant Plbls', ms: null },
+]
+export const PREAVIS_VERROU_MS = 60_000
 export const TAILLE_MAX_FICHIER = 20 * 1024 * 1024
 export const COTE_MAX_IMAGE = 1536
 
@@ -30,33 +38,54 @@ export interface Conversation {
   resume?: Resume
 }
 export interface Resume { texte: string; jusque: number }
+export interface Saisie { texte: string; pieces: Piece[]; aCote?: Piece[]; partir?: boolean }
+export const SAISIE_VIDE: Saisie = { texte: '', pieces: [] }
+export const saisieVide = (s: Saisie) => !s.texte && !s.pieces.length && !s.aCote?.length
 export type Mode = 'discuter' | 'image' | 'video' | 'atelier'
-export interface Brouillon { mode: Mode; texte: string; pieces: Piece[] }
+
+export function trierPieces(mode: Mode, pieces: Piece[], aCote: Piece[] = []): { pieces: Piece[]; aCote: Piece[] } {
+  const toutes = [...pieces, ...aCote]
+  const place = mode === 'discuter' ? Infinity : mode === 'image' ? 4 : mode === 'video' ? 1 : 0
+  const prises = toutes.filter((p) => mode === 'discuter' || p.genre === 'image').slice(0, place)
+  return { pieces: prises, aCote: toutes.filter((p) => !prises.includes(p)) }
+}
 export type GenreProduction = 'discussion' | 'image' | 'video' | 'atelier'
-export interface Production { genre: GenreProduction; cle: string; titre: string; date: number; section: string }
+export interface Production { genre: GenreProduction; cle: string; id: string; titre: string; date: number; section: string; format?: string; recherche?: string }
 
 export function productions(index: Index, sessions: { id: string; titre: string; maj: number }[]): Production[] {
   return [
-    ...index.conversations.map((c) => ({ genre: 'discussion' as const, cle: `c-${c.id}`, titre: c.titre, date: c.maj, section: `c-${c.id}` })),
-    ...index.images.map((i) => ({ genre: 'image' as const, cle: `i-${i.nom}`, titre: i.invite, date: i.date, section: 'images' })),
-    ...index.videos.map((v) => ({ genre: 'video' as const, cle: `v-${v.nom}`, titre: v.invite, date: v.date, section: 'videos' })),
-    ...sessions.map((s) => ({ genre: 'atelier' as const, cle: `a-${s.id}`, titre: s.titre, date: s.maj, section: `a-${s.id}` })),
+    ...index.conversations.map((c) => ({ genre: 'discussion' as const, cle: `c-${c.id}`, id: c.id, titre: c.titre, date: c.maj, section: `c-${c.id}`, recherche: c.recherche })),
+    ...index.images.map((i) => ({ genre: 'image' as const, cle: `i-${i.nom}`, id: i.nom, titre: i.invite, date: i.date, section: `i-${i.nom}` })),
+    ...index.videos.map((v) => ({ genre: 'video' as const, cle: `v-${v.nom}`, id: v.nom, titre: v.invite, date: v.date, section: `v-${v.nom}`, format: v.format })),
+    ...sessions.map((s) => ({ genre: 'atelier' as const, cle: `a-${s.id}`, id: s.id, titre: s.titre, date: s.maj, section: `a-${s.id}` })),
   ].sort((a, b) => b.date - a.date)
 }
 
-export interface ResumeConversation { id: string; titre: string; maj: number }
+export const chercher = (liste: Production[], q: string) => {
+  const mots = sansAccents(q).split(/\s+/).filter(Boolean)
+  return liste.filter((p) => {
+    const texte = `${sansAccents(p.titre)} ${p.recherche ?? ''}`
+    return mots.every((m) => texte.includes(m))
+  })
+}
+
+export const RECHERCHE_MAX = 4000
+export const motsDiscussion = (c: Conversation) => [...new Set(sansAccents(c.messages.map((m) => m.texte).join(' ')).match(/[\p{L}\p{N}]{3,}/gu) ?? [])].join(' ').slice(0, RECHERCHE_MAX)
+
+export interface ResumeConversation { id: string; titre: string; maj: number; recherche?: string }
 export interface ImageGeneree { nom: string; invite: string; modele: string; largeur: number; hauteur: number; date: number }
 export interface VideoGeneree { nom: string; invite: string; modele: string; largeur: number; hauteur: number; images: number; ips: number; format: string; date: number }
-export interface Index { conversations: ResumeConversation[]; images: ImageGeneree[]; videos: VideoGeneree[]; modele: string; modeleImages: string; modeleRetouche: string; modeleVideos?: string; reglagesModeles?: Record<string, ReglagesModele>; vitesses?: Record<string, number> }
+export interface Index { conversations: ResumeConversation[]; images: ImageGeneree[]; videos: VideoGeneree[]; modele: string; modeleImages: string; modeleRetouche: string; modeleVideos?: string; reglagesModeles?: Record<string, ReglagesModele>; vitesses?: Record<string, number>; interrompus?: Interrompu[] }
+export interface Interrompu { id: string; genre: Genre; depot: string; fichier: FichierHf; libelle: string; recu: number; total: number | null; erreur?: string }
 export interface Modele { genre: Genre; fichier: string; taille: number; projecteur: boolean; manquantes?: number }
 export interface Depot { id: string; telechargements: number; aimes: number }
 export type Avis = 'fluide' | 'lent' | 'trop_gros' | 'moteur_ancien'
 export interface FichierHf { chemin: string; taille: number | null; projecteur: boolean; parties?: number; avis?: Avis | null }
 export const AVIS: Record<Avis, { ton: 'ok' | 'attention' | 'danger'; texte: string; detail: string }> = {
   fluide: { ton: 'ok', texte: 'Tourne bien', detail: 'Tient dans la mémoire de la carte graphique.' },
-  lent: { ton: 'attention', texte: 'Tourne lentement', detail: 'Ne tient pas entièrement dans la carte graphique : une partie passe par le processeur, les réponses seront plus lentes.' },
+  lent: { ton: 'attention', texte: 'Tourne lentement', detail: 'Trop gros pour la carte graphique seule : les réponses seront plus lentes.' },
   trop_gros: { ton: 'danger', texte: 'Trop gros', detail: 'Dépasse la mémoire de cet appareil (carte graphique et mémoire vive) : il ne pourra pas se charger.' },
-  moteur_ancien: { ton: 'danger', texte: 'Moteur trop ancien', detail: 'Le moteur installé ne connaît pas l’architecture de ce modèle et refusera de le charger : une version plus récente du moteur est nécessaire.' },
+  moteur_ancien: { ton: 'danger', texte: 'Moteur trop ancien', detail: 'Le moteur installé ne connaît pas encore ce modèle : il lui faut une version plus récente, dans les réglages de l’IA.' },
 }
 export interface EtatMoteur { disponible: boolean; installe: boolean; version?: string | null; origine?: string | null; maj?: boolean }
 export interface Publication { version: string; url: string; sha256: string; taille: number | null }
@@ -138,6 +167,9 @@ export function natureFichier(nom: string, type: string): NatureFichier {
   return null
 }
 
+export const AIDE_ATELIER = 'Pour écrire ou modifier du code dans un dossier de cet ordinateur.'
+export const SANS_IMAGES = 'Créer des images et des vidéos : dans l’app Windows, sur un ordinateur.'
+
 export const nouvelId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (o) => o.toString(16).padStart(2, '0')).join('')
 
 export function nouvelleConversation(modele: string): Conversation {
@@ -176,7 +208,7 @@ export const consigneWeb = (o: Outils) => !o.web ? '' : o.pages === false ? CONS
 
 export interface ChoixOutil { cle: 'outils' | 'retouche' | 'web' | 'pages' | 'video'; label: string; detail: string }
 export const CHOIX_OUTILS: readonly ChoixOutil[] = [
-  { cle: 'web', label: 'Recherche sur internet', detail: 'Le modèle cherche sur DuckDuckGo.' },
+  { cle: 'web', label: 'Chercher sur internet', detail: 'L’IA cherche sur DuckDuckGo.' },
   { cle: 'pages', label: 'Lecture des pages trouvées', detail: 'Il lit le début des premières pages, pas seulement les extraits.' },
   { cle: 'outils', label: 'Création d’images', detail: 'Il crée une nouvelle image.' },
   { cle: 'retouche', label: 'Retouche d’images', detail: 'Il modifie la dernière image jointe ou créée.' },
@@ -201,8 +233,6 @@ export function sourcesRecherches(recherches: RechercheWeb[]): Source[] {
   })
 }
 
-const attribut = (t: string) => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
-
 export function citer(texte: string, recherches: RechercheWeb[]): { texte: string; citees: Source[] } {
   const sources = sourcesRecherches(recherches)
   if (!sources.length) return { texte, citees: [] }
@@ -214,7 +244,7 @@ export function citer(texte: string, recherches: RechercheWeb[]): { texte: strin
     if (trouvees.some((x) => !x)) return tout
     return trouvees.map((x) => {
       citees.set(x.numero, x)
-      return `<a class="ia-cite" href="${attribut(x.url)}">${x.numero}</a>`
+      return `[${x.numero}](<${x.url.replace(/</g, '%3C').replace(/>/g, '%3E')}>)`
     }).join('')
   })
   return { texte: lie, citees: [...citees.values()].sort((a, b) => a.numero - b.numero) }
@@ -281,15 +311,31 @@ export function projecteurPar(modele: string, modeles: Modele[]): string | null 
   return modeles.find((m) => m.projecteur && m.fichier.startsWith(depot + '--'))?.fichier ?? null
 }
 
+const SIGLES: Record<string, string> = { vl: 'VL', sd: 'SD', xl: 'XL', sdxl: 'SDXL', gpt: 'GPT', oss: 'OSS', glm: 'GLM', moe: 'MoE', svg: 'SVG', vae: 'VAE' }
+const SANS_INTERET = /^(gguf|it|instruct|chat|base|hf|ud|fp\d+|e4m3fn|scaled|pruned|emaonly|imatrix|i1|\d{4})$/i
+
 export function nomLisible(fichier: string): string {
-  if (estStrata(fichier)) return fichier.startsWith('strata:fichier/') ? `Strata · ${nomLisible(fichier.slice(15))}` : `Strata · ${fichier.slice(7).replace('/', ' ')}`
+  if (estStrata(fichier)) return `${nomLisible(fichier.startsWith('strata:fichier/') ? fichier.slice(15) : fichier.slice(7).replace('/', '-'))} (Strata)`
   const [depot, nom] = fichier.includes('--') ? [fichier.slice(0, fichier.indexOf('--')), fichier.slice(fichier.indexOf('--') + 2)] : ['', fichier]
-  const court = nom.replace(/\.(gguf|safetensors|ckpt)$/i, '')
-  return depot && depot !== 'import' ? `${court} (${depot.replace('__', '/')})` : court
+  if (/mmproj/i.test(nom)) return depot && depot !== 'import' ? `Lecture des photos pour ${nomLisible(depot.split('__').pop() ?? depot)}` : 'Lecture des photos'
+  const court = nom.split('/').pop()!.replace(/\.(gguf|safetensors|ckpt)$/i, '').replace(/-\d{5}-of-\d{5}$/, '')
+  const mots = court.replace(QUANTIFICATION, '').split(/[-_\s]+/).filter((m) => m && !SANS_INTERET.test(m))
+    .map((m) => SIGLES[m.toLowerCase()] ?? (/^(e|a)?\d+(\.\d+)?[bmk]$/i.test(m) ? m.toUpperCase() : m[0].toUpperCase() + m.slice(1)))
+  return mots.join(' ').replace(/^(Z|Qwen) Image\b/, '$1-Image').replace(/^V1 5\b/, 'Stable Diffusion 1.5') || court
 }
 
+export function nomParmi(fichier: string, modeles: Modele[]): string {
+  const nom = nomLisible(fichier)
+  const memes = modeles.filter((m) => nomLisible(m.fichier) === nom)
+  const m = memes.find((x) => x.fichier === fichier)
+  if (!m || memes.length < 2) return nom
+  return memes.some((x) => x !== m && taille(x.taille) === taille(m.taille)) ? `${nom} (${taille(m.taille)}, ${m.fichier.split('__')[0]})` : `${nom} (${taille(m.taille)})`
+}
+
+const QUANTIFICATION = /(?:^|[-_.])(I?Q\d(?:_[A-Z0-9]+)*|BF16|F16|F32)(?=[-.]|$)/i
+
 export function quantification(fichier: string): string | null {
-  return /(?:^|[-_.])(I?Q\d(?:_[A-Z0-9]+)*|BF16|F16|F32)(?=[-.]|$)/i.exec(fichier.replace(/\.gguf$/i, ''))?.[1].toUpperCase() ?? null
+  return QUANTIFICATION.exec(fichier.replace(/\.gguf$/i, ''))?.[1].toUpperCase() ?? null
 }
 
 export const tempsParJeton = (vitesse: number) => (vitesse > 0 ? 1000 / vitesse : null)
@@ -359,7 +405,7 @@ export function pinValide(pin: string): boolean {
 
 export function resumer(index: Index, c: Conversation): Index {
   const autres = index.conversations.filter((r) => r.id !== c.id)
-  return { ...index, conversations: [{ id: c.id, titre: c.titre, maj: c.maj }, ...autres].sort((a, b) => b.maj - a.maj) }
+  return { ...index, conversations: [{ id: c.id, titre: c.titre, maj: c.maj, recherche: motsDiscussion(c) }, ...autres].sort((a, b) => b.maj - a.maj) }
 }
 
 export function texteDocx(xml: string): string {
@@ -491,6 +537,83 @@ export function usageModele(genre: Genre, fichier: string): string {
   const f = familleImage(fichier)
   const usage = f.retouche ? 'Retouche d’images (édition par consigne)' : 'Création d’images · retouche approximative'
   return `${usage} · ${f.nom}${f.composants.length ? ` · demande aussi : ${f.composants.map((c) => c.telechargement.libelle).join(', ')}` : ''}`
+}
+
+export function precision(fichier: string): string {
+  const n = Number(/^I?Q(\d)/.exec(quantification(fichier) ?? '')?.[1] ?? (quantification(fichier) ? 16 : 0))
+  return !n ? '' : n < 4 ? 'plus léger, moins précis' : n < 6 ? 'bon équilibre' : 'plus précis, plus lourd'
+}
+
+export const accompagne = (m: Pick<Modele, 'genre' | 'fichier' | 'projecteur'>) => m.projecteur || (m.genre === 'images' && roleImage(m.fichier) !== 'modele') || (m.genre === 'videos' && roleVideo(m.fichier) !== 'modele')
+
+export function usageSimple(genre: Genre, fichier: string, photos = false): string {
+  if (genre === 'loras') return baseImage(fichier) ? `Style pour ${baseImage(fichier)}` : 'Style pour les images'
+  if (genre === 'videos') {
+    const depart = roleVideo(fichier) === 'modele' ? familleVideo(fichier)?.depart : undefined
+    return depart === 'requise' ? 'Animer une photo' : depart === 'option' ? 'Créer une vidéo ou animer une photo' : depart ? 'Créer une vidéo' : 'Fichier d’accompagnement'
+  }
+  if (genre === 'images') return roleImage(fichier) !== 'modele' ? 'Fichier d’accompagnement' : familleImage(fichier).retouche ? 'Modifier une image' : 'Créer une image'
+  if (/mmproj/i.test(fichier)) return 'Permet à l’IA du même nom de lire les photos'
+  if (estModeleSvg(fichier)) return 'Redessiner une image en dessin vectoriel'
+  return photos ? 'Discuter, lit aussi les photos' : 'Discuter'
+}
+
+const GIO = 1024 ** 3
+export type Materiel = Pick<Ressources, 'ram_totale' | 'vram_totale'>
+
+export function avisMemoire(octets: number, m: Materiel): Avis | null {
+  if (!m.ram_totale) return null
+  const besoin = octets * 1.1 + GIO
+  const vram = m.vram_totale ?? 0
+  return besoin <= vram ? 'fluide' : besoin <= vram + Math.max(0, m.ram_totale - 4 * GIO) ? 'lent' : 'trop_gros'
+}
+
+export interface Conseillee { nom: string; fichiers: { genre: Genre; telechargement: Telechargement }[] }
+const gemma = (nom: string, depot: string, octets: number, vision: number): Conseillee => ({ nom, fichiers: [
+  { genre: 'texte', telechargement: { libelle: nom, depot, fichier: { chemin: `${depot.split('/')[1].replace(/-GGUF$/, '')}-Q4_K_M.gguf`, taille: octets, projecteur: false } } },
+  { genre: 'texte', telechargement: { libelle: 'Lecture des photos', depot, fichier: { chemin: 'mmproj-F16.gguf', taille: vision, projecteur: true } } },
+] })
+export const IA_CONSEILLEES: readonly Conseillee[] = [
+  gemma('Gemma 3 27B', 'unsloth/gemma-3-27b-it-GGUF', 16_546_688_736, 857_739_392),
+  gemma('Gemma 3 12B', 'unsloth/gemma-3-12b-it-GGUF', 7_300_778_336, 854_200_448),
+  gemma('Gemma 3 4B', 'unsloth/gemma-3-4b-it-GGUF', 2_489_894_016, 851_251_328),
+  gemma('Qwen3 VL 2B', 'unsloth/Qwen3-VL-2B-Instruct-GGUF', 1_107_410_624, 819_395_232),
+]
+export const tailleConseillee = (c: Conseillee) => c.fichiers.reduce((n, f) => n + (f.telechargement.fichier.taille ?? 0), 0)
+
+export function iaConseillee(m: Materiel): Conseillee {
+  const legeres = IA_CONSEILLEES.slice(-2)
+  return IA_CONSEILLEES.find((c) => avisMemoire(tailleConseillee(c), m) === 'fluide')
+    ?? legeres.find((c) => tailleConseillee(c) * 1.1 + GIO <= (m.ram_totale ?? 0) / 2)
+    ?? legeres[1]
+}
+
+export const imageConseillee = (): Conseillee => ({ nom: 'Z-Image Turbo', fichiers: [
+  { libelle: 'Z-Image Turbo', depot: 'unsloth/Z-Image-Turbo-GGUF', fichier: fichierHf('z-image-turbo-Q4_K_M.gguf', 3_850_130_496) },
+  ...familleImage('z-image').composants.map((c) => c.telechargement),
+].map((telechargement) => ({ genre: 'images' as const, telechargement })) })
+
+export const videoConseillee = (f: FamilleVideo = FAMILLES_VIDEO[0]): Conseillee => ({ nom: f.nom, fichiers: [f.modele, ...f.composants.map((c) => c.telechargement)].map((telechargement) => ({ genre: 'videos' as const, telechargement })) })
+
+export const fichierLocal = (t: Telechargement) => `${t.depot.replace('/', '__')}--${t.fichier.chemin.split('/').pop()}`
+
+export type Panne = 'reseau' | 'site' | 'moteur' | 'verrou' | 'autre'
+export function direErreur(brut: string): { genre: Panne; texte: string; detail?: string } | null {
+  if (!brut || /^annulé$/i.test(brut)) return null
+  if (/^(Hugging Face|GitHub) (injoignable|répond)|téléchargement refusé/.test(brut)) return { genre: 'site', texte: 'Le site des modèles ne répond pas.', detail: brut }
+  if (/moteur (s’est arrêté|ne répond pas)|exit code|0xc0|ggml|llama_|out of memory/i.test(brut)) return { genre: 'moteur', texte: 'L’IA s’est arrêtée, sans doute par manque de mémoire. Réessaie, ou choisis une IA plus légère.', detail: brut }
+  if (/espace IA verrouillé/i.test(brut)) return { genre: 'verrou', texte: 'L’IA est verrouillée. Tape ton code pour continuer.' }
+  if (/code PIN incorrect/i.test(brut)) return { genre: 'autre', texte: 'Code incorrect. Réessaie.' }
+  if (/no space left|not enough space|os error (28|112)\b/i.test(brut)) return { genre: 'autre', texte: 'Il n’y a plus assez de place sur cet appareil.', detail: brut }
+  if (/error (decoding|sending|reading)|connection|dns|timed out|network/i.test(brut)) return { genre: 'reseau', texte: 'Internet s’est coupé.', detail: brut }
+  if (/\berror\b|os error|HTTP \d|failed|panic/i.test(brut)) return { genre: 'autre', texte: 'Ça n’a pas marché. Réessaie.', detail: brut }
+  return { genre: 'autre', texte: brut }
+}
+
+export const etatInterrompu = (t: Pick<Interrompu, 'recu' | 'total' | 'erreur'>) => {
+  const ou = t.recu && t.total ? ` à ${taille(t.recu)} sur ${taille(t.total)}` : ''
+  const panne = direErreur(t.erreur ?? '')
+  return !panne ? `Téléchargement interrompu${ou}.` : panne.genre === 'reseau' ? `Internet s’est coupé${ou}.` : panne.texte
 }
 
 const RETOUCHE_EXEMPLE = 'consigne courte qui dit seulement ce qui change et ce qu’il faut garder, par exemple « Replace their jackets with French army jackets. Keep their faces, pose and background unchanged. »'
@@ -655,7 +778,7 @@ export const FAMILLES_VIDEO: readonly FamilleVideo[] = [
     nom: 'FastWan 2.2 TI2V 5B (rapide)',
     motif: /fastwan/i,
     depart: 'option',
-    note: 'Version distillée du TI2V 5B : 3 étapes sans guidage au lieu de 20 avec, donc une dizaine de fois plus rapide, pour un rendu un peu moins fin. Mêmes composants que le TI2V 5B.',
+    note: 'Le plus rapide : environ dix fois plus que les autres, pour un rendu un peu moins fin.',
     reglages: { format: 0, ips: 16, etapes: 3, guidage: 1, decalage: 5 },
     rapide: { methode: 'lcm', sigmas: [1, 0.757, 0.522, 0] },
     modele: { libelle: 'FastWan 2.2 TI2V 5B (Q8_0)', depot: 'Green-Sky/FastWan2.2-TI2V-5B-FullAttn-GGUF', fichier: fichierHf('FastWan2.2-TI2V-5B-q8_0.gguf', 5_412_844_128) },
@@ -665,7 +788,7 @@ export const FAMILLES_VIDEO: readonly FamilleVideo[] = [
     nom: 'Wan 2.2 TI2V 5B',
     motif: /ti2v[-_ ]?5b/i,
     depart: 'option',
-    note: 'Le plus léger (environ 8 Go de mémoire graphique) : texte vers vidéo, ou image de départ vers vidéo. Conçu pour le 720p à 24 images/s.',
+    note: 'Une description suffit, ou une photo à animer. Il lui faut une carte graphique de 8 Go.',
     reglages: { format: 2, ips: 24, etapes: 20, guidage: 5, decalage: 5 },
     modele: { libelle: 'Wan 2.2 TI2V 5B (Q8_0)', depot: 'QuantStack/Wan2.2-TI2V-5B-GGUF', fichier: fichierHf('Wan2.2-TI2V-5B-Q8_0.gguf', 5_400_179_040) },
     composants: [VAE_WAN22, encodeurWan],
@@ -674,7 +797,7 @@ export const FAMILLES_VIDEO: readonly FamilleVideo[] = [
     nom: 'Wan 2.2 T2V A14B',
     motif: /t2v[-_ ]?a14b/i,
     depart: 'aucune',
-    note: 'Rendu plus propre, beaucoup plus lent : deux modèles de 14 milliards de paramètres (bruit fort puis bruit faible), gardés en mémoire vive et chargés à tour de rôle sur la carte graphique.',
+    note: 'Rendu plus propre, beaucoup plus lent. Il lui faut beaucoup de mémoire.',
     reglages: REGLAGES_A14B,
     modele: { libelle: 'Wan 2.2 T2V A14B, bruit faible (Q4_K_S)', depot: 'QuantStack/Wan2.2-T2V-A14B-GGUF', fichier: fichierHf('LowNoise/Wan2.2-T2V-A14B-LowNoise-Q4_K_S.gguf', 8_746_512_896) },
     composants: [{ role: 'bruit', motif: /t2v[-_ ]?a14b[-_ ]?high[-_ ]?noise/i, telechargement: { libelle: 'Wan 2.2 T2V A14B, bruit fort (Q4_K_S)', depot: 'QuantStack/Wan2.2-T2V-A14B-GGUF', fichier: fichierHf('HighNoise/Wan2.2-T2V-A14B-HighNoise-Q4_K_S.gguf', 8_746_512_896) } }, vaeWan21, encodeurWan],
@@ -683,7 +806,7 @@ export const FAMILLES_VIDEO: readonly FamilleVideo[] = [
     nom: 'Wan 2.2 I2V A14B',
     motif: /i2v[-_ ]?a14b/i,
     depart: 'requise',
-    note: 'Anime une image de départ, avec la qualité du 14B. Mêmes besoins que le T2V A14B.',
+    note: 'Anime une photo, avec un rendu plus propre. Lent, il lui faut beaucoup de mémoire.',
     reglages: REGLAGES_A14B,
     modele: { libelle: 'Wan 2.2 I2V A14B, bruit faible (Q4_K_S)', depot: 'QuantStack/Wan2.2-I2V-A14B-GGUF', fichier: fichierHf('LowNoise/Wan2.2-I2V-A14B-LowNoise-Q4_K_S.gguf', 8_748_151_296) },
     composants: [{ role: 'bruit', motif: /i2v[-_ ]?a14b[-_ ]?high[-_ ]?noise/i, telechargement: { libelle: 'Wan 2.2 I2V A14B, bruit fort (Q4_K_S)', depot: 'QuantStack/Wan2.2-I2V-A14B-GGUF', fichier: fichierHf('HighNoise/Wan2.2-I2V-A14B-HighNoise-Q4_K_S.gguf', 8_748_151_296) } }, vaeWan21, encodeurWan],

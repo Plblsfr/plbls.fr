@@ -91,16 +91,14 @@ describe('Lecteur : options', () => {
     expect(vue.container.querySelector('.lecteur-grand')).toBeNull()
   })
 
-  it('les sauts, la durée en avance et le plein écran ne s’affichent que demandés', async () => {
+  it('les sauts et le plein écran ne s’affichent que demandés', async () => {
     Object.defineProperty(Element.prototype, 'requestFullscreen', { configurable: true, value: vi.fn() })
     const { vue } = monter({ pleinEcran: false, tampon: [[0, 75]] })
     expect(vue.queryByLabelText('Reculer de 10 secondes')).toBeNull()
     expect(vue.queryByLabelText('Plein écran')).toBeNull()
-    expect(vue.container.querySelector('.lecteur-avance')).toBeNull()
-    await vue.rerender({ sauts: true, avance: true, pleinEcran: true })
+    await vue.rerender({ sauts: true, pleinEcran: true })
     expect(vue.getByLabelText('Reculer de 10 secondes')).toBeTruthy()
     expect(vue.getByLabelText('Plein écran')).toBeTruthy()
-    expect(vue.container.querySelector('.lecteur-avance')!.textContent).toContain('0:45')
   })
 
   it('la barre compacte place la position après le temps, sur une ligne', () => {

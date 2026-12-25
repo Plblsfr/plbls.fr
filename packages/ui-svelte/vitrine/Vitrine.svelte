@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import { Alerte, Attente, Bouton, BoutonIcone, ChampDate, ChampRecherche, ChoixPersonne, ConfirmModal, ContextMenu, confirmer, ctx, EntetePage, EtatVide, Etiquette, garder, Icon, Interrupteur, Loader, LogoChargement, menuFrom, Modal, NOMS_ICONES, Progression, Puce, pieger, saisir, Segments, Squelette, BarreActions, BoutonFichier } from '../src/index'
+  import { Alerte, Annonce, Attente, Bouton, BoutonIcone, ChampDate, ChampRecherche, ChoixPersonne, ConfirmModal, ContextMenu, confirmer, ctx, EntetePage, EtatVide, Etiquette, garder, Icon, Interrupteur, Loader, LogoChargement, menuFrom, Modal, NOMS_ICONES, Progression, Puce, pieger, saisir, Segments, Squelette, BarreActions, BoutonFichier, PanneauReglages } from '../src/index'
   import type { MenuItem } from '../src/index'
   import { type Fiche, FICHES } from '../doc/fiches'
 
@@ -10,6 +10,7 @@
   let { autonome = false }: { autonome?: boolean } = $props()
 
   const depart = typeof document === 'undefined' ? 'light' : (document.documentElement.dataset.theme ?? 'light')
+  let pageDemo = $state('compte')
   let theme = $state(depart)
   $effect(() => { document.documentElement.dataset.theme = theme })
   $effect(() => () => { if (!autonome) document.documentElement.dataset.theme = depart })
@@ -44,7 +45,7 @@
   const icones = $derived(NOMS_ICONES.filter((n) => n.includes(filtreIcones.trim().toLowerCase())))
   const travailler = () => { occupe = true; setTimeout(() => (occupe = false), 1500) }
   let volumeDemo = $state(100)
-  const entrees = (): MenuItem[] => [{ label: 'Copier', icone: 'copie', run: () => (retour = 'Copier') }, { label: 'Imprimer', icone: 'note', aide: 'Se fait depuis un ordinateur', inactif: true, run: () => {} }, { label: 'Renommer', run: () => (retour = 'Renommer') }, { label: 'Volume', curseur: { valeur: volumeDemo, min: 0, max: 200, pas: 5, unite: ' %', onchange: (v) => (volumeDemo = v) } }, { label: 'Supprimer', danger: true, sep: true, run: () => (retour = 'Supprimer') }]
+  const entrees = (): MenuItem[] => [{ label: 'Réactions', rapides: ['👍', '❤️', '😂'].map((texte) => ({ label: `Réagir avec ${texte}`, texte, run: () => (retour = texte) })) }, { label: 'Copier', icone: 'copie', run: () => (retour = 'Copier') }, { label: 'Imprimer', icone: 'note', aide: 'Se fait depuis un ordinateur', inactif: true, run: () => {} }, { label: 'Renommer', run: () => (retour = 'Renommer') }, { label: 'Volume', curseur: { valeur: volumeDemo, min: 0, max: 200, pas: 5, unite: ' %', onchange: (v) => (volumeDemo = v) } }, { label: 'Notifications', suite: () => ['Tous les messages', 'Rien'].map((label) => ({ label, checked: retour === label, run: () => (retour = label) })) }, { label: 'Supprimer', danger: true, sep: true, run: () => (retour = 'Supprimer') }]
 </script>
 
 {#snippet demoBouton()}
@@ -120,10 +121,23 @@
   </div>
 {/snippet}
 
+{#snippet demoPanneauReglages()}
+  <div class="reglages">
+    <PanneauReglages titre="Paramètres" role="region" pages={[{ id: 'compte', label: 'Compte', icone: 'perso' }, { id: 'sons', label: 'Sons', icone: 'vol' }]} courante={pageDemo} enPage titrePage={pageDemo === 'sons' ? 'Sons' : 'Compte'} onchoisir={(id) => (pageDemo = id)} onliste={() => (retour = 'liste')} onfermer={() => (retour = 'fermer')}>
+      <p class="v-note">Le contenu de la page.</p>
+    </PanneauReglages>
+  </div>
+{/snippet}
+
 {#snippet demoSegments()}
   <Segments label="Période" bind:valeur={periode} options={[{ valeur: 'semaine', label: 'Semaine' }, { valeur: 'mois', label: 'Mois' }, { valeur: 'annee', label: 'Année' }]} />
   <Segments label="Rubriques" mode="onglets" apparence="onglets" bind:valeur={onglet} options={[{ valeur: 'films', label: 'Films', compte: 12 }, { valeur: 'series', label: 'Séries', compte: 4 }, { valeur: 'docs', label: 'Documentaires', desactive: true }]} />
   <Segments label="Type de salon" mode="radios" apparence="puces" bind:valeur={puces[0]} options={[{ valeur: 'texte', label: 'Texte', icone: 'hash' }, { valeur: 'vocal', label: 'Vocal', icone: 'volume' }, { valeur: 'cinema', label: 'Cinéma', icone: 'film' }]} />
+{/snippet}
+
+{#snippet demoAnnonce()}
+  <Annonce icone="etincelle" onclick={() => {}} onecarter={() => {}}>Nouveautés : <strong>La recherche va plus vite</strong></Annonce>
+  <Annonce icone="telecharge">Version <strong>2.4.0</strong>{#snippet action()}<Bouton compact>Mettre à jour</Bouton>{/snippet}</Annonce>
 {/snippet}
 
 {#snippet demoAlerte()}
@@ -247,7 +261,7 @@
       <Segments label="Thème" bind:valeur={theme} options={THEMES} />
     </header>
     {#each FICHES as f (f.nom)}
-      {@const demos: Record<string, Snippet> = { Bouton: demoBouton, BoutonIcone: demoBoutonIcone, BoutonFichier: demoBoutonFichier, BarreActions: demoBarreActions, Interrupteur: demoInterrupteur, ChampRecherche: demoChampRecherche, ChampDate: demoChampDate, Segments: demoSegments, Alerte: demoAlerte, Attente: demoAttente, EtatVide: demoEtatVide, Loader: demoLoader, Squelette: demoSquelette, Progression: demoProgression, Etiquette: demoEtiquette, Puce: demoPuce, Icon: demoIcon, LogoChargement: demoLogoChargement, Modal: demoModal, ConfirmModal: demoConfirmModal, ContextMenu: demoContextMenu, 'confirmer · garder · saisir': confirmerSaisir, 'ctx · menuFrom': ctxMenuFrom, 'pieger · bouclerTab · surcoucheOuverte': focus }}
+      {@const demos: Record<string, Snippet> = { Bouton: demoBouton, BoutonIcone: demoBoutonIcone, BoutonFichier: demoBoutonFichier, BarreActions: demoBarreActions, Interrupteur: demoInterrupteur, ChampRecherche: demoChampRecherche, ChampDate: demoChampDate, Segments: demoSegments, PanneauReglages: demoPanneauReglages, Annonce: demoAnnonce, Alerte: demoAlerte, Attente: demoAttente, EtatVide: demoEtatVide, Loader: demoLoader, Squelette: demoSquelette, Progression: demoProgression, Etiquette: demoEtiquette, Puce: demoPuce, Icon: demoIcon, LogoChargement: demoLogoChargement, Modal: demoModal, ConfirmModal: demoConfirmModal, ContextMenu: demoContextMenu, 'confirmer · garder · saisir': confirmerSaisir, 'ctx · menuFrom': ctxMenuFrom, 'pieger · bouclerTab · surcoucheOuverte': focus }}
       <section class="v-card fiche" id="vitrine-{f.nom}">
         <h2>{f.nom}</h2>
         <p>{f.resume}</p>
@@ -298,4 +312,5 @@
     .sommaire, .autonome .sommaire { position: static; height: auto; max-height: none; border-right: 0; border-bottom: 1px solid var(--trait); }
     .vitrine:not(.autonome) main { padding: 16px 0 32px; }
   }
+  .reglages { display: flex; height: 320px; overflow: hidden; }
 </style>

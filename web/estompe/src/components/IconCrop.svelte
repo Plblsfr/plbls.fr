@@ -1,9 +1,11 @@
 <script lang="ts">
-  import { Modal, Icon, Bouton } from '@plbls/ui-svelte'
+  import { Modal, Icon, Bouton, Alerte } from '@plbls/ui-svelte'
   import { cropRect, squareAvatar, type Crop } from '../blocks/avatars/avatars.svelte'
   import { notify } from '../lib/ui'
 
-  let { file, onconfirm, onclose }: { file: Blob; onconfirm: (img: Blob) => void; onclose: () => void } = $props()
+  let { file, titre, cote = 256, png = false, echec = 'Image illisible', note = '', carre = false, onconfirm, onclose }: { file: Blob; titre: string; cote?: number; png?: boolean; echec?: string; note?: string; carre?: boolean; onconfirm: (img: Blob) => void | Promise<void>; onclose: () => void } = $props()
+  let occupe = $state(false)
+  let erreur = $state('')
 
   const SIDE = 240
   let canvas = $state<HTMLCanvasElement>()
@@ -34,18 +36,22 @@
     drag = { px: e.clientX, py: e.clientY }
   }
   async function ok() {
-    try { onconfirm(await squareAvatar(file, 256, crop)) } catch (e) { notify.error(e, 'Image illisible') }
+    occupe = true
+    erreur = ''
+    try { await onconfirm(await squareAvatar(file, cote, crop, png)) } catch { erreur = echec } finally { occupe = false }
   }
 </script>
 
-<Modal title="Recadrer l'icône" {onclose}>
+<Modal title={titre} {onclose}>
   <div class="ic">
-    <canvas class="ic-c" bind:this={canvas} width={SIDE} height={SIDE} aria-label="Aperçu du recadrage : faire glisser pour déplacer"
+    {#if erreur}<Alerte ton="danger">{erreur}</Alerte>{/if}
+    <canvas class="ic-c" class:carre bind:this={canvas} width={SIDE} height={SIDE} aria-label="Aperçu du recadrage : faire glisser pour déplacer"
       onpointerdown={(e) => { drag = { px: e.clientX, py: e.clientY }; e.currentTarget.setPointerCapture(e.pointerId) }} onpointermove={move} onpointerup={() => (drag = null)}></canvas>
     <label class="ic-zoom"><span class="v-mute"><Icon name="cherche" size={16} /></span><span class="v-lbl">Zoom</span><input class="grow" type="range" min="1" max="4" step="0.05" bind:value={crop.zoom} aria-label="Zoom" /><span class="v-mono">{crop.zoom.toLocaleString('fr-FR', { maximumFractionDigits: 1, minimumFractionDigits: 1 })}×</span></label>
+    {#if note}<p class="v-note">{note}</p>{/if}
     <div class="v-actions ic-f">
       <Bouton variante="contour" onclick={onclose}>Annuler</Bouton>
-      <Bouton onclick={ok}>Valider</Bouton>
+      <Bouton {occupe} onclick={ok}>Valider</Bouton>
     </div>
   </div>
 </Modal>
@@ -53,6 +59,7 @@
 <style>
   .ic { display: flex; flex-direction: column; align-items: center; gap: 16px; }
   .ic-c { width: min(240px, 100%); aspect-ratio: 1; border-radius: 50%; touch-action: none; cursor: grab; box-shadow: 0 0 0 3px var(--surface), 0 0 0 4px var(--encre); }
+  .ic-c.carre { border-radius: var(--r); }
   .ic-c:active { cursor: grabbing; }
   .ic-zoom { display: flex; align-items: center; gap: 8px; width: 100%; }
   .ic-zoom input { accent-color: var(--rose-fonce); min-width: 0; }

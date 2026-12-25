@@ -1,9 +1,11 @@
 <script lang="ts">
-  import { Attente, BoutonIcone, Icon, fermableParRetour, octets, pieger } from '@plbls/ui-svelte'
+  import { Attente, Bouton, BoutonIcone, Icon, fermableParRetour, menuFrom, octets, pieger, type MenuItem } from '@plbls/ui-svelte'
+  import { MediaQuery } from 'svelte/reactivity'
   import { hrefs } from '../../lib/route.svelte'
   import { messageOf, notify } from '../../lib/ui'
-  import { pelliculeApi, precharger, source, type AnalyseVue, type Media } from './api'
+  import { message, pelliculeApi, precharger, source, type AnalyseVue, type Media } from './api'
   import Editeur from './editeur/Editeur.svelte'
+  import PelliculeGestes, { type Geste } from './PelliculeGestes.svelte'
   import PelliculeImage from './PelliculeImage.svelte'
   import { pellicule } from './pellicule.svelte'
   import { nettoyer, tournerCadre } from './retouche'
@@ -33,6 +35,9 @@
   let analyse = $state<AnalyseVue | null>(null)
   let glisse = $state(0)
   let depart: { x: number; y: number; id: number } | null = null
+  const telephone = new MediaQuery('max-width: 720px')
+  let boutonPlus = $state<HTMLButtonElement>()
+  const retouchable = $derived(!!media && media.kind === 'photo' && !!(media.preview || media.thumbnail))
 
   $effect(() => {
     analyse = null
@@ -94,7 +99,7 @@
   }
 
   const aller = (d: number) => { const m = medias[i + d]; if (m) onaller(m.id) }
-  const agir = (p: Promise<unknown>) => p.catch((e) => notify.fail(e instanceof Error ? e.message : 'Action impossible.'))
+  const agir = (p: Promise<unknown>) => p.catch((e) => notify.fail(message(e, e instanceof Error ? e.message : 'Action impossible.')))
   const tourner = (m: Media) => agir(pellicule.modifier(m, { rotation: (m.rotation + 90) % 360, ...(m.edits?.crop && !m.rendered ? { edits: nettoyer({ ...m.edits, crop: tournerCadre(m.edits.crop) }) } : {}) }))
 
   async function telecharger(m: Media) {
@@ -105,6 +110,31 @@
       a.click()
       setTimeout(() => URL.revokeObjectURL(a.href), 60_000)
     } catch (e) { notify.error(e, 'Téléchargement impossible.') } finally { telechargement = false }
+  }
+
+  const favori = (m: Media) => agir(pellicule.modifier(m, { favorite: !m.favorite }))
+  const archiver = (m: Media) => agir(pellicule.archiver([m], !m.archived))
+
+  const gestes = $derived.by((): Geste[] => {
+    const m = media
+    if (!m) return []
+    if (m.deleted_at) return [{ icone: 'retablis', nom: 'Restaurer', run: () => onrestore(m) }]
+    if (!aMoi) return [{ icone: 'telecharge', nom: 'Télécharger', off: telechargement, run: () => void telecharger(m) }]
+    const r: Geste[] = [{ icone: m.favorite ? 'coeurplein' : 'coeur', nom: 'Favori', run: () => void favori(m) }]
+    if (retouchable) r.push({ icone: 'pinceau', nom: 'Retoucher', run: () => (retouche = true) })
+    r.push({ icone: 'plus', nom: 'Album', run: (el) => onalbum(m, el) }, { icone: 'corbeille', nom: 'Corbeille', run: () => ondelete(m) })
+    return r
+  })
+
+  function plus(m: Media) {
+    const r: MenuItem[] = []
+    if (aMoi && !m.deleted_at) r.push(
+      { label: 'Faire pivoter', run: () => void tourner(m) },
+      { label: m.archived ? 'Désarchiver' : 'Archiver', run: () => void archiver(m) },
+      { label: 'Télécharger l’original', run: () => void telecharger(m) },
+    )
+    r.push({ label: 'Informations', run: () => (infos = !infos) })
+    menuFrom(boutonPlus!, r)
   }
 
   const touche = (e: KeyboardEvent) => {
@@ -124,19 +154,23 @@
   <div class="pel-vis" role="dialog" aria-modal="true" aria-label={media.name} use:pieger data-infos={infos ? '' : undefined}>
     <header class="pel-vis-barre">
       <BoutonIcone icone="gauche" label="Retour" raccourci="Échap" onclick={onclose} />
-      <span class="grow v-ell pel-vis-titre">{aMoi ? '' : 'Partagée avec toi · '}{quand(media.taken_at)}</span>
-      {#if media.deleted_at}
-        <BoutonIcone icone="retablis" label="Restaurer" onclick={() => onrestore(media)} />
-      {:else if aMoi}
-        <BoutonIcone icone={media.favorite ? 'coeurplein' : 'coeur'} label={media.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'} actif={media.favorite} onclick={() => agir(pellicule.modifier(media, { favorite: !media.favorite }))} />
-        <BoutonIcone icone="actualise" label="Faire pivoter" onclick={() => tourner(media)} />
-        {#if media.kind === 'photo' && (media.preview || media.thumbnail)}<BoutonIcone icone="pinceau" label="Retoucher" actif={!!media.edits || !!media.rendered} onclick={() => (retouche = true)} />{/if}
-        <BoutonIcone icone="plus" label="Ajouter à un album" bind:element={albumBouton} onclick={() => onalbum(media, albumBouton!)} />
-        <BoutonIcone icone="boite" label={media.archived ? 'Désarchiver' : 'Archiver'} actif={media.archived} onclick={() => agir(pellicule.archiver([media], !media.archived))} />
+      <span class="grow pel-vis-titre">{aMoi ? '' : 'Partagée avec toi · '}{quand(media.taken_at)}</span>
+      {#if telephone.current}
+        <BoutonIcone icone="more" label="Autres actions" bind:element={boutonPlus} onclick={() => plus(media)} />
+      {:else}
+        {#if media.deleted_at}
+          <Bouton compact variante="rose" icone="retablis" onclick={() => onrestore(media)}>Restaurer</Bouton>
+        {:else if aMoi}
+          <BoutonIcone icone={media.favorite ? 'coeurplein' : 'coeur'} label={media.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'} actif={media.favorite} onclick={() => favori(media)} />
+          <BoutonIcone icone="actualise" label="Faire pivoter" onclick={() => tourner(media)} />
+          {#if retouchable}<BoutonIcone icone="pinceau" label="Retoucher" actif={!!media.edits || !!media.rendered} onclick={() => (retouche = true)} />{/if}
+          <BoutonIcone icone="plus" label="Ajouter à un album" bind:element={albumBouton} onclick={() => onalbum(media, albumBouton!)} />
+          <BoutonIcone icone="boite" label={media.archived ? 'Désarchiver' : 'Archiver'} actif={media.archived} onclick={() => archiver(media)} />
+        {/if}
+        {#if !media.deleted_at}<BoutonIcone icone="telecharge" label="Télécharger l’original" disabled={telechargement} onclick={() => telecharger(media)} />{/if}
+        {#if aMoi && !media.deleted_at}<BoutonIcone icone="corbeille" label="Mettre à la corbeille" onclick={() => ondelete(media)} />{/if}
+        <BoutonIcone icone="info" label="Informations" raccourci="I" actif={infos} onclick={() => (infos = !infos)} />
       {/if}
-      {#if !media.deleted_at}<BoutonIcone icone="telecharge" label="Télécharger l’original" disabled={telechargement} onclick={() => telecharger(media)} />{/if}
-      {#if aMoi && !media.deleted_at}<BoutonIcone icone="corbeille" label="Mettre à la corbeille" onclick={() => ondelete(media)} />{/if}
-      <BoutonIcone icone="info" label="Informations" raccourci="I" actif={infos} onclick={() => (infos = !infos)} />
     </header>
     <div class="pel-vis-scene" role="presentation" class:pel-vis-glisse={glisse !== 0} style:--glisse="{glisse}px" onpointerdown={appuyer} onpointermove={glisser} onpointerup={lacher} onpointercancel={lacher}>
       {#if media.kind === 'video'}
@@ -153,19 +187,23 @@
     </div>
     {#if infos}
       <aside class="pel-vis-infos" aria-label="Informations">
-        <h2>Informations</h2>
+        <div class="pel-vis-infos-tete">
+          <h2>Informations</h2>
+          {#if telephone.current}<BoutonIcone icone="x" label="Fermer les informations" onclick={() => (infos = false)} />{/if}
+        </div>
         <dl>
           <dt>Date</dt><dd>{quand(media.taken_at)}</dd>
           <dt>Fichier</dt><dd class="v-ell" title={media.name}>{media.name}</dd>
           <dt>Taille</dt><dd>{octets(media.size)}{media.width && media.height ? ` · ${media.width} × ${media.height}` : ''}</dd>
           {#if media.camera}<dt>Appareil</dt><dd>{media.camera}</dd>{/if}
-          {#if media.latitude != null && media.longitude != null}<dt>Lieu</dt><dd>{media.latitude.toFixed(5)}, {media.longitude.toFixed(5)}</dd>{/if}
+          {#if media.place}<dt>Lieu</dt><dd>{media.place}</dd>{/if}
           <dt>Source</dt><dd>{media.device ? 'Sauvegarde du téléphone' : 'Import'}</dd>
           {#if analyse?.labels.length}<dt>Contenu</dt><dd class="pel-vis-etiquettes">{#each analyse.labels as l (l)}<a href={hrefs.pellicule('recherche', l)} onclick={onclose}>{l}</a>{/each}</dd>{/if}
           {#if analyse?.faces.some((f) => f.person_id)}<dt>Personnes</dt><dd class="pel-vis-gens">{#each analyse.faces.filter((f) => f.person_id) as f, k (k)}<a href={hrefs.pellicule('personnes', f.person_id!)} onclick={onclose}>{f.name ?? 'Sans nom'}</a>{/each}</dd>{/if}
         </dl>
       </aside>
     {/if}
+    {#if telephone.current}<PelliculeGestes {gestes} label="Actions sur cette photo" />{/if}
   </div>
   {#if retouche}<Editeur {media} onclose={() => (retouche = false)} />{/if}
 {/if}
