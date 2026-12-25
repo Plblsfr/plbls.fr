@@ -89,6 +89,7 @@ legend.p-sec { margin-bottom: 14px; }
 .p-apercu-light { --a-fond: #f7f3ee; --a-cote: #efe9e3; --a-trait: #e2dad2; --a-encre: #16130f; --a-rose: #f6c6d6; }
 .p-apercu-dark { --a-fond: #131110; --a-cote: #1b1816; --a-trait: #2f2b28; --a-encre: #f1ece6; --a-rose: #5e2b40; }
 .p-apercu-sepia { --a-fond: #ece2cf; --a-cote: #e3d7c1; --a-trait: #d6c8af; --a-encre: #3a2e21; --a-rose: #ecc0c4; }
+.p-apercu-nuit { --a-fond: #191728; --a-cote: #221f35; --a-trait: #3b3756; --a-encre: #f4f0fa; --a-rose: #7c3d57; }
 .p-apercu-oled { --a-fond: #000; --a-cote: #0a0909; --a-trait: #24211f; --a-encre: #e8e2dc; --a-rose: #5e2b40; }
 .p-apercu-auto { --a-fond: linear-gradient(90deg, #f7f3ee 50%, #131110 50%); --a-cote: transparent; --a-trait: transparent; --a-encre: transparent; --a-rose: transparent; }
 .p-nav-apercu { position: relative; display: grid; grid-template-columns: 18px 50px 1fr; height: 96px; background: var(--papier); }

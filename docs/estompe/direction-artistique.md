@@ -7,7 +7,7 @@ un Dock unique et une palette de commandes. Les styles sont posés au-dessus de 
 
 | Fichier | Contenu |
 |---|---|
-| `packages/ui-svelte/src/styles/jetons.css` | Jetons des thèmes « Papier » (clair) et « Fusain » (sombre), `auto` suit le système ; échelle `--z-*` ; alias des anciens jetons v2 (`--creme`, `--noir`, `--rayon*`…) |
+| `packages/ui-svelte/src/styles/jetons.css` | Jetons des thèmes « Papier » (`light`), « Sépia » (`sepia`), « Fusain » (`dark`), « Nuit » (`nuit`, violet, celui de Virage la nuit) et noir pur (`oled`) ; `auto` suit le système entre Papier et Fusain ; `jetons.test.ts` refuse un texte dont le contraste passe sous 4,5 ; échelle `--z-*` ; alias des anciens jetons v2 (`--creme`, `--noir`, `--rayon*`…) |
 | `packages/ui-svelte/src/styles/kit.css` | Apparence v3 des composants `plbls-*`, utilitaires préfixés `v-` (`.v-btn`, `.v-ib`, `.v-tag`, `.v-chip`, `.v-menu`, `.v-av`, `.v-parle`…), menu contextuel et confirmation |
 | `web/estompe/src/styles/emoji.css` | Police couleur des emojis (`Estompe Emoji`) |
 | `web/estompe/src/styles/gabarit.css` | Grille (rail, panneau, contenu, marge), panneau de navigation, Dock, tiroir et barre d'onglets mobiles ; le rail, la bande des services et leurs onglets dans le panneau ont leur style dans `ServerRail`, `ServiceBande` et `ServiceNav` |
@@ -24,7 +24,7 @@ un Dock unique et une palette de commandes. Les styles sont posés au-dessus de 
    Les états (`--ok`, `--attention`, `--danger`, `--info`) ont un fond et une encre, toujours doublés d'une icône.
 3. **Un seul Dock** d'encre en bas du panneau, ou du rail dans un service : vocal, musique partagée, écoute personnelle, mise à jour, puis ma carte ; rail replié, il se réduit à ma carte, aux réglages et aux boutons du vocal.
 4. **Tout passe par Ctrl K** : la palette va à un serveur, un salon, un MP ou un espace, lance une action existante, ou cherche dans les messages avec les filtres.
-5. **Lisible sans couleur** : présence par formes (disque, demi-lune, barre, anneau), contraste AA dans les deux thèmes, cibles de 44 px au toucher, focus visible.
+5. **Lisible sans couleur** : présence par formes (disque, demi-lune, barre, anneau), contraste AA dans tous les thèmes, cibles de 44 px au toucher, focus visible.
 6. **Un code, quatre écrans** : sous 1200 px la marge passe par-dessus le contenu, sous 900 px la navigation devient un tiroir avec barre d'onglets et la marge une feuille.
 
 ## Typographie, formes, mouvement
