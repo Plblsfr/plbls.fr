@@ -88,10 +88,7 @@
         for (const c of app.details[s.id]?.channels ?? []) {
           out.push({
             id: `c:${c.id}`, groupe: 'aller', icone: KIND_ICON[c.kind] ?? 'hash', label: c.name, detail: s.name,
-            run: () => {
-              go(hrefs.channel(s.id, c.id))
-              if (isVoiceKind(c.kind) && app.can(s.id, 'connect', c.id)) void voice.join(c.id)
-            },
+            run: () => go(hrefs.channel(s.id, c.id)),
           })
         }
       }
@@ -108,13 +105,13 @@
     const c = app.channel(r.channelId)
     if (!c || !isVoiceKind(c.channel.kind) || !app.can(c.server.id, 'connect', c.channel.id)) return null
     if (voice.channelId === c.channel.id && voice.state !== 'idle') return null
-    return c.channel
+    return { id: c.channel.id, name: c.channel.name, serveur: c.server.id }
   })
 
   const actions = $derived.by<Entree[]>(() => [
     { id: 'dm', groupe: 'action', icone: 'bulle', label: 'Nouveau message privé', run: () => (sous = 'dm') },
     { id: 'serveur', groupe: 'action', icone: 'plus', label: 'Créer ou rejoindre un serveur', run: () => (sous = 'create') },
-    ...(salonVocal ? [{ id: 'vocal', groupe: 'action', icone: 'vol', label: `Rejoindre « ${salonVocal.name} »`, run: () => puis(() => voice.join(salonVocal.id)) } satisfies Entree] : []),
+    ...(salonVocal ? [{ id: 'vocal', groupe: 'action', icone: 'vol', label: `Rejoindre « ${salonVocal.name} »`, run: () => puis(() => voice.join(salonVocal.id, { muet: !app.can(salonVocal.serveur, 'speak', salonVocal.id) })) } satisfies Entree] : []),
     ...(voice.state !== 'idle' ? [
       { id: 'micro', groupe: 'action', icone: voice.muted ? 'mic' : 'micoff', label: voice.muted ? 'Réactiver le micro' : 'Couper le micro', kbd: 'Alt Maj M', run: () => puis(() => voice.toggleMute()) },
       { id: 'casque', groupe: 'action', icone: voice.deafened ? 'casque' : 'casqueoff', label: voice.deafened ? 'Réactiver le son' : 'Sourdine casque', kbd: 'Alt Maj D', run: () => puis(() => voice.toggleDeafen()) },

@@ -6,6 +6,7 @@ export const ONGLETS_VIDEOS = ['videos', 'lists', 'sessions', 'chat'] as const
 export type OngletVideos = (typeof ONGLETS_VIDEOS)[number]
 
 class Videos {
+  enLecture = $state('')
   onglets = $state<Record<string, OngletVideos>>({})
   boards = $state<Record<string, VideosBoard>>({})
   private loading = new Map<string, Promise<void>>()

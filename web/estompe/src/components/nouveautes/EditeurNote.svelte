@@ -8,10 +8,11 @@
     ETAPES_MAX, ETIQUETTES, ILLUSTRATION_DEFAUT, RUBRIQUES, UNE_MAX, etapeVide, illustrationValide, type Brouillon, type LigneEdition, type Rubrique,
     alertesLigne, dateNote, depuisBrouillon, importerNote, ligneVide, nouvelId, parSujet, titreNote, versBrouillon,
   } from '../../lib/nouveautes.svelte'
+  import { messageOf } from '../../lib/ui'
   import type { ChangelogEntry } from '../../lib/types'
 
-  let { note, sujets, fail, onfermer, onchange }: {
-    note: ChangelogEntry | null; sujets: string[]; fail: (e: unknown) => void; onfermer: () => void; onchange: () => Promise<void>
+  let { note, sujets, onfermer, onchange }: {
+    note: ChangelogEntry | null; sujets: string[]; onfermer: () => void; onchange: () => Promise<void>
   } = $props()
 
   const initial = (): Brouillon => (note ? versBrouillon(note) : versBrouillon({ version: __APP_VERSION__ }))
@@ -23,6 +24,7 @@
   let importOuvert = $state(false)
   let aImporter = $state('')
   let erreurImport = $state('')
+  let echec = $state('')
   let format = $state<'telephone' | 'bureau'>('telephone')
   let vue = $state<'note' | 'bienvenue'>('note')
 
@@ -83,6 +85,7 @@
     if (busy) return
     if (published && !publiee && !(await confirmer({ titre: 'Publier la note', message: `Publier « ${titreNote(apercu)} » ? Elle s'affichera aussitôt chez tous les utilisateurs.`, action: 'Publier' }))) return
     busy = true
+    echec = ''
     const avant = publiee
     try {
       const corps = { ...contenu, published }
@@ -91,7 +94,7 @@
       publiee = n.published_at
       info = n.published_at ? (avant ? 'Note enregistrée' : 'Note publiée') : 'Brouillon enregistré'
       await onchange()
-    } catch (e) { fail(e) } finally { busy = false }
+    } catch (e) { info = ''; echec = messageOf(e, 'La note n’a pas été enregistrée. Ton texte est gardé, réessaie.') } finally { busy = false }
   }
 
   async function supprimer() {
@@ -102,7 +105,7 @@
       await api.deleteChangelog(id)
       await onchange()
       onfermer()
-    } catch (e) { fail(e) } finally { busy = false }
+    } catch (e) { info = ''; echec = messageOf(e, 'La note n’a pas été supprimée. Réessaie.') } finally { busy = false }
   }
 </script>
 
@@ -122,6 +125,7 @@
     {/if}
   </header>
 
+  {#if echec}<Alerte ton="danger">{echec}</Alerte>{/if}
   {#if info}<Alerte ton="ok">{info}</Alerte>{/if}
 
   {#if importOuvert}

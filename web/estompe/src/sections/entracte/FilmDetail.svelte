@@ -4,6 +4,7 @@
   import { hrefs, router } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
+  import { seanceDuFilm } from '../../blocks/videos/seance'
   import WatchPicker from '../../blocks/regarder-ensemble/WatchPicker.svelte'
   import FilmPoster from './FilmPoster.svelte'
   import FilmDownload from './FilmDownload.svelte'
@@ -22,6 +23,7 @@
   const tous = $derived(seasons.flatMap((s) => s.episodes))
   const next = $derived(pickEpisode(tous))
   const play = $derived(item?.kind === 'series' ? next : item && item.available !== false ? item : undefined)
+  const seance = $derived(seanceDuFilm([...(play ? [play.id] : []), ...tous.map((e) => e.id)]))
   const cinema = $derived(app.phase === 'ready' && app.cinemaOn)
   const telecharger = $derived(!!app.entracteMe?.permissions.download)
   const started = $derived(!!play && resumeAt(play) > 0)
@@ -90,7 +92,7 @@
             <div class="film-actions">
               {#if play}
                 <a class="plbls-button film-btn-rose" href={hrefs.films('watch', play.id)} aria-label={item.kind === 'series' && play.season != null && play.episode != null ? `${verb}, saison ${play.season} épisode ${play.episode}` : undefined}><Icon name="lecture" size={18} /> {verb}{item.kind === 'series' && short(play) ? ` · ${short(play)}` : ''}</a>
-                {#if cinema}<Bouton class="film-btn-clair" onclick={() => (picker = true)}><Icon name="film" size={18} /> Regarder au cinéma</Bouton>{/if}
+                {#if cinema}<Bouton class="film-btn-clair" onclick={() => (picker = true)}><Icon name="film" size={18} /> {seance.libelle}</Bouton>{/if}
                 {#if telecharger && item.kind !== 'series'}<FilmDownload item={play} />{/if}
               {/if}
               {#if item.kind === 'series'}
@@ -160,7 +162,7 @@
     {/if}
   </div>
   {#if picker && play}
-    <WatchPicker links={[`film:${play.id}`]} kind="cinema" position={resumeAt(play)} onclose={() => (picker = false)} />
+    <WatchPicker links={[`film:${seance.film}`]} kind="cinema" position={resumeAt(play)} onclose={() => (picker = false)} />
   {/if}
 {:else if failed}
   <div class="film-page"><div class="film-missing"><Icon name="alerte" /><span class="grow">Ce titre est indisponible.</span><a class="plbls-button plbls-button--compact plbls-button--contour" href={hrefs.films()}>Retour à la bibliothèque</a></div></div>

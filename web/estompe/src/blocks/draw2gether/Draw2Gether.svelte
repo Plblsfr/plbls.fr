@@ -29,7 +29,7 @@
 {/if}
 
 <style>
-  .d2g { display: flex; flex-direction: column; min-height: 0; overflow: auto; background: var(--surface); border-radius: var(--r-xl); box-shadow: var(--o1); }
+  .d2g { container: dessin / inline-size; display: flex; flex-direction: column; min-height: 0; overflow: auto; background: var(--surface); border-radius: var(--r-xl); box-shadow: var(--o1); }
   .join { align-items: center; margin: 12px 12px 0; padding: 10px 14px; }
   .grow { flex: 1; min-width: 0; }
 </style>

@@ -11,6 +11,7 @@
   import { adresseMisesAJour } from '../lib/config'
   import { adminSection } from '../lib/admin'
   import { app } from '../lib/store.svelte'
+  import { messageOf, notify } from '../lib/ui'
   import AccesAdmin from './acces/AccesAdmin.svelte'
   import VigieAdmin from '../sections/vigie/VigieAdmin.svelte'
   import { hrefs } from '../lib/route.svelte'
@@ -35,9 +36,10 @@
   let log = $state<AdminLogEntry[]>([])
   let errors = $state<AdminError[]>([])
 
-  const fail = (e: unknown) => (error = String((e as Error).message ?? e))
+  const fail = (e: unknown) => (error = messageOf(e, 'Cette page n’a pas pu se charger. Réessaie dans un moment.'))
+  const echec = (e: unknown) => notify.error(e, 'L’action n’a pas abouti. Réessaie.')
   const load = (f: () => Promise<unknown>) => f().then(() => (error = '')).catch(fail)
-  const act = (f: () => Promise<unknown>, reload: () => Promise<unknown>) => load(async () => { await f(); await reload() })
+  const act = (f: () => Promise<unknown>, reload: () => Promise<unknown>) => f().then(() => load(reload), echec)
   const when = (d: string) => new Date(d).toLocaleString('fr-FR')
   const yes = (b: boolean) => (b ? 'configuré' : 'non configuré')
   const mb = (n: number) => `${Math.round(n / (1 << 20))} Mo`
@@ -58,11 +60,11 @@
   const sendBot = async () => {
     const target = bot.to.trim() ? bot.to.trim() : 'tous les comptes'
     if (!(await confirmer({ titre: 'Envoyer le message', message: `Envoyer ce message en privé à ${target} ?`, action: 'Envoyer' }))) return
-    void load(async () => { const r = await api.botMessage(bot.content.trim(), bot.to.trim()); info = `${r.sent} message(s) envoyé(s)`; bot.content = '' })
+    try { const r = await api.botMessage(bot.content.trim(), bot.to.trim()); info = `${r.sent} message(s) envoyé(s)`; bot.content = '' } catch (e) { notify.error(e, 'Le message n’est pas parti. Il est gardé, réessaie.') }
   }
 
   $effect(() => {
-    info = ''
+    info = error = ''
     if (current === 'users') void load(loadUsers)
     else if (current === 'servers') void load(loadServers)
     else if (current === 'badges') void load(loadBadges)
@@ -136,7 +138,7 @@
     </section>
 
   {:else if current === 'badges'}
-    <BadgeAdmin {badges} reload={loadBadges} {fail} />
+    <BadgeAdmin {badges} reload={loadBadges} fail={echec} />
 
   {:else if current === 'reports'}
     <AdminReports {fail} />

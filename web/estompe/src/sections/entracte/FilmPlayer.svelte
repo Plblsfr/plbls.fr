@@ -8,9 +8,10 @@
   import { notify } from '../../lib/ui'
   import Lecteur from '../../components/Lecteur.svelte'
   import { RACCOURCIS } from '../../lib/lecteur'
+  import { seanceDuFilm } from '../../blocks/videos/seance'
   import WatchPicker from '../../blocks/regarder-ensemble/WatchPicker.svelte'
   import { providers, type Adapter, type PState } from '../../blocks/regarder-ensemble/providers'
-  import { atCredits, AUDIO_PREFS, BUFFER_PREFS, clock, episodeAfter, fullTitle, inIntro, NEXT_COUNTDOWN, pickAudio, pickSubtitle, playError, playPrefs, QUALITY_LABEL, resumeAt, RETRY_DELAYS, retryMessage, savePlayPrefs, seasonAfter, SUBTITLE_PREFS, trackName, transientFailure, type AudioPref, type BufferPref, type CastState, type FilmDetail, type FilmItem, type FilmTracks, type Range, type SubtitlePref } from './films'
+  import { atCredits, AUDIO_PREFS, BUFFER_PREFS, episodeAfter, fullTitle, inIntro, NEXT_COUNTDOWN, pickAudio, pickSubtitle, playError, playPrefs, QUALITY_LABEL, resumeAt, RETRY_DELAYS, retryMessage, savePlayPrefs, seasonAfter, SUBTITLE_PREFS, trackName, transientFailure, type AudioPref, type BufferPref, type CastState, type FilmDetail, type FilmItem, type FilmTracks, type Range, type SubtitlePref } from './films'
 
   let { id }: { id: string } = $props()
 
@@ -34,6 +35,7 @@
   let audioVoulu: number | null = null
   let panel = $state(false)
   let picker = $state(false)
+  const seance = $derived(seanceDuFilm([id]))
   let error = $state('')
   let reprise = $state('')
   let rechargement = $state(0)
@@ -195,7 +197,7 @@
 {#snippet haut()}
   <a class="lecteur-btn" href={back} aria-label="Fermer le lecteur"><Icon name="x" size={22} /></a>
   <div class="grow film-player-title"><strong class="v-ell">{item ? fullTitle(item) : ''}</strong><span class="film-player-sub">Regarder seul</span></div>
-  {#if item && app.phase === 'ready' && app.cinemaOn}<Bouton variante="rose" class="film-to-voice" onclick={() => (picker = true)}><Icon name="film" size={18} /> Continuer au cinéma à {clock(position)}</Bouton>{/if}
+  {#if item && app.phase === 'ready' && app.cinemaOn}<Bouton variante="contour" class="film-to-voice" onclick={() => (picker = true)}><Icon name="film" size={18} /> {seance.libelle}</Bouton>{/if}
 {/snippet}
 {#snippet calques()}
   {#if error}

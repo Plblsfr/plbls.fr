@@ -21,7 +21,7 @@
 
 {#if edition}
   {#key edition}
-    <EditeurNote note={edition.note} {sujets} {fail} onfermer={() => (edition = null)} onchange={charger} />
+    <EditeurNote note={edition.note} {sujets} onfermer={() => (edition = null)} onchange={charger} />
   {/key}
 {:else}
   <section class="v-card adm-card">

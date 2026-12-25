@@ -6,11 +6,12 @@
   import NouveautesNotice from './nouveautes/NouveautesNotice.svelte'
   import MusicMini from '../blocks/musique/MusicMini.svelte'
   import SoloMini from '../blocks/videos/SoloMini.svelte'
+  import VoiceAlerte from '../blocks/vocal/VoiceAlerte.svelte'
   import VoiceControls from '../blocks/vocal/VoiceControls.svelte'
   import { solo } from '../blocks/videos/solo.svelte'
   import { voice } from '../blocks/vocal/voice.svelte'
   import { app } from '../lib/store.svelte'
-  import { hrefs } from '../lib/route.svelte'
+  import { hrefs, router } from '../lib/route.svelte'
   import { STATUS_LABEL } from '../lib/format'
   import { menuMoi } from './SidePanel.svelte'
 
@@ -22,6 +23,7 @@
   const ear = $derived(voice.deafened ? 'Réactiver le son' : 'Sourdine casque')
   const openMeMenu = () => menuFrom(meBtn!, menuMoi(serverId), true)
   const enVocal = $derived(voice.state !== 'idle' && !!voiceChannel)
+  const voitLeSalon = $derived(router.current.name === 'channel' && router.current.channelId === voice.channelId)
   const musiqueIci = $derived(enVocal && app.on('musique') && !!voice.channelId && !!app.music[voice.channelId]?.state?.meta)
   const joue = $derived(enVocal || musiqueIci || !!solo.current)
   const sousTitre = $derived(app.activityOf(app.meId) ? `🎮 ${app.activityOf(app.meId)}` : app.listeningOf(app.meId) ? `🎵 Écoute ${app.listeningOf(app.meId)}` : STATUS_LABEL[app.presenceOf(app.meId)])
@@ -55,6 +57,7 @@
             </a>
             <Quality q={app.meId ? voice.quality[app.meId] : undefined} />
           </div>
+          {#if !voitLeSalon}<VoiceAlerte />{/if}
           <VoiceControls panel />
         </div>
       {/if}
