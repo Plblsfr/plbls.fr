@@ -37,9 +37,9 @@ test("sans permission, l'accès est refusé", async ({ browser }) => {
 test("l'activation demande un pseudo valide", async () => {
   await alice.goto(E2E.app)
   await alice.getByLabel('Pseudo').fill('a b')
-  await alice.getByLabel('Pseudo').evaluate((el: HTMLInputElement) => el.form!.noValidate = true)
   await alice.getByRole('button', { name: 'Activer mon compte' }).click()
-  await expect(alice.getByRole('alert')).toContainText('pseudo')
+  await expect(alice.getByText('Les accents et les espaces ne passent pas.')).toBeVisible()
+  await expect(alice.getByLabel('Pseudo')).toHaveAttribute('aria-invalid', 'true')
   await activate(alice, 'alice')
   await expect(alice.getByText('Tu n\'es dans aucun serveur')).toBeVisible()
 })
