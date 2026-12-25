@@ -6,7 +6,7 @@
   android:layout_marginHorizontal="12dp"
   android:layout_marginBottom="12dp"
   android:background="@drawable/pilule"
-  android:backgroundTint="@color/surface"
+  android:backgroundTint="@color/papier"
   android:clickable="true"
   android:elevation="6dp"
   android:orientation="vertical"
@@ -112,6 +112,7 @@
   </LinearLayout>
 
   <LinearLayout
+    android:id="@+id/raccourcis"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginHorizontal="20dp"
@@ -129,6 +130,8 @@
       android:contentDescription="@string/changer_destination"
       android:drawableStart="@drawable/ic_aller"
       android:drawableTint="@color/encre"
+      android:maxLines="1"
+      android:paddingHorizontal="12dp"
       android:text="@string/chercher"
       android:textColor="@color/encre" />
 
@@ -142,12 +145,14 @@
       android:contentDescription="@string/stations_trajet"
       android:drawableStart="@drawable/ic_carburant"
       android:drawableTint="@color/encre"
+      android:maxLines="1"
+      android:paddingHorizontal="12dp"
       android:text="@string/carburants"
       android:textColor="@color/encre" />
   </LinearLayout>
 
   <Button
-    android:id="@+id/arreter"
+    android:id="@+id/arreter_trajet"
     style="@style/Pilule"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
