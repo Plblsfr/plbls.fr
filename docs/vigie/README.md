@@ -11,7 +11,7 @@ jamais leur adresse ni le détail d'une erreur. Elle se met à jour toutes les 3
 ## Administration
 
 La section « surveillances » de l'Administration d'Estompe (`https://plbls.fr/#/admin/vigie`) apparaît avec la permission aegis `vigie:admin`
-(« Administrer Vigie », fermée par défaut), si l'image web a `VIGIE_PUBLIC_URL`. On y ajoute, modifie,
+(« Administrer les surveillances », fermée par défaut), si l'image web a `VIGIE_PUBLIC_URL`. On y ajoute, modifie,
 met en pause et supprime les surveillances :
 
 | Réglage | Valeurs |

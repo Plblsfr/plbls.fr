@@ -368,7 +368,7 @@ pub fn actives<'a>(blocs: &'a [String]) -> impl Iterator<Item = &'static Entree>
 pub fn manifeste(blocs: &[String], ressources_url: &str) -> Value {
     json!({
         "app": APP,
-        "name": "Estompe",
+        "name": "Messagerie",
         "description": "Messagerie écrite et vocale",
         "resource_types": [{
             "key": SERVEUR,
@@ -557,7 +557,7 @@ Une permission dont le bloc est désactivé n'est pas déclarée.\n",
     }
     d.push_str(
         "\n## aegis\n\n| Permission | Libellé | Défaut | Contrôle |\n| --- | --- | --- | --- |\n\
-| `aegis:admin` | Administrer les permissions | fermée | toute l'API d'administration ; rôle système « Administrateur aegis » |\n",
+| `aegis:admin` | Administrer les accès | fermée | toute l'API d'administration ; rôle système « Administrateur des accès » |\n",
     );
     d
 }
