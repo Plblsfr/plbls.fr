@@ -11,11 +11,13 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import androidx.car.app.navigation.model.Lane
 import androidx.car.app.navigation.model.LaneDirection
 import androidx.car.app.navigation.model.Maneuver
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.IconCompat
+import androidx.core.graphics.drawable.toBitmap
 import androidx.core.graphics.withRotation
 import androidx.core.graphics.withTranslation
 import kotlin.math.abs
@@ -176,6 +178,12 @@ fun Context.dessinerVoies(voies: List<Voie>): Bitmap {
     }
   }
   return dessin
+}
+
+fun Drawable.retrait(cote: Int): Int {
+  val points = IntArray(cote * cote)
+  toBitmap(cote, cote).getPixels(points, 0, cote, 0, 0, cote, cote)
+  return (0 until cote).firstOrNull { x -> (0 until cote).any { y -> points[y * cote + x] != 0 } } ?: 0
 }
 
 fun Context.image(manoeuvre: Manoeuvre): IconCompat =

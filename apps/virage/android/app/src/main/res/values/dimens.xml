@@ -10,7 +10,10 @@
   <dimen name="bande_compteur">128dp</dimen>
   <dimen name="hauteur_compteur">140dp</dimen>
   <dimen name="place_saisie">400dp</dimen>
-  <dimen name="signe">60dp</dimen>
+  <dimen name="marge_consigne">16dp</dimen>
+  <dimen name="glissement">90dp</dimen>
+  <dimen name="glissement_court">16dp</dimen>
+  <dimen name="signe">72dp</dimen>
   <dimen name="signe_reduit">40dp</dimen>
   <item name="ombre" type="dimen" format="float">0.16</item>
 </resources>

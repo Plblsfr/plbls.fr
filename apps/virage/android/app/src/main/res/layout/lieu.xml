@@ -53,9 +53,10 @@
       android:id="@+id/valeur"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
+      android:fontFeatureSettings="tnum"
       android:textColor="@color/encre"
       android:textFontWeight="600"
-      android:textSize="18sp" />
+      android:textSize="20sp" />
 
     <TextView
       android:id="@+id/eloignement"

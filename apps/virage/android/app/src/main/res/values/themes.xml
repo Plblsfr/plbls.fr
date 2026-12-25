@@ -144,6 +144,8 @@
   <style name="Rond">
     <item name="android:background">@drawable/pilule</item>
     <item name="android:backgroundTint">@android:color/transparent</item>
+    <item name="android:padding">13dp</item>
+    <item name="android:scaleType">fitCenter</item>
     <item name="android:tint">@color/encre</item>
   </style>
 </resources>
