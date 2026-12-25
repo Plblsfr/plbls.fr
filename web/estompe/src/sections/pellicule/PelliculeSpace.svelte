@@ -345,4 +345,4 @@
   <PelliculeVersAlbum albums={rangeables} onchoisir={(a) => { aRanger = null; void ajouter(liste, a) }} oncreer={() => { aRanger = null; void dansUnNouvelAlbum(liste) }} onclose={() => (aRanger = null)} />
 {/if}
 {#if importer}<PelliculeImport album={detail?.album} onclose={() => (importer = false)} />{/if}
-{#if partage && detail}<PelliculePartage album={detail.album} partages={detail.shares} onchange={(p) => detail && (detail.shares = p)} onclose={() => (partage = false)} />{/if}
+{#if partage && detail}<PelliculePartage album={detail.album} partages={detail.shares} onchange={(p) => { if (detail) detail.shares = p; void pellicule.chargerAlbums() }} onclose={() => (partage = false)} />{/if}

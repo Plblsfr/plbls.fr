@@ -379,6 +379,27 @@ async fn recherche_de_comptes_par_un_service_en_lecture_seule() {
     .await
     .unwrap();
     assert_eq!(vus, 0);
+    let par_adresse = |corps: Value| {
+        b.appel(
+            Qui::Service("jeton-estompe"),
+            "POST",
+            "/v1/accounts/lookup",
+            Some(corps),
+        )
+    };
+    let (s, v) = par_adresse(json!({"emails": [" Gina@Plbls.fr", "gina@plbls", "x@y.fr"]})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        v,
+        json!({"accounts": [
+            {"sub": "gina", "display_name": "Gina", "in_keycloak": true, "email": "gina@plbls.fr"},
+        ]}),
+        "adresse exacte, sans tenir compte de la casse"
+    );
+    let (_, v) = par_adresse(json!({"emails": ["personne@plbls.fr"]})).await;
+    assert_eq!(v, json!({"accounts": []}));
+    let (s, _) = par_adresse(json!({"emails": ["a@b.fr"], "subs": ["gina"]})).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
     let (s, _) = chercher(json!([])).await;
     assert_eq!(s, StatusCode::BAD_REQUEST);
     let trop: Vec<String> = (0..501).map(|i| format!("s{i}")).collect();

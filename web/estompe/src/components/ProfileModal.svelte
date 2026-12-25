@@ -53,7 +53,7 @@
 
   const detail = $derived(serverId ? app.details[serverId] : undefined)
   const member = $derived(detail?.members.find((m) => m.id === userId))
-  const pseudo = $derived(member ? shownName(member) : userId === app.meId ? app.pseudo : '?')
+  const pseudo = $derived(member ? shownName(member) : userId === app.meId ? app.pseudo : app.nomDe(userId, '?'))
   const actions = $derived(moderationActions(detail, userId))
   let history = $state<AuditEntry[]>([])
   $effect(() => {
@@ -107,8 +107,7 @@
 
   async function message() {
     try {
-      const dm = await api.openDM(pseudo === '?' ? '' : member?.pseudo ?? pseudo)
-      app.addDm(dm)
+      const dm = await app.ouvrirDm(userId)
       onclose()
       router.go(hrefs.dm(dm.id))
     } catch (e) {
@@ -137,7 +136,7 @@
         {#if isBot(userId)}<RoleBadge kind="bot" />{/if}
         {#if badges.length}<BadgeRow {badges} />{/if}
       </div>
-      {#if member?.nickname}<span class="v-mono v-mute">{member.pseudo} · pseudo d'origine</span>{/if}
+      {#if app.annuaire.get(userId)?.pseudo !== pseudo && app.annuaire.has(userId)}<span class="v-mono v-mute">{app.annuaire.get(userId)?.pseudo} · pseudo d'origine</span>{/if}
       <span class="v-note pc-statut"><span class="pc-etat" class:v-surl={presence === 'online'}>{STATUS_LABEL[presence]}</span>{#if activity} · En jeu sur {activity}{/if}</span>
       {#if detail && isTimedOut(member, now)}<span class="v-tag att pc-to"><Icon name="horloge" size={12} />Exclu temporairement jusqu'au {new Date(member!.timeout_until!).toLocaleString('fr-FR')}</span>{/if}
     </div>

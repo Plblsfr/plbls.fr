@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, BoutonIcone, ChampRecherche, ctx, type MenuItem } from '@plbls/ui-svelte'
+  import { Icon, BoutonIcone, ChampRecherche, ctx, sansAccents, type MenuItem } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import RoleBadge from './RoleBadge.svelte'
   import BadgeInline from '../blocks/badges/BadgeInline.svelte'
@@ -23,10 +23,10 @@
 
   const enLigne = (id: string) => app.presenceOf(id) !== 'off'
   const sorted = $derived(
-    detail.members.toSorted((a, b) => Number(enLigne(b.id)) - Number(enLigne(a.id)) || a.pseudo.localeCompare(b.pseudo, 'fr', { sensitivity: 'base' })),
+    detail.members.toSorted((a, b) => Number(enLigne(b.id)) - Number(enLigne(a.id)) || shownName(a).localeCompare(shownName(b), 'fr', { sensitivity: 'base' })),
   )
-  const cherche = $derived(filtre.trim().toLocaleLowerCase('fr'))
-  const visibles = $derived(cherche ? sorted.filter((m) => `${m.pseudo} ${m.nickname ?? ''}`.toLocaleLowerCase('fr').includes(cherche)) : sorted)
+  const cherche = $derived(sansAccents(filtre))
+  const visibles = $derived(cherche ? sorted.filter((m) => sansAccents(`${m.pseudo} ${m.nickname ?? ''}`).includes(cherche)) : sorted)
   const vocal = $derived(detail.channels.filter((c) => isVoiceKind(c.kind)))
   const groupes = $derived(groupesMembres(detail, visibles, vocal, app.voice, enLigne))
   const peutMentionner = $derived(!!convKey && app.canConv(convKey, 'send_messages'))
@@ -64,7 +64,7 @@
     {#each g.membres as m (m.id)}
       {@const sel = choisi === m.id}
       <div class="membre" class:sel class:off={g.horsLigne} use:ctx={() => menu(m)}>
-        <button class="membre-id" aria-pressed={sel} onclick={() => (choisi = sel ? null : m.id)} title={sel ? undefined : `Actions pour ${m.pseudo}`}>
+        <button class="membre-id" aria-pressed={sel} onclick={() => (choisi = sel ? null : m.id)} title={sel ? undefined : `Actions pour ${shownName(m)}`}>
           <Avatar pseudo={m.pseudo} userId={m.id} serverId={detail.server.id} size="sm" status={app.presenceOf(m.id)} speaking={!!voice.speaking[m.id]} />
           <span class="membre-corps">
             <span class="membre-nom">
@@ -84,9 +84,9 @@
         </button>
         {#if sel}
           <span class="membre-actions">
-            {#if m.id !== app.meId}<BoutonIcone icone="bulle" label="Écrire à {m.pseudo}" taille="sm" class="membre-action" onclick={() => void message(m.pseudo, m.id)} />{/if}
-            {#if peutMentionner && m.id !== app.meId}<BoutonIcone icone="arobase" label="Mentionner {m.pseudo}" taille="sm" class="membre-action" onclick={() => mentionner(m.pseudo)} />{/if}
-            <BoutonIcone icone="perso" label="Profil de {m.pseudo}" taille="sm" class="membre-action" onclick={() => openProfile(m.id, detail.server.id)} />
+            {#if m.id !== app.meId}<BoutonIcone icone="bulle" label="Écrire à {shownName(m)}" taille="sm" class="membre-action" onclick={() => void message(m.pseudo, m.id)} />{/if}
+            {#if peutMentionner && m.id !== app.meId}<BoutonIcone icone="arobase" label="Mentionner {shownName(m)}" taille="sm" class="membre-action" onclick={() => mentionner(m.pseudo)} />{/if}
+            <BoutonIcone icone="perso" label="Profil de {shownName(m)}" taille="sm" class="membre-action" onclick={() => openProfile(m.id, detail.server.id)} />
           </span>
         {/if}
       </div>

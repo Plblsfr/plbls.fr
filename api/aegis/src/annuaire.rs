@@ -80,6 +80,27 @@ pub async fn par_sub(db: &PgPool, subs: &[String]) -> sqlx::Result<HashMap<Strin
     Ok(lignes.into_iter().map(|c| (c.sub.clone(), c)).collect())
 }
 
+async fn lire_par_email(db: &PgPool, emails: &[String]) -> sqlx::Result<Vec<Compte>> {
+    sqlx::query_as(
+        "SELECT sub, email, display_name, last_seen_at, in_keycloak FROM accounts WHERE lower(email) = ANY($1)",
+    )
+    .bind(emails)
+    .fetch_all(db)
+    .await
+}
+
+pub async fn par_email(state: &AppState, emails: &[String]) -> Result<Vec<Compte>, ApiError> {
+    let emails: Vec<String> = emails.iter().map(|e| e.trim().to_lowercase()).collect();
+    let connus = lire_par_email(&state.db, &emails).await?;
+    if connus.is_empty()
+        && let [seule] = &emails[..]
+        && chercher_keycloak(state, seule).await? > 0
+    {
+        return Ok(lire_par_email(&state.db, &emails).await?);
+    }
+    Ok(connus)
+}
+
 pub async fn un(db: &PgPool, sub: &str) -> sqlx::Result<Compte> {
     Ok(par_sub(db, &[sub.to_string()])
         .await?

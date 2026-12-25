@@ -248,10 +248,52 @@ pub async fn faux_gateway() -> Faux {
     .await
 }
 
+fn comptes_faux(droits: &DroitsFaux, r: &Requete) -> (u16, EntetesFaux, Vec<u8>) {
+    let droits = droits.lock().unwrap();
+    if droits.contains_key("panne") {
+        return (500, vec![], vec![]);
+    }
+    let demande = r.json();
+    let corps = if r.chemin == "/v1/check" {
+        let sub = demande["sub"].as_str().unwrap_or_default();
+        let permis = droits.get(sub).is_some_and(|d| {
+            d.iter()
+                .any(|p| demande["permission"] == json!(format!("pellicule:{p}")))
+        });
+        json!({ "allowed": permis })
+    } else {
+        let comptes: Vec<Value> = droits
+            .keys()
+            .filter_map(|sub| {
+                let email = format!("{}@x.fr", sub.strip_prefix("sub-")?);
+                let dans = |champ: &str, valeur: &str| {
+                    demande[champ]
+                        .as_array()
+                        .is_some_and(|l| l.contains(&json!(valeur)))
+                };
+                if dans("emails", &email) {
+                    Some(json!({ "sub": sub, "email": email, "in_keycloak": true }))
+                } else {
+                    dans("subs", sub).then(|| json!({ "sub": sub, "in_keycloak": true }))
+                }
+            })
+            .collect();
+        json!({ "accounts": comptes })
+    };
+    (
+        200,
+        vec![("content-type", "application/json".to_string())],
+        corps.to_string().into_bytes(),
+    )
+}
+
 pub async fn faux_aegis(droits: DroitsFaux) -> Faux {
     faux_avec_entetes(move |r| {
         if r.chemin == "/v1/manifest" {
             return (200, vec![], b"{}".to_vec());
+        }
+        if r.chemin == "/v1/accounts/lookup" || r.chemin == "/v1/check" {
+            return comptes_faux(&droits, r);
         }
         let sub = r.json()["sub"].as_str().unwrap_or_default().to_string();
         let perms: serde_json::Map<String, Value> = droits

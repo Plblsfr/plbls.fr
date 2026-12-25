@@ -68,7 +68,8 @@ pub fn email(p: &Personne) -> String {
 pub const VISIBLE: &str = "(m.proprietaire = $2 OR (m.supprime_le IS NULL AND EXISTS ( \
      SELECT 1 FROM album_medias am JOIN albums a ON a.id = am.album_id \
      WHERE am.media_id = m.id AND (a.proprietaire = $2 OR EXISTS ( \
-     SELECT 1 FROM album_partages s WHERE s.album_id = a.id AND s.email = $3)))))";
+     SELECT 1 FROM album_partages s WHERE s.album_id = a.id \
+     AND (s.compte = $2 OR (s.compte IS NULL AND s.email = $3)))))))";
 
 pub fn id_chemin(texte: &str) -> Result<Uuid, Response> {
     Uuid::parse_str(texte).map_err(|_| introuvable())

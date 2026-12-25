@@ -30,7 +30,8 @@
   const people = $derived.by(() => {
     const list = (app.voice[channel.id] ?? []).filter((p) => !p.user_id.endsWith('#screen')) // participant du partage natif : pas une personne en plus
     // soi-même est affiché dès la connexion, avant que le serveur ne l'ait ajouté à la liste
-    return here && !list.some((p) => p.user_id === app.meId) ? [{ user_id: app.meId, pseudo: app.pseudo }, ...list] : list
+    const tous = here && !list.some((p) => p.user_id === app.meId) ? [{ user_id: app.meId, pseudo: app.pseudo }, ...list] : list
+    return tous.map((p) => ({ ...p, pseudo: app.nomDe(p.user_id, p.pseudo, serverId) }))
   })
   const items = $derived(buildItems(people, here ? voice.tiles : []))
 

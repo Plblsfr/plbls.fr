@@ -66,3 +66,8 @@ export function phraseVocal(occupes: { nom: string; pseudos: string[] }[]): stri
   if (pseudos.length <= 3) return `${pseudos.slice(0, -1).join(', ')} et ${pseudos.at(-1)} sont dans ${nom}`
   return `${pseudos.length} personnes sont dans ${nom}`
 }
+
+export const enumerer = (noms: string[], max = 3) => {
+  const vus = noms.length > max ? [...noms.slice(0, max - 1), `${noms.length - max + 1} autres`] : noms
+  return vus.length > 1 ? `${vus.slice(0, -1).join(', ')} et ${vus.at(-1)}` : (vus[0] ?? '')
+}

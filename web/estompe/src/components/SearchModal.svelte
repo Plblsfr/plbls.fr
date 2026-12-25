@@ -17,7 +17,6 @@
   import { dayOf, isBot, timeOf } from '../lib/format'
   import { messageOf, notify } from '../lib/ui'
   import { platform } from '../lib/platform'
-  import { shownName } from '../lib/roles'
   import { openSettings, searchSettings } from '../lib/settings.svelte'
   import { openProfile } from '../lib/profile.svelte'
   import { openReport } from '../blocks/signalements/report.svelte'
@@ -30,7 +29,7 @@
   const { convKey, serverId } = untrack(() => ({ convKey: searchNav.convKey, serverId: searchNav.serverId }))
   const inDM = convKey.startsWith('d:')
   const channelName = convKey.startsWith('c:') ? app.channel(convKey.slice(2))?.channel.name : undefined
-  const dmName = inDM ? app.dms.find((d) => d.id === convKey.slice(2))?.other.pseudo : undefined
+  const dmName = inDM ? app.nomDm(convKey.slice(2)) : undefined
   const serverName = serverId ? app.servers.find((s) => s.id === serverId)?.name : undefined
   const convNom = inDM ? dmName ?? '' : `# ${channelName ?? ''}`
 
@@ -136,7 +135,7 @@
     if (!libre || prefixe === '>' || prefixe === '#' || (!texte && prefixe !== '@')) return []
     const trouves = texte ? classer(personnes, texte, (p) => [[p.pseudo, ...p.surnoms].join(' ')]) : personnes
     return trouves.slice(0, texte ? 5 : 50).map((p) => {
-      const label = p.surnoms.find((s) => texte && fold(s).includes(texte) && !fold(p.pseudo).includes(texte)) ?? p.pseudo
+      const label = p.surnoms.find((s) => texte && fold(s).includes(texte) && !fold(p.pseudo).includes(texte)) ?? app.nomDe(p.id, p.pseudo)
       return { id: `p:${p.id}`, personne: p, label, detail: label === p.pseudo ? 'Message privé' : p.pseudo, run: () => void ecrire(p) }
     })
   })
@@ -256,14 +255,11 @@
   const sections = $derived(choix || !texte ? trouvees : parForce(trouvees, texte, (s) => s.items.map((e) => e.label)))
 
   function where(m: Message): { group: string; href: string } {
-    if (m.dm_id) return { group: `Message privé avec ${app.dms.find((d) => d.id === m.dm_id)?.other.pseudo ?? 'quelqu’un'}`, href: hrefs.dm(m.dm_id) }
+    if (m.dm_id) return { group: `Message privé avec ${app.nomDm(m.dm_id) ?? 'quelqu’un'}`, href: hrefs.dm(m.dm_id) }
     const c = app.channel(m.channel_id!)
     return { group: c ? `${c.server.name} › # ${c.channel.name}` : 'Salon', href: c ? hrefs.channel(c.server.id, c.channel.id) : '' }
   }
-  const auteur = (m: Message) => {
-    const membre = m.channel_id ? app.details[app.channel(m.channel_id)?.server.id ?? '']?.members.find((x) => x.id === m.author.id) : undefined
-    return membre ? shownName(membre) : m.author.pseudo
-  }
+  const auteur = (m: Message) => app.nomDe(m.author.id, m.author.pseudo, m.channel_id ? app.channel(m.channel_id)?.server.id : undefined)
   const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`
 
   const groups = $derived.by(() => {

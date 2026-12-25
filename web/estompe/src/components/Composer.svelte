@@ -64,7 +64,7 @@
   let fileInput = $state<HTMLInputElement>()
 
   const mention = $derived(mentionAt(text, caret))
-  const options = $derived(mention ? suggest(mention.query, [...app.pseudosOf(convKey), ...app.groupSuggestionsOf(convKey)], app.pseudo) : [])
+  const options = $derived(mention ? suggest(mention.query, [...app.pseudosOf(convKey), ...app.groupSuggestionsOf(convKey)], app.pseudo, (p) => app.nomDuPseudo(convKey, p)) : [])
   const GROUPES: Record<string, string> = { everyone: 'tout le salon', here: 'membres en ligne' }
   const serveurId = $derived(convKey.startsWith('c:') ? app.channel(convKey.slice(2))?.server.id : undefined)
   function personne(pseudo: string): { id: string; pseudo: string } | undefined {
@@ -337,7 +337,7 @@
     <div class="v-menu composer-suggest" role="listbox" aria-label="Mentionner">
       <div class="v-mh" aria-hidden="true">Mentionner</div>
       {#each options as o, i}
-        <button class="v-mi" role="option" aria-selected={i === sel} class:on={i === sel} onmousedown={(e) => { e.preventDefault(); pick(o) }}>{#if !GROUPES[o]}{@const p = personne(o)}{#if p}<Avatar pseudo={p.pseudo} userId={p.id} serverId={serveurId} size="sm" />{/if}{/if}<span class="composer-suggest-main">@{o}</span>{#if !GROUPES[o] && personne(o)}<span class="composer-suggest-sub">{app.presenceOf(personne(o)!.id) === 'off' ? 'hors ligne' : 'en ligne'}</span>{/if}{#if GROUPES[o]}<span class="composer-suggest-sub">{GROUPES[o]}{#if app.groupCountOf(convKey, o) !== null} — {app.groupCountOf(convKey, o)}{o === 'here' ? ' en ligne' : ' personnes'}{/if}</span>{/if}</button>
+        <button class="v-mi" role="option" aria-selected={i === sel} class:on={i === sel} onmousedown={(e) => { e.preventDefault(); pick(o) }}>{#if !GROUPES[o]}{@const p = personne(o)}{#if p}<Avatar pseudo={p.pseudo} userId={p.id} serverId={serveurId} size="sm" />{/if}{/if}<span class="composer-suggest-main">@{app.nomDuPseudo(convKey, o)}</span>{#if !GROUPES[o] && personne(o)}<span class="composer-suggest-sub">{app.nomDuPseudo(convKey, o) === o ? '' : `${o} · `}{app.presenceOf(personne(o)!.id) === 'off' ? 'hors ligne' : 'en ligne'}</span>{/if}{#if GROUPES[o]}<span class="composer-suggest-sub">{GROUPES[o]}{#if app.groupCountOf(convKey, o) !== null} — {app.groupCountOf(convKey, o)}{o === 'here' ? ' en ligne' : ' personnes'}{/if}</span>{/if}</button>
       {/each}
     </div>
   {/if}
@@ -377,7 +377,7 @@
       {/if}
       {#if reply}
         <div class="reply-bar">
-          <Icon name="repondre" size={15} /><span class="reply-bar-text">Réponse à <span class="reply-bar-who">{reply.author.pseudo}</span> : {reply.content.slice(0, 80)}</span>
+          <Icon name="repondre" size={15} /><span class="reply-bar-text">Réponse à <span class="reply-bar-who">{app.nomDe(reply.author.id, reply.author.pseudo, serveurId)}</span> : {reply.content.slice(0, 80)}</span>
           <BoutonIcone icone="x" label="Annuler la réponse" taille="sm" onclick={() => (app.reply = null)} />
         </div>
       {/if}

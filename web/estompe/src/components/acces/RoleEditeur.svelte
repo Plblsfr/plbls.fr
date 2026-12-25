@@ -184,7 +184,7 @@
           </ul>
         {/each}
         {#if donner}
-          <div class="plbls-field"><label class="plbls-field__label" for="acc-re-donner">Donner ce rôle à un compte, partout</label><ChoixCompte id="acc-re-donner" onPick={donnerA} /></div>
+          <div class="plbls-field"><label class="plbls-field__label" for="acc-re-donner">Donner ce rôle à un compte, partout</label><ChoixCompte id="acc-re-donner" label="Donner ce rôle à un compte" onPick={donnerA} /></div>
           <p class="v-note">Pour une portée, une expiration ou un groupe : fiche du compte ou onglet Groupes.</p>
         {:else}
           <Bouton compact onclick={() => (donner = true)}>+ Donner ce rôle</Bouton>

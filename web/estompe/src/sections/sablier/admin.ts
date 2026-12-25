@@ -16,10 +16,10 @@ export const nomCible = (e: Pick<EntreeJournal, 'target_sub' | 'target_name'>): 
 
 const plat = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
-export function filtrerPersonnes(personnes: Personne[], recherche: string): Personne[] {
+export function filtrerPersonnes(personnes: Personne[], recherche: string, nomAffiche: (p: Personne) => string = () => ''): Personne[] {
   const q = plat(recherche.trim())
   if (!q) return personnes
-  return personnes.filter((p) => plat(nomPersonne(p)).includes(q) || p.sub.toLowerCase().includes(q))
+  return personnes.filter((p) => plat(`${nomPersonne(p)} ${nomAffiche(p)}`).includes(q) || p.sub.toLowerCase().includes(q))
 }
 
 export const avecCompte = (personnes: Personne[]): Personne[] => personnes.filter((p) => p.known)

@@ -57,10 +57,10 @@ export function statusOf(p: DrawPlayer, s: DrawState): string {
   return ''
 }
 
-export function chatText(l: ChatLine, meId: string): string {
-  if (l.kind === 'found') return `${l.from === meId ? 'Tu as' : l.pseudo + ' a'} trouvé !`
+export function chatText(l: ChatLine, meId: string, nom: (id: string, pseudo: string) => string = (_, p) => p): string {
+  if (l.kind === 'found') return `${l.from === meId ? 'Tu as' : nom(l.from, l.pseudo) + ' a'} trouvé !`
   if (l.kind === 'close') return 'Tu es proche !'
-  return `${l.pseudo} : ${l.text}`
+  return `${nom(l.from, l.pseudo)} : ${l.text}`
 }
 
 export const REASONS: Record<string, string> = {

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { initials, STATUS_LABEL } from '../lib/format'
+  import { app } from '../lib/store.svelte'
   import { avatars } from '../blocks/avatars/avatars.svelte'
 
   let { pseudo, userId = '', serverId = '', size = '', speaking = false, status = '' }: { pseudo: string; userId?: string; serverId?: string; size?: 'sm' | 'lg' | ''; speaking?: boolean; status?: keyof typeof STATUS_LABEL | '' } = $props()
@@ -16,7 +17,7 @@
 </script>
 
 {#snippet face()}
-  <span class="plbls-avatar av av-c{teinte} {size ? `plbls-avatar--${size}` : ''}" class:speaking data-initiales={src ? undefined : initials(pseudo)} aria-hidden="true">
+  <span class="plbls-avatar av av-c{teinte} {size ? `plbls-avatar--${size}` : ''}" class:speaking data-initiales={src ? undefined : initials(userId ? app.nomDe(userId, pseudo, serverId) : pseudo)} aria-hidden="true">
     {#if src}<img class="av-img" {src} alt="" />{/if}
   </span>
 {/snippet}

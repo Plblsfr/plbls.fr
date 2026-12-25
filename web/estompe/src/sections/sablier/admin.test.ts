@@ -80,6 +80,7 @@ describe('listes de l’administration', () => {
   it('cherche par nom sans tenir compte des accents ni de la casse, ou par identifiant', () => {
     const p = [...personnes().people, { ...personnes().people[0], sub: 'kc-noe', name: 'Noé' }]
     expect(filtrerPersonnes(p, 'NOE').map((x) => x.sub)).toEqual(['kc-noe'])
+    expect(filtrerPersonnes(p, 'zoe', (x) => (x.sub === 'kc-noe' ? 'Zoé Martin' : '')).map((x) => x.sub)).toEqual(['kc-noe'])
     expect(filtrerPersonnes(p, '7f3a').map((x) => x.known)).toEqual([false])
     expect(filtrerPersonnes(p, '  ')).toHaveLength(p.length)
     expect(filtrerPersonnes(p, 'zzz')).toEqual([])

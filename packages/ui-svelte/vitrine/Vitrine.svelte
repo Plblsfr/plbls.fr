@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import { Alerte, Attente, Bouton, BoutonIcone, ChampDate, ChampRecherche, ConfirmModal, ContextMenu, confirmer, ctx, EtatVide, Etiquette, garder, Icon, Interrupteur, Loader, LogoChargement, menuFrom, Modal, NOMS_ICONES, Progression, Puce, pieger, saisir, Segments, Squelette, BarreActions, BoutonFichier } from '../src/index'
+  import { Alerte, Attente, Bouton, BoutonIcone, ChampDate, ChampRecherche, ChoixPersonne, ConfirmModal, ContextMenu, confirmer, ctx, EtatVide, Etiquette, garder, Icon, Interrupteur, Loader, LogoChargement, menuFrom, Modal, NOMS_ICONES, Progression, Puce, pieger, saisir, Segments, Squelette, BarreActions, BoutonFichier } from '../src/index'
   import type { MenuItem } from '../src/index'
   import { type Fiche, FICHES } from '../doc/fiches'
 
@@ -20,6 +20,13 @@
   let fichiers = $state('')
   let interrupteur = $state(true)
   let recherche = $state('')
+  let choisies = $state<string[]>([])
+  const GENS = [
+    { cle: 'theo', nom: 'Théo Martin', pseudo: 'theo', detail: 'Message privé', groupe: 'Personnes' },
+    { cle: 'odile', nom: 'Tante Odile', pseudo: 'odile_b', detail: 'Famille', groupe: 'Personnes' },
+    { cle: 'ines', nom: 'Inès', pseudo: 'ines', detail: 'Famille', groupe: 'Personnes' },
+    { cle: 'general', nom: '# général', detail: 'Famille', groupe: 'Salons' },
+  ]
   let lancee = $state('')
   let date = $state('2026-12-07')
   let heure = $state('2026-12-07T18:30')
@@ -89,6 +96,13 @@
   <ChampRecherche label="Rechercher un film" bind:valeur={recherche} delai={300} onrecherche={(v) => (lancee = v)} />
   <ChampRecherche label="Rechercher dans les notes" arrondi />
   <p class="v-note">Recherche lancée : « {lancee} »</p>
+{/snippet}
+
+{#snippet photoGens(p: { nom: string })}<span class="plbls-avatar plbls-avatar--sm" aria-hidden="true">{p.nom.replace('# ', '').charAt(0)}</span>{/snippet}
+
+{#snippet demoChoixPersonne()}
+  <ChoixPersonne label="Envoyer à" gens={GENS} photo={photoGens} />
+  <ChoixPersonne label="Membres ayant accès" gens={GENS.slice(0, 3)} multiple bind:choix={choisies} photo={photoGens} />
 {/snippet}
 
 {#snippet demoChampDate()}
