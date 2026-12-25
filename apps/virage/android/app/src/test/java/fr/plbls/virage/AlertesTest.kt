@@ -169,6 +169,24 @@ class AlertesTest {
   }
 
   @Test
+  fun lesAlertesTropVieillesSontEnPanne() {
+    fun recu(quand: Long) = Bulletin(emptyList(), emptySet(), quand)
+    assertFalse(recu(600_000).enPanne(960_000))
+    assertTrue(recu(600_000).enPanne(960_001))
+    assertTrue(recu(0).enPanne(1_798_000_000_000))
+  }
+
+  @Test
+  fun laPanneDesAlertesEstDiteUneSeuleFois() {
+    val panne = Panne()
+    assertEquals(listOf(null, null), listOf(panne.avancer(true, 0), panne.avancer(false, 30_000)))
+    assertEquals(
+      listOf(null, null, R.string.alertes_perdues_voix, null, R.string.alertes_revenues_voix, null),
+      listOf(true to 40_000L, true to 99_999L, true to 100_000L, true to 500_000L, false to 510_000L, false to 520_000L).map { (enPanne, quand) -> panne.avancer(enPanne, quand) },
+    )
+  }
+
+  @Test
   fun uneZoneDuSensInverseEstIgnoree() {
     fun zone(cap: Int?, vararg points: Point) = Alerte("z", ZONE, "Zone de danger", points.toList(), cap)
     assertEquals(1, reperer(listOf(zone(0, nord(2000.0), nord(4000.0))), route).size)

@@ -5,6 +5,9 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Resources
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.PointF
 import android.graphics.Rect
 import android.location.Location
@@ -34,6 +37,8 @@ import org.maplibre.android.location.LocationComponentOptions
 import org.maplibre.android.location.modes.CameraMode
 import org.maplibre.android.location.modes.RenderMode
 import org.maplibre.android.gestures.StandardScaleGestureDetector
+import org.maplibre.android.maps.ImageContent
+import org.maplibre.android.maps.ImageStretches
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
@@ -78,9 +83,6 @@ private const val IMMOBILE_M = 3f
 private const val MARGE_CADRAGE_DP = 40
 private const val SOURCES_MS = 10_000L
 private const val AGRANDI = 1.5f
-private const val COTES_RUE_DP = 116
-private const val LARGEUR_RUE_DP = 120
-private const val HAUSSE_RUE_DP = 28
 private const val TRAJETS = "trajets"
 private const val CHOISI = "choisi"
 private const val FAIT = "fait"
@@ -110,7 +112,7 @@ private fun pas(angle: Float) = (angle / PAS_DEGRES).roundToInt() * PAS_DEGRES %
 
 fun adresseStyle(sombre: Boolean) = if (sombre) "asset://virage-nuit.json" else "asset://virage-jour.json"
 
-class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre: Boolean) : DefaultLifecycleObserver {
+class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre: Boolean, private val tailles: Tailles = TELEPHONE) : DefaultLifecycleObserver {
   private val carte = MapView(
     contexte,
     MapLibreMapOptions.createFromAttributes(contexte)
@@ -121,12 +123,14 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   )
   private val attribution = TextView(contexte).apply {
     textSize = 11f
+    setText(R.string.attribution)
     setPadding(12, 4, 12, 4)
   }
   private val rue = TextView(contexte).apply {
-    textSize = 18f
+    textSize = tailles.rue
     typeface = contexte.resources.getFont(R.font.bricolage)
-    maxLines = 1
+    maxLines = tailles.lignesRue
+    gravity = Gravity.CENTER
     ellipsize = TextUtils.TruncateAt.END
     setBackgroundResource(R.drawable.pilule)
     setPadding(16.dp, 6.dp, 16.dp, 6.dp)
@@ -148,8 +152,6 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   private var perdue = false
   private var arrivee: Lieu? = null
   private var alertes: List<Alerte> = emptyList()
-  private var reserve: String? = null
-  private var sources: String? = contexte.getString(R.string.attribution)
   private var marges = Rect()
   private var suite: List<Pair<Double, Double>> = emptyList()
   private var cadrage: Vue? = null
@@ -159,7 +161,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   private var enDessin = false
   private var posee: Location? = null
   private var apercu: Runnable? = null
-  private val etiquettes = Etiquettes(contexte)
+  private val etiquettes = Etiquettes(contexte, tailles.etiquette)
   var derniere: Location? = null
     private set
 
@@ -190,11 +192,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
       appliquerStyle(sombre)
     }
     cycle.addObserver(this)
-    ecrireMentions()
-    attribution.postDelayed(SOURCES_MS) {
-      sources = null
-      ecrireMentions()
-    }
+    attribution.postDelayed(SOURCES_MS) { attribution.isVisible = false }
   }
 
   fun appliquerStyle(sombre: Boolean) {
@@ -203,6 +201,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     attribution.setTextColor(if (sombre) 0xFFF1ECE6.toInt() else 0xFF3D3833.toInt())
     attribution.setBackgroundColor(if (sombre) 0xB31E1B19.toInt() else 0xB3FFFDFB.toInt())
     moteur?.setStyle(Style.Builder().fromUri(adresseStyle(sombre))) { style ->
+      poserCartouches(style)
       if (grandsNoms) agrandirLesNoms(style)
       dessinerTrajets(style)
       dessinerAlertes(style)
@@ -214,6 +213,22 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
 
   private fun agrandirLesNoms(style: Style) = style.layers.filterIsInstance<SymbolLayer>().filter { it.sourceLayer.startsWith("toponyme_routier") }
     .forEach { couche -> couche.textSize.value?.let { couche.setProperties(textSize(it * AGRANDI)) } }
+
+  private fun poserCartouches(style: Style) {
+    val ecran = contexte.resources.displayMetrics
+    fun px(dp: Float) = dp * ecran.density
+    val pinceau = Paint(Paint.ANTI_ALIAS_FLAG)
+    listOf("cartouche-rouge" to 0xFFD0302A, "cartouche-jaune" to if (sombre) 0xFFE8CB4A else 0xFFFFDE4A).forEach { (nom, fond) ->
+      val dessin = Bitmap.createBitmap(px(20f).toInt(), px(16f).toInt(), Bitmap.Config.ARGB_8888).also { it.density = ecran.densityDpi }
+      Canvas(dessin).apply {
+        scale(ecran.density, ecran.density)
+        drawRoundRect(0f, 0f, 20f, 16f, 4f, 4f, pinceau.apply { color = Color.WHITE })
+        drawRoundRect(1.5f, 1.5f, 18.5f, 14.5f, 2.5f, 2.5f, pinceau.apply { color = fond.toInt() })
+      }
+      val cadre = ImageContent(px(5f), px(1.5f), px(15f), px(14.5f))
+      style.addImage(nom, dessin, listOf(ImageStretches(px(5f), px(15f))), listOf(ImageStretches(px(5f), px(11f))), cadre)
+    }
+  }
 
   fun nommerRue(nom: String) {
     rue.isVisible = nom.isNotEmpty()
@@ -400,12 +415,6 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
 
   fun viser(lieu: Lieu): Boolean = (lieu != arrivee).also { arriver(lieu) }
 
-  fun suivre(route: EnRoute?, offre: Proposition?) {
-    tracer(listOfNotNull(route?.trajet, offre?.route?.trajet))
-    arriver(route?.arrivee)
-    guider(route != null)
-  }
-
   fun etiqueter(liste: List<Etiquette?>): Boolean = etiquettes.changer(liste, moteur?.style)
 
   fun comparer(offre: Proposition?, couvert: Int = 0) {
@@ -460,18 +469,10 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
 
   fun lieuEn(x: Float, y: Float): LatLng? = moteur?.projection?.fromScreenLocation(PointF(x, y))
 
-  fun signaler(alertes: List<Alerte>, reserve: String?) {
-    this.reserve = reserve
-    ecrireMentions()
+  fun signaler(alertes: List<Alerte>) {
     if (alertes == this.alertes) return
     this.alertes = alertes
     moteur?.style?.let(::dessinerAlertes)
-  }
-
-  private fun ecrireMentions() {
-    val mentions = listOfNotNull(sources, reserve)
-    attribution.isVisible = mentions.isNotEmpty()
-    attribution.text = mentions.joinToString(" · ")
   }
 
   private fun dessinerAlertes(style: Style) {
@@ -597,9 +598,9 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
         marges = nouvelles
         carte.getMapAsync { if (suit()) recentrer() else appliquerMarges() }
       }
-      rue.maxWidth = (zone.width() - 2 * COTES_RUE_DP.dp).coerceAtLeast(LARGEUR_RUE_DP.dp)
+      rue.maxWidth = (zone.width() - 2 * tailles.cotesRue.dp).coerceAtLeast(tailles.largeurRue.dp)
       rue.translationX = zone.exactCenterX() - largeur / 2f
-      rue.translationY = (zone.bottom - hauteur - HAUSSE_RUE_DP.dp).toFloat()
+      rue.translationY = (zone.bottom - hauteur - tailles.hausseRue.dp).toFloat()
       attribution.translationX = zone.left.toFloat()
       attribution.translationY = (zone.bottom - hauteur).toFloat()
     }

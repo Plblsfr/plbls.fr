@@ -31,7 +31,6 @@ private const val ETIQUETTES = "etiquettes"
 private const val POINTS = "etiquettes-points"
 private const val RANG = "rang"
 private const val IMAGE = "image"
-private const val TAILLE_SP = 15f
 private const val RAYON_DP = 5f
 private const val BORD_DP = 2f
 const val DOIGT_DP = 24f
@@ -56,7 +55,7 @@ fun trajetTouche(trajets: List<Trajet>, choisi: Int, latitude: Double, longitude
     i to ligne.projeter(latitude, longitude, 0.0, ligne.longueur, ligne.longueur).first
   }.filter { it.second <= toleranceM }.minByOrNull { it.second }?.first
 
-class Etiquettes(private val contexte: Context) {
+class Etiquettes(private val contexte: Context, private val taille: Float) {
   private var liste: List<Etiquette?> = emptyList()
   private val densite get() = contexte.resources.displayMetrics.density
 
@@ -105,9 +104,8 @@ class Etiquettes(private val contexte: Context) {
     }
   }
 
-  private fun dessiner(texte: String): Bitmap = contexte.pilule().run {
+  private fun dessiner(texte: String): Bitmap = contexte.pilule(taille).run {
     text = texte
-    textSize = TAILLE_SP
     typeface = Typeface.create(contexte.resources.getFont(R.font.instrument), 600, false)
     setTextColor(contexte.getColor(R.color.encre_inverse))
     backgroundTintList = contexte.getColorStateList(R.color.encre)
