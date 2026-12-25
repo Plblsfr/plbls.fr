@@ -85,9 +85,11 @@ struct Contexte {
     accroche: Once,
 }
 
+type OEmbed = Box<dyn Fn(&str) -> Option<String> + Send + Sync>;
+
 struct Titres {
     fetcher: Fetcher,
-    oembed: Box<dyn Fn(&str) -> Option<String> + Send + Sync>,
+    oembed: OEmbed,
 }
 
 impl Titres {
