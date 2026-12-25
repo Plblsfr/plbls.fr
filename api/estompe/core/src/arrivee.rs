@@ -202,7 +202,7 @@ async fn lire(
     }
     let pool = pool(&state)?;
     let sub = qui.map(|Auth(i)| i.sub).unwrap_or_default();
-    let ligne: Option<(String, String, i32, i64, String, bool, bool)> =
+    let ligne: Option<(String, String, i64, i64, String, bool, bool)> =
         sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "SELECT s.id::text, s.name, s.icon_version,
                 (SELECT count(*) FROM server_members m WHERE m.server_id = s.id), u.pseudo,
@@ -983,6 +983,13 @@ mod tests {
         assert_eq!(
             demander("mallory", "estompe").await.0,
             StatusCode::FORBIDDEN
+        );
+        for _ in 0..super::DEMANDES {
+            demander("nina", "estompe").await;
+        }
+        assert_eq!(
+            demander("nina", "estompe").await.0,
+            StatusCode::TOO_MANY_REQUESTS
         );
     }
 

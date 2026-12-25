@@ -82,7 +82,7 @@
     if ((await executer(ecrire('POST', '/bindings', { role_id: r.id, subject_kind: 'account', subject_id: sub }), 'Rôle donné')) !== null) recharger()
   }
 
-  const nom = $derived(detail.data ? nomPersonne(detail.data.account) : '')
+  const nom = $derived(detail.data?.account.display_name || demandes[0]?.name || (detail.data ? nomPersonne(detail.data.account) : ''))
   const entre = $derived(!effectifs.data || ['autorise', 'partiel'].includes(permissions.find((e) => e.permission === ENTRER)?.state ?? ''))
   const demandes = $derived(aTraiter.attentes.demandes.filter((x) => x.sub === sub))
   const demandeEntree = $derived(demandes.find((x) => x.permission === ENTRER))
@@ -151,7 +151,7 @@
       {#if onBack}<BoutonIcone icone="gauche" label="Retour aux comptes" class="acc-retour" onclick={onBack} />{/if}
       <span class="acc-av acc-av--grand acc-av--{teinte(c.sub)}" aria-hidden="true">{initiales(c)}</span>
       <div class="acc-tete-t">
-        <h2 class="perm-t">{nomPersonne(c)}</h2>
+        <h2 class="perm-t">{nom}</h2>
         <p class="v-note">{c.display_name && c.email ? `${c.email} · ` : ''}vu {quand(c.last_seen_at)}{#if !c.in_keycloak} · <Etiquette ton="danger">supprimé de Keycloak</Etiquette>{/if}</p>
       </div>
       <div class="acc-tete-a">
@@ -291,7 +291,7 @@
                         <li class="v-note">Un refus l'emporte toujours, d'où qu'il vienne. Pour le lever, supprime-le.</li>
                       {/if}
                     </ol>
-                    <div class="acc-essai">
+                    {#if type || e.rules.length}<div class="acc-essai">
                       {#if type}
                         <div class="plbls-field">
                           <label class="plbls-field__label" for="acc-essai-r">Tester sur une ressource</label>
@@ -303,7 +303,7 @@
                         <p class="acc-verdict" class:refus={!decision.allowed} role="status"><Icon name={decision.allowed ? 'ok' : 'x'} size={16} /><b>{decision.allowed ? 'Autorisé' : 'Refusé'} {essaiRes ? `sur ${essaiRes.name}` : type ? 'sans ressource précise' : ''}</b></p>
                         <p class="v-note">{decision.reason}</p>
                       {/if}
-                    </div>
+                    </div>{/if}
                   </div>
                 {/if}
               </li>

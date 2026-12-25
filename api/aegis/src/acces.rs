@@ -17,15 +17,13 @@ pub async fn administre(state: &AppState, sub: &str) -> Result<bool, ApiError> {
     if !annuaire::un(&state.db, sub).await?.in_keycloak {
         return Ok(false);
     }
-    if stockage::effectifs(state, sub)
-        .await?
-        .autorise(PERMISSION_ADMIN, None)
-    {
-        return Ok(true);
-    }
-    Ok(annuaire::roles_keycloak(state, sub)
-        .await?
-        .contains(&state.settings.server.admin_role))
+    let Some(roles) = annuaire::roles_keycloak(state, sub).await? else {
+        return Ok(false);
+    };
+    Ok(roles.contains(&state.settings.server.admin_role)
+        || stockage::effectifs(state, sub)
+            .await?
+            .autorise(PERMISSION_ADMIN, None))
 }
 
 pub async fn administrateurs(state: &AppState) -> Result<Vec<String>, ApiError> {

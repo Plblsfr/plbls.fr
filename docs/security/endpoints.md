@@ -13,7 +13,7 @@ Neuf endpoints propres au service, plus le proxy `/api/*` défini par la config.
 | GET | `/healthz` | — | Liveness |
 | GET | `/readyz` | — | Readiness : Redis joignable |
 | GET | `/internal/users?email=&first=&max=` | Bearer statique (`GATEWAY_INTERNE_TOKEN`) | Interne : comptes dont l'e-mail commence par `email` (insensible à la casse ; vide = tous les comptes, seulement avec `GATEWAY__INTERNAL__LIST_ALL=true`), paginé (`max` 20 par défaut, plafonné par `GATEWAY__INTERNAL__MAX_PAGE_SIZE`, 100 par défaut). Réponse `{users:[{id,email,name}], first, max, next}`, `email` à `null` pour un compte sans e-mail (liste complète seulement) ; `next` = `first` de la page suivante, `null` si dernière. `404` si le token est vide |
-| GET | `/internal/users/{id}/roles` | Bearer statique (`GATEWAY_INTERNE_TOKEN`) | Interne : rôles du realm du compte à cet instant, composites et groupes compris : `{roles:["user","aegis-admin"]}`. Compte désactivé : liste vide. `404` : compte inconnu, ou token vide. Sert à aegis pour vérifier qu'une personne est encore administratrice |
+| GET | `/internal/users/{id}/roles` | Bearer statique (`GATEWAY_INTERNE_TOKEN`) | Interne : rôles du realm du compte à cet instant, composites et groupes compris : `{roles:["user","aegis-admin"]}`. `404` : compte inconnu ou désactivé, ou token vide. Sert à aegis pour vérifier qu'une personne est encore administratrice |
 | * | `/api/{prefix}/...` | Selon la route | Proxy vers le micro-service avec en-têtes d'identité |
 
 ## Réponse de `GET /auth/me`

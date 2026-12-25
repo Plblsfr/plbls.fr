@@ -614,7 +614,7 @@ mod tests {
         assert!(capacites.get("aegis:admin").is_none());
         assert_eq!(
             v,
-            json!({ "activated": false, "allowed": true, "admin": false, "rights": ["access"] })
+            json!({ "activated": false, "allowed": true, "admin": false, "rights": ["access"], "access_requests": {}, "account_name": "alice" })
         );
         let (s, v) = json_de(&e.app, "GET", "/me", "nope", None).await;
         assert_eq!((s, &v["allowed"]), (StatusCode::OK, &json!(false)));
@@ -623,7 +623,7 @@ mod tests {
         v.as_object_mut().unwrap().remove("capabilities");
         assert_eq!(
             v,
-            json!({ "activated": false, "allowed": false, "admin": false, "rights": ["acces", "users"] })
+            json!({ "activated": false, "allowed": false, "admin": false, "rights": ["acces", "users"], "access_requests": {}, "account_name": "nope-kc" })
         );
         let (_, v) = json_de(&e.app, "GET", "/me", "perm", None).await;
         assert_eq!(v["rights"], json!(["access", "acces", "users"]));

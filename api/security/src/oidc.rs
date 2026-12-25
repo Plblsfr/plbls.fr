@@ -450,7 +450,7 @@ impl Oidc {
         }
         let compte: KcEtat = compte.error_for_status()?.json().await?;
         if !compte.enabled {
-            return Ok(Some(vec![]));
+            return Ok(None);
         }
         let roles: Vec<KcRole> = lire(format!("users/{id}/role-mappings/realm/composite"))
             .await?

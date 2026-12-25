@@ -82,7 +82,7 @@ un rôle qui contient un droit d'administration. Si aucun des deux ne donne `est
 `POST /v1/invited-access`, réservé au jeton d'Estompe, donne ces mêmes rôles à la personne qui ouvre le lien d'un administrateur
 (journal : `access.invite`, avec l'auteur du lien et le serveur). À chaque appel, aegis vérifie que l'auteur du lien administre **encore**
 les accès : permission `aegis:admin`, ou rôle Keycloak `AEGIS_ADMIN_ROLE` relu par `GET /internal/users/{id}/roles` de la passerelle
-(même jeton que l'annuaire). Passerelle muette : rien n'est donné. Un compte dont un administrateur s'est déjà occupé (rôle, groupe,
+(même jeton que l'annuaire), et son compte Keycloak est actif. Passerelle muette : rien n'est donné. Un compte dont un administrateur s'est déjà occupé (rôle, groupe,
 règle ou ligne de journal) n'est jamais ouvert par un lien : un accès retiré ou refusé ne revient pas ainsi.
 
 ## Cache et propagation

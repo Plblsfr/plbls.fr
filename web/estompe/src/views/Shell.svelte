@@ -228,7 +228,7 @@
     {:else if app.servicesEnCours && SERVICES.includes(route.name)}
       <div class="acces-attente"><Loader size="lg" text="Ouverture du service…" /></div>
     {:else if SERVICES.includes(route.name) || route.name === 'space'}
-      <SansAcces nom={route.name} onmenu={() => (nav = true)} />
+      <SansAcces nom={route.name} entete={route.name === 'space'} onmenu={() => (nav = true)} />
     {:else}
       <HomeView onmenu={() => (nav = true)} oncreate={() => ouvrir('create')} onecrire={() => (modal = 'dm')} />
     {/if}

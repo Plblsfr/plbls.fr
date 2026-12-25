@@ -9,6 +9,7 @@
 .acces-pastille { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; border-radius: 14px; background: var(--papier-2); color: var(--gris); }
 .acces-pastille.att { background: var(--attention-fond); color: var(--attention); }
 .acces-pastille.dgr { background: var(--danger-fond); color: var(--danger); }
+.acces-carte a.plbls-button--contour { text-decoration: none; }
 .acces-second { align-self: center; }
 .acces-attente { display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; }
 .acces-attente .loader-text { color: var(--gris); font-size: 13px; }

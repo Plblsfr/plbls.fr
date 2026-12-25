@@ -128,10 +128,10 @@ struct RolesGateway {
     roles: Vec<String>,
 }
 
-pub async fn roles_keycloak(state: &AppState, sub: &str) -> Result<Vec<String>, ApiError> {
+pub async fn roles_keycloak(state: &AppState, sub: &str) -> Result<Option<Vec<String>>, ApiError> {
     let g = &state.settings.gateway;
     if !g.configure() || !sub.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
-        return Ok(vec![]);
+        return Ok(None);
     }
     let res = state
         .http
@@ -144,7 +144,7 @@ pub async fn roles_keycloak(state: &AppState, sub: &str) -> Result<Vec<String>, 
         .await
         .map_err(|e| ApiError::Upstream(format!("passerelle injoignable : {e}")))?;
     if res.status() == reqwest::StatusCode::NOT_FOUND {
-        return Ok(vec![]);
+        return Ok(None);
     }
     if !res.status().is_success() {
         return Err(ApiError::Upstream(format!(
@@ -156,7 +156,7 @@ pub async fn roles_keycloak(state: &AppState, sub: &str) -> Result<Vec<String>, 
         .json()
         .await
         .map_err(|e| ApiError::Upstream(format!("réponse de la passerelle illisible : {e}")))?;
-    Ok(r.roles)
+    Ok(Some(r.roles))
 }
 
 async fn enregistrer(db: &PgPool, comptes: &[CompteGateway]) -> sqlx::Result<()> {

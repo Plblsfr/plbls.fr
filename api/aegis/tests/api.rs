@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use aegis::{
@@ -1232,16 +1233,23 @@ async fn calcul_concurrent_d_une_invalidation_non_servi() {
     );
 }
 
-async fn passerelle(roles: std::sync::Arc<std::sync::Mutex<Vec<&'static str>>>) -> Gateway {
+type Comptes = std::sync::Arc<std::sync::Mutex<HashMap<&'static str, Vec<&'static str>>>>;
+
+async fn passerelle(comptes: Comptes) -> Gateway {
     let app = axum::Router::new().route(
-        "/internal/users/root/roles",
-        axum::routing::get(move |h: axum::http::HeaderMap| {
-            let roles = roles.lock().unwrap().clone();
-            async move {
-                assert_eq!(h["authorization"], "Bearer interne");
-                axum::Json(json!({"roles": roles}))
-            }
-        }),
+        "/internal/users/{sub}/roles",
+        axum::routing::get(
+            move |axum::extract::Path(sub): axum::extract::Path<String>,
+                  h: axum::http::HeaderMap| {
+                let roles = comptes.lock().unwrap().get(sub.as_str()).cloned();
+                async move {
+                    assert_eq!(h["authorization"], "Bearer interne");
+                    roles
+                        .map(|r| axum::Json(json!({"roles": r})))
+                        .ok_or(StatusCode::NOT_FOUND)
+                }
+            },
+        ),
     );
     let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", l.local_addr().unwrap());
@@ -1289,7 +1297,14 @@ async fn invite_entre(b: &Banc, sub: &str, qui: &str) -> bool {
 
 #[tokio::test]
 async fn une_invitation_n_ouvre_plbls_que_si_son_auteur_administre_encore() {
-    let vus = std::sync::Arc::new(std::sync::Mutex::new(vec!["user", "aegis-admin"]));
+    let vus = Comptes::new(
+        HashMap::from([
+            ("root", vec!["user", "aegis-admin"]),
+            ("alice", vec!["user"]),
+            ("oscar", vec!["user"]),
+        ])
+        .into(),
+    );
     let Some(b) = banc_avec("", passerelle(vus.clone()).await).await else {
         return;
     };
@@ -1344,11 +1359,17 @@ async fn une_invitation_n_ouvre_plbls_que_si_son_auteur_administre_encore() {
         json!({"inviter": "root", "server": "La Bande", "roles": ["Membre complet", "Messagerie"]})
     );
 
-    vus.lock().unwrap().pop();
+    vus.lock().unwrap().insert("root", vec!["user"]);
     assert!(
         !invite_entre(&b, "paul", "root").await,
         "ancien administrateur"
     );
+    vus.lock().unwrap().remove("alice");
+    assert!(
+        !invite_entre(&b, "paul", "alice").await,
+        "administratrice au compte désactivé"
+    );
+    vus.lock().unwrap().insert("alice", vec!["user"]);
     b.admin(
         "DELETE",
         &format!("/v1/admin/bindings/{}", liaison["id"].as_str().unwrap()),
@@ -1375,7 +1396,7 @@ async fn une_invitation_n_ouvre_plbls_que_si_son_auteur_administre_encore() {
 
 #[tokio::test]
 async fn une_invitation_ne_rend_pas_un_acces_deja_retire_ou_refuse() {
-    let vus = std::sync::Arc::new(std::sync::Mutex::new(vec!["aegis-admin"]));
+    let vus = Comptes::new(HashMap::from([("root", vec!["aegis-admin"])]).into());
     let Some(b) = banc_avec("", passerelle(vus).await).await else {
         return;
     };
@@ -1463,7 +1484,7 @@ async fn donner_l_acces_d_un_coup_et_voir_qui_ne_peut_pas_entrer() {
         Some(json!({"role_id": messagerie, "subject_kind": "account", "subject_id": "alice"})),
     )
     .await;
-    b.admin("POST", "/v1/admin/bindings", Some(json!({"role_id": messagerie, "subject_kind": "account", "subject_id": "bob", "scope_type": "server", "scope_id": "1"}))).await;
+    b.admin("POST", "/v1/admin/bindings", Some(json!({"role_id": messagerie, "subject_kind": "account", "subject_id": "bob", "scope_type": "estompe:server", "scope_id": "1"}))).await;
     let groupe = b
         .admin("POST", "/v1/admin/groups", Some(json!({"name": "Amis"})))
         .await;

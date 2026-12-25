@@ -5,14 +5,14 @@
   import { hrefs } from '../lib/route.svelte'
   import { app } from '../lib/store.svelte'
 
-  let { nom, onmenu }: { nom: string; onmenu: () => void } = $props()
+  let { nom, entete = true, onmenu }: { nom: string; entete?: boolean; onmenu: () => void } = $props()
   const service = $derived(estServiceADemander(nom) ? nom : undefined)
   const titre = $derived(service ? `Tu n'as pas encore accès à ${SERVICES_A_DEMANDER[service]}`
     : nom === 'regie' || nom === 'admin' ? 'Cette page est réservée aux administrateurs'
     : nom === 'channel' ? 'Ce salon n\'existe plus, ou tu n\'y as pas accès' : nom === 'dm' ? 'Cette conversation n\'existe plus, ou tu n\'y as pas accès' : 'Cette page n\'est pas disponible ici')
 </script>
 
-<header class="main-head"><BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} /></header>
+{#if entete}<header class="main-head"><BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} /></header>{/if}
 <div class="acces acces-page">
   <div class="acces-carte">
     <span class="acces-pastille att" aria-hidden="true"><Icon name="cadenas" size={22} /></span>

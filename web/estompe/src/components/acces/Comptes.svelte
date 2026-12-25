@@ -18,7 +18,7 @@
   const autresNoms = (c: CompteResume) => [c.pseudo, c.email].filter((x) => x && x !== nomPersonne(c)).join(' · ')
   const page = charger<PageComptes>(() => `/accounts?limit=100${recherche ? `&q=${enc(recherche)}` : ''}`)
   const resume = (c: CompteResume) =>
-    [c.roles_count ? pluriel(c.roles_count, 'rôle') : '', c.groups_count ? pluriel(c.groups_count, 'groupe') : '', c.denies_count ? `${c.denies_count} refus` : ''].filter(Boolean).join(' · ') || `vu ${quand(c.last_seen_at)}`
+    [c.roles_count ? pluriel(c.roles_count, 'rôle') : '', c.groups_count ? pluriel(c.groups_count, 'groupe') : '', c.denies_count ? `${c.denies_count} refus` : ''].filter(Boolean).join(' · ') || (c.last_seen_at ? `vu ${quand(c.last_seen_at)}` : 'jamais venu')
 </script>
 
 <div class="perm-cols acc-cols" class:acc-ouvert={!!choisi}>
