@@ -456,7 +456,7 @@
 </PanneauReglages>
 
 {#if cropping}<IconCrop file={cropping} titre="Cadrer l’icône" onclose={() => (cropping = null)} onconfirm={(img) => { iconFile = img; iconRemoved = false; cropping = null }} />{/if}
-{#if cadrageEmoji}<IconCrop file={cadrageEmoji} titre="Cadrer l’emoji" cote={128} png note={cadrageEmoji.type === 'image/gif' ? 'Ce GIF est trop grand pour rester animé : il deviendra une image fixe.' : ''} onclose={() => (cadrageEmoji = null)} onconfirm={(img) => { proposer(img, cadrageEmoji!.name); cadrageEmoji = null }} />{/if}
+{#if cadrageEmoji}<IconCrop carre file={cadrageEmoji} titre="Cadrer l’emoji" cote={128} png note={cadrageEmoji.type === 'image/gif' ? 'Ce GIF est trop grand pour rester animé : il deviendra une image fixe.' : ''} onclose={() => (cadrageEmoji = null)} onconfirm={(img) => { proposer(img, cadrageEmoji!.name); cadrageEmoji = null }} />{/if}
 
 
 <style>
@@ -498,6 +498,8 @@
   .ssp-log-i.dgr { color: var(--danger); }
   .ssp-log-i.att { color: var(--attention); }
   .ssp-pending { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .ssp-pending > .plbls-field { flex: 1 1 200px; }
+  .ssp-pending > .ssp-acts { margin-left: auto; }
   .ssp-pending img { width: 48px; height: 48px; object-fit: contain; border-radius: 12px; background: var(--surface); }
   .ssp-drop { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 20px; border: 1.5px dashed var(--trait-fort); border-radius: var(--r-l); }
   .ssp-drop.over { border-color: var(--encre); background: var(--rose-doux); }

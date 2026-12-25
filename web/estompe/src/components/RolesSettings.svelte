@@ -142,7 +142,7 @@
       </div>
     {/if}
     </div>
-    <p class="v-note role-help">Les rôles du haut l'emportent. On ne gère que les rôles situés sous le sien. Réordonne avec les flèches<span class="role-glisser"> ou en les faisant glisser</span>.</p>
+    <p class="v-note role-help">Les rôles du haut l'emportent. On ne gère que les rôles situés sous le sien. Réordonne avec les flèches<span class="role-glisser">&nbsp;ou en les faisant glisser</span>.</p>
   </div>
 
   {#if selected && draft}
@@ -182,7 +182,7 @@
             <b class="perm-title">{g.title}</b>
             <div class="perm-grid">
               {#each g.perms as p (p.key)}
-                <Interrupteur class="perm" checked={draft.permissions.includes(p.key)} disabled={!canChange(p.key)} onchange={(coche) => toggle(p.key, coche)}>{p.label}<span class="v-note perm-desc">{p.desc}</span></Interrupteur>
+                <Interrupteur class="role-perm" checked={draft.permissions.includes(p.key)} disabled={!canChange(p.key)} onchange={(coche) => toggle(p.key, coche)}>{p.label}<span class="v-note perm-desc">{p.desc}</span></Interrupteur>
               {/each}
             </div>
           </div>
@@ -256,10 +256,11 @@
   .role-color:focus-visible { outline: none; box-shadow: var(--anneau); }
   .perms-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
   :global(.perm-filter) { width: min(240px, 100%); }
+  .perms-h .v-eyebrow { flex: 1 0 auto; }
   .perm-group { display: flex; flex-direction: column; gap: 4px; }
   .perm-title { font-family: var(--f-titre); font-size: 15px; margin-top: 4px; }
   .perm-grid { display: flex; flex-direction: column; }
-  .perm-grid :global(.perm) { padding: 10px 0; align-items: flex-start; box-shadow: 0 1px 0 var(--trait); }
+  .perm-grid :global(.role-perm) { padding: 10px 0; align-items: flex-start; box-shadow: 0 1px 0 var(--trait); }
   .perm-desc { display: block; font-size: 14px; }
   .role-info { display: flex; align-items: center; gap: 6px; font-size: 14px; }
   .role-members { display: flex; flex-direction: column; gap: 8px; }
@@ -272,12 +273,12 @@
   @media (hover: none) { .role-move { opacity: 1; } }
   @media (pointer: coarse) { .role-name { height: 44px; } }
   @media (hover: none) { .role-glisser { display: none; } }
-  @container (min-width: 621px) {
-    .roles { grid-template-columns: 240px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); overflow: hidden; }
+  @container (min-width: 661px) {
+    .roles { grid-template-columns: 280px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); overflow: hidden; }
     .role-list { min-height: 0; overflow-y: auto; box-shadow: inset -1px 0 0 var(--trait); }
     .role-edit { min-height: 0; overflow-y: auto; }
   }
-  @container (max-width: 620px) {
+  @container (max-width: 660px) {
     .roles.ouvert .role-list, .roles:not(.ouvert) .role-edit { display: none; }
     :global(.role-retour) { display: inline-flex; }
     .role-edit { padding: 16px; }

@@ -31,7 +31,7 @@
   </div>
 {/snippet}
 
-{@render niveau(sid, `Tout le serveur ${nom}`, 'Par défaut (mentions seulement)')}
+{@render niveau(sid, `Tout le serveur ${nom}`, 'Mentions (par défaut)')}
 <Interrupteur checked={(ns.ignore_group ?? []).includes(sid)} disabled={!app.notifyLus} onchange={ignore}>Ne pas me prévenir quand on écrit à tout le monde</Interrupteur>
 <details class="notif-salons" open={regles.length > 0}>
   <summary>Salons{regles.length ? ` (${regles.length} à part)` : ''}</summary>
@@ -56,6 +56,9 @@
 
 <style>
   .notif-salons summary { display: flex; align-items: center; min-height: max(32px, var(--cible)); cursor: pointer; font-size: 14px; font-weight: 600; color: var(--encre-2); border-radius: var(--r-xs); }
+  .notif-salons summary { gap: 8px; }
+  .notif-salons summary::before { content: '›'; font-size: 18px; transition: transform 0.15s; }
+  .notif-salons[open] summary::before { transform: rotate(90deg); }
   .notif-salons summary:focus-visible { outline: none; box-shadow: var(--anneau); }
   .notif-liste { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
   .notif-salon { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }

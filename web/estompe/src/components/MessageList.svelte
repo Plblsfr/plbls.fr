@@ -427,7 +427,7 @@
       <div class="thread-more"><button class="v-btn sm ghost" onclick={older} disabled={conv.loading}>Charger les messages précédents</button></div>
     {:else if conv.loaded}
       <div class="thread-start"><span class="thread-start-icon" aria-hidden="true"><Icon name="bulle" size={22} /></span><p class="thread-start-title">C’est le début de {nomConv}</p>{#if !conv.messages.length && app.canConv(convKey, 'send_messages')}<p class="v-note">Écris le premier message.</p>{/if}</div>
-      {#if !conv.messages.length && seulSur}<EtatVide icone="gens" titre="Tu es seul ici pour l’instant">{#snippet action()}<Bouton icone="plus" onclick={() => (invitation.sid = seulSur)}>Inviter des gens</Bouton>{/snippet}</EtatVide>{/if}
+      {#if !conv.messages.length && seulSur}<EtatVide class="thread-seul" icone="gens" titre="Tu es seul ici pour l’instant">{#snippet action()}<Bouton icone="plus" onclick={() => (invitation.sid = seulSur)}>Inviter des gens</Bouton>{/snippet}</EtatVide>{/if}
     {/if}
     <div class="cale" bind:this={caleEl} style:height="{win.top}px"></div>
     <div bind:this={rowsEl}>

@@ -348,7 +348,7 @@
                   <select id="noise" class="plbls-select" bind:value={prefs.noise} onchange={noiseChanged}>
                     <option value={'off' satisfies NoiseMode}>Désactivée</option>
                     <option value={'standard' satisfies NoiseMode}>Standard (navigateur)</option>
-                    <option value={'strong' satisfies NoiseMode}>Renforcée (clavier, musique, ventilateur…)</option>
+                    <option value={'strong' satisfies NoiseMode}>Renforcée (tous les bruits)</option>
                   </select>
                 </div>
                 <div class="p-ligne">

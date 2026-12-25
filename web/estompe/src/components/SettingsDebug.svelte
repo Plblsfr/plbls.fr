@@ -43,7 +43,7 @@
     <div class="p-ligne">
       <label class="p-grow" for="codec">Codec vidéo</label>
       <select id="codec" class="plbls-select" bind:value={prefs.videoCodec} onchange={() => { prefs.save(); void voice.restartCamera() }}>
-        <option value={'auto' satisfies VideoCodecPref}>Automatique (VP8, le plus compatible)</option>
+        <option value={'auto' satisfies VideoCodecPref}>Automatique</option>
         <option value={'vp9' satisfies VideoCodecPref}>VP9 (plus net à débit égal, plus de processeur)</option>
         <option value={'h264' satisfies VideoCodecPref}>H.264 (accélération matérielle)</option>
       </select>

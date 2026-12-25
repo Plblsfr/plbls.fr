@@ -9,6 +9,7 @@
 .thread-more { display: flex; justify-content: center; padding: 8px 24px; }
 .thread-start { display: grid; gap: 6px; justify-items: start; padding: 16px 24px 8px 72px; user-select: none; -webkit-user-select: none; }
 .thread-start-icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 18px; background: var(--rose); color: var(--encre); }
+.thread-seul { margin: 8px 12px; }
 .thread-start-title { margin: 0; font-family: var(--f-titre); font-size: 20px; font-weight: 700; color: var(--encre); }
 .thread-alert { align-items: center; margin: 8px 24px 8px 72px; font-size: 14px; }
 .thread-alert .alerte-icone { color: var(--danger); }
