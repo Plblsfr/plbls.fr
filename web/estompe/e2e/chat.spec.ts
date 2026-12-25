@@ -79,6 +79,7 @@ test('le glisser à la souris sélectionne le texte des messages, sur plusieurs 
   await expect(alice.locator('.msg-body').filter({ hasText: 'première ligne' })).toBeVisible()
   await say(alice, 'seconde ligne sélectionnable')
   await expect(alice.locator('.msg-body').filter({ hasText: 'seconde ligne' })).toBeVisible()
+  await expect(alice.locator('.envoi')).toHaveCount(0)
   const first = alice.locator('.msg-body').filter({ hasText: 'première ligne' })
   const second = alice.locator('.msg-body').filter({ hasText: 'seconde ligne' })
   const a = (await first.boundingBox())!
