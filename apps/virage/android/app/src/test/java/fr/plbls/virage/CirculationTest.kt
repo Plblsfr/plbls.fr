@@ -52,6 +52,14 @@ class CirculationTest {
   }
 
   @Test
+  fun leRetardJusquALEtapeNeCompteQueCeQuiLaPrecede() {
+    val circulation = depart(trajet(250.0, 1500))
+    circulation.lire(listOf(bouchon(20.0, 300)), bulletin(200, 50.0))
+    circulation.rouler(0.0)
+    assertEquals(listOf(0, 300, 700, 1500), listOf(10.0, 40.0, 100.0, 240.0).map { circulation.retardJusqua(it * KM) })
+  }
+
+  @Test
   fun unBouchonDisparuEstOublieAuBoutDesDeuxCentsKilometres() {
     val circulation = depart(trajet(300.0, 1200)).rouler(100.0)
     circulation.lire(emptyList(), bulletin(200, 150.0))

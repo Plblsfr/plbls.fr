@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/arrivee"
+  android:layout_width="match_parent"
+  android:layout_height="wrap_content"
+  android:background="@drawable/pilule"
+  android:backgroundTint="@color/surface"
+  android:elevation="6dp"
+  android:gravity="center_vertical"
+  android:minHeight="68dp"
+  android:orientation="horizontal"
+  android:paddingStart="22dp"
+  android:paddingEnd="16dp"
+  android:visibility="gone">
+
+  <LinearLayout
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:layout_weight="1"
+    android:orientation="vertical">
+
+    <TextView
+      android:id="@+id/heure"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:fontFamily="@font/bricolage"
+      android:includeFontPadding="false"
+      android:maxLines="1"
+      android:textColor="@color/encre"
+      android:textFontWeight="600"
+      android:textSize="25sp" />
+
+    <TextView
+      android:id="@+id/reste"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:ellipsize="end"
+      android:maxLines="1"
+      android:textColor="@color/encre"
+      android:textFontWeight="500"
+      android:textSize="16sp" />
+  </LinearLayout>
+
+  <ImageView
+    android:layout_width="24dp"
+    android:layout_height="24dp"
+    android:importantForAccessibility="no"
+    android:src="@drawable/ic_deplier"
+    android:tint="@color/encre" />
+</LinearLayout>

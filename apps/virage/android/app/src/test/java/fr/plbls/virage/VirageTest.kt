@@ -1,5 +1,6 @@
 package fr.plbls.virage
 
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -19,6 +20,16 @@ class VirageTest {
   fun choisitLeStyleSelonLeTheme() {
     assertEquals("asset://virage-nuit.json", adresseStyle(true))
     assertEquals("asset://virage-jour.json", adresseStyle(false))
+  }
+
+  @Test
+  fun embarqueLesPolicesDesStyles() {
+    val assets = File("src/main/assets")
+    listOf("jour", "nuit").forEach { nom ->
+      val polices = Regex(""""text-font": ?\["([^"]+)"]""").findAll(File(assets, "virage-$nom.json").readText()).map { it.groupValues[1] }.toSet()
+      assertEquals(setOf("InstrumentSans-Medium", "InstrumentSans-SemiBold"), polices)
+      polices.forEach { assertTrue(File(assets, "polices/$it/0-255.pbf").exists()) }
+    }
   }
 
   @Test

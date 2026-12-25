@@ -91,7 +91,7 @@ class EcranTelephoneTest {
   @Test
   fun lArretVouluGardeLaDestination() {
     guider(arrive = false)
-    surLEcran { vue(R.id.arreter).performClick() }
+    surLEcran { vue(R.id.arreter_trajet).performClick() }
     attendre { !ServiceTrajet.enCours.value && vue(R.id.reprendre).isVisible }
     surLEcran {
       assertEquals(contexte.getString(R.string.pret), texte(R.id.titre))

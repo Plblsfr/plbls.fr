@@ -5,6 +5,9 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Resources
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.PointF
 import android.graphics.Rect
 import android.location.Location
@@ -13,6 +16,7 @@ import android.view.Gravity
 import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.isVisible
 import androidx.core.view.postDelayed
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -22,6 +26,8 @@ import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.maplibre.android.camera.CameraPosition
@@ -31,9 +37,12 @@ import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.location.LocationComponentActivationOptions
 import org.maplibre.android.location.LocationComponentConstants
 import org.maplibre.android.location.LocationComponentOptions
+import org.maplibre.android.location.OnCameraTrackingChangedListener
 import org.maplibre.android.location.modes.CameraMode
 import org.maplibre.android.location.modes.RenderMode
 import org.maplibre.android.gestures.StandardScaleGestureDetector
+import org.maplibre.android.maps.ImageContent
+import org.maplibre.android.maps.ImageStretches
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
@@ -47,8 +56,11 @@ import org.maplibre.android.style.expressions.Expression.literal
 import org.maplibre.android.style.expressions.Expression.stop
 import org.maplibre.android.style.expressions.Expression.switchCase
 import org.maplibre.android.style.expressions.Expression.zoom
+import org.maplibre.android.style.layers.FillLayer
+import org.maplibre.android.style.layers.Layer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
+import org.maplibre.android.style.layers.PropertyFactory.fillColor
 import org.maplibre.android.style.layers.PropertyFactory.iconAllowOverlap
 import org.maplibre.android.style.layers.PropertyFactory.iconAnchor
 import org.maplibre.android.style.layers.PropertyFactory.iconIgnorePlacement
@@ -85,6 +97,12 @@ private const val QUEUE = "queue"
 private const val POSEE_M = 1.0
 private const val PALIER_M = 5_000.0
 private const val BORD_DP = 4f
+private const val FINE = 0.5f
+private const val ROUTES = "routier"
+private const val ATTENUATION = 0.5f
+private const val BORD_ALERTE_DP = 2f
+private const val BORD_NUIT = 0xFF1D1A2E.toInt()
+private const val BORD_JOUR = 0xFFFFFDFB.toInt()
 private const val PALEUR_PERDU = 0.45f
 private val LARGEURS = listOf(12 to 6f, 14 to 8f, 15 to 10f, 16 to 14f, 17 to 20f)
 private const val ALERTES = "alertes"
@@ -101,6 +119,19 @@ private class Dessin(val fleche: Fleche, val cap: Int, val inclinaison: Int, val
 private fun largeur(facteur: Float = 1f, ajout: Float = 0f) =
   lineWidth(interpolate(linear(), zoom(), *LARGEURS.map { (zoom, dp) -> stop(zoom, dp * facteur + ajout) }.toTypedArray()))
 
+private fun largeurSelonLeChoix(ajout: Float) = lineWidth(
+  interpolate(
+    linear(), zoom(),
+    *LARGEURS.map { (zoom, dp) -> stop(zoom, switchCase(get(CHOISI), literal(dp + ajout), literal(dp * FINE + ajout))) }.toTypedArray(),
+  ),
+)
+
+private fun couleurDeRoute(couche: Layer) = when {
+  couche is LineLayer && couche.sourceLayer.startsWith(ROUTES) -> couche.lineColorAsInt
+  couche is FillLayer && couche.sourceLayer.startsWith(ROUTES) -> couche.fillColorAsInt
+  else -> null
+}
+
 private fun pas(angle: Float) = (angle / PAS_DEGRES).roundToInt() * PAS_DEGRES % 360
 
 fun adresseStyle(sombre: Boolean) = if (sombre) "asset://virage-nuit.json" else "asset://virage-jour.json"
@@ -112,6 +143,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
       .textureMode(true)
       .attributionEnabled(false)
       .logoEnabled(false)
+      .foregroundLoadColor(contexte.getColor(if (sombre) R.color.violet_nuit else R.color.papier))
       .camera(CameraPosition.Builder().target(FRANCE).zoom(5.0).build()),
   )
   private val attribution = TextView(contexte).apply {
@@ -130,7 +162,10 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     isVisible = false
   }
   private var grandsNoms = false
+  private val bord get() = if (sombre) BORD_NUIT else BORD_JOUR
   private var moteur: MapLibreMap? = null
+  private var routes: List<Pair<Layer, Int>> = emptyList()
+  private var attenuees = false
   private var trajets: List<Trajet> = emptyList()
   private var choisi = 0
   private var guide = false
@@ -153,6 +188,8 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   private var dessin: Dessin? = null
   private var enDessin = false
   private var posee: Location? = null
+  private val deplacee = MutableStateFlow(false)
+  val ecartee = deplacee.asStateFlow()
   var derniere: Location? = null
     private set
 
@@ -172,11 +209,21 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
         object : MapLibreMap.OnScaleListener {
           override fun onScaleBegin(geste: StandardScaleGestureDetector) {
             zoomChoisi = true
+            deplacee.value = true
           }
 
           override fun onScale(geste: StandardScaleGestureDetector) = Unit
 
           override fun onScaleEnd(geste: StandardScaleGestureDetector) = Unit
+        },
+      )
+      it.locationComponent.addOnCameraTrackingChangedListener(
+        object : OnCameraTrackingChangedListener {
+          override fun onCameraTrackingDismissed() {
+            deplacee.value = true
+          }
+
+          override fun onCameraTrackingChanged(mode: Int) = Unit
         },
       )
       appliquerStyle(sombre)
@@ -191,7 +238,10 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     attribution.setTextColor(if (sombre) 0xFFF1ECE6.toInt() else 0xFF3D3833.toInt())
     attribution.setBackgroundColor(if (sombre) 0xB31E1B19.toInt() else 0xB3FFFDFB.toInt())
     moteur?.setStyle(Style.Builder().fromUri(adresseStyle(sombre))) { style ->
+      poserCartouches(style)
       if (grandsNoms) agrandirLesNoms(style)
+      routes = if (sombre) style.layers.mapNotNull { couche -> couleurDeRoute(couche)?.takeIf { it != BORD_NUIT }?.let { couche to it } } else emptyList()
+      attenuees = false
       dessinerTrajets(style)
       dessinerAlertes(style)
       dessinerArrivee(style)
@@ -201,6 +251,22 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
 
   private fun agrandirLesNoms(style: Style) = style.layers.filterIsInstance<SymbolLayer>().filter { it.sourceLayer.startsWith("toponyme_routier") }
     .forEach { couche -> couche.textSize.value?.let { couche.setProperties(textSize(it * AGRANDI)) } }
+
+  private fun poserCartouches(style: Style) {
+    val ecran = contexte.resources.displayMetrics
+    fun px(dp: Float) = dp * ecran.density
+    val pinceau = Paint(Paint.ANTI_ALIAS_FLAG)
+    listOf("cartouche-rouge" to 0xFFD0302A, "cartouche-jaune" to if (sombre) 0xFFE8CB4A else 0xFFFFDE4A).forEach { (nom, fond) ->
+      val dessin = Bitmap.createBitmap(px(20f).toInt(), px(16f).toInt(), Bitmap.Config.ARGB_8888).also { it.density = ecran.densityDpi }
+      Canvas(dessin).apply {
+        scale(ecran.density, ecran.density)
+        drawRoundRect(0f, 0f, 20f, 16f, 4f, 4f, pinceau.apply { color = Color.WHITE })
+        drawRoundRect(1.5f, 1.5f, 18.5f, 14.5f, 2.5f, 2.5f, pinceau.apply { color = fond.toInt() })
+      }
+      val cadre = ImageContent(px(5f), px(1.5f), px(15f), px(14.5f))
+      style.addImage(nom, dessin, listOf(ImageStretches(px(5f), px(15f))), listOf(ImageStretches(px(5f), px(11f))), cadre)
+    }
+  }
 
   fun nommerRue(nom: String) {
     rue.isVisible = nom.isNotEmpty()
@@ -289,7 +355,18 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     return nouveaux
   }
 
+  private fun attenuerLesRoutes() {
+    if (attenuees == trajets.isNotEmpty()) return
+    attenuees = !attenuees
+    val fond = contexte.getColor(R.color.violet_nuit)
+    routes.forEach { (couche, couleur) ->
+      val voulue = if (attenuees) ColorUtils.blendARGB(couleur, fond, ATTENUATION) else couleur
+      couche.setProperties(if (couche is LineLayer) lineColor(voulue) else fillColor(voulue))
+    }
+  }
+
   private fun dessinerTrajets(style: Style) {
+    attenuerLesRoutes()
     val lignes = FeatureCollection.fromFeatures(
       trajets.withIndex().sortedBy { it.index == choisi }.flatMap { (indice, trajet) ->
         val ligne = suivie.takeIf { indice == choisi && palier > 0 }
@@ -303,22 +380,21 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
       return
     }
     style.addSource(GeoJsonSource(TRAJETS, lignes))
-    val couleurs = if (sombre) listOf(0xFF1D1A2E, 0xFFE9849F, 0xFFA9A097) else listOf(0xFFFFFDFB, 0xFFD0688A, 0xFF8C837B)
-    val (bord, rose, gris) = couleurs.map { it.toInt() }
+    val (rose, gris) = (if (sombre) listOf(0xFFF6C6D6, 0xFFA9A097) else listOf(0xFFB5446B, 0xFF8C837B)).map { it.toInt() }
     val textes = style.layers.first { it is SymbolLayer }.id
     listOf("$TRAJETS-bord" to BORD_DP, TRAJETS to 0f).forEach { (nom, ajout) ->
       val couleur = if (nom == TRAJETS) switchCase(get(CHOISI), color(rose), color(gris)) else color(bord)
       style.addLayerBelow(
         LineLayer(nom, TRAJETS).withProperties(
-          lineColor(couleur), largeur(ajout = ajout), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
+          lineColor(couleur), largeurSelonLeChoix(ajout), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
         ),
         textes,
       )
     }
-    listOf(FAIT to fait, QUEUE to queue).forEach { (nom, points) ->
-      style.addSource(GeoJsonSource(nom, LineString.fromLngLats(points)))
-      style.addLayerBelow(LineLayer(nom, nom).withProperties(lineColor(gris), largeur(), lineJoin(Property.LINE_JOIN_ROUND)), textes)
-    }
+    listOf(FAIT to fait, QUEUE to queue).forEach { (nom, points) -> style.addSource(GeoJsonSource(nom, LineString.fromLngLats(points))) }
+    val bords = listOf(FAIT, QUEUE).map { LineLayer("$it-bord", it).withProperties(lineColor(bord), largeur(ajout = BORD_DP)) }
+    val traits = listOf(FAIT, QUEUE).map { LineLayer(it, it).withProperties(lineColor(gris), largeur(FINE)) }
+    (bords + traits).forEach { style.addLayerBelow(it.withProperties(lineJoin(Property.LINE_JOIN_ROUND)), textes) }
   }
 
   private fun dessinerFait() = moteur?.style?.getSourceAs<GeoJsonSource>(FAIT)?.setGeoJson(LineString.fromLngLats(fait))
@@ -426,19 +502,21 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     val zone = eq(get(NATURE), literal(Nature.ZONE_DANGER.name))
     val couleur = switchCase(zone, color(contexte.getColor(R.color.zone)), color(contexte.getColor(R.color.signal)))
     val textes = style.layers.first { it is SymbolLayer }.id
-    style.addLayerBelow(
-      LineLayer(ALERTES, ALERTES).withProperties(
-        lineColor(couleur), largeur(0.7f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
-      ),
-      textes,
-    )
+    val traits = listOf("$ALERTES-bord" to color(bord), ALERTES to couleur)
+    traits.forEach { (nom, teinte) ->
+      style.addLayerBelow(
+        LineLayer(nom, ALERTES).withProperties(
+          lineColor(teinte), largeur(0.7f, if (nom == ALERTES) 0f else BORD_ALERTE_DP), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
+        ),
+        textes,
+      )
+    }
     style.addLayer(SymbolLayer(DEBUTS, DEBUTS).withProperties(iconImage(get(NATURE))).apply { minZoom = 9f })
   }
 
-  fun cadrer() {
-    val moteur = moteur ?: return
+  fun cadrer() = carte.getMapAsync { moteur ->
     val points = trajets.flatMap(Trajet::trace).map { LatLng(it.latitude(), it.longitude()) }
-    if (points.size < 2) return
+    if (points.size < 2) return@getMapAsync
     if (moteur.locationComponent.isLocationComponentActivated) moteur.locationComponent.cameraMode = CameraMode.NONE
     val zone = LatLngBounds.Builder().includes(points).build()
     val marge = (MARGE_CADRAGE_DP * contexte.resources.displayMetrics.density).toInt()
@@ -470,7 +548,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     recentrer()
   }
 
-  private fun suit() = moteur?.locationComponent?.run { isLocationComponentActivated && cameraMode != CameraMode.NONE } == true
+  fun suit() = moteur?.locationComponent?.run { isLocationComponentActivated && cameraMode != CameraMode.NONE } == true
 
   private fun calculerVue(): Vue? {
     val position = derniere?.takeIf { guide && suite.isNotEmpty() && vue.height > 0 } ?: return null
@@ -495,6 +573,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     appliquerMarges()
     composant.cameraMode = CameraMode.NONE
     composant.setCameraMode(CameraMode.TRACKING_GPS, TRANSITION_MS, cadrage?.zoom ?: if (guide) ZOOM_GUIDE else ZOOM_SUIVI, null, if (guide) INCLINAISON else 0.0, null)
+    deplacee.value = false
   }
 
   fun zoomer(pas: Double) {

@@ -156,6 +156,17 @@ class Depart(application: Application) : AndroidViewModel(application) {
     tache = viewModelScope.launch { aller(virage.nommer(point)) }
   }
 
+  fun ouvrir(demande: Demande) {
+    when (demande) {
+      is Demande.Point -> demande.lieu.run { if (nom.isEmpty()) viser(latitude, longitude) else aller(this) }
+      is Demande.Texte -> {
+        tache?.cancel()
+        courant.value = Etat.Recherche(message = R.string.recherche_en_cours)
+        tache = viewModelScope.launch { chercher(demande.texte, if (virage.positionAutorisee()) virage.positionFraiche() else null) }
+      }
+    }
+  }
+
   fun choisir(indice: Int) {
     (courant.value as? Etat.Choix)?.let { courant.value = it.copy(choisi = indice) }
   }
