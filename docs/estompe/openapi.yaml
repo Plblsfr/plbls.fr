@@ -2671,6 +2671,16 @@ components:
             - type: object
               properties: {sub: {type: string, description: "identifiant du compte plbls.fr (`sub`), pour désigner la personne aux autres services"}}
         online: {type: boolean, description: L'interlocuteur a une connexion temps réel ouverte}
+        last_message:
+          description: "Dernier message de la conversation, null s'il n'y en a pas. Rendu par `GET /dms` seulement ; `content` est vide pour une pièce jointe seule"
+          oneOf:
+            - {type: "null"}
+            - type: object
+              properties:
+                id: {type: string}
+                author_id: {type: string, format: uuid}
+                content: {type: string}
+                created_at: {type: string, format: date-time}
     Mention:
       type: object
       properties:
