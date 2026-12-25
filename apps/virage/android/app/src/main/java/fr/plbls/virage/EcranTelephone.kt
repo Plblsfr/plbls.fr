@@ -609,7 +609,7 @@ class EcranTelephone : ComponentActivity() {
     val repos = autorisee && !actif && enRoute == null
     findViewById<View>(R.id.entete).isVisible = !repos
     findViewById<View>(R.id.accueil).isVisible = autorisee && enRoute == null
-    listOf(R.id.lieux_accueil, R.id.raccourcis, R.id.libre).forEach { findViewById<View>(it).isVisible = repos }
+    listOf(R.id.loup, R.id.lieux_accueil, R.id.raccourcis, R.id.libre).forEach { findViewById<View>(it).isVisible = repos }
     val (titre, detail) = when {
       positionApproximative() -> getString(R.string.position_approximative) to getString(R.string.position_approximative_detail)
       !autorisee -> getString(R.string.position_coupee) to getString(R.string.position_coupee_detail)
