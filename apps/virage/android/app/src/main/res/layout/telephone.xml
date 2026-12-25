@@ -4,67 +4,50 @@
   android:layout_width="match_parent"
   android:layout_height="match_parent">
 
+  <View
+    android:id="@+id/voile"
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:background="@drawable/voile" />
+
   <LinearLayout
     android:id="@+id/bas"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_gravity="bottom"
+    android:clipChildren="false"
+    android:clipToPadding="false"
     android:orientation="vertical">
 
-    <LinearLayout
+    <FrameLayout
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
       android:clipChildren="false"
       android:clipToPadding="false"
-      android:gravity="bottom"
-      android:orientation="horizontal"
-      android:paddingHorizontal="16dp"
-      android:paddingBottom="16dp">
-
-      <fr.plbls.virage.Cadran
-        android:id="@+id/cadran"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="12dp"
-        android:visibility="gone" />
-
-      <Space
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
+      android:padding="12dp">
 
       <LinearLayout
-        android:layout_width="wrap_content"
+        android:id="@+id/cote"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
         android:clipChildren="false"
+        android:clipToPadding="false"
+        android:gravity="end"
         android:orientation="vertical">
 
-        <ImageButton
-          android:id="@+id/chercher"
-          style="@style/Rond"
-          android:layout_width="52dp"
-          android:layout_height="52dp"
-          android:layout_marginBottom="12dp"
-          android:backgroundTint="@color/surface"
-          android:contentDescription="@string/changer_destination"
+        <Button
+          android:id="@+id/recentrer"
+          style="@style/Pilule"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:backgroundTint="@color/encre"
+          android:drawableStart="@drawable/ic_recentrer"
+          android:drawablePadding="10dp"
+          android:drawableTint="@color/encre_inverse"
           android:elevation="6dp"
-          android:padding="13dp"
-          android:scaleType="fitCenter"
-          android:src="@drawable/ic_aller"
-          android:visibility="gone" />
-
-        <ImageButton
-          android:id="@+id/stations"
-          style="@style/Rond"
-          android:layout_width="52dp"
-          android:layout_height="52dp"
-          android:layout_marginBottom="12dp"
-          android:backgroundTint="@color/surface"
-          android:contentDescription="@string/stations_trajet"
-          android:elevation="6dp"
-          android:padding="13dp"
-          android:scaleType="fitCenter"
-          android:src="@drawable/ic_carburant"
+          android:text="@string/recentrer"
+          android:textColor="@color/encre_inverse"
           android:visibility="gone" />
 
         <ImageButton
@@ -72,7 +55,7 @@
           style="@style/Rond"
           android:layout_width="52dp"
           android:layout_height="52dp"
-          android:layout_marginBottom="12dp"
+          android:layout_marginTop="12dp"
           android:backgroundTint="@color/surface"
           android:contentDescription="@string/couper_voix"
           android:elevation="6dp"
@@ -81,19 +64,22 @@
           android:src="@drawable/ic_son"
           android:visibility="gone" />
 
-        <ImageButton
-          android:id="@+id/recentrer"
-          android:layout_width="52dp"
-          android:layout_height="52dp"
-          android:background="@drawable/pilule"
-          android:backgroundTint="@color/encre"
-          android:contentDescription="@string/recentrer"
-          android:elevation="6dp"
-          android:src="@drawable/ic_recentrer"
-          android:stateListAnimator="@null"
-          android:tint="@color/encre_inverse" />
+        <include
+          layout="@layout/arrivee"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginTop="12dp" />
       </LinearLayout>
-    </LinearLayout>
+
+      <fr.plbls.virage.Cadran
+        android:id="@+id/cadran"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:visibility="gone" />
+    </FrameLayout>
+
+    <include layout="@layout/trajet_ouvert" />
 
     <LinearLayout
       android:id="@+id/panneau"
@@ -221,18 +207,6 @@
         android:visibility="gone" />
 
       <Button
-        android:id="@+id/etape"
-        style="@style/Pilule"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:backgroundTint="@color/papier_3"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:textColor="@color/encre"
-        android:visibility="gone" />
-
-      <Button
         android:id="@+id/trajet"
         style="@style/Pilule"
         android:layout_width="match_parent"
@@ -351,106 +325,115 @@
           android:textColor="@color/encre"
           android:textSize="16sp" />
       </LinearLayout>
-    </LinearLayout>
-
-    <LinearLayout
-      android:id="@+id/alerte"
-      android:layout_width="match_parent"
-      android:layout_height="wrap_content"
-      android:layout_marginHorizontal="12dp"
-      android:layout_marginTop="8dp"
-      android:background="@drawable/carte_trajet"
-      android:backgroundTint="@color/signal"
-      android:elevation="6dp"
-      android:gravity="center_vertical"
-      android:minHeight="52dp"
-      android:orientation="horizontal"
-      android:paddingHorizontal="18dp"
-      android:paddingVertical="10dp"
-      android:visibility="gone">
-
-      <ImageView
-        android:id="@+id/alerte_signe"
-        android:layout_width="28dp"
-        android:layout_height="28dp"
-        android:importantForAccessibility="no"
-        android:src="@drawable/ic_alerte"
-        android:tint="@color/encre_signal" />
-
-      <TextView
-        android:id="@+id/alerte_titre"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="14dp"
-        android:layout_weight="1"
-        android:textColor="@color/encre_signal"
-        android:textFontWeight="600"
-        android:textSize="19sp" />
-
-      <TextView
-        android:id="@+id/alerte_distance"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:textColor="@color/encre_signal"
-        android:textFontWeight="600"
-        android:textSize="19sp" />
-    </LinearLayout>
-
-    <LinearLayout
-      android:id="@+id/offre"
-      android:layout_width="match_parent"
-      android:layout_height="wrap_content"
-      android:layout_marginHorizontal="12dp"
-      android:layout_marginTop="8dp"
-      android:accessibilityLiveRegion="polite"
-      android:background="@drawable/carte_trajet"
-      android:backgroundTint="@color/surface"
-      android:elevation="6dp"
-      android:gravity="center_vertical"
-      android:orientation="horizontal"
-      android:paddingStart="18dp"
-      android:paddingEnd="8dp"
-      android:paddingVertical="8dp"
-      android:visibility="gone">
 
       <LinearLayout
-        android:layout_width="0dp"
+        android:id="@+id/alerte"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:orientation="vertical">
+        android:background="@color/signal"
+        android:gravity="center_vertical"
+        android:minHeight="52dp"
+        android:orientation="horizontal"
+        android:paddingHorizontal="20dp"
+        android:paddingVertical="10dp"
+        android:visibility="gone">
+
+        <ImageView
+          android:id="@+id/alerte_signe"
+          android:layout_width="28dp"
+          android:layout_height="28dp"
+          android:importantForAccessibility="no"
+          android:src="@drawable/ic_alerte"
+          android:tint="@color/encre_signal" />
 
         <TextView
-          android:layout_width="match_parent"
+          android:id="@+id/alerte_titre"
+          android:layout_width="0dp"
           android:layout_height="wrap_content"
-          android:text="@string/autre_trajet"
-          android:textColor="@color/encre"
+          android:layout_marginHorizontal="14dp"
+          android:layout_weight="1"
+          android:textColor="@color/encre_signal"
           android:textFontWeight="600"
-          android:textSize="17sp" />
+          android:textSize="19sp" />
 
         <TextView
-          android:id="@+id/offre_gain"
-          android:layout_width="match_parent"
+          android:id="@+id/alerte_distance"
+          android:layout_width="wrap_content"
           android:layout_height="wrap_content"
-          android:textColor="@color/gris"
-          android:textSize="15sp" />
+          android:textColor="@color/encre_signal"
+          android:textFontWeight="600"
+          android:textSize="19sp" />
       </LinearLayout>
 
-      <Button
-        android:id="@+id/prendre"
-        style="@style/Pilule"
-        android:layout_width="wrap_content"
+      <LinearLayout
+        android:id="@+id/offre"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:backgroundTint="@color/encre"
-        android:text="@string/prendre"
-        android:textColor="@color/encre_inverse" />
+        android:accessibilityLiveRegion="polite"
+        android:background="@color/papier_2"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="20dp"
+        android:paddingEnd="8dp"
+        android:paddingVertical="8dp"
+        android:visibility="gone">
 
-      <ImageButton
-        android:id="@+id/ignorer"
-        style="@style/Rond"
-        android:layout_width="52dp"
-        android:layout_height="52dp"
-        android:contentDescription="@string/ignorer"
-        android:src="@drawable/ic_effacer" />
+        <LinearLayout
+          android:layout_width="0dp"
+          android:layout_height="wrap_content"
+          android:layout_weight="1"
+          android:orientation="vertical">
+
+          <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/autre_trajet"
+            android:textColor="@color/encre"
+            android:textFontWeight="600"
+            android:textSize="17sp" />
+
+          <TextView
+            android:id="@+id/offre_gain"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="@color/gris"
+            android:textSize="15sp" />
+        </LinearLayout>
+
+        <Button
+          android:id="@+id/prendre"
+          style="@style/Pilule"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:backgroundTint="@color/encre"
+          android:text="@string/prendre"
+          android:textColor="@color/encre_inverse" />
+
+        <ImageButton
+          android:id="@+id/ignorer"
+          style="@style/Rond"
+          android:layout_width="52dp"
+          android:layout_height="52dp"
+          android:contentDescription="@string/ignorer"
+          android:src="@drawable/ic_effacer" />
+      </LinearLayout>
+
+      <TextView
+        android:id="@+id/perdu"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/attention_doux"
+        android:drawableStart="@drawable/ic_alerte"
+        android:drawablePadding="14dp"
+        android:drawableTint="@color/attention"
+        android:gravity="center_vertical"
+        android:minHeight="52dp"
+        android:paddingHorizontal="20dp"
+        android:text="@string/gps_estime"
+        android:textColor="@color/attention"
+        android:textFontWeight="600"
+        android:textSize="17sp"
+        android:visibility="gone" />
     </LinearLayout>
 
     <ImageButton

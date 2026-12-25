@@ -239,7 +239,7 @@ class EcranTrajets(contexte: CarContext, lieu: Lieu) : EcranListe(contexte), Def
     val maintenant = System.currentTimeMillis()
     return trajets.sortedByDescending { it === conseille }.map { trajet ->
       ligne(
-        carContext.getString(R.string.arrivee_a, texteHeure(maintenant + trajet.totalS * 1000L)),
+        carContext.getString(R.string.heure_arrivee, texteHeure(maintenant + trajet.totalS * 1000L)),
         listOf(
           listOf(texteDuree(trajet.totalS), texteDistance(trajet.distanceM), carContext.getString(titreTrajet(trajet))).joinToString(", "),
           carContext.coutsTrajet(trajet).joinToString(", "),
