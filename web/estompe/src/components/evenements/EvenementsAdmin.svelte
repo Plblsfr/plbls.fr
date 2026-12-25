@@ -5,10 +5,10 @@
   import ScenePage from './ScenePage.svelte'
   import { api } from '../../lib/api'
   import { DECORS, MESSAGE_MAX, NOM_MAX, SURTITRE_MAX, THEMES, erreurSaisie, etatDe, jourLocal, propositionDe, surtitreDu, type Decor, type EvenementAdmin, type EvenementSaisie } from '../../lib/evenement'
+  import { messageOf } from '../../lib/ui'
   import { Lecture } from '../../lib/lecture.svelte'
   import { evenements } from '../../lib/evenement.svelte'
 
-  let { fail }: { fail: (e: unknown) => void } = $props()
 
   const ETATS = { 'en-cours': ['en cours', 'ok'], 'a-venir': ['à venir', 'info'], termine: ['terminé', 'neutre'], inactif: ['désactivé', 'neutre'] } as const
 
@@ -18,6 +18,7 @@
   $effect(() => { if (enEdition) return fermableParRetour(() => (edition = null)) })
   let occupe = $state(false)
   let info = $state('')
+  let echec = $state('')
 
   const aujourdhui = $derived(evenements.jour)
   const erreur = $derived(edition ? erreurSaisie(edition.saisie) : '')
@@ -35,6 +36,7 @@
 
   function nouveau() {
     info = ''
+    echec = ''
     edition = { id: null, saisie: { decor: 'noel', ...propositionDe('noel', aujourdhui), active: true, subtitle: '', message: '' } }
   }
 
@@ -44,12 +46,14 @@
 
   function modifier(e: EvenementAdmin) {
     info = ''
+    echec = ''
     edition = { id: e.id, saisie: { decor: e.decor, name: e.name, starts_on: e.starts_on, ends_on: e.ends_on, active: e.active, subtitle: e.subtitle, message: e.message } }
   }
 
   async function enregistrer() {
     if (!edition || erreur || occupe) return
     occupe = true
+    echec = ''
     const s = { ...edition.saisie, name: edition.saisie.name.trim(), subtitle: edition.saisie.subtitle.trim(), message: edition.saisie.message.trim() }
     try {
       if (edition.id) await api.updateEvenement(edition.id, s)
@@ -57,7 +61,7 @@
       info = `« ${s.name} » enregistré${s.active ? ', décor visible ' + periode(s) : ', désactivé'}`
       edition = null
       await charger()
-    } catch (e) { fail(e) } finally { occupe = false }
+    } catch (e) { echec = messageOf(e, 'L’évènement n’a pas été enregistré. Rien n’est perdu, réessaie.') } finally { occupe = false }
   }
 
   async function supprimer() {
@@ -65,12 +69,13 @@
     const nom = edition.saisie.name
     if (!(await confirmer({ titre: 'Supprimer l’évènement', message: `Supprimer « ${nom} » ? Son décor disparaît aussitôt de l'interface.`, action: 'Supprimer', destructif: true }))) return
     occupe = true
+    echec = ''
     try {
       await api.deleteEvenement(edition.id)
       info = `« ${nom} » supprimé`
       edition = null
       await charger()
-    } catch (e) { fail(e) } finally { occupe = false }
+    } catch (e) { echec = messageOf(e, 'L’évènement n’a pas été supprimé. Réessaie.') } finally { occupe = false }
   }
 </script>
 
@@ -108,6 +113,7 @@
           <input id="evt-message" class="plbls-input" maxlength={MESSAGE_MAX} placeholder="Facultatif : phrase sous le titre" bind:value={edition.saisie.message} />
         </div>
         {#if erreur}<Alerte ton="danger">{erreur}</Alerte>{/if}
+        {#if echec}<Alerte ton="danger">{echec}</Alerte>{/if}
         <div class="evt-actions">
           {#if edition.id}<Bouton variante="discret" danger disabled={occupe} onclick={supprimer}>Supprimer</Bouton>{/if}
           <span class="grow"></span>

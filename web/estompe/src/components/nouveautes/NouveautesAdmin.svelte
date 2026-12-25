@@ -8,7 +8,6 @@
   import { Lecture } from '../../lib/lecture.svelte'
   import type { ChangelogEntry } from '../../lib/types'
 
-  let { fail }: { fail: (e: unknown) => void } = $props()
 
   const SUJETS = ['Général', 'Messagerie', 'Vocal', 'Entracte', 'Voyages', 'Profil']
 
@@ -31,7 +30,7 @@
 
 {#if edition}
   {#key edition}
-    <EditeurNote note={edition.note} {sujets} {fail} onfermer={() => router.fermerFiche('note')} onchange={charger} />
+    <EditeurNote note={edition.note} {sujets} onfermer={() => router.fermerFiche('note')} onchange={charger} />
   {/key}
 {:else}
   <section class="v-card adm-card">

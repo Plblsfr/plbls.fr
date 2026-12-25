@@ -1,0 +1,12 @@
+- [x] Un salon privé ne s'ouvre plus à tout le monde par surprise. Si les permissions d'un salon n'ont pas pu être lues, la page le dit et bloque les réglages au lieu de les montrer vides ; le serveur refuse aussi un enregistrement qui rouvrirait le salon en changeant autre chose, même avec une ancienne version de l'app.
+- [x] Toucher un salon vocal montre sa page et qui s'y trouve, sans y entrer. Deux boutons : « Rejoindre le salon » et « Rejoindre micro coupé ». La recherche fait pareil.
+- [x] « Regarder ensemble » remplace « Regarder au cinéma » et « Continuer au cinéma ». Une fenêtre annonce le salon et les présents, on entre toujours micro coupé, avec le film en grand. Quand un ami regarde déjà ce film, le bouton devient « Rejoindre la séance ».
+- [x] Salons de vidéos : le triangle joue la vidéo sur place, pour toi seul. Les onglets gardent leur place et leur adresse, et un message non lu reste signalé tant que tu n'as pas ouvert la discussion. Non vérifié : lecteurs Twitch, Vimeo et Dailymotion sur les vrais sites.
+- [x] Micro refusé : l'app le dit, propose « Autoriser le micro » et n'affiche plus un micro ouvert que personne n'entend. Non vérifié : vrais téléphones et application Windows.
+- [x] Draw2Gether : la feuille garde assez de place pour dessiner sur un écran d'ordinateur, et la réponse se tape juste sous le dessin sur téléphone.
+- [x] Message vocal : sur téléphone, « Envoyer » reste à l'écran, et un envoi raté garde l'enregistrement.
+- [x] Lecteur : le premier toucher rappelle les commandes, sans avancer le film ni fermer la page.
+- [x] Rôles et serveur : changer de page sans enregistrer demande « Garder tes changements ? ».
+- [x] Page Compte : elle explique où changer ton mot de passe, ton adresse e-mail et ton pseudo. Non vérifié : ouverture de la page de compte par un membre sur le vrai site.
+- [x] Première visite : un prénom accentué est accepté à la saisie, et l'app propose tout de suite sa version sans accent.
+- [x] Administration : un enregistrement refusé se lit en français, à côté du bouton, et disparaît quand on change de page.

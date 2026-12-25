@@ -2,6 +2,7 @@ import { fireEvent, render } from '@testing-library/svelte'
 import { createRawSnippet } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import Lecteur from './Lecteur.svelte'
+import { IDLE_MS } from '../lib/lecteur'
 
 const media = createRawSnippet(() => ({ render: () => '<div class="essai-media"></div>' }))
 
@@ -107,5 +108,44 @@ describe('Lecteur : options', () => {
     const enfants = [...vue.container.querySelector('.lecteur-barre')!.children]
     const rang = (c: string) => enfants.findIndex((e) => e.classList.contains(c))
     expect(rang('lecteur-position')).toBeGreaterThan(rang('lecteur-temps'))
+  })
+})
+
+describe('Lecteur : premier toucher', () => {
+  afterEach(() => vi.useRealTimers())
+  const toucher = async (cible: Element, pointerType: string) => {
+    await fireEvent(cible, new PointerEvent('pointerdown', { bubbles: true, pointerType }))
+    await fireEvent.click(cible)
+  }
+
+  it('au doigt, réveille les commandes endormies sans rien actionner', async () => {
+    vi.useFakeTimers()
+    const { racine, vue } = monter({ lecture: true })
+    const surMedia = vi.fn()
+    const media = racine.querySelector('.essai-media')!
+    media.addEventListener('click', surMedia)
+    await vi.advanceTimersByTimeAsync(IDLE_MS + 10)
+    expect(racine.classList.contains('idle')).toBe(true)
+    await toucher(media, 'touch')
+    expect(racine.classList.contains('idle')).toBe(false)
+    expect(surMedia).not.toHaveBeenCalled()
+    await toucher(media, 'touch')
+    expect(surMedia).toHaveBeenCalledTimes(1)
+    vue.unmount()
+  })
+
+  it('laisse agir du premier coup un bouton resté visible et la souris', async () => {
+    vi.useFakeTimers()
+    const passer = vi.fn()
+    const { racine, vue } = monter({ lecture: true, calques: createRawSnippet(() => ({ render: () => '<button class="lecteur-saut">Passer</button>' })) })
+    racine.querySelector('.lecteur-saut')!.addEventListener('click', passer)
+    await vi.advanceTimersByTimeAsync(IDLE_MS + 10)
+    await toucher(racine.querySelector('.lecteur-saut')!, 'touch')
+    expect(passer).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(IDLE_MS + 10)
+    racine.querySelector('.essai-media')!.addEventListener('click', passer)
+    await toucher(racine.querySelector('.essai-media')!, 'mouse')
+    expect(passer).toHaveBeenCalledTimes(2)
+    vue.unmount()
   })
 })
