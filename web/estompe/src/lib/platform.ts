@@ -84,6 +84,7 @@ export interface Space {
   title: string
   icon: IconName
   visible(): boolean
+  pastille?(): string
   nav: Component
   page: Component<{ section?: string }>
   pages?(): PageEspace[]

@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { Icon, confirmer, menuFrom, EtatVide, Attente } from '@plbls/ui-svelte'
+  import { Icon, confirmer, menuFrom, EtatVide, Attente, Segments } from '@plbls/ui-svelte'
   import { completerEntete } from '../../lib/entete.svelte'
   import { garderPlace } from '../../lib/place.svelte'
   import { router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
+  import ArrRaisons from '../entracte/ArrRaisons.svelte'
   import RegieLimits from './RegieLimits.svelte'
   import RegieTorrent from './RegieTorrent.svelte'
   import { Suivi } from './regie.svelte'
@@ -15,7 +16,7 @@
   const group = $derived(router.parametre('etat') as TorrentGroup | '')
   const query = $derived(router.parametre('q'))
   let busy = $state('')
-  let deplie = $state('')
+  const deplie = $derived(router.parametre('ligne'))
   let opened = $state('')
   let limits = $state(false)
 
@@ -46,7 +47,7 @@
       { label: 'Supprimer avec les fichiers', danger: true, run: () => void remove(t, true) },
     ])
   }
-  const basculer = (t: Torrent) => (deplie = deplie === t.hash ? '' : t.hash)
+  const basculer = (t: Torrent) => router.regler({ ligne: deplie === t.hash ? '' : t.hash })
   function barre(t: Torrent): { valeur: number; partage: boolean } {
     const g = torrentState(t.state).group
     if (t.progress < 1 || g === 'error' || g === 'checking') return { valeur: Math.min(t.progress, 1), partage: false }
@@ -62,26 +63,21 @@
       <div><dt>Réception</dt><dd>{speed(transfer.download_speed)} <small>{limite(transfer.download_limit)}</small></dd></div>
       <div><dt>Envoi</dt><dd>{speed(transfer.upload_speed)} <small>{limite(transfer.upload_limit)}</small></dd></div>
       <div><dt>Limites</dt><dd>{transfer.alternative ? 'alternatives' : 'normales'} <button class="rg-lien" onclick={() => (limits = true)}>modifier</button></dd></div>
-      <div><dt>Connexion</dt><dd>{connexionTexte(transfer.connection)}</dd></div>
-      {#if transfer.peers !== undefined}<div><dt>Pairs</dt><dd>{transfer.peers} <small>· {transfer.dht_nodes ?? 0} nœuds DHT</small></dd></div>{/if}
+      <div class="rg-large"><dt>Connexion</dt><dd>{connexionTexte(transfer.connection)}</dd></div>
+      {#if transfer.peers !== undefined}<div class="rg-large"><dt>Pairs</dt><dd>{transfer.peers}</dd></div>{/if}
       {#if transfer.free_space !== null}<div><dt>Disque</dt><dd>{bytes(transfer.free_space)} <small>libres</small></dd></div>{/if}
     </dl>
   {/if}
 
   {#if suivi.data && (suivi.data.error || suivi.failed)}
-    <p class="v-well v-note rg-err" role="alert"><Icon name="alerte" size={14} /> {suivi.data.error ? `qBittorrent : ${suivi.data.error}` : 'La Régie ne répond pas. Ce qui suit date de la dernière lecture, et l’app réessaie toute seule.'}</p>
+    <div class="v-well v-note rg-err" role="alert"><Icon name="alerte" size={14} /> {#if suivi.data.error}<ArrRaisons messages={[suivi.data.error]} service="qbittorrent" defaut="qBittorrent signale un problème." />{:else}Le suivi ne répond plus. Ce qui suit date de la dernière lecture, nouvel essai dans quelques secondes.{/if}</div>
   {/if}
 
   {#if !suivi.data}
     <Attente titre="Les téléchargements ne s’affichent pas" erreur={suivi.failed} reessayer={() => suivi.start()} texte="Lecture des téléchargements…" />
   {:else if suivi.data.torrents}
     <div class="film-filters">
-      <div class="rg-filtres" role="group" aria-label="État">
-        <button aria-pressed={group === ''} onclick={() => router.regler({ etat: '' })}>Tous <span>{all.length}</span></button>
-        {#each GROUPS.filter((g) => counts[g.id] || group === g.id) as g (g.id)}
-          <button aria-pressed={group === g.id} onclick={() => router.regler({ etat: g.id })}>{g.label} <span>{counts[g.id]}</span></button>
-        {/each}
-      </div>
+      <Segments label="État" apparence="onglets" valeur={group} onchange={(v) => router.regler({ etat: v })} options={[{ valeur: '' as const, label: 'Tous', compte: all.length }, ...GROUPS.filter((g) => counts[g.id] || group === g.id).map((g) => ({ valeur: g.id, label: g.label, compte: counts[g.id] }))]} />
     </div>
 
     {#if !shown.length}
@@ -110,7 +106,7 @@
                 <div class="rg-groupes">
                   <div><h3>Avancement</h3><p>{bytes(t.downloaded ?? t.progress * t.size) || '0 o'} reçus sur {bytes(t.size)}</p><p>↓ {speed(t.download_speed)} · ↑ {speed(t.upload_speed)}</p></div>
                   <div><h3>Partage</h3><p>{bytes(t.uploaded ?? 0) || '0 o'} envoyés</p><p>{objectifTexte(t) ? `Objectif : ${objectifTexte(t)}` : 'Aucun objectif de partage'}</p></div>
-                  <div><h3>Essaim</h3><p>{t.seeds} sources sur {t.swarm_seeds ?? '?'} · {t.peers} clients sur {t.swarm_peers ?? '?'}</p><p>{t.availability !== null && t.availability !== undefined ? `Disponibilité ${t.availability.toLocaleString('fr-FR', { maximumFractionDigits: 2 })}` : 'Disponibilité inconnue'}</p></div>
+                  <div><h3>Sources et clients</h3><p>{t.seeds} sources sur {t.swarm_seeds ?? '?'} · {t.peers} clients sur {t.swarm_peers ?? '?'}</p><p>{t.availability !== null && t.availability !== undefined ? `Disponibilité ${t.availability.toLocaleString('fr-FR', { maximumFractionDigits: 2 })}` : 'Disponibilité inconnue'}</p></div>
                   <div><h3>Torrent</h3><p>{t.category || 'Sans catégorie'}{t.tags.length ? ` · ${t.tags.join(', ')}` : ''}</p><p>Ajouté le {dateCourte(t.added_at)}{t.completed_at ? ` · fini le ${dateCourte(t.completed_at)}` : ''}</p></div>
                 </div>
                 <div class="rg-actions">
@@ -122,7 +118,7 @@
                   <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={busy === t.hash} onclick={() => void run(t, () => regieApi.recheck([t.hash]), 'La vérification n’a pas pu être lancée')}>Revérifier</button>
                   <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (opened = t.hash)}>Fichiers et réglages</button>
                   <span class="grow"></span>
-                  <button class="plbls-button plbls-button--compact plbls-button--discret plbls-button--danger" disabled={busy === t.hash} onclick={(e) => menuSupprimer(e.currentTarget, t)} aria-haspopup="menu">Supprimer…</button>
+                  <button class="plbls-button plbls-button--compact plbls-button--contour plbls-button--danger" disabled={busy === t.hash} onclick={(e) => menuSupprimer(e.currentTarget, t)} aria-haspopup="menu">Supprimer…</button>
                 </div>
               </div>
             {/if}
@@ -143,10 +139,6 @@
   .rg-bandeau small { font-size: 12px; font-weight: 400; color: var(--gris); }
   .rg-lien { min-height: var(--cible); padding: 0; border: 0; background: none; color: var(--gris); font: inherit; font-size: 12px; font-weight: 400; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   .rg-lien:hover { color: var(--encre); }
-  .rg-filtres { display: flex; flex-wrap: wrap; gap: var(--espace-4); }
-  .rg-filtres button { min-height: max(36px, var(--cible)); padding: 0 2px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--gris); font: inherit; font-size: 14px; cursor: pointer; }
-  .rg-filtres button[aria-pressed='true'] { color: var(--encre); border-bottom-color: var(--rose-fonce); }
-  .rg-filtres span { font-variant-numeric: tabular-nums; opacity: 0.7; }
   .rg-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
   .rg-item { box-shadow: inset 0 -1px 0 var(--trait); }
   .rg-item.ouvert { margin: var(--espace-2) calc(-1 * var(--espace-3)); padding: 0 var(--espace-3) var(--espace-4); border-radius: var(--r); background: var(--surface); box-shadow: var(--o1); }
@@ -171,5 +163,7 @@
   .rg-groupes h3 { margin: 0 0 4px; font-family: inherit; font-size: 12px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: var(--gris); }
   .rg-groupes p { margin: 0; font-size: 14px; font-variant-numeric: tabular-nums; }
   .rg-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espace-2); }
+  .ouvert .rg-nom { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
   .rg-err { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--danger); }
+  @media (max-width: 720px) { .rg-large { display: none !important; } }
 </style>

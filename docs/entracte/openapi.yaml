@@ -90,7 +90,7 @@ paths:
     parameters: [{ $ref: "#/components/parameters/id" }]
     get:
       summary: "Fiche d'un film, d'une série ou d'un épisode"
-      description: "Titre, plus pour un fichier présent : `audio` (`[{n, label, language}]`), `subtitles` (`[{n, label, language, forced}]`, `forced` : piste marquée forcée dans le fichier ou fichier voisin `.forced.`), `image_subtitles` (nombre de pistes de sous-titres image, PGS, VobSub ou DVB, non prises en charge ; `null` tant que le fichier n'a pas été analysé de nouveau) et `qualities` (`original`, `1080p`, `720p`, `480p` sous la résolution de la source)."
+      description: "Titre, plus pour un fichier présent : `audio` (`[{n, label, language, format}]`, `label` : la langue en français, avec au besoin « (France) », « (commentaire) »… ; `format` : codec et canaux, à ne montrer que pour départager deux pistes de même nom), `subtitles` (`[{n, label, language, forced}]`, `forced` : piste marquée forcée dans le fichier ou fichier voisin `.forced.`), `image_subtitles` (nombre de pistes de sous-titres image, PGS, VobSub ou DVB, non prises en charge ; `null` tant que le fichier n'a pas été analysé de nouveau) et `qualities` (`original`, `1080p`, `720p`, `480p` sous la résolution de la source)."
       responses:
         "200": { description: Titre }
         "403": { $ref: "#/components/responses/403" }

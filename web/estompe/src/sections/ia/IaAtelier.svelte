@@ -4,10 +4,14 @@
   import { renderDocument } from '../../lib/markdown'
   import { completerEntete } from '../../lib/entete.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
-  import { ESPACE_IA } from './ia'
+  import { AIDE_ATELIER, ESPACE_IA, nomLisible } from './ia'
   import { ia, texteErreur } from './ia.svelte'
-  import { HARNAIS, MODELES_CLAUDE, cleModele, groupesModeles, nomProjet, problemeRoles, resumeOutil, texteDuree, vitesse, type Harnais } from './atelier'
+  import { HARNAIS, LOCAL, MODELES_CLAUDE, cleModele, groupesModeles, nomProjet, problemeRoles, resumeOutil, texteDuree, vitesse, type Harnais } from './atelier'
   import { atelier, type Vive } from './atelier.svelte'
+  import { colonne } from './interface.svelte'
+  import IaChamp from './IaChamp.svelte'
+  import IaChoixModele from './IaChoixModele.svelte'
+  import IaErreur from './IaErreur.svelte'
   import IaAtelierModeles from './IaAtelierModeles.svelte'
   import IaAtelierReglages from './IaAtelierReglages.svelte'
   import IaAtelierSuivi from './IaAtelierSuivi.svelte'
@@ -19,11 +23,9 @@
   let panne = $state('')
   let erreur = $state('')
   let panneSession = $state('')
-  let saisie = $state('')
   let fil = $state<HTMLElement>()
-  let champ = $state<HTMLTextAreaElement>()
   let reglages = $state(false)
-  let suivi = $state(true)
+  let suivi = $state(colonne.large)
   let collant = $state(true)
   let dossier = $state('')
   let harnais = $state<Harnais>('pi')
@@ -33,23 +35,25 @@
   let choixModeles = $state(false)
   let maintenant = $state(Date.now())
   let boutonProjet = $state<HTMLButtonElement>()
-  let boutonModele = $state<HTMLButtonElement>()
 
+  const cle = $derived(id ? `a-${id}` : 'atelier')
   const harnaisActif = $derived(vive?.session.harnais ?? harnais)
   const modeleActif = $derived(vive ? vive.session.modele : modele)
   const groupesPi = $derived(groupesModeles(atelier.locaux, [...atelier.modelesPi, ...(vive?.modeles ?? [])].filter((m, i, t) => t.findIndex((x) => cleModele(x) === cleModele(m)) === i)))
-  const libelleModele = $derived(harnaisActif === 'orchestre' ? 'Opus' : harnaisActif === 'claude' ? (MODELES_CLAUDE.find((o) => o.valeur === modeleActif)?.label ?? modeleActif) : !modeleActif ? 'Modèle par défaut de Pi' : (groupesPi.flatMap((g) => g.options).find((o) => o.valeur === modeleActif)?.label ?? modeleActif.slice(modeleActif.indexOf('/') + 1)))
+  const optionsModele = $derived(harnaisActif === 'claude' ? MODELES_CLAUDE : atelier.locaux)
+  const libelleModele = $derived((harnaisActif === 'claude' ? MODELES_CLAUDE : groupesPi.flatMap((g) => g.options)).find((o) => o.valeur === modeleActif)?.label ?? (modeleActif ? nomLisible(`${modeleActif.slice(modeleActif.indexOf('/') + 1)}.gguf`) : 'Modèle par défaut'))
+  const enLigne = $derived(harnaisActif === 'pi' && !!modeleActif && !modeleActif.startsWith(`${LOCAL}/`))
   const probleme = $derived(problemeRoles(atelier.index.roles, atelier.locaux.map((l) => l.valeur)))
   const pret = $derived(harnais === 'pi' ? !!atelier.etat?.pi : harnais === 'claude' ? !!atelier.etat?.claude : !!atelier.etat?.claude && !!atelier.etat.pi && !probleme)
-  const manque = $derived(!vive && atelier.etat ? (harnais !== 'claude' && !atelier.etat.pi ? 'Pi n’est pas installé.' : harnais !== 'pi' && !atelier.etat.claude ? 'Claude Code est introuvable sur cet ordinateur : installe-le, puis connecte-toi une fois avec la commande claude.' : harnais === 'orchestre' && probleme ? `${probleme} Les rôles se choisissent dans les réglages de l’Atelier.` : '') : '')
+  const manque = $derived(!vive && atelier.etat ? (harnais !== 'claude' && !atelier.etat.pi ? 'L’Atelier a besoin de Pi, un petit programme gratuit qui écrit le code.' : harnais !== 'pi' && !atelier.etat.claude ? 'Claude Code est introuvable sur cet ordinateur : installe-le, puis connecte-toi une fois.' : harnais === 'orchestre' && probleme ? `${probleme} Les rôles se choisissent dans les réglages de l’Atelier.` : '') : '')
 
-  saisie = ia.prendreBrouillon('atelier')?.texte ?? ''
+  const modelePar = (h: Harnais) => (h === 'pi' ? atelier.index.modelePi || atelier.localActif : h === 'claude' ? atelier.index.modeleClaude : '')
 
   async function charger() {
     try {
       await atelier.charger()
       dossier ||= atelier.index.projets[0] ?? ''
-      modele = harnais === 'pi' ? atelier.index.modelePi : atelier.index.modeleClaude
+      modele = modelePar(harnais)
       charge = true
       panne = ''
     } catch (e) {
@@ -79,7 +83,6 @@
     vive = null
     collant = true
     if (id) void lireSession()
-    else void tick().then(() => champ?.focus())
   })
 
   $effect(() => {
@@ -124,7 +127,7 @@
 
   function changerHarnais(h: Harnais) {
     harnais = h
-    modele = h === 'pi' ? atelier.index.modelePi : h === 'claude' ? atelier.index.modeleClaude : ''
+    modele = modelePar(h)
   }
 
   async function ajouterProjet() {
@@ -142,11 +145,9 @@
     menuFrom(boutonProjet, [...projets.map((p) => ({ label: libelle(p), checked: p === dossier, run: () => (dossier = p) })), { label: 'Ajouter un dossier…', sep: projets.length > 0, run: () => void ajouterProjet() }], true)
   }
 
-  function ouvrirModeles() {
-    if (harnaisActif === 'pi') {
-      choixModeles = true
-      if (!atelier.modelesPi.length) void atelier.sonder()
-    } else if (boutonModele) menuFrom(boutonModele, MODELES_CLAUDE.map((o) => ({ label: o.label, checked: o.valeur === modeleActif, run: () => choisirModele(o.valeur) })), true)
+  function modelesEnLigne() {
+    choixModeles = true
+    if (!atelier.modelesPi.length) void atelier.sonder()
   }
 
   function choisirModele(valeur: string) {
@@ -158,11 +159,11 @@
   }
 
   async function envoyer() {
-    const texte = saisie.trim()
+    const texte = ia.saisie(cle).texte.trim()
     if (!texte) return
     erreur = ''
     if (id && vive) {
-      saisie = ''
+      ia.ecrire(cle, { texte: '' })
       collant = true
       void atelier.envoyer(id, texte)
       return
@@ -170,17 +171,10 @@
     if (!dossier || !pret) return
     try {
       const nouvel = await atelier.creer({ dossier, harnais, modele, toutAutoriser, renfort, texte })
-      saisie = ''
+      ia.ecrire('atelier', { texte: '' })
       router.go(hrefs.space(ESPACE_IA, `a-${nouvel}`))
     } catch (e) {
       erreur = texteErreur(e)
-    }
-  }
-
-  function clavier(e: KeyboardEvent) {
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
-      e.preventDefault()
-      void envoyer()
     }
   }
 
@@ -199,7 +193,7 @@
     {:else if atelier.etat && !atelier.etat.disponible}
       <EtatVide icone="commande" titre="Atelier indisponible" texte="L’Atelier lance Pi ou Claude Code sur cet ordinateur : il n’existe que dans l’application Windows." />
     {:else}
-      <div class="at-fil" class:vide={!vive} bind:this={fil} onscroll={defilement}>
+      <div class="at-fil" class:vide={!id} bind:this={fil} onscroll={defilement}>
         {#if id && !vive}
           <Attente titre="Cette session ne s’ouvre pas" erreur={panneSession} reessayer={lireSession} texte="Lecture de la session…" />
         {:else if vive}
@@ -229,17 +223,17 @@
                     <span class="at-travail" role="status"><span class="at-points" aria-hidden="true"><i></i><i></i><i></i></span><span class="at-brillant">{vive.ouverte ? 'Au travail' : 'Démarrage'}</span>{#if t.debut}<span class="at-chrono">{texteDuree(maintenant - t.debut)}</span>{/if}</span>
                   {:else if t.mesures?.duree !== undefined}
                     {@const v = vitesse(t.mesures)}
-                    <span class="at-mesures" title="Durée de la réponse · vitesse de génération · jetons écrits">{texteDuree(t.mesures.duree)}{#if v} · {v.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} jetons/s{/if}{#if t.mesures.sortie} · {t.mesures.sortie.toLocaleString('fr-FR')} jetons{/if}</span>
+                    <span class="at-mesures" title={[v && `${v.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} jetons/s`, t.mesures.sortie && `${t.mesures.sortie.toLocaleString('fr-FR')} jetons`].filter(Boolean).join(' · ') || undefined}>{texteDuree(t.mesures.duree)}</span>
                   {/if}
-                  {#if t.erreur}<Alerte ton="danger"><span class="at-erreur">{t.erreur}</span></Alerte>{/if}
+                  {#if t.erreur}<IaErreur brut={t.erreur} />{/if}
                 </div>
               {/if}
             {/each}
           </div>
         {:else}
           <div class="at-accueil">
-            <h2>Que fait-on ?</h2>
-            <p class="v-note">Une session ouverte sur un dossier, avec Pi (modèles locaux ou en ligne) ou Claude Code. Appelle tes skills comme dans un terminal. En mode orchestré, Opus découpe le code en petites tâches confiées aux modèles locaux.</p>
+            <h2 class="ia-question">Qu’est-ce qu’on fait ?</h2>
+            <p class="v-note">{AIDE_ATELIER}</p>
             {#if manque}<Alerte ton="info">{manque}{#snippet action()}{#if !atelier.etat?.pi}<Bouton variante="lien" compact onclick={() => (reglages = true)}>Installer Pi</Bouton>{:else if harnais === 'orchestre' && probleme}<Bouton variante="lien" compact onclick={() => (reglages = true)}>Choisir les rôles</Bouton>{/if}{/snippet}</Alerte>{/if}
           </div>
         {/if}
@@ -248,26 +242,26 @@
       {#if !collant && vive}<button class="at-bas" onclick={() => { collant = true; void enBas() }}><Icon name="bas" size={14} /> Aller en bas</button>{/if}
 
       {#if vive || !id}
-        <form class="ia-saisie at-saisie" onsubmit={(e) => { e.preventDefault(); void envoyer() }}>
-          {#if erreur && (vive || !id)}<Alerte ton="danger">{erreur}</Alerte>{/if}
-          <div class="ia-boite at-boite">
-            <textarea bind:this={champ} rows="2" aria-label="Message" placeholder={vive ? 'Écris ta demande ou appelle un skill…' : 'Décris ce que l’agent doit faire…'} bind:value={saisie} onkeydown={clavier}></textarea>
-            <div class="at-outils">
-              {#if !vive}
-                <Bouton variante="contour" compact icone="dossier" bind:element={boutonProjet} onclick={menuProjet} title={dossier || undefined}><span class="at-libelle">{dossier ? nomProjet(dossier) : 'Choisir un projet'}</span><Icon name="chevron" size={14} /></Bouton>
-                <Segments label="Moteur" valeur={harnais} onchange={changerHarnais} options={HARNAIS.map((h) => ({ valeur: h.valeur, label: h.libelle }))} />
-              {/if}
-              {#if harnaisActif !== 'orchestre'}<Bouton variante="contour" compact icone="etincelle" bind:element={boutonModele} disabled={vive?.occupe} onclick={ouvrirModeles} title={libelleModele}><span class="at-libelle">{libelleModele}</span><Icon name="chevron" size={14} /></Bouton>{/if}
-              {#if !vive && harnais !== 'pi'}<Interrupteur bind:checked={toutAutoriser} classeTexte="v-note">Tout autoriser</Interrupteur>{/if}
-              {#if !vive && harnais !== 'claude'}<Interrupteur bind:checked={renfort} classeTexte="v-note" title="Extensions de little-coder pour les petits modèles : réparation des appels d’outils, lecture avant modification, relances, compaction">Renfort petits modèles</Interrupteur>{/if}
-              <span class="grow"></span>
-              {#if vive?.occupe}<BoutonIcone icone="pause" label="Arrêter" class="ia-envoi" onclick={() => id && atelier.arreter(id).catch((e) => (erreur = texteErreur(e)))} />{/if}
-              <BoutonIcone type="submit" icone="envoi" label={vive?.occupe ? 'Envoyer pendant la réponse' : 'Envoyer'} class="ia-envoi" disabled={!saisie.trim() || (!vive && (!dossier || !pret))} />
-            </div>
+        <div class="at-saisie">
+        <IaChamp {cle} mode="atelier" placeholder={vive ? 'Écris la suite' : 'Dis ce qu’il faut faire dans le dossier…'} lignes={vive ? 1 : 3} joindre={false} suivi occupe={!!vive?.occupe} envoi={vive?.occupe ? 'Envoyer pendant la réponse' : 'Envoyer'} desactive={!vive && (!dossier || !pret)} onenvoyer={envoyer} onarreter={() => id && atelier.arreter(id).catch((e) => (erreur = texteErreur(e)))}>
+          {#snippet avant()}<IaErreur brut={erreur} />{/snippet}
+          {#snippet outils()}
+            {#if !vive}<Bouton variante="contour" compact icone="dossier" bind:element={boutonProjet} onclick={menuProjet} title={dossier || undefined}><span class="at-libelle">{dossier ? nomProjet(dossier) : 'Choisir un dossier'}</span><Icon name="chevron" size={14} /></Bouton>{/if}
+            {#if harnaisActif !== 'orchestre'}<IaChoixModele options={optionsModele} actif={modeleActif} libelle={libelleModele} genre={harnaisActif === 'pi' ? 'texte' : undefined} desactive={vive?.occupe} suite={harnaisActif === 'pi' ? [{ label: 'Modèles en ligne…', run: modelesEnLigne }] : []} onchoisir={choisirModele} />{/if}
+          {/snippet}
+        </IaChamp>
+        {#if !vive}
+          <div class="at-options">
+            <Segments label="Programme" valeur={harnais} onchange={changerHarnais} options={HARNAIS.map((h) => ({ valeur: h.valeur, label: h.libelle }))} />
+            {#if harnais !== 'pi'}<Interrupteur bind:checked={toutAutoriser} classeTexte="v-note">Tout autoriser</Interrupteur>{/if}
+            {#if harnais !== 'claude'}<Interrupteur bind:checked={renfort} classeTexte="v-note" title="Corrige les erreurs courantes des petits modèles">Aider les petits modèles</Interrupteur>{/if}
           </div>
-          {#if !vive && harnais === 'pi'}<span class="v-note at-aide">Pi lance les commandes et modifie les fichiers du projet sans demander.</span>{/if}
-          {#if !vive && harnais === 'orchestre'}<span class="v-note at-aide">Opus te montre son plan avant tout dev. Le travail se fait sur une branche atelier/… du projet, que tu pousses toi-même.</span>{/if}
-        </form>
+          <p class="v-note">
+            {#if harnais === 'pi'}Pi lance les commandes et modifie les fichiers du dossier sans demander.{enLigne ? ' Cette IA est en ligne : elle envoie des fichiers du dossier à son fournisseur.' : ''}
+            {:else}{harnais === 'orchestre' ? 'Claude prépare un plan et te le montre, puis les IA de cet ordinateur écrivent le code, dans une copie à part que tu publies toi-même. ' : ''}Claude Code envoie des fichiers du dossier à Anthropic. {toutAutoriser ? 'Il lance les commandes et modifie les fichiers sans demander.' : 'Sans « Tout autoriser », il renonce à ce qui demande ton accord.'}{/if}
+          </p>
+        {/if}
+        </div>
       {/if}
     {/if}
   </section>
@@ -280,10 +274,9 @@
 <style>
   .at-centre { position: relative; min-height: 0; }
   .at-fil { flex: 1; min-height: 0; overflow-y: auto; padding: var(--espace-6) var(--espace-4) var(--espace-4); }
-  .at-fil.vide { display: flex; align-items: flex-end; justify-content: center; }
+  .at-fil.vide { flex: none; max-height: 60%; padding: clamp(var(--espace-4), 8vh, 72px) var(--espace-4) var(--espace-4); }
   .at-colonne { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--espace-4); }
-  .at-accueil { max-width: 720px; width: 100%; display: flex; flex-direction: column; gap: 8px; padding-bottom: var(--espace-4); }
-  .at-accueil h2 { margin: 0; font-size: 26px; letter-spacing: -0.01em; }
+  .at-accueil { max-width: 760px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
   .at-accueil p { margin: 0; }
   .at-demande { align-self: flex-end; margin: 0; max-width: 85%; padding: 10px 14px; border-radius: var(--r-l); background: var(--papier-3); white-space: pre-wrap; overflow-wrap: anywhere; }
   .at-reponse { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -293,11 +286,12 @@
   .at-texte :global(pre) { overflow-x: auto; padding: 10px; border-radius: var(--r-s); background: var(--papier-2); }
   .at-reflexion { color: var(--gris); font-size: 14px; }
   .at-reflexion summary, .at-outil summary { cursor: pointer; list-style: none; }
+  .at-reflexion summary { display: flex; align-items: center; min-height: var(--cible); }
   .at-reflexion summary::-webkit-details-marker, .at-outil summary::-webkit-details-marker { display: none; }
   .at-reflexion p { white-space: pre-wrap; margin: 6px 0 0; padding-left: 12px; border-left: 2px solid var(--trait-fort); }
   .at-outil { font-size: 12.5px; border-radius: var(--r-s); }
   .at-outil[open] { background: var(--surface); border: 1px solid var(--trait); }
-  .at-outil summary { display: flex; align-items: center; gap: 8px; padding: 3px 8px; min-width: 0; border-radius: var(--r-s); color: var(--encre-2); }
+  .at-outil summary { display: flex; align-items: center; gap: 8px; padding: 3px 8px; min-width: 0; min-height: var(--cible); border-radius: var(--r-s); color: var(--encre-2); }
   .at-outil summary:hover { background: var(--papier-2); }
   .at-arg { color: var(--gris); font-family: var(--mono, ui-monospace, monospace); min-width: 0; }
   .at-puce { flex: none; width: 6px; height: 6px; border-radius: 999px; background: var(--trait-fort); }
@@ -305,7 +299,6 @@
   .at-puce.ko { background: var(--danger, #c0392b); }
   .at-outil pre { margin: 0; padding: 8px 10px; border-top: 1px solid var(--trait); max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
   .at-sortie { background: var(--papier-2); }
-  .at-erreur { white-space: pre-wrap; overflow-wrap: anywhere; }
   .at-travail { display: inline-flex; align-items: center; gap: 8px; padding: 4px 2px; font-size: 14px; color: var(--gris); }
   .at-points { display: inline-flex; gap: 4px; }
   .at-points i { width: 6px; height: 6px; border-radius: 999px; background: var(--rose-fonce); animation: at-vague 1.1s ease-in-out infinite; }
@@ -319,9 +312,9 @@
   @keyframes at-reflet { from { background-position: 100% 0; } to { background-position: -150% 0; } }
   @media (prefers-reduced-motion: reduce) { .at-puce.actif, .at-points i, .at-brillant { animation: none; } .at-brillant { color: var(--gris); background: none; } }
   .at-bas { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--trait); background: var(--surface); box-shadow: var(--o2); font: inherit; font-size: 13px; cursor: pointer; }
-  .at-saisie { max-width: calc(760px + 2 * var(--espace-4)); }
-  .at-boite textarea { width: 100%; min-height: 52px; max-height: 40vh; field-sizing: content; resize: none; border: 0; outline: 0; background: transparent; color: var(--encre); font: inherit; padding: 6px 6px 0; box-sizing: border-box; }
-  .at-outils { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .at-libelle { display: inline-block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
-  .at-aide { text-align: center; }
+  .at-saisie { width: 100%; max-width: calc(760px + 2 * var(--espace-4)); margin: 0 auto; box-sizing: border-box; }
+  .at-saisie :global(form.ia-saisie) { max-width: none; }
+  .at-saisie > p, .at-options { margin: 0; padding: 0 var(--espace-4) var(--espace-3); }
+  .at-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+  .at-libelle { display: inline-block; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 </style>

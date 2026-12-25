@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { app } from '../../lib/store.svelte'
 import { AUJOURDHUI, entracte, fauxClient, messagerie, statsPleines, statsVides, usage } from './essais'
 import SablierJeu from './SablierJeu.svelte'
-import SablierNav from './SablierNav.svelte'
+import ServiceNav from '../../components/ServiceNav.svelte'
+import { ongletsService } from '../../lib/ongletsservice'
 import SablierSpace from './SablierSpace.svelte'
 import { sablierApi, type ClientSablier } from './sablier'
 import { sablier } from './sablier.svelte'
@@ -152,7 +153,7 @@ describe('SablierJeu', () => {
     const marquer = vi.fn(async (v: { trophies?: number[] | 'all' }) => { if (Array.isArray(v.trophies)) for (const id of v.trophies) vus.add(id) })
     brancher({ nonVus: async () => ({ trophies: vus.has(2) ? 0 : 1, recaps: 0 }), marquerVus: marquer, partager, recaps: async () => [] })
     await sablier.chargerNonVus()
-    const nav = render(SablierNav)
+    const nav = render(ServiceNav, { service: ongletsService({ name: 'stats' })! })
     expect(nav.getByRole('img', { name: 'Nouveau trophée' })).toBeInTheDocument()
     const vue = render(SablierJeu)
     const annonce = await waitFor(() => { const a = vue.container.ownerDocument.querySelector('[data-annonce="trophee"]'); expect(a).not.toBeNull(); return a as HTMLElement })
@@ -164,17 +165,17 @@ describe('SablierJeu', () => {
     await waitFor(() => expect(annonce.textContent).toContain('Affiché sur ton profil.'))
     await fireEvent.click(within(annonce).getByRole('button', { name: 'Fermer' }))
     await waitFor(() => expect(marquer).toHaveBeenCalledWith({ trophies: [2] }))
-    await waitFor(() => expect(nav.queryByRole('img', { name: 'Nouveau trophée' })).toBeNull())
+    await waitFor(() => expect(ongletsService({ name: 'stats' })!.liens.some((l) => l.nouveau)).toBe(false))
     expect(vue.container.ownerDocument.querySelector('[data-annonce="trophee"]')).toBeNull()
   })
 
   it('navigation : « Administration » seulement avec sablier:admin', () => {
     app.sablierMe = { sub: 'kc-moi', name: 'moi', email: '', permissions: { access: true, admin: false }, sections: ['stats'] }
-    const sans = render(SablierNav)
+    const sans = render(ServiceNav, { service: ongletsService({ name: 'stats' })! })
     expect(sans.getAllByRole('link').map((a) => a.textContent?.trim())).toEqual(['Jeu et trophées', 'Récaps', 'Partage et données'])
     sans.unmount()
     app.sablierMe = { sub: 'kc-moi', name: 'moi', email: '', permissions: { access: true, admin: true }, sections: ['stats', 'admin'] }
-    const avec = render(SablierNav)
+    const avec = render(ServiceNav, { service: ongletsService({ name: 'stats' })! })
     expect(avec.getByRole('link', { name: 'Administration' })).toHaveAttribute('href', '#/stats/admin')
   })
 

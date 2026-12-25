@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Bouton, BoutonIcone, Icon } from '@plbls/ui-svelte'
-  import { baseImage, familleImage, loraCompatible, nomLisible, quantification, taille, usageModele, type Action, type Telechargement } from './ia'
+  import { baseImage, familleImage, loraCompatible, quantification, taille, usageModele, type Action, type Telechargement } from './ia'
   import { ia, texteErreur } from './ia.svelte'
 
   let { action, complet = true, onerreur }: { action: Action; complet?: boolean; onerreur: (m: string) => void } = $props()
@@ -14,21 +14,19 @@
   const id = $derived(`ia-${action}`)
   const loras = $derived(ia.modeles.filter((m) => m.genre === 'loras' && !r.loras.some((l) => l.fichier === m.fichier)).sort((a, b) => Number(loraCompatible(b.fichier, actif) !== false) - Number(loraCompatible(a.fichier, actif) !== false)))
 
+  $effect(() => { if (actif && r.modele !== actif) ia.choisirModeleImage(action, actif) })
+
   function ajouterLora(fichier: string) {
     if (fichier) r.loras = [...r.loras, { fichier, poids: 0.8 }]
   }
 
-  const enCours = (t: Telechargement) => ia.travaux.some((x) => x.libelle === t.fichier.chemin.split('/').pop())
   const telecharger = (t: Telechargement) => ia.telecharger('images', t.depot, t.fichier).catch((e) => onerreur(texteErreur(e)))
   const nombre = (n: number) => n.toLocaleString('fr-FR', { maximumFractionDigits: 1 })
 </script>
 
 <section>
-  <h2>{action === 'creation' ? 'Création' : 'Retouche'}</h2>
+  <h3>{action === 'creation' ? 'Création' : 'Retouche'}</h3>
   {#if modeles.length}
-    <select class="plbls-input plbls-select" aria-label={action === 'creation' ? 'Modèle de création' : 'Modèle de retouche'} value={actif} onchange={(e) => ia.choisirModeleImage(action, e.currentTarget.value)} disabled={!!ia.generation}>
-      {#each modeles as m (m.fichier)}<option value={m.fichier}>{nomLisible(m.fichier)}</option>{/each}
-    </select>
     <p class="ia-detail">{[usageModele('images', actif).split(' · demande aussi')[0], quantification(actif), local ? taille(local.taille) : null].filter(Boolean).join(' · ')}</p>
   {:else}
     <p class="ia-detail">{action === 'creation' ? 'Aucun modèle de création.' : 'Aucun modèle de retouche.'} Ajoute-en un depuis la page Modèles.</p>
@@ -39,24 +37,24 @@
   {#each composants as c (c.role)}
     <div class="ia-ligne ia-composant">
       <span><Icon name={c.fichier ? 'check' : 'x'} size={14} /> {c.telechargement.libelle}</span>
-      {#if !c.fichier}<Bouton variante="contour" compact icone="telecharge" disabled={enCours(c.telechargement)} onclick={() => telecharger(c.telechargement)}>{taille(c.telechargement.fichier.taille)}</Bouton>{/if}
+      {#if !c.fichier}<Bouton variante="contour" compact icone="telecharge" disabled={ia.enRoute(c.telechargement)} onclick={() => telecharger(c.telechargement)}>{taille(c.telechargement.fichier.taille)}</Bouton>{/if}
     </div>
   {/each}
   {#if modeles.length && (r.loras.length || loras.length)}
     {#each r.loras as l, i (l.fichier)}
       <div class="plbls-field">
         <div class="ia-ligne">
-          <label class="plbls-field__label v-ell" for="{id}-lora-{i}" title={l.fichier}>{nomLisible(l.fichier)}</label>
-          <span class="ia-ligne"><span>{nombre(l.poids)}</span><BoutonIcone icone="x" taille="sm" label="Retirer {nomLisible(l.fichier)}" onclick={() => (r.loras = r.loras.filter((_, j) => j !== i))} /></span>
+          <label class="plbls-field__label v-ell" for="{id}-lora-{i}" title={l.fichier}>{ia.nom(l.fichier)}</label>
+          <span class="ia-ligne"><span>{nombre(l.poids)}</span><BoutonIcone icone="x" taille="sm" label="Retirer {ia.nom(l.fichier)}" onclick={() => (r.loras = r.loras.filter((_, j) => j !== i))} /></span>
         </div>
         <input id="{id}-lora-{i}" type="range" min="-1" max="2" step="0.05" bind:value={l.poids} />
-        {#if loraCompatible(l.fichier, actif) === false}<span class="v-note ia-alerte">LoRA pour {baseImage(l.fichier)}, le modèle est {baseImage(actif)} : il risque de ne rien faire ou d’abîmer l’image.</span>{/if}
+        {#if loraCompatible(l.fichier, actif) === false}<span class="v-note ia-alerte">Style pour {baseImage(l.fichier)}, le modèle est {baseImage(actif)} : il risque de ne rien faire ou d’abîmer l’image.</span>{/if}
       </div>
     {/each}
     {#if loras.length}
-      <select class="plbls-input plbls-select" aria-label="Ajouter un LoRA" value="" onchange={(e) => { ajouterLora(e.currentTarget.value); e.currentTarget.value = '' }}>
-        <option value="">Ajouter un LoRA…</option>
-        {#each loras as m (m.fichier)}<option value={m.fichier}>{nomLisible(m.fichier)}{loraCompatible(m.fichier, actif) === false ? ` (pour ${baseImage(m.fichier)})` : ''}</option>{/each}
+      <select class="plbls-input plbls-select" aria-label="Ajouter un style" value="" onchange={(e) => { ajouterLora(e.currentTarget.value); e.currentTarget.value = '' }}>
+        <option value="">Ajouter un style…</option>
+        {#each loras as m (m.fichier)}<option value={m.fichier}>{ia.nom(m.fichier)}{loraCompatible(m.fichier, actif) === false ? ` (pour ${baseImage(m.fichier)})` : ''}</option>{/each}
       </select>
     {/if}
   {/if}

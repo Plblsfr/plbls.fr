@@ -3,14 +3,11 @@
   import { ApiError } from '../../lib/api'
   import { notify } from '../../lib/ui'
   import RegieImport from './RegieImport.svelte'
-  import { envoyerFichier } from './regie.svelte'
+  import { envois, envoyerDepot } from './regie.svelte'
   import { bytes, depositComplete, depositState, fileName, invalidFiles, matchFiles, percent, regieApi, serviceName, type Deposit, type DepositFile } from './regie'
 
   let { deposit, open, ontoggle, onchange }: { deposit: Deposit; open: boolean; ontoggle: () => void; onchange: (d: Deposit | null) => void } = $props()
 
-  let sending = $state(false)
-  let stop = false
-  let progress = $state<Record<number, number>>({})
   let busy = $state(false)
   let importing = $state(false)
   let picker = $state<HTMLInputElement>()
@@ -21,7 +18,9 @@
   const etat = $derived(depositState(deposit))
   const complete = $derived(depositComplete(deposit))
   const invalid = $derived(invalidFiles(deposit))
-  const got = (f: DepositFile) => (sending && progress[f.index] !== undefined ? progress[f.index] : f.received)
+  const envoi = $derived(envois[deposit.id])
+  const sending = $derived(!!envoi)
+  const got = (f: DepositFile) => envoi?.progress[f.index] ?? f.received
   const total = $derived(deposit.files.reduce((n, f) => n + Math.min(got(f), f.size), 0))
   const accepts = $derived(deposit.state === 'upload' || deposit.state === 'mismatch')
 
@@ -34,24 +33,17 @@
     const cibles = replace !== undefined ? deposit.files.filter((f) => f.index === replace) : deposit.files.filter((f) => f.received < f.size)
     const liens = replace !== undefined && files.length === 1 && files[0].size === cibles[0]?.size ? new Map([[replace, 0]]) : matchFiles(cibles, locaux)
     if (!liens.size) { notify.fail(replace !== undefined ? 'Ce fichier n’a pas la taille annoncée par le torrent.' : 'Aucun de ces fichiers n’a la taille d’un fichier attendu par le torrent.'); return }
-    sending = true
-    stop = false
-    progress = {}
-    try {
-      for (const cible of cibles) {
-        const i = liens.get(cible.index)
-        if (i === undefined) continue
-        await envoyerFichier(files[i], cible.received, (offset, morceau, reset) => regieApi.sendChunk(deposit.id, cible.index, offset, morceau, reset), (recu) => (progress = { ...progress, [cible.index]: recu }), { remplacer: replace !== undefined, arret: () => stop })
-      }
-      const restants = cibles.length - liens.size
-      if (restants > 0) notify.info(`${restants} fichier${restants > 1 ? 's' : ''} attendu${restants > 1 ? 's' : ''} sans correspondance parmi ceux choisis.`)
-    } catch (e) {
-      if (!(e instanceof ApiError && e.code === 'cancelled')) notify.error(e, 'L’envoi s’est interrompu, il reprendra où il s’est arrêté')
-    } finally {
-      await refresh()
-      sending = false
-    }
+    const restants = cibles.length - liens.size
+    if (restants > 0) notify.info(`${restants} fichier${restants > 1 ? 's' : ''} attendu${restants > 1 ? 's' : ''} sans correspondance parmi ceux choisis.`)
+    const taches = cibles.flatMap((cible) => { const i = liens.get(cible.index); return i === undefined ? [] : [{ cible, fichier: files[i] }] })
+    await envoyerDepot(deposit.id, taches, replace !== undefined)
   }
+
+  let enCours = false
+  $effect(() => {
+    if (sending) enCours = true
+    else if (enCours) { enCours = false; void refresh() }
+  })
 
   function picked(e: Event & { currentTarget: HTMLInputElement }, replace?: number) {
     const files = [...(e.currentTarget.files ?? [])]
@@ -91,7 +83,7 @@
     })
     if (!ok) return
     busy = true
-    stop = true
+    if (envoi) envoi.arret = true
     try { await regieApi.removeDeposit(deposit.id); onchange(null) } catch (e) { notify.error(e, 'Le dépôt n’a pas pu être supprimé') } finally { busy = false }
   }
 </script>
@@ -101,12 +93,13 @@
     <span class="grow rg-body">
       <strong class="rg-wrap">{deposit.name}</strong>
       <span class="v-note">{bytes(deposit.size) || '0 o'} · {deposit.files.length} fichier{deposit.files.length > 1 ? 's' : ''}{deposit.tracker ? ` · ${deposit.tracker}` : ''}{deposit.imported.length ? ` · importé dans ${deposit.imported.map(serviceName).join(', ')}` : ''}</span>
+      {#if envoi}<span class="v-note" role="status">{envoi.attente ? 'En attente du réseau. L’envoi reprendra tout seul.' : `Envoi en cours : ${percent(deposit.size ? total / deposit.size : 0)}`}</span>{/if}
       {#if deposit.state === 'upload' && deposit.size > 0}
         <span class="rg-barre" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.floor((total / deposit.size) * 100)} aria-label="Fichiers reçus"><span style:width="{Math.min(total / deposit.size, 1) * 100}%"></span></span>
       {/if}
     </span>
     <span class="v-tag {etat.tone}">{etat.label}</span>
-    <Icon name={open ? 'up' : 'bas'} size={16} />
+    <span class="rg-chevron" class:ouvert={open} aria-hidden="true"><Icon name="bas" size={18} /></span>
   </button>
 
   {#if open}
@@ -134,9 +127,9 @@
       <input class="v-sr" type="file" webkitdirectory aria-label="Dossier du dépôt" bind:this={folder} onchange={(e) => picked(e)} />
       <input class="v-sr" type="file" aria-label="Fichier de remplacement" bind:this={replacer} onchange={(e) => picked(e, replaced)} />
       <div class="rg-actions">
-        {#if sending}
-          <span class="v-note grow">Envoi en cours : {bytes(total) || '0 o'} sur {bytes(deposit.size)}. Garde cette page ouverte.</span>
-          <Bouton variante="contour" compact onclick={() => (stop = true)}>Interrompre</Bouton>
+        {#if envoi}
+          <span class="v-note grow">{bytes(total) || '0 o'} sur {bytes(deposit.size)}. Garde Plbls ouvert.</span>
+          <Bouton variante="contour" compact onclick={() => (envoi.arret = true)}>Interrompre</Bouton>
         {:else}
           {#if deposit.state === 'upload' && !complete}
             <Bouton compact disabled={busy} onclick={() => picker?.click()}><Icon name="envoie" size={14} /> Choisir les fichiers</Bouton>
@@ -163,6 +156,8 @@
   .rg-depot { border-radius: var(--r); background: var(--surface); box-shadow: var(--o1); }
   .rg-tete { display: flex; align-items: center; gap: var(--espace-2); width: 100%; padding: var(--espace-2) var(--espace-3); border: 0; border-radius: var(--r); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   .rg-tete:focus-visible { outline: none; box-shadow: var(--anneau-in); }
+  .rg-chevron { display: grid; flex: none; color: var(--gris); transition: transform var(--d) var(--sortie); }
+  .rg-chevron.ouvert { transform: rotate(180deg); }
   .rg-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
   .rg-wrap { overflow-wrap: anywhere; }
   .rg-barre { display: block; height: 6px; border-radius: 3px; background: var(--papier-3); overflow: hidden; }

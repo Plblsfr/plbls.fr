@@ -88,7 +88,7 @@ messages.addHook('afterSanitizeAttributes', (node) => {
     node.setAttribute('rel', 'noopener noreferrer nofollow ugc')
   }
   // Les seules classes autorisées sont celles que le rendu produit lui-même.
-  if (node.hasAttribute('class') && !['spoiler', 'mention', 'cemoji'].includes(node.getAttribute('class') ?? '')) {
+  if (node.hasAttribute('class') && !['spoiler', 'mention', 'cemoji', 'ia-cite'].includes(node.getAttribute('class') ?? '')) {
     node.removeAttribute('class')
   }
   if (node.tagName === 'INPUT' && node.getAttribute('type') !== 'checkbox') node.remove()
@@ -139,6 +139,9 @@ const documents = new Marked({
   renderer: {
     html: ({ text }: Tokens.HTML | Tokens.Tag) => escapeHtml(text),
     image: ({ href, text }: Tokens.Image) => `<a href="${escapeHtml(href)}">${escapeHtml(text || href)}</a>`,
+    link({ href, text, tokens }: Tokens.Link) {
+      return `<a href="${escapeHtml(href)}"${/^\d{1,3}$/.test(text) ? ' class="ia-cite"' : ''}>${this.parser.parseInline(tokens)}</a>`
+    },
   },
 })
 

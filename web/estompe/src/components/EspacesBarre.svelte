@@ -51,9 +51,9 @@
 <header class="espaces-barre">
   <span class="espaces-logo" aria-hidden="true"><Icon name="plbls" size={26} /><Accessoire /></span>
   <div class="espaces-defile">
-    <nav class="espaces-liste" aria-label="Espaces" bind:this={liste} onscroll={mesurer} onwheel={molette}>
+    <nav class="espaces-liste" aria-label="Services" bind:this={liste} onscroll={mesurer} onwheel={molette}>
       <a class="espace" class:active={messagerie} href={hrefs.home()} aria-current={messagerie ? 'page' : undefined}>
-        <span class="app-pastille"><Icon name="estompe" size={22} /></span><span>Estompe</span>
+        <span class="app-pastille"><Icon name="estompe" size={22} /></span><span>Discussions</span>
         {#if mentions && !messagerie}<span class="pip" aria-label="{mentions} mentions">{mentions}</span>{/if}
       </a>
       {#each services as s (s.id)}
@@ -63,10 +63,10 @@
         </a>
       {/each}
     </nav>
-    {#if avant}<button type="button" class="espaces-fleche avant" tabindex="-1" aria-label="Espaces précédents" title="Espaces précédents" onclick={() => glisser(-1)}><Icon name="droite" size={16} /></button>{/if}
-    {#if apres}<button type="button" class="espaces-fleche apres" tabindex="-1" aria-label="Espaces suivants" title="Espaces suivants" onclick={() => glisser(1)}><Icon name="droite" size={16} /></button>{/if}
+    {#if avant}<button type="button" class="espaces-fleche avant" tabindex="-1" aria-label="Services précédents" title="Services précédents" onclick={() => glisser(-1)}><Icon name="droite" size={16} /></button>{/if}
+    {#if apres}<button type="button" class="espaces-fleche apres" tabindex="-1" aria-label="Services suivants" title="Services suivants" onclick={() => glisser(1)}><Icon name="droite" size={16} /></button>{/if}
   </div>
-  <button class="espaces-cherche" onclick={openSearch} aria-label="Recherche globale" title="Rechercher (Ctrl+K)"><Icon name="cherche" size={16} /><span class="grow">Rechercher</span><kbd>Ctrl K</kbd></button>
+  <button class="espaces-cherche" onclick={openSearch} title="Rechercher (Ctrl+K)" aria-keyshortcuts="Control+K"><Icon name="cherche" size={16} /><span class="grow">Rechercher</span><kbd aria-hidden="true">Ctrl K</kbd></button>
 </header>
 
 <style>
@@ -92,10 +92,4 @@
   .espaces-cherche kbd { font-family: var(--f-mono); font-size: var(--t-min); background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dock-texte) 30%, transparent); }
   @media (prefers-reduced-motion: reduce) { .espaces-liste { scroll-behavior: auto; } }
   :global(html[data-motion='reduit']) .espaces-liste { scroll-behavior: auto; }
-  @media (max-width: 900px) {
-    .espaces-barre { padding: env(safe-area-inset-top) 6px 0 10px; height: calc(48px + env(safe-area-inset-top)); }
-    .espaces-logo { width: 28px; height: 28px; font-size: 15px; }
-    .espaces-cherche { display: none; }
-    .espace { height: 40px; }
-  }
 </style>

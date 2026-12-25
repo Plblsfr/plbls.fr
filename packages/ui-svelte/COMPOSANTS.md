@@ -8,7 +8,7 @@ Chaque composant a une démonstration dans la vitrine (`npm run vitrine --worksp
 - **Actions** : [Bouton](#bouton), [BoutonIcone](#boutonicone), [BoutonFichier](#boutonfichier), [BarreActions](#barreactions)
 - **Saisie** : [Interrupteur](#interrupteur), [ChampRecherche](#champrecherche), [ChoixPersonne](#choixpersonne), [ChampDate](#champdate)
 - **Navigation** : [EntetePage](#entetepage), [PanneauReglages](#panneaureglages), [Segments](#segments)
-- **Retour** : [Alerte](#alerte), [Attente](#attente), [EtatVide](#etatvide), [Loader](#loader), [Squelette](#squelette), [Progression](#progression)
+- **Retour** : [Alerte](#alerte), [Annonce](#annonce), [Attente](#attente), [EtatVide](#etatvide), [Loader](#loader), [Squelette](#squelette), [Progression](#progression)
 - **Affichage** : [Etiquette](#etiquette), [Puce](#puce), [Icon](#icon), [LogoChargement](#logochargement)
 - **Surcouches** : [Modal](#modal), [ConfirmModal](#confirmmodal), [ContextMenu](#contextmenu)
 - **Utilitaires** : [confirmer · garder · saisir](#confirmer--garder--saisir), [ctx · menuFrom](#ctx--menufrom), [relancer](#relancer), [pieger · bouclerTab · surcoucheOuverte](#pieger--bouclertab--surcoucheouverte), [fermableParRetour · fermerDerniere · fermerOuvertes · nombreOuvertes · surOuvertes](#fermableparretour--fermerderniere--fermerouvertes--nombreouvertes--surouvertes), [octets · duree · pluriel](#octets--duree--pluriel)
@@ -53,6 +53,7 @@ Bouton carré qui ne montre qu’une icône (`v-ib`). Le nom accessible est obli
 | `taille` | `'sm' \| 'md' \| 'lg'` | `'md'` | 30, 36 ou 48 px. |
 | `tailleIcone` | `number` |  | Taille de l’icône (15, 18 ou 20 px selon `taille`). |
 | `actif` | `boolean` |  | Bouton à bascule : pose `aria-pressed` (fond rose). |
+| `nonLus` | `number` | `0` | Messages non lus : une pastille dans le coin, et « 3 messages non lus » ajouté au nom. |
 | `element` | `HTMLButtonElement` |  | Liable (`bind:element`). |
 | `…` | `HTMLButtonAttributes` |  | `onclick`, `disabled`, `class`… |
 
@@ -221,6 +222,7 @@ Bande du haut d’une page : menu, retour, nom de la page, puis la recherche et 
 |---|---|---|---|
 | `titre` | `string` |  | Nom de la page, dans le seul `h1`. Deux lignes au plus ; le toucher le montre en entier. |
 | `onmenu` | `() => void` |  | Ouvre le menu : le bouton se montre sous 900 px. |
+| `nonLus` | `number` |  | Messages non lus, en pastille sur le bouton du menu. |
 | `retour` | `{ label: string; href?: string; vers?: string; onclick?: () => void }` |  | Flèche vers la page du dessus, pour une fiche ou un album. `vers` : une autre adresse d’où l’on peut venir. |
 | `detail` | `string \| Snippet` |  | Une ligne sous le titre : un nombre, un état. |
 | `outils` | `Snippet` |  | Actions secondaires, avant la recherche. |
@@ -317,6 +319,27 @@ Message posé dans la page : information, succès, attention ou erreur, avec ic�
 ```
 
 **Accessibilité** : `danger` pose `role="alert"` (annoncé tout de suite), les autres tons `role="status"`.
+
+### Annonce
+
+Une nouvelle sur une seule ligne de 44 px, au bas d’un menu : on la touche pour en savoir plus, ou on l’écarte.
+
+**Remplace** : `.maj` de `UpdateNotice` et `.nvn` de `NouveautesNotice`.
+
+| Prop | Type | Défaut | Rôle |
+|---|---|---|---|
+| `icone` | `IconName` |  | Icône au début de la ligne. |
+| `children` | `Snippet` |  | Texte, coupé s’il dépasse : l’essentiel d’abord. |
+| `onclick` | `() => void` |  | Le texte devient un bouton. |
+| `action` | `Snippet` |  | Un seul bouton compact, à droite. |
+| `onecarter` | `() => void` |  | Montre la croix. Retenir ce qui a été écarté est à la charge de l’appelant. |
+| `labelEcarter` | `string` | `'Écarter cette annonce'` | Nom accessible de la croix. |
+
+```svelte
+<Annonce icone="etincelle" onclick={ouvrirLaNote} onecarter={ecarter}>Nouveautés : <strong>La recherche va plus vite</strong></Annonce>
+```
+
+**Accessibilité** : Posée en `role="status"` : lue quand elle arrive, sans prendre le focus.
 
 ### Attente
 
@@ -551,7 +574,7 @@ Menu contextuel unique de l’app, piloté par l’action `ctx` (clic droit, app
 
 ### confirmer · garder · saisir
 
-`confirmer(demande)` renvoie `true` si la personne valide ; `saisir(demande)` renvoie le texte saisi ou `null`, et sélectionne une `saisie.valeur` de départ : la frappe la remplace. `garder(message, enregistrer)` demande « Garder tes changements ? » avant de quitter un brouillon et dit si l’on peut partir : `enregistrer` renvoie `true` quand c’est fait ; Échap laisse sur place. `Demande` : `{ titre, message?, action?, refus?, annuler?, destructif?, saisie?: { label, valeur?, exiger?, verifier? }, case? }`. `saisie.verifier(valeur)` fait le travail avant de fermer et rend un texte vide quand c’est bon ; sinon la boîte reste ouverte avec le texte tapé et ce refus sous le champ.
+`confirmer(demande)` renvoie `true` si la personne valide ; `saisir(demande)` renvoie le texte saisi ou `null`, et sélectionne une `saisie.valeur` de départ : la frappe la remplace. `garder(message, enregistrer)` demande « Garder tes changements ? » avant de quitter un brouillon et dit si l’on peut partir : `enregistrer` renvoie `true` quand c’est fait ; Échap laisse sur place. `Demande` : `{ titre, message?, action?, refus?, annuler?, destructif?, saisie?: { label, valeur?, exiger?, requis?, verifier? }, case? }`. `requis` rend le champ obligatoire : c’est la phrase affichée tant qu’il est vide. `saisie.verifier(valeur)` fait le travail avant de fermer et rend un texte vide quand c’est bon ; sinon la boîte reste ouverte avec le texte tapé et ce refus sous le champ.
 
 ```svelte
 await confirmer({ titre: 'Supprimer le serveur ?', destructif: true, saisie: { label: 'Nom du serveur', exiger: nom } })
