@@ -44,6 +44,15 @@ describe('messages courts', () => {
     await vi.waitFor(() => expect(annuler).toHaveBeenCalledTimes(1))
     expect(valider).not.toHaveBeenCalled()
   })
+  it('valide quand l’app se ferme avant la fin du message, une seule fois', () => {
+    const valider = vi.fn()
+    notify.annulable('Marqué comme lu.', () => {}, valider)
+    notify.annulable('Rangé.', () => {})
+    window.dispatchEvent(new Event('pagehide'))
+    window.dispatchEvent(new Event('pagehide'))
+    expect(valider).toHaveBeenCalledTimes(1)
+    expect(ouverts().map((p) => p.texte)).toEqual(['Rangé.'])
+  })
   it('dit quand « Annuler » n’a pas marché', async () => {
     notify.annulable('Rangé.', () => Promise.reject(new ApiError(503, 'http_503', '')))
     ouverts()[0].options.action!.run()

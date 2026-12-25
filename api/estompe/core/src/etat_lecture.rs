@@ -27,7 +27,7 @@ const SQL_SALONS: &str = "SELECT id, n, COALESCE(lu,
         SELECT ch.id AS cid, ch.id::text AS id, sm.joined_at, r.last_id AS lu, (
             SELECT count(*) FROM (SELECT 1 FROM messages m
             WHERE m.channel_id = ch.id AND m.author_id <> $1::uuid AND m.created_at > sm.joined_at
-              AND m.id > COALESCE(r.last_id, 0) LIMIT 100) x) AS n
+              AND m.id > COALESCE(r.last_id, 0) LIMIT 101) x) AS n
         FROM server_members sm
         JOIN channels ch ON ch.server_id = sm.server_id AND ch.kind <> ALL($2)
         LEFT JOIN read_states r ON r.user_id = $1::uuid AND r.channel_id = ch.id
@@ -37,7 +37,7 @@ const SQL_DMS: &str = "SELECT id, n, lu::text FROM (
         SELECT d.id::text AS id, COALESCE(r.last_id, 0) AS lu, (
             SELECT count(*) FROM (SELECT 1 FROM messages m
             WHERE m.dm_id = d.id AND m.author_id <> $1::uuid
-              AND m.id > COALESCE(r.last_id, 0) LIMIT 100) x) AS n
+              AND m.id > COALESCE(r.last_id, 0) LIMIT 101) x) AS n
         FROM dm_conversations d
         LEFT JOIN read_states r ON r.user_id = $1::uuid AND r.dm_id = d.id
         WHERE d.user_a = $1::uuid OR d.user_b = $1::uuid) t WHERE n > 0";
@@ -410,7 +410,7 @@ mod tests {
             .execute(c.pool())
             .await
             .unwrap();
-        assert_eq!(non_lus_de(&c, "bob").await["counts"][&c.salon], 100);
+        assert_eq!(non_lus_de(&c, "bob").await["counts"][&c.salon], 101);
         assert_eq!(c.api("bob", "POST", &lu, Value::Null).await.0, 204);
         assert_eq!(mentions(&c).await, 0);
         assert_eq!(non_lus_de(&c, "bob").await, vide());

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer, Interrupteur, EtatVide, BoutonIcone, Bouton } from '@plbls/ui-svelte'
+  import { Icon, confirmer, menuFrom, Interrupteur, EtatVide, BoutonIcone, Bouton, type MenuItem } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
@@ -17,7 +17,7 @@
   const canEdit = $derived(app.can(serverId, 'send_messages', channelId))
   const canPlan = $derived(app.can(serverId, 'organize_watch', channelId))
   const canDelete = (l: VideoList) => l.created_by === app.meId || app.can(serverId, 'manage_messages', channelId)
-  // liste réservée à son créateur : les autres la lisent sans la modifier
+  // liste réservée à son propriétaire : les autres la lisent sans la modifier
   const canEditList = (l: VideoList) => canEdit && (l.collaborative || canDelete(l))
   let name = $state('')
   let collaborative = $state(true)
@@ -38,6 +38,18 @@
   async function remove(l: VideoList) {
     if (await confirmer({ titre: 'Supprimer la liste', message: `Supprimer la liste « ${l.name} » ? Les vidéos restent dans le salon.`, action: 'Supprimer la liste', destructif: true })) await api.videoListDelete(channelId, l.id).catch(fail)
   }
+  const menuListe = (l: VideoList): MenuItem[] => [
+    { label: 'Renommer', run: () => (renaming[l.id] = l.name) },
+    ...(canDelete(l) ? [
+      { label: l.collaborative ? 'Réserver à son propriétaire' : 'Rendre collaborative', run: () => void api.videoListRename(channelId, l.id, l.name, !l.collaborative).catch(fail) },
+      { label: 'Supprimer la liste', danger: true, run: () => void remove(l) },
+    ] : []),
+  ]
+  const menuVideo = (l: VideoList, ids: string[], i: number): MenuItem[] => [
+    ...(i > 0 ? [{ label: 'Monter', run: () => save(l, moved(ids, i, -1)) }] : []),
+    ...(i < ids.length - 1 ? [{ label: 'Descendre', run: () => save(l, moved(ids, i, 1)) }] : []),
+    { label: 'Retirer de la liste', run: () => save(l, ids.toSpliced(i, 1)) },
+  ]
 </script>
 
 <div class="stack vlists">
@@ -58,18 +70,16 @@
           <input class="plbls-input grow" bind:value={renaming[l.id]} maxlength="60" aria-label="Nouveau nom de la liste" onkeydown={(e) => { if (e.key === 'Enter') void rename(l); if (e.key === 'Escape') delete renaming[l.id] }} />
           <Bouton compact onclick={() => void rename(l)}>OK</Bouton>
         {:else}
-          <span class="vlist-title"><strong class="v-ell">{l.name}</strong><span class="v-note vlist-meta"><Icon name={l.collaborative ? 'gens' : 'cadenas'} size={14} />{l.collaborative ? 'Collaborative' : 'Réservée à son créateur'} · {items.length} élément{items.length > 1 ? 's' : ''}</span></span>
-          {#if canDelete(l)}<button class="v-ib sm" onclick={() => void api.videoListRename(channelId, l.id, l.name, !l.collaborative).catch(fail)} aria-pressed={l.collaborative} aria-label={l.collaborative ? 'Réserver la liste à son créateur' : 'Rendre la liste collaborative'} title={l.collaborative ? 'Collaborative : cliquer pour la réserver à son créateur' : 'Réservée à son créateur : cliquer pour la rendre collaborative'}><Icon name={l.collaborative ? 'gens' : 'cadenas'} size={16} /></button>{/if}
-          {#if canEditList(l)}<BoutonIcone icone="crayon" label="Renommer la liste" titre="Renommer" taille="sm" tailleIcone={16} onclick={() => (renaming[l.id] = l.name)} />{/if}
-          {#if canDelete(l)}<BoutonIcone icone="corbeille" label="Supprimer la liste" titre="Supprimer" taille="sm" tailleIcone={16} class="vdanger" onclick={() => void remove(l)} />{/if}
+          <span class="vlist-title"><strong>{l.name}</strong><span class="v-note vlist-meta"><Icon name={l.collaborative ? 'gens' : 'cadenas'} size={14} />{l.collaborative ? 'Collaborative' : 'Réservée à son propriétaire'} · {items.length} élément{items.length > 1 ? 's' : ''}</span></span>
+          {#if canEditList(l)}<BoutonIcone icone="more" label="Plus d’actions pour la liste {l.name}" titre="Plus d’actions" taille="sm" tailleIcone={16} aria-haspopup="menu" onclick={(e) => menuFrom(e.currentTarget, menuListe(l))} />{/if}
         {/if}
       </header>
       {#if !(l.id in renaming) && (links.length || tunes.length)}
         <div class="vlist-acts">
-          {#if links.length}<Bouton variante="rose" compact onclick={() => onwatch(links)} title="La liste devient la file de la session"><Icon name="tele" size={14} /> Regarder</Bouton>{/if}
-          {#if tunes.length}<Bouton variante="rose" compact onclick={() => onwatch(tunes, 'music')} title="Tout le salon écoute ces titres, dans l’ordre"><Icon name="note" size={14} /> Écouter</Bouton>{/if}
+          {#if links.length}<Bouton variante="rose" compact onclick={() => onwatch(links)} title="La liste devient la file de la séance"><Icon name="tele" size={14} /> Regarder ensemble</Bouton>{/if}
+          {#if tunes.length}<Bouton variante="rose" compact onclick={() => onwatch(tunes, 'music')} title="Tout le salon écoute ces titres, dans l’ordre"><Icon name="note" size={14} /> Écouter ensemble</Bouton>{/if}
           {#if tunes.length}
-            <Bouton variante="contour" compact onclick={() => void solo.play(items.filter((p) => p.provider === 'ytmusic')).catch(fail)} title="Écouter la liste seul, sans session"><Icon name="casque" size={14} /> Écouter seul</Bouton>
+            <Bouton variante="contour" compact onclick={() => void solo.play(items.filter((p) => p.provider === 'ytmusic')).catch(fail)} title="Écouter la liste seul"><Icon name="casque" size={14} /> Écouter seul</Bouton>
             <BoutonIcone icone="shuffle" label="Écouter seul dans le désordre" titre="Mélanger" taille="sm" tailleIcone={16} onclick={() => void solo.play(items.filter((p) => p.provider === 'ytmusic'), { shuffle: true }).catch(fail)} />
           {/if}
           {#if canPlan}<Bouton variante="contour" compact onclick={() => onplan(l.id)}><Icon name="horloge" size={14} /> Planifier</Bouton>{/if}
@@ -80,15 +90,13 @@
           <li class="vlist-item">
             <span class="v-mono v-mute vlist-n">{i + 1}</span>
             <span class="v-mono v-mute vsrc-tag">{PROVIDER_LABEL[p.provider] ?? 'Lien'}</span>
-            <a class="grow v-ell" href={p.url} target="_blank" rel="noopener noreferrer">{p.title || p.url}</a>
+            <a class="grow" href={p.url} target="_blank" rel="noopener noreferrer">{p.title || p.url}</a>
             {#if canEditList(l)}
-              <BoutonIcone icone="envoi" label="Monter" taille="sm" tailleIcone={14} disabled={i === 0} onclick={() => save(l, moved(items.map((x) => x.message_id), i, -1))} />
-              <BoutonIcone icone="bas" label="Descendre" taille="sm" tailleIcone={14} disabled={i === items.length - 1} onclick={() => save(l, moved(items.map((x) => x.message_id), i, 1))} />
-              <BoutonIcone icone="x" label="Retirer de la liste" taille="sm" tailleIcone={14} onclick={() => save(l, items.filter((x) => x.message_id !== p.message_id).map((x) => x.message_id))} />
+              <BoutonIcone icone="more" label="Plus d’actions pour {p.title || p.url}" titre="Plus d’actions" taille="sm" tailleIcone={16} aria-haspopup="menu" onclick={(e) => menuFrom(e.currentTarget, menuVideo(l, items.map((x) => x.message_id), i))} />
             {/if}
           </li>
         {:else}
-          <li class="v-note">Liste vide : ajoute des vidéos depuis leur carte (bouton liste).</li>
+          <li class="v-note">Liste vide : ajoute des vidéos depuis leur carte, avec « Ajouter à une liste ».</li>
         {/each}
       </ol>
     </section>

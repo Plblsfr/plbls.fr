@@ -31,6 +31,8 @@
   import { ESPACES } from '../lib/espaces'
   import { voyages } from '../sections/escale/voyages.svelte'
   import CreateJoinModal from '../components/CreateJoinModal.svelte'
+  import InviterModal from '../components/InviterModal.svelte'
+  import { invitation } from '../lib/invitation.svelte'
   import NewDMModal from '../components/NewDMModal.svelte'
   import SettingsModal from '../components/SettingsModal.svelte'
   import Bienvenue from '../components/nouveautes/Bienvenue.svelte'
@@ -93,6 +95,8 @@
     return null
   })
 
+  const convMarge = $derived(convKey ?? (channel && !isVoiceKind(channel.kind) ? channelKey(channel.id) : null))
+
   $effect(() => {
     searchNav.convKey = convKey ?? ''
     searchNav.serverId = serverId
@@ -124,7 +128,7 @@
   const arbre = $derived(prefs.navigation === 'arbre' && !replie)
   const reduit = () => prefs.reduceMotion || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)
   const basculer = () => void animerRail(document, reduit(), async () => { prefs.railReplie = basculerRail(prefs.railReplie, 'messagerie'); prefs.save(); await tick() })
-  const onglet = $derived(ongletEffectif(marge.onglet, !!detail && route.name === 'channel', !!convKey))
+  const onglet = $derived(ongletEffectif(marge.onglet, !!detail && route.name === 'channel', !!convMarge))
   const avecMarge = $derived(marge.visible && !!onglet && !page)
   $effect(() => { if (avecMarge && !marge.large) nav = false })
   const onglets = $derived(route.name === 'home' || nav)
@@ -228,9 +232,7 @@
         <ChatView
           {convKey}
           title={route.name === 'dm' ? (app.nomDm(route.id) ?? '…') : (channel?.name ?? '')}
-          isDM={route.name === 'dm'}
           sujet={route.name === 'dm' ? '' : [channel?.topic, channel?.slowmode ? `mode lent ${channel.slowmode} s` : ''].filter(Boolean).join(' · ')}
-          margeDispo={!!detail}
           onmenu={() => (nav = true)}
         />
       {/key}
@@ -248,7 +250,7 @@
     {/if}
     <ScreenMini />
   </main>
-  {#if avecMarge && onglet}<Marge detail={route.name === 'channel' ? detail : undefined} {convKey} {onglet} />{/if}
+  {#if avecMarge && onglet}<Marge detail={route.name === 'channel' ? detail : undefined} convKey={convMarge} {onglet} />{/if}
 
   <nav class="tabbar" aria-label="Onglets">
     <a class="tab" href={hrefs.home()} aria-current={route.name === 'home' && !nav ? 'page' : undefined} onclick={() => (nav = false)}><Icon name="maison" size={22} /><span>Accueil</span></a>
@@ -262,6 +264,7 @@
 <PhotosRecues />
 {#if modal === 'create'}<CreateJoinModal onclose={() => (modal = '')} />{/if}
 {#if modal === 'dm'}<NewDMModal onclose={() => (modal = '')} />{/if}
+{#if invitation.sid}<InviterModal sid={invitation.sid} onclose={() => (invitation.sid = '')} />{/if}
 {#if reportNav.open}<ReportModal onclose={() => (reportNav.open = false)} />{/if}
 {#if profileNav.open}<ProfileModal {...profileNav.open} onclose={() => (profileNav.open = null)} />{/if}
 {#if channelCreate.at}<CreateChannelModal {...channelCreate.at} onclose={() => (channelCreate.at = null)} />{/if}

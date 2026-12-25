@@ -11,7 +11,7 @@
 
   const isImage = $derived(['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(a.mime))
   const isVideo = $derived(['video/mp4', 'video/webm'].includes(a.mime) && a.kind !== 'video')
-  const isReplay = $derived(a.kind === 'video' && !a.expired)
+  const isVideoEnvoyee = $derived(a.kind === 'video' && !a.expired)
   const nomClip = $derived(gameOfName(a.name) || a.name.replace(/\.mp4$/i, ''))
   const direct = $derived(api.fileUrl(a.id))
   let open = $state(false)
@@ -23,11 +23,11 @@
     try { blobUrl = await api.fileBlobUrl(a.id) } catch { failed = true }
   }
   $effect(() => {
-    if (usesBearer() && !a.expired && !isReplay && (isImage || isVideo || !blobUrl)) void load()
+    if (usesBearer() && !a.expired && !isVideoEnvoyee && (isImage || isVideo || !blobUrl)) void load()
   })
   const src = $derived(usesBearer() ? blobUrl : direct)
 
-  // Une vidéo de replay se lit en streaming (requêtes Range) : <video> et <img> n'envoient pas l'en-tête Bearer, d'où un lien signé.
+  // Une vidéo envoyée se lit en streaming (requêtes Range) : <video> et <img> n'envoient pas l'en-tête Bearer, d'où un lien signé.
   let token = $state('')
   let playing = $state(false)
   let unplayable = $state(false)
@@ -47,22 +47,21 @@
     try { token = await api.fileToken(a.id) } catch { failed = true }
   }
   $effect(() => {
-    if (isReplay && usesBearer() && !token) void refreshToken()
+    if (isVideoEnvoyee && usesBearer() && !token) void refreshToken()
   })
 </script>
 
 {#if a.expired}
   <span class="file-chip expired" title="Supprimé du serveur pour faire de la place"><Icon name="trombone" size={15} /> <span class="file-chip-name">{a.name}</span> <span class="file-chip-note">(fichier expiré)</span></span>
-{:else if isReplay}
+{:else if isVideoEnvoyee}
   <div class="replay-att">
     {#if playing && videoSrc}
       <VideoPlayer src={videoSrc} poster={thumbSrc || undefined} autoplay onerror={onVideoError} />
-      {#if unplayable}<p class="ra-error">Cette vidéo ne peut pas être lue ici. Télécharge-la pour la regarder avec un autre lecteur.</p>{/if}
+      {#if unplayable}<p class="ra-error">Cette vidéo ne se lit pas ici. Télécharge-la pour la regarder.</p>{/if}
     {:else}
       <button class="ra-poster" onclick={() => (playing = true)} aria-label="Lire {nomClip}" disabled={!videoSrc}>
         {#if thumbSrc}<img src={thumbSrc} alt="" loading="lazy" />{/if}
         <span class="ra-play"><Icon name="lecture" size={24} /></span>
-        <span class="ra-tag"><Icon name="clips" size={13} />Clip</span>
         {#if a.duration_ms}<span class="ra-badge">{duree(a.duration_ms / 1000)}</span>{/if}
       </button>
     {/if}
@@ -85,7 +84,7 @@
   {#if src}
     <div class="video-att">
       <VideoPlayer {src} onerror={() => (unplayable = true)} />
-      {#if unplayable}<a class="file-chip file-chip-att" href={src} download={a.name} onclick={enregistrer}><Icon name="telecharge" size={15} /> Lecture impossible : télécharger {a.name}</a>{/if}
+      {#if unplayable}<a class="file-chip file-chip-att" href={src} download={a.name} onclick={enregistrer}><Icon name="telecharge" size={15} /> Cette vidéo ne se lit pas ici. Télécharge-la pour la regarder.</a>{/if}
     </div>
   {:else if failed}
     <span class="file-chip expired"><Icon name="trombone" size={15} /> <span class="file-chip-name">{a.name}</span> <span class="file-chip-note">(indisponible)</span></span>

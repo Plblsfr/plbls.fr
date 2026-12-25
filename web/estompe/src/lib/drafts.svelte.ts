@@ -1,8 +1,9 @@
 import { SvelteSet } from 'svelte/reactivity'
 
-export interface DraftFile { key: number; name: string; size: number; id?: string; failed?: boolean; preview?: string; video?: boolean; file?: File }
+export interface DraftFile { key: number; name: string; size: number; id?: string; failed?: boolean; refus?: { texte: string; definitif: boolean }; preview?: string; video?: boolean; file?: File }
 
 const TEXT = 'estompe.draft.'
+export const ENVOI = 'envoi.'
 export const MAX_DRAFT_BYTES = 100 * 1024 * 1024
 const MAX_AGE = 14 * 24 * 3600 * 1000
 
@@ -14,6 +15,16 @@ export const keepSession = (key: string, files: DraftFile[]) => { session.set(ke
 /** Conversations ayant un brouillon (texte ou pièces jointes), pour l'indicateur de la barre latérale. */
 export const draftKeys = new SvelteSet<string>()
 export const markDraft = (key: string, has: boolean) => { if (has) draftKeys.add(key); else draftKeys.delete(key) }
+
+export const cleSondage = (conv: string) => `estompe.sondage.${conv}`
+export const cleCorrection = (message: string) => `estompe.correction.${message}`
+
+export function noterBrouillon(cle: string, valeur: unknown) {
+  try { if (valeur) localStorage.setItem(cle, JSON.stringify(valeur)); else localStorage.removeItem(cle) } catch { return }
+}
+export function relireBrouillon<T>(cle: string): T | null {
+  try { return JSON.parse(localStorage.getItem(cle) ?? 'null') as T | null } catch { return null }
+}
 
 function textKeys(): string[] {
   try { return Object.keys(localStorage).filter((k) => k.startsWith(TEXT) && localStorage.getItem(k)).map((k) => k.slice(TEXT.length)) } catch { return [] }
@@ -59,6 +70,7 @@ export async function loadDrafts() {
   textKeys().forEach((k) => draftKeys.add(k))
   const keys = ((await idb((s) => s.getAllKeys())) ?? []) as string[]
   for (const k of keys) {
+    if (k.startsWith(ENVOI)) continue
     if ((await restoreFiles(k)).length) draftKeys.add(k)
     else void persistFiles(k, [])
   }

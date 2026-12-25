@@ -187,6 +187,36 @@ export const FICHES: Fiche[] = [
     accessibilite: 'Un seul `h1` par page. Sous 720 px, la loupe ouvre le champ dans la bande et lui donne le focus ; Échap, Retour et la flèche le ferment et rendent le focus. Son parent doit être une colonne flex dont la zone du milieu défile : la barre du bas prend sa place dans la page et ne recouvre rien.',
   },
   {
+    nom: 'PanneauReglages',
+    famille: 'Navigation',
+    resume: 'Coquille des réglages : la liste des pages à gauche, la page à droite ; sous 700 px, la liste puis une page en plein écran.',
+    remplace: 'Les menus latéraux et les en-têtes écrits à la main des réglages personnels et de ceux d’un serveur.',
+    props: [
+      { nom: 'titre', type: 'string', role: 'Nom des réglages, au-dessus de la liste et sur le retour du téléphone.' },
+      { nom: 'role', type: `'dialog' \\| 'region'`, defaut: `'dialog'`, role: 'Rôle de l’ensemble, nommé par `titre`.' },
+      { nom: 'pages', type: 'PageReglages[]', role: '`{ id, label, icone, badge?, detail? }`.' },
+      { nom: 'courante', type: 'string', role: 'Page montrée.' },
+      { nom: 'enPage', type: 'boolean', role: 'Sous 700 px : la page plutôt que la liste.' },
+      { nom: 'titrePage', type: 'string', role: 'Titre de la page, dans le seul `h1`.' },
+      { nom: 'onchoisir', type: '(id: string) => void', role: 'Une page est choisie.' },
+      { nom: 'onliste', type: '() => void', role: 'Retour à la liste (téléphone).' },
+      { nom: 'onfermer', type: '() => void', role: 'Croix, « Fermer » et Échap.' },
+      { nom: 'labelFermer', type: 'string', defaut: `'Fermer les paramètres'`, role: 'Nom de la croix de la liste.' },
+      { nom: 'plein', type: 'boolean', defaut: 'false', role: 'La page occupe toute la zone et gère elle-même son défilement.' },
+      { nom: 'defile', type: 'Action', role: 'Action posée sur la zone qui défile.' },
+      { nom: 'avant', type: 'Snippet', role: 'Au-dessus de la liste : recherche, nom du serveur.' },
+      { nom: 'suite', type: 'Snippet', role: 'À la suite des pages : résultats d’ailleurs.' },
+      { nom: 'pied', type: 'Snippet', role: 'En bas de la liste.' },
+      { nom: 'note', type: 'Snippet', role: 'Une ligne à droite du titre, sur ordinateur.' },
+      { nom: 'barre', type: 'Snippet', role: 'Sous la page, sans la recouvrir : « Modifications non enregistrées ».' },
+      { nom: 'children', type: 'Snippet', role: 'La page.' },
+    ],
+    exemple: `<PanneauReglages titre="Paramètres" {pages} {courante} enPage={!!section} titrePage="Compte" onchoisir={aller} onliste={retour} onfermer={fermer}>
+  <Interrupteur bind:checked={actif}>Aperçu des liens</Interrupteur>
+</PanneauReglages>`,
+    accessibilite: 'Prend le focus à l’ouverture. Échap ferme, sauf depuis une recherche remplie ou sous une fenêtre ouverte. Sous 480 px, le retour et « Fermer » ne montrent que leur dessin et gardent leur nom.',
+  },
+  {
     nom: 'Segments',
     famille: 'Navigation',
     resume: 'Choix d’une valeur parmi quelques options : contrôle segmenté, onglets, puces ou liens, avec la sémantique ARIA du mode.',
@@ -396,7 +426,7 @@ const nom = await saisir({ titre: 'Renommer', saisie: { label: 'Nom', valeur: an
   {
     nom: 'ContextMenu',
     famille: 'Surcouches',
-    resume: 'Menu contextuel unique de l’app, piloté par l’action `ctx` (clic droit) et `menuFrom` (menu ancré à un bouton). À monter une fois, à la racine.',
+    resume: 'Menu contextuel unique de l’app, piloté par l’action `ctx` (clic droit, appui long) et `menuFrom` (menu ancré à un bouton). Un appui long sur un écran de 900 px ou moins l’ouvre en panneau, en bas de l’écran. À monter une fois, à la racine.',
     remplace: 'Les menus `v-menu` locaux (`.composer-plus`) et leur gestion d’Échap, du clic extérieur et des flèches.',
     props: [],
     exemple: `<div use:ctx={() => [{ label: 'Copier', run: copier }, { label: 'Volume', curseur: { valeur: 100, min: 0, max: 200, unite: ' %', onchange: regler } }, { label: 'Supprimer', danger: true, sep: true, run: supprimer }]}>…</div>
@@ -406,7 +436,7 @@ const nom = await saisir({ titre: 'Renommer', saisie: { label: 'Nom', valeur: an
   {
     nom: 'confirmer · garder · saisir',
     famille: 'Utilitaires',
-    resume: '`confirmer(demande)` renvoie `true` si la personne valide ; `saisir(demande)` renvoie le texte saisi ou `null`, et sélectionne une `saisie.valeur` de départ : la frappe la remplace. `garder(message, enregistrer)` demande « Garder tes changements ? » avant de quitter un brouillon et dit si l’on peut partir : `enregistrer` renvoie `true` quand c’est fait ; Échap laisse sur place. `Demande` : `{ titre, message?, action?, refus?, destructif?, saisie?: { label, valeur?, exiger?, verifier? }, case? }`. `saisie.verifier(valeur)` fait le travail avant de fermer et rend un texte vide quand c’est bon ; sinon la boîte reste ouverte avec le texte tapé et ce refus sous le champ.',
+    resume: '`confirmer(demande)` renvoie `true` si la personne valide ; `saisir(demande)` renvoie le texte saisi ou `null`, et sélectionne une `saisie.valeur` de départ : la frappe la remplace. `garder(message, enregistrer)` demande « Garder tes changements ? » avant de quitter un brouillon et dit si l’on peut partir : `enregistrer` renvoie `true` quand c’est fait ; Échap laisse sur place. `Demande` : `{ titre, message?, action?, refus?, annuler?, destructif?, saisie?: { label, valeur?, exiger?, verifier? }, case? }`. `saisie.verifier(valeur)` fait le travail avant de fermer et rend un texte vide quand c’est bon ; sinon la boîte reste ouverte avec le texte tapé et ce refus sous le champ.',
     props: [],
     exemple: `await confirmer({ titre: 'Supprimer le serveur ?', destructif: true, saisie: { label: 'Nom du serveur', exiger: nom } })
 if (modifie && !(await garder('Le rôle « Organisation » a été modifié.', enregistrer))) return`,
@@ -414,7 +444,7 @@ if (modifie && !(await garder('Le rôle « Organisation » a été modifié.', e
   {
     nom: 'ctx · menuFrom',
     famille: 'Utilitaires',
-    resume: '`use:ctx={() => MenuItem[]}` ouvre le menu au clic droit (liste vide : menu natif ; le menu natif reste sur les champs et les liens). `menuFrom(el, items, up?)` l’ancre sous (ou au-dessus de) un élément. `MenuItem` : `{ label, run, danger?, sep?, checked? }`, ou `{ label, curseur: { valeur, min, max, pas?, unite?, onchange }, sep? }` pour un réglage qui laisse le menu ouvert. Une entrée peut porter une icône (`icone`), une ligne grise sous son libellé (`aide`), et rester affichée sans effet (`inactif`) quand il faut dire pourquoi l’action manque : `{ label: \'Partager ton écran\', icone: \'ecran\', aide: \'Se fait depuis un ordinateur\', inactif: true, run: () => {} }`.',
+    resume: '`use:ctx={() => MenuItem[]}` ouvre le menu au clic droit (liste vide : menu natif ; le menu natif reste sur les champs et les liens). `menuFrom(el, items, up?)` l’ancre sous (ou au-dessus de) un élément. `MenuItem` : `{ label, run, danger?, sep?, checked? }`, `{ label, curseur: { valeur, min, max, pas?, unite?, onchange }, sep? }` pour un réglage qui laisse le menu ouvert, `{ label, suite: () => MenuItem[] }` pour d’autres entrées à la même place, ou `{ label, rapides: [{ label, texte, run }] }` pour une rangée de boutons. Une entrée peut porter une icône (`icone`), une ligne grise sous son libellé (`aide`), et rester affichée sans effet (`inactif`) quand il faut dire pourquoi l’action manque : `{ label: \'Partager ton écran\', icone: \'ecran\', aide: \'Se fait depuis un ordinateur\', inactif: true, run: () => {} }`.',
     props: [],
     exemple: `menuFrom(bouton, [{ label: 'Paramètres', run: ouvrir }], true)`,
   },

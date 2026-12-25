@@ -2,7 +2,8 @@
   import { Icon, Attente, Bouton, EtatVide } from '@plbls/ui-svelte'
   import { tick, onDestroy, onMount, untrack } from 'svelte'
   import { app, idAfter } from '../lib/store.svelte'
-  import { continues, dayKey, dayOf } from '../lib/format'
+  import { continues, dayKey, dayOf, isBot } from '../lib/format'
+  import { invitation } from '../lib/invitation.svelte'
   import { notify } from '../lib/ui'
   import { router } from '../lib/route.svelte'
   import { windowOf } from '../lib/virtual'
@@ -18,10 +19,15 @@
 
   const conv = $derived(app.conv(convKey))
   const envois = $derived(app.envois.de(convKey))
+  const seulSur = $derived.by(() => {
+    const sid = convKey.startsWith('c:') ? app.channel(convKey.slice(2))?.server.id : undefined
+    if (!sid || !app.can(sid, 'create_invites')) return ''
+    return app.details[sid]?.members.filter((m) => !isBot(m.id)).length === 1 ? sid : ''
+  })
   const pseudos = $derived([...app.pseudosOf(convKey), ...app.groupMentionsOf(convKey)])
   const readers = $derived(app.readers(convKey))
 
-  const nomConv = $derived(convKey.startsWith('c:') ? `#${app.channel(convKey.slice(2))?.channel.name ?? 'ce salon'}` : `ta conversation avec ${app.dms.find((d) => `d:${d.id}` === convKey)?.other.pseudo ?? 'cette personne'}`)
+  const nomConv = $derived(convKey.startsWith('c:') ? `#${app.channel(convKey.slice(2))?.channel.name ?? 'ce salon'}` : `ta conversation avec ${app.nomDm(convKey.slice(2)) ?? 'cette personne'}`)
 
   let el: HTMLElement
   let rowsEl = $state<HTMLElement>()
@@ -208,7 +214,8 @@
       barreTenue = true
       noterGeste()
     }
-    const lacher = () => {
+    const lacher = (e: Event) => {
+      if (e.type === 'blur' && e.target !== window) return
       if (barreTenue) noterGeste()
       barreTenue = false
     }
@@ -367,24 +374,22 @@
   /** Adresse d'une notification ou d'un résultat de recherche (« …/<message> ») : charge l'historique jusqu'au message, s'y place et le met en évidence. */
   async function goTo(id: string, base: string) {
     router.remplacer(base)
-    stick = false
-    if (!conv.messages.some((m) => m.id === id)) {
-      try { await app.loadFrom(convKey, id) } catch (e) { return notify.error(e, "Impossible de charger l'historique") }
-    }
-    await tick()
-    if (!(await allerA(id))) notify.info("Ce message n'existe plus ou n'est plus accessible.")
+    await allerA(id)
   }
 
   async function allerA(id: string) {
-    const at = rows.findIndex((r) => r.m?.id === id)
-    if (at < 0) return false
     stick = false
+    if (!conv.messages.some((m) => m.id === id)) {
+      try { await app.loadFrom(convKey, id) } catch (e) { return notify.error(e, "Impossible de charger l'historique") }
+      await tick()
+    }
+    const at = rows.findIndex((r) => r.m?.id === id)
+    if (at < 0) return notify.info("Ce message n'existe plus ou n'est plus accessible.")
     const t = await amener(at, () => el.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`))
-    if (!t) return true
+    if (!t) return
     t.scrollIntoView({ block: 'center' })
     t.classList.add('flash')
-    setTimeout(() => t.classList.remove('flash'), 1500)
-    return true
+    setTimeout(() => t.classList.remove('flash'), 2500)
   }
   $effect(() => {
     const r = router.current
@@ -411,7 +416,7 @@
   {:else}
     {#if nonLuAuDessus && nbNonLus > 0}
       <div class="nonlu-barre"><div class="nonlu-barre-in" role="status">
-        <button class="nonlu-aller" onclick={allerAuNonLu}>{nbNonLus} nouveau{nbNonLus > 1 ? 'x' : ''} message{nbNonLus > 1 ? 's' : ''} · Aller au premier non lu</button>
+        <button class="nonlu-aller" onclick={allerAuNonLu}>{nbNonLus > 100 ? 'Plus de 100' : nbNonLus} nouveau{nbNonLus > 1 ? 'x' : ''} message{nbNonLus > 1 ? 's' : ''} · Aller au premier non lu</button>
         <button class="nonlu-lu" onclick={marquerLu}>Marquer comme lu</button>
       </div></div>
     {/if}
@@ -421,6 +426,7 @@
       <div class="thread-more"><button class="v-btn sm ghost" onclick={older} disabled={conv.loading}>Charger les messages précédents</button></div>
     {:else if conv.loaded}
       <div class="thread-start"><span class="thread-start-icon" aria-hidden="true"><Icon name="bulle" size={22} /></span><p class="thread-start-title">C’est le début de {nomConv}</p>{#if !conv.messages.length && app.canConv(convKey, 'send_messages')}<p class="v-note">Écris le premier message.</p>{/if}</div>
+      {#if !conv.messages.length && seulSur}<EtatVide class="thread-seul" icone="gens" titre="Tu es seul ici pour l’instant">{#snippet action()}<Bouton icone="plus" onclick={() => (invitation.sid = seulSur)}>Inviter des gens</Bouton>{/snippet}</EtatVide>{/if}
     {/if}
     <div class="cale" bind:this={caleEl} style:height="{win.top}px"></div>
     <div bind:this={rowsEl}>

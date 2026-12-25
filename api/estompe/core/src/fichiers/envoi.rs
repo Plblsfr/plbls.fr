@@ -189,7 +189,7 @@ pub(super) async fn enregistrer_envoi(
             return write_err(
                 StatusCode::UNSUPPORTED_MEDIA_TYPE,
                 "unsupported_video",
-                "vidéo MP4 attendue : H.264, HEVC ou AV1 avec AAC ou Opus",
+                "Ce format de vidéo n’est pas accepté. Envoie-la en MP4 ou en MOV.",
             );
         };
         if miniature.len() > MINIATURE_MAX || (!miniature.is_empty() && !mp4::est_jpeg(&miniature))
@@ -228,7 +228,11 @@ pub(super) async fn sauvegarder(
     donnees: Vec<u8>,
 ) -> Response {
     let detecte = sniff::detecter(&donnees);
-    let mime = detecte.split(';').next().unwrap_or(detecte);
+    let mime = if meta.kind == "video" {
+        "video/mp4"
+    } else {
+        detecte.split(';').next().unwrap_or(detecte)
+    };
     if let Some((_, voulu)) = EXTENSIONS_IMAGE
         .iter()
         .find(|(e, _)| *e == extension(&meta.nom))

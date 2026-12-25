@@ -99,8 +99,8 @@
 </script>
 
 <section class="v-card sb">
-  <div class="sb-h"><h2 class="sb-t grow">Soundboard du serveur</h2><span class="v-mono v-mute">{sons.length} / {SONS_PAR_SERVEUR} sons</span></div>
-  <p class="v-note">Joués depuis le bouton Soundboard d'un salon vocal, entendus par tous ses participants. MP3, OGG ou WAV de {sizeLabel(SON_TAILLE_MAX)} au plus, ou enregistré au micro ({SON_DUREE_MAX_MS / 1000} s au plus).</p>
+  <div class="sb-h"><h2 class="sb-t grow">Sons du serveur</h2><span class="v-mono v-mute">{sons.length} / {SONS_PAR_SERVEUR} sons</span></div>
+  <p class="v-note">Joués depuis le bouton « Sons » d’un salon vocal, entendus par tous ses participants. MP3, OGG ou WAV de {sizeLabel(SON_TAILLE_MAX)} au plus, ou enregistré au micro ({SON_DUREE_MAX_MS / 1000} s au plus).</p>
   {#if rec.state === 'recording' || conversion}
     <div class="v-well sb-rec" role="group" aria-label="Enregistrement au micro">
       {#if conversion}

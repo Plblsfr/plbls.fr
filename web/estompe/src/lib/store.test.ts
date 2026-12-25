@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const unauthorized = vi.hoisted(() => ({ fn: null as null | (() => void) }))
-const ApiErrorMock = vi.hoisted(() => class extends Error { status = 0 })
+const ApiErrorMock = vi.hoisted(() => class extends Error { constructor(public status = 0, public code = '', message = '', public data: Record<string, unknown> = {}) { super(message) } })
 const entracteMock = vi.hoisted(() => ({ on: false, me: null as null | { sub: string; name: string; email: string; permissions: { access: boolean; request: boolean; admin: boolean }; push: { web: boolean; fcm: boolean } } }))
 vi.mock('./api', () => ({
   api: { changelog: vi.fn(async () => ({ entries: [], unread: 1, seen_at: null })), videos: vi.fn(async () => ({ posts: [], lists: [], sessions: [] })), channelMessages: vi.fn(), deleteMessage: vi.fn(async () => {}), readNotifications: vi.fn(async () => {}), markRead: vi.fn(async () => {}), notifySettings: vi.fn(async () => ({ levels: {}, types: { dm: true, mention: true, channel: true, voice: true }, preview: true, sound: true })), setNotifySettings: vi.fn(async () => {}), reads: vi.fn(async () => []), unread: vi.fn(async () => ({ channels: [], dms: [] })), avatars: vi.fn(async () => ({})), statuses: vi.fn(async () => ({})), banners: vi.fn(async () => ({})), notifications: vi.fn(async () => []), dms: vi.fn(async () => []), servers: vi.fn(async () => []), server: vi.fn(async () => ({ server: { id: 's1', name: 'Amis', owner_id: 'me', icon_version: 0 }, channels: [{ id: 'c1', name: 'général', kind: 'text', position: 1, permissions: ['view_channel'] }], members: [], roles: [], permissions: ['view_channel'] })) },
@@ -36,6 +36,7 @@ import { AppStore } from './store.svelte'
 import { sablier as etatSablier } from '../sections/sablier/sablier.svelte'
 import type { RealtimeEvent } from './realtime'
 import { platform as web } from '@platform'
+import { uploadAttachment } from '../blocks/videos/video'
 import { setPlatform } from './platform'
 import { api, ApiError } from './api'
 import { avatars } from '../blocks/avatars/avatars.svelte'
@@ -613,6 +614,38 @@ describe('envoi d\'un message', () => {
     apres.envois.restaurer('me')
     expect(apres.envois.de('c:c1')).toMatchObject([{ content: 'dans le métro', erreur: 'Connexion au serveur impossible.' }])
   })
+  it('un message envoyé avant la fin du fichier part seul, et le fichier ne part qu\'une fois', async () => {
+    let arrive: (a: unknown) => void = () => {}
+    const upload = vi.fn(() => new Promise((r) => (arrive = r)))
+    Object.assign(api, { upload })
+    poster.mockImplementation(async (...a: unknown[]) => reponse('7', a[5] as string))
+    const file = new File(['x'], 'plage.txt')
+    const deja = uploadAttachment(file)
+    const fin = s.envoyer('c:c1', 'la plage', [{ key: 1, name: 'plage.txt', size: 1, file }])
+    await s.envoyer('c:c1', 'et un mot')
+    expect(poster.mock.calls.map((c) => c[1])).toEqual(['et un mot'])
+    arrive({ id: 'f1' })
+    await Promise.all([deja, fin])
+    expect(upload).toHaveBeenCalledTimes(1)
+    expect(poster.mock.calls[1].slice(1, 3)).toEqual(['la plage', ['f1']])
+    expect(s.envois.liste).toEqual([])
+  })
+  it('un fichier trop lourd le dit, sans proposer de réessayer', async () => {
+    await s.envoyer('c:c1', '', [{ key: 1, name: 'gros.zip', size: 1, file: Object.defineProperty(new File(['x'], 'gros.zip'), 'size', { value: 200 << 20 }) }])
+    expect(poster).not.toHaveBeenCalled()
+    expect(s.envois.liste[0]).toMatchObject({ definitif: true, erreur: expect.stringMatching(/^Trop lourd/) })
+  })
+  it('le mode lent dit quand le message pourra partir', async () => {
+    poster.mockRejectedValueOnce(Object.assign(new ApiError(429, 'slowmode', ''), { status: 429, code: 'slowmode', message: 'Mode lent.', data: { retry_after: 24 } }))
+    await s.envoyer('c:c1', 'vite')
+    expect(Math.round((s.envois.liste[0].attendre! - Date.now()) / 1000)).toBe(24)
+  })
+  it('envoyer en privé remonte la conversation', async () => {
+    s.dms = [{ id: '1', other: { id: 'a', pseudo: 'a' } }, { id: '2', other: { id: 'b', pseudo: 'b' } }] as never
+    Object.assign(api, { sendDMMessage: vi.fn(async (...a: unknown[]) => msg({ id: '9', channel_id: undefined, dm_id: '2', envoi_id: a[5] as string, author: { id: 'me', pseudo: 'moi' } })) })
+    await s.envoyer('d:2', 'coucou')
+    expect(s.dms.map((d) => d.id)).toEqual(['2', '1'])
+  })
   it('renvoie une pièce jointe que le serveur a effacée entre-temps', async () => {
     const upload = vi.fn(async () => ({ id: 'f2' }))
     Object.assign(api, { upload })
@@ -1076,8 +1109,8 @@ describe('serveurs, membres et présence', () => {
     const existing = [{ name: 'Général', kind: 'text' as const }, { name: 'jeux', kind: 'voice' as const }]
     expect(channelNameError('', 'text', existing)).toMatch(/nom/)
     expect(channelNameError('   ', 'text', existing)).toMatch(/nom/)
-    expect(channelNameError('x'.repeat(31), 'text', existing)).toMatch(/30/)
-    expect(channelNameError('x'.repeat(30), 'text', existing)).toBe('')
+    expect(channelNameError('x'.repeat(61), 'text', existing)).toMatch(/60/)
+    expect(channelNameError('x'.repeat(60), 'text', existing)).toBe('')
     expect(channelNameError('a\u0007b', 'text', existing)).toMatch(/non autorisé/)
     expect(channelNameError(' général ', 'text', existing)).toMatch(/déjà/)
     expect(channelNameError('jeux', 'text', existing)).toBe('')
@@ -1259,10 +1292,10 @@ describe('rôles et permissions', () => {
   it('ne propose les mentions de groupe qu\'avec la permission', () => {
     s.details.s1.roles = [role({}), role({ id: 'e', name: '@tout le monde', is_default: true })]
     s.details.s1.channels[0].permissions = []
-    expect(s.groupMentionsOf('c:c1')).toEqual(['everyone', 'here', 'Modérateur'])
+    expect(s.groupMentionsOf('c:c1')).toEqual(expect.arrayContaining(['everyone', 'here', 'tous', 'présents', 'Modérateur']))
     expect(s.groupSuggestionsOf('c:c1')).toEqual([])
     s.details.s1.channels[0].permissions = ['mention_everyone']
-    expect(s.groupSuggestionsOf('c:c1')).toEqual(['everyone', 'here', 'Modérateur'])
+    expect(s.groupSuggestionsOf('c:c1')).toEqual(['tous', 'présents', 'Modérateur'])
   })
   it('retire un salon devenu invisible au rechargement du serveur', async () => {
     s.details.s1.channels.push({ id: 'c2', name: 'secret', kind: 'text', position: 2 })

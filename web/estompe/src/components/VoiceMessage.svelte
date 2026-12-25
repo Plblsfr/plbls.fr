@@ -122,8 +122,7 @@
     </button>
     <span class="time">{clock(playing || cur ? cur : total)}</span>
     <button class="speed" onclick={nextSpeed} aria-label="Vitesse de lecture">{LABELS[speed]}</button>
-    {#if apercu === undefined}{#if !heard}<span class="unheard" title="Non écouté" aria-label="Non écouté"></span>{/if}
-    <a class="v-ib sm" href={src || direct} download={a.name} title="Télécharger" aria-label="Télécharger le message vocal" onclick={enregistrer}><Icon name="telecharge" size={16} /></a>{/if}
+    {#if apercu === undefined}{#if !heard}<span class="unheard" role="img" title="Non écouté" aria-label="Non écouté"></span>{/if}{/if}
     <audio
       bind:this={audio}
       src={src || undefined}
@@ -162,10 +161,11 @@
   .voice-msg { display: flex; align-items: center; gap: 10px; width: min(380px, 100%); padding: 6px 12px 6px 6px; border-radius: var(--r-p); background: var(--surface); box-shadow: var(--o1); }
   .voice-msg.apercu { flex: 1; min-width: 0; width: auto; }
   .apercu .wave { min-width: 24px; }
+  @media (max-width: 360px) { .voice-msg { gap: 6px; padding-right: 8px; } }
   .vm-play { display: grid; place-items: center; width: max(36px, var(--cible)); height: max(36px, var(--cible)); flex: none; padding: 0; border: 0; border-radius: 50%; background: var(--encre); color: var(--rose); cursor: pointer; }
   .vm-play:focus-visible { outline: none; box-shadow: var(--anneau); }
-  .wave { flex: 1; min-width: 48px; height: max(32px, var(--cible)); display: flex; align-items: center; gap: 2px; border: 0; padding: 0; background: transparent; cursor: pointer; color: var(--gris-2); }
-  .wave span { flex: 1; max-width: 3px; min-height: 3px; border-radius: 2px; background: var(--trait-fort); }
+  .wave { flex: 1; min-width: 48px; height: max(32px, var(--cible)); display: flex; align-items: center; gap: 1px; border: 0; padding: 0; background: transparent; cursor: pointer; }
+  .wave span { flex: 1; max-width: 3px; min-height: 3px; border-radius: 2px; background: var(--gris-2); }
   .wave span.done { background: var(--encre); }
   .time { min-width: 3ch; font-family: var(--f-mono); font-size: 12px; font-variant-numeric: tabular-nums; color: var(--encre-2); }
   .speed { height: 24px; padding: 0 6px; border: 0; border-radius: var(--r-xs); background: var(--papier-2); color: var(--encre-2); font-family: var(--f-mono); font-size: var(--t-min); cursor: pointer; }
