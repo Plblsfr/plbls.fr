@@ -1,8 +1,10 @@
 <script lang="ts">
   import { Bouton, Icon, Modal, Progression, octets, pluriel } from '@plbls/ui-svelte'
+  import { onMount } from 'svelte'
+  import type { Album } from './api'
   import { pellicule } from './pellicule.svelte'
 
-  let { depot = true, onclose }: { depot?: boolean; onclose: () => void } = $props()
+  let { depot = true, album, onclose }: { depot?: boolean; album?: Album; onclose: () => void } = $props()
 
   const ACCEPTE = 'image/*,video/*,.heic,.heif,.dng,.cr2,.cr3,.nef,.arw,.raf,.rw2,.orf,.mkv'
   let survol = $state(false)
@@ -10,7 +12,12 @@
   let fichiers = $state<HTMLInputElement>()
   let dossier = $state<HTMLInputElement>()
 
-  const ajouter = (l: FileList | File[] | null | undefined) => { if (l?.length) ignores += pellicule.importer([...l]) }
+  const ajouter = (l: FileList | File[] | null | undefined) => { if (l?.length) ignores += pellicule.importer([...l], album) }
+
+  onMount(() => {
+    pellicule.fenetreImport = true
+    return () => { pellicule.fenetreImport = false }
+  })
 
   async function deposer(e: DragEvent) {
     e.preventDefault()
@@ -43,7 +50,7 @@
   const fermer = () => { if (!pellicule.importEnCours) pellicule.nettoyerImports(); onclose() }
 </script>
 
-<Modal title={depot ? 'Importer des photos et des vidéos' : 'Ajouter à Pellicule'} onclose={fermer}>
+<Modal title={album ? `Importer dans « ${album.name} »` : depot ? 'Importer des photos et des vidéos' : 'Ajouter à Pellicule'} onclose={fermer}>
   {#if depot}<div
     class="pel-depot"
     class:survol
@@ -57,7 +64,7 @@
     <p>Glisse ici des photos, des vidéos ou un dossier entier.</p>
     <p class="v-note">Les originaux sont gardés tels quels (HEIC, RAW, vidéos). Ce qui est déjà dans Pellicule n’est pas renvoyé.</p>
     <div class="pel-depot-actions">
-      <Bouton variante="contour" compact onclick={() => fichiers?.click()}>Choisir des fichiers</Bouton>
+      <Bouton compact onclick={() => fichiers?.click()}>Choisir des fichiers</Bouton>
       <Bouton variante="contour" compact onclick={() => dossier?.click()}>Choisir un dossier</Bouton>
     </div>
     <input bind:this={fichiers} type="file" multiple accept={ACCEPTE} hidden onchange={(e) => { ajouter(e.currentTarget.files); e.currentTarget.value = '' }} />
@@ -81,6 +88,6 @@
   {#if ignores}<p class="v-note">{pluriel(ignores, 'fichier ignoré', 'fichiers ignorés')} : ni photo ni vidéo.</p>{/if}
 
   {#snippet pied()}
-    <Bouton onclick={fermer}>{pellicule.importEnCours ? 'Continuer en arrière-plan' : 'Fermer'}</Bouton>
+    <Bouton variante="contour" onclick={fermer}>{pellicule.importEnCours ? 'Continuer en arrière-plan' : 'Fermer'}</Bouton>
   {/snippet}
 </Modal>

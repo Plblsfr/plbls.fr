@@ -51,9 +51,46 @@ export const FICHES: Fiche[] = [
     accessibilite: 'Sans `actif`, aucun `aria-pressed` n’est posé : un bouton d’action ne se lit pas comme une bascule.',
   },
   {
+    nom: 'BoutonFichier',
+    famille: 'Actions',
+    resume: 'Vrai bouton (`Bouton`, ou `BoutonIcone` sans contenu) qui ouvre le choix de fichier : Tab s’y arrête, Entrée l’ouvre.',
+    remplace: 'Les `label.plbls-button` et `label.v-ib` posés autour d’un `input type="file" hidden`, que le clavier saute.',
+    props: [
+      { nom: 'onfichiers', type: '(fichiers: File[]) => void', role: 'Appelé avec les fichiers choisis, jamais avec une liste vide. Le même fichier peut être choisi deux fois de suite.' },
+      { nom: 'accept', type: 'string', role: 'Types proposés (`image/*`, `audio/*`…). À vérifier aussi dans `onfichiers`.' },
+      { nom: 'multiple', type: 'boolean', defaut: 'false', role: 'Plusieurs fichiers à la fois.' },
+      { nom: 'children', type: 'Snippet', role: 'Texte du bouton. Absent : le bouton n’est qu’une icône.' },
+      { nom: 'label', type: 'string', defaut: `'Choisir un fichier'`, role: 'Nom du bouton quand il n’est qu’une icône.' },
+      { nom: 'icone', type: 'IconName', role: 'Icône ; le trombone quand le bouton n’est qu’une icône.' },
+      { nom: 'variante', type: 'comme Bouton', defaut: `'contour'`, role: 'Variante du bouton avec texte.' },
+      { nom: '…', type: 'props de Bouton', role: '`compact`, `occupe`, `disabled`, `aria-label`, `class`.' },
+    ],
+    exemple: `<BoutonFichier compact accept="image/*" onfichiers={([image]) => envoyer(image)}>Changer la photo</BoutonFichier>
+<BoutonFichier label="Joindre des fichiers" multiple onfichiers={ajouter} />`,
+  },
+  {
+    nom: 'BarreActions',
+    famille: 'Actions',
+    resume: 'Barre collée en bas de la zone qui défile : le bouton qui termine reste visible, au-dessus du clavier du téléphone.',
+    remplace: '`.perm-barre.acc-barre` de l’éditeur de rôle, `.ssp-save` des paramètres du serveur, `.actions` des rôles d’un serveur.',
+    props: [
+      { nom: 'children', type: 'Snippet', role: 'Les boutons, le principal en dernier (`Bouton` sans variante).' },
+      { nom: 'message', type: 'string', defaut: `''`, role: 'Ce qui attend, lu à voix haute quand il change : « 2 modifications ».' },
+      { nom: 'active', type: 'boolean', defaut: 'true', role: 'Barre sombre et bouton principal rose : quelque chose est à enregistrer. `false` : barre claire, au repos.' },
+    ],
+    exemple: `<form class="formulaire">
+  …
+  <BarreActions active={modifie} message={modifie ? 'Modifications non enregistrées' : ''}>
+    <Bouton variante="contour" disabled={!modifie} onclick={annuler}>Annuler</Bouton>
+    <Bouton type="submit" disabled={!modifie}>Enregistrer</Bouton>
+  </BarreActions>
+</form>`,
+    accessibilite: 'La mettre en dernier dans l’élément qui défile (`overflow-y: auto`) ou dans son contenu direct, sans parent en `overflow: hidden` entre les deux : elle s’arrête à la marge intérieure basse de cet élément. Dans une fenêtre `Modal`, ne pas s’en servir : une rangée `.v-actions` en dernier y est déjà collée en bas.',
+  },
+  {
     nom: 'Interrupteur',
     famille: 'Saisie',
-    resume: 'Case à cocher dessinée en interrupteur (`plbls-toggle`), avec son libellé.',
+    resume: 'Interrupteur fin et rose, avec son libellé : pour allumer ou éteindre un réglage. Une case à cocher sert à choisir plusieurs éléments dans une liste.',
     remplace: 'Les quatre lignes `label.plbls-toggle > input + piste + texte` copiées dans chaque écran de réglages.',
     props: [
       { nom: 'checked', type: 'boolean', defaut: 'false', role: 'État, liable (`bind:checked`).' },
@@ -302,7 +339,7 @@ const nom = await saisir({ titre: 'Renommer', saisie: { label: 'Nom', valeur: an
   {
     nom: 'pieger · bouclerTab · surcoucheOuverte',
     famille: 'Utilitaires',
-    resume: '`use:pieger` garde la tabulation dans une boîte maison (`bouclerTab(e, boite)` pour un gestionnaire existant). `surcoucheOuverte()` dit si une modale, une boîte modale ou un menu est ouvert : un raccourci global (Échap d’un panneau, espace d’un lecteur) ne doit pas agir dessous.',
+    resume: '`use:pieger` met le curseur dans une boîte maison à l’ouverture, y garde la tabulation et rend le curseur à la fermeture (`bouclerTab(e, boite)` pour un gestionnaire existant). `surcoucheOuverte()` dit si une modale, une boîte modale ou un menu est ouvert : un raccourci global (Échap d’un panneau, espace d’un lecteur) ne doit pas agir dessous.',
     remplace: 'Les pièges à focus recopiés (ConfirmModal, ProfileModal, Lightbox) et les `document.querySelector(\'plbls-modal, [aria-modal="true"], [role="menu"]\')` répétés.',
     props: [],
     exemple: `<div role="dialog" aria-modal="true" use:pieger>…</div>

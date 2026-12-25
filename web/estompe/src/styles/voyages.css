@@ -27,7 +27,7 @@
 .voy-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid var(--trait); border-radius: var(--rayon-pilule); background: var(--surface); color: var(--noir); font: 500 13px var(--font-texte); cursor: pointer; white-space: nowrap; }
 .voy-chip:hover { background: var(--creme-creux); }
 .voy-chip[aria-pressed='true'], .voy-chip[aria-selected='true'] { background: var(--rose); border-color: var(--rose-fonce); }
-.voy-chip--plat { border-color: transparent; min-height: 40px; }
+.voy-chip--plat { border-color: transparent; min-height: max(40px, var(--cible)); }
 .voy-jours { display: flex; flex-wrap: wrap; gap: 6px; }
 .voy-jours-liste { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .voy-jours-liste .voy-etape { grid-template-columns: minmax(0, 1fr) auto; }
@@ -48,7 +48,6 @@
 .voy-mini--large input { width: 100%; }
 .voy-mini--plein { flex-basis: 100%; }
 .voy-mini--plein input { width: 100%; flex: 1; }
-.voy-case { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; cursor: pointer; }
 .voy-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .voy-actions .plbls-button, .voy-panneau-pied .plbls-button { min-height: 44px; }
 
@@ -65,6 +64,8 @@
 .voy-entete .plbls-button { min-height: 44px; }
 .voy-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; }
 .voy-tuile { display: flex; flex-direction: column; overflow: hidden; border: 0; border-radius: var(--rayon-l); background: var(--surface); box-shadow: var(--ombre-2); color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; transition: box-shadow var(--duree); }
+.voy-tuile-cadre { position: relative; display: grid; }
+.voy-tuile-plus.v-ib { position: absolute; top: 10px; right: 10px; background: var(--surface); box-shadow: var(--ombre-1); }
 .voy-tuile:hover { box-shadow: var(--ombre-3); }
 .voy-tuile-apercu { aspect-ratio: 16 / 9; background: var(--creme-creux); }
 .voy-tuile-apercu .voy-apercu { display: block; width: 100%; height: 100%; }
@@ -86,20 +87,20 @@
 .voy-vehicule-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 22px; }
 .voy-champ--large { grid-column: 1 / -1; }
 
-.voy-editeur { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--creme-creux); }
+.voy-editeur { --voy-bas: 16px; position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--creme-creux); }
 .voy-carte, .voy-carte.maplibregl-map { position: absolute; inset: 0; }
 .voy-carte-erreur { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 360px; padding: 16px; border-radius: var(--rayon); background: var(--surface); color: var(--gris); text-align: center; }
 .voy-carte .maplibregl-ctrl-attrib, .voy-carte .maplibregl-ctrl-scale { background: color-mix(in srgb, var(--surface) 85%, transparent); color: var(--gris); }
 .voy-carte .maplibregl-ctrl-attrib a { color: var(--gris); }
-.voy-carte .maplibregl-ctrl-bottom-right { bottom: 132px; right: 12px; }
-.voy-carte .maplibregl-ctrl-bottom-left { bottom: 132px; left: 412px; }
+.voy-carte .maplibregl-ctrl-bottom-right { bottom: calc(var(--voy-bas) - 4px); right: 12px; }
+.voy-carte .maplibregl-ctrl-bottom-left { bottom: calc(var(--voy-bas) - 4px); left: 412px; }
 .voy-editeur--replie .voy-carte .maplibregl-ctrl-bottom-left, .voy-editeur--lecture .voy-carte .maplibregl-ctrl-bottom-left { left: 12px; }
 .voy-editeur--lecture .voy-carte .maplibregl-ctrl-bottom-right { bottom: 12px; }
 
-.voy-panneau { position: absolute; top: 16px; left: 16px; bottom: 132px; width: 380px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 18px; overflow-y: auto; overscroll-behavior: contain; z-index: 2; }
+.voy-panneau { position: absolute; top: 16px; left: 16px; bottom: var(--voy-bas); width: clamp(280px, calc(100% - 388px), 380px); box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 18px; overflow-y: auto; overscroll-behavior: contain; z-index: 2; }
 .voy-editeur--lecture .voy-panneau { bottom: 16px; }
 .voy-panneau-tete { display: flex; align-items: flex-start; gap: 8px; }
-.voy-panneau-pied { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 4px; }
+.voy-panneau-pied { position: sticky; bottom: -18px; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; margin: auto -18px -18px; padding: 12px 18px 14px; border-top: 1px solid var(--trait); background: var(--surface); }
 .voy-pilule { position: absolute; top: 16px; left: 16px; z-index: 2; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 18px; border: 0; border-radius: var(--rayon-pilule); color: var(--noir); font: 700 16px var(--font-titre); cursor: pointer; }
 .voy-pilule .voy-lab { font: 500 13px var(--font-texte); }
 
@@ -256,17 +257,25 @@ button.voy-pin::after { content: ''; position: absolute; inset: -10px; }
   .voy-vehicules, .voy-envoi { grid-template-columns: minmax(0, 1fr); }
 }
 
+@media (min-width: 721px) and (max-width: 1100px) {
+  .voy-panneau-pied { gap: 6px; padding-inline: 12px; }
+  .voy-panneau-pied .plbls-button { padding-inline: 8px; }
+}
+
 @media (max-width: 720px) {
   .voy-page-col { padding: 16px 14px 32px; gap: 14px; }
   .voy-titre--grand { font-size: 28px; }
   .voy-grille { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .voy-tuile { flex-direction: row; align-items: stretch; }
   .voy-tuile-apercu { flex: none; width: 112px; aspect-ratio: auto; }
-  .voy-tuile-corps { padding: 10px 12px; }
+  .voy-tuile-corps { flex: 1; min-width: 0; padding: 10px 12px; }
+  .voy-tuile-cadre .voy-tuile-corps { padding-right: 56px; }
+  .voy-tuile-plus.v-ib { top: 4px; right: 4px; background: none; box-shadow: none; }
   .voy-tuile-titre { font-size: 17px; }
   .voy-tuile--nouveau { min-height: 72px; flex-direction: row; }
   .voy-vehicule-form { grid-template-columns: minmax(0, 1fr); padding: 16px; }
   .voy-panneau { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 62%; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); border-radius: var(--rayon-xl) var(--rayon-xl) 0 0; }
+  .voy-panneau-pied { bottom: calc(-16px - env(safe-area-inset-bottom)); margin: auto -16px calc(-16px - env(safe-area-inset-bottom)); padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
   .voy-panneau::before { content: ''; flex: none; align-self: center; width: 44px; height: 5px; border-radius: var(--rayon-pilule); background: var(--trait-fort); }
   .voy-editeur--lecture .voy-panneau { bottom: 0; }
   .voy-pilule { top: auto; bottom: calc(16px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); }
@@ -277,8 +286,15 @@ button.voy-pin::after { content: ''; position: absolute; inset: -10px; }
   .voy-fonds .voy-chip { padding: 0 10px; }
   .voy-carte .maplibregl-ctrl-bottom-right, .voy-carte .maplibregl-ctrl-bottom-left { top: 64px; bottom: auto; }
   .voy-carte .maplibregl-ctrl-bottom-left { left: 10px; }
+  .voy-editeur--lecture .voy-carte .maplibregl-ctrl-bottom-right, .voy-editeur--lecture .voy-carte .maplibregl-ctrl-bottom-left { top: 4px; bottom: auto; }
   .voy-feuille-couts { grid-template-columns: repeat(2, 1fr); }
   .voy-feuille-meta { text-align: left; }
+}
+
+@media (max-width: 350px) {
+  .voy-outils .plbls-button svg { display: none; }
+  .voy-outils .plbls-button { padding: 0 12px; }
+  .voy-fonds .voy-chip { padding: 0 8px; }
 }
 
 @media print {

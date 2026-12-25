@@ -763,7 +763,7 @@ async fn webhook_et_temps_passe() {
     assert_eq!(types(&mut rx), ["voice.state"]);
     let (s, v) = e
         .appel(
-            "alice",
+            "bob",
             "GET",
             &format!("/servers/{}/voice/stats", e.serveur),
             "",
@@ -771,6 +771,15 @@ async fn webhook_et_temps_passe() {
         .await;
     assert_eq!(s, StatusCode::OK);
     assert!(v[&bob].as_i64().unwrap() <= 1);
+    let (s, v) = e
+        .appel(
+            "alice",
+            "GET",
+            &format!("/servers/{}/voice/stats", e.serveur),
+            "",
+        )
+        .await;
+    assert_eq!((s, v), (StatusCode::OK, json!({})));
 
     e.sql(
         "UPDATE voice_sessions SET since = now() - interval '1 hour'",
@@ -779,7 +788,7 @@ async fn webhook_et_temps_passe() {
     .await;
     let (_, v) = e
         .appel(
-            "alice",
+            "bob",
             "GET",
             &format!("/servers/{}/voice/stats", e.serveur),
             "",
@@ -797,7 +806,7 @@ async fn webhook_et_temps_passe() {
     assert_eq!(sessions, 0);
     let (_, v) = e
         .appel(
-            "alice",
+            "bob",
             "GET",
             &format!("/servers/{}/voice/stats", e.serveur),
             "",

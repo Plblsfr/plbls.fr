@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer, Interrupteur, EtatVide, BoutonIcone, ChampRecherche, Etiquette, Bouton, Alerte } from '@plbls/ui-svelte'
+  import { Icon, confirmer, Interrupteur, EtatVide, BoutonIcone, ChampRecherche, Etiquette, Bouton, Alerte, BarreActions } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
   import { notify } from '../lib/ui'
@@ -195,10 +195,10 @@
       {/if}
 
       {#if editable}
-        <div class="actions">
+        <BarreActions active={false}>
           {#if !selected.is_default}<button type="button" class="plbls-button plbls-button--discret danger" onclick={remove}>Supprimer le rôle</button>{/if}
           <Bouton type="submit" disabled={!draft.name.trim()}>Enregistrer</Bouton>
-        </div>
+        </BarreActions>
       {/if}
     </form>
   {:else}
@@ -223,7 +223,7 @@
   .role-move { display: flex; opacity: 0; }
   .role-row:hover .role-move, .role-row:focus-within .role-move, .role-row.active .role-move { opacity: 1; }
   .role-help { padding: 10px; font-size: 14px; }
-  .role-edit { display: flex; flex-direction: column; gap: 20px; padding: 22px 32px 0; min-width: 0; }
+  .role-edit { display: flex; flex-direction: column; gap: 20px; padding: 22px 32px; min-width: 0; }
   :global(.v-alert.role-ro) { align-items: center; }
   .role-fs { display: flex; flex-direction: column; gap: 16px; min-width: 0; border: 0; padding: 0; margin: 0; }
   .role-id { display: grid; grid-template-columns: minmax(0, 1fr) auto 160px; gap: 12px; align-items: end; }
@@ -246,15 +246,14 @@
   .chip-x { display: inline-flex; padding: 2px; margin-right: -4px; border: 0; border-radius: var(--r-p); background: none; color: var(--gris); cursor: pointer; }
   .chip-x:hover { color: var(--encre); background: var(--papier-3); }
   .chip-x:focus-visible { outline: none; box-shadow: var(--anneau); }
-  .actions { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding: 12px 0 16px; background: var(--surface); box-shadow: 0 -1px 0 var(--trait); }
   .danger { color: var(--danger); }
   @media (hover: none) { .role-move { opacity: 1; } }
-  @media (pointer: coarse) { .role-name { height: 44px; } .role-move :global(.v-ib) { width: 44px; height: 44px; } }
+  @media (pointer: coarse) { .role-name { height: 44px; } }
   @media (min-width: 760px) {
     .roles { grid-template-columns: 260px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); overflow: hidden; }
     .role-list { min-height: 0; overflow-y: auto; box-shadow: inset -1px 0 0 var(--trait); }
     .role-edit { min-height: 0; overflow-y: auto; }
   }
   @media (max-width: 1100px) { .perm-grid { grid-template-columns: minmax(0, 1fr); } }
-  @media (max-width: 560px) { .role-id { grid-template-columns: minmax(0, 1fr); } .role-edit { padding: 16px 16px 0; } }
+  @media (max-width: 560px) { .role-id { grid-template-columns: minmax(0, 1fr); } .role-edit { padding: 16px; } }
 </style>

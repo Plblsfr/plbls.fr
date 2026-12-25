@@ -1,6 +1,6 @@
 <script lang="ts">
   import Accessoire from './evenements/Accessoire.svelte'
-  import { Icon } from '@plbls/ui-svelte'
+  import { ctx, Icon, type MenuItem } from '@plbls/ui-svelte'
   import type { Snippet } from 'svelte'
   import { app } from '../lib/store.svelte'
   import { prefs } from '../lib/prefs.svelte'
@@ -11,10 +11,12 @@
   import { openSearch } from '../lib/search.svelte'
   import { adjacent, moveServer, orderServers } from '../lib/serverorder'
   import ServerIcon from './ServerIcon.svelte'
+  import { creerLienInvitation, quitterServeur } from '../lib/serveurs'
+  import { notify } from '../lib/ui'
   import { servicesNav, type ServiceNav } from '../lib/servicesnav'
   import { basculerEpingle, servicesDuRail, type ModeNav } from '../lib/rail'
 
-  let { onadd, replie, onbascule, dock, mode = 'classique', deplie }: { onadd: () => void; replie: boolean; onbascule: () => void; dock?: Snippet; mode?: ModeNav; deplie?: Snippet } = $props()
+  let { onadd, onserver, replie, onbascule, dock, mode = 'classique', deplie }: { onadd: () => void; onserver: (id: string) => void; replie: boolean; onbascule: () => void; dock?: Snippet; mode?: ModeNav; deplie?: Snippet } = $props()
 
   const route = $derived(router.current)
   const homeActive = $derived(route.name === 'home' || route.name === 'dm')
@@ -53,13 +55,28 @@
     list.querySelector('.rail-item.active')?.scrollIntoView({ block: 'nearest' })
   })
 
+  const alaSouris = typeof matchMedia !== 'function' || !matchMedia('(pointer: coarse)').matches
   let dragged = $state('')
   let over = $state('')
+  function deplacer(id: string, to: string) {
+    prefs.serverOrder = moveServer(servers.map((s) => s.id), id, to)
+    prefs.save()
+  }
+  function menuServeur(s: { id: string; name: string; owner_id: string }): MenuItem[] {
+    const i = servers.findIndex((x) => x.id === s.id)
+    const nonLus = (app.details[s.id]?.channels ?? []).map((c) => channelKey(c.id)).filter((k) => app.unread[k] || app.mentionCount(k))
+    const echec = (e: unknown) => notify.error(e, 'Action impossible')
+    return [
+      ...(nonLus.length ? [{ label: 'Marquer comme lu', run: () => nonLus.forEach((k) => app.readConv(k)) }] : []),
+      ...(app.can(s.id, 'create_invites') ? [{ label: 'Copier un lien d’invitation', run: () => void creerLienInvitation(s.id).then((l) => navigator.clipboard.writeText(l)).then(() => notify.ok(`Lien d’invitation à « ${s.name} » copié.`)).catch(echec) }] : []),
+      { label: 'Paramètres du serveur', run: () => onserver(s.id) },
+      ...(i > 0 ? [{ label: 'Monter', sep: true, run: () => deplacer(s.id, servers[i - 1].id) }] : []),
+      ...(i < servers.length - 1 ? [{ label: 'Descendre', sep: i === 0, run: () => deplacer(s.id, servers[i + 1].id) }] : []),
+      ...(s.owner_id === app.meId ? [] : [{ label: 'Quitter le serveur', danger: true, sep: true, run: () => void quitterServeur(s.id, s.name).catch(echec) }]),
+    ]
+  }
   function drop(to: string) {
-    if (dragged && dragged !== to) {
-      prefs.serverOrder = moveServer(servers.map((s) => s.id), dragged, to)
-      prefs.save()
-    }
+    if (dragged && dragged !== to) deplacer(dragged, to)
     dragged = ''
     over = ''
   }
@@ -139,7 +156,7 @@
       {@const active = route.name === 'channel' && route.serverId === s.id}
       {@const ouvert = grille && active && !!deplie && replieArbre !== s.id}
       <a class="rail-item rail-srv" class:active class:unread={u > 0 && !active} class:dragging={dragged === s.id} class:over={over === s.id} href={hrefs.channel(s.id)} title={replie ? s.name : grille && active && deplie ? (ouvert ? 'Replier le serveur' : 'Déplier le serveur') : undefined} aria-current={active ? 'page' : undefined} aria-expanded={grille && active && deplie ? ouvert : undefined}
-        onclick={(e) => basculerArbre(e, s.id, active)} draggable="true" ondragstart={(e) => { dragged = s.id; e.dataTransfer?.setData('text/plain', s.name) }} ondragend={() => { dragged = ''; over = '' }}
+        onclick={(e) => basculerArbre(e, s.id, active)} draggable={alaSouris} use:ctx={() => menuServeur(s)} ondragstart={(e) => { dragged = s.id; e.dataTransfer?.setData('text/plain', s.name) }} ondragend={() => { dragged = ''; over = '' }}
         ondragover={(e) => { if (dragged && dragged !== s.id) { e.preventDefault(); over = s.id } }} ondragleave={() => { if (over === s.id) over = '' }} ondrop={(e) => { e.preventDefault(); drop(s.id) }}>
         <span class="rail-ico"><ServerIcon server={s} /></span><span class="rail-l grow v-ell">{s.name}</span>
         {#if grille}<span class="rail-chevron" class:ouvert aria-hidden="true"><Icon name="droite" size={14} /></span>{/if}
@@ -179,11 +196,11 @@
   .rail-logo { --logo-corps: #3a3550; background: #f6c6d6; }
   .rail-nom { flex: 1; min-width: 0; font-family: var(--f-titre); font-size: 17px; font-weight: 700; letter-spacing: -0.03em; }
   .rail-bascule { display: grid; place-items: center; flex: none; width: 34px; height: 34px; padding: 0; border: 0; border-radius: var(--r-s); background: transparent; color: var(--rail-doux); cursor: pointer; }
-  .rail-cherche { display: flex; align-items: center; gap: 8px; min-height: 38px; margin: 8px 0 4px; padding: 0 10px; border: 0; border-radius: var(--r-s); background: var(--rail-survol); color: var(--rail-doux); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+  .rail-cherche { display: flex; align-items: center; gap: 8px; min-height: max(38px, var(--cible)); margin: 8px 0 4px; padding: 0 10px; border: 0; border-radius: var(--r-s); background: var(--rail-survol); color: var(--rail-doux); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
   .rail-cherche kbd { font-family: var(--f-mono); font-size: var(--t-min); background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dock-texte) 30%, transparent); }
   .rail-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; scrollbar-width: none; padding-bottom: var(--espace-2); }
   .rail-titre { margin: 14px 10px 4px; font-family: var(--f-mono); font-size: var(--t-min); font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--rail-doux); }
-  .rail-item { position: relative; flex: none; display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 10px; border: 0; border-radius: var(--r-s); background: transparent; color: var(--rail-doux); font: inherit; font-size: 14.5px; text-align: left; text-decoration: none; cursor: pointer; transition: background var(--d) var(--sortie), color var(--d) var(--sortie); }
+  .rail-item { position: relative; flex: none; display: flex; align-items: center; gap: 10px; min-height: max(38px, var(--cible)); padding: 0 10px; border: 0; border-radius: var(--r-s); background: transparent; color: var(--rail-doux); font: inherit; font-size: 14.5px; text-align: left; text-decoration: none; cursor: pointer; transition: background var(--d) var(--sortie), color var(--d) var(--sortie); }
   .rail-item:hover, .rail-bascule:hover, .rail-cherche:hover { background: var(--rail-survol); color: var(--dock-texte); }
   .rail-item:focus-visible, .rail-bascule:focus-visible, .rail-cherche:focus-visible { outline: 2px solid var(--rose-fonce); outline-offset: -2px; }
   .rail-item.active { background: var(--rose); color: var(--encre); font-weight: 600; }

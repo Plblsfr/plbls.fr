@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Bouton, Alerte } from '@plbls/ui-svelte'
+  import { Icon, Bouton, Alerte, BoutonFichier } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { api } from '../lib/api'
   import { BACKGROUNDS, FX_LABEL, prepareBackground } from '../lib/camerafx'
@@ -15,11 +15,7 @@
     if (!prefs.customBg) api.cameraBackground().then(toDataUrl).then((u) => { prefs.customBg = u; prefs.save() }).catch(() => {})
   })
 
-  async function upload(e: Event) {
-    const input = e.currentTarget as HTMLInputElement
-    const file = input.files?.[0]
-    input.value = ''
-    if (!file) return
+  async function upload([file]: File[]) {
     error = ''
     try {
       const img = await prepareBackground(file)
@@ -79,7 +75,7 @@
       {/if}
     </div>
     <div class="cfx-up">
-      <label class="plbls-button plbls-button--compact plbls-button--contour cfx-file"><Icon name="image" size={14} /> Envoyer une image<input type="file" accept="image/png,image/jpeg,image/webp" aria-label="Envoyer une image de fond" onchange={upload} /></label>
+      <BoutonFichier compact icone="image" accept="image/png,image/jpeg,image/webp" onfichiers={upload}>Envoyer une image</BoutonFichier>
       {#if prefs.customBg}<Bouton variante="contour" compact danger onclick={removeCustom}>Supprimer mon image</Bouton>{/if}
     </div>
     {#if error}<Alerte ton="danger" icone={false}>{error}</Alerte>{/if}
@@ -104,7 +100,4 @@
   .cfx-range label { display: flex; justify-content: space-between; }
   .cfx-range input { width: 100%; accent-color: var(--rose-fonce); }
   .cfx-up { display: flex; flex-wrap: wrap; gap: 8px; }
-  .cfx-file { position: relative; cursor: pointer; }
-  .cfx-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-  .cfx-file:has(input:focus-visible) { box-shadow: var(--anneau); }
 </style>

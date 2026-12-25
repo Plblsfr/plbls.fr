@@ -71,7 +71,7 @@
   }
 </script>
 
-<svelte:window bind:innerWidth={largeur} />
+<svelte:window bind:innerWidth={largeur} onbeforeunload={(e) => { if (ed.modifiee) e.preventDefault() }} />
 
 {#snippet comparer()}
   <Bouton variante="contour" compact icone="comparer" aria-pressed={ed.avant} onpointerdown={() => (ed.avant = true)} onpointerup={() => (ed.avant = false)} onpointerleave={() => (ed.avant = false)}

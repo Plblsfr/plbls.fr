@@ -23,5 +23,4 @@
   .maj-actions { grid-column: 1 / -1; display: flex; gap: var(--espace-1); }
   .maj-actions .v-btn:first-child { flex: 1; }
   :global(.v-prog.maj-prog) { grid-column: 1 / -1; height: 4px; background: color-mix(in srgb, var(--encre) 14%, transparent); }
-  @media (pointer: coarse) { .maj-actions .v-btn { min-height: 44px; } }
 </style>

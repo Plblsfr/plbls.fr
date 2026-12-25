@@ -3,15 +3,15 @@
   import { onMount } from 'svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
-  import type { Album, Media } from './api'
+  import type { Album } from './api'
   import PelliculeImage from './PelliculeImage.svelte'
   import { pellicule } from './pellicule.svelte'
+  import { couverture } from './vues'
 
   onMount(() => { void pellicule.chargerAlbums() })
 
   const miens = $derived((pellicule.albums ?? []).filter((a) => a.role === 'owner'))
   const recus = $derived((pellicule.albums ?? []).filter((a) => a.role !== 'owner'))
-  const couverture = (a: Album) => (a.cover_id ? ({ id: a.cover_id, rotation: 0, thumbnail: true, preview: true } as Media) : null)
 
   async function nouveau() {
     const nom = (await saisir({ titre: 'Nouvel album', action: 'Créer', saisie: { label: 'Nom de l’album' } }))?.trim()

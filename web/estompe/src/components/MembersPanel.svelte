@@ -3,7 +3,7 @@
   import { onMount } from 'svelte'
   import RoleBadge from './RoleBadge.svelte'
   import BadgeInline from '../blocks/badges/BadgeInline.svelte'
-  import { formatVoiceTotal, isBot } from '../lib/format'
+  import { isBot } from '../lib/format'
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
   import { router, hrefs } from '../lib/route.svelte'
@@ -63,7 +63,6 @@
     <div class="side-title membres-titre" style:color={couleurLisible(g.couleur)}>{g.titre} · {g.membres.length}</div>
     {#each g.membres as m (m.id)}
       {@const sel = choisi === m.id}
-      {@const temps = app.voiceStats[detail.server.id]?.[m.id] ?? 0}
       <div class="membre" class:sel class:off={g.horsLigne} use:ctx={() => menu(m)}>
         <button class="membre-id" aria-pressed={sel} onclick={() => (choisi = sel ? null : m.id)} title={sel ? undefined : `Actions pour ${m.pseudo}`}>
           <Avatar pseudo={m.pseudo} userId={m.id} serverId={detail.server.id} size="sm" status={app.presenceOf(m.id)} speaking={!!voice.speaking[m.id]} />
@@ -75,15 +74,13 @@
               {#if m.id === detail.server.owner_id}<RoleBadge kind="owner" />{/if}
               <BadgeInline userId={m.id} />
             </span>
-            {#if app.activityOf(m.id) || app.listeningOf(m.id) || (temps >= 60 && !g.horsLigne)}
+            {#if app.activityOf(m.id) || app.listeningOf(m.id)}
               <span class="membre-sous">
                 {#if app.activityOf(m.id)}<span class="v-ell" title="Joue à {app.activityOf(m.id)}">🎮 {app.activityOf(m.id)}</span>{/if}
                 {#if app.listeningOf(m.id)}<span class="v-ell" title="Écoute {app.listeningOf(m.id)}">🎵 Écoute {app.listeningOf(m.id)}</span>{/if}
-                {#if temps >= 60 && !g.horsLigne}<span class="membre-temps" title="Temps passé en vocal sur ce serveur">{formatVoiceTotal(temps)}</span>{/if}
               </span>
             {/if}
           </span>
-          {#if g.horsLigne && !sel && temps >= 60}<span class="membre-temps" title="Temps passé en vocal sur ce serveur">{formatVoiceTotal(temps)}</span>{/if}
         </button>
         {#if sel}
           <span class="membre-actions">
@@ -116,7 +113,6 @@
   .membre-pseudo { min-width: 4ch; font-size: 14.5px; font-weight: 700; }
   .membre-ico { display: inline-flex; color: var(--attention); }
   .membre-sous { font-size: 12px; line-height: 1.3; color: var(--gris); }
-  .membre-temps { flex: none; font-family: var(--f-mono); font-size: var(--t-min); color: var(--gris); white-space: nowrap; }
   .membre-actions { display: flex; flex: none; gap: 4px; }
   .membre-actions :global(.membre-action) { background: var(--surface); color: var(--encre); }
   .membre-actions :global(.membre-action:hover:not(:disabled)) { background: var(--rose); }

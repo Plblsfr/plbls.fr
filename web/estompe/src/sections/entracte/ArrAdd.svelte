@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, Modal, Alerte, Bouton } from '@plbls/ui-svelte'
+  import { Icon, Loader, Modal, Alerte, Bouton, Interrupteur } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { messageOf, notify } from '../../lib/ui'
   import { serviceName, serviceOf } from './arr'
@@ -83,7 +83,7 @@
         {#each seasons as s (s.number)}<label class="adm-coche"><input class="adm-case" type="checkbox" checked={chosen.includes(s.number)} onchange={() => toggleSeason(s.number)} /> {s.title || `Saison ${s.number}`}</label>{/each}
       </fieldset>
     {/if}
-    <label class="adm-coche"><input class="adm-case" type="checkbox" bind:checked={search} /> Lancer la recherche dès l’ajout</label>
+    <Interrupteur bind:checked={search}>Lancer la recherche dès l’ajout</Interrupteur>
     {#if error}<Alerte ton="danger">{error}</Alerte>{/if}
     <div class="v-actions">
       <Bouton variante="contour" onclick={onclose}>Annuler</Bouton>

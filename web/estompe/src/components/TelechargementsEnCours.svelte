@@ -35,5 +35,4 @@
   .tlc-texte { display: flex; flex-direction: column; min-width: 0; }
   .tlc-detail { color: var(--encre-2); font-variant-numeric: tabular-nums; }
   :global(.v-prog.tlc-prog) { grid-column: 1 / -1; height: 4px; }
-  @media (pointer: coarse) { .tlc-ligne :global(.v-ib) { min-width: 44px; min-height: 44px; } }
 </style>

@@ -66,7 +66,4 @@
   @media (prefers-reduced-motion: reduce) {
     .boite { animation: none; }
   }
-  @media (pointer: coarse) {
-    .pied :global(.plbls-button), .compte :global(.plbls-button) { min-height: 44px; }
-  }
 </style>

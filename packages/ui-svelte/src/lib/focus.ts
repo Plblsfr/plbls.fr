@@ -19,10 +19,17 @@ export function bouclerTab(e: KeyboardEvent, racine: ParentNode | null | undefin
 export function pieger(noeud: HTMLElement, selecteur: string = FOCUSABLES) {
   let sel = selecteur
   const touche = (e: KeyboardEvent) => bouclerTab(e, noeud, sel)
+  const avant = document.activeElement
   noeud.addEventListener('keydown', touche)
+  if (!noeud.hasAttribute('tabindex')) noeud.tabIndex = -1
+  if (!noeud.contains(avant)) noeud.focus({ preventScroll: true })
   return {
     update: (s: string = FOCUSABLES) => (sel = s),
-    destroy: () => noeud.removeEventListener('keydown', touche),
+    destroy: () => {
+      noeud.removeEventListener('keydown', touche)
+      const actif = document.activeElement
+      if ((!actif || actif === document.body || noeud.contains(actif)) && avant instanceof HTMLElement && avant.isConnected) avant.focus()
+    },
   }
 }
 

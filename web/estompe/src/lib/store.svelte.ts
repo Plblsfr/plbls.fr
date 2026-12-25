@@ -190,7 +190,11 @@ export class AppStore {
 
   private async loadPellicule() {
     if (!pelliculeOn()) { this.pellicule = false; return }
-    try { this.pellicule = (await pelliculeApi.me()).permissions.access } catch { this.pellicule = false }
+    try {
+      const moi = await pelliculeApi.me()
+      this.pellicule = moi.permissions.access
+      pellicule.moi = moi.sub
+    } catch { this.pellicule = false }
     if (!this.pellicule) pellicule.reinitialiser()
   }
 

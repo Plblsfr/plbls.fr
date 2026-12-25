@@ -94,7 +94,7 @@
         {/each}
       </ul>
     {/if}
-    <div class="v-actions ndm-pied">
+    <div class="v-actions">
       <Bouton variante="contour" onclick={onclose}>Annuler</Bouton>
       <button class="plbls-button" class:is-busy={busy} disabled={busy || !pseudo.trim()}>Ouvrir la conversation</button>
     </div>
@@ -110,8 +110,4 @@
   .ndm-liste { margin: 0; list-style: none; min-width: 0; }
   .ndm-option { height: auto; min-height: 40px; }
   .ndm-ou { margin-left: auto; font-size: 12px; }
-  .ndm-pied { margin-top: 4px; }
-  @media (pointer: coarse) {
-    .ndm-option, .ndm-pied :global(.plbls-button) { min-height: 44px; }
-  }
 </style>
