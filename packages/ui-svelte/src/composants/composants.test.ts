@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ctxmenu } from '../lib/ctxmenu.svelte'
 import { fermerDerniere } from '../lib/retour'
 import Alerte from './Alerte.svelte'
+import Annonce from './Annonce.svelte'
 import BarreActions from './BarreActions.svelte'
 import Bouton from './Bouton.svelte'
 import BoutonFichier from './BoutonFichier.svelte'
@@ -66,6 +67,24 @@ describe('BoutonFichier', () => {
   })
 })
 
+describe('Annonce', () => {
+  it('ouvre par son texte et s’écarte par sa croix', async () => {
+    const onclick = vi.fn()
+    const onecarter = vi.fn()
+    render(Annonce, { icone: 'etincelle', onclick, onecarter, children: texte('Nouveautés : la recherche') })
+    await fireEvent.click(screen.getByRole('button', { name: 'Nouveautés : la recherche' }))
+    expect(onclick).toHaveBeenCalledOnce()
+    expect(onecarter).not.toHaveBeenCalled()
+    await fireEvent.click(screen.getByRole('button', { name: 'Écarter cette annonce' }))
+    expect(onecarter).toHaveBeenCalledOnce()
+  })
+  it('sans geste, reste un simple texte', () => {
+    render(Annonce, { icone: 'telecharge', children: texte('Installation…') })
+    expect(screen.getByRole('status')).toHaveTextContent('Installation…')
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+})
+
 describe('BarreActions', () => {
   it('annonce ce qui attend et s’assombrit seulement quand elle est active', async () => {
     const { container, rerender } = render(BarreActions, { message: '2 modifications', children: texte('Enregistrer') })
@@ -87,6 +106,15 @@ describe('BoutonIcone', () => {
     expect(b).not.toHaveAttribute('aria-pressed')
     await fireEvent.click(b)
     expect(onclick).toHaveBeenCalledOnce()
+  })
+
+  it('montre et annonce les messages non lus', async () => {
+    const { rerender } = render(BoutonIcone, { icone: 'menu', label: 'Menu', nonLus: 120 })
+    expect(screen.getByRole('button', { name: 'Menu, 120 messages non lus' })).toHaveTextContent('99+')
+    await rerender({ nonLus: 1 })
+    expect(screen.getByRole('button', { name: 'Menu, 1 message non lu' })).toHaveTextContent('1')
+    await rerender({ nonLus: 0 })
+    expect(screen.getByRole('button', { name: 'Menu' })).toHaveTextContent('')
   })
 
   it('garde le libellé accessible quand l\'infobulle est plus courte', () => {

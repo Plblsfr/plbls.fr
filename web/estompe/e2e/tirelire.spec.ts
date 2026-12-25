@@ -7,6 +7,10 @@ const centre = (page: Page) => page.locator('.tir-centre')
 const tableau = (page: Page) => page.getByRole('region', { name: 'Dépenses par catégorie' })
 const carte = (page: Page) => page.getByRole('region', { name: 'Opération à confirmer' })
 const telephone = (page: Page) => page.setViewportSize({ width: 390, height: 844 })
+const menu = async (page: Page) => {
+  await page.getByRole('navigation', { name: 'Onglets' }).getByRole('button', { name: 'Menu' }).click()
+  return page.getByRole('navigation', { name: 'Tirelire', exact: true })
+}
 
 test('sans tirelire:access, pas de section ; un lien direct propose de demander l’accès', async ({ page }) => {
   await simulerTirelire(page, { tirelire: false })
@@ -57,7 +61,6 @@ test('premier lancement : import avec les trois issues, puis les questions', asy
   await page.getByRole('link', { name: /3 opérations à confirmer/ }).click()
   await expect(page).toHaveURL(/#\/tirelire\/questions$/)
   await expect(page.getByText('1 sur 3')).toBeVisible()
-  await expect(page.getByRole('navigation', { name: 'Navigation de Tirelire' })).toHaveCount(0)
 })
 
 test('accueil : périodes, anneau, écarts, détail d’une catégorie et reclassement', async ({ page }) => {
@@ -72,7 +75,8 @@ test('accueil : périodes, anneau, écarts, détail d’une catégorie et reclas
   const aConfirmer = page.getByRole('link', { name: /à confirmer/ })
   await expect(aConfirmer).toContainText('94 € à confirmer')
   await expect(aConfirmer).toContainText('3 opérations, la partie hachurée')
-  await expect(page.getByRole('navigation', { name: 'Navigation de Tirelire' }).getByRole('link', { name: 'Mois' })).toHaveAttribute('aria-current', 'page')
+  await expect((await menu(page)).getByRole('link', { name: 'Mois' })).toHaveAttribute('aria-current', 'page')
+  await page.keyboard.press('Escape')
 
   const restaurants = tableau(page).getByRole('button', { name: /^Restaurants/ })
   await restaurants.click()
@@ -141,7 +145,7 @@ test('évolution et abonnements', async ({ page }) => {
   await simulerTirelire(page, {}, serveurTirelire(true))
   await telephone(page)
   await page.goto('/#/tirelire')
-  await page.getByRole('navigation', { name: 'Navigation de Tirelire' }).getByRole('link', { name: 'Évolution' }).click()
+  await (await menu(page)).getByRole('link', { name: 'Évolution' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Évolution' })).toBeVisible()
   const barres = page.getByRole('region', { name: 'Dépenses par période' }).getByRole('button')
   await expect(barres).toHaveCount(12)
@@ -156,7 +160,7 @@ test('évolution et abonnements', async ({ page }) => {
   await expect(page).toHaveURL(/#\/tirelire\/mois\/2026-03-01$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Mars 2026' })).toBeVisible()
 
-  await page.getByRole('navigation', { name: 'Navigation de Tirelire' }).getByRole('link', { name: 'Abonnements' }).click()
+  await (await menu(page)).getByRole('link', { name: 'Abonnements' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Abonnements' })).toBeVisible()
   await expect(page.locator('.tir-intro')).toContainText('7 paiements réguliers, soit')
   const mensuels = page.getByRole('list', { name: 'Chaque mois' }).getByRole('listitem')
@@ -207,7 +211,7 @@ const pret = async (page: Page, attente: string) => {
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'))
 }
 
-test('téléphone de 390 px : rien ne déborde, barre basse ; grand écran : onglets dans le panneau', async ({ page }) => {
+test('téléphone de 390 px : rien ne déborde, onglets dans le menu ; grand écran : onglets dans le panneau', async ({ page }) => {
   await simulerTirelire(page, {}, serveurTirelire(true))
   await telephone(page)
   for (const [nom, chemin, attente] of ECRANS) {
@@ -218,10 +222,11 @@ test('téléphone de 390 px : rien ne déborde, barre basse ; grand écran : ong
     const petites = await page.evaluate(() => [...document.querySelectorAll('.tir a, .tir button, .tir label')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.height < 43.5 && !e.closest('.tir-q-grands') }).map((e) => `${e.tagName} ${e.textContent?.trim().slice(0, 30)}`))
     expect(petites, nom).toEqual([])
   }
-  await expect(page.getByRole('navigation', { name: 'Navigation de Tirelire' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Onglets' })).toBeVisible()
+  await expect((await menu(page)).getByRole('link', { name: 'Évolution' })).toBeVisible()
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/#/tirelire')
-  await expect(page.getByRole('navigation', { name: 'Navigation de Tirelire' })).toBeHidden()
+  await expect(page.getByRole('navigation', { name: 'Onglets' })).toBeHidden()
   await expect(page.getByRole('navigation', { name: 'Tirelire', exact: true }).getByRole('link', { name: 'Évolution' })).toBeVisible()
 })
 

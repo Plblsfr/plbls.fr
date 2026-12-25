@@ -47,7 +47,7 @@ import { sonde } from './sonde'
 import { accesConnu, retenirAcces, type Service } from './services'
 import type { Capacites, Me, Status, NotifySettings, PermKey, Person, Channel, Connu, ConvKey, DM, Mention, Message, MessagePage, NewPoll, Read, Server, ServerDetail, VoiceParticipant, WatchState, WatchView, SessionKind } from './types'
 
-/** `sections` : la personne n'a qu'Entracte (sans messagerie) ; ni WebSocket ni appel aux routes de la messagerie. `panne` : la messagerie ne répond pas, les autres services restent ouverts. */
+/** `sections` : la personne a des services sans la messagerie ; ni WebSocket ni appel aux routes de la messagerie. `panne` : la messagerie ne répond pas, les autres services restent ouverts. */
 export type Phase = 'loading' | 'login' | 'denied' | 'admin' | 'activate' | 'ready' | 'sections' | 'panne' | 'offline'
 
 export interface Conv {
@@ -59,6 +59,11 @@ export interface Conv {
 }
 
 const PATIENCE = 10_000
+const ACCUEILS = {
+  movies: () => hrefs.films(), stats: () => hrefs.stats(), tirelire: () => hrefs.tirelire(), griffon: () => hrefs.griffon(),
+  pellicule: () => hrefs.pellicule(), escale: () => hrefs.voyages(), regie: () => hrefs.regie(),
+} satisfies Partial<Record<Service, () => string>>
+const SERVICES_SEULS = Object.keys(ACCUEILS) as (keyof typeof ACCUEILS)[]
 const refus = (e: unknown) => e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429
 
 const PAGE = 50
@@ -70,6 +75,7 @@ const emptyConv = (): Conv => ({ messages: [], hasMore: false, loading: false, l
 /** État de l'application. Tout ce que le serveur pousse (WebSocket) passe par handleEvent. */
 export class AppStore {
   phase = $state<Phase>('loading')
+  compte = $state.raw({ sub: '', nom: '' })
   reconnexion = $state(false)
   meId = $state('')
   /** Taille maximale d'une vidéo en octets, annoncée par le serveur (`GET /me`). */
@@ -186,7 +192,7 @@ export class AppStore {
 
   // --- démarrage ---
 
-  private async demanderAcces<T extends { sub: string }>(service: Service, actif: boolean, lire: () => Promise<T>, acces: (me: T) => boolean): Promise<T | null> {
+  private async demanderAcces<T extends { sub: string; name?: string }>(service: Service, actif: boolean, lire: () => Promise<T>, acces: (me: T) => boolean): Promise<T | null> {
     if (!actif) { this[service] = false; return null }
     const connu = accesConnu(service)
     this.attentes[service] = true
@@ -197,6 +203,7 @@ export class AppStore {
       delete this.pannes[service]
       this[service] = acces(me)
       retenirAcces(service, me.sub, this[service])
+      this.compte = { sub: me.sub, nom: me.name || this.compte.nom }
       this.sansSession = false
       return me
     } catch (e) {
@@ -254,8 +261,7 @@ export class AppStore {
 
   private loadSections(enPanne = false) {
     const demandes = (Object.keys(this.lectures) as Service[]).filter((s) => !enPanne || this.pannes[s])
-    const lues = new Map(demandes.map((s) => [s, this.lectures[s]()]))
-    return { films: lues.get('movies') ?? Promise.resolve(), tous: Promise.all(lues.values()) }
+    return { tous: Promise.all(demandes.map((s) => this.lectures[s]())) }
   }
 
   private arreterRelance: (() => void) | null = null
@@ -268,9 +274,8 @@ export class AppStore {
   async redemander() {
     if (this.phase === 'panne' || this.phase === 'offline') await this.reconnecter()
     else {
-      const avant = this.movies
       await this.loadSections(true).tous
-      if ((this.phase === 'denied' && this.movies) || (this.phase === 'sections' && avant && !this.movies)) await this.boot()
+      if ((this.phase === 'denied' && this.unServiceOuvert()) || (this.phase === 'sections' && !this.unServiceOuvert())) await this.boot()
     }
     this.surveillerPannes()
   }
@@ -278,13 +283,14 @@ export class AppStore {
   manque = (nom: string) => estServiceADemander(nom) && !{ films: this.movies, stats: this.stats, tirelire: this.tirelire, griffon: this.griffon, pellicule: this.pellicule, voyages: this.escale }[nom]
   rechargerServices = () => this.loadSections().tous
 
+  private unServiceOuvert(deconnecte = false) {
+    return SERVICES_SEULS.some((s) => this[s] && (!this.pannes[s] || (!deconnecte && accesConnu(s))))
+  }
+
   private openSectionsOnly() {
     this.stopRealtime()
-    const ici = (this.movies && location.hash.startsWith('#/films')) || (this.stats && location.hash.startsWith('#/stats')) || (this.tirelire && location.hash.startsWith('#/tirelire')) || (this.griffon && location.hash.startsWith('#/griffon')) || (this.pellicule && location.hash.startsWith('#/pellicule')) || (this.escale && location.hash.startsWith('#/voyages')) || location.hash.startsWith('#/join/') || this.manque(router.current.name)
-    if (!ici) {
-      const cible = hrefs.films()
-      router.remplacer(cible)
-    }
+    const ouverts = SERVICES_SEULS.filter((s) => this[s])
+    if (router.current.name === 'home' && ouverts.length === 1) router.remplacer(ACCUEILS[ouverts[0]]())
     this.phase = 'sections'
     if (this.movies) void entracte.start()
   }
@@ -306,9 +312,8 @@ export class AppStore {
     const services = this.loadSections(this.reconnexion)
     const lent = setTimeout(() => { if (!perime() && this.phase === 'loading' && this.unServiceRepond()) this.ouvrirEnPanne() }, PATIENCE)
     const sansMessagerie = async (deconnecte = false) => {
-      await services.films
-      if (!this.movies || (this.pannes.movies && (deconnecte || !accesConnu('movies')))) return false
       await Promise.race([services.tous, new Promise((r) => setTimeout(r, PATIENCE))])
+      if (!this.unServiceOuvert(deconnecte)) return false
       this.openSectionsOnly()
       return true
     }
@@ -430,6 +435,7 @@ export class AppStore {
   }
 
   nomDe(id: string, pseudo: string, serveur?: string): string {
+    if (isBot(id)) return 'Plbls'
     const c = this.annuaire.get(id)
     if (!c) return pseudo
     if (serveur && this.details[serveur]) return c.surnoms[serveur] || c.pseudo
@@ -1086,10 +1092,17 @@ export class AppStore {
     c.messages.splice(apres + 1, 0, m)
   }
 
+  private async relireDms() {
+    this.dms = await api.dms()
+    for (const d of this.dms) if (d.online) this.online[d.other.id] = true
+  }
+
   private onMessageCreated(m: Message) {
     const key = convKeyOf(m)
     this.envois.confirmer([m])
-    if (key.startsWith('d:') && !this.dms.some((d) => d.id === m.dm_id)) void api.dms().then((l) => { this.dms = l; for (const d of l) if (d.online) this.online[d.other.id] = true; this.loadPeople() })
+    const dm = m.dm_id ? this.dms.find((d) => d.id === m.dm_id) : undefined
+    if (dm) dm.last_message = { id: m.id, author_id: m.author.id, content: m.content, created_at: m.created_at }
+    else if (m.dm_id) void this.relireDms().then(() => this.loadPeople())
     this.remonter(key)
     this.appendMessage(key, m)
     const mine = m.author.id === this.meId
@@ -1124,6 +1137,8 @@ export class AppStore {
 
   private onMessageUpdated(m: Message) {
     this.chargements.get(convKeyOf(m))?.rejeu.push(() => this.onMessageUpdated(m))
+    const dernier = this.dms.find((d) => d.last_message?.id === m.id)?.last_message
+    if (dernier) dernier.content = m.content
     const c = this.convs[convKeyOf(m)]
     const i = c?.messages.findIndex((x) => x.id === m.id) ?? -1
     if (!c || i < 0) return
@@ -1147,6 +1162,7 @@ export class AppStore {
     }
     if (this.reply?.message.id === id) this.reply = null
     this.mentions = this.mentions.filter((x) => x.message_id !== id)
+    if (this.dms.some((d) => d.last_message?.id === id)) void this.relireDms().catch(() => {})
   }
 
   private onReaction(d: { message_id: string; emoji: string; user_id: string; pseudo?: string; added: boolean }) {

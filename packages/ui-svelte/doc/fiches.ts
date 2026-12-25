@@ -43,6 +43,7 @@ export const FICHES: Fiche[] = [
       { nom: 'taille', type: `'sm' \\| 'md' \\| 'lg'`, defaut: `'md'`, role: '30, 36 ou 48 px.' },
       { nom: 'tailleIcone', type: 'number', role: 'Taille de l’icône (15, 18 ou 20 px selon `taille`).' },
       { nom: 'actif', type: 'boolean', role: 'Bouton à bascule : pose `aria-pressed` (fond rose).' },
+      { nom: 'nonLus', type: 'number', defaut: '0', role: 'Messages non lus : une pastille dans le coin, et « 3 messages non lus » ajouté au nom.' },
       { nom: 'element', type: 'HTMLButtonElement', role: 'Liable (`bind:element`).' },
       { nom: '…', type: 'HTMLButtonAttributes', role: '`onclick`, `disabled`, `class`…' },
     ],
@@ -175,6 +176,7 @@ export const FICHES: Fiche[] = [
     props: [
       { nom: 'titre', type: 'string', role: 'Nom de la page, dans le seul `h1`. Deux lignes au plus ; le toucher le montre en entier.' },
       { nom: 'onmenu', type: '() => void', role: 'Ouvre le menu : le bouton se montre sous 900 px.' },
+      { nom: 'nonLus', type: 'number', role: 'Messages non lus, en pastille sur le bouton du menu.' },
       { nom: 'retour', type: '{ label: string; href?: string; vers?: string; onclick?: () => void }', role: 'Flèche vers la page du dessus, pour une fiche ou un album. `vers` : une autre adresse d’où l’on peut venir.' },
       { nom: 'detail', type: 'string \\| Snippet', role: 'Une ligne sous le titre : un nombre, un état.' },
       { nom: 'outils', type: 'Snippet', role: 'Actions secondaires, avant la recherche.' },
@@ -251,6 +253,22 @@ export const FICHES: Fiche[] = [
   {#snippet action()}<Bouton variante="lien" compact onclick={reessayer}>Réessayer</Bouton>{/snippet}
 </Alerte>`,
     accessibilite: '`danger` pose `role="alert"` (annoncé tout de suite), les autres tons `role="status"`.',
+  },
+  {
+    nom: 'Annonce',
+    famille: 'Retour',
+    resume: 'Une nouvelle sur une seule ligne de 44 px, au bas d’un menu : on la touche pour en savoir plus, ou on l’écarte.',
+    remplace: '`.maj` de `UpdateNotice` et `.nvn` de `NouveautesNotice`.',
+    props: [
+      { nom: 'icone', type: 'IconName', role: 'Icône au début de la ligne.' },
+      { nom: 'children', type: 'Snippet', role: 'Texte, coupé s’il dépasse : l’essentiel d’abord.' },
+      { nom: 'onclick', type: '() => void', role: 'Le texte devient un bouton.' },
+      { nom: 'action', type: 'Snippet', role: 'Un seul bouton compact, à droite.' },
+      { nom: 'onecarter', type: '() => void', role: 'Montre la croix. Retenir ce qui a été écarté est à la charge de l’appelant.' },
+      { nom: 'labelEcarter', type: 'string', defaut: `'Écarter cette annonce'`, role: 'Nom accessible de la croix.' },
+    ],
+    exemple: `<Annonce icone="etincelle" onclick={ouvrirLaNote} onecarter={ecarter}>Nouveautés : <strong>La recherche va plus vite</strong></Annonce>`,
+    accessibilite: 'Posée en `role="status"` : lue quand elle arrive, sans prendre le focus.',
   },
   {
     nom: 'Attente',
