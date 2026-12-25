@@ -26,6 +26,8 @@ import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.maplibre.android.camera.CameraPosition
@@ -35,6 +37,7 @@ import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.location.LocationComponentActivationOptions
 import org.maplibre.android.location.LocationComponentConstants
 import org.maplibre.android.location.LocationComponentOptions
+import org.maplibre.android.location.OnCameraTrackingChangedListener
 import org.maplibre.android.location.modes.CameraMode
 import org.maplibre.android.location.modes.RenderMode
 import org.maplibre.android.gestures.StandardScaleGestureDetector
@@ -185,6 +188,8 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   private var dessin: Dessin? = null
   private var enDessin = false
   private var posee: Location? = null
+  private val deplacee = MutableStateFlow(false)
+  val ecartee = deplacee.asStateFlow()
   var derniere: Location? = null
     private set
 
@@ -204,11 +209,21 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
         object : MapLibreMap.OnScaleListener {
           override fun onScaleBegin(geste: StandardScaleGestureDetector) {
             zoomChoisi = true
+            deplacee.value = true
           }
 
           override fun onScale(geste: StandardScaleGestureDetector) = Unit
 
           override fun onScaleEnd(geste: StandardScaleGestureDetector) = Unit
+        },
+      )
+      it.locationComponent.addOnCameraTrackingChangedListener(
+        object : OnCameraTrackingChangedListener {
+          override fun onCameraTrackingDismissed() {
+            deplacee.value = true
+          }
+
+          override fun onCameraTrackingChanged(mode: Int) = Unit
         },
       )
       appliquerStyle(sombre)
@@ -559,6 +574,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     appliquerMarges()
     composant.cameraMode = CameraMode.NONE
     composant.setCameraMode(CameraMode.TRACKING_GPS, TRANSITION_MS, cadrage?.zoom ?: if (guide) ZOOM_GUIDE else ZOOM_SUIVI, null, if (guide) INCLINAISON else 0.0, null)
+    deplacee.value = false
   }
 
   fun zoomer(pas: Double) {

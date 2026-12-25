@@ -1,5 +1,6 @@
 package fr.plbls.virage
 
+import kotlin.math.cos
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -53,6 +54,26 @@ class GuideTest {
     assertEquals(50, guide.a(320.0).first.limite?.kmh)
     assertNull(guide.a(1500.0).first.limite?.kmh)
     assertEquals(Limite(80, true), guide.a(4100.0).first.limite)
+  }
+
+  @Test
+  fun donneLHeureALEtapeJusquALaPasser() {
+    val etape = trajet.copy(manoeuvres = trajet.manoeuvres.toMutableList().also { it[2] = manoeuvre(4, 2, 100.0, "Étape") })
+    val guide = Guide(etape)
+    assertEquals(Passage(guide.ligne.cumul[2], 120_000), guide.a(2500.0).first.etape)
+    assertNull(guide.a(4100.0).first.etape)
+    assertNull(Guide(trajet).a(2500.0).first.etape)
+  }
+
+  @Test
+  fun montreOuEstLaRouteARejoindre() {
+    fun ecarte(metresEst: Double, cap: Int) = Guide(trajet).let { guide ->
+      (1..3).map { guide.avancer(nord(2500.0), 3.0 + metresEst / (DEGRE_M * cos(Math.toRadians(46.0))), 5.0, 10.0, 0, cap) }.last().first
+    }
+    assertEquals(listOf(270, 90, 0, 180), listOf(ecarte(200.0, 0), ecarte(-200.0, 0), ecarte(200.0, 270), ecarte(200.0, 90)).map(Guidage::versLaRoute))
+    val aRebours = ecarte(0.0, 180)
+    assertEquals(listOf(true, 180), listOf(aRebours.horsRoute, aRebours.versLaRoute))
+    assertNull(Guide(trajet).a(2500.0).first.versLaRoute)
   }
 
   @Test
