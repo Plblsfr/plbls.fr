@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer, saisir, menuFrom, type MenuItem, Alerte, BoutonIcone, Bouton } from '@plbls/ui-svelte'
+  import { Icon, Loader, confirmer, saisir, menuFrom, type MenuItem, Alerte, BoutonIcone, Bouton, ChampRecherche } from '@plbls/ui-svelte'
   import { onMount, untrack } from 'svelte'
+  import { DELAI_RECHERCHE, RechercheVive } from '../../lib/recherche.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
@@ -23,9 +24,14 @@
   let ouverts = $state<Record<string, boolean>>({})
   let fenetre = $state<{ type: 'deplacer' | 'partager'; genre: 'note' | 'folder'; id: string } | null>(null)
   let recherche = $state('')
-  let resultats = $state<Ligne[] | null>(null)
+  let demandee = ''
   let rechercheLocale = $state(false)
-  let erreurRecherche = $state('')
+  const vive = new RechercheVive<Resultat>(async (q) => {
+    const r = await griffon.chercher(q, filtre.tag || undefined)
+    rechercheLocale = r.local
+    return r.resultats.filter((x) => griffon.notes[x.id])
+  }, 0)
+  const resultats = $derived<Ligne[] | null>(vive.resultats && vive.resultats.map((x) => ({ note: griffon.notes[x.id], extrait: x.snippet })).filter((l) => !!l.note))
 
   $effect(() => {
     const d = dossierActif
@@ -39,21 +45,15 @@
 
   $effect(() => {
     const ici = vue
-    untrack(() => { arbre = false; if (ici !== 'recherche') recherche = '' })
+    untrack(() => { arbre = false; if (ici !== 'recherche') { recherche = demandee = ''; vive.vider() } })
   })
 
   $effect(() => {
-    if (vue !== 'recherche') return
-    const { q, tag } = filtre
+    if (vue !== 'recherche' || !griffon.charge) return
+    const { q } = filtre
     untrack(() => {
-      recherche = q
-      resultats = null
-      erreurRecherche = ''
-      void griffon.chercher(q, tag || undefined).then((r) => {
-        if (requeteDe(requete).q !== q) return
-        rechercheLocale = r.local
-        resultats = r.resultats.map((x: Resultat) => ({ note: griffon.notes[x.id], extrait: x.snippet })).filter((l) => !!l.note)
-      }).catch((e) => { erreurRecherche = e instanceof Error ? e.message : 'La recherche a échoué.' })
+      if (q !== demandee) recherche = demandee = q
+      void vive.lancer(q)
     })
   })
 
@@ -163,10 +163,19 @@
     else notify.fail(griffon.erreur || 'La corbeille n’a pas pu être vidée.')
   }
 
-  function chercher(e: SubmitEvent) {
+  function chercher(saisie: string) {
+    const q = saisie.trim()
+    if (!q) return vue === 'recherche' ? router.go(hrefs.griffon()) : undefined
+    demandee = q
+    if (vue === 'recherche') router.remplacer(hrefRecherche(q, filtre.tag))
+    else router.go(hrefRecherche(q))
+  }
+
+  function valider(e: SubmitEvent) {
     e.preventDefault()
-    const q = recherche.trim()
-    if (q) router.go(hrefRecherche(q))
+    if (!recherche.trim()) return
+    chercher(recherche)
+    void vive.premier(recherche, (r) => router.go(hrefNote(r.id)))
   }
 
   const lignes = (notes: Note[]): Ligne[] => notes.map((note) => ({ note }))
@@ -210,9 +219,8 @@
     <header class="grf-barre">
       <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
       <BoutonIcone icone="dossier" label="Dossiers" class="grf-arbre-bouton" aria-expanded={arbre} onclick={() => (arbre = !arbre)} />
-      <form class="grf-recherche" role="search" onsubmit={chercher}>
-        <Icon name="cherche" size={16} />
-        <input type="search" placeholder="Rechercher dans les notes" aria-label="Rechercher dans les notes" bind:value={recherche} />
+      <form class="grf-recherche" role="search" onsubmit={valider}>
+        <ChampRecherche arrondi label="Rechercher dans les notes" maxlength={200} delai={DELAI_RECHERCHE} onrecherche={chercher} bind:valeur={recherche} />
       </form>
       <span class="grf-statut {statut.classe}" role="status" title={griffon.erreur || undefined}>{statut.texte}</span>
     </header>
@@ -255,7 +263,7 @@
         <section class="grf-page">
           <header class="grf-page-tete"><div class="grf-page-titre"><h1>Recherche</h1>{#if filtre.q}<span class="v-note v-ell">« {filtre.q} »</span>{/if}</div></header>
           {#if rechercheLocale}<p class="v-note">Hors ligne : recherche dans les notes de cet appareil.</p>{/if}
-          {#if erreurRecherche}<Alerte ton="danger">{erreurRecherche}</Alerte>
+          {#if vive.erreur}<Alerte ton="danger">{vive.erreur}{#snippet action()}<Bouton variante="contour" compact onclick={() => void vive.lancer(filtre.q)}>Réessayer</Bouton>{/snippet}</Alerte>
           {:else if !filtre.q}<p class="grf-vide">Tape un mot dans la barre de recherche.</p>
           {:else if !resultats}<Loader />
           {:else}<GriffonListe notes={resultats} vide="Aucune note ne correspond." {menuNote} />{/if}

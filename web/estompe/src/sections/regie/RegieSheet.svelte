@@ -1,15 +1,15 @@
 <script lang="ts">
-  import { Icon, Loader, EtatVide, ChampRecherche, Segments, Bouton } from '@plbls/ui-svelte'
+  import { Icon, Loader, EtatVide, ChampRecherche, Segments, Bouton, Alerte } from '@plbls/ui-svelte'
+  import { DELAI_RECHERCHE, RechercheVive } from '../../lib/recherche.svelte'
   import { notify } from '../../lib/ui'
   import { LIBRARIES, regieApi, sheetGroups, sheetText, sheetTitle, type LibraryKey, type LibraryTitle, type Sheet } from './regie'
 
   let service = $state<LibraryKey>('radarr')
   let query = $state('')
-  let found = $state<LibraryTitle[] | null>(null)
-  let searching = $state(false)
   let sheet = $state<Sheet | null>(null)
   let loading = $state(false)
   let group = $state('')
+  const vive = new RechercheVive(async (q) => (await regieApi.library(service, q)).items)
 
   const groups = $derived(sheet ? sheetGroups(sheet) : [])
   const text = $derived(sheet ? sheetText(sheet, group) : '')
@@ -17,17 +17,14 @@
 
   function choose(s: LibraryKey) {
     service = s
-    found = null
+    vive.vider()
     sheet = null
     query = ''
   }
 
-  async function search(e: SubmitEvent) {
-    e.preventDefault()
-    if (!query.trim()) return
-    searching = true
+  function chercher(q: string) {
     sheet = null
-    try { found = (await regieApi.library(service, query.trim())).items } catch (err) { found = null; notify.error(err, 'La recherche a échoué') } finally { searching = false }
+    void vive.lancer(q)
   }
 
   async function open(t: LibraryTitle) {
@@ -50,12 +47,11 @@
   </div>
   <p class="v-note rg-aide">Cherche un titre de la bibliothèque : sa fiche (fichier, vidéo, audio, sous-titres, liens) se copie telle quelle dans le formulaire d’un tracker.</p>
 
-  <form class="film-filters" onsubmit={search}>
-    <ChampRecherche class="film-search" label="Chercher dans la bibliothèque" {placeholder} maxlength={80} bind:valeur={query} />
-    <Bouton type="submit" compact disabled={searching || !query.trim()}>Chercher</Bouton>
+  <form class="film-filters" onsubmit={(e) => { e.preventDefault(); void vive.premier(query, open) }}>
+    <ChampRecherche class="film-search" label="Chercher dans la bibliothèque" {placeholder} maxlength={80} delai={DELAI_RECHERCHE} onrecherche={chercher} bind:valeur={query} />
   </form>
 
-  {#if searching || loading}
+  {#if loading || (vive.enCours && !vive.resultats)}
     <Loader />
   {:else if sheet}
     <section class="film-section">
@@ -74,12 +70,14 @@
       {/if}
       <pre class="v-well rg-fiche" aria-label="Fiche technique">{text}</pre>
     </section>
-  {:else if found}
-    {#if !found.length}
+  {:else if vive.erreur}
+    <Alerte ton="danger">{vive.erreur}{#snippet action()}<Bouton variante="contour" compact onclick={() => void vive.lancer(query)}>Réessayer</Bouton>{/snippet}</Alerte>
+  {:else if vive.resultats}
+    {#if !vive.resultats.length}
       <EtatVide icone="cherche">Aucun titre de ce nom dans la bibliothèque.</EtatVide>
     {:else}
       <ul class="rg-list">
-        {#each found as t (t.id)}
+        {#each vive.resultats as t (t.id)}
           <li><button class="rg-resultat" onclick={() => void open(t)}><span class="grow rg-body"><strong class="rg-wrap">{t.title}{t.year ? ` (${t.year})` : ''}</strong>{#if t.detail}<span class="v-note">{t.detail}</span>{/if}</span><Icon name="droite" size={16} /></button></li>
         {/each}
       </ul>

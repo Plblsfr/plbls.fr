@@ -145,6 +145,7 @@ export const tirelireApi = {
     return requestAt<ReponseImport>(TIRELIRE_URL, 'POST', '/statements/import', corps)
   },
   supprimer: (id: number) => requestAt<void>(TIRELIRE_URL, 'DELETE', `/statements/${id}`),
+  chercher: async (q: string) => (await get<{ operations: Operation[] }>(`/operations?q=${encodeURIComponent(q)}`)).operations,
   operation: async (id: number) => (await get<{ operation: Operation }>(`/operations/${id}`)).operation,
   categories: async () => (await get<{ categories: Categorie[] }>('/categories')).categories,
   reglage: () => get<Reglage>('/settings'),

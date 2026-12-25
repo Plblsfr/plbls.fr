@@ -49,7 +49,7 @@ export interface Etape extends EtapeEntree {
 export interface Pauses { actives: boolean; toutes_min: number; duree_min: number }
 
 export interface ResumeCalcul { jours: number; distance_m: number; duree_conduite_s: number; total_cents: number }
-export interface VoyageResume { id: string; titre: string; depart_at: string | null; updated_at: string; calcule_at: string | null; resume: ResumeCalcul | null }
+export interface VoyageResume { id: string; titre: string; depart_at: string | null; updated_at: string; calcule_at: string | null; resume: ResumeCalcul | null; lieux?: string[] }
 
 export interface PointJour { etape_id: string; nom: string; lat: number; lon: number; heure: string }
 export interface Passage { etape_id: string; type: 'arret' | 'passage'; nom: string; lat: number; lon: number; km: number; arrivee: string; depart: string }

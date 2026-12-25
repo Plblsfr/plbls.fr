@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Icon, Loader, Modal, ChampRecherche, Segments } from '@plbls/ui-svelte'
+  import { Icon, Loader, Modal, ChampRecherche, Segments, Alerte, Bouton } from '@plbls/ui-svelte'
+  import { DELAI_RECHERCHE, RechercheVive } from '../../lib/recherche.svelte'
   import { notify } from '../../lib/ui'
   import { LIBRARIES, bytes, regieApi, serviceName, type Deposit, type ImportProposal, type LibraryKey, type LibraryTitle } from './regie'
 
@@ -10,7 +11,7 @@
   let failed = $state('')
   let busy = $state(false)
   let query = $state('')
-  let found = $state<LibraryTitle[] | null>(null)
+  const vive = new RechercheVive(async (q) => (await regieApi.library('radarr', q)).items)
   let chosen = $state<LibraryTitle | null>(null)
   let tour = 0
 
@@ -23,16 +24,10 @@
     proposal = null
     failed = ''
     chosen = null
-    found = null
+    vive.vider()
     query = ''
     regieApi.importProposal(deposit.id, s).then((p) => { if (t === tour) proposal = p }).catch((e) => { if (t === tour) failed = e instanceof Error ? e.message : String(e) })
   })
-
-  async function search(e: SubmitEvent) {
-    e.preventDefault()
-    if (!query.trim()) return
-    try { found = (await regieApi.library('radarr', query.trim())).items } catch (err) { notify.error(err, 'La recherche a échoué') }
-  }
 
   async function lancer() {
     busy = true
@@ -75,17 +70,18 @@
       </ul>
 
       {#if service === 'radarr'}
-        <form class="rg-cherche" onsubmit={search}>
-          <ChampRecherche class="film-search grow" label="Chercher un film de la bibliothèque" placeholder="Corriger : chercher un film de Radarr" maxlength={80} bind:valeur={query} />
-          <button class="plbls-button plbls-button--compact plbls-button--contour">Chercher</button>
+        <form class="rg-cherche" onsubmit={(e) => { e.preventDefault(); void vive.premier(query, (t) => (chosen = t)) }}>
+          <ChampRecherche class="film-search grow" label="Chercher un film de la bibliothèque" placeholder="Corriger : chercher un film de Radarr" maxlength={80} delai={DELAI_RECHERCHE} onrecherche={(q) => void vive.lancer(q)} bind:valeur={query} />
           {#if chosen}<button type="button" class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (chosen = null)}>Revenir à la proposition</button>{/if}
         </form>
-        {#if found}
-          {#if !found.length}
+        {#if vive.erreur}
+          <Alerte ton="danger">{vive.erreur}{#snippet action()}<Bouton variante="contour" compact onclick={() => void vive.lancer(query)}>Réessayer</Bouton>{/snippet}</Alerte>
+        {:else if vive.resultats}
+          {#if !vive.resultats.length}
             <p class="v-note">Aucun film de ce nom dans Radarr. Un titre absent se demande d’abord dans Entracte.</p>
           {:else}
             <div class="rg-choix" role="group" aria-label="Films trouvés">
-              {#each found as t (t.id)}<button class="v-tag" class:encre={chosen?.id === t.id} aria-pressed={chosen?.id === t.id} onclick={() => (chosen = t)}>{t.title}{t.year ? ` (${t.year})` : ''}</button>{/each}
+              {#each vive.resultats as t (t.id)}<button class="v-tag" class:encre={chosen?.id === t.id} aria-pressed={chosen?.id === t.id} onclick={() => (chosen = t)}>{t.title}{t.year ? ` (${t.year})` : ''}</button>{/each}
             </div>
           {/if}
         {/if}
