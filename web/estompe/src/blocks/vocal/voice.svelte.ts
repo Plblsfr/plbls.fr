@@ -363,6 +363,7 @@ class VoiceController {
       this.deafened = false
       this.talking = false
       if (!opts.muet) await this.ouvrirMicro()
+      if (this.room !== room) return
       this.listenKeys()
       this.startPoll()
       this.state = 'connected'
@@ -682,6 +683,7 @@ class VoiceController {
   }
 
   private listenKeys() {
+    this.offKeys?.()
     const typing = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null
       return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
