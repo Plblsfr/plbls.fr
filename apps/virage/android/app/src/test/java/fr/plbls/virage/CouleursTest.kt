@@ -32,11 +32,9 @@ class CouleursTest {
         "encre_inverse" to "encre", "encre_rouge" to "rouge", "rose_signe" to "surface", "attention" to "attention_doux", "encre_signal" to "signal",
         "encre_zone" to "zone", "gris_bandeau" to "bandeau", "encre_bandeau" to "bandeau",
       )
-    val formes = listOf("contour_piste" to "surface", "encre" to "surface", "choix" to "encre")
     val illisibles = listOf("jour" to jour, "nuit" to jour + lire("values-night")).flatMap { (mode, palette) ->
       fun couleur(nom: String): String = palette.getValue(nom).let { if (it.startsWith("@color/")) couleur(it.removePrefix("@color/")) else it }
-      (paires.map { it to 4.5 } + formes.map { it to 3.0 }).filter { (paire, seuil) -> contraste(couleur(paire.first), couleur(paire.second)) < seuil }
-        .map { (paire, _) -> "$mode : ${paire.first} sur ${paire.second}" }
+      paires.filter { (texte, fond) -> contraste(couleur(texte), couleur(fond)) < 4.5 }.map { (texte, fond) -> "$mode : $texte sur $fond" }
     }
     assertEquals(emptyList<String>(), illisibles)
   }

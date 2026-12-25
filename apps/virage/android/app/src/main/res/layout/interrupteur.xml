@@ -9,12 +9,7 @@
   android:minHeight="64dp"
   android:paddingHorizontal="@dimen/marge_groupe"
   android:paddingVertical="11dp"
-  android:showText="false"
-  android:splitTrack="false"
-  android:switchMinWidth="48dp"
   android:switchPadding="20dp"
   android:textColor="@color/encre"
   android:textFontWeight="600"
-  android:textSize="17sp"
-  android:thumb="@drawable/pouce"
-  android:track="@drawable/piste" />
+  android:textSize="17sp" />
