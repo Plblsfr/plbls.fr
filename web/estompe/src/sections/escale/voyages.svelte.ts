@@ -123,6 +123,12 @@ export class EtatVoyages {
     return v
   }
 
+  async renommer(id: string, titre: string) {
+    const v = await this.api.modifier(id, { titre })
+    if (this.ouvert?.id === id) this.ouvert = v
+    this.liste = this.liste.map((r) => (r.id === id ? { ...r, titre: v.titre, updated_at: v.updated_at } : r))
+  }
+
   async supprimer(id: string) {
     await this.api.supprimer(id)
     this.liste = this.liste.filter((v) => v.id !== id)

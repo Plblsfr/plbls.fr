@@ -121,6 +121,15 @@
   $effect(() => { if (avecMarge && !marge.large) nav = false })
   const onglets = $derived(route.name === 'home' || nav)
   const ouvrir = (m: typeof modal) => { nav = false; modal = m }
+  async function ouvrirServeur(id: string) {
+    if (serverId !== id) {
+      const arrivee = new Promise((r) => window.addEventListener('hashchange', r, { once: true }))
+      router.go(hrefs.channel(id))
+      await arrivee
+      await tick()
+    }
+    ouvrir('server')
+  }
   let moiBtn = $state<HTMLElement>()
   const ouvrirMoi = () => menuFrom(moiBtn!, menuMoi(serverId, [{ label: 'Paramètres', sep: true, run: () => ouvrir('settings') }]), true)
 
@@ -173,7 +182,7 @@
 <div class="app" use:tiroirTactile={{ ouvert: () => nav, regler: (v) => (nav = v) }} data-nav={nav ? 'open' : 'closed'} data-marge={avecMarge ? 'ouverte' : 'fermee'} data-onglets={onglets ? '' : undefined} data-arbre={arbre ? '' : undefined} data-espaces={prefs.navigation === 'espaces' ? '' : undefined} style:--marge-l="{marge.largeur}px">
   {#if prefs.navigation === 'espaces'}<EspacesBarre />{/if}
   <div class="nav-drawer" role="presentation" onclick={(e) => { if ((e.target as HTMLElement).closest('a')) nav = false }}>
-    <ServerRail onadd={() => (modal = 'create')} {replie} onbascule={basculer} mode={prefs.navigation} dock={arbre ? dock : undefined} deplie={arbre ? panneauIntegre : undefined} />
+    <ServerRail onadd={() => (modal = 'create')} onserver={(id) => void ouvrirServeur(id)} {replie} onbascule={basculer} mode={prefs.navigation} dock={arbre ? dock : undefined} deplie={arbre ? panneauIntegre : undefined} />
     {#if !arbre}{@render panneau(false)}{/if}
   </div>
   {#if app.on('musique')}<MusicDock />{/if}

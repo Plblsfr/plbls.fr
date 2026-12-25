@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, ctx, menuFrom, selectionIn, selectAll, type MenuItem, confirmer, BoutonIcone } from '@plbls/ui-svelte'
+  import { Icon, ctx, menuFrom, selectionIn, selectAll, type MenuItem, confirmer, BoutonIcone, BoutonFichier } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
   import { renderMarkdown, firstLink } from '../lib/markdown'
@@ -250,7 +250,7 @@
           <p class="edit-empty">Un message ne peut pas être vide. <button class="v-btn sm sec" onclick={() => { editing = false; proposeDelete = false; void remove() }}>Supprimer le message</button></p>
         {/if}
         <div class="edit-actions">
-          {#if app.canConv(convKey, 'attach_files')}<label class="v-ib sm" title="Joindre un fichier"><Icon name="trombone" size={16} /><span class="v-sr">Joindre un fichier</span><input type="file" multiple hidden onchange={(e) => { void attach?.add([...(e.currentTarget.files ?? [])]); e.currentTarget.value = '' }} /></label>{/if}
+          {#if app.canConv(convKey, 'attach_files')}<BoutonFichier label="Joindre un fichier" class="sm" multiple onfichiers={(f) => void attach?.add(f)} />{/if}
           <button class="v-btn sm" disabled={uploading} onclick={saveEdit}>Enregistrer</button>
           <button class="v-btn sm sec" onclick={() => (editing = false)}>Annuler</button>
           <span class="edit-hint"><kbd class="v-kbd">Entrée</kbd> pour valider · <kbd class="v-kbd">Échap</kbd> pour annuler</span>
