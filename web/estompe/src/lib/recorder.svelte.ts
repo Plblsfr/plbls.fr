@@ -9,6 +9,8 @@ export interface Take {
   waveform: number[]
 }
 
+export const prisesGardees = new Map<string, Take>()
+
 /** Un enregistrement vocal : « idle » hors usage, « recording » en cours, « review » une fois arrêté (écoute, envoi). */
 export class Recorder {
   state = $state<'idle' | 'recording' | 'review'>('idle')
@@ -56,6 +58,11 @@ export class Recorder {
       this.elapsed = Date.now() - this.t0
       if (this.elapsed >= max) void this.stop()
     }, 100)
+  }
+
+  reprendre(prise: Take) {
+    this.take = prise
+    this.state = 'review'
   }
 
   /** Arrête l'enregistrement et passe à l'écoute : `take` est alors prêt. */

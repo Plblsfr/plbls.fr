@@ -46,7 +46,7 @@ describe('recherche', () => {
     expect(searchEmojis(data, 'fromage').map((r) => r[0])).toContain('🧀')
     expect(searchEmojis(data, 'zzzzzzzzz')).toEqual([])
   })
-  it('classe les neuf catégories et ne laisse aucun smiley hors catégorie', () => {
+  it('classe les neuf catégories et ne laisse aucun emoji hors catégorie', () => {
     expect(new Set(data.map((r) => r[5]))).toEqual(new Set(EMOJI_GROUPS.keys()))
   })
 })
@@ -65,7 +65,8 @@ const u = (id: string) => ({ id, pseudo: id })
 describe('reactionTitle', () => {
   it('liste les personnes, « Toi » pour soi, et regroupe au-delà du maximum', () => {
     expect(reactionTitle({ emoji: '😂', users: [u('bob')] }, 'me')).toBe('bob a réagi avec 😂')
-    expect(reactionTitle({ emoji: '😂', users: [u('bob'), u('me')] }, 'me')).toBe('bob et Toi ont réagi avec 😂')
+    expect(reactionTitle({ emoji: '😂', users: [u('bob'), u('me')] }, 'me')).toBe('bob et toi avez réagi avec 😂')
+    expect(reactionTitle({ emoji: '😂', users: [u('me')] }, 'me')).toBe('Tu as réagi avec 😂')
     expect(reactionTitle({ emoji: '👍', users: [u('a'), u('b'), u('c'), u('d'), u('e')] }, 'me')).toBe('a, b, c et 2 autres ont réagi avec 👍')
   })
 })
