@@ -61,6 +61,8 @@ private const val VISEE = 2
 private const val REPRISE = 3
 private const val OFFRE_MS = 10_000L
 private const val MARGE_DP = 12
+private const val SIGNE_DP = 28
+private const val ECART_SIGNE_DP = 10
 
 class EcranVoiture(contexte: CarContext, seance: Lifecycle? = null) : Screen(contexte), SurfaceCallback, DefaultLifecycleObserver {
   private val carte = Carte(contexte, seance ?: lifecycle, contexte.isDarkMode, VOITURE)
@@ -81,7 +83,11 @@ class EcranVoiture(contexte: CarContext, seance: Lifecycle? = null) : Screen(con
   private val signalees = mutableMapOf<String, Long>()
   private var finSignal = 0L
   private val cadran = Cadran(contexte, tailles = VOITURE).apply { gravity = Gravity.END }
-  private val etiquette = contexte.pilule(VOITURE.etiquette)
+  private val etiquette = contexte.pilule(VOITURE).apply {
+    setBackgroundResource(R.drawable.carre)
+    compoundDrawablePadding = (ECART_SIGNE_DP * resources.displayMetrics.density).roundToInt()
+    fontFeatureSettings = "tnum"
+  }
   private val bandeau = Bandeau(contexte)
   private val coin = LinearLayout(contexte).apply {
     orientation = LinearLayout.VERTICAL
@@ -206,7 +212,10 @@ class EcranVoiture(contexte: CarContext, seance: Lifecycle? = null) : Screen(con
     val nature = nature(proche.alerte.genre)
     etiquette.backgroundTintList = carContext.getColorStateList(nature.fond)
     etiquette.setTextColor(carContext.getColor(nature.encre))
-    etiquette.text = listOf(proche.alerte.titre, carContext.texteProche(proche)).filter(String::isNotEmpty).joinToString(", ")
+    etiquette.compoundDrawableTintList = carContext.getColorStateList(nature.encre)
+    val cote = (SIGNE_DP * carContext.resources.displayMetrics.density).roundToInt()
+    etiquette.setCompoundDrawables(carContext.getDrawable(nature.icone)?.apply { setBounds(0, 0, cote, cote) }, null, null, null)
+    etiquette.text = listOf(proche.alerte.titre, carContext.texteProche(proche).replace(' ', '\u00A0')).filter(String::isNotEmpty).joinToString("\u2002")
     if (carContext.virage.proposition.value != null) return
     signalees.values.removeAll { maintenant - it > SIGNAL_OUBLI_MS }
     val nouvelle = signalees.put(proche.alerte.id, maintenant) == null
@@ -339,7 +348,6 @@ class EcranVoiture(contexte: CarContext, seance: Lifecycle? = null) : Screen(con
 
   fun changerTheme() {
     carte.appliquerStyle(carContext.isDarkMode)
-    cadran.limiter(carContext.virage.vitesse.value)
   }
 
   override fun onSurfaceAvailable(conteneur: SurfaceContainer) {
