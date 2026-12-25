@@ -681,7 +681,8 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
         marges = nouvelles
         carte.getMapAsync { if (suit()) recentrer() else appliquerMarges() }
       }
-      rue.maxWidth = (zone.width() - 2 * tailles.cotesRue.dp).coerceAtLeast(tailles.largeurRue.dp)
+      val largeurRue = (zone.width() - 2 * tailles.cotesRue.dp).coerceAtLeast(tailles.largeurRue.dp)
+      if (largeurRue != rue.maxWidth) rue.maxWidth = largeurRue
       rue.translationX = zone.exactCenterX() - largeur / 2f
       rue.translationY = (zone.bottom - hauteur - tailles.hausseRue.dp).toFloat()
       attribution.translationX = zone.left.toFloat()

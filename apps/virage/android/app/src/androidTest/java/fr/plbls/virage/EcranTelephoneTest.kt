@@ -23,6 +23,7 @@ import org.junit.runner.RunWith
 
 private const val DELAI_MS = 60_000L
 private const val PAUSE_MS = 2_000L
+private const val PASSAGES_AU_REPOS = 3
 
 @RunWith(AndroidJUnit4::class)
 class EcranTelephoneTest {
@@ -140,6 +141,16 @@ class EcranTelephoneTest {
     attendre { texte(R.id.dans) == contexte.getString(R.string.arrive) }
     val offre = listOf(contexte.getString(R.string.prendre), contexte.arriveeOffre(detour), contexte.texteOffre(detour)).joinToString(", ")
     surLEcran { assertEquals(listOf("Tourne à droite.", "Accident", "Accident", offre, contexte.getString(R.string.arrive)), annonces) }
+  }
+
+  @Test
+  fun lEcranSeReposeQuandRienNeChange() {
+    guider(arrive = false)
+    SystemClock.sleep(PAUSE_MS)
+    var passages = 0
+    surLEcran { vue(R.id.racine).addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> passages++ } }
+    SystemClock.sleep(PAUSE_MS)
+    surLEcran { assertTrue("$passages passages", passages <= PASSAGES_AU_REPOS) }
   }
 
   private fun guider(arrive: Boolean, distanceM: Int = 250) = surLEcran {
