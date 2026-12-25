@@ -236,6 +236,7 @@
   .role-info { display: flex; align-items: center; gap: 6px; font-size: 12px; }
   .role-members { display: flex; flex-direction: column; gap: 8px; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips :global(.av) { width: 20px; height: 20px; margin: 0 0 0 -4px; border-radius: 6px; font-size: 9px; }
   .chip-x { display: inline-flex; padding: 2px; margin-right: -4px; border: 0; border-radius: var(--r-p); background: none; color: var(--gris); cursor: pointer; }
   .chip-x:hover { color: var(--encre); background: var(--papier-3); }
   .chip-x:focus-visible { outline: none; box-shadow: var(--anneau); }
