@@ -262,7 +262,7 @@
             </div>
           </div>
         {/if}
-        <a class="film-tracks-reglages" href={hrefs.films('reglages')}><Icon name="reglage" size={14} /> Choisir mes réglages par défaut</a>
+        <a class="film-tracks-reglages" href={hrefs.films('reglages')}><Icon name="reglages" size={14} /> Choisir mes réglages par défaut</a>
       </div>
     </section>
   {/if}

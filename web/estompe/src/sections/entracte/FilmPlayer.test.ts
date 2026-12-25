@@ -6,8 +6,6 @@ import { ApiError, filmsApi } from '../../lib/api'
 import { providers, type Adapter, type Handlers } from '../../blocks/regarder-ensemble/providers'
 import { IDLE_MS, RETRY_DELAYS, type FilmDetail } from './films'
 import FilmPlayer from './FilmPlayer.svelte'
-import { setPlatform } from '../../lib/platform'
-import { platform as web } from '@platform'
 
 const detail: FilmDetail = {
   id: 'f', kind: 'movie', title: 'La Combe', year: 2024, overview: null, duration: 3000, genres: [], season: null, episode: null,
