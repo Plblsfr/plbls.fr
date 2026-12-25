@@ -175,6 +175,14 @@ impl AppState {
                 }
             }
         });
+        let pool = self.pool().clone();
+        tokio::spawn(async move {
+            match crate::lieux::completer(&pool).await {
+                Ok(0) => {}
+                Ok(n) => tracing::info!("lieux : {n} médias complétés"),
+                Err(e) => tracing::warn!("lieux : {e}"),
+            }
+        });
         for _ in 0..ouvriers() {
             let etat = self.clone();
             tokio::spawn(async move {

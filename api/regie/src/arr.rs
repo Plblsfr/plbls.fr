@@ -75,7 +75,7 @@ pub fn titre_de(service: Service, v: &Value) -> Option<Value> {
             let numero = e["seasonNumber"]
                 .as_i64()
                 .zip(e["episodeNumber"].as_i64())
-                .map(|(s, n)| format!("S{s:02}E{n:02}"));
+                .map(|(s, n)| format!("S{s} É{n}"));
             let detail: Vec<String> = numero.into_iter().chain(texte(e, "title")).collect();
             (
                 texte(&v["series"], "title")?,
@@ -278,6 +278,7 @@ impl<'a> Client<'a> {
                     "service": self.service.cle(),
                     "id": e["id"].as_i64()?,
                     "title": e["title"].as_str().unwrap_or_default(),
+                    "media": titre_de(self.service, e),
                     "level": niveau,
                     "state": texte(e, "trackedDownloadState").or_else(|| texte(e, "status")),
                     "messages": messages_de(e),
@@ -481,7 +482,7 @@ mod tests {
         let episode = json!({"series": {"title": "La Série"}, "episode": {"seasonNumber": 1, "episodeNumber": 12, "title": "Pilote"}});
         assert_eq!(
             titre_de(Service::Sonarr, &episode),
-            Some(json!({"service": "sonarr", "title": "La Série", "detail": "S01E12 · Pilote"}))
+            Some(json!({"service": "sonarr", "title": "La Série", "detail": "S1 É12 · Pilote"}))
         );
         let album = json!({"artist": {"artistName": "Le Groupe"}, "album": {"title": "L'Album"}});
         assert_eq!(

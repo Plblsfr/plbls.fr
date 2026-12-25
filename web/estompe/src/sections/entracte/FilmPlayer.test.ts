@@ -6,8 +6,6 @@ import { ApiError, filmsApi } from '../../lib/api'
 import { providers, type Adapter, type Handlers } from '../../blocks/regarder-ensemble/providers'
 import { IDLE_MS, RETRY_DELAYS, type FilmDetail } from './films'
 import FilmPlayer from './FilmPlayer.svelte'
-import { setPlatform } from '../../lib/platform'
-import { platform as web } from '@platform'
 
 const detail: FilmDetail = {
   id: 'f', kind: 'movie', title: 'La Combe', year: 2024, overview: null, duration: 3000, genres: [], season: null, episode: null,
@@ -98,83 +96,47 @@ describe('FilmPlayer : son', () => {
   })
 })
 
-describe('FilmPlayer : pistes par défaut', () => {
+describe('FilmPlayer : panneau des pistes', () => {
   afterEach(() => { localStorage.clear(); vi.restoreAllMocks() })
 
-  const piste = (n: number, language: string, label: string | null = null, forced = false) => ({ n, language, label, forced })
-  const ouvrir = async () => {
-    const m = monter()
-    await pret(m.adapter)
-    m.handlers().onTracks?.({ audio: [piste(0, 'eng'), piste(1, 'fre', 'VFF')], subtitles: [piste(0, 'eng'), piste(1, 'fre', 'Forcés', true)], audioN: 0, subN: null })
+  it('se ferme avec Échap ou d’un clic à côté, sans toucher à la lecture, et nomme deux pistes pareilles', async () => {
+    const { adapter, vue, handlers } = monter()
+    await pret(adapter)
+    handlers().onState('playing')
+    handlers().onTracks?.({ audio: [{ n: 0, language: 'fre', label: 'Français', format: 'AAC, 5.1' }, { n: 1, language: 'fre', label: 'Français', format: 'AAC, stéréo' }], subtitles: [], audioN: 0, subN: null })
     await tick()
-    await fireEvent.click(m.vue.getByText('Audio et sous-titres'))
-    return m
-  }
-
-  it('applique la langue choisie au titre en cours et la retient', async () => {
-    const { adapter, vue } = await ouvrir()
-    await fireEvent.change(vue.getByLabelText('Audio'), { target: { value: 'vff' } })
-    expect(adapter.setAudio).toHaveBeenCalledWith(1)
-    expect(JSON.parse(localStorage.getItem('entracte.lecture')!).audio).toBe('vff')
+    await fireEvent.click(vue.getByText('Audio et sous-titres'))
+    expect(vue.getByRole('button', { name: 'Français · AAC, stéréo' })).toBeTruthy()
+    await fireEvent.keyDown(window, { key: 'Escape' })
+    expect(vue.queryByLabelText('Pistes')).toBeNull()
+    await fireEvent.click(vue.getByText('Audio et sous-titres'))
+    await fireEvent.click(vue.getByLabelText('Fermer les pistes'))
+    expect(vue.queryByLabelText('Pistes')).toBeNull()
+    expect(adapter.pause).not.toHaveBeenCalled()
   })
 
-  it('applique les sous-titres forcés de la langue écoutée et les retient', async () => {
-    const { adapter, vue, handlers } = await ouvrir()
-    await fireEvent.change(vue.getByLabelText('Sous-titres'), { target: { value: 'forced' } })
-    expect(adapter.setSubtitle).toHaveBeenLastCalledWith(null)
-    handlers().onTracks?.({ audio: [piste(0, 'eng'), piste(1, 'fre', 'VFF')], subtitles: [piste(0, 'eng'), piste(1, 'fre', 'Forcés', true)], audioN: 1, subN: null })
+  it('met en pause d’un clic de souris sur l’image, pas au doigt', async () => {
+    const { adapter, vue, handlers } = monter()
+    await pret(adapter)
+    handlers().onState('playing')
     await tick()
-    await fireEvent.change(vue.getByLabelText('Sous-titres'), { target: { value: 'forced' } })
-    expect(adapter.setSubtitle).toHaveBeenLastCalledWith(1)
-    expect(JSON.parse(localStorage.getItem('entracte.lecture')!).subtitles).toBe('forced')
+    const image = vue.container.querySelector('.watch-video')!
+    await fireEvent(image, new PointerEvent('click', { bubbles: true, pointerType: 'touch' }))
+    expect(adapter.pause).not.toHaveBeenCalled()
+    await fireEvent(image, new PointerEvent('click', { bubbles: true, pointerType: 'mouse' }))
+    expect(adapter.pause).toHaveBeenCalledTimes(1)
   })
-  it('fait suivre les sous-titres forcés quand la langue par défaut change', async () => {
-    const { adapter, vue } = await ouvrir()
-    await fireEvent.change(vue.getByLabelText('Sous-titres'), { target: { value: 'forced' } })
-    expect(adapter.setSubtitle).toHaveBeenLastCalledWith(null)
-    await fireEvent.change(vue.getByLabelText('Audio'), { target: { value: 'vff' } })
-    expect(adapter.setSubtitle).toHaveBeenLastCalledWith(1)
-    expect(adapter.setAudio).toHaveBeenCalledWith(1)
-  })
-  it('choisit les sous-titres forcés de la langue demandée sans attendre la réouverture du flux', async () => {
-    const { adapter, vue } = await ouvrir()
-    await fireEvent.change(vue.getByLabelText('Audio'), { target: { value: 'vff' } })
-    await fireEvent.change(vue.getByLabelText('Sous-titres'), { target: { value: 'forced' } })
-    expect(adapter.setSubtitle).toHaveBeenLastCalledWith(1)
-  })
-})
 
-describe('FilmPlayer : préchargement réservé au Wi-Fi', () => {
-  afterEach(() => { localStorage.clear(); vi.restoreAllMocks(); setPlatform(web) })
-
-  const ouvrir = async (kind?: 'wifi' | 'cellular' | 'unknown') => {
-    setPlatform({ ...web, network: kind ? { kind: () => kind, watch: () => () => {} } : undefined })
-    const m = monter()
-    const setWifiOnly = vi.fn()
-    Object.assign(m.adapter, { setWifiOnly })
-    await pret(m.adapter)
-    m.handlers().onTracks?.({ audio: [{ n: 0, language: 'fre', label: null }], subtitles: [], audioN: 0, subN: null })
+  it('propose une suite à la fin d’un film', async () => {
+    vi.spyOn(filmsApi, 'badges').mockResolvedValue({ items: [] })
+    const { adapter, vue, handlers } = monter()
+    await pret(adapter)
+    handlers().onState('ended')
     await tick()
-    await fireEvent.click(m.vue.getByText('Audio et sous-titres'))
-    return { ...m, setWifiOnly }
-  }
-
-  it('n’affiche pas l’option quand l’appareil ne sait pas dire s’il est en Wi-Fi', async () => {
-    for (const kind of [undefined, 'unknown'] as const) {
-      const { vue } = await ouvrir(kind)
-      expect(vue.getByLabelText('Préchargement')).toBeTruthy()
-      expect(vue.queryByLabelText(/Wi-Fi seulement/)).toBeNull()
-      vue.unmount()
-    }
-  })
-
-  it('affiche l’option quand le type de connexion est connu, l’applique et la retient', async () => {
-    const { vue, setWifiOnly } = await ouvrir('cellular')
-    const option = vue.getByLabelText(/Wi-Fi seulement/) as HTMLInputElement
-    expect(option.checked).toBe(false)
-    await fireEvent.click(option)
-    expect(setWifiOnly).toHaveBeenCalledWith(true)
-    expect(JSON.parse(localStorage.getItem('entracte.lecture')!).wifiOnly).toBe(true)
+    expect(vue.getByText('Terminé.')).toBeTruthy()
+    expect(vue.getByRole('link', { name: 'Retour aux films' })).toBeTruthy()
+    await fireEvent.click(vue.getByRole('button', { name: 'Revoir' }))
+    expect(adapter.seek).toHaveBeenCalledWith(0)
   })
 })
 
@@ -220,14 +182,10 @@ describe('FilmPlayer : clavier', () => {
     expect(racine.requestFullscreen).toHaveBeenCalledTimes(1)
   })
 
-  it('ne réagit ni aux combinaisons ni depuis une liste de choix', async () => {
-    const { adapter, vue, handlers } = monter()
+  it('ne réagit pas aux combinaisons de touches', async () => {
+    const { adapter } = monter()
     await pret(adapter)
     await fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true })
-    handlers().onTracks?.({ audio: [], subtitles: [], audioN: 0, subN: null })
-    await tick()
-    await fireEvent.click(vue.getByText('Audio et sous-titres'))
-    await fireEvent.keyDown(vue.getByLabelText('Audio'), { key: ' ' })
     expect(adapter.play).not.toHaveBeenCalled()
   })
 
@@ -452,7 +410,7 @@ describe('FilmPlayer : épisode suivant', () => {
     expect(compte(vue)).toBeNull()
     await avancer(2600)
     expect(compte(vue)).toBe('Épisode suivant dans 10 s')
-    expect(vue.getByRole('status').textContent).toBe('Épisode suivant dans 10 secondes : Les Veilleurs · S1 · E2, Épisode 2')
+    expect(vue.getByRole('status').textContent).toBe('Épisode suivant dans 10 secondes : Les Veilleurs · S1 É2, Épisode 2')
     await vi.advanceTimersByTimeAsync(3000)
     expect(compte(vue)).toBe('Épisode suivant dans 7 s')
     expect(vue.getByRole('status').textContent).toContain('dans 10 secondes')
@@ -526,12 +484,18 @@ describe('FilmPlayer : épisode suivant', () => {
     expect(compte(vue)).toBeTruthy()
     await fireEvent.click(vue.getByText('Audio et sous-titres'))
     expect(compte(vue)).toBeNull()
-    await fireEvent.click(vue.getByLabelText('Enchaîner les épisodes'))
-    expect(JSON.parse(localStorage.getItem('entracte.lecture')!).autoNext).toBe(false)
-    await fireEvent.click(vue.getByText('Audio et sous-titres'))
-    await vi.advanceTimersByTimeAsync(20_000)
-    expect(compte(vue)).toBeNull()
-    expect(bouton(vue)).toBeTruthy()
+    await fireEvent.keyDown(window, { key: 'Escape' })
+    expect(vue.queryByLabelText('Pistes')).toBeNull()
+    await tick()
+    expect(compte(vue)).toBeTruthy()
+    vue.unmount()
+    localStorage.setItem('entracte.lecture', JSON.stringify({ autoNext: false }))
+    const sans = await ouvert({ 1: [episode(1), episode(2)] }, 100)
+    sans.handlers().onTracks!(generique)
+    sans.handlers().onState('playing')
+    await sans.avancer(20_000)
+    expect(compte(sans.vue)).toBeNull()
+    expect(bouton(sans.vue)).toBeTruthy()
     expect(location.hash).toBe('')
   })
 

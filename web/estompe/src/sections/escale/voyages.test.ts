@@ -1,3 +1,4 @@
+import { createRawSnippet } from 'svelte'
 import { render } from '@testing-library/svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ServerRail from '../../components/ServerRail.svelte'
@@ -31,11 +32,11 @@ describe('section Voyages (Escale)', () => {
   it('retire l’entrée Voyages du rail sans accès à Escale', () => {
     Element.prototype.scrollIntoView ??= () => {}
     app.escale = true
-    const avec = render(ServerRail, { onadd: () => {}, onserver: () => {}, replie: false, onbascule: () => {} })
+    const avec = render(ServerRail, { onadd: () => {}, onserver: () => {}, replie: false, onbascule: () => {}, deplie: createRawSnippet(() => ({ render: () => '<span></span>' })) })
     expect(avec.container.querySelector('a[href="#/voyages"]')).not.toBeNull()
     avec.unmount()
     app.escale = false
-    const sans = render(ServerRail, { onadd: () => {}, onserver: () => {}, replie: false, onbascule: () => {} })
+    const sans = render(ServerRail, { onadd: () => {}, onserver: () => {}, replie: false, onbascule: () => {}, deplie: createRawSnippet(() => ({ render: () => '<span></span>' })) })
     expect(sans.container.querySelector('a[href^="#/voyages"]')).toBeNull()
   })
 })

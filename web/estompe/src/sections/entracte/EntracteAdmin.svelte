@@ -14,7 +14,10 @@
   import ArrMissing from './ArrMissing.svelte'
   import ArrReleases from './ArrReleases.svelte'
   import ArrSheet from './ArrSheet.svelte'
-  import { titleLabel, titleOf, trackRequest, type ArrError, type ArrQueueItem, type ArrService, type ArrTitle, type ReleaseTarget } from './arr'
+  import ArrRaisons from './ArrRaisons.svelte'
+  import BoutonPrevenir from './BoutonPrevenir.svelte'
+  import { entracte } from './entracte.svelte'
+  import { serviceName, titleLabel, titleOf, trackRequest, type ArrError, type ArrQueueItem, type ArrService, type ArrTitle, type ReleaseTarget } from './arr'
   import { reasonLabel, type FilmReject } from './films'
   import EntractePoster from './EntractePoster.svelte'
   import { films } from './films.svelte'
@@ -123,7 +126,9 @@
   $effect(() => {
     tab
     rubriques.length
-    page?.querySelector('.adm-onglets [aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
+    const rangee = page?.querySelector<HTMLElement>('.adm-onglets')
+    const actif = rangee?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (rangee && actif) rangee.scrollLeft += actif.getBoundingClientRect().left - rangee.getBoundingClientRect().left - (rangee.clientWidth - actif.offsetWidth) / 2
   })
   const FILTRES: ['' | RequestState, string][] = [['en_attente', 'En attente'], ['acceptee', 'Acceptées'], ['refusee', 'Refusées'], ['disponible', 'Disponibles'], ['', 'Toutes']]
   const correspond = (r: EntracteRequest, q: string) => (r.requesters ?? []).some((x) => sansAccents(`${app.nomDuCompte(x.sub, x.name)} ${x.name}`).includes(q))
@@ -139,13 +144,16 @@
     void loadRequests()
   }
 
+  const motifs: Record<string, string> = {}
   async function refuse(r: EntracteRequest) {
-    const reason = await saisir({ titre: `Refuser « ${r.title} »`, message: 'Le motif est envoyé aux personnes qui l’ont demandé.', action: 'Refuser', destructif: true, saisie: { label: 'Motif' } })
+    const reason = await saisir({ titre: `Refuser « ${r.title} »`, message: 'Le motif est envoyé aux personnes qui l’ont demandé.', action: 'Refuser', destructif: true, saisie: { label: 'Motif', valeur: motifs[r.id], requis: 'Dis pourquoi, la personne lira ce mot.' } })
     if (reason === null) return
-    if (!reason.trim()) { notify.fail('Le motif est obligatoire.'); return }
+    motifs[r.id] = reason
     busy = r.id
-    try { await entracteApi.refuse(r.id, reason.trim()); notify.ok('Demande refusée.'); await loadRequests() } catch (e) { notify.error(e, 'La demande n’a pas pu être refusée') } finally { busy = '' }
+    try { await entracteApi.refuse(r.id, reason.trim()); delete motifs[r.id]; notify.ok('Demande refusée.'); await loadRequests() } catch (e) { notify.error(e, 'La demande n’a pas pu être refusée') } finally { busy = '' }
   }
+  const CONVERSION: Record<string, string> = { cpu: 'par le processeur', vaapi: 'par la carte graphique' }
+  const enPanne = $derived(!!status && (status.sync.some((s) => s.error) || !!status.transcoding.message))
 
   async function sync() {
     try { await entracteApi.sync(); notify.ok('Synchronisation lancée.'); await lectureEtat.lire() } catch (e) { notify.error(e, 'Synchronisation impossible') }
@@ -162,31 +170,52 @@
   <ArrSheet service={sheet.service} id={sheet.id} queue={queue ?? []} onclose={() => router.remonter(hrefs.films('admin', tab))} onreleases={openReleases} onchanged={reloadArr} />
 {:else}
 <div class="film-page" bind:this={page} use:garderPlace>
-  <section class="adm-etat" aria-label="État des services">
-    {#if !status}
-      <Attente erreur={lectureEtat.erreur} reessayer={lectureEtat.lire} texte="Lecture de l’état des services…" />
-    {:else}
-      {#each status.sync as s (s.source)}
-        <div class="adm-carte" class:erreur={!!s.error}>
-          <span class="v-eyebrow">{sourceLabel(s.source)}</span>
-          <strong>{#if s.error}<Icon name="alerte" size={16} /> En erreur{:else}<span class="adm-point" aria-hidden="true"></span> Joignable{/if}</strong>
-          {#if s.error}<span class="adm-carte-note" role="alert">{s.error}</span><span class="adm-carte-note">Ce qui est déjà synchronisé reste servi.</span>
-          {:else}<span class="v-note">Dernière réussite : {date(s.succeeded_at)}</span>{/if}
+  {#if !status}
+    <Attente erreur={lectureEtat.erreur} reessayer={lectureEtat.lire} texte="Lecture de l’état des services…" />
+  {:else}
+    <section class="adm-etat-bloc" aria-label="État des services">
+      {#if enPanne}
+        <div class="adm-etat">
+          {#each status.sync.filter((s) => s.error) as s (s.source)}
+            <div class="adm-carte erreur" role="alert">
+              <span class="v-eyebrow">{sourceLabel(s.source)}</span>
+              <strong><Icon name="alerte" size={16} /> En panne</strong>
+              <ArrRaisons messages={[s.error]} service={s.source} defaut="La lecture de {sourceLabel(s.source)} a échoué." class="adm-carte-note" />
+              <span class="adm-carte-note">Ce qui est déjà connu reste disponible.</span>
+            </div>
+          {/each}
+          {#if status.transcoding.message}
+            <div class="adm-carte erreur" role="alert">
+              <span class="v-eyebrow">Conversion des vidéos</span>
+              <strong><Icon name="alerte" size={16} /> En difficulté</strong>
+              <ArrRaisons messages={[status.transcoding.message]} service="Entracte" defaut="La carte graphique ne répond pas : les vidéos sont converties par le processeur." class="adm-carte-note" />
+            </div>
+          {/if}
         </div>
-      {/each}
-      <div class="adm-carte" class:erreur={!!status.transcoding.message}>
-        <span class="v-eyebrow">Transcodage</span>
-        <strong>{status.transcoding.active}</strong>
-        <span class="v-note">Demandé : {status.transcoding.requested} · en cours : {status.transcoding.running}</span>
-        {#if status.transcoding.message}<span class="adm-carte-note" role="alert">{status.transcoding.message}</span>{/if}
-      </div>
-    {/if}
-  </section>
+      {/if}
+      <details class="adm-etat-ligne">
+        <summary>{#if enPanne}Voir le reste{:else}<span class="adm-point" aria-hidden="true"></span> Tout fonctionne{/if} <Icon name="bas" size={16} /></summary>
+        <div class="adm-etat">
+          {#each status.sync.filter((s) => !s.error) as s (s.source)}
+            <div class="adm-carte">
+              <span class="v-eyebrow">{sourceLabel(s.source)}</span>
+              <strong><span class="adm-point" aria-hidden="true"></span> Joignable</strong>
+              <span class="v-note">Dernière réussite : {date(s.succeeded_at)}</span>
+            </div>
+          {/each}
+          <div class="adm-carte">
+            <span class="v-eyebrow">Conversion des vidéos</span>
+            <strong>{CONVERSION[status.transcoding.active] ?? status.transcoding.active}</strong>
+            <span class="v-note">{status.transcoding.running ? `${status.transcoding.running} en cours` : 'Aucune en cours'}</span>
+          </div>
+        </div>
+        <Bouton variante="contour" compact class="adm-sync" onclick={() => void sync()}><Icon name="actualise" size={14} /> Synchroniser maintenant</Bouton>
+      </details>
+    </section>
+  {/if}
 
   <div class="film-filters">
     <Segments class="adm-onglets grow" label="Rubrique" valeur={tab} onchange={choisir} options={rubriques} />
-    {#if arrOn}<Bouton variante="contour" compact onclick={() => choisir('catalogue')}><Icon name="plus" size={14} /> Ajouter un titre</Bouton>{/if}
-    <Bouton variante="contour" compact onclick={() => void sync()}><Icon name="actualise" size={14} /> Synchroniser maintenant</Bouton>
   </div>
 
   {#if tab === 'demandes'}
@@ -202,13 +231,15 @@
               <span class="v-note">{seasonsLabel(r)} · {date(r.created_at)}</span>
               {@render demandeurs(r)}
               {#if r.reason}<span class="v-note">Motif : {r.reason}</span>{/if}
-              {#if r.send_error}<span class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> Envoi à {r.kind === 'movie' ? 'Radarr' : 'Sonarr'} en échec : {r.send_error}</span>{/if}
+              {#if r.send_error}<span class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> L’envoi à {serviceName(r.kind === 'movie' ? 'radarr' : 'sonarr')} a échoué.</span><ArrRaisons messages={[r.send_error]} service={r.kind === 'movie' ? 'radarr' : 'sonarr'} defaut="Touche « Renvoyer » pour réessayer." class="v-note" />{/if}
             </span>
             {#if r.state === 'en_attente' || r.state === 'acceptee'}
-              <Bouton variante="contour" compact danger disabled={busy === r.id} onclick={() => void refuse(r)}>Refuser</Bouton>
-            {/if}
-            {#if r.state === 'en_attente' || (r.state === 'acceptee' && !r.sent)}
-              <Bouton compact disabled={busy === r.id} onclick={() => (accepting = r)}>{r.state === 'acceptee' ? 'Renvoyer' : 'Accepter…'}</Bouton>
+              <span class="adm-choix">
+                <Bouton variante="contour" compact danger disabled={busy === r.id} onclick={() => void refuse(r)}>Refuser</Bouton>
+                {#if r.state === 'en_attente' || !r.sent}
+                  <Bouton variante="contour" compact disabled={busy === r.id} onclick={() => (accepting = r)}>{r.state === 'acceptee' ? 'Renvoyer' : 'Accepter…'}</Bouton>
+                {/if}
+              </span>
             {/if}
           </li>
           {/each}
@@ -216,15 +247,18 @@
       </section>
     {/if}
     <section class="film-section">
+      {#if entracte.push === 'off'}<BoutonPrevenir class="adm-prevenir" />{/if}
       <div class="film-filters">
-        <h2 class="v-titre film-filters-title">Demandes</h2>
+        <h2 class="v-titre film-filters-title adm-titre-demandes">Demandes</h2>
         <Segments class="adm-filtres" label="État" valeur={filtre} onchange={(v) => router.regler({ etat: v === 'en_attente' ? '' : v || 'toutes' })} options={FILTRES.map(([valeur, label]) => ({ valeur, label, compte: valeur === 'en_attente' && films.pending ? films.pending : undefined }))} />
         <ChampRecherche label="Personne qui demande" maxlength={60} bind:valeur={() => requester, (v) => router.regler({ q: v })} />
       </div>
       {#if !requests}
         <Attente erreur={panneDemandes} reessayer={loadRequests} texte="Lecture des demandes…" />
       {:else if !visibles.length}
-        <EtatVide icone="ok">Aucune demande.</EtatVide>
+        <EtatVide icone="ok" texte={requester ? 'Aucune demande de cette personne.' : filtre === 'en_attente' ? 'Aucune demande en attente. Les prochaines s’affichent ici.' : 'Aucune demande dans cette liste.'}>
+          {#snippet action()}<a class="plbls-button plbls-button--contour" href={hrefs.films()}>Voir les films</a>{/snippet}
+        </EtatVide>
       {:else}
         <ul class="adm-list">
           {#each visibles as r (r.id)}
@@ -237,7 +271,7 @@
               <span class="v-note">{seasonsLabel(r)} · {date(r.created_at)}</span>
               {@render demandeurs(r)}
               {#if r.reason}<span class="v-note">Motif : {r.reason}</span>{/if}
-              {#if r.send_error}<span class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> Envoi à {r.kind === 'movie' ? 'Radarr' : 'Sonarr'} en échec : {r.send_error}</span>{/if}
+              {#if r.send_error}<span class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> L’envoi à {serviceName(r.kind === 'movie' ? 'radarr' : 'sonarr')} a échoué.</span><ArrRaisons messages={[r.send_error]} service={r.kind === 'movie' ? 'radarr' : 'sonarr'} defaut="Touche « Renvoyer » pour réessayer." class="v-note" />{/if}
               {#if suivi.kind === 'downloading'}
                 <span class="adm-suivi"><span class="adm-jauge" role="progressbar" aria-label={`Téléchargement de ${r.title}`} aria-valuemin="0" aria-valuemax="100" aria-valuenow={suivi.progress}><span style:width="{suivi.progress}%"></span></span><span class="adm-mono">{suivi.progress} %</span><span class="v-note">{suivi.note}</span></span>
               {:else if suivi.kind === 'missing'}
@@ -248,16 +282,18 @@
             </span>
             {#if suivi.kind === 'none'}<span class="v-tag {stateTone(r.state)}">{stateLabel(r.state)}</span>{:else}<span class="v-tag {SUIVI[suivi.kind][1]}">{SUIVI[suivi.kind][0]}</span>{/if}
             {#if r.state === 'en_attente' || r.state === 'acceptee'}
-              <Bouton variante="contour" compact danger disabled={busy === r.id} onclick={() => void refuse(r)}>Refuser</Bouton>
-            {/if}
-            {#if r.state === 'en_attente' || (r.state === 'acceptee' && !r.sent)}
-              <Bouton compact disabled={busy === r.id} onclick={() => (accepting = r)}>{r.state === 'acceptee' ? 'Renvoyer' : 'Accepter…'}</Bouton>
+              <span class="adm-choix">
+                <Bouton variante="contour" compact danger disabled={busy === r.id} onclick={() => void refuse(r)}>Refuser</Bouton>
+                {#if r.state === 'en_attente' || !r.sent}
+                  <Bouton variante="contour" compact disabled={busy === r.id} onclick={() => (accepting = r)}>{r.state === 'acceptee' ? 'Renvoyer' : 'Accepter…'}</Bouton>
+                {/if}
+              </span>
             {/if}
             {#if suivi.kind === 'missing' && titre}
               <Bouton variante="contour" compact disabled={busy === r.id} onclick={() => void searchRequest(r, titre)}>Relancer la recherche</Bouton>
-              <Bouton compact onclick={() => chooseRelease(r, titre)}>Choisir une release…</Bouton>
+              <Bouton variante="contour" compact onclick={() => chooseRelease(r, titre)}>Choisir une version…</Bouton>
             {:else if suivi.kind === 'blocked'}
-              <Bouton variante="contour" compact onclick={() => choisir('telechargements')}>Voir la file</Bouton>
+              <Bouton variante="contour" compact onclick={() => choisir('telechargements')}>Voir le téléchargement</Bouton>
             {/if}
             {#if titre && r.state !== 'refusee'}<Bouton variante="contour" compact aria-label={`Gérer ${r.title}`} onclick={() => openSheet(titre.service, titre.id)}>Gérer</Bouton>{/if}
           </li>
@@ -275,7 +311,7 @@
     {#if !rejected}
       <Attente erreur={lectureEcartes.erreur} reessayer={lectureEcartes.lire} />
     {:else if !rejected.length}
-      <EtatVide icone="ok">Aucun fichier écarté.</EtatVide>
+      <EtatVide icone="ok" texte="Les fichiers refusés à l’ajout s’affichent ici. Aucun pour l’instant.">{#snippet action()}<a class="plbls-button plbls-button--contour" href={hrefs.films()}>Voir les films</a>{/snippet}</EtatVide>
     {:else}
       <ul class="adm-list">
         {#each rejected as f, i (i)}
@@ -292,3 +328,14 @@
 {/if}
 {#if accepting}<AcceptModal request={accepting} onclose={() => (accepting = null)} ondone={(r) => { accepted(r); void reloadArr() }} />{/if}
 
+
+<style>
+  .adm-etat-bloc { display: flex; flex-direction: column; gap: var(--espace-3); }
+  .adm-etat-ligne > summary { display: inline-flex; align-items: center; gap: var(--espace-2); min-height: max(32px, var(--cible)); font-weight: 600; font-size: 14px; list-style: none; cursor: pointer; }
+  .adm-etat-ligne > summary::-webkit-details-marker { display: none; }
+  .adm-etat-ligne > summary:focus-visible { outline: none; border-radius: var(--r-xs); box-shadow: var(--anneau); }
+  .adm-etat-ligne[open] > summary > :global(.icon) { transform: rotate(180deg); }
+  .adm-etat-ligne > .adm-etat { margin: var(--espace-2) 0 var(--espace-3); }
+  .film-section :global(.adm-prevenir) { align-self: flex-start; }
+  @media (max-width: 720px) { .adm-titre-demandes { display: none; } }
+</style>

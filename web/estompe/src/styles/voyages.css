@@ -267,8 +267,8 @@ button.voy-pin::after { content: ''; position: absolute; inset: -10px; }
   .voy-tuile + .voy-tuile--nouveau { display: none; }
   .voy-vehicule-form { grid-template-columns: minmax(0, 1fr); }
   .voy-vehicule-page { padding: 16px; }
-  .voy-vehicule-page .voy-actions { position: sticky; bottom: 0; z-index: 1; margin: 0 -16px -16px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--trait); border-radius: 0 0 var(--rayon-l) var(--rayon-l); background: var(--surface); }
-  .voy-panneau .voy-actions { position: sticky; bottom: calc(-16px - env(safe-area-inset-bottom)); z-index: 1; margin: auto -16px calc(-16px - env(safe-area-inset-bottom)); padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--trait); background: var(--surface); }
+  .voy-vehicule-page .voy-actions { position: sticky; bottom: 0; z-index: 1; margin: 0 -16px -16px; padding: 12px 16px calc(12px + var(--bas, env(safe-area-inset-bottom))); border-top: 1px solid var(--trait); border-radius: 0 0 var(--rayon-l) var(--rayon-l); background: var(--surface); }
+  .voy-panneau .voy-actions { position: sticky; bottom: calc(-16px - var(--bas, env(safe-area-inset-bottom))); z-index: 1; margin: auto -16px calc(-16px - var(--bas, env(safe-area-inset-bottom))); padding: 12px 16px calc(12px + var(--bas, env(safe-area-inset-bottom))); border-top: 1px solid var(--trait); background: var(--surface); }
   .voy-panneau { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 52%; z-index: 3; padding: 0 16px calc(16px + env(safe-area-inset-bottom)); border-radius: var(--rayon-xl) var(--rayon-xl) 0 0; transition: height var(--duree); }
   .voy-panneau > * { flex-shrink: 0; }
   .voy-panneau[data-cran='0'] { height: 168px; }
@@ -283,7 +283,7 @@ button.voy-pin::after { content: ''; position: absolute; inset: -10px; }
   .voy-panneau .voy-recherche, .voy-panneau .voy-nuit { scroll-margin-top: 40px; }
   .voy-calcul { position: sticky; top: 36px; z-index: 2; border-radius: var(--rayon); background: var(--creme-creux); }
   .voy-editeur--lecture .voy-panneau { bottom: 0; }
-  .voy-pilule { top: auto; bottom: calc(16px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); }
+  .voy-pilule { top: auto; bottom: calc(16px + var(--bas, env(safe-area-inset-bottom))); left: 50%; transform: translateX(-50%); }
   .voy-ruban, .voy-zoom { display: none; }
   .voy-mobile-seul { display: block; }
   .voy-mobile-seul .voy-couts { padding: 12px 0 0; border-left: 0; border-top: 1px solid var(--trait); }

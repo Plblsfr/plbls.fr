@@ -885,6 +885,7 @@ async fn messages_prives() {
     let avec_carol = c.ouvrir_dm("alice", "carol").await;
     let (_, l) = c.api("alice", "GET", "/dms", Value::Null).await;
     assert_eq!(l[0]["id"], avec_carol);
+    assert_eq!(l[0]["last_message"], Value::Null);
     let mut rx_bob = c.ecouter(&c.bob);
     let (s, m) = c
         .api(
@@ -912,6 +913,11 @@ async fn messages_prives() {
     assert_eq!(l[0]["other"]["pseudo"], "bob");
     assert_eq!(l[0]["other"]["sub"], "sub-bob");
     assert_eq!(l[0]["online"], true);
+    assert_eq!(
+        l[0]["last_message"],
+        json!({ "id": m["id"], "author_id": c.alice, "content": "coucou", "created_at": m["created_at"] })
+    );
+    assert_eq!(l[1]["last_message"], Value::Null);
     let (s, p) = c
         .api("bob", "GET", &format!("/dms/{dm}/messages"), Value::Null)
         .await;

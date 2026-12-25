@@ -61,7 +61,8 @@
           {#if d.saisie}
             <div class="plbls-field">
               <label class="plbls-field__label" for="confirm-saisie">{d.saisie.label}</label>
-              <input id="confirm-saisie" class="plbls-input" bind:value={valeur} autocomplete="off" />
+              <input id="confirm-saisie" class="plbls-input" bind:value={valeur} autocomplete="off" aria-required={d.saisie.requis ? true : undefined} aria-describedby={d.saisie.requis ? 'confirm-requis' : undefined} />
+              {#if d.saisie.requis}<span class="plbls-field__aide" id="confirm-requis">{d.saisie.requis}</span>{/if}
             </div>
           {/if}
           {#if d.case}<label class="confirm-case"><input type="checkbox" bind:checked={coche} /><span>{d.case}</span></label>{/if}

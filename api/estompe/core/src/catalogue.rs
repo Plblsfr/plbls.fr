@@ -118,6 +118,7 @@ pub static CATALOGUE: &[Entree] = &[
             "POST /servers/{id}/channels", "PUT /servers/{id}/channels/order", "PATCH /servers/{id}/channels/{cid}",
             "DELETE /servers/{id}/channels/{cid}", "PUT /servers/{id}/channels/{cid}/moderation",
             "GET /servers/{id}/channels/{cid}/overrides", "PUT /servers/{id}/channels/{cid}/overrides/{rid}",
+            "GET /servers/{id}/channels/{cid}/private", "PUT /servers/{id}/channels/{cid}/private",
         ])
         .plafond(roles::MANAGE_CHANNELS),
     e("roles.manage", "Serveurs", "Gérer les rôles", "Créer, ordonner, modifier et attribuer les rôles d'un serveur (plafond de « Gérer les rôles »)")

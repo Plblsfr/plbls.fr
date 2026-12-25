@@ -30,15 +30,18 @@
       </li>
     {/each}
   </ul>
-  {#if ia.journalStrata}<pre class="ia-journal">{ia.journalStrata.lignes.slice(-12).join('\n') || 'Démarrage de Strata…'}</pre>{/if}
-  <p class="v-note">Catalogue de Strata : la carte graphique garde les experts les plus utilisés, le processeur calcule les autres. « Actualiser » relit le catalogue (nouveaux modèles, estimation pour ce PC). Un modèle de texte déjà sur cet appareil d’une famille que Strata connaît (Qwen3.6, Ornith, Qwen3.8-Flash-Next, Inkling 2 Mini…) se lance aussi avec le bouton « Strata » de sa ligne, qui n’apparaît que pour ces familles ; Strata peut encore refuser une quantification qu’il ne connaît pas. « Préparer » télécharge le moteur pour ta carte graphique (NVIDIA ou AMD, plusieurs centaines de Mo) puis le modèle (plus de 10 Go), et le démarre. Un modèle préparé apparaît dans le choix du modèle des discussions. Windows seulement, sans réglages du moteur ni outils garantis.</p>
+  {#if ia.journalStrata}
+    <p class="v-note" role="status">{ia.journalStrata.id ? 'Préparation en cours…' : 'La préparation s’est arrêtée.'}</p>
+    <details class="ia-technique"><summary>Détails techniques</summary><pre class="ia-journal">{ia.journalStrata.lignes.slice(-12).join('\n') || 'Démarrage de Strata…'}</pre></details>
+  {/if}
+  <p class="v-note">Pour les très gros modèles : la carte graphique et le processeur se partagent le travail. « Préparer » télécharge le moteur puis le modèle, plus de 10 Go. Un modèle préparé apparaît ensuite dans le choix de l’IA des discussions.</p>
 </section>
 
 <style>
   section { display: flex; flex-direction: column; gap: var(--espace-2); }
   .ia-titre { display: flex; align-items: center; gap: 8px; justify-content: space-between; min-width: 0; }
   .ia-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-  .ia-liste li { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--trait); min-width: 0; }
-  .ia-infos { display: flex; flex-direction: column; min-width: 0; }
+  .ia-liste li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--trait); min-width: 0; }
+  .ia-infos { flex-basis: 200px; display: flex; flex-direction: column; min-width: 0; }
   .ia-journal { margin: 0; max-height: 220px; overflow: auto; padding: 8px; border: 1px solid var(--trait); border-radius: 8px; font-family: var(--f-mono); font-size: 12px; color: var(--gris); white-space: pre-wrap; }
 </style>

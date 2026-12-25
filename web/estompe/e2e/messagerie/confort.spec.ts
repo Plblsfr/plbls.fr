@@ -12,8 +12,7 @@ test.beforeAll(async ({ browser }) => {
 })
 
 test('une pièce jointe refusée se renvoie sans la choisir à nouveau, et n\'arrête pas les autres', async () => {
-  let refus = 1
-  await p.route(/\/files$/, (r) => (refus-- > 0 ? r.fulfill({ status: 503, json: { error: { code: 'x', message: '' } } }) : r.continue()))
+  await p.route(/\/files$/, (r) => (r.request().postData()?.includes('casse.txt') ? r.fulfill({ status: 503, json: { error: { code: 'x', message: '' } } }) : r.continue()))
   await p.locator('input[type=file]').first().setInputFiles([{ name: 'casse.txt', mimeType: 'text/plain', buffer: Buffer.from('un') }, { name: 'bon.txt', mimeType: 'text/plain', buffer: Buffer.from('deux') }])
   const reessayer = p.getByRole('button', { name: 'Réessayer l\'envoi de casse.txt' })
   await expect(reessayer).toBeVisible()

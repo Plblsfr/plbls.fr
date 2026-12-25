@@ -43,6 +43,14 @@ describe('régie', () => {
       queue: [{ service: 'radarr', id: 7, title: 'x', level: 'warning', state: null, messages: [] }],
     }
     expect(problems(etat)).toBe(4)
+    expect(problems(etat, 2)).toBe(6)
+  })
+
+  it('un indexeur en panne compte pour un, même quand un service le répète dans une alerte', () => {
+    const alerte = { level: 'warning' as const, source: 'IndexerStatusCheck', message: 'Indexers unavailable due to failures: Alpha' }
+    const etat: RegieStatus = { services: [service({ key: 'prowlarr', alerts: [alerte] })], indexers: [indexer({ name: 'Alpha', failing: true })], disks: [], queue: [] }
+    expect(problems(etat)).toBe(1)
+    expect(problems({ ...etat, indexers: [] })).toBe(1)
   })
 
   const torrent = (t: Partial<Torrent>): Torrent => ({ hash: 'a'.repeat(40), name: 'Film.2024.1080p', state: 'downloading', progress: 0.5, size: 1, download_speed: 0, upload_speed: 0, eta: 0, ratio: 0, category: '', tags: [], added_at: 0, seeds: 0, peers: 0, download_limit: 0, upload_limit: 0, title: null, ...t })
@@ -196,6 +204,21 @@ describe('régie', () => {
     expect(appels.every(([, taille]) => taille <= 4)).toBe(true)
   })
 
+  it('attend le réseau sans abandonner, puis va au bout', async () => {
+    let coupures = 8
+    const attentes: boolean[] = []
+    const pauses: number[] = []
+    let recu = 0
+    await envoyerFichier(new Blob(['abc']), 0, async (offset, morceau) => {
+      if (coupures-- > 0) throw new ApiError(0, 'network', 'Connexion au serveur impossible.')
+      return { received: offset + morceau.size }
+    }, (r) => (recu = r), { pause: async (ms) => { pauses.push(ms) }, attente: (oui) => attentes.push(oui) })
+    expect(recu).toBe(3)
+    expect(Math.max(...pauses)).toBe(15_000)
+    expect(attentes.at(-1)).toBe(false)
+    await expect(envoyerFichier(new Blob(['abc']), 0, async () => { throw new ApiError(500, 'internal', 'disque plein') }, () => {}, { pause: async () => {} })).rejects.toThrow('disque plein')
+  })
+
   it('remplace un fichier depuis le début et s’arrête sur un refus', async () => {
     const appels: [number, boolean][] = []
     await envoyerFichier(new Blob(['abcdef']), 6, async (offset, morceau, reset) => { appels.push([offset, reset]); return { received: offset + morceau.size } }, () => {}, { taille: 4, remplacer: true })
@@ -224,11 +247,11 @@ describe('régie', () => {
       '',
       'Le.Film.2024.1080p.BluRay.x264-GRP.mkv',
       'Taille : 9 Go · Qualité : Bluray-1080p · Groupe : GRP',
-      'Nom de release : Le.Film.2024.1080p.BluRay.x264-GRP',
+      'Nom de la version : Le.Film.2024.1080p.BluRay.x264-GRP',
       'Vidéo : x264, 1920x800, 8 bits, 23,976 i/s, 9,5 Mb/s, Progressive',
-      'Audio : DTS 5.1, fre/eng, 1,5 Mb/s, 2 pistes',
-      'Langues : French, English',
-      'Sous-titres : fre/eng',
+      'Audio : DTS 5.1, français, anglais, 1,5 Mb/s, 2 pistes',
+      'Langues : français, anglais',
+      'Sous-titres : français, anglais',
       'Durée : 2:16:17',
     ].join('\n'))
     expect(sheetGroups(fiche)).toEqual([])

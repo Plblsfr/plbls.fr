@@ -11,7 +11,7 @@
   let lien = $state<LienTelechargement | null>(null)
   let erreur = $state('')
 
-  function ouvrir() {
+  export function ouvrir() {
     ouvert = true
     lien = null
     erreur = ''
@@ -45,7 +45,7 @@
       {:else}
         <p class="film-dl-fichier"><span class="v-mono">{lien.name}</span></p>
         <p>{[extension(lien.name), taille(lien.size)].filter(Boolean).join(' · ')}</p>
-        <p class="v-note">Le fichier original, tel qu’il est sur le serveur : même format, mêmes pistes audio et sous-titres intégrés, sans conversion. L’emplacement se choisit au lancement, ou suit le réglage Paramètres › Application › Téléchargements. Pour le lire, utilise un lecteur qui accepte ce format, comme VLC ou mpv.</p>
+        <p class="v-note">Le fichier d’origine, sans conversion : même format, mêmes pistes audio et sous-titres intégrés. L’emplacement se choisit au lancement, ou suit le réglage Paramètres › Application › Téléchargements. Pour le lire, utilise un lecteur qui accepte ce format, comme VLC ou mpv.</p>
         <div class="v-actions">
           <Bouton variante="contour" onclick={() => (ouvert = false)}>Annuler</Bouton>
           <Bouton onclick={lancer}><Icon name="telecharge" size={16} /> Télécharger</Bouton>

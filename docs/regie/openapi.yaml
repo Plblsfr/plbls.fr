@@ -59,7 +59,8 @@ paths:
           porte le délai avant le prochain essai.
         - `indexers` (Prowlarr) : `{id, name, enabled, protocol, privacy, failing, disabled_until, last_failure}`.
         - `disks` (dossiers racine de Radarr, Sonarr, Lidarr) : `{service, path, free, accessible}`, `free` en octets.
-        - `queue` (éléments en avertissement ou en erreur des files de Radarr, Sonarr, Lidarr) : `{service, id, title, level, state, messages}`.
+        - `queue` (éléments en avertissement ou en erreur des files de Radarr, Sonarr, Lidarr) : `{service, id, title, media, level, state, messages}`
+          (`media` : `{service, title, detail}` du film, de la série ou de l'album concerné, ou `null` ; `title` est le nom du fichier).
       responses:
         "200": { description: "`{services, indexers, disks, queue}`" }
         "401": { $ref: "#/components/responses/401" }

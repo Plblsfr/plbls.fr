@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, menuFrom, duree, bouclerTab, Bouton } from '@plbls/ui-svelte'
+  import { Icon, menuFrom, duree, bouclerTab, Bouton, BoutonIcone } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import Avatar from './Avatar.svelte'
   import { app } from '../lib/store.svelte'
@@ -59,7 +59,7 @@
   $effect(() => {
     if (serverId && !mine && app.can(serverId, 'view_audit_log')) api.memberHistory(serverId, userId).then((l) => (history = l), () => {})
   })
-  const HISTORY: Record<string, string> = { 'member.kick': 'Expulsé', 'member.ban': 'Banni', 'member.unban': 'Ban levé', 'member.timeout': 'Exclu temporairement', 'member.untimeout': 'Exclusion levée', 'member.warn': 'Averti', 'member.nickname': 'Pseudo changé' }
+  const HISTORY: Record<string, string> = { 'member.kick': 'Expulsé', 'member.ban': 'Banni', 'member.unban': 'Débanni', 'member.timeout': 'Exclu temporairement', 'member.untimeout': 'Exclusion levée', 'member.warn': 'Averti', 'member.nickname': 'Pseudo changé' }
   const presence = $derived(app.presenceOf(userId))
   const activity = $derived(app.activityOf(userId))
   const times = $derived(voiceTimes(app.voiceStats[serverId]?.[userId], app.voiceStatsAt[serverId] ?? 0, app.voiceSinceOf(serverId, userId), now))
@@ -69,7 +69,7 @@
   const memberRoles = $derived(rolesOf(detail, member))
   const savedBanner = $derived(app.banners[userId] ?? member?.banner_color ?? '')
   const banner = $derived((draft ?? savedBanner) || nameColor(detail, member))
-  const BANNIERES = ['#e8a0b4', '#d97757', '#e0b354', '#7fb77e', '#5fa8a0', '#6b9bd2', '#8e7cc3', '#4a4a4a']
+  const BANNIERES = [['#e8a0b4', 'rose'], ['#d97757', 'brique'], ['#e0b354', 'jaune'], ['#7fb77e', 'vert'], ['#5fa8a0', 'turquoise'], ['#6b9bd2', 'bleu'], ['#8e7cc3', 'violet'], ['#4a4a4a', 'gris foncé']]
   const date = (s?: string) => (s ? new Date(s).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '')
   // Mêmes règles que le serveur : « Gérer les rôles », et ne gérer que ce qui est sous son rôle le plus élevé.
   const myTop = $derived(rankOf(detail, app.meId))
@@ -129,7 +129,8 @@
 <div class="pc-back" class:modal onpointerdown={(e) => { if (e.target === e.currentTarget && draft === null) onclose() }}>
   <div class="pc" bind:this={card} role="dialog" aria-modal="true" aria-label="Profil de {pseudo}" tabindex="-1" onkeydown={key} style={pos ? `left: ${pos.left}px; top: ${pos.top}px` : modal ? '' : 'opacity: 0'}>
     <div class="pc-banner" style:--banniere={banner || undefined}></div>
-    {#if menu.length}<button class="v-ib pc-menu" bind:this={menuBtn} onclick={() => menuFrom(menuBtn!, menu)} aria-haspopup="menu" aria-label="Plus d'actions" title="Plus d'actions"><Icon name="plus3" size={18} /></button>{/if}
+    {#if menu.length}<button class="v-ib pc-menu" class:decale={modal} bind:this={menuBtn} onclick={() => menuFrom(menuBtn!, menu)} aria-haspopup="menu" aria-label="Plus d'actions" title="Plus d'actions"><Icon name="plus3" size={18} /></button>{/if}
+    {#if modal}<BoutonIcone icone="x" label="Fermer" class="pc-fermer" onclick={onclose} />{/if}
     <div class="pc-head">
       <Avatar {pseudo} {userId} {serverId} size="lg" status={presence} />
       <div class="pc-name">
@@ -146,7 +147,7 @@
         <div class="pc-sec v-well pc-ban" role="group" aria-label="Couleur de la bannière">
           <span class="v-eyebrow">Couleur de la bannière</span>
           <div class="pc-ban-l">
-            {#each BANNIERES as c (c)}<button class="pc-sw" class:on={draft.toLowerCase() === c} style:background={c} onclick={() => (draft = c)} aria-label="Couleur {c}" aria-pressed={draft.toLowerCase() === c}></button>{/each}
+            {#each BANNIERES as [c, nom] (c)}<button class="pc-sw" class:on={draft.toLowerCase() === c} style:background={c} onclick={() => (draft = c)} aria-label="Couleur {nom}" title={nom} aria-pressed={draft.toLowerCase() === c}></button>{/each}
             <input class="pc-sw pc-perso" type="color" value={/^#[0-9a-f]{6}$/i.test(draft) ? draft : '#808080'} oninput={(e) => (draft = e.currentTarget.value)} aria-label="Couleur personnalisée" title="Couleur personnalisée" />
           </div>
           <div class="pc-ban-a">
@@ -211,7 +212,8 @@
   .pc:focus-visible { box-shadow: var(--o3), var(--anneau); }
   .pc-back.modal .pc { position: relative; }
   .pc-banner { flex: none; height: 100px; background: linear-gradient(180deg, var(--banniere, var(--rose)), var(--surface)); }
-  .pc-menu { position: absolute; top: 10px; right: 10px; background: var(--surface); color: var(--encre); box-shadow: var(--o1); }
+  .pc-menu, .pc :global(.pc-fermer) { position: absolute; top: 10px; right: 10px; z-index: 1; background: var(--surface); color: var(--encre); box-shadow: var(--o1); }
+  .pc-menu.decale { right: calc(18px + max(36px, var(--cible))); }
   .pc-menu:hover:not(:disabled) { background: var(--papier-2); }
   .pc-head { display: flex; flex-direction: column; gap: 4px; padding: 0 24px; margin-top: -48px; min-width: 0; }
   .pc-head :global(.av-wrap .av), .pc-head > :global(.av) { width: 88px; height: 88px; margin: 0 0 6px; border-radius: 28px; font-size: 30px; box-shadow: 0 0 0 5px var(--surface); }
@@ -236,7 +238,7 @@
   .pc-hist p { margin: 0; font-size: 14px; }
   .pc-ban { gap: 10px; padding: 12px; }
   .pc-ban-l { display: flex; flex-wrap: wrap; gap: 6px; }
-  .pc-sw { width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--r-s); box-shadow: inset 0 0 0 1px var(--trait-fort); cursor: pointer; }
+  .pc-sw { width: max(26px, var(--cible)); height: max(26px, var(--cible)); padding: 0; border: 0; border-radius: var(--r-s); box-shadow: inset 0 0 0 1px var(--trait-fort); cursor: pointer; }
   .pc-sw.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--encre); }
   .pc-sw:focus-visible { outline: none; box-shadow: var(--anneau); }
   .pc-perso { background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); }

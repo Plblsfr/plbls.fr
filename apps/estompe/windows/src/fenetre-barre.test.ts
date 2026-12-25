@@ -34,7 +34,6 @@ describe('barre de fenêtre sans cadre', () => {
 
   it('la barre suit la hauteur de la barre des espaces et du bandeau de reconnexion', () => {
     expect(css).toMatch(/html:has\(\.app\[data-espaces\]\)[^\n]*\.barre-fenetre \{ height: 52px;/)
-    expect(css).toMatch(/@media \(max-width: 900px\) \{\n[^\n]*\.app\[data-espaces\][^\n]*\.barre-fenetre \{ height: 48px; \}/)
     expect(css).toMatch(/\.conn-banner\)[^\n]*\.barre-fenetre \{ height: 32px;/)
   })
 

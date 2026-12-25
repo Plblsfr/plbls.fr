@@ -219,6 +219,7 @@ describe('section Tirelire selon les permissions', () => {
     tirelireMock.me = me
     Object.assign(api, { me: vi.fn(async () => messagerie) })
     history.replaceState(null, '', hash)
+    window.dispatchEvent(new Event('hashchange'))
     await s.boot().catch(() => {})
   }
   afterEach(() => { tirelireMock.on = false; tirelireMock.me = null; entracteMock.on = false; entracteMock.me = null; history.replaceState(null, '', '#/') })
@@ -245,11 +246,16 @@ describe('section Tirelire selon les permissions', () => {
     expect(s.tirelire).toBe(false)
   })
 
-  it('sans messagerie, Tirelire seul n’ouvre pas l’app ; avec une autre section, son adresse est gardée', async () => {
+  it('sans messagerie, Tirelire seul s’ouvre directement ; avec un autre service, on arrive sur l’accueil et une adresse est gardée', async () => {
     await boot(tirelireMe(true), true, refus)
-    expect(s.phase).not.toBe('sections')
+    expect(s.phase).toBe('sections')
+    expect(s.compte).toEqual({ sub: 'kc-me', nom: 'moi' })
+    expect(location.hash).toBe('#/tirelire')
     entracteMock.on = true
     entracteMock.me = { sub: 'kc-me', name: 'moi', email: '', permissions: { access: true, request: false, admin: false }, push: { web: false, fcm: false } }
+    await boot(tirelireMe(true), true, refus)
+    expect(s.phase).toBe('sections')
+    expect(['', '#/']).toContain(location.hash)
     await boot(tirelireMe(true), true, refus, '#/tirelire/operations')
     expect(s.phase).toBe('sections')
     expect(s.tirelire).toBe(true)
@@ -950,6 +956,21 @@ describe('serveurs, membres et présence', () => {
     expect(api.avatars).toHaveBeenCalledTimes(2)
     vi.mocked(api.statuses).mockReset().mockResolvedValue({})
   })
+  it('suit le dernier message de chaque conversation privée : arrivé, modifié, supprimé', async () => {
+    const dernier = (id: string, content: string) => ({ id, author_id: 'dan', content, created_at: '2026-01-01T00:00:00Z' })
+    const dm = { id: 'd9', other: { id: 'dan', pseudo: 'dan' }, online: false }
+    s.dms = [{ ...dm, last_message: dernier('10', 'avant') }]
+    const prive = (id: string, content: string) => msg({ id, content, channel_id: undefined, dm_id: 'd9', author: { id: 'dan', pseudo: 'dan' } })
+    ev('message.created', prive('11', 'coucou'))
+    expect(s.dms[0].last_message).toMatchObject({ id: '11', author_id: 'dan', content: 'coucou' })
+    ev('message.updated', prive('11', 'coucou !'))
+    expect(s.dms[0].last_message?.content).toBe('coucou !')
+    ev('message.updated', prive('10', 'vieux'))
+    expect(s.dms[0].last_message?.content).toBe('coucou !')
+    vi.mocked(api.dms).mockResolvedValueOnce([{ ...dm, last_message: dernier('10', 'avant') }])
+    ev('message.deleted', { id: '11', dm_id: 'd9' })
+    await vi.waitFor(() => expect(s.dms[0].last_message?.id).toBe('10'))
+  })
   it('retire un membre parti, et le serveur quand on le quitte', () => {
     ev('member.left', { server_id: 's1', user_id: 'bob' })
     expect(s.details.s1.members.map((m) => m.id)).toEqual(['me'])
@@ -1109,8 +1130,8 @@ describe('serveurs, membres et présence', () => {
     const existing = [{ name: 'Général', kind: 'text' as const }, { name: 'jeux', kind: 'voice' as const }]
     expect(channelNameError('', 'text', existing)).toMatch(/nom/)
     expect(channelNameError('   ', 'text', existing)).toMatch(/nom/)
-    expect(channelNameError('x'.repeat(31), 'text', existing)).toMatch(/30/)
-    expect(channelNameError('x'.repeat(30), 'text', existing)).toBe('')
+    expect(channelNameError('x'.repeat(61), 'text', existing)).toMatch(/60/)
+    expect(channelNameError('x'.repeat(60), 'text', existing)).toBe('')
     expect(channelNameError('a\u0007b', 'text', existing)).toMatch(/non autorisé/)
     expect(channelNameError(' général ', 'text', existing)).toMatch(/déjà/)
     expect(channelNameError('jeux', 'text', existing)).toBe('')
