@@ -789,7 +789,7 @@ paths:
       tags: [administration]
       summary: "Recherche de comptes par pseudo, nom ou adresse (`?q=`, 50 au plus, compte système exclu ; nom et adresse lus dans aegis). Permission `estompe:admin`"
       responses:
-        "200": {description: "ok — [{id, pseudo, sub, name, created_at, suspended, servers, messages}]"}
+        "200": {description: "ok — [{id, pseudo, sub, name, created_at, suspended, admin, servers, messages}]"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {description: forbidden}
   /admin/users/{id}/suspension:
@@ -1212,7 +1212,7 @@ paths:
   /admin/reports:
     get:
       tags: [administration]
-      summary: "Signalements (200 au plus) filtrés par `status`, `category`, `platform`, `author` (pseudo) et `q` (titre et description). Permission `estompe:admin`"
+      summary: "Signalements (200 au plus) filtrés par `status`, `category`, `platform`, `author` (pseudo) et `q` (titre, description et pseudo). Permission `estompe:admin`"
       responses:
         "200": {description: "ok — [{id, author, created_at, title, category, platform, status, duplicate_of, seen}]"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -1229,11 +1229,11 @@ paths:
         "404": {description: not_found}
     patch:
       tags: [administration]
-      summary: "Change le statut, le signalement d'origine (`duplicate_of`, obligatoire pour `duplicate`) et les notes internes. Journalisé ; le passage à « résolu » envoie un message privé du bot à l'auteur. Permission `estompe:admin`"
+      summary: "Change le statut, le signalement d'origine (`duplicate_of`, obligatoire pour `duplicate`) et les notes internes ; `reply` garde la réponse envoyée par messagerie (`replies`, `[{text, at}]` dans le détail). Journalisé. Au changement de statut, `message` part à l'auteur en message privé du bot (vide : rien ne part ; absent : seul « résolu » envoie la phrase habituelle) et `notified` dit s'il est parti. Permission `estompe:admin`"
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       requestBody:
         required: true
-        content: {application/json: {schema: {type: object, required: [status], properties: {status: {type: string, enum: [new, in_progress, resolved, rejected, duplicate]}, duplicate_of: {type: string, format: uuid}, notes: {type: string, maxLength: 4000}}}}}
+        content: {application/json: {schema: {type: object, required: [status], properties: {status: {type: string, enum: [new, in_progress, resolved, rejected, duplicate]}, duplicate_of: {type: string, format: uuid}, notes: {type: string, maxLength: 4000}, reply: {type: string, maxLength: 4000}, message: {type: string, maxLength: 4000}}}}}
       responses:
         "200": {description: "ok — le signalement"}
         "400": {description: "invalid_report / invalid_duplicate"}

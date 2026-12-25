@@ -34,7 +34,7 @@ impl Droit {
     fn libelle(self) -> (&'static str, &'static str) {
         match self {
             Droit::Admin => (
-                "Administrer Vigie",
+                "Administrer les surveillances",
                 "Ajouter, modifier, mettre en pause et supprimer les surveillances de la page d'état",
             ),
         }
@@ -57,13 +57,13 @@ impl Droits {
 pub fn manifeste() -> Value {
     json!({
         "app": APPLICATION,
-        "name": "Vigie",
+        "name": "Surveillances",
         "description": "Suivi de disponibilité des services",
         "permissions": Droit::TOUS.iter().map(|d| {
             let (label, description) = d.libelle();
             json!({
                 "key": d.cle(),
-                "category": "Vigie",
+                "category": "Surveillances",
                 "label": label,
                 "description": description,
                 "open_default": false,

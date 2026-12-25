@@ -1,7 +1,11 @@
 <script lang="ts">
-  import { Alerte, Bouton, ChampDate, EtatVide, Etiquette, Icon, Interrupteur, Segments, confirmer, Attente } from '@plbls/ui-svelte'
+  import { Alerte, BarreActions, Bouton, ChampDate, EtatVide, Etiquette, Icon, Interrupteur, Segments, confirmer, Attente } from '@plbls/ui-svelte'
   import { completerEntete } from '../../lib/entete.svelte'
-  import { fermableParRetour } from '../../lib/retour'
+  import { untrack } from 'svelte'
+  import BrouillonRepris from '../BrouillonRepris.svelte'
+  import { curseurAuDepart } from '../../lib/curseur-depart'
+  import { router } from '../../lib/route.svelte'
+  import { lireSaisie, Saisie } from '../../lib/saisies.svelte'
   import Accessoire from './Accessoire.svelte'
   import ScenePage from './ScenePage.svelte'
   import { api } from '../../lib/api'
@@ -14,9 +18,8 @@
   const ETATS = { 'en-cours': ['en cours', 'ok'], 'a-venir': ['à venir', 'info'], termine: ['terminé', 'neutre'], inactif: ['désactivé', 'neutre'] } as const
 
   const lecture = new Lecture(() => api.adminEvenements(), 'Impossible de lire les évènements pour le moment.')
-  let edition = $state<{ id: string | null; saisie: EvenementSaisie } | null>(null)
-  const enEdition = $derived(!!edition)
-  $effect(() => { if (enEdition) return fermableParRetour(() => (edition = null)) })
+  let edition = $state.raw<{ id: string | null; brouillon: Saisie<EvenementSaisie>; saisie: EvenementSaisie } | null>(null)
+  $effect(() => edition?.brouillon.garder())
   let occupe = $state(false)
   let info = $state('')
   let echec = $state('')
@@ -35,20 +38,39 @@
     return `du ${f(e.starts_on)} au ${f(e.ends_on)}`
   }
 
-  function nouveau() {
+  const ouverte = $derived(router.parametre('evenement'))
+  const chargees = $derived(!!lecture.data)
+
+  const depart = (id: string): EvenementSaisie | null => {
+    if (id === 'nouveau') return { decor: 'noel', ...propositionDe('noel', aujourdhui), active: true, subtitle: '', message: '' }
+    const e = lecture.data?.find((x) => x.id === id)
+    return e ? { decor: e.decor, name: e.name, starts_on: e.starts_on, ends_on: e.ends_on, active: e.active, subtitle: e.subtitle, message: e.message } : null
+  }
+  $effect(() => {
+    const id = ouverte
+    if (id !== 'nouveau' && !chargees) return
+    edition = untrack(() => {
+      const base = id ? depart(id) : null
+      if (!base) return null
+      const brouillon = new Saisie(`evenement:${id}`, base)
+      return { id: id === 'nouveau' ? null : id, brouillon, get saisie() { return brouillon.valeur } }
+    })
+  })
+
+  const ouvrir = (id: string) => {
     info = ''
     echec = ''
-    edition = { id: null, saisie: { decor: 'noel', ...propositionDe('noel', aujourdhui), active: true, subtitle: '', message: '' } }
+    router.ouvrirFiche('evenement', id)
   }
+  const fermer = () => router.fermerFiche('evenement')
+  const annuler = () => {
+    edition?.brouillon.abandonner()
+    fermer()
+  }
+  const aReprendre = (id: string) => !edition && lireSaisie(`evenement:${id}`) !== null
 
   function choisirDecor(d: Decor) {
     if (edition && !edition.id) Object.assign(edition.saisie, propositionDe(d, aujourdhui))
-  }
-
-  function modifier(e: EvenementAdmin) {
-    info = ''
-    echec = ''
-    edition = { id: e.id, saisie: { decor: e.decor, name: e.name, starts_on: e.starts_on, ends_on: e.ends_on, active: e.active, subtitle: e.subtitle, message: e.message } }
   }
 
   async function enregistrer() {
@@ -60,7 +82,8 @@
       if (edition.id) await api.updateEvenement(edition.id, s)
       else await api.createEvenement(s)
       info = `« ${s.name} » enregistré${s.active ? ', décor visible ' + periode(s) : ', désactivé'}`
-      edition = null
+      edition.brouillon.abandonner()
+      fermer()
       await charger()
     } catch (e) { echec = messageOf(e, 'L’évènement n’a pas été enregistré. Rien n’est perdu, réessaie.') } finally { occupe = false }
   }
@@ -74,7 +97,8 @@
     try {
       await api.deleteEvenement(edition.id)
       info = `« ${nom} » supprimé`
-      edition = null
+      edition.brouillon.abandonner()
+      fermer()
       await charger()
     } catch (e) { echec = messageOf(e, 'L’évènement n’a pas été supprimé. Réessaie.') } finally { occupe = false }
   }
@@ -82,20 +106,21 @@
   completerEntete(() => (edition ? {} : { action }))
 </script>
 
-{#snippet action()}<Bouton onclick={nouveau}><Icon name="plus" size={16} />Nouvel évènement</Bouton>{/snippet}
+{#snippet action()}<Bouton onclick={() => ouvrir('nouveau')}><Icon name="plus" size={16} />Créer un évènement</Bouton>{/snippet}
 
 {#if edition}
   <section class="v-card adm-card evt-editeur" aria-labelledby="evt-titre">
     <h2 class="adm-t" id="evt-titre">{edition.id ? 'Modifier l’évènement' : 'Nouvel évènement'}</h2>
+    {#if edition.brouillon.repris}<BrouillonRepris onabandonner={() => edition?.brouillon.abandonner()} />{/if}
     <div class="evt-grille">
-      <form class="evt-form" onsubmit={(e) => { e.preventDefault(); void enregistrer() }}>
+      <form id="evt-form" class="evt-form" onsubmit={(e) => { e.preventDefault(); void enregistrer() }}>
         <div class="plbls-field">
           <span class="plbls-field__label" aria-hidden="true">Décor</span>
           <Segments label="Décor" mode="radios" bind:valeur={edition.saisie.decor} options={DECORS.map((d) => ({ valeur: d.valeur as Decor, label: d.label }))} onchange={choisirDecor} />
         </div>
         <div class="plbls-field">
           <label class="plbls-field__label" for="evt-nom">Nom</label>
-          <input id="evt-nom" class="plbls-input" maxlength={NOM_MAX} required bind:value={edition.saisie.name} />
+          <input id="evt-nom" class="plbls-input" maxlength={NOM_MAX} required bind:value={edition.saisie.name} {@attach (n: HTMLInputElement) => { curseurAuDepart(n); untrack(() => n.select()) }} />
         </div>
         <div class="evt-dates">
           <div class="plbls-field">
@@ -118,13 +143,7 @@
           <input id="evt-message" class="plbls-input" maxlength={MESSAGE_MAX} placeholder="Facultatif : phrase sous le titre" bind:value={edition.saisie.message} />
         </div>
         {#if erreur}<Alerte ton="danger">{erreur}</Alerte>{/if}
-        {#if echec}<Alerte ton="danger">{echec}</Alerte>{/if}
-        <div class="evt-actions">
-          {#if edition.id}<Bouton variante="discret" danger disabled={occupe} onclick={supprimer}>Supprimer</Bouton>{/if}
-          <span class="grow"></span>
-          <Bouton variante="contour" disabled={occupe} onclick={() => (edition = null)}>Annuler</Bouton>
-          <Bouton type="submit" occupe={occupe} disabled={!!erreur}>Enregistrer</Bouton>
-        </div>
+        {#if echec}<div {@attach (n: HTMLElement) => n.scrollIntoView?.({ block: 'center' })}><Alerte ton="danger">{echec}</Alerte></div>{/if}
       </form>
       <aside class="evt-apercu" aria-label="Aperçu">
         <span class="v-eyebrow">Aperçu · page de connexion le {new Date(`${jourApercu}T12:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}</span>
@@ -137,14 +156,22 @@
             {#if edition.saisie.message.trim()}<p class="evt-message">{edition.saisie.message.trim()}</p>{/if}
           </div>
         </div>
-        <span class="v-note">Partout ailleurs (salons, messages privés, Entracte…) : chute légère de {themeApercu?.particules.nom} sur la zone principale et {themeApercu?.accessoire} sur le logo d'Estompe.</span>
+        <span class="v-note">Partout ailleurs (salons, messages privés, Entracte…) : chute légère de {themeApercu?.particules.nom} sur la zone principale et {themeApercu?.accessoire} sur le logo de Plbls.</span>
       </aside>
     </div>
+    <BarreActions active={false}>
+      {#if edition.id}<Bouton variante="discret" danger disabled={occupe} onclick={supprimer}>Supprimer</Bouton>{/if}
+      <Bouton variante="contour" disabled={occupe} onclick={annuler}>Annuler</Bouton>
+      <Bouton type="submit" form="evt-form" occupe={occupe} disabled={!!erreur}>Enregistrer</Bouton>
+    </BarreActions>
   </section>
 {:else}
   <section class="v-card adm-card">
     <p class="v-note">Un évènement actif habille la page de connexion entre ses dates (heure locale de chacun), et fait tomber les particules de son thème (flocons, cœurs, fleurs, feuilles) sur tous les écrans. Hors évènement, aucun décor.</p>
     {#if info}<Alerte ton="ok">{info}</Alerte>{/if}
+    {#if aReprendre('nouveau')}
+      <Alerte icone={false}>Tu as un évènement commencé et pas enregistré.{#snippet action()}<Bouton variante="lien" compact onclick={() => ouvrir('nouveau')}>Reprendre</Bouton>{/snippet}</Alerte>
+    {/if}
     {#if !lecture.data}
       <Attente texte="Lecture des évènements…" erreur={lecture.erreur} reessayer={charger} />
     {:else if !lecture.data.length}
@@ -154,10 +181,10 @@
         {#each lecture.data as e (e.id)}
           {@const [etat, ton] = ETATS[etatDe(e, aujourdhui)]}
           <li>
-            <button class="evt-item" onclick={() => modifier(e)}>
+            <button class="evt-item" onclick={() => ouvrir(e.id)}>
               <span class="evt-item-t"><b>{e.name}</b><span class="v-mute">{DECORS.find((d) => d.valeur === e.decor)?.label ?? e.decor}</span></span>
               <span class="v-note">{periode(e)}</span>
-              <Etiquette {ton}>{etat}</Etiquette>
+              <span class="evt-tags">{#if aReprendre(e.id)}<Etiquette ton="attention">à reprendre</Etiquette>{/if}<Etiquette {ton}>{etat}</Etiquette></span>
             </button>
           </li>
         {/each}
@@ -176,12 +203,12 @@
   .evt-item:hover { background: var(--papier); }
   .evt-item-t { display: flex; align-items: baseline; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
   .evt-item .v-note { grid-column: 1; }
-  .evt-item :global(.v-tag) { grid-column: 2; grid-row: 1 / span 2; }
+  .evt-tags { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; grid-column: 2; grid-row: 1 / span 2; }
+  .evt-form :global(.v-seg) { flex-wrap: wrap; align-self: flex-start; border-radius: var(--r-l); }
   .evt-grille { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
   .evt-form { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
   .evt-form > p { margin: -6px 0 0; }
   .evt-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .evt-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .evt-apercu { position: sticky; top: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
   .evt-vitrine { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 24px; min-height: 280px; padding: 20px; border-radius: var(--r-l); background: var(--c-fond); color: var(--c-encre); box-shadow: var(--o1); }
   .evt-logo, .evt-texte { position: relative; z-index: 1; }

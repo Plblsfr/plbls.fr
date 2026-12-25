@@ -20,7 +20,7 @@ export const servicesNav = (route: Route): ServiceNav[] => [
   ...(voyagesActifs() ? [{ id: 'voyages', href: hrefs.voyages(), label: 'Voyages', titre: 'Voyages · itinéraires en voiture', nom: 'Voyages, itinéraires en voiture', quoi: 'trajets', icon: 'voyages' as IconName, actif: route.name === 'voyages', mots: 'trajet itinéraire route gps voiture' }] : []),
   ...(app.regie ? [{ id: 'regie', href: hrefs.regie(), label: 'Régie', titre: 'Régie · administration des médias', nom: 'Régie, administration des médias', quoi: 'médias', icon: 'regie' as IconName, actif: route.name === 'regie', nombre: aTraiter.regie, mots: 'téléchargements médias torrent' }] : []),
   ...platform.spaces.filter((s) => s.visible()).map((s) => ({ id: `space-${s.id}`, href: hrefs.space(s.id), label: s.title, titre: s.title, nom: s.title, icon: s.icon, actif: route.name === 'space' && route.space === s.id, pastille: s.pastille?.() })),
-  ...(app.adminSections.length ? [{ id: 'admin', href: hrefs.admin(app.adminVue), label: 'Administration', titre: 'Administration', nom: 'Administration', icon: 'administration' as IconName, actif: route.name === 'admin', nombre: aTraiter.administration, mots: 'gérer' }] : []),
+  ...(app.adminSections.length ? [{ id: 'admin', href: hrefs.admin(aTraiter.lignes.length ? 'atraiter' : app.adminVue), label: 'Administration', titre: 'Administration', nom: 'Administration', icon: 'administration' as IconName, actif: route.name === 'admin', nombre: aTraiter.administration, mots: 'gérer' }] : []),
 ]
 
 export const nomService = (s: ServiceNav) => (s.nombre ? `${s.nom}, ${s.nombre} à traiter` : s.pastille ? `${s.nom}, du nouveau` : s.nom)

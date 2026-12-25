@@ -67,7 +67,7 @@ fn ajouter_non_vide(m: &mut Map<String, Value>, nom: &str, v: String) {
     }
 }
 
-const COLONNES: &str = "r.id::text, r.author_id::text, u.pseudo, {date}, r.title, r.description, r.category, r.platform, r.tech::text, r.logs, r.status, r.duplicate_of::text, r.notes, r.seen, u.keycloak_sub";
+const COLONNES: &str = "r.id::text, r.author_id::text, u.pseudo, {date}, r.title, r.description, r.category, r.platform, r.tech::text, r.logs, r.status, r.duplicate_of::text, r.notes, r.seen, u.keycloak_sub, r.replies::text";
 
 fn detail(l: &PgRow, pieces: Vec<Value>) -> Value {
     let mut m = Map::new();
@@ -89,6 +89,11 @@ fn detail(l: &PgRow, pieces: Vec<Value>) -> Value {
     ajouter_non_vide(&mut m, "notes", l.get(12));
     m.insert("seen".into(), l.get::<bool, _>(13).into());
     m.insert("author_sub".into(), l.get::<String, _>(14).into());
+    if let Ok(Value::Array(r)) = serde_json::from_str(&l.get::<String, _>(15))
+        && !r.is_empty()
+    {
+        m.insert("replies".into(), r.into());
+    }
     if !pieces.is_empty() {
         m.insert("attachments".into(), pieces.into());
     }
@@ -285,7 +290,7 @@ async fn liste_admin(
 FROM reports r JOIN users u ON u.id = r.author_id
 WHERE ($1::text = '' OR r.status = $1) AND ($2::text = '' OR r.category = $2) AND ($3::text = '' OR r.platform = $3)
   AND ($4::text = '' OR position(lower($4) in lower(u.pseudo)) > 0)
-  AND ($5::text = '' OR position(lower($5) in lower(r.title || ' ' || r.description)) > 0)
+  AND ($5::text = '' OR position(lower($5) in lower(r.title || ' ' || r.description || ' ' || u.pseudo)) > 0)
 ORDER BY r.created_at DESC LIMIT 200",
         horodatage("r.created_at")
     );
@@ -347,15 +352,23 @@ async fn modifier(
         Some(Value::String(s)) => Some(s.clone()),
         Some(_) => return Err(mauvais()),
     };
+    let reponse = champ_texte(&e, "reply").ok_or_else(mauvais)?;
+    let annonce = match champ(&e, "message") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(s)) => Some(s.trim().to_string()),
+        Some(_) => return Err(mauvais()),
+    };
     let libelle = STATUTS.iter().find(|(c, _)| *c == statut).map(|(_, l)| *l);
     if libelle.is_none()
         || trop_long(&notes, 4000)
+        || trop_long(&reponse, 4000)
+        || annonce.as_deref().is_some_and(|m| trop_long(m, 4000))
         || origine.as_deref().is_some_and(|o| !uuid_valide(o))
     {
         return Ok(write_err(
             StatusCode::BAD_REQUEST,
             "invalid_report",
-            "statut inconnu, notes de 4000 caractères au plus",
+            "statut inconnu ; notes, réponse et message de 4000 caractères au plus",
         ));
     }
     let pool = pool(&state)?;
@@ -367,12 +380,15 @@ async fn modifier(
         return Ok(doublon_invalide());
     }
     let maj = sqlx::query(
-        "UPDATE reports SET status=$2, duplicate_of=$3::uuid, notes=$4 WHERE id=$1::uuid",
+        "UPDATE reports SET status=$2, duplicate_of=$3::uuid, notes=$4,
+         replies = CASE WHEN $5::text = '' THEN replies ELSE replies || jsonb_build_object('text', $5::text, 'at', now()) END
+         WHERE id=$1::uuid",
     )
     .bind(&id)
     .bind(&statut)
     .bind(&origine)
     .bind(notes.trim())
+    .bind(reponse.trim())
     .execute(pool)
     .await;
     match maj {
@@ -383,24 +399,32 @@ async fn modifier(
         }
         Err(e) => return Err(base(e)),
     }
-    let Some(apres) = signalement_admin(pool, &id).await.map_err(base)? else {
+    let Some(mut apres) = signalement_admin(pool, &id).await.map_err(base)? else {
         return Ok(introuvable());
     };
+    let titre = apres["title"].as_str().unwrap_or_default().to_string();
+    if !reponse.trim().is_empty() {
+        journaliser(pool, &idn.sub, "signalement : réponse envoyée", &titre).await;
+    }
     if avant["status"] != apres["status"] {
-        let titre = apres["title"].as_str().unwrap_or_default();
         journaliser(
             pool,
             &idn.sub,
             &format!("signalement : statut « {} »", libelle.unwrap_or_default()),
-            titre,
+            &titre,
         )
         .await;
-        if statut == "resolved" {
+        let message = annonce.or_else(|| {
+            (statut == "resolved")
+                .then(|| format!("Ton signalement « {titre} » est résolu. Merci de ton aide !"))
+        });
+        if let Some(message) = message.filter(|m| !m.is_empty()) {
             let auteur = apres["author_id"].as_str().unwrap_or_default();
-            let message = format!("Ton signalement « {titre} » est résolu. Merci de ton aide !");
-            if let Err(e) = ecrire_bot(&state, pool, auteur, &message).await {
-                tracing::warn!("message de signalement résolu : {e}");
+            let parti = ecrire_bot(&state, pool, auteur, &message).await;
+            if let Err(e) = &parti {
+                tracing::warn!("message sur un signalement : {e}");
             }
+            apres["notified"] = parti.is_ok().into();
         }
     }
     Ok(write_json(StatusCode::OK, &apres))
@@ -518,7 +542,7 @@ pub fn mount(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
         chemin,
         HttpMethod::Patch,
         admin(
-            "Change le statut, le doublon d'origine et les notes internes",
+            "Change le statut, le doublon d'origine et les notes internes, garde une réponse, prévient l'auteur",
             &avec(&[
                 ("200", "ok"),
                 ("400", "`invalid_report` ou `invalid_duplicate`"),
@@ -773,6 +797,8 @@ mod tests {
             "",
         )
         .await;
+        let (_, par_auteur) = appel(&e, "root", "GET", "/admin/reports?q=ALIC", "").await;
+        assert_eq!(par_auteur.as_array().unwrap().len(), 1);
         assert_eq!(l.as_array().unwrap().len(), 1);
         assert_eq!(
             (&l[0]["id"], &l[0]["seen"], &l[0]["author"]),
@@ -878,6 +904,56 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(n, 1);
+
+        let ecrits = async |motif: &str| -> i64 {
+            sqlx::query_scalar("SELECT count(*) FROM messages WHERE content = $1")
+                .bind(motif)
+                .fetch_one(pool)
+                .await
+                .unwrap()
+        };
+        let (p, c) = patch(
+            &id,
+            json!({ "status": "rejected", "message": "" }).to_string(),
+        );
+        let (_, v) = appel(&e, "root", "PATCH", &p, &c).await;
+        assert!(v.get("notified").is_none());
+        let (p, c) = patch(
+            &id,
+            json!({ "status": "resolved", "message": "" }).to_string(),
+        );
+        appel(&e, "root", "PATCH", &p, &c).await;
+        let n: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM messages WHERE content LIKE '%Le vocal coupe%est résolu%'",
+        )
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        assert_eq!(n, 1, "case décochée : rien ne part");
+        let (p, c) = patch(
+            &id,
+            json!({ "status": "in_progress", "message": "Je regarde.", "reply": " Quels écouteurs ? " })
+                .to_string(),
+        );
+        let (_, v) = appel(&e, "root", "PATCH", &p, &c).await;
+        assert_eq!(v["notified"], true);
+        assert_eq!(v["replies"][0]["text"], "Quels écouteurs ?");
+        assert!(v["replies"][0]["at"].is_string());
+        assert_eq!(ecrits("Je regarde.").await, 1);
+        let (p, c) = patch(
+            &id,
+            json!({ "status": "in_progress", "message": "Je regarde." }).to_string(),
+        );
+        appel(&e, "root", "PATCH", &p, &c).await;
+        assert_eq!(ecrits("Je regarde.").await, 1, "même statut : rien ne part");
+        for c in [
+            json!({ "status": "new", "reply": "r".repeat(4001) }),
+            json!({ "status": "new", "message": "m".repeat(4001) }),
+        ] {
+            let (p, c) = patch(&id, c.to_string());
+            let (s, _) = appel(&e, "root", "PATCH", &p, &c).await;
+            assert_eq!(s, StatusCode::BAD_REQUEST);
+        }
 
         let chemin = format!("/admin/reports/{id}");
         assert_eq!(

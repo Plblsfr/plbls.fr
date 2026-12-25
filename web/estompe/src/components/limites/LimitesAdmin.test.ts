@@ -28,8 +28,8 @@ describe('administration des limites de stockage', () => {
     const champ = (await screen.findByLabelText('Fichier joint')) as HTMLInputElement
     expect(champ.value).toBe('10')
     expect(screen.getByText(/15 Go/)).toBeTruthy()
-    const enregistrer = () => screen.getAllByRole('button', { name: 'Enregistrer' })[1] as HTMLButtonElement
-    expect(enregistrer().disabled).toBe(true)
+    const enregistrer = () => screen.getByRole('button', { name: 'Enregistrer' }) as HTMLButtonElement
+    expect(screen.queryByRole('button', { name: 'Enregistrer' })).toBeNull()
 
     await fireEvent.input(champ, { target: { value: '2' } })
     await fireEvent.change(screen.getByLabelText('Unité (Fichier joint)'), { target: { value: 'Go' } })
@@ -53,7 +53,7 @@ describe('administration des limites de stockage', () => {
     const champ = (await screen.findByLabelText('Stockage total')) as HTMLInputElement
     expect(champ.value).toBe('20')
     await fireEvent.input(champ, { target: { value: '10' } })
-    await fireEvent.click(screen.getAllByRole('button', { name: 'Enregistrer' })[0])
+    await fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
     await waitFor(() => expect(confirmation.en?.titre).toBe('Réduire le stockage'))
     confirmation.en?.resoudre({ ok: false, valeur: '' })
     await waitFor(() => expect(confirmation.en).toBeFalsy())

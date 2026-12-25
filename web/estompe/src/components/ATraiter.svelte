@@ -1,16 +1,22 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Alerte, Attente, Bouton, EtatVide, Icon } from '@plbls/ui-svelte'
   import { aTraiter } from '../lib/atraiter.svelte'
+
+  let { page = false }: { page?: boolean } = $props()
 
   const VISIBLES = 6
   let tout = $state(false)
-  const lignes = $derived(tout || aTraiter.lignes.length <= VISIBLES + 1 ? aTraiter.lignes : aTraiter.lignes.slice(0, VISIBLES))
+  const lignes = $derived(page || tout || aTraiter.lignes.length <= VISIBLES + 1 ? aTraiter.lignes : aTraiter.lignes.slice(0, VISIBLES))
   const reste = $derived(aTraiter.lignes.length - lignes.length)
+  $effect(() => { if (page) void aTraiter.relire() })
 </script>
 
+{#if page && aTraiter.lu && aTraiter.echec && aTraiter.lignes.length}
+  <Alerte ton="attention">{aTraiter.echec}{#snippet action()}<Bouton variante="lien" compact onclick={() => aTraiter.relire()}>Réessayer</Bouton>{/snippet}</Alerte>
+{/if}
 {#if aTraiter.lignes.length}
-  <section class="v-card at" aria-labelledby="h-a-traiter">
-    <h3 id="h-a-traiter">À traiter</h3>
+  <section class="v-card at" aria-labelledby={page ? undefined : 'h-a-traiter'} aria-label={page ? 'À traiter' : undefined}>
+    {#if !page}<h3 id="h-a-traiter">À traiter</h3>{/if}
     <ul>
       {#each lignes as l (l.cle)}
         <li>
@@ -24,6 +30,12 @@
     </ul>
     {#if reste > 0}<button class="v-btn sm ghost" onclick={() => (tout = true)}>Voir les {reste} autres</button>{/if}
   </section>
+{:else if page}
+  {#if !aTraiter.lu || aTraiter.echec}
+    <Attente texte="Lecture de ce qui attend…" erreur={aTraiter.echec} reessayer={aTraiter.relire} />
+  {:else}
+    <EtatVide icone="ok" titre="Rien n'attend" texte="Les demandes d'accès, les signalements et les pannes s'affichent ici." />
+  {/if}
 {/if}
 
 <style>

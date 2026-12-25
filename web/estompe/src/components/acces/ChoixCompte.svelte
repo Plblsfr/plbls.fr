@@ -5,7 +5,7 @@
   import type { Destinataire } from '../../lib/destinataires'
   import ChoixDestinataire from '../ChoixDestinataire.svelte'
 
-  let { id, label = 'Compte', onPick, placeholder = 'Nom, pseudo ou e-mail' }: { id: string; label?: string; onPick: (c: Compte) => void; placeholder?: string } = $props()
+  let { id, label = 'Personne', onPick, placeholder = 'Nom, pseudo ou e-mail' }: { id: string; label?: string; onPick: (c: Compte) => void; placeholder?: string } = $props()
   let q = $state('')
   let trouves = $state.raw<PageComptes | null>(null)
 
@@ -21,9 +21,9 @@
     trouves = null
     if (t.length < 2) return
     let perime = false
-    const h = setTimeout(() => lire<PageComptes>(`/accounts?q=${enc(t)}&limit=8`).then((p) => { if (!perime) trouves = p }, (e) => { if (!perime) notify.error(e, 'Recherche de comptes impossible') }), 250)
+    const h = setTimeout(() => lire<PageComptes>(`/accounts?q=${enc(t)}&limit=8`).then((p) => { if (!perime) trouves = p }, (e) => { if (!perime) notify.error(e, 'Recherche impossible') }), 250)
     return () => { perime = true; clearTimeout(h) }
   })
 </script>
 
-<ChoixDestinataire {id} {label} {placeholder} {gens} bind:recherche={q} vide="Écris un nom, un pseudo ou une adresse e-mail." introuvable={q.trim().length < 2 || trouves ? 'Aucun compte à ce nom.' : 'Recherche…'} onchoix={(d) => { q = ''; onPick((d as ReturnType<typeof ligne>).source) }} />
+<ChoixDestinataire {id} {label} {placeholder} {gens} bind:recherche={q} vide="Écris un nom, un pseudo ou une adresse e-mail." introuvable={q.trim().length < 2 || trouves ? 'Personne à ce nom.' : 'Recherche…'} onchoix={(d) => { q = ''; onPick((d as ReturnType<typeof ligne>).source) }} />

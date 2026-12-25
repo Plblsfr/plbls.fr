@@ -12,6 +12,13 @@ export const REPORT_CATEGORIES = [
 ]
 export const REPORT_PLATFORMS = [{ id: 'web', label: 'Web' }, { id: 'pwa', label: 'PWA' }, { id: 'desktop', label: 'Application PC' }, { id: 'android', label: 'Android' }]
 export const REPORT_STATUS: Record<ReportStatus, string> = { new: 'Nouveau', in_progress: 'En cours', resolved: 'Résolu', rejected: 'Rejeté', duplicate: 'Doublon' }
+export const annonceDe = (statut: ReportStatus, titre: string) => `Ton signalement « ${titre} » ${{
+  new: 'est de nouveau à traiter.',
+  in_progress: 'est pris en charge. Je te tiens au courant.',
+  resolved: 'est résolu. Merci de ton aide !',
+  rejected: 'est classé sans suite. Merci de l’avoir signalé.',
+  duplicate: 'était déjà connu : il est suivi avec un autre. Merci !',
+}[statut]}`
 export const label = (list: { id: string; label: string }[], id: string) => list.find((x) => x.id === id)?.label ?? (id || '—')
 
 export const MAX_SHOTS = 5

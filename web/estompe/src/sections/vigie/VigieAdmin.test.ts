@@ -3,10 +3,11 @@ import { fireEvent, render, waitFor } from '@testing-library/svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { vigieApi, type Surveillance } from './api'
 import VigieAdmin from './VigieAdmin.svelte'
+import { router } from '../../lib/route.svelte'
 
 const s: Surveillance = { id: 1, name: 'Site', group: 'Web', kind: 'http', target: 'https://plbls.fr', expected_status: null, expected_text: null, interval_s: 60, timeout_s: 10, public: true, active: true, state: 'up', since: null, latency_ms: 42, error: null, checked_at: null }
 
-afterEach(() => { confirmation.en?.resoudre({ ok: false, valeur: '' }); vi.useRealTimers(); vi.restoreAllMocks() })
+afterEach(() => { confirmation.en?.resoudre({ ok: false, valeur: '' }); vi.useRealTimers(); vi.restoreAllMocks(); router.remplacer('#/') })
 
 describe('administration de Vigie', () => {
   it('met en pause, supprime après confirmation et affiche les erreurs', async () => {
@@ -34,5 +35,15 @@ describe('administration de Vigie', () => {
     await vi.advanceTimersByTimeAsync(10_000)
     expect(vue.queryByText('Impossible de lire les surveillances pour le moment.')).toBeNull()
     expect(vue.getByText('Site')).toBeInTheDocument()
+  })
+
+  it('cherche par nom ou adresse et dit quand rien ne correspond', async () => {
+    router.remplacer('#/admin/vigie?q=plbls')
+    vi.spyOn(vigieApi, 'lister').mockResolvedValue([s])
+    const vue = render(VigieAdmin)
+    expect(await vue.findByText('Site')).toBeInTheDocument()
+    router.remplacer('#/admin/vigie?q=zzz')
+    expect(await vue.findByText('Aucune surveillance ne correspond.')).toBeInTheDocument()
+    expect(vue.queryByText('Site')).toBeNull()
   })
 })

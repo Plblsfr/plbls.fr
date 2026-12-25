@@ -67,7 +67,7 @@
   let modal = $state<'' | 'create' | 'dm'>('')
   $effect(() => tiroirParRetour({ ouvert: () => nav, ouvrir: () => (nav = true) }))
 
-  $effect(() => { if (nav) return tiroirOuvert(() => (nav = false)) })
+  $effect(() => { void router.current; if (nav) return tiroirOuvert(() => (nav = false)) })
 
   $effect(() => {
     if (!channelCreate.done) return
@@ -113,7 +113,14 @@
   })
 
   $effect(() => marge.demarrer())
-  $effect(() => { void router.current; nav = false })
+  let versAdmin = false
+  $effect(() => { void router.current; nav = versAdmin; versAdmin = false })
+  const suivreLien = (cible: HTMLElement) => {
+    const lien = cible.closest('a')
+    if (!lien) return
+    versAdmin = etroit && router.current.name !== 'admin' && !!lien.getAttribute('href')?.startsWith('#/admin')
+    nav = versAdmin
+  }
   const page = $derived(reglages || (reglagesServeur !== undefined && !!detail))
   let etroit = $state(false)
   $effect(() => {
@@ -178,7 +185,7 @@
 {#snippet deplie(id: string | undefined)}{@render panneau(id ?? '', id === undefined ? 'service' : 'discussions')}{/snippet}
 <div class="app" use:tiroirTactile={{ ouvert: () => nav, regler: (v) => (nav = v) }} data-nav={nav ? 'open' : 'closed'} data-marge={avecMarge ? 'ouverte' : 'fermee'} data-onglets={onglets ? '' : undefined} data-sans-panneau={sansPanneau ? '' : undefined} data-espaces={mode === 'espaces' ? '' : undefined} style:--marge-l="{marge.largeur}px">
   {#if mode === 'espaces'}<EspacesBarre />{/if}
-  <div class="nav-drawer" role="presentation" onclick={(e) => { if ((e.target as HTMLElement).closest('a')) nav = false }}>
+  <div class="nav-drawer" role="presentation" onclick={(e) => suivreLien(e.target as HTMLElement)}>
     <ServerRail onadd={() => (modal = 'create')} onserver={ouvrirReglagesServeur} {replie} onbascule={basculer} {mode} dock={sansPanneau ? dock : undefined} {deplie} />
     {#if !sansPanneau}{@render panneau(serverId)}{/if}
   </div>

@@ -8,7 +8,7 @@
   import JournalAcces from './JournalAcces.svelte'
   import Roles from './Roles.svelte'
 
-  const ONGLETS = { comptes: 'Comptes', roles: 'Rôles', groupes: 'Groupes', catalogue: 'Catalogue', journal: 'Journal' } as const
+  const ONGLETS = { comptes: 'Utilisateurs', roles: 'Rôles', groupes: 'Groupes', catalogue: 'Catalogue', journal: 'Journal' } as const
   type Onglet = keyof typeof ONGLETS
   const ordre = Object.keys(ONGLETS) as Onglet[]
   const onglet = $derived(ordre.find((o) => o === router.fiche) ?? 'comptes')
