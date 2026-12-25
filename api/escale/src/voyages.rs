@@ -2409,6 +2409,7 @@ mod tests {
         assert_eq!(t[1]["peage"]["montant_cents"], 0);
         assert!(t[1]["duree_s"].as_i64() > t[0]["duree_s"].as_i64());
         assert_eq!(t[0]["routes"], json!(["A75"]));
+        assert_eq!(t[0]["radars"], 1);
         assert_eq!(t[0]["carburant"]["par_defaut"], true);
         let points = decoder_polyline6(t[0]["geometrie"].as_str().unwrap()).unwrap();
         assert!(proche(points[0].lat, nord(0.0), 1e-5));
@@ -2442,6 +2443,7 @@ mod tests {
         let seul = r["trajets"].as_array().unwrap();
         assert_eq!((seul.len(), &seul[0]["type"]), (1, &json!("rapide")));
         assert_eq!(seul[0]["geometrie"], t[0]["geometrie"]);
+        assert_eq!(seul[0]["radars"], Value::Null);
 
         let veh = ok(
             &e,
