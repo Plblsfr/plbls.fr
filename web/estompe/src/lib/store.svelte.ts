@@ -23,7 +23,7 @@ import { soundboard } from '../blocks/soundboard/soundboard.svelte'
 import { nouveautes } from './nouveautes.svelte'
 import { evenements } from './evenement.svelte'
 import { showNotification } from '../blocks/notifications/notify'
-import { setupNotifications } from '../blocks/notifications/push'
+import { reproposerNotifications, setupNotifications } from '../blocks/notifications/push'
 import { lastViewHref } from './lastview'
 import { DEFAULT_LIMITS, mergeLimits } from './files'
 import { hrefs, parseHash, router } from './route.svelte'
@@ -37,6 +37,7 @@ import { messageOf, notify } from './ui'
 import { Envois, type Envoi } from './envois.svelte'
 import { uploadAttachment } from '../blocks/videos/video'
 import type { DraftFile } from './drafts.svelte'
+import { estServiceADemander, pseudoDuCompte } from './arrivee'
 import { adminSections, autorise, rightsOf, type Right } from './admin'
 import { convKeyOf, channelKey, dmKey, defaultNotifySettings, isVoiceKind } from './types'
 import { sonde } from './sonde'
@@ -72,6 +73,8 @@ export class AppStore {
   blocks = $state<string[] | undefined>(undefined)
   on = (name: string) => blockOn(this.blocks, name)
   pseudo = $state('')
+  pseudoPropose = $state('')
+  sessionPerdue = $state(false)
   rights = $state<Right[]>([])
   capacites = $state.raw<Capacites | null>(null)
   isAdmin = $derived(this.rights.includes('admin'))
@@ -218,9 +221,12 @@ export class AppStore {
     return { films, tous }
   }
 
+  manque = (nom: string) => estServiceADemander(nom) && !{ films: this.movies, stats: this.stats, tirelire: this.tirelire, griffon: this.griffon, pellicule: this.pellicule, voyages: this.escale }[nom]
+  rechargerServices = () => this.loadSections().tous
+
   private openSectionsOnly() {
     this.stopRealtime()
-    const ici = (this.movies && location.hash.startsWith('#/films')) || (this.stats && location.hash.startsWith('#/stats')) || (this.tirelire && location.hash.startsWith('#/tirelire')) || (this.griffon && location.hash.startsWith('#/griffon')) || (this.pellicule && location.hash.startsWith('#/pellicule')) || (this.escale && location.hash.startsWith('#/voyages'))
+    const ici = (this.movies && location.hash.startsWith('#/films')) || (this.stats && location.hash.startsWith('#/stats')) || (this.tirelire && location.hash.startsWith('#/tirelire')) || (this.griffon && location.hash.startsWith('#/griffon')) || (this.pellicule && location.hash.startsWith('#/pellicule')) || (this.escale && location.hash.startsWith('#/voyages')) || location.hash.startsWith('#/join/') || this.manque(router.current.name)
     if (!ici) {
       const cible = hrefs.films()
       history.replaceState(null, '', cible)
@@ -253,6 +259,8 @@ export class AppStore {
         throw e
       }
       joint = true
+      this.sessionPerdue = false
+      this.pseudoPropose = pseudoDuCompte(me)
       this.rights = rightsOf(me)
       this.capacites = me.capabilities ?? null
       if (!me.allowed) {
@@ -439,6 +447,7 @@ export class AppStore {
 
   /** Session perdue pour de bon : écran de connexion, et on quitte le vocal (sa connexion LiveKit survivrait au jeton). */
   private sessionLost() {
+    this.sessionPerdue = true
     this.phase = 'login'
     entracte.stop()
     void voice.leave()
@@ -529,6 +538,7 @@ export class AppStore {
       case 'message.created':
         sonde.reception()
         this.onMessageCreated(d as Message)
+        if (d.dm_id && d.author?.id !== this.meId) reproposerNotifications()
         if (d.channel_id && d.reply_to) videos.changed(d.channel_id) // le nombre de réponses d'une carte
         break
       case 'message.updated':

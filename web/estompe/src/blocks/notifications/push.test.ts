@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { pushState, setupNotifications } from './push'
+import { activerNotifications, aProposer, pushState, reporterNotifications, reproposerNotifications, setupNotifications } from './push'
 import { prefs } from '../../lib/prefs.svelte'
 import { parseHash } from '../../lib/route.svelte'
 
@@ -27,6 +27,28 @@ describe('setupNotifications', () => {
     expect(request).not.toHaveBeenCalled()
     expect(prefs.desktopNotifications).toBe(true)
     expect(prefs.notifAsked).toBe(false)
+    expect(aProposer()).toBe(true)
+    document.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(request).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
+  })
+  it('« Plus tard » revient une seule fois, au premier message privé', () => {
+    vi.stubGlobal('Notification', { permission: 'default' })
+    Object.assign(prefs, { desktopNotifications: true, notifAsked: false, notifReportee: '' })
+    reporterNotifications()
+    expect(aProposer()).toBe(false)
+    reproposerNotifications()
+    expect(aProposer()).toBe(true)
+    reporterNotifications()
+    reproposerNotifications()
+    expect(aProposer()).toBe(false)
+    vi.unstubAllGlobals()
+  })
+  it('un refus coupe l\'option et le dit à l\'appelant', async () => {
+    vi.stubGlobal('Notification', { permission: 'default', requestPermission: async () => 'denied' })
+    Object.assign(prefs, { desktopNotifications: true, notifAsked: false, notifReportee: '' })
+    expect(await activerNotifications()).toBe(false)
+    expect(prefs.desktopNotifications).toBe(false)
     vi.unstubAllGlobals()
   })
 })

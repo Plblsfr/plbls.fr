@@ -67,10 +67,10 @@ fn url_de_base(url: &str, nom: &str) -> String {
 static COMPTEUR: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 async fn banc() -> Option<Banc> {
-    banc_avec("").await
+    banc_avec("", Gateway::default()).await
 }
 
-async fn banc_avec(hotes: &str) -> Option<Banc> {
+async fn banc_avec(hotes: &str, gateway: Gateway) -> Option<Banc> {
     let Ok(admin) = std::env::var("TEST_DATABASE_URL") else {
         eprintln!("ignoré : TEST_DATABASE_URL absent");
         return None;
@@ -107,7 +107,7 @@ async fn banc_avec(hotes: &str) -> Option<Banc> {
         services: Services {
             tokens: "estompe:jeton-estompe,entracte:jeton-entracte".into(),
         },
-        gateway: Gateway::default(),
+        gateway,
         annuaire: Annuaire::default(),
         ressources: Ressources {
             allowed_hosts: hotes.into(),
@@ -1060,7 +1060,7 @@ async fn list_url_refusee_sans_hotes_autorises() {
 
 #[tokio::test]
 async fn liste_de_ressources_bornee() {
-    let Some(b) = banc_avec("127.0.0.1").await else {
+    let Some(b) = banc_avec("127.0.0.1", Gateway::default()).await else {
         return;
     };
     let base = amont().await;
@@ -1230,4 +1230,326 @@ async fn calcul_concurrent_d_une_invalidation_non_servi() {
         None,
         "résultat calculé avant l'invalidation"
     );
+}
+
+async fn passerelle(roles: std::sync::Arc<std::sync::Mutex<Vec<&'static str>>>) -> Gateway {
+    let app = axum::Router::new().route(
+        "/internal/users/root/roles",
+        axum::routing::get(move |h: axum::http::HeaderMap| {
+            let roles = roles.lock().unwrap().clone();
+            async move {
+                assert_eq!(h["authorization"], "Bearer interne");
+                axum::Json(json!({"roles": roles}))
+            }
+        }),
+    );
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", l.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(l, app).await.unwrap() });
+    Gateway {
+        url,
+        internal_token: "interne".into(),
+    }
+}
+
+async fn roles_habituels(b: &Banc) -> (String, String) {
+    b.manifeste().await;
+    let messagerie = b
+        .role(
+            "Messagerie",
+            json!([{"permission": "estompe:access", "effect": "allow"}]),
+        )
+        .await;
+    let membre = b
+        .role(
+            "Membre complet",
+            json!([{"permission": "estompe:films.use", "effect": "allow"}]),
+        )
+        .await;
+    (messagerie, membre)
+}
+
+async fn inviter(b: &Banc, jeton: &str, sub: &str, inviter: &str) -> (StatusCode, Value) {
+    b.appel(
+        Qui::Service(jeton),
+        "POST",
+        "/v1/invited-access",
+        Some(json!({"sub": sub, "inviter": inviter, "server": "La Bande"})),
+    )
+    .await
+}
+
+async fn invite_entre(b: &Banc, sub: &str, qui: &str) -> bool {
+    let (s, v) = inviter(b, "jeton-estompe", sub, qui).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let donne = v["granted"].as_bool().unwrap();
+    assert_eq!(b.autorise(sub, "estompe:access", None).await, donne);
+    donne
+}
+
+#[tokio::test]
+async fn une_invitation_n_ouvre_plbls_que_si_son_auteur_administre_encore() {
+    let vus = std::sync::Arc::new(std::sync::Mutex::new(vec!["user", "aegis-admin"]));
+    let Some(b) = banc_avec("", passerelle(vus.clone()).await).await else {
+        return;
+    };
+    roles_habituels(&b).await;
+    let admins = b
+        .role(
+            "Administration",
+            json!([{"permission": "aegis:admin", "effect": "allow"}]),
+        )
+        .await;
+    let liaison = b
+        .admin(
+            "POST",
+            "/v1/admin/bindings",
+            Some(json!({"role_id": admins, "subject_kind": "account", "subject_id": "alice"})),
+        )
+        .await;
+
+    assert!(invite_entre(&b, "nina", "root").await, "rôle Keycloak");
+    assert!(b.autorise("nina", "estompe:films.use", None).await);
+    assert!(!b.autorise("nina", "aegis:admin", None).await);
+    assert!(
+        invite_entre(&b, "oscar", "alice").await,
+        "permission aegis:admin"
+    );
+    assert!(!invite_entre(&b, "paul", "oscar").await, "membre ordinaire");
+    assert!(
+        !invite_entre(&b, "paul", "paul").await,
+        "invité par soi-même"
+    );
+    assert!(!invite_entre(&b, "paul", "inconnu").await);
+
+    let (_, v) = b
+        .appel(
+            Qui::Service("jeton-estompe"),
+            "GET",
+            "/v1/administrators",
+            None,
+        )
+        .await;
+    assert_eq!(v["subs"], json!(["alice", "root"]));
+
+    let journal = b.admin("GET", "/v1/admin/audit?subject=nina", None).await;
+    let e = &journal[0];
+    assert_eq!(
+        (&e["action"], &e["actor"]),
+        (&json!("access.invite"), &json!("service:estompe")),
+        "{journal}"
+    );
+    assert_eq!(
+        e["detail"],
+        json!({"inviter": "root", "server": "La Bande", "roles": ["Membre complet", "Messagerie"]})
+    );
+
+    vus.lock().unwrap().pop();
+    assert!(
+        !invite_entre(&b, "paul", "root").await,
+        "ancien administrateur"
+    );
+    b.admin(
+        "DELETE",
+        &format!("/v1/admin/bindings/{}", liaison["id"].as_str().unwrap()),
+        None,
+    )
+    .await;
+    assert!(
+        !invite_entre(&b, "paul", "alice").await,
+        "ancienne administratrice"
+    );
+
+    let (s, _) = inviter(&b, "jeton-entracte", "paul", "root").await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+    let (s, _) = b
+        .appel(
+            Qui::User("root", "user,aegis-admin", ""),
+            "POST",
+            "/v1/invited-access",
+            Some(json!({"sub": "paul", "inviter": "root"})),
+        )
+        .await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn une_invitation_ne_rend_pas_un_acces_deja_retire_ou_refuse() {
+    let vus = std::sync::Arc::new(std::sync::Mutex::new(vec!["aegis-admin"]));
+    let Some(b) = banc_avec("", passerelle(vus).await).await else {
+        return;
+    };
+    assert!(
+        !invite_entre(&b, "mallory", "root").await,
+        "aucun rôle habituel"
+    );
+    let (messagerie, _) = roles_habituels(&b).await;
+    b.admin(
+        "POST",
+        "/v1/admin/rules",
+        Some(json!({"subject_kind": "account", "subject_id": "mallory", "permission": "estompe:access", "effect": "deny"})),
+    )
+    .await;
+    assert!(!invite_entre(&b, "mallory", "root").await, "compte bloqué");
+    b.admin("POST", "/v1/admin/accounts/noe/access", None).await;
+    b.admin("DELETE", "/v1/admin/accounts/noe/grants", None)
+        .await;
+    assert!(!invite_entre(&b, "noe", "root").await, "accès retiré");
+
+    b.admin(
+        "PUT",
+        &format!("/v1/admin/roles/{messagerie}"),
+        Some(json!({"name": "Messagerie", "rules": [
+            {"permission": "estompe:access", "effect": "allow"},
+            {"permission": "aegis:admin", "effect": "allow"}]})),
+    )
+    .await;
+    assert!(
+        !invite_entre(&b, "zoe", "root").await,
+        "rôle habituel devenu administrateur"
+    );
+    assert!(!b.autorise("zoe", "aegis:admin", None).await);
+
+    let muette = Gateway {
+        url: "http://127.0.0.1:9".into(),
+        internal_token: "interne".into(),
+    };
+    let Some(b) = banc_avec("", muette).await else {
+        return;
+    };
+    roles_habituels(&b).await;
+    let (s, _) = inviter(&b, "jeton-estompe", "zoe", "root").await;
+    assert_eq!(s, StatusCode::BAD_GATEWAY);
+    assert!(!b.autorise("zoe", "estompe:access", None).await);
+}
+
+#[tokio::test]
+async fn donner_l_acces_d_un_coup_et_voir_qui_ne_peut_pas_entrer() {
+    let Some(b) = banc().await else { return };
+    let (s, _) = b
+        .appel(
+            Qui::User("root", "aegis-admin", ""),
+            "POST",
+            "/v1/admin/accounts/mallory/access",
+            None,
+        )
+        .await;
+    assert_eq!(s, StatusCode::CONFLICT, "aucun rôle habituel");
+    let (messagerie, _) = roles_habituels(&b).await;
+    let (s, _) = b
+        .appel(
+            Qui::User("mallory", "user", "mallory@plbls.fr"),
+            "POST",
+            "/v1/admin/accounts/mallory/access",
+            None,
+        )
+        .await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+
+    for (sub, nom) in [
+        ("alice", "Alice"),
+        ("bob", "Bob"),
+        ("chloe", "Chloé"),
+        ("david", "David"),
+        ("elsa", "Elsa"),
+        ("mallory", "Mallory Roux"),
+    ] {
+        sqlx::query("INSERT INTO accounts (sub, display_name, last_seen_at) VALUES ($1, $2, now()) ON CONFLICT (sub) DO UPDATE SET display_name = $2")
+            .bind(sub).bind(nom).execute(&b.state.db).await.unwrap();
+    }
+    b.admin(
+        "POST",
+        "/v1/admin/bindings",
+        Some(json!({"role_id": messagerie, "subject_kind": "account", "subject_id": "alice"})),
+    )
+    .await;
+    b.admin("POST", "/v1/admin/bindings", Some(json!({"role_id": messagerie, "subject_kind": "account", "subject_id": "bob", "scope_type": "server", "scope_id": "1"}))).await;
+    let groupe = b
+        .admin("POST", "/v1/admin/groups", Some(json!({"name": "Amis"})))
+        .await;
+    let groupe = groupe["id"].as_str().unwrap();
+    b.admin(
+        "PUT",
+        &format!("/v1/admin/groups/{groupe}/members/chloe"),
+        Some(json!({})),
+    )
+    .await;
+    b.admin(
+        "PUT",
+        &format!("/v1/admin/groups/{groupe}/members/david"),
+        Some(json!({})),
+    )
+    .await;
+    b.admin(
+        "POST",
+        "/v1/admin/bindings",
+        Some(json!({"role_id": messagerie, "subject_kind": "group", "subject_id": groupe})),
+    )
+    .await;
+    b.admin("POST", "/v1/admin/rules", Some(json!({"subject_kind": "account", "subject_id": "david", "permission": "estompe:access", "effect": "deny"}))).await;
+    b.admin("POST", "/v1/admin/rules", Some(json!({"subject_kind": "account", "subject_id": "elsa", "permission": "estompe:access", "effect": "allow"}))).await;
+
+    let v = b.admin("GET", "/v1/admin/accounts", None).await;
+    let vus: Vec<(&str, bool)> = v["accounts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| {
+            (
+                c["sub"].as_str().unwrap(),
+                c["can_enter"].as_bool().unwrap(),
+            )
+        })
+        .collect();
+    assert!(vus.is_sorted_by_key(|(_, entre)| *entre), "{vus:?}");
+    for (sub, entre) in &vus {
+        assert_eq!(
+            b.autorise(sub, "estompe:access", None).await,
+            *entre,
+            "{sub}"
+        );
+    }
+    assert_eq!(vus.iter().filter(|(_, e)| *e).count(), 3, "{vus:?}");
+
+    let v = b
+        .admin("POST", "/v1/admin/accounts/mallory/access", None)
+        .await;
+    assert_eq!(
+        v,
+        json!({"roles": ["Membre complet", "Messagerie"], "can_enter": true})
+    );
+    assert!(b.autorise("mallory", "estompe:films.use", None).await);
+    let v = b
+        .admin("POST", "/v1/admin/accounts/david/access", None)
+        .await;
+    assert_eq!(v["can_enter"], false, "le refus l'emporte");
+
+    let v = b
+        .admin("GET", "/v1/admin/accounts?q=roux&subs=bob,inconnu", None)
+        .await;
+    let vus: Vec<&str> = v["accounts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["sub"].as_str().unwrap())
+        .collect();
+    assert_eq!(vus, ["bob", "mallory"]);
+    let (_, v) = b
+        .appel(
+            Qui::Service("jeton-estompe"),
+            "POST",
+            "/v1/accounts/search",
+            Some(json!({"q": "ROUX"})),
+        )
+        .await;
+    assert_eq!(v, json!({"subs": ["mallory"]}));
+    let (s, _) = b
+        .appel(
+            Qui::Service("jeton-estompe"),
+            "POST",
+            "/v1/accounts/search",
+            Some(json!({"q": " "})),
+        )
+        .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
 }

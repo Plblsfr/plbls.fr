@@ -3,9 +3,11 @@
   import { evenements } from '../../lib/evenement.svelte'
   import { THEMES, surtitreDu } from '../../lib/evenement'
   import Accessoire from '../../components/evenements/Accessoire.svelte'
+  import type { LienInvitation } from '../../lib/types'
   import ScenePage from '../../components/evenements/ScenePage.svelte'
   import BouleDecor from '../../components/evenements/BouleDecor.svelte'
 
+  let { lien = null }: { lien?: LienInvitation | null } = $props()
   let sombreSysteme = $state(typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches)
 
   $effect(() => {
@@ -45,7 +47,7 @@
 
   <div class="accroche">
     <p class="surtitre">{surtitre}</p>
-    <h1 id="connexion-titre">Plbls, sur <span>invitation</span> seulement.</h1>
+    <h1 id="connexion-titre" class:invite={!!lien}>{#if lien}{lien.invited_by} t'invite dans <span>{lien.name}</span>.{:else}Plbls, sur <span>invitation</span> seulement.{/if}</h1>
     {#if message}<p class="atouts">{message}</p>{/if}
   </div>
 
@@ -82,6 +84,7 @@
   .surtitre, .pied { margin: 0; font-family: var(--f-mono); color: var(--c-gris); }
   .surtitre { font-size: 13px; }
   h1 { max-width: 14ch; margin: 0; font-family: var(--f-titre); font-size: clamp(32px, 3.4vw, 48px); font-weight: 700; letter-spacing: -0.04em; line-height: 1; }
+  h1.invite { max-width: 18ch; overflow-wrap: anywhere; }
   .atouts { margin: 0; max-width: 40ch; color: var(--c-gris); font-size: 16px; line-height: 1.45; }
   .pied { font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; }
   @keyframes scintille { to { opacity: 0.6; } }

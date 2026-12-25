@@ -7,7 +7,7 @@ import type { FilmBadge } from '../sections/entracte/badges'
 import { releaseQuery, type ArrBlocked, type ArrError, type ArrHistory, type ArrImportFile, type ArrMissing, type ArrQueueItem, type ArrRelease, type ArrService, type ArrSheet, type ArrTitle, type ReleaseTarget } from '../sections/entracte/arr'
 import type { ActivityHistoryItem, ActivitySystem, ActivityTasks, ActivityUsers } from '../sections/entracte/activite'
 import type { EntracteMe, EntracteNotification, EntracteRequest, EntracteStatus, IntroAdmin, IntroDetail, IntroMode, RequestKind, RequestableSeries, SearchResult, SendChoice, SendOptions } from '../sections/entracte/entracte'
-import type {
+import type { DemandeAcces, EtatDemande, LienInvitation,
   AdminLimit, AdminLimits, AdminLive, AdminOverview, AdminBadge, Badge, BadgeInput, AdminUser, AdminStats, AdminLogEntry, AdminError, Changelog, ChangelogEntry, ChangelogInput,
   Person,
   Attachment, Channel, DM, LinkPreview, Me, Mention, Message, MessagePage,
@@ -170,6 +170,8 @@ export const api = {
   deleteEvenement: (id: string) => send<void>('DELETE', `/admin/events/${id}`),
   botMessage: (content: string, to: string) => post<{ sent: number }>('/admin/bot/messages', { content, to }),
   adminReports: (f: Record<string, string>) => get<Report[]>(`/admin/reports?${new URLSearchParams(Object.entries(f).filter(([, v]) => v))}`),
+  accessRequests: () => get<DemandeAcces[]>('/admin/acces/requests'),
+  refuseAccess: (id: string) => send<void>('DELETE', `/admin/acces/requests/${enc(id)}`),
   adminReport: (id: string) => get<Report>(`/admin/reports/${id}`),
   updateReport: (id: string, r: { status: string; duplicate_of?: string; notes: string }) => send<Report>('PATCH', `/admin/reports/${id}`, r),
   deleteReport: (id: string) => send<void>('DELETE', `/admin/reports/${id}`),
@@ -213,6 +215,10 @@ export const api = {
   voiceMove: (cid: string, uid: string, channel_id: string) => send<void>('PUT', `/voice/${cid}/participants/${uid}/move`, { channel_id }),
   voiceDisconnect: (cid: string, uid: string) => post<void>(`/voice/${cid}/participants/${uid}/disconnect`),
   transferServer: (sid: string, user_id: string) => post<void>(`/servers/${sid}/transfer`, { user_id }),
+  invite: (code: string) => get<LienInvitation>(`/server-invites/${enc(code)}`),
+  inviteIcon: (code: string, version: number) => `${API_URL}/server-invites/${enc(code)}/icon?v=${version}`,
+  enterByInvite: (code: string) => post<{ granted: boolean }>(`/server-invites/${enc(code)}/access`),
+  requestAccess: (service: string) => post<{ state: EtatDemande }>('/me/access-requests', { service }),
   joinServer: (code: string) => post<Server>(`/server-invites/${enc(code)}/join`),
   serverWatch: (sid: string, kind: SessionKind = 'watch') => get<Record<string, WatchView>>(`/servers/${sid}/${kind}`),
   musicSearch: (q: string) => get<MusicTrack[]>(`/music/search?q=${enc(q)}`),

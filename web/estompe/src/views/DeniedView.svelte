@@ -1,15 +1,16 @@
 <script lang="ts">
   import { Icon, Bouton } from '@plbls/ui-svelte'
+  import DemandeAcces from '../components/DemandeAcces.svelte'
   import { app } from '../lib/store.svelte'
   import { logout } from '../lib/auth'
 </script>
 
-<div class="acces">
+<main class="acces">
   <div class="acces-carte">
     <span class="acces-pastille att" aria-hidden="true"><Icon name="cadenas" size={22} /></span>
-    <h1>Accès non accordé</h1>
-    <p class="acces-texte">Ton compte est connecté, mais il n'a pas la permission d'utiliser Plbls. Demande à l'administrateur de te l'accorder, puis réessaie.</p>
-    <Bouton bloc onclick={() => app.boot()}><Icon name="actualise" size={18} />Réessayer</Bouton>
+    <h1>Il te manque l'accès</h1>
+    <p class="acces-texte">Ton compte est bien connecté, mais l'administrateur ne lui a pas encore ouvert Plbls.</p>
+    <DemandeAcces onouvert={() => app.boot()} />
     <Bouton variante="lien" class="acces-second" onclick={() => logout()}>Se déconnecter</Bouton>
   </div>
-</div>
+</main>

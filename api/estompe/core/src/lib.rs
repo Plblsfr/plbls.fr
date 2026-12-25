@@ -3,6 +3,7 @@
 pub mod administration;
 pub mod aegis;
 pub mod api;
+pub mod arrivee;
 pub mod audit;
 pub mod blob;
 pub mod catalogue;

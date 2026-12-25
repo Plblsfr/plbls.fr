@@ -1,6 +1,10 @@
 <script lang="ts">
   import { Icon, EtatVide, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import Avatar from '../components/Avatar.svelte'
+  import ATraiter from '../components/ATraiter.svelte'
+  import DemandeNotifs from '../components/DemandeNotifs.svelte'
+  import { aTraiter } from '../lib/atraiter.svelte'
+  import { lastViewConv, lastViewHref } from '../lib/lastview'
   import { app } from '../lib/store.svelte'
   import { voice } from '../blocks/vocal/voice.svelte'
   import { hrefs, router } from '../lib/route.svelte'
@@ -8,7 +12,14 @@
   import { STATUS_LABEL, timeOf } from '../lib/format'
   import { convKeyOf, type ConvKey, type Mention } from '../lib/types'
 
-  let { onmenu, oncreate }: { onmenu: () => void; oncreate: () => void } = $props()
+  let { onmenu, oncreate, onecrire }: { onmenu: () => void; oncreate: () => void; onecrire: () => void } = $props()
+
+  const reprise = $derived.by(() => {
+    const href = lastViewHref(app.meId, app.servers, app.dms)
+    const conv = lastViewConv(app.meId, app.servers, app.dms)
+    const l = conv && lieu(conv as ConvKey)
+    return href && l ? { href, nom: l.dm ? `la conversation avec ${l.nom}` : `#${app.channel(conv.slice(2))?.channel.name}` } : null
+  })
 
   let now = $state(Date.now())
   $effect(() => {
@@ -116,12 +127,14 @@
       {/if}
     </div>
 
+    <DemandeNotifs />
+
     {#if app.servers.length === 0}
       <div class="v-empty depart">
         <span class="depart-icone" aria-hidden="true"><Icon name="calque" size={32} /></span>
         <div class="depart-texte">
           <b>Pour commencer</b>
-          <p class="v-note">Tu n'es dans aucun serveur. Crée le tien, ou rejoins celui d'un ami avec son lien ou son code d'invitation.</p>
+          <p class="v-note">Un serveur, c'est un groupe : ses salons, ses membres, ses photos. Crée le tien, ou rejoins celui d'un ami avec le lien qu'il t'a envoyé.</p>
         </div>
         <Bouton onclick={oncreate}>Créer ou rejoindre un serveur</Bouton>
       </div>
@@ -185,6 +198,17 @@
       </div>
     {/if}
 
+    <ATraiter />
+
+    {#if app.servers.length > 0 && !mentions.length && !nonLus.length && !aTraiter.lignes.length}
+      <EtatVide icone="ok" titre="Tu as tout lu">
+        {#snippet action()}
+          <Bouton onclick={onecrire}>Écrire à quelqu'un</Bouton>
+          {#if reprise}<a class="reprise" href={reprise.href}>Reprendre {reprise.nom}</a>{/if}
+        {/snippet}
+      </EtatVide>
+    {/if}
+
     {#if enLigne.length}
       <section class="v-card carte" aria-labelledby="h-en-ligne">
         <div class="carte-tete"><h3 id="h-en-ligne" class="grow">En ligne</h3><span class="v-note">{enLigne.length} sur {app.dms.length}</span></div>
@@ -201,9 +225,6 @@
       </section>
     {/if}
 
-    {#if app.servers.length > 0}
-      <EtatVide icone="bulle" titre="Choisis une conversation" texte="Sélectionne un serveur, ou ouvre un message privé." />
-    {/if}
   </div>
 </div>
 
@@ -215,6 +236,7 @@
   .salut { display: flex; flex-direction: column; gap: 6px; }
   .salut h2 { font-size: clamp(32px, 5vw, 44px); }
   .salut p { margin: 0; }
+  .reprise { display: inline-flex; align-items: center; min-height: 44px; color: var(--encre); overflow-wrap: anywhere; }
   .depart { flex-direction: row; flex-wrap: wrap; gap: 20px; padding: 20px 24px; text-align: left; }
   .depart-icone { color: var(--rose-texte); }
   .depart-texte { flex: 1 1 260px; display: flex; flex-direction: column; gap: 2px; }

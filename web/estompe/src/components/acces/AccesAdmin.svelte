@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Segments } from '@plbls/ui-svelte'
   import Attente from './Attente.svelte'
+  import { idAdmin } from '../../lib/route.svelte'
   import { charger, type Catalogue } from '../../lib/acces.svelte'
   import CatalogueVue from './CatalogueVue.svelte'
   import Comptes from './Comptes.svelte'
@@ -11,6 +12,7 @@
   const ONGLETS = { comptes: 'Comptes', roles: 'Rôles', groupes: 'Groupes', catalogue: 'Catalogue', journal: 'Journal' } as const
   type Onglet = keyof typeof ONGLETS
   let onglet = $state<Onglet>('comptes')
+  $effect(() => { if (idAdmin('acces')) onglet = 'comptes' })
   const ordre = Object.keys(ONGLETS) as Onglet[]
   const catalogue = charger<Catalogue>(() => '/catalog')
 </script>

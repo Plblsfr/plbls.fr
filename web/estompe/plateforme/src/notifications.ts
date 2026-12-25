@@ -1,4 +1,5 @@
 /** Navigateur et PWA : notifications de l'API Notification et Web Push (service worker). */
+import { appareil, isStandalone } from './browser'
 import { api } from '../../src/lib/api'
 import { router } from '../../src/lib/route.svelte'
 import type { NotificationDriver, PushDriver } from '../../src/lib/platform'
@@ -45,7 +46,7 @@ const push: PushDriver = {
   },
 }
 
-const iosBrowser = () => /iPhone|iPad|iPod/.test(navigator.userAgent) && !matchMedia('(display-mode: standalone)').matches
+const iosBrowser = () => appareil() === 'ios' && !isStandalone()
 
 export const notifications: NotificationDriver = {
   push,
@@ -66,5 +67,5 @@ export const notifications: NotificationDriver = {
       w.close()
     }
   },
-  hint: () => iosBrowser() ? "Sur iPhone et iPad, les notifications fonctionnent seulement depuis l'app installée : dans Safari, touche Partager puis « Sur l'écran d'accueil », et ouvre Estompe depuis l'icône." : '',
+  hint: () => iosBrowser() ? "Sur iPhone et iPad, les notifications fonctionnent seulement depuis l'app installée : dans Safari, touche Partager puis « Sur l'écran d'accueil », et ouvre Plbls depuis l'icône." : '',
 }

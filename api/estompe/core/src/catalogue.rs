@@ -310,6 +310,22 @@ pub static HORS_PERMISSION: &[(&str, &str)] = &[
         "POST /activate",
         "activation du compte : vérifie estompe:access elle-même",
     ),
+    (
+        "GET /server-invites/{code}",
+        "lien d'invitation : lu avant toute session, limité en nombre de demandes",
+    ),
+    (
+        "GET /server-invites/{code}/icon",
+        "image d'un lien d'invitation : lue avant toute session, limitée en nombre de demandes",
+    ),
+    (
+        "POST /server-invites/{code}/access",
+        "arrivée par un lien : la personne n'a pas encore estompe:access, aegis décide",
+    ),
+    (
+        "POST /me/access-requests",
+        "demande d'accès : faite par qui n'a pas encore le droit",
+    ),
     ("POST /voice/webhook", "webhook LiveKit signé, sans compte"),
     (
         "GET /events",

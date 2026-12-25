@@ -33,6 +33,7 @@ pub fn router() -> OpenApiRouter<AppState> {
         .merge(crate::fichiers::router())
         .merge(crate::servers::router())
         .merge(crate::administration::router())
+        .merge(crate::arrivee::router())
         .merge(crate::relais_aegis::router())
         .merge(crate::aegis::router())
         .merge(crate::sablier::router())
@@ -229,6 +230,9 @@ struct MeReponse {
     #[schema(value_type = Option<Uuid>)]
     id: Option<String>,
     pseudo: Option<String>,
+    #[schema(value_type = std::collections::HashMap<String, String>)]
+    access_requests: serde_json::Value,
+    account_name: Option<String>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -245,7 +249,7 @@ enum Transcription {
 #[utoipa::path(get, path = "/me", tag = "compte",
     summary = "État du compte Estompe de l'utilisateur connecté",
     responses(
-        (status = 200, description = "`allowed: false` sans la permission d'utiliser Estompe ; `activated: false` tant que le pseudo n'est pas choisi ; `rights` : droits du compte (`access`, `admin`, `acces` = administrer aegis, `users` = rechercher des comptes)", body = MeReponse),
+        (status = 200, description = "`allowed: false` sans la permission d'utiliser Estompe ; `activated: false` tant que le pseudo n'est pas choisi ; `rights` : droits du compte (`access`, `admin`, `acces` = administrer aegis, `users` = rechercher des comptes) ; `access_requests` : demandes d'accès par service (`pending` ou `refused`) ; `account_name` : nom du compte, tant que le pseudo n'est pas choisi", body = MeReponse),
         (status = 401, description = "Identité absente ou invalide", body = openapi::Error),
         (status = 503, description = "`permission_unavailable` : service de permission injoignable", body = openapi::Error),
     ))]
@@ -273,10 +277,13 @@ async fn me(State(state): State<AppState>, Auth(idn): Auth) -> Response {
         Ok(pool) => pool,
         Err(e) => return e.into_response(),
     };
+    let Ok(demandes) = crate::arrivee::demandes_de(pool, &idn.sub).await else {
+        return internal();
+    };
     match users::user_by_sub(pool, &idn.sub).await {
         Ok(None) => write_json(
             StatusCode::OK,
-            &json!({ "activated": false, "allowed": allowed, "admin": admin, "rights": rights, "capabilities": capacites }),
+            &json!({ "activated": false, "allowed": allowed, "admin": admin, "rights": rights, "capabilities": capacites, "access_requests": demandes, "account_name": idn.username }),
         ),
         Err(_) => internal(),
         Ok(Some(u)) => {
@@ -294,6 +301,7 @@ async fn me(State(state): State<AppState>, Auth(idn): Auth) -> Response {
                     "admin": admin,
                     "rights": rights,
                     "capabilities": capacites,
+                    "access_requests": demandes,
                     "suspended": u.suspended,
                     "id": u.id,
                     "pseudo": u.pseudo,

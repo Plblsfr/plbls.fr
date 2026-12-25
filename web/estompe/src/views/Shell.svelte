@@ -3,7 +3,6 @@
   import { Icon, Loader, menuFrom } from '@plbls/ui-svelte'
   import { tick, untrack } from 'svelte'
   import { app } from '../lib/store.svelte'
-  import { notify } from '../lib/ui'
   import { router, hrefs } from '../lib/route.svelte'
   import { channelKey, dmKey, isVoiceKind } from '../lib/types'
   import ServerRail from '../components/ServerRail.svelte'
@@ -11,6 +10,7 @@
   import Dock from '../components/Dock.svelte'
   import ServiceBande from '../components/ServiceBande.svelte'
   import EspacesBarre from '../components/EspacesBarre.svelte'
+  import { aTraiter } from '../lib/atraiter.svelte'
   import { prefs } from '../lib/prefs.svelte'
   import { animerRail, basculerRail, railReplie } from '../lib/rail'
   import MusicDock from '../blocks/musique/MusicDock.svelte'
@@ -22,6 +22,7 @@
   import VideosView from '../blocks/videos/VideosView.svelte'
   import HomeView from './HomeView.svelte'
   import JoinView from './JoinView.svelte'
+  import SansAcces from './SansAcces.svelte'
   import EspaceDiffere from '../components/EspaceDiffere.svelte'
   import { ESPACES } from '../lib/espaces'
   import { voyages, voyagesActifs } from '../sections/escale/voyages.svelte'
@@ -128,27 +129,16 @@
     if (route.name === 'channel' || route.name === 'dm') saveLastView(app.meId, location.hash)
   })
 
-  // Espace réservé aux admins : retour à l'accueil sinon (le serveur refuse de toute façon).
-  $effect(() => { if (route.name === 'admin' && !app.servicesEnCours && !app.adminSections.length) router.go('#/') })
-  $effect(() => { if (route.name === 'films' && !app.servicesEnCours && !app.movies) router.go('#/') })
-  $effect(() => { if (route.name === 'regie' && !app.servicesEnCours && !app.regie) router.go('#/') })
-  $effect(() => { if (route.name === 'stats' && !app.servicesEnCours && !app.stats) router.go('#/') })
-  $effect(() => { if (route.name === 'tirelire' && !app.servicesEnCours && !app.tirelire) router.go('#/') })
-  $effect(() => { if (route.name === 'griffon' && !app.servicesEnCours && !app.griffon) router.go('#/') })
-  $effect(() => { if (route.name === 'pellicule' && !app.servicesEnCours && !app.pellicule) router.go('#/') })
-  $effect(() => { if (route.name === 'voyages' && !app.servicesEnCours && !voyagesActifs()) router.go('#/') })
   $effect(() => { if (app.meId) void voyages.demarrer(app.meId) })
+  $effect(() => aTraiter.suivre())
+  $effect(() => {
+    if (app.servicesEnCours || !app.meId) return
+    if (route.name === 'home' || route.name === 'admin') untrack(() => void aTraiter.relire())
+  })
   const SERVICES = ['films', 'regie', 'stats', 'tirelire', 'griffon', 'pellicule', 'voyages', 'admin']
   const space = $derived(route.name === 'space' ? platform.spaces.find((s) => s.id === route.space) : undefined)
-  $effect(() => { if (route.name === 'space' && !space?.visible()) router.go('#/') })
-
-  // Serveur inconnu (supprimé, quitté) : retour à l'accueil.
-  $effect(() => {
-    if (route.name === 'channel' && !app.details[route.serverId] && app.phase === 'ready') {
-      const known = app.servers.some((s) => s.id === route.serverId)
-      if (!known) { router.go('#/'); notify.info("Ce serveur n'existe plus ou n'est plus accessible.") }
-    }
-  })
+  const introuvable = $derived(route.name === 'channel' && !!route.serverId && (app.details[route.serverId] ? !!route.channelId && !detail?.channels.some((c) => c.id === route.channelId) : !app.servers.some((s) => s.id === route.serverId)))
+  const dmPerdu = $derived(route.name === 'dm' && !app.dms.some((d) => d.id === route.id))
 </script>
 
 <svelte:window onkeydown={(e) => {
@@ -217,7 +207,9 @@
     {:else if route.name === 'space' && space?.visible()}
       <space.page section={route.section} onmenu={() => (nav = true)} />
     {:else if route.name === 'join'}
-      <JoinView code={route.code} />
+      {#key route.code}<JoinView code={route.code} />{/key}
+    {:else if introuvable || dmPerdu}
+      <SansAcces nom={route.name} onmenu={() => (nav = true)} />
     {:else if convKey}
       {#key convKey}
         <ChatView
@@ -235,8 +227,10 @@
       {#key channel.id}<VideosView {channel} {serverId} onmenu={() => (nav = true)} />{/key}
     {:else if app.servicesEnCours && SERVICES.includes(route.name)}
       <div class="acces-attente"><Loader size="lg" text="Ouverture du service…" /></div>
+    {:else if SERVICES.includes(route.name) || route.name === 'space'}
+      <SansAcces nom={route.name} onmenu={() => (nav = true)} />
     {:else}
-      <HomeView onmenu={() => (nav = true)} oncreate={() => ouvrir('create')} />
+      <HomeView onmenu={() => (nav = true)} oncreate={() => ouvrir('create')} onecrire={() => (modal = 'dm')} />
     {/if}
     <ScreenMini />
   </main>

@@ -123,6 +123,42 @@ async fn page_gateway(state: &AppState, email: &str, first: u32) -> Result<PageG
         .map_err(|e| ApiError::Upstream(format!("réponse de la passerelle illisible : {e}")))
 }
 
+#[derive(Deserialize)]
+struct RolesGateway {
+    roles: Vec<String>,
+}
+
+pub async fn roles_keycloak(state: &AppState, sub: &str) -> Result<Vec<String>, ApiError> {
+    let g = &state.settings.gateway;
+    if !g.configure() || !sub.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
+        return Ok(vec![]);
+    }
+    let res = state
+        .http
+        .get(format!(
+            "{}/internal/users/{sub}/roles",
+            g.url.trim_end_matches('/')
+        ))
+        .bearer_auth(&g.internal_token)
+        .send()
+        .await
+        .map_err(|e| ApiError::Upstream(format!("passerelle injoignable : {e}")))?;
+    if res.status() == reqwest::StatusCode::NOT_FOUND {
+        return Ok(vec![]);
+    }
+    if !res.status().is_success() {
+        return Err(ApiError::Upstream(format!(
+            "la passerelle a répondu {}",
+            res.status()
+        )));
+    }
+    let r: RolesGateway = res
+        .json()
+        .await
+        .map_err(|e| ApiError::Upstream(format!("réponse de la passerelle illisible : {e}")))?;
+    Ok(r.roles)
+}
+
 async fn enregistrer(db: &PgPool, comptes: &[CompteGateway]) -> sqlx::Result<()> {
     for c in comptes {
         sqlx::query(

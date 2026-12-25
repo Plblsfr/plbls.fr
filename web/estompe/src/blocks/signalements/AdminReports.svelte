@@ -2,6 +2,10 @@
   import { Icon, confirmer, EtatVide, Etiquette, Segments, Bouton } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { REPORT_CATEGORIES, REPORT_PLATFORMS, REPORT_STATUS, formatReport, label } from './report'
+  import { untrack } from 'svelte'
+  import { app } from '../../lib/store.svelte'
+  import { aTraiter } from '../../lib/atraiter.svelte'
+  import { hrefs, idAdmin } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import { telecharger } from '../../lib/telechargements.svelte'
   import type { Report, ReportStatus } from '../../lib/types'
@@ -20,6 +24,10 @@
 
   const load = () => api.adminReports(filters).then((l) => (list = l)).catch(fail)
   $effect(() => { void load() })
+  $effect(() => {
+    const id = idAdmin('reports')
+    if (id) untrack(() => void show(id))
+  })
 
   async function show(id: string) {
     try {
@@ -41,6 +49,7 @@
       open = await api.updateReport(open.id, { status, duplicate_of: status === 'duplicate' ? duplicateOf : undefined, notes })
       notify.ok('Signalement mis à jour.')
       void load()
+      void aTraiter.relire()
     } catch (e) { fail(e) }
   }
   async function drop() {
@@ -88,7 +97,7 @@
         <button class="plbls-button plbls-button--compact plbls-button--discret rp-back" onclick={close}><Icon name="gauche" size={16} />Liste</button>
         <div class="rp-head">
           <h3 class="v-titre">{open.title}</h3>
-          <p class="v-mono v-mute">{open.author} · {when(open.created_at)} · {label(REPORT_CATEGORIES, open.category)} · {label(REPORT_PLATFORMS, open.platform)}</p>
+          <p class="v-mono v-mute">{#if open.author_sub && app.adminSections.some((s) => s.id === 'acces')}<a href={hrefs.admin('acces', open.author_sub)} title="Voir ses droits">{open.author}</a>{:else}{open.author}{/if} · {when(open.created_at)} · {label(REPORT_CATEGORIES, open.category)} · {label(REPORT_PLATFORMS, open.platform)}</p>
         </div>
         <p class="desc">{open.description}</p>
         {#if shots.length}

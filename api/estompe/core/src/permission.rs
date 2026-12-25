@@ -259,24 +259,34 @@ impl Client {
     }
 
     pub async fn envoyer_manifeste(&self, manifeste: &Value) -> Result<Value, Indisponible> {
-        let reponse = self
+        self.appeler(reqwest::Method::PUT, "/v1/manifest", Some(manifeste))
+            .await
+            .map(Value::Object)
+    }
+
+    pub async fn appeler(
+        &self,
+        methode: reqwest::Method,
+        chemin: &str,
+        corps: Option<&Value>,
+    ) -> Result<serde_json::Map<String, Value>, Indisponible> {
+        let mut requete = self
             .0
             .client
-            .put(format!("{}/v1/manifest", self.0.url))
-            .bearer_auth(&self.0.token)
-            .header(reqwest::header::CONTENT_TYPE, "application/json")
-            .body(manifeste.to_string())
-            .send()
-            .await
-            .map_err(|_| Indisponible)?;
+            .request(methode, format!("{}{chemin}", self.0.url))
+            .bearer_auth(&self.0.token);
+        if let Some(c) = corps {
+            requete = requete
+                .header(reqwest::header::CONTENT_TYPE, "application/json")
+                .body(c.to_string());
+        }
+        let reponse = requete.send().await.map_err(|_| Indisponible)?;
         if !reponse.status().is_success() {
-            tracing::warn!(statut = %reponse.status(), "manifeste refusé par aegis");
+            tracing::warn!(statut = %reponse.status(), chemin, "demande refusée par aegis");
             return Err(Indisponible);
         }
         let octets = lire_corps(reponse).await.ok_or(Indisponible)?;
-        premier_objet(&octets)
-            .map(Value::Object)
-            .ok_or(Indisponible)
+        premier_objet(&octets).ok_or(Indisponible)
     }
 }
 

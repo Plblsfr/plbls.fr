@@ -1,4 +1,4 @@
-/** Routeur minimal sur le hash : #/ · #/s/<serveur>/<salon>[/<message>] · #/dm/<id>[/<message>] · #/join/<code> · #/admin/<section> · #/films · #/regie/<section> · #/stats[/<sous-section>[/<id>[/<détail>]]] · #/tirelire[/<onglet>[/<id>]][?<filtres>] · #/griffon[/<vue>[/<id>]][?<requête>] · #/pellicule[/<vue>[/<id>]] · #/voyages[/v|partage|vehicules[/<id>[/feuille]]][?m=<message>] · #/<espace de la plateforme>/<section>  */
+/** Routeur minimal sur le hash : #/ · #/s/<serveur>/<salon>[/<message>] · #/dm/<id>[/<message>] · #/join/<code> · #/admin/<section>[/<id>] · #/films · #/regie/<section> · #/stats[/<sous-section>[/<id>[/<détail>]]] · #/tirelire[/<onglet>[/<id>]][?<filtres>] · #/griffon[/<vue>[/<id>]][?<requête>] · #/pellicule[/<vue>[/<id>]] · #/voyages[/v|partage|vehicules[/<id>[/feuille]]][?m=<message>] · #/<espace de la plateforme>/<section>  */
 import { platform, platformReady } from './platform'
 
 
@@ -7,7 +7,7 @@ export type Route =
   | { name: 'channel'; serverId: string; channelId?: string; messageId?: string }
   | { name: 'dm'; id: string; messageId?: string }
   | { name: 'join'; code: string }
-  | { name: 'admin'; section?: string }
+  | { name: 'admin'; section?: string; id?: string }
   | { name: 'films'; section?: string; id?: string }
   | { name: 'regie'; section?: string }
   | { name: 'stats'; section?: string; id?: string; detail?: string }
@@ -24,7 +24,7 @@ export function parseHash(hash: string): Route {
   if (parts[0] === 's' && parts[1]) return { name: 'channel', serverId: parts[1], channelId: parts[2], messageId: parts[3] }
   if (parts[0] === 'dm' && parts[1]) return { name: 'dm', id: parts[1], messageId: parts[2] }
   if (parts[0] === 'join' && parts[1]) return { name: 'join', code: parts[1] }
-  if (parts[0] === 'admin') return { name: 'admin', section: parts[1] }
+  if (parts[0] === 'admin') return { name: 'admin', section: parts[1], ...(parts[2] ? { id: parts[2] } : {}) }
   if (parts[0] === 'films') return { name: 'films', section: parts[1], id: parts[2] }
   if (parts[0] === 'regie') return { name: 'regie', section: parts[1] }
   if (parts[0] === 'stats') return { name: 'stats', section: parts[1], id: parts[2], detail: parts[3] }
@@ -40,7 +40,7 @@ export const hrefs = {
   home: () => '#/',
   channel: (serverId: string, channelId?: string) => `#/s/${serverId}${channelId ? '/' + channelId : ''}`,
   dm: (id: string) => `#/dm/${id}`,
-  admin: (section?: string) => `#/admin${section ? '/' + section : ''}`,
+  admin: (section?: string, id?: string | number) => `#/admin${section ? '/' + section : ''}${section && id !== undefined && id !== '' ? '/' + encodeURIComponent(id) : ''}`,
   films: (section?: string, id?: string) => `#/films${section ? '/' + section : ''}${id ? '/' + encodeURIComponent(id) : ''}`,
   regie: (section?: string) => `#/regie${section ? '/' + section : ''}`,
   stats: (section?: string, id?: string | number, detail?: string | number) => `#/stats${section ? '/' + section : ''}${id !== undefined && id !== '' ? '/' + encodeURIComponent(id) : ''}${detail !== undefined && detail !== '' ? '/' + encodeURIComponent(detail) : ''}`,
@@ -68,3 +68,8 @@ class Router {
 }
 
 export const router = new Router()
+
+export const idAdmin = (section: string): string | undefined => {
+  const r = router.current
+  return r.name === 'admin' && r.section === section ? r.id : undefined
+}
