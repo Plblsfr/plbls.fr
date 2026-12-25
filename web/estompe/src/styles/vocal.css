@@ -282,6 +282,7 @@ html[data-theater] .watch-player .lecteur-fin :is(.vbtn.off, .vsplit:has(.off)) 
 .adm-onglets { flex: none; align-self: flex-start; max-width: 100%; overflow-x: auto; scrollbar-width: none; scroll-behavior: smooth; }
 .adm-onglets > * { flex: none; }
 .adm-filtres { flex-wrap: wrap; border-radius: var(--r-l); }
+.adm-demandeurs { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; font-size: 14px; }
 .adm-body { display: flex; flex-direction: column; min-width: 0; }
 .adm-intro { display: flex; flex-direction: column; gap: var(--espace-2); padding: var(--espace-3) var(--espace-4); border-radius: var(--r-l); background: var(--surface); box-shadow: var(--o1); }
 .adm-intro-tete { display: flex; align-items: center; flex-wrap: wrap; gap: var(--espace-2); min-width: 0; }

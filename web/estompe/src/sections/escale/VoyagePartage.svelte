@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Attente, Icon, Modal, Bouton } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
+  import PersonneCompte from '../../components/PersonneCompte.svelte'
   import { completerEntete } from '../../lib/entete.svelte'
   import { ApiError } from '../../lib/api'
   import { garderPlace } from '../../lib/place.svelte'
@@ -79,8 +80,7 @@
         <Attente texte="Lecture du voyage…" reessayer={lire} />
       {:else}
         <div class="voy-partage-tete">
-          <span class="voy-initiale" aria-hidden="true">{voyage.proprietaire.pseudo.charAt(0).toUpperCase()}</span>
-          <span class="grow">Partagé par <strong>{voyage.proprietaire.pseudo}</strong></span>
+          <span class="grow">Partagé par <strong><PersonneCompte sub={voyage.proprietaire.id} nom={voyage.proprietaire.pseudo} /></strong></span>
           <span class="voy-badge">lecture seule</span>
         </div>
         <div>

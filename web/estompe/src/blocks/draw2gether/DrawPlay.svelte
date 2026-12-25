@@ -11,6 +11,7 @@
   let { channelId }: { channelId: string } = $props()
 
   const g = $derived(draw.games[channelId])
+  const nom = (id: string, pseudo: string) => app.nomDe(id, pseudo, app.channel(channelId)?.server.id)
   const s = $derived(g.state)
   const me = $derived(s.players.find((p) => p.id === app.meId))
   const drawer = $derived(s.players.find((p) => p.id === s.drawer))
@@ -55,7 +56,7 @@
 
 <div class="play">
   <div class="bar">
-    <span class="round"><span class="v-tag rose v-mono">Manche {s.round} / {s.settings.rounds}</span>{#if drawer && !isDrawer}<b>{drawer.pseudo} dessine</b>{/if}</span>
+    <span class="round"><span class="v-tag rose v-mono">Manche {s.round} / {s.settings.rounds}</span>{#if drawer && !isDrawer}<b>{nom(drawer.id, drawer.pseudo)} dessine</b>{/if}</span>
     <div class="word">
       {#if s.phase === 'choosing'}<span class="v-note">Choix du mot</span>
       {:else}{#if isDrawer}<span class="v-note">Tu dessines</span>{/if}<strong aria-label={isDrawer ? 'Mot à dessiner' : 'Mot à deviner'}>{s.reveal ?? word}</strong>{/if}
@@ -68,7 +69,7 @@
     {#each s.players as p (p.id)}
       <div class="pl" class:cur={p.id === s.drawer} class:found={p.found} class:away={!p.connected}>
         <span class="pl-ic" aria-hidden="true">{#if p.id === s.drawer}<Icon name="pinceau" size={14} />{:else if p.found}<Icon name="ok" size={14} />{/if}</span>
-        <span class="n">{p.id === app.meId ? 'Toi' : p.pseudo}</span>
+        <span class="n">{p.id === app.meId ? 'Toi' : nom(p.id, p.pseudo)}</span>
         {#if statusOf(p, s)}<span class="st" class:ok={p.found}>{statusOf(p, s)}</span>{/if}
         <b class="v-mono">{p.points}</b>
       </div>
@@ -83,13 +84,13 @@
           {#if isDrawer && g.me.choices}
             <p>Choisis un mot à dessiner</p>
             <div class="choices">{#each g.me.choices as c, i}<button class="plbls-button plbls-button--contour" onclick={() => void api.drawChoose(channelId, i).catch(fail)}>{c}</button>{/each}</div>
-          {:else}<p>{drawer?.pseudo ?? 'Le dessinateur'} choisit un mot…</p>{/if}
+          {:else}<p>{drawer ? nom(drawer.id, drawer.pseudo) : 'La personne qui dessine'} choisit un mot…</p>{/if}
         </div>
       {:else if s.phase === 'turn_end'}
         <div class="veil">
           <p>{#if s.reveal}Le mot était <span class="v-surl">{s.reveal}</span>{:else}Tour terminé{/if}</p>
           <p class="v-note">{REASONS[s.reason] ?? ''}</p>
-          <ul>{#each s.players.filter((p) => p.turn_points > 0) as p (p.id)}<li>{p.pseudo} <span class="v-mono pts">+{p.turn_points}</span></li>{/each}</ul>
+          <ul>{#each s.players.filter((p) => p.turn_points > 0) as p (p.id)}<li>{nom(p.id, p.pseudo)} <span class="v-mono pts">+{p.turn_points}</span></li>{/each}</ul>
         </div>
       {/if}
     </div>
@@ -116,7 +117,7 @@
 
   <section class="chat" aria-label="Chat de la partie">
     <div class="log" bind:this={log}>
-      {#each g.chat as l}<div class="line" class:ok={l.kind === 'found'} class:close={l.kind === 'close'} class:priv={l.kind === 'chat_private'}>{chatText(l, app.meId)}</div>{/each}
+      {#each g.chat as l}<div class="line" class:ok={l.kind === 'found'} class:close={l.kind === 'close'} class:priv={l.kind === 'chat_private'}>{chatText(l, app.meId, nom)}</div>{/each}
     </div>
     <form onsubmit={send}>
       <label class="sr" for="d2g-text">Ta proposition</label>

@@ -2,7 +2,7 @@
 
 Photos et vidéos de plbls.fr. Le téléphone Android sauvegarde sa pellicule, Windows et le web importent à la main. Les originaux sont
 gardés intacts (HEIC, RAW, vidéos) ; le serveur fait les miniatures, les aperçus et une copie lisible des vidéos. Chaque compte a sa
-photothèque privée, avec favoris, archive, corbeille de 30 jours et albums partagés par adresse e-mail.
+photothèque privée, avec favoris, archive, corbeille de 30 jours et albums partagés avec d'autres comptes.
 
 | Où | Quoi |
 |---|---|
@@ -70,7 +70,7 @@ Dans l'autre sens, `GET /sync?since=<révision>` donne ce qui a changé sur le s
 ## Albums
 
 Un album rassemble des médias de son propriétaire et, s'il le partage en ajout (`add`), ceux des personnes invitées. Le partage se fait
-par adresse e-mail, en lecture (`read`) ou en ajout. Un média mis à la corbeille disparaît des albums ; supprimer un album ne supprime
+avec un compte qui a accès à Pellicule (désigné par son `sub`, ou par son adresse e-mail exacte), en lecture (`read`) ou en ajout. Un média mis à la corbeille disparaît des albums ; supprimer un album ne supprime
 pas ses médias. Chacun ne modifie que ses propres médias.
 
 ## Recherche, frise, carte et souvenirs

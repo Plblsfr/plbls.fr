@@ -346,6 +346,6 @@
     {/if}
   </div>
 
-  {#if modal === 'partage' && v}<Modal title="Partager dans un message" wide onclose={() => (modal = '')}><VoyageEnvoi voyage={v} onsent={() => (modal = '')} /></Modal>{/if}
+  {#if modal === 'partage' && v}<Modal title="Partager dans un message" wide onclose={() => (modal = '')}><VoyageEnvoi voyage={v} /></Modal>{/if}
   {#if modal === 'gps' && v}<Modal title="Ouvrir dans mon GPS" onclose={() => (modal = '')}><ExportGps voyage={v} {jour} /></Modal>{/if}
 {/if}

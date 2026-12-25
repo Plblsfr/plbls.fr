@@ -13,6 +13,7 @@
 
   let results = $state<Message[] | null>(null)
   let erreur = $state('')
+  const serveurId = $derived(convKey.startsWith('c:') ? app.channel(convKey.slice(2))?.server.id : undefined)
   const pseudos = $derived([...app.pseudosOf(convKey), ...app.groupMentionsOf(convKey)])
 
   $effect(() => { void loadPins() })
@@ -50,9 +51,9 @@
   </header>
   <div class="panel-body">
     {#if results}{#each results as m (m.id)}
-      {@const html = renderMarkdown(m.content, pseudos, emojis.names())}
+      {@const html = renderMarkdown(m.content, pseudos, emojis.names(), (p) => app.nomDuPseudo(convKey, p))}
       <article class="pin-card">
-        <div class="pin-meta"><Icon name="epingle" size={13} /><span class="pin-author">{m.author.pseudo}</span><span class="pin-date">{dayOf(m.created_at)} {timeOf(m.created_at)}</span></div>
+        <div class="pin-meta"><Icon name="epingle" size={13} /><span class="pin-author">{app.nomDe(m.author.id, m.author.pseudo, serveurId)}</span><span class="pin-date">{dayOf(m.created_at)} {timeOf(m.created_at)}</span></div>
         <div class="msg-body" use:spoilers={html}>{@html html}</div>
         {#if m.attachments.length}<div class="pin-files"><Icon name="trombone" size={14} /> {m.attachments.length} fichier{m.attachments.length > 1 ? 's' : ''}</div>{/if}
         <div class="pin-actions">

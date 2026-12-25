@@ -55,6 +55,8 @@ pub struct Limiteurs {
     pub serveurs: RateLimiter,
     pub dms: RateLimiter,
     pub reactions: RateLimiter,
+    pub invitations: RateLimiter,
+    pub demandes_acces: RateLimiter,
 }
 
 #[cfg(test)]

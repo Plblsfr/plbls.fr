@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { Icon, confirmer, Alerte, Progression, Etiquette, Bouton, Attente } from '@plbls/ui-svelte'
+  import { Icon, confirmer, Alerte, Progression, Etiquette, Bouton, Attente, Segments } from '@plbls/ui-svelte'
   import BadgeAdmin from '../blocks/badges/BadgeAdmin.svelte'
   import AdminReports from '../blocks/signalements/AdminReports.svelte'
   import NouveautesAdmin from './nouveautes/NouveautesAdmin.svelte'
   import LimitesAdmin from './limites/LimitesAdmin.svelte'
   import EvenementsAdmin from './evenements/EvenementsAdmin.svelte'
+  import ChoixCompteEstompe from './ChoixCompteEstompe.svelte'
   import Entete from './Entete.svelte'
   import ServerIcon from './ServerIcon.svelte'
   import { api } from '../lib/api'
@@ -38,7 +39,9 @@
   const ov = $derived(resume.data)
   const stats = $derived(chiffres.data)
   const live = $derived(direct.data)
-  let bot = $state({ to: '', content: '' })
+  let bot = $state({ tous: false, content: '' })
+  let botA = $state<string[]>([])
+  let botNom = $state({ pseudo: '', nom: '' })
   let installers = $state({ windows: '…', android: '…' })
 
   const fail = (e: unknown) => notify.error(e, 'L’action n’a pas abouti. Réessaie.')
@@ -56,10 +59,11 @@
   const dropServer = async (id: string, name: string) =>
     (await confirmer({ titre: 'Supprimer le serveur', message: `Supprimer définitivement le serveur « ${name} » et tous ses messages ?`, action: 'Supprimer le serveur', destructif: true, saisie: { label: 'Saisis le nom du serveur pour confirmer', exiger: name } })) && act(() => api.adminDeleteServer(id), resume.lire)
   const sendBot = async () => {
-    const target = bot.to.trim() ? bot.to.trim() : 'tous les comptes'
+    if (!bot.tous && !botA.length) return
+    const target = bot.tous ? 'tous les comptes' : botNom.nom
     if (!(await confirmer({ titre: 'Envoyer le message', message: `Envoyer ce message en privé à ${target} ?`, action: 'Envoyer' }))) return
     try {
-      const r = await api.botMessage(bot.content.trim(), bot.to.trim())
+      const r = await api.botMessage(bot.content.trim(), bot.tous ? '' : botNom.pseudo)
       info = `${r.sent} message(s) envoyé(s)`
       bot.content = ''
     } catch (e) { notify.error(e, 'Le message n’est pas parti. Il est gardé, réessaie.') }
@@ -87,7 +91,7 @@
 {#snippet suivi()}<span class="adm-pt" aria-hidden="true"></span>Actualisé toutes les 5 secondes{/snippet}
 
 <Entete titre={title} detail={current === 'stats' ? suivi : undefined}
-  recherche={current === 'users' ? { label: 'Rechercher un pseudo', valeur: query, delai: 300, oninput: (v) => (query = v), onrecherche: (v) => { router.regler({ q: v.trim() }); void users.recommencer() } } : undefined} />
+  recherche={current === 'users' ? { label: 'Rechercher par nom, pseudo ou adresse', placeholder: 'Nom, pseudo ou adresse', valeur: query, delai: 300, oninput: (v) => (query = v), onrecherche: (v) => { router.regler({ q: v.trim() }); void users.recommencer() } } : undefined} />
 <div class="adm-page" use:garderPlace>
   {#if info}<Alerte ton="ok">{info}</Alerte>{/if}
 
@@ -100,10 +104,10 @@
           <tbody>
             {#each users.data as u (u.id)}
               <tr class:off={u.suspended}>
-                <td><b>{u.pseudo}</b>{#if u.suspended} <span class="v-tag dgr"><Icon name="interdit" size={12} />suspendu</span>{/if}</td>
+                <td><b>{u.pseudo}</b>{#if u.name}<br /><span class="v-note">{u.name}</span>{/if}{#if u.suspended} <span class="v-tag dgr"><Icon name="interdit" size={12} />suspendu</span>{/if}</td>
                 <td class="v-mono">inscrit le {new Date(u.created_at).toLocaleDateString('fr-FR')}</td>
                 <td class="v-note">{u.servers} serveur(s) · {num(u.messages)} message(s)</td>
-                <td class="adm-act"><button class="plbls-button plbls-button--compact" class:plbls-button--contour={!u.suspended} onclick={() => suspend(u)}>{u.suspended ? 'Rétablir' : 'Suspendre'}</button></td>
+                <td class="adm-act">{#if u.sub && app.adminSections.some((s) => s.id === 'acces')}<a class="plbls-button plbls-button--compact plbls-button--discret" href={hrefs.admin('acces', '', `compte=${encodeURIComponent(u.sub)}`)}>Voir ses droits</a>{/if}<button class="plbls-button plbls-button--compact" class:plbls-button--contour={!u.suspended} onclick={() => suspend(u)}>{u.suspended ? 'Rétablir' : 'Suspendre'}</button></td>
               </tr>
             {:else}<tr><td colspan="4" class="v-note">Aucun résultat</td></tr>{/each}
           </tbody>
@@ -155,14 +159,15 @@
       <p class="v-note">Messages privés envoyés par le compte « Estompe » (lecture seule pour les utilisateurs).</p>
       <form class="adm-form" onsubmit={(e) => { e.preventDefault(); sendBot() }}>
         <div class="plbls-field">
-          <label class="plbls-field__label" for="adm-to">Destinataire</label>
-          <input id="adm-to" class="plbls-input" placeholder="Pseudo du destinataire (vide : tous les comptes)" bind:value={bot.to} maxlength="20" />
+          <span class="plbls-field__label">Envoyer à</span>
+          <Segments label="Envoyer à" bind:valeur={bot.tous} options={[{ valeur: false, label: 'Une personne' }, { valeur: true, label: 'Tous les comptes' }]} />
+          {#if !bot.tous}<ChoixCompteEstompe label="Destinataire" bind:choix={botA} onchoix={(c) => (botNom = c)} />{/if}
         </div>
         <div class="plbls-field">
           <label class="plbls-field__label" for="adm-msg">Message</label>
           <textarea id="adm-msg" class="plbls-input plbls-textarea" rows="4" placeholder="Message" bind:value={bot.content} required maxlength="4000"></textarea>
         </div>
-        <div class="adm-f"><span class="v-note grow">Confirmation avant envoi</span><Bouton type="submit"><Icon name="envoi" size={16} />Envoyer</Bouton></div>
+        <div class="adm-f"><span class="v-note grow">Confirmation avant envoi</span><Bouton type="submit" disabled={!bot.content.trim() || (!bot.tous && !botA.length)}><Icon name="envoi" size={16} />Envoyer</Bouton></div>
       </form>
     </section>
 

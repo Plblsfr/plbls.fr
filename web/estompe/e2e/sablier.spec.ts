@@ -17,14 +17,14 @@ function toutVu() {
 
 test.beforeEach(async ({ page }) => { await page.clock.setFixedTime(MAINTENANT) })
 
-test('C1 : sans sablier:access, pas de section Stats ; un lien direct ramène à l’accueil', async ({ page }) => {
+test('C1 : sans sablier:access, pas de section Stats ; un lien direct propose de demander l’accès', async ({ page }) => {
   await simuler(page, { acces: false })
   await page.goto('/')
   await expect(page.getByRole('link', { name: 'Le Salon' })).toBeVisible()
   await expect(stats(page)).toHaveCount(0)
   await page.goto('/#/stats')
-  await expect(page).toHaveURL(/#\/$/)
-  await expect(page.getByRole('heading', { name: 'Accueil', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /pas encore accès à Stats/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Demander l\'accès' })).toBeVisible()
 })
 
 test('Sablier muet : la messagerie s’ouvre sans l’attendre, un lien direct attend sa réponse', async ({ page }) => {
@@ -277,7 +277,9 @@ test('Sablier injoignable après le démarrage : la section le dit, « Réessaye
   await expect(page.getByRole('alert')).toContainText('Les stats ne répondent pas. Rien n’est perdu.')
   await page.getByRole('link', { name: 'Le Salon' }).click()
   await expect(page.getByRole('heading', { name: 'général', level: 1 })).toBeVisible()
+  const relu = page.waitForEvent('requestfailed', (r) => r.url().endsWith('/trophies'))
   await stats(page).click()
+  await relu
   await expect(page.getByRole('alert')).toContainText('Les stats ne répondent pas. Rien n’est perdu.')
   panne = false
   await page.getByRole('button', { name: 'Réessayer' }).click()
@@ -365,7 +367,7 @@ test('C6 et C7 : parcours admin, de la liste à une personne (bandeau, journal),
   const personnes = page.getByRole('region', { name: 'Personnes', exact: true })
   await expect(personnes).toContainText('Ouvrir les stats d’une personne est noté au journal.')
   await page.getByRole('searchbox', { name: 'Chercher une personne' }).fill('cam')
-  await expect(personnes.getByRole('rowheader')).toHaveText(['Camille'])
+  await expect(personnes.getByRole('rowheader')).toHaveText([/Camille$/])
   expect(srv.appels.some((a) => a.chemin.startsWith('/admin/people/'))).toBe(false)
   await personnes.getByRole('link', { name: 'Voir ses stats, Camille' }).click()
   await expect(page).toHaveURL(/#\/stats\/admin\/personnes\/kc-camille$/)
@@ -424,6 +426,10 @@ test('C6 et C7 : parcours admin, de la liste à une personne (bandeau, journal),
 
 test('formulaire de trophée : en bas de page, aucun message ne couvre « Enregistrer »', async ({ page }) => {
   await simuler(page, { admin: true }, toutVu())
+  await page.route('**/admin/trophies/*', (route) => (route.request().method() === 'PATCH' ? route.abort() : route.fallback()))
+  await page.goto('/#/stats/admin/trophees')
+  await page.getByRole('row', { name: /Cinéphile/ }).locator('.plbls-toggle').click()
+  await expect(page.locator('.plbls-toast')).toBeVisible()
   await page.goto('/#/stats/admin/trophees/nouveau')
   const enregistrer = page.getByRole('region', { name: 'Créer un trophée' }).getByRole('button', { name: 'Enregistrer' })
   await page.getByRole('button', { name: 'Icône casque' }).click()

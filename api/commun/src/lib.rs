@@ -1,4 +1,5 @@
 pub mod aegis;
+pub mod comptes;
 pub mod config;
 pub mod emission;
 pub mod env;

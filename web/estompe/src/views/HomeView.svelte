@@ -2,7 +2,11 @@
   import { Icon, EtatVide, Bouton } from '@plbls/ui-svelte'
   import { garderPlace } from '../lib/place.svelte'
   import Avatar from '../components/Avatar.svelte'
+  import ATraiter from '../components/ATraiter.svelte'
+  import DemandeNotifs from '../components/DemandeNotifs.svelte'
   import Entete from '../components/Entete.svelte'
+  import { aTraiter } from '../lib/atraiter.svelte'
+  import { lastViewConv, lastViewHref } from '../lib/lastview'
   import { app } from '../lib/store.svelte'
   import { voice } from '../blocks/vocal/voice.svelte'
   import { hrefs, router } from '../lib/route.svelte'
@@ -10,7 +14,14 @@
   import { notify } from '../lib/ui'
   import { convKeyOf, type ConvKey, type Mention } from '../lib/types'
 
-  let { oncreate }: { oncreate: () => void } = $props()
+  let { oncreate, onecrire }: { oncreate: () => void; onecrire: () => void } = $props()
+
+  const reprise = $derived.by(() => {
+    const href = lastViewHref(app.meId, app.servers, app.dms)
+    const conv = lastViewConv(app.meId, app.servers, app.dms)
+    const l = conv && lieu(conv as ConvKey)
+    return href && l ? { href, nom: l.dm ? `la conversation avec ${l.nom}` : `#${app.channel(conv.slice(2))?.channel.name}` } : null
+  })
 
   let now = $state(Date.now())
   $effect(() => {
@@ -31,7 +42,7 @@
   function lieu(key: ConvKey): { nom: string; href: string; dm: boolean } | null {
     if (key.startsWith('d:')) {
       const d = app.dms.find((x) => x.id === key.slice(2))
-      return d ? { nom: d.other.pseudo, href: hrefs.dm(d.id), dm: true } : null
+      return d ? { nom: app.nomDe(d.other.id, d.other.pseudo), href: hrefs.dm(d.id), dm: true } : null
     }
     const c = app.channel(key.slice(2))
     return c ? { nom: `${c.server.name} › # ${c.channel.name}`, href: hrefs.channel(c.server.id, c.channel.id), dm: false } : null
@@ -114,12 +125,14 @@
       {/if}
     </div>
 
+    <DemandeNotifs />
+
     {#if app.servers.length === 0}
       <div class="v-empty depart">
         <span class="depart-icone" aria-hidden="true"><Icon name="calque" size={32} /></span>
         <div class="depart-texte">
           <b>Pour commencer</b>
-          <p class="v-note">Tu n'es dans aucun serveur. Crée le tien, ou rejoins celui d'un ami avec son lien ou son code d'invitation.</p>
+          <p class="v-note">Un serveur, c'est un groupe : ses salons, ses membres, ses photos. Crée le tien, ou rejoins celui d'un ami avec le lien qu'il t'a envoyé.</p>
         </div>
         <Bouton onclick={oncreate}>Créer ou rejoindre un serveur</Bouton>
       </div>
@@ -136,7 +149,7 @@
                   <button class="ligne mention" onclick={() => router.go(`${l.href}/${m.message_id}`)}>
                     <Avatar pseudo={m.author.pseudo} userId={m.author.id} serverId={m.server_id ?? ''} size="sm" />
                     <span class="ligne-corps">
-                      <span class="ligne-meta"><span class="v-ell"><b>{m.author.pseudo}</b> {l.dm ? 'en message privé' : 'dans'} {#if !l.dm}<b>{l.nom}</b>{/if}</span><span class="v-mono">{quand(m.created_at)}</span></span>
+                      <span class="ligne-meta"><span class="v-ell"><b>{app.nomDe(m.author.id, m.author.pseudo, m.server_id)}</b> {l.dm ? 'en message privé' : 'dans'} {#if !l.dm}<b>{l.nom}</b>{/if}</span><span class="v-mono">{quand(m.created_at)}</span></span>
                       <span class="v-ell">{m.content || 'Pièce jointe'}</span>
                     </span>
                   </button>
@@ -183,6 +196,17 @@
       </div>
     {/if}
 
+    <ATraiter />
+
+    {#if app.servers.length > 0 && !mentions.length && !nonLus.length && !aTraiter.lignes.length}
+      <EtatVide icone="ok" titre="Tu as tout lu">
+        {#snippet action()}
+          <Bouton onclick={onecrire}>Écrire à quelqu'un</Bouton>
+          {#if reprise}<a class="reprise" href={reprise.href}>Reprendre {reprise.nom}</a>{/if}
+        {/snippet}
+      </EtatVide>
+    {/if}
+
     {#if enLigne.length}
       <section class="v-card carte" aria-labelledby="h-en-ligne">
         <div class="carte-tete"><h3 id="h-en-ligne" class="grow">En ligne</h3><span class="v-note">{enLigne.length} sur {app.dms.length}</span></div>
@@ -191,7 +215,7 @@
             <li>
               <button class="personne" onclick={() => router.go(hrefs.dm(d.id))}>
                 <Avatar pseudo={d.other.pseudo} userId={d.other.id} status={app.presenceOf(d.other.id)} />
-                <span class="ligne-corps"><b class="v-ell">{d.other.pseudo}</b><span class="v-note v-ell">{occupation(d.other.id)}</span></span>
+                <span class="ligne-corps"><b class="v-ell">{app.nomDe(d.other.id, d.other.pseudo)}</b><span class="v-note v-ell">{occupation(d.other.id)}</span></span>
               </button>
             </li>
           {/each}
@@ -199,9 +223,6 @@
       </section>
     {/if}
 
-    {#if app.servers.length > 0}
-      <EtatVide icone="bulle" titre="Choisis une conversation" texte="Sélectionne un serveur, ou ouvre un message privé." />
-    {/if}
   </div>
 </div>
 
@@ -211,6 +232,7 @@
   .salut { display: flex; flex-direction: column; gap: 6px; }
   .salut h2 { font-size: clamp(32px, 5vw, 44px); }
   .salut p { margin: 0; }
+  .reprise { display: inline-flex; align-items: center; min-height: 44px; color: var(--encre); overflow-wrap: anywhere; }
   .depart { flex-direction: row; flex-wrap: wrap; gap: 20px; padding: 20px 24px; text-align: left; }
   .depart-icone { color: var(--rose-texte); }
   .depart-texte { flex: 1 1 260px; display: flex; flex-direction: column; gap: 2px; }

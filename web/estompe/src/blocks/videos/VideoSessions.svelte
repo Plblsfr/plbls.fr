@@ -15,7 +15,7 @@
   const canPlan = $derived(app.can(serverId, 'organize_watch', channelId))
   const rooms = $derived((app.details[serverId]?.channels ?? []).filter((c) => c.kind === 'voice'))
   const roomName = (id: string) => rooms.find((r) => r.id === id)?.name ?? 'salon vocal'
-  const who = (id: string) => app.details[serverId]?.members.find((m) => m.id === id)?.pseudo ?? '…'
+  const who = (id: string) => app.nomDe(id, '…', serverId)
   const byId = $derived(new Map(posts.map((p) => [p.message_id, p])))
 
   const RSVP: [Rsvp, string][] = [['yes', 'Je viens'], ['maybe', 'Peut-être'], ['no', 'Non']]

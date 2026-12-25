@@ -1,4 +1,5 @@
 import { ApiError, fichierAt, requestAt } from '../../lib/api'
+import type { Cible } from '../../components/Partager.svelte'
 import { config } from '../../lib/config'
 
 export const GRIFFON_URL = config.griffonUrl
@@ -40,8 +41,8 @@ export interface Conflit { note: Note; copy: Note }
 export interface Resultat { id: string; folder_id: string | null; title: string; snippet: string; tags: string[]; updated_at: string }
 export interface Fichier { id: string; note_id: string; name: string; type: string; size: number; created_at: string }
 export type Genre = 'note' | 'folder'
-export interface PartageDonne { id: string; kind: Genre; target_id: string; email: string; role: 'read' | 'write'; created_at: string }
-export interface PartageRecu { id: string; kind: Genre; target_id: string; owner_name: string; role: 'read' | 'write'; created_at: string }
+export interface PartageDonne { id: string; kind: Genre; target_id: string; account?: string | null; name?: string; email: string; role: 'read' | 'write'; created_at: string }
+export interface PartageRecu { id: string; kind: Genre; target_id: string; owner?: string; owner_name: string; role: 'read' | 'write'; created_at: string }
 export interface Partages { given: PartageDonne[]; received: PartageRecu[] }
 
 export interface EcritureNote { title: string; content: string; folder_id: string | null; version: number; device?: string }
@@ -67,7 +68,7 @@ export const griffonApi = {
   viderCorbeille: () => appel<void>('DELETE', '/trash'),
   chercher: (q: string, tag?: string) => appel<{ results: Resultat[] }>('GET', `/search?q=${enc(q)}${tag ? `&tag=${enc(tag)}` : ''}`),
   partages: () => appel<Partages>('GET', '/shares'),
-  partager: (p: { kind: Genre; target_id: string; email: string; role: 'read' | 'write' }) => appel<PartageDonne>('POST', '/shares', p),
+  partager: (p: { kind: Genre; target_id: string; role: 'read' | 'write' } & Cible) => appel<PartageDonne>('POST', '/shares', p),
   retirerPartage: (id: string) => appel<void>('DELETE', `/shares/${enc(id)}`),
   joindre: (note: string, fichier: Blob, nom: string) => appel<Fichier>('POST', `/notes/${enc(note)}/files?name=${enc(nom)}`, fichier),
   fichier: async (id: string) => (await fichierAt(GRIFFON_URL, `/files/${enc(id)}`, 'fichier')).blob,

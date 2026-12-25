@@ -537,7 +537,7 @@ pub async fn liste_admin(
         .map(|r| format!("%{r}%"));
     let lignes = sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {COLONNES_DEMANDE},
-           (SELECT json_agg(json_build_object('name', r.nom, 'joined_at', r.rattache_le) ORDER BY r.rattache_le)
+           (SELECT json_agg(json_build_object('sub', r.sub, 'name', r.nom, 'joined_at', r.rattache_le) ORDER BY r.rattache_le)
             FROM demandeurs r WHERE r.demande_id = d.id) AS demandeurs
          FROM demandes d
          WHERE ($1::text IS NULL OR d.etat = $1) AND ($2::timestamptz IS NULL OR d.cree_le >= $2)

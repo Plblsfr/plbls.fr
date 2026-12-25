@@ -1,5 +1,6 @@
 import type { FilmBadge } from '../sections/entracte/badges'
-export interface Person { id: string; pseudo: string }
+export interface Person { id: string; pseudo: string; sub?: string }
+export interface Connu extends Person { surnoms: Record<string, string>; serveur?: string }
 export interface AdminLive {
   connections: number
   online: { pseudo: string; platform: string; version: string }[]
@@ -17,7 +18,7 @@ export interface AdminOverview {
 export interface Badge { id: string; name: string; icon: string; color: string; description: string; icon_version: number; sort_order: number; created_at: string }
 export type BadgeInput = Pick<Badge, 'name' | 'color' | 'description' | 'sort_order'>
 export interface AdminBadge extends Badge { holders: { id: string; pseudo: string }[] }
-export interface AdminUser { id: string; pseudo: string; created_at: string; suspended: boolean; servers: number; messages: number }
+export interface AdminUser { id: string; pseudo: string; sub?: string; name?: string | null; created_at: string; suspended: boolean; servers: number; messages: number }
 /** Tailles maximales en octets (`limits` de `GET /me`, évènement `limits.updated`), réglées dans l'administration. */
 export interface Limites { file: number; video: number; voice: number; avatar: number; camera_background: number; emoji: number }
 export interface AdminLimit { key: string; label: string; description: string; bytes: number; default: number; min: number; max: number; custom: boolean; updated_at: string | null }
@@ -37,13 +38,16 @@ export interface AdminLogEntry { at: string; actor: string; action: string; targ
 export type ReportStatus = 'new' | 'in_progress' | 'resolved' | 'rejected' | 'duplicate'
 export interface Report {
   id: string; created_at: string; title: string; category: string; platform: string; status: ReportStatus; duplicate_of: string | null
-  author?: string; seen?: boolean; description?: string; tech?: Record<string, string>; logs?: string; notes?: string; attachments?: Attachment[]
+  author?: string; author_sub?: string; seen?: boolean; description?: string; tech?: Record<string, string>; logs?: string; notes?: string; attachments?: Attachment[]
 }
 export interface ReportInput { title: string; description: string; category: string; platform: string; tech: Record<string, string>; logs: string; file_ids: string[] }
 export interface AdminError { at: string; method: string; path: string; status: number }
 export interface Capacite { allow: string[]; deny: string[] }
 export type Capacites = Record<string, Capacite>
-export interface Me { activated: boolean; allowed: boolean; admin?: boolean; rights?: ('access' | 'admin' | 'acces' | 'users')[]; capabilities?: Capacites; id?: string; pseudo?: string; sub?: string; cinema?: boolean; max_video_size?: number; limits?: Partial<Limites>; transcription?: '' | 'alpha' | 'on'; blocks?: string[] }
+export interface Me { activated: boolean; allowed: boolean; admin?: boolean; rights?: ('access' | 'admin' | 'acces' | 'users')[]; capabilities?: Capacites; id?: string; pseudo?: string; sub?: string; cinema?: boolean; max_video_size?: number; limits?: Partial<Limites>; transcription?: '' | 'alpha' | 'on'; blocks?: string[]; account_name?: string; access_requests?: Record<string, EtatDemande> }
+export type EtatDemande = 'pending' | 'refused' | 'granted'
+export interface LienInvitation { name: string; icon_version: number; members: number; invited_by: string; server_id?: string | null; opens_access?: boolean }
+export interface DemandeAcces { id: string; sub: string; service: string; permission: string; name: string; created_at: string; user_id: string | null }
 /** `icon_version` : 0 sans icône ; change à chaque modification. */
 export interface Server { id: string; name: string; owner_id: string; icon_version: number }
 /** Clés de permission, dans l'ordre de l'API (voir docs/openapi.yaml, schéma Permissions). */
@@ -70,7 +74,7 @@ export interface NewChannel { name: string; kind: ChannelKind; topic?: string; s
 /** `nickname` : pseudo de serveur (vide sans) ; `timeout_until` : fin de l'exclusion temporaire en cours ; `joined_at` / `created_at` : arrivée sur le serveur / sur Estompe ; `banner_color` : « #rrggbb » choisi pour la bannière du profil. */
 export interface Member extends Person { online: boolean; roles?: string[]; nickname?: string; timeout_until?: string | null; joined_at?: string; created_at?: string; banner_color?: string }
 export interface ServerDetail { server: Server; channels: Channel[]; members: Member[]; roles?: Role[]; permissions?: PermKey[] }
-export interface ServerInvite { code: string; created_at: string; created_by?: string; uses?: number; max_uses?: number | null; expires_at?: string | null }
+export interface ServerInvite { code: string; created_at: string; created_by?: string; uses?: number; max_uses?: number | null; expires_at?: string | null; opens_access?: boolean }
 /** Dernier message vu par une personne dans une conversation (`last_id` : id du message). */
 export interface Read { user_id: string; pseudo: string; last_id: string; read_at: string }
 export interface Attachment { id: string; name: string; mime: string; size: number; expired: boolean; kind: 'file' | 'voice' | 'video'; duration_ms?: number; waveform?: number[]; thumb?: boolean; transcript?: string; transcript_auto?: boolean }

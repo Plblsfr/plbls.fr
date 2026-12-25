@@ -1,45 +1,33 @@
 <script lang="ts">
-  import { ChampRecherche, Bouton } from '@plbls/ui-svelte'
-  import { api } from '../../lib/api'
-  import { app } from '../../lib/store.svelte'
+  import { Alerte, Bouton } from '@plbls/ui-svelte'
+  import ChoixDestinataire from '../../components/ChoixDestinataire.svelte'
+  import { envoyerA, personnesProposees, salonsProposes } from '../../lib/destinataires'
+  import { router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import type { Voyage } from './api'
   import CarteVoyage from './CarteVoyage.svelte'
   import { contenuPartage } from './lien'
 
-  let { voyage, onsent }: { voyage: Voyage; onsent?: () => void } = $props()
+  let { voyage }: { voyage: Voyage } = $props()
 
-  interface Cible { cle: string; nom: string; detail: string; envoyer: (contenu: string) => Promise<unknown> }
-
-  let filtre = $state('')
-  let choisie = $state('')
+  let choix = $state<string[]>([])
   let message = $state('')
   let envoi = $state(false)
+  let envoye = $state.raw<{ nom: string; href: string } | null>(null)
 
-  $effect(() => {
-    for (const s of app.servers) if (!app.details[s.id]) void app.loadServer(s.id).catch(() => {})
-  })
-
-  const cibles = $derived.by((): Cible[] => {
-    const dms = app.dms.map((d) => ({ cle: `d:${d.id}`, nom: d.other.pseudo, detail: 'Message privé', envoyer: (c: string) => api.sendDMMessage(d.id, c) }))
-    const salons = app.servers.flatMap((s) => (app.details[s.id]?.channels ?? [])
-      .filter((c) => c.kind === 'text' && !c.locked && (!c.permissions || c.permissions.includes('send_messages')))
-      .map((c) => ({ cle: `c:${c.id}`, nom: `#${c.name}`, detail: `${s.name} · salon`, envoyer: (contenu: string) => api.sendChannelMessage(c.id, contenu) })))
-    const q = filtre.trim().toLowerCase()
-    return [...dms, ...salons].filter((c) => !q || `${c.nom} ${c.detail}`.toLowerCase().includes(q))
-  })
-
+  const gens = $derived([...personnesProposees(), ...salonsProposes()])
   const calcul = $derived(voyage.calcul)
 
   async function envoyer(e: SubmitEvent) {
     e.preventDefault()
-    const c = cibles.find((x) => x.cle === choisie)
-    if (!c || !calcul) return
+    const c = gens.find((x) => x.cle === choix[0])
+    if (!c || !calcul || envoi) return
     envoi = true
+    envoye = null
     try {
-      await c.envoyer(contenuPartage({ id: voyage.id, titre: voyage.titre, jours: calcul.jours.length, distance_m: calcul.totaux.distance_m }, message))
-      notify.ok(`Voyage envoyé à ${c.nom}.`)
-      onsent?.()
+      envoye = { nom: c.nom, href: await envoyerA(c, contenuPartage({ id: voyage.id, titre: voyage.titre, jours: calcul.jours.length, distance_m: calcul.totaux.distance_m }, message)) }
+      choix = []
+      message = ''
     } catch (err) {
       notify.error(err, 'Le voyage n’a pas pu être envoyé')
     } finally {
@@ -53,24 +41,13 @@
 {:else}
   <div class="voy-envoi">
     <form class="voy-envoi-form" onsubmit={envoyer}>
-      <p class="v-note">Les destinataires voient le voyage en lecture seule, tel qu’il est au moment où ils l’ouvrent.</p>
-      <ChampRecherche label="Chercher une conversation" placeholder="Une personne, un salon…" maxlength={60} bind:valeur={filtre} />
-      {#if !cibles.length}
-        <p class="v-note">{filtre ? 'Aucune conversation ne correspond.' : 'Aucune conversation pour l’instant.'}</p>
-      {:else}
-        <fieldset class="voy-envoi-liste">
-          <legend class="v-sr">Destinataire</legend>
-          {#each cibles as c (c.cle)}
-            <label class="voy-envoi-cible">
-              <span class="voy-initiale" aria-hidden="true">{c.nom.replace('#', '').charAt(0).toUpperCase()}</span>
-              <span class="voy-envoi-texte"><b class="v-ell">{c.nom}</b><span class="voy-lab v-ell">{c.detail}</span></span>
-              <input type="radio" name="voy-dest" value={c.cle} bind:group={choisie} />
-            </label>
-          {/each}
-        </fieldset>
+      {#if envoye}
+        <Alerte ton="ok">Voyage envoyé à {envoye.nom}.{#snippet action()}<Bouton variante="lien" compact onclick={() => router.go(envoye!.href)}>Voir la conversation</Bouton>{/snippet}</Alerte>
       {/if}
+      <p class="v-note">La personne voit le voyage sans pouvoir le changer, tel qu’il est au moment où elle l’ouvre.</p>
+      <ChoixDestinataire label="Envoyer à" placeholder="Une personne, un salon…" maxlength={60} {gens} bind:choix introuvable="Personne ni salon à ce nom." />
       <label class="voy-champ">Message<input class="plbls-input" maxlength="500" placeholder="Voilà le plan pour samedi" bind:value={message} /></label>
-      <Bouton type="submit" disabled={!choisie || envoi}>{envoi ? 'Envoi…' : 'Envoyer'}</Bouton>
+      <Bouton type="submit" disabled={!choix.length || envoi}>{envoi ? 'Envoi…' : 'Envoyer'}</Bouton>
     </form>
     <div class="voy-envoi-apercu">
       <span class="voy-lab">Aperçu</span>

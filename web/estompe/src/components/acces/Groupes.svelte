@@ -89,7 +89,7 @@
         </div>
       {/if}
       <div class="perm-form perm-form--haut">
-        <div class="plbls-field perm-compte"><label class="plbls-field__label" for="acc-g-membre">Ajouter un compte</label><ChoixCompte id="acc-g-membre" onPick={(c) => ajouter(c.sub)} /></div>
+        <div class="plbls-field perm-compte"><label class="plbls-field__label" for="acc-g-membre">Ajouter un compte</label><ChoixCompte id="acc-g-membre" label="Ajouter un compte" onPick={(c) => ajouter(c.sub)} /></div>
         <div class="plbls-field"><label class="plbls-field__label" for="acc-g-exp">Jusqu'au (facultatif)</label><ChampDate id="acc-g-exp" type="datetime-local" bind:value={expire} /></div>
       </div>
       <h3 class="perm-t2">Rôles du groupe</h3>

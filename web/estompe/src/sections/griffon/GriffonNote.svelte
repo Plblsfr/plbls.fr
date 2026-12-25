@@ -9,6 +9,7 @@
   import { Dictee } from './dictee.svelte'
   import { apercu } from './format'
   import type GriffonEditeur from './GriffonEditeur.svelte'
+  import GriffonPersonnes from './GriffonPersonnes.svelte'
   import { apresJet, jeter, recuperer } from './gestes'
   import { griffon } from './griffon.svelte'
   import { telecharger } from '../../lib/telechargements.svelte'
@@ -114,6 +115,7 @@
     <p class="grf-meta">Modifiée {quand(note.updated_at)}{note.tags.length ? ' · ' : ''}{#each note.tags as t, i (t)}{i ? ' ' : ''}<a class="grf-tag" href={hrefTag(t)}>#{t}</a>{/each}
       {#if dictee.disponible && !lecture}<Bouton variante="contour" compact class={dictee.actif ? 'grf-micro grf-enregistre' : 'grf-micro'} icone={dictee.actif ? 'micoff' : 'mic'} aria-pressed={dictee.actif} title={dictee.actif ? undefined : 'La voix est transcrite sur cet appareil'} onclick={basculerDictee}>{dictee.actif ? 'Arrêter la dictée' : 'Dicter'}</Bouton>{/if}
     </p>
+    {#if !note.deleted_at}<GriffonPersonnes genre="note" {id} role={note.role} {onpartager} />{/if}
     {#await chargement}
       <Attente texte="Ouverture de la note…" reessayer={rechargerEditeur} />
     {:then { default: Editeur }}

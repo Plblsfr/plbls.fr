@@ -2679,6 +2679,7 @@ async fn recherche_demandes_administration_et_notifications() {
         .unwrap()
         .clone();
     assert_eq!(dc["requesters"].as_array().unwrap().len(), 2);
+    assert_eq!(dc["requesters"][1]["sub"], "sub-bob");
     assert_eq!(
         get(&e, "admin", "/admin/requests?requester=bob")
             .await

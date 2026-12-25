@@ -70,8 +70,9 @@ s'affiche en pointillés ; l'ouvrir propose de créer la note. Dans l'éditeur, 
 ## Dossiers, partage et corbeille
 
 - Les dossiers s'imbriquent sans limite de profondeur. Une note sans dossier est à la racine.
-- Partage : le propriétaire partage une note ou un dossier avec l'adresse e-mail d'un compte, en lecture (`read`) ou en écriture
-  (`write`), jusqu'à 200 partages.
+- Partage : le propriétaire partage une note ou un dossier avec un compte qui a accès à Griffon, en lecture (`read`) ou en
+  écriture (`write`), jusqu'à 200 partages. Estompe désigne le compte par son `sub` ; l'adresse e-mail exacte marche aussi. Un partage
+  d'avant, fait par adresse, est rattaché au compte dès que son propriétaire relit ses partages.
   - Un partage de dossier vaut pour tout son sous-arbre.
   - Ce qu'un destinataire crée dans un dossier partagé appartient au propriétaire du dossier.
   - Seul le propriétaire partage, restaure, vide la corbeille et sort un élément du partage.

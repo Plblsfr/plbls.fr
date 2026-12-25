@@ -4,6 +4,7 @@
   import { fermableParRetour } from '../../lib/retour'
   import { onMount } from 'svelte'
   import VigieFormulaire from './VigieFormulaire.svelte'
+  import { router } from '../../lib/route.svelte'
   import { messageOf } from '../../lib/ui'
   import { ETATS, vigieApi, type Surveillance } from './api'
 
@@ -24,6 +25,9 @@
       erreurListe = messageOf(e, 'Impossible de lire les surveillances pour le moment.')
     }
   }
+
+  const visee = $derived(Number(router.parametre('surveillance')))
+  const montrer = (el: HTMLElement) => el.scrollIntoView?.({ block: 'center' })
 
   onMount(() => {
     void charger()
@@ -77,7 +81,7 @@
     {#if groupe}<h3>{groupe}</h3>{/if}
     <ul class="v-card">
       {#each (liste ?? []).filter((m) => m.group === groupe) as m (m.id)}
-        <li>
+        <li class:visee={m.id === visee} {@attach m.id === visee && montrer}>
           <div class="infos">
             <p class="nom"><b>{m.name}</b><span class="etat {m.state}"><Icon name={ETATS[m.state].icone} size={16} />{ETATS[m.state].label}</span>{#if !m.public}<Etiquette icone="cadenas">Privée</Etiquette>{/if}</p>
             <p class="cible v-mono">{m.target}</p>
@@ -104,6 +108,7 @@
   h3 { margin-bottom: 12px; font-size: 17px; }
   ul { margin: 0; padding: 0 20px; list-style: none; }
   li { display: flex; align-items: center; gap: 12px; padding: 14px 0; }
+  li.visee { margin-inline: -12px; padding-inline: 12px; border-radius: var(--r); background: var(--attention-fond); }
   li + li { border-top: 1px solid var(--trait); }
   .infos { flex: 1; min-width: 0; }
   p { margin: 0; }

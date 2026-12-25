@@ -6,7 +6,7 @@ Chaque composant a une démonstration dans la vitrine (`npm run vitrine --worksp
 ## Sommaire
 
 - **Actions** : [Bouton](#bouton), [BoutonIcone](#boutonicone), [BoutonFichier](#boutonfichier), [BarreActions](#barreactions)
-- **Saisie** : [Interrupteur](#interrupteur), [ChampRecherche](#champrecherche), [ChampDate](#champdate)
+- **Saisie** : [Interrupteur](#interrupteur), [ChampRecherche](#champrecherche), [ChoixPersonne](#choixpersonne), [ChampDate](#champdate)
 - **Navigation** : [EntetePage](#entetepage), [Segments](#segments)
 - **Retour** : [Alerte](#alerte), [Attente](#attente), [EtatVide](#etatvide), [Loader](#loader), [Squelette](#squelette), [Progression](#progression)
 - **Affichage** : [Etiquette](#etiquette), [Puce](#puce), [Icon](#icon), [LogoChargement](#logochargement)
@@ -155,6 +155,38 @@ Champ de recherche avec loupe, bouton d’effacement et attente de fin de frappe
 ```
 
 **Accessibilité** : Le champ est de type `search` (rôle `searchbox`) ; le bouton d’effacement rend le focus au champ.
+
+### ChoixPersonne
+
+Choisir une ou plusieurs personnes (ou un salon) : photo, nom affiché, pseudo en petit, et un champ qui filtre sans se soucier des accents ni des majuscules.
+
+**Remplace** : Les `<select>` de membres, les champs « adresse e-mail » et les listes de conversations recopiées. Dans Estompe, passer par `components/ChoixDestinataire.svelte`, qui fournit les personnes et leur photo.
+
+| Prop | Type | Défaut | Rôle |
+|---|---|---|---|
+| `gens` | `{ cle, nom, pseudo?, detail?, groupe?, mots? }[]` |  | Personnes proposées, dans l’ordre voulu (les derniers contacts d’abord). `groupe` : titre au-dessus des lignes qui se suivent. `mots` : texte cherché sans être affiché. |
+| `photo` | `Snippet<[personne]>` |  | Photo de la ligne, fournie par l’app. |
+| `label` | `string` |  | Nom accessible du champ et de la liste. |
+| `placeholder` | `string` | `'Nom ou pseudo'` | Texte indicatif. |
+| `choix` | `string[]` | `[]` | Clés choisies, liable (`bind:choix`). |
+| `multiple` | `boolean` | `false` | Plusieurs personnes : toucher ajoute ou retire, les noms choisis se lisent sous le champ. |
+| `onchoix` | `(personne) => void` |  | Appelé à chaque choix, pour agir tout de suite. |
+| `action` | `string` |  | Mot affiché au bout de chaque ligne quand la toucher agit (« Envoyer », « Ajouter »). |
+| `occupe` | `string` |  | Clé de la ligne en cours : la liste attend. |
+| `desactive` | `boolean` | `false` | Aucun choix possible. |
+| `recherche` | `string` | `''` | Texte du champ, liable. |
+| `filtrer` | `boolean` | `true` | `false` quand le serveur a déjà cherché. |
+| `vide / introuvable` | `string` |  | Phrase sans personne à proposer, et phrase quand le texte ne donne rien. |
+| `element` | `HTMLInputElement` |  | Liable (`bind:element`) pour donner le focus. |
+| `…` | `id`, `autofocus`, `maxlength` |  | Transmis au champ. |
+
+```svelte
+<ChoixPersonne label="Nouveau propriétaire" gens={membres} bind:choix>
+  {#snippet photo(p)}<Avatar pseudo={p.nom} userId={p.cle} size="sm" />{/snippet}
+</ChoixPersonne>
+```
+
+**Accessibilité** : Le focus reste dans le champ (`aria-activedescendant`) : flèches et Page haut/bas pour parcourir, Entrée pour choisir, Échap pour vider le texte puis fermer la fenêtre. Liste `listbox`, `aria-multiselectable` si `multiple`. Lignes de 48 px.
 
 ### ChampDate
 

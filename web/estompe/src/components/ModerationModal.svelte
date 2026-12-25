@@ -23,6 +23,7 @@
   // svelte-ignore state_referenced_locally
   let nickname = $state(app.details[serverId]?.members.find((m) => m.id === userId)?.nickname ?? '')
   let busy = $state(false)
+  const origine = $derived(app.details[serverId]?.members.find((m) => m.id === userId)?.pseudo ?? '')
 
   const seconds = $derived(duration === -1 ? Math.round(customHours * 3600) : duration)
   const valid = $derived(kind === 'nickname' ? nickname.length <= 32 : kind === 'warn' ? !!reason.trim() : kind === 'timeout' ? seconds >= 1 && seconds <= 28 * 86400 : true)
@@ -50,6 +51,7 @@
   <form class="mod" onsubmit={(e) => { e.preventDefault(); void submit() }}>
     <div class="mod-who">
       <Avatar {pseudo} {userId} {serverId} size="sm" />
+      {#if origine && origine !== pseudo}<span class="v-note">{origine}</span>{/if}
       {#if kind === 'ban'}
         <p class="v-note">{pseudo} sera retiré du serveur et ne pourra plus le rejoindre, même avec une invitation, jusqu'à la fin du bannissement.</p>
       {:else if kind === 'kick'}

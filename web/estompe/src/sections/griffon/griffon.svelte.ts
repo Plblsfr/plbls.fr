@@ -1,6 +1,8 @@
 import { DELAI_RELANCE } from '@plbls/ui-svelte'
+import { ApiError } from '../../lib/api'
+import type { Cible } from '../../components/Partager.svelte'
 import { platform } from '../../lib/platform'
-import { conflit, griffonApi, horsLigne, message, type ClientGriffon, type Dossier, type Genre, type Note, type Partages, type Resultat, type Role, type Synchro } from './api'
+import { conflit, griffonApi, horsLigne, message, type ClientGriffon, type Dossier, type Genre, type Note, type PartageDonne, type PartageRecu, type Partages, type Resultat, type Role, type Synchro } from './api'
 import { depotPour, type Depot } from './depot'
 import { ajouter, apresEcriture, creationEnAttente, enAttente, reorienter, type Operation } from './file'
 import { FICHIER, LOCAL, liens, nouvelId, tags } from './format'
@@ -504,14 +506,14 @@ export class EtatGriffon {
     } catch (e) { this.erreurPartages = horsLigne(e) ? 'Les partages demandent une connexion.' : message(e) }
   }
 
-  async partager(kind: Genre, cible: string, email: string, role: 'read' | 'write'): Promise<string | null> {
+  async partager(kind: Genre, cible: string, qui: Cible, role: 'read' | 'write'): Promise<{ erreur?: string; compte?: string | null }> {
     try {
       this.garderNeuve(cible)
       await this.envoyer()
-      await this.api.partager({ kind, target_id: cible, email, role })
+      const p = await this.api.partager({ kind, target_id: cible, ...qui, role })
       await this.chargerPartages()
-      return null
-    } catch (e) { return horsLigne(e) ? 'Partager demande une connexion.' : message(e) }
+      return { compte: p.account }
+    } catch (e) { return { erreur: e instanceof ApiError && e.code === 'aegis_unavailable' ? e.message : horsLigne(e) ? 'Partager demande une connexion.' : message(e) } }
   }
 
   async retirerPartage(id: string): Promise<string | null> {
@@ -521,6 +523,18 @@ export class EtatGriffon {
       await this.synchroniser()
       return null
     } catch (e) { return horsLigne(e) ? 'Retirer un partage demande une connexion.' : message(e) }
+  }
+
+  recu(genre: Genre, id: string): PartageRecu | undefined {
+    const recus = this.partages?.received ?? []
+    const direct = recus.find((p) => p.kind === genre && p.target_id === id)
+    if (direct) return direct
+    const parent = genre === 'note' ? this.notes[id]?.folder_id : this.dossiers[id]?.parent_id
+    return parent ? this.recu('folder', parent) : undefined
+  }
+
+  donnes(genre: Genre, id: string): PartageDonne[] {
+    return (this.partages?.given ?? []).filter((p) => p.kind === genre && p.target_id === id)
   }
 
   oublierConflit(de: string) { this.conflits = this.conflits.filter((c) => c.de !== de) }

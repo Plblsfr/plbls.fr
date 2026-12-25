@@ -54,7 +54,7 @@
   } = $props()
 
   const route = $derived(router.page)
-  const service = $derived(ongletsService(route))
+  const service = $derived(app.manque(route.name) ? undefined : ongletsService(route))
   const space = $derived(route.name === 'space' ? platform.spaces.find((s) => s.id === route.space) : undefined)
   const detail = $derived(serverId ? app.details[serverId] : undefined)
   const voiceChannel = $derived(voice.channelId ? app.channel(voice.channelId) : null)
@@ -191,7 +191,8 @@
         {#if app.voice[c.id]?.length}
           <ul class="sub-list">
             {#each app.voice[c.id] as p (p.user_id)}
-              <li class="vp" class:parle={!!voice.speaking[p.user_id]} use:apercuEcran={{ channelId: c.id, userId: p.user_id, pseudo: p.pseudo, actif: !!p.screen }} draggable={canDrag(c, p.user_id)} ondragstart={(e) => { if (!canDrag(c, p.user_id)) return e.preventDefault(); dragged = { from: c.id, user: p.user_id }; e.dataTransfer?.setData('text/plain', p.pseudo) }} ondragend={() => (dragged = null)} use:ctx={() => menuVocal(c, p)}><Avatar pseudo={p.pseudo} userId={p.user_id} serverId={detail.server.id} size="sm" speaking={!!voice.speaking[p.user_id]} /><span class="v-ell grow">{p.pseudo}</span>{#if voice.channelId === c.id}<Watchers list={voice.watchersOf(p.user_id)} />{/if}{#if p.screen}<button type="button" class="vp-ico vp-rose vp-ecran" aria-label="Regarder le partage d'écran de {p.pseudo}" title="Regarder le partage d'écran" disabled={!app.can(detail.server.id, 'connect', c.id)} onclick={() => ouvrirEcran(c, p.user_id)}><Icon name="monitor" size={14} /></button>{:else if p.camera}<span class="vp-ico vp-rose" role="img" aria-label="Caméra allumée" title="Caméra allumée"><Icon name="camera" size={14} /></span>{/if}{#if voice.channelId === c.id}{#if voice.states[p.user_id]?.deaf}<span class="vp-ico" role="img" aria-label="Sourdine casque" title="Sourdine casque"><Icon name="headphones-off" size={14} /></span>{:else if voice.states[p.user_id]?.muted}<span class="vp-ico" role="img" aria-label="Micro coupé" title="Micro coupé"><Icon name="mic-off" size={14} /></span>{/if}{/if}{#if modere(p)}<span class="vp-ico vp-mod" aria-hidden="true"><Icon name="bouclier" size={13} /></span>{/if}{#if p.sound_off}<span class="vp-ico vp-mod" role="img" aria-label="Son coupé par un modérateur" title="Son coupé par un modérateur"><Icon name="headphones-off" size={14} /></span>{/if}{#if p.mic_off}<span class="vp-ico vp-mod" role="img" aria-label="Micro coupé par un modérateur" title="Micro coupé par un modérateur"><Icon name="mic-off" size={14} /></span>{/if}{#if p.user_id !== app.meId}<BoutonIcone icone="more" label="Volume et actions pour {p.pseudo}" taille="sm" tailleIcone={15} class="v-survol vp-plus" aria-haspopup="menu" onclick={(e) => menuFrom(e.currentTarget, menuVocal(c, p))} />{/if}</li>
+              {@const nom = app.nomDe(p.user_id, p.pseudo, detail.server.id)}
+              <li class="vp" class:parle={!!voice.speaking[p.user_id]} use:apercuEcran={{ channelId: c.id, userId: p.user_id, pseudo: nom, actif: !!p.screen }} draggable={canDrag(c, p.user_id)} ondragstart={(e) => { if (!canDrag(c, p.user_id)) return e.preventDefault(); dragged = { from: c.id, user: p.user_id }; e.dataTransfer?.setData('text/plain', p.pseudo) }} ondragend={() => (dragged = null)} use:ctx={() => menuVocal(c, p)}><Avatar pseudo={p.pseudo} userId={p.user_id} serverId={detail.server.id} size="sm" speaking={!!voice.speaking[p.user_id]} /><span class="v-ell grow">{nom}</span>{#if voice.channelId === c.id}<Watchers list={voice.watchersOf(p.user_id)} />{/if}{#if p.screen}<button type="button" class="vp-ico vp-rose vp-ecran" aria-label="Regarder le partage d'écran de {nom}" title="Regarder le partage d'écran" disabled={!app.can(detail.server.id, 'connect', c.id)} onclick={() => ouvrirEcran(c, p.user_id)}><Icon name="monitor" size={14} /></button>{:else if p.camera}<span class="vp-ico vp-rose" role="img" aria-label="Caméra allumée" title="Caméra allumée"><Icon name="camera" size={14} /></span>{/if}{#if voice.channelId === c.id}{#if voice.states[p.user_id]?.deaf}<span class="vp-ico" role="img" aria-label="Sourdine casque" title="Sourdine casque"><Icon name="headphones-off" size={14} /></span>{:else if voice.states[p.user_id]?.muted}<span class="vp-ico" role="img" aria-label="Micro coupé" title="Micro coupé"><Icon name="mic-off" size={14} /></span>{/if}{/if}{#if modere(p)}<span class="vp-ico vp-mod" aria-hidden="true"><Icon name="bouclier" size={13} /></span>{/if}{#if p.sound_off}<span class="vp-ico vp-mod" role="img" aria-label="Son coupé par un modérateur" title="Son coupé par un modérateur"><Icon name="headphones-off" size={14} /></span>{/if}{#if p.mic_off}<span class="vp-ico vp-mod" role="img" aria-label="Micro coupé par un modérateur" title="Micro coupé par un modérateur"><Icon name="mic-off" size={14} /></span>{/if}{#if p.user_id !== app.meId}<BoutonIcone icone="more" label="Volume et actions pour {nom}" taille="sm" tailleIcone={15} class="v-survol vp-plus" aria-haspopup="menu" onclick={(e) => menuFrom(e.currentTarget, menuVocal(c, p))} />{/if}</li>
             {/each}
           </ul>
         {/if}
@@ -208,13 +209,14 @@
       {#each app.dms as d (d.id)}
         {@const k = dmKey(d.id)}
         {@const pr = app.presenceOf(d.other.id)}
+        {@const nom = app.nomDe(d.other.id, d.other.pseudo)}
         <div class="nav-ligne">
           <a class="nav-item dm-item" use:ctx={() => dmMenu(d)} class:active={route.name === 'dm' && route.id === d.id} class:unread={app.unread[k]} href={hrefs.dm(d.id)} aria-current={route.name === 'dm' && route.id === d.id ? 'page' : undefined}>
             <Avatar pseudo={d.other.pseudo} userId={d.other.id} size="sm" status={pr} />
-            <span class="v-ell">{d.other.pseudo}</span>{#if isBot(d.other.id)}<RoleBadge kind="bot" />{/if}
+            <span class="v-ell">{nom}</span>{#if isBot(d.other.id)}<RoleBadge kind="bot" />{/if}
             {@render indic(k)}
           </a>
-          {@render plus(d.other.pseudo, () => dmMenu(d))}
+          {@render plus(nom, () => dmMenu(d))}
         </div>
       {:else}
         <p class="side-vide">{#if app.phase === 'panne'}Tes conversations reviennent dès que la messagerie répond.{:else}Aucune conversation. Utilise le bouton « + » pour écrire à quelqu'un.{/if}</p>

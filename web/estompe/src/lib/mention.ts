@@ -1,6 +1,8 @@
+import { sansAccents } from '@plbls/ui-svelte'
+
 /** Mention en cours de frappe juste avant le curseur : « @ab » → { start, query: 'ab' }. */
 export function mentionAt(text: string, caret: number): { start: number; query: string } | null {
-  const m = /(^|[^A-Za-z0-9_.-])@([A-Za-z0-9_.-]{0,20})$/.exec(text.slice(0, caret))
+  const m = /(^|[^A-Za-z0-9_.-])@([\p{L}\p{N}_.-]{0,20})$/u.exec(text.slice(0, caret))
   if (!m) return null
   return { start: caret - m[2].length - 1, query: m[2] }
 }
@@ -11,13 +13,12 @@ export function insertMention(text: string, caret: number, start: number, pseudo
   return { text: text.slice(0, start) + inserted + text.slice(caret), caret: start + inserted.length }
 }
 
-/** Pseudos proposés : ceux qui commencent par la saisie d'abord, puis ceux qui la contiennent ; jamais soi-même. */
-export function suggest(query: string, pseudos: string[], me: string, max = 6): string[] {
-  const q = query.toLowerCase()
-  const list = pseudos.filter((p) => p !== me)
-  const starts = list.filter((p) => p.toLowerCase().startsWith(q))
-  const contains = list.filter((p) => !p.toLowerCase().startsWith(q) && p.toLowerCase().includes(q))
-  return [...starts, ...contains].slice(0, max)
+/** Pseudos proposés : ceux dont le pseudo ou le nom affiché commence par la saisie d'abord, puis ceux qui la contiennent ; jamais soi-même. */
+export function suggest(query: string, pseudos: string[], me: string, nomDe: (pseudo: string) => string = (p) => p, max = 6): string[] {
+  const q = sansAccents(query)
+  const list = pseudos.filter((p) => p !== me).map((p) => ({ p, noms: [sansAccents(p), sansAccents(nomDe(p))] }))
+  const debute = (x: { noms: string[] }) => x.noms.some((n) => n.startsWith(q))
+  return [...list.filter(debute), ...list.filter((x) => !debute(x) && x.noms.some((n) => n.includes(q)))].map((x) => x.p).slice(0, max)
 }
 
 export const SEUIL_CONFIRMATION = 10

@@ -1,10 +1,13 @@
 <script lang="ts">
-  import { Attente, confirmer, menuFrom, ChampDate, Icon, BoutonIcone, Etiquette, Segments, Bouton } from '@plbls/ui-svelte'
+  import { Attente, confirmer, menuFrom, Alerte, ChampDate, ChampRecherche, Icon, BoutonIcone, Etiquette, Segments, Bouton } from '@plbls/ui-svelte'
+  import { api } from '../../lib/api'
+  import { aTraiter, phraseDemande } from '../../lib/atraiter.svelte'
+  import type { DemandeAcces } from '../../lib/types'
   import { notify } from '../../lib/ui'
   import {
-    charger, compterEffectifs, ecrire, enc, ETATS, executer, FILTRES_EFFECTIFS, ICONES_ETAT, initiales, libellesPermissions, nomCompte, origine, quand,
+    charger, compterEffectifs, correspond, ecrire, enc, ETATS, executer, FILTRES_EFFECTIFS, ICONES_ETAT, initiales, libellesPermissions, nomCompte, nomPersonne, origine, quand, rolesQuiDonnent,
     resumeEffectif, teinte, typeDe, versIso,
-    type Catalogue, type Compte, type CompteDetail, type Decision, type EffectifsExpliques, type EntreeJournal, type Explication, type FiltreEffectifs,
+    type Catalogue, type Compte, type CompteDetail, type Decision, type Detenteur, type EffectifsExpliques, type EntreeJournal, type Explication, type FiltreEffectifs,
     type GroupeResume, type LiaisonVue, type RegleVue,
   } from '../../lib/acces.svelte'
   import ChoixCompte from './ChoixCompte.svelte'
@@ -15,10 +18,12 @@
   import NomRessource from './NomRessource.svelte'
 
   let { sub, catalogue, onChange, onBack }: { sub: string; catalogue: Catalogue; onChange: () => void; onBack?: () => void } = $props()
+  const ENTRER = 'estompe:access'
   type Ajout = 'role' | 'groupe' | 'regle' | 'copie'
   let vue = $state<'droits' | 'historique'>('droits')
   let ajout = $state<Ajout | null>(null)
-  let filtre = $state<FiltreEffectifs>('distingue')
+  let filtre = $state<FiltreEffectifs>('tout')
+  let verifier = $state('')
   const detail = charger<CompteDetail>(() => `/accounts/${enc(sub)}`)
   const effectifs = charger<EffectifsExpliques>(() => `/accounts/${enc(sub)}/effective`)
   const journal = charger<EntreeJournal[]>(() => (vue === 'historique' ? `/audit?subject=${enc(sub)}&limit=200` : null))
@@ -30,7 +35,10 @@
   const permissions = $derived(effectifs.data?.permissions ?? [])
   const compteurs = $derived(compterEffectifs(permissions))
   const parApp = $derived.by(() => {
-    const garde = FILTRES_EFFECTIFS[filtre].garde
+    const garde = (e: Explication) => {
+      const p = noms.get(e.permission)
+      return verifier.trim() ? correspond(verifier, p?.label, p?.description, p?.category, e.permission) : FILTRES_EFFECTIFS[filtre].garde(e)
+    }
     const vus = new Set<string>()
     const groupesApp = catalogue.apps.map((a) => ({
       cle: a.key,
@@ -56,6 +64,42 @@
     ouverte = ouverte === e.permission ? null : e.permission
     if (ouverte) void simuler(e.permission, null)
   }
+
+  const detenteurs = charger<Detenteur[]>(() => {
+    const e = permissions.find((x) => x.permission === ouverte)
+    return e?.state === 'non_defini' ? `/permissions/${enc(e.permission)}/holders` : null
+  })
+  const donneurs = $derived(rolesQuiDonnent(detenteurs.data ?? []))
+  const enumerer = (l: string[]) => new Intl.ListFormat('fr').format(l)
+  const donnerDroit = async (permission: string) => {
+    const fait = await executer(ecrire('POST', '/rules', { subject_kind: 'account', subject_id: sub, permission, resource: '*', effect: 'allow', note: '' }), 'Droit donné')
+    if (fait !== null) recharger()
+    return fait !== null
+  }
+  const donnerRole = async (r: { id: string; nom: string }) => {
+    if (!(await confirmer({ titre: `Donner le rôle « ${r.nom} »`, message: `${nom} aura tous les droits de ce rôle, pas seulement celui-ci.`, action: 'Donner le rôle' }))) return
+    if ((await executer(ecrire('POST', '/bindings', { role_id: r.id, subject_kind: 'account', subject_id: sub }), 'Rôle donné')) !== null) recharger()
+  }
+
+  const entre = $derived(!effectifs.data || ['autorise', 'partiel'].includes(permissions.find((e) => e.permission === ENTRER)?.state ?? ''))
+  const demandes = $derived(aTraiter.attentes.demandes.filter((x) => x.sub === sub))
+  const nom = $derived(detail.data?.account.display_name || demandes[0]?.name || (detail.data ? nomPersonne(detail.data.account) : ''))
+  const demandeEntree = $derived(demandes.find((x) => x.permission === ENTRER))
+  let accesDonne = $state(false)
+  let occupe = $state(false)
+  const agir = async (f: () => Promise<unknown>) => { occupe = true; try { await f() } finally { occupe = false } }
+  const donnerAcces = () => agir(async () => {
+    const r = await executer(ecrire<{ can_enter: boolean }>('POST', `/accounts/${enc(sub)}/access`))
+    if (!r) return
+    accesDonne = r.can_enter
+    if (!r.can_enter) notify.fail(`Un refus empêche encore ${nom} d'entrer. Retire-le dans « D'où viennent ses droits ».`)
+    recharger()
+    void aTraiter.relire()
+  })
+  const refuserDemande = (d: DemandeAcces) => agir(async () => {
+    if ((await executer(api.refuseAccess(d.id), 'Demande refusée')) !== null) await aTraiter.relire()
+  })
+  const accepterDemande = (d: DemandeAcces) => agir(async () => { if (await donnerDroit(d.permission)) await aTraiter.relire() })
 
   let source = $state<Compte | null>(null)
   let mode = $state<'ajouter' | 'remplacer'>('ajouter')
@@ -106,8 +150,8 @@
       {#if onBack}<BoutonIcone icone="gauche" label="Retour aux comptes" class="acc-retour" onclick={onBack} />{/if}
       <span class="acc-av acc-av--grand acc-av--{teinte(c.sub)}" aria-hidden="true">{initiales(c)}</span>
       <div class="acc-tete-t">
-        <h2 class="perm-t">{nomCompte(c)}</h2>
-        <p class="v-note">{c.display_name && c.email ? `${c.display_name} · ` : ''}vu {quand(c.last_seen_at)}{#if !c.in_keycloak} · <Etiquette ton="danger">supprimé de Keycloak</Etiquette>{/if}</p>
+        <h2 class="perm-t">{nom}</h2>
+        <p class="v-note">{c.display_name && c.email ? `${c.email} · ` : ''}vu {quand(c.last_seen_at)}{#if !c.in_keycloak} · <Etiquette ton="danger">supprimé de Keycloak</Etiquette>{/if}</p>
       </div>
       <div class="acc-tete-a">
         <Bouton variante="contour" compact aria-expanded={ajout === 'copie'} onclick={() => basculer('copie')}>Copier les droits d'un autre compte</Bouton>
@@ -115,6 +159,28 @@
         <BoutonIcone icone="more" label="Autres actions" aria-haspopup="menu" onclick={menu} />
       </div>
     </header>
+
+    {#if accesDonne && entre}
+      <Alerte ton="ok">Accès donné. {nom} peut entrer.</Alerte>
+    {:else if !entre}
+      <Alerte ton="attention" class="acc-demande" titre="{nom} ne peut pas entrer dans Plbls.">
+        Donner l'accès ajoute les rôles «&nbsp;Messagerie&nbsp;» et «&nbsp;Membre complet&nbsp;».
+        {#snippet action()}
+          <Bouton {occupe} onclick={donnerAcces}>Donner l'accès</Bouton>
+          {#if demandeEntree}<Bouton variante="contour" disabled={occupe} onclick={() => refuserDemande(demandeEntree)}>Refuser</Bouton>{/if}
+          <Bouton variante="lien" onclick={() => { vue = 'droits'; ajout = 'role' }}>Choisir un autre rôle</Bouton>
+        {/snippet}
+      </Alerte>
+    {/if}
+    {#each demandes.filter((x) => x.permission !== ENTRER) as x (x.id)}
+      <Alerte class="acc-demande" titre="{phraseDemande(x)}.">
+        Donner l'accès ouvre ce service, et rien d'autre.
+        {#snippet action()}
+          <Bouton {occupe} onclick={() => accepterDemande(x)}>Donner l'accès</Bouton>
+          <Bouton variante="contour" disabled={occupe} onclick={() => refuserDemande(x)}>Refuser</Bouton>
+        {/snippet}
+      </Alerte>
+    {/each}
 
     {#if ajout === 'copie'}
       <div class="v-well acc-ajout-zone">
@@ -129,7 +195,7 @@
             <Bouton type="submit">Copier…</Bouton>
           </form>
         {:else}
-          <ChoixCompte id="acc-copie" onPick={(x) => (source = x.sub === sub ? null : x)} />
+          <ChoixCompte id="acc-copie" label="Compte à copier" onPick={(x) => (source = x.sub === sub ? null : x)} />
         {/if}
       </div>
     {/if}
@@ -183,6 +249,7 @@
       <div class="acc-barre-f">
         <h3 class="perm-t2">Ce qu'il peut faire</h3>
         {#if effectifs.data}
+          <ChampRecherche class="acc-verifier" label="Que veux-tu vérifier ?" placeholder="Que veux-tu vérifier ?" bind:valeur={verifier} />
           <Segments class="acc-filtres" label="Filtrer les permissions" bind:valeur={filtre} options={(Object.keys(FILTRES_EFFECTIFS) as FiltreEffectifs[]).map((v) => ({ valeur: v, label: FILTRES_EFFECTIFS[v].label, compte: compteurs[v] }))} />
         {/if}
       </div>
@@ -212,11 +279,18 @@
                       {#each e.rules as r (r.rule_id + r.resource + origine(r.source))}
                         <li><span class="acc-effet" class:refus={r.effect === 'deny'}>{r.effect === 'allow' ? 'accorde' : 'refuse'}</span><span>{origine(r.source)} · {#if r.resource === '*'}partout{:else}sur <b><NomRessource {type} id={r.resource} /></b>{/if}{r.expires_at ? ` · jusqu'au ${quand(r.expires_at)}` : ''}</span></li>
                       {:else}
-                        <li><span class="v-note">Aucune règle ne mentionne cette permission : elle est refusée.</span></li>
+                        <li><span>Refusé : aucun de ses rôles ne le donne.{#if donneurs.length}{' '}{donneurs.length > 1 ? 'Les rôles' : 'Le rôle'} {enumerer(donneurs.map((r) => `« ${r.nom} »`))} {donneurs.length > 1 ? 'le donnent' : 'le donne'}.{:else if detenteurs.data}{' '}Aucun rôle ne le donne pour l'instant.{/if}</span></li>
                       {/each}
-                      <li class="v-note">Le refus l'emporte toujours, d'où qu'il vienne. Pour lever un refus, on le supprime.</li>
+                      {#if e.state === 'non_defini'}
+                        <li class="acc-donner">
+                          <Bouton compact onclick={() => donnerDroit(e.permission)}>Donner ce droit seulement</Bouton>
+                          {#each donneurs as r (r.id)}<Bouton variante="contour" compact onclick={() => donnerRole(r)}>Donner le rôle {r.nom}</Bouton>{/each}
+                        </li>
+                      {:else}
+                        <li class="v-note">Un refus l'emporte toujours, d'où qu'il vienne. Pour le lever, supprime-le.</li>
+                      {/if}
                     </ol>
-                    <div class="acc-essai">
+                    {#if type || e.rules.length}<div class="acc-essai">
                       {#if type}
                         <div class="plbls-field">
                           <label class="plbls-field__label" for="acc-essai-r">Tester sur une ressource</label>
@@ -228,17 +302,17 @@
                         <p class="acc-verdict" class:refus={!decision.allowed} role="status"><Icon name={decision.allowed ? 'ok' : 'x'} size={16} /><b>{decision.allowed ? 'Autorisé' : 'Refusé'} {essaiRes ? `sur ${essaiRes.name}` : type ? 'sans ressource précise' : ''}</b></p>
                         <p class="v-note">{decision.reason}</p>
                       {/if}
-                    </div>
+                    </div>{/if}
                   </div>
                 {/if}
               </li>
             {/each}
           </ul>
         {:else}
-          <p class="v-note">{filtre === 'distingue' ? 'Rien ne distingue ce compte : il a exactement ce que donne « Tout le monde ».' : 'Aucune permission dans ce filtre.'}</p>
+          <p class="v-note">{verifier.trim() ? 'Aucun droit ne correspond.' : filtre === 'distingue' ? 'Rien ne distingue ce compte : il a exactement ce que donne « Tout le monde ».' : 'Aucun droit ici.'}</p>
         {/each}
-        {#if filtre === 'distingue' && heritees > 0}
-          <Bouton variante="discret" compact class="acc-heritees" onclick={() => (filtre = 'tout')}>Afficher les {heritees} autres permissions (« Tout le monde » ou non définies)</Bouton>
+        {#if filtre === 'distingue' && !verifier.trim() && heritees > 0}
+          <Bouton variante="discret" compact class="acc-heritees" onclick={() => (filtre = 'tout')}>Afficher les {heritees} autres droits</Bouton>
         {/if}
       {/if}
     {/if}

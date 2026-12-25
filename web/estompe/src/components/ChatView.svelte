@@ -26,7 +26,7 @@
   const detail = $derived(serveur ? app.details[serveur.id] : undefined)
   const dm = $derived(isDM ? app.dms.find((d) => `d:${d.id}` === convKey) : undefined)
   const presents = $derived(detail?.members.filter((m) => app.presenceOf(m.id) !== 'off') ?? [])
-  const vocal = $derived(phraseVocal((detail?.channels ?? []).filter((c) => isVoiceKind(c.kind)).map((c) => ({ nom: c.name, pseudos: (app.voice[c.id] ?? []).map((p) => p.pseudo) }))))
+  const vocal = $derived(phraseVocal((detail?.channels ?? []).filter((c) => isVoiceKind(c.kind)).map((c) => ({ nom: c.name, pseudos: (app.voice[c.id] ?? []).map((p) => app.nomDe(p.user_id, p.pseudo, serveur?.id)) }))))
   const typers = $derived(app.typingNames(convKey))
   const typingText = $derived(
     typers.length === 0 ? '' : typers.length === 1 ? `${typers[0]} est en train d'écrire…` : typers.length === 2 ? `${typers[0]} et ${typers[1]} écrivent…` : 'Plusieurs personnes écrivent…',
@@ -44,7 +44,7 @@
     <h1 class="v-ell" title={sujet || undefined}>{isDM ? '@' : '#'} {title}</h1>
     {#if detail || sujet}
       <span class="main-head-sujet v-ell">
-        {#if detail}<span class="main-head-enligne">{presents.length} en ligne</span>{#if vocal}{' · '}{vocal}{/if}{#if sujet}{' · '}{/if}{/if}{#if sujet}<span title={sujet}>{sujet}</span>{/if}
+        {#if detail}<span class="main-head-serveur">{detail.server.name} · </span><span class="main-head-enligne">{presents.length} en ligne</span>{#if vocal}{' · '}{vocal}{/if}{#if sujet}{' · '}{/if}{/if}{#if sujet}<span title={sujet}>{sujet}</span>{/if}
       </span>
     {/if}
   </div>

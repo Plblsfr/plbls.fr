@@ -31,7 +31,6 @@ bouton lui-même, ou rendu à vérifier à l'écran avant de changer.
 | Tuile de statistique (valeur, libellé, variation) | 5 | `TuileStat` |
 | Tableaux (6 styles de `table`) | 6 | classe `v-table` dans `kit.css`, puis `Tableau` |
 | Mini-lecteurs (`MusicMini`, `SoloMini`) | 2 | `MiniLecteur` (présentation seule, l'état reste dans l'app) |
-| Choix d'une conversation où envoyer (`FilmBadgeEnvoi`, `VoyageEnvoi`) | 2 | composant d'app commun (lit le store : reste dans `web/estompe`) |
 | Sélecteurs à grille et recherche (`EmojiPicker`, `GifPicker`) | 2 | `GrilleChoix` |
 | Coquille de réglages, menu latéral et panneau (`SettingsModal`, `ServerSettingsModal`) | 2 | `PanneauReglages` |
 | Tiroir de navigation et fond (`scrim`) sur mobile | 3 vues | `Tiroir` |
