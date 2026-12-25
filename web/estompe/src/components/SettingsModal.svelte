@@ -24,12 +24,13 @@
   import { platform } from '../lib/platform'
   import { config } from '../lib/config'
   import { updater } from '../lib/updater.svelte'
-  import { searchSettings, SETTINGS_ICONS, SETTINGS_TABS, type SettingsTab } from '../lib/settings.svelte'
+  import { SANS_MESSAGERIE, searchSettings, SETTINGS_ICONS, SETTINGS_TABS, type SettingsTab } from '../lib/settings.svelte'
   import SettingsNotifications from '../blocks/notifications/SettingsNotifications.svelte'
   import SettingsDebug from './SettingsDebug.svelte'
   import SettingsSons from './SettingsSons.svelte'
   import SettingsTelechargements from './SettingsTelechargements.svelte'
   import SettingsVirage from './SettingsVirage.svelte'
+  import SettingsRaccourcis from './SettingsRaccourcis.svelte'
   import SettingsReports from '../blocks/signalements/SettingsReports.svelte'
   import SettingsNouveautes from './nouveautes/SettingsNouveautes.svelte'
   import { nouveautes } from '../lib/nouveautes.svelte'
@@ -40,12 +41,15 @@
 
   let { section, onclose }: { section?: string; onclose: () => void } = $props()
 
-  const valid = (t = '') => SETTINGS_TABS.some((x) => x.id === t) || pages.some((p) => p.id === t)
+  const discussions = $derived(app.phase !== 'sections')
+  const moi = $derived(discussions ? app.pseudo : app.compte.nom)
+  const permis = (t: string) => discussions || SANS_MESSAGERIE.includes(t)
+  const valid = (t = '') => permis(t) && (SETTINGS_TABS.some((x) => x.id === t) || pages.some((p) => p.id === t))
   const tab = $derived(valid(section) ? section! : valid(prefs.settingsTab) ? prefs.settingsTab : 'account')
   const page = $derived(pages.find((p) => p.id === tab))
   const nom = $derived(page?.label ?? SETTINGS_TABS.find((t) => t.id === tab)?.label ?? '')
   let query = $state('')
-  const found = $derived(searchSettings(query, pages, platform.slots.settingsIndex))
+  const found = $derived(searchSettings(query, pages, platform.slots.settingsIndex).filter((t) => permis(t.id)))
   const ailleurs = $derived(query.trim() ? classer(lieux().filter((l) => l.reglage), query, (l) => [l.label, `${l.detail} ${l.mots}`]).slice(0, 5) : [])
   function premier(e: SubmitEvent) {
     e.preventDefault()
@@ -160,14 +164,8 @@
   const DENSITIES = [['confortable', 'Confortable'], ['compacte', 'Compacte']] as const satisfies readonly (readonly [Density, string])[]
   const NAVIGATIONS = [
     ['classique', 'Classique', 'Services et serveurs dans la même liste, salons à côté.'],
-    ['lanceur', 'Lanceur', 'Services dans un menu Applications, à épingler au besoin.'],
     ['espaces', 'Espaces', 'Services en onglets dans une barre en haut, serveurs et salons à gauche.'],
-    ['arbre', 'Arbre', 'Une seule colonne : applications en grille, salons sous leur serveur.'],
   ] as const satisfies readonly (readonly [ModeNav, string, string])[]
-  function choisirNavigation() {
-    if (prefs.navigation === 'arbre') prefs.railReplie = { ...prefs.railReplie, messagerie: false }
-    prefs.save()
-  }
 </script>
 
 <PanneauReglages titre="Paramètres" class="parametres" defile={garderPlace} pages={found.map((t) => { const extra = pages.find((p) => p.id === t.id); return { id: t.id, label: t.label, icone: extra?.icon ?? SETTINGS_ICONS[t.id as SettingsTab], badge: extra?.badge ?? (t.id === 'nouveautes' ? nouveautes.unread || undefined : undefined), detail: t.hits.slice(0, 3).join(' · ') } })}
@@ -190,11 +188,11 @@
 
       {#if tab === 'account'}
         <section class="p-compte">
-          <Avatar pseudo={app.pseudo} userId={app.meId} size="lg" />
+          <Avatar pseudo={moi} userId={app.meId} size="lg" />
           <div class="p-compte-txt">
             <span class="v-note">Connecté en tant que</span>
-            <strong class="p-pseudo">{app.pseudo}</strong>
-            {#if app.peut('profile.avatar')}<div class="row">
+            <strong class="p-pseudo">{moi}</strong>
+            {#if discussions && app.peut('profile.avatar')}<div class="row">
               <BoutonFichier variante="plein" compact icone="envoie" accept="image/*" onfichiers={([file]) => (cadrage = { file, serveur: '' })}>Changer ma photo</BoutonFichier>
               {#if avatars.aPhoto(app.meId)}<Bouton variante="discret" compact onclick={removeAvatar} disabled={avatarBusy}>Retirer</Bouton>{/if}
             </div>{/if}
@@ -202,9 +200,9 @@
         </section>
         <section class="p-section" aria-label="Pseudo et mot de passe">
           <div class="p-carte">
-            <div class="p-ligne">
+            {#if discussions}<div class="p-ligne">
               <span class="p-grow"><span class="p-nom">Pseudo : {app.pseudo}</span><span class="v-note">Pour changer de pseudo, demande à l’administrateur.</span></span>
-            </div>
+            </div>{/if}
             {#if config.keycloakIssuer}
               <div class="p-ligne">
                 <span class="p-grow"><span class="p-nom">Mot de passe et adresse e-mail</span><span class="v-note">Ils se changent sur la page de ton compte, dans un nouvel onglet.</span></span>
@@ -263,14 +261,14 @@
             {/each}
           </div>
         </fieldset>
-        <fieldset class="p-section">
+        {#if discussions}<fieldset class="p-section p-navigation">
           <legend class="p-sec">Navigation</legend>
           <div class="p-choix">
             {#each NAVIGATIONS as [id, nom, note] (id)}
               <label class="p-carte-choix" class:on={prefs.navigation === id}>
                 <span class="p-nav-apercu p-nav-apercu-{id}" aria-hidden="true"><i></i><i></i><i></i></span>
                 <span class="p-choix-pied">
-                  <input type="radio" name="navigation" value={id} bind:group={prefs.navigation} onchange={choisirNavigation} />
+                  <input type="radio" name="navigation" value={id} bind:group={prefs.navigation} onchange={() => prefs.save()} />
                   <strong class="p-grow">{nom}</strong>
                 </span>
                 <span class="v-note p-nav-note">{note}</span>
@@ -291,7 +289,7 @@
               </label>
             {/each}
           </div>
-        </fieldset>
+        </fieldset>{/if}
         <div class="p-carte">
           <Interrupteur bind:checked={prefs.showPreviews} onchange={() => prefs.save()}>Aperçu des liens</Interrupteur>
           {#if transcriptionOn()}<Interrupteur bind:checked={prefs.transcribeAuto} onchange={() => prefs.save()}>Transcrire automatiquement mes messages vocaux{#if app.transcription === 'alpha'} <span class="plbls-badge">à l’essai</span>{/if}</Interrupteur>{/if}
@@ -499,6 +497,7 @@
         {/if}
         <SettingsTelechargements />
         <SettingsVirage />
+        <SettingsRaccourcis />
       {/if}
 </PanneauReglages>
 

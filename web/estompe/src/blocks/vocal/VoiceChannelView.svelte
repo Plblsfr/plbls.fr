@@ -138,7 +138,7 @@
 </script>
 
 <header class="main-head vc-head" bind:clientWidth={largeur}>
-  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
+  <BoutonIcone icone="menu" label="Menu" nonLus={app.totalNotifs} class="burger" onclick={onmenu} />
   <div class="main-head-t main-head-t--etat">
     <h1 class="v-ell">{channel.name}</h1>
     <span class="vc-sujet v-ell" title="10 personnes au plus">{[people.length ? pluriel(people.length, 'personne') : 'Personne pour le moment', app.channel(channel.id)?.server.name].filter(Boolean).join(' · ')}</span>

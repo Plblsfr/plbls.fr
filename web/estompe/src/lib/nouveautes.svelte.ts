@@ -195,11 +195,15 @@ export const importerNote = (texte: string): Brouillon => {
 }
 
 const CLE_ACCUEIL = 'plbls.bienvenue.vues'
-const lireAccueillies = (): string[] => {
+const CLE_ANNONCE = 'plbls.nouveautes.ecartees'
+const lireVues = (cle: string): string[] => {
   try {
-    const v: unknown = JSON.parse(localStorage.getItem(CLE_ACCUEIL) ?? '[]')
+    const v: unknown = JSON.parse(localStorage.getItem(cle) ?? '[]')
     return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
   } catch { return [] }
+}
+const garderVues = (cle: string, vues: string[]) => {
+  try { localStorage.setItem(cle, JSON.stringify(vues)) } catch { return }
 }
 
 class Nouveautes {
@@ -207,13 +211,23 @@ class Nouveautes {
   unread = $state(0)
   chargees = $state(false)
   erreur = $state('')
-  ecartee = $state(false)
   private surlignees = $state(0)
 
-  private accueillies = $state<string[]>(lireAccueillies())
+  private accueillies = $state<string[]>(lireVues(CLE_ACCUEIL))
+  private ecartees = $state<string[]>(lireVues(CLE_ANNONCE))
 
   get derniere(): ChangelogEntry | undefined {
     return this.unread ? this.entries[0] : undefined
+  }
+
+  get annonce(): ChangelogEntry | undefined {
+    const n = this.derniere
+    return n && !this.ecartees.includes(n.id) ? n : undefined
+  }
+
+  ecarter(id: string) {
+    this.ecartees = [...this.ecartees, id].slice(-20)
+    garderVues(CLE_ANNONCE, this.ecartees)
   }
 
   get bienvenue(): ChangelogEntry | undefined {
@@ -222,7 +236,7 @@ class Nouveautes {
 
   accueillir(id: string) {
     this.accueillies = [...this.accueillies, id].slice(-20)
-    try { localStorage.setItem(CLE_ACCUEIL, JSON.stringify(this.accueillies)) } catch { /* montré de nouveau au prochain lancement */ }
+    garderVues(CLE_ACCUEIL, this.accueillies)
   }
 
   async load() {
@@ -243,7 +257,6 @@ class Nouveautes {
     if (!this.unread) return
     this.surlignees = this.unread
     this.unread = 0
-    this.ecartee = true
     try { await api.changelogSeen() } catch { /* la pastille reviendra au prochain chargement */ }
   }
 }
