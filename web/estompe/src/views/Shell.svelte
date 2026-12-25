@@ -139,6 +139,11 @@
   const onglets = $derived(nav || page || (!convKey && !channel))
   const ouvrirReglages = () => { nav = false; openSettings() }
   const ouvrirReglagesServeur = (id = serverId) => { nav = false; router.go(hrefs.reglagesServeur(id)) }
+  const tenirSaisie = (e: FocusEvent) => {
+    const champ = e.target as HTMLElement
+    champ.toggleAttribute('data-quitte', true)
+    setTimeout(() => champ.removeAttribute('data-quitte'), 300)
+  }
   let moiBtn = $state<HTMLElement>()
   const ouvrirMoi = () => menuFrom(moiBtn!, menuMoi(serverId), true)
 
@@ -189,7 +194,7 @@
   <SoloDock />
   <button class="scrim" aria-label="Fermer le menu" onclick={() => (nav = false)}></button>
 
-  <main class="main" id="main" tabindex="-1">
+  <main class="main" id="main" tabindex="-1" onfocusout={tenirSaisie}>
     <Particules />
     {#if etroit}<BarreAppel onouvrir={() => (nav = true)} />{/if}
     {#if app.coupure}

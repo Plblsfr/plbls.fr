@@ -228,7 +228,7 @@ html[data-theater] .marge, html[data-theater] .tabbar, html[data-theater] .marge
 .main-head-t--etat .main-head-sujet { font-size: var(--t-min); line-height: 1.35; }
 .main-head-enligne { color: var(--ok); font-weight: 600; }
 @media (max-width: 900px) and (pointer: coarse) {
-  .app[data-onglets][data-nav='closed']:has(.main :is(textarea, [contenteditable='true'], input:not([type='checkbox'], [type='radio'], [type='range'], [type='button'], [type='submit'], [type='file'], [type='color'])):focus) {
+  .app[data-onglets][data-nav='closed']:has(.main :is(textarea, [contenteditable='true'], input:not([type='checkbox'], [type='radio'], [type='range'], [type='button'], [type='submit'], [type='file'], [type='color'])):is(:focus, [data-quitte])) {
     .tabbar { display: none; }
     .main { --bas: env(safe-area-inset-bottom); padding-bottom: 0; }
   }
