@@ -57,7 +57,7 @@
     <p>Glisse ici des photos, des vidéos ou un dossier entier.</p>
     <p class="v-note">Les originaux sont gardés tels quels (HEIC, RAW, vidéos). Ce qui est déjà dans Pellicule n’est pas renvoyé.</p>
     <div class="pel-depot-actions">
-      <Bouton variante="contour" compact onclick={() => fichiers?.click()}>Choisir des fichiers</Bouton>
+      <Bouton compact onclick={() => fichiers?.click()}>Choisir des fichiers</Bouton>
       <Bouton variante="contour" compact onclick={() => dossier?.click()}>Choisir un dossier</Bouton>
     </div>
     <input bind:this={fichiers} type="file" multiple accept={ACCEPTE} hidden onchange={(e) => { ajouter(e.currentTarget.files); e.currentTarget.value = '' }} />
@@ -81,6 +81,6 @@
   {#if ignores}<p class="v-note">{pluriel(ignores, 'fichier ignoré', 'fichiers ignorés')} : ni photo ni vidéo.</p>{/if}
 
   {#snippet pied()}
-    <Bouton onclick={fermer}>{pellicule.importEnCours ? 'Continuer en arrière-plan' : 'Fermer'}</Bouton>
+    <Bouton variante="contour" onclick={fermer}>{pellicule.importEnCours ? 'Continuer en arrière-plan' : 'Fermer'}</Bouton>
   {/snippet}
 </Modal>
