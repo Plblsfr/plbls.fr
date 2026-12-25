@@ -49,7 +49,7 @@
   completerEntete(() => ({ detail: data ? `${bytes(data.used) || '0 o'} sur ${bytes(data.limit)}` : undefined, action }))
 </script>
 
-{#snippet action()}<Bouton variante={data?.items.some((d) => d.state === 'upload' && !depositComplete(d)) ? 'contour' : 'rose'} disabled={busy || !data} onclick={() => picker?.click()}><Icon name="plus" size={16} />Déposer un .torrent</Bouton>{/snippet}
+{#snippet action()}<Bouton variante={data?.items.some((d) => d.state === 'upload' && !depositComplete(d)) ? 'contour' : undefined} disabled={busy || !data} onclick={() => picker?.click()}><Icon name="plus" size={16} />Déposer un .torrent</Bouton>{/snippet}
 
 <svelte:window ondragover={(e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault() }} ondrop={lacher} />
 

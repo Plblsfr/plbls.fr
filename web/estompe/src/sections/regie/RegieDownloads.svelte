@@ -137,7 +137,10 @@
   .rg-bandeau dt { font-size: 12px; color: var(--gris); }
   .rg-bandeau dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
   .rg-bandeau small { font-size: 12px; font-weight: 400; color: var(--gris); }
-  .rg-lien { min-height: var(--cible); padding: 0; border: 0; background: none; color: var(--gris); font: inherit; font-size: 12px; font-weight: 400; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .rg-lien { min-height: var(--cible); margin-block: calc(min(0px, (20px - var(--cible)) / 2)); padding: 0; border: 0; background: none; color: var(--gris); font: inherit; font-size: 12px; font-weight: 400; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  @media (max-width: 720px) {
+    .rg-bandeau { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
   .rg-lien:hover { color: var(--encre); }
   .rg-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
   .rg-item { box-shadow: inset 0 -1px 0 var(--trait); }
