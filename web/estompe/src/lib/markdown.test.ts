@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { firstLink, renderDocument, renderMarkdown } from './markdown'
+import { apercuMessage, firstLink, renderDocument, renderMarkdown } from './markdown'
 
 const r = (s: string, p: string[] = []) => renderMarkdown(s, p)
 
@@ -117,5 +117,17 @@ describe('réponses de modèle', () => {
     expect(html).toContain('<td><code>qwen</code></td>')
     expect(html).toContain('<hr>')
     expect(html).not.toContain('<script>')
+  })
+})
+
+describe('apercuMessage', () => {
+  it('ne montre jamais un passage caché', () => {
+    expect(apercuMessage('La fin : ||le chat meurt|| voilà')).toBe('La fin : passage caché voilà')
+    expect(apercuMessage('> **Fin** ||le *chat*||')).toBe('Fin passage caché')
+    expect(apercuMessage('- un\n- ||deux||')).toBe('un\npassage caché')
+  })
+  it('rend le texte sans la mise en forme', () => {
+    expect(apercuMessage('**Salut** @alice, [le site](https://a.example) et `code` :chat:')).toBe('Salut @alice, le site et code :chat:')
+    expect(apercuMessage('ligne 1\nligne 2')).toBe('ligne 1\nligne 2')
   })
 })
