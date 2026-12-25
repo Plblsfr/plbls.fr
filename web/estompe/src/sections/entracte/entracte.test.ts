@@ -79,6 +79,17 @@ describe('formulaire de demande', () => {
     expect(onclose).not.toHaveBeenCalled()
     vi.restoreAllMocks()
   })
+  it('notifications coupées : après l’envoi, propose de les activer sur place, et dit quoi faire si l’appareil refuse', async () => {
+    vi.spyOn(entracteApi, 'request').mockResolvedValue({ joined_existing: false } as Awaited<ReturnType<typeof entracteApi.request>>)
+    vi.spyOn(entracte, 'enablePush').mockResolvedValue(false)
+    const onclose = vi.fn()
+    const vue = render(RequestForm, { kind: 'movie', tmdbId: 1, title: 'Film', onclose, ondone: vi.fn() })
+    await fireEvent.click(vue.getByRole('button', { name: 'Envoyer la demande' }))
+    await fireEvent.click(await vue.findByRole('button', { name: 'Oui, préviens-moi' }))
+    expect(await vue.findByText('Tu suivras ta demande dans Mes demandes.')).toBeTruthy()
+    expect(onclose).not.toHaveBeenCalled()
+    vi.restoreAllMocks()
+  })
 })
 
 describe('relevé des notifications', () => {
