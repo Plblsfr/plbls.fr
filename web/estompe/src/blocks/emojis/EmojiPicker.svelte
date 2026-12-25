@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Attente, Icon } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { EMOJI_GROUPS, loadEmojiRows, loadRecents, pushRecent, searchEmojis, type EmojiRow } from './emoji'
   import { emojis } from './emojis.svelte'
@@ -105,8 +105,10 @@
     else box.focus({ preventScroll: true })
     const left = box.getBoundingClientRect().left
     if (left < 8) shift = 8 - left
-    void loadEmojiRows().then((r) => { rows = r })
+    void lireSmileys()
   })
+  let panne = $state(false)
+  const lireSmileys = () => loadEmojiRows().then((r) => { rows = r }, () => { panne = true })
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -130,7 +132,7 @@
         {/each}
         {#each found as r}<button tabindex="-1" data-i={idx.get(r)} aria-label={r[4]}>{r[0]}</button>{/each}
       </div>
-      {#if !found.length && !foundCustom.length}<p class="v-mute small gifp-msg">{rows.length ? 'Aucun smiley trouvé.' : 'Chargement…'}</p>{/if}
+      {#if !found.length && !foundCustom.length}{#if rows.length}<p class="v-mute small gifp-msg">Aucun smiley trouvé.</p>{:else}<Attente erreur={panne} reessayer={lireSmileys} />{/if}{/if}
     {:else}
       {#if custom.length}
         <section data-sec={0}>
@@ -150,7 +152,7 @@
           </div>
         </section>
       {:else}
-        <p class="v-mute small gifp-msg">Chargement…</p>
+        <Attente erreur={panne} reessayer={lireSmileys} />
       {/each}
     {/if}
   </div>

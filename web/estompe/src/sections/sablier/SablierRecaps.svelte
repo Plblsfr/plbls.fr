@@ -1,10 +1,9 @@
 <script lang="ts">
-  import { Icon, Loader, Bouton } from '@plbls/ui-svelte'
+  import { Attente, Icon, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { libelleRecap } from './periodes'
   import { prochainRecap, rangerRecaps } from './recap'
-  import SablierErreur from './SablierErreur.svelte'
   import { sablier } from './sablier.svelte'
 
   const APERCU = 6
@@ -20,10 +19,8 @@
       <h1 class="sab-h1">Tes <span class="sab-hl">récaps</span></h1>
       <p class="sab-note">Un récap par mois et par année terminés, figé le 1er du mois suivant. Le prochain arrive le {prochainRecap(sablier.aujourdhui)}.</p>
     </header>
-    {#if sablier.erreurRecaps && !rangement}
-      <SablierErreur message={sablier.erreurRecaps} onretry={() => void sablier.chargerRecaps()} />
-    {:else if !rangement}
-      <div class="sab-attente"><Loader text="Ouverture des récaps…" /></div>
+    {#if !rangement}
+      <Attente titre="Les stats ne s’affichent pas" erreur={sablier.erreurRecaps} reessayer={() => sablier.chargerRecaps()} texte="Lecture des récaps…" />
     {:else if !sablier.recaps?.length}
       <div class="sab-vide">
         <Icon name="histoire" size={44} />

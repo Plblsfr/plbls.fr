@@ -1,13 +1,13 @@
 <script lang="ts">
-  import { Icon, Loader, Modal, Bouton } from '@plbls/ui-svelte'
+  import { Attente, Icon, Modal, Bouton } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
-  import { notify } from '../../lib/ui'
+  import { messageOf, notify } from '../../lib/ui'
   import { PRIORITIES, seedingTime, bytes, limitBytes, limitInput, percent, regieApi, serviceName, torrentLabel, type Torrent, type TorrentDetail } from './regie'
 
   let { torrent, categories, onclose }: { torrent: Torrent; categories: string[]; onclose: () => void } = $props()
 
   let detail = $state<TorrentDetail | null>(null)
-  let missing = $state(false)
+  let erreur = $state('')
   let busy = $state(false)
   let tag = $state('')
   const initial = untrack(() => torrent)
@@ -19,7 +19,7 @@
   const nom = $derived(detail?.title ? { title: [detail.title.title, detail.title.detail].filter(Boolean).join(' · '), sub: `${serviceName(detail.title.service)} · ${torrent.name}` } : torrentLabel(torrent))
 
   async function load() {
-    try { detail = await regieApi.torrent(hash) } catch (e) { missing = true; notify.error(e, 'Les fichiers du torrent sont indisponibles') }
+    try { detail = await regieApi.torrent(hash); erreur = '' } catch (e) { erreur = messageOf(e, 'Impossible de lire les fichiers du torrent pour le moment.') }
   }
   $effect(() => { void load() })
 
@@ -74,7 +74,7 @@
 
     <h3 class="v-titre rg-h3">Fichiers</h3>
     {#if !detail}
-      {#if missing}<p class="v-note">Fichiers indisponibles.</p>{:else}<Loader />{/if}
+      <Attente {erreur} reessayer={load} texte="Lecture des fichiers…" />
     {:else if !detail.files.length}
       <p class="v-note">Les métadonnées du torrent ne sont pas encore reçues.</p>
     {:else}

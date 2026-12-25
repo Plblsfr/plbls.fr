@@ -32,14 +32,14 @@ components:
     Operation:
       description: |
         `{id, statement_id, account_id, date, value_date, purchase_date, counted_date, section, type, label, details, merchant,
-        amount, direction, merchant_id, merchant_name, merchant_ambiguous, category, category_source}`.
+        amount, direction, merchant_id, merchant_name, merchant_ambiguous, merchant_category, category, category_source}`.
         `statement_id` : relevé de l'opération, `null` pour une opération synchronisée par la banque ;
         `section` : titre de la section du relevé (`VIREMENTS RECUS`, `PAIEMENTS PAR CARTE`…), ou libellé du code d'opération de la banque ; `type` : `carte`, `prelevement`,
         `virement`, `virement_instantane`, `echeance_pret`, `cotisation` ou `autre` ; `label` : libellé brut ; `details` : lignes
         de détail ; `purchase_date` et `merchant` (commerçant et ville bruts) : paiements par carte seulement ; `counted_date` :
         date à laquelle l'opération compte, date d'achat d'un paiement par carte, sinon date d'opération ; `amount` : centimes,
         toujours positif ; `direction` : `debit` ou `credit` ; `merchant_id`, `merchant_name` et `merchant_ambiguous` : commerçant ou
-        tiers déduit du libellé (`null` si rien n'a pu en être déduit), et s'il est marqué ambigu ; `category` : clé de catégorie,
+        tiers déduit du libellé (`null` si rien n'a pu en être déduit), s'il est marqué ambigu, et la catégorie qui lui est donnée ; `category` : clé de catégorie,
         `null` tant que l'opération est à confirmer ; `category_source` : `manuelle`, `commercant`, `type`, `sirene` ou `null`.
       type: object
     Categorie:
@@ -189,7 +189,7 @@ paths:
                 category: { type: [string, "null"] }
                 scope: { type: string, enum: [operation, merchant] }
       responses:
-        "200": { description: "`{operation: Operation, questions}` ; `questions` : nombre d'opérations encore à confirmer" }
+        "200": { description: "`{operation: Operation, before: Operation, questions}` ; `before` : l'opération avant la correction, pour l'annuler ; `questions` : nombre d'opérations encore à confirmer" }
         "400": { description: "`invalid` : corps illisible, champ inconnu, catégorie inconnue, `scope` invalide, ou `merchant` pour une opération sans commerçant" }
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
@@ -232,7 +232,7 @@ paths:
                 category: { type: string }
                 scope: { type: string, enum: [operation, merchant] }
       responses:
-        "200": { description: "`{operation: Operation, questions}`" }
+        "200": { description: "`{operation: Operation, before: Operation, questions}`" }
         "400": { description: "`invalid` : corps illisible, champ inconnu, catégorie absente ou inconnue, `scope` invalide, ou `merchant` pour une opération sans commerçant" }
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }

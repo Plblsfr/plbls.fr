@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Loader, BoutonIcone, Bouton } from '@plbls/ui-svelte'
+  import { Attente, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import { onMount, tick } from 'svelte'
   import { app } from '../../lib/store.svelte'
   import { ApiError } from '../../lib/api'
@@ -14,6 +14,7 @@
   const BALAYAGE = 48
   let recap = $state.raw<Recap | null>(null)
   let erreur = $state('')
+  let introuvable = $state(false)
   let i = $state(0)
   let racine = $state<HTMLElement>()
   let depart: { x: number; y: number } | null = null
@@ -25,8 +26,10 @@
   const dernier = $derived(i === ecrans.length - 1)
 
   async function charger() {
-    erreur = ''
-    try { recap = await etat.lireRecap(id) } catch (e) { erreur = e instanceof ApiError && e.status === 404 ? 'Ce récap n’existe pas ou n’est pas le tien.' : 'Les stats sont injoignables pour le moment.' }
+    try { recap = await etat.lireRecap(id); erreur = '' } catch (e) {
+      if (e instanceof ApiError && e.status === 404) introuvable = true
+      else erreur = 'Les stats ne répondent pas. Rien n’est perdu.'
+    }
   }
   onMount(() => {
     const avant = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -77,17 +80,16 @@
     <p>{recap ? titreRecap(recap) : 'Récap'}</p>
     <BoutonIcone icone="x" label="Fermer le récap" tailleIcone={26} onclick={onclose} />
   </div>
-  {#if erreur}
+  {#if introuvable}
     <div class="sab-story-corps">
       <p class="sab-story-t">Ce récap ne s’ouvre pas</p>
-      <p class="sab-story-p" role="alert">{erreur}</p>
+      <p class="sab-story-p" role="alert">Il n’existe pas, ou ce n’est pas le tien.</p>
       <div class="sab-ligne sab-story-actions">
-        <Bouton onclick={() => void charger()}>Réessayer</Bouton>
-        <Bouton variante="contour" onclick={onclose}>Retour aux récaps</Bouton>
+        <Bouton onclick={onclose}>Retour aux récaps</Bouton>
       </div>
     </div>
   {:else if !ecran}
-    <div class="sab-story-corps"><Loader text="Ouverture du récap…" /></div>
+    <div class="sab-story-corps"><Attente titre="Ce récap ne s’ouvre pas" {erreur} reessayer={charger} texte="Lecture du récap…" /></div>
   {:else}
     <button class="sab-story-nav sab-story-nav--g" type="button" aria-label="Écran précédent" aria-disabled={i === 0} onclick={zone(reculer)}></button>
     <button class="sab-story-nav sab-story-nav--d" type="button" aria-label="Écran suivant" aria-disabled={dernier} onclick={zone(avancer)}></button>

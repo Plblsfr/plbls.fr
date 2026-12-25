@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { Icon, EtatVide, Bouton, BoutonIcone, Squelette } from '@plbls/ui-svelte'
+  import { Attente, Icon, EtatVide, Bouton, BoutonIcone, Squelette } from '@plbls/ui-svelte'
   import { filmsApi } from '../../lib/api'
-  import { hrefs } from '../../lib/route.svelte'
-  import { notify } from '../../lib/ui'
+  import { hrefs, router } from '../../lib/route.svelte'
+  import { app } from '../../lib/store.svelte'
+  import { messageOf, notify } from '../../lib/ui'
   import FilmPoster from './FilmPoster.svelte'
   import { films } from './films.svelte'
   import { episodeLabel, percent, remaining, shortDuration, yearOptions, type FilmItem } from './films'
@@ -19,6 +20,7 @@
   let items = $state<FilmItem[]>([])
   let total = $state(0)
   let loading = $state(true)
+  let erreur = $state('')
   let turn = 0
 
   const fromList = $derived(section === 'continue')
@@ -30,7 +32,6 @@
   const showResume = $derived(accueil && !filtering && films.resume.length > 0)
   const une = $derived(films.resume[0])
   const suite = $derived(films.resume.slice(1, 4))
-  const fail = (e: unknown) => notify.error(e, 'La bibliothèque est indisponible')
   const meta = (i: FilmItem) => i.kind === 'series' ? 'Série' : [i.year, i.duration ? shortDuration(i.duration) : ''].filter(Boolean).join(' · ')
   const target = (i: FilmItem) => hrefs.films('item', i.id)
   const fromSeries = (i: FilmItem) => i.kind === 'episode' && !!i.series_id
@@ -59,7 +60,12 @@
         items = start ? [...items, ...r.items] : r.items
         total = r.total
       }
-    } catch (e) { if (mine === turn) fail(e) } finally { if (mine === turn) loading = false }
+      if (mine === turn) erreur = ''
+    } catch (e) {
+      if (mine !== turn) return
+      if (start) notify.error(e, 'La suite de la liste ne s’affiche pas')
+      else erreur = messageOf(e, 'Entracte ne répond pas. Tes films et ta place dans chacun sont gardés.')
+    } finally { if (mine === turn) loading = false }
   }
 
   let page: HTMLElement
@@ -68,12 +74,16 @@
     page.focus({ preventScroll: true })
     try {
       await films.retirerReprise(i)
-      notify.ok(`« ${titre} » n’est plus dans Reprendre.`)
+      const p = i.progress
+      if (p?.position) notify.annulable(`« ${titre} » n’est plus dans Reprendre.`, async () => { await filmsApi.progress(i.id, p.position, p.duration); await films.relireReprise() })
+      else notify.ok(`« ${titre} » n’est plus dans Reprendre.`, { label: 'Ouvrir', run: () => router.go(fiche(i)) })
     } catch (e) { notify.error(e, `« ${titre} » n’a pas pu être retiré de Reprendre`) }
   }
 
-  $effect(() => { section; genre; year; sort; void load(0) })
-  $effect(() => { void filmsApi.genres().then((g) => (genres = g.genres)).catch(() => {}) })
+  $effect(() => { section; genre; year; sort; erreur = ''; void load(0) })
+  const lireGenres = () => filmsApi.genres().then((g) => { genres = g.genres }).catch(() => {})
+  const relire = () => Promise.all([load(0), genres.length ? null : lireGenres(), accueil ? films.refresh(!!app.entracteMe?.permissions.admin).catch(() => {}) : null])
+  void lireGenres()
 </script>
 
 <div class="film-page" bind:this={page} tabindex="-1">
@@ -140,12 +150,14 @@
         {:else}<a class="v-note film-all" href={hrefs.films('movies')}>Tous les films</a><a class="v-note film-all" href={hrefs.films('series')}>Toutes les séries</a>{/if}
       </div>
     {/if}
-    {#if loading && !affiches.length}
-      <div class="film-grid" role="status" aria-label="Chargement des titres">
-        {#each { length: 12 }, i (i)}<span class="film-card" aria-hidden="true"><span class="film-card-art"><Squelette forme="bloc" /></span><Squelette nombre={2} /></span>{/each}
-      </div>
+    {#if erreur || (loading && !affiches.length)}
+      <Attente {erreur} reessayer={relire}>
+        <div class="film-grid film-attente" role="status" aria-label="Lecture des titres">
+          {#each { length: 12 }, i (i)}<span class="film-card" aria-hidden="true"><span class="film-card-art"><Squelette forme="bloc" /></span><Squelette nombre={2} /></span>{/each}
+        </div>
+      </Attente>
     {:else if !affiches.length}
-      <EtatVide icone="film">{fromList ? 'Rien pour l’instant.' : 'Aucun titre ne correspond.'}</EtatVide>
+      <EtatVide icone="film">{fromList ? 'Rien à reprendre. Un film commencé et pas fini s’affiche ici, à la bonne minute.' : filtering ? 'Aucun titre ne correspond.' : 'Aucun titre sur le serveur pour l’instant.'}</EtatVide>
     {:else}
       <div class="film-grid">
         {#each affiches as i (i.id)}

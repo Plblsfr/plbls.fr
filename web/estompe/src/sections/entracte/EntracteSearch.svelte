@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, EtatVide, Bouton } from '@plbls/ui-svelte'
+  import { Attente, Icon, EtatVide, Bouton } from '@plbls/ui-svelte'
   import FilmPoster from './FilmPoster.svelte'
   import EntractePoster from './EntractePoster.svelte'
   import EntracteRequests from './EntracteRequests.svelte'
@@ -7,13 +7,14 @@
   import { entracteApi } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
   import { hrefs } from '../../lib/route.svelte'
-  import { notify } from '../../lib/ui'
+  import { messageOf } from '../../lib/ui'
   import { films } from './films.svelte'
   import { splitSearch, stateLabel, stateTone, TMDB_ATTRIBUTION, type SearchResult } from './entracte'
 
   let items = $state<SearchResult[]>([])
   let tmdbError = $state(false)
   let loading = $state(false)
+  let erreur = $state('')
   let asked = $state('')
   let turn = 0
   let version = $state(0)
@@ -25,19 +26,27 @@
   $effect(() => {
     const wanted = text
     void version
-    if (!wanted) { items = []; return }
-    const mine = ++turn
-    const t = setTimeout(async () => {
-      loading = true
-      try {
-        const r = await entracteApi.search(wanted)
-        if (mine !== turn) return
-        items = r.items
-        tmdbError = r.tmdb_error
-      } catch (e) { if (mine === turn) notify.error(e, 'La recherche est indisponible') } finally { if (mine === turn) loading = false }
-    }, 300)
+    turn++
+    erreur = ''
+    if (!wanted) { items = []; loading = false; return }
+    loading = true
+    const t = setTimeout(() => void chercher(), 300)
     return () => clearTimeout(t)
   })
+
+  async function chercher() {
+    const mine = ++turn
+    loading = true
+    try {
+      const r = await entracteApi.search(text)
+      if (mine !== turn) return
+      items = r.items
+      tmdbError = r.tmdb_error
+      erreur = ''
+    } catch (e) {
+      if (mine === turn) { items = []; erreur = messageOf(e, 'La recherche ne répond pas.') }
+    } finally { if (mine === turn) loading = false }
+  }
 
   const key = (i: SearchResult) => `${i.kind}-${i.tmdb_id}`
   const meta = (i: SearchResult) => [i.kind === 'series' ? 'Série' : 'Film', i.year].filter(Boolean).join(' · ')
@@ -52,8 +61,8 @@
       {#if tmdbError}<p class="v-note" role="status">La recherche des titres absents est indisponible pour l’instant : seuls les titres du serveur sont affichés.</p>{/if}
       {#if !text}
         <EtatVide icone="cherche">Cherche un film ou une série dans le champ en haut de la page{canRequest ? ' : s’il n’est pas sur le serveur, tu pourras le demander.' : '.'}</EtatVide>
-      {:else if loading && !items.length}
-        <Loader />
+      {:else if erreur || (loading && !items.length)}
+        <Attente {erreur} reessayer={chercher} texte="Recherche de « {text} »…" />
       {:else if !items.length}
         <EtatVide icone="film">Aucun titre ne correspond à « {text} ».</EtatVide>
       {/if}

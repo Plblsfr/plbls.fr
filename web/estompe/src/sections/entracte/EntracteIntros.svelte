@@ -1,12 +1,14 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer, EtatVide, Bouton } from '@plbls/ui-svelte'
+  import { Attente, Icon, confirmer, EtatVide, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
-  import { notify } from '../../lib/ui'
+  import { messageOf, notify } from '../../lib/ui'
   import { introAnalysed, introCoverage, introLabel, introPending, introTone, outroShare, type IntroAdmin, type IntroDetail, type IntroSeason, type IntroSeries } from './entracte'
   import { clock } from './films'
 
   let intros = $state<IntroAdmin | null>(null)
   let busy = $state('')
+  let panne = $state('')
+  let panneDetail = $state('')
   let open = $state<string | null>(null)
   let details = $state<Record<string, IntroDetail>>({})
 
@@ -15,7 +17,7 @@
   const plage = (debut: number, fin: number) => `${clock(debut)} → ${clock(fin)}`
 
   async function load() {
-    try { intros = await entracteApi.intros() } catch (e) { notify.error(e, 'Les intros sont indisponibles') }
+    try { intros = await entracteApi.intros(); panne = '' } catch (e) { panne = messageOf(e, 'Impossible de lire les intros pour le moment.') }
   }
   $effect(() => { void load() })
   $effect(() => {
@@ -25,12 +27,13 @@
   })
 
   async function loadDetail(id: string) {
-    try { details = { ...details, [id]: await entracteApi.introDetail(id) } } catch (e) { notify.error(e, 'Le détail est indisponible') }
+    try { details = { ...details, [id]: await entracteApi.introDetail(id) }; panneDetail = '' } catch (e) { panneDetail = messageOf(e, 'Impossible de lire les épisodes pour le moment.') }
   }
 
   async function toggle(s: IntroSeries, x: IntroSeason) {
     const k = key(s, x)
     open = open === k ? null : k
+    panneDetail = ''
     if (open === k) await loadDetail(s.id)
   }
 
@@ -67,7 +70,7 @@
 </script>
 
 {#if !intros}
-  <Loader />
+  <Attente erreur={panne} reessayer={load} texte="Lecture des intros…" />
 {:else}
   <section class="film-section">
     <div class="film-section-head"><h2 class="v-titre">Intro et générique de fin</h2><Bouton variante="contour" compact onclick={() => void load()}><Icon name="actualise" size={14} /> Actualiser</Bouton></div>
@@ -120,7 +123,7 @@
                 {#if x.error}<span class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> {x.error}</span>{/if}
                 {#if open === k}
                   {#if !d}
-                    <Loader />
+                    <Attente erreur={panneDetail} reessayer={() => loadDetail(s.id)} />
                   {:else}
                     <table class="adm-episodes">
                       <thead><tr><th scope="col">Ép.</th><th scope="col">Titre</th><th scope="col">Intro</th><th scope="col">Générique</th><th scope="col">Durée</th></tr></thead>

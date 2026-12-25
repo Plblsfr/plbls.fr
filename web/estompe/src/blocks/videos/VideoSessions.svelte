@@ -112,6 +112,6 @@
       {/if}
     </section>
   {:else}
-    <EtatVide>Aucune séance prévue.</EtatVide>
+    <EtatVide>Aucune séance prévue.{canPlan ? ' Planifie un moment pour regarder une vidéo ensemble.' : ''}</EtatVide>
   {/each}
 </div>
