@@ -52,6 +52,7 @@ class ServiceTrajetTest {
     verifierLArret()
     assertNull(contexte.virage.enRoute.value)
     assertEquals(route, contexte.virage.carnet.reprise.value?.route)
+    assertEquals(false, contexte.virage.carnet.reprise.value?.enCours)
     contexte.virage.carnet.oublier()
   }
 
