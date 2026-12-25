@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Modal, Bouton } from '@plbls/ui-svelte'
+  import { Icon, Modal, Bouton, Etiquette, Segments } from '@plbls/ui-svelte'
   import { router } from '../../lib/route.svelte'
   import type { Voyage, VoyagePartage } from './api'
   import Apercu from './Apercu.svelte'
@@ -18,7 +18,7 @@
 <article class="voy-feuille">
   <header class="voy-feuille-tete">
     {#if retour}<a class="voy-retour voy-ecran" href={retour} data-retour><Icon name="gauche" size={18} />Retour</a>{/if}
-    {#if gardeAt}<span class="voy-badge voy-ecran">Hors ligne · enregistré le {new Date(gardeAt).toLocaleString('fr-FR', { day: 'numeric', month: 'long' })} à {new Date(gardeAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>{/if}
+    {#if gardeAt}<Etiquette class="voy-ecran">Hors ligne · enregistré le {new Date(gardeAt).toLocaleString('fr-FR', { day: 'numeric', month: 'long' })} à {new Date(gardeAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</Etiquette>{/if}
     <div class="voy-feuille-titres">
       <p class="voy-lab">Feuille de route · Plbls</p>
       <h2 class="voy-titre">{f.titre}</h2>
@@ -31,9 +31,7 @@
   {:else}
     <div class="voy-feuille-apercu voy-papier"><Apercu trace={voyage.calcul?.apercu} points={pointsApercu(voyage)} label="Carte de l’itinéraire complet" largeur={720} hauteur={260} /></div>
     {#if jours.length > 1}
-      <div class="voy-jours voy-ecran" role="group" aria-label="Jour">
-        {#each jours as j, i (j.index)}<button type="button" class="voy-chip" aria-pressed={i === actif} onclick={() => router.regler({ jour: i + 1 })}>{jourDeDate(j.date)}</button>{/each}
-      </div>
+      <Segments class="voy-ecran" apparence="puces" label="Jour" options={jours.map((j, i) => ({ valeur: i, label: jourDeDate(j.date) }))} valeur={actif} onchange={(i) => router.regler({ jour: i + 1 })} />
     {/if}
     {#each f.jours as j, i (j.index)}
       <section class="voy-feuille-jour" class:voy-masque={i !== actif} aria-label={j.titre}>
