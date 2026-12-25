@@ -8,7 +8,7 @@
   import { hrefs, router } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import { subConnu } from '../../lib/services'
-  import { messageOf, notify } from '../../lib/ui'
+  import { notify } from '../../lib/ui'
   import type { Dossier, Note, Resultat } from './api'
   import GriffonArbre from './GriffonArbre.svelte'
   import GriffonDeplacer from './GriffonDeplacer.svelte'
@@ -176,7 +176,7 @@
 
   function chercher(saisie: string) {
     const q = saisie.trim()
-    if (!q) return vue === 'recherche' ? router.go(hrefs.griffon()) : undefined
+    if (!q) return vue === 'recherche' ? router.remonter(hrefs.griffon()) : undefined
     demandee = q
     if (vue === 'recherche') router.remplacer(hrefRecherche(q, filtre.tag))
     else router.go(hrefRecherche(q))
