@@ -27,7 +27,7 @@ private const val PRES_DU_BUT_M = 300
 class ServiceTrajet : LifecycleService() {
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     super.onStartCommand(intent, flags, startId)
-    val interrompue = if (intent == null) virage.carnet.reprise.value?.takeIf { it.jusqua > System.currentTimeMillis() }?.route else null
+    val interrompue = if (intent == null) virage.carnet.reprise.value?.takeIf { it.enCours && it.jusqua > System.currentTimeMillis() }?.route else null
     if (intent?.action == ARRETER) {
       virage.arreterLeTrajet()
     } else if (!positionAutorisee() || intent == null && interrompue == null && !etat.value) {
@@ -89,7 +89,12 @@ class ServiceTrajet : LifecycleService() {
     lifecycleScope.cancel()
     getSystemService(NotificationManager::class.java).cancel(1)
     etat.value = false
-    if (virage.guidage.value?.let { it.arrive || it.resteM < PRES_DU_BUT_M } == true) virage.carnet.finir()
+    if (virage.guidage.value?.let { it.arrive || it.resteM < PRES_DU_BUT_M } == true) {
+      virage.carnet.finir()
+      virage.atteinte.value = virage.enRoute.value?.arrivee
+    } else {
+      virage.carnet.poser()
+    }
     virage.statistiques.finir()
     virage.enRoute.value = null
     virage.circulation.suivre(null, 0)

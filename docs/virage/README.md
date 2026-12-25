@@ -43,21 +43,24 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 - **Trajets** : `POST /trajets` d'[Escale](../escale/README.md) (Valhalla, péages, carburant) donne le plus rapide et, s'il a un péage, le même sans
   péage ou sans bouchon. Le trajet choisi est tracé sur le téléphone et dans la voiture. Dans la voiture, l'écran de choix donne
   l'heure d'arrivée, la durée, le péage et le carburant de chaque trajet, le conseillé en premier, et montre les tracés sur la carte à côté de la liste (Android Auto récent, API 7). Escale ne vérifie les bouchons que sur 200 km : au-delà, le trajet dit « Bouchons inconnus après 200 km ». En route, le bouton de recherche du téléphone et « Où aller » dans la voiture changent de destination ; le trajet en cours continue jusqu'au choix.
+- **Chercher en roulant** : sur le téléphone, la recherche, les stations et le choix du trajet laissent en haut une consigne réduite (flèche, distance, rue), le compteur, les alertes et la proposition de détour. La recherche s'ouvre alors en demi-page, avec les raccourcis,
+  et le clavier attend un appui dans le champ tant que la voiture avance. Quand le clavier laisse moins de 400 dp, sur un petit écran ou à l'horizontale, l'alerte s'efface pendant la saisie, et le compteur aussi en hauteur.
 - **Départ sur un réseau faible** : le serveur a 8 s pour répondre, car lui seul donne les prix et les bouchons. Ensuite, le téléphone calcule aussi, s'il a gardé les routes, et la première réponse est prise. Un refus du serveur
   (accès, hors de France, aucun trajet) reste un refus.
 - **Reprendre un trajet** : débrancher la voiture arrête le guidage, mais la destination, l'étape qui reste et les préférences du trajet sont gardées sur le téléphone seul (`Carnet.kt`), pour la durée du trajet plus 4 h. Le
-  téléphone montre alors « Reprendre vers … », et la voiture le propose au rebranchement (Android Auto récent) et en haut de « Où aller ». Après un arrêt voulu, la reprise reste possible 10 s. Elle est oubliée à l'arrivée, ou à moins de 300 m
+  téléphone montre alors « Reprendre vers … », et la voiture le propose au rebranchement (Android Auto récent) et en haut de « Où aller ». Après un arrêt voulu, la reprise reste proposée 10 min, sans jamais repartir seule. Elle est oubliée à l'arrivée, ou à moins de 300 m
   du but, par « Ignorer » dans la voiture, et par « Effacer les derniers trajets ».
+- **Arrivée** : le guidage terminé, le drapeau reste sur la carte et le téléphone propose « Se garer » (les parkings autour), jusqu'au prochain départ ou à 1 km de là.
 - **Guidage** : `Guide.kt` place chaque position sur le tracé et décide quoi annoncer ; il ne dépend pas d'Android et se teste seul. Les consignes
   viennent de Valhalla. Après deux positions à plus de 45 m du tracé (ou deux fois l'imprécision du GPS), ou à plus de 20 m si la voiture roule dans une autre
   direction que lui, le trajet est recalculé, au plus toutes les 8 s. Le serveur a 1,5 s pour répondre ; ensuite, le trajet calculé sur le téléphone est pris s'il existe,
-  et le bas de la carte dit « Trajet du téléphone, sans bouchons ni fermetures ». La réponse du serveur le remplace si elle arrive après et passe par la voiture ; quand les deux trajets sont le même, seuls les bouchons sont repris, pour ne pas redire la consigne.
+  et l'étiquette au-dessus du compteur dit « Bouchons inconnus ». La réponse du serveur le remplace si elle arrive après et passe par la voiture ; quand les deux trajets sont le même, seuls les bouchons sont repris, pour ne pas redire la consigne.
   - **Demi-tour** : trois positions de suite à plus de 120° du tracé, à plus de 7 km/h, lancent aussi un recalcul.
   - **Sortie ratée** : dans les 300 m après une bretelle ou une fourche, 20 m suffisent si la voiture s'éloigne encore du tracé. La voix n'y dit aucun dépassement de vitesse, car la limite peut être celle de l'autre route.
   - **Loin de toute route** (parking, chemin) : quand un nouveau trajet n'y change rien, les recalculs s'espacent jusqu'à 30 s et le téléphone affiche « Rejoins la route tracée ». Une voiture qui n'a pas bougé de 30 m n'en demande pas d'autre.
   - **GPS imprécis** (plus de 50 m) : la voiture n'avance sur le tracé que de ce que sa vitesse permet, et ne recule pas.
   - **Arrivée** : à moins de 30 m du bout, à moins de 100 m après 2 min à l'arrêt, ou à moins de 300 m après 5 min (voiture garée un peu plus loin). Une étape est oubliée à moins de 150 m, ou 1 km après l'avoir dépassée sur le trajet.
-- **Ronds-points** : le panneau donne le numéro de la sortie et la rue qu'elle prend, avec un dessin où la branche à prendre est à sa vraie place, calculée sur le tracé. Le numéro vient de Valhalla, qui compte les
+- **Ronds-points** : le panneau donne le numéro de la sortie et la rue qu'elle prend, avec un dessin où la branche à prendre est à sa vraie place, calculée sur le tracé, et où le numéro est écrit au centre. Le numéro vient de Valhalla, qui compte les
   sorties selon le sens de circulation du pays : ses tuiles doivent être construites avec les frontières (`build_admins`), sinon il est faux. « Quittez le rond-point » est dit 25 m avant la sortie, et pas du tout si l'entrée est à moins de 50 m.
 - **Sorties d'autoroute et voies** : le panneau écrit « Sortie 12, Lyon » quand OpenStreetMap connaît le numéro. À moins de 2 km d'une bretelle ou d'une fourche, 400 m ailleurs, une rangée de flèches montre les voies,
   celles à prendre en clair et les autres pâles. Elle vient de `turn:lanes` d'OpenStreetMap et n'apparaît que si Valhalla sait quelle voie prendre. Le serveur et le téléphone donnent la même chose. La voix dit le numéro de sortie, pas la voie.
@@ -114,7 +117,7 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
     ```sh
     VIRAGE_JOURNAL=/chemin/virage-journal.txt ./gradlew testDebugUnitTest --rerun --tests '*JournalTest*'
     ```
-- **Musique en cours** (`Musique.kt`) : réglage éteint par défaut. Dans la voiture seulement, le titre et l'artiste de l'appli qui joue s'affichent sur deux lignes au-dessus du panneau d'arrivée, ou en bas à gauche sans destination, où le bandeau s'élargit jusqu'à 420 dp pour montrer le texte en entier ; rien en pause. Android Auto ne donne pas la hauteur de ce panneau : `Bandeau.kt` la suppose de 84 dp. Le téléphone les lit dans la
+- **Musique en cours** (`Musique.kt`) : réglage éteint par défaut. Dans la voiture seulement, le titre et l'artiste de l'appli qui joue s'affichent sur deux lignes au-dessus du panneau d'arrivée, ou en bas à gauche sans destination, où le bandeau s'élargit jusqu'à 420 dp pour montrer le texte en entier ; rien en pause, et le titre seul pendant une alerte. Android Auto ne donne pas la hauteur de ce panneau : `Bandeau.kt` la suppose de 84 dp. Le téléphone les lit dans la
   session multimédia d'Android et ne les envoie ni ne les garde. Android réserve cette lecture aux applis qui ont l'accès aux notifications : le réglage ouvre la page où l'accorder. Virage déclare n'en vouloir aucune, et son écouteur est vide.
   Si la page dit « paramètre restreint » (appli installée hors du Play Store), ouvrir Paramètres › Applications › Virage, menu ⋮, « Autoriser les paramètres restreints ».
   La [règle NF-2 de Google](https://developer.android.com/docs/quality-guidelines/car-app-quality) réserve la carte à la conduite : ce réglage peut faire refuser une publication publique.
@@ -130,8 +133,9 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   les autres alertes sont ambre, avec un signe par type (`Nature`, dans `Signes.kt`) : accident, bouchon, travaux, obstacle ou véhicule arrêté, route ou voie fermée, météo, limitation. Aucun contrôle routier n'est signalé.
 - **Sans réseau** : au départ, `HorsLigne.kt` enregistre le Plan IGN au zoom 14 sur 600 m de chaque côté du trajet, dans le cache de MapLibre (un seul trajet à la fois, environ 30 Mo pour 400 km). Les
   zones de danger et les incidents de tout le trajet sont lus d'avance et gardés en mémoire, sans être écrits sur le téléphone. Le trafic TomTom n'est lu que pour les 50 prochains kilomètres,
-  car ses conditions limitent sa conservation. La carte et les dernières alertes restent donc. En bas de la carte, l'appli indique « Alertes d'il y a N min », « Alertes incomplètes » si une source
-  manque, ou « Alertes indisponibles ».
+  car ses conditions limitent sa conservation. La carte et les dernières alertes restent donc. Quand plus aucune alerte n'arrive depuis 6 min, l'étiquette au-dessus du compteur dit « Alertes d'il y a N min »,
+  ou « Sans alertes » si aucune n'a été reçue ; au bout d'une minute, la voix le dit une fois, puis annonce le retour. « Alertes incomplètes » signale qu'une source manque.
+- **Étiquette au-dessus du compteur** : une seule à la fois, dans cet ordre : « GPS perdu », alertes en panne, raison d'une limitation abaissée, « Bouchons inconnus » ou « Alertes incomplètes ».
 - **Sources** : la mention des sources s'affiche 10 s à l'ouverture de la carte, puis disparaît, comme l'admettent les [règles d'OpenStreetMap](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines). La
   liste complète reste sur le téléphone, dans la recherche, sous « Sources et licences ».
 - **Recalcul sans réseau** (`Secours.kt`) : au départ, le téléphone garde les tuiles routières de Valhalla à 3 km autour du trajet, ou autour de la voiture sans destination. Si le serveur ne répond pas, le

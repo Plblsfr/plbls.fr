@@ -63,7 +63,7 @@ private const val OFFRE_MS = 10_000L
 private const val MARGE_DP = 12
 
 class EcranVoiture(contexte: CarContext, seance: Lifecycle? = null) : Screen(contexte), SurfaceCallback, DefaultLifecycleObserver {
-  private val carte = Carte(contexte, seance ?: lifecycle, contexte.isDarkMode)
+  private val carte = Carte(contexte, seance ?: lifecycle, contexte.isDarkMode, VOITURE)
   private var affichage: VirtualDisplay? = null
   private var fenetre: Presentation? = null
   private var largeur = 0
@@ -80,8 +80,8 @@ class EcranVoiture(contexte: CarContext, seance: Lifecycle? = null) : Screen(con
   private var offerte: EnRoute? = null
   private val signalees = mutableMapOf<String, Long>()
   private var finSignal = 0L
-  private val cadran = Cadran(contexte).apply { gravity = Gravity.END }
-  private val etiquette = contexte.pilule()
+  private val cadran = Cadran(contexte, tailles = VOITURE).apply { gravity = Gravity.END }
+  private val etiquette = contexte.pilule(VOITURE.etiquette)
   private val bandeau = Bandeau(contexte)
   private val coin = LinearLayout(contexte).apply {
     orientation = LinearLayout.VERTICAL
@@ -136,6 +136,7 @@ class EcranVoiture(contexte: CarContext, seance: Lifecycle? = null) : Screen(con
       launch { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { carContext.virage.aReprendre().collect(::offrirReprise) } }
       launch { carContext.virage.gpsPerdu.collect { invalidate() } }
       launch { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { carContext.virage.suivreMusique(bandeau::montrer) } }
+      launch { carContext.virage.atteinte.collect { planter() } }
       launch { carContext.virage.guidage.collect(::annoncer) }
       launch { carContext.virage.proche.collect(::alerter) }
       launch { carContext.virage.proposition.collect { if (it != null) proposer(it) } }
@@ -154,15 +155,17 @@ class EcranVoiture(contexte: CarContext, seance: Lifecycle? = null) : Screen(con
       vise = null
     }
     carte.tracer(choix?.trajets ?: listOfNotNull(route?.trajet), choix?.choisi ?: 0)
-    carte.arriver(vu?.arrivee ?: route?.arrivee ?: vise)
+    planter()
     carte.guider(route != null && choix == null)
     if (choix != null) carte.cadrer() else if (choisissait && route == null) carte.recentrer()
   }
 
   private fun viser(lieu: Lieu?) {
     vise = lieu
-    carte.arriver(lieu ?: carContext.virage.enRoute.value?.arrivee)
+    planter()
   }
+
+  private fun planter() = carte.arriver(carContext.virage.run { apercu.value?.arrivee ?: vise ?: drapeau })
 
   fun placer(position: Location) {
     carte.placer(carContext.virage.surLaRoute(position))
@@ -171,7 +174,7 @@ class EcranVoiture(contexte: CarContext, seance: Lifecycle? = null) : Screen(con
     carte.nommerRue(carContext.virage.rueVisible())
     cadran.montrer(position, carContext.virage.vitesse.value)
     cadran.isVisible = carContext.virage.cadranVisible()
-    carte.signaler(carContext.virage.bulletin.value?.alertes.orEmpty(), carContext.virage.reserveAlertes())
+    carte.signaler(carContext.virage.bulletin.value?.alertes.orEmpty())
     if (!localise) {
       localise = true
       invalidate()
@@ -192,6 +195,7 @@ class EcranVoiture(contexte: CarContext, seance: Lifecycle? = null) : Screen(con
     cadran.limiter(carContext.virage.vitesse.value)
     cadran.isVisible = localise && carContext.virage.cadranVisible()
     etiquette.isVisible = proche != null && proche.signalee && !proche.zone
+    bandeau.alleger(etiquette.isVisible)
     if (proche == null || !etiquette.isVisible) return
     val maintenant = SystemClock.elapsedRealtime()
     val nature = nature(proche.alerte.genre)
@@ -368,6 +372,7 @@ class EcranVoiture(contexte: CarContext, seance: Lifecycle? = null) : Screen(con
     if (libre.isEmpty) return
     carte.marges(libre, largeur, hauteur)
     bandeau.placer(libre, hauteur)
+    etiquette.maxWidth = (libre.width() - 2 * MARGE_DP * carContext.resources.displayMetrics.density).roundToInt()
     if (coin.translationX == 0f) collerADroite(libre)
     coin.translationY = libre.bottom - hauteur - 2 * MARGE_DP * carContext.resources.displayMetrics.density
     carte.vue.post { if (apercu != null) carte.cadrer() }
