@@ -330,7 +330,7 @@ test('C2 et C4 : journal des consultations, puis effacement confirmé par EFFACE
   await expect(boite).toContainText('Effacer toutes tes stats ?')
   const valider = boite.getByRole('button', { name: 'Effacer définitivement' })
   await expect(valider).toBeDisabled()
-  await boite.getByLabel('Écris EFFACER pour confirmer').fill('effacer')
+  await boite.getByLabel('Écris EFFACER pour confirmer').fill('efface')
   await expect(valider).toBeDisabled()
   await boite.getByRole('button', { name: 'Annuler' }).click()
   await expect(boite).toHaveCount(0)

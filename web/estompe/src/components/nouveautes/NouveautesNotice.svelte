@@ -21,5 +21,4 @@
   .nvn-t { overflow-wrap: anywhere; }
   .nvn-actions { grid-column: 1 / -1; display: flex; gap: var(--espace-1); }
   .nvn-actions .v-btn:first-child { flex: 1; }
-  @media (pointer: coarse) { .nvn-actions .v-btn { min-height: 44px; } }
 </style>

@@ -1,5 +1,7 @@
 import { hrefs } from '../../lib/route.svelte'
-import type { Filtre, Media, Mois } from './api'
+import type { Album, Filtre, Media, Mois } from './api'
+
+export const couverture = (a: Album) => (a.cover_id ? ({ id: a.cover_id, rotation: 0, thumbnail: true, preview: true } as Media) : null)
 
 export type Vue = 'photos' | 'favoris' | 'archive' | 'corbeille' | 'albums' | 'album' | 'recherche' | 'personnes' | 'personne' | 'carte'
 export type IdLien = Exclude<Vue, 'album' | 'personne' | 'recherche'>

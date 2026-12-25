@@ -57,5 +57,5 @@
   .ic-zoom { display: flex; align-items: center; gap: 8px; width: 100%; }
   .ic-zoom input { accent-color: var(--rose-fonce); min-width: 0; }
   .ic-zoom :global(svg) { display: block; }
-  .ic-f { width: 100%; }
+  .ic-f { align-self: stretch; }
 </style>

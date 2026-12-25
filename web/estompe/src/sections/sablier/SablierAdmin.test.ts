@@ -75,7 +75,7 @@ describe('administration des stats', () => {
     expect(boite.getByText(/Un import d’historique rejoué ensuite serait compté de nouveau/)).toBeInTheDocument()
     const valider = boite.getByRole('button', { name: 'Effacer définitivement' })
     expect(valider).toBeDisabled()
-    await fireEvent.input(boite.getByLabelText('Écris EFFACER pour confirmer'), { target: { value: 'effacer' } })
+    await fireEvent.input(boite.getByLabelText('Écris EFFACER pour confirmer'), { target: { value: 'efface' } })
     expect(valider).toBeDisabled()
     await fireEvent.input(boite.getByLabelText('Écris EFFACER pour confirmer'), { target: { value: 'EFFACER' } })
     await fireEvent.click(valider)

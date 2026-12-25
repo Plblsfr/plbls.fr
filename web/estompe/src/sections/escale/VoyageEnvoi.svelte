@@ -49,7 +49,7 @@
 </script>
 
 {#if !calcul}
-  <p class="v-note">Calcule l’itinéraire avant de le partager : la card affiche les étapes, la distance et les coûts.</p>
+  <p class="v-note">Calcule l’itinéraire avant de le partager : la carte affiche les étapes, la distance et les coûts.</p>
 {:else}
   <div class="voy-envoi">
     <form class="voy-envoi-form" onsubmit={envoyer}>

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy } from 'svelte'
-  import { Alerte, Bouton, BoutonIcone, Etiquette, EtatVide, Icon, Modal, Progression, confirmer, ctx } from '@plbls/ui-svelte'
+  import { Alerte, Bouton, BoutonIcone, Etiquette, EtatVide, Icon, Modal, Progression, confirmer, ctx, BoutonFichier } from '@plbls/ui-svelte'
   import { garderPlace } from '../../lib/place.svelte'
   import { fermableParRetour } from '../../lib/retour'
   import { FAMILLES_VIDEO, FORMATS_VIDEO, familleVideo, imagesVideo, nomLisible, taille, tailleFamille, type FamilleVideo, type Piece, type Telechargement, type VideoGeneree } from './ia'
@@ -59,8 +59,8 @@
     void generer()
   }
 
-  async function joindre(fichiers: FileList | File[] | null | undefined) {
-    const f = fichiers?.[0]
+  async function joindre(fichiers: File[]) {
+    const f = fichiers[0]
     if (!f) return
     erreur = ''
     try {
@@ -145,7 +145,7 @@
         {/if}
       </div>
 
-      <form class="ia-saisie" onsubmit={(e) => { e.preventDefault(); void generer() }} ondragover={(e) => e.preventDefault()} ondrop={(e) => { e.preventDefault(); void joindre(e.dataTransfer?.files) }}>
+      <form class="ia-saisie" onsubmit={(e) => { e.preventDefault(); void generer() }} ondragover={(e) => e.preventDefault()} ondrop={(e) => { e.preventDefault(); void joindre([...(e.dataTransfer?.files ?? [])]) }}>
         {#if erreur}<Alerte ton="danger">{erreur}</Alerte>{/if}
         {#if !famille}<Alerte ton="info">Ce modèle n’est pas reconnu. Choisis un modèle Wan 2.2 dans le panneau des réglages.</Alerte>
         {:else if manquants.length}<Alerte ton="info">{famille.nom} a besoin de : {manquants.map((c) => c.telechargement.libelle).join(', ')}. Télécharge-les dans le panneau des réglages.</Alerte>
@@ -156,10 +156,7 @@
           {/if}
           <div class="ia-saisie-ligne">
             {#if famille && famille.depart !== 'aucune'}
-              <label class="v-ib ia-joindre" title="Joindre l’image de départ">
-                <Icon name="trombone" size={18} /><span class="plbls-sr-only">Joindre l’image de départ</span>
-                <input type="file" accept="image/*" hidden onchange={(e) => { void joindre(e.currentTarget.files); e.currentTarget.value = '' }} />
-              </label>
+              <BoutonFichier class="ia-joindre" label="Joindre l’image de départ" accept="image/*" onfichiers={(f) => void joindre(f)} />
             {/if}
             <textarea class="grow" rows="1" placeholder={source ? 'Ce qui se passe à partir de cette image, par exemple : la caméra avance lentement, la neige tombe' : 'Un loup qui court dans la neige au crépuscule, travelling latéral (Maj+Entrée : nouvelle ligne)'} aria-label="Description de la vidéo" bind:value={invite} onkeydown={clavier} onpaste={(e) => { const f = [...(e.clipboardData?.files ?? [])]; if (f.length && famille?.depart !== 'aucune') { e.preventDefault(); void joindre(f) } }}></textarea>
             {#if video}

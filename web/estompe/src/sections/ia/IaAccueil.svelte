@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte'
-  import { Alerte, Bouton, BoutonIcone, Etiquette, Icon, Segments, menuFrom } from '@plbls/ui-svelte'
+  import { Alerte, Bouton, BoutonIcone, Etiquette, Icon, Segments, menuFrom, BoutonFichier } from '@plbls/ui-svelte'
   import { garderPlace } from '../../lib/place.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { ESPACE_IA, nomLisible, productions, type GenreProduction, type Mode, type Piece } from './ia'
@@ -58,10 +58,10 @@
     if (boutonModele) menuFrom(boutonModele, choixModeles.map((m) => ({ label: nomLisible(m.fichier), checked: m.fichier === modeleActif, run: () => choisirModele(m.fichier) })), true)
   }
 
-  async function ajouter(fichiers: FileList | File[] | null | undefined) {
+  async function ajouter(fichiers: File[]) {
     erreur = ''
     try {
-      for (const f of fichiers ?? []) {
+      for (const f of fichiers) {
         const p = await lirePiece(f)
         if (mode !== 'discuter' && p.genre !== 'image') throw new Error(`« ${f.name} » n’est pas une image`)
         pieces = mode === 'video' ? [p] : mode === 'image' ? [...pieces, p].slice(-4) : [...pieces, p]
@@ -94,7 +94,7 @@
 <div class="ia-comptoir" use:garderPlace={ia.places}>
   <h2 class="ia-question">Qu’est-ce qu’on fait ?</h2>
   {#if disponibles.length > 1}<Segments label="Type de demande" apparence="puces" bind:valeur={ia.vues.mode} options={disponibles.map((m) => ({ valeur: m.valeur, label: m.label }))} onchange={changer} />{/if}
-  <form class="ia-saisie" onsubmit={(e) => { e.preventDefault(); envoyer() }} ondragover={(e) => e.preventDefault()} ondrop={(e) => { e.preventDefault(); if (mode !== 'atelier') void ajouter(e.dataTransfer?.files) }}>
+  <form class="ia-saisie" onsubmit={(e) => { e.preventDefault(); envoyer() }} ondragover={(e) => e.preventDefault()} ondrop={(e) => { e.preventDefault(); if (mode !== 'atelier') void ajouter([...(e.dataTransfer?.files ?? [])]) }}>
     {#if erreur}<Alerte ton="danger">{erreur}</Alerte>{/if}
     <div class="ia-boite">
       {#if pieces.length}
@@ -107,10 +107,7 @@
       <textarea rows="3" placeholder={actuel.aide} aria-label="Demande" bind:value={saisie} bind:this={champ} onkeydown={clavier} onpaste={(e) => { const f = [...(e.clipboardData?.files ?? [])]; if (f.length && mode !== 'atelier') { e.preventDefault(); void ajouter(f) } }}></textarea>
       <div class="ia-saisie-ligne">
         {#if mode !== 'atelier'}
-          <label class="v-ib ia-joindre" title="Joindre des fichiers">
-            <Icon name="trombone" size={18} /><span class="plbls-sr-only">Joindre des fichiers</span>
-            <input type="file" multiple={mode !== 'video'} accept={mode === 'discuter' ? undefined : 'image/*'} hidden onchange={(e) => { void ajouter(e.currentTarget.files); e.currentTarget.value = '' }} />
-          </label>
+          <BoutonFichier class="ia-joindre" label="Joindre des fichiers" multiple={mode !== 'video'} accept={mode === 'discuter' ? undefined : 'image/*'} onfichiers={(f) => void ajouter(f)} />
         {/if}
         {#if modeleActif}<Bouton variante="contour" compact icone="etincelle" bind:element={boutonModele} onclick={ouvrirModeles} title="Modèle : {nomLisible(modeleActif)}"><span class="ia-modele">{nomLisible(modeleActif)}</span><Icon name="chevron" size={14} /></Bouton>{/if}
         <span class="grow v-note">{actuel.texte}</span>

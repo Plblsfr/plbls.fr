@@ -31,7 +31,9 @@ export function selectionIn(node: Node): string {
   return s && !s.isCollapsed && node.contains(s.anchorNode) && node.contains(s.focusNode) ? s.toString() : ''
 }
 
-export function selectAll(node: Node) {
+export function selectAll(node: HTMLElement) {
+  node.style.userSelect = 'text'
+  node.style.setProperty('-webkit-user-select', 'text')
   const s = getSelection()
   const r = document.createRange()
   r.selectNodeContents(node)
@@ -42,16 +44,66 @@ export function selectAll(node: Node) {
 // Le menu natif reste sur les champs de saisie et les liens situés dans l'élément (copier-coller, ouvrir le lien).
 const NATIVE = 'input, textarea, select, a[href], [contenteditable="true"]'
 
-// Svelte action : clic droit sur l'élément → menu personnalisé ; `items` renvoie les entrées (vide : menu natif).
+const APPUI = 500
+const ECART = 10
+let appui: { touche: number; x: number; y: number; minuterie: ReturnType<typeof setTimeout> } | null = null
+
+function finirAppui() {
+  if (!appui) return
+  clearTimeout(appui.minuterie)
+  appui = null
+}
+
+function avalerClic() {
+  const fin = new AbortController()
+  window.addEventListener('touchend', (e) => { fin.abort(); if (e.cancelable) e.preventDefault() }, { capture: true, passive: false, signal: fin.signal })
+  window.addEventListener('touchcancel', () => fin.abort(), { capture: true, signal: fin.signal })
+}
+
+// Svelte action : clic droit ou appui long du doigt sur l'élément → menu personnalisé ; `items` renvoie les entrées (vide : menu natif).
 export function ctx(node: HTMLElement, items: () => MenuItem[]) {
+  let entrees = items
+  const montrer = (cible: Element, x: number, y: number, tactile: boolean) => {
+    const t = cible.closest(NATIVE)
+    const list = entrees()
+    if ((t && t !== node) || !list.length) return false
+    ctxmenu.at = { x, y, items: list, tactile }
+    return true
+  }
   const open = (e: MouseEvent) => {
-    const t = (e.target as Element).closest(NATIVE)
-    const list = items()
-    if ((t && t !== node) || !list.length) return
+    finirAppui()
+    const tactile = (e as PointerEvent).pointerType === 'touch'
+    const dejaOuvert = tactile && ctxmenu.at?.tactile
+    if (!dejaOuvert && !montrer(e.target as Element, e.clientX, e.clientY, tactile)) return
     e.preventDefault()
     e.stopPropagation()
-    ctxmenu.at = { x: e.clientX, y: e.clientY, items: list, tactile: (e as PointerEvent).pointerType === 'touch' }
+  }
+  const poser = (e: TouchEvent) => {
+    if (appui?.touche === e.timeStamp) return
+    finirAppui()
+    if (e.touches.length !== 1) return
+    const { clientX: x, clientY: y } = e.touches[0]
+    const cible = e.target as Element
+    appui = { touche: e.timeStamp, x, y, minuterie: setTimeout(() => { appui = null; if (montrer(cible, x, y, true)) avalerClic() }, APPUI) }
+  }
+  const bouger = (e: TouchEvent) => {
+    const t = e.touches[0]
+    if (appui && t && Math.hypot(t.clientX - appui.x, t.clientY - appui.y) > ECART) finirAppui()
   }
   node.addEventListener('contextmenu', open)
-  return { destroy: () => node.removeEventListener('contextmenu', open) }
+  node.addEventListener('touchstart', poser, { passive: true })
+  node.addEventListener('touchmove', bouger, { passive: true })
+  node.addEventListener('touchend', finirAppui)
+  node.addEventListener('touchcancel', finirAppui)
+  node.dataset.ctx = ''
+  return {
+    update: (i: () => MenuItem[]) => (entrees = i),
+    destroy: () => {
+      node.removeEventListener('contextmenu', open)
+      node.removeEventListener('touchstart', poser)
+      node.removeEventListener('touchmove', bouger)
+      node.removeEventListener('touchend', finirAppui)
+      node.removeEventListener('touchcancel', finirAppui)
+    },
+  }
 }

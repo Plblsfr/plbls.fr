@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, ChampDate, Modal, BoutonIcone, Bouton } from '@plbls/ui-svelte'
+  import { Icon, ChampDate, Modal, BoutonIcone, Bouton, Interrupteur } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { notify } from '../lib/ui'
 
@@ -47,7 +47,7 @@
       {/each}
       {#if options.length < 10}<button type="button" class="v-btn sm ghost poll-form-add" onclick={() => options.push('')}><Icon name="plus" size={15} />Ajouter un choix</button>{/if}
     </div>
-    <label class="poll-form-check"><input type="checkbox" bind:checked={multiple} /> Autoriser plusieurs réponses</label>
+    <Interrupteur bind:checked={multiple}>Autoriser plusieurs réponses</Interrupteur>
     <div class="poll-form-choices">
       <span class="v-lbl" id="poll-cloture">Clôture</span>
       <div class="poll-durations" role="radiogroup" aria-labelledby="poll-cloture">
