@@ -18,6 +18,8 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   Les textes de la carte sont en Instrument Sans, embarquée dans `assets/polices` en fichiers de glyphes MapLibre (`<police>/<plage>.pbf`), pour s'afficher aussi sans réseau. Pour les refaire :
   `fonttools varLib.instancer res/font/instrument_variable.ttf wdth=100 wght=500` (600 pour SemiBold), puis `build-glyphs` du paquet npm `fontnik`, en gardant les plages `0-255`, `256-511` et `8192-8447`.
   Les cartouches des numéros de routes sont dessinés par `Carte.kt`.
+- **Textes** : dans `strings.xml`, apostrophe courbe (’), espace insécable (`\u00a0`) avant `:`, `;`, `!`, `?`, `»`, après `«` et entre un nombre et son unité, espace fine (`\u202f`) dans les milliers, pas de point après une phrase seule,
+  sauf dans les textes lus par la voix (`…_voix`). `MotsTest.kt` le vérifie. `prononcer` (`Voix.kt`) remet des espaces ordinaires avant de lire un texte à voix haute.
 - **Design** : celui de plbls.fr ([direction artistique](../estompe/direction-artistique.md)). Ses couleurs sont recopiées dans `res/values/colors.xml`
   et `res/values-night/colors.xml`, ses polices sont dans `res/font`, avec leurs licences dans `assets/licences`.
   Android, contrairement à un navigateur, ne choisit pas la coupe de Bricolage Grotesque selon la taille du texte : `bricolage.xml` fixe `opsz` à 20, sans quoi tout prend la coupe d'affiche, plus serrée.
@@ -25,8 +27,6 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   `rouge` est le seul rouge. Deux rayons : 28 dp pour ce qui flotte, 20 dp pour les cartes. `CouleursTest.kt` refuse un texte dont le contraste passe sous 4,5.
   Les icônes ont une grille de 24 et un trait de 2, sauf les flèches de guidage ; `SignesTest.kt` le vérifie.
   Dans la voiture, Android Auto dessine lui-même les boutons et les panneaux : seuls la carte, le marqueur et la couleur principale sont à nous.
-- **Textes** : dans `strings.xml`, apostrophe courbe (’), espace insécable (`\u00a0`) avant `:`, `;`, `!`, `?`, `»`, après `«` et entre un nombre et son unité, espace fine (`\u202f`) dans les milliers, pas de point après une phrase seule,
-  sauf dans les textes lus par la voix (`…_voix`). `MotsTest.kt` le vérifie. `prononcer` (`Voix.kt`) remet des espaces ordinaires avant de lire un texte à voix haute.
 - **Voiture** : Android for Cars App Library, catégorie `NAVIGATION`, `NavigationTemplate`. La carte est une `MapView` posée dans une `Presentation`,
   sur un écran virtuel branché sur la `Surface` que fournit Android Auto.
 - **Position** : service de localisation d'Android, sans Google Play Services. Elle n'est ni enregistrée ni écrite dans les logs, sauf dans le journal des trajets avec le réglage « Garder les positions ». Un trajet, une étape ou une recherche de lieux proches partent d'une position de moins de 30 s ;
