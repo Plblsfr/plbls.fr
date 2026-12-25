@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api } from '../lib/api'
 import { app } from '../lib/store.svelte'
 import type { ServerDetail } from '../lib/types'
+import { notify } from '../lib/ui'
 import Partager from './Partager.svelte'
 
 const serveur = { id: 's1', name: 'Amis', owner_id: 'moi', icon_version: 0 }
@@ -55,4 +56,15 @@ it('ne repropose pas quelqu’un qui a déjà accès', () => {
   expect(v.queryByRole('option', { name: /Léa/ })).toBeNull()
   expect(v.getByRole('option', { name: /tom/ })).toBeInTheDocument()
   expect(v.getByRole('button', { name: 'Retirer l’accès de Léa' })).toBeInTheDocument()
+})
+
+it('retirer un accès se rattrape avec les mêmes droits', async () => {
+  const annulable = vi.spyOn(notify, 'annulable')
+  const p = props({ partages: [{ id: 'p1', account: 'kc-lea', name: 'Léa', email: 'Léa', role: 'write' }] })
+  const v = render(Partager, p)
+  await fireEvent.click(v.getByRole('button', { name: 'Retirer l’accès de Léa' }))
+  await vi.waitFor(() => expect(annulable).toHaveBeenCalledWith('Léa n’a plus accès.', expect.any(Function)))
+  expect(p.retirer).toHaveBeenCalledWith('p1')
+  await annulable.mock.calls[0][1]()
+  expect(p.partager).toHaveBeenCalledWith({ account: 'kc-lea', name: 'Léa' }, 'write')
 })
