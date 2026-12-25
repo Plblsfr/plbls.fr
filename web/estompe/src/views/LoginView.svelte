@@ -12,19 +12,26 @@
   const auth = platform.auth
   const Downloads = platform.slots.login
   let busy = $state(false)
+  let tour = 0
 
   async function signIn(register: boolean) {
+    const mien = ++tour
     busy = true
     try {
       await auth!.login(register)
       await app.boot()
       if (app.phase === 'login') notify.fail(`Connexion refusée par le serveur : ${await auth!.diagnose()}`)
     } catch (e) {
+      if (mien !== tour) return
       // Tauri rejette avec une simple chaîne : on l'affiche telle quelle plutôt que le message générique
       notify.fail(typeof e === 'string' && e ? e : e instanceof Error && e.message ? e.message : messageOf(e, 'Connexion impossible'))
     } finally {
-      busy = false
+      if (mien === tour) busy = false
     }
+  }
+  function annuler() {
+    tour++
+    busy = false
   }
 </script>
 
@@ -50,7 +57,7 @@
       {#if busy}
         <div class="v-well attente" role="status">
           <span class="v-wave" aria-hidden="true"><i style="height: 8px"></i><i style="height: 16px"></i><i style="height: 11px"></i></span>
-          <span class="attente-texte"><b>En attente du navigateur</b><span class="v-note">Termine la connexion dans ton navigateur, puis reviens ici.</span></span>
+          <span class="attente-texte"><b>En attente du navigateur</b><span class="v-note">Termine la connexion dans ton navigateur, puis reviens ici.</span><Bouton variante="contour" compact onclick={annuler}>Annuler</Bouton></span>
         </div>
       {/if}
       {#if Downloads}
@@ -80,15 +87,12 @@
   .actions :global(.plbls-button:not(.plbls-button--contour):hover:not(:disabled)) { background: var(--encre); border-color: var(--encre); }
   .attente { display: flex; align-items: flex-start; gap: 12px; }
   .attente .v-wave { height: 18px; padding-top: 2px; }
-  .attente-texte { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+  .attente-texte { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; font-size: 14px; }
   .applis { display: flex; flex-direction: column; gap: 10px; }
   .legal { display: flex; flex-direction: column; gap: 4px; }
   .legal p { margin: 0; }
   @media (max-width: 900px) {
     .connexion { flex-direction: column; flex-wrap: nowrap; }
     .entree { flex: 1 0 auto; align-items: flex-start; padding: 32px 16px 40px; }
-  }
-  @media (pointer: coarse) {
-    .actions :global(.plbls-button) { min-height: 44px; }
   }
 </style>

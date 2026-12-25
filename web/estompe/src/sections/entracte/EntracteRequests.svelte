@@ -1,17 +1,19 @@
 <script lang="ts">
-  import { Icon, Loader } from '@plbls/ui-svelte'
+  import { Attente, Icon } from '@plbls/ui-svelte'
+  import { untrack } from 'svelte'
   import { entracteApi } from '../../lib/api'
   import { hrefs } from '../../lib/route.svelte'
-  import { notify } from '../../lib/ui'
+  import { Lecture } from '../../lib/lecture.svelte'
   import { requestSteps, seasonsLabel, stateLabel, stateTone, type EntracteRequest } from './entracte'
 
   let { version = 0 }: { version?: number } = $props()
 
-  let items = $state<EntracteRequest[] | null>(null)
+  const demandes = new Lecture<EntracteRequest[]>(async () => (await entracteApi.mine()).items, 'Impossible de lire tes demandes pour le moment.')
+  const items = $derived(demandes.data)
 
   $effect(() => {
     void version
-    void entracteApi.mine().then((r) => (items = r.items)).catch((e) => { items = []; notify.error(e, 'Tes demandes sont indisponibles') })
+    untrack(() => void demandes.lire())
   })
   const date = (s: string) => new Date(s).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })
 </script>
@@ -19,7 +21,7 @@
 <aside class="mes">
   <h2 class="v-titre">Mes demandes</h2>
   {#if !items}
-    <Loader />
+    <Attente erreur={demandes.erreur} reessayer={demandes.lire} texte="Lecture de tes demandes…" />
   {:else if !items.length}
     <p class="v-note">Aucune demande pour l’instant. Cherche un titre absent du serveur pour le demander.</p>
   {:else}

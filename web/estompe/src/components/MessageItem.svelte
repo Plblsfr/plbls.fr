@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, ctx, menuFrom, selectionIn, selectAll, type MenuItem, confirmer, BoutonIcone } from '@plbls/ui-svelte'
+  import { Icon, ctx, menuFrom, selectionIn, selectAll, type MenuItem, confirmer, BoutonIcone, BoutonFichier } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
   import { renderMarkdown, firstLink } from '../lib/markdown'
@@ -12,6 +12,7 @@
   import { notify } from '../lib/ui'
   import { prefs } from '../lib/prefs.svelte'
   import { emojis } from '../blocks/emojis/emojis.svelte'
+  import { spoilers } from '../lib/spoilers'
   import type { Message, Read } from '../lib/types'
   import Avatar from './Avatar.svelte'
   import { openProfile } from '../lib/profile.svelte'
@@ -76,8 +77,11 @@
 
   async function togglePin() {
     try {
-      if (m.pinned_at) await api.unpin(m.id)
-      else await api.pin(m.id)
+      if (m.pinned_at) {
+        const { id } = m
+        await api.unpin(id)
+        notify.annulable('Message désépinglé.', () => api.pin(id))
+      } else await api.pin(m.id)
     } catch (e) {
       notify.error(e, 'Épinglage impossible')
     }
@@ -206,17 +210,6 @@
     const el = e.currentTarget as HTMLElement
     below = el.getBoundingClientRect().top - (el.closest('.messages')?.getBoundingClientRect().top ?? 0) < 36
   }
-
-  // Spoilers : cliquables et accessibles au clavier ; tabindex est retiré par l'assainissement, on le pose ici.
-  function spoilers(node: HTMLElement, _html: string) {
-    const mark = () => node.querySelectorAll<HTMLElement>('.spoiler').forEach((s) => (s.tabIndex = 0))
-    mark()
-    const toggle = (e: Event) => (e.target as HTMLElement).closest('.spoiler')?.classList.toggle('revealed')
-    const key = (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') toggle(e) }
-    node.addEventListener('click', toggle)
-    node.addEventListener('keydown', key)
-    return { update: mark, destroy() { node.removeEventListener('click', toggle); node.removeEventListener('keydown', key) } }
-  }
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
@@ -250,7 +243,7 @@
           <p class="edit-empty">Un message ne peut pas être vide. <button class="v-btn sm sec" onclick={() => { editing = false; proposeDelete = false; void remove() }}>Supprimer le message</button></p>
         {/if}
         <div class="edit-actions">
-          {#if app.canConv(convKey, 'attach_files')}<label class="v-ib sm" title="Joindre un fichier"><Icon name="trombone" size={16} /><span class="v-sr">Joindre un fichier</span><input type="file" multiple hidden onchange={(e) => { void attach?.add([...(e.currentTarget.files ?? [])]); e.currentTarget.value = '' }} /></label>{/if}
+          {#if app.canConv(convKey, 'attach_files')}<BoutonFichier label="Joindre un fichier" class="sm" multiple onfichiers={(f) => void attach?.add(f)} />{/if}
           <button class="v-btn sm" disabled={uploading} onclick={saveEdit}>Enregistrer</button>
           <button class="v-btn sm sec" onclick={() => (editing = false)}>Annuler</button>
           <span class="edit-hint"><kbd class="v-kbd">Entrée</kbd> pour valider · <kbd class="v-kbd">Échap</kbd> pour annuler</span>

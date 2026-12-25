@@ -140,7 +140,7 @@ describe('SablierJeu', () => {
     let panne = true
     brancher({ trophees: async () => { if (panne) throw new TypeError('Failed to fetch'); return sansAnnonce() } })
     const vue = render(SablierJeu)
-    expect(await vue.findByRole('alert')).toHaveTextContent('Les stats sont injoignables pour le moment.')
+    expect(await vue.findByRole('alert')).toHaveTextContent('Les stats ne répondent pas. Rien n’est perdu.')
     panne = false
     await fireEvent.click(vue.getByRole('button', { name: 'Réessayer' }))
     expect(await vue.findByRole('region', { name: 'Stats par domaine' })).toBeInTheDocument()

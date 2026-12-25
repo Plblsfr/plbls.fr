@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, traceIcone, type IconName, Loader, Interrupteur } from '@plbls/ui-svelte'
+  import { Attente, Icon, traceIcone, type IconName, Interrupteur } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { completerEntete } from '../../lib/entete.svelte'
   import { hrefs } from '../../lib/route.svelte'
@@ -8,7 +8,6 @@
   import { messageDe } from './admin.svelte'
   import { nombre } from './formats'
   import { adminApi, type Catalogue, type TropheeAdmin } from './sablier'
-  import SablierErreur from './SablierErreur.svelte'
 
   let trophees = $state.raw<TropheeAdmin[] | null>(null)
   let catalogue = $state.raw<Catalogue | null>(null)
@@ -16,8 +15,7 @@
   let envoi = $state<number | null>(null)
 
   async function charger() {
-    erreur = ''
-    try { [trophees, catalogue] = await Promise.all([adminApi.trophees(), adminApi.catalogue()]) } catch (e) { erreur = messageDe(e) }
+    try { [trophees, catalogue] = await Promise.all([adminApi.trophees(), adminApi.catalogue()]); erreur = '' } catch (e) { erreur = messageDe(e) }
   }
   onMount(() => { void charger() })
 
@@ -42,10 +40,8 @@
 {#snippet action()}<a class="plbls-button" href={hrefs.stats('admin', 'trophees', 'nouveau')}><Icon name="plus" size={16} />Nouveau trophée</a>{/snippet}
 
 <section class="sab-sec" aria-label="Configuration des trophées">
-  {#if erreur && !trophees}
-    <SablierErreur message={erreur} onretry={() => void charger()} />
-  {:else if !trophees}
-    <div class="sab-attente"><Loader text="Ouverture des trophées…" /></div>
+  {#if !trophees}
+    <Attente titre="Les stats ne s’affichent pas" erreur={erreur} reessayer={() => charger()} texte="Lecture des trophées…" />
   {:else}
     <p class="sab-note">{resumeTrophees(trophees)} Un trophée désactivé n’est plus affiché et revient s’il est réactivé.</p>
     <div class="sab-card sab-card--tableau"><div class="sab-scroll">

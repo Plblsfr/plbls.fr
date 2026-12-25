@@ -1,7 +1,6 @@
 <script lang="ts">
+  import { Etiquette, pluriel, Attente } from '@plbls/ui-svelte'
   import { completerEntete } from '../../lib/entete.svelte'
-  import { Etiquette, pluriel } from '@plbls/ui-svelte'
-  import Attente from './Attente.svelte'
   import { charger, enc, initiales, nomCompte, quand, teinte, type Catalogue, type CompteResume, type PageComptes } from '../../lib/acces.svelte'
   import FicheCompte from './FicheCompte.svelte'
 
@@ -24,7 +23,7 @@
 <div class="perm-cols acc-cols" class:acc-ouvert={!!choisi}>
   <section class="acc-annuaire" aria-label="Comptes">
     {#if page.data === null}
-      <Attente error={page.error} retry={page.reload} />
+      <Attente erreur={page.error} reessayer={page.reload} />
     {:else}
       {#if page.data.from_keycloak}<p class="v-note">{page.data.from_keycloak} compte(s) trouvé(s) dans Keycloak et ajoutés à l'annuaire.</p>{/if}
       <div class="perm-lignes">

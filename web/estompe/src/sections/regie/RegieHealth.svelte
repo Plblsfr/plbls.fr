@@ -1,11 +1,11 @@
 <script lang="ts">
+  import { Icon, confirmer, Etiquette, Bouton, BoutonIcone, Attente } from '@plbls/ui-svelte'
   import { completerEntete } from '../../lib/entete.svelte'
-  import { Icon, Loader, confirmer, EtatVide, Etiquette, Bouton, BoutonIcone } from '@plbls/ui-svelte'
-  import { notify } from '../../lib/ui'
+  import { notify, messageOf } from '../../lib/ui'
   import { bytes, indexerState, problems, regieApi, serviceName, serviceState, sortIndexers, speed, type Blocked, type Indexer, type RegieStatus } from './regie'
 
   let status = $state<RegieStatus | null>(null)
-  let failed = $state(false)
+  let erreur = $state('')
   let loading = $state(false)
   let busy = $state('')
 
@@ -15,7 +15,7 @@
 
   async function load() {
     loading = true
-    try { status = await regieApi.status(); failed = false } catch (e) { failed = true; notify.error(e, 'L’état des services est indisponible') } finally { loading = false }
+    try { status = await regieApi.status(); erreur = '' } catch (e) { erreur = messageOf(e, 'Impossible de lire l’état des services pour le moment.') } finally { loading = false }
   }
   $effect(() => { void load() })
 
@@ -54,12 +54,9 @@
 
 <div class="film-page">
   {#if !status}
-    {#if failed}
-      <EtatVide icone="alerte">L’état des services n’a pas pu être lu.</EtatVide>
-    {:else}
-      <Loader />
-    {/if}
+    <Attente {erreur} reessayer={load} texte="Lecture de l’état des services…" />
   {:else}
+    {#if erreur}<Attente {erreur} reessayer={load} />{/if}
     <section class="film-section">
       <h2 class="v-titre">Services</h2>
       <ul class="rg-list">

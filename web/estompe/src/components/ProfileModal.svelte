@@ -127,7 +127,7 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="pc-back" class:modal onpointerdown={(e) => { if (e.target === e.currentTarget && draft === null) onclose() }}>
-  <div class="pc" bind:this={card} role="dialog" aria-modal="true" aria-label="Profil de {pseudo}" tabindex="-1" onkeydown={key} style={pos ? `left: ${pos.left}px; top: ${pos.top}px` : modal ? '' : 'visibility: hidden'}>
+  <div class="pc" bind:this={card} role="dialog" aria-modal="true" aria-label="Profil de {pseudo}" tabindex="-1" onkeydown={key} style={pos ? `left: ${pos.left}px; top: ${pos.top}px` : modal ? '' : 'opacity: 0'}>
     <div class="pc-banner" style:--banniere={banner || undefined}></div>
     {#if menu.length}<button class="v-ib pc-menu" bind:this={menuBtn} onclick={() => menuFrom(menuBtn!, menu)} aria-haspopup="menu" aria-label="Plus d'actions" title="Plus d'actions"><Icon name="plus3" size={18} /></button>{/if}
     <div class="pc-head">
@@ -168,11 +168,14 @@
             {#if editable && addable.length}<button class="v-chip line pc-add" bind:this={addBtn} onclick={pickRole} aria-haspopup="menu" aria-label="Ajouter un rôle" title="Ajouter un rôle"><Icon name="plus" size={12} />Ajouter un rôle</button>{/if}
           </div>
         </div>
-        <div class="pc-sec">
-          <span class="v-eyebrow">Activité vocale</span>
-          <div class="pc-line"><span>Temps passé en vocal</span><b class="v-mono">{times.total < 60 ? 'Jamais venu en vocal' : formatVoiceTotal(times.total)}</b></div>
-          {#if times.current !== null}<div class="pc-line"><span>En vocal depuis</span><b class="v-mono">{duree(times.current)}</b></div>{/if}
-        </div>
+        {#if mine}
+          <div class="pc-sec">
+            <span class="v-eyebrow">Activité vocale</span>
+            <span class="v-note">Visible par toi seul.</span>
+            <div class="pc-line"><span>Temps passé en vocal</span><b class="v-mono">{times.total < 60 ? 'Jamais venu en vocal' : formatVoiceTotal(times.total)}</b></div>
+            {#if times.current !== null}<div class="pc-line"><span>En vocal depuis</span><b class="v-mono">{duree(times.current)}</b></div>{/if}
+          </div>
+        {/if}
         {#if member?.joined_at}
           <div class="pc-sec">
             <span class="v-eyebrow">Membre depuis</span>
@@ -244,6 +247,6 @@
   .pc-ban-a :global(.plbls-button) { min-width: 0; }
   .pc-actions { display: flex; gap: 8px; }
   .pc-actions :global(.plbls-button) { flex: 1; }
-  @media (pointer: coarse) { .pc-x { padding: 8px; margin: -6px -8px -6px 0; } .pc-chip, .pc-add { min-height: 36px; } }
+  @media (pointer: coarse) { .pc-add { min-height: 44px; } }
   @media (max-width: 640px) { .pc-back.modal { place-items: end center; padding: 0; } .pc-back.modal .pc { width: 100%; border-radius: var(--r-xl) var(--r-xl) 0 0; max-height: 92dvh; } }
 </style>

@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { Bouton, Icon } from '@plbls/ui-svelte'
+  import { Bouton, Icon, Attente } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
   import Entete from '../../components/Entete.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
+  import { messageOf } from '../../lib/ui'
   import FeuilleDeRoute from './FeuilleDeRoute.svelte'
   import VoyageEditeur from './VoyageEditeur.svelte'
   import VoyageListe from './VoyageListe.svelte'
@@ -21,8 +22,9 @@
     if (section !== 'v' || !id || detail !== 'feuille') return
     erreur = ''
     const cible = id
-    untrack(() => void voyages.ouvrir(cible).catch(() => { erreur = 'Cette feuille de route n’est pas disponible.' }))
+    untrack(() => void lire(cible))
   })
+  const lire = (cible: string) => voyages.ouvrir(cible).then(() => { erreur = '' }, (e) => { if (cible === id) erreur = messageOf(e, 'Voyages ne répond pas. Tes voyages ne sont pas effacés.') })
 </script>
 
 {#snippet imprimer()}<Bouton onclick={() => window.print()}><Icon name="telecharge" size={16} />Imprimer</Bouton>{/snippet}
@@ -38,12 +40,10 @@
     {#key `${id}:${message}`}<VoyagePartage {id} {message} />{/key}
   {:else if section === 'v' && id && detail === 'feuille'}
     <div class="voy-page"><div class="voy-page-col voy-page-col--large">
-      {#if erreur}
-        <p class="v-note" role="alert">{erreur}</p>
-      {:else if voyages.ouvert?.id === id}
+      {#if voyages.ouvert?.id === id}
         <FeuilleDeRoute voyage={voyages.ouvert} gardeAt={voyages.horsLigne ? voyages.gardeAt : ''} />
       {:else}
-        <p class="voy-lab" role="status">Chargement…</p>
+        <Attente titre="Cette feuille de route ne s’ouvre pas" texte="Lecture de la feuille de route…" {erreur} reessayer={() => lire(id)} />
       {/if}
     </div></div>
   {:else if section === 'v' && id}

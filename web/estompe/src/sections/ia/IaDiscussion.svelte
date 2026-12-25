@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte'
-  import { Alerte, Bouton, BoutonIcone, Etiquette, EtatVide, Icon, Interrupteur, Progression, menuFrom } from '@plbls/ui-svelte'
+  import { Alerte, Bouton, BoutonIcone, EtatVide, Icon, Interrupteur, Progression, menuFrom, BoutonFichier } from '@plbls/ui-svelte'
   import { renderDocument } from '../../lib/markdown'
   import { platform } from '../../lib/platform'
   import { completerEntete } from '../../lib/entete.svelte'
@@ -126,11 +126,11 @@
     if (fil && (force || fil.scrollHeight - fil.scrollTop - fil.clientHeight < 160)) fil.scrollTop = fil.scrollHeight
   }
 
-  async function ajouter(fichiers: FileList | File[] | null | undefined) {
+  async function ajouter(fichiers: File[]) {
     erreur = ''
     lecture = true
     try {
-      for (const f of fichiers ?? []) pieces = [...pieces, await lirePiece(f)]
+      for (const f of fichiers) pieces = [...pieces, await lirePiece(f)]
     } catch (e) {
       erreur = texteErreur(e)
     } finally {
@@ -331,7 +331,7 @@
     </div>
   </div>
 
-  <form class="ia-saisie" onsubmit={(e) => { e.preventDefault(); void envoyer() }} ondragover={(e) => e.preventDefault()} ondrop={(e) => { e.preventDefault(); void ajouter(e.dataTransfer?.files) }}>
+  <form class="ia-saisie" onsubmit={(e) => { e.preventDefault(); void envoyer() }} ondragover={(e) => e.preventDefault()} ondrop={(e) => { e.preventDefault(); void ajouter([...(e.dataTransfer?.files ?? [])]) }}>
     {#if erreur}<Alerte ton="danger">{erreur}</Alerte>{/if}
     {#if lignes.length || contexteUtilise}
       <p class="ia-ressources" aria-label="Ressources du moteur">{#if contexteUtilise}<span class:ia-deborde={(remplissage ?? 0) >= 90} title="Jetons de la discussion dans le contexte du modèle"><b>Contexte</b> {contexteUtilise}</span>{/if}{#each lignes as l (l.nom)}<span><b>{l.nom}</b> {l.valeur}</span>{/each}{#if deborde}<span class="ia-deborde">Le modèle déborde de la mémoire : il lit le disque</span>{/if}</p>
@@ -345,10 +345,7 @@
         </ul>
       {/if}
       <div class="ia-saisie-ligne">
-        <label class="v-ib ia-joindre" title="Joindre des fichiers">
-          <Icon name="trombone" size={18} /><span class="plbls-sr-only">Joindre des fichiers</span>
-          <input type="file" multiple hidden onchange={(e) => { void ajouter(e.currentTarget.files); e.currentTarget.value = '' }} />
-        </label>
+        <BoutonFichier class="ia-joindre" label="Joindre des fichiers" multiple onfichiers={(f) => void ajouter(f)} />
         {#if choixOutils.length}<BoutonIcone icone="curseurs" label="Outils du modèle : {choixOutils.filter((o) => outilActif(o.cle)).length} sur {choixOutils.length}" bind:element={boutonOutils} onclick={menuOutils} />{/if}
         {#if ia.imagesPretes && !svgMode}<BoutonIcone icone="image" label={modeImage ? 'Revenir à la discussion' : 'Créer une image sans passer par le modèle de texte'} actif={modeImage} onclick={() => (modeImage = !modeImage)} />{/if}
         <textarea class="grow" rows="1" placeholder={svgMode ? 'Joins l’image à vectoriser (trombone ou Ctrl+V), puis Entrée' : modeImage && ia.imagesPretes ? 'Décris l’image à créer, ou la retouche des images jointes' : 'Écris ton message (Maj+Entrée : nouvelle ligne)'} aria-label="Message" bind:value={saisie} bind:this={champ} onkeydown={clavier} onpaste={(e) => { const f = [...(e.clipboardData?.files ?? [])]; if (f.length) { e.preventDefault(); void ajouter(f) } }}></textarea>

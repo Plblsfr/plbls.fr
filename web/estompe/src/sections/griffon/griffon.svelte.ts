@@ -1,3 +1,4 @@
+import { DELAI_RELANCE } from '@plbls/ui-svelte'
 import { platform } from '../../lib/platform'
 import { conflit, griffonApi, horsLigne, message, type ClientGriffon, type Dossier, type Genre, type Note, type Partages, type Resultat, type Role, type Synchro } from './api'
 import { depotPour, type Depot } from './depot'
@@ -50,6 +51,7 @@ export class EtatGriffon {
   file = $state.raw<Operation[]>([])
   curseur = $state(0)
   charge = $state(false)
+  lu = $state(false)
   reseau = $state<EtatReseau>('inconnu')
   synchronisation = $state(false)
   erreur = $state('')
@@ -60,10 +62,12 @@ export class EtatGriffon {
   private depot: Depot | null = null
   private envoi: Promise<void> | null = null
   private enCours = false
+  private synchro: Promise<void> | null = null
   private minuteurEcriture: unknown = null
   private minuteurSauvegarde: unknown = null
   private boucle: unknown = null
   private tour = 0
+  private neuve = ''
   private images = new Map<string, Promise<string | null>>()
 
   constructor(private api: ClientGriffon = griffonApi, private options: Options = {}) {}
@@ -89,6 +93,7 @@ export class EtatGriffon {
       this.file = e.file
       this.curseur = e.curseur
       this.charge = true
+      this.lu = e.curseur > 0
     }
     await this.synchroniser()
     this.charge = true
@@ -97,7 +102,7 @@ export class EtatGriffon {
   demarrerBoucle() {
     if (this.boucle !== null) return
     const tourner = () => {
-      this.boucle = this.planifier(() => { void this.synchroniser().finally(tourner) }, PERIODE_SYNCHRO)
+      this.boucle = this.planifier(() => { void this.synchroniser().finally(tourner) }, this.lu && this.reseau === 'hors-ligne' ? DELAI_RELANCE : PERIODE_SYNCHRO)
     }
     tourner()
   }
@@ -114,11 +119,14 @@ export class EtatGriffon {
     this.file = []
     this.curseur = 0
     this.charge = false
+    this.lu = false
+    this.synchro = null
     this.reseau = 'inconnu'
     this.erreur = ''
     this.partages = null
     this.conflits = []
     this.sub = ''
+    this.neuve = ''
     this.depot = null
     this.images.clear()
   }
@@ -136,7 +144,7 @@ export class EtatGriffon {
   async sauvegarderMaintenant() {
     this.arreter(this.minuteurSauvegarde)
     this.minuteurSauvegarde = null
-    await this.depot?.enregistrer({ curseur: this.curseur, notes: Object.values(this.notes), dossiers: Object.values(this.dossiers), file: this.file })
+    await this.depot?.enregistrer({ curseur: this.curseur, notes: this.liste.filter((n) => n.id !== this.neuve), dossiers: Object.values(this.dossiers), file: this.file })
   }
 
   private mettreNote(n: Note) { this.notes = { ...this.notes, [n.id]: n } }
@@ -149,7 +157,14 @@ export class EtatGriffon {
     this.minuteurEcriture = this.planifier(() => { this.minuteurEcriture = null; void this.envoyer() }, attendre)
   }
 
-  async synchroniser(): Promise<void> {
+  synchroniser(): Promise<void> {
+    if (this.synchro) return this.synchro
+    const p = this.unTour().finally(() => { if (this.synchro === p) this.synchro = null })
+    this.synchro = p
+    return p
+  }
+
+  private async unTour(): Promise<void> {
     if (!this.sub) return
     const tour = this.tour
     this.synchronisation = true
@@ -172,6 +187,7 @@ export class EtatGriffon {
     }
     if (tour !== this.tour) return
     this.reseau = 'en-ligne'
+    this.lu = true
     this.erreur = ''
     const notes = { ...this.notes }
     const dossiers = { ...this.dossiers }
@@ -182,7 +198,7 @@ export class EtatGriffon {
     }
     const vNotes = new Set(s.visible.notes)
     const vDossiers = new Set(s.visible.folders)
-    for (const id of Object.keys(notes)) if (!vNotes.has(id) && !creationEnAttente(this.file, id)) delete notes[id]
+    for (const id of Object.keys(notes)) if (!vNotes.has(id) && id !== this.neuve && !creationEnAttente(this.file, id)) delete notes[id]
     for (const id of Object.keys(dossiers)) if (!vDossiers.has(id) && !creationEnAttente(this.file, id)) delete dossiers[id]
     this.notes = notes
     this.dossiers = dossiers
@@ -295,13 +311,30 @@ export class EtatGriffon {
   }
 
   creerNote(dossier: string | null, titre = '', contenu = ''): string {
+    this.quitterVide(this.neuve)
     const id = nouvelId()
     const t = maintenant()
     const role = this.proprietaireDe(dossier) === 'read' ? 'owner' : this.proprietaireDe(dossier)
     const place = this.proprietaireDe(dossier) === 'read' ? null : dossier
     this.mettreNote({ id, folder_id: place, title: titre, content: contenu, tags: tags(contenu), links: liens(contenu), version: 0, revision: 0, updated_by: this.sub, created_at: t, updated_at: t, deleted_at: null, role })
-    this.enfiler({ op: 'creer-note', id, folder_id: place, title: titre, content: contenu })
+    if (titre || contenu) this.enfiler({ op: 'creer-note', id, folder_id: place, title: titre, content: contenu })
+    else this.neuve = id
     return id
+  }
+
+  private garderNeuve(id: string, attendre = 0) {
+    const n = this.notes[id]
+    if (!n || id !== this.neuve) return
+    this.neuve = ''
+    this.enfiler({ op: 'creer-note', id, folder_id: n.folder_id, title: n.title, content: n.content }, attendre)
+  }
+
+  quitterVide(id: string) {
+    if (!id || id !== this.neuve) return
+    this.neuve = ''
+    const reste = { ...this.notes }
+    delete reste[id]
+    this.notes = reste
   }
 
   modifierNote(id: string, m: { title?: string; content?: string; folder_id?: string | null }) {
@@ -316,12 +349,14 @@ export class EtatGriffon {
     }
     if (suivant.title === n.title && suivant.content === n.content && suivant.folder_id === n.folder_id) return
     this.mettreNote(suivant)
+    if (id === this.neuve) { this.garderNeuve(id, DELAI_ECRITURE); return }
     this.enfiler({ op: 'ecrire-note', id, folder_id: suivant.folder_id, title: suivant.title, content: suivant.content, version: n.version }, DELAI_ECRITURE)
   }
 
   supprimerNote(id: string) {
     const n = this.notes[id]
     if (!n || n.role === 'read') return
+    if (id === this.neuve) { this.quitterVide(id); return }
     const local = creationEnAttente(this.file, id)
     if (local) {
       const reste = { ...this.notes }
@@ -423,27 +458,29 @@ export class EtatGriffon {
 
   async joindre(note: string, fichier: Blob, nom: string): Promise<string> {
     const local = nouvelId()
+    this.garderNeuve(note)
     await this.depot?.garderImage(local, fichier)
     this.enfiler({ op: 'joindre', id: note, local, nom, type: fichier.type })
     return `${LOCAL}${local}`
   }
 
+  async fichier(src: string): Promise<Blob | null> {
+    const local = src.startsWith(LOCAL) ? src.slice(LOCAL.length) : null
+    const id = src.startsWith(FICHIER) ? src.slice(FICHIER.length) : null
+    if (!local && !id) return null
+    const cache = await this.depot?.image((local ?? id)!)
+    if (cache || !id) return cache ?? null
+    try {
+      const b = await this.api.fichier(id)
+      await this.depot?.garderImage(id, b)
+      return b
+    } catch { return null }
+  }
+
   image(src: string): Promise<string | null> {
     const deja = this.images.get(src)
     if (deja) return deja
-    const p = (async () => {
-      const local = src.startsWith(LOCAL) ? src.slice(LOCAL.length) : null
-      const id = src.startsWith(FICHIER) ? src.slice(FICHIER.length) : null
-      if (!local && !id) return null
-      const cache = await this.depot?.image((local ?? id)!)
-      if (cache) return URL.createObjectURL(cache)
-      if (!id) return null
-      try {
-        const b = await this.api.fichier(id)
-        await this.depot?.garderImage(id, b)
-        return URL.createObjectURL(b)
-      } catch { return null }
-    })()
+    const p = this.fichier(src).then((b) => (b ? URL.createObjectURL(b) : null))
     this.images.set(src, p)
     void p.then((u) => { if (!u) this.images.delete(src) })
     return p
@@ -469,6 +506,7 @@ export class EtatGriffon {
 
   async partager(kind: Genre, cible: string, email: string, role: 'read' | 'write'): Promise<string | null> {
     try {
+      this.garderNeuve(cible)
       await this.envoyer()
       await this.api.partager({ kind, target_id: cible, email, role })
       await this.chargerPartages()

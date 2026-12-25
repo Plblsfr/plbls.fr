@@ -117,11 +117,6 @@ button.acc-case:hover { filter: brightness(0.94); }
 .acc-precis { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding-top: 2px; }
 .acc-ajout { display: grid; gap: 6px; width: 100%; max-width: 420px; }
 .acc-choix { max-height: 220px; overflow: auto; }
-.acc-barre { border-radius: var(--r-xl); }
-.acc-barre.active { background: var(--dock-fond); color: var(--dock-texte); box-shadow: inset 0 0 0 1px var(--dock-trait), var(--o2); }
-.acc-barre-t { flex: 1 1 240px; min-width: 0; font-size: 14px; }
-.acc-barre.active .plbls-button--contour { color: var(--dock-texte); border-color: color-mix(in srgb, var(--dock-texte) 55%, transparent); background: transparent; }
-.acc-barre.active .acc-enregistrer { background: var(--rose); color: var(--encre); border-color: var(--rose); }
 .acc-qui { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .acc-qui-l { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .acc-qui-l li:not(.v-note) { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-radius: var(--r); background: var(--surface); }
@@ -151,6 +146,5 @@ button.acc-case:hover { filter: brightness(0.94); }
 }
 @media (pointer: coarse) {
   .acc-plus, .acc-puce, .acc-pourquoi, .acc .v-seg > *, .acc-tri-o, .acc-case { min-height: 44px; }
-  .acc-puce-x { width: 40px; height: 40px; }
-  .v-tag .acc-puce-x { width: 32px; height: 32px; }
+  .acc-puce-x { width: 44px; height: 44px; }
 }

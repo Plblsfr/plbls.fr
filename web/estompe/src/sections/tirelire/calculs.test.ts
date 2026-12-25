@@ -107,6 +107,11 @@ describe('abonnements', () => {
     expect(g[1].lignes.map((l) => [l.info, n(l.cadence)])).toEqual([['Transport · en mars', '51 € / mois'], ['Impôts et banque · en janvier', '3,75 € / mois']])
     expect(groupesAbonnements([])).toEqual([])
   })
+
+  it('distingue deux lignes du même commerçant', () => {
+    const ids = groupesAbonnements([abo('Hyper du Pont', { amount: 6000, monthly: 6000 }), abo('Hyper du Pont', { amount: 9000, monthly: 9000 }), abo('Hyper du Pont', { cadence: 'yearly' })]).flatMap((g) => g.lignes.map((l) => l.id))
+    expect(new Set(ids).size).toBe(3)
+  })
 })
 
 describe('questions', () => {

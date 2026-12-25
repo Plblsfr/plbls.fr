@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, type IconName, Modal, confirmer, saisir, BoutonIcone, Bouton, Alerte, EtatVide } from '@plbls/ui-svelte'
+  import { Icon, type IconName, Modal, confirmer, saisir, BoutonIcone, Bouton, Alerte, EtatVide, Attente, Squelette } from '@plbls/ui-svelte'
   import Entete from '../../../../web/estompe/src/components/Entete.svelte'
   import VideoPlayer from '../../../../web/estompe/src/blocks/videos/VideoPlayer.svelte'
   import { hrefs, router } from '../../../../web/estompe/src/lib/route.svelte'
@@ -11,7 +11,7 @@
   import ReplayEnvoi from './ReplayEnvoi.svelte'
   import SettingsReplay from './SettingsReplay.svelte'
   import { dateClip, detailsClip, dureeClip, ESPACE, jeuDe, PAGE_REGLAGES, partUtilisee, raccourciLisible, taille, trierClips, type Clip } from './replay'
-  import { chargerClips, ouvrirDossier, renommerClip, replay, supprimerClips, texteErreur, urlFichier } from './replay.svelte'
+  import { chargerClips, choisirDossier, ouvrirDossier, renommerClip, replay, supprimerClips, texteErreur, urlFichier } from './replay.svelte'
 
   let { section }: { section?: string } = $props()
 
@@ -115,7 +115,15 @@
       </ul>
     </section>
   {/if}
-  {#if clips.length}
+  {#if !replay.clipsLus}
+    <Attente titre="Le dossier de tes clips est introuvable" erreur={replay.erreurClips} reessayer={chargerClips}>
+      <div class="rg-lecture-clips" role="status">
+        <span class="v-note">Lecture de tes clips…</span>
+        <div class="rg-grille" aria-hidden="true">{#each { length: 6 }, i (i)}<Squelette forme="bloc" hauteur="150px" />{/each}</div>
+      </div>
+      {#snippet action()}<Bouton variante="contour" icone="dossier" onclick={choisirDossier}>Choisir un dossier</Bouton>{/snippet}
+    </Attente>
+  {:else if clips.length}
     <ul class="rg-grille">
       {#each clips as c (c.chemin)}
         <li class="rg-clip">
@@ -189,6 +197,7 @@
   .rg-projet { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 8px 8px 14px; border-radius: var(--r-l); background: var(--surface); box-shadow: var(--o1); }
   .rg-projet-infos { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
   .rg-projet-infos > * { max-width: 100%; }
+  .rg-lecture-clips { display: flex; flex-direction: column; gap: 16px; width: 100%; }
   .rg-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
   .rg-clip { display: flex; flex-direction: column; min-width: 0; border-radius: var(--r-l); background: var(--surface); box-shadow: var(--o1); overflow: hidden; }
   .rg-vignette { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; padding: 0; border: 0; background: var(--papier-2); color: var(--gris); cursor: pointer; }

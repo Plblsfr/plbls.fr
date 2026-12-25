@@ -1,7 +1,7 @@
 <script lang="ts">
+  import { Icon, EtatVide, Segments, Bouton, Attente } from '@plbls/ui-svelte'
   import { completerEntete } from '../../lib/entete.svelte'
-  import { Icon, Loader, EtatVide, Segments, Bouton } from '@plbls/ui-svelte'
-  import { notify } from '../../lib/ui'
+  import { messageOf, notify } from '../../lib/ui'
   import { LIBRARIES, regieApi, sheetGroups, sheetText, sheetTitle, type LibraryKey, type LibraryTitle, type Sheet } from './regie'
 
   let service = $state<LibraryKey>('radarr')
@@ -11,6 +11,8 @@
   let sheet = $state<Sheet | null>(null)
   let loading = $state(false)
   let group = $state('')
+  let erreur = $state('')
+  let encore: () => Promise<void> = async () => {}
 
   const groups = $derived(sheet ? sheetGroups(sheet) : [])
   const text = $derived(sheet ? sheetText(sheet, group) : '')
@@ -22,6 +24,7 @@
     sheet = null
     query = ''
     searching = false
+    erreur = ''
   }
 
   async function search() {
@@ -30,11 +33,12 @@
     if (!titre) return void (found = null)
     const perime = () => titre !== query.trim()
     sheet = null
+    encore = search
     try {
       const { items } = await regieApi.library(service, titre)
-      if (!perime()) found = items
+      if (!perime()) { found = items; erreur = '' }
     } catch (err) {
-      if (!perime()) { found = null; notify.error(err, 'La recherche a échoué') }
+      if (!perime()) { found = null; erreur = messageOf(err, 'La recherche ne répond pas.') }
     } finally {
       if (!perime()) searching = false
     }
@@ -43,11 +47,13 @@
   async function open(t: LibraryTitle) {
     loading = true
     group = ''
+    encore = () => open(t)
     try {
       sheet = await regieApi.sheet(service, t.id)
       const g = sheetGroups(sheet)
       if (g.length > 1) group = g[0]
-    } catch (err) { notify.error(err, 'La fiche est indisponible') } finally { loading = false }
+      erreur = ''
+    } catch (err) { erreur = messageOf(err, 'Impossible de lire cette fiche pour le moment.') } finally { loading = false }
   }
 
   const copy = () => navigator.clipboard.writeText(text).then(() => notify.ok('Fiche copiée.')).catch((e) => notify.error(e, 'Copie impossible'))
@@ -61,8 +67,8 @@
   </div>
   <p class="v-note rg-aide">Cherche un titre de la bibliothèque : sa fiche (fichier, vidéo, audio, sous-titres, liens) se copie telle quelle dans le formulaire d’un tracker.</p>
 
-  {#if searching || loading}
-    <Loader />
+  {#if searching || loading || erreur}
+    <Attente {erreur} reessayer={() => encore()} texte={loading ? 'Lecture de la fiche…' : 'Recherche…'} />
   {:else if sheet}
     <section class="film-section">
       <div class="film-section-head">

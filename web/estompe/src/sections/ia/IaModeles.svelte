@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { Alerte, Bouton, BoutonIcone, EtatVide, Etiquette, Icon, Segments, confirmer, Attente } from '@plbls/ui-svelte'
   import { completerEntete } from '../../lib/entete.svelte'
-  import { Alerte, Bouton, BoutonIcone, ChampRecherche, EtatVide, Etiquette, Icon, Loader, Segments, confirmer } from '@plbls/ui-svelte'
   import { ARCHITECTURES_STRATA, AVIS, CONTEXTES, estimerModele, etalonnage, kilo, memoireContexte, nomLisible, taille, usageModele, type Depot, type FichierHf, type Genre, type Memoire, type Modele } from './ia'
   import { appeler, ia, texteErreur } from './ia.svelte'
   import IaTravaux from './IaTravaux.svelte'
@@ -15,6 +15,7 @@
   let fichiers = $state<FichierHf[] | null>(null)
   let erreur = $state('')
   let cherche = $state(false)
+  let panne = $state('')
 
   const strata = $derived(genre === 'texte' && !!ia.etat?.strata?.installe)
   const locaux = $derived(ia.modeles.filter((m) => m.genre === genre))
@@ -32,6 +33,7 @@
   }
 
   function changerGenre() {
+    panne = ''
     depots = null
     depot = null
     fichiers = null
@@ -43,14 +45,25 @@
     fichiers = null
     if (!texte.trim()) return void (depots = null)
     cherche = true
-    await tenter(async () => (depots = await appeler<Depot[]>('ia_hf_chercher', { genre, texte })))
-    cherche = false
+    try {
+      depots = await appeler<Depot[]>('ia_hf_chercher', { genre, texte })
+      panne = ''
+    } catch (e) {
+      panne = texteErreur(e)
+    } finally {
+      cherche = false
+    }
   }
 
   async function ouvrir(id: string) {
     depot = id
     fichiers = null
-    await tenter(async () => (fichiers = await appeler<FichierHf[]>('ia_hf_fichiers', { genre, depot: id })))
+    try {
+      fichiers = await appeler<FichierHf[]>('ia_hf_fichiers', { genre, depot: id })
+      panne = ''
+    } catch (e) {
+      panne = texteErreur(e)
+    }
   }
 
   async function supprimer(m: Modele) {
@@ -132,11 +145,12 @@
 
   <section>
     <h2 class="side-title">Hugging Face</h2>
-    {#if cherche}<Loader />{/if}
-    {#if depot}
-      <div class="ia-titre"><Bouton variante="discret" compact icone="gauche" onclick={() => { depot = null; fichiers = null }}>Résultats</Bouton><strong class="v-ell">{depot}</strong></div>
+    {#if !depot && (cherche || panne)}
+      <Attente erreur={panne} reessayer={() => chercher(recherche)} texte="Recherche…" />
+    {:else if depot}
+      <div class="ia-titre"><Bouton variante="discret" compact icone="gauche" onclick={() => { depot = null; fichiers = null; panne = '' }}>Résultats</Bouton><strong class="v-ell">{depot}</strong></div>
       {#if !fichiers}
-        <Loader />
+        <Attente erreur={panne} reessayer={() => ouvrir(depot!)} texte="Lecture des fichiers…" />
       {:else if !fichiers.length}
         <EtatVide discret>Aucun fichier compatible dans ce dépôt.</EtatVide>
       {:else}

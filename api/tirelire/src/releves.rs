@@ -136,6 +136,7 @@ pub const OPERATION: &str = "jsonb_build_object(
     'counted_date', o.date_comptee, 'section', o.section, 'type', o.type, 'label', o.libelle,
     'details', o.details, 'merchant', o.commercant_brut, 'amount', o.montant, 'direction', o.sens,
     'merchant_id', o.commercant_id, 'merchant_name', m.nom, 'merchant_ambiguous', m.ambigu,
+    'merchant_category', m.categorie,
     'category', o.categorie, 'category_source', o.origine)";
 
 pub const OPERATIONS: &str =

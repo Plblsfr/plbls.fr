@@ -7,7 +7,11 @@
   import { Placeholder } from '@tiptap/extensions'
   import { NodeSelection, TextSelection } from '@tiptap/pm/state'
   import { computePosition, flip, offset, shift } from '@floating-ui/dom'
+  import Lightbox from '../../components/Lightbox.svelte'
+  import { platform } from '../../lib/platform'
   import { router } from '../../lib/route.svelte'
+  import { telecharger } from '../../lib/telechargements.svelte'
+  import { notify } from '../../lib/ui'
   import { TYPES_FICHIER } from './api'
   import { commandes, filtrer, type Commande } from './commandes'
   import { diagrammes } from './diagrammes'
@@ -21,10 +25,11 @@
     onchange,
     existe,
     image,
+    fichier,
     inclusion,
     joindre,
     apercu,
-    titres = [],
+    titres: tousLesTitres = [],
     tags = [],
   }: {
     contenu: string
@@ -32,6 +37,7 @@
     onchange: (md: string) => void
     existe: (titre: string) => boolean
     image: (src: string) => Promise<string | null>
+    fichier: (src: string) => Promise<Blob | null>
     inclusion: (titre: string) => Inclusion | null
     joindre: (f: File) => Promise<string | null>
     apercu: (url: string) => Promise<Apercu | null>
@@ -39,6 +45,7 @@
     tags?: string[]
   } = $props()
 
+  const titres = $derived([...new Set(tousLesTitres)])
   const liste = `titres-${Math.random().toString(36).slice(2)}`
   const tactile = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
   const abonnes = new Abonnes()
@@ -56,6 +63,7 @@
   let poignee = $state<{ pos: number; haut: number; gauche: number } | null>(null)
   let lien = $state<{ href: string } | null>(null)
   let clavier = $state(0)
+  let agrandie = $state<{ src: string; url: string; nom: string } | null>(null)
 
   function ouvrir(href: string) {
     if (!href) return
@@ -65,6 +73,26 @@
     a.target = '_blank'
     a.rel = 'noopener noreferrer nofollow'
     a.click()
+  }
+
+  const INDISPONIBLE = 'Ce fichier n’a pas pu être lu. Vérifie ta connexion, puis réessaie.'
+
+  async function telechargerFichier(src: string, nom: string) {
+    const blob = await fichier(src)
+    if (blob) await telecharger({ blob, nom })
+    else notify.fail(INDISPONIBLE)
+  }
+
+  async function ouvrirPdf(src: string, nom: string) {
+    if (!(await platform.ouvrirFichier?.(() => image(src)))) await telechargerFichier(src, nom)
+  }
+
+  const nomImage = (nom: string, type: string) => (/\.\w{3,4}$/.test(nom) ? nom : `${nom || 'image'}.${type.split('/')[1]?.replace('jpeg', 'jpg') || 'png'}`)
+
+  async function telechargerImage(src: string, nom: string) {
+    const blob = await fichier(src)
+    if (blob) await telecharger({ blob, nom: nomImage(nom, blob.type) })
+    else notify.fail(INDISPONIBLE)
   }
 
   const pilote: PiloteMenu = {
@@ -159,7 +187,7 @@
       element: hote,
       editable: !lectureSeule,
       content: versDoc(contenu),
-      extensions: extensionsGriffon(vues({ modifiable: () => !!editor?.isEditable, existe, image, inclusion, apercu, listeTitres: liste, ouvrir }, abonnes), [
+      extensions: extensionsGriffon(vues({ modifiable: () => !!editor?.isEditable, existe, image, inclusion, apercu, listeTitres: liste, ouvrir, agrandir: (src, url, nom) => { agrandie = { src, url, nom } }, ouvrirPdf: platform.ouvrirFichier && ouvrirPdf, telecharger: telechargerFichier, tactile }, abonnes), [
         Placeholder.configure({
           includeChildren: true,
           placeholder: ({ node, editor: e }) => (node.type.name === 'heading' ? `Titre ${node.attrs.level}` : node.type.name === 'paragraph' ? (e.isEmpty ? 'Écris ici, ou tape « / » pour insérer un bloc' : 'Tape « / » pour les commandes') : ''),
@@ -493,4 +521,11 @@
       <button type="button" class="grf-outil" class:on={o.on?.()} aria-label={o.label} aria-pressed={o.on ? o.on() : undefined} disabled={o.ok ? !o.ok() : false} onpointerdown={commandeMobile(o.run)} onclick={(e) => e.preventDefault()}><Icon name={o.icone} size={20} /></button>
     {/each}
   </div>
+{/if}
+
+{#if agrandie}
+  {@const a = agrandie}
+  <Lightbox src={a.url} name={a.nom || 'Image'} onclose={() => (agrandie = null)}>
+    {#snippet action()}<button class="lightbox-ib" aria-label="Télécharger" title="Télécharger" onclick={() => void telechargerImage(a.src, a.nom)}><Icon name="telecharge" size={18} /></button>{/snippet}
+  </Lightbox>
 {/if}

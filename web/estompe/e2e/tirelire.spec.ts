@@ -17,13 +17,17 @@ test('sans tirelire:access, pas de section ; un lien direct ramène à l’accue
   await expect(page).toHaveURL(/#\/$/)
 })
 
-test('Tirelire arrêté : l’app démarre sans la section', async ({ page }) => {
+test('Tirelire arrêté : l’app démarre, garde l’icône, le dit, et la page revient seule', async ({ page }) => {
   const srv = serveurTirelire()
   srv.arrete = true
   await simulerTirelire(page, {}, srv)
   await page.goto('/')
   await expect(page.getByRole('link', { name: 'Le Salon' })).toBeVisible()
-  await expect(entree(page)).toHaveCount(0)
+  await entree(page).click()
+  await expect(page.getByRole('heading', { name: 'Tirelire ne répond pas' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Réessayer' })).toBeVisible()
+  srv.arrete = false
+  await expect(page.getByRole('heading', { name: 'Tirelire ne répond pas' })).toHaveCount(0, { timeout: 15_000 })
 })
 
 test('premier lancement : import avec les trois issues, puis les questions', async ({ page }) => {

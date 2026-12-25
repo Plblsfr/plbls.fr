@@ -91,6 +91,37 @@ describe('api', () => {
     expect(h).not.toHaveBeenCalled()
   })
 
+  it('redemande une lecture muette au bout de dix secondes et garde la première réponse', async () => {
+    vi.useFakeTimers()
+    const signaux: AbortSignal[] = []
+    fetchMock.mockImplementation((_: string, init: RequestInit) => new Promise((ok, ko) => {
+      signaux.push(init.signal!)
+      init.signal!.addEventListener('abort', () => ko(init.signal!.reason))
+      if (signaux.length === 2) ok(json(200, { allowed: true }))
+    }))
+    const lecture = api.me()
+    await vi.advanceTimersByTimeAsync(9_000)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1_500)
+    expect(await lecture).toMatchObject({ allowed: true })
+    expect(signaux.map((s) => s.aborted)).toEqual([true, false])
+    vi.useRealTimers()
+  })
+
+  it('abandonne une lecture muette après trois demandes et trente secondes, et n’insiste jamais pour une action', async () => {
+    vi.useFakeTimers()
+    fetchMock.mockImplementation((_: string, init: RequestInit) => new Promise((_ok, ko) => init.signal!.addEventListener('abort', () => ko(init.signal!.reason))))
+    const lecture = api.me().catch((e) => e)
+    await vi.advanceTimersByTimeAsync(31_000)
+    expect(await lecture).toMatchObject({ status: 0, code: 'timeout' })
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    fetchMock.mockClear()
+    void api.createServer('Amis').catch(() => {})
+    await vi.advanceTimersByTimeAsync(25_000)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    vi.useRealTimers()
+  })
+
   it('gère les 204 sans corps et les chemins encodés', async () => {
     fetchMock.mockImplementation(async () => json(204))
     expect(await api.react('12', '👍')).toBeUndefined()

@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Alerte, Bouton, BoutonIcone, EtatVide, Icon, Loader, confirmer, pluriel } from '@plbls/ui-svelte'
+  import { Attente, Bouton, BoutonIcone, EtatVide, Icon, confirmer, pluriel } from '@plbls/ui-svelte'
+  import { untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import { hrefs, router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
@@ -14,9 +15,9 @@
   let occupe = $state(false)
   let cachees = $state(false)
 
-  $effect(() => { if (!pellicule.personnes) void pellicule.chargerPersonnes() })
+  $effect(() => { if (!pellicule.personnes) untrack(() => void pellicule.chargerPersonnes()) })
   $effect(() => { if (!analyseur.enCours && analyseur.restants === 0) void pellicule.chargerPersonnes() })
-  $effect(() => { if (cachees && !pellicule.personnesCachees) void pellicule.chargerCachees().catch((e) => notify.fail(e.message)) })
+  $effect(() => { if (cachees && !pellicule.personnesCachees) untrack(() => void pellicule.chargerCachees()) })
 
   const nom = (p: PersonneVue) => p.name ?? 'Sans nom'
   const basculer = (p: PersonneVue) => { if (choisis.has(p.id)) choisis.delete(p.id); else choisis.add(p.id) }
@@ -34,8 +35,11 @@
 
   async function ignorer() {
     const n = selection.length
-    if (!(await confirmer({ titre: n > 1 ? `Ignorer ${n} personnes ?` : `Ignorer « ${nom(selection[0])} » ?`, message: 'Elles disparaissent de Personnes, leurs photos restent. Tu peux les rétablir depuis « Personnes ignorées ».', action: 'Ignorer' }))) return
-    await agir(async () => { for (const p of selection) await pellicule.masquer(p, true) })
+    const liste = [...selection]
+    await agir(async () => {
+      for (const p of liste) await pellicule.masquer(p, true)
+      notify.annulable(n > 1 ? `${n} personnes ignorées. Leurs photos restent.` : `« ${nom(liste[0])} » ignorée. Ses photos restent.`, async () => { for (const p of liste) await pellicule.masquer(p, false) })
+    })
   }
 </script>
 
@@ -53,10 +57,8 @@
 
 <section class="pel-page">
   <PelliculeAnalyse />
-  {#if pellicule.erreurPersonnes}
-    <Alerte ton="danger">{pellicule.erreurPersonnes}{#snippet action()}<Bouton variante="lien" compact onclick={() => pellicule.chargerPersonnes()}>Réessayer</Bouton>{/snippet}</Alerte>
-  {:else if !pellicule.personnes}
-    <Loader text="Chargement" />
+  {#if !pellicule.personnes}
+    <Attente titre="Les personnes ne s’affichent pas" texte="Lecture des personnes…" erreur={pellicule.erreurPersonnes} reessayer={() => pellicule.chargerPersonnes()} />
   {:else if !pellicule.personnes.length}
     <EtatVide icone="gens" titre="Aucun visage regroupé pour l’instant" texte="Les visages sont reconnus sur ton appareil, dans l’app Estompe pour Windows ou Android. Une personne apparaît dès qu’elle est sur deux photos." />
   {:else}
@@ -78,7 +80,7 @@
   <Bouton variante="lien" compact onclick={() => (cachees = !cachees)}>{cachees ? 'Masquer les personnes ignorées' : 'Personnes ignorées'}</Bouton>
   {#if cachees}
     {#if !pellicule.personnesCachees}
-      <Loader size="sm" />
+      <Attente erreur={pellicule.erreurCachees} reessayer={() => pellicule.chargerCachees()} />
     {:else if !pellicule.personnesCachees.length}
       <p class="v-note">Aucune personne ignorée.</p>
     {:else}

@@ -4,7 +4,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { ctxmenu } from '../lib/ctxmenu.svelte'
 import { fermerDerniere } from '../lib/retour'
 import Alerte from './Alerte.svelte'
+import BarreActions from './BarreActions.svelte'
 import Bouton from './Bouton.svelte'
+import BoutonFichier from './BoutonFichier.svelte'
 import BoutonIcone from './BoutonIcone.svelte'
 import ChampRecherche from './ChampRecherche.svelte'
 import ContextMenu from './ContextMenu.svelte'
@@ -33,6 +35,43 @@ describe('Bouton', () => {
     expect(b).toBeDisabled()
     expect(b).toHaveClass('is-busy')
     expect(b).toHaveAttribute('aria-busy', 'true')
+  })
+})
+
+describe('BoutonFichier', () => {
+  it('ouvre le choix de fichier, rend les fichiers et accepte deux fois le même', async () => {
+    const onfichiers = vi.fn()
+    const { container } = render(BoutonFichier, { onfichiers, accept: 'image/*', children: texte('Changer la photo') })
+    const champ = container.querySelector<HTMLInputElement>('input[type=file]')!
+    const ouvre = vi.spyOn(champ, 'click')
+    await fireEvent.click(screen.getByRole('button', { name: 'Changer la photo' }))
+    expect(ouvre).toHaveBeenCalledOnce()
+    expect(champ).toHaveAttribute('accept', 'image/*')
+    const photo = new File(['x'], 'photo.png', { type: 'image/png' })
+    Object.defineProperty(champ, 'files', { value: [photo], configurable: true })
+    await fireEvent.change(champ)
+    expect(onfichiers).toHaveBeenCalledWith([photo])
+    Object.defineProperty(champ, 'files', { value: [], configurable: true })
+    await fireEvent.change(champ)
+    expect(onfichiers).toHaveBeenCalledOnce()
+  })
+
+  it('devient un bouton à icône nommé quand il n’a pas de texte', () => {
+    render(BoutonFichier, { onfichiers: () => {}, label: 'Joindre des fichiers', disabled: true })
+    const b = screen.getByRole('button', { name: 'Joindre des fichiers' })
+    expect(b).toHaveClass('v-ib')
+    expect(b).toBeDisabled()
+  })
+})
+
+describe('BarreActions', () => {
+  it('annonce ce qui attend et s’assombrit seulement quand elle est active', async () => {
+    const { container, rerender } = render(BarreActions, { message: '2 modifications', children: texte('Enregistrer') })
+    const barre = container.querySelector('.v-barre')!
+    expect(barre).toHaveClass('active')
+    expect(barre.querySelector('[aria-live]')).toHaveTextContent('2 modifications')
+    await rerender({ active: false, message: '' })
+    expect(barre).not.toHaveClass('active')
   })
 })
 

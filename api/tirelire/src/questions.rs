@@ -246,6 +246,10 @@ async fn corriger_et_rendre(
     cat: Option<&'static str>,
     portee: Portee,
 ) -> Result<Response, Response> {
+    let avant = releves::une(state.pool(), sub, id)
+        .await
+        .map_err(bd)?
+        .ok_or_else(introuvable)?;
     let mut tx = state.pool().begin().await.map_err(bd)?;
     personnes::verrouiller(&mut tx, sub).await.map_err(bd)?;
     appliquer(&mut tx, state.coffre(), sub, id, cat, portee).await?;
@@ -256,7 +260,7 @@ async fn corriger_et_rendre(
         .ok_or_else(introuvable)?;
     let questions = nombre(state.pool(), sub).await.map_err(bd)?;
     Ok(ok(
-        &json!({ "operation": operation, "questions": questions }),
+        &json!({ "operation": operation, "before": avant, "questions": questions }),
     ))
 }
 

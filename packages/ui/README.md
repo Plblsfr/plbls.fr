@@ -88,7 +88,7 @@ Web components, tous en DOM léger (les classes CSS s'appliquent) :
 | `plbls-dropzone`          | `accept`, `multiple`, `text`    | `plbls-files`      |
 | `plbls-copy-field`        | `label`, `value`                | —                  |
 | `plbls-password-strength` | `value` ou `for="id-du-champ"`  | —                  |
-| `plbls-toast-container`   | + API `toast.show/success/error/info` | —            |
+| `plbls-toast-container`   | + API `toast.show/success/error/info` ; `show(texte, type, durée, { action, onclose })`, durée 0 : reste affiché | —            |
 
 ## Développement
 

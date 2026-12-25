@@ -1,9 +1,10 @@
 <script lang="ts">
+  import { Icon, Modal, confirmer, Bouton, BoutonFichier } from '@plbls/ui-svelte'
   import { completerEntete } from '../../lib/entete.svelte'
-  import { Icon, Modal, confirmer, Bouton } from '@plbls/ui-svelte'
   import Avatar from '../../components/Avatar.svelte'
   import BadgeIcon from './BadgeIcon.svelte'
   import { api } from '../../lib/api'
+  import { notify } from '../../lib/ui'
   import { squareAvatar } from '../avatars/avatars.svelte'
   import { BADGE_ICON_ACCEPT, BADGE_SORTS, badgeIconProblem, filterBadges, type BadgeSort } from './badges'
   import type { AdminBadge, AdminUser } from '../../lib/types'
@@ -38,11 +39,7 @@
     dropIcon = false
   }
 
-  async function pickIcon(e: Event) {
-    const input = e.currentTarget as HTMLInputElement
-    const file = input.files?.[0]
-    input.value = ''
-    if (!file) return
+  async function pickIcon([file]: File[]) {
     message = badgeIconProblem(file)
     if (message) return
     try {
@@ -113,7 +110,12 @@
     } catch (e) { fail(e) }
   }
   const revoke = async (pseudo: string) => {
-    try { await api.revokeBadge(current!.id, pseudo); await reload() } catch (e) { fail(e) }
+    const id = current!.id
+    try {
+      await api.revokeBadge(id, pseudo)
+      await reload()
+      notify.annulable(`Badge retiré à ${pseudo}.`, async () => { await api.grantBadges(id, [pseudo]); await reload() })
+    } catch (e) { fail(e) }
   }
   const count = (n: number) => (n === 0 ? 'Aucun détenteur' : n === 1 ? '1 détenteur' : `${n} détenteurs`)
 
@@ -160,7 +162,7 @@
           <div class="stk tight grow">
             <span class="v-note">Icône : SVG, WebP, PNG ou JPEG (carrée, 512 px au plus)</span>
             <div class="row-w">
-              <label class="plbls-button plbls-button--compact plbls-button--contour">Choisir une image<input type="file" accept={BADGE_ICON_ACCEPT} hidden onchange={pickIcon} /></label>
+              <BoutonFichier compact accept={BADGE_ICON_ACCEPT} onfichiers={pickIcon}>Choisir une image</BoutonFichier>
               {#if icon || (current?.icon_version && !dropIcon)}
                 <button type="button" class="plbls-button plbls-button--compact plbls-button--discret dgr" onclick={() => { const had = !!icon; clearIcon(); dropIcon = !had || !!current?.icon_version }}>Retirer l'image</button>
               {/if}
@@ -254,5 +256,4 @@
   .chip-x:focus-visible { outline: none; opacity: 1; box-shadow: var(--anneau); }
   .choices { list-style: none; margin: 0; max-height: 12rem; overflow-y: auto; min-width: 0; }
   .choices :global(.av) { width: 22px; height: 22px; font-size: 10px; }
-  @media (pointer: coarse) { .chip-x { padding: 8px; margin: -6px -8px -6px 0; } .v-mi { height: 44px; } }
 </style>

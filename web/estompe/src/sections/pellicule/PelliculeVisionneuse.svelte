@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { BoutonIcone, Icon, Loader, fermableParRetour, octets, pieger } from '@plbls/ui-svelte'
+  import { Attente, BoutonIcone, Icon, fermableParRetour, octets, pieger } from '@plbls/ui-svelte'
   import { hrefs } from '../../lib/route.svelte'
-  import { notify } from '../../lib/ui'
+  import { messageOf, notify } from '../../lib/ui'
   import { pelliculeApi, precharger, source, type AnalyseVue, type Media } from './api'
   import Editeur from './editeur/Editeur.svelte'
   import PelliculeImage from './PelliculeImage.svelte'
@@ -23,8 +23,10 @@
   const i = $derived(medias.findIndex((m) => m.id === id))
   const media = $derived(i >= 0 ? medias[i] : dernier)
   $effect(() => { if (i >= 0) dernier = medias[i] })
+  const aMoi = $derived(!!media && pellicule.aMoi(media))
   let infos = $state(false)
   let video = $state('')
+  let erreurVideo = $state('')
   let telechargement = $state(false)
   let retouche = $state(false)
   let albumBouton = $state<HTMLButtonElement>()
@@ -75,10 +77,20 @@
     video = ''
     const m = media
     if (!m || m.kind !== 'video' || !m.playable) return
-    let fini = false
-    source(m.id, 'video').then((u) => { if (!fini) video = u }, (e) => notify.error(e, 'Impossible de lire la vidéo.'))
-    return () => { fini = true }
+    erreurVideo = ''
+    void lireVideo()
   })
+
+  async function lireVideo() {
+    const m = media
+    if (!m) return
+    try {
+      const u = await source(m.id, 'video')
+      if (media?.id === m.id) video = u
+    } catch (e) {
+      if (media?.id === m.id) erreurVideo = messageOf(e, 'La vidéo ne se charge pas.')
+    }
+  }
 
   const aller = (d: number) => { const m = medias[i + d]; if (m) onaller(m.id) }
   const agir = (p: Promise<unknown>) => p.catch((e) => notify.fail(e instanceof Error ? e.message : 'Action impossible.'))
@@ -111,18 +123,18 @@
   <div class="pel-vis" role="dialog" aria-modal="true" aria-label={media.name} use:pieger data-infos={infos ? '' : undefined}>
     <header class="pel-vis-barre">
       <BoutonIcone icone="gauche" label="Retour" raccourci="Échap" onclick={onclose} />
-      <span class="grow v-ell pel-vis-titre">{quand(media.taken_at)}</span>
+      <span class="grow v-ell pel-vis-titre">{aMoi ? '' : 'Partagée avec toi · '}{quand(media.taken_at)}</span>
       {#if media.deleted_at}
         <BoutonIcone icone="retablis" label="Restaurer" onclick={() => onrestore(media)} />
-      {:else}
+      {:else if aMoi}
         <BoutonIcone icone={media.favorite ? 'coeurplein' : 'coeur'} label={media.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'} actif={media.favorite} onclick={() => agir(pellicule.modifier(media, { favorite: !media.favorite }))} />
         <BoutonIcone icone="actualise" label="Faire pivoter" onclick={() => tourner(media)} />
         {#if media.kind === 'photo' && (media.preview || media.thumbnail)}<BoutonIcone icone="pinceau" label="Retoucher" actif={!!media.edits || !!media.rendered} onclick={() => (retouche = true)} />{/if}
         <BoutonIcone icone="plus" label="Ajouter à un album" bind:element={albumBouton} onclick={() => onalbum(media, albumBouton!)} />
-        <BoutonIcone icone="boite" label={media.archived ? 'Désarchiver' : 'Archiver'} actif={media.archived} onclick={() => agir(pellicule.modifier(media, { archived: !media.archived }))} />
-        <BoutonIcone icone="telecharge" label="Télécharger l’original" disabled={telechargement} onclick={() => telecharger(media)} />
-        <BoutonIcone icone="corbeille" label="Mettre à la corbeille" onclick={() => ondelete(media)} />
+        <BoutonIcone icone="boite" label={media.archived ? 'Désarchiver' : 'Archiver'} actif={media.archived} onclick={() => agir(pellicule.archiver([media], !media.archived))} />
       {/if}
+      {#if !media.deleted_at}<BoutonIcone icone="telecharge" label="Télécharger l’original" disabled={telechargement} onclick={() => telecharger(media)} />{/if}
+      {#if aMoi && !media.deleted_at}<BoutonIcone icone="corbeille" label="Mettre à la corbeille" onclick={() => ondelete(media)} />{/if}
       <BoutonIcone icone="info" label="Informations" raccourci="I" actif={infos} onclick={() => (infos = !infos)} />
     </header>
     <div class="pel-vis-scene" role="presentation" class:pel-vis-glisse={glisse !== 0} style:--glisse="{glisse}px" onpointerdown={appuyer} onpointermove={glisser} onpointerup={lacher} onpointercancel={lacher}>
@@ -131,7 +143,7 @@
         {:else if video}
           <!-- svelte-ignore a11y_media_has_caption -->
           {#key video}<video class="pel-vis-media" src={video} controls autoplay playsinline style:--rotation="{media.rotation}deg" data-rotation={media.rotation || undefined}></video>{/key}
-        {:else}<Loader />{/if}
+        {:else}<div class="pel-vis-attente"><Attente texte="Ouverture de la vidéo…" erreur={erreurVideo} reessayer={lireVideo} /></div>{/if}
       {:else}
         {#key media.id}<PelliculeImage {media} variante={media.preview ? 'preview' : 'thumbnail'} alt={media.name} class="pel-vis-photo" />{/key}
       {/if}

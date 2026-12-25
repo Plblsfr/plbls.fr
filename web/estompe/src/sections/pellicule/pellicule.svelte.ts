@@ -1,6 +1,8 @@
 import { pelliculeApi, message, type Album, type Avancement, type AlbumDetail, type Filtre, type Lieu, type Media, type Modification, type Mois, type PersonneVue, type Recherche } from './api'
 import { collerSur } from './editeur/atelier'
 import type { Reglages } from './editeur/modele'
+import { ApiError } from '../../lib/api'
+import { notify } from '../../lib/ui'
 import { envoyer, typeDe, type Suivi } from './envoi'
 import { avant, moisDe } from './vues'
 
@@ -10,6 +12,11 @@ export interface Import { cle: number; nom: string; taille: number; suivi: Suivi
 const vide = (): Liste => ({ media: [], next: null, charge: false, enCours: false, erreur: '' })
 const FILTRES: Filtre[] = ['all', 'favorites', 'archive', 'trash']
 
+const IMPORT_COUPE = 'estompe.pellicule.import'
+const VERROU_IMPORT = 'pellicule-import'
+const EN_ROUTE: Suivi['etat'][] = ['attente', 'empreinte', 'envoi']
+const retenir = (e: BeforeUnloadEvent) => e.preventDefault()
+
 export const appartient = (m: Media, f: Filtre) =>
   f === 'trash' ? !!m.deleted_at : !m.deleted_at && (f === 'favorites' ? m.favorite : f === 'archive' ? m.archived : !m.archived)
 
@@ -18,6 +25,7 @@ class Pellicule {
   albums = $state<Album[] | null>(null)
   album = $state<AlbumDetail | null>(null)
   erreurAlbum = $state('')
+  albumAbsent = $state(false)
   erreurAlbums = $state('')
   imports = $state<Import[]>([])
   resultats = $state<Liste & { cle: string }>({ ...vide(), cle: '' })
@@ -30,7 +38,11 @@ class Pellicule {
   traitement = $state<Avancement | null>(null)
   private suivi: ReturnType<typeof setTimeout> | undefined
   erreurPersonnes = $state('')
+  erreurCachees = $state('')
   retoucheCopiee = $state.raw<Reglages | null>(null)
+  moi = ''
+  importInterrompu = $state(0)
+  fenetreImport = false
   private cle = 0
   private file: Promise<void> = Promise.resolve()
 
@@ -53,7 +65,7 @@ class Pellicule {
     try { this.traitement = await pelliculeApi.avancement() } catch { this.traitement = null; return }
     const n = this.traitement.remaining
     if (avant !== undefined && n < avant) {
-      const enCours = [...new Set(Object.values(this.listes).flatMap((l) => l.media.filter((m) => m.state === 'processing').map((m) => m.id)))].slice(0, 40)
+      const enCours = [...new Set(Object.values(this.listes).flatMap((l) => l.media).concat(this.album?.media ?? []).filter((m) => m.state === 'processing').map((m) => m.id))].slice(0, 40)
       for (const id of enCours) { try { const m = await pelliculeApi.lire(id); if (m.state === 'ready') this.placer(m) } catch {} }
     }
     if (n > 0) this.suivi = setTimeout(() => void this.suivreTraitement(), 10_000)
@@ -114,7 +126,8 @@ class Pellicule {
   }
 
   async chargerCachees() {
-    try { this.personnesCachees = (await pelliculeApi.personnes(true)).people } catch (e) { throw new Error(message(e, 'Impossible de charger les personnes ignorées.')) }
+    this.erreurCachees = ''
+    try { this.personnesCachees = (await pelliculeApi.personnes(true)).people } catch (e) { this.erreurCachees = message(e, 'Impossible de charger les personnes ignorées.') }
   }
 
   async masquer(p: PersonneVue, oui: boolean) {
@@ -182,6 +195,27 @@ class Pellicule {
     try { this.placer(await pelliculeApi.modifier(m.id, mod)) } catch (e) { this.placer(m); throw new Error(message(e, 'La modification a échoué.')) }
   }
 
+  private nommer(medias: Media[], un: string, plusieurs: string) {
+    const quoi = medias.length > 1 ? `${medias.length} éléments` : medias[0]?.kind === 'video' ? 'Vidéo' : 'Photo'
+    return `${quoi} ${medias.length > 1 ? plusieurs : un}.`
+  }
+
+  async archiver(medias: Media[], archived: boolean) {
+    for (const m of medias) await this.modifier(m, { archived })
+    const retour = async () => { for (const m of medias) await this.modifier({ ...m, archived }, { archived: !archived }) }
+    notify.annulable(archived ? this.nommer(medias, 'archivée', 'archivés') : this.nommer(medias, 'remise dans Photos', 'remis dans Photos'), retour)
+  }
+
+  async jeter(medias: Media[]) {
+    await this.supprimer(medias)
+    notify.annulable(this.nommer(medias, 'à la corbeille', 'à la corbeille'), () => this.reprendre(medias))
+  }
+
+  async recuperer(medias: Media[]) {
+    await this.reprendre(medias)
+    notify.ok(this.nommer(medias, 'restaurée', 'restaurés'))
+  }
+
   async collerRetouche(medias: Media[]) {
     const reglages = this.retoucheCopiee
     if (!reglages) return 0
@@ -198,7 +232,7 @@ class Pellicule {
     }
   }
 
-  async restaurer(medias: Media[]) {
+  private async reprendre(medias: Media[]) {
     for (const m of medias) this.placer(await pelliculeApi.restaurer(m.id).catch((e) => { throw new Error(message(e, 'La restauration a échoué.')) }))
   }
 
@@ -230,7 +264,11 @@ class Pellicule {
   async chargerAlbum(id: string) {
     if (this.album?.album.id !== id) this.album = null
     this.erreurAlbum = ''
-    try { this.album = await pelliculeApi.album(id) } catch (e) { this.erreurAlbum = message(e, 'Impossible d’ouvrir cet album.') }
+    this.albumAbsent = false
+    try { this.album = await pelliculeApi.album(id) } catch (e) {
+      if (e instanceof ApiError && (e.status === 404 || e.status === 403)) this.albumAbsent = true
+      else this.erreurAlbum = message(e, 'Impossible d’ouvrir cet album.')
+    }
   }
 
   async retirerDeAlbum(medias: Media[]) {
@@ -250,26 +288,70 @@ class Pellicule {
     return r.added
   }
 
-  importer(fichiers: File[]) {
+  aMoi(m: Media) { return m.owner === this.moi }
+
+  private async rangerDansAlbum(album: Album, m: Media) {
+    await pelliculeApi.ajouterAuAlbum(album.id, [m.id]).catch((e) => { throw new Error(`Arrivée dans Photos, mais pas dans « ${album.name} » : ${message(e, 'l’ajout a échoué.')}`) })
+    const d = this.album
+    if (d?.album.id !== album.id || d.media.some((x) => x.id === m.id)) return
+    const j = d.media.findIndex((x) => avant(m, x) < 0)
+    d.media.splice(j < 0 ? d.media.length : j, 0, m)
+    d.album.count++
+  }
+
+  private suivreImport() {
+    const reste = this.imports.filter((i) => EN_ROUTE.includes(i.suivi.etat)).length
+    const cle = `${IMPORT_COUPE}.${this.moi}`
+    try { if (reste) localStorage.setItem(cle, String(reste)); else localStorage.removeItem(cle) } catch {}
+    if (reste) { addEventListener('beforeunload', retenir); return }
+    removeEventListener('beforeunload', retenir)
+    if (this.fenetreImport || !this.imports.length) return
+    const arrives = this.imports.filter((i) => i.suivi.etat === 'fini').length
+    if (arrives) notify.ok(`${arrives > 1 ? `${arrives} photos ajoutées` : '1 photo ajoutée'} à Pellicule.`)
+    this.nettoyerImports()
+  }
+
+  async verifierImportInterrompu() {
+    const n = Number(localStorage.getItem(`${IMPORT_COUPE}.${this.moi}`))
+    if (!n || this.importEnCours) return
+    const verrous = await navigator.locks?.query()
+    if (!verrous?.held?.some((v) => v.name === VERROU_IMPORT)) this.importInterrompu = n
+  }
+
+  oublierImportInterrompu() {
+    this.importInterrompu = 0
+    localStorage.removeItem(`${IMPORT_COUPE}.${this.moi}`)
+  }
+
+  importer(fichiers: File[], album?: Album) {
     const nouveaux = fichiers.filter((f) => typeDe(f.name, f.type)).map((f) => ({ cle: ++this.cle, nom: f.name, taille: f.size, suivi: { etat: 'attente', fait: 0, total: f.size } as Suivi }))
     this.imports = [...this.imports, ...nouveaux]
+    this.importInterrompu = 0
+    this.suivreImport()
     const valides = fichiers.filter((f) => typeDe(f.name, f.type))
     nouveaux.forEach((n, i) => {
       this.file = this.file.then(async () => {
         const ligne = () => this.imports.find((x) => x.cle === n.cle)
         try {
-          const r = await envoyer(valides[i], (s) => { const l = ligne(); if (l) l.suivi = s })
+          let dernier: Suivi | undefined
+          const suivre = (s: Suivi) => { const l = ligne(); if (l) l.suivi = s }
+          const r = await envoyer(valides[i], (s) => { if (EN_ROUTE.includes(s.etat)) suivre(s); else dernier = s })
           this.placer(r.media)
+          if (album) await this.rangerDansAlbum(album, r.media)
+          if (dernier) suivre(dernier)
         } catch (e) {
           const l = ligne()
           if (l) l.suivi = { ...l.suivi, etat: 'erreur', erreur: message(e, e instanceof Error ? e.message : 'L’envoi a échoué.') }
         }
+        this.suivreImport()
       })
     })
+    if (nouveaux.length) void navigator.locks?.request(VERROU_IMPORT, () => this.file)
+    if (album && nouveaux.length) this.file = this.file.then(() => this.chargerAlbums())
     return fichiers.length - nouveaux.length
   }
 
-  get importEnCours() { return this.imports.some((i) => i.suivi.etat === 'attente' || i.suivi.etat === 'empreinte' || i.suivi.etat === 'envoi') }
+  get importEnCours() { return this.imports.some((i) => EN_ROUTE.includes(i.suivi.etat)) }
 
   nettoyerImports() { this.imports = this.imports.filter((i) => i.suivi.etat !== 'fini' && i.suivi.etat !== 'present') }
 }

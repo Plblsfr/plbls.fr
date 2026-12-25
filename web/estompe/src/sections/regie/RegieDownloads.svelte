@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { Icon, confirmer, menuFrom, EtatVide, Attente } from '@plbls/ui-svelte'
   import { completerEntete } from '../../lib/entete.svelte'
-  import { Icon, Loader, confirmer, menuFrom, EtatVide } from '@plbls/ui-svelte'
   import { notify } from '../../lib/ui'
   import RegieLimits from './RegieLimits.svelte'
   import RegieTorrent from './RegieTorrent.svelte'
@@ -66,12 +66,12 @@
     </dl>
   {/if}
 
-  {#if suivi.data?.error || suivi.failed}
-    <p class="v-well v-note rg-err" role="alert"><Icon name="alerte" size={14} /> {suivi.data?.error ? `qBittorrent : ${suivi.data.error}` : `Suivi interrompu : ${suivi.failed}`}</p>
+  {#if suivi.data && (suivi.data.error || suivi.failed)}
+    <p class="v-well v-note rg-err" role="alert"><Icon name="alerte" size={14} /> {suivi.data.error ? `qBittorrent : ${suivi.data.error}` : 'La Régie ne répond pas. Ce qui suit date de la dernière lecture, et l’app réessaie toute seule.'}</p>
   {/if}
 
   {#if !suivi.data}
-    {#if !suivi.failed}<Loader />{/if}
+    <Attente titre="Les téléchargements ne s’affichent pas" erreur={suivi.failed} reessayer={() => suivi.start()} texte="Lecture des téléchargements…" />
   {:else if suivi.data.torrents}
     <div class="film-filters">
       <div class="rg-filtres" role="group" aria-label="État">
@@ -139,10 +139,10 @@
   .rg-bandeau dt { font-size: 12px; color: var(--gris); }
   .rg-bandeau dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
   .rg-bandeau small { font-size: 12px; font-weight: 400; color: var(--gris); }
-  .rg-lien { padding: 0; border: 0; background: none; color: var(--gris); font: inherit; font-size: 12px; font-weight: 400; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .rg-lien { min-height: var(--cible); padding: 0; border: 0; background: none; color: var(--gris); font: inherit; font-size: 12px; font-weight: 400; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   .rg-lien:hover { color: var(--encre); }
   .rg-filtres { display: flex; flex-wrap: wrap; gap: var(--espace-4); }
-  .rg-filtres button { min-height: 36px; padding: 0 2px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--gris); font: inherit; font-size: 14px; cursor: pointer; }
+  .rg-filtres button { min-height: max(36px, var(--cible)); padding: 0 2px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--gris); font: inherit; font-size: 14px; cursor: pointer; }
   .rg-filtres button[aria-pressed='true'] { color: var(--encre); border-bottom-color: var(--rose-fonce); }
   .rg-filtres span { font-variant-numeric: tabular-nums; opacity: 0.7; }
   .rg-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }

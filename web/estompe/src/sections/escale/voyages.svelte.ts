@@ -1,5 +1,6 @@
 import { ApiError } from '../../lib/api'
 import { app } from '../../lib/store.svelte'
+import { estPanne, messageOf } from '../../lib/ui'
 import { voyagesApi, type EtapeEntree, type Hebergement, type PatchEtape, type PatchVoyage, type Position, type Vehicule, type VehiculeEntree, type Voyage, type VoyagePartage, type VoyageResume } from './api'
 import { depotMemoire, depotPour, ecrireIndex, indexAvec, indexSans, lireIndex, type Depot, type EntreeIndex, type VoyageGarde } from './depot'
 import { manques, versEntree } from './etapes'
@@ -66,8 +67,8 @@ export class EtatVoyages {
   async chargerListe() {
     try {
       this.liste = await this.api.liste()
-    } finally {
       this.listeChargee = true
+    } finally {
       const tous = await this.depot.tous()
       this.apercus = Object.fromEntries(tous.map((v) => [v.id, v]))
     }
@@ -101,7 +102,7 @@ export class EtatVoyages {
       this.horsLigne = false
       if (v.calcul && !v.calcul_perime) void this.garder(v)
     } catch (e) {
-      if (!horsReseau(e)) throw e
+      if (!estPanne(e)) throw e
       const g = await this.depot.lire(id)
       if (!g || 'lecture_seule' in g) throw e
       const { garde_at, ...v } = g
@@ -121,6 +122,12 @@ export class EtatVoyages {
     this.ouvert = v
     this.liste = [{ id: v.id, titre: v.titre, depart_at: null, updated_at: v.updated_at, calcule_at: null, resume: null }, ...this.liste]
     return v
+  }
+
+  async renommer(id: string, titre: string) {
+    const v = await this.api.modifier(id, { titre })
+    if (this.ouvert?.id === id) this.ouvert = v
+    this.liste = this.liste.map((r) => (r.id === id ? { ...r, titre: v.titre, updated_at: v.updated_at } : r))
   }
 
   async supprimer(id: string) {
@@ -175,7 +182,7 @@ export class EtatVoyages {
       const r = await this.api.hebergements(p, rayonKm)
       if (this.hebergements?.cle === cle) this.hebergements = { cle, liste: r.hebergements, maj_at: r.maj_at, erreur: '' }
     } catch (e) {
-      if (this.hebergements?.cle === cle) this.hebergements = { cle, liste: [], maj_at: null, erreur: e instanceof ApiError ? e.message : 'Hébergements indisponibles.' }
+      if (this.hebergements?.cle === cle) this.hebergements = { cle, liste: [], maj_at: null, erreur: messageOf(e, 'Impossible de lire les hébergements pour le moment.') }
     }
   }
 
@@ -197,7 +204,7 @@ export class EtatVoyages {
       void this.garder(v, true)
       return v
     } catch (e) {
-      if (!horsReseau(e)) throw e
+      if (!estPanne(e)) throw e
       const g = await this.depot.lire(id)
       if (!g || !('lecture_seule' in g)) throw e
       const { garde_at: _, ...v } = g

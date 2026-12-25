@@ -1,7 +1,6 @@
 <script lang="ts">
-  import { confirmer, Icon, Etiquette, Segments, Bouton, Alerte } from '@plbls/ui-svelte'
+  import { Attente, confirmer, Icon, Etiquette, Segments, Bouton, Alerte, Interrupteur, BarreActions } from '@plbls/ui-svelte'
   import { tick, untrack } from 'svelte'
-  import Attente from './Attente.svelte'
   import {
     charger, ecrire, executer, permissionsModifiees, quand, resumeModifications,
     type Catalogue, type Compte, type Effet, type LiaisonVue, type RegleSaisie, type RoleDetail,
@@ -87,7 +86,7 @@
 </script>
 
 {#if role.data === null}
-  <section class="v-card perm-carte"><Attente error={role.error} retry={role.reload} /></section>
+  <section class="v-card perm-carte"><Attente erreur={role.error} reessayer={role.reload} /></section>
 {:else}
   {@const r = role.data}
   {@const groupes = r.bindings.filter((l) => l.subject_kind === 'group')}
@@ -115,7 +114,7 @@
       </div>
       <div class="acc-outils">
         <Segments label="Application" valeur={courante?.key} onchange={(v) => (app = v)} options={catalogue.apps.map((a) => ({ valeur: a.key, label: a.name, compte: compteApp(a.key) }))} />
-        <label class="plbls-checkbox"><input type="checkbox" bind:checked={seulementDefini} /> Seulement ce que ce rôle définit</label>
+        <Interrupteur bind:checked={seulementDefini}>Seulement ce que ce rôle définit</Interrupteur>
       </div>
 
       <div class="v-card acc-regles">
@@ -163,13 +162,10 @@
         {/each}
       </div>
 
-      <div class="perm-barre acc-barre" class:active={modifie} role="status">
-        <span class="acc-barre-t">{modifie ? resume : `${regles.length} règle${regles.length > 1 ? 's' : ''} · aucune modification`}</span>
-        <span class="perm-en-ligne">
-          <Bouton variante="contour" disabled={!modifie} onclick={() => role.reload()}>Annuler</Bouton>
-          <Bouton class="acc-enregistrer" disabled={!modifie} onclick={enregistrer}>Enregistrer</Bouton>
-        </span>
-      </div>
+      <BarreActions active={modifie} message={modifie ? resume : `${regles.length} règle${regles.length > 1 ? 's' : ''} · aucune modification`}>
+        <Bouton variante="contour" disabled={!modifie} onclick={() => role.reload()}>Annuler</Bouton>
+        <Bouton disabled={!modifie} onclick={enregistrer}>Enregistrer</Bouton>
+      </BarreActions>
     </section>
 
     <aside class="v-well acc-qui">

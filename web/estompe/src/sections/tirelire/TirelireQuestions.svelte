@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader } from '@plbls/ui-svelte'
+  import { Icon, Attente } from '@plbls/ui-svelte'
   import { completerEntete } from '../../lib/entete.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import type { CleCategorie, Periode } from './api'
@@ -19,15 +19,8 @@
 </script>
 
 <div class="tir-questions">
-  {#if tirelire.questions === null && tirelire.erreurQuestions}
-    <section class="tir-etat" role="alert">
-      <span class="tir-rond"><Icon name="alerte" size={22} /></span>
-      <h2>Questions indisponibles</h2>
-      <p class="tir-texte">{tirelire.erreurQuestions}</p>
-      <button class="tir-bouton tir-bouton--plein" onclick={() => void tirelire.chargerQuestions()}><Icon name="actualise" size={16} />Réessayer</button>
-    </section>
-  {:else if tirelire.questions === null}
-    <div class="tir-etat"><Loader text="Chargement des questions…" /></div>
+  {#if tirelire.questions === null}
+    <Attente titre="Les questions ne s’affichent pas" texte="Lecture des questions…" erreur={tirelire.erreurQuestions} reessayer={() => tirelire.chargerQuestions()} />
   {:else if courante}
     {#if detaille}
       <div class="tir-progression" role="progressbar" aria-label="Progression" aria-valuemin={0} aria-valuemax={total} aria-valuenow={faites}>

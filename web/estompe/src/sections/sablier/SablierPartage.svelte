@@ -1,12 +1,11 @@
 <script lang="ts">
-  import { Icon, Loader, Interrupteur, Bouton } from '@plbls/ui-svelte'
+  import { Attente, Icon, Interrupteur, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { openProfile } from '../../lib/profile.svelte'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
   import type { ChoixPartage, Domaine, StatPartagee } from './sablier'
   import SablierDonnees from './SablierDonnees.svelte'
-  import SablierErreur from './SablierErreur.svelte'
   import SablierMedaille from './SablierMedaille.svelte'
   import FilmBadgeLigne from '../entracte/FilmBadgeLigne.svelte'
   import { sablier } from './sablier.svelte'
@@ -14,7 +13,7 @@
   const APERCU = 6
   const GROUPES: { domaine: Domaine; titre: string; note: string }[] = [
     { domaine: 'usage', titre: 'Utilisation et séries', note: '' },
-    { domaine: 'messaging', titre: 'Messagerie et vocal', note: '' },
+    { domaine: 'messaging', titre: 'Messagerie et vocal', note: 'Les autres ne voient pas ton temps en vocal tant que tu ne l’actives pas ici.' },
     { domaine: 'entracte', titre: 'Entracte', note: 'Vu seulement par qui a aussi accès à Entracte.' },
     { domaine: 'virage', titre: 'Virage', note: 'Vu seulement par qui a aussi accès à Virage.' },
   ]
@@ -46,11 +45,9 @@
 
 <div class="film-page sab">
   <div class="sab-page">
-    <p class="sab-note">Tout est privé par défaut. Ce que tu actives ici apparaît sur ton profil, pour le mois en cours et le total, aux personnes qui peuvent déjà l’ouvrir.</p>
-    {#if sablier.erreurPartage && !sablier.partage}
-      <SablierErreur message={sablier.erreurPartage} onretry={() => void sablier.chargerPartage()} />
-    {:else if !sablier.partage}
-      <div class="sab-attente"><Loader text="Ouverture des réglages…" /></div>
+      <p class="sab-note">Tout est privé par défaut. Ce que tu actives ici apparaît sur ton profil, pour le mois en cours et le total, aux personnes qui peuvent déjà l’ouvrir.</p>
+    {#if !sablier.partage}
+      <Attente titre="Les stats ne s’affichent pas" erreur={sablier.erreurPartage} reessayer={() => sablier.chargerPartage()} texte="Lecture des réglages…" />
     {:else}
       <section class="sab-sec" aria-label="Stats affichées sur le profil">
         <div class="sab-tete">

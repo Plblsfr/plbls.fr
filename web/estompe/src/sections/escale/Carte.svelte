@@ -1,9 +1,9 @@
 <script lang="ts" module>
   import type { StyleSpecification } from 'maplibre-gl'
-  import { STYLE_URL } from './style-ign'
+  import { lireStyle, styleIgn, varianteDeTheme, type Fond, type Variante } from './style-ign'
 
   let base: Promise<StyleSpecification> | null = null
-  const chargerBase = () => (base ??= fetch(STYLE_URL).then((r) => { if (!r.ok) throw new Error(`style ${r.status}`); return r.json() as Promise<StyleSpecification> }).catch((e) => { base = null; throw e }))
+  const chargerBase = () => (base ??= lireStyle().catch((e) => { base = null; throw e }))
 
   export type GenreMarqueur = 'depart' | 'arret' | 'passage' | 'nuit' | 'destination' | 'pause' | 'plein' | 'pose'
   export interface Marqueur { id: string; lat: number; lon: number; genre: GenreMarqueur; nom: string }
@@ -12,14 +12,14 @@
 </script>
 
 <script lang="ts">
+  import { Attente } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import type { GeoJSONSource, Map as CarteML, Marker } from 'maplibre-gl'
   import { decoderPolyline6 } from './polyline'
-  import { bornes, cercle as cercleGeo, FRANCE, ligne, type Collection, type Entite } from './geo'
-  import { styleIgn, varianteDeTheme, type Fond, type Variante } from './style-ign'
+  import { bornes, cercle as cercleGeo, FRANCE, ligne, placeLibre, type Collection, type Entite } from './geo'
   import type { Position } from './api'
 
-  let { traces = [], marqueurs = [], hotels = [], hotelChoisi = '', cercle = null, fond = 'plan', pose = false, ecartGauche = 0, ecartBas = 0, onclic, onhotel, onmarqueur, label = 'Carte du voyage' }: {
+  let { traces = [], marqueurs = [], hotels = [], hotelChoisi = '', cercle = null, fond = 'plan', pose = false, onclic, onhotel, onmarqueur, label = 'Carte du voyage' }: {
     traces?: TraceCarte[]
     marqueurs?: Marqueur[]
     hotels?: HotelCarte[]
@@ -27,8 +27,6 @@
     cercle?: (Position & { rayon_km: number }) | null
     fond?: Fond
     pose?: boolean
-    ecartGauche?: number
-    ecartBas?: number
     onclic?: (p: Position) => void
     onhotel?: (id: string) => void
     onmarqueur?: (id: string) => void
@@ -38,11 +36,12 @@
   let conteneur = $state<HTMLDivElement>()
   let carte = $state.raw<CarteML | null>(null)
   let pret = $state(false)
-  let erreur = $state('')
+  let panne = $state(false)
   let tuileVue = $state(false)
   let variante = $state(varianteDeTheme(typeof document === 'undefined' ? null : document.documentElement.dataset.theme, typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches))
   let styleBase: StyleSpecification | null = null
   let dom: Marker[] = []
+  let aCadrer: Position[] = []
   let ml: typeof import('maplibre-gl') | null = null
 
   const jeton = (nom: string, defaut: string) => (getComputedStyle(document.documentElement).getPropertyValue(nom).trim() || defaut)
@@ -140,45 +139,63 @@
 
   export function cadrer(points: Position[]) {
     const b = bornes(points)
-    if (!carte || !b) return
-    const p = { top: 80, right: 80, bottom: 60 + ecartBas, left: 60 + ecartGauche }
-    if (b[0][0] === b[1][0] && b[0][1] === b[1][1]) carte.easeTo({ center: b[0], zoom: 11, padding: p })
-    else carte.fitBounds(b, { padding: p, maxZoom: 13, duration: 600 })
+    if (!b) return
+    if (!carte || !conteneur) { aCadrer = points; return }
+    const boite = (classe: string) => conteneur?.parentElement?.querySelector(`:scope > .${classe}`)?.getBoundingClientRect()
+    const p = placeLibre(conteneur.getBoundingClientRect(), { panneau: boite('voy-panneau'), ruban: boite('voy-ruban'), outils: boite('voy-outils'), zoom: boite('voy-zoom') })
+    const duration = aCadrer.length ? 0 : 600
+    if (b[0][0] === b[1][0] && b[0][1] === b[1][1]) carte.easeTo({ center: b[0], zoom: 11, offset: [(p.left - p.right) / 2, (p.top - p.bottom) / 2], duration })
+    else carte.fitBounds(b, { padding: p, maxZoom: 13, duration })
+  }
+
+  let fini = false
+  async function demarrer() {
+    try {
+      const [module, worker, style] = await Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl-csp-worker.js?url'), chargerBase(), import('maplibre-gl/dist/maplibre-gl.css')])
+      if (fini || !conteneur) return
+      const m = (('Map' in module && module.Map) ? module : (module as unknown as { default: typeof import('maplibre-gl') }).default)
+      m.setWorkerUrl(worker.default)
+      ml = m
+      styleBase = style
+      fondApplique = fond
+      varianteAppliquee = variante
+      const c = new m.Map({ container: conteneur, style: construire()!, bounds: FRANCE, maxBounds: [[-60, 5], [70, 72]], attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false })
+      c.touchZoomRotate.disableRotation()
+      c.addControl(new m.AttributionControl({ compact: true, customAttribution: 'itinéraire Valhalla, données © contributeurs OpenStreetMap' }), 'bottom-right')
+      c.addControl(new m.ScaleControl({ unit: 'metric' }), 'bottom-left')
+      c.once('load', () => { if (conteneur && conteneur.clientWidth < 900) conteneur.querySelector('.maplibregl-compact-show')?.classList.remove('maplibregl-compact-show') })
+      c.on('style.load', poserCouches)
+      c.on('click', (e) => onclic?.({ lat: Math.round(e.lngLat.lat * 1e6) / 1e6, lon: Math.round(e.lngLat.lng * 1e6) / 1e6 }))
+      c.on('sourcedata', (e) => { if (e.tile && !e.sourceId.startsWith('voy-')) { tuileVue = true; panne = false } })
+      c.on('error', (e) => {
+        console.error('[voyages] carte', e.error)
+        if (!tuileVue) panne = true
+      })
+      carte = c
+      cadrer(aCadrer)
+      aCadrer = []
+    } catch (e) {
+      console.error('[voyages] carte', e)
+      panne = true
+    }
+  }
+
+  async function recharger() {
+    if (carte) {
+      pret = false
+      carte.setStyle(construire()!, { diff: false })
+    } else await demarrer()
+    const c = carte as CarteML | null
+    if (c) await new Promise<void>((r) => { c.once('idle', () => r()); setTimeout(r, 8000) })
   }
 
   onMount(() => {
-    let fini = false
     const mq = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null
     const systeme = () => (variante = varianteDeTheme(document.documentElement.dataset.theme, mq?.matches ?? false))
     const observateur = new MutationObserver(systeme)
     observateur.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
     mq?.addEventListener('change', systeme)
-    void (async () => {
-      try {
-        const [module, worker, style] = await Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl-csp-worker.js?url'), chargerBase(), import('maplibre-gl/dist/maplibre-gl.css')])
-        if (fini || !conteneur) return
-        const m = (('Map' in module && module.Map) ? module : (module as unknown as { default: typeof import('maplibre-gl') }).default)
-        m.setWorkerUrl(worker.default)
-        ml = m
-        styleBase = style
-        fondApplique = fond
-        varianteAppliquee = variante
-        const c = new m.Map({ container: conteneur, style: construire()!, bounds: FRANCE, maxBounds: [[-12, 38], [16, 54]], attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false })
-        c.touchZoomRotate.disableRotation()
-        c.addControl(new m.AttributionControl({ compact: true, customAttribution: 'itinéraire Valhalla, données © contributeurs OpenStreetMap' }), 'bottom-right')
-        c.addControl(new m.ScaleControl({ unit: 'metric' }), 'bottom-left')
-        c.on('style.load', poserCouches)
-        c.on('click', (e) => onclic?.({ lat: Math.round(e.lngLat.lat * 1e6) / 1e6, lon: Math.round(e.lngLat.lng * 1e6) / 1e6 }))
-        c.on('sourcedata', (e) => { if (e.tile && !e.sourceId.startsWith('voy-')) tuileVue = true })
-        c.on('error', (e) => {
-          console.error('[voyages] carte', e.error)
-          if (!pret || !tuileVue) erreur = e.error?.message ?? 'Carte indisponible.'
-        })
-        carte = c
-      } catch (e) {
-        erreur = e instanceof Error ? e.message : 'Carte indisponible.'
-      }
-    })()
+    void demarrer()
     return () => {
       fini = true
       observateur.disconnect()
@@ -190,6 +207,7 @@
   })
 </script>
 
-<div class="voy-carte" bind:this={conteneur} role="region" aria-label={label}>
-  {#if erreur && !tuileVue}<p class="voy-carte-erreur" role="status">La carte ne s’affiche pas ({erreur}). Les étapes, horaires et coûts restent disponibles.</p>{/if}
-</div>
+<div class="voy-carte" bind:this={conteneur} role="region" aria-label={label}></div>
+{#if panne}
+  <div class="voy-carte-panne"><Attente erreur="Le fond de carte ne répond pas. Tes étapes, tes horaires et tes coûts restent là." reessayer={recharger} /></div>
+{/if}

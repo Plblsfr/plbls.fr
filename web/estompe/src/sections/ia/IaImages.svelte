@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy } from 'svelte'
-  import { Alerte, Bouton, BoutonIcone, Etiquette, EtatVide, Icon, Modal, Progression, confirmer, ctx } from '@plbls/ui-svelte'
+  import { Alerte, Bouton, BoutonIcone, EtatVide, Modal, Progression, confirmer, ctx, BoutonFichier } from '@plbls/ui-svelte'
   import { completerEntete } from '../../lib/entete.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { ECHANTILLONNEURS, ESPACE_IA, FORMATS, LIBELLES_ACTION, PLANIFICATEURS, nomLisible, type ImageGeneree, type Piece } from './ia'
@@ -53,10 +53,10 @@
     void generer()
   }
 
-  async function ajouter(fichiers: FileList | File[] | null | undefined) {
+  async function ajouter(fichiers: File[]) {
     erreur = ''
     try {
-      for (const f of fichiers ?? []) {
+      for (const f of fichiers) {
         const p = await lirePiece(f)
         if (p.genre !== 'image') throw new Error(`« ${f.name} » n’est pas une image`)
         sources = [...sources, p].slice(-4)
@@ -125,7 +125,7 @@
         {/if}
       </div>
 
-      <form class="ia-saisie" onsubmit={(e) => { e.preventDefault(); void generer() }} ondragover={(e) => e.preventDefault()} ondrop={(e) => { e.preventDefault(); void ajouter(e.dataTransfer?.files) }}>
+      <form class="ia-saisie" onsubmit={(e) => { e.preventDefault(); void generer() }} ondragover={(e) => e.preventDefault()} ondrop={(e) => { e.preventDefault(); void ajouter([...(e.dataTransfer?.files ?? [])]) }}>
         {#if erreur}<Alerte ton="danger">{erreur}</Alerte>{/if}
         {#if manquants.length}<Alerte ton="info">Le modèle de {action === 'creation' ? 'création' : 'retouche'} a besoin de : {manquants.map((c) => c.telechargement.libelle).join(', ')}. Télécharge-les dans le panneau des réglages.</Alerte>{/if}
         <div class="ia-boite">
@@ -137,10 +137,7 @@
             </ul>
           {/if}
           <div class="ia-saisie-ligne">
-            <label class="v-ib ia-joindre" title="Joindre des images à modifier">
-              <Icon name="trombone" size={18} /><span class="plbls-sr-only">Joindre des images à modifier</span>
-              <input type="file" accept="image/*" multiple hidden onchange={(e) => { void ajouter(e.currentTarget.files); e.currentTarget.value = '' }} />
-            </label>
+            <BoutonFichier class="ia-joindre" label="Joindre des images à modifier" accept="image/*" multiple onfichiers={(f) => void ajouter(f)} />
             <textarea class="grow" rows="1" placeholder={sources.length ? 'Ce qu’il faut changer, par exemple : en hiver, sous la neige' : 'Un phare sous l’orage, peinture à l’huile (Maj+Entrée : nouvelle ligne)'} aria-label="Description de l’image" bind:value={invite} onkeydown={clavier} onpaste={(e) => { const f = [...(e.clipboardData?.files ?? [])]; if (f.length) { e.preventDefault(); void ajouter(f) } }}></textarea>
             {#if generation}
               <BoutonIcone icone="pause" label="Arrêter" class="ia-envoi" onclick={() => generation && ia.annuler(generation.id)} />

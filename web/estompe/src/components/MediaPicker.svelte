@@ -145,16 +145,8 @@
             {#if SCREEN_RES[eff.res].height > 1080}Au-delà de 1080p, chaque spectateur consomme aussi beaucoup côté serveur.{/if}</p>
         </div>
         </details>
-        <label class="plbls-checkbox">
-          <input class="plbls-checkbox__input" type="checkbox" bind:checked={prefs.screenMotion} />
-          <span class="plbls-checkbox__case"></span>
-          <span class="plbls-checkbox__texte">Privilégier la fluidité (jeux, vidéos) plutôt que la netteté du texte</span>
-        </label>
-        <label class="plbls-checkbox">
-          <input class="plbls-checkbox__input" type="checkbox" bind:checked={prefs.screenAuto} />
-          <span class="plbls-checkbox__case"></span>
-          <span class="plbls-checkbox__texte">Réduire automatiquement si la connexion ne suit pas</span>
-        </label>
+        <Interrupteur bind:checked={prefs.screenMotion}>Privilégier la fluidité (jeux, vidéos) plutôt que la netteté du texte</Interrupteur>
+        <Interrupteur bind:checked={prefs.screenAuto}>Réduire automatiquement si la connexion ne suit pas</Interrupteur>
       {:else}
         <CameraPreview oncams={(l) => (cams = l)} />
         <div class="plbls-field">

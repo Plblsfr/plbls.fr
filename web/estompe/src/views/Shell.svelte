@@ -1,10 +1,11 @@
 <script lang="ts">
   import Particules from '../components/evenements/Particules.svelte'
-  import { Icon, Loader, menuFrom } from '@plbls/ui-svelte'
+  import { Attente, Icon, menuFrom } from '@plbls/ui-svelte'
   import { tick, untrack } from 'svelte'
   import { app } from '../lib/store.svelte'
   import { notify } from '../lib/ui'
-  import { router, hrefs } from '../lib/route.svelte'
+  import { router, hrefs, type Route } from '../lib/route.svelte'
+  import type { Service } from '../lib/services'
   import { channelKey, dmKey, isVoiceKind } from '../lib/types'
   import ServerRail from '../components/ServerRail.svelte'
   import SidePanel from '../components/SidePanel.svelte'
@@ -22,8 +23,9 @@
   import HomeView from './HomeView.svelte'
   import JoinView from './JoinView.svelte'
   import EspaceDiffere from '../components/EspaceDiffere.svelte'
+  import Entete from '../components/Entete.svelte'
   import { ESPACES } from '../lib/espaces'
-  import { voyages, voyagesActifs } from '../sections/escale/voyages.svelte'
+  import { voyages } from '../sections/escale/voyages.svelte'
   import CreateJoinModal from '../components/CreateJoinModal.svelte'
   import NewDMModal from '../components/NewDMModal.svelte'
   import SettingsModal from '../components/SettingsModal.svelte'
@@ -52,6 +54,8 @@
   import { tiroirParRetour } from '../lib/retour'
   import { tiroirTactile } from '../lib/tiroirtactile'
 
+  const AILLEURS = 'Tes autres services marchent : ils sont dans le menu. Tes messages reviennent ici dès que ça répond.'
+
   let nav = $state(false)
   poserEntete({ menu: () => (nav = true), chercher: openSearch })
   let modal = $state<'' | 'create' | 'dm' | 'settings' | 'server'>('')
@@ -65,6 +69,7 @@
   })
 
   const route = $derived(router.current)
+  const messagerieEnPanne = $derived(app.phase === 'panne')
   const serverId = $derived(route.name === 'channel' ? route.serverId : '')
   const detail = $derived(serverId ? app.details[serverId] : undefined)
 
@@ -92,7 +97,7 @@
     const key = convOuverte
     nav = false
     marge.fermerSuperposee()
-    void app.open(key).catch(() => {})
+    if (!messagerieEnPanne) void app.open(key)
   })
 
   $effect(() => marge.demarrer())
@@ -122,24 +127,28 @@
   $effect(() => { if (avecMarge && !marge.large) nav = false })
   const onglets = $derived(route.name === 'home' || nav)
   const ouvrir = (m: typeof modal) => { nav = false; modal = m }
+  async function ouvrirServeur(id: string) {
+    if (serverId !== id) {
+      const arrivee = new Promise((r) => window.addEventListener('hashchange', r, { once: true }))
+      router.go(hrefs.channel(id))
+      await arrivee
+      await tick()
+    }
+    ouvrir('server')
+  }
   let moiBtn = $state<HTMLElement>()
-  const ouvrirMoi = () => menuFrom(moiBtn!, menuMoi(serverId, [{ label: 'Paramètres', sep: true, run: () => ouvrir('settings') }]), true)
+  const ouvrirMoi = () => menuFrom(moiBtn!, menuMoi(serverId), true)
 
   $effect(() => {
     if (route.name === 'channel' || route.name === 'dm') saveLastView(app.meId, location.hash)
   })
 
-  // Espace réservé aux admins : retour à l'accueil sinon (le serveur refuse de toute façon).
-  $effect(() => { if (route.name === 'admin' && !app.servicesEnCours && !app.adminSections.length) router.go('#/') })
-  $effect(() => { if (route.name === 'films' && !app.servicesEnCours && !app.movies) router.go('#/') })
-  $effect(() => { if (route.name === 'regie' && !app.servicesEnCours && !app.regie) router.go('#/') })
-  $effect(() => { if (route.name === 'stats' && !app.servicesEnCours && !app.stats) router.go('#/') })
-  $effect(() => { if (route.name === 'tirelire' && !app.servicesEnCours && !app.tirelire) router.go('#/') })
-  $effect(() => { if (route.name === 'griffon' && !app.servicesEnCours && !app.griffon) router.go('#/') })
-  $effect(() => { if (route.name === 'pellicule' && !app.servicesEnCours && !app.pellicule) router.go('#/') })
-  $effect(() => { if (route.name === 'voyages' && !app.servicesEnCours && !voyagesActifs()) router.go('#/') })
+  const SERVICES: Partial<Record<Route['name'], Service>> = { films: 'movies', regie: 'regie', stats: 'stats', tirelire: 'tirelire', griffon: 'griffon', pellicule: 'pellicule', voyages: 'escale' }
+  const service = $derived(SERVICES[route.name])
+  const ouvert = $derived(!!service && (app[service] || !!app.attentes[service]))
+  $effect(() => { if (service && !ouvert) router.go('#/') })
+  $effect(() => { if (route.name === 'admin' && !messagerieEnPanne && !app.attentes.vigie && !app.adminSections.length) router.go('#/') })
   $effect(() => { if (app.meId) void voyages.demarrer(app.meId) })
-  const SERVICES = ['films', 'regie', 'stats', 'tirelire', 'griffon', 'pellicule', 'voyages', 'admin']
   const space = $derived(route.name === 'space' ? platform.spaces.find((s) => s.id === route.space) : undefined)
   $effect(() => { if (route.name === 'space' && !space?.visible()) router.go('#/') })
 
@@ -174,7 +183,7 @@
 <div class="app" use:tiroirTactile={{ ouvert: () => nav, regler: (v) => (nav = v) }} data-nav={nav ? 'open' : 'closed'} data-marge={avecMarge ? 'ouverte' : 'fermee'} data-onglets={onglets ? '' : undefined} data-arbre={arbre ? '' : undefined} data-espaces={prefs.navigation === 'espaces' ? '' : undefined} style:--marge-l="{marge.largeur}px">
   {#if prefs.navigation === 'espaces'}<EspacesBarre />{/if}
   <div class="nav-drawer" role="presentation" onclick={(e) => { if ((e.target as HTMLElement).closest('a')) nav = false }}>
-    <ServerRail onadd={() => (modal = 'create')} {replie} onbascule={basculer} mode={prefs.navigation} dock={arbre ? dock : undefined} deplie={arbre ? panneauIntegre : undefined} />
+    <ServerRail onadd={() => (modal = 'create')} onserver={(id) => void ouvrirServeur(id)} {replie} onbascule={basculer} mode={prefs.navigation} dock={arbre ? dock : undefined} deplie={arbre ? panneauIntegre : undefined} />
     {#if !arbre}{@render panneau(false)}{/if}
   </div>
   {#if app.on('musique')}<MusicDock />{/if}
@@ -189,7 +198,7 @@
       <div class="conn-banner" role="status">Vocal : reconnexion en cours…</div>
     {:else if voice.perdu}
       <div class="conn-banner conn-vocal" role="alert">
-        <span>{voice.perdu.motif}{voice.retourAuto ? ' Retour automatique en cours…' : ''}</span>
+        <span>{voice.perdu.motif}{voice.retourAuto ? ' On réessaie tout seul dans quelques secondes.' : ''}</span>
         <button class="v-btn sm" disabled={voice.state !== 'idle'} onclick={() => void voice.revenir()}>Rejoindre</button>
         <button class="v-btn sm" onclick={() => (voice.state === 'idle' ? voice.oublierPerdu() : void voice.leave())}>Quitter</button>
       </div>
@@ -200,22 +209,25 @@
       <ServerSettingsModal {detail} onclose={() => (modal = '')} />
     {:else if route.name === 'admin' && app.adminSections.length}
       <EspaceDiffere charger={ESPACES.admin} section={route.section} />
-    {:else if route.name === 'films' && app.movies}
-      <EspaceDiffere charger={ESPACES.films} section={route.section} id={route.id} />
-    {:else if route.name === 'regie' && app.regie}
-      <EspaceDiffere charger={ESPACES.regie} section={route.section} />
-    {:else if route.name === 'stats' && app.stats}
-      <EspaceDiffere charger={ESPACES.sablier} section={route.section} id={route.id} detail={route.detail} />
-    {:else if route.name === 'tirelire' && app.tirelire}
-      <EspaceDiffere charger={ESPACES.tirelire} section={route.section} id={route.id} requete={route.requete} />
-    {:else if route.name === 'griffon' && app.griffon}
-      <EspaceDiffere charger={ESPACES.griffon} section={route.section} id={route.id} requete={route.requete} />
-    {:else if route.name === 'pellicule' && app.pellicule}
-      <EspaceDiffere charger={ESPACES.pellicule} section={route.section} id={route.id} />
-    {:else if route.name === 'voyages' && voyagesActifs()}
-      <EspaceDiffere charger={ESPACES.voyages} section={route.section} id={route.id} detail={route.detail} requete={route.requete} />
+    {:else if ouvert && route.name === 'films'}
+      <EspaceDiffere charger={ESPACES.films} service="movies" section={route.section} id={route.id} />
+    {:else if ouvert && route.name === 'regie'}
+      <EspaceDiffere charger={ESPACES.regie} service="regie" section={route.section} />
+    {:else if ouvert && route.name === 'stats'}
+      <EspaceDiffere charger={ESPACES.sablier} service="stats" section={route.section} id={route.id} detail={route.detail} />
+    {:else if ouvert && route.name === 'tirelire'}
+      <EspaceDiffere charger={ESPACES.tirelire} service="tirelire" section={route.section} id={route.id} requete={route.requete} />
+    {:else if ouvert && route.name === 'griffon'}
+      <EspaceDiffere charger={ESPACES.griffon} service="griffon" section={route.section} id={route.id} requete={route.requete} />
+    {:else if ouvert && route.name === 'pellicule'}
+      <EspaceDiffere charger={ESPACES.pellicule} service="pellicule" section={route.section} id={route.id} />
+    {:else if ouvert && route.name === 'voyages'}
+      <EspaceDiffere charger={ESPACES.voyages} service="escale" section={route.section} id={route.id} detail={route.detail} requete={route.requete} />
     {:else if route.name === 'space' && space?.visible()}
       <space.page section={route.section} />
+    {:else if messagerieEnPanne}
+      <Entete titre="Messages" />
+      <Attente titre="La messagerie ne répond pas" erreur={AILLEURS} reessayer={() => app.redemander()} />
     {:else if route.name === 'join'}
       <JoinView code={route.code} />
     {:else if convKey}
@@ -233,8 +245,6 @@
       <VoiceChannelView {channel} onmenu={() => (nav = true)} />
     {:else if channel?.kind === 'videos' || channel?.kind === 'music'}
       {#key channel.id}<VideosView {channel} {serverId} onmenu={() => (nav = true)} />{/key}
-    {:else if app.servicesEnCours && SERVICES.includes(route.name)}
-      <div class="acces-attente"><Loader size="lg" text="Ouverture du service…" /></div>
     {:else}
       <HomeView oncreate={() => ouvrir('create')} />
     {/if}
