@@ -168,11 +168,14 @@
             {#if editable && addable.length}<button class="v-chip line pc-add" bind:this={addBtn} onclick={pickRole} aria-haspopup="menu" aria-label="Ajouter un rôle" title="Ajouter un rôle"><Icon name="plus" size={12} />Ajouter un rôle</button>{/if}
           </div>
         </div>
-        <div class="pc-sec">
-          <span class="v-eyebrow">Activité vocale</span>
-          <div class="pc-line"><span>Temps passé en vocal</span><b class="v-mono">{times.total < 60 ? 'Jamais venu en vocal' : formatVoiceTotal(times.total)}</b></div>
-          {#if times.current !== null}<div class="pc-line"><span>En vocal depuis</span><b class="v-mono">{duree(times.current)}</b></div>{/if}
-        </div>
+        {#if mine}
+          <div class="pc-sec">
+            <span class="v-eyebrow">Activité vocale</span>
+            <span class="v-note">Visible par toi seul.</span>
+            <div class="pc-line"><span>Temps passé en vocal</span><b class="v-mono">{times.total < 60 ? 'Jamais venu en vocal' : formatVoiceTotal(times.total)}</b></div>
+            {#if times.current !== null}<div class="pc-line"><span>En vocal depuis</span><b class="v-mono">{duree(times.current)}</b></div>{/if}
+          </div>
+        {/if}
         {#if member?.joined_at}
           <div class="pc-sec">
             <span class="v-eyebrow">Membre depuis</span>

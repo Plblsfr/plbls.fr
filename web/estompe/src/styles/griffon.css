@@ -121,6 +121,12 @@ a.grf-item-lien[href]:hover { background: var(--papier-2); }
 .grf-prose ul[data-type='taskList'] > li { display: flex; align-items: flex-start; gap: 10px; }
 .grf-prose ul[data-type='taskList'] > li > label { flex: none; display: inline-flex; margin-top: 4px; user-select: none; }
 .grf-prose ul[data-type='taskList'] > li > div { flex: 1; min-width: 0; }
+@media (pointer: coarse) {
+  .grf-prose ul[data-type='taskList'] > li { gap: 0; margin: 0; }
+  .grf-prose ul[data-type='taskList'] ul[data-type='taskList'] { padding-left: 11px; }
+  .grf-prose ul[data-type='taskList'] > li > label { width: 44px; height: 44px; margin: 0 0 0 -11px; align-items: center; justify-content: center; }
+  .grf-prose ul[data-type='taskList'] > li > div { padding: 8px 0; }
+}
 .grf-prose li[data-checked='true'] > div > p { color: var(--gris); text-decoration: line-through; }
 .grf-prose blockquote { margin: 0; padding-left: 14px; border-left: 3px solid var(--trait-fort); color: var(--encre-2); }
 .grf-prose hr { height: 0; margin: 18px 0; border: 0; border-top: 1px solid var(--trait-fort); cursor: pointer; }
@@ -187,7 +193,11 @@ li[data-checked='true'] .grf-echeance-puce.grf-retard { background: var(--papier
 .grf-figure { margin: 8px 0; display: flex; flex-direction: column; gap: 6px; }
 .grf-figure-media { display: flex; }
 .grf-img { max-width: 100%; max-height: 70vh; border-radius: var(--r-s); object-fit: contain; }
-.grf-img-absente, .grf-pdf { display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: var(--r-s); background: var(--papier-2); color: var(--gris); font-size: 14px; }
+.grf-img[role='button'] { cursor: zoom-in; }
+.grf-img[role='button']:focus-visible { outline: none; box-shadow: var(--anneau); }
+.grf-pdf { display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; }
+.grf-pdf .plbls-button { min-width: 0; }
+.grf-img-absente { display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: var(--r-s); background: var(--papier-2); color: var(--gris); font-size: 14px; }
 .grf-legende { font-size: 13px; color: var(--gris); }
 .grf-noeud-champ { width: 100%; padding: 6px 10px; border: 1px solid var(--trait-fort); border-radius: var(--r-xs); background: var(--papier); color: var(--encre); font: inherit; font-size: 14px; outline: none; }
 .grf-noeud-champ:focus { box-shadow: var(--anneau-in); }
