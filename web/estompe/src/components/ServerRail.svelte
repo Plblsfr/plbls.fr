@@ -13,7 +13,7 @@
   import ServerIcon from './ServerIcon.svelte'
   import { creerLienInvitation, quitterServeur } from '../lib/serveurs'
   import { notify } from '../lib/ui'
-  import { servicesNav, type ServiceNav } from '../lib/servicesnav'
+  import { nomService, servicesNav, type ServiceNav } from '../lib/servicesnav'
   import { basculerEpingle, servicesDuRail, type ModeNav } from '../lib/rail'
 
   let { onadd, onserver, replie, onbascule, dock, mode = 'classique', deplie }: { onadd: () => void; onserver: (id: string) => void; replie: boolean; onbascule: () => void; dock?: Snippet; mode?: ModeNav; deplie?: Snippet } = $props()
@@ -108,9 +108,9 @@
 {/snippet}
 
 {#snippet service(s: Service)}
-  <a class="rail-item rail-app" class:active={s.actif} href={s.href} title={replie ? s.titre : undefined} aria-label={s.pastille ? `${s.nom}, du nouveau` : s.nom} aria-current={s.actif ? 'page' : undefined}>
+  <a class="rail-item rail-app" class:active={s.actif} href={s.href} title={replie ? s.titre : undefined} aria-label={nomService(s)} aria-current={s.actif ? 'page' : undefined}>
     <span class="rail-ico"><Icon name={s.icon} size={19} /></span><span class="rail-l grow v-ell">{s.label}</span>
-    {#if s.pastille}<span class="sab-pip rail-point"></span>{/if}
+    {#if s.nombre}<span class="pip rail-badge" aria-hidden="true">{badge(s.nombre)}</span>{:else if s.pastille}<span class="sab-pip rail-point"></span>{/if}
   </a>
 {/snippet}
 
@@ -134,9 +134,9 @@
       <p class="rail-titre">Applications</p>
       <div class="rail-grille">
         {#each services as s (s.id)}
-          <a class="rail-tuile" class:active={s.actif} href={s.href} title={s.titre} aria-label={s.pastille ? `${s.nom}, du nouveau` : s.nom} aria-current={s.actif ? 'page' : undefined}>
+          <a class="rail-tuile" class:active={s.actif} href={s.href} title={s.titre} aria-label={nomService(s)} aria-current={s.actif ? 'page' : undefined}>
             <span class="app-pastille"><Icon name={s.icon} size={24} /></span><span class="v-ell">{s.label}</span>
-            {#if s.pastille}<span class="sab-pip rail-point"></span>{/if}
+            {#if s.nombre}<span class="pip rail-badge" aria-hidden="true">{badge(s.nombre)}</span>{:else if s.pastille}<span class="sab-pip rail-point"></span>{/if}
           </a>
         {/each}
       </div>
@@ -177,8 +177,8 @@
       {#each services as s (s.id)}
         {@const epingle = prefs.servicesEpingles.includes(s.id)}
         <li class="lanceur-app" class:active={s.actif}>
-          <a href={s.href} onclick={() => lanceur?.hidePopover()} aria-label={s.pastille ? `${s.nom}, du nouveau` : s.nom} aria-current={s.actif ? 'page' : undefined}>
-            <span class="lanceur-ico"><Icon name={s.icon} size={22} />{#if s.pastille}<span class="sab-pip rail-point"></span>{/if}</span>
+          <a href={s.href} onclick={() => lanceur?.hidePopover()} aria-label={nomService(s)} aria-current={s.actif ? 'page' : undefined}>
+            <span class="lanceur-ico"><Icon name={s.icon} size={22} />{#if s.nombre}<span class="pip rail-badge" aria-hidden="true">{badge(s.nombre)}</span>{:else if s.pastille}<span class="sab-pip rail-point"></span>{/if}</span>
             <strong class="v-ell">{s.label}</strong>
             {#if sousTitre(s)}<span class="lanceur-sous v-ell">{sousTitre(s)}</span>{/if}
           </a>

@@ -12,7 +12,7 @@ use utoipa::{IntoParams, ToSchema};
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
-    AppState, annuaire,
+    AppState, acces, annuaire,
     auth::Caller,
     cache::Portee,
     error::{ApiError, ApiResult, ErrorBody},
@@ -29,6 +29,9 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(verifier))
         .routes(routes!(verifier_comptes))
         .routes(routes!(comptes))
+        .routes(routes!(chercher))
+        .routes(routes!(administrateurs))
+        .routes(routes!(inviter))
         .routes(routes!(mes_droits))
 }
 
@@ -438,6 +441,121 @@ async fn comptes(
         .collect();
     accounts.sort_by(|a, b| a.sub.cmp(&b.sub));
     Ok(Json(ComptesConnus { accounts }))
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct DemandeRecherche {
+    pub q: String,
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct ComptesTrouves {
+    pub subs: Vec<String>,
+}
+
+#[utoipa::path(post, path = "/v1/accounts/search", tag = "service", request_body = DemandeRecherche,
+    summary = "Comptes de l'annuaire dont le nom ou l'adresse contient ce texte",
+    description = "Lecture seule : ne rend que des `sub`, jamais l'adresse. Texte de 1 à 100 caractères, 500 comptes au plus.",
+    security(("serviceToken" = [])),
+    responses((status = 200, body = ComptesTrouves), (status = 400, body = ErrorBody), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody)))]
+async fn chercher(
+    State(state): State<AppState>,
+    caller: Caller,
+    Json(d): Json<DemandeRecherche>,
+) -> ApiResult<Json<ComptesTrouves>> {
+    caller.service()?;
+    let q = d.q.trim().to_lowercase();
+    if q.is_empty() || q.chars().count() > 100 {
+        return Err(ApiError::BadRequest("de 1 à 100 caractères".into()));
+    }
+    let subs = sqlx::query_scalar(
+        "SELECT sub FROM accounts WHERE lower(email) LIKE '%' || $1 || '%' OR lower(display_name) LIKE '%' || $1 || '%'
+         ORDER BY sub LIMIT 500",
+    )
+    .bind(commun::sql::echapper_like(&q))
+    .fetch_all(&state.db)
+    .await?;
+    Ok(Json(ComptesTrouves { subs }))
+}
+
+fn service_estompe(caller: &Caller) -> Result<(), ApiError> {
+    if caller.service()? == "estompe" {
+        Ok(())
+    } else {
+        Err(ApiError::Forbidden)
+    }
+}
+
+#[utoipa::path(get, path = "/v1/administrators", tag = "service",
+    summary = "Comptes qui administrent les accès à cet instant (Estompe seulement)",
+    description = "Permission `aegis:admin`, ou rôle Keycloak d'administration relu à la passerelle parmi les comptes qui ont déjà \
+administré. Sert à prévenir d'une demande d'accès.",
+    security(("serviceToken" = [])),
+    responses((status = 200, body = ComptesTrouves), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody)))]
+async fn administrateurs(
+    State(state): State<AppState>,
+    caller: Caller,
+) -> ApiResult<Json<ComptesTrouves>> {
+    service_estompe(&caller)?;
+    Ok(Json(ComptesTrouves {
+        subs: acces::administrateurs(&state).await?,
+    }))
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct AccesInvitation {
+    pub sub: String,
+    pub inviter: String,
+    #[serde(default)]
+    pub server: String,
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct AccesDonne {
+    pub granted: bool,
+}
+
+#[utoipa::path(post, path = "/v1/invited-access", tag = "service", request_body = AccesInvitation,
+    summary = "Ouvre Plbls à une personne invitée par un administrateur (Estompe seulement)",
+    description = "`granted: true` si le compte peut entrer après l'appel. Donne au plus les rôles « Messagerie » et « Membre \
+complet », jamais un rôle qui contient un droit d'administration, et seulement si `inviter` administre encore les accès à cet \
+instant et si aucun administrateur ne s'est jamais occupé de ce compte : un accès retiré ou refusé ne revient pas par un lien. \
+Écrit au journal (`access.invite`).",
+    security(("serviceToken" = [])),
+    responses((status = 200, body = AccesDonne), (status = 400, body = ErrorBody), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody), (status = 502, body = ErrorBody)))]
+async fn inviter(
+    State(state): State<AppState>,
+    caller: Caller,
+    Json(d): Json<AccesInvitation>,
+) -> ApiResult<Json<AccesDonne>> {
+    service_estompe(&caller)?;
+    if d.sub.trim().is_empty() || d.sub.len() > 200 || d.server.chars().count() > 100 {
+        return Err(ApiError::BadRequest("demande invalide".into()));
+    }
+    if acces::peut_entrer(&state, &d.sub).await? {
+        return Ok(Json(AccesDonne { granted: true }));
+    }
+    if d.sub == d.inviter
+        || !acces::jamais_traite(&state.db, &d.sub).await?
+        || !acces::administre(&state, &d.inviter).await?
+    {
+        return Ok(Json(AccesDonne { granted: false }));
+    }
+    let mut tx = state.db.begin().await?;
+    let detail = json!({"inviter": d.inviter, "server": d.server});
+    match acces::accorder(&mut tx, &d.sub, &caller.actor(), "access.invite", detail).await {
+        Ok(_) => {}
+        Err(ApiError::Conflict(m)) => {
+            tracing::warn!("invitation sans effet : {m}");
+            return Ok(Json(AccesDonne { granted: false }));
+        }
+        Err(e) => return Err(e),
+    }
+    tx.commit().await?;
+    state.cache.invalider(Portee::Compte(&d.sub)).await;
+    Ok(Json(AccesDonne {
+        granted: acces::peut_entrer(&state, &d.sub).await?,
+    }))
 }
 
 #[derive(Deserialize, IntoParams)]

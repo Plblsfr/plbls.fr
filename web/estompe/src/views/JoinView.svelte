@@ -1,69 +1,113 @@
 <script lang="ts">
-  import { Attente, Icon, Alerte } from '@plbls/ui-svelte'
-  import { onMount } from 'svelte'
+  import { Alerte, Attente, Bouton, Icon } from '@plbls/ui-svelte'
+  import CarteInvitation from '../components/CarteInvitation.svelte'
+  import ChampPseudo from '../components/ChampPseudo.svelte'
+  import DemandeAcces from '../components/DemandeAcces.svelte'
   import { api, ApiError } from '../lib/api'
+  import { codeInvitation, LIEN_MORT } from '../lib/arrivee'
+  import { logout } from '../lib/auth'
   import { app } from '../lib/store.svelte'
-  import { router, hrefs } from '../lib/route.svelte'
-  import { estPanne, messageOf } from '../lib/ui'
+  import { hrefs, router } from '../lib/route.svelte'
+  import type { LienInvitation } from '../lib/types'
+  import { estPanne, messageOf, notify } from '../lib/ui'
 
   let { code }: { code: string } = $props()
-  let error = $state('')
-  let panne = $state('')
-  // svelte-ignore state_referenced_locally
-  let voulu = $state(code)
-  let busy = $state(true)
+  const nouveau = $derived(app.phase !== 'ready')
+  const sansAcces = $derived(nouveau && app.phase !== 'activate')
+  let lien = $state.raw<LienInvitation | null>(null)
+  let mort = $state(false)
+  let erreur = $state('')
+  let occupe = $state(false)
+  let demande = $state(false)
   let autre = $state('')
+  let pseudo = $state(app.pseudoPropose)
+  let refuse = $state('')
+  let champ = $state<ChampPseudo>()
+  let saisie = $state<HTMLInputElement>()
+  $effect(() => saisie?.focus())
 
-  const codeDe = (saisie: string) => {
-    const m = /([A-Za-z0-9]{5}-[A-Za-z0-9]{5})\s*$/.exec(saisie.trim())
-    return (m ? m[1] : saisie.trim()).toUpperCase()
-  }
-
-  async function rejoindre(c: string) {
-    busy = true
-    voulu = c
+  async function lire() {
+    mort = false
+    erreur = ''
     try {
-      const s = await api.joinServer(c)
-      error = panne = ''
-      await app.refreshServers()
-      router.go(hrefs.channel(s.id))
+      const l = await api.invite(code)
+      if (l.server_id && !nouveau && app.servers.some((s) => s.id === l.server_id)) return router.remplacer(hrefs.channel(l.server_id))
+      demande = sansAcces && !l.opens_access
+      lien = l
     } catch (e) {
-      if (estPanne(e)) {
-        error = ''
-        panne = 'Ton invitation est gardée. Tu rejoins le serveur dès que Plbls répond.'
-        return
-      }
-      panne = ''
-      error = e instanceof ApiError && e.status === 404 ? 'Cette invitation est invalide ou a été révoquée.' : messageOf(e)
-    } finally {
-      busy = false
+      if (e instanceof ApiError && e.status === 404) mort = true
+      else erreur = estPanne(e) ? 'Ton invitation est gardée. Elle s\'ouvre dès que Plbls répond.' : messageOf(e, 'Impossible de lire cette invitation pour le moment.')
     }
   }
+  void lire()
 
-  onMount(() => void rejoindre(code))
+  async function rejoindre(e: Event) {
+    e.preventDefault()
+    const choisi = champ?.verifier()
+    if (choisi === '') return
+    occupe = true
+    erreur = ''
+    try {
+      if (choisi) {
+        if (sansAcces) await api.enterByInvite(code)
+        await api.activate(choisi).catch((err) => { if (!(err instanceof ApiError && err.code === 'already_activated')) throw err })
+      }
+      const s = await api.joinServer(code)
+      router.remplacer(hrefs.channel(s.id))
+      if (nouveau) await app.boot()
+      else await app.refreshServers()
+      notify.ok(`Tu as rejoint « ${s.name} »`)
+    } catch (err) {
+      const refus = err instanceof ApiError ? err.code : ''
+      if (refus === 'access_required') demande = true
+      else if (refus === 'invalid_code') mort = true
+      else if (refus.includes('pseudo')) refuse = messageOf(err)
+      else erreur = messageOf(err, 'Tu n\'as pas pu rejoindre ce serveur. Réessaie dans un instant.')
+    } finally {
+      occupe = false
+    }
+  }
 </script>
 
-<div class="acces">
-  {#if error}
+<svelte:element this={nouveau ? 'main' : 'div'} class="acces">
+  {#if mort}
     <div class="acces-carte">
       <span class="acces-pastille" aria-hidden="true"><Icon name="lien" size={22} /></span>
       <h1>Invitation</h1>
-      <Alerte ton="danger">{error}</Alerte>
-      <p class="v-note">Demande un nouveau lien à la personne qui t'a invité·e, ou colle un lien ou un code ci-dessous.</p>
-      <form class="autre" onsubmit={(e) => { e.preventDefault(); if (autre.trim()) void rejoindre(codeDe(autre)) }}>
-        <input class="plbls-input v-mono" bind:value={autre} placeholder="ABCDE-23456" autocomplete="off" aria-label="Lien ou code d'invitation" required />
-        <button class="plbls-button" class:is-busy={busy} disabled={busy || !autre.trim()}>Rejoindre</button>
+      <Alerte ton="danger">{LIEN_MORT}</Alerte>
+      <form class="autre" onsubmit={(e) => { e.preventDefault(); if (autre.trim()) router.go(hrefs.join(codeInvitation(autre))) }}>
+        <label class="plbls-field__label" for="autre-lien">Tu as un autre lien ou un code ?</label>
+        <div class="autre-ligne">
+          <input id="autre-lien" class="plbls-input v-mono" bind:this={saisie} bind:value={autre} placeholder="ABCDE-23456" autocomplete="off" required />
+          <Bouton type="submit" disabled={!autre.trim()}>Rejoindre</Bouton>
+        </div>
       </form>
-      <a class="plbls-button plbls-button--contour plbls-button--block" href={hrefs.home()}>Retour à l'accueil</a>
+      <a class="plbls-button plbls-button--contour plbls-button--block" href={hrefs.home()}>{nouveau ? 'Continuer sans invitation' : 'Retour à l\'accueil'}</a>
     </div>
+  {:else if lien && demande}
+    <div class="acces-carte">
+      <CarteInvitation {code} {lien} />
+      <p class="acces-texte">Pour rejoindre {lien.name}, il te faut d'abord l'accès à Plbls. Ton invitation reste valable.</p>
+      <DemandeAcces onouvert={() => app.boot()} />
+      <Bouton variante="lien" class="acces-second" onclick={() => logout()}>Se déconnecter</Bouton>
+    </div>
+  {:else if lien}
+    <form class="acces-carte" novalidate onsubmit={rejoindre}>
+      <h1 class="v-sr">Rejoindre {lien.name}</h1>
+      <CarteInvitation {code} {lien} />
+      {#if erreur}<Alerte ton="danger">{erreur}</Alerte>{/if}
+      {#if nouveau}<ChampPseudo bind:this={champ} bind:pseudo bind:refuse />{/if}
+      <Bouton type="submit" bloc {occupe}>Rejoindre {lien.name}</Bouton>
+      {#if nouveau}<Bouton variante="lien" class="acces-second" onclick={() => logout()}>Se déconnecter</Bouton>
+      {:else}<a class="plbls-button plbls-button--lien acces-second" href={hrefs.home()}>Pas maintenant</a>{/if}
+    </form>
   {:else}
-    <div class="acces-attente">
-      <Attente titre="Plbls ne répond pas" erreur={panne} reessayer={() => rejoindre(voulu)} texte="Tu rejoins le serveur…" />
-    </div>
+    <div class="acces-attente"><Attente titre="Plbls ne répond pas" {erreur} reessayer={lire} texte="Lecture de l'invitation…" /></div>
   {/if}
-</div>
+</svelte:element>
 
 <style>
-  .autre { display: flex; gap: 8px; }
-  .autre input { flex: 1; min-width: 0; font-size: 14px; }
+  .autre { display: flex; flex-direction: column; gap: 6px; }
+  .autre-ligne { display: flex; gap: 8px; }
+  .autre input { flex: 1; min-width: 0; }
 </style>

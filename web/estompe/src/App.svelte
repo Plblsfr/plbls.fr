@@ -10,6 +10,7 @@
   import { titrePage } from './lib/servicesnav'
   import LoginView from './views/LoginView.svelte'
   import ActivateView from './views/ActivateView.svelte'
+  import JoinView from './views/JoinView.svelte'
   import DeniedView from './views/DeniedView.svelte'
   import AdminView from './views/AdminView.svelte'
   import Shell from './views/Shell.svelte'
@@ -28,6 +29,7 @@
 
   const Barre = platform.chrome
   const connecte = $derived(sessionOuverte(app.phase))
+  const invitation = $derived((app.phase === 'denied' || app.phase === 'activate' || app.phase === 'sections') && router.current.name === 'join' ? router.current.code : '')
   const dansIa = $derived(!!platform.ia && router.current.name === 'space' && router.current.space === ESPACE_IA)
   $effect(() => {
     if (connecte && !dansIa) return suivreUtilisation(() => sectionOuverte(app.phase, router.page.name))
@@ -65,6 +67,8 @@
   <IaHorsSession />
 {:else if app.phase === 'login'}
   <LoginView />
+{:else if invitation}
+  {#key invitation}<JoinView code={invitation} />{/key}
 {:else if app.phase === 'denied'}
   <DeniedView />
 {:else if app.phase === 'admin'}

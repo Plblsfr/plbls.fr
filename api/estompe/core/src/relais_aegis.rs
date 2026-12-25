@@ -1,13 +1,15 @@
-use std::{sync::LazyLock, time::Duration};
+use std::{collections::HashMap, sync::LazyLock, time::Duration};
 
 use axum::{
     body::to_bytes,
-    extract::{FromRequestParts, Request, State},
-    http::{HeaderValue, StatusCode, header, request::Parts},
+    extract::{FromRequestParts, Query, Request, State},
+    http::{HeaderValue, Method, StatusCode, header, request::Parts},
     response::{IntoResponse, Response},
     routing::any,
 };
+use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 use serde_json::Value;
+use sqlx::PgPool;
 use utoipa::openapi::HttpMethod;
 use utoipa_axum::router::OpenApiRouter;
 
@@ -73,7 +75,7 @@ pub const ROUTES: &[(&str, &[HttpMethod], &str)] = &[
     (
         "/accounts",
         &[HttpMethod::Get],
-        "Annuaire des comptes (recherche par e-mail, nom ou sub)",
+        "Annuaire des comptes (recherche par e-mail, nom, sub ou pseudo) ; `pseudo` et `user_id` ajoutés à chaque compte",
     ),
     (
         "/accounts/{sub}",
@@ -84,6 +86,11 @@ pub const ROUTES: &[(&str, &[HttpMethod], &str)] = &[
         "/accounts/{sub}/effective",
         &[HttpMethod::Get],
         "Droits effectifs expliqués d'un compte",
+    ),
+    (
+        "/accounts/{sub}/access",
+        &[HttpMethod::Post],
+        "Donner l'accès à Plbls : les rôles « Messagerie » et « Membre complet » d'un coup",
     ),
     (
         "/accounts/{sub}/copy",
@@ -178,7 +185,7 @@ const REPONSES: &[(&str, &str)] = &[
     ("503", "`permission_unavailable`"),
 ];
 
-fn indisponible() -> Response {
+pub fn indisponible() -> Response {
     write_err(
         StatusCode::SERVICE_UNAVAILABLE,
         "permission_unavailable",
@@ -245,7 +252,73 @@ async fn relayer(
         url.push('?');
         url.push_str(q);
     }
-    transmettre(parts, corps, url).await
+    if parts.method != Method::GET || reste != "/accounts" {
+        return transmettre(parts, corps, url).await;
+    }
+    let Ok(pool) = state.pool() else {
+        return transmettre(parts, corps, url).await;
+    };
+    let q = Query::<HashMap<String, String>>::try_from_uri(&parts.uri)
+        .ok()
+        .and_then(|Query(mut q)| q.remove("q"))
+        .unwrap_or_default();
+    let subs = subs_par_pseudo(pool, q.trim()).await;
+    if !subs.is_empty() {
+        url.push_str(&format!(
+            "&subs={}",
+            utf8_percent_encode(&subs.join(","), NON_ALPHANUMERIC)
+        ));
+    }
+    avec_pseudos(pool, transmettre(parts, corps, url).await).await
+}
+
+async fn subs_par_pseudo(pool: &PgPool, q: &str) -> Vec<String> {
+    if q.is_empty() {
+        return vec![];
+    }
+    sqlx::query_scalar(
+        "SELECT keycloak_sub FROM users WHERE position(lower($1) in lower(pseudo)) > 0 ORDER BY pseudo LIMIT 50",
+    )
+    .bind(q)
+    .fetch_all(pool)
+    .await
+    .unwrap_or_default()
+}
+
+async fn avec_pseudos(pool: &PgPool, reponse: Response) -> Response {
+    if reponse.status() != StatusCode::OK {
+        return reponse;
+    }
+    let (parts, corps) = reponse.into_parts();
+    let Ok(octets) = to_bytes(corps, REPONSE_MAX).await else {
+        return indisponible();
+    };
+    let Ok(mut v) = serde_json::from_slice::<Value>(&octets) else {
+        return Response::from_parts(parts, octets.into());
+    };
+    let comptes = v["accounts"].as_array_mut().map(Vec::as_mut_slice);
+    let comptes = comptes.unwrap_or_default();
+    let subs: Vec<String> = comptes
+        .iter()
+        .filter_map(|c| c["sub"].as_str().map(str::to_string))
+        .collect();
+    let connus: HashMap<String, (String, String)> = sqlx::query_as::<_, (String, String, String)>(
+        "SELECT keycloak_sub, pseudo, id::text FROM users WHERE keycloak_sub = ANY($1)",
+    )
+    .bind(subs)
+    .fetch_all(pool)
+    .await
+    .unwrap_or_default()
+    .into_iter()
+    .map(|(sub, pseudo, id)| (sub, (pseudo, id)))
+    .collect();
+    for c in comptes {
+        if let Some((pseudo, id)) = c["sub"].as_str().and_then(|s| connus.get(s)) {
+            c["pseudo"] = pseudo.as_str().into();
+            c["user_id"] = id.as_str().into();
+        }
+    }
+    Response::from_parts(parts, v.to_string().into())
 }
 
 async fn transmettre(

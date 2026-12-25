@@ -97,7 +97,7 @@
       <div class="adm-h">
         <h2 class="adm-t grow">Utilisateurs</h2>
         <form class="adm-search" role="search" onsubmit={(e) => { e.preventDefault(); router.regler({ q: query.trim() }); void users.recommencer() }}>
-          <input class="plbls-input" type="search" placeholder="Rechercher un pseudo" aria-label="Rechercher un pseudo" bind:value={query} />
+          <input class="plbls-input" type="search" placeholder="Nom, pseudo ou adresse" aria-label="Rechercher par nom, pseudo ou adresse" bind:value={query} />
           <Bouton type="submit" compact>Rechercher</Bouton>
         </form>
       </div>
@@ -108,10 +108,10 @@
           <tbody>
             {#each users.data as u (u.id)}
               <tr class:off={u.suspended}>
-                <td><b>{u.pseudo}</b>{#if u.suspended} <span class="v-tag dgr"><Icon name="interdit" size={12} />suspendu</span>{/if}</td>
+                <td><b>{u.pseudo}</b>{#if u.name}<br /><span class="v-note">{u.name}</span>{/if}{#if u.suspended} <span class="v-tag dgr"><Icon name="interdit" size={12} />suspendu</span>{/if}</td>
                 <td class="v-mono">inscrit le {new Date(u.created_at).toLocaleDateString('fr-FR')}</td>
                 <td class="v-note">{u.servers} serveur(s) · {num(u.messages)} message(s)</td>
-                <td class="adm-act"><button class="plbls-button plbls-button--compact" class:plbls-button--contour={!u.suspended} onclick={() => suspend(u)}>{u.suspended ? 'Rétablir' : 'Suspendre'}</button></td>
+                <td class="adm-act">{#if u.sub && app.adminSections.some((s) => s.id === 'acces')}<a class="plbls-button plbls-button--compact plbls-button--discret" href={hrefs.admin('acces', '', `compte=${encodeURIComponent(u.sub)}`)}>Voir ses droits</a>{/if}<button class="plbls-button plbls-button--compact" class:plbls-button--contour={!u.suspended} onclick={() => suspend(u)}>{u.suspended ? 'Rétablir' : 'Suspendre'}</button></td>
               </tr>
             {:else}<tr><td colspan="4" class="v-note">Aucun résultat</td></tr>{/each}
           </tbody>

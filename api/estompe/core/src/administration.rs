@@ -5,7 +5,7 @@ use axum::{
     response::Response,
     routing::{delete, get, post},
 };
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use sqlx::PgPool;
 use std::collections::HashMap;
 use utoipa::openapi::HttpMethod;
@@ -13,6 +13,7 @@ use utoipa_axum::router::OpenApiRouter;
 
 use crate::{
     api::Auth,
+    arrivee::textes,
     db,
     fichiers::est_admin,
     http::{champ_texte, decode, write_err, write_json},
@@ -337,29 +338,60 @@ async fn utilisateurs(
     Query(q): Query<HashMap<String, String>>,
 ) -> Result<Response, Response> {
     let pool = pool(&state)?;
+    let q = q.get("q").map_or("", |q| q.trim());
+    let aegis = async |chemin: &str, corps: Value| {
+        state
+            .permissions()
+            .appeler(reqwest::Method::POST, chemin, Some(&corps))
+            .await
+            .unwrap_or_default()
+    };
+    let subs = if q.is_empty() {
+        vec![]
+    } else {
+        textes(&aegis("/v1/accounts/search", json!({"q": q})).await, "subs")
+    };
     let requete = format!(
-        "SELECT u.id::text, u.pseudo, {}, u.suspended_at IS NOT NULL,
+        "SELECT u.id::text, u.pseudo, {}, u.suspended_at IS NOT NULL, u.keycloak_sub,
            (SELECT count(*) FROM server_members m WHERE m.user_id = u.id),
            (SELECT count(*) FROM messages x WHERE x.author_id = u.id)
-         FROM users u WHERE u.id <> $1::uuid AND position(lower($2) in lower(u.pseudo)) > 0
+         FROM users u WHERE u.id <> $1::uuid AND (position(lower($2) in lower(u.pseudo)) > 0 OR u.keycloak_sub = ANY($3))
          ORDER BY u.pseudo LIMIT 50",
         horodatage("u.created_at")
     );
-    let lignes =
-        sqlx::query_as::<_, (String, String, String, bool, i64, i64)>(sqlx::AssertSqlSafe(requete))
-            .bind(SYSTEME)
-            .bind(q.get("q").map_or("", String::as_str))
-            .fetch_all(pool)
-            .await
-            .map_err(bd)?;
+    let lignes = sqlx::query_as::<_, (String, String, String, bool, String, i64, i64)>(
+        sqlx::AssertSqlSafe(requete),
+    )
+    .bind(SYSTEME)
+    .bind(q)
+    .bind(subs)
+    .fetch_all(pool)
+    .await
+    .map_err(bd)?;
+    let connus = if lignes.is_empty() {
+        Map::new()
+    } else {
+        let subs: Vec<&str> = lignes.iter().map(|l| l.4.as_str()).collect();
+        aegis("/v1/accounts/lookup", json!({"subs": subs})).await
+    };
+    let nom = |sub: &str| {
+        connus
+            .get("accounts")?
+            .as_array()?
+            .iter()
+            .find(|c| c["sub"] == sub)?["display_name"]
+            .as_str()
+    };
     let l: Vec<Value> = lignes
-        .into_iter()
-        .map(|(id, pseudo, cree, suspendu, serveurs, messages)| {
+        .iter()
+        .map(|(id, pseudo, cree, suspendu, sub, serveurs, messages)| {
             json!({
                 "id": id,
                 "pseudo": pseudo,
-                "created_at": rfc3339(&cree),
+                "created_at": rfc3339(cree),
                 "suspended": suspendu,
+                "sub": sub,
+                "name": nom(sub),
                 "servers": serveurs,
                 "messages": messages,
             })

@@ -3,7 +3,7 @@
 
 use axum::{
     Json, Router,
-    extract::{Query, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Response},
     routing::get,
@@ -17,7 +17,9 @@ use crate::AppState;
 const DEFAULT_MAX: u32 = 20;
 
 pub fn router() -> Router<AppState> {
-    Router::new().route("/internal/users", get(users))
+    Router::new()
+        .route("/internal/users", get(users))
+        .route("/internal/users/{id}/roles", get(roles))
 }
 
 /// Compare le Bearer reçu au token statique, à temps constant.
@@ -28,6 +30,52 @@ fn bearer_matches(headers: &HeaderMap, token: &[u8]) -> bool {
         .and_then(|v| v.split_once(' '))
         .filter(|(s, _)| s.eq_ignore_ascii_case("bearer"))
         .is_some_and(|(_, t)| bool::from(t.trim().as_bytes().ct_eq(token)))
+}
+
+fn refus(state: &AppState, headers: &HeaderMap) -> Option<Response> {
+    let token = state.settings.internal.token.as_bytes();
+    if token.is_empty() {
+        return Some(StatusCode::NOT_FOUND.into_response());
+    }
+    if !bearer_matches(headers, token) {
+        return Some(
+            (
+                StatusCode::UNAUTHORIZED,
+                [(header::WWW_AUTHENTICATE, "Bearer")],
+            )
+                .into_response(),
+        );
+    }
+    None
+}
+
+fn id_valide(id: &str) -> bool {
+    (1..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+}
+
+async fn roles(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Response {
+    if let Some(r) = refus(&state, &headers) {
+        return r;
+    }
+    if !id_valide(&id) {
+        return (StatusCode::BAD_REQUEST, "id invalide").into_response();
+    }
+    match state.oidc.realm_roles(&id).await {
+        Ok(Some(roles)) => (
+            [(header::CACHE_CONTROL, "no-store")],
+            Json(json!({ "roles": roles })),
+        )
+            .into_response(),
+        Ok(None) => StatusCode::NOT_FOUND.into_response(),
+        Err(e) => {
+            tracing::warn!("rôles d'un compte: {e:#}");
+            StatusCode::BAD_GATEWAY.into_response()
+        }
+    }
 }
 
 fn page_suivante(trouves: usize, first: u32, max: u32) -> Option<u32> {
@@ -58,16 +106,8 @@ async fn users(
     headers: HeaderMap,
     Query(p): Query<Params>,
 ) -> Response {
-    let token = state.settings.internal.token.as_bytes();
-    if token.is_empty() {
-        return StatusCode::NOT_FOUND.into_response();
-    }
-    if !bearer_matches(&headers, token) {
-        return (
-            StatusCode::UNAUTHORIZED,
-            [(header::WWW_AUTHENTICATE, "Bearer")],
-        )
-            .into_response();
+    if let Some(r) = refus(&state, &headers) {
+        return r;
     }
     let prefix = p.email.trim().to_lowercase();
     if prefix.is_empty() && !state.settings.internal.list_all {
@@ -100,6 +140,38 @@ async fn users(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testutil::etat;
+    use axum::{body::to_bytes, http::Request};
+    use tower::ServiceExt;
+
+    #[tokio::test]
+    async fn roles_d_un_compte_a_jour_et_reserves_au_jeton() {
+        let Some((mut state, _kc)) = etat().await else {
+            return;
+        };
+        let mut reglages = (*state.settings).clone();
+        let lire = |state: AppState, id: &'static str, jeton: &'static str| async move {
+            let r = Request::get(format!("/internal/users/{id}/roles"))
+                .header("authorization", format!("Bearer {jeton}"))
+                .body(axum::body::Body::empty())
+                .unwrap();
+            let rep = router().with_state(state).oneshot(r).await.unwrap();
+            let statut = rep.status().as_u16();
+            let corps = to_bytes(rep.into_body(), 1 << 16).await.unwrap();
+            (statut, String::from_utf8(corps.to_vec()).unwrap())
+        };
+        assert_eq!(lire(state.clone(), "admin-1", "interne").await.0, 404);
+        reglages.internal.token = "interne".into();
+        state.settings = std::sync::Arc::new(reglages);
+        assert_eq!(lire(state.clone(), "admin-1", "autre").await.0, 401);
+        assert_eq!(
+            lire(state.clone(), "admin-1", "interne").await,
+            (200, r#"{"roles":["user","aegis-admin"]}"#.into())
+        );
+        assert_eq!(lire(state.clone(), "desactive", "interne").await.0, 404);
+        assert_eq!(lire(state.clone(), "inconnu", "interne").await.0, 404);
+        assert_eq!(lire(state, "a%2Fb", "interne").await.0, 400);
+    }
 
     #[test]
     fn compte_sans_email_seulement_dans_la_liste_complete() {

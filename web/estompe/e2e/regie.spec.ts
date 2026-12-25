@@ -148,14 +148,14 @@ async function simuler(page: Page, admin: boolean) {
   return { appels, etatDepots, finir }
 }
 
-test('Sans regie:admin : aucune entrée Régie, et #/regie ramène à l’accueil', async ({ page }) => {
+test('Sans regie:admin : aucune entrée Régie, et #/regie dit que la page est réservée', async ({ page }) => {
   await simuler(page, false)
   await page.goto('/')
   await expect(page.getByRole('navigation', { name: 'Navigation principale' })).toBeVisible()
   await expect(page.getByRole('link', { name: /Régie/ })).toHaveCount(0)
   await page.goto('/#/regie')
+  await expect(page.getByRole('heading', { name: 'Cette page est réservée aux administrateurs' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Régie', level: 1 })).toHaveCount(0)
-  await expect(page).not.toHaveURL(/#\/regie/)
 })
 
 test('Avec regie:admin : santé des services, indexeurs, disques et téléchargements bloqués', async ({ page }) => {

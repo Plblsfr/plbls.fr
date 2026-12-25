@@ -53,7 +53,7 @@ export const hrefs = {
   dm: (id: string) => `#/dm/${id}`,
   reglagesServeur: (serverId: string, section?: string) => `#/s/${serverId}/parametres${suiteDe(section)}`,
   parametres: (section?: string) => `#/parametres${suiteDe(section)}`,
-  admin: (section?: string, id?: string) => `#/admin${suiteDe(section, id)}`,
+  admin: (section?: string, id?: string, requete = '') => `#/admin${suiteDe(section, id)}${requete ? '?' + requete : ''}`,
   films: (section?: string, id?: string, detail?: string | number) => `#/films${suiteDe(section, id, detail)}`,
   regie: (section?: string, id?: string, detail?: string | number) => `#/regie${suiteDe(section, id, detail)}`,
   stats: (section?: string, id?: string | number, detail?: string | number) => `#/stats${section ? '/' + section : ''}${id !== undefined && id !== '' ? '/' + encodeURIComponent(id) : ''}${detail !== undefined && detail !== '' ? '/' + encodeURIComponent(detail) : ''}`,

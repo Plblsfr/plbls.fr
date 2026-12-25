@@ -80,5 +80,6 @@ export async function rejoindre(hote: Page, invite: Page) {
   const lien = await hote.locator('plbls-copy-field input').first().inputValue()
   await hote.keyboard.press('Escape')
   await invite.goto(lien)
+  await invite.getByRole('main').getByRole('button', { name: /^Rejoindre / }).click()
   await expect(invite.getByRole('heading', { name: '# général' })).toBeVisible()
 }

@@ -67,7 +67,7 @@ fn ajouter_non_vide(m: &mut Map<String, Value>, nom: &str, v: String) {
     }
 }
 
-const COLONNES: &str = "r.id::text, r.author_id::text, u.pseudo, {date}, r.title, r.description, r.category, r.platform, r.tech::text, r.logs, r.status, r.duplicate_of::text, r.notes, r.seen";
+const COLONNES: &str = "r.id::text, r.author_id::text, u.pseudo, {date}, r.title, r.description, r.category, r.platform, r.tech::text, r.logs, r.status, r.duplicate_of::text, r.notes, r.seen, u.keycloak_sub";
 
 fn detail(l: &PgRow, pieces: Vec<Value>) -> Value {
     let mut m = Map::new();
@@ -88,6 +88,7 @@ fn detail(l: &PgRow, pieces: Vec<Value>) -> Value {
     m.insert("duplicate_of".into(), l.get::<Option<String>, _>(11).into());
     ajouter_non_vide(&mut m, "notes", l.get(12));
     m.insert("seen".into(), l.get::<bool, _>(13).into());
+    m.insert("author_sub".into(), l.get::<String, _>(14).into());
     if !pieces.is_empty() {
         m.insert("attachments".into(), pieces.into());
     }

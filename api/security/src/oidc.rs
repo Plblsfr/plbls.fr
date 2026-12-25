@@ -84,6 +84,16 @@ struct KcClient {
     optional_client_scopes: Vec<String>,
 }
 
+#[derive(Deserialize)]
+struct KcEtat {
+    enabled: bool,
+}
+
+#[derive(Deserialize)]
+struct KcRole {
+    name: String,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct Claims {
     pub sub: String,
@@ -422,6 +432,32 @@ impl Oidc {
             .await?
             .error_for_status()?;
         Ok(resp.json().await?)
+    }
+
+    pub async fn realm_roles(&self, id: &str) -> anyhow::Result<Option<Vec<String>>> {
+        let token = self
+            .token_request(vec![("grant_type", "client_credentials".into())])
+            .await?;
+        let lire = |chemin: String| {
+            self.http
+                .get(self.admin_url(&chemin))
+                .bearer_auth(&token.access_token)
+                .send()
+        };
+        let compte = lire(format!("users/{id}")).await?;
+        if compte.status() == reqwest::StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
+        let compte: KcEtat = compte.error_for_status()?.json().await?;
+        if !compte.enabled {
+            return Ok(None);
+        }
+        let roles: Vec<KcRole> = lire(format!("users/{id}/role-mappings/realm/composite"))
+            .await?
+            .error_for_status()?
+            .json()
+            .await?;
+        Ok(Some(roles.into_iter().map(|r| r.name).collect()))
     }
 
     /// Révoque le refresh token (ignoré si Keycloak n'expose pas d'endpoint de révocation).

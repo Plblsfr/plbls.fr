@@ -31,7 +31,9 @@ test('sans cookie de session, la page de connexion propose Keycloak', async ({ b
 test("sans permission, l'accès est refusé", async ({ browser }) => {
   const page = await (await userContext(browser, 'mallory')).newPage()
   await page.goto(E2E.app)
-  await expect(page.getByRole('heading', { name: 'Accès non accordé' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: "Il te manque l'accès" })).toBeVisible()
+  await page.getByRole('button', { name: "Demander l'accès" }).click()
+  await expect(page.getByText('Ta demande est partie.')).toBeVisible()
 })
 
 test("l'activation demande un pseudo valide", async () => {
@@ -40,8 +42,9 @@ test("l'activation demande un pseudo valide", async () => {
   await alice.getByRole('button', { name: 'Activer mon compte' }).click()
   await expect(alice.getByText('Les accents et les espaces ne passent pas.')).toBeVisible()
   await expect(alice.getByLabel('Pseudo')).toHaveAttribute('aria-invalid', 'true')
+  await expect(alice.getByRole('button', { name: 'Prendre a-b' })).toBeVisible()
   await activate(alice, 'alice')
-  await expect(alice.getByText('Tu n\'es dans aucun serveur')).toBeVisible()
+  await expect(alice.getByText('Un serveur, c\'est un groupe')).toBeVisible()
 })
 
 test('créer un serveur, écrire en markdown, modifier et supprimer', async () => {
@@ -109,6 +112,7 @@ test('un lien d\'invitation fait rejoindre le serveur, les membres se voient', a
 
   await activate(bob, 'bob')
   await bob.goto(serverLink)
+  await bob.getByRole('main').getByRole('button', { name: 'Rejoindre Amis' }).click()
   await expect(bob.getByRole('heading', { name: '# général' })).toBeVisible()
   await expect(bob.locator('.msg').filter({ hasText: 'Bonjour tout le monde' })).toBeVisible() // historique
 
@@ -178,7 +182,7 @@ test('un utilisateur extérieur ne voit ni le serveur ni les messages', async ({
   await activate(carol, 'carol')
   await expect(carol.getByRole('link', { name: 'Amis' })).toHaveCount(0)
   await carol.goto(E2E.app + '/#/s/00000000-0000-0000-0000-000000000000')
-  await expect(carol.getByText("Tu n'es dans aucun serveur")).toBeVisible()
+  await expect(carol.getByRole('heading', { name: "Ce salon n'existe plus, ou tu n'y as pas accès" })).toBeVisible()
 })
 
 test('le serveur est utilisable au téléphone', async ({ browser }) => {

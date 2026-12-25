@@ -1,30 +1,45 @@
 <script lang="ts">
-  import { Bouton } from '@plbls/ui-svelte'
+  import { Alerte, Bouton } from '@plbls/ui-svelte'
   import Ciel from './connexion/Ciel.svelte'
   import LiensLegaux from '../components/LiensLegaux.svelte'
   import { loginUrl, registerUrl } from '../lib/auth'
   import { app } from '../lib/store.svelte'
   import { platform } from '../lib/platform'
-  import { messageOf, notify } from '../lib/ui'
+  import CarteInvitation from '../components/CarteInvitation.svelte'
+  import { api, ApiError } from '../lib/api'
+  import { LIEN_MORT } from '../lib/arrivee'
+  import { debug } from '../lib/debuglog.svelte'
+  import type { LienInvitation } from '../lib/types'
   import { hrefs, router } from '../lib/route.svelte'
   import { ESPACE_IA } from '../sections/ia/ia'
 
   const auth = platform.auth
   const Downloads = platform.slots.login
   let busy = $state(false)
+  let echec = $state(false)
+  const code = $derived(router.current.name === 'join' ? router.current.code : '')
+  let lien = $state.raw<LienInvitation | null>(null)
+  let mort = $state(false)
+  $effect(() => {
+    const c = code
+    lien = null
+    mort = false
+    if (c) api.invite(c).then((l) => { if (c === code) lien = l }, (e) => { if (c === code) mort = e instanceof ApiError && e.status === 404 })
+  })
   let tour = 0
 
   async function signIn(register: boolean) {
     const mien = ++tour
     busy = true
+    echec = false
     try {
       await auth!.login(register)
       await app.boot()
-      if (app.phase === 'login') notify.fail(`Connexion refusée par le serveur : ${await auth!.diagnose()}`)
+      if (app.phase === 'login') { echec = true; debug.log('error', 'connexion', await auth!.diagnose()) }
     } catch (e) {
       if (mien !== tour) return
-      // Tauri rejette avec une simple chaîne : on l'affiche telle quelle plutôt que le message générique
-      notify.fail(typeof e === 'string' && e ? e : e instanceof Error && e.message ? e.message : messageOf(e, 'Connexion impossible'))
+      echec = true
+      debug.log('error', 'connexion', String(e))
     } finally {
       if (mien === tour) busy = false
     }
@@ -35,15 +50,19 @@
   }
 </script>
 
-<div class="connexion">
-  <Ciel />
+<main class="connexion">
+  <Ciel {lien} />
 
   <section class="entree" aria-labelledby="entree-titre">
     <div class="pile">
       <div class="tete">
         <h2 id="entree-titre">Connexion</h2>
-        <p class="v-mute">Un seul compte plbls.fr pour Estompe et les autres services.</p>
+        <p class="v-mute">{lien ? `Connecte-toi pour rejoindre ${lien.name}.` : 'Un seul compte pour les messages, les films, les photos et le reste.'}</p>
       </div>
+      {#if lien}<CarteInvitation {code} {lien} />{/if}
+      {#if mort}<Alerte ton="attention">{LIEN_MORT}</Alerte>{/if}
+      {#if app.sessionPerdue}<Alerte>Ta session a expiré. Reconnecte-toi pour continuer.</Alerte>{/if}
+      {#if echec}<Alerte ton="danger">La connexion n'a pas abouti. Réessaie, ou préviens la personne qui t'a invité.</Alerte>{/if}
       <div class="actions">
         {#if auth}
           <button class="plbls-button plbls-button--block" class:is-busy={busy} disabled={busy} onclick={() => signIn(false)}>Se connecter</button>
@@ -61,10 +80,7 @@
         </div>
       {/if}
       {#if Downloads}
-        <div class="applis">
-          <span class="v-eyebrow">Applications</span>
-          <Downloads />
-        </div>
+        <Downloads />
       {/if}
       <div class="legal">
         <p class="v-note">En continuant, tu acceptes les conditions d’utilisation.</p>
@@ -72,7 +88,7 @@
       </div>
     </div>
   </section>
-</div>
+</main>
 
 <style>
   .connexion { height: 100%; display: flex; flex-wrap: wrap; background: var(--papier); overflow: auto; }
@@ -88,7 +104,6 @@
   .attente { display: flex; align-items: flex-start; gap: 12px; }
   .attente .v-wave { height: 18px; padding-top: 2px; }
   .attente-texte { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; font-size: 14px; }
-  .applis { display: flex; flex-direction: column; gap: 10px; }
   .legal { display: flex; flex-direction: column; gap: 4px; }
   .legal p { margin: 0; }
   @media (max-width: 900px) {

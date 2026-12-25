@@ -8,6 +8,7 @@
   import { sablier } from '../sections/sablier/sablier.svelte'
   import TirelireNav from '../sections/tirelire/TirelireNav.svelte'
   import GriffonNav from '../sections/griffon/GriffonNav.svelte'
+  import SansAcces from './SansAcces.svelte'
   import { router, hrefs } from '../lib/route.svelte'
   import { logout } from '../lib/auth'
   import { app } from '../lib/store.svelte'
@@ -23,7 +24,8 @@
   const comptes = $derived(route.name === 'tirelire' && app.tirelire)
   const notes = $derived(route.name === 'griffon' && app.griffon)
   const nom = $derived(app.entracteMe?.name ?? '')
-  $effect(() => { if (!films && !stats && !comptes && !notes) router.remplacer(!app.movies && app.griffon ? hrefs.griffon() : hrefs.films()) })
+  const manque = $derived(app.manque(route.name))
+  $effect(() => { if (!manque && !films && !stats && !comptes && !notes) router.remplacer(!app.movies && app.griffon ? hrefs.griffon() : hrefs.films()) })
 </script>
 
 <div class="app sections-seules" use:tiroirTactile={{ ouvert: () => nav, regler: (v) => (nav = v) }} data-nav={nav ? 'open' : 'closed'}>
@@ -57,6 +59,8 @@
       <EspaceDiffere charger={ESPACES.griffon} service="griffon" section={route.name === 'griffon' ? route.section : undefined} id={route.name === 'griffon' ? route.id : undefined} requete={route.name === 'griffon' ? route.requete : undefined} onmenu={() => (nav = true)} />
     {:else if films}
       <EspaceDiffere charger={ESPACES.films} service="movies" section={route.name === 'films' ? route.section : undefined} id={route.name === 'films' ? route.id : undefined} onmenu={() => (nav = true)} />
+    {:else if manque}
+      <SansAcces nom={route.name} onmenu={() => (nav = true)} />
     {/if}
   </main>
 </div>

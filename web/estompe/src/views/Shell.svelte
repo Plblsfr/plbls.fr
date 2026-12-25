@@ -1,7 +1,7 @@
 <script lang="ts">
   import Particules from '../components/evenements/Particules.svelte'
   import { Attente, BoutonIcone, Icon, menuFrom } from '@plbls/ui-svelte'
-  import { tick } from 'svelte'
+  import { tick, untrack } from 'svelte'
   import { app } from '../lib/store.svelte'
   import { notify } from '../lib/ui'
   import { router, hrefs, type Route } from '../lib/route.svelte'
@@ -12,6 +12,7 @@
   import Dock from '../components/Dock.svelte'
   import ServiceBande from '../components/ServiceBande.svelte'
   import EspacesBarre from '../components/EspacesBarre.svelte'
+  import { aTraiter } from '../lib/atraiter.svelte'
   import { prefs } from '../lib/prefs.svelte'
   import { animerRail, basculerRail, railReplie } from '../lib/rail'
   import MusicDock from '../blocks/musique/MusicDock.svelte'
@@ -24,6 +25,7 @@
   import { videos } from '../blocks/videos/videos.svelte'
   import HomeView from './HomeView.svelte'
   import JoinView from './JoinView.svelte'
+  import SansAcces from './SansAcces.svelte'
   import EspaceDiffere from '../components/EspaceDiffere.svelte'
   import { ESPACES } from '../lib/espaces'
   import { voyages } from '../sections/escale/voyages.svelte'
@@ -130,22 +132,19 @@
 
   $effect(() => saveLastView(app.meId, router.adresse))
 
+  $effect(() => { if (app.meId) void voyages.demarrer(app.meId) })
+  $effect(() => aTraiter.suivre())
+  const demarrage = $derived((Object.keys(app.attentes) as Service[]).some((s) => !app.pannes[s]))
+  $effect(() => {
+    if (demarrage || !app.meId) return
+    if (route.name === 'home' || route.name === 'admin') untrack(() => void aTraiter.relire())
+  })
   const SERVICES: Partial<Record<Route['name'], Service>> = { films: 'movies', regie: 'regie', stats: 'stats', tirelire: 'tirelire', griffon: 'griffon', pellicule: 'pellicule', voyages: 'escale' }
   const service = $derived(SERVICES[route.name])
   const ouvert = $derived(!!service && (app[service] || !!app.attentes[service]))
-  $effect(() => { if (service && !ouvert) router.remplacer('#/') })
-  $effect(() => { if (route.name === 'admin' && !messagerieEnPanne && !app.attentes.vigie && !app.adminSections.length) router.remplacer('#/') })
-  $effect(() => { if (app.meId) void voyages.demarrer(app.meId) })
   const space = $derived(route.name === 'space' ? platform.spaces.find((s) => s.id === route.space) : undefined)
-  $effect(() => { if (route.name === 'space' && !space?.visible()) router.remplacer('#/') })
-
-  // Serveur inconnu (supprimé, quitté) : retour à l'accueil.
-  $effect(() => {
-    if (route.name === 'channel' && !app.details[route.serverId] && app.phase === 'ready') {
-      const known = app.servers.some((s) => s.id === route.serverId)
-      if (!known) { router.remplacer('#/'); notify.info("Ce serveur n'existe plus ou n'est plus accessible.") }
-    }
-  })
+  const introuvable = $derived(route.name === 'channel' && !!route.serverId && (app.details[route.serverId] ? !!route.channelId && !detail?.channels.some((c) => c.id === route.channelId) : !app.servers.some((s) => s.id === route.serverId)))
+  const dmPerdu = $derived(route.name === 'dm' && !app.dms.some((d) => d.id === route.id))
 </script>
 
 <svelte:window onkeydown={(e) => {
@@ -217,7 +216,9 @@
       <header class="main-head"><BoutonIcone icone="menu" label="Menu" class="burger" onclick={() => (nav = true)} /></header>
       <Attente titre="La messagerie ne répond pas" erreur={AILLEURS} reessayer={() => app.redemander()} />
     {:else if route.name === 'join'}
-      <JoinView code={route.code} />
+      {#key route.code}<JoinView code={route.code} />{/key}
+    {:else if introuvable || dmPerdu}
+      <SansAcces nom={route.name} onmenu={() => (nav = true)} />
     {:else if convKey}
       {#key convKey}
         <ChatView
@@ -233,8 +234,12 @@
       <VoiceChannelView {channel} onmenu={() => (nav = true)} />
     {:else if channel?.kind === 'videos' || channel?.kind === 'music'}
       {#key channel.id}<VideosView {channel} {serverId} onmenu={() => (nav = true)} />{/key}
+    {:else if route.name === 'admin' && app.attentes.vigie && !app.pannes.vigie}
+      <Attente titre="Plbls ne répond pas" texte="Ouverture de la page…" reessayer={() => app.redemander()} />
+    {:else if service || route.name === 'admin' || route.name === 'space'}
+      <SansAcces nom={route.name} entete={route.name === 'space'} onmenu={() => (nav = true)} />
     {:else}
-      <HomeView onmenu={() => (nav = true)} oncreate={() => { nav = false; modal = 'create' }} />
+      <HomeView onmenu={() => (nav = true)} oncreate={() => { nav = false; modal = 'create' }} onecrire={() => (modal = 'dm')} />
     {/if}
     <ScreenMini />
   </main>

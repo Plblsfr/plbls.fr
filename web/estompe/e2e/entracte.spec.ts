@@ -182,7 +182,8 @@ test('Estompe seul : la messagerie, aucune entrée Entracte', async ({ page }) =
   await expect(page.getByRole('navigation', { name: 'Navigation principale' })).toBeVisible()
   await expect(page.getByRole('link', { name: /Entracte/ })).toHaveCount(0)
   await page.goto('/#/films')
-  await expect(page.getByRole('heading', { name: 'Entracte', level: 1 })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: /pas encore accès à Entracte/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Demander l\'accès' })).toBeVisible()
 })
 
 test('Estompe et Entracte : la section Entracte remplace l’onglet films', async ({ page }) => {

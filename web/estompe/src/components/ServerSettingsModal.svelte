@@ -417,6 +417,7 @@
               <button class="plbls-button plbls-button--compact plbls-button--discret ssp-dgr" onclick={() => revoke(i.code)}>Supprimer le lien</button>
             </div>
             <span class="v-mono v-mute">Par {i.created_by} · {i.uses ?? 0}{i.max_uses ? ` / ${i.max_uses}` : ''} utilisation(s) · {i.expires_at ? `expire le ${new Date(i.expires_at).toLocaleString('fr-FR')}` : 'sans expiration'}</span>
+            {#if i.opens_access}<span class="v-note">Ce lien ouvre aussi Plbls à la personne qui l'utilise : envoie-le seulement à quelqu'un que tu connais.</span>{/if}
           </div>
         {:else}
           <p class="v-note">Aucun lien actif.</p>
