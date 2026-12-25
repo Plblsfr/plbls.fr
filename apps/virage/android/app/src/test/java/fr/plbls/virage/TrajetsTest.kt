@@ -180,12 +180,13 @@ class TrajetsTest {
   fun litLesStationsDuTrajet() {
     val (loin, pres) = lireStations(
       JSONObject(
-        """{"lieux":[{"adresse":"Rue A","ville":"Moulins","lat":46.5,"lon":3.3,"prix_mil":1689,"distance_m":84000,"detour_s":170},
-        {"adresse":"Aire B","ville":"Nevers","lat":47,"lon":3.1,"prix_mil":1899,"distance_m":900,"detour_s":0}]}""",
+        """{"lieux":[{"nom":"","adresse":"Rue A","ville":"Moulins","lat":46.5,"lon":3.3,"prix_mil":1689,"prix_maj_at":null,"distance_m":84000,"detour_s":170},
+        {"nom":"Avia","adresse":"Aire B","ville":"Nevers","lat":47,"lon":3.1,"prix_mil":1899,"prix_maj_at":"2020-01-01T08:00:00Z","distance_m":900,"detour_s":0}]}""",
       ),
     )
-    assertEquals(Lieu("Rue A", "Moulins, détour de 3 min", 46.5, 3.3, "1,689 €", 84000, Sorte.CARBURANT), loin)
-    assertEquals("Nevers, sans détour", pres.detail)
+    assertEquals(Lieu("Rue A", "Détour de 3 min, Moulins", 46.5, 3.3, "1,689 €", 84000, Sorte.CARBURANT), loin)
+    assertEquals("Avia" to "Sans détour, Aire B, Nevers", pres.nom to pres.detail)
+    assertTrue(pres.note.startsWith("Prix d'il y a "))
   }
 
   @Test

@@ -30,6 +30,7 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupMenu
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -57,9 +58,12 @@ import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
+private const val COMPTE_MS = 500L
 private const val RECENTS = 2
 private const val REPLI_MS = 10_000
 private const val OUVERTURE_MS = 200L
@@ -75,6 +79,7 @@ class EcranTelephone : Ecran() {
   private var refusDefinitif = false
   private var ajoutDesParametres = false
   private var reprise: EnRoute? = null
+  private var stationsVues = false
   private var bords = Insets.NONE
   private var deplie = false
   private val replier = Runnable { deplier(false) }
@@ -141,7 +146,7 @@ class EcranTelephone : Ecran() {
         }
         launch { virage.vitesse.collect(::afficherLimite) }
         launch { virage.proche.collect { afficherAlerte().also { afficherOffre() } } }
-        launch { virage.proposition.collect { afficherOffre() } }
+        launch { virage.proposition.collectLatest(::proposer) }
         launch { virage.bulletin.collect { afficherAlertes() } }
         launch { virage.carnet.derniers.collect { afficherRecents() } }
         launch { virage.voix.muette.collect(::afficherSon) }
@@ -290,11 +295,11 @@ class EcranTelephone : Ecran() {
   private fun ouvrirLaFeuille() {
     val etat = depart.etat.value
     val recherche = etat is Etat.Recherche || etat is Etat.Proches
-    val partagee = recherche && enConduite
+    val partagee = recherche && (enConduite || (etat as? Etat.Proches)?.genre == Genre.CARBURANT)
     afficherAlerte()
     afficherOffre()
     cote?.let {
-      val bande = if (partagee) resources.getDimensionPixelSize(R.dimen.bande_compteur) else 0
+      val bande = if (recherche && enConduite) resources.getDimensionPixelSize(R.dimen.bande_compteur) else 0
       findViewById<View>(R.id.resultats).updateLayoutParams<ViewGroup.MarginLayoutParams> { marginStart = it + bande }
       return
     }
@@ -418,6 +423,13 @@ class EcranTelephone : Ecran() {
         choix.connexion -> connecter()
         choix.trajets.isEmpty() -> depart.aller(choix.arrivee)
         else -> partir(choix)
+      }
+    }
+    carte.auToucher { rang ->
+      when (val etat = depart.etat.value) {
+        is Etat.Choix -> depart.choisir(rang)
+        is Etat.Proches -> etat.lieux.getOrNull(rang)?.let(depart::toucher)
+        else -> Unit
       }
     }
     carte.auAppuiLong {
@@ -718,8 +730,37 @@ class EcranTelephone : Ecran() {
     afficherBande()
     val offre = virage.proposition.value
     if (offre != null && !findViewById<View>(R.id.offre).isVisible) return
-    val gain = offre?.let(virage::texteOffre).orEmpty()
-    findViewById<TextView>(R.id.offre_gain).run { if (text.toString() != gain) text = gain }
+    listOf(R.id.offre_arrivee to offre?.let(this::arriveeOffre), R.id.offre_gain to offre?.let(this::texteOffre)).forEach { (vue, texte) ->
+      findViewById<TextView>(vue).run { if (text.toString() != texte.orEmpty()) text = texte }
+    }
+  }
+
+  private suspend fun proposer(offre: Proposition?) {
+    afficherOffre()
+    if (depart.etat.value !is Etat.Choix) dessinerLaCarte()
+    if (offre == null) return carte.comparer(null)
+    val carteOffre = findViewById<View>(R.id.offre)
+    if (depart.etat.value == Etat.Accueil && carteOffre.isVisible) carteOffre.doOnNextLayout { it.post { carte.comparer(offre) } }
+    val temps = findViewById<ProgressBar>(R.id.offre_temps)
+    temps.max = PROPOSITION_MS.toInt()
+    while (true) {
+      temps.progress = (offre.jusqua - System.currentTimeMillis()).toInt().coerceAtLeast(0)
+      delay(COMPTE_MS)
+    }
+  }
+
+  private fun dessinerLaCarte() {
+    val offre = virage.proposition.value
+    val stations = (depart.etat.value as? Etat.Proches)?.takeIf { it.genre == Genre.CARBURANT }?.lieux.orEmpty().etiqueter()
+    carte.tracer(listOfNotNull(virage.enRoute.value?.trajet, offre?.route?.trajet))
+    val nouvelles = carte.etiqueter(stations.ifEmpty { etiqueterOffre(offre) })
+    if (stations.isNotEmpty()) {
+      stationsVues = true
+      if (nouvelles) findViewById<View>(R.id.racine).doOnNextLayout { it.post { carte.cadrer(carte.autour(stations.map(Etiquette::lieu))) } }
+    } else if (stationsVues && depart.etat.value == Etat.Accueil) {
+      stationsVues = false
+      carte.recentrer()
+    }
   }
 
   private fun afficherLimite(etat: Vitesse?) = cadrans.forEach { it.limiter(etat) }
@@ -815,8 +856,8 @@ class EcranTelephone : Ecran() {
       ligne.findViewById<ImageView>(R.id.image).setImageResource(icone ?: lieu.sorte.icone)
       ligne.findViewById<TextView>(R.id.nom).text = lieu.nom
       ligne.findViewById<TextView>(R.id.precision).apply {
-        text = lieu.detail
-        isVisible = lieu.detail.isNotEmpty()
+        text = listOf(lieu.detail, lieu.note).filter(String::isNotEmpty).joinToString("\n")
+        isVisible = text.isNotEmpty()
       }
       ligne.findViewById<TextView>(R.id.valeur).apply {
         text = lieu.valeur
@@ -834,7 +875,7 @@ class EcranTelephone : Ecran() {
   }
 
   private fun afficherAccueil(actif: Boolean, enRoute: EnRoute?) {
-    carte.tracer(listOfNotNull(enRoute?.trajet))
+    dessinerLaCarte()
     carte.arriver(virage.drapeau)
     carte.guider(enRoute != null)
     findViewById<View>(R.id.attente).isVisible = false
@@ -876,22 +917,23 @@ class EcranTelephone : Ecran() {
       removeAllViews()
       choix.trajets.forEachIndexed { indice, trajet -> addView(ligneTrajet(this, trajet, indice, indice == choix.choisi)) }
     }
+    carte.etiqueter(etiqueter(choix.trajets, choix.choisi))
     if (choix.trajets.isEmpty() && virage.guidage.value != null) return
     carte.guider(false)
-    carte.arriver(choix.arrivee)
+    val vise = carte.viser(choix.arrivee)
     val nouveaux = carte.tracer(choix.trajets, choix.choisi)
-    if (nouveaux && choix.trajets.isNotEmpty()) findViewById<View>(R.id.racine).doOnNextLayout { it.post(carte::cadrer) }
+    if (vise || nouveaux && choix.trajets.isNotEmpty()) findViewById<View>(R.id.racine).doOnNextLayout { it.post { carte.cadrer() } }
   }
 
   private fun ligneTrajet(liste: ViewGroup, trajet: Trajet, indice: Int, choisi: Boolean) =
     layoutInflater.inflate(R.layout.trajet, liste, false).apply {
-      findViewById<TextView>(R.id.genre).apply {
-        setText(titreTrajet(trajet))
+      findViewById<TextView>(R.id.heure_arrivee).apply {
+        text = arriveeTrajet(trajet)
         if (choisi) cocher()
       }
+      findViewById<TextView>(R.id.total).text = totalTrajet(trajet)
+      findViewById<TextView>(R.id.genre).text = getString(R.string.genre_duree_distance, getString(titreTrajet(trajet)), texteDuree(trajet.totalS), texteDistance(trajet.distanceM))
       findViewById<TextView>(R.id.couts).text = coutsTrajet(trajet).joinToString("\n")
-      findViewById<TextView>(R.id.duree).text = texteDuree(trajet.totalS)
-      findViewById<TextView>(R.id.distance).text = texteDistance(trajet.distanceM)
       backgroundTintList = getColorStateList(if (choisi) R.color.choix else R.color.papier_2)
       isSelected = choisi
       setOnClickListener { depart.choisir(indice) }

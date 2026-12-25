@@ -99,20 +99,29 @@ class EcranTelephoneTest {
   }
 
   @Test
-  fun leLecteurDEcranAnnonceChaqueManoeuvreEtChaqueAlerteUneFois() {
+  fun leLecteurDEcranAnnonceUneFoisChaqueManoeuvreChaqueAlerteEtLeDetour() {
     val annonces = CopyOnWriteArrayList<String>()
     instrumentation.uiAutomation.setOnAccessibilityEventListener { evenement ->
-      evenement.source?.takeIf { it.liveRegion != View.ACCESSIBILITY_LIVE_REGION_NONE }?.let { annonces += "${it.contentDescription ?: it.text}" }
+      val source = evenement.source
+      if (generateSequence(source) { it.parent }.any { it.liveRegion != View.ACCESSIBILITY_LIVE_REGION_NONE }) annonces += "${source?.contentDescription ?: source?.text}"
     }
     fun signaler(id: String, distanceM: Int) = surLEcran { virage.proche.value = Proche(Alerte(id, "accident", "Accident", emptyList()), distanceM, 500) }
     listOf(250, 240, 230).forEach { guider(arrive = false, distanceM = it).also { SystemClock.sleep(PAUSE_MS) } }
     listOf(800, 700).forEach { signaler("a", it).also { SystemClock.sleep(PAUSE_MS) } }
     signaler("b", 900)
     attendre { annonces.count { it == "Accident" } >= 2 }
+    val detour = Proposition(EnRoute(lyon), 480, false)
+    surLEcran {
+      virage.proche.value = null
+      virage.proposition.value = detour
+    }
+    attendre { contexte.texteOffre(detour) in annonces }
+    SystemClock.sleep(PAUSE_MS)
+    surLEcran { virage.proposition.value = null }
     guider(arrive = true)
     attendre { contexte.getString(R.string.arrive) in annonces }
     instrumentation.uiAutomation.setOnAccessibilityEventListener(null)
-    assertEquals(listOf("Tourne à droite.", "Accident", "Accident", contexte.getString(R.string.arrive)), annonces)
+    assertEquals(listOf("Tourne à droite.", "Accident", "Accident", contexte.texteOffre(detour), contexte.getString(R.string.arrive)), annonces)
   }
 
   private fun guider(arrive: Boolean, distanceM: Int = 250) = surLEcran {

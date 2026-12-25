@@ -104,7 +104,7 @@ class EcranVoiture(contexte: CarContext, seance: Lifecycle? = null) : Screen(con
         }
       },
     )
-    lifecycleScope.launch { carContext.virage.run { combine(enRoute, apercu, ::Pair) }.collect { (route, vu) -> tracer(route, vu) } }
+    lifecycleScope.launch { carContext.virage.run { combine(enRoute, apercu, proposition, ::Triple) }.collect { (route, vu, offre) -> tracer(route, vu, offre) } }
   }
 
   override fun onStart(owner: LifecycleOwner) {
@@ -145,7 +145,7 @@ class EcranVoiture(contexte: CarContext, seance: Lifecycle? = null) : Screen(con
     }
   }
 
-  private fun tracer(route: EnRoute?, vu: Apercu?) {
+  private fun tracer(route: EnRoute?, vu: Apercu?, offre: Proposition?) {
     val choix = vu?.takeIf { it.trajets.isNotEmpty() }
     val choisissait = apercu != null
     apercu = choix
@@ -154,10 +154,15 @@ class EcranVoiture(contexte: CarContext, seance: Lifecycle? = null) : Screen(con
       visee?.cancel()
       vise = null
     }
-    carte.tracer(choix?.trajets ?: listOfNotNull(route?.trajet), choix?.choisi ?: 0)
+    carte.tracer(choix?.trajets ?: listOfNotNull(route?.trajet, offre?.route?.trajet), choix?.choisi ?: 0)
+    carte.etiqueter(if (choix != null) etiqueter(choix.trajets, choix.choisi) else carContext.etiqueterOffre(offre))
     planter()
     carte.guider(route != null && choix == null)
-    if (choix != null) carte.cadrer() else if (choisissait && route == null) carte.recentrer()
+    when {
+      choix != null -> carte.cadrer()
+      choisissait && route == null -> carte.recentrer()
+      else -> carte.comparer(offre)
+    }
   }
 
   private fun viser(lieu: Lieu?) {
@@ -235,9 +240,10 @@ class EcranVoiture(contexte: CarContext, seance: Lifecycle? = null) : Screen(con
   }
 
   fun proposer(offre: Proposition) {
-    val texte = carContext.virage.texteOffre(offre)
+    val arrivee = carContext.arriveeOffre(offre)
+    val texte = carContext.texteOffre(offre)
     if (carContext.carAppApiLevel < CarAppApiLevels.LEVEL_5) {
-      CarToast.makeText(carContext, "${carContext.getString(R.string.autre_trajet)}, $texte", CarToast.LENGTH_LONG).show()
+      CarToast.makeText(carContext, listOf(carContext.getString(R.string.autre_trajet), arrivee, texte).joinToString(", "), CarToast.LENGTH_LONG).show()
       return
     }
     val prendre = Action.Builder().setTitle(carContext.getString(R.string.prendre)).setFlags(Action.FLAG_PRIMARY)
@@ -245,7 +251,7 @@ class EcranVoiture(contexte: CarContext, seance: Lifecycle? = null) : Screen(con
     val ignorer = Action.Builder().setTitle(carContext.getString(R.string.ignorer))
       .setOnClickListener { carContext.virage.proposition.value = null }.build()
     carContext.getCarService(AppManager::class.java).showAlert(
-      Alert.Builder(OFFRE, CarText.create(carContext.getString(R.string.autre_trajet)), OFFRE_MS)
+      Alert.Builder(OFFRE, CarText.create(arrivee), OFFRE_MS)
         .setSubtitle(CarText.create(texte))
         .setIcon(icone(R.drawable.ic_trajet))
         .addAction(prendre)

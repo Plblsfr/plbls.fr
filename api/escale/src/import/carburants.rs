@@ -1,10 +1,10 @@
 use std::collections::HashSet;
 
 use chrono::{DateTime, NaiveDateTime, Utc};
-use serde_json::Value;
+use serde_json::{Map, Value};
 use sqlx::PgPool;
 
-use super::LOT;
+use super::{LOT, csv, lieux::borner};
 use crate::{
     carburant::CARBURANTS,
     geo::{Point, en_france},
@@ -20,12 +20,13 @@ pub struct Ligne {
     pub point: Point,
     pub prix: [Option<i32>; 6],
     pub maj: Option<String>,
+    pub majs: Value,
 }
 
 fn reel(v: &Value) -> Option<f64> {
     match v {
         Value::Number(n) => n.as_f64(),
-        Value::String(s) => super::csv::nombre(s),
+        Value::String(s) => csv::nombre(s),
         _ => None,
     }
 }
@@ -105,6 +106,7 @@ pub fn lire(octets: &[u8]) -> Result<Vec<Ligne>, String> {
         };
         let mut prix = [None; 6];
         let mut maj: Option<DateTime<Utc>> = None;
+        let mut majs = Map::new();
         for (i, c) in CARBURANTS.iter().enumerate() {
             prix[i] = o.get(&format!("{c}_prix")).and_then(millimes);
             if prix[i].is_some()
@@ -114,6 +116,7 @@ pub fn lire(octets: &[u8]) -> Result<Vec<Ligne>, String> {
                     .and_then(instant)
             {
                 maj = Some(maj.map_or(t, |m| m.max(t)));
+                majs.insert(c.to_string(), heure::rfc3339(t).into());
             }
         }
         if prix.iter().all(Option::is_none) || !vus.insert(id) {
@@ -128,6 +131,7 @@ pub fn lire(octets: &[u8]) -> Result<Vec<Ligne>, String> {
             point,
             prix,
             maj: maj.map(heure::rfc3339),
+            majs: majs.into(),
         });
     }
     if sortie.is_empty() {
@@ -144,11 +148,11 @@ pub async fn enregistrer(pool: &PgPool, lignes: Vec<Ligne>) -> Result<usize, sql
     for lot in lignes.chunks(LOT) {
         let colonne = |i: usize| lot.iter().map(|l| l.prix[i]).collect::<Vec<_>>();
         sqlx::query(
-            "INSERT INTO voyage_stations (id, adresse, ville, cp, lat, lon, gazole, sp95, sp98, e10, e85, gplc, prix_maj_at)
-             SELECT id, adresse, ville, cp, lat, lon, gazole, sp95, sp98, e10, e85, gplc, maj::timestamptz
+            "INSERT INTO voyage_stations (id, adresse, ville, cp, lat, lon, gazole, sp95, sp98, e10, e85, gplc, prix_maj_at, majs)
+             SELECT id, adresse, ville, cp, lat, lon, gazole, sp95, sp98, e10, e85, gplc, maj::timestamptz, majs
              FROM UNNEST($1::bigint[], $2::text[], $3::text[], $4::text[], $5::float8[], $6::float8[],
-                         $7::int[], $8::int[], $9::int[], $10::int[], $11::int[], $12::int[], $13::text[])
-                  AS t(id, adresse, ville, cp, lat, lon, gazole, sp95, sp98, e10, e85, gplc, maj)
+                         $7::int[], $8::int[], $9::int[], $10::int[], $11::int[], $12::int[], $13::text[], $14::jsonb[])
+                  AS t(id, adresse, ville, cp, lat, lon, gazole, sp95, sp98, e10, e85, gplc, maj, majs)
              ON CONFLICT (id) DO NOTHING",
         )
         .bind(lot.iter().map(|l| l.id).collect::<Vec<_>>())
@@ -164,6 +168,7 @@ pub async fn enregistrer(pool: &PgPool, lignes: Vec<Ligne>) -> Result<usize, sql
         .bind(colonne(4))
         .bind(colonne(5))
         .bind(lot.iter().map(|l| l.maj.clone()).collect::<Vec<_>>())
+        .bind(lot.iter().map(|l| l.majs.clone()).collect::<Vec<_>>())
         .execute(&mut *tx)
         .await?;
     }
@@ -171,8 +176,54 @@ pub async fn enregistrer(pool: &PgPool, lignes: Vec<Ligne>) -> Result<usize, sql
     Ok(lignes.len())
 }
 
+pub fn lire_enseignes(octets: &[u8]) -> Result<Vec<(i64, String)>, String> {
+    let t = csv::lire(octets)?;
+    let colonne = |nom: &str| {
+        t.colonne(&[nom])
+            .ok_or_else(|| format!("colonne {nom} absente du fichier des enseignes"))
+    };
+    let (id, nom) = (colonne("id_station_officiel")?, colonne("nom_normalise")?);
+    let mut vues = HashSet::new();
+    let sortie: Vec<(i64, String)> = t
+        .lignes
+        .iter()
+        .filter_map(|l| {
+            let nom = borner(csv::champ(l, Some(nom)));
+            let id = csv::champ(l, Some(id)).parse().ok()?;
+            (!nom.is_empty() && vues.insert(id)).then_some((id, nom))
+        })
+        .collect();
+    if sortie.is_empty() {
+        return Err("aucune enseigne valide".into());
+    }
+    Ok(sortie)
+}
+
+pub async fn enregistrer_enseignes(
+    pool: &PgPool,
+    enseignes: Vec<(i64, String)>,
+) -> Result<usize, sqlx::Error> {
+    let n = enseignes.len();
+    let (ids, noms): (Vec<i64>, Vec<String>) = enseignes.into_iter().unzip();
+    let mut tx = pool.begin().await?;
+    sqlx::query("DELETE FROM station_enseignes")
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query(
+        "INSERT INTO station_enseignes (id, nom) SELECT * FROM UNNEST($1::bigint[], $2::text[])",
+    )
+    .bind(ids)
+    .bind(noms)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(n)
+}
+
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     #[test]
@@ -192,10 +243,26 @@ mod tests {
         assert_eq!((l[0].prix[0], l[0].prix[3]), (Some(1789), Some(1859)));
         assert_eq!(l[0].maj.as_deref(), Some("2026-12-02T09:00:00Z"));
         assert_eq!(
+            l[0].majs,
+            json!({"gazole": "2026-12-01T07:00:00Z", "e10": "2026-12-02T09:00:00Z"})
+        );
+        assert_eq!(
             (l[1].id, l[1].prix[2], l[1].maj.as_deref()),
             (21000002, Some(1899), None)
         );
+        assert_eq!(l[1].majs, json!({}));
         assert!(lire(br#"{"results": []}"#).is_err());
         assert!(lire(b"pas du json").is_err());
+    }
+
+    #[test]
+    fn enseignes_par_identifiant_officiel() {
+        let fichier = "id_station_officiel,nom_normalise,adresse\n1,\"Carrefour  Market\",\"1 rue, A\"\n2,,2 rue\n1,Esso,\nx,Avia,\n";
+        assert_eq!(
+            lire_enseignes(fichier.as_bytes()).unwrap(),
+            [(1, "Carrefour Market".to_string())]
+        );
+        assert!(lire_enseignes(b"id_station_officiel,nom_normalise\n").is_err());
+        assert!(lire_enseignes(b"id,nom\n1,Esso\n").is_err());
     }
 }

@@ -53,7 +53,7 @@ class Carnet(private val contexte: Context) {
 
   fun noter(lieu: Lieu) {
     if (Repere.entries.flatMap(::lieux).any(lieu::memeEndroit)) return
-    changer(ajouter(liste.value, lieu.copy(valeur = "", distanceM = null)))
+    changer(ajouter(liste.value, lieu.copy(valeur = "", distanceM = null, note = "")))
   }
 
   fun oublier(lieu: Lieu) {

@@ -135,6 +135,7 @@ trajet, ne rend que le meilleur trajet, sans variante sans péage ni tarif de p�
 `POST /trajets/carburant` prend un tracé et un carburant, et donne des stations peu chères à moins de 3 km, de la moins chère à la plus chère. Le tracé est coupé en six tranches
 égales (50 km au moins) : la moins chère de chaque tranche est essayée d'abord, puis les suivantes, 20 essais au plus. Le détour est mesuré par Valhalla entre 10 km avant et
 10 km après, avec `eviter_peages`, `eviter_autoroutes` et `eviter_ferries` s'ils sont donnés ; six stations sont gardées, à moins de 8 min.
+Chaque station porte sa marque (`nom`, vide si inconnue) et la date de son prix (`prix_maj_at`).
 
 ### Statistiques de conduite
 
@@ -186,7 +187,7 @@ ni enregistrés, ni écrits dans les logs, ni envoyés hors du serveur.
 
 ### Lieux proches
 
-`GET /lieux?genre=carburant|recharge|parking&lat=&lon=&rayon_km=` : stations (prix de moins de 7 jours), bornes de recharge en accès libre
+`GET /lieux?genre=carburant|recharge|parking&lat=&lon=&rayon_km=` : stations (marque, prix de moins de 7 jours et date de chacun), bornes de recharge en accès libre
 regroupées par emplacement, et parkings ouverts à tous, du plus proche au plus loin.
 
 ## Péage
@@ -245,6 +246,7 @@ grandes routes, coûts) consultable hors ligne : chaque voyage calculé est gard
 | Fond de carte, géocodage | Plan IGN, Géoplateforme (`data.geopf.fr`) | Licence Ouverte Etalab 2.0 | aucun, lu par le navigateur |
 | Itinéraire | Valhalla sur l'extrait France de Geofabrik | données OpenStreetMap, ODbL | build des tuiles (voir plus bas) |
 | Prix des carburants | flux instantané v2, data.economie.gouv.fr | Licence Ouverte | `ESCALE_CARBURANTS_URL`, toutes les heures |
+| Marques des stations | [Référentiel de Chiffrex](https://www.data.gouv.fr/datasets/referentiel-des-noms-et-enseignes-de-stations-service-enrichi-par-openstreetmap), d'après OpenStreetMap | ODbL, « Chiffrex » et « © les contributeurs d'OpenStreetMap » à citer | `ESCALE_ENSEIGNES_URL`, toutes les semaines |
 | Hébergements | DATAtourisme, export quotidien `datatourisme-place.csv` sur data.gouv.fr | Licence Ouverte Etalab 2.0 | `ESCALE_DATATOURISME_URL`, toutes les semaines |
 | Tarifs gare à gare | APRR, data.gouv.fr | à confirmer avec le jeu de données | `ESCALE_PEAGES_TARIFS_URL`, tous les 30 jours |
 | Gares de péage | OpenStreetMap (Overpass) | ODbL | `ESCALE_PEAGES_GARES_URL`, tous les 30 jours |
@@ -264,7 +266,8 @@ DATAtourisme (environ 500 Mo) et les bornes (environ 120 Mo) sont lus en flux pe
 et une coupure fait échouer l'import au lieu d'enregistrer une table partielle.
 
 - **Carburants** : tableau JSON ; position `geom.lat`/`geom.lon` ou `latitude`/`longitude` divisés par 100 000 ; `<carburant>_prix`
-  (point ou virgule) ; date = le plus récent des `<carburant>_maj`. Stations hors de France ignorées.
+  (point ou virgule) ; date de chaque prix = son `<carburant>_maj`, et la plus récente pour la station. Stations hors de France ignorées.
+- **Marques des stations** : CSV, `id_station_officiel` (l'identifiant du flux des prix) et `nom_normalise`. Une station absente du fichier garde un nom vide.
 - **DATAtourisme** : CSV (`;` ou `,`), colonnes `Nom_du_POI`, `Latitude`, `Longitude`, `Categories_de_POI`, `Adresse_postale`,
   `Code_postal_et_commune` (`#` remplacé par une espace), `URI_ID_du_POI`, `Contacts_du_POI` (première URL `https://` et premier
   numéro ; l'export data.gouv.fr n'a plus de téléphones). Seuls les lieux portant une catégorie d'hébergement de l'ontologie
@@ -304,6 +307,7 @@ Lues par `escale-api` dans son `.env`. **Absente** : valeur par défaut ; **vide
 | `ESCALE_METEO_URL` | — | `https://api.open-meteo.com` | pluie inconnue |
 | `ESCALE_CARBURANTS_URL` | `plbls.env` | flux instantané v2 de data.economie.gouv.fr | pas d'import des prix (source `aucune` sans données) |
 | `ESCALE_CARBURANTS_MINUTES` | `plbls.env` | `60` | — |
+| `ESCALE_ENSEIGNES_URL` | — | lien stable data.gouv.fr du référentiel de Chiffrex | stations sans marque |
 | `ESCALE_DATATOURISME_URL` | `plbls.env` | lien stable data.gouv.fr de `datatourisme-place.csv` | pas d'hébergements |
 | `ESCALE_DATATOURISME_HEURES` | `plbls.env` | `168` | — |
 | `ESCALE_PEAGES_TARIFS_URL`, `ESCALE_PEAGES_GARES_URL` | `plbls.env` | vides | péages estimés |
