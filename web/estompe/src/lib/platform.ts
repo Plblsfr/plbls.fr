@@ -131,6 +131,8 @@ export interface IaDriver {
   importer?(genre: 'texte' | 'images' | 'loras' | 'videos'): Promise<string | null>
 }
 
+export interface PhotosRecues { ouvrir: boolean; fichiers: File[]; refusees: number }
+
 export interface Platform {
   /** Plateforme déclarée au serveur (tableau de bord d'administration). */
   id(): string
@@ -193,6 +195,7 @@ export interface Platform {
   enregistrement?: EnregistrementDriver
   cast?: CastDriver
   ia?: IaDriver
+  photosRecues?(recevoir: (photos: PhotosRecues) => void): () => void
 }
 
 let current: Platform | null = null

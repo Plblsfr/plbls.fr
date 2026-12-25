@@ -45,6 +45,7 @@
   import { platform } from '../lib/platform'
   import { searchNav, openSearch } from '../lib/search.svelte'
   import SearchModal from '../components/SearchModal.svelte'
+  import PhotosRecues from '../components/PhotosRecues.svelte'
   import Marge from '../components/Marge.svelte'
   import { marge, ongletEffectif } from '../lib/marge.svelte'
   import { menuMoi } from '../components/SidePanel.svelte'
@@ -250,6 +251,7 @@
 </div>
 
 {#if searchNav.open}<SearchModal onclose={() => (searchNav.open = false)} />{/if}
+<PhotosRecues />
 {#if modal === 'create'}<CreateJoinModal onclose={() => (modal = '')} />{/if}
 {#if modal === 'dm'}<NewDMModal onclose={() => (modal = '')} />{/if}
 {#if reportNav.open}<ReportModal onclose={() => (reportNav.open = false)} />{/if}

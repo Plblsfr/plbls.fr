@@ -1,11 +1,11 @@
 <script lang="ts">
   import { Icon, bouclerTab } from '@plbls/ui-svelte'
-  import { onMount } from 'svelte'
+  import { onMount, type Snippet } from 'svelte'
   import VideoPlayer from '../blocks/videos/VideoPlayer.svelte'
   import { telecharger } from '../lib/telechargements.svelte'
   import { fermableParRetour } from '../lib/retour'
 
-  let { src, name, video = false, embed = false, onclose }: { src: string; name: string; video?: boolean; embed?: boolean; onclose: () => void } = $props()
+  let { src, name, video = false, embed = false, action, onerreur, onclose }: { src: string; name: string; video?: boolean; embed?: boolean; action?: Snippet; onerreur?: () => void; onclose: () => void } = $props()
 
   // Sorti du flux et rattaché au <body> : les parents peuvent avoir un transform qui piègerait position: fixed.
   function portal(node: HTMLElement) {
@@ -37,7 +37,7 @@
   <div class="lightbox-bar">
     <span class="lightbox-icon" aria-hidden="true"><Icon name={embed || video ? 'film' : 'image'} size={16} /></span>
     <span class="lightbox-name">{name}</span>
-    {#if !embed}<a class="lightbox-ib" href={src} download={name} aria-label="Télécharger" title="Télécharger" onclick={(e) => { e.preventDefault(); void telecharger({ url: src, nom: name }) }}><Icon name="telecharge" size={18} /></a>{/if}
+    {#if action}{@render action()}{:else if !embed}<a class="lightbox-ib" href={src} download={name} aria-label="Télécharger" title="Télécharger" onclick={(e) => { e.preventDefault(); void telecharger({ url: src, nom: name }) }}><Icon name="telecharge" size={18} /></a>{/if}
     <button class="lightbox-ib" onclick={onclose} aria-label="Fermer" title="Fermer (Échap)"><Icon name="x" size={18} /></button>
   </div>
   {#if embed}
@@ -45,6 +45,6 @@
   {:else if video}
     <VideoPlayer {src} autoplay />
   {:else}
-    <img {src} alt={name} />
+    <img {src} alt={name} onerror={onerreur} />
   {/if}
 </div>

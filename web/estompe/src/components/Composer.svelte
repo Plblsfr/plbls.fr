@@ -128,6 +128,15 @@
     })
   })
 
+  $effect(() => {
+    const d = app.fichiersAJoindre
+    if (!ready || !d || d.key !== convKey) return
+    untrack(() => {
+      app.fichiersAJoindre = null
+      void addFiles(d.fichiers)
+    })
+  })
+
   // Brouillon conservé par conversation, et signal « écrit… » au plus toutes les 3 s.
   $effect(() => {
     const v = text
