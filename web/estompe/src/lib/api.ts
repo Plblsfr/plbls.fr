@@ -54,7 +54,7 @@ const DELAI_ENVOI = 300_000
 const DELAI_RECHERCHE = 180_000
 const DELAI_SECOND_ESSAI = 10_000
 
-export interface OptionsAppel { discret?: boolean; delai?: number; signal?: AbortSignal; cache?: RequestCache }
+export interface OptionsAppel { discret?: boolean; delai?: number; signal?: AbortSignal; cache?: RequestCache; keepalive?: boolean }
 
 function premiereReponse(demander: (signal: AbortSignal) => Promise<Response>): Promise<Response> {
   return new Promise((ok, ko) => {
@@ -84,7 +84,7 @@ async function call(base: string, method: string, path: string, body?: unknown, 
   const attempt = () => insister ? premiereReponse(demander) : demander(options.signal ?? AbortSignal.timeout(options.delai ?? (brut || body instanceof FormData ? DELAI_ENVOI : DELAI)))
   const demander = async (signal: AbortSignal) => {
     const h = await headers(body !== undefined && !brut && !(body instanceof FormData))
-    const init: RequestInit = { method, credentials: 'include', headers: h, cache: options.cache, signal }
+    const init: RequestInit = { method, credentials: 'include', headers: h, cache: options.cache, keepalive: options.keepalive, signal }
     if (brut) { h['Content-Type'] = body.type; init.body = body }
     else if (body instanceof FormData) init.body = body
     else if (body !== undefined) init.body = JSON.stringify(body)
@@ -321,10 +321,10 @@ export const api = {
   unreact: (id: string, emoji: string) => send<void>('DELETE', `/messages/${id}/reactions/${enc(emoji)}`),
 
   unread: () => get<{ channels: string[]; dms: string[]; counts: Record<string, number>; last_read?: Record<string, string> }>('/unread'),
-  markRead: (key: string, dernier?: string) => post<void>(`${convPath(key)}/read`, dernier ? { last_id: dernier } : {}),
+  markRead: (key: string, dernier?: string) => requestAt<void>(API_URL, 'POST', `${convPath(key)}/read`, dernier ? { last_id: dernier } : {}, { keepalive: true }),
 
   notifications: () => get<Mention[]>('/notifications'),
-  readNotifications: (messageIds: string[] = []) => post<void>('/notifications/read', { message_ids: messageIds }),
+  readNotifications: (messageIds: string[] = []) => requestAt<void>(API_URL, 'POST', '/notifications/read', { message_ids: messageIds }, { keepalive: true }),
 
   /** Envoie un fichier en attente d'un message ; `voice` pour un message vocal (durée en ms, forme d'onde). */
   upload: (file: Blob, name: string, voice?: { duration: number; waveform: number[] }) => {

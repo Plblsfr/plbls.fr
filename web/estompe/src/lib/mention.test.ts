@@ -45,8 +45,10 @@ describe('suggest par nom affiché', () => {
 })
 
 describe('groupesCites', () => {
-  it('trouve @everyone et @here hors code', () => {
-    expect(groupesCites('@here et @Everyone')).toEqual(['here', 'everyone'])
+  it('trouve @tous et @présents hors code, sous leurs anciens noms aussi', () => {
+    expect(groupesCites('@here et @Everyone')).toEqual(['présents', 'tous'])
+    expect(groupesCites('@Tous, @présents')).toEqual(['tous', 'présents'])
+    expect(groupesCites('@touspareil')).toEqual([])
     expect(groupesCites('`@everyone` et ```\n@here\n```')).toEqual([])
     expect(groupesCites('mail@here.fr @heres')).toEqual([])
   })

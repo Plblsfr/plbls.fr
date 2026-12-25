@@ -1,5 +1,6 @@
 import { Marked, marked, type Token, type Tokens, type TokenizerAndRendererExtension } from 'marked'
 import DOMPurify from 'dompurify'
+import { groupeDe } from './mention'
 
 /** Pseudos mentionnables (en minuscules) pendant un rendu : seuls ceux-là sont mis en évidence. */
 let knownPseudos: Set<string> = new Set()
@@ -115,7 +116,8 @@ function texteDe(jetons: readonly Token[] = []): string {
     if (j.type === 'hr' || j.type === 'def' || j.type === 'checkbox') return ''
     if (j.type === 'list') return texteDe((j as Tokens.List).items)
     if (j.type === 'table') return [(j as Tokens.Table).header, ...(j as Tokens.Table).rows].map((l) => `${l.map((c) => texteDe(c.tokens)).join(' · ')}\n`).join('')
-    if (j.type === 'mention' || j.type === 'cemoji') return j.raw
+    if (j.type === 'mention') return `@${groupeDe(j.text) ?? j.text}`
+    if (j.type === 'cemoji') return j.raw
     const texte = 'tokens' in j && j.tokens?.length ? texteDe(j.tokens) : 'text' in j ? j.text : ''
     return BLOCS.includes(j.type) ? `${texte}\n` : texte
   }).join('')
