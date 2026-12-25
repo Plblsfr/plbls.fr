@@ -1,6 +1,6 @@
 ---
 name: estompe-release
-description: Prépare et publie une release d'Estompe (branche release/…, PR, puis tags qui publient les paquets, texte de la note de version à publier dans l'administration, suivi des issues livrées). Aucune release GitHub. À utiliser avec /estompe-release.
+description: Prépare et publie une release d'Estompe (branche release/…, PR, puis PR de version dont la fusion crée les tags qui publient les paquets, texte de la note de version à publier dans l'administration, suivi des issues livrées). Aucune release GitHub. À utiliser avec /estompe-release.
 disable-model-invocation: true
 allowed-tools: Bash(git *), Bash(cargo *), Bash(gh *), Bash(node *), Bash(npx *), Bash(npm *), Bash(test *), Bash(rm -r */.ai/GH-*), Read, Edit, Write, Glob, Grep, mcp__github__issue_read, mcp__github__add_issue_comment
 ---
@@ -27,12 +27,12 @@ Un tag ne se rejoue pas (jamais d'écrasement) : un échec de livraison coûte u
 - Les caches (`actions/cache`) : une clé qui ne dépend pas du fichier modifié restaure l'ancien résultat et saute les étapes conditionnées par `cache-hit`. Vérifier que chaque correctif de la chaîne s'exécute aussi sur cache hit.
 - Reproduire en local ce qui peut l'être (`npm --prefix web/estompe run build`, commandes de garde des Dockerfile sur le résultat) et vérifier le contenu livré, pas seulement le code (ex. le bundle web ne contient pas `__TAURI_INTERNALS__`).
 - Quand le workflow de livraison ou un Dockerfile a changé depuis le dernier tag, vérifier les exécutions déjà faites (`gh run list --repo Plblsfr/plbls.fr --workflow <fichier>` ; sinon demander à l'utilisateur de lire le dernier run) ou lancer le workflow à la main sur `main` (`workflow_dispatch` : les jobs de build tournent, l'image ne part que sur un tag).
-- Ce qui ne peut pas être vérifié avant le tag (build réel de l'image, signature, APK) est dit à l'utilisateur et listé dans la PR de release. Ne pas poser le tag tant qu'une vérification possible reste à faire.
+- Ce qui ne peut pas être vérifié avant le tag (build réel de l'image, signature, APK) est dit à l'utilisateur et listé dans la PR de release. Ne pas faire fusionner la PR de version tant qu'une vérification possible reste à faire : sa fusion crée les tags.
 - Après le tag : suivre les workflows jusqu'au bout et rendre compte (réussite, échec, ce qui a été réellement livré).
 
 ## 2. Versions
 - Elles sont calculées par la CI, pas choisies, et montent une seule fois par livraison : la PR de version (`ci/version`) monte chaque élément touché depuis la précédente de minor +1 si au moins une fusion `feat/…` l'a touché, sinon de patch +1, quel que soit le nombre de fusions ; une branche `release/` ne compte pas.
-- Fusionner la PR de version fait partie de la livraison : la faire fusionner par l'utilisateur (« merge ») au début de la release, pas avant.
+- Fusionner la PR de version lance la livraison : la CI crée aussitôt le tag de chaque élément monté (job `tags` de `livraison.yml`). La faire fusionner par l'utilisateur (« merge ») en dernier, après la PR `release/…`.
 - Les prévoir : `node scripts/estompe/bump-version.mjs` (depuis la racine du worktree ; historique complet requis), lire les versions affichées, puis `git checkout -- .version` car le script réécrit `.version`.
 - Relever la version API (`api` de `.version`) et la version applis (`web`/`windows`/`android`).
 - Le nom de la branche est `release/api-vA.B.C-app-vX.Y.Z` (versions `api` et applis attendues de `.version`), voir `docs/estompe/release.md`. Si le calcul est ambigu, demander avec AskUserQuestion. Ne pas choisir seul.
@@ -60,7 +60,7 @@ Un tag ne se rejoue pas (jamais d'écrasement) : un échec de livraison coûte u
 - `cargo test -p estompe-core` doit passer. Si `minVersion` est posé, le rappeler dans la PR : l'API refuse (426) les clients plus anciens dès son déploiement.
 
 ## 5. Fichiers de release
-- `CHANGELOG.md` et `changelog.d/` : ne pas y toucher, la PR de version regroupe les entrées (voir `changelog.d/README.md`). La PR de version doit être fusionnée avant la release : s'il reste des fichiers dans `changelog.d/` (hors `README.md`), s'arrêter et le dire.
+- `CHANGELOG.md` et `changelog.d/` : ne pas y toucher, la PR de version regroupe les entrées (voir `changelog.d/README.md`). Elle se fusionne après la release.
 - Ne pas toucher à `version` dans `tauri.conf.json`.
 
 ## 6. Commit, push, PR
@@ -70,10 +70,10 @@ Un tag ne se rejoue pas (jamais d'écrasement) : un échec de livraison coûte u
 - S'arrêter et demander à l'utilisateur de fusionner en **« merge » classique** (pas de squash ni rebase).
 
 ## 7. Après la fusion (l'utilisateur confirme)
-- `git switch main && git pull`. Vérifier que HEAD est le commit de fusion de la release.
-- Vérifier que les versions de `.version` sur HEAD sont celles de la dernière section de `CHANGELOG.md`. Sinon, s'arrêter et le dire.
-- Demander avec AskUserQuestion ce qu'il faut livrer : **API** (`estompe-api-vX.Y.Z`), **applications** (`estompe-app-vX.Y.Z`) ou **les deux** (même commit). Ne proposer que ce dont la version a augmenté depuis le dernier tag correspondant (`git tag -l 'estompe-api-v*'`, `git tag -l 'estompe-app-v*'`). L'app native ne se livre pas : projet abandonné, sans version ni workflow de livraison.
-- Pour chaque tag : vérifier qu'il n'existe pas, `git tag -a <tag> -m "<tag>"`, puis `git push origin <tag>` (ce tag seul, jamais `--tags`). `estompe-api-v*` déclenche `livraison.yml` (job `estompe-api-image` : image Rust de l'API), `estompe-app-v*` déclenche `estompe-livraison-app.yml` (images web, installeur, APK).
+- Attendre que la PR de version (`ci/version`) soit à jour avec la fusion de la release, lire ses versions et dire à l'utilisateur tout ce que sa fusion livrera (services et Virage compris). Lui demander de la fusionner en « merge » classique.
+- `git switch main && git pull --tags`. Vérifier que les versions de `.version` sur HEAD sont celles de la dernière section de `CHANGELOG.md`. Sinon, s'arrêter et le dire.
+- Vérifier que le job `tags` a réussi et que chaque élément monté a son tag (`git tag --points-at HEAD`). L'app native ne se livre pas : projet abandonné, sans version ni workflow de livraison.
+- Un tag manque : relancer `livraison.yml` sur `main`, qui ne crée que les tags absents. En dernier recours, `git tag -a <tag> -m "<tag>" <commit de fusion de la PR de version>`, puis `git push origin <tag>` (ce tag seul, jamais `--tags`). `estompe-api-v*` déclenche `livraison.yml` (job `estompe-api-image` : image Rust de l'API), `estompe-app-v*` déclenche `estompe-livraison-app.yml` (images web, installeur, APK).
 - Ne pas créer de release GitHub : le tag suffit, les workflows publient les paquets. Suivre les runs (`gh run list --repo Plblsfr/plbls.fr --workflow livraison.yml`, idem `estompe-livraison-app.yml`) et vérifier les paquets publiés (tag `X.Y.Z` des images `ghcr.io/plblsfr/estompe` et `ghcr.io/plblsfr/web`).
 
 ## 7 bis. Note de version (si la version applis change)
