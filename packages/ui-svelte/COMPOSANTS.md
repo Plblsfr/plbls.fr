@@ -7,7 +7,7 @@ Chaque composant a une démonstration dans la vitrine (`npm run vitrine --worksp
 
 - **Actions** : [Bouton](#bouton), [BoutonIcone](#boutonicone), [BoutonFichier](#boutonfichier), [BarreActions](#barreactions)
 - **Saisie** : [Interrupteur](#interrupteur), [ChampRecherche](#champrecherche), [ChoixPersonne](#choixpersonne), [ChampDate](#champdate)
-- **Navigation** : [EntetePage](#entetepage), [Segments](#segments)
+- **Navigation** : [EntetePage](#entetepage), [PanneauReglages](#panneaureglages), [Segments](#segments)
 - **Retour** : [Alerte](#alerte), [Attente](#attente), [EtatVide](#etatvide), [Loader](#loader), [Squelette](#squelette), [Progression](#progression)
 - **Affichage** : [Etiquette](#etiquette), [Puce](#puce), [Icon](#icon), [LogoChargement](#logochargement)
 - **Surcouches** : [Modal](#modal), [ConfirmModal](#confirmmodal), [ContextMenu](#contextmenu)
@@ -234,6 +234,41 @@ Bande du haut d’une page : menu, retour, nom de la page, puis la recherche et 
 ```
 
 **Accessibilité** : Un seul `h1` par page. Sous 720 px, la loupe ouvre le champ dans la bande et lui donne le focus ; Échap, Retour et la flèche le ferment et rendent le focus. Son parent doit être une colonne flex dont la zone du milieu défile : la barre du bas prend sa place dans la page et ne recouvre rien.
+
+### PanneauReglages
+
+Coquille des réglages : la liste des pages à gauche, la page à droite ; sous 700 px, la liste puis une page en plein écran.
+
+**Remplace** : Les menus latéraux et les en-têtes écrits à la main des réglages personnels et de ceux d’un serveur.
+
+| Prop | Type | Défaut | Rôle |
+|---|---|---|---|
+| `titre` | `string` |  | Nom des réglages, au-dessus de la liste et sur le retour du téléphone. |
+| `role` | `'dialog' \| 'region'` | `'dialog'` | Rôle de l’ensemble, nommé par `titre`. |
+| `pages` | `PageReglages[]` |  | `{ id, label, icone, badge?, detail? }`. |
+| `courante` | `string` |  | Page montrée. |
+| `enPage` | `boolean` |  | Sous 700 px : la page plutôt que la liste. |
+| `titrePage` | `string` |  | Titre de la page, dans le seul `h1`. |
+| `onchoisir` | `(id: string) => void` |  | Une page est choisie. |
+| `onliste` | `() => void` |  | Retour à la liste (téléphone). |
+| `onfermer` | `() => void` |  | Croix, « Fermer » et Échap. |
+| `labelFermer` | `string` | `'Fermer les paramètres'` | Nom de la croix de la liste. |
+| `plein` | `boolean` | `false` | La page occupe toute la zone et gère elle-même son défilement. |
+| `defile` | `Action` |  | Action posée sur la zone qui défile. |
+| `avant` | `Snippet` |  | Au-dessus de la liste : recherche, nom du serveur. |
+| `suite` | `Snippet` |  | À la suite des pages : résultats d’ailleurs. |
+| `pied` | `Snippet` |  | En bas de la liste. |
+| `note` | `Snippet` |  | Une ligne à droite du titre, sur ordinateur. |
+| `barre` | `Snippet` |  | Sous la page, sans la recouvrir : « Modifications non enregistrées ». |
+| `children` | `Snippet` |  | La page. |
+
+```svelte
+<PanneauReglages titre="Paramètres" {pages} {courante} enPage={!!section} titrePage="Compte" onchoisir={aller} onliste={retour} onfermer={fermer}>
+  <Interrupteur bind:checked={actif}>Aperçu des liens</Interrupteur>
+</PanneauReglages>
+```
+
+**Accessibilité** : Prend le focus à l’ouverture. Échap ferme, sauf depuis une recherche remplie ou sous une fenêtre ouverte. Sous 480 px, le retour et « Fermer » ne montrent que leur dessin et gardent leur nom.
 
 ### Segments
 

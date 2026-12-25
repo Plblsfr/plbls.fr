@@ -1109,8 +1109,8 @@ describe('serveurs, membres et présence', () => {
     const existing = [{ name: 'Général', kind: 'text' as const }, { name: 'jeux', kind: 'voice' as const }]
     expect(channelNameError('', 'text', existing)).toMatch(/nom/)
     expect(channelNameError('   ', 'text', existing)).toMatch(/nom/)
-    expect(channelNameError('x'.repeat(31), 'text', existing)).toMatch(/30/)
-    expect(channelNameError('x'.repeat(30), 'text', existing)).toBe('')
+    expect(channelNameError('x'.repeat(61), 'text', existing)).toMatch(/60/)
+    expect(channelNameError('x'.repeat(60), 'text', existing)).toBe('')
     expect(channelNameError('a\u0007b', 'text', existing)).toMatch(/non autorisé/)
     expect(channelNameError(' général ', 'text', existing)).toMatch(/déjà/)
     expect(channelNameError('jeux', 'text', existing)).toBe('')

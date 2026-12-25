@@ -1,6 +1,6 @@
 import type { Channel, ChannelKind } from './types'
 
-export const MAX_CHANNEL_NAME = 30
+export const MAX_CHANNEL_NAME = 60
 export const MAX_TOPIC = 200
 export const SLOW: [string, number][] = [['Désactivé', 0], ['5 secondes', 5], ['10 secondes', 10], ['30 secondes', 30], ['1 minute', 60], ['5 minutes', 300], ['15 minutes', 900], ['1 heure', 3600], ['6 heures', 21600]]
 export const channelCreate = $state<{
