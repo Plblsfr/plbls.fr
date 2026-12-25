@@ -1,6 +1,6 @@
 # Éditeur de clips (app Windows)
 
-Depuis la galerie de l'instant replay ([`instant-replay.md`](instant-replay.md)), « Modifier » ouvre un clip dans l'éditeur (issues #159 et #160) : assembler
+Depuis la galerie de l'instant replay ([`instant-replay.md`](instant-replay.md)), « Raccourcir » ouvre un clip dans l'éditeur (issues #159 et #160) : assembler
 plusieurs clips, garder des extraits, retirer des passages, changer la vitesse d'un passage, recadrer l'image, poser du texte, régler le son de chaque piste,
 puis exporter un **nouveau** fichier MP4. Tout est local, aucun changement côté serveur. L'éditeur fait partie de la feature cargo `instant-replay` et
 n'existe que dans l'app Windows.
@@ -9,8 +9,9 @@ Ce qui dépend d'un appareil Windows (webview, encodeurs matériels, jeu en cour
 
 ## Fonctionnement
 
-- **Projet** : un montage est un projet, un fichier `.estompe/projets/<id>.json` dans le dossier des clips. « Modifier » sur un clip rouvre le projet le plus
-  récent qui ne contient que ce clip, ou en commence un (écrit à la première modification). La galerie liste les projets (« Montages ») : rouvrir, renommer,
+- **Projet** : un montage est un projet, un fichier `.estompe/projets/<id>.json` dans le dossier des clips. « Raccourcir » sur un clip rouvre le projet le plus
+  récent qui ne contient que ce clip, ou en commence un (écrit à la première modification). L'adresse de l'éditeur est `?montage=<id>` : Retour ramène à la galerie.
+  La page « Montages en cours » liste les projets : reprendre, renommer,
   supprimer (confirmation ; les clips et les fichiers exportés restent). Chaque modification enregistre le projet : une écriture à la fois, la suivante part
   quand la précédente est finie, avec le dernier état. L'historique d'annulation n'est pas enregistré.
 - **Ouverture** : `montage_ouvrir` prépare chaque clip du projet dans `.estompe/` : une piste audio par fichier (`<clip>.mp4.piste<N>.m4a`, copie sans
@@ -18,12 +19,13 @@ Ce qui dépend d'un appareil Windows (webview, encodeurs matériels, jeu en cour
   `montage://preparation`). Ces fichiers sont réutilisés tant qu'ils sont plus récents que le clip, comptent dans le quota, suivent le clip quand il est
   renommé et sont supprimés avec lui. Un clip H.264 est lu tel quel. `montage_clip` fait la même préparation pour un clip ajouté au montage ouvert.
 - **Clip manquant** : un clip du projet disparu ou illisible est rendu dans `manquants` ; l'éditeur le signale et ouvre le reste. Le fichier du projet garde
-  ses passages tant que le montage n'est pas modifié. Si tous les clips manquent, l'éditeur ne s'ouvre pas. La galerie signale le manque sur le projet.
+  ses passages tant que le montage n'est pas modifié. Si tous les clips manquent, l'éditeur ne s'ouvre pas. La page « Montages en cours » signale le manque sur le projet.
   Renommer un clip dans la galerie met à jour les projets qui l'utilisent.
-- **Plusieurs clips** : « Ajouter un clip » propose les clips de la galerie absents du montage ; le clip est ajouté à la fin. Les clips et les segments se
+- **Plusieurs clips** : « Ajouter un clip » propose les clips de la galerie absents du montage, avec vignette et recherche ; le clip est ajouté à la fin. Les clips et les segments se
   réordonnent par glisser-déposer ou par leurs boutons « vers le début », « vers la fin ». Retirer un clip du montage retire ses segments, pas son fichier.
   20 clips et 30 minutes de montage final au plus : au-delà, l'ajout (ou le ralenti) est refusé avec un message, et le moteur refuse aussi.
-- **Ligne de temps** : les segments se suivent dans l'ordre du montage, chacun à la largeur de sa durée dans le clip. Un point de coupe partage le segment
+- **Ligne de temps** : sous l'image, toujours visible. À l'écran, un segment s'appelle un « passage ». Une seule chose est choisie à la fois (passage ou texte) :
+  `Suppr` agit sur elle, sauf si le curseur est dans un champ. Pendant qu'on tire un bord, il reste sous la souris et l'image montre l'instant exact. Les segments se suivent dans l'ordre du montage, chacun à la largeur de sa durée dans le clip. Un point de coupe partage le segment
   sous la tête de lecture ; un segment se retire ou se restaure. Les deux poignées rognent le **bloc** du segment choisi (suite de segments du même clip qui
   se touchent) : rogner au-delà d'un point de coupe retire les segments dépassés, élargir depuis un segment retiré ajoute un segment gardé. Tous les temps
   sont calés sur les images du clip concerné. Les volumes (0 à 200 %, muet) se règlent piste par piste pour le clip du segment choisi.
@@ -43,8 +45,8 @@ Ce qui dépend d'un appareil Windows (webview, encodeurs matériels, jeu en cour
 - **Annuler, rétablir** : toutes les opérations (clips, ordre, coupes, vitesse, son, cadre, texte, réglages de sortie), 200 états au plus, tant que l'éditeur
   est ouvert.
 - **Export** : « Exporter » demande la résolution et la cadence, puis `montage_exporter` lance ffmpeg dans un processus à part, en priorité basse
-  (`BELOW_NORMAL`, comme les autres appels à ffmpeg), et rend la main. La progression arrive par `montage://export` ; on peut fermer l'éditeur, la galerie
-  montre l'export (progression, « Annuler ») puis le nouveau clip. Le fichier est écrit dans `.estompe/export-<pid>-<id>.part`, puis renommé
+  (`BELOW_NORMAL`, comme les autres appels à ffmpeg), et rend la main. La progression arrive par `montage://export` ; on peut fermer l'éditeur, la bande du bas
+  de l'espace « Clips » montre l'export (progression, « Annuler l'export »), puis la galerie le nouveau clip. Le fichier est écrit dans `.estompe/export-<pid>-<id>.part`, puis renommé
   `<nom du projet> (montage).mp4` (` (montage 2)`… si le nom est pris). Son annexe porte `origine` (nom du premier clip) : la galerie affiche « Montage » et
   « d'après … ». Les clips ne sont ouverts qu'en lecture.
 - **Sortie** : toujours réencodée, H.264 + AAC (160 kbit/s, stéréo, 48 kHz), cadence constante, `+faststart`, un seul format pour tout le montage. Résolution
@@ -160,7 +162,7 @@ l'identifiant du projet exporté, `nom` son nom, `chemin` celui du fichier expor
 | `src/montage.ts` | modèle et logique pure : rogner, couper, retirer, restaurer, vitesse, ordre des segments et des clips, limites, ligne de temps et temps du montage, enchaînement à la lecture, pas à pas, géométrie (toile, cadre, sortie), texte (réglages, dessin), historique, lecture du projet, formes d'onde, raccourcis |
 | `src/montage.svelte.ts` | état de l'éditeur (`editeur`), ouverture, ajout d'un clip, enregistrement du projet, images des textes, export, liste des projets, suivi des évènements dans `replay.travaux` |
 | `src/ReplayEditeur.svelte` | vue de l'éditeur dans l'espace « Clips » : clips du montage, aperçu (toile, cadre, textes), ligne de temps, pistes, panneaux du segment, du recadrage et du texte, raccourcis, export |
-| `src/ReplayGalerie.svelte` | liste « Montages » (rouvrir, renommer, supprimer) au-dessus des clips |
+| `src/ReplayMontages.svelte` | page « Montages en cours » (reprendre, renommer, supprimer) |
 | `src-tauri/src/replay/montage.rs` | validation, géométrie, plan à l'image près, arguments ffmpeg, progression, préparation, projets (lecture, reprise de la version 1, renommage), export, annulation, commandes |
 
 Raccourcis (affichés sous la ligne de temps, sans effet depuis un champ de saisie) : `Espace` lecture ou pause, `←` `→` image précédente ou suivante,
