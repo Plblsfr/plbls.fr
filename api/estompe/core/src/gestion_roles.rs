@@ -142,6 +142,10 @@ const DOC: &[Doc] = &[
             ("400", "invalid_override"),
             ("403", "Refusé"),
             ("404", "Introuvable, ou non visible par l'utilisateur"),
+            (
+                "409",
+                "`override_changed` : permissions du salon changées entre-temps",
+            ),
         ],
     ),
     (
