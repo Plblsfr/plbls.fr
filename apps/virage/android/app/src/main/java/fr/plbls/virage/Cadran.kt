@@ -47,6 +47,7 @@ class Cadran @JvmOverloads constructor(contexte: Context, attributs: AttributeSe
   }
   private val radar = ImageView(contexte).apply {
     setImageBitmap(contexte.pastille(Nature.ZONE_DANGER, tailles.panneau.toFloat()))
+    contentDescription = contexte.getString(R.string.zone_danger)
     accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
     elevation = 7.dp.toFloat()
     isVisible = false
@@ -79,8 +80,9 @@ class Cadran @JvmOverloads constructor(contexte: Context, attributs: AttributeSe
     val etat = recu.takeIf { reglages[Reglage.LIMITATION] }
     vitesse.isVisible = reglages[Reglage.VITESSE]
     limite.isVisible = etat?.limite != null
-    radar.isVisible = context.virage.proche.value?.run { zone && signalee } == true
-    radar.contentDescription = if (radar.isVisible) context.getString(R.string.zone_danger) else null
+    val zone = context.virage.proche.value?.takeIf { it.zone && it.signalee }
+    radar.isVisible = zone != null
+    zone?.let { radar.annoncer(it.alerte.id, context.getString(R.string.zone_danger)) }
     if (vitesse.isVisible) {
       limite.placer(tailles.run { rond + debord - panneau }, tailles.run { rond + hausse - panneau })
       radar.placer(0, tailles.run { rond + hausseRadar - panneau })

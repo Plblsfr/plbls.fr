@@ -20,6 +20,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityManager.FLAG_CONTENT_CONTROLS
 import android.widget.Button
@@ -145,7 +146,7 @@ class EcranTelephone : Ecran() {
           }
         }
         launch { virage.vitesse.collect(::afficherLimite) }
-        launch { virage.proche.collect { afficherAlerte().also { afficherOffre() } } }
+        launch { virage.proche.collect { afficherAlerte() } }
         launch { virage.proposition.collectLatest(::proposer) }
         launch { virage.bulletin.collect { afficherAlertes() } }
         launch { virage.carnet.derniers.collect { afficherRecents() } }
@@ -612,7 +613,7 @@ class EcranTelephone : Ecran() {
         angle == null -> setImageResource(R.drawable.ic_trajet)
         else -> setImageResource(R.drawable.ic_tout_droit)
       }
-      contentDescription = if (guidage.arrive || guidage.horsRoute) titreConsigne(guidage) else guidage.prochaine.texte
+      if (guidage.suit) annoncer(guidage.prochaine, guidage.prochaine.texte) else titreConsigne(guidage).let { annoncer(it, it) }
     }
     findViewById<TextView>(R.id.dans).run {
       text = titreConsigne(guidage)
@@ -708,32 +709,29 @@ class EcranTelephone : Ecran() {
     afficherBande()
     afficherLimite(virage.vitesse.value)
     afficherCadran()
-    if (proche == null || !findViewById<View>(R.id.alerte).isVisible) return
+    if (proche == null || proche.zone) return
     val nature = nature(proche.alerte.genre)
     findViewById<View>(R.id.alerte).backgroundTintList = getColorStateList(nature.fond)
     findViewById<ImageView>(R.id.alerte_signe).run {
       setImageResource(nature.icone)
       imageTintList = getColorStateList(nature.encre)
+      annoncer(proche.alerte.id, proche.alerte.titre)
     }
-    findViewById<TextView>(R.id.alerte_titre).run {
-      if (tag != proche.alerte.id) text = proche.alerte.titre
-      tag = proche.alerte.id
-      setTextColor(getColor(nature.encre))
-    }
-    findViewById<TextView>(R.id.alerte_distance).run {
-      text = texteProche(proche)
-      setTextColor(getColor(nature.encre))
+    listOf(R.id.alerte_titre to proche.alerte.titre, R.id.alerte_distance to texteProche(proche)).forEach { (vue, texte) ->
+      findViewById<TextView>(vue).run {
+        text = texte
+        setTextColor(getColor(nature.encre))
+      }
     }
   }
 
   private fun afficherOffre() {
-    val offre = virage.proposition.value
-    offre?.let { changer(R.id.offre_arrivee, arriveeOffre(it)) }
     afficherBande()
-    if (offre == null || findViewById<View>(R.id.offre).isVisible) changer(R.id.offre_gain, offre?.let(this::texteOffre).orEmpty())
+    val offre = virage.proposition.value ?: return
+    findViewById<TextView>(R.id.offre_arrivee).text = arriveeOffre(offre)
+    findViewById<TextView>(R.id.offre_gain).text = texteOffre(offre)
+    findViewById<View>(R.id.prendre).annoncer(offre, listOf(getString(R.string.prendre), arriveeOffre(offre), texteOffre(offre)).joinToString(", "))
   }
-
-  private fun changer(vue: Int, texte: String) = findViewById<TextView>(vue).run { if (text.toString() != texte) text = texte }
 
   private suspend fun proposer(offre: Proposition?) {
     afficherOffre()
@@ -948,4 +946,10 @@ class EcranTelephone : Ecran() {
     isVisible = visible
     setText(texte)
   }
+}
+
+fun View.annoncer(cle: Any, texte: String) {
+  if (tag == cle || !isShown) return
+  tag = cle
+  if (contentDescription == texte) sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) else contentDescription = texte
 }

@@ -453,7 +453,7 @@
           android:id="@+id/alerte_signe"
           android:layout_width="28dp"
           android:layout_height="28dp"
-          android:importantForAccessibility="no"
+          android:accessibilityLiveRegion="polite"
           android:src="@drawable/ic_alerte"
           android:tint="@color/encre_signal" />
 
@@ -463,7 +463,7 @@
           android:layout_height="wrap_content"
           android:layout_marginHorizontal="14dp"
           android:layout_weight="1"
-          android:accessibilityLiveRegion="polite"
+          android:importantForAccessibility="no"
           android:textColor="@color/encre_signal"
           android:textFontWeight="600"
           android:textSize="19sp" />
@@ -498,7 +498,6 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:accessibilityLiveRegion="polite"
             android:orientation="vertical">
 
             <TextView
@@ -523,6 +522,7 @@
             style="@style/Pilule"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:accessibilityLiveRegion="polite"
             android:backgroundTint="@color/encre"
             android:text="@string/prendre"
             android:textColor="@color/encre_inverse" />
