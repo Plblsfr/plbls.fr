@@ -17,13 +17,15 @@
   import StageTile from './StageTile.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import VoiceControls from './VoiceControls.svelte'
+  import VoiceAlerte from './VoiceAlerte.svelte'
   import { fermableParRetour } from '../../lib/retour'
 
   let { channel, onmenu }: { channel: Channel; onmenu: () => void } = $props()
 
   const serverId = $derived(app.channel(channel.id)?.server.id)
   const here = $derived(voice.channelId === channel.id && voice.state !== 'idle')
-  const recommencer = async () => { await voice.leave(); void voice.join(channel.id) }
+  const parle = $derived(app.can(serverId, 'speak', channel.id))
+  const recommencer = async () => { const muet = voice.muted; await voice.leave(); void voice.join(channel.id, { muet }) }
   const connecting = $derived(voice.channelId === channel.id && voice.state === 'connecting')
   const people = $derived.by(() => {
     const list = (app.voice[channel.id] ?? []).filter((p) => !p.user_id.endsWith('#screen')) // participant du partage natif : pas une personne en plus
@@ -81,10 +83,19 @@
   // Mode plein cadre : la barre latérale et l'en-tête disparaissent, les commandes passent en barre flottante.
   let theater = $state(false)
   $effect(() => { if (theater) return fermableParRetour(() => (theater = false)) })
+  function basculer() {
+    theater = !theater
+    if (theater) void document.documentElement.requestFullscreen?.().catch(() => {})
+  }
+  $effect(() => {
+    if (voice.grand !== channel.id || !watching) return
+    voice.grand = null
+    pick = 'watch'
+    theater = true
+  })
   $effect(() => {
     document.documentElement.toggleAttribute('data-theater', theater && here)
-    if (theater && here) void document.documentElement.requestFullscreen?.().catch(() => {})
-    else if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
+    if (!(theater && here) && document.fullscreenElement) void document.exitFullscreen().catch(() => {})
   })
   $effect(() => {
     const exit = () => { if (!document.fullscreenElement) theater = false }
@@ -110,15 +121,15 @@
         {#if !listening}<Bouton variante="contour" compact onclick={() => (startOpen = 'music')} aria-label="Écouter ensemble" title="Écouter ensemble (Music2gether)"><Icon name="note" size={16} /><span class="vc-txt">Écouter ensemble</span></Bouton>{/if}
         {#if app.on('draw2gether') && app.peut('draw2gether.use') && !playing}<Bouton variante="contour" compact onclick={() => void startGame()} aria-label="Draw2Gether" title="Draw2Gether (dessiner et deviner)"><Icon name="pinceau" size={16} /><span class="vc-txt">Draw2Gether</span></Bouton>{/if}
       {/if}
-      <button class="v-ib" aria-pressed={theater} onclick={() => (theater = !theater)} aria-label="Mode plein cadre" title="Mode plein cadre"><Icon name={theater ? 'reduire' : 'agrandir'} /></button>
+      <button class="v-ib" aria-pressed={theater} onclick={basculer} aria-label="Mode plein cadre" title="Mode plein cadre"><Icon name={theater ? 'reduire' : 'agrandir'} /></button>
     </span>
   {/if}
 </header>
 
-<div class="stage" class:focus={!!focus || watching || listening || playing}>
+<div class="stage" class:focus={!!focus || watching || listening || playing} class:dessin={playing}>
   {#if here && !connecting}
     {#if playing || watching || listening}
-      <div class="stage-main">{#if playing}<Draw2Gether channelId={channel.id} serverId={serverId ?? ""} />{:else if view === 'music'}<NowPlaying channelId={channel.id} {serverId} {people} />{:else if cinema && !app.movies}<FilmNoAccess channelId={channel.id} roomName={channel.name} {people} />{:else}<WatchTogether channelId={channel.id} {people} kind={watchKind} {theater} ontheater={() => (theater = !theater)} />{/if}</div>
+      <div class="stage-main">{#if playing}<Draw2Gether channelId={channel.id} serverId={serverId ?? ""} />{:else if view === 'music'}<NowPlaying channelId={channel.id} {serverId} {people} />{:else if cinema && !app.movies}<FilmNoAccess channelId={channel.id} roomName={channel.name} {people} />{:else}<WatchTogether channelId={channel.id} {people} kind={watchKind} {theater} ontheater={basculer} />{/if}</div>
       <ul class="participants stage-strip">
         {#each items as it (it.key)}<StageTile item={it} {serverId} self={it.userId === app.meId} onpin={() => pin(it)} />{/each}
       </ul>
@@ -149,6 +160,7 @@
         <Bouton compact danger onclick={() => voice.requestScreen()}>Arrêter</Bouton>
       </div>
     {/if}
+    <VoiceAlerte />
     {#if !(theater && watching && view === 'watch' && !playing)}<div class="theater-bar">
       <VoiceControls />
       {#if theater}<button class="theater-exit" onclick={() => (theater = false)} aria-label="Quitter le mode plein cadre" title="Quitter le mode plein cadre (Échap)"><Icon name="reduire" size={20} /></button>{/if}
@@ -169,11 +181,14 @@
         <Attente texte="Connexion au salon…" reessayer={recommencer} />
         <Bouton variante="contour" onclick={() => void voice.leave()}>Annuler</Bouton>
       {:else if app.can(serverId, 'connect', channel.id)}
-        <button class="plbls-button v-rose join-go" onclick={() => voice.join(channel.id)}><Icon name={cinema ? 'film' : 'vol'} /> Rejoindre le salon</button>
+        <div class="join-actions">
+          <button class="plbls-button v-rose join-go" onclick={() => voice.join(channel.id, { muet: !parle })}><Icon name={cinema ? 'film' : 'vol'} /> Rejoindre le salon</button>
+          {#if parle}<Bouton variante="contour" class="join-go" onclick={() => voice.join(channel.id, { muet: true })}><Icon name="micoff" /> Rejoindre micro coupé</Bouton>{/if}
+        </div>
       {:else}
         <Alerte ton="attention" icone="cadenas" class="join-deny">Tu n'as pas la permission de rejoindre ce salon vocal.</Alerte>
       {/if}
-      <p class="v-note">L'audio passe par le serveur vocal. Le navigateur te demandera l'accès au micro, puis à la caméra ou à l'écran si tu les actives.</p>
+      <p class="v-note">{parle ? '« Rejoindre le salon » ouvre ton micro : ton appareil te demandera peut-être de l’autoriser.' : 'Tu peux écouter dans ce salon, pas y parler.'}</p>
     </div>
   {/if}
 </div>
@@ -215,7 +230,8 @@
   .join-title p { margin: 0; }
   .stage-join :global(.v-alert) { width: 100%; text-align: left; margin: 0; }
   :global(.v-alert.join-deny) { align-items: center; }
-  .join-go { min-height: 48px; padding-inline: 24px; font-size: 15px; }
+  .join-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+  .stage-join :global(.join-go) { min-height: 48px; padding-inline: 24px; font-size: 15px; }
   .join-faces { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 0; padding: 0; list-style: none; }
   .join-faces li { display: grid; justify-items: center; }
   .join-faces .profile-link { flex-direction: column; gap: 6px; padding: 4px; border-radius: var(--r); }

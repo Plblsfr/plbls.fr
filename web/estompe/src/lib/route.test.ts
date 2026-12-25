@@ -23,6 +23,11 @@ describe('route de la section Stats', () => {
 })
 
 describe('route de la section Tirelire', () => {
+  it('garde l’onglet d’un salon de vidéos dans l’adresse', () => {
+    expect(hrefs.channel('s1', 'v1', 'chat')).toBe('#/s/s1/v1?onglet=chat')
+    expect(parseHash('#/s/s1/v1?onglet=chat')).toEqual({ name: 'channel', serverId: 's1', channelId: 'v1', messageId: undefined, onglet: 'chat' })
+    expect(parseHash('#/s/s1/v1/42')).toEqual({ name: 'channel', serverId: 's1', channelId: 'v1', messageId: '42' })
+  })
   it('lit et écrit les adresses de Tirelire', () => {
     expect(parseHash('#/tirelire')).toEqual({ name: 'tirelire', section: undefined, id: undefined })
     expect(parseHash('#/tirelire/operations/42')).toEqual({ name: 'tirelire', section: 'operations', id: '42' })

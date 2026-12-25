@@ -72,6 +72,18 @@
     minuterie = setTimeout(() => { idle = lecture && !garder && drag === null && !racine?.querySelector(':focus-visible') }, IDLE_MS)
   }
   $effect(() => { void lecture; void garder; wake() })
+  let reveil = false
+  const reveiller = () => { reveil = false; wake() }
+  function appui(e: PointerEvent) {
+    reveil = idle && e.pointerType !== 'mouse' && !(e.target as Element).closest('button, a')
+    if (!reveil) wake()
+  }
+  function clic(e: MouseEvent) {
+    if (!reveil) return
+    e.preventDefault()
+    e.stopPropagation()
+    reveiller()
+  }
   $effect(() => () => clearTimeout(minuterie))
 
   $effect(() => {
@@ -121,7 +133,7 @@
     onchange={(e) => { aller(Number(e.currentTarget.value)); drag = null }} />
 {/snippet}
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="lecteur {classe}" class:idle class:lecteur--compact={compact} style:--lecteur-barre="{commandes ? hauteurBarre : 0}px" bind:this={racine} onpointermove={wake} onpointerdown={wake} onkeydown={wake} onfocusin={wake} role="group" aria-label={label}>
+<div class="lecteur {classe}" class:idle class:lecteur--compact={compact} style:--lecteur-barre="{commandes ? hauteurBarre : 0}px" bind:this={racine} onpointermove={() => { if (!reveil) wake() }} onpointerdowncapture={appui} onclickcapture={clic} onpointercancel={reveiller} oncontextmenu={reveiller} onkeydown={wake} onfocusin={wake} role="group" aria-label={label}>
   {#if haut}<div class="lecteur-haut">{@render haut()}</div>{/if}
   <div class="lecteur-media">{@render children()}</div>
   {#if milieu === 'lecture'}

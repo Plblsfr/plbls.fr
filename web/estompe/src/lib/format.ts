@@ -13,6 +13,13 @@ export const dayKey = (iso: string) => {
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
 }
 
+const LIGATURES: Record<string, string> = { œ: 'oe', Œ: 'Oe', æ: 'ae', Æ: 'Ae', ß: 'ss', ø: 'o', Ø: 'O', ł: 'l', Ł: 'L' }
+export function pseudoPropose(brut: string): string {
+  const p = brut.trim().replace(/[œŒæÆßøØłŁ]/g, (c) => LIGATURES[c]).normalize('NFD').replace(/\p{M}/gu, '')
+    .replace(/\s+/g, '-').replace(/[^A-Za-z0-9_.-]/g, '').replace(/-{2,}/g, '-').slice(0, 20).replace(/^-|-$/g, '')
+  return p.length >= 3 ? p : ''
+}
+
 export const initials = (pseudo: string) => pseudo.slice(0, 2).toUpperCase()
 
 /** Un message prolonge le précédent s'il a le même auteur, le même jour, à moins de 5 minutes. */

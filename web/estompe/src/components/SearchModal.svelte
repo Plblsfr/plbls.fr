@@ -158,13 +158,13 @@
     const c = app.channel(r.channelId)
     if (!c || !isVoiceKind(c.channel.kind) || !app.can(c.server.id, 'connect', c.channel.id)) return null
     if (voice.channelId === c.channel.id && voice.state !== 'idle') return null
-    return c.channel
+    return { id: c.channel.id, name: c.channel.name, serveur: c.server.id }
   })
 
   const actions = $derived.by<Entree[]>(() => [
     { id: 'dm', icone: 'bulle', label: 'Nouveau message privé', mots: 'écrire', run: () => (sous = 'dm') },
     { id: 'serveur', icone: 'plus', label: 'Créer ou rejoindre un serveur', mots: 'invitation', run: () => (sous = 'create') },
-    ...(salonVocal ? [{ id: 'vocal', icone: 'vol', label: `Rejoindre « ${salonVocal.name} »`, run: () => puis(() => voice.join(salonVocal.id)) } satisfies Entree] : []),
+    ...(salonVocal ? [{ id: 'vocal', icone: 'vol', label: `Rejoindre « ${salonVocal.name} »`, run: () => puis(() => voice.join(salonVocal.id, { muet: !app.can(salonVocal.serveur, 'speak', salonVocal.id) })) } satisfies Entree] : []),
     ...(voice.state !== 'idle' ? [
       { id: 'micro', icone: voice.muted ? 'mic' : 'micoff', label: voice.muted ? 'Réactiver le micro' : 'Couper le micro', kbd: 'Alt Maj M', run: () => puis(() => voice.toggleMute()) },
       { id: 'casque', icone: voice.deafened ? 'casque' : 'casqueoff', label: voice.deafened ? 'Remettre le son' : 'Couper le son', mots: 'sourdine casque', kbd: 'Alt Maj D', run: () => puis(() => voice.toggleDeafen()) },
