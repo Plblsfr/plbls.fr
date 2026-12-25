@@ -71,11 +71,13 @@ export async function creerServeur(p: Page, nom: string) {
   await p.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Créer ou rejoindre un serveur' }).click()
   await p.getByLabel('Créer un serveur').fill(nom)
   await p.getByRole('button', { name: 'Créer', exact: true }).click()
+  await p.getByRole('button', { name: 'Plus tard' }).click()
   await expect(p.getByRole('heading', { name: '# général' })).toBeVisible()
 }
 
 export async function rejoindre(hote: Page, invite: Page) {
   await hote.getByRole('button', { name: 'Paramètres du serveur' }).click()
+  await hote.getByRole('button', { name: /^Invitations/ }).click()
   await hote.getByRole('button', { name: 'Créer un lien' }).click()
   const lien = await hote.locator('plbls-copy-field input').first().inputValue()
   await hote.keyboard.press('Escape')

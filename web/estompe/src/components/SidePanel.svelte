@@ -41,6 +41,8 @@
   import { channelMod } from '../lib/moderation.svelte'
   import type { Channel, ChannelKind, ConvKey, DM, VoiceParticipant } from '../lib/types'
   import { channelCreate, openNewChannel } from '../lib/channel-create.svelte'
+  import { invitation } from '../lib/invitation.svelte'
+  import { choixNiveau } from '../blocks/notifications/niveaux'
   import { videos } from '../blocks/videos/videos.svelte'
   import { sessionPhase, when } from '../blocks/videos/videos'
 
@@ -61,9 +63,9 @@
   const text = $derived(detail?.channels.filter((c) => c.kind === 'text') ?? [])
   // Les salons cinéma sont des salons vocaux : ils suivent les salons vocaux dans la même section.
   const vocal = $derived(detail?.channels.filter((c) => isVoiceKind(c.kind)) ?? [])
-  // « Esquisses » : les salons propres à Estompe (Vidéos, Musique…).
+  // Les salons de vidéos et de musique.
   const vids = $derived(detail?.channels.filter((c) => c.kind === 'videos' || c.kind === 'music') ?? [])
-  // Séances à venir de tous les salons Esquisses du serveur, dans la barre latérale.
+  // Séances à venir des salons de vidéos et de musique, dans la barre latérale.
   $effect(() => { for (const c of vids) if (!(c.id in videos.boards)) void videos.load(c.id) })
   const upcoming = $derived(vids.flatMap((c) => (videos.boards[c.id]?.sessions ?? []).filter((s) => sessionPhase(s) === 'upcoming' && s.rsvps[app.meId] !== 'no').map((s) => ({ s, c }))).sort((a, b) => Date.parse(a.s.starts_at) - Date.parse(b.s.starts_at)).slice(0, 3))
 
@@ -96,10 +98,19 @@
   const createItem = (kind: ChannelKind, after?: string): MenuItem[] => (detail && canCreate ? [{ label: 'Créer un salon', run: () => openNewChannel(detail.server.id, kind, after) }] : [])
   const SECTION: Record<ChannelKind, string> = { text: 'texte', voice: 'vocal', videos: 'vidéos ou musique', music: 'musique', cinema: 'cinéma' }
   let srvBtn = $state<HTMLElement>()
-  const serverMenu = (): MenuItem[] => createItem('text')
+  const serverMenu = (): MenuItem[] => {
+    const { id, name } = detail!.server
+    return [
+      ...(app.can(id, 'create_invites') ? [{ label: 'Inviter des gens', run: () => (invitation.sid = id) }] : []),
+      { label: 'Notifications', sous: () => choixNiveau(id, name) },
+      ...createItem('text'),
+      { label: 'Paramètres du serveur', run: onserver },
+    ]
+  }
   const marquerLu = (k: ConvKey): MenuItem[] => (app.unread[k] || app.mentionCount(k) ? [{ label: 'Marquer comme lu', run: () => app.readConv(k) }] : [])
   const channelMenu = (c: Channel): MenuItem[] => [
     ...marquerLu(channelKey(c.id)),
+    ...(isVoiceKind(c.kind) ? [] : [{ label: 'Notifications', sous: () => choixNiveau(c.id, c.name, true) }]),
     ...copy('Copier le nom du salon', c.name),
     ...createItem(c.kind, c.id),
     ...(detail && !isVoiceKind(c.kind) && (app.can(detail.server.id, 'manage_channels') || app.can(detail.server.id, 'manage_messages', c.id)) ? [{ label: 'Modération du salon…', run: () => (channelMod.at = { serverId: detail.server.id, channelId: c.id }) }] : []),
@@ -143,7 +154,7 @@
   {:else if detail}
     <div class="side-head">
       {#if !integre}<ServerIcon server={detail.server} size="lg" />{/if}
-      <h2 class="v-ell">{#if canCreate}<button class="side-name" bind:this={srvBtn} onclick={() => menuFrom(srvBtn!, serverMenu())} aria-haspopup="menu">{detail.server.name}<Icon name="bas" size={14} /></button>{:else}{detail.server.name}{/if}</h2>
+      <h2 class="v-ell"><button class="side-name" bind:this={srvBtn} onclick={() => menuFrom(srvBtn!, serverMenu())} aria-haspopup="menu">{detail.server.name}<Icon name="bas" size={14} /></button></h2>
       <BoutonIcone icone="sliders" label="Paramètres du serveur" onclick={onserver} />
     </div>
     <div class="side-list" use:ctx={() => createItem('text')}>
@@ -159,7 +170,7 @@
         </div>
       {/each}
       {#if vids.length}
-        {@render title('Esquisses', 'videos', 'edit')}
+        {@render title('Vidéos et musique', 'videos', 'edit')}
         {#each vids as c (c.id)}
           {@const k = channelKey(c.id)}
           <div class="nav-ligne">

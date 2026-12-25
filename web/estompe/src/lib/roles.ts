@@ -23,7 +23,7 @@ export const PERM_GROUPS: PermGroup[] = [
     { key: 'send_messages', label: 'Envoyer des messages', desc: 'Écrire dans les salons texte.' },
     { key: 'attach_files', label: 'Envoyer des pièces jointes et des messages vocaux', desc: 'Joindre des fichiers et enregistrer des messages vocaux.' },
     { key: 'add_reactions', label: 'Ajouter des réactions', desc: 'Réagir aux messages avec un emoji.' },
-    { key: 'mention_everyone', label: 'Mentionner @everyone et les rôles', desc: 'Notifier tout le salon ou les membres d\'un rôle.' },
+    { key: 'mention_everyone', label: 'Prévenir tout le monde ou un rôle', desc: 'Notifier tout le salon ou les membres d\'un rôle.' },
     { key: 'manage_messages', label: 'Gérer les messages', desc: 'Supprimer et épingler les messages des autres, clore leurs sondages.' },
     { key: 'create_polls', label: 'Créer des sondages', desc: 'Lancer un sondage dans un salon.' },
   ] },
@@ -37,7 +37,7 @@ export const PERM_GROUPS: PermGroup[] = [
     { key: 'move_members', label: 'Déplacer des membres', desc: 'Changer un participant de salon vocal, même vers un salon privé auquel il n’a pas accès.' },
     { key: 'disconnect_members', label: 'Déconnecter des membres', desc: 'Retirer un participant du vocal sans l\'expulser du serveur.' },
   ] },
-  { title: 'Esquisses', perms: [
+  { title: 'Vidéos et musique', perms: [
     { key: 'organize_watch', label: 'Organiser des séances', desc: 'Planifier une séance « Regarder ensemble » ou d\'écoute et marquer les vidéos et morceaux comme vus ou écoutés. Publier et gérer les publications des autres suivent les permissions des salons texte.' },
   ] },
 ]

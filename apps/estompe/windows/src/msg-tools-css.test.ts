@@ -55,7 +55,7 @@ it('burger : visible sous 900 px, zone tactile de 44 px', () => {
 
 it('paramètres : taille fixe, défilement vertical seulement', () => {
   const css = readFileSync('src/styles/parametres.css', 'utf8')
-  expect(css).toMatch(/\.p-corps \{[^}]*min-height: 0; overflow-x: hidden; overflow-y: auto;/)
+  expect(readFileSync('../../packages/ui-svelte/src/composants/PanneauReglages.svelte', 'utf8')).toMatch(/\.p-corps \{[^}]*min-height: 0; overflow-x: hidden; overflow-y: auto;/)
   expect(css).toMatch(/\.p-corps \.row \{ flex-wrap: wrap;/)
 })
 

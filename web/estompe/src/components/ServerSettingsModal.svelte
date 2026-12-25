@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Attente, Icon, confirmer, garder, menuFrom, type MenuItem, surcoucheOuverte, BoutonIcone, Etiquette, Bouton, BoutonFichier, BarreActions } from '@plbls/ui-svelte'
+  import { Attente, Icon, confirmer, garder, menuFrom, type MenuItem, BoutonIcone, Etiquette, Bouton, BoutonFichier, BarreActions, PanneauReglages, reglagesEnListe } from '@plbls/ui-svelte'
   import { garderPlace } from '../lib/place.svelte'
   import { fermableParRetour } from '../lib/retour'
   import type { IconName } from '@plbls/ui-svelte'
@@ -12,7 +12,8 @@
   import { notify } from '../lib/ui'
   import { Lecture } from '../lib/lecture.svelte'
   import { isVoiceKind, type ChannelKind, type ServerDetail } from '../lib/types'
-  import { quitterServeur } from '../lib/serveurs'
+  import { copier, quitterServeur } from '../lib/serveurs'
+  import NiveauxServeur from '../blocks/notifications/NiveauxServeur.svelte'
   import { emojis } from '../blocks/emojis/emojis.svelte'
   import { soundboard } from '../blocks/soundboard/soundboard.svelte'
   import SoundboardSettings from '../blocks/soundboard/SoundboardSettings.svelte'
@@ -38,11 +39,13 @@
   const canIcon = $derived(canServer || app.isAdmin)
   const canBan = $derived(app.can(sid, 'ban_members'))
   const manager = $derived(canServer || canChannels || canInvites || canRoles || canAudit || canBan || owner)
-  type Tab = 'overview' | 'emojis' | 'sounds' | 'channels' | 'roles' | 'audit' | 'bans'
+  type Tab = 'overview' | 'invitations' | 'notifications' | 'emojis' | 'sounds' | 'channels' | 'roles' | 'audit' | 'bans'
   const sections = $derived(([
     ['overview', "Vue d'ensemble", 'info', true],
+    ['invitations', 'Invitations', 'lien', canInvites],
+    ['notifications', 'Notifications', 'cloche', true],
     ['emojis', 'Emojis', 'sourire', true],
-    ['sounds', 'Soundboard', 'onde', app.on('soundboard')],
+    ['sounds', 'Sons', 'onde', app.on('soundboard')],
     ['channels', 'Salons', 'hash', canChannels],
     ['roles', 'Rôles', 'couronne', canRoles],
     ['bans', 'Bannis', 'interdit', canBan],
@@ -54,14 +57,7 @@
   const auditIcon = (a: string): IconName => a === 'member.ban' || a === 'member.kick' ? 'interdit' : a.startsWith('member.timeout') || a === 'member.untimeout' ? 'horloge' : a === 'member.warn' ? 'alerte' : a.startsWith('member') ? 'perso' : a.startsWith('role') ? 'couronne' : a.startsWith('channel') ? 'hash' : a.startsWith('voice') ? 'vol' : a.startsWith('message') ? 'corbeille' : 'reglages'
   const auditTone = (a: string) => a === 'member.ban' || a === 'member.kick' || a.startsWith('message') ? 'dgr' : a === 'member.timeout' || a === 'member.warn' ? 'att' : ''
   const short = (d: string) => new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
-  $effect(() => { if (dirty) return fermableParRetour(() => void fermer()) })
-  function onkey(e: KeyboardEvent) {
-    if (e.key !== 'Escape' || e.defaultPrevented || cropping) return
-    if (surcoucheOuverte()) return
-    const t = e.target as HTMLElement | null
-    if (t?.closest?.('input:not([readonly]), textarea, select')) return
-    void fermer()
-  }
+  $effect(() => { if (dirty && !(section && reglagesEnListe())) return fermableParRetour(() => void fermer()) })
   const bans = new Lecture(() => api.bans(sid), 'Impossible de lire les membres bannis pour le moment.')
   let auditFilter = $state('')
   let inviteUses = $state(0)
@@ -71,8 +67,8 @@
   let permsFor = $state<string | null>(null)
   const AUDIT_LABEL: Record<string, string> = {
     'role.create': 'a créé le rôle', 'role.update': 'a modifié le rôle', 'role.delete': 'a supprimé le rôle', 'role.reorder': 'a réordonné les rôles',
-    'role.assign': 'a attribué le rôle', 'role.unassign': 'a retiré le rôle', 'channel.override': 'a modifié les permissions du salon',
-    'channel.moderation': 'a réglé le mode lent / verrouillage de', 'member.kick': 'a expulsé', 'member.ban': 'a banni', 'member.unban': 'a levé le ban de',
+    'role.assign': 'a attribué le rôle', 'role.unassign': 'a retiré le rôle', 'channel.override': 'a changé les droits du salon',
+    'channel.moderation': 'a réglé le mode lent / verrouillage de', 'member.kick': 'a expulsé', 'member.ban': 'a banni', 'member.unban': 'a débanni',
     'member.timeout': 'a exclu temporairement', 'member.untimeout': 'a levé l\'exclusion de', 'member.warn': 'a averti', 'member.nickname': 'a changé le pseudo de',
     'voice.move': 'a déplacé en vocal', 'voice.disconnect': 'a déconnecté du vocal', 'message.delete': 'a supprimé un message de', 'message.bulk_delete': 'a supprimé en masse',
     'server.transfer': 'a transféré le serveur à',
@@ -80,7 +76,7 @@
   const AUDIT_FILTERS: [string, string][] = [['', 'Toutes les actions'], ['member', 'Modération des membres'], ['role', 'Rôles'], ['channel', 'Salons'], ['voice', 'Vocal'], ['message', 'Messages'], ['server', 'Serveur']]
   $effect(() => { if (tab === 'audit') void audit.recommencer() })
   $effect(() => { if (tab === 'bans') void bans.lire() })
-  const unban = (uid: string) => run(async () => { await api.unban(sid, uid); await bans.lire() }, 'Bannissement levé')
+  const unban = (uid: string, pseudo: string) => run(async () => { await api.unban(sid, uid); await bans.lire() }, `${pseudo} peut revenir`)
   const EXPIRY: [string, number][] = [['Sans expiration', 0], ['30 minutes', 1800], ['1 heure', 3600], ['24 heures', 86400], ['7 jours', 604800]]
   const USES: [string, number][] = [['Illimitées', 0], ['1 utilisation', 1], ['5 utilisations', 5], ['10 utilisations', 10], ['100 utilisations', 100]]
   async function transfer() {
@@ -96,12 +92,18 @@
   let iconPreview = $state('')
   let iconRemoved = $state(false)
   let cropping = $state<File | null>(null)
+  let cadrageEmoji = $state<File | null>(null)
   const dirty = $derived((canServer && name.trim() !== detail.server.name) || !!iconFile || iconRemoved)
   let roles = $state<RolesSettings>()
   const aGarder = () => dirty || !!roles?.aGarder()
   const quitter = async () => (await (roles?.quitter() ?? true)) && (!dirty || (await garder(`Le serveur « ${detail.server.name} » a été modifié.`, save)))
   const fermer = async () => { if (await quitter()) onclose() }
-  const changerSection = async (id: Tab) => { if (await (roles?.quitter() ?? true)) router.remplacer(hrefs.reglagesServeur(sid, id)) }
+  async function changerSection(id: string) {
+    if (!(await (roles?.quitter() ?? true))) return
+    if (reglagesEnListe()) router.go(hrefs.reglagesServeur(sid, id))
+    else router.remplacer(hrefs.reglagesServeur(sid, id))
+  }
+  const versListe = async () => { if (await (roles?.quitter() ?? true)) router.remonter(hrefs.reglagesServeur(sid)) }
   function retenirLien(e: MouseEvent) {
     const lien = (e.target as Element | null)?.closest?.<HTMLAnchorElement>('a[href^="#"]')
     if (!lien || !aGarder() || e.ctrlKey || e.metaKey || e.shiftKey) return
@@ -110,8 +112,8 @@
     void quitter().then((ok) => { if (ok) router.go(lien.getAttribute('href')!) })
   }
   $effect(() => {
-    iconPreview = iconFile ? URL.createObjectURL(iconFile) : ''
-    const u = iconPreview
+    const u = iconFile ? URL.createObjectURL(iconFile) : ''
+    iconPreview = u
     return () => { if (u) URL.revokeObjectURL(u) }
   })
   const invites = new Lecture(() => api.serverInvites(sid), 'Impossible de lire les liens d’invitation pour le moment.')
@@ -142,17 +144,18 @@
   let emojiRename = $state<Record<string, string>>({})
   $effect(() => { const u = pending?.url; return () => { if (u) URL.revokeObjectURL(u) } })
 
+  function proposer(file: Blob, fichier: string) {
+    const nom = fichier.replace(/\.[^.]*$/, '').toLowerCase().replace(/[^a-z0-9_]/g, '_').slice(0, 32)
+    pending = { file: new File([file], fichier, { type: file.type }), url: URL.createObjectURL(file), name: nom.length >= 2 ? nom : '' }
+  }
   async function stageEmoji(file?: File) {
     if (!file) return
-    if (!['image/png', 'image/jpeg', 'image/gif'].includes(file.type)) return notify.fail('Image PNG, JPEG ou GIF attendue')
-    if (file.size > app.limits.emoji) return notify.fail(`Image trop lourde : ${sizeLabel(app.limits.emoji)} au plus`)
     const bmp = await createImageBitmap(file).catch(() => null)
     if (!bmp) return notify.fail('Image illisible')
-    const big = bmp.width > 256 || bmp.height > 256
+    const gif = file.type === 'image/gif' && file.size <= app.limits.emoji && bmp.width <= 256 && bmp.height <= 256
     bmp.close()
-    if (big) return notify.fail('Image trop grande : 256 px au plus')
-    const proposed = file.name.replace(/\.[^.]*$/, '').toLowerCase().replace(/[^a-z0-9_]/g, '_').slice(0, 32)
-    pending = { file, url: URL.createObjectURL(file), name: proposed.length >= 2 ? proposed : '' }
+    if (gif) proposer(file, file.name)
+    else cadrageEmoji = file
   }
   const addEmoji = () => run(async () => {
     await api.createEmoji(detail.server.id, pending!.name, pending!.file)
@@ -194,7 +197,7 @@
     const ids = ofKind(c.kind).map((x) => x.id)
     const i = ids.indexOf(c.id)
     const items: MenuItem[] = [
-      { label: 'Permissions', run: () => (permsFor = permsFor === c.id ? null : c.id) },
+      { label: 'Salon privé et droits', run: () => (permsFor = permsFor === c.id ? null : c.id) },
       { label: 'Renommer', run: () => (renaming[c.id] = c.name) },
       ...(i > 0 ? [{ label: 'Monter', run: () => step(c.kind, c.id, -1) }] : []),
       ...(i < ids.length - 1 ? [{ label: 'Descendre', run: () => step(c.kind, c.id, 1) }] : []),
@@ -204,8 +207,18 @@
   }
 
   const renameChannel = (id: string) => run(async () => { await api.renameChannel(detail.server.id, id, renaming[id].trim()); delete renaming[id] })
+  const saisir = (n: HTMLInputElement) => { n.focus(); n.select() }
+  function toucheRenommage(e: KeyboardEvent, valider: () => unknown, annuler: () => void) {
+    if (e.key === 'Enter') void valider()
+    if (e.key === 'Escape') { e.preventDefault(); annuler() }
+  }
   const deleteChannel = async (id: string, n: string) => { if (await confirmer({ titre: 'Supprimer le salon', message: `Supprimer le salon « ${n} » et tous ses messages ?`, action: 'Supprimer le salon', destructif: true })) void run(() => api.deleteChannel(detail.server.id, id)) }
-  const newInvite = () => run(async () => { await api.createServerInvite(detail.server.id, { max_uses: inviteUses || undefined, expires_in: inviteExpiry || undefined }); await invites.lire() })
+  const newInvite = () => run(async () => {
+    const cree = api.createServerInvite(detail.server.id, { max_uses: inviteUses || undefined, expires_in: inviteExpiry || undefined }).then((i) => link(i.code))
+    const copie = await copier(cree)
+    await invites.lire()
+    notify.ok(copie ? 'Lien copié' : 'Lien créé : copie-le ci-dessous.')
+  })
   const revoke = async (code: string) => {
     if (await confirmer({ titre: 'Supprimer ce lien d’invitation ?', message: 'Les personnes à qui tu l’as envoyé ne pourront plus entrer avec. Celles déjà venues restent.', action: 'Supprimer le lien', destructif: true })) void run(async () => { await api.revokeServerInvite(detail.server.id, code); await invites.lire() }, 'Lien supprimé.')
   }
@@ -226,38 +239,24 @@
   }
 </script>
 
-<svelte:window onkeydowncapture={onkey} onclickcapture={retenirLien} onbeforeunload={(e) => { if (aGarder()) e.preventDefault() }} />
+<svelte:window onclickcapture={retenirLien} onbeforeunload={(e) => { if (aGarder()) e.preventDefault() }} />
 
-<div class="ssp" role="region" aria-labelledby="ssp-titre">
-  <nav class="ssp-nav" aria-label="Sections du serveur">
-    <div class="ssp-nav-h">
-      <BoutonIcone icone="gauche" label="Retour au serveur" onclick={fermer} />
-      <b class="grow">{manager ? 'Paramètres du serveur' : 'Serveur'}</b>
-    </div>
-    <div class="ssp-srv"><ServerIcon server={detail.server} /><b class="v-ell">{detail.server.name}</b></div>
-    <div class="ssp-ni-list">
-      {#each sections as [id, label, icon] (id)}
-        <button class="ssp-ni" aria-current={tab === id ? 'page' : undefined} onclick={() => changerSection(id)}>
-          <Icon name={icon} size={18} /><span class="grow v-ell">{label}</span>
-          {#if id === 'emojis'}<span class="v-mono v-mute">{mine.length}</span>{/if}
-          {#if id === 'sounds'}<span class="v-mono v-mute">{soundboard.duServeur(sid).length}</span>{/if}
-        </button>
-      {/each}
-    </div>
-  </nav>
+{#snippet barre()}
+  <BarreActions message="Modifications non enregistrées">
+    <Bouton variante="contour" onclick={cancelChanges}>Annuler</Bouton>
+    <Bouton disabled={!name.trim()} onclick={save}>Enregistrer</Bouton>
+  </BarreActions>
+{/snippet}
 
-  <div class="ssp-main">
-    <header class="ssp-top">
-      <h1 id="ssp-titre" class="v-titre grow">{tabLabel}</h1>
-      <span class="v-note ssp-role">{role}</span>
-      <Bouton variante="contour" compact onclick={fermer}>Fermer</Bouton>
-    </header>
-
+<PanneauReglages titre={manager ? 'Paramètres du serveur' : 'Serveur'} role="region" class="ssp" labelFermer="Retour au serveur" defile={garderPlace}
+  pages={sections.map(([id, label, icone]) => ({ id, label, icone }))} courante={tab} enPage={!!section} titrePage={tabLabel}
+  plein={tab === 'roles' && canRoles} barre={dirty ? barre : undefined} onchoisir={changerSection} onliste={versListe} onfermer={fermer}>
+  {#snippet avant()}
+    <div class="ssp-srv"><ServerIcon server={detail.server} /><span class="ssp-col"><b class="v-ell">{detail.server.name}</b><span class="v-note">{role}</span></span></div>
+  {/snippet}
     {#if tab === 'roles' && canRoles}
-      <div class="ssp-roles"><RolesSettings bind:this={roles} {detail} /></div>
-    {:else}
-    <div class="ssp-body" use:garderPlace>
-    {#if tab === 'audit' && canAudit}
+      <RolesSettings bind:this={roles} {detail} />
+    {:else if tab === 'audit' && canAudit}
       <section class="v-card ssp-card">
         <div class="ssp-sec-h">
           <h2 class="ssp-sec-t grow">Journal d'administration</h2>
@@ -286,16 +285,41 @@
               <span class="v-note">par {b.by} · {new Date(b.at).toLocaleDateString('fr-FR')} · {b.expires_at ? `jusqu'au ${new Date(b.expires_at).toLocaleString('fr-FR')}` : 'définitif'}</span>
               {#if b.reason}<span class="v-note">« {b.reason} »</span>{/if}
             </div>
-            <Bouton variante="contour" compact onclick={() => unban(b.user_id)}>Lever le ban</Bouton>
+            <Bouton variante="contour" compact onclick={() => unban(b.user_id, b.pseudo)}>Débannir</Bouton>
           </div>
         {:else}
           <p class="v-note">Aucun membre banni.</p>
         {/each}{:else}<Attente texte="Lecture des membres bannis…" erreur={bans.erreur} reessayer={bans.lire} />{/if}
       </section>
+    {:else if tab === 'invitations' && canInvites}
+      <section class="ssp-sec">
+        <p class="v-note">Envoie un lien à qui tu veux voir arriver : il est copié dès que tu le crées.</p>
+        <div class="ssp-inv-form">
+          <div class="plbls-field"><label class="plbls-field__label" for="s-exp">Expiration du lien</label><select id="s-exp" class="plbls-select" bind:value={inviteExpiry}>{#each EXPIRY as [label, v]}<option value={v}>{label}</option>{/each}</select></div>
+          <div class="plbls-field"><label class="plbls-field__label" for="s-uses">Nombre d'utilisations</label><select id="s-uses" class="plbls-select" bind:value={inviteUses}>{#each USES as [label, v]}<option value={v}>{label}</option>{/each}</select></div>
+          <Bouton onclick={newInvite}>Créer un lien</Bouton>
+        </div>
+        {#if invites.data}{#each invites.data as i (i.code)}
+          <div class="v-card ssp-invite">
+            <div class="ssp-inv-row">
+              <plbls-copy-field class="grow" label="Lien d'invitation" value={link(i.code)}></plbls-copy-field>
+              <button class="plbls-button plbls-button--compact plbls-button--discret ssp-dgr" onclick={() => revoke(i.code)}>Supprimer le lien</button>
+            </div>
+            <span class="v-mono v-mute">Par {i.created_by} · {i.uses ?? 0}{i.max_uses ? ` / ${i.max_uses}` : ''} utilisation(s) · {i.expires_at ? `expire le ${new Date(i.expires_at).toLocaleString('fr-FR')}` : 'sans expiration'}</span>
+            {#if i.opens_access}<span class="v-note">Ce lien ouvre aussi Plbls à la personne qui l'utilise : envoie-le seulement à quelqu'un que tu connais.</span>{/if}
+          </div>
+        {:else}
+          <p class="v-note">Aucun lien actif.</p>
+        {/each}{:else}<Attente texte="Lecture des liens d’invitation…" erreur={invites.erreur} reessayer={invites.lire} />{/if}
+      </section>
+    {:else if tab === 'notifications'}
+      {#if app.notifyLus}
+        <section class="p-section"><p class="v-note">Sans réglage : seulement quand on te mentionne.</p><div class="p-carte"><NiveauxServeur {sid} nom={detail.server.name} /></div></section>
+      {:else}<Attente texte="Lecture de tes réglages…" erreur="Tes réglages n’ont pas pu être lus." reessayer={() => app.loadNotifySettings()} />{/if}
     {:else if tab === 'emojis'}
       <section class="v-card ssp-card">
         <div class="ssp-sec-h"><h2 class="ssp-sec-t grow">Emojis du serveur</h2><span class="v-mono v-mute">{mine.length} / {MAX_EMOJIS} emojis</span></div>
-        <p class="v-note">Utilisables avec <code class="v-mono">:nom:</code> dans les messages. Image PNG, JPEG ou GIF de 256 px et {sizeLabel(app.limits.emoji)} au plus.</p>
+        <p class="v-note">Utilisables avec <code class="v-mono">:nom:</code> dans les messages. Une photo est réduite toute seule. Un GIF reste animé s’il fait 256 px et {sizeLabel(app.limits.emoji)} au plus.</p>
         {#if pending}
           <div class="v-well ssp-pending">
             <img src={pending.url} alt="Aperçu de l'emoji" />
@@ -312,8 +336,8 @@
         {:else if mine.length < MAX_EMOJIS}
           <div class="ssp-drop" class:over role="group" aria-label="Ajouter un emoji" ondragover={(e) => { e.preventDefault(); over = true }} ondragleave={() => (over = false)} ondrop={(e) => { e.preventDefault(); over = false; void stageEmoji(e.dataTransfer?.files[0]) }}>
             <span class="ssp-drop-i"><Icon name="envoie" size={28} /></span>
-            <span class="grow ssp-col"><b>Glisse une image ici</b><span class="v-note">PNG, JPEG ou GIF · 256 px et {sizeLabel(app.limits.emoji)} au plus · utilisables avec :nom:</span></span>
-            <BoutonFichier compact accept="image/png,image/jpeg,image/gif" onfichiers={([f]) => void stageEmoji(f)}>Ajouter un emoji</BoutonFichier>
+            <b class="grow"><span class="ssp-souris">Glisse une image ici</span><span class="ssp-doigt">Choisis une image</span></b>
+            <BoutonFichier compact accept="image/*" onfichiers={([f]) => void stageEmoji(f)}>Ajouter un emoji</BoutonFichier>
           </div>
         {/if}
         <div class="ssp-emojis">
@@ -321,16 +345,13 @@
             <div class="ssp-emoji">
               {#if emojis.src(e.id)}<img src={emojis.src(e.id)} alt="" />{/if}
               {#if e.id in emojiRename}
-                <input class="plbls-input v-mono" bind:value={emojiRename[e.id]} maxlength="32" aria-label="Nouveau nom de :{e.name}:" onkeydown={(ev) => { if (ev.key === 'Enter') void renameEmoji(e.id); if (ev.key === 'Escape') delete emojiRename[e.id] }} />
+                <input class="plbls-input v-mono" bind:value={emojiRename[e.id]} maxlength="32" aria-label="Nouveau nom de :{e.name}:" onkeydown={(ev) => toucheRenommage(ev, () => renameEmoji(e.id), () => delete emojiRename[e.id])} {@attach saisir} />
+                <Bouton compact onclick={() => renameEmoji(e.id)}>Enregistrer</Bouton>
               {:else}
-                <code class="v-mono">:{e.name}:</code>
-              {/if}
-              <span class="v-note">{author(e.created_by)}</span>
-              {#if canEditEmoji(e)}
-                <span class="acts">
-                  <button class="v-ib sm" onclick={() => (e.id in emojiRename ? void renameEmoji(e.id) : (emojiRename[e.id] = e.name))} aria-label={e.id in emojiRename ? 'Valider le nom' : `Renommer :${e.name}:`} title={e.id in emojiRename ? 'Valider' : 'Renommer'}><Icon name={e.id in emojiRename ? 'ok' : 'crayon'} size={14} /></button>
-                  <button class="v-ib sm dgr" onclick={() => removeEmoji(e.id, e.name)} aria-label="Supprimer :{e.name}:" title="Supprimer"><Icon name="corbeille" size={14} /></button>
-                </span>
+                <span class="ssp-emoji-txt"><code class="v-mono">:{e.name}:</code><span class="v-note">{author(e.created_by)}</span></span>
+                {#if canEditEmoji(e)}
+                  <BoutonIcone icone="more" label="Actions pour :{e.name}:" taille="sm" class="v-survol ssp-emoji-plus" aria-haspopup="menu" onclick={(ev) => menuFrom(ev.currentTarget as Element, [{ label: 'Renommer', run: () => (emojiRename[e.id] = e.name) }, { label: 'Supprimer', danger: true, sep: true, run: () => void removeEmoji(e.id, e.name) }])} />
+                {/if}
               {/if}
             </div>
           {:else}
@@ -342,10 +363,11 @@
       <SoundboardSettings {detail} />
     {:else if tab === 'channels' && canChannels}
       <section class="v-card ssp-card">
-        <div class="ssp-sec-h"><h2 class="ssp-sec-t grow">Salons</h2><Bouton compact onclick={async () => { if (await quitter()) { openNewChannel(detail.server.id); onclose() } }}><Icon name="plus" size={16} />Créer un salon</Bouton></div>
-        {#each [['text', 'Salons texte'], ['videos', 'Esquisses'], ['music', 'Esquisses'], ['voice', 'Salons vocaux'], ['cinema', 'Salons cinéma']] as [kind, title] (kind)}
+        <div class="ssp-sec-h"><Bouton compact onclick={async () => { if (await quitter()) openNewChannel(detail.server.id) }}><Icon name="plus" size={16} />Créer un salon</Bouton></div>
+        {#each [['text', 'Salons texte'], ['videos', 'Vidéos et musique'], ['music', 'Vidéos et musique'], ['voice', 'Salons vocaux'], ['cinema', 'Salons cinéma']] as [kind, title] (kind)}
           {@const list = ofKind(kind as ChannelKind)}
           {#if kind === 'text' || kind === 'voice' ? true : kind === 'cinema' ? list.length : kind === 'videos' ? list.length || ofKind('music').length : false}<span class="v-eyebrow ssp-grp">{title}</span>{/if}
+          <div role="list">
           {#each list as c (c.id)}
             <div class="ssp-chan" class:over={overId === c.id && dragId !== c.id} class:open={permsFor === c.id} role="listitem" draggable={!(c.id in renaming)} ondragstart={(e) => { dragId = c.id; e.dataTransfer?.setData('text/plain', c.name) }} ondragend={() => { dragId = overId = null }}
               ondragover={(e) => { if (dragId && ofKind(kind as ChannelKind).some((x) => x.id === dragId)) { e.preventDefault(); overId = c.id } }}
@@ -353,8 +375,8 @@
               <span class="grip" aria-hidden="true"><Icon name="menu" size={14} /></span>
               <Icon name={kind === 'voice' ? 'vol' : kind === 'cinema' ? 'film' : kind === 'videos' ? 'video' : kind === 'music' ? 'casque' : 'hash'} size={18} />
               {#if c.id in renaming}
-                <input class="plbls-input grow" bind:value={renaming[c.id]} maxlength="30" aria-label="Nouveau nom de {c.name}" onkeydown={(e) => { if (e.key === 'Enter') void renameChannel(c.id); if (e.key === 'Escape') delete renaming[c.id] }} />
-                <Bouton compact onclick={() => renameChannel(c.id)}>OK</Bouton>
+                <input class="plbls-input grow" bind:value={renaming[c.id]} maxlength="60" aria-label="Nouveau nom de {c.name}" onkeydown={(e) => toucheRenommage(e, () => renameChannel(c.id), () => delete renaming[c.id])} {@attach saisir} />
+                <Bouton compact onclick={() => renameChannel(c.id)}>Enregistrer</Bouton>
               {:else}
                 <span class="grow v-ell">{c.name}</span>
                 {#if c.locked}<Etiquette>verrouillé</Etiquette>{/if}
@@ -362,8 +384,9 @@
                 <span class="acts"><button class="v-ib" class:on={permsFor === c.id} onclick={(e) => channelMenu(e.currentTarget, c)} aria-haspopup="menu" aria-label="Actions pour {c.name}" title="Actions"><Icon name="plus3" size={18} /></button></span>
               {/if}
             </div>
-            {#if permsFor === c.id}<ChannelPerms {detail} channelId={c.id} />{/if}
+            {#if permsFor === c.id}<div role="listitem"><ChannelPerms {detail} channelId={c.id} /></div>{/if}
           {/each}
+          </div>
         {/each}
       </section>
     {:else}
@@ -406,30 +429,6 @@
         </section>
         <hr class="v-hr" />
       {/if}
-    {#if canInvites}
-      <section class="ssp-sec">
-        <h2 class="ssp-sec-t">Invitations</h2>
-        <div class="ssp-inv-form">
-          <div class="plbls-field"><label class="plbls-field__label" for="s-exp">Expiration du lien</label><select id="s-exp" class="plbls-select" bind:value={inviteExpiry}>{#each EXPIRY as [label, v]}<option value={v}>{label}</option>{/each}</select></div>
-          <div class="plbls-field"><label class="plbls-field__label" for="s-uses">Nombre d'utilisations</label><select id="s-uses" class="plbls-select" bind:value={inviteUses}>{#each USES as [label, v]}<option value={v}>{label}</option>{/each}</select></div>
-          <Bouton onclick={newInvite}>Créer un lien</Bouton>
-        </div>
-        {#if invites.data}{#each invites.data as i (i.code)}
-          <div class="v-card ssp-invite">
-            <div class="ssp-inv-row">
-              <plbls-copy-field class="grow" label="Lien d'invitation" value={link(i.code)}></plbls-copy-field>
-              <button class="plbls-button plbls-button--compact plbls-button--discret ssp-dgr" onclick={() => revoke(i.code)}>Supprimer le lien</button>
-            </div>
-            <span class="v-mono v-mute">Par {i.created_by} · {i.uses ?? 0}{i.max_uses ? ` / ${i.max_uses}` : ''} utilisation(s) · {i.expires_at ? `expire le ${new Date(i.expires_at).toLocaleString('fr-FR')}` : 'sans expiration'}</span>
-            {#if i.opens_access}<span class="v-note">Ce lien ouvre aussi Plbls à la personne qui l'utilise : envoie-le seulement à quelqu'un que tu connais.</span>{/if}
-          </div>
-        {:else}
-          <p class="v-note">Aucun lien actif.</p>
-        {/each}{:else}<Attente texte="Lecture des liens d’invitation…" erreur={invites.erreur} reessayer={invites.lire} />{/if}
-      </section>
-      <hr class="v-hr" />
-    {/if}
-
     {#if owner}
       <section class="ssp-sec">
         <h2 class="ssp-sec-t">Transférer la propriété</h2>
@@ -449,47 +448,25 @@
       </section>
     {:else}
       <section class="ssp-sec">
-        {#if !manager}<p class="v-note">Créé par {app.nomDe(detail.server.owner_id, 'un membre', sid)}. Seuls les rôles autorisés peuvent modifier le serveur.</p>{/if}
+        {#if !manager}<p class="v-note">Propriétaire : {app.nomDe(detail.server.owner_id, 'un membre', sid)}. Seuls les rôles autorisés peuvent modifier le serveur.</p>{/if}
         <button class="plbls-button plbls-button--danger plbls-button--contour ssp-fit" onclick={leave}><Icon name="sortie" size={16} />Quitter le serveur</button>
       </section>
     {/if}
     {/if}
-    {#if dirty}
-      <BarreActions message="Modifications non enregistrées">
-        <Bouton variante="contour" onclick={cancelChanges}>Annuler</Bouton>
-        <Bouton disabled={!name.trim()} onclick={save}>Enregistrer</Bouton>
-      </BarreActions>
-    {/if}
-    </div>
-    {/if}
-  </div>
-</div>
+</PanneauReglages>
 
-{#if cropping}<IconCrop file={cropping} onclose={() => (cropping = null)} onconfirm={(img) => { iconFile = img; iconRemoved = false; cropping = null }} />{/if}
+{#if cropping}<IconCrop file={cropping} titre="Cadrer l’icône" onclose={() => (cropping = null)} onconfirm={(img) => { iconFile = img; iconRemoved = false; cropping = null }} />{/if}
+{#if cadrageEmoji}<IconCrop file={cadrageEmoji} titre="Cadrer l’emoji" cote={128} png note={cadrageEmoji.type === 'image/gif' ? 'Ce GIF est trop grand pour rester animé : il deviendra une image fixe.' : ''} onclose={() => (cadrageEmoji = null)} onconfirm={(img) => { proposer(img, cadrageEmoji!.name); cadrageEmoji = null }} />{/if}
 
 
 <style>
-  .ssp { flex: 1; min-height: 0; display: grid; grid-template-columns: 240px minmax(0, 1fr); background: var(--papier); }
-  .ssp-nav { display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow-y: auto; padding: 0 10px 16px; background: var(--papier-2); box-shadow: inset -1px 0 0 var(--trait); scrollbar-width: thin; }
-  .ssp-nav-h { display: flex; align-items: center; gap: 8px; min-height: 60px; padding-top: env(safe-area-inset-top); }
-  .ssp-nav-h b { min-width: 0; overflow: hidden; font-family: var(--f-titre); font-size: 15px; letter-spacing: -0.02em; white-space: nowrap; text-overflow: ellipsis; }
-  .ssp-srv { display: flex; align-items: center; gap: 10px; padding: 6px 10px 14px; min-width: 0; }
-  .ssp-srv :global(.sv-icon) { width: 36px; height: 36px; border-radius: 11px; font-size: 13px; }
-  .ssp-ni-list { display: flex; flex-direction: column; gap: 2px; }
-  .ssp-ni { display: flex; align-items: center; gap: 10px; width: 100%; height: 38px; padding: 0 10px; border: 0; border-radius: var(--r-s); background: transparent; color: var(--encre-2); font: inherit; font-size: 14px; text-align: left; cursor: pointer; transition: background var(--d) var(--sortie); }
-  .ssp-ni:hover { background: var(--papier-3); color: var(--encre); }
-  .ssp-ni:focus-visible { outline: none; box-shadow: var(--anneau); }
-  .ssp-ni[aria-current='page'] { background: var(--rose); color: var(--encre); font-weight: 600; }
-  .ssp-main { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--surface); }
-  .ssp-top { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: env(safe-area-inset-top) 16px 0 32px; box-shadow: 0 1px 0 var(--trait); }
-  .ssp-top h1 { min-width: 0; overflow: hidden; font-size: 22px; white-space: nowrap; text-overflow: ellipsis; }
-  .ssp-role { flex: none; }
-  .ssp-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 28px; padding: 28px 40px; max-width: 960px; scrollbar-width: thin; }
-  .ssp-roles { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .ssp-srv { display: flex; align-items: center; gap: 10px; padding: 0 10px 14px; min-width: 0; }
+  .ssp-srv :global(.sv-icon) { flex: none; width: 36px; height: 36px; border-radius: 11px; font-size: 13px; }
   .ssp-sec { display: flex; flex-direction: column; gap: 14px; }
   .ssp-sec-t { margin: 0; font-family: var(--f-titre); font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
   .ssp-sec-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .ssp-card { display: flex; flex-direction: column; gap: 10px; }
+  .ssp-sec-h > .ssp-sec-t { flex: 1 0 auto; max-width: 100%; }
+  .ssp-card { display: flex; flex-direction: column; flex: none; gap: 10px; }
   .ssp-col { display: flex; flex-direction: column; min-width: 0; }
   .ssp-gap { gap: 12px; }
   .ssp-acts { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -526,13 +503,13 @@
   .ssp-drop.over { border-color: var(--encre); background: var(--rose-doux); }
   .ssp-drop-i { display: inline-flex; color: var(--rose-texte); }
   .ssp-emojis { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+  .ssp-doigt { display: none; }
   .ssp-emoji { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 10px; border-radius: var(--r); background: var(--papier-2); text-align: center; }
-  .ssp-emoji:focus-within { box-shadow: inset 0 0 0 2px var(--encre); }
-  .ssp-emoji img { width: 36px; height: 36px; object-fit: contain; }
+  .ssp-emoji img { flex: none; width: 36px; height: 36px; object-fit: contain; }
+  .ssp-emoji-txt { display: flex; flex-direction: column; min-width: 0; max-width: 100%; }
   .ssp-emoji code, .ssp-emoji .v-note { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-min); }
-  .ssp-emoji .acts { position: absolute; top: 2px; right: 2px; display: none; gap: 2px; padding: 2px; border-radius: var(--r-s); background: var(--surface); box-shadow: var(--o1); }
-  .ssp-emoji:hover .acts, .ssp-emoji:focus-within .acts { display: flex; }
-  :global(.v-ib.dgr) { color: var(--danger); }
+  .ssp-emoji input { width: 100%; min-width: 0; }
+  .ssp-emoji :global(.ssp-emoji-plus) { position: absolute; top: 2px; right: 2px; }
   .ssp-grp { padding: 12px 10px 4px; }
   .ssp-chan { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 6px 0 10px; border-radius: var(--r-s); }
   .ssp-chan:hover { background: var(--papier-2); }
@@ -541,20 +518,19 @@
   .ssp-chan .acts { display: flex; opacity: 0; }
   .ssp-chan:hover .acts, .ssp-chan:focus-within .acts, .ssp-chan.open .acts { opacity: 1; }
   .ssp-chan .grip { display: inline-flex; cursor: grab; color: var(--gris-2); }
-  @media (hover: none) { .ssp-chan .acts, .ssp-emoji .acts { opacity: 1; display: flex; } }
-  @media (max-width: 760px) {
-    .ssp { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-    .ssp-nav { overflow: visible; padding: 0 12px 8px; box-shadow: inset 0 -1px 0 var(--trait); }
-    .ssp-srv { padding: 0 4px 8px; }
-    .ssp-srv :global(.sv-icon) { width: 28px; height: 28px; border-radius: 9px; font-size: var(--t-min); }
-    .ssp-ni-list { flex-direction: row; gap: 4px; overflow-x: auto; scrollbar-width: none; }
-    .ssp-ni { width: auto; flex: none; }
-    .ssp-top { padding: 0 12px 0 16px; min-height: 52px; }
-    .ssp-role { display: none; }
-    .ssp-body { padding: 20px 16px; }
-    .ssp-log li { grid-template-columns: 80px 22px minmax(0, 1fr); }
+  @media (hover: none) {
+    .ssp-chan .acts { opacity: 1; }
+    .ssp-souris { display: none; }
+    .ssp-doigt { display: inline; }
+    .ssp-emojis { grid-template-columns: minmax(0, 1fr); }
+    .ssp-emoji { flex-direction: row; flex-wrap: wrap; gap: 10px; padding: 6px 6px 6px 12px; text-align: left; }
+    .ssp-emoji-txt { flex: 1; }
+    .ssp-emoji :global(.ssp-emoji-plus) { position: static; }
+    .ssp-emoji input { flex: 1; width: auto; }
   }
-  @media (pointer: coarse) {
-    .ssp-ni { height: 44px; }
+  @media (max-width: 560px) {
+    .ssp-drop { flex-direction: column; text-align: center; }
+    .ssp-log li { grid-template-columns: 80px 22px minmax(0, 1fr); }
+    .ssp-filter { width: 100%; }
   }
 </style>
