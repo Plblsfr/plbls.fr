@@ -257,6 +257,7 @@ button.voy-pin::after { content: ''; position: absolute; inset: -10px; }
   .voy-tuile-corps { padding: 10px 12px; }
   .voy-tuile-titre { font-size: 17px; }
   .voy-tuile--nouveau { min-height: 72px; flex-direction: row; }
+  .voy-tuile + .voy-tuile--nouveau { display: none; }
   .voy-vehicule-form { grid-template-columns: minmax(0, 1fr); padding: 16px; }
   .voy-panneau { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 62%; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); border-radius: var(--rayon-xl) var(--rayon-xl) 0 0; }
   .voy-panneau::before { content: ''; flex: none; align-self: center; width: 44px; height: 5px; border-radius: var(--rayon-pilule); background: var(--trait-fort); }

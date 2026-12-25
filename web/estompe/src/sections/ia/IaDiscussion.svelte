@@ -427,8 +427,7 @@
   .ia-etat-modele:hover { color: var(--noir); border-color: var(--noir); }
   .ia-etat-modele b { font-weight: 600; color: var(--noir); }
   .ia-etat-modele.plein, .ia-etat-modele.plein b { color: var(--attention); }
-  @media (max-width: 1280px) { .ia-etat-modele .v-ell { display: none; } }
-  @media (max-width: 1180px) { .ia-etat-modele { display: none; } }
+  @media (max-width: 1600px) { .ia-etat-modele { display: none; } }
   .ia-budget { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; }
   .ia-budget .alerte { color: var(--attention); }
   .ia-budget .danger { color: var(--danger); }
