@@ -93,6 +93,8 @@
     return null
   })
 
+  const convMarge = $derived(convKey ?? (channel && !isVoiceKind(channel.kind) ? channelKey(channel.id) : null))
+
   $effect(() => {
     searchNav.convKey = convKey ?? ''
     searchNav.serverId = serverId
@@ -124,7 +126,7 @@
   const arbre = $derived(prefs.navigation === 'arbre' && !replie)
   const reduit = () => prefs.reduceMotion || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)
   const basculer = () => void animerRail(document, reduit(), async () => { prefs.railReplie = basculerRail(prefs.railReplie, 'messagerie'); prefs.save(); await tick() })
-  const onglet = $derived(ongletEffectif(marge.onglet, !!detail && route.name === 'channel', !!convKey))
+  const onglet = $derived(ongletEffectif(marge.onglet, !!detail && route.name === 'channel', !!convMarge))
   const avecMarge = $derived(marge.visible && !!onglet && !page)
   $effect(() => { if (avecMarge && !marge.large) nav = false })
   const onglets = $derived(route.name === 'home' || nav)
@@ -228,9 +230,7 @@
         <ChatView
           {convKey}
           title={route.name === 'dm' ? (app.nomDm(route.id) ?? '…') : (channel?.name ?? '')}
-          isDM={route.name === 'dm'}
           sujet={route.name === 'dm' ? '' : [channel?.topic, channel?.slowmode ? `mode lent ${channel.slowmode} s` : ''].filter(Boolean).join(' · ')}
-          margeDispo={!!detail}
           onmenu={() => (nav = true)}
         />
       {/key}
@@ -248,7 +248,7 @@
     {/if}
     <ScreenMini />
   </main>
-  {#if avecMarge && onglet}<Marge detail={route.name === 'channel' ? detail : undefined} {convKey} {onglet} />{/if}
+  {#if avecMarge && onglet}<Marge detail={route.name === 'channel' ? detail : undefined} convKey={convMarge} {onglet} />{/if}
 
   <nav class="tabbar" aria-label="Onglets">
     <a class="tab" href={hrefs.home()} aria-current={route.name === 'home' && !nav ? 'page' : undefined} onclick={() => (nav = false)}><Icon name="maison" size={22} /><span>Accueil</span></a>

@@ -61,7 +61,7 @@ export async function activate(page: Page, pseudo: string) {
 }
 
 export const vc = (p: Page) => p.getByRole('main').getByRole('group', { name: 'Commandes vocales' })
-export const composer = (p: Page) => p.getByRole('textbox', { name: /^(Message à|Écrire)/ })
+export const composer = (p: Page) => p.getByRole('textbox', { name: /^Écris un message/ })
 export async function say(p: Page, text: string) {
   await composer(p).fill(text)
   await composer(p).press('Enter')

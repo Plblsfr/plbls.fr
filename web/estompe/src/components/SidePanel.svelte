@@ -39,6 +39,7 @@
   import { platform } from '../lib/platform'
   import { outranks } from '../lib/roles'
   import { api } from '../lib/api'
+  import { entreeNotifs, niveauNotifs } from '../lib/notifs'
   import { channelMod } from '../lib/moderation.svelte'
   import type { Channel, ChannelKind, ConvKey, DM, VoiceParticipant } from '../lib/types'
   import { channelCreate, openNewChannel } from '../lib/channel-create.svelte'
@@ -62,9 +63,8 @@
   const text = $derived(detail?.channels.filter((c) => c.kind === 'text') ?? [])
   // Les salons cinéma sont des salons vocaux : ils suivent les salons vocaux dans la même section.
   const vocal = $derived(detail?.channels.filter((c) => isVoiceKind(c.kind)) ?? [])
-  // « Esquisses » : les salons propres à Estompe (Vidéos, Musique…).
   const vids = $derived(detail?.channels.filter((c) => c.kind === 'videos' || c.kind === 'music') ?? [])
-  // Séances à venir de tous les salons Esquisses du serveur, dans la barre latérale.
+  // Séances à venir de tous les salons de vidéos et de musique du serveur, dans la barre latérale.
   $effect(() => { for (const c of vids) if (!(c.id in videos.boards)) void videos.load(c.id) })
   const upcoming = $derived(vids.flatMap((c) => (videos.boards[c.id]?.sessions ?? []).filter((s) => sessionPhase(s) === 'upcoming' && s.rsvps[app.meId] !== 'no').map((s) => ({ s, c }))).sort((a, b) => Date.parse(a.s.starts_at) - Date.parse(b.s.starts_at)).slice(0, 3))
 
@@ -101,6 +101,7 @@
   const marquerLu = (k: ConvKey): MenuItem[] => (app.unread[k] || app.mentionCount(k) ? [{ label: 'Marquer comme lu', run: () => app.readConv(k) }] : [])
   const channelMenu = (c: Channel): MenuItem[] => [
     ...marquerLu(channelKey(c.id)),
+    ...(isVoiceKind(c.kind) ? [] : entreeNotifs(channelKey(c.id))),
     ...copy('Copier le nom du salon', c.name),
     ...createItem(c.kind, c.id),
     ...(detail && !isVoiceKind(c.kind) && (app.can(detail.server.id, 'manage_channels') || app.can(detail.server.id, 'manage_messages', c.id)) ? [{ label: 'Modération du salon…', run: () => (channelMod.at = { serverId: detail.server.id, channelId: c.id }) }] : []),
@@ -108,7 +109,8 @@
 
   const dmMenu = (d: DM): MenuItem[] => [
     ...marquerLu(dmKey(d.id)),
-    { label: 'Voir le profil', run: () => openProfile(d.other.id) },
+    ...entreeNotifs(dmKey(d.id)),
+    { label: 'Voir la fiche', run: () => openProfile(d.other.id) },
     ...copy('Copier le pseudo', d.other.pseudo),
   ]
 
@@ -119,9 +121,9 @@
   const copy = (label: string, text: string) => [{ label, run: () => void navigator.clipboard.writeText(text).catch((e) => notify.error(e, 'Copie impossible')) }]
 </script>
 
-{#snippet title(label: string, kind: ChannelKind, icon?: 'edit')}
+{#snippet title(label: string, kind: ChannelKind)}
   <div class="side-title side-title--add">
-    <span class="row">{#if icon}<Icon name={icon} size={12} />{/if}{label}</span>
+    <span class="row">{label}</span>
     {#if canCreate}<BoutonIcone icone="plus" label="Créer un salon {SECTION[kind]}" taille="sm" tailleIcone={14} class="side-add" onclick={() => openNewChannel(detail!.server.id, kind)} />{/if}
   </div>
 {/snippet}
@@ -132,6 +134,7 @@
 
 {#snippet indic(k: string)}
   {@const n = app.mentionCount(k)}
+  {#if niveauNotifs(k) === 'none'}<span class="muet" role="img" title="Notifications coupées" aria-label="Notifications coupées"><Icon name="clocheoff" size={13} /></span>{/if}
   {#if draftKeys.has(k)}<span class="draft" title="Brouillon" aria-label="Brouillon"><Icon name="edit" size={13} /></span>{/if}
   {#if n}<span class="pip" aria-label="{n} mentions">{n}</span>{:else if app.unread[k]}<span class="pip pip-nb" aria-label="{app.unread[k]} nouveaux messages">{badge(app.unread[k])}</span>{/if}
 {/snippet}
@@ -155,28 +158,28 @@
         {@const k = channelKey(c.id)}
         <div class="nav-ligne">
           <a class="nav-item" use:ctx={() => channelMenu(c)} class:fresh={channelCreate.fresh === c.id} class:active={activeChannel === c.id} class:unread={app.unread[k]} href={hrefs.channel(detail.server.id, c.id)} aria-current={activeChannel === c.id ? 'page' : undefined}>
-            <Icon name={c.locked ? 'lock' : 'hash'} size={16} /><span class="v-ell">{c.name}</span>
+            <Icon name={c.locked ? 'lock' : 'hash'} size={16} /><span class="v-ell" title={c.name}>{c.name}</span>
             {@render indic(k)}
           </a>
           {@render plus(c.name, () => channelMenu(c))}
         </div>
       {/each}
       {#if vids.length}
-        {@render title('Esquisses', 'videos', 'edit')}
+        {@render title('Vidéos et musique', 'videos')}
         {#each vids as c (c.id)}
           {@const k = channelKey(c.id)}
           <div class="nav-ligne">
             <a class="nav-item" use:ctx={() => channelMenu(c)} class:fresh={channelCreate.fresh === c.id} class:active={activeChannel === c.id} class:unread={app.unread[k]} href={hrefs.channel(detail.server.id, c.id)} aria-current={activeChannel === c.id ? 'page' : undefined}>
-              <Icon name={c.kind === 'music' ? 'headphones' : 'video'} size={16} /><span class="v-ell">{c.name}</span>
+              <Icon name={c.kind === 'music' ? 'headphones' : 'video'} size={16} /><span class="v-ell" title={c.name}>{c.name}</span>
               {@render indic(k)}
             </a>
             {@render plus(c.name, () => channelMenu(c))}
           </div>
-        {/each}
-        {#each upcoming as { s, c } (s.id)}
-          <a class="nav-item session-item" href={hrefs.channel(detail.server.id, c.id)} title="Séance « {s.title} »">
-            <Icon name="horloge" size={14} /><span class="v-ell">{s.title}</span><span class="session-when">{when(s.starts_at)}</span>
-          </a>
+          {#each upcoming.filter((u) => u.c.id === c.id) as { s } (s.id)}
+            <a class="nav-item session-item" href={hrefs.channel(detail.server.id, c.id, 'sessions')} title="Séance « {s.title} »">
+              <Icon name="horloge" size={14} /><span class="v-ell">{s.title}</span><span class="session-when">{when(s.starts_at)}</span>
+            </a>
+          {/each}
         {/each}
       {/if}
       {@render title('Salons vocaux', 'voice')}
@@ -185,7 +188,7 @@
           <a class="nav-item" use:ctx={() => channelMenu(c)} class:fresh={channelCreate.fresh === c.id} class:active={activeChannel === c.id} class:occupe={app.voice[c.id]?.length} class:drop={!!dragged && dragged.from !== c.id} href={hrefs.channel(detail.server.id, c.id)} aria-current={activeChannel === c.id ? 'page' : undefined}
             ondragover={(e) => { if (dragged && dragged.from !== c.id) e.preventDefault() }}
             ondrop={(e) => { e.preventDefault(); if (dragged && dragged.from !== c.id) void api.voiceMove(dragged.from, dragged.user, c.id).catch(fail); dragged = null }}>
-            <Icon name={c.kind === 'cinema' ? 'film' : 'volume'} size={16} /><span class="v-ell">{c.name}</span>{#if app.cinema[c.id]}<span class="side-live" title="Film en cours : {app.cinema[c.id].state.meta?.title ?? ''}" role="img" aria-label="Film en cours"><Icon name="film" size={13} /></span>{/if}{#if app.watch[c.id]}<span class="side-live" title="Regarde une vidéo ensemble" role="img" aria-label="Regarde une vidéo ensemble"><Icon name="play" size={12} /></span>{/if}{#if app.music[c.id]}<span class="side-live" title="Écoute de la musique ensemble" role="img" aria-label="Écoute de la musique ensemble"><Icon name="note" size={13} /></span>{/if}
+            <Icon name={c.kind === 'cinema' ? 'film' : 'volume'} size={16} /><span class="v-ell" title={c.name}>{c.name}</span>{#if app.cinema[c.id]}<span class="side-live" title="Film en cours : {app.cinema[c.id].state.meta?.title ?? ''}" role="img" aria-label="Film en cours"><Icon name="film" size={13} /></span>{/if}{#if app.watch[c.id]}<span class="side-live" title="Regarde une vidéo ensemble" role="img" aria-label="Regarde une vidéo ensemble"><Icon name="play" size={12} /></span>{/if}{#if app.music[c.id]}<span class="side-live" title="Écoute de la musique ensemble" role="img" aria-label="Écoute de la musique ensemble"><Icon name="note" size={13} /></span>{/if}
             {#if oldestSince(app.voice[c.id]) !== null}<VoiceTimer since={oldestSince(app.voice[c.id])!} />{/if}
           </a>
           {@render plus(c.name, () => channelMenu(c))}

@@ -3,6 +3,7 @@
   import MembersPanel from './MembersPanel.svelte'
   import ConvPanel from './ConvPanel.svelte'
   import { marge, MARGE_MAX, MARGE_MIN, type OngletMarge } from '../lib/marge.svelte'
+  import { app } from '../lib/store.svelte'
   import type { ServerDetail } from '../lib/types'
   import { fermableParRetour } from '../lib/retour'
 
@@ -13,6 +14,8 @@
     ...(detail ? [{ id: 'membres' as const, label: 'Membres' }] : []),
     ...(convKey ? [{ id: 'epingles' as const, label: 'Épinglés' }] : []),
   ])
+
+  const salon = $derived(convKey?.startsWith('c:') ? app.channel(convKey.slice(2))?.channel : undefined)
 
   let depart: { x: number; l: number } | null = null
   function saisir(e: PointerEvent) {
@@ -39,18 +42,19 @@
 
 <svelte:window onkeydown={(e) => { if (e.key === 'Escape' && !marge.large && !e.defaultPrevented && !surcoucheOuverte()) marge.fermer() }} />
 
-{#if !marge.large}<button class="marge-voile" aria-label="Fermer la marge" tabindex="-1" onclick={() => marge.fermer()}></button>{/if}
-<div class="marge" role="region" aria-label="Marge">
+{#if !marge.large}<button class="marge-voile" aria-label="Fermer le panneau" tabindex="-1" onclick={() => marge.fermer()}></button>{/if}
+<div class="marge" role="region" aria-label="Panneau">
   {#if marge.large}
-    <button class="marge-poignee" aria-label="Largeur de la marge : {marge.largeur} px (flèches gauche et droite)" title="Glisser pour élargir la marge"
+    <button class="marge-poignee" aria-label="Largeur du panneau : {marge.largeur} px (flèches gauche et droite)" title="Glisser pour élargir le panneau"
       onpointerdown={saisir} onpointermove={tirer} onpointerup={lacher} onpointercancel={lacher} onkeydown={clavier}></button>
   {/if}
   <div class="marge-tete">
-    <Segments class="grow" mode="onglets" id="marge-onglet" controle="marge-corps" label="Contenu de la marge" valeur={onglet} onchange={(v) => marge.montrer(v)} options={onglets.map((o) => ({ valeur: o.id, label: o.label }))} />
-    <BoutonIcone icone="x" label="Fermer la marge" raccourci="Ctrl+." onclick={() => marge.fermer()} />
+    <Segments class="grow" mode="onglets" id="marge-onglet" controle="marge-corps" label="Contenu du panneau" valeur={onglet} onchange={(v) => marge.montrer(v)} options={onglets.map((o) => ({ valeur: o.id, label: o.label }))} />
+    <BoutonIcone icone="x" label="Fermer le panneau" raccourci="Ctrl+." onclick={() => marge.fermer()} />
   </div>
   <div class="marge-corps" id="marge-corps" role="tabpanel" aria-labelledby="marge-onglet-{onglet}">
     {#if onglet === 'membres' && detail}
+      {#if salon && !marge.large}<div class="marge-salon"><h2># {salon.name}</h2><p>{detail.server.name}</p>{#if salon.topic}<p>{salon.topic}</p>{/if}</div>{/if}
       <MembersPanel {detail} {convKey} />
     {:else if onglet === 'epingles' && convKey}
       {#key convKey}<ConvPanel {convKey} onclose={() => marge.basculerEpingles()} />{/key}
@@ -64,6 +68,9 @@
   .marge-tete :global(.v-seg > button) { flex: 1; justify-content: center; }
   .marge-tete :global(.v-seg > button:focus-visible) { outline: none; box-shadow: var(--anneau-in); }
   .marge-corps { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--espace-2) var(--espace-2) calc(var(--espace-3) + env(safe-area-inset-bottom)); }
+  .marge-salon { padding: var(--espace-1) var(--espace-2) var(--espace-3); overflow-wrap: anywhere; }
+  .marge-salon h2 { margin: 0; font-family: var(--f-titre); font-size: 20px; letter-spacing: -0.02em; line-height: 1.2; }
+  .marge-salon p { margin: 4px 0 0; font-size: 14px; color: var(--encre-2); }
   .marge-poignee { position: absolute; padding: 0; border: 0; background: transparent; z-index: 2; left: -4px; top: 0; bottom: 0; width: 8px; cursor: col-resize; touch-action: none; }
   .marge-poignee::after { content: ''; position: absolute; left: 3px; top: 0; bottom: 0; width: 2px; background: transparent; transition: background var(--d) var(--sortie); }
   .marge-poignee:hover::after, .marge-poignee:focus-visible::after { background: var(--rose-fonce); }
@@ -79,7 +86,7 @@
   }
   @media (max-width: 900px) {
     .marge { position: fixed; z-index: calc(var(--z-barre) + 2); left: 0; right: 0; bottom: 0; height: min(78dvh, calc(var(--vvh, 100dvh) - 48px)); border-radius: var(--r-xl) var(--r-xl) 0 0; box-shadow: var(--o3); overflow: hidden; animation: marge-monte var(--d-l) var(--sortie); }
-    .marge-tete { padding-top: 0; }
+    .marge-tete { min-height: 72px; padding-top: 12px; }
     .marge-tete::before { content: ''; position: absolute; left: 50%; top: 6px; width: 40px; height: 4px; margin-left: -20px; border-radius: var(--r-p); background: var(--trait-fort); }
     .marge-voile { display: block; position: fixed; z-index: calc(var(--z-barre) + 1); inset: 0; border: 0; padding: 0; background: rgb(var(--ombre) / 38%); }
   }

@@ -1,8 +1,10 @@
 const MARQUES: &[&[u8; 4]] = &[
     b"isom", b"iso2", b"iso4", b"iso5", b"iso6", b"mp41", b"mp42", b"avc1", b"M4V ", b"dash",
+    b"qt  ",
 ];
 const VIDEO: &[&[u8; 4]] = &[b"avc1", b"avc3", b"hvc1", b"hev1", b"av01"];
 const AUDIO: &[&[u8; 4]] = &[b"mp4a", b"Opus"];
+const ANNEXES: &[&[u8; 4]] = &[b"mebx", b"tmcd", b"apac"];
 
 struct Boite {
     typ: [u8; 4],
@@ -73,7 +75,7 @@ fn duree_mvhd(b: &[u8]) -> u64 {
     duree.wrapping_mul(1000) / echelle
 }
 
-fn codec_piste(b: &[u8], de: usize, a: usize) -> (bool, bool, bool) {
+fn codec_piste(b: &[u8], de: usize, a: usize) -> Option<bool> {
     let (mut bas, mut haut) = (de, a);
     for voulu in [b"mdia", b"minf", b"stbl", b"stsd"] {
         let mut trouve = false;
@@ -84,24 +86,25 @@ fn codec_piste(b: &[u8], de: usize, a: usize) -> (bool, bool, bool) {
             trouve
         });
         if !trouve {
-            return (false, false, false);
+            return None;
         }
     }
     if bas + 8 > haut {
-        return (false, false, false);
+        return None;
     }
-    let (mut video, mut audio, mut valide) = (false, false, true);
+    let (mut video, mut connue, mut valide) = (false, false, true);
     enfants(b, bas + 8, haut, |bo| {
         if VIDEO.contains(&&bo.typ) {
             video = true;
-        } else if AUDIO.contains(&&bo.typ) {
-            audio = true;
+            connue = true;
+        } else if AUDIO.contains(&&bo.typ) || ANNEXES.contains(&&bo.typ) {
+            connue = true;
         } else {
             valide = false;
         }
         false
     });
-    (video, audio, valide)
+    (connue && valide).then_some(video)
 }
 
 pub fn analyser(b: &[u8]) -> Option<i64> {
@@ -121,11 +124,10 @@ pub fn analyser(b: &[u8]) -> Option<i64> {
         enfants(b, bo.corps, bo.fin, |bo| {
             match &bo.typ {
                 b"mvhd" => duree = duree_mvhd(&b[bo.corps..bo.fin]),
-                b"trak" => {
-                    let (v, a, valide) = codec_piste(b, bo.corps, bo.fin);
-                    video = video || v;
-                    mauvais = mauvais || !valide || (!v && !a);
-                }
+                b"trak" => match codec_piste(b, bo.corps, bo.fin) {
+                    Some(v) => video = video || v,
+                    None => mauvais = true,
+                },
                 _ => {}
             }
             false
@@ -189,6 +191,15 @@ pub mod tests {
             Some(2000)
         );
         assert_eq!(analyser(&mp4_valide(&[b"av01"], 1, 3)), Some(3000));
+    }
+
+    #[test]
+    fn video_d_iphone_acceptee() {
+        let mut v = mp4_valide(&[b"hvc1", b"mp4a", b"apac", b"mebx", b"mebx"], 600, 1200);
+        v[8..12].copy_from_slice(b"qt  ");
+        assert_eq!(analyser(&v), Some(2000));
+        assert_eq!(analyser(&mp4_valide(&[b"mebx"], 600, 1200)), None);
+        assert_eq!(analyser(&mp4_valide(&[b"apcn", b"mp4a"], 600, 1200)), None);
     }
 
     #[test]
