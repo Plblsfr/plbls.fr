@@ -19,7 +19,7 @@
 .p-onglet-hits { font-size: 12px; font-weight: 400; color: var(--gris); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .p-vide { padding: 8px 10px; }
 .p-legal { display: flex; flex-direction: column; gap: 4px; margin-top: auto; padding: 10px; }
-.p-version { font-size: 11px; color: var(--gris); }
+.p-version { font-size: var(--t-min); color: var(--gris); }
 
 .p-page { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--papier); }
 .p-top { flex: none; height: 60px; display: flex; align-items: center; gap: 10px; padding: 0 16px 0 24px; border-bottom: 1px solid var(--trait); }

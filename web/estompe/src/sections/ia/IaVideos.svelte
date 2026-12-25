@@ -244,7 +244,7 @@
   .ia-vignette video { width: 100%; height: 100%; object-fit: cover; display: block; }
   .ia-duree { position: absolute; right: 6px; bottom: 6px; padding: 1px 6px; border-radius: var(--r-xs); background: var(--surface); color: var(--encre); font-size: 12px; }
   .ia-attente { cursor: default; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: var(--espace-3); box-sizing: border-box; }
-  .ia-attente p { margin: 0; font-size: 13px; color: var(--gris); }
+  .ia-attente p { margin: 0; font-size: 14px; color: var(--gris); }
   .ia-grande { margin: 0; display: flex; flex-direction: column; gap: 8px; }
   :global(plbls-modal:has(.ia-grande) .plbls-modal) { max-width: 900px; }
   .ia-grande video { max-width: 100%; max-height: 60dvh; align-self: center; border-radius: var(--r-s); background: #000; }

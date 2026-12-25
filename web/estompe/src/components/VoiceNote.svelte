@@ -195,8 +195,8 @@
   .wave span { flex: 1; max-width: 3px; min-height: 3px; border-radius: 2px; background: currentColor; }
   .hint { color: var(--gris); font-size: 13px; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .vn-hold { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--rose); color: var(--encre); flex: none; }
-  .vn-note { display: inline-flex; align-items: center; gap: 6px; color: var(--gris); font-size: 13px; }
-  .vn-err { color: var(--danger); font-size: 13px; }
+  .vn-note { display: inline-flex; align-items: center; gap: 6px; color: var(--gris); font-size: 14px; }
+  .vn-err { color: var(--danger); font-size: 14px; }
   .vn-dgr { color: var(--danger); }
   .vn-tr { display: grid; gap: 6px; }
   .vn-tr-lbl { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--gris); }

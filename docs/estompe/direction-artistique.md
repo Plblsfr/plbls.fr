@@ -30,6 +30,8 @@ un Dock unique et une palette de commandes. Les styles sont posés au-dessus de 
 ## Typographie, formes, mouvement
 
 - Bricolage Grotesque (titres), Instrument Sans (texte, 15 px), JetBrains Mono (heures, compteurs, codes, raccourcis) : polices auto-hébergées (`@fontsource-variable`).
+- Aucun texte sous 12 px (`--t-min` dans `jetons.css`), aucune phrase sous 14 px (`.v-note`, `.plbls-field__aide`) ; `scripts/check-tailles.mjs`, lancé par `npm run lint`, refuse une taille plus petite.
+- La couleur d'un rôle passe par `couleurLisible` (`lib/roles.ts`) avant d'écrire un nom : la teinte reste, la clarté suit le thème (`--nom-min`, `--nom-max`).
 - Rayons 6, 10, 14, 20, 28 et pilule ; avatars et pavés en carrés adoucis. Élévations `--o1` (posé), `--o2` (menu), `--o3` (fenêtre).
 - Icônes : `Icon` de `@plbls/ui-svelte`, trait de 1,8 sur une grille de 24, noms français (`epingle`, `repondre`, `micoff`…) ; les anciens noms restent acceptés.
 - Mouvement : `--d` (160 ms), `--d-l` (280 ms), `--sortie`, `--ressort` ; uniquement `transform` et `opacity`. Les animations sont coupées par

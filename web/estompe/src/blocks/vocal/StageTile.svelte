@@ -171,7 +171,7 @@
   .ptile-ask { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: calc(100% - 24px); padding: 8px; text-align: center; }
   .ptile-ask .ptile-avatar :global(.av) { width: clamp(32px, 22cqmin, 72px); height: clamp(32px, 22cqmin, 72px); font-size: clamp(12px, 8cqmin, 26px); }
   .ptile-ask-txt { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; margin: 0; font-size: 13px; }
-  .ptile-tag { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: var(--r-xs); background: var(--rose); color: var(--encre); font-size: 11px; font-weight: 600; flex: none; }
+  .ptile-tag { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: var(--r-xs); background: var(--rose); color: var(--encre); font-size: var(--t-min); font-weight: 600; flex: none; }
   .ptile-mods { display: inline-flex; }
   .tile-tools { position: absolute; top: 10px; right: 10px; z-index: 4; display: flex; gap: 4px; opacity: 0; transition: opacity var(--d) var(--sortie); }
   .ptile:hover .tile-tools, .ptile:focus-within .tile-tools { opacity: 1; }

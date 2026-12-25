@@ -115,7 +115,7 @@
   .lim-champ select { width: 4.5rem; height: 36px; }
   .lim-act { display: flex; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
   .lim-echec { grid-column: 1 / -1; order: 1; }
-  .lim-err { grid-column: 2 / -1; color: var(--danger); font-size: 12.5px; }
+  .lim-err { grid-column: 2 / -1; color: var(--danger); font-size: 14px; }
   @media (max-width: 720px) {
     .lim-ligne { grid-template-columns: minmax(0, 1fr) auto; }
     .lim-t { grid-column: 1 / -1; }

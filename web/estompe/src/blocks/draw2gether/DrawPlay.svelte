@@ -134,7 +134,7 @@
   .clock { display: inline-flex; align-items: center; gap: 8px; font-family: var(--f-mono); font-size: 18px; font-weight: 600; color: var(--rose-texte); font-variant-numeric: tabular-nums; }
   .players { grid-area: players; display: flex; flex-direction: column; gap: 2px; align-content: start; overflow: auto; }
   .players-h { padding: 0 8px 6px; }
-  .pl { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: var(--r-s); font-size: 13.5px; }
+  .pl { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: var(--r-s); font-size: 14px; }
   .pl.cur { background: var(--rose-doux); }
   .pl.found { background: var(--ok-fond); }
   .pl.away { opacity: 0.6; }
@@ -147,7 +147,7 @@
   .paper { position: relative; width: 100%; max-width: max(400px, (100dvh - 330px) * 4 / 3); margin-inline: auto; }
   .veil { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; padding: 12px; background: color-mix(in srgb, var(--surface) 90%, transparent); border-radius: var(--r-l); overflow: auto; }
   .veil p { margin: 0; font-family: var(--f-titre); font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
-  .veil p.v-note { font-family: var(--f-texte); font-size: 13px; font-weight: 400; letter-spacing: 0; }
+  .veil p.v-note { font-family: var(--f-texte); font-size: 14px; font-weight: 400; letter-spacing: 0; }
   .veil ul { list-style: none; margin: 0; padding: 0; font-size: 14px; }
   .pts { color: var(--ok); }
   .choices { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
@@ -160,7 +160,7 @@
   .push { margin-left: 4px; }
   :global(.v-ib.danger) { color: var(--danger); }
   .chat { grid-area: chat; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
-  .log { flex: 1; min-height: 120px; overflow: auto; display: flex; flex-direction: column; gap: 4px; padding: 10px; border-radius: var(--r); background: var(--papier-2); font-size: 13.5px; }
+  .log { flex: 1; min-height: 120px; overflow: auto; display: flex; flex-direction: column; gap: 4px; padding: 10px; border-radius: var(--r); background: var(--papier-2); font-size: 14px; }
   .line { overflow-wrap: anywhere; }
   .line.ok { color: var(--ok); font-weight: 600; }
   .line.close { color: var(--attention); }

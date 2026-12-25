@@ -46,7 +46,8 @@ point d'entrée de l'outillage (pas de Makefile par projet) : une commande de de
   des dizaines de milliers de lignes. Pour l'imposer à un dossier, l'activer dans `overrides` de `biome.json`.
 - **JS, TS, CSS, JSON** : Biome (version épinglée dans le `package.json` racine, config `biome.json`), règles recommandées moins celles
   qui contredisent le style du dépôt (`!`, `any`, `!important`…). `npm run lint` à la racine vérifie tout le dépôt. Exclus : copies de
-  `@plbls/ui` (`vendor/plbls-ui`), fichiers générés ou tiers (`src-tauri/gen`, mediapipe).
+  `@plbls/ui` (`vendor/plbls-ui`), fichiers générés ou tiers (`src-tauri/gen`, mediapipe). La même commande refuse une taille de texte sous 12 px
+  (`scripts/check-tailles.mjs`) : écrire `var(--t-min)`.
 - **Interface** : avant d'écrire un bouton, un champ, un segment, une alerte, un état vide, une modale… chercher dans `@plbls/ui-svelte`
   ([`COMPOSANTS.md`](packages/ui-svelte/COMPOSANTS.md)) et l'utiliser. S'il n'existe pas et qu'il est générique (aucun état ni appel d'API
   d'une app), le créer dans la lib avec son test, sa fiche et sa démo (règles dans son [`README.md`](packages/ui-svelte/README.md)) ; un motif

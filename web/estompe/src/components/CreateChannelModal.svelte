@@ -171,7 +171,7 @@
   .cc-name { position: relative; display: flex; align-items: center; color: var(--gris); }
   .cc-name :global(svg) { position: absolute; left: 14px; pointer-events: none; }
   .cc-name input { flex: 1; min-width: 0; padding-left: 38px; }
-  .cc-err { display: flex; align-items: center; gap: 6px; min-height: 1.2em; margin: 4px 0 0; color: var(--danger); font-size: 13px; }
+  .cc-err { display: flex; align-items: center; gap: 6px; min-height: 1.2em; margin: 4px 0 0; color: var(--danger); font-size: 14px; }
   .cc-apercu { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .cc-preview { pointer-events: none; display: inline-flex; width: min(100%, 260px); height: 30px; background: var(--papier-2); }
   .cc-priv { display: flex; flex-direction: column; gap: 12px; }

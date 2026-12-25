@@ -84,6 +84,6 @@
   .re-liste { display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow-y: auto; scrollbar-width: thin; }
   .re-dest { display: flex; align-items: baseline; gap: 10px; min-height: 36px; padding: 4px 10px; border: 0; border-radius: var(--r-s); background: transparent; color: var(--encre); font: inherit; text-align: left; cursor: pointer; }
   .re-dest:hover { background: var(--papier-2); }
-  .re-dest[aria-checked='true'] { background: var(--rose); }
+  .re-dest[aria-checked='true'] { --gris: var(--encre); background: var(--rose); }
   .re-dest:focus-visible { outline: none; box-shadow: var(--anneau-in); }
 </style>

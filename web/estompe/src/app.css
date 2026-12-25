@@ -15,7 +15,7 @@ button { font: inherit; }
 }
 a { color: inherit; }
 a.plbls-button:not(.plbls-button--lien) { text-decoration: none; }
-.small { font-size: 13px; }
+.small { font-size: 14px; }
 .row { display: flex; align-items: center; gap: var(--espace-2); }
 .grow { flex: 1; min-width: 0; }
 .icon { flex: none; display: block; }
@@ -51,7 +51,7 @@ video.preview { width: 100%; max-width: none; aspect-ratio: 16 / 9; background: 
 .popup button:hover, .popup button.sel { background: var(--rose); }
 
 /* Membres, vocal */
-.conn-banner { background: var(--noir); color: var(--creme); text-align: center; padding: 6px; font-size: 13px; }
+.conn-banner { background: var(--noir); color: var(--creme); text-align: center; padding: 6px; font-size: 14px; }
 .conn-vocal { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--espace-2) var(--espace-3); padding: 8px 12px; }
 .conn-vocal .v-btn { background: transparent; color: var(--creme); border-color: currentColor; }
 
@@ -63,12 +63,12 @@ video.preview { width: 100%; max-width: none; aspect-ratio: 16 / 9; background: 
 
 .sub-list li, .participants li { padding: 2px 0; }
 .plbls-avatar { overflow: hidden; }
-.sv-icon { width: 22px; height: 22px; flex: none; font-size: 9px; }
+.sv-icon { width: 22px; height: 22px; flex: none; font-size: var(--t-min); }
 .sv-icon--lg { width: 36px; height: 36px; font-size: 13px; }
 .av-img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 .result { background: var(--creme); border-radius: var(--rayon); padding: var(--espace-3); display: grid; gap: 4px; }
-.live { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; padding: 1px 6px; border-radius: 999px; background: var(--danger); color: #fff; font-size: 11px; font-weight: 600; flex: none; }
+.live { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; padding: 1px 6px; border-radius: 999px; background: var(--danger); color: var(--sur-danger); font-size: var(--t-min); font-weight: 600; flex: none; }
 .live--cam { background: var(--creme-creux); color: var(--noir); }
 .mod { display: inline-flex; color: var(--danger); }
 
@@ -113,7 +113,7 @@ video.preview { width: 100%; max-width: none; aspect-ratio: 16 / 9; background: 
 .vquality { display: inline-flex; align-items: center; }
 .vwarn { margin: 0; color: var(--danger); font-weight: 600; }
 .vptt { margin: 0; }
-.vbtn.leave { flex: 0 1 44px; background: var(--danger); color: #fff; }
+.vbtn.leave { flex: 0 1 44px; background: var(--danger); color: var(--sur-danger); }
 .vbtn.leave:hover { background: var(--danger); filter: brightness(1.1); }
 .vthreshold { display: grid; gap: 2px; }
 .vthreshold input { width: 100%; }
@@ -155,6 +155,7 @@ select option:checked { background: var(--rose); color: var(--noir); }
   .plbls-toast-pile { left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); }
   .plbls-toast { min-width: 0; }
 }
+body:has(.plbls-toast) :is(.film-page, .voy-page, .tir-defile, .pel-defile, .grf-defile, .p-corps, .adm-page):has([type='submit'])::after { content: ''; display: block; flex: none; height: 240px; }
 .plbls-tooltip { z-index: var(--z-infobulle); }
 .infobulle { position: fixed; inset: auto; margin: 0; border: 0; width: max-content; max-width: min(300px, calc(100vw - 16px)); box-shadow: var(--o2); line-height: 1.35; white-space: pre-line; overflow-wrap: anywhere; pointer-events: none; opacity: 0; transition: opacity .12s ease; }
 .infobulle.est-placee { opacity: 1; }
@@ -208,7 +209,7 @@ select option:checked { background: var(--rose); color: var(--noir); }
 .np-controls { justify-content: center; gap: 16px; }
 .np-play { background: var(--noir); color: var(--creme) !important; border-radius: 50%; width: 68px; height: 68px; display: grid; place-items: center; }
 .np-prev svg { transform: scaleX(-1); }
-.np-badge { position: absolute; right: 2px; bottom: 2px; font-size: 0.65rem; font-weight: 700; }
+.np-badge { position: absolute; right: 2px; bottom: 2px; font-size: var(--t-min); font-weight: 700; }
 .np-bar { gap: var(--espace-3); flex-wrap: wrap; justify-content: flex-end; width: auto; }
 .np-vol input { width: 96px; }
 .np-pill { gap: var(--espace-2); height: 60px; padding: 0 8px 0 22px; border-radius: 999px; background: var(--creme-creux); }
