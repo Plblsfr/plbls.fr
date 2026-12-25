@@ -12,6 +12,8 @@
   let gardeSaisie = $state(false)
   let nouvelAppui = false
   let valeurs = $state<Record<string, number>>({})
+  const PANNEAU = 900
+  const enBas = $derived(!!ctxmenu.at?.tactile && window.innerWidth <= PANNEAU)
   const SAISIE = 'input, textarea, [contenteditable="true"]'
   const FOCUSABLES = 'button, input'
   const close = (rendreFocus = false) => {
@@ -19,6 +21,10 @@
     ctxmenu.at = null
   }
   $effect(() => { if (ctxmenu.at) return fermableParRetour(() => close(true)) })
+  const lancer = (run: () => void) => {
+    close(true)
+    run()
+  }
 
   $effect(() => {
     const at = ctxmenu.at
@@ -58,7 +64,8 @@
 <svelte:window onkeydowncapture={key} onpointerdown={(e) => { if (ctxmenu.at && !el?.contains(e.target as Node)) close() }} onblur={() => close()} onresize={() => { if (window.innerWidth !== largeur) close() }} onwheel={() => close()} />
 
 {#if ctxmenu.at}
-  <div class="v-menu ctxmenu" role="menu" bind:this={el} style="left: {pos.left}px; top: {pos.top}px">
+  {#if enBas}<div class="ctxmenu-voile" aria-hidden="true"></div>{/if}
+  <div class="v-menu ctxmenu" class:ctxmenu--bas={enBas} role="menu" bind:this={el} style={enBas ? undefined : `left: ${pos.left}px; top: ${pos.top}px`}>
     {#each ctxmenu.at.items as it (it.label)}
       {#if it.sep}<div class="v-sep" role="separator"></div>{/if}
       {#if it.curseur}
@@ -67,8 +74,16 @@
           <span class="ctxmenu-curseur-tete"><span class="ctxmenu-label">{it.label}</span><span class="v-mono">{valeurs[it.label] ?? c.valeur}{c.unite ?? ''}</span></span>
           <input type="range" min={c.min} max={c.max} step={c.pas ?? 1} value={c.valeur} oninput={(e) => { valeurs[it.label] = +e.currentTarget.value; c.onchange(+e.currentTarget.value) }} />
         </label>
+      {:else if it.rapides}
+        <div class="ctxmenu-rapides" role="group" aria-label={it.label}>
+          {#each it.rapides as r (r.label)}<button role="menuitem" class="v-mi" aria-label={r.label} title={r.label} onmousedown={(e) => { if (gardeSaisie) e.preventDefault() }} onclick={() => lancer(r.run)}>{r.texte}</button>{/each}
+        </div>
+      {:else if it.suite}
+        <button role="menuitem" class="v-mi" aria-haspopup="menu" onmousedown={(e) => { if (gardeSaisie) e.preventDefault() }} onclick={() => (ctxmenu.at = { ...ctxmenu.at!, opener: opener ?? undefined, items: it.suite() })}>
+          <span class="ctxmenu-label">{it.label}</span><Icon name="droite" size={15} />
+        </button>
       {:else}
-      <button role={it.checked === undefined ? 'menuitem' : 'menuitemradio'} class="v-mi" class:dgr={it.danger} class:on={it.checked} aria-checked={it.checked} onmousedown={(e) => { if (gardeSaisie) e.preventDefault() }} onclick={() => { close(true); it.run() }}>
+      <button role={it.checked === undefined ? 'menuitem' : 'menuitemradio'} class="v-mi" class:dgr={it.danger} class:on={it.checked} aria-checked={it.checked} onmousedown={(e) => { if (gardeSaisie) e.preventDefault() }} onclick={() => lancer(it.run)}>
         <span class="ctxmenu-label">{it.label}</span>
         {#if kbdOf(it)}<kbd class="v-kbd">{kbdOf(it)}</kbd>{/if}
         {#if it.checked}<Icon name="ok" size={15} />{/if}
