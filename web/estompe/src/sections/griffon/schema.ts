@@ -438,6 +438,24 @@ prototype.encodeTextForMarkdown = function (this: Interne, texte, node, parent) 
   return code ? texte : echapperTexte(texte)
 }
 
+const Tache = TaskItem.extend({
+  addNodeView() {
+    const vueDeBase = this.parent!()
+    return (p) => {
+      const vue = vueDeBase!(p)
+      const zone = (vue.dom as HTMLElement).querySelector('label')!
+      zone.addEventListener('change', (e) => {
+        if (!p.editor.isEditable) return
+        e.stopPropagation()
+        const pos = p.getPos()
+        const node = pos === undefined ? null : p.view.state.doc.nodeAt(pos)
+        if (node) p.view.dispatch(p.view.state.tr.setNodeMarkup(pos!, undefined, { ...node.attrs, checked: (e.target as HTMLInputElement).checked }))
+      }, true)
+      return vue
+    }
+  },
+})
+
 export type Vues = Partial<Record<'lienNote' | 'echeance' | 'callout' | 'inclusion' | 'apercuLien' | 'imageGriffon' | 'appelNote', NodeViewRenderer>>
 
 const avecVue = <T extends Node>(n: T, vue?: NodeViewRenderer) => (vue ? n.extend({ addNodeView: () => vue }) : n)
@@ -460,7 +478,7 @@ export function extensionsGriffon(vues: Vues = {}, autres: AnyExtension[] = []):
       HTMLAttributes: { target: '_blank', rel: 'noopener noreferrer nofollow' },
     }),
     TaskList,
-    TaskItem.configure({ nested: true, onReadOnlyChecked: () => false }),
+    Tache.configure({ nested: true, onReadOnlyChecked: () => false, a11y: { checkboxLabel: (n) => `Cocher ${n.firstChild?.textContent.trim() || 'cette ligne'}` } }),
     TableKit.configure({ table: { resizable: false } }),
     avecVue(LienNote, vues.lienNote),
     avecVue(Echeance, vues.echeance),

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Icon, Loader, confirmer, saisir, menuFrom, type MenuItem, Alerte, BoutonIcone, Bouton } from '@plbls/ui-svelte'
-  import { onMount, untrack } from 'svelte'
+  import { flushSync, onMount, untrack } from 'svelte'
   import { garderPlace } from '../../lib/place.svelte'
   import { fermableParRetour } from '../../lib/retour'
   import { hrefs, router } from '../../lib/route.svelte'
@@ -114,7 +114,10 @@
 
   function nouvelleNote(dossier: string | null = dossierActif, titre = '') {
     const d = dossier && griffon.dossiers[dossier]?.role !== 'read' ? dossier : null
-    router.go(hrefNote(griffon.creerNote(d, titre)))
+    const href = hrefNote(griffon.creerNote(d, titre))
+    router.go(href)
+    flushSync()
+    document.querySelector<HTMLElement>('.grf-note-titre')?.focus()
   }
 
   async function nouveauDossier(parent: string | null) {

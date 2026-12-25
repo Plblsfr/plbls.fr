@@ -6,6 +6,7 @@ import { setPlatform } from './lib/platform'
 
 setPlatform(platform)
 afterEach(() => cleanup())
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} }
 
 const pistesDeTexte = new WeakMap<HTMLMediaElement, EventTarget>()
 Object.defineProperty(HTMLMediaElement.prototype, 'textTracks', {
