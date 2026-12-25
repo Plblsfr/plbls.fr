@@ -1,5 +1,6 @@
 import { Marked, marked, type Token, type Tokens, type TokenizerAndRendererExtension } from 'marked'
 import DOMPurify from 'dompurify'
+import { groupeDe } from './mention'
 
 /** Pseudos mentionnables (en minuscules) pendant un rendu : seuls ceux-là sont mis en évidence. */
 let knownPseudos: Set<string> = new Set()
@@ -79,7 +80,9 @@ marked.use({
 const ALLOWED_TAGS = ['p', 'br', 'strong', 'em', 'del', 'code', 'pre', 'blockquote', 'ul', 'ol', 'li', 'a', 'span', 'input']
 const ALLOWED_ATTR = ['href', 'class', 'rel', 'target', 'type', 'checked', 'disabled']
 
-DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+const messages = DOMPurify(window)
+
+messages.addHook('afterSanitizeAttributes', (node) => {
   if (node.tagName === 'A') {
     node.setAttribute('target', '_blank')
     node.setAttribute('rel', 'noopener noreferrer nofollow ugc')
@@ -97,7 +100,7 @@ export function renderMarkdown(src: string, pseudos: Iterable<string> = [], emoj
   knownPseudos = new Set([...pseudos].map((p) => p.toLowerCase()))
   knownEmojis = new Set(emojiNames)
   const html = marked.parse(src, { async: false }) as string
-  return DOMPurify.sanitize(html, {
+  return messages.sanitize(html, {
     ALLOWED_TAGS,
     ALLOWED_ATTR,
     ALLOWED_URI_REGEXP: /^(?:https?:|mailto:)/i,
@@ -115,13 +118,21 @@ function texteDe(jetons: readonly Token[] = []): string {
     if (j.type === 'hr' || j.type === 'def' || j.type === 'checkbox') return ''
     if (j.type === 'list') return texteDe((j as Tokens.List).items)
     if (j.type === 'table') return [(j as Tokens.Table).header, ...(j as Tokens.Table).rows].map((l) => `${l.map((c) => texteDe(c.tokens)).join(' · ')}\n`).join('')
-    if (j.type === 'mention' || j.type === 'cemoji') return j.raw
+    if (j.type === 'mention') return `@${groupeDe(j.text) ?? j.text}`
+    if (j.type === 'cemoji') return j.raw
     const texte = 'tokens' in j && j.tokens?.length ? texteDe(j.tokens) : 'text' in j ? j.text : ''
     return BLOCS.includes(j.type) ? `${texte}\n` : texte
   }).join('')
 }
 
 export const apercuMessage = (src: string): string => texteDe(marked.lexer(src)).replace(/\n{2,}/g, '\n').trim()
+
+const COUPE_CITATION = 120
+
+export function apercuCitation(src: string): string {
+  const coupee = [...src].length >= COUPE_CITATION && src.split('||').length % 2 === 0
+  return apercuMessage(coupee ? `${src.trimEnd().replace(/\|+$/, '')}||` : src)
+}
 
 const documents = new Marked({
   gfm: true,
@@ -135,7 +146,7 @@ const TAGS_DOCUMENT = [...ALLOWED_TAGS, 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr'
 
 /** Rend une réponse de modèle (Atelier, discussions) : titres, tableaux et séparateurs en plus, sans mentions ni emojis. */
 export function renderDocument(src: string): string {
-  return DOMPurify.sanitize(documents.parse(src, { async: false }) as string, {
+  return messages.sanitize(documents.parse(src, { async: false }) as string, {
     ALLOWED_TAGS: TAGS_DOCUMENT,
     ALLOWED_ATTR: [...ALLOWED_ATTR, 'align'],
     ALLOWED_URI_REGEXP: /^(?:https?:|mailto:)/i,

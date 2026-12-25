@@ -1,6 +1,9 @@
 import { api } from '../../lib/api'
 import { messageOf } from '../../lib/ui'
 import type { VideosBoard } from '../../lib/types'
+import { NO_FILTER, type VideoFilter, type VideoSort } from './videos'
+
+type Tri = { filter: VideoFilter; sort: VideoSort; layout: 'grid' | 'list' }
 
 /** Contenu des salons « Vidéos » ouverts (publications, listes, séances), rechargé à chaque évènement `videos.changed`. */
 export const ONGLETS_VIDEOS = ['videos', 'lists', 'sessions', 'chat'] as const
@@ -11,12 +14,18 @@ class Videos {
   onglets = $state<Record<string, OngletVideos>>({})
   boards = $state<Record<string, VideosBoard>>({})
   erreurs = $state<Record<string, string>>({})
+  private tris = $state<Record<string, Tri>>({})
   private loading = new Map<string, Promise<void>>()
   private again = new Set<string>()
 
   onglet(cid: string, route: { messageId?: string; onglet?: string }): OngletVideos {
     if (route.messageId) return 'chat'
     return ONGLETS_VIDEOS.find((o) => o === route.onglet) ?? this.onglets[cid] ?? 'videos'
+  }
+
+  tri(cid: string): Tri {
+    this.tris[cid] ??= { filter: { ...NO_FILTER }, sort: 'recent', layout: 'grid' }
+    return this.tris[cid]
   }
 
   load(cid: string): Promise<void> {

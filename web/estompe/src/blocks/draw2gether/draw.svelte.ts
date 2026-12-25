@@ -1,4 +1,5 @@
-import { api } from '../../lib/api'
+import { api, ApiError } from '../../lib/api'
+import { notify } from '../../lib/ui'
 import { applyOp, MAX_CHAT, stale, type ChatLine, type DrawOp, type DrawPrivate, type DrawState, type DrawView, type Trace } from './draw'
 
 export interface Game {
@@ -91,3 +92,30 @@ export class DrawGames {
 }
 
 export const draw = new DrawGames()
+
+export async function entrerDansLaPartie(cid: string) {
+  const g = draw.games[cid]
+  if (g) g.hidden = false
+  try {
+    await api.drawJoin(cid)
+  } catch (e) {
+    notify.error(e, 'Impossible de rejoindre la partie')
+  }
+}
+
+const ancienneApi = (e: unknown) => e instanceof ApiError && (e.status === 404 || e.status === 405)
+
+export async function quitterPartie(cid: string) {
+  const g = draw.games[cid]
+  if (!g || g.hidden) return
+  g.hidden = true
+  try {
+    await api.drawLeave(cid)
+  } catch (e) {
+    if (!ancienneApi(e)) {
+      g.hidden = false
+      return notify.error(e, 'Impossible de quitter la partie')
+    }
+  }
+  notify.ok('Tu as quitté la partie.', { label: 'Revenir', run: () => entrerDansLaPartie(cid) })
+}

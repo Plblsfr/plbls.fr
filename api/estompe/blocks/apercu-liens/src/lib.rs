@@ -19,7 +19,7 @@ use estompe_core::{
 use utoipa::openapi::HttpMethod;
 use utoipa_axum::router::OpenApiRouter;
 
-pub use fetcher::{Erreur, Fetcher, OEmbed, Preview};
+pub use fetcher::{Erreur, Fetcher, OEmbed, Preview, oembed_officiel};
 
 const PAR_MINUTE: usize = 20;
 

@@ -16,7 +16,7 @@
   const owner = $derived(detail.server.owner_id === app.meId)
   const channel = $derived(detail.channels.find((c) => c.id === channelId))
   // Les permissions du type du salon : texte, vocal, vidéos ou musique (celles du texte, plus l'organisation des séances).
-  const TITLES = { text: ['Salons texte'], voice: ['Salons vocaux'], cinema: ['Salons vocaux'], videos: ['Salons texte', 'Esquisses'], music: ['Salons texte', 'Esquisses'] }
+  const TITLES = { text: ['Salons texte'], voice: ['Salons vocaux'], cinema: ['Salons vocaux'], videos: ['Salons texte', 'Vidéos et musique'], music: ['Salons texte', 'Vidéos et musique'] }
   const groups = $derived(PERM_GROUPS.filter((g) => TITLES[channel?.kind ?? 'text'].includes(g.title)))
 
   const lecture = new Lecture<Override[]>(() => api.channelOverrides(sid, channelId), 'Impossible de lire les permissions de ce salon pour le moment.')
