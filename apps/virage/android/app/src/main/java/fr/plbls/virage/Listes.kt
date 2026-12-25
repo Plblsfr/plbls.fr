@@ -272,6 +272,7 @@ private fun Context.etatTrajet(trajet: Trajet): List<String> = listOfNotNull(
   texteDuree(trajet.retardS).takeIf { trajet.retardS >= 60 }?.let { getString(R.string.bouchons, it) },
   getString(if (trajet.retardS >= 60) R.string.bouchons_partiels else R.string.bouchons_inconnus).takeIf { trajet.bouchonsInconnus },
   trajet.bouchonsJusquaM?.let { getString(R.string.bouchons_jusqua, texteDistance(it)) },
+  trajet.radars?.let { if (it == 0) getString(R.string.radars_aucun) else resources.getQuantityString(R.plurals.radars, it, it) },
 )
 
 private fun Context.detailCouts(trajet: Trajet): String =

@@ -155,6 +155,46 @@ pub struct Gene {
     pub fermee: bool,
 }
 
+fn partie_commune(
+    ligne: &Trace,
+    route: &Trace,
+    deux_sens: bool,
+    commun_m: f64,
+) -> Option<(f64, f64)> {
+    let longueur = ligne.longueur_m();
+    if longueur <= 0.0 {
+        return None;
+    }
+    let pas = (longueur / PAS_M).round().clamp(2.0, 40.0) as usize;
+    let lieux: Vec<f64> = (0..=pas)
+        .map(|i| route.projeter(ligne.point_a(longueur * i as f64 / pas as f64)))
+        .filter(|(_, ecart)| *ecart <= COULOIR_M)
+        .map(|(m, _)| m)
+        .collect();
+    let (mut debut_m, mut fin_m) = (*lieux.first()?, *lieux.last()?);
+    if deux_sens && fin_m < debut_m {
+        (debut_m, fin_m) = (fin_m, debut_m);
+    }
+    (fin_m - debut_m >= commun_m.min(0.4 * longueur)).then_some((debut_m, fin_m))
+}
+
+fn abords(route: &Trace, (so, ne): (Point, Point)) -> Option<Trace> {
+    let touche = |s: &[Point]| {
+        s[0].lat.max(s[1].lat) >= so.lat
+            && s[0].lat.min(s[1].lat) <= ne.lat
+            && s[0].lon.max(s[1].lon) >= so.lon
+            && s[0].lon.min(s[1].lon) <= ne.lon
+    };
+    let debut = route.points.windows(2).position(touche)?;
+    let fin = route.points.windows(2).rposition(touche)?;
+    Some(Trace::new(route.points[debut..=fin + 1].to_vec()))
+}
+
+pub fn traverse(zone: &Trace, cap: Option<i16>, route: &Trace) -> bool {
+    abords(route, zone.bbox(COULOIR_M))
+        .is_some_and(|r| partie_commune(zone, &r, cap.is_none(), COMMUN_M).is_some())
+}
+
 fn gene(incident: &Value, route: &Trace) -> Option<Gene> {
     let p = &incident["properties"];
     let fermee = p["genre"] == "fermeture";
@@ -183,26 +223,9 @@ fn gene(incident: &Value, route: &Trace) -> Option<Gene> {
             .map(sommet)
             .collect::<Option<_>>()?,
     );
-    let longueur = ligne.longueur_m();
-    if longueur <= 0.0 {
-        return None;
-    }
-    let pas = (longueur / PAS_M).round().clamp(2.0, 40.0) as usize;
-    let lieux: Vec<f64> = (0..=pas)
-        .map(|i| route.projeter(ligne.point_a(longueur * i as f64 / pas as f64)))
-        .filter(|(_, ecart)| *ecart <= COULOIR_M)
-        .map(|(m, _)| m)
-        .collect();
-    let (mut debut_m, mut fin_m) = (*lieux.first()?, *lieux.last()?);
-    if fermee && p["cap"].is_null() && fin_m < debut_m {
-        (debut_m, fin_m) = (fin_m, debut_m);
-    }
-    let commun = if fermee {
-        COMMUN_M.min(0.4 * longueur)
-    } else {
-        0.4 * longueur
-    };
-    (fin_m - debut_m >= commun).then_some(Gene {
+    let commun_m = if fermee { COMMUN_M } else { f64::INFINITY };
+    let deux_sens = fermee && p["cap"].is_null();
+    partie_commune(&ligne, route, deux_sens, commun_m).map(|(debut_m, fin_m)| Gene {
         debut_m,
         fin_m,
         retard_s,
@@ -465,6 +488,22 @@ mod tests {
             assert_eq!(trafic.dans(p, p).await.0, Etat::Absent);
         }
         assert_eq!(appels.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn zones_traversees_dans_le_bon_sens() {
+        let route = route();
+        let zone = |cap, points: &[(f64, f64)]| {
+            let points = points.iter().map(|(lat, lon)| Point::new(*lat, *lon));
+            traverse(&Trace::new(points.collect()), cap, &route)
+        };
+        let (nord, sud) = ([(46.2, 3.5), (46.22, 3.5)], [(46.22, 3.5), (46.2, 3.5)]);
+        assert!(zone(Some(0), &nord) && zone(None, &nord));
+        assert!(!zone(Some(180), &sud) && zone(None, &sud));
+        assert!(zone(None, &[(46.2, 3.5), (46.2027, 3.5)]));
+        assert!(!zone(None, &[(46.2, 3.49), (46.2, 3.51)]));
+        assert!(!zone(None, &[(46.2, 3.501), (46.22, 3.501)]));
+        assert!(!zone(None, &[(47.2, 3.5), (47.22, 3.5)]));
     }
 
     #[test]

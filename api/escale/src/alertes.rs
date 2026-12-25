@@ -15,7 +15,7 @@ use crate::{
     geo::{Point, Trace, decoder_polyline6, distance_m, en_france},
     import::{self, Source},
     outils::{RateLimiter, bd, horodatage, rfc3339, write_err, write_json},
-    trafic::Etat,
+    trafic::{Etat, traverse},
 };
 
 const COTE_MAX: f64 = 1.5;
@@ -109,8 +109,10 @@ fn fusionner(
     incidents
 }
 
-async fn zones(pool: &PgPool, so: Point, ne: Point) -> Result<Vec<Value>, sqlx::Error> {
-    let lignes: Vec<(String, i32, Option<i16>, String)> = sqlx::query_as(
+type LigneZone = (String, i32, Option<i16>, String);
+
+async fn lire_zones(pool: &PgPool, so: Point, ne: Point) -> Result<Vec<LigneZone>, sqlx::Error> {
+    sqlx::query_as(
         "SELECT id, longueur_m, cap, geometrie FROM alerte_zones
          WHERE lat_max >= $1 AND lat_min <= $2 AND lon_max >= $3 AND lon_min <= $4 ORDER BY id",
     )
@@ -119,8 +121,24 @@ async fn zones(pool: &PgPool, so: Point, ne: Point) -> Result<Vec<Value>, sqlx::
     .bind(so.lon)
     .bind(ne.lon)
     .fetch_all(pool)
-    .await?;
-    Ok(lignes
+    .await
+}
+
+pub async fn compter_zones(pool: &PgPool, route: &Trace) -> Result<usize, sqlx::Error> {
+    let (so, ne) = route.bbox(0.0);
+    let zones = lire_zones(pool, so, ne).await?;
+    Ok(zones
+        .iter()
+        .filter(|(_, _, cap, geometrie)| {
+            decoder_polyline6(geometrie)
+                .is_some_and(|points| traverse(&Trace::new(points), *cap, route))
+        })
+        .count())
+}
+
+async fn zones(pool: &PgPool, so: Point, ne: Point) -> Result<Vec<Value>, sqlx::Error> {
+    Ok(lire_zones(pool, so, ne)
+        .await?
         .into_iter()
         .filter_map(|(id, longueur, cap, geometrie)| {
             Some(json!({

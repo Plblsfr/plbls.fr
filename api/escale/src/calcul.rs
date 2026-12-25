@@ -308,6 +308,7 @@ pub async fn trajets(
     let conso_connue = conso_l_100.or(vehicule.map(|x| x.conso_l_100));
     let conso = conso_connue.unwrap_or(carburant::CONSO_DEFAUT_L_100);
     let national = prix_national(pool, carburant).await?;
+    let radars_connus = !recalcul && maj(pool, &[Source::Radars]).await?.is_some();
     let detour = sans_bouchon.is_some();
     let mut sortie = Vec::new();
     let premier = if eviter_peages {
@@ -352,6 +353,11 @@ pub async fn trajets(
             .trafic
             .genes(&chrono.trace, &fermetures, &mut patience)
             .await;
+        let radars = if radars_connus {
+            Some(alertes::compter_zones(pool, &Trace::new(simple)).await?)
+        } else {
+            None
+        };
         let limites = v.valhalla.limites(&it).await;
         sortie.push(json!({
             "type": genre,
@@ -362,6 +368,7 @@ pub async fn trajets(
             "geometrie": encoder_polyline6(&it.points),
             "distance_m": distance_m.round() as i64,
             "duree_s": chrono.total_s().round() as i64,
+            "radars": radars,
             "routes": routes,
             "manoeuvres": it.manoeuvres.iter().map(manoeuvre_json).collect::<Vec<_>>(),
             "peage": peage.json(),
