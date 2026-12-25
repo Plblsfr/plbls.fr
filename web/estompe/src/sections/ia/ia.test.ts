@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { appelEcrit, aResumer, consigneBase, jetonsEstimes, messagesResume, MESSAGES_GARDES, repetition, cheminsParties, conseilPour, corpsEchantillonnage, reglagesModele, ECHANTILLONNAGE_VIDE, fichierZip, messagesOpenAi, outilImage, outilWeb, CONSIGNE_OUTIL, CONSIGNE_WEB, citer, lireRequeteWeb, lireOutil, texteRecherche, natureFichier, nomLisible, nouvelleConversation, pinValide, projecteurPar, quantification, resumer, tempsParJeton, roleImage, familleImage, usageModele, baseImage, loraCompatible, estModeleSvg, extraireSvg, messagesSvg, lireAppel, appelDansTexte, dimensionsSource, sourcesConversation, taille, texteDocx, titreDepuis, INDEX_VIDE, CONSIGNE_VIDEO, CHOIX_OUTILS, outilVideo, FAMILLES_VIDEO, familleVideo, imagesVideo, roleVideo, tailleFamille, lignesRessources, productions, memoireContexte, placeMemoire, estimerModele, etalonnage, DEBITS, type Modele } from './ia'
+import { renderDocument } from '../../lib/markdown'
+import { appelEcrit, aResumer, consigneBase, jetonsEstimes, messagesResume, MESSAGES_GARDES, repetition, cheminsParties, conseilPour, corpsEchantillonnage, reglagesModele, ECHANTILLONNAGE_VIDE, fichierZip, messagesOpenAi, outilImage, outilWeb, CONSIGNE_OUTIL, CONSIGNE_WEB, citer, lireRequeteWeb, lireOutil, texteRecherche, natureFichier, nomLisible, nouvelleConversation, pinValide, projecteurPar, quantification, resumer, tempsParJeton, roleImage, familleImage, usageModele, baseImage, loraCompatible, estModeleSvg, extraireSvg, messagesSvg, lireAppel, appelDansTexte, dimensionsSource, sourcesConversation, taille, texteDocx, titreDepuis, INDEX_VIDE, CONSIGNE_VIDEO, CHOIX_OUTILS, outilVideo, FAMILLES_VIDEO, familleVideo, imagesVideo, roleVideo, tailleFamille, lignesRessources, productions, memoireContexte, placeMemoire, estimerModele, etalonnage, DEBITS, avisMemoire, chercher, direErreur, etatInterrompu, iaConseillee, motsDiscussion, nomParmi, precision, trierPieces, type Modele, type Piece } from './ia'
 
 const deflate = async (o: Uint8Array) => new Uint8Array(await new Response(new Response(o.slice()).body?.pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())
 
@@ -80,10 +81,14 @@ describe('IA locale', () => {
   })
 
   it('noms, titres, tailles et index', () => {
-    expect(nomLisible('ggml-org__gemma--gemma-Q4_K_M.gguf')).toBe('gemma-Q4_K_M (ggml-org/gemma)')
-    expect(nomLisible('import--mon modele.gguf')).toBe('mon modele')
-    expect(nomLisible('strata:qwen4-35b-a3b/Compact')).toBe('Strata · qwen4-35b-a3b Compact')
-    expect(nomLisible('strata:fichier/unsloth__Qwen3.6-35B-A3B-GGUF--Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf')).toBe('Strata · Qwen3.6-35B-A3B-UD-Q4_K_XL (unsloth/Qwen3.6-35B-A3B-GGUF)')
+    expect(nomLisible('ggml-org__gemma--gemma-Q4_K_M.gguf')).toBe('Gemma')
+    expect(nomLisible('import--mon modele.gguf')).toBe('Mon Modele')
+    expect(nomLisible('strata:qwen4-35b-a3b/Compact')).toBe('Qwen4 35B A3B Compact (Strata)')
+    expect(nomLisible('strata:fichier/unsloth__Qwen3.6-35B-A3B-GGUF--Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf')).toBe('Qwen3.6 35B A3B (Strata)')
+    expect(nomLisible('unsloth__Qwen3-8B-GGUF--Qwen3-8B-Q4_K_M.gguf')).toBe('Qwen3 8B')
+    expect(nomLisible('unsloth__gemma-3-12b-it-GGUF--gemma-3-12b-it-Q4_K_M.gguf')).toBe('Gemma 3 12B')
+    expect(nomLisible('unsloth__gemma-3-12b-it-GGUF--mmproj-F16.gguf')).toBe('Lecture des photos pour Gemma 3 12B')
+    expect(nomLisible('unsloth__Z-Image-Turbo-GGUF--z-image-turbo-Q4_K_M.gguf')).toBe('Z-Image Turbo')
     expect(usageModele('texte', 'strata:qwen/Q2_0')).toMatch(/Strata/)
     expect(titreDepuis('  une   question\n courte ')).toBe('une question courte')
     expect(titreDepuis('x'.repeat(80))).toHaveLength(58)
@@ -93,7 +98,7 @@ describe('IA locale', () => {
     const b = { ...nouvelleConversation('m'), id: 'b', maj: 2 }
     const index = resumer(resumer(INDEX_VIDE, a), b)
     expect(index.conversations.map((c) => c.id)).toEqual(['b', 'a'])
-    expect(resumer(index, { ...a, maj: 3, titre: 'Renommée' }).conversations[0]).toEqual({ id: 'a', titre: 'Renommée', maj: 3 })
+    expect(resumer(index, { ...a, maj: 3, titre: 'Renommée' }).conversations[0]).toEqual({ id: 'a', titre: 'Renommée', maj: 3, recherche: '' })
   })
 
   it('lit le texte d’un document Word', async () => {
@@ -237,7 +242,10 @@ describe('recherche sur internet', () => {
 
   it('lie les citations aux sources et retire la liste écrite par le modèle', () => {
     const r = citer('Il pleut [2], beau [1](https://x)[9] et [1, 3].\n\n**Sources :**\n[1](https://meteo.example/paris)\n2', [recherche, lue])
-    expect(r.texte).toBe('Il pleut <a class="ia-cite" href="https://a.example">2</a>, beau <a class="ia-cite" href="https://meteo.example/paris">1</a>[9] et <a class="ia-cite" href="https://meteo.example/paris">1</a><a class="ia-cite" href="https://b.example">3</a>.')
+    const rendu = document.createElement('div')
+    rendu.innerHTML = renderDocument(r.texte)
+    expect(rendu.textContent?.trim()).toBe('Il pleut 2, beau 1[9] et 13.')
+    expect([...rendu.querySelectorAll('a')].map((a) => [a.className, a.textContent, a.getAttribute('href')])).toEqual([['ia-cite', '2', 'https://a.example'], ['ia-cite', '1', 'https://meteo.example/paris'], ['ia-cite', '1', 'https://meteo.example/paris'], ['ia-cite', '3', 'https://b.example']])
     expect(r.citees.map((x) => [x.numero, x.titre, x.site])).toEqual([[1, 'Météo', 'meteo.example'], [2, 'A', 'a.example'], [3, 'B', 'b.example']])
     expect(citer('Sans recherche [1]', [])).toEqual({ texte: 'Sans recherche [1]', citees: [] })
   })
@@ -393,7 +401,7 @@ describe('bibliothèque', () => {
   it('mêle discussions, images, vidéos et sessions, de la plus récente à la plus ancienne', () => {
     const index = { ...INDEX_VIDE, conversations: [{ id: 'c1', titre: 'Bail', maj: 30 }], images: [{ nom: 'i.png', invite: 'Affiche', modele: 'f', largeur: 1, hauteur: 1, date: 40 }], videos: [{ nom: 'v.mp4', invite: 'Loup', modele: 'w', largeur: 1, hauteur: 1, images: 1, ips: 1, format: 'mp4', date: 10 }] }
     const r = productions(index, [{ id: 's1', titre: 'Tests', maj: 20 }])
-    expect(r.map((p) => [p.genre, p.section])).toEqual([['image', 'images'], ['discussion', 'c-c1'], ['atelier', 'a-s1'], ['video', 'videos']])
+    expect(r.map((p) => [p.genre, p.section])).toEqual([['image', 'i-i.png'], ['discussion', 'c-c1'], ['atelier', 'a-s1'], ['video', 'v-v.mp4']])
   })
 })
 
@@ -487,5 +495,55 @@ describe('socle des discussions', () => {
     expect(m[0].content).toContain('Ancien')
     expect(m[0].content).toContain('Assistant : ')
     expect(jetonsEstimes([{ role: 'user', content: [{ type: 'text', text: 'abc' }, { type: 'image_url', image_url: { url: 'data:' } }] }])).toBe(769)
+  })
+})
+
+describe('premier lancement et mots simples', () => {
+  const Go = 1024 ** 3
+  const modele = (fichier: string, octets = Go): Modele => ({ genre: 'texte', fichier, taille: octets, projecteur: false }) as Modele
+
+  it('conseille la plus grosse IA qui tient en mémoire, et une légère sinon', () => {
+    expect(iaConseillee({ ram_totale: 32 * Go, vram_totale: 12 * Go }).nom).toBe('Gemma 3 12B')
+    expect(iaConseillee({ ram_totale: 64 * Go, vram_totale: 24 * Go }).nom).toBe('Gemma 3 27B')
+    expect(iaConseillee({ ram_totale: 16 * Go, vram_totale: null }).nom).toBe('Gemma 3 4B')
+    expect(iaConseillee({ ram_totale: 6 * Go, vram_totale: null }).nom).toBe('Qwen3 VL 2B')
+    expect(iaConseillee({ ram_totale: null, vram_totale: null }).nom).toBe('Qwen3 VL 2B')
+    expect(avisMemoire(8 * Go, { ram_totale: 8 * Go, vram_totale: null })).toBe('trop_gros')
+  })
+
+  it('distingue deux modèles du même nom par leur taille', () => {
+    const liste = [modele('a__x--Qwen3-8B-Q4_K_M.gguf', 5 * Go), modele('a__x--Qwen3-8B-Q8_0.gguf', 9 * Go), modele('a__x--Gemma-3-4b-Q4_K_M.gguf')]
+    expect(liste.map((m) => nomParmi(m.fichier, liste))).toEqual(['Qwen3 8B (5 Go)', 'Qwen3 8B (9 Go)', 'Gemma 3 4B'])
+    expect(['x-Q2_K.gguf', 'x-Q4_K_M.gguf', 'x-Q8_0.gguf', 'x.gguf'].map(precision)).toEqual(['plus léger, moins précis', 'bon équilibre', 'plus précis, plus lourd', ''])
+  })
+
+  it('met de côté les fichiers refusés par un mode et les rend au retour', () => {
+    const photo = (nom: string): Piece => ({ nom, genre: 'image', contenu: '' })
+    const doc: Piece = { nom: 'a.txt', genre: 'texte', contenu: '' }
+    const video = trierPieces('video', [doc, photo('1'), photo('2')])
+    expect(video.pieces.map((p) => p.nom)).toEqual(['1'])
+    const retour = trierPieces('discuter', video.pieces, video.aCote)
+    expect(retour.pieces.map((p) => p.nom).sort()).toEqual(['1', '2', 'a.txt'])
+    expect(retour.aCote).toEqual([])
+    expect(trierPieces('atelier', [doc]).aCote).toEqual([doc])
+  })
+
+  it('cherche dans les titres et dans les messages, sans accents', () => {
+    const c = { ...nouvelleConversation('m'), id: 'c', titre: 'Menu', messages: [{ role: 'user' as const, texte: 'Une bûche aux châtaignes' }] }
+    const liste = productions(resumer(INDEX_VIDE, c), [])
+    expect(motsDiscussion(c)).toBe('une buche aux chataignes')
+    expect(chercher(liste, 'menu BUCHE')).toHaveLength(1)
+    expect(chercher(liste, 'tarte')).toHaveLength(0)
+  })
+
+  it('dit les erreurs en français et garde le détail à part', () => {
+    expect(direErreur('annulé')).toBeNull()
+    expect(direErreur('error decoding response body')).toMatchObject({ genre: 'reseau', texte: 'Internet s’est coupé.' })
+    expect(direErreur('Hugging Face injoignable : error sending request for url (https://x)')).toMatchObject({ genre: 'site' })
+    expect(direErreur('téléchargement refusé : HTTP 404')).toMatchObject({ genre: 'site' })
+    expect(direErreur('le moteur s’est arrêté (exit code: 0xc0000409)')?.texte).not.toMatch(/exit|0xc/)
+    expect(direErreur('Décris l’image à créer.')).toEqual({ genre: 'autre', texte: 'Décris l’image à créer.' })
+    expect(etatInterrompu({ recu: 3 * Go, total: 8 * Go, erreur: 'error decoding response body' })).toBe('Internet s’est coupé à 3 Go sur 8 Go.')
+    expect(etatInterrompu({ recu: 0, total: null })).toBe('Téléchargement interrompu.')
   })
 })

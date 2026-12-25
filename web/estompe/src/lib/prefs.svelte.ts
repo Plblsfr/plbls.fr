@@ -76,6 +76,8 @@ interface Stored {
   navigation: ModeNav
   telechargementDemander: boolean | null
   telechargementDossier: string | null
+  iaVerrou: 'dix' | 'heure' | 'fermeture' | null
+  iaReglages: boolean
   decorsEteints: string[]
 }
 const KEY = 'estompe.prefs'
@@ -85,7 +87,7 @@ const DEFAULTS: Stored = { desktopNotifications: true, density: 'confortable', s
   camOverlay: { enabled: false, x: 1, y: 1, size: 0.22, shape: 'rect', margin: 24, border: false, shadow: true, mirror: false },
   soundVolume: 60, sons: {}, sonsPerso: {}, sonsMiensSeuls: false, sonsNePasDeranger: false, volumes: {}, musicVolume: 80, screenVolumes: {}, mutedVoice: {}, mutedScreen: {}, apercuEcran: true, settingsTab: 'account', notifAsked: false, notifReportee: '',
   overlayWhen: 'games', overlayKey: 'Control+Shift+KeyO', overlayCorner: 'ml', overlaySize: 'md', overlayMode: 'all', overlayNatif: false, msgOverlay: 'both', msgHide: false, msgSeconds: 8, msgReplyKey: 'Control+Shift+KeyR', msgOpenKey: 'Control+Shift+KeyE', shareActivity: false, shareListening: false, floatingPlayer: true, debug: false, alpha: false, serverOrder: [], menuReplie: false, navigation: 'classique', coinEcran: 'haut-droite',
-  telechargementDemander: null, telechargementDossier: null, decorsEteints: [],
+  telechargementDemander: null, telechargementDossier: null, decorsEteints: [], iaVerrou: null, iaReglages: false,
 }
 
 function load(): Stored {
@@ -102,6 +104,7 @@ function load(): Stored {
       Object.assign(p, anciens)
       return { ...DEFAULTS, ...p, camOverlay: { ...DEFAULTS.camOverlay, ...p.camOverlay }, menuReplie: p.menuReplie === true, navigation: modeNav(p.navigation), coinEcran: COINS.includes(p.coinEcran) ? p.coinEcran : DEFAULTS.coinEcran,
         telechargementDemander: typeof p.telechargementDemander === 'boolean' ? p.telechargementDemander : null, telechargementDossier: typeof p.telechargementDossier === 'string' && p.telechargementDossier ? p.telechargementDossier : null,
+        iaVerrou: ['dix', 'heure', 'fermeture'].includes(p.iaVerrou) ? p.iaVerrou : null, iaReglages: p.iaReglages === true,
         decorsEteints: Array.isArray(p.decorsEteints) ? p.decorsEteints.filter((e: unknown) => typeof e === 'string').slice(-20) : [] }
     }
   } catch { /* stockage indisponible : valeurs par défaut */ }
@@ -182,6 +185,8 @@ class Prefs {
   telechargementDemander = $state<boolean | null>(DEFAULTS.telechargementDemander)
   telechargementDossier = $state<string | null>(DEFAULTS.telechargementDossier)
   decorsEteints = $state<string[]>([])
+  iaVerrou = $state<Stored['iaVerrou']>(DEFAULTS.iaVerrou)
+  iaReglages = $state(DEFAULTS.iaReglages)
 
   constructor() {
     Object.assign(this, load())
@@ -195,7 +200,7 @@ class Prefs {
       vad: this.vad, vadThreshold: this.vadThreshold, cameraQuality: this.cameraQuality, videoCodec: this.videoCodec, cameraFx: this.cameraFx, cameraBlur: this.cameraBlur, cameraBg: this.cameraBg, customBg: this.customBg, camOverlay: $state.snapshot(this.camOverlay),
       soundVolume: this.soundVolume, sons: $state.snapshot(this.sons), sonsPerso: $state.snapshot(this.sonsPerso), sonsMiensSeuls: this.sonsMiensSeuls, sonsNePasDeranger: this.sonsNePasDeranger, volumes: $state.snapshot(this.volumes), musicVolume: this.musicVolume, screenVolumes: $state.snapshot(this.screenVolumes), mutedVoice: $state.snapshot(this.mutedVoice), mutedScreen: $state.snapshot(this.mutedScreen), apercuEcran: this.apercuEcran, settingsTab: this.settingsTab, notifAsked: this.notifAsked, notifReportee: this.notifReportee,
       overlayWhen: this.overlayWhen, overlayKey: this.overlayKey, overlayCorner: this.overlayCorner, overlaySize: this.overlaySize, overlayMode: this.overlayMode, overlayNatif: this.overlayNatif, msgOverlay: this.msgOverlay, msgHide: this.msgHide, msgSeconds: this.msgSeconds, msgReplyKey: this.msgReplyKey, msgOpenKey: this.msgOpenKey, shareActivity: this.shareActivity, shareListening: this.shareListening, floatingPlayer: this.floatingPlayer, debug: this.debug, alpha: this.alpha, serverOrder: $state.snapshot(this.serverOrder), menuReplie: this.menuReplie, navigation: this.navigation, coinEcran: this.coinEcran,
-      telechargementDemander: this.telechargementDemander, telechargementDossier: this.telechargementDossier, decorsEteints: $state.snapshot(this.decorsEteints),
+      telechargementDemander: this.telechargementDemander, telechargementDossier: this.telechargementDossier, decorsEteints: $state.snapshot(this.decorsEteints), iaVerrou: this.iaVerrou, iaReglages: this.iaReglages,
     }
     try { localStorage.setItem(KEY, JSON.stringify(s)) } catch { /* ignoré */ }
     applyMotion(this.reduceMotion)

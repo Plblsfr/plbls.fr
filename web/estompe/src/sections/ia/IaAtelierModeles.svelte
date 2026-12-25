@@ -7,7 +7,7 @@
 
   const filtres = $derived.by(() => {
     const q = recherche.trim().toLowerCase()
-    const tous = [{ groupe: '', options: [{ valeur: '', label: 'Modèle par défaut de Pi' }] }, ...groupes]
+    const tous = [{ groupe: '', options: [{ valeur: '', label: 'Modèle par défaut' }] }, ...groupes]
     return q ? tous.map((g) => ({ ...g, options: g.options.filter((o) => `${g.groupe} ${o.label} ${o.valeur}`.toLowerCase().includes(q)) })).filter((g) => g.options.length) : tous
   })
 
@@ -37,7 +37,7 @@
     </div>
   </div>
   {#snippet pied()}
-    <span class="v-note grow">Modèles locaux : page Modèles. En ligne : clés dans les réglages de l’Atelier.</span>
+    <span class="v-note grow">Pour en avoir d’autres en ligne, ajoute une clé dans les réglages de l’Atelier.</span>
     <Bouton variante="discret" compact icone="actualise" occupe={sondage} onclick={onactualiser}>Actualiser</Bouton>
   {/snippet}
 </Modal>
@@ -46,7 +46,7 @@
   .am-corps { display: flex; flex-direction: column; gap: 10px; }
   .am-liste { max-height: min(55vh, 520px); overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
   .am-groupe { display: flex; flex-direction: column; gap: 1px; }
-  .am-titre { padding: 4px 10px; font-size: 12px; font-weight: 600; color: var(--gris); }
+  .am-titre { padding: 4px 10px; font-size: 14px; font-weight: 600; color: var(--gris); }
   .am-option { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 8px 10px; border: 0; border-radius: var(--r-s); background: transparent; color: var(--encre); font: inherit; text-align: left; cursor: pointer; }
   .am-option:hover { background: var(--papier-2); }
   .am-option.on { background: var(--rose-doux); }

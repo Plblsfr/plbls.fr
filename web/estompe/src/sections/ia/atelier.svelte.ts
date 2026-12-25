@@ -1,5 +1,5 @@
 import { platform } from '../../lib/platform'
-import { nomLisible, nouvelId, projecteurPar, reglagesModele, titreDepuis } from './ia'
+import { nouvelId, projecteurPar, reglagesModele, titreDepuis } from './ia'
 import { appeler, ia, texteErreur } from './ia.svelte'
 import { INDEX_ATELIER_VIDE, LOCAL, ajouterUsage, appliquer, cleModele, commandeArret, commandeModele, commandePrompt, nomRouteur, resumerSession, rolesConnus, terminerTour, type ChoixModele, type EtatAtelier, type EtatOrchestre, type Flux, type Harnais, type IndexAtelier, type ModelePi, type SessionAtelier } from './atelier'
 
@@ -33,7 +33,11 @@ class Atelier {
   }
 
   get locaux(): ChoixModele[] {
-    return this.modelesTexte().map((m) => ({ valeur: `${LOCAL}/${nomRouteur(m.fichier)}`, label: nomLisible(m.fichier) }))
+    return this.modelesTexte().map((m) => ({ valeur: `${LOCAL}/${nomRouteur(m.fichier)}`, label: ia.nom(m.fichier) }))
+  }
+
+  get localActif(): string {
+    return ia.modeleTexteActif && this.etat?.moteur_texte ? `${LOCAL}/${nomRouteur(ia.modeleTexteActif)}` : ''
   }
 
   private modelesTexte() {
@@ -225,6 +229,7 @@ class Atelier {
   async supprimer(id: string) {
     await appeler('atelier_fermer', { id })
     delete this.vives[id]
+    ia.ecrire(`a-${id}`, { texte: '' })
     await appeler('ia_supprimer', { nom: `atelier-${id}` })
     await this.enregistrerIndex({ ...this.index, sessions: this.index.sessions.filter((s) => s.id !== id) })
   }

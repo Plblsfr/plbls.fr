@@ -1,32 +1,39 @@
 <script lang="ts">
   import { completerEntete } from '../../lib/entete.svelte'
-  import { onDestroy } from 'svelte'
-  import { Alerte, Bouton, BoutonIcone, EtatVide, Modal, Progression, confirmer, ctx, BoutonFichier } from '@plbls/ui-svelte'
+  import { onDestroy, untrack } from 'svelte'
+  import { Alerte, Bouton, EtatVide, Progression, ctx } from '@plbls/ui-svelte'
   import { garderPlace } from '../../lib/place.svelte'
-  import { fermableParRetour } from '../../lib/retour'
-  import { FAMILLES_VIDEO, FORMATS_VIDEO, familleVideo, imagesVideo, nomLisible, taille, tailleFamille, type FamilleVideo, type Piece, type Telechargement, type VideoGeneree } from './ia'
-  import { lirePiece } from './fichiers'
+  import { hrefs, router } from '../../lib/route.svelte'
+  import { ESPACE_IA, FAMILLES_VIDEO, FORMATS_VIDEO, familleVideo, imagesVideo, taille, tailleFamille, videoConseillee, type FamilleVideo, type VideoGeneree } from './ia'
+  import { menu, type Element } from './actions'
   import { ia, texteErreur } from './ia.svelte'
-  import IaMoteur from './IaMoteur.svelte'
+  import { colonne } from './interface.svelte'
+  import IaChamp from './IaChamp.svelte'
+  import IaChoixModele from './IaChoixModele.svelte'
+  import IaErreur from './IaErreur.svelte'
+  import IaFenetre from './IaFenetre.svelte'
+  import IaPanneau from './IaPanneau.svelte'
+  import IaPremier from './IaPremier.svelte'
   import IaTravaux from './IaTravaux.svelte'
   import IaReglagesVideo from './IaReglagesVideo.svelte'
 
+  let { nom }: { nom?: string } = $props()
+  const CLE = 'videos'
 
   const ETAPES: Record<string, string> = { preparation: 'Chargement du modèle', lecture: 'Lecture de la description', generation: 'Génération', decodage: 'Décodage des images', encodage: 'Assemblage de la vidéo' }
 
   const r = ia.reglagesVideo
-  const modeles = $derived(ia.modelesVideo('modele'))
+  const saisie = $derived(ia.saisie(CLE))
+  const source = $derived(saisie.pieces[0] ?? null)
+  const pret = $derived(ia.pret('videos'))
   const actif = $derived(ia.modeleVideoActif)
   const famille = $derived(familleVideo(actif))
   const composants = $derived(ia.composantsVideo(actif))
   const manquants = $derived(composants.filter((c) => !c.fichier))
   const video = $derived(ia.video)
   const images = $derived(imagesVideo(r.duree, r.ips))
-  let invite = $state('')
-  let source = $state<Piece | null>(null)
-  let panneau = $state(false)
-  $effect(() => { if (panneau && matchMedia('(max-width: 1180px)').matches) return fermableParRetour(() => (panneau = false)) })
-  let erreur = $state('')
+  let champ = $state<ReturnType<typeof IaChamp>>()
+  let choisir = $state(false)
   let urls = $state<Record<string, string>>({})
   let ouverte = $state<VideoGeneree | null>(null)
 
@@ -37,85 +44,79 @@
     }
   })
 
-  onDestroy(() => Object.values(urls).forEach((u) => u && URL.revokeObjectURL(u)))
+  onDestroy(() => {
+    colonne.replier()
+    Object.values(urls).forEach((u) => u && URL.revokeObjectURL(u))
+  })
 
-  const bloque = $derived(!invite.trim() || !!video || !!ia.generation || !famille || !!manquants.length || (famille.depart === 'requise' && !source))
+  $effect(() => {
+    if (!nom) return
+    untrack(() => {
+      ouverte = ia.index.videos.find((v) => v.nom === nom) ?? null
+      router.remplacer(hrefs.space(ESPACE_IA, 'videos'))
+    })
+  })
+
+  $effect(() => {
+    if (!saisie.partir || !pret) return
+    untrack(() => {
+      ia.ecrire(CLE, { partir: false })
+      void generer()
+    })
+  })
+
+  const element = (v: VideoGeneree): Element => ({ genre: 'video', id: v.nom, titre: v.invite, format: v.format })
+
+  const bloque = $derived(!!ia.generation || !famille || !!manquants.length || (famille.depart === 'requise' && !source))
 
   async function generer() {
-    if (bloque) return
-    erreur = ''
+    const invite = saisie.texte.trim()
+    if (bloque || video || !invite) return
+    ia.pannes.videos = ''
     try {
-      await ia.creerVideo(invite.trim(), source?.contenu ?? null)
+      await ia.creerVideo(invite, source?.contenu ?? null)
     } catch (err) {
       const t = texteErreur(err)
-      if (t !== 'annulé') erreur = t
+      if (t !== 'annulé') ia.pannes.videos = t
     }
   }
 
-  const brouillon = ia.prendreBrouillon('video')
-  if (brouillon) {
-    invite = brouillon.texte
-    source = brouillon.pieces[0] ?? null
-    void generer()
+  async function completer() {
+    for (const c of manquants) if (!(await ia.telecharger('videos', c.telechargement.depot, c.telechargement.fichier, false))) return
   }
 
-  async function joindre(fichiers: File[]) {
-    const f = fichiers[0]
-    if (!f) return
-    erreur = ''
-    try {
-      const p = await lirePiece(f)
-      if (p.genre !== 'image') throw new Error(`« ${f.name} » n’est pas une image`)
-      source = p
-    } catch (e) {
-      erreur = texteErreur(e)
-    }
-  }
-
-  function clavier(e: KeyboardEvent) {
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
-      e.preventDefault()
-      void generer()
-    }
-  }
-
-  async function supprimer(v: VideoGeneree) {
-    if (!(await confirmer({ titre: 'Supprimer la vidéo', message: 'Supprimer définitivement cette vidéo ?', action: 'Supprimer', destructif: true }))) return
+  function fermer() {
     ouverte = null
-    await ia.supprimerVideo(v.nom).catch((e) => (erreur = texteErreur(e)))
+    champ?.placer()
   }
 
-  const enCours = (t: Telechargement) => ia.travaux.some((x) => x.libelle === t.fichier.chemin.split('/').pop())
-  const telecharger = (f: FamilleVideo) => ia.telechargerFamilleVideo(f).catch((e) => (erreur = texteErreur(e)))
-  const complete = (f: FamilleVideo) => [f.modele, ...f.composants.map((c) => c.telechargement)].every((t) => ia.presentVideo(t))
+  const telechargements = (f: FamilleVideo) => [f.modele, ...f.composants.map((c) => c.telechargement)]
+  const complete = (f: FamilleVideo) => telechargements(f).every((t) => ia.present(t))
   const nombre = (n: number) => n.toLocaleString('fr-FR', { maximumFractionDigits: 1 })
   const duree = (v: VideoGeneree) => (v.ips ? `${nombre(v.images / v.ips)} s` : `${v.images} images`)
 
-  completerEntete(() => ({ detail: 'Sur cet appareil : rien n’en sort', outils }))
+  completerEntete(() => ({ detail: colonne.large ? 'Sur cet appareil : rien n’en sort' : undefined }))
 </script>
-
-{#snippet outils()}<BoutonIcone icone="panneau" label="Modèle et réglages" class="ia-bascule" actif={panneau} onclick={() => (panneau = !panneau)} disabled={!modeles.length} />{/snippet}
 
 {#snippet conseilles()}
   <ul class="ia-familles">
     {#each FAMILLES_VIDEO as f (f.nom)}
       <li>
         <div class="grow ia-infos"><strong>{f.nom}</strong><span class="v-note">{f.note}</span></div>
-        {#if complete(f)}<span class="v-tag">Téléchargé</span>{:else}<Bouton variante="contour" compact icone="telecharge" disabled={[f.modele, ...f.composants.map((c) => c.telechargement)].some(enCours)} onclick={() => telecharger(f)}>{taille(tailleFamille(f))}</Bouton>{/if}
+        {#if complete(f)}<span class="v-tag">Téléchargé</span>{:else}<Bouton variante="contour" compact icone="telecharge" disabled={telechargements(f).some((t) => ia.enRoute(t)) || !!ia.preparation?.enCours} onclick={() => void ia.preparer('videos', videoConseillee(f))}>{taille(tailleFamille(f))}</Bouton>{/if}
       </li>
     {/each}
   </ul>
 {/snippet}
 
-{#if !ia.etat?.images.installe}
-  <IaMoteur genre="images" />
-{:else if !modeles.length}
+{#if !pret && choisir && !ia.preparation?.enCours}
   <div class="ia-accueil">
-    <EtatVide icone="film" titre="Aucun modèle de vidéos">Choisis un modèle conseillé : il est téléchargé depuis Hugging Face avec ses composants, puis tout tourne sur cet appareil. Commence par FastWan, le plus rapide.</EtatVide>
-    {#if erreur}<Alerte ton="danger">{erreur}</Alerte>{/if}
-    <IaTravaux prefixe="hf-" />
+    <Bouton variante="discret" compact icone="gauche" onclick={() => (choisir = false)}>Revenir</Bouton>
+    <h2>Choisir un modèle de vidéos</h2>
     {@render conseilles()}
   </div>
+{:else if !pret}
+  <IaPremier genre="videos" question={saisie.partir ? saisie.texte : ''} pieces={saisie.partir ? saisie.pieces : []} autre={() => (choisir = true)} />
 {:else}
   <div class="ia-atelier">
     <section class="ia-centre">
@@ -130,58 +131,62 @@
               </div>
             {/if}
             {#each ia.index.videos as v (v.nom)}
-              <button class="ia-vignette" onclick={() => (ouverte = v)} title={v.invite} use:ctx={() => [{ label: 'Supprimer la vidéo', danger: true, run: () => void supprimer(v) }]}>
+              <button class="ia-vignette" aria-label="Ouvrir : {v.invite}" onclick={() => (ouverte = v)} use:ctx={() => menu(element(v))}>
                 {#if urls[v.nom]}<video src={urls[v.nom]} muted loop playsinline preload="metadata" onmouseenter={(e) => void e.currentTarget.play().catch(() => {})} onmouseleave={(e) => e.currentTarget.pause()}></video>{/if}
                 <span class="ia-duree">{duree(v)}</span>
               </button>
             {/each}
           </div>
         {:else}
-          <EtatVide icone="film" titre="Décris une vidéo" texte="Quelques secondes par génération, calculées sur cet appareil et gardées chiffrées ici. Compte plusieurs minutes par clip ; le premier lancement charge aussi le modèle en mémoire." />
+          <EtatVide icone="film" titre="Décris une vidéo" texte="Quelques secondes à chaque fois, créées sur cet appareil et gardées chiffrées ici. Compte plusieurs minutes par vidéo." />
         {/if}
       </div>
 
-      <form class="ia-saisie" onsubmit={(e) => { e.preventDefault(); void generer() }} ondragover={(e) => e.preventDefault()} ondrop={(e) => { e.preventDefault(); void joindre([...(e.dataTransfer?.files ?? [])]) }}>
-        {#if erreur}<Alerte ton="danger">{erreur}</Alerte>{/if}
-        {#if !famille}<Alerte ton="info">Ce modèle n’est pas reconnu. Choisis un modèle Wan 2.2 dans le panneau des réglages.</Alerte>
-        {:else if manquants.length}<Alerte ton="info">{famille.nom} a besoin de : {manquants.map((c) => c.telechargement.libelle).join(', ')}. Télécharge-les dans le panneau des réglages.</Alerte>
-        {:else if famille.depart === 'requise' && !source}<Alerte ton="info">{famille.nom} anime une image : joins l’image de départ.</Alerte>{/if}
-        <div class="ia-boite">
-          {#if source}
-            <ul class="ia-pieces"><li class="v-chip"><img src={source.contenu} alt="" /><span class="v-ell">{source.nom}</span><BoutonIcone icone="x" taille="sm" label="Retirer {source.nom}" onclick={() => (source = null)} /></li></ul>
-          {/if}
-          <div class="ia-saisie-ligne">
-            {#if famille && famille.depart !== 'aucune'}
-              <BoutonFichier class="ia-joindre" label="Joindre l’image de départ" accept="image/*" onfichiers={(f) => void joindre(f)} />
-            {/if}
-            <textarea class="grow" rows="1" placeholder={source ? 'Ce qui se passe à partir de cette image, par exemple : la caméra avance lentement, la neige tombe' : 'Un loup qui court dans la neige au crépuscule, travelling latéral (Maj+Entrée : nouvelle ligne)'} aria-label="Description de la vidéo" bind:value={invite} onkeydown={clavier} onpaste={(e) => { const f = [...(e.clipboardData?.files ?? [])]; if (f.length && famille?.depart !== 'aucune') { e.preventDefault(); void joindre(f) } }}></textarea>
-            {#if video}
-              <BoutonIcone icone="pause" label="Arrêter" class="ia-envoi" onclick={() => video && ia.annuler(video.id)} />
-            {:else}
-              <BoutonIcone type="submit" icone="envoi" label="Générer" class="ia-envoi" disabled={bloque} />
-            {/if}
-          </div>
-        </div>
-      </form>
+      <IaChamp bind:this={champ} cle={CLE} mode="video" placeholder={source ? 'Ce qui se passe à partir de cette image, par exemple : la neige tombe' : 'Un loup qui court dans la neige au crépuscule'} label="Description de la vidéo" joindre={!!famille && famille.depart !== 'aucune'} occupe={!!video} desactive={bloque} onenvoyer={generer} onarreter={() => video && ia.annuler(video.id)}>
+        {#snippet avant()}
+          {#if ia.pannes.videos}<IaErreur brut={ia.pannes.videos} reessayer={generer} />{/if}
+          <IaTravaux prefixe="hf-" genre="videos" />
+          {#if !famille}<Alerte ton="info">Cette IA ne sait pas créer de vidéos ici. Choisis-en une autre dans les réglages, sous « Modèles conseillés ».</Alerte>
+          {:else if manquants.length && !manquants.some((c) => ia.enRoute(c.telechargement))}
+            <Alerte ton="info">Il manque {manquants.length > 1 ? `${manquants.length} fichiers` : 'un fichier'} à cette IA pour créer une vidéo.
+              {#snippet action()}<Bouton compact onclick={() => void completer()}>Télécharger ({taille(manquants.reduce((n, c) => n + (c.telechargement.fichier.taille ?? 0), 0))})</Bouton>{/snippet}
+            </Alerte>
+          {:else if famille.depart === 'requise' && !source}<Alerte ton="info">Cette IA anime une photo : joins l’image de départ.</Alerte>{/if}
+        {/snippet}
+        {#snippet outils()}
+          <IaChoixModele options={ia.options(ia.modelesVideo('modele'))} actif={actif} genre="videos" desactive={!!(ia.generation || ia.video)} onchoisir={(f) => { ia.choisirModeleVideo(f); champ?.placer() }} />
+          <Bouton variante="contour" compact icone="reglages" class="ia-regler" aria-label="Modèle et réglages" aria-expanded={colonne.ouverte} onclick={() => colonne.regler(!colonne.ouverte)}>Réglages</Bouton>
+        {/snippet}
+      </IaChamp>
     </section>
 
-    <aside class="ia-panneau" class:ouvert={panneau} aria-label="Modèle et réglages">
-      <div class="ia-ligne"><h2 class="ia-sous-titre">Réglages</h2><BoutonIcone icone="x" taille="sm" label="Fermer le panneau" class="ia-fermer" onclick={() => (panneau = false)} /></div>
-      <IaReglagesVideo onerreur={(m) => (erreur = m)} />
-      <IaTravaux prefixe="hf-" />
+    {#if colonne.ouverte}
+      <IaPanneau titre="Modèle et réglages" onfermer={() => colonne.regler(false)}>
       <section>
-        <h2>Vidéo</h2>
         <div class="plbls-field">
           <label class="plbls-field__label" for="ia-v-format">Format</label>
           <select id="ia-v-format" class="plbls-input plbls-select" bind:value={r.format}>{#each FORMATS_VIDEO as f, i (f.label)}<option value={i}>{f.label}</option>{/each}</select>
           {#if source}<span class="v-note">L’image de départ est recadrée à ce format.</span>{/if}
         </div>
         <div class="plbls-field">
-          <label class="plbls-field__label ia-ligne" for="ia-v-duree"><span>Durée</span><span>{r.duree} s · {images} images</span></label>
+          <label class="plbls-field__label ia-ligne" for="ia-v-duree"><span>Durée</span><span>{r.duree} s</span></label>
           <input id="ia-v-duree" type="range" min="1" max="10" bind:value={r.duree} />
           <span class="v-note">Plus c’est long, plus il faut de mémoire et de temps. Au-delà de 5 s, la cohérence se perd souvent.</span>
-          {#if famille && !famille.rapide}<span class="v-note">Pour aller plus vite : FastWan (3 étapes) dans les modèles conseillés, en 832 × 480 sur 3 s. Le temps croît avec la taille de l’image, le nombre d’images et les étapes.</span>{/if}
+          {#if famille && !famille.rapide}<span class="v-note">Pour aller plus vite : FastWan, dans les modèles conseillés, sur 3 s.</span>{/if}
         </div>
+        <div class="plbls-field">
+          <label class="plbls-field__label" for="ia-v-negatif">À éviter</label>
+          <textarea id="ia-v-negatif" class="plbls-input plbls-textarea" rows="2" bind:value={r.negatif} placeholder="flou, image figée, texte, filigrane"></textarea>
+        </div>
+      </section>
+      <section>
+        <h3>Modèles conseillés</h3>
+        {@render conseilles()}
+      </section>
+      <details class="ia-technique">
+        <summary>Détails techniques</summary>
+        <IaReglagesVideo onerreur={(m) => (ia.pannes.videos = m)} />
+        <p class="ia-detail">{images} images à calculer.</p>
         <div class="plbls-field">
           <label class="plbls-field__label" for="ia-v-ips">Images par seconde</label>
           <select id="ia-v-ips" class="plbls-input plbls-select" bind:value={r.ips}>{#each [16, 24] as n (n)}<option value={n}>{n}</option>{/each}</select>
@@ -201,41 +206,28 @@
           {#if famille}<span class="v-note">Par défaut pour {famille.nom} : {famille.reglages.etapes} étapes, guidage {nombre(famille.reglages.guidage)}, décalage {nombre(famille.reglages.decalage)}, {famille.reglages.ips} images/s.</span>{/if}
         </div>
         <div class="plbls-field">
-          <label class="plbls-field__label" for="ia-v-negatif">À éviter</label>
-          <textarea id="ia-v-negatif" class="plbls-input plbls-textarea" rows="2" bind:value={r.negatif} placeholder="flou, image figée, texte, filigrane"></textarea>
-        </div>
-        <div class="plbls-field">
           <label class="plbls-field__label" for="ia-v-graine">Graine (−1 : aléatoire)</label>
           <input id="ia-v-graine" class="plbls-input" type="number" bind:value={r.graine} />
         </div>
-      </section>
-      <section>
-        <h2>Modèles conseillés</h2>
-        {@render conseilles()}
-      </section>
-    </aside>
+      </details>
+      </IaPanneau>
+    {/if}
   </div>
 {/if}
 
 {#if ouverte}
-  <Modal title="Vidéo" onclose={() => (ouverte = null)}>
-    <figure class="ia-grande">
-      {#if urls[ouverte.nom]}<video src={urls[ouverte.nom]} controls autoplay loop muted playsinline></video>{/if}
-      <figcaption><p>{ouverte.invite}</p><span class="v-note">{nomLisible(ouverte.modele)} · {ouverte.largeur} × {ouverte.hauteur} · {duree(ouverte)} à {ouverte.ips} images/s · {new Date(ouverte.date).toLocaleString('fr-FR')}</span></figcaption>
-    </figure>
-    {#snippet pied()}
-      <Bouton variante="contour" danger icone="corbeille" onclick={() => ouverte && supprimer(ouverte)}>Supprimer</Bouton>
-      <Bouton variante="contour" onclick={() => { invite = ouverte?.invite ?? invite; ouverte = null }}>Réutiliser la description</Bouton>
-    {/snippet}
-  </Modal>
+  {@const v = ouverte}
+  <IaFenetre titre="Vidéo" p={element(v)} detail="{ia.nom(v.modele)} · {v.largeur} × {v.hauteur} · {duree(v)} · {new Date(v.date).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })}" onreprendre={() => { ia.ecrire(CLE, { texte: v.invite }); fermer() }} onclose={fermer}>
+    {#if urls[v.nom]}<video src={urls[v.nom]} controls autoplay loop muted playsinline></video>{/if}
+  </IaFenetre>
 {/if}
 
 <style>
-  .ia-sous-titre { margin: 0; font-size: 12px; font-weight: 600; color: var(--gris); }
-  .ia-accueil { display: flex; flex-direction: column; gap: var(--espace-3); max-width: 640px; width: 100%; box-sizing: border-box; margin: var(--espace-6) auto; padding: 0 var(--espace-4); overflow-y: auto; }
+  .ia-accueil h2 { margin: 0; font-size: 20px; }
+  .ia-accueil { align-items: flex-start; display: flex; flex-direction: column; gap: var(--espace-3); max-width: 640px; width: 100%; box-sizing: border-box; margin: var(--espace-6) auto; padding: 0 var(--espace-4); overflow-y: auto; }
   .ia-familles { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-  .ia-familles li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--trait); }
-  .ia-infos { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .ia-familles li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--trait); }
+  .ia-infos { flex-basis: 200px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .ia-galerie-zone { flex: 1; min-height: 0; overflow-y: auto; padding: var(--espace-4); }
   .ia-galerie { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
   .ia-vignette { position: relative; aspect-ratio: 16 / 9; padding: 0; border: 0; border-radius: var(--r-s); overflow: hidden; background: var(--papier-2); cursor: pointer; }
@@ -243,8 +235,4 @@
   .ia-duree { position: absolute; right: 6px; bottom: 6px; padding: 1px 6px; border-radius: var(--r-xs); background: var(--surface); color: var(--encre); font-size: 12px; }
   .ia-attente { cursor: default; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: var(--espace-3); box-sizing: border-box; }
   .ia-attente p { margin: 0; font-size: 14px; color: var(--gris); }
-  .ia-grande { margin: 0; display: flex; flex-direction: column; gap: 8px; }
-  :global(plbls-modal:has(.ia-grande) .plbls-modal) { max-width: 900px; }
-  .ia-grande video { max-width: 100%; max-height: 60dvh; align-self: center; border-radius: var(--r-s); background: #000; }
-  .ia-grande p { margin: 0; }
 </style>
