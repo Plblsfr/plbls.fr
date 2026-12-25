@@ -4,7 +4,7 @@ export type Demande = {
   action?: string
   refus?: string
   destructif?: boolean
-  saisie?: { label: string; valeur?: string; exiger?: string }
+  saisie?: { label: string; valeur?: string; exiger?: string; verifier?: (valeur: string) => string | Promise<string> }
   case?: string
 }
 

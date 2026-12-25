@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/svelte'
 import { createRawSnippet, tick } from 'svelte'
 import { describe, expect, it, vi } from 'vitest'
+import { saisir } from '../lib/confirm.svelte'
 import { ctxmenu } from '../lib/ctxmenu.svelte'
 import { fermerDerniere } from '../lib/retour'
 import Alerte from './Alerte.svelte'
@@ -10,6 +11,7 @@ import BoutonFichier from './BoutonFichier.svelte'
 import BoutonIcone from './BoutonIcone.svelte'
 import ChampRecherche from './ChampRecherche.svelte'
 import ChoixPersonne from './ChoixPersonne.svelte'
+import ConfirmModal from './ConfirmModal.svelte'
 import ContextMenu from './ContextMenu.svelte'
 import EntetePage from './EntetePage.svelte'
 import EtatVide from './EtatVide.svelte'
@@ -341,6 +343,23 @@ describe('ContextMenu', () => {
   })
 })
 
+describe('ConfirmModal', () => {
+  it('reste ouverte avec le texte tapé et la raison quand la saisie est refusée', async () => {
+    render(ConfirmModal)
+    const reponse = saisir({ titre: 'Renommer', action: 'Renommer', saisie: { label: 'Nom', valeur: 'Ancien', verifier: async (v) => (v === 'Pris' ? 'Ce nom est déjà pris.' : '') } })
+    const champ = await screen.findByRole('textbox', { name: 'Nom' })
+    await fireEvent.input(champ, { target: { value: 'Pris' } })
+    await fireEvent.click(screen.getByRole('button', { name: 'Renommer' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ce nom est déjà pris.')
+    expect(champ).toHaveValue('Pris')
+    await fireEvent.input(champ, { target: { value: 'Libre' } })
+    expect(screen.queryByRole('alert')).toBeNull()
+    await fireEvent.click(screen.getByRole('button', { name: 'Renommer' }))
+    expect(await reponse).toBe('Libre')
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
 describe('ChoixPersonne', () => {
   const gens = [
     { cle: 'theo', nom: 'Théo Martin', pseudo: 'tmartin' },
@@ -379,6 +398,18 @@ describe('ChoixPersonne', () => {
     expect(onchoix).toHaveBeenLastCalledWith(gens[2])
     await fireEvent.keyDown(champ, { key: 'Escape' })
     expect(champ).toHaveValue('')
+  })
+
+  it('oublie le choix que la recherche fait sortir de la liste, et garde celui qu\'on voit encore', async () => {
+    render(ChoixPersonne, { label: 'Envoyer à', gens, photo })
+    const champ = screen.getByRole('searchbox')
+    await fireEvent.click(screen.getByRole('option', { name: /général/ }))
+    await fireEvent.input(champ, { target: { value: 'gén' } })
+    expect(screen.getByRole('option', { selected: true })).toHaveTextContent('général')
+    await fireEvent.input(champ, { target: { value: 'zoe' } })
+    expect(screen.queryByRole('option', { selected: true })).toBeNull()
+    await fireEvent.input(champ, { target: { value: '' } })
+    expect(screen.queryByRole('option', { selected: true })).toBeNull()
   })
 
   it('choisit plusieurs personnes, et rien pendant qu\'une ligne travaille', async () => {
