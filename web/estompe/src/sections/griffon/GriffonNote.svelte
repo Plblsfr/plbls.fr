@@ -29,8 +29,8 @@
   onDestroy(() => { void dictee.arreter() })
 
   $effect(() => {
-    id
-    return () => { void dictee.arreter() }
+    const ici = id
+    return () => { void dictee.arreter(); griffon.quitterVide(ici) }
   })
 
   function basculerDictee() {
@@ -129,6 +129,7 @@
         onchange={(md) => griffon.modifierNote(id, { content: md })}
         existe={(t) => !!griffon.parTitre(t)}
         image={(s) => griffon.image(s)}
+        fichier={(s) => griffon.fichier(s)}
         {inclusion}
         {joindre}
         apercu={apercuLien}
