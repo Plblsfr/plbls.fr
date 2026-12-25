@@ -50,6 +50,7 @@
     plbls: '<g transform="scale(.09375)"><path fill="#3a3550" stroke="#3a3550" stroke-width="0.8" stroke-linejoin="round" d="M52 26L100 70L60 98ZM196 98L156 70L204 26ZM58 44L90 72L64 90ZM192 90L166 72L198 44ZM104 118L80 126L60 98L100 70ZM156 70L196 98L176 126L152 118ZM80 126L58 160L26 152L60 98ZM196 98L230 152L198 160L176 126ZM90 198L38 194L58 160L80 126ZM176 126L198 160L218 194L166 198ZM96 150L80 126L104 118ZM152 118L176 126L160 150ZM80 126L96 150L112 176L110 214L90 198ZM166 198L146 214L144 176L160 150L176 126ZM38 194L90 198L110 214L80 212ZM176 212L146 214L166 198L218 194Z"/><path fill="#fde8ef" stroke="#fde8ef" stroke-width="0.8" stroke-linejoin="round" d="M128 112L104 118L100 70L128 60ZM128 60L156 70L152 118L128 112ZM104 118L128 112L128 176L112 176ZM144 176L128 176L128 112L152 118ZM104 118L112 176L96 150ZM160 150L144 176L152 118ZM112 176L128 176L128 234L110 214ZM146 214L128 234L128 176L144 176Z"/><path fill="#101010" stroke="#101010" stroke-width="0.8" stroke-linejoin="round" d="M110 168L128 164L128 190ZM128 190L128 164L146 168Z"/><circle cx="96" cy="130" r="10" fill="#101010" stroke="none"/><circle cx="160" cy="130" r="10" fill="#101010" stroke="none"/><circle cx="99" cy="126" r="3.5" fill="#ffffff" stroke="none"/><circle cx="157" cy="126" r="3.5" fill="#ffffff" stroke="none"/><path d="M128 190Q120 204 104 198M128 190Q136 204 152 198" fill="none" stroke="#3a3550" stroke-width="6" stroke-linecap="round"/></g>',
     lecture: '<path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z"/>',
     pause: '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',
+    stop: '<rect x="6" y="6" width="12" height="12" rx="1.5"/>',
     suivant: '<path d="M5 5l10 7-10 7zM19 5v14"/>',
     precedent: '<path d="M19 5 9 12l10 7zM5 5v14"/>',
     note: '<path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/>',
@@ -201,7 +202,7 @@
 
   const traces: Record<string, string> = { ...v3, ...propres }
   export const NOMS_ICONES = Object.keys(traces).sort() as IconName[]
-  const pleins = new Set<string>(['plus3', 'lecture', 'pause', 'coeurplein'])
+  const pleins = new Set<string>(['plus3', 'lecture', 'pause', 'stop', 'coeurplein'])
   const epais = new Set<string>(['envoi', 'ok'])
 
   export function cleIcone(name: IconName): string {
