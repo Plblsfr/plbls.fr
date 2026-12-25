@@ -13,7 +13,8 @@
   import { app } from '../lib/store.svelte'
   import AccesAdmin from './acces/AccesAdmin.svelte'
   import VigieAdmin from '../sections/vigie/VigieAdmin.svelte'
-  import { hrefs } from '../lib/route.svelte'
+  import { garderPlace } from '../lib/place.svelte'
+  import { hrefs, router } from '../lib/route.svelte'
   import type { AdminBadge, AdminError, AdminLive, AdminLogEntry, AdminOverview, AdminStats, AdminUser } from '../lib/types'
 
   let { section, onmenu }: { section?: string; onmenu: () => void } = $props()
@@ -24,7 +25,7 @@
   const UPDATES = adresseMisesAJour()
   let error = $state('')
   let info = $state('')
-  let query = $state('')
+  let query = $state(router.parametre('q'))
   let users = $state<AdminUser[]>([])
   let ov = $state<AdminOverview | null>(null)
   let badges = $state<AdminBadge[]>([])
@@ -61,6 +62,7 @@
     void load(async () => { const r = await api.botMessage(bot.content.trim(), bot.to.trim()); info = `${r.sent} message(s) envoyé(s)`; bot.content = '' })
   }
 
+  $effect(() => { if (current) app.adminVue = current })
   $effect(() => {
     info = ''
     if (current === 'users') void load(loadUsers)
@@ -84,7 +86,7 @@
   <h1 class="grow"><span class="v-mute adm-fil">Estompe ›</span> {title}</h1>
   {#if current === 'stats'}<span class="v-note adm-live"><span class="adm-pt" aria-hidden="true"></span>actualisé toutes les 5 s</span>{/if}
 </header>
-<div class="adm-page">
+<div class="adm-page" use:garderPlace>
   {#if error}<Alerte ton="danger">{error}</Alerte>{/if}
   {#if info}<Alerte ton="ok">{info}</Alerte>{/if}
 
@@ -92,7 +94,7 @@
     <section class="v-card adm-card">
       <div class="adm-h">
         <h2 class="adm-t grow">Utilisateurs</h2>
-        <form class="adm-search" role="search" onsubmit={(e) => { e.preventDefault(); void load(loadUsers) }}>
+        <form class="adm-search" role="search" onsubmit={(e) => { e.preventDefault(); router.regler({ q: query.trim() }); void load(loadUsers) }}>
           <input class="plbls-input" type="search" placeholder="Rechercher un pseudo" aria-label="Rechercher un pseudo" bind:value={query} />
           <Bouton type="submit" compact>Rechercher</Bouton>
         </form>

@@ -1,9 +1,9 @@
 <script lang="ts">
+  import { garderPlace } from '../lib/place.svelte'
   import { Icon, confirmer, menuFrom, type MenuItem, surcoucheOuverte, BoutonIcone, Etiquette, Bouton } from '@plbls/ui-svelte'
   import type { IconName } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { app } from '../lib/store.svelte'
-  import { fermableParRetour } from '../lib/retour'
   import { sizeLabel } from '../lib/files'
   import { api } from '../lib/api'
   import { router, hrefs } from '../lib/route.svelte'
@@ -20,7 +20,7 @@
   import ChannelPerms from './ChannelPerms.svelte'
   import { openNewChannel } from '../lib/channel-create.svelte'
 
-  let { detail, onclose }: { detail: ServerDetail; onclose: () => void } = $props()
+  let { detail, section = '', onclose }: { detail: ServerDetail; section?: string; onclose: () => void } = $props()
 
   const owner = $derived(detail.server.owner_id === app.meId)
   const sid = $derived(detail.server.id)
@@ -33,7 +33,6 @@
   const canBan = $derived(app.can(sid, 'ban_members'))
   const manager = $derived(canServer || canChannels || canInvites || canRoles || canAudit || canBan || owner)
   type Tab = 'overview' | 'emojis' | 'sounds' | 'channels' | 'roles' | 'audit' | 'bans'
-  let tab = $state<Tab>('overview')
   const sections = $derived(([
     ['overview', "Vue d'ensemble", 'info', true],
     ['emojis', 'Emojis', 'sourire', true],
@@ -43,12 +42,12 @@
     ['bans', 'Bannis', 'interdit', canBan],
     ['audit', 'Journal', 'file', canAudit],
   ] as [Tab, string, IconName, boolean][]).filter((x) => x[3]))
+  const tab = $derived<Tab>(sections.find((x) => x[0] === section)?.[0] ?? 'overview')
   const tabLabel = $derived(sections.find((x) => x[0] === tab)?.[1] ?? '')
   const role = $derived(owner ? 'Tu es propriétaire' : manager ? 'Tu gères ce serveur' : 'Tu es membre')
   const auditIcon = (a: string): IconName => a === 'member.ban' || a === 'member.kick' ? 'interdit' : a.startsWith('member.timeout') || a === 'member.untimeout' ? 'horloge' : a === 'member.warn' ? 'alerte' : a.startsWith('member') ? 'perso' : a.startsWith('role') ? 'couronne' : a.startsWith('channel') ? 'hash' : a.startsWith('voice') ? 'vol' : a.startsWith('message') ? 'corbeille' : 'reglages'
   const auditTone = (a: string) => a === 'member.ban' || a === 'member.kick' || a.startsWith('message') ? 'dgr' : a === 'member.timeout' || a === 'member.warn' ? 'att' : ''
   const short = (d: string) => new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
-  $effect(() => fermableParRetour(() => onclose()))
   function onkey(e: KeyboardEvent) {
     if (e.key !== 'Escape' || e.defaultPrevented || cropping) return
     if (surcoucheOuverte()) return
@@ -207,8 +206,7 @@
     await run(async () => {
       await api.leaveServer(detail.server.id)
       app.dropServer(detail.server.id)
-      onclose()
-      router.go(hrefs.home())
+      router.remplacer(hrefs.home())
     })
   }
 
@@ -216,8 +214,7 @@
     await run(async () => {
       await api.deleteServer(detail.server.id)
       app.dropServer(detail.server.id)
-      onclose()
-      router.go(hrefs.home())
+      router.remplacer(hrefs.home())
     }, 'Serveur supprimé')
   }
 </script>
@@ -233,7 +230,7 @@
     <div class="ssp-srv"><ServerIcon server={detail.server} /><b class="v-ell">{detail.server.name}</b></div>
     <div class="ssp-ni-list">
       {#each sections as [id, label, icon] (id)}
-        <button class="ssp-ni" aria-current={tab === id ? 'page' : undefined} onclick={() => (tab = id)}>
+        <button class="ssp-ni" aria-current={tab === id ? 'page' : undefined} onclick={() => router.remplacer(hrefs.reglagesServeur(sid, id))}>
           <Icon name={icon} size={18} /><span class="grow v-ell">{label}</span>
           {#if id === 'emojis'}<span class="v-mono v-mute">{mine.length}</span>{/if}
           {#if id === 'sounds'}<span class="v-mono v-mute">{soundboard.duServeur(sid).length}</span>{/if}
@@ -252,7 +249,7 @@
     {#if tab === 'roles' && canRoles}
       <div class="ssp-roles"><RolesSettings {detail} /></div>
     {:else}
-    <div class="ssp-body">
+    <div class="ssp-body" use:garderPlace>
     {#if tab === 'audit' && canAudit}
       <section class="v-card ssp-card">
         <div class="ssp-sec-h">

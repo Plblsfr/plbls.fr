@@ -48,6 +48,7 @@ export const platform: Platform = {
   start() { setupLinks(); setupVoiceCall(); setupPip(); setupBgAudio(); setupRetour() },
   windows: {},
   restoresLastView: () => true,
+  retourNatif: true,
   openFromNotification,
   cancelNotification: (conv) => nativeBridge()?.cancelConv(conv),
   photosRecues,

@@ -7,6 +7,8 @@
   import WatchPicker from '../../blocks/regarder-ensemble/WatchPicker.svelte'
   import FilmPoster from './FilmPoster.svelte'
   import FilmDownload from './FilmDownload.svelte'
+  import { garderPlace } from '../../lib/place.svelte'
+  import { hrefRecherche } from './entracte'
   import { films } from './films.svelte'
   import { imageSubtitles, markedProgress, percent, pickEpisode, remaining, resumeAt, shortDuration, trackName, type FilmDetail, type FilmItem } from './films'
 
@@ -14,7 +16,9 @@
 
   let item = $state<FilmDetail | null>(null)
   let seasons = $state<{ season: FilmItem; episodes: FilmItem[] }[]>([])
-  let shown = $state(0)
+  const saison = $derived(router.parametre('saison'))
+  let courante = $state(0)
+  const shown = $derived(saison && Number(saison) < seasons.length ? Number(saison) : courante)
   let picker = $state(false)
   let failed = $state(false)
 
@@ -47,8 +51,7 @@
   }
   function demander() {
     if (!item) return
-    films.query = item.title
-    router.go(hrefs.films('search'))
+    router.go(hrefRecherche(item.title))
   }
   const facts = $derived(item ? [item.kind === 'series' ? 'Série' : '', item.kind === 'series' && seasons.length ? `${seasons.length} saison${seasons.length > 1 ? 's' : ''}` : '', item.year, item.duration ? shortDuration(item.duration) : '', ...item.genres.slice(0, 3)].filter(Boolean).join(' · ') : '')
 
@@ -67,7 +70,7 @@
       item = it
       seasons = list
       const cur = pickEpisode(list.flatMap((s) => s.episodes))
-      shown = Math.max(0, list.findIndex((s) => s.episodes.some((e) => e.id === cur?.id)))
+      courante = Math.max(0, list.findIndex((s) => s.episodes.some((e) => e.id === cur?.id)))
     })().catch((e) => { if (!gone) { failed = true; if (!(e instanceof ApiError && e.status === 404)) notify.error(e, 'Ce titre est indisponible') } })
     return () => { gone = true }
   })
@@ -75,10 +78,10 @@
 
 {#if item}
   {@const title = item.title}
-  <div class="film-page film-page--flush">
+  <div class="film-page film-page--flush" use:garderPlace>
     <div class="film-hero">
       <span class="film-hero-art"><FilmPoster id={item.id} {title} image={item.backdrop} type="fond" width={1280} /></span>
-      <a class="film-back plbls-button plbls-button--compact film-btn-clair" href={retour.href}><Icon name="gauche" size={14} /> {retour.label}</a>
+      <a class="film-back plbls-button plbls-button--compact film-btn-clair" href={retour.href} data-retour><Icon name="gauche" size={14} /> {retour.label}</a>
       <div class="film-hero-body">
         {#if item.kind !== 'series' || item.poster}<span class="film-card-art film-body-poster"><FilmPoster id={item.id} {title} image={item.poster} width={480} /></span>{/if}
         <div class="film-info">
@@ -123,7 +126,7 @@
         <div class="film-eps-head">
           <h2 class="v-titre">Épisodes</h2>
           {#if seasons.length > 1}
-            <Segments class="film-seasons" label="Saison" bind:valeur={shown} options={seasons.map((s, i) => ({ valeur: i, label: s.season.title }))} />
+            <Segments class="film-seasons" label="Saison" valeur={shown} onchange={(v) => router.regler({ saison: v })} options={seasons.map((s, i) => ({ valeur: i, label: s.season.title }))} />
           {/if}
           <span class="v-mono v-mute film-eps-vus">{vus} vu{vus > 1 ? 's' : ''} sur {episodes.length}</span>
           {#if episodes.length}<Bouton variante="contour" compact onclick={() => void marquer(seasons[shown].season.id, episodes, !saisonVue)}>Marquer la saison comme {saisonVue ? 'non vue' : 'vue'}</Bouton>{/if}

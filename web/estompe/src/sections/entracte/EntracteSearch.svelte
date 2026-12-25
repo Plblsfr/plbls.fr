@@ -6,9 +6,10 @@
   import RequestForm from './RequestForm.svelte'
   import { entracteApi } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
-  import { hrefs } from '../../lib/route.svelte'
+  import { fermableParRetour } from '../../lib/retour'
+  import { garderPlace } from '../../lib/place.svelte'
+  import { hrefs, router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
-  import { films } from './films.svelte'
   import { splitSearch, stateLabel, stateTone, TMDB_ATTRIBUTION, type SearchResult } from './entracte'
 
   let items = $state<SearchResult[]>([])
@@ -20,7 +21,7 @@
 
   const canRequest = $derived(!!app.entracteMe?.permissions.request)
   const groups = $derived(splitSearch(items))
-  const text = $derived(films.query.trim())
+  const text = $derived(router.parametre('q').trim())
 
   $effect(() => {
     const wanted = text
@@ -43,10 +44,11 @@
   const meta = (i: SearchResult) => [i.kind === 'series' ? 'Série' : 'Film', i.year].filter(Boolean).join(' · ')
   const pending = (i: SearchResult) => !!i.request && (i.request.state === 'en_attente' || i.request.state === 'acceptee')
   const toggle = (i: SearchResult) => { asked = asked === key(i) ? '' : key(i) }
+  $effect(() => { if (asked) return fermableParRetour(() => (asked = '')) })
   const done = () => { version++ }
 </script>
 
-<div class="film-page">
+<div class="film-page" use:garderPlace>
   <div class="dem">
     <div class="dem-resultats">
       {#if tmdbError}<p class="v-note" role="status">La recherche des titres absents est indisponible pour l’instant : seuls les titres du serveur sont affichés.</p>{/if}

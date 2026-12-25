@@ -20,7 +20,7 @@
 </header>
 {#if section === 'recaps'}
   <SablierRecaps />
-  {#if recap !== null}{#key recap}<SablierRecap id={recap} onclose={() => router.go(hrefs.stats('recaps'))} />{/key}{/if}
+  {#if recap !== null}{#key recap}<SablierRecap id={recap} onclose={() => router.remonter(hrefs.stats('recaps'), hrefs.stats())} />{/key}{/if}
 {:else if section === 'partage'}
   <SablierPartage />
 {:else if section === 'admin' && app.sablierMe?.permissions.admin}

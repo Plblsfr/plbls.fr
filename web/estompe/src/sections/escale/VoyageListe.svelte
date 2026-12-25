@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Icon, Bouton } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
+  import { garderPlace } from '../../lib/place.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import type { VoyageResume } from './api'
@@ -9,7 +10,7 @@
   import { duree, km, periode } from './formats'
   import { horsReseau, voyages } from './voyages.svelte'
 
-  let filtre = $state<'avenir' | 'passes'>('avenir')
+  const filtre = $derived(router.parametre('filtre') === 'passes' ? 'passes' : 'avenir')
   let creation = $state(false)
   let erreur = $state('')
 
@@ -49,7 +50,7 @@
   }
 </script>
 
-<div class="voy-page">
+<div class="voy-page" use:garderPlace>
   <div class="voy-page-col voy-page-col--large">
     <header class="voy-entete">
       <div class="grow"><p class="voy-lab">Plbls · Voyages</p><h1 class="voy-titre voy-titre--grand">Mes voyages</h1></div>
@@ -57,8 +58,8 @@
       <Bouton disabled={creation} onclick={nouveau}><Icon name="plus" size={16} />Nouveau voyage</Bouton>
     </header>
     <div class="voy-jours" role="group" aria-label="Filtrer les voyages">
-      <button type="button" class="voy-chip" aria-pressed={filtre === 'avenir'} onclick={() => (filtre = 'avenir')}>À venir · {avenir.length}</button>
-      <button type="button" class="voy-chip" aria-pressed={filtre === 'passes'} onclick={() => (filtre = 'passes')}>Passés · {passes.length}</button>
+      <button type="button" class="voy-chip" aria-pressed={filtre === 'avenir'} onclick={() => router.regler({ filtre: '' })}>À venir · {avenir.length}</button>
+      <button type="button" class="voy-chip" aria-pressed={filtre === 'passes'} onclick={() => router.regler({ filtre: 'passes' })}>Passés · {passes.length}</button>
     </div>
     {#if erreur}
       <p class="v-note" role="status">{erreur}</p>

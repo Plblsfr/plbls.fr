@@ -1,7 +1,8 @@
 <script lang="ts">
   import { Icon, Loader, confirmer } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
-  import { hrefs } from '../../lib/route.svelte'
+  import { fermableParRetour } from '../../lib/retour'
+  import { hrefs, router } from '../../lib/route.svelte'
   import { TIRELIRE_URL, type Liaison } from './api'
   import { aReconnecter, ETATS, filtrer, ibanCourt, ouvrirLien, RETOURS, type Retour } from './banque'
   import { dateCourte, instant, pluriel } from './formats'
@@ -12,6 +13,7 @@
   let choix = $state(false)
   let recherche = $state('')
   let suppression = $state<number | null>(null)
+  $effect(() => { if (choix) return fermableParRetour(annulerChoix) })
   const liaisons = $derived(tirelire.liaisons)
   const liste = $derived(filtrer(tirelire.banques ?? [], recherche))
   const message = $derived(retour ? RETOURS[retour] : null)
@@ -19,6 +21,11 @@
   async function ouvrirChoix() {
     choix = true
     await tirelire.chargerBanques()
+  }
+
+  function annulerChoix() {
+    choix = false
+    recherche = ''
   }
 
   async function relier(banque: string) {
@@ -39,7 +46,7 @@
   }
 
   onMount(() => {
-    if (retour) history.replaceState(history.state, '', `${location.pathname}${location.search}${hrefs.tirelire('import')}`)
+    if (retour) router.remplacer(hrefs.tirelire('import'))
     if (retour === 'liee') void tirelire.attendrePremiereSynchro()
     else void tirelire.chargerLiaisons()
   })
@@ -111,7 +118,7 @@
               {/each}
             </ul>
           {/if}
-          <button class="tir-bouton" onclick={() => { choix = false; recherche = '' }}>Annuler</button>
+          <button class="tir-bouton" onclick={annulerChoix}>Annuler</button>
         </div>
       {:else}
         <button class="tir-bouton tir-bouton--plein" onclick={() => void ouvrirChoix()}>{liaisons.links.length ? 'Relier une autre banque' : 'Relier ma banque'}</button>

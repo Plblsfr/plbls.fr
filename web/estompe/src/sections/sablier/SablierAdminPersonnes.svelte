@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Icon, Loader, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
-  import { hrefs } from '../../lib/route.svelte'
+  import { hrefs, router } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
   import { avecCompte, filtrerPersonnes, nomPersonne, sansCompte } from './admin'
@@ -11,7 +11,7 @@
   import type { Personne } from './sablier'
   import SablierErreur from './SablierErreur.svelte'
 
-  let recherche = $state('')
+  const recherche = $derived(router.parametre('q'))
   let enCours = $state('')
   onMount(() => { void admin.charger() })
 
@@ -44,7 +44,7 @@
     <div class="sab-alerte"><Icon name="oeil" size={18} /><p>Ouvrir les stats d’une personne est noté au journal. Elle voit ton nom et la date dans « Partage et données ».</p></div>
     <div class="plbls-field">
       <label class="plbls-field__label" for="sab-recherche">Chercher une personne</label>
-      <input id="sab-recherche" class="plbls-input" type="search" placeholder="Nom ou identifiant" bind:value={recherche} />
+      <input id="sab-recherche" class="plbls-input" type="search" placeholder="Nom ou identifiant" bind:value={() => recherche, (v) => router.regler({ q: v })} />
     </div>
     {#if connus.length}
       <div class="sab-card sab-card--tableau"><div class="sab-scroll">

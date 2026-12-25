@@ -1,20 +1,21 @@
 <script lang="ts">
   import { Icon, Loader, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
-  import { hrefs } from '../../lib/route.svelte'
+  import { garderPlace } from '../../lib/place.svelte'
+  import { hrefs, router } from '../../lib/route.svelte'
   import { libelleRecap } from './periodes'
   import { prochainRecap, rangerRecaps } from './recap'
   import SablierErreur from './SablierErreur.svelte'
   import { sablier } from './sablier.svelte'
 
   const APERCU = 6
-  let anciens = $state(false)
+  const anciens = $derived(!!router.parametre('anciens'))
   onMount(() => { void sablier.chargerRecaps() })
   const rangement = $derived(sablier.recaps ? rangerRecaps(sablier.recaps) : null)
   const mois = $derived(rangement ? (anciens ? rangement.mois : rangement.mois.slice(0, APERCU)) : [])
 </script>
 
-<div class="film-page sab">
+<div class="film-page sab" use:garderPlace>
   <div class="sab-page">
     <header class="sab-sec">
       <h1 class="sab-h1">Tes <span class="sab-hl">récaps</span></h1>
@@ -53,7 +54,7 @@
             {/each}
           </ul>
           {#if rangement.mois.length > APERCU && !anciens}
-            <div class="sab-ligne"><Bouton variante="contour" compact onclick={() => (anciens = true)}>Mois plus anciens</Bouton></div>
+            <div class="sab-ligne"><Bouton variante="contour" compact onclick={() => router.regler({ anciens: 1 })}>Mois plus anciens</Bouton></div>
           {/if}
         </section>
       {/if}

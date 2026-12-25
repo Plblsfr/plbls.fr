@@ -309,9 +309,9 @@ const nom = await saisir({ titre: 'Renommer', saisie: { label: 'Nom', valeur: an
 if (e.key === 'Escape' && !surcoucheOuverte()) fermer()`,
   },
   {
-    nom: 'fermableParRetour · fermerDerniere',
+    nom: 'fermableParRetour · fermerDerniere · fermerOuvertes · nombreOuvertes · surOuvertes',
     famille: 'Utilitaires',
-    resume: '`fermableParRetour(fermer)` inscrit une surcouche ouverte sur la pile du geste retour et rend la fonction qui la retire ; `fermerDerniere()` ferme la dernière inscrite et dit s’il y en avait une. `Modal`, `ConfirmModal` et `ContextMenu` s’inscrivent seuls ; l’app branche le bouton retour (Android) sur `fermerDerniere()`.',
+    resume: '`fermableParRetour(fermer)` inscrit une surcouche ouverte sur la pile du geste retour et rend la fonction qui la retire ; `fermerDerniere()` ferme la dernière inscrite et dit s’il y en avait une. `Modal`, `ConfirmModal` et `ContextMenu` s’inscrivent seuls ; l’app branche le bouton retour (Android) sur `fermerDerniere()`. `fermerOuvertes()` rend la fonction qui ferme tout ce qui est ouvert à cet instant (changement de page), `nombreOuvertes()` compte la pile et `surOuvertes(f)` prévient quand elle change : l’app y accorde l’historique du navigateur.',
     props: [],
     exemple: `$effect(() => { if (ouvert) return fermableParRetour(() => (ouvert = false)) })`,
   },

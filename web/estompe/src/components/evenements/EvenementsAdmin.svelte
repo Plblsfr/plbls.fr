@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Alerte, Bouton, ChampDate, EtatVide, Etiquette, Icon, Interrupteur, Segments, confirmer } from '@plbls/ui-svelte'
+  import { fermableParRetour } from '../../lib/retour'
   import Accessoire from './Accessoire.svelte'
   import ScenePage from './ScenePage.svelte'
   import { api } from '../../lib/api'
@@ -13,6 +14,8 @@
   let liste = $state<EvenementAdmin[]>([])
   let chargee = $state(false)
   let edition = $state<{ id: string | null; saisie: EvenementSaisie } | null>(null)
+  const enEdition = $derived(!!edition)
+  $effect(() => { if (enEdition) return fermableParRetour(() => (edition = null)) })
   let occupe = $state(false)
   let info = $state('')
 

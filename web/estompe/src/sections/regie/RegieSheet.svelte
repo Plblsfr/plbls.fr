@@ -1,9 +1,15 @@
 <script lang="ts">
   import { Icon, Loader, EtatVide, ChampRecherche, Segments, Bouton } from '@plbls/ui-svelte'
+  import { garderPlace } from '../../lib/place.svelte'
+  import { hrefs, router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import { LIBRARIES, regieApi, sheetGroups, sheetText, sheetTitle, type LibraryKey, type LibraryTitle, type Sheet } from './regie'
 
-  let service = $state<LibraryKey>('radarr')
+  const adresse = $derived(router.page.name === 'regie' ? router.page : { id: undefined, detail: undefined })
+  const service = $derived<LibraryKey>(LIBRARIES.find((l) => l.key === adresse.id)?.key ?? 'radarr')
+  const ouverte = $derived(Number(adresse.detail) || 0)
+  const mot = $derived(router.parametre('q'))
+  const href = (id?: number, q = mot) => hrefs.regie('sheet', service, id) + (q ? `?${new URLSearchParams({ q })}` : '')
   let query = $state('')
   let found = $state<LibraryTitle[] | null>(null)
   let searching = $state(false)
@@ -15,38 +21,52 @@
   const text = $derived(sheet ? sheetText(sheet, group) : '')
   const placeholder = $derived(service === 'radarr' ? 'Titre du film' : service === 'sonarr' ? 'Titre de la série' : 'Album ou artiste')
 
-  function choose(s: LibraryKey) {
-    service = s
+  let recherche = 0
+  async function chercher(s: LibraryKey, q: string) {
+    const tour = ++recherche
+    query = q
     found = null
-    sheet = null
-    query = ''
-  }
-
-  async function search(e: SubmitEvent) {
-    e.preventDefault()
-    if (!query.trim()) return
-    searching = true
-    sheet = null
-    try { found = (await regieApi.library(service, query.trim())).items } catch (err) { found = null; notify.error(err, 'La recherche a échoué') } finally { searching = false }
-  }
-
-  async function open(t: LibraryTitle) {
-    loading = true
-    group = ''
+    searching = !!q
+    if (!q) return
     try {
-      sheet = await regieApi.sheet(service, t.id)
+      const r = await regieApi.library(s, q)
+      if (tour === recherche) found = r.items
+    } catch (err) { if (tour === recherche) notify.error(err, 'La recherche a échoué') } finally { if (tour === recherche) searching = false }
+  }
+  $effect(() => { void chercher(service, mot) })
+  $effect(() => { void lire(service, ouverte) })
+
+  function search(e: SubmitEvent) {
+    e.preventDefault()
+    const q = query.trim()
+    if (!q) return
+    if (q === mot && !ouverte) void chercher(service, q)
+    else router.remplacer(href(undefined, q))
+  }
+
+  let lecture = 0
+  async function lire(s: LibraryKey, id: number) {
+    const tour = ++lecture
+    sheet = null
+    group = ''
+    loading = !!id
+    if (!id) return
+    try {
+      const fiche = await regieApi.sheet(s, id)
+      if (tour !== lecture) return
+      sheet = fiche
       const g = sheetGroups(sheet)
       if (g.length > 1) group = g[0]
-    } catch (err) { notify.error(err, 'La fiche est indisponible') } finally { loading = false }
+    } catch (err) { if (tour === lecture) notify.error(err, 'La fiche est indisponible') } finally { if (tour === lecture) loading = false }
   }
 
   const copy = () => navigator.clipboard.writeText(text).then(() => notify.ok('Fiche copiée.')).catch((e) => notify.error(e, 'Copie impossible'))
 </script>
 
-<div class="film-page">
+<div class="film-page" use:garderPlace>
   <div class="film-filters">
     <h2 class="v-titre film-filters-title">Fiche technique</h2>
-    <Segments label="Bibliothèque" valeur={service} onchange={(v) => choose(v)} options={LIBRARIES.map((l) => ({ valeur: l.key, label: l.label }))} />
+    <Segments label="Bibliothèque" valeur={service} onchange={(v) => router.remplacer(hrefs.regie('sheet', v))} options={LIBRARIES.map((l) => ({ valeur: l.key, label: l.label }))} />
   </div>
   <p class="v-note rg-aide">Cherche un titre de la bibliothèque : sa fiche (fichier, vidéo, audio, sous-titres, liens) se copie telle quelle dans le formulaire d’un tracker.</p>
 
@@ -61,7 +81,7 @@
     <section class="film-section">
       <div class="film-section-head">
         <h2 class="v-titre rg-wrap">{sheetTitle(sheet)}</h2>
-        <Bouton variante="contour" compact onclick={() => (sheet = null)}>Retour aux résultats</Bouton>
+        <Bouton variante="contour" compact onclick={() => router.remonter(href(), hrefs.regie('sheet'))}>Retour aux résultats</Bouton>
         <Bouton compact onclick={() => void copy()}><Icon name="copie" size={14} /> Copier</Bouton>
       </div>
       {#if groups.length > 1}
@@ -80,7 +100,7 @@
     {:else}
       <ul class="rg-list">
         {#each found as t (t.id)}
-          <li><button class="rg-resultat" onclick={() => void open(t)}><span class="grow rg-body"><strong class="rg-wrap">{t.title}{t.year ? ` (${t.year})` : ''}</strong>{#if t.detail}<span class="v-note">{t.detail}</span>{/if}</span><Icon name="droite" size={16} /></button></li>
+          <li><button class="rg-resultat" onclick={() => router.go(href(t.id))}><span class="grow rg-body"><strong class="rg-wrap">{t.title}{t.year ? ` (${t.year})` : ''}</strong>{#if t.detail}<span class="v-note">{t.detail}</span>{/if}</span><Icon name="droite" size={16} /></button></li>
         {/each}
       </ul>
     {/if}

@@ -1,5 +1,7 @@
 <script lang="ts">
   import { Icon } from '@plbls/ui-svelte'
+  import { fermableParRetour } from '../../lib/retour'
+  import { hrefs } from '../../lib/route.svelte'
   import type { Categorie, CleCategorie, DetailCategorie, Operation, Portee } from './api'
   import { couleur, initiale, parJour, titreDe, titreOperation } from './calculs'
   import { eurosRonds, jourDeSemaine, montant, pourcent } from './formats'
@@ -13,6 +15,7 @@
 
   let ouverte = $state<number | null>(null)
   let portee = $state<Portee>('operation')
+  $effect(() => { if (ouverte !== null) return fermableParRetour(() => (ouverte = null)) })
   const jours = $derived(parJour(detail.operations))
   const sous = $derived([part !== null ? `${pourcent(part)} des dépenses` : '', moyenne !== null ? `moyenne habituelle ${eurosRonds(moyenne)}` : ''].filter(Boolean).join(' · '))
   const fond = (o: Operation) => `color-mix(in srgb, ${couleur(o.category ?? 'a_confirmer')} 28%, var(--surface))`
@@ -28,7 +31,7 @@
 </script>
 
 <header class="tir-tete">
-  <a class="tir-ib" href={retour ?? hrefMois(detail.period.id)} aria-label="Retour au mois"><Icon name="gauche" size={20} /></a>
+  <a class="tir-ib" href={retour ?? hrefMois(detail.period.id)} data-retour={hrefs.tirelire()} aria-label="Retour au mois"><Icon name="gauche" size={20} /></a>
   <span class="tir-note" style:font-size="15px">{titreDe(detail.period)}</span>
 </header>
 

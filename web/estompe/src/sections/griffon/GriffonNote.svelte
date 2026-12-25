@@ -67,7 +67,7 @@
     if (!ok) return
     const dossier = note.folder_id
     griffon.supprimerNote(id)
-    router.go(dossier && griffon.dossiers[dossier] && !griffon.dossiers[dossier].deleted_at ? hrefDossier(dossier) : hrefs.griffon())
+    router.remonter(dossier && griffon.dossiers[dossier] && !griffon.dossiers[dossier].deleted_at ? hrefDossier(dossier) : hrefs.griffon())
   }
 
   function menu(el: Element) {

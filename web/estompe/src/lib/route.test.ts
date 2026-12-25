@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { sectionDe } from './battement'
-import { hrefs, parseHash } from './route.svelte'
+import { hrefs, parseHash, router } from './route.svelte'
 
 describe('route de la section Stats', () => {
   it('lit #/stats, sa sous-section et son identifiant', () => {
@@ -61,5 +61,43 @@ describe('route du bloc Voyages', () => {
     expect(hrefs.voyages('v', 'abc', 'feuille')).toBe('#/voyages/v/abc/feuille')
     expect(hrefs.voyages('vehicules')).toBe('#/voyages/vehicules')
     expect(hrefs.voyages('partage', 'abc', undefined, 'm=42')).toBe('#/voyages/partage/abc?m=42')
+  })
+})
+
+describe('une adresse par page de réglages et par fiche', () => {
+  it('lit et écrit les réglages, l’administration, Entracte et Régie', () => {
+    expect(parseHash(hrefs.parametres())).toEqual({ name: 'parametres', section: undefined })
+    expect(parseHash(hrefs.parametres('notifications'))).toEqual({ name: 'parametres', section: 'notifications' })
+    expect(parseHash(hrefs.reglagesServeur('s1', 'roles'))).toEqual({ name: 'channel', serverId: 's1', reglages: 'roles' })
+    expect(parseHash(hrefs.reglagesServeur('s1'))).toEqual({ name: 'channel', serverId: 's1', reglages: '' })
+    expect(parseHash('#/admin/acces/journal')).toEqual({ name: 'admin', section: 'acces', id: 'journal' })
+    expect(parseHash(hrefs.films('admin', 'fiche', 'radarr-12'))).toEqual({ name: 'films', section: 'admin', id: 'fiche', detail: 'radarr-12' })
+    expect(parseHash(`${hrefs.regie('sheet', 'radarr', 12)}?q=orb`)).toEqual({ name: 'regie', section: 'sheet', id: 'radarr', detail: '12', requete: 'q=orb' })
+  })
+
+  it('garde le filtre dans l’adresse sans ajouter d’étape', () => {
+    router.go('#/films/movies')
+    const avant = history.length
+    router.regler({ genre: 'Science fiction', tri: 'titre' })
+    router.regler({ tri: '' })
+    expect(location.hash).toBe('#/films/movies?genre=Science+fiction')
+    expect(router.parametre('genre')).toBe('Science fiction')
+    expect(history.length).toBe(avant)
+  })
+
+  it('laisse la page d’avant derrière les paramètres', () => {
+    router.go('#/griffon/note/n1')
+    router.go(hrefs.parametres('compte'))
+    expect(router.page).toMatchObject({ name: 'griffon', id: 'n1' })
+  })
+
+  it('ouvre puis referme une fiche', async () => {
+    router.go('#/admin/acces')
+    router.ouvrirFiche('compte', 'a')
+    router.ouvrirFiche('compte', 'b')
+    expect(router.parametre('compte')).toBe('b')
+    router.fermerFiche('compte')
+    await vi.waitFor(() => expect(location.hash).toBe('#/admin/acces'))
+    expect(router.parametre('compte')).toBe('')
   })
 })

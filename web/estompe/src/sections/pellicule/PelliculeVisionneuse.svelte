@@ -60,6 +60,7 @@
   }
 
   $effect(() => fermableParRetour(onclose))
+  $effect(() => { if (infos) return fermableParRetour(() => (infos = false)) })
 
   $effect(() => { if (i >= 0) for (const d of [1, -1, 2]) precharger(medias[i + d]) })
 

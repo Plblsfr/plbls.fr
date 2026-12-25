@@ -89,12 +89,12 @@ export class EtatTirelire {
     this.oublier()
   }
 
-  private oublier() {
+  private oublier(garderDetail = false) {
     for (const k of ['resume', 'detail', 'historique', 'abonnements'] as const) this.tours[k]++
     this.resumes = {}
     this.erreurResume = ''
     this.resumeAbsent = false
-    this.detail = null
+    if (!garderDetail) this.detail = null
     this.erreurDetail = ''
     this.detailAbsent = false
     this.historique = null
@@ -340,7 +340,7 @@ export class EtatTirelire {
       const r = await this.api.classer(operation.id, { category: categorie, scope: portee })
       this.compteQuestions = r.questions
       this.questions = null
-      this.oublier()
+      this.oublier(true)
       return true
     } catch (e) {
       this.erreurReponse = messageErreur(e)

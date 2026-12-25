@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Icon, Modal, Alerte, BoutonIcone, Bouton } from '@plbls/ui-svelte'
+  import { fermableParRetour } from '../../../../web/estompe/src/lib/retour'
   import { onDestroy, untrack } from 'svelte'
   import {
     actionClavier, ajouterTexte, axe, bloc, bornerCadre, bornerTexte, bornes, cadencesPossibles, cadreAu, CADRE_PLEIN, clipsDe, couper, deplacer, deplacerClip, duree, dureeFinale, formatDe, formaterTemps, gain, HABILLAGES,
@@ -40,6 +41,7 @@
   let boites = $state<Record<number, { x: number; y: number; l: number; h: number }>>({})
   let ajout = $state(false)
   let sortie = $state(false)
+  $effect(() => fermableParRetour(fermerEditeur))
 
   const i = $derived(Math.min(ou.i, m.segments.length - 1))
   const seg = $derived(m.segments[i])

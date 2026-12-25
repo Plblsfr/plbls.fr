@@ -1,12 +1,12 @@
 <script lang="ts">
   import { Loader, Icon, type IconName, Modal } from '@plbls/ui-svelte'
-  import { untrack } from 'svelte'
+  import { onDestroy, onMount, untrack } from 'svelte'
   import CreateJoinModal from './CreateJoinModal.svelte'
   import NewDMModal from './NewDMModal.svelte'
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
   import { hrefs, router } from '../lib/route.svelte'
-  import { searchNav } from '../lib/search.svelte'
+  import { garderRecherche, rechercheGardee, searchNav } from '../lib/search.svelte'
   import { clearRecentSearches, excerpt, fold, highlightTerms, recentSearches, rememberSearch, suggestions, type Scope } from '../lib/search'
   import { dayOf, timeOf } from '../lib/format'
   import { notify } from '../lib/ui'
@@ -31,19 +31,22 @@
     ...(convKey ? [['conv', inDM ? `Cette conversation (${dmName ?? ''})` : `Ce salon (#${channelName ?? ''})`, inDM ? `@${dmName ?? ''}` : `#${channelName ?? ''}`] as [Scope, string, string]] : []),
   ])
 
-  let query = $state('')
-  let scope = $state<Scope>(convKey ? 'conv' : 'all')
-  let sort = $state<'relevance' | 'date'>('relevance')
-  let results = $state<Message[]>([])
-  let more = $state(false)
+  const gardee = untrack(() => rechercheGardee(app.meId))
+  let query = $state(gardee?.query ?? '')
+  let scope = $state<Scope>(gardee?.scope ?? (convKey ? 'conv' : 'all'))
+  let sort = $state<'relevance' | 'date'>(gardee?.sort ?? 'relevance')
+  let results = $state<Message[]>(gardee?.results ?? [])
+  let more = $state(gardee?.more ?? false)
   let busy = $state(false)
-  let searched = $state('')
+  let searched = $state(gardee?.searched ?? '')
   let recents = $state(recentSearches())
   let active = $state(-1)
   let sentinel = $state<HTMLElement>()
   let sous = $state<'' | 'create' | 'dm'>('')
   let largeur = $state(1024)
   let seq = 0
+  onMount(() => { if (gardee) document.querySelector<HTMLInputElement>('#search-input')?.select() })
+  onDestroy(() => garderRecherche({ moi: app.meId, convKey, serverId, query, searched, scope, sort, results: $state.snapshot(results) as Message[], more }))
 
   const scopeParams = $derived(
     scope === 'server' ? { server_id: serverId } : scope === 'conv' ? (inDM ? { dm_id: convKey.slice(2) } : { channel_id: convKey.slice(2) }) : {},

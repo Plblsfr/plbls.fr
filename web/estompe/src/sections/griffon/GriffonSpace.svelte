@@ -1,6 +1,8 @@
 <script lang="ts">
   import { Icon, Loader, confirmer, saisir, menuFrom, type MenuItem, Alerte, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import { onMount, untrack } from 'svelte'
+  import { garderPlace } from '../../lib/place.svelte'
+  import { fermableParRetour } from '../../lib/retour'
   import { hrefs, router } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
@@ -20,6 +22,7 @@
   const dossierActif = $derived(vue === 'dossier' ? (id ?? null) : vue === 'note' && id ? (griffon.notes[id]?.folder_id ?? null) : null)
 
   let arbre = $state(false)
+  $effect(() => { if (arbre) return fermableParRetour(() => (arbre = false)) })
   let ouverts = $state<Record<string, boolean>>({})
   let fenetre = $state<{ type: 'deplacer' | 'partager'; genre: 'note' | 'folder'; id: string } | null>(null)
   let recherche = $state('')
@@ -62,7 +65,7 @@
     if (!c) return
     untrack(() => {
       notify.info(`« ${c.titre || 'Sans titre'} » a été modifiée ailleurs : ta version est enregistrée dans une copie.`)
-      if (vue === 'note' && id === c.de) router.go(hrefNote(c.vers))
+      if (vue === 'note' && id === c.de) router.remplacer(hrefNote(c.vers))
       griffon.oublierConflit(c.de)
     })
   })
@@ -70,18 +73,18 @@
   $effect(() => {
     if (vue !== 'lien' || !id || !griffon.charge) return
     const n = griffon.parTitre(id)
-    untrack(() => { if (n) router.go(hrefNote(n.id)) })
+    untrack(() => { if (n) router.remplacer(hrefNote(n.id)) })
   })
 
   $effect(() => {
     if (vue !== 'note' || !id || !griffon.charge) return
-    if (!griffon.notes[id]) untrack(() => router.go(hrefs.griffon()))
+    if (!griffon.notes[id]) untrack(() => router.remplacer(hrefs.griffon()))
   })
 
   $effect(() => {
     if (vue !== 'dossier' || !id || !griffon.charge) return
     const d = griffon.dossiers[id]
-    if (!d || d.deleted_at) untrack(() => router.go(hrefs.griffon()))
+    if (!d || d.deleted_at) untrack(() => router.remplacer(hrefs.griffon()))
   })
 
   $effect(() => {
@@ -132,7 +135,7 @@
     if (!ok) return
     const retour = d.parent_id && griffon.dossiers[d.parent_id] ? hrefDossier(d.parent_id) : hrefs.griffon()
     griffon.supprimerDossier(d.id)
-    if (vue === 'dossier' && griffon.descendants(d.id).has(id ?? '')) router.go(retour)
+    if (vue === 'dossier' && griffon.descendants(d.id).has(id ?? '')) router.remonter(retour)
   }
 
   function menuDossier(d: Dossier): MenuItem[] {
@@ -217,7 +220,7 @@
       <span class="grf-statut {statut.classe}" role="status" title={griffon.erreur || undefined}>{statut.texte}</span>
     </header>
 
-    <div class="grf-defile">
+    <div class="grf-defile" use:garderPlace>
       {#if !griffon.charge}
         {#if griffon.erreur}
           <section class="grf-etat" role="alert">

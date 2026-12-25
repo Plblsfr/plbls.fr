@@ -2,6 +2,7 @@
   import { confirmer, ChampDate, Etiquette, Bouton } from '@plbls/ui-svelte'
   import Attente from './Attente.svelte'
   import { charger, ecrire, enc, executer, nomCompte, quand, versIso, type Catalogue, type GroupeDetail, type GroupeResume } from '../../lib/acces.svelte'
+  import { router } from '../../lib/route.svelte'
   import ChoixCompte from './ChoixCompte.svelte'
   import FormLiaison from './FormLiaison.svelte'
   import FormRegle from './FormRegle.svelte'
@@ -10,7 +11,7 @@
 
   let { catalogue }: { catalogue: Catalogue } = $props()
   const groupes = charger<GroupeResume[]>(() => '/groups')
-  let choisi = $state<string | null>(null)
+  const choisi = $derived(router.parametre('groupe'))
   const detail = charger<GroupeDetail>(() => (choisi ? `/groups/${choisi}` : null))
   let nom = $state('')
   let expire = $state('')
@@ -19,7 +20,7 @@
   const creer = async (e: SubmitEvent) => {
     e.preventDefault()
     const g = await executer(ecrire<GroupeDetail>('POST', '/groups', { name: nom }), 'Groupe créé')
-    if (g) { nom = ''; groupes.reload(); choisi = g.id }
+    if (g) { nom = ''; groupes.reload(); router.ouvrirFiche('groupe', g.id) }
   }
   const ajouter = async (sub: string) => {
     if ((await executer(ecrire('PUT', `/groups/${choisi}/members/${enc(sub)}`, { expires_at: versIso(expire) }), 'Membre ajouté')) !== null) { expire = ''; recharger() }
@@ -30,7 +31,7 @@
   }
   const supprimer = async (g: GroupeDetail) => {
     if (!(await confirmer({ titre: 'Supprimer le groupe', message: `Supprimer « ${g.name} » ? Ses ${g.members.length} membre(s) perdent les rôles et règles du groupe.`, action: 'Supprimer', destructif: true }))) return
-    if ((await executer(ecrire('DELETE', `/groups/${g.id}`), 'Groupe supprimé')) !== null) { choisi = null; groupes.reload() }
+    if ((await executer(ecrire('DELETE', `/groups/${g.id}`), 'Groupe supprimé')) !== null) { router.fermerFiche('groupe'); groupes.reload() }
   }
 </script>
 
@@ -42,7 +43,7 @@
     {:else}
       <div class="perm-lignes">
         {#each groupes.data as g (g.id)}
-          <button type="button" class="perm-ligne" aria-current={choisi === g.id} onclick={() => (choisi = g.id)}>
+          <button type="button" class="perm-ligne" aria-current={choisi === g.id} onclick={() => router.ouvrirFiche('groupe', g.id)}>
             <b>{g.name}</b><span class="v-mute">{g.members_count} membre{g.members_count > 1 ? 's' : ''} · {g.roles_count} rôle{g.roles_count > 1 ? 's' : ''}</span>
           </button>
         {:else}

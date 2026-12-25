@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Icon } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
+  import { garderPlace } from '../../lib/place.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import FeuilleDeRoute from './FeuilleDeRoute.svelte'
@@ -30,11 +31,11 @@
   {:else if section === 'partage' && id}
     {#key `${id}:${message}`}<VoyagePartage {id} {message} />{/key}
   {:else if section === 'v' && id && detail === 'feuille'}
-    <div class="voy-page"><div class="voy-page-col voy-page-col--large">
+    <div class="voy-page" use:garderPlace><div class="voy-page-col voy-page-col--large">
       {#if erreur}
-        <a class="voy-retour" href={hrefs.voyages()}><Icon name="gauche" size={18} />Mes voyages</a><p class="v-note" role="alert">{erreur}</p>
+        <a class="voy-retour" href={hrefs.voyages()} data-retour><Icon name="gauche" size={18} />Mes voyages</a><p class="v-note" role="alert">{erreur}</p>
       {:else if voyages.ouvert?.id === id}
-        <FeuilleDeRoute voyage={voyages.ouvert} gardeAt={voyages.horsLigne ? voyages.gardeAt : ''} retour={hrefs.voyages('v', id)} />
+        <FeuilleDeRoute voyage={voyages.ouvert} gardeAt={voyages.horsLigne ? voyages.gardeAt : ''} retour={hrefs.voyages('v', id, undefined, requete)} />
       {:else}
         <p class="voy-lab" role="status">Chargement…</p>
       {/if}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Icon, Loader, confirmer, EtatVide, Segments, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
+  import { router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import { episodeCode, serviceName, since, splitMissing, titleLabel, type ArrError, type ArrMissing, type ArrService, type ReleaseTarget } from './arr'
 
@@ -9,7 +10,7 @@
   let items = $state<ArrMissing[] | null>(null)
   let totals = $state<Partial<Record<ArrService, number>>>({})
   let errors = $state<ArrError[]>([])
-  let type = $state<'' | ArrService>('')
+  const type = $derived(router.parametre('type') as '' | ArrService)
   let busy = $state('')
 
   const parts = $derived(splitMissing(items ?? []))
@@ -44,7 +45,7 @@
 <section class="film-section">
   <div class="film-filters">
     <div class="grow adm-body"><h2 class="v-titre film-filters-title">Manquants</h2><span class="v-note">Titres surveillés, déjà sortis, sans fichier.</span></div>
-    <Segments class="adm-filtres" label="Type" bind:valeur={type} options={[{ valeur: '', label: 'Tout', compte: total('radarr') + total('sonarr') }, { valeur: 'radarr', label: 'Films', compte: total('radarr') }, { valeur: 'sonarr', label: 'Épisodes', compte: total('sonarr') }]} />
+    <Segments class="adm-filtres" label="Type" valeur={type} onchange={(v) => router.regler({ type: v })} options={[{ valeur: '', label: 'Tout', compte: total('radarr') + total('sonarr') }, { valeur: 'radarr', label: 'Films', compte: total('radarr') }, { valeur: 'sonarr', label: 'Épisodes', compte: total('sonarr') }]} />
     <Bouton compact disabled={!!busy || !items?.length} onclick={() => void searchAll()}><Icon name="cherche" size={14} /> Tout rechercher</Bouton>
   </div>
   {#each errors as e (e.service)}<p class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> {serviceName(e.service)} ne répond pas : {e.message}</p>{/each}

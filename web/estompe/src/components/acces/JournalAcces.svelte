@@ -1,10 +1,11 @@
 <script lang="ts">
   import Attente from './Attente.svelte'
   import { ACTIONS, charger, enc, libellesPermissions, type Catalogue, type EntreeJournal } from '../../lib/acces.svelte'
+  import { router } from '../../lib/route.svelte'
   import LigneJournal from './LigneJournal.svelte'
 
   let { catalogue }: { catalogue: Catalogue } = $props()
-  let action = $state('')
+  const action = $derived(router.parametre('action'))
   const lignes = charger<EntreeJournal[]>(() => `/audit?limit=300${action ? `&action=${enc(action)}` : ''}`)
   const noms = $derived(libellesPermissions(catalogue))
 </script>
@@ -14,7 +15,7 @@
     <h2 class="perm-t2">Journal des accès</h2>
     <div class="plbls-field">
       <label class="plbls-field__label" for="acc-j-a">Action</label>
-      <select class="plbls-select" id="acc-j-a" bind:value={action}>
+      <select class="plbls-select" id="acc-j-a" bind:value={() => action, (v) => router.regler({ action: v })}>
         <option value="">Toutes</option>
         {#each Object.entries(ACTIONS) as [k, l] (k)}<option value={k}>{l}</option>{/each}
       </select>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Icon, Modal, Bouton } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
+  import { garderPlace } from '../../lib/place.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import type { VoyagePartage } from './api'
   import Carte, { type Marqueur } from './Carte.svelte'
@@ -43,9 +44,9 @@
 </script>
 
 {#if erreur}
-  <div class="voy-page"><div class="voy-page-col"><a class="voy-retour" href={hrefs.voyages()}><Icon name="gauche" size={18} />Mes voyages</a><p class="v-note" role="alert">{erreur}</p></div></div>
+  <div class="voy-page" use:garderPlace><div class="voy-page-col"><a class="voy-retour" href={hrefs.voyages()} data-retour><Icon name="gauche" size={18} />Mes voyages</a><p class="v-note" role="alert">{erreur}</p></div></div>
 {:else if voyage && feuille}
-  <div class="voy-page"><div class="voy-page-col voy-page-col--large">
+  <div class="voy-page" use:garderPlace><div class="voy-page-col voy-page-col--large">
     <button type="button" class="voy-retour" onclick={() => (feuille = false)}><Icon name="gauche" size={18} />Retour au voyage</button>
     <FeuilleDeRoute {voyage} />
   </div></div>

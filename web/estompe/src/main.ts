@@ -26,6 +26,8 @@ import { startActivity } from './blocks/activite-statut/activity.svelte'
 import { debug } from './lib/debuglog.svelte'
 import { installerInfobulles } from './lib/infobulle'
 import { platform } from './lib/platform'
+import { router } from './lib/route.svelte'
+import { suivrePleinEcran, suivrePopovers } from './lib/retour'
 import { startViewport } from './lib/viewport'
 import { updater } from './lib/updater.svelte'
 
@@ -35,6 +37,12 @@ installerInfobulles()
 platform.installer?.()
 if (!aux) {
   startViewport()
+  router.suivreLiens()
+  if (!platform.retourNatif) {
+    router.historique.suivreFenetres()
+    suivrePleinEcran()
+    suivrePopovers()
+  }
   debug.start() // mode debug : rétabli tel que laissé
   platform.auth?.setup() // apps natives : Bearer au lieu du cookie de session
   updater.start() // version déclarée à l'API, mises à jour

@@ -1,6 +1,9 @@
 <script lang="ts">
   import { Icon, Loader, saisir, EtatVide, Segments, type OptionSegment, Bouton } from '@plbls/ui-svelte'
   import { entracteApi, filmsApi } from '../../lib/api'
+  import { garderPlace } from '../../lib/place.svelte'
+  import { fermableParRetour } from '../../lib/retour'
+  import { hrefs, router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import AcceptModal from './AcceptModal.svelte'
   import ArrCatalog from './ArrCatalog.svelte'
@@ -16,9 +19,16 @@
   import EntracteIntros from './EntracteIntros.svelte'
   import { failedSends, folderKept, seasonsLabel, sourceLabel, stateLabel, stateTone, type EntracteRequest, type EntracteStatus, type RequestState } from './entracte'
 
-  let tab = $state<'requests' | 'downloads' | 'missing' | 'catalog' | 'rejected' | 'intros' | 'activity'>('requests')
-  let filtre = $state<'' | RequestState>('en_attente')
-  let requester = $state('')
+  const RUBRIQUES = ['demandes', 'telechargements', 'manquants', 'catalogue', 'ecartes', 'intros', 'activite'] as const
+  type Rubrique = (typeof RUBRIQUES)[number]
+  const adresse = $derived(router.page.name === 'films' ? router.page : { id: undefined, detail: undefined })
+  let derniere: Rubrique = 'demandes'
+  const tab = $derived<Rubrique>(adresse.id === 'fiche' ? derniere : (RUBRIQUES.find((r) => r === adresse.id) ?? 'demandes'))
+  $effect(() => { derniere = tab })
+  const choisir = (r: Rubrique) => router.remplacer(hrefs.films('admin', r))
+  const etat = $derived(router.parametre('etat'))
+  const filtre = $derived<'' | RequestState>(etat === 'toutes' ? '' : ((etat || 'en_attente') as RequestState))
+  const requester = $derived(router.parametre('q'))
   let requests = $state<EntracteRequest[] | null>(null)
   let failed = $state<EntracteRequest[]>([])
   let rejected = $state<FilmReject[] | null>(null)
@@ -29,7 +39,10 @@
   let titleErrors = $state<ArrError[]>([])
   let queue = $state<ArrQueueItem[] | null>(null)
   let queueErrors = $state<ArrError[]>([])
-  let sheet = $state<{ service: ArrService; id: number } | null>(null)
+  const sheet = $derived.by(() => {
+    const [service, id] = adresse.id === 'fiche' ? (adresse.detail ?? '').split('-') : []
+    return (service === 'radarr' || service === 'sonarr') && Number(id) ? { service: service as ArrService, id: Number(id) } : null
+  })
   let releases = $state<ReleaseTarget | null>(null)
 
   const RAFRAICHIR = 15_000
@@ -53,12 +66,13 @@
   const reloadArr = () => { void loadTitles(); void loadQueue() }
   $effect(() => { if (arrOn) reloadArr() })
   $effect(() => {
-    if (!arrOn || sheet || releases || (tab !== 'requests' && tab !== 'downloads')) return
+    if (!arrOn || sheet || releases || (tab !== 'demandes' && tab !== 'telechargements')) return
     const minuteur = setInterval(() => { if (!document.hidden) void loadQueue() }, RAFRAICHIR)
     return () => clearInterval(minuteur)
   })
 
-  const openSheet = (service: ArrService, id: number) => { sheet = { service, id } }
+  const openSheet = (service: ArrService, id: number) => router.go(hrefs.films('admin', 'fiche', `${service}-${id}`))
+  $effect(() => { if (releases) return fermableParRetour(() => (releases = null)) })
   const openReleases = (t: ReleaseTarget) => { releases = t }
 
   async function searchRequest(r: EntracteRequest, t: ArrTitle) {
@@ -91,13 +105,12 @@
   async function loadStatus() {
     try { status = await entracteApi.status() } catch (e) { notify.error(e, 'État indisponible') }
   }
-  type Rubrique = typeof tab
   const rubriques = $derived<OptionSegment<Rubrique>[]>([
-    { valeur: 'requests', label: 'Demandes' },
-    ...(arrOn ? [{ valeur: 'downloads' as const, label: 'Téléchargements', compte: queue?.length || undefined }, { valeur: 'missing' as const, label: 'Manquants' }, { valeur: 'catalog' as const, label: 'Catalogue' }] : []),
-    { valeur: 'rejected', label: 'Fichiers écartés' },
+    { valeur: 'demandes', label: 'Demandes' },
+    ...(arrOn ? [{ valeur: 'telechargements' as const, label: 'Téléchargements', compte: queue?.length || undefined }, { valeur: 'manquants' as const, label: 'Manquants' }, { valeur: 'catalogue' as const, label: 'Catalogue' }] : []),
+    { valeur: 'ecartes', label: 'Fichiers écartés' },
     { valeur: 'intros', label: 'Intros' },
-    { valeur: 'activity', label: 'Activité' },
+    { valeur: 'activite', label: 'Activité' },
   ])
   let page = $state<HTMLElement>()
   $effect(() => {
@@ -107,8 +120,8 @@
   })
   const FILTRES: ['' | RequestState, string][] = [['en_attente', 'En attente'], ['acceptee', 'Acceptées'], ['refusee', 'Refusées'], ['disponible', 'Disponibles'], ['', 'Toutes']]
   const visibles = $derived((requests ?? []).filter((r) => !failed.some((f) => f.id === r.id)))
-  $effect(() => { if (tab === 'requests') { filtre; requester; void loadRequests() } })
-  $effect(() => { if (tab === 'rejected') void filmsApi.rejects().then((r) => (rejected = r.items)).catch((e) => { rejected = []; notify.error(e, 'Liste indisponible') }) })
+  $effect(() => { if (tab === 'demandes') { filtre; requester; void loadRequests() } })
+  $effect(() => { if (tab === 'ecartes') void filmsApi.rejects().then((r) => (rejected = r.items)).catch((e) => { rejected = []; notify.error(e, 'Liste indisponible') }) })
   $effect(() => { void loadStatus() })
 
   function accepted(out: EntracteRequest) {
@@ -134,12 +147,12 @@
 {#if releases}
   <ArrReleases target={releases} onclose={() => (releases = null)} ondone={() => void loadQueue()} />
 {:else if sheet}
-  <ArrSheet service={sheet.service} id={sheet.id} queue={queue ?? []} onclose={() => (sheet = null)} onreleases={openReleases} onchanged={reloadArr} />
+  <ArrSheet service={sheet.service} id={sheet.id} queue={queue ?? []} onclose={() => router.remonter(hrefs.films('admin', tab))} onreleases={openReleases} onchanged={reloadArr} />
 {:else}
-<div class="film-page" bind:this={page}>
+<div class="film-page" bind:this={page} use:garderPlace>
   <div class="film-filters">
     <h2 class="v-titre film-filters-title">Administration d’Entracte</h2>
-    {#if arrOn}<Bouton variante="contour" compact onclick={() => (tab = 'catalog')}><Icon name="plus" size={14} /> Ajouter un titre</Bouton>{/if}
+    {#if arrOn}<Bouton variante="contour" compact onclick={() => choisir('catalogue')}><Icon name="plus" size={14} /> Ajouter un titre</Bouton>{/if}
     <Bouton variante="contour" compact onclick={() => void sync()}><Icon name="actualise" size={14} /> Synchroniser maintenant</Bouton>
   </div>
 
@@ -164,9 +177,9 @@
     {/if}
   </section>
 
-  <Segments class="adm-onglets" label="Rubrique" bind:valeur={tab} options={rubriques} />
+  <Segments class="adm-onglets" label="Rubrique" valeur={tab} onchange={choisir} options={rubriques} />
 
-  {#if tab === 'requests'}
+  {#if tab === 'demandes'}
     {#if failed.length}
       <section class="film-section">
         <h2 class="v-titre">Envoi en échec</h2>
@@ -194,8 +207,8 @@
     <section class="film-section">
       <div class="film-filters">
         <h2 class="v-titre film-filters-title">Demandes</h2>
-        <Segments class="adm-filtres" label="État" bind:valeur={filtre} options={FILTRES.map(([valeur, label]) => ({ valeur, label, compte: valeur === 'en_attente' && films.pending ? films.pending : undefined }))} />
-        <label class="film-search"><Icon name="perso" size={16} /><span class="v-sr">Demandeur</span><input class="plbls-input" type="search" placeholder="Demandeur" maxlength="60" bind:value={requester} /></label>
+        <Segments class="adm-filtres" label="État" valeur={filtre} onchange={(v) => router.regler({ etat: v === 'en_attente' ? '' : v || 'toutes' })} options={FILTRES.map(([valeur, label]) => ({ valeur, label, compte: valeur === 'en_attente' && films.pending ? films.pending : undefined }))} />
+        <label class="film-search"><Icon name="perso" size={16} /><span class="v-sr">Demandeur</span><input class="plbls-input" type="search" placeholder="Demandeur" maxlength="60" bind:value={() => requester, (v) => router.regler({ q: v })} /></label>
       </div>
       {#if !requests}
         <Loader />
@@ -232,7 +245,7 @@
               <Bouton variante="contour" compact disabled={busy === r.id} onclick={() => void searchRequest(r, titre)}>Relancer la recherche</Bouton>
               <Bouton compact onclick={() => chooseRelease(r, titre)}>Choisir une release…</Bouton>
             {:else if suivi.kind === 'blocked'}
-              <Bouton variante="contour" compact onclick={() => (tab = 'downloads')}>Voir la file</Bouton>
+              <Bouton variante="contour" compact onclick={() => choisir('telechargements')}>Voir la file</Bouton>
             {/if}
             {#if titre && r.state !== 'refusee'}<Bouton variante="contour" compact aria-label={`Gérer ${r.title}`} onclick={() => openSheet(titre.service, titre.id)}>Gérer</Bouton>{/if}
           </li>
@@ -240,13 +253,13 @@
         </ul>
       {/if}
     </section>
-  {:else if tab === 'downloads'}
+  {:else if tab === 'telechargements'}
     <ArrDownloads {queue} errors={queueErrors} onreload={reloadArr} onsheet={openSheet} />
-  {:else if tab === 'missing'}
+  {:else if tab === 'manquants'}
     <ArrMissing onsheet={openSheet} onreleases={openReleases} />
-  {:else if tab === 'catalog'}
+  {:else if tab === 'catalogue'}
     <ArrCatalog {titles} errors={titleErrors} queue={queue ?? []} onsheet={openSheet} onreload={reloadArr} />
-  {:else if tab === 'rejected'}
+  {:else if tab === 'ecartes'}
     {#if !rejected}
       <Loader />
     {:else if !rejected.length}
@@ -260,7 +273,7 @@
     {/if}
   {:else if tab === 'intros'}
     <EntracteIntros />
-  {:else if tab === 'activity'}
+  {:else if tab === 'activite'}
     <EntracteActivite />
   {/if}
 </div>

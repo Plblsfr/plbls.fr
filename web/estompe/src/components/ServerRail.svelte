@@ -16,7 +16,7 @@
 
   let { onadd, replie, onbascule, dock, mode = 'classique', deplie }: { onadd: () => void; replie: boolean; onbascule: () => void; dock?: Snippet; mode?: ModeNav; deplie?: Snippet } = $props()
 
-  const route = $derived(router.current)
+  const route = $derived(router.page)
   const homeActive = $derived(route.name === 'home' || route.name === 'dm')
   const servers = $derived(orderServers(app.servers, prefs.serverOrder))
   const voiceServer = $derived(voice.channelId ? app.channel(voice.channelId)?.server.id : undefined)

@@ -6,7 +6,7 @@
   import { intitule } from './periodes'
   import { adminApi, type Totaux } from './sablier'
   import SablierErreur from './SablierErreur.svelte'
-  import SablierPeriode from './SablierPeriode.svelte'
+  import SablierPeriode, { suivrePeriode } from './SablierPeriode.svelte'
   import { NavigationPeriode } from './sablier.svelte'
   import { barresParJour } from './stats'
 
@@ -25,6 +25,7 @@
     }
   }
   const etat = new NavigationPeriode(undefined, () => void charger())
+  suivrePeriode(etat)
   onMount(() => {
     void charger()
     adminApi.totaux('all', etat.aujourdhui).then((t) => (etat.premierJour = t.from), () => {})

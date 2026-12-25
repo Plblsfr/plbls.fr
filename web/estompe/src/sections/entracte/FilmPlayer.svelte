@@ -5,6 +5,7 @@
   import { hrefs, router } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import { platform } from '../../lib/platform'
+  import { fermableParRetour } from '../../lib/retour'
   import { notify } from '../../lib/ui'
   import Lecteur from '../../components/Lecteur.svelte'
   import { RACCOURCIS } from '../../lib/lecteur'
@@ -33,6 +34,7 @@
   let tracks = $state<FilmTracks | null>(null)
   let audioVoulu: number | null = null
   let panel = $state(false)
+  $effect(() => { if (panel) return fermableParRetour(() => (panel = false)) })
   let picker = $state(false)
   let error = $state('')
   let reprise = $state('')

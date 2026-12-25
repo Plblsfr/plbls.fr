@@ -2,6 +2,7 @@
   import { Segments } from '@plbls/ui-svelte'
   import Attente from './Attente.svelte'
   import { charger, type Catalogue } from '../../lib/acces.svelte'
+  import { hrefs, router } from '../../lib/route.svelte'
   import CatalogueVue from './CatalogueVue.svelte'
   import Comptes from './Comptes.svelte'
   import Groupes from './Groupes.svelte'
@@ -10,13 +11,13 @@
 
   const ONGLETS = { comptes: 'Comptes', roles: 'Rôles', groupes: 'Groupes', catalogue: 'Catalogue', journal: 'Journal' } as const
   type Onglet = keyof typeof ONGLETS
-  let onglet = $state<Onglet>('comptes')
   const ordre = Object.keys(ONGLETS) as Onglet[]
+  const onglet = $derived(ordre.find((o) => o === router.fiche) ?? 'comptes')
   const catalogue = charger<Catalogue>(() => '/catalog')
 </script>
 
 <div class="perm acc">
-  <Segments class="acc-onglets" mode="onglets" id="acc-onglet" controle="acc-panneau" label="Gestion des accès" bind:valeur={onglet} options={ordre.map((o) => ({ valeur: o, label: ONGLETS[o] }))} />
+  <Segments class="acc-onglets" mode="onglets" id="acc-onglet" controle="acc-panneau" label="Gestion des accès" valeur={onglet} onchange={(v) => router.remplacer(hrefs.admin('acces', v))} options={ordre.map((o) => ({ valeur: o, label: ONGLETS[o] }))} />
   <div id="acc-panneau" role="tabpanel" aria-labelledby="acc-onglet-{onglet}">
     {#if catalogue.data === null}
       <Attente error={catalogue.error} retry={catalogue.reload} />

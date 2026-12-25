@@ -28,4 +28,13 @@ describe('dernière vue', () => {
     saveLastView('u1', '#/s/s1') // serveur sans salon ouvert
     expect(lastViewConv('u1', servers, dms)).toBeNull()
   })
+  it('retient aussi les services, mais ni les réglages, ni une invitation, ni une page de l’IA', () => {
+    saveLastView('u1', '#/s/s1/c9')
+    saveLastView('u1', '#/films/movies?genre=Drame')
+    saveLastView('u1', '#/parametres/notifications')
+    saveLastView('u1', '#/s/s1/parametres/roles')
+    saveLastView('u1', '#/join/ABC')
+    expect(lastViewHref('u1', servers, dms)).toBe('#/films/movies?genre=Drame')
+    expect(lastViewConv('u1', servers, dms)).toBe('c:c9')
+  })
 })

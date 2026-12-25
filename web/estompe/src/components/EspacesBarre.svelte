@@ -6,7 +6,7 @@
   import { openSearch } from '../lib/search.svelte'
   import { servicesNav } from '../lib/servicesnav'
 
-  const route = $derived(router.current)
+  const route = $derived(router.page)
   const services = $derived(servicesNav(route).filter((s) => s.id !== 'estompe'))
   const messagerie = $derived(!services.some((s) => s.actif))
   const mentions = $derived(app.mentions.length)

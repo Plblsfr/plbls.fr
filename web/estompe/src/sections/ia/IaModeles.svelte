@@ -1,14 +1,16 @@
 <script lang="ts">
+  import { onMount } from 'svelte'
   import { Alerte, Bouton, BoutonIcone, ChampRecherche, EtatVide, Etiquette, Icon, Loader, Segments, confirmer } from '@plbls/ui-svelte'
   import { ARCHITECTURES_STRATA, AVIS, CONTEXTES, estimerModele, etalonnage, kilo, memoireContexte, nomLisible, taille, usageModele, type Depot, type FichierHf, type Genre, type Memoire, type Modele } from './ia'
+  import { garderPlace } from '../../lib/place.svelte'
   import { appeler, ia, texteErreur } from './ia.svelte'
   import IaTravaux from './IaTravaux.svelte'
   import IaStrata from './IaStrata.svelte'
 
   let { onmenu, importable }: { onmenu: () => void; importable: boolean } = $props()
 
-  let genre = $state<Genre>('texte')
-  let recherche = $state('')
+  const vues = $derived(ia.vues)
+  const genre = $derived(vues.genre)
   let depots = $state<Depot[] | null>(null)
   let depot = $state<string | null>(null)
   let fichiers = $state<FichierHf[] | null>(null)
@@ -32,7 +34,7 @@
     depots = null
     depot = null
     fichiers = null
-    if (recherche.trim()) void chercher(recherche)
+    if (vues.modele.trim()) void chercher(vues.modele)
   }
 
   async function chercher(texte: string) {
@@ -43,6 +45,8 @@
     await tenter(async () => (depots = await appeler<Depot[]>('ia_hf_chercher', { genre, texte })))
     cherche = false
   }
+
+  onMount(() => { if (vues.modele.trim()) void chercher(vues.modele) })
 
   async function ouvrir(id: string) {
     depot = id
@@ -101,8 +105,8 @@
   <div class="main-head-t"><h1 class="v-ell">Modèles</h1></div>
 </header>
 
-<div class="ia-page">
-  {#if options.length > 1}<Segments {options} bind:valeur={genre} label="Type de modèle" onchange={changerGenre} />{/if}
+<div class="ia-page" use:garderPlace={ia.places}>
+  {#if options.length > 1}<Segments {options} bind:valeur={vues.genre} label="Type de modèle" onchange={changerGenre} />{/if}
   {#if erreur}<Alerte ton="danger">{erreur}</Alerte>{/if}
   <IaTravaux prefixe="hf-" />
 
@@ -128,7 +132,7 @@
 
   <section>
     <h2 class="side-title">Hugging Face</h2>
-    <ChampRecherche label="Rechercher un modèle sur Hugging Face" placeholder={genre === 'texte' ? 'Par exemple : gemma 3, qwen3, mistral' : genre === 'loras' ? 'Par exemple : z-image lora, sdxl style' : genre === 'videos' ? 'Par exemple : wan2.2 gguf' : 'Par exemple : z-image, qwen image edit, sdxl'} bind:valeur={recherche} delai={400} onrecherche={chercher} />
+    <ChampRecherche label="Rechercher un modèle sur Hugging Face" placeholder={genre === 'texte' ? 'Par exemple : gemma 3, qwen3, mistral' : genre === 'loras' ? 'Par exemple : z-image lora, sdxl style' : genre === 'videos' ? 'Par exemple : wan2.2 gguf' : 'Par exemple : z-image, qwen image edit, sdxl'} bind:valeur={vues.modele} delai={400} onrecherche={chercher} />
     {#if cherche}<Loader />{/if}
     {#if depot}
       <div class="ia-titre"><Bouton variante="discret" compact icone="gauche" onclick={() => { depot = null; fichiers = null }}>Résultats</Bouton><strong class="v-ell">{depot}</strong></div>

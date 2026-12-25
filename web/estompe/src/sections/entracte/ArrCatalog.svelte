@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Icon, Loader, EtatVide, Segments, ChampRecherche, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
+  import { router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import ArrAdd from './ArrAdd.svelte'
   import { bytes, filterTitles, serviceName, serviceOf, titleLabel, titleState, type ArrError, type ArrQueueItem, type ArrService, type ArrTitle, type CatalogFilter } from './arr'
@@ -13,7 +14,7 @@
   let results = $state<SearchResult[] | null>(null)
   let searching = $state(false)
   let adding = $state<{ kind: RequestKind; tmdbId: number; title: string } | null>(null)
-  let filtre = $state<CatalogFilter>({ service: '', state: '', text: '' })
+  const filtre = $derived({ service: router.parametre('type'), state: router.parametre('etat'), text: router.parametre('q') } as CatalogFilter)
   let limite = $state(PAS)
 
   const visibles = $derived(filterTitles(titles ?? [], filtre))
@@ -63,9 +64,9 @@
 <section class="film-section">
   <div class="film-filters">
     <h2 class="v-titre film-filters-title">Catalogue géré</h2>
-    <Segments class="adm-filtres" label="Type" bind:valeur={filtre.service} options={[{ valeur: '', label: 'Tout', compte: titles?.length ?? 0 }, { valeur: 'radarr', label: 'Films', compte: compte('radarr') }, { valeur: 'sonarr', label: 'Séries', compte: compte('sonarr') }]} />
-    <Segments class="adm-filtres" label="État" bind:valeur={filtre.state} options={[{ valeur: '', label: 'Tous' }, { valeur: 'missing', label: 'Manquants' }, { valeur: 'unmonitored', label: 'Non surveillés' }]} />
-    <ChampRecherche class="film-search" label="Filtrer par titre" placeholder="Titre" maxlength={100} bind:valeur={filtre.text} />
+    <Segments class="adm-filtres" label="Type" valeur={filtre.service} onchange={(v) => router.regler({ type: v })} options={[{ valeur: '', label: 'Tout', compte: titles?.length ?? 0 }, { valeur: 'radarr', label: 'Films', compte: compte('radarr') }, { valeur: 'sonarr', label: 'Séries', compte: compte('sonarr') }]} />
+    <Segments class="adm-filtres" label="État" valeur={filtre.state} onchange={(v) => router.regler({ etat: v })} options={[{ valeur: '', label: 'Tous' }, { valeur: 'missing', label: 'Manquants' }, { valeur: 'unmonitored', label: 'Non surveillés' }]} />
+    <ChampRecherche class="film-search" label="Filtrer par titre" placeholder="Titre" maxlength={100} bind:valeur={() => filtre.text, (v) => router.regler({ q: v })} />
   </div>
   {#each errors as e (e.service)}<p class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> {serviceName(e.service)} ne répond pas : {e.message}</p>{/each}
   {#if !titles}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Icon, Loader, Modal, Alerte, Etiquette, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
+  import { garderPlace } from '../../lib/place.svelte'
   import { messageOf, notify } from '../../lib/ui'
   import { bytes, episodeCode, eventLabel, eventTone, serviceName, since, titleLabel, titleState, type ArrEpisode, type ArrHistory, type ArrQueueItem, type ArrSeason, type ArrService, type ArrSheet, type ReleaseTarget } from './arr'
 
@@ -73,7 +74,7 @@
   }
 </script>
 
-<div class="film-page">
+<div class="film-page" use:garderPlace>
   {#if !sheet}
     <div class="film-filters"><Bouton variante="contour" compact onclick={onclose}><Icon name="gauche" size={14} /> Retour</Bouton></div>
     {#if error}<Alerte ton="danger">{error}</Alerte>{:else}<Loader />{/if}

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Icon, Loader, EtatVide, Bouton } from '@plbls/ui-svelte'
+  import { garderPlace } from '../../lib/place.svelte'
   import { notify } from '../../lib/ui'
   import RegieDeposit from './RegieDeposit.svelte'
   import { bytes, regieApi, type Deposit, type Deposits } from './regie'
@@ -34,7 +35,7 @@
   }
 </script>
 
-<div class="film-page">
+<div class="film-page" use:garderPlace>
   <div class="film-filters">
     <h2 class="v-titre film-filters-title">Dépôts</h2>
     {#if data}<span class="v-note">{bytes(data.used) || '0 o'} sur {bytes(data.limit)}</span>{/if}

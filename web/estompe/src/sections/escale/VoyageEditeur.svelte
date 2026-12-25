@@ -1,6 +1,8 @@
 <script lang="ts">
   import { Icon, Modal, confirmer, saisir, Bouton } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
+  import { garderPlace } from '../../lib/place.svelte'
+  import { fermableParRetour } from '../../lib/retour'
   import { hrefs, router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import type { Etape, EtapeEntree, Hebergement, Hotel, Jour, Options, Position, ReglesNuit, TypeEtape } from './api'
@@ -22,22 +24,21 @@
 
   let { id }: { id: string } = $props()
 
-  let jour = $state(0)
-  let global = $state(false)
   let replie = $state(false)
   let formulaire = $state<{ edition: Etape | null; lieu: Lieu | null; type?: TypeEtape } | null>(null)
   let posePoint = $state<Etape | null>(null)
   let fond = $state<Fond>('plan')
   let modal = $state<'' | 'partage' | 'gps'>('')
   let erreur = $state('')
+  const saisie = $derived(!!formulaire)
+  $effect(() => { if (saisie) return fermableParRetour(() => (formulaire = null)) })
+  $effect(() => { if (posePoint) return fermableParRetour(() => (posePoint = null)) })
   let carte = $state<ReturnType<typeof Carte>>()
   let etroit = $state(false)
 
   $effect(() => {
     const cible = id
     erreur = ''
-    jour = 0
-    global = false
     formulaire = null
     untrack(() => {
       void voyages.ouvrir(cible).catch((e) => { erreur = e?.status === 404 ? 'Ce voyage n’existe pas ou n’est pas à toi.' : 'Le voyage n’a pas pu être ouvert.' })
@@ -61,7 +62,12 @@
   const joursCalcul = $derived(calcul?.jours ?? [])
   const joursEtapes = $derived(v ? joursDesEtapes(v.etapes) : [])
   const nbJours = $derived(Math.max(joursEtapes.length, joursCalcul.length, 1))
-  $effect(() => { if (jour >= nbJours) jour = nbJours - 1 })
+  const global = $derived(router.parametre('jour') === 'tout')
+  const aujourdhui = new Date().toLocaleDateString('sv')
+  const choisi = $derived(Number.parseInt(router.parametre('jour'), 10))
+  const jour = $derived(Math.max(0, Math.min(choisi ? choisi - 1 : joursCalcul.findIndex((x) => x.date === aujourdhui), nbJours - 1)))
+  const voirJour = (i: number) => router.regler({ jour: i + 1 })
+  const hrefFeuille = $derived(hrefs.voyages('v', id, 'feuille', global ? '' : `jour=${jour + 1}`))
   const j = $derived<Jour | undefined>(joursCalcul[jour])
   const etapesDuJour = $derived(joursEtapes[jour] ?? [])
   const heures = $derived(heuresDesEtapes(joursCalcul))
@@ -125,7 +131,7 @@
 
   async function supprimer() {
     if (!v || !(await confirmer({ titre: `Supprimer « ${v.titre} » ?`, message: 'Le voyage, ses étapes et sa feuille de route hors ligne seront effacés. Les cards déjà envoyées ne s’ouvriront plus.', action: 'Supprimer', destructif: true }))) return
-    await ecrire(async () => { await voyages.supprimer(v.id); router.go(hrefs.voyages()) }, 'Le voyage n’a pas pu être supprimé')
+    await ecrire(async () => { await voyages.supprimer(v.id); router.remonter(hrefs.voyages()) }, 'Le voyage n’a pas pu être supprimé')
   }
 
   async function supprimerEtape(e: Etape) {
@@ -175,7 +181,7 @@
 </script>
 
 {#if erreur}
-  <div class="voy-page"><div class="voy-page-col"><a class="voy-retour" href={hrefs.voyages()}><Icon name="gauche" size={18} />Mes voyages</a><p class="v-note" role="alert">{erreur}</p></div></div>
+  <div class="voy-page"><div class="voy-page-col"><a class="voy-retour" href={hrefs.voyages()} data-retour><Icon name="gauche" size={18} />Mes voyages</a><p class="v-note" role="alert">{erreur}</p></div></div>
 {:else}
   <div class="voy-editeur" class:voy-editeur--replie={replie}>
     <Carte bind:this={carte} traces={tracesCarte} {marqueurs} hotels={hotelsCarte} hotelChoisi={nuitDuJour?.hebergement?.id ?? ''} {cercle} {fond} pose={!!formulaire || !!posePoint} {ecartGauche} ecartBas={etroit ? 280 : 150} onclic={clic} onhotel={(hid) => { const h = listeHotels.find((x) => x.id === hid); if (h && nuitDuJour && !lecture) void choisirHotel(nuitDuJour, h) }} onmarqueur={(eid) => { const e = v?.etapes.find((x) => x.id === eid); if (e && !lecture) { replie = false; formulaire = { edition: e, lieu: null } } }} label="Carte du voyage {v?.titre ?? ''}" />
@@ -185,7 +191,7 @@
     {:else if replie}
       <button type="button" class="voy-pilule voy-surface" onclick={() => (replie = false)} aria-expanded="false">{v.titre} <span class="voy-lab">{v.etapes.length} étape{v.etapes.length > 1 ? 's' : ''}</span></button>
     {:else}
-      <section class="voy-panneau voy-surface" aria-label="Étapes du voyage">
+      <section class="voy-panneau voy-surface" aria-label="Étapes du voyage" use:garderPlace>
         {#if formulaire}
           <EtapeForm etapes={v.etapes} edition={formulaire.edition} typeInitial={formulaire.type ?? null} {jour} lieu={formulaire.lieu} contexte={contexteForm} enCours={voyages.enCours} onlieu={(l) => { if (formulaire) formulaire = { ...formulaire, lieu: l } }} onannuler={() => (formulaire = null)} onvalider={remplacer} onsupprimer={formulaire.edition ? () => void supprimerEtape(formulaire!.edition!) : undefined} />
         {:else}
@@ -197,13 +203,13 @@
             <button type="button" class="voy-icone" aria-label="Replier le panneau" aria-expanded="true" onclick={() => (replie = true)}><Icon name="gauche" size={18} /></button>
           </div>
 
-          {#if lecture}<p class="voy-alerte" role="status">Hors ligne : lecture seule. <a href={hrefs.voyages('v', v.id, 'feuille')}>Feuille de route</a></p>{/if}
+          {#if lecture}<p class="voy-alerte" role="status">Hors ligne : lecture seule. <a href={hrefFeuille}>Feuille de route</a></p>{/if}
 
           {#if nbJours > 1}
             <div class="voy-jours" role="tablist" aria-label="Jours">
-              {#if joursCalcul.length > 1}<button type="button" class="voy-chip" role="tab" aria-selected={global} onclick={() => (global = true)}>Tout le voyage</button>{/if}
+              {#if joursCalcul.length > 1}<button type="button" class="voy-chip" role="tab" aria-selected={global} onclick={() => router.regler({ jour: 'tout' })}>Tout le voyage</button>{/if}
               {#each Array.from({ length: nbJours }, (_, i) => i) as i (i)}
-                <button type="button" class="voy-chip" role="tab" aria-selected={!global && i === jour} onclick={() => { jour = i; global = false }}>{joursCalcul[i] ? jourDeDate(joursCalcul[i].date) : `Jour ${i + 1}`}</button>
+                <button type="button" class="voy-chip" role="tab" aria-selected={!global && i === jour} onclick={() => voirJour(i)}>{joursCalcul[i] ? jourDeDate(joursCalcul[i].date) : `Jour ${i + 1}`}</button>
               {/each}
             </div>
           {/if}
@@ -217,7 +223,7 @@
             <ol class="voy-jours-liste">
               {#each joursCalcul as x (x.index)}
                 <li>
-                  <button type="button" class="voy-etape" onclick={() => { jour = x.index; global = false }}>
+                  <button type="button" class="voy-etape" onclick={() => voirJour(x.index)}>
                     <span class="voy-etape-texte"><span class="voy-etape-nom">{x.depart.nom || 'Départ'} → {x.nuit ? (x.nuit.hebergement?.nom || `nuit vers ${x.arrivee.nom}`) : x.arrivee.nom}</span><span class="voy-lab">{jourDeDate(x.date)} · {km(x.distance_m)} · {duree(x.duree_conduite_s)} de route</span></span>
                     <span class="voy-heure">{euros(x.total_cents)}</span>
                   </button>
@@ -291,7 +297,7 @@
           {/if}
 
           <div class="voy-panneau-pied">
-            <a class="plbls-button plbls-button--contour plbls-button--compact" href={hrefs.voyages('v', v.id, 'feuille')}>Feuille de route</a>
+            <a class="plbls-button plbls-button--contour plbls-button--compact" href={hrefFeuille}>Feuille de route</a>
             <Bouton variante="contour" compact disabled={!calcul} onclick={() => (modal = 'gps')}>Ouvrir dans mon GPS</Bouton>
           </div>
         {/if}

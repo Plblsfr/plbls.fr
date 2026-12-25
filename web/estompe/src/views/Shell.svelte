@@ -1,7 +1,7 @@
 <script lang="ts">
   import Particules from '../components/evenements/Particules.svelte'
   import { Icon, Loader, menuFrom } from '@plbls/ui-svelte'
-  import { tick, untrack } from 'svelte'
+  import { tick } from 'svelte'
   import { app } from '../lib/store.svelte'
   import { notify } from '../lib/ui'
   import { router, hrefs } from '../lib/route.svelte'
@@ -31,7 +31,7 @@
   import Bienvenue from '../components/nouveautes/Bienvenue.svelte'
   import { nouveautes } from '../lib/nouveautes.svelte'
   import { saveLastView } from '../lib/lastview'
-  import { openSettings, settingsNav } from '../lib/settings.svelte'
+  import { openSettings } from '../lib/settings.svelte'
   import ProfileModal from '../components/ProfileModal.svelte'
   import { profileNav } from '../lib/profile.svelte'
   import { channelMod, moderation } from '../lib/moderation.svelte'
@@ -49,27 +49,30 @@
   import Marge from '../components/Marge.svelte'
   import { marge, ongletEffectif } from '../lib/marge.svelte'
   import { menuMoi } from '../components/SidePanel.svelte'
-  import { tiroirParRetour } from '../lib/retour'
+  import { tiroirOuvert, tiroirParRetour } from '../lib/retour'
   import { tiroirTactile } from '../lib/tiroirtactile'
 
   let nav = $state(false)
-  let modal = $state<'' | 'create' | 'dm' | 'settings' | 'server'>('')
+  let modal = $state<'' | 'create' | 'dm'>('')
   $effect(() => tiroirParRetour({ ouvert: () => nav, ouvrir: () => (nav = true) }))
 
-  $effect(() => { if (settingsNav.request) ouvrir('settings') })
+  $effect(() => { if (nav) return tiroirOuvert(() => (nav = false)) })
+
   $effect(() => {
     if (!channelCreate.done) return
     const t = setTimeout(() => (channelCreate.done = null), 8000)
     return () => clearTimeout(t)
   })
 
-  const route = $derived(router.current)
+  const route = $derived(router.page)
+  const reglages = $derived(router.current.name === 'parametres')
+  const reglagesServeur = $derived(route.name === 'channel' ? route.reglages : undefined)
   const serverId = $derived(route.name === 'channel' ? route.serverId : '')
   const detail = $derived(serverId ? app.details[serverId] : undefined)
 
   // Salon à afficher : celui de l'URL, sinon le premier salon texte du serveur.
   const channel = $derived.by(() => {
-    if (route.name !== 'channel' || !detail) return undefined
+    if (route.name !== 'channel' || route.reglages !== undefined || !detail) return undefined
     const list = detail.channels
     return list.find((c) => c.id === route.channelId) ?? list.find((c) => c.kind === 'text') ?? list[0]
   })
@@ -95,14 +98,8 @@
   })
 
   $effect(() => marge.demarrer())
-  let routeVue = router.current
-  $effect(() => {
-    const r = route
-    if (r === routeVue) return
-    routeVue = r
-    untrack(() => { nav = false; if (modal === 'settings' || modal === 'server') modal = '' })
-  })
-  const page = $derived(modal === 'settings' || (modal === 'server' && !!detail))
+  $effect(() => { void router.current; nav = false })
+  const page = $derived(reglages || (reglagesServeur !== undefined && !!detail))
   let etroit = $state(false)
   $effect(() => {
     if (typeof matchMedia !== 'function') return
@@ -120,33 +117,32 @@
   const avecMarge = $derived(marge.visible && !!onglet && !page)
   $effect(() => { if (avecMarge && !marge.large) nav = false })
   const onglets = $derived(route.name === 'home' || nav)
-  const ouvrir = (m: typeof modal) => { nav = false; modal = m }
+  const ouvrirReglages = () => { nav = false; openSettings() }
+  const ouvrirReglagesServeur = () => { nav = false; router.go(hrefs.reglagesServeur(serverId)) }
   let moiBtn = $state<HTMLElement>()
-  const ouvrirMoi = () => menuFrom(moiBtn!, menuMoi(serverId, [{ label: 'Paramètres', sep: true, run: () => ouvrir('settings') }]), true)
+  const ouvrirMoi = () => menuFrom(moiBtn!, menuMoi(serverId, [{ label: 'Paramètres', sep: true, run: ouvrirReglages }]), true)
 
-  $effect(() => {
-    if (route.name === 'channel' || route.name === 'dm') saveLastView(app.meId, location.hash)
-  })
+  $effect(() => saveLastView(app.meId, router.adresse))
 
   // Espace réservé aux admins : retour à l'accueil sinon (le serveur refuse de toute façon).
-  $effect(() => { if (route.name === 'admin' && !app.servicesEnCours && !app.adminSections.length) router.go('#/') })
-  $effect(() => { if (route.name === 'films' && !app.servicesEnCours && !app.movies) router.go('#/') })
-  $effect(() => { if (route.name === 'regie' && !app.servicesEnCours && !app.regie) router.go('#/') })
-  $effect(() => { if (route.name === 'stats' && !app.servicesEnCours && !app.stats) router.go('#/') })
-  $effect(() => { if (route.name === 'tirelire' && !app.servicesEnCours && !app.tirelire) router.go('#/') })
-  $effect(() => { if (route.name === 'griffon' && !app.servicesEnCours && !app.griffon) router.go('#/') })
-  $effect(() => { if (route.name === 'pellicule' && !app.servicesEnCours && !app.pellicule) router.go('#/') })
-  $effect(() => { if (route.name === 'voyages' && !app.servicesEnCours && !voyagesActifs()) router.go('#/') })
+  $effect(() => { if (route.name === 'admin' && !app.servicesEnCours && !app.adminSections.length) router.remplacer('#/') })
+  $effect(() => { if (route.name === 'films' && !app.servicesEnCours && !app.movies) router.remplacer('#/') })
+  $effect(() => { if (route.name === 'regie' && !app.servicesEnCours && !app.regie) router.remplacer('#/') })
+  $effect(() => { if (route.name === 'stats' && !app.servicesEnCours && !app.stats) router.remplacer('#/') })
+  $effect(() => { if (route.name === 'tirelire' && !app.servicesEnCours && !app.tirelire) router.remplacer('#/') })
+  $effect(() => { if (route.name === 'griffon' && !app.servicesEnCours && !app.griffon) router.remplacer('#/') })
+  $effect(() => { if (route.name === 'pellicule' && !app.servicesEnCours && !app.pellicule) router.remplacer('#/') })
+  $effect(() => { if (route.name === 'voyages' && !app.servicesEnCours && !voyagesActifs()) router.remplacer('#/') })
   $effect(() => { if (app.meId) void voyages.demarrer(app.meId) })
   const SERVICES = ['films', 'regie', 'stats', 'tirelire', 'griffon', 'pellicule', 'voyages', 'admin']
   const space = $derived(route.name === 'space' ? platform.spaces.find((s) => s.id === route.space) : undefined)
-  $effect(() => { if (route.name === 'space' && !space?.visible()) router.go('#/') })
+  $effect(() => { if (route.name === 'space' && !space?.visible()) router.remplacer('#/') })
 
   // Serveur inconnu (supprimé, quitté) : retour à l'accueil.
   $effect(() => {
     if (route.name === 'channel' && !app.details[route.serverId] && app.phase === 'ready') {
       const known = app.servers.some((s) => s.id === route.serverId)
-      if (!known) { router.go('#/'); notify.info("Ce serveur n'existe plus ou n'est plus accessible.") }
+      if (!known) { router.remplacer('#/'); notify.info("Ce serveur n'existe plus ou n'est plus accessible.") }
     }
   })
 </script>
@@ -158,15 +154,15 @@
   if (e.key === 'Escape' && nav && !e.defaultPrevented) nav = false
 }} />
 <a class="skip-link" href="#main" onclick={(e) => { e.preventDefault(); document.getElementById("main")?.focus() }}>Aller au contenu</a>
-{#snippet dock()}<Dock {serverId} onsettings={() => ouvrir('settings')} compact={replie} />{/snippet}
+{#snippet dock()}<Dock {serverId} onsettings={ouvrirReglages} compact={replie} />{/snippet}
 {#snippet panneau(integre: boolean)}
   <SidePanel
     {serverId}
     {integre}
     activeChannel={channel?.id}
     onnewdm={() => (modal = 'dm')}
-    onsettings={() => ouvrir('settings')}
-    onserver={() => ouvrir('server')}
+    onsettings={ouvrirReglages}
+    onserver={ouvrirReglagesServeur}
   />
 {/snippet}
 {#snippet panneauIntegre()}{@render panneau(true)}{/snippet}
@@ -194,10 +190,10 @@
       </div>
     {/if}
     {#if !page}<ServiceBande onmenu={() => (nav = true)} />{/if}
-    {#if modal === 'settings'}
-      <SettingsModal onclose={() => (modal = '')} />
-    {:else if modal === 'server' && detail}
-      <ServerSettingsModal {detail} onclose={() => (modal = '')} />
+    {#if reglages}
+      <SettingsModal section={router.current.name === 'parametres' ? router.current.section : undefined} onclose={() => router.quitterAnnexe(hrefs.home())} />
+    {:else if reglagesServeur !== undefined && detail}
+      {#key serverId}<ServerSettingsModal {detail} section={reglagesServeur} onclose={() => router.quitterAnnexe(hrefs.channel(serverId))} />{/key}
     {:else if route.name === 'admin' && app.adminSections.length}
       <EspaceDiffere charger={ESPACES.admin} section={route.section} onmenu={() => (nav = true)} />
     {:else if route.name === 'films' && app.movies}
@@ -236,7 +232,7 @@
     {:else if app.servicesEnCours && SERVICES.includes(route.name)}
       <div class="acces-attente"><Loader size="lg" text="Ouverture du service…" /></div>
     {:else}
-      <HomeView onmenu={() => (nav = true)} oncreate={() => ouvrir('create')} />
+      <HomeView onmenu={() => (nav = true)} oncreate={() => { nav = false; modal = 'create' }} />
     {/if}
     <ScreenMini />
   </main>
@@ -260,7 +256,7 @@
 {#if channelCreate.done}
   <div class="cc-done" role="status">
     <span class="v-ell">Salon « {channelCreate.done.channel.name} » créé</span>
-    <button class="v-btn sm sec" onclick={() => { channelCreate.done = null; ouvrir('server') }}>Réglages</button>
+    <button class="v-btn sm sec" onclick={() => { channelCreate.done = null; ouvrirReglagesServeur() }}>Réglages</button>
   </div>
 {/if}
 {#if channelMod.at}<ChannelModModal {...channelMod.at} onclose={() => (channelMod.at = null)} />{/if}

@@ -54,7 +54,7 @@
     integre?: boolean
   } = $props()
 
-  const route = $derived(router.current)
+  const route = $derived(router.page)
   const service = $derived(ongletsService(route))
   const space = $derived(route.name === 'space' ? platform.spaces.find((s) => s.id === route.space) : undefined)
   const detail = $derived(serverId ? app.details[serverId] : undefined)

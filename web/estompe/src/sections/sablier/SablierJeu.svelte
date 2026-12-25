@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Icon, Loader, Bouton, Alerte } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
+  import { garderPlace } from '../../lib/place.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import { pluriel } from './formats'
@@ -9,12 +10,13 @@
   import SablierAnnonce from './SablierAnnonce.svelte'
   import SablierCarte from './SablierCarte.svelte'
   import SablierErreur from './SablierErreur.svelte'
-  import SablierPeriode from './SablierPeriode.svelte'
+  import SablierPeriode, { suivrePeriode } from './SablierPeriode.svelte'
   import SablierSerieJours from './SablierSerieJours.svelte'
   import SablierVitrine from './SablierVitrine.svelte'
   import { sablier } from './sablier.svelte'
   import { aucuneActivite, cartes, vueTrophees, type NomSalon } from './stats'
 
+  suivrePeriode(sablier)
   onMount(() => { void sablier.ouvrir() })
 
   const nomSalon: NomSalon = (serveur, salon) => app.details[serveur]?.channels.find((c) => c.id === salon)?.name ?? null
@@ -25,7 +27,7 @@
   const aDebloquer = $derived(sablier.trophees ? vueTrophees(sablier.trophees, 'all', sablier.date).total : 0)
 </script>
 
-<div class="film-page sab">
+<div class="film-page sab" use:garderPlace>
   <div class="sab-page">
     {#if !pret && sablier.erreur}
       <h1 class="sab-h1">Tes <span class="sab-hl">stats</span></h1>

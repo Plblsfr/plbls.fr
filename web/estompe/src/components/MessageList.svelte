@@ -4,9 +4,10 @@
   import { app, idAfter } from '../lib/store.svelte'
   import { continues, dayKey, dayOf } from '../lib/format'
   import { notify } from '../lib/ui'
-  import { parseHash, router } from '../lib/route.svelte'
+  import { router } from '../lib/route.svelte'
   import { windowOf } from '../lib/virtual'
   import { suitLeBas } from '../lib/defilement'
+  import { lectures } from '../lib/place.svelte'
   import { sonde } from '../lib/sonde'
   import type { Message } from '../lib/types'
   import MessageItem from './MessageItem.svelte'
@@ -221,7 +222,16 @@
       for (const t of fin) window.removeEventListener(t, lacher, true)
     }
   })
+  let noteLecture: ReturnType<typeof setTimeout> | undefined
+  function retenirLecture() {
+    noteLecture = undefined
+    if (stick) return void lectures.delete(convKey)
+    const r = reperer()
+    if (r?.cle) lectures.set(convKey, { id: r.cle, y: r.y })
+  }
+  onDestroy(() => clearTimeout(noteLecture))
   function onscroll() {
+    noteLecture ??= setTimeout(retenirLecture, 150)
     if (!stick) tenirAncre()
     const suivait = stick
     stick = suitLeBas(stick, dernier, el.scrollTop, el.scrollHeight - el.scrollTop - el.clientHeight, barreTenue || performance.now() - geste < 600)
@@ -280,6 +290,24 @@
   })
 
   let positionne = false
+  let aReprendre = untrack(() => ('messageId' in router.current && router.current.messageId ? undefined : lectures.get(convKey)))
+  if (aReprendre) {
+    stick = false
+    positionne = true
+  }
+  $effect(() => {
+    if (!aReprendre || !conv.loaded) return
+    const { id, y } = aReprendre
+    aReprendre = undefined
+    void untrack(() => reprendre(id, y))
+  })
+  async function reprendre(id: string, y: number) {
+    if (!conv.messages.some((m) => m.id === id)) await app.loadFrom(convKey, id).catch(() => {})
+    await tick()
+    const t = await amener(rows.findIndex((r) => r.m?.id === id), () => el.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`))
+    if (t) el.scrollTop += t.getBoundingClientRect().top - el.getBoundingClientRect().top - y
+    else allerEnBas()
+  }
   $effect(() => {
     const id = nonLu?.id
     if (positionne || !id || !conv.loaded) return
@@ -335,8 +363,7 @@
 
   /** Adresse d'une notification ou d'un résultat de recherche (« …/<message> ») : charge l'historique jusqu'au message, s'y place et le met en évidence. */
   async function goTo(id: string, base: string) {
-    history.replaceState(null, '', base) // un rechargement ou la dernière vue restaurée ne doivent pas y revenir
-    router.current = parseHash(base)
+    router.remplacer(base)
     stick = false
     if (!conv.messages.some((m) => m.id === id)) {
       try { await app.loadFrom(convKey, id) } catch (e) { return notify.error(e, "Impossible de charger l'historique") }
@@ -359,7 +386,7 @@
   $effect(() => {
     const r = router.current
     if (!conv.loaded || (r.name !== 'channel' && r.name !== 'dm') || !r.messageId) return
-    void goTo(r.messageId, location.hash.split('/').slice(0, r.name === 'dm' ? 3 : 4).join('/'))
+    void goTo(r.messageId, untrack(() => router.adresse).split('/').slice(0, r.name === 'dm' ? 3 : 4).join('/'))
   })
 </script>
 

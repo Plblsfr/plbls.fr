@@ -1,14 +1,16 @@
 <script lang="ts">
   import { Icon, Loader, confirmer, EtatVide, Segments, Etiquette, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
+  import { router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import ArrImport from './ArrImport.svelte'
   import { bytes, eventLabel, eventTone, queueLabel, queueTone, serviceName, since, titleLabel, type ArrBlocked, type ArrError, type ArrHistory, type ArrQueueItem, type ArrService } from './arr'
 
   let { queue, errors, onreload, onsheet }: { queue: ArrQueueItem[] | null; errors: ArrError[]; onreload: () => void; onsheet: (service: ArrService, id: number) => void } = $props()
 
-  let vue = $state<'queue' | 'history' | 'blocklist'>('queue')
-  let service = $state<'' | ArrService>('')
+  type Vue = 'queue' | 'history' | 'blocklist'
+  const vue = $derived((router.parametre('vue') || 'queue') as Vue)
+  const service = $derived(router.parametre('type') as '' | ArrService)
   let history = $state<ArrHistory[] | null>(null)
   let blocked = $state<ArrBlocked[] | null>(null)
   let busy = $state('')
@@ -54,8 +56,8 @@
 <section class="film-section">
   <div class="film-filters">
     <h2 class="v-titre film-filters-title">Téléchargements</h2>
-    <Segments class="adm-filtres" label="Vue" bind:valeur={vue} options={[{ valeur: 'queue', label: 'File', compte: queue?.length || undefined }, { valeur: 'history', label: 'Historique' }, { valeur: 'blocklist', label: 'Liste noire' }]} />
-    <Segments class="adm-filtres" label="Service" bind:valeur={service} options={[{ valeur: '', label: 'Tout' }, { valeur: 'radarr', label: 'Films' }, { valeur: 'sonarr', label: 'Séries' }]} />
+    <Segments class="adm-filtres" label="Vue" valeur={vue} onchange={(v) => router.regler({ vue: v === 'queue' ? '' : v })} options={[{ valeur: 'queue', label: 'File', compte: queue?.length || undefined }, { valeur: 'history', label: 'Historique' }, { valeur: 'blocklist', label: 'Liste noire' }]} />
+    <Segments class="adm-filtres" label="Service" valeur={service} onchange={(v) => router.regler({ type: v })} options={[{ valeur: '', label: 'Tout' }, { valeur: 'radarr', label: 'Films' }, { valeur: 'sonarr', label: 'Séries' }]} />
   </div>
   {#each errors as e (e.service)}<p class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> {serviceName(e.service)} ne répond pas : {e.message}</p>{/each}
 
