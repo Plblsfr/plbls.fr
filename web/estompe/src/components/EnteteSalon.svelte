@@ -23,7 +23,7 @@
 </script>
 
 <header class="main-head">
-  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
+  <BoutonIcone icone="menu" label="Menu" nonLus={app.totalNotifs} class="burger" onclick={onmenu} />
   {#if detail}<ServerIcon server={detail.server} />{:else if autre}<Avatar pseudo={autre.pseudo} userId={autre.id} size="sm" status={app.presenceOf(autre.id)} />{/if}
   <div class="main-head-t main-head-t--etat main-head-salon">
     <h1 class="v-ell"><button class="main-head-ouvre v-ell" onclick={ouvrir} title={autre ? 'Voir la fiche' : sujet || 'Voir le salon et ses membres'}>{autre ? '@' : '#'} {title}</button></h1>

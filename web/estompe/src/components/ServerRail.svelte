@@ -12,7 +12,9 @@
   import { adjacent, moveServer, orderServers } from '../lib/serverorder'
   import ServerIcon from './ServerIcon.svelte'
   import NouveautesNotice from './nouveautes/NouveautesNotice.svelte'
-  import { creerLienInvitation, quitterServeur } from '../lib/serveurs'
+  import { invitation } from '../lib/invitation.svelte'
+  import { choixNotifsServeur } from '../lib/notifs'
+  import { quitterServeur } from '../lib/serveurs'
   import { notify } from '../lib/ui'
   import { nomService, servicesNav, type ServiceNav } from '../lib/servicesnav'
   import type { ModeNav } from '../lib/rail'
@@ -72,7 +74,8 @@
     const echec = (e: unknown) => notify.error(e, 'Action impossible')
     return [
       ...(nonLus.length ? [{ label: 'Marquer comme lu', run: () => nonLus.forEach((k) => app.readConv(k)) }] : []),
-      ...(app.can(s.id, 'create_invites') ? [{ label: 'Copier un lien d’invitation', run: () => void creerLienInvitation(s.id).then((l) => navigator.clipboard.writeText(l)).then(() => notify.ok(`Lien d’invitation à « ${s.name} » copié.`)).catch(echec) }] : []),
+      ...(app.can(s.id, 'create_invites') ? [{ label: 'Inviter des gens', run: () => (invitation.sid = s.id) }] : []),
+      { label: 'Notifications', suite: () => choixNotifsServeur(s.id, s.name) },
       { label: 'Paramètres du serveur', run: () => onserver(s.id) },
       ...(i > 0 ? [{ label: 'Monter', sep: true, run: () => deplacer(s.id, servers[i - 1].id) }] : []),
       ...(i < servers.length - 1 ? [{ label: 'Descendre', sep: i === 0, run: () => deplacer(s.id, servers[i + 1].id) }] : []),

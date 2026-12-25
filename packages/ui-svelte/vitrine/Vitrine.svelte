@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import { Alerte, Annonce, Attente, Bouton, BoutonIcone, ChampDate, ChampRecherche, ChoixPersonne, ConfirmModal, ContextMenu, confirmer, ctx, EntetePage, EtatVide, Etiquette, garder, Icon, Interrupteur, Loader, LogoChargement, menuFrom, Modal, NOMS_ICONES, Progression, Puce, pieger, saisir, Segments, Squelette, BarreActions, BoutonFichier } from '../src/index'
+  import { Alerte, Annonce, Attente, Bouton, BoutonIcone, ChampDate, ChampRecherche, ChoixPersonne, ConfirmModal, ContextMenu, confirmer, ctx, EntetePage, EtatVide, Etiquette, garder, Icon, Interrupteur, Loader, LogoChargement, menuFrom, Modal, NOMS_ICONES, Progression, Puce, pieger, saisir, Segments, Squelette, BarreActions, BoutonFichier, PanneauReglages } from '../src/index'
   import type { MenuItem } from '../src/index'
   import { type Fiche, FICHES } from '../doc/fiches'
 
@@ -10,6 +10,7 @@
   let { autonome = false }: { autonome?: boolean } = $props()
 
   const depart = typeof document === 'undefined' ? 'light' : (document.documentElement.dataset.theme ?? 'light')
+  let pageDemo = $state('compte')
   let theme = $state(depart)
   $effect(() => { document.documentElement.dataset.theme = theme })
   $effect(() => () => { if (!autonome) document.documentElement.dataset.theme = depart })
@@ -117,6 +118,14 @@
     <EntetePage titre="Albums" detail="4 albums" onmenu={() => (retour = 'Menu')} recherche={{ label: 'Rechercher dans tes photos', placeholder: 'Rechercher', valeur: recherche, oninput: (v) => (recherche = v) }}>
       {#snippet action()}<Bouton icone="plus" onclick={() => (retour = 'Nouvel album')}>Nouvel album</Bouton>{/snippet}
     </EntetePage>
+  </div>
+{/snippet}
+
+{#snippet demoPanneauReglages()}
+  <div class="reglages">
+    <PanneauReglages titre="Paramètres" role="region" pages={[{ id: 'compte', label: 'Compte', icone: 'perso' }, { id: 'sons', label: 'Sons', icone: 'vol' }]} courante={pageDemo} enPage titrePage={pageDemo === 'sons' ? 'Sons' : 'Compte'} onchoisir={(id) => (pageDemo = id)} onliste={() => (retour = 'liste')} onfermer={() => (retour = 'fermer')}>
+      <p class="v-note">Le contenu de la page.</p>
+    </PanneauReglages>
   </div>
 {/snippet}
 
@@ -252,7 +261,7 @@
       <Segments label="Thème" bind:valeur={theme} options={THEMES} />
     </header>
     {#each FICHES as f (f.nom)}
-      {@const demos: Record<string, Snippet> = { Bouton: demoBouton, BoutonIcone: demoBoutonIcone, BoutonFichier: demoBoutonFichier, BarreActions: demoBarreActions, Interrupteur: demoInterrupteur, ChampRecherche: demoChampRecherche, ChampDate: demoChampDate, Segments: demoSegments, Annonce: demoAnnonce, Alerte: demoAlerte, Attente: demoAttente, EtatVide: demoEtatVide, Loader: demoLoader, Squelette: demoSquelette, Progression: demoProgression, Etiquette: demoEtiquette, Puce: demoPuce, Icon: demoIcon, LogoChargement: demoLogoChargement, Modal: demoModal, ConfirmModal: demoConfirmModal, ContextMenu: demoContextMenu, 'confirmer · garder · saisir': confirmerSaisir, 'ctx · menuFrom': ctxMenuFrom, 'pieger · bouclerTab · surcoucheOuverte': focus }}
+      {@const demos: Record<string, Snippet> = { Bouton: demoBouton, BoutonIcone: demoBoutonIcone, BoutonFichier: demoBoutonFichier, BarreActions: demoBarreActions, Interrupteur: demoInterrupteur, ChampRecherche: demoChampRecherche, ChampDate: demoChampDate, Segments: demoSegments, PanneauReglages: demoPanneauReglages, Annonce: demoAnnonce, Alerte: demoAlerte, Attente: demoAttente, EtatVide: demoEtatVide, Loader: demoLoader, Squelette: demoSquelette, Progression: demoProgression, Etiquette: demoEtiquette, Puce: demoPuce, Icon: demoIcon, LogoChargement: demoLogoChargement, Modal: demoModal, ConfirmModal: demoConfirmModal, ContextMenu: demoContextMenu, 'confirmer · garder · saisir': confirmerSaisir, 'ctx · menuFrom': ctxMenuFrom, 'pieger · bouclerTab · surcoucheOuverte': focus }}
       <section class="v-card fiche" id="vitrine-{f.nom}">
         <h2>{f.nom}</h2>
         <p>{f.resume}</p>
@@ -303,4 +312,5 @@
     .sommaire, .autonome .sommaire { position: static; height: auto; max-height: none; border-right: 0; border-bottom: 1px solid var(--trait); }
     .vitrine:not(.autonome) main { padding: 16px 0 32px; }
   }
+  .reglages { display: flex; height: 320px; overflow: hidden; }
 </style>

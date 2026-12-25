@@ -1,13 +1,12 @@
 <script lang="ts">
-  import { Modal, Icon, confirmer, Interrupteur, Segments, Bouton } from '@plbls/ui-svelte'
+  import { Modal, Icon, confirmer, Segments, Bouton } from '@plbls/ui-svelte'
   import { api } from '../lib/api'
-  import { membresProposes } from '../lib/destinataires'
   import { app } from '../lib/store.svelte'
   import { notify, messageOf } from '../lib/ui'
   import { router, hrefs } from '../lib/route.svelte'
   import { SLOW, MAX_TOPIC, channelCreate, channelNameError } from '../lib/channel-create.svelte'
-  import { isVoiceKind, type ChannelKind } from '../lib/types'
-  import ChoixDestinataire from './ChoixDestinataire.svelte'
+  import { isVoiceKind, type Acces, type ChannelKind } from '../lib/types'
+  import SalonPrive from './SalonPrive.svelte'
 
   let { serverId, kind: initial, after, onclose }: { serverId: string; kind: ChannelKind; after?: string; onclose: () => void } = $props()
 
@@ -25,9 +24,7 @@
   let kind = $state<ChannelKind>(initial === 'cinema' && !app.cinemaOn ? 'voice' : initial)
   let name = $state('')
   let touched = $state(false)
-  let priv = $state(false)
-  let roleIds = $state<string[]>([])
-  let memberIds = $state<string[]>([])
+  let acces = $state<Acces>({ private: false, roles: [], members: [] })
   let topic = $state('')
   let slowmode = $state(0)
   let userLimit = $state(0)
@@ -36,11 +33,8 @@
 
   const error = $derived(serverError || channelNameError(name, kind, detail?.channels ?? []))
   const valid = $derived(!channelNameError(name, kind, detail?.channels ?? []) && !serverError)
-  const roles = $derived((detail?.roles ?? []).filter((r) => !r.is_default))
-  const members = $derived(membresProposes(serverId, (m) => m.id !== app.meId))
   const choisi = $derived(ALL_KINDS.find((k) => k.kind === kind)!)
   const icon = $derived(choisi.icon)
-  const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id])
 
   async function fermer(e?: Event) {
     if (!name.trim() || busy) return onclose()
@@ -60,7 +54,7 @@
         ...(kind === 'text' && slowmode ? { slowmode } : {}),
         ...(isVoiceKind(kind) && userLimit ? { user_limit: userLimit } : {}),
         ...(ref?.kind === kind ? { after } : {}),
-        ...(priv ? { private: true, roles: roleIds, members: memberIds } : {}),
+        ...(acces.private ? acces : {}),
       })
       app.handleEvent({ type: 'channel.created', data: { server_id: serverId, channel: c, after: ref?.kind === kind ? after : '' } })
       channelCreate.fresh = c.id
@@ -83,14 +77,14 @@
     <div class="plbls-field">
       <label class="plbls-field__label" for="cc-name">Nom du salon</label>
       <span class="cc-name">
-        <Icon name={priv ? 'lock' : icon} size={16} />
+        <Icon name={acces.private ? 'lock' : icon} size={16} />
         <!-- svelte-ignore a11y_autofocus -->
         <input id="cc-name" class="plbls-input" bind:value={name} autofocus autocomplete="off" aria-invalid={touched && !!error} aria-describedby="cc-err" oninput={() => { touched = true; serverError = '' }} />
       </span>
       <p id="cc-err" class="cc-err" role="alert">{#if touched && error}<Icon name="alerte" size={14} />{error}{/if}</p>
       <span class="cc-apercu v-note">Aperçu :
         <span class="nav-item cc-preview" aria-label="Aperçu dans la barre latérale">
-          <Icon name={priv ? 'lock' : icon} size={16} /><span class="v-ell">{name.trim() || 'nom-du-salon'}</span>
+          <Icon name={acces.private ? 'lock' : icon} size={16} /><span class="v-ell">{name.trim() || 'nom-du-salon'}</span>
         </span>
       </span>
     </div>
@@ -106,23 +100,7 @@
       <p class="v-note cc-aide">{choisi.hint}</p>
     </div>
 
-    <div class="cc-priv">
-      <Interrupteur bind:checked={priv}><b>Salon privé</b> <span class="v-note">— visible seulement par les rôles et membres choisis</span></Interrupteur>
-      {#if priv}
-        <fieldset class="cc-pick">
-          <legend class="v-lbl">Rôles ayant accès</legend>
-          <div class="chips">
-            {#each roles as r (r.id)}
-              <button type="button" class="v-chip" class:line={!roleIds.includes(r.id)} aria-pressed={roleIds.includes(r.id)} onclick={() => (roleIds = toggle(roleIds, r.id))}>{#if roleIds.includes(r.id)}<Icon name="ok" size={14} />{/if}<span class="v-ell">{r.name}</span></button>
-            {:else}<span class="v-note">Aucun rôle sur ce serveur.</span>{/each}
-          </div>
-        </fieldset>
-        <fieldset class="cc-pick">
-          <legend class="v-lbl">Membres ayant accès (tu y as toujours accès)</legend>
-          <ChoixDestinataire label="Membres ayant accès" gens={members} multiple bind:choix={memberIds} vide="Aucun autre membre." introuvable="Personne de ce nom sur ce serveur." />
-        </fieldset>
-      {/if}
-    </div>
+    <SalonPrive {serverId} {acces} onchange={(a) => (acces = a)} />
 
     <details class="cc-adv">
       <summary class="v-lbl">Réglages avancés</summary>
@@ -172,11 +150,6 @@
   .cc-err { display: flex; align-items: center; gap: 6px; min-height: 1.2em; margin: 4px 0 0; color: var(--danger); font-size: 14px; }
   .cc-apercu { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .cc-preview { pointer-events: none; display: inline-flex; width: min(100%, 260px); height: 30px; background: var(--papier-2); }
-  .cc-priv { display: flex; flex-direction: column; gap: 12px; }
-  .cc-pick { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0 0 0 54px; border: 0; min-width: 0; }
-  .cc-pick legend { padding: 0; margin-bottom: 6px; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; max-height: 168px; overflow-y: auto; }
-  .chips .v-chip { max-width: 100%; }
   .cc-adv { box-shadow: 0 -1px 0 var(--trait); padding-top: 12px; }
   .cc-adv > summary { cursor: pointer; }
   .cc-adv > summary:focus-visible { outline: none; box-shadow: var(--anneau); border-radius: var(--r-xs); }
@@ -187,7 +160,6 @@
     .cc-card-h { flex-direction: column; gap: 4px; font-size: 12px; }
     .cc-card .v-note, .cc-rad { display: none; }
     .cc-aide { display: block; grid-column: 1 / -1; margin: 0; }
-    .cc-pick { padding-left: 0; }
     :global(plbls-modal:has(.cc) .plbls-modal__fond) { padding: 0; }
     :global(plbls-modal:has(.cc) .plbls-modal) { display: flex; flex-direction: column; max-width: none; width: 100%; height: var(--vvh, 100dvh); max-height: none; border-radius: 0; }
     :global(plbls-modal:has(.cc) .plbls-modal__corps) { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }

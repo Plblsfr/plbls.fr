@@ -1,18 +1,21 @@
 <script lang="ts">
   import { Attente, Icon, Etiquette } from '@plbls/ui-svelte'
-  import { onMount } from 'svelte'
+  import { untrack } from 'svelte'
   import { api } from '../../lib/api'
   import { REPORT_CATEGORIES, REPORT_STATUS, label } from './report'
-  import { openReport } from './report.svelte'
+  import { openReport, reportNav } from './report.svelte'
   import { Lecture } from '../../lib/lecture.svelte'
 
   const lecture = new Lecture(() => api.myReports(), 'Impossible de lire tes signalements pour le moment.')
-  onMount(() => void lecture.lire())
+  $effect(() => {
+    void reportNav.envois
+    void untrack(() => lecture.lire())
+  })
 </script>
 
 <section class="p-section">
   <div class="p-carte p-carte-pleine">
-    <p class="v-note">Un problème ? Décris-le, joins une capture : les administrateurs le verront. Raccourci : <kbd>Ctrl+Alt+B</kbd> (PC).</p>
+    <p class="v-note">Un problème ? Décris-le, joins une capture : les administrateurs le verront. <span class="rep-raccourci">Raccourci : <kbd>Ctrl+Alt+B</kbd> (PC).</span></p>
     <button class="plbls-button rep-signaler" onclick={() => void openReport()}><Icon name="bug" size={16} />Signaler un bug</button>
   </div>
 </section>
@@ -32,4 +35,5 @@
 <style>
   .rep-signaler { align-self: flex-start; }
   .rep-liste { margin: 0; list-style: none; }
+  @media (hover: none) { .rep-raccourci { display: none; } }
 </style>

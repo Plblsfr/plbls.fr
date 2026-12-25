@@ -61,6 +61,8 @@ export type PermKey =
 export interface Role { id: string; name: string; color: string; icon: string; position: number; hoist: boolean; permissions: PermKey[]; is_default: boolean }
 export interface RoleInput { name: string; color: string; icon: string; hoist: boolean; permissions: PermKey[] }
 /** Exception d'un rôle sur un salon : permissions autorisées ou refusées (les autres sont héritées). */
+export type Acces = { private: boolean; roles: string[]; members: string[] }
+
 export interface Override { role_id: string; allow: PermKey[]; deny: PermKey[] }
 /** `actor_id`, `target_id` et `reason` : renseignés pour les actions de modération. */
 export interface AuditEntry { at: string; actor: string; actor_id?: string; action: string; target: string; target_id?: string; reason?: string }

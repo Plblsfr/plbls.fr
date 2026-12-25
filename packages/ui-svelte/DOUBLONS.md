@@ -32,7 +32,6 @@ bouton lui-même, ou rendu à vérifier à l'écran avant de changer.
 | Tableaux (6 styles de `table`) | 6 | classe `v-table` dans `kit.css`, puis `Tableau` |
 | Mini-lecteurs (`MusicMini`, `SoloMini`) | 2 | `MiniLecteur` (présentation seule, l'état reste dans l'app) |
 | Sélecteurs à grille et recherche (`EmojiPicker`, `GifPicker`) | 2 | `GrilleChoix` |
-| Coquille de réglages, menu latéral et panneau (`SettingsModal`, `ServerSettingsModal`) | 2 | `PanneauReglages` |
 | Tiroir de navigation et fond (`scrim`) sur mobile | 2 vues | `Tiroir` |
 | Indicateur d'enregistrement au micro : point, chrono et barres de niveau (`VoiceNote`, `SoundboardSettings`) | 2 | `IndicateurEnregistrement` |
 

@@ -43,10 +43,11 @@
   import { platform } from '../lib/platform'
   import { outranks } from '../lib/roles'
   import { api } from '../lib/api'
-  import { entreeNotifs, niveauNotifs } from '../lib/notifs'
+  import { choixNotifsServeur, entreeNotifs, niveauNotifs } from '../lib/notifs'
   import { channelMod } from '../lib/moderation.svelte'
   import type { Channel, ChannelKind, ConvKey, DM, VoiceParticipant } from '../lib/types'
   import { channelCreate, openNewChannel } from '../lib/channel-create.svelte'
+  import { invitation } from '../lib/invitation.svelte'
   import { videos } from '../blocks/videos/videos.svelte'
   import { sessionPhase, when } from '../blocks/videos/videos'
 
@@ -102,7 +103,15 @@
   const createItem = (kind: ChannelKind, after?: string): MenuItem[] => (detail && canCreate ? [{ label: 'Créer un salon', run: () => openNewChannel(detail.server.id, kind, after) }] : [])
   const SECTION: Record<ChannelKind, string> = { text: 'texte', voice: 'vocal', videos: 'vidéos ou musique', music: 'musique', cinema: 'cinéma' }
   let srvBtn = $state<HTMLElement>()
-  const serverMenu = (): MenuItem[] => createItem('text')
+  const serverMenu = (): MenuItem[] => {
+    const { id, name } = detail!.server
+    return [
+      ...(app.can(id, 'create_invites') ? [{ label: 'Inviter des gens', run: () => (invitation.sid = id) }] : []),
+      { label: 'Notifications', suite: () => choixNotifsServeur(id, name) },
+      ...createItem('text'),
+      { label: 'Paramètres du serveur', run: onserver },
+    ]
+  }
   const marquerLu = (k: ConvKey): MenuItem[] => (app.unread[k] || app.mentionCount(k) ? [{ label: 'Marquer comme lu', run: () => app.readConv(k) }] : [])
   const channelMenu = (c: Channel): MenuItem[] => [
     ...marquerLu(channelKey(c.id)),
@@ -155,7 +164,7 @@
     {#if !integre}
       <div class="side-head">
         <ServerIcon server={detail.server} size="lg" />
-        <h2 class="v-ell">{#if canCreate}<button class="side-name" bind:this={srvBtn} onclick={() => menuFrom(srvBtn!, serverMenu())} aria-haspopup="menu">{detail.server.name}<Icon name="bas" size={14} /></button>{:else}{detail.server.name}{/if}</h2>
+        <h2 class="v-ell"><button class="side-name" bind:this={srvBtn} onclick={() => menuFrom(srvBtn!, serverMenu())} aria-haspopup="menu">{detail.server.name}<Icon name="bas" size={14} /></button></h2>
         <BoutonIcone icone="sliders" label="Paramètres du serveur" onclick={onserver} />
       </div>
     {/if}
@@ -210,6 +219,7 @@
           </ul>
         {/if}
       {/each}
+      {#if integre && app.can(detail.server.id, 'create_invites')}<button class="nav-item" onclick={() => (invitation.sid = detail.server.id)}><Icon name="plus" size={16} /><span class="v-ell">Inviter des gens</span></button>{/if}
       {#if integre}<button class="nav-item" onclick={onserver}><Icon name="sliders" size={16} /><span class="v-ell">Paramètres du serveur</span></button>{/if}
     </div>
   {:else}
