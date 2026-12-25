@@ -148,7 +148,7 @@ export const FICHES: Fiche[] = [
     props: [
       { nom: 'titre', type: 'string', role: 'Nom de la page, dans le seul `h1`. Deux lignes au plus ; le toucher le montre en entier.' },
       { nom: 'onmenu', type: '() => void', role: 'Ouvre le menu : le bouton se montre sous 900 px.' },
-      { nom: 'retour', type: '{ label: string; href?: string; onclick?: () => void }', role: 'Flèche vers la page du dessus, pour une fiche ou un album.' },
+      { nom: 'retour', type: '{ label: string; href?: string; vers?: string; onclick?: () => void }', role: 'Flèche vers la page du dessus, pour une fiche ou un album. `vers` : une autre adresse d’où l’on peut venir.' },
       { nom: 'detail', type: 'string \\| Snippet', role: 'Une ligne sous le titre : un nombre, un état.' },
       { nom: 'outils', type: 'Snippet', role: 'Actions secondaires, avant la recherche.' },
       { nom: 'recherche', type: 'RechercheEntete \\| RechercheOuvrir', role: 'Champ de la page (props de `ChampRecherche`, plus `onfermer`), ou `{ label, raccourci, ouvrir }` pour un bouton qui ouvre une autre recherche.' },

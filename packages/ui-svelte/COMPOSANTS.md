@@ -189,7 +189,7 @@ Bande du haut d’une page : menu, retour, nom de la page, puis la recherche et 
 |---|---|---|---|
 | `titre` | `string` |  | Nom de la page, dans le seul `h1`. Deux lignes au plus ; le toucher le montre en entier. |
 | `onmenu` | `() => void` |  | Ouvre le menu : le bouton se montre sous 900 px. |
-| `retour` | `{ label: string; href?: string; onclick?: () => void }` |  | Flèche vers la page du dessus, pour une fiche ou un album. |
+| `retour` | `{ label: string; href?: string; vers?: string; onclick?: () => void }` |  | Flèche vers la page du dessus, pour une fiche ou un album. `vers` : une autre adresse d’où l’on peut venir. |
 | `detail` | `string \| Snippet` |  | Une ligne sous le titre : un nombre, un état. |
 | `outils` | `Snippet` |  | Actions secondaires, avant la recherche. |
 | `recherche` | `RechercheEntete \| RechercheOuvrir` |  | Champ de la page (props de `ChampRecherche`, plus `onfermer`), ou `{ label, raccourci, ouvrir }` pour un bouton qui ouvre une autre recherche. |
