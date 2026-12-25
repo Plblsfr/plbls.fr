@@ -5,19 +5,19 @@
   <string name="sources">Sources et licences</string>
   <string name="sources_detail">Fond de carte et recherche : © IGN, Plan IGN et Géoplateforme (<a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence">Licence Ouverte 2.0</a>)\n\nTrajets, limitations et péages : © les contributeurs d\'<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL), calcul par Valhalla\n\nMagasins et services : © les contributeurs d\'OpenStreetMap (ODbL), recherche par <a href="https://github.com/komoot/photon">Photon</a>\n\nPluie : <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0)\n\nTrafic : © TomTom\n\nZones de danger, carburants et bornes : data.gouv.fr et data.economie.gouv.fr (Licence Ouverte)\n\nIncidents : Bison Futé (Licence Ouverte)\n\nParkings : transport.data.gouv.fr (ODbL)</string>
   <string name="fermer">Fermer</string>
-  <string name="demarrer">Démarrer le trajet</string>
-  <string name="sans_but">Rouler sans destination</string>
+  <string name="demarrer">Rouler sans destination</string>
   <string name="arreter">Arrêter le trajet</string>
   <string name="reprendre">Reprendre</string>
   <string name="reprendre_trajet">Reprendre le trajet ?</string>
   <string name="reprendre_vers">Reprendre vers %s</string>
+  <string name="se_garer">Se garer</string>
   <string name="recentrer">Recentrer</string>
   <string name="trajet">Trajet en cours</string>
   <string name="trajet_detail">Virage utilise ta position jusqu\'à l\'arrêt du trajet.</string>
   <string name="veille_voiture">Virage dans la voiture</string>
   <string name="veille_voiture_detail">Limitation et alertes jusqu\'au débranchement</string>
   <string name="suivi_refuse">Guidage et alertes arrêtés</string>
-  <string name="suivi_refuse_detail">Android a refusé de suivre ta position. À l\'arrêt, ouvre Virage sur le téléphone et démarre le trajet.</string>
+  <string name="suivi_refuse_detail">Android a refusé de suivre ta position. À l\'arrêt, ouvre Virage sur le téléphone et touche « Rouler sans destination ».</string>
   <string name="guidage_interrompu">Guidage interrompu</string>
   <string name="guidage_interrompu_detail">Android a fermé Virage. À l\'arrêt, touche pour reprendre le trajet.</string>
   <string name="autoriser">Autoriser</string>
@@ -36,7 +36,7 @@
   <string name="ouvrir_reglages">Ouvrir les réglages</string>
   <string name="gps_perdu">GPS perdu</string>
   <string name="position_attendue">Position en attente</string>
-  <string name="position_attendue_detail">Si rien ne vient, démarre le trajet sur le téléphone, à l\'arrêt.</string>
+  <string name="position_attendue_detail">Si rien ne vient, touche « Rouler sans destination » sur le téléphone, à l\'arrêt.</string>
   <string name="point_carte">Point sur la carte</string>
   <string name="aller_ici">Aller ici ?</string>
   <string name="y_aller">Y aller</string>
@@ -91,9 +91,11 @@
   <string name="remettre_voix">Remettre la voix</string>
   <string name="voix_absente">Aucune voix française sur ce téléphone : installe un moteur de synthèse vocale.</string>
   <string name="vers">Vers %s</string>
-  <string name="alertes_absentes">Alertes indisponibles</string>
+  <string name="alertes_absentes">Sans alertes</string>
   <string name="alertes_anciennes">Alertes d\'il y a %d min</string>
   <string name="alertes_partielles">Alertes incomplètes</string>
+  <string name="alertes_perdues_voix">Virage ne reçoit plus les alertes.</string>
+  <string name="alertes_revenues_voix">Virage reçoit de nouveau les alertes.</string>
   <string name="encore">encore %s</string>
   <string name="retard_trafic">%1$s, dont %2$s de bouchons</string>
   <string name="carburants">Carburant</string>
@@ -148,7 +150,6 @@
   <string name="hors_reseau">Sans réseau</string>
   <string name="trajet_hors_reseau">Calculé sur le téléphone, le serveur ne répond pas.</string>
   <string name="couts_inconnus">Péage, carburant et bouchons inconnus sans réseau</string>
-  <string name="trajet_du_telephone">Trajet du téléphone, sans bouchons ni fermetures</string>
   <string name="limite">Vitesse limitée à %d</string>
   <string name="maisons">Tes maisons</string>
   <string name="travails">Tes lieux de travail</string>

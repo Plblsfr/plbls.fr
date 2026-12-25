@@ -97,7 +97,7 @@ class RechercheTest {
     fun titre(essai: Essai<Unit>, enLigne: Boolean = true) = expliquer(essai, enLigne).titre
     assertEquals(R.string.recherche_hors_ligne, titre(Essai(raison = R.string.sans_reseau), enLigne = false))
     listOf(R.string.sans_reseau, R.string.service_indisponible).forEach { assertEquals(R.string.recherche_muette, titre(Essai(raison = it))) }
-    assertEquals(Panne(R.string.recherche_refusee, R.string.trop_de_demandes), expliquer(Essai<Unit>(raison = R.string.trop_de_demandes), true))
+    assertEquals(Echec(R.string.recherche_refusee, R.string.trop_de_demandes), expliquer(Essai<Unit>(raison = R.string.trop_de_demandes), true))
     assertEquals(true, expliquer(Essai<Unit>(raison = R.string.connexion_requise, connexion = true), true).connexion)
   }
 

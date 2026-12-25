@@ -96,7 +96,7 @@ class Reglages(private val contexte: Context) {
   }
 }
 
-fun Virage.cadranVisible() = gpsPerdu.value || proche.value?.run { zone && signalee } == true || (reglages[Reglage.VITESSE] || reglages[Reglage.LIMITATION]) &&
+fun Virage.cadranVisible() = gpsPerdu.value || alertesPerdues() != null || enRoute.value != null && alertesReduites() != null || proche.value?.run { zone && signalee } == true || (reglages[Reglage.VITESSE] || reglages[Reglage.LIMITATION]) &&
   (enRoute.value != null || reglages[Reglage.SANS_DESTINATION])
 
 fun Virage.rueVisible() = rue.value.takeIf { reglages[Reglage.NOM_RUE] }.orEmpty()

@@ -19,14 +19,14 @@ const val LETTRES_MIN = 3
 private const val ATTENTE_VISIBLE_MS = 500L
 private const val ANNULABLE_MS = 6_000
 
-data class Panne(val titre: Int, val detail: Int, val connexion: Boolean = false)
+data class Echec(val titre: Int, val detail: Int, val connexion: Boolean = false)
 
 fun expliquer(essai: Essai<*>, enLigne: Boolean) = when {
-  essai.connexion -> Panne(R.string.recherche_refusee, R.string.connexion_recherche, connexion = true)
-  !enLigne -> Panne(R.string.recherche_hors_ligne, R.string.recherche_hors_ligne_detail)
+  essai.connexion -> Echec(R.string.recherche_refusee, R.string.connexion_recherche, connexion = true)
+  !enLigne -> Echec(R.string.recherche_hors_ligne, R.string.recherche_hors_ligne_detail)
   essai.raison == null || essai.raison == R.string.sans_reseau || essai.raison == R.string.service_indisponible ->
-    Panne(R.string.recherche_muette, R.string.recherche_muette_detail)
-  else -> Panne(R.string.recherche_refusee, essai.raison)
+    Echec(R.string.recherche_muette, R.string.recherche_muette_detail)
+  else -> Echec(R.string.recherche_refusee, essai.raison)
 }
 
 sealed interface Etat {
@@ -39,7 +39,7 @@ sealed interface Etat {
     val pour: Repere? = null,
     val liste: Repere? = null,
     val attente: Boolean = false,
-    val panne: Panne? = null,
+    val panne: Echec? = null,
     val annuler: (() -> Unit)? = null,
   ) : Etat
 

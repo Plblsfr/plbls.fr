@@ -24,6 +24,7 @@ const PALETTES = {
     rail: '#cfc5bb',
     limite: '#a9a097',
     texte: '#16130f',
+    texteRue: '#3d3833',
     texteEau: '#2f5d8a',
     halo: '#fffdfb',
   },
@@ -40,6 +41,7 @@ const PALETTES = {
     rail: '#474265',
     limite: '#7a7599',
     texte: '#f4f0fa',
+    texteRue: '#d9d5ea',
     texteEau: '#9cc6ec',
     halo: '#1d1a2e',
   },
@@ -65,6 +67,11 @@ function couleurDeSurface(palette, source) {
   return palette.bati
 }
 
+function couleurDeTexte(palette, source) {
+  if (source.includes('hydro')) return palette.texteEau
+  return source.includes('odonyme') ? palette.texteRue : palette.texte
+}
+
 function colorer(style, palette) {
   for (const { id, type, paint, 'source-layer': source } of style.layers) {
     const nom = id.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
@@ -73,8 +80,8 @@ function colorer(style, palette) {
       delete paint['fill-outline-color']
       paint['fill-color'] = couleurDeSurface(palette, source)
     }
-    if (type === 'symbol' && !/numero de route - (autoroute|nationale)/.test(nom)) {
-      paint['text-color'] = source.includes('hydro') ? palette.texteEau : palette.texte
+    if (type === 'symbol') {
+      paint['text-color'] = couleurDeTexte(palette, source)
       paint['text-halo-color'] = palette.halo
     }
   }
@@ -89,9 +96,34 @@ function nomsDeVillesLisibles(style) {
   return style
 }
 
+function nomsDeRoutesLisibles(style) {
+  style.glyphs = 'asset://polices/{fontstack}/{range}.pbf'
+  for (const { id, type, layout, paint, 'source-layer': source } of style.layers) {
+    if (type !== 'symbol') continue
+    layout['text-font'] = [/hydro|odonyme/.test(source) ? 'InstrumentSans-Medium' : 'InstrumentSans-SemiBold']
+    layout['text-letter-spacing'] = 0.02
+    if (layout['symbol-placement'] === 'line') {
+      layout['text-pitch-alignment'] = 'viewport'
+      layout['text-offset'] ??= [0, 0.1]
+    }
+    if (source === 'toponyme_routier_odonyme_lin') {
+      Object.assign(layout, { 'text-field': ['get', 'nom_desabrege'], 'text-size': 11, 'text-letter-spacing': 0.06, 'text-max-angle': 20, 'symbol-spacing': 220 })
+    }
+    if (source === 'toponyme_routier_numero_lin') {
+      const jaune = id.endsWith('départementale')
+      delete layout['icon-size']
+      Object.assign(layout, { 'icon-image': jaune ? 'cartouche-jaune' : 'cartouche-rouge', 'icon-text-fit': 'both', 'icon-text-fit-padding': [1.1, 0, -1.1, 0], 'icon-rotation-alignment': 'viewport', 'text-size': 12 })
+      paint['text-color'] = jaune ? '#16130f' : '#ffffff'
+      for (const cle of ['icon-color', 'text-halo-color', 'text-halo-width']) delete paint[cle]
+    }
+  }
+  return style
+}
+
 for (const [nom, palette] of Object.entries(PALETTES)) {
   const style = colorer(styleIgn(base, 'clair'), palette)
   nomsDeVillesLisibles(style)
+  nomsDeRoutesLisibles(style)
   const fond = style.layers.find((couche) => couche.id === 'bckgrd').paint['fill-color']
   style.layers.unshift({ id: 'fond-sans-reseau', type: 'background', paint: { 'background-color': fond } })
   const sortie = new URL(`apps/virage/android/app/src/main/assets/virage-${nom}.json`, racine)

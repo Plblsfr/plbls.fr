@@ -105,12 +105,13 @@
       android:elevation="12dp"
       android:orientation="vertical"
       android:paddingHorizontal="20dp"
-      android:paddingTop="20dp">
+      android:paddingTop="4dp">
 
       <LinearLayout
         android:id="@+id/entete"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -155,6 +156,18 @@
           android:layout_height="52dp"
           android:tint="@color/rose_signe"
           android:visibility="gone" />
+
+        <ImageButton
+          android:id="@+id/arreter"
+          style="@style/Rond"
+          android:layout_width="52dp"
+          android:layout_height="52dp"
+          android:layout_marginStart="12dp"
+          android:backgroundTint="@color/danger_doux"
+          android:contentDescription="@string/arreter"
+          android:src="@drawable/ic_effacer"
+          android:tint="@color/danger"
+          android:visibility="gone" />
       </LinearLayout>
 
       <ProgressBar
@@ -190,16 +203,28 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
-        android:backgroundTint="@color/rose"
+        android:backgroundTint="@color/encre"
         android:ellipsize="end"
         android:maxLines="1"
-        android:textColor="@color/encre_signal"
+        android:textColor="@color/encre_inverse"
+        android:visibility="gone" />
+
+      <Button
+        android:id="@+id/garer"
+        style="@style/Pilule"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:backgroundTint="@color/encre"
+        android:text="@string/se_garer"
+        android:textColor="@color/encre_inverse"
         android:visibility="gone" />
 
       <LinearLayout
         android:id="@+id/accueil"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
         android:orientation="vertical"
         android:visibility="gone">
 
@@ -286,7 +311,7 @@
           android:drawableStart="@drawable/ic_volant"
           android:drawablePadding="8dp"
           android:drawableTint="@color/gris"
-          android:text="@string/sans_but"
+          android:text="@string/demarrer"
           android:textColor="@color/gris" />
       </LinearLayout>
 
@@ -307,22 +332,12 @@
         style="@style/Pilule"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp" />
+        android:layout_marginTop="16dp"
+        android:backgroundTint="@color/encre"
+        android:textColor="@color/encre_inverse"
+        android:visibility="gone" />
     </LinearLayout>
   </LinearLayout>
-
-  <ImageButton
-    android:id="@+id/retour"
-    style="@style/Rond"
-    android:layout_width="52dp"
-    android:layout_height="52dp"
-    android:layout_marginStart="16dp"
-    android:layout_marginTop="12dp"
-    android:backgroundTint="@color/surface"
-    android:contentDescription="@string/retour"
-    android:elevation="6dp"
-    android:src="@drawable/ic_retour"
-    android:visibility="gone" />
 
   <ImageButton
     android:id="@+id/parametres"
@@ -338,238 +353,15 @@
     android:src="@drawable/ic_reglages"
     android:visibility="gone" />
 
-  <ScrollView
-    android:id="@+id/resultats"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@color/papier"
-    android:clickable="true"
-    android:clipToPadding="false"
-    android:elevation="16dp"
-    android:focusable="true"
-    android:paddingHorizontal="20dp"
-    android:visibility="gone">
-
-    <LinearLayout
-      android:layout_width="match_parent"
-      android:layout_height="wrap_content"
-      android:orientation="vertical">
-
-      <GridLayout
-        android:id="@+id/raccourcis_recherche"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="-4dp"
-        android:layout_marginTop="8dp"
-        android:layout_marginBottom="8dp"
-        android:columnCount="3" />
-
-      <LinearLayout
-        android:id="@+id/titre_liste"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:minHeight="48dp"
-        android:orientation="horizontal"
-        android:visibility="gone">
-
-        <TextView
-          android:id="@+id/titre_proches"
-          android:layout_width="0dp"
-          android:layout_height="wrap_content"
-          android:layout_weight="1"
-          android:accessibilityHeading="true"
-          android:fontFamily="@font/bricolage"
-          android:textColor="@color/encre"
-          android:textFontWeight="600"
-          android:textSize="22sp" />
-
-        <Button
-          android:id="@+id/oublier"
-          style="@style/Puce"
-          android:layout_width="wrap_content"
-          android:layout_height="48dp"
-          android:layout_marginEnd="-14dp"
-          android:backgroundTint="@android:color/transparent"
-          android:textColor="@color/gris"
-          android:visibility="gone" />
-      </LinearLayout>
-
-      <HorizontalScrollView
-        android:id="@+id/filtre"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:scrollbars="none"
-        android:visibility="gone">
-
-        <LinearLayout
-          android:id="@+id/essences"
-          android:layout_width="wrap_content"
-          android:layout_height="wrap_content"
-          android:orientation="horizontal"
-          android:paddingVertical="12dp" />
-      </HorizontalScrollView>
-
-      <TextView
-        android:id="@+id/message"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingVertical="16dp"
-        android:textColor="@color/gris"
-        android:textSize="15sp"
-        android:visibility="gone" />
-
-      <LinearLayout
-        android:id="@+id/lieux"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical" />
-
-      <LinearLayout
-        android:id="@+id/lignes_attente"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:accessibilityLiveRegion="polite"
-        android:contentDescription="@string/recherche_attente"
-        android:focusable="true"
-        android:orientation="vertical"
-        android:visibility="gone">
-
-        <include layout="@layout/lieu_attente" />
-
-        <include layout="@layout/lieu_attente" />
-
-        <include layout="@layout/lieu_attente" />
-      </LinearLayout>
-
-      <LinearLayout
-        android:id="@+id/panne"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:accessibilityLiveRegion="polite"
-        android:gravity="center_horizontal"
-        android:orientation="vertical"
-        android:paddingVertical="48dp"
-        android:visibility="gone">
-
-        <ImageView
-          android:layout_width="72dp"
-          android:layout_height="72dp"
-          android:background="@drawable/carte_trajet"
-          android:backgroundTint="@color/papier_3"
-          android:importantForAccessibility="no"
-          android:padding="20dp"
-          android:src="@drawable/ic_aller"
-          android:tint="@color/encre" />
-
-        <TextView
-          android:id="@+id/panne_titre"
-          android:layout_width="wrap_content"
-          android:layout_height="wrap_content"
-          android:layout_marginTop="16dp"
-          android:accessibilityHeading="true"
-          android:fontFamily="@font/bricolage"
-          android:gravity="center"
-          android:textColor="@color/encre"
-          android:textFontWeight="600"
-          android:textSize="22sp" />
-
-        <TextView
-          android:id="@+id/panne_detail"
-          android:layout_width="wrap_content"
-          android:layout_height="wrap_content"
-          android:layout_marginTop="8dp"
-          android:gravity="center"
-          android:textColor="@color/gris"
-          android:textSize="16sp" />
-
-        <Button
-          android:id="@+id/relancer"
-          style="@style/Pilule"
-          android:layout_width="match_parent"
-          android:layout_height="wrap_content"
-          android:layout_marginTop="20dp"
-          android:backgroundTint="@color/encre"
-          android:textColor="@color/encre_inverse" />
-      </LinearLayout>
-
-      <Button
-        android:id="@+id/sources"
-        style="@style/Pilule"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginVertical="8dp"
-        android:backgroundTint="@android:color/transparent"
-        android:text="@string/sources"
-        android:textColor="@color/gris" />
-
-      <Button
-        android:id="@+id/connexion"
-        style="@style/Pilule"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:backgroundTint="@color/encre"
-        android:text="@string/se_connecter"
-        android:textColor="@color/encre_inverse"
-        android:visibility="gone" />
-    </LinearLayout>
-  </ScrollView>
-
   <LinearLayout
     android:id="@+id/tete"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
+    android:layout_height="match_parent"
     android:clipChildren="false"
     android:clipToPadding="false"
     android:elevation="18dp"
-    android:orientation="vertical"
-    android:paddingBottom="24dp">
+    android:orientation="vertical">
 
-    <LinearLayout
-      android:id="@+id/barre"
-      android:layout_width="match_parent"
-      android:layout_height="56dp"
-      android:layout_marginHorizontal="16dp"
-      android:layout_marginTop="12dp"
-      android:background="@drawable/pilule"
-      android:backgroundTint="@color/surface"
-      android:elevation="6dp"
-      android:gravity="center_vertical"
-      android:orientation="horizontal"
-      android:visibility="gone">
-  
-      <ImageButton
-        android:id="@+id/quitter"
-        style="@style/Rond"
-        android:layout_width="56dp"
-        android:layout_height="56dp"
-        android:contentDescription="@string/retour"
-        android:src="@drawable/ic_retour" />
-  
-      <EditText
-        android:id="@+id/recherche"
-        android:layout_width="0dp"
-        android:layout_height="match_parent"
-        android:layout_weight="1"
-        android:background="@null"
-        android:hint="@string/ou_aller"
-        android:imeOptions="actionSearch|flagNoExtractUi"
-        android:importantForAutofill="no"
-        android:inputType="textPostalAddress"
-        android:textColor="@color/encre"
-        android:textColorHint="@color/gris"
-        android:textSize="17sp" />
-  
-      <ImageButton
-        android:id="@+id/effacer"
-        style="@style/Rond"
-        android:layout_width="56dp"
-        android:layout_height="56dp"
-        android:contentDescription="@string/effacer"
-        android:src="@drawable/ic_effacer"
-        android:visibility="gone" />
-    </LinearLayout>
-  
     <LinearLayout
       android:id="@+id/consigne"
       android:layout_width="match_parent"
@@ -582,29 +374,30 @@
       android:elevation="12dp"
       android:orientation="vertical"
       android:visibility="gone">
-  
+
       <LinearLayout
+        android:id="@+id/manoeuvre"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingHorizontal="20dp"
         android:paddingVertical="16dp">
-  
+
         <ImageView
           android:id="@+id/signe"
-          android:layout_width="60dp"
-          android:layout_height="60dp"
+          android:layout_width="@dimen/signe"
+          android:layout_height="@dimen/signe"
           android:importantForAccessibility="no"
           android:tint="@color/rose_signe" />
-  
+
         <LinearLayout
           android:layout_width="0dp"
           android:layout_height="wrap_content"
           android:layout_marginStart="18dp"
           android:layout_weight="1"
           android:orientation="vertical">
-  
+
           <TextView
             android:id="@+id/dans"
             android:layout_width="match_parent"
@@ -613,7 +406,7 @@
             android:textColor="@color/encre"
             android:textFontWeight="700"
             android:textSize="34sp" />
-  
+
           <TextView
             android:id="@+id/rue"
             android:layout_width="match_parent"
@@ -624,7 +417,7 @@
             android:textSize="19sp" />
         </LinearLayout>
       </LinearLayout>
-  
+
       <ImageView
         android:id="@+id/voies"
         android:layout_width="match_parent"
@@ -634,7 +427,7 @@
         android:scaleType="fitStart"
         android:tint="@color/encre"
         android:visibility="gone" />
-  
+
       <LinearLayout
         android:id="@+id/ensuite"
         android:layout_width="match_parent"
@@ -644,14 +437,14 @@
         android:orientation="horizontal"
         android:paddingHorizontal="20dp"
         android:paddingVertical="8dp">
-  
+
         <TextView
           android:layout_width="wrap_content"
           android:layout_height="wrap_content"
           android:text="@string/puis"
           android:textColor="@color/gris"
           android:textSize="16sp" />
-  
+
         <ImageView
           android:id="@+id/signe_ensuite"
           android:layout_width="26dp"
@@ -659,7 +452,7 @@
           android:layout_marginHorizontal="10dp"
           android:importantForAccessibility="no"
           android:tint="@color/encre" />
-  
+
         <TextView
           android:id="@+id/rue_ensuite"
           android:layout_width="0dp"
@@ -770,6 +563,267 @@
         android:layout_height="52dp"
         android:contentDescription="@string/ignorer"
         android:src="@drawable/ic_effacer" />
+    </LinearLayout>
+
+    <ImageButton
+      android:id="@+id/retour"
+      style="@style/Rond"
+      android:layout_width="52dp"
+      android:layout_height="52dp"
+      android:layout_marginStart="16dp"
+      android:layout_marginTop="12dp"
+      android:backgroundTint="@color/surface"
+      android:contentDescription="@string/retour"
+      android:elevation="6dp"
+      android:src="@drawable/ic_retour"
+      android:visibility="gone" />
+
+    <FrameLayout
+      android:id="@+id/vide"
+      android:layout_width="match_parent"
+      android:layout_height="0dp"
+      android:clipChildren="false"
+      android:clipToPadding="false"
+      android:paddingHorizontal="16dp"
+      android:paddingBottom="28dp"
+      android:visibility="gone">
+
+      <fr.plbls.virage.Cadran
+        android:id="@+id/cadran_haut"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start"
+        android:visibility="gone" />
+    </FrameLayout>
+
+    <LinearLayout
+      android:id="@+id/feuille"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:clipChildren="false"
+      android:orientation="vertical">
+
+      <LinearLayout
+        android:id="@+id/barre"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/pilule"
+        android:backgroundTint="@color/surface"
+        android:elevation="6dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <ImageButton
+          android:id="@+id/quitter"
+          style="@style/Rond"
+          android:layout_width="56dp"
+          android:layout_height="56dp"
+          android:contentDescription="@string/retour"
+          android:src="@drawable/ic_retour" />
+
+        <EditText
+          android:id="@+id/recherche"
+          android:layout_width="0dp"
+          android:layout_height="match_parent"
+          android:layout_weight="1"
+          android:background="@null"
+          android:hint="@string/ou_aller"
+          android:imeOptions="actionSearch|flagNoExtractUi"
+          android:importantForAutofill="no"
+          android:inputType="textPostalAddress"
+          android:textColor="@color/encre"
+          android:textColorHint="@color/gris"
+          android:textSize="17sp" />
+
+        <ImageButton
+          android:id="@+id/effacer"
+          style="@style/Rond"
+          android:layout_width="56dp"
+          android:layout_height="56dp"
+          android:contentDescription="@string/effacer"
+          android:src="@drawable/ic_effacer"
+          android:visibility="gone" />
+      </LinearLayout>
+
+      <ScrollView
+        android:id="@+id/resultats"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clickable="true"
+        android:clipToPadding="false"
+        android:focusable="true"
+        android:paddingHorizontal="20dp"
+        android:paddingTop="12dp"
+        android:visibility="gone">
+
+        <LinearLayout
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:orientation="vertical">
+
+          <GridLayout
+            android:id="@+id/raccourcis_recherche"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="-4dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="8dp"
+            android:columnCount="3" />
+
+          <LinearLayout
+            android:id="@+id/titre_liste"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:minHeight="48dp"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <TextView
+              android:id="@+id/titre_proches"
+              android:layout_width="0dp"
+              android:layout_height="wrap_content"
+              android:layout_weight="1"
+              android:accessibilityHeading="true"
+              android:fontFamily="@font/bricolage"
+              android:textColor="@color/encre"
+              android:textFontWeight="600"
+              android:textSize="22sp" />
+
+            <Button
+              android:id="@+id/oublier"
+              style="@style/Puce"
+              android:layout_width="wrap_content"
+              android:layout_height="48dp"
+              android:layout_marginEnd="-14dp"
+              android:backgroundTint="@android:color/transparent"
+              android:textColor="@color/gris"
+              android:visibility="gone" />
+          </LinearLayout>
+
+          <HorizontalScrollView
+            android:id="@+id/filtre"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:scrollbars="none"
+            android:visibility="gone">
+
+            <LinearLayout
+              android:id="@+id/essences"
+              android:layout_width="wrap_content"
+              android:layout_height="wrap_content"
+              android:orientation="horizontal"
+              android:paddingVertical="12dp" />
+          </HorizontalScrollView>
+
+          <TextView
+            android:id="@+id/message"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingVertical="16dp"
+            android:textColor="@color/gris"
+            android:textSize="15sp"
+            android:visibility="gone" />
+
+          <LinearLayout
+            android:id="@+id/lieux"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+
+          <LinearLayout
+            android:id="@+id/lignes_attente"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:accessibilityLiveRegion="polite"
+            android:contentDescription="@string/recherche_attente"
+            android:focusable="true"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <include layout="@layout/lieu_attente" />
+
+            <include layout="@layout/lieu_attente" />
+
+            <include layout="@layout/lieu_attente" />
+          </LinearLayout>
+
+          <LinearLayout
+            android:id="@+id/panne"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:accessibilityLiveRegion="polite"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingVertical="48dp"
+            android:visibility="gone">
+
+            <ImageView
+              android:layout_width="72dp"
+              android:layout_height="72dp"
+              android:background="@drawable/carte_trajet"
+              android:backgroundTint="@color/papier_3"
+              android:importantForAccessibility="no"
+              android:padding="20dp"
+              android:src="@drawable/ic_aller"
+              android:tint="@color/encre" />
+
+            <TextView
+              android:id="@+id/panne_titre"
+              android:layout_width="wrap_content"
+              android:layout_height="wrap_content"
+              android:layout_marginTop="16dp"
+              android:accessibilityHeading="true"
+              android:fontFamily="@font/bricolage"
+              android:gravity="center"
+              android:textColor="@color/encre"
+              android:textFontWeight="600"
+              android:textSize="22sp" />
+
+            <TextView
+              android:id="@+id/panne_detail"
+              android:layout_width="wrap_content"
+              android:layout_height="wrap_content"
+              android:layout_marginTop="8dp"
+              android:gravity="center"
+              android:textColor="@color/gris"
+              android:textSize="16sp" />
+
+            <Button
+              android:id="@+id/relancer"
+              style="@style/Pilule"
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:layout_marginTop="20dp"
+              android:backgroundTint="@color/encre"
+              android:textColor="@color/encre_inverse" />
+          </LinearLayout>
+
+          <Button
+            android:id="@+id/sources"
+            style="@style/Pilule"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginVertical="8dp"
+            android:backgroundTint="@android:color/transparent"
+            android:text="@string/sources"
+            android:textColor="@color/gris" />
+
+          <Button
+            android:id="@+id/connexion"
+            style="@style/Pilule"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:backgroundTint="@color/encre"
+            android:text="@string/se_connecter"
+            android:textColor="@color/encre_inverse"
+            android:visibility="gone" />
+        </LinearLayout>
+      </ScrollView>
     </LinearLayout>
   </LinearLayout>
 
