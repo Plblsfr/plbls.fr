@@ -7,7 +7,7 @@
 .acc-annuaire { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .acc-cherche { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px; border-radius: var(--r-p); background: var(--surface); box-shadow: 0 0 0 1px var(--trait-fort); color: var(--gris); }
 .acc-cherche:focus-within { box-shadow: 0 0 0 1.5px var(--encre), var(--halo); }
-.acc-cherche input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--encre); font: inherit; }
+.acc-cherche input { flex: 1; align-self: stretch; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--encre); font: inherit; }
 .acc-compte { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 12px; border: 0; border-radius: var(--r); background: none; color: var(--encre); font: inherit; text-align: left; cursor: pointer; }
 .acc-compte:hover { background: var(--papier-2); }
 .acc-compte[aria-current='true'] { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--encre); }
@@ -120,11 +120,6 @@ button.acc-case:hover { filter: brightness(0.94); }
 .acc-precis { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding-top: 2px; }
 .acc-ajout { display: grid; gap: 6px; width: 100%; max-width: 420px; }
 .acc-choix { max-height: 220px; overflow: auto; }
-.acc-barre { border-radius: var(--r-xl); }
-.acc-barre.active { background: var(--dock-fond); color: var(--dock-texte); box-shadow: inset 0 0 0 1px var(--dock-trait), var(--o2); }
-.acc-barre-t { flex: 1 1 240px; min-width: 0; font-size: 14px; }
-.acc-barre.active .plbls-button--contour { color: var(--dock-texte); border-color: color-mix(in srgb, var(--dock-texte) 55%, transparent); background: transparent; }
-.acc-barre.active .acc-enregistrer { background: var(--rose); color: var(--encre); border-color: var(--rose); }
 .acc-qui { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .acc-qui-l { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .acc-qui-l li:not(.v-note) { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-radius: var(--r); background: var(--surface); }
@@ -154,6 +149,5 @@ button.acc-case:hover { filter: brightness(0.94); }
 }
 @media (pointer: coarse) {
   .acc-plus, .acc-puce, .acc-pourquoi, .acc .v-seg > *, .acc-tri-o, .acc-case { min-height: 44px; }
-  .acc-puce-x { width: 40px; height: 40px; }
-  .v-tag .acc-puce-x { width: 32px; height: 32px; }
+  .acc-puce-x { width: 44px; height: 44px; }
 }

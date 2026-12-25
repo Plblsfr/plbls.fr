@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Interrupteur, Bouton, Segments } from '@plbls/ui-svelte'
+  import { Icon, Interrupteur, Bouton, Segments, BoutonFichier } from '@plbls/ui-svelte'
   import { prefs } from '../lib/prefs.svelte'
   import { notify } from '../lib/ui'
   import { choixSon, essayerSon } from '../lib/sons'
@@ -32,11 +32,7 @@
   }
 
   function choisirFichier(son: SonVocal) {
-    return (e: Event) => {
-      const input = e.currentTarget as HTMLInputElement
-      const f = input.files?.[0]
-      input.value = ''
-      if (!f) return
+    return ([f]: File[]) => {
       if (!f.type.startsWith('audio/') || f.size > MAX_SON_PERSO) return notify.info('Choisis un fichier audio de 150 Ko au plus.')
       const r = new FileReader()
       r.onload = () => {
@@ -95,7 +91,7 @@
             </select>
             <span class="row">
               <Bouton variante="contour" compact onclick={() => essayerSon(e.id, choixSon(e.id) === 'aucun' ? 'feutre' : choixSon(e.id))}><Icon name="lecture" size={14} />Écouter</Bouton>
-              <label class="plbls-button plbls-button--compact plbls-button--contour">Mon fichier…<input type="file" accept="audio/*" hidden onchange={choisirFichier(e.id)} /></label>
+              <BoutonFichier compact accept="audio/*" onfichiers={choisirFichier(e.id)}>Mon fichier…</BoutonFichier>
             </span>
           </div>
         {/each}

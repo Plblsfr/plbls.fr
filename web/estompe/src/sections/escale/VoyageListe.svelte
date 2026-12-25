@@ -1,10 +1,12 @@
 <script lang="ts">
-  import { Attente, Icon, Bouton } from '@plbls/ui-svelte'
+  import { Attente, Icon, Bouton, BoutonIcone, Modal, ctx, menuFrom, type MenuItem } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
-  import type { VoyageResume } from './api'
+  import { voyagesApi, type Voyage, type VoyageResume } from './api'
   import Apercu from './Apercu.svelte'
+  import VoyageEnvoi from './VoyageEnvoi.svelte'
+  import { confirmerSuppression, demanderTitre } from './dialogues'
   import { pointsApercu } from './feuille'
   import { duree, km, periode } from './formats'
   import { voyages } from './voyages.svelte'
@@ -12,6 +14,7 @@
   let filtre = $state<'avenir' | 'passes'>('avenir')
   let creation = $state(false)
   let erreur = $state('')
+  let aPartager = $state.raw<Voyage | null>(null)
 
   $effect(() => {
     untrack(() => {
@@ -45,6 +48,22 @@
     if (nuits) return `Nuits à choisir : ${nuits}`
     return horsLigne.has(v.id) ? 'Prêt · hors ligne' : 'Prêt'
   }
+
+  const essayer = (faire: () => Promise<unknown>, echec: string) => faire().catch((e) => notify.error(e, echec))
+  const partager = (v: VoyageResume) => essayer(async () => { aPartager = await voyagesApi.lire(v.id) }, 'Le voyage n’a pas pu être lu')
+  async function renommer(v: VoyageResume) {
+    const titre = await demanderTitre(v.titre)
+    if (titre) await essayer(() => voyages.renommer(v.id, titre), 'Le voyage n’a pas pu être renommé')
+  }
+  async function supprimer(v: VoyageResume) {
+    if (await confirmerSuppression(v.titre)) await essayer(() => voyages.supprimer(v.id), 'Le voyage n’a pas pu être supprimé')
+  }
+  const menu = (v: VoyageResume): MenuItem[] => [
+    { label: 'Ouvrir', run: () => router.go(hrefs.voyages('v', v.id)) },
+    { label: 'Partager', run: () => void partager(v) },
+    { label: 'Renommer', run: () => void renommer(v) },
+    { label: 'Supprimer', run: () => void supprimer(v), danger: true, sep: true },
+  ]
 
   async function nouveau() {
     creation = true
@@ -80,7 +99,8 @@
     <div class="voy-grille">
       {#each affiches as v (v.id)}
         {@const g = voyages.apercus[v.id]}
-        <a class="voy-tuile" href={hrefs.voyages('v', v.id)}>
+        <div class="voy-tuile-cadre">
+        <a class="voy-tuile" href={hrefs.voyages('v', v.id)} use:ctx={() => menu(v)}>
           <div class="voy-tuile-apercu">
             {#if g?.calcul}<Apercu trace={g.calcul.apercu} points={pointsApercu(g)} label="Aperçu de l’itinéraire {v.titre}" />{:else}<span class="voy-tuile-vide" aria-hidden="true"><Icon name="voiture" size={40} /></span>{/if}
           </div>
@@ -93,6 +113,8 @@
             </p>
           </div>
         </a>
+        <BoutonIcone icone="more" label="Actions de « {v.titre} »" class="v-survol voy-tuile-plus" aria-haspopup="menu" onclick={(e) => menuFrom(e.currentTarget, menu(v))} />
+        </div>
       {/each}
       {#if filtre === 'avenir'}
         <button type="button" class="voy-tuile voy-tuile--nouveau" disabled={creation} onclick={nouveau}>
@@ -105,3 +127,4 @@
     {/if}
   </div>
 </div>
+{#if aPartager}<Modal title="Partager dans un message" wide onclose={() => (aPartager = null)}><VoyageEnvoi voyage={aPartager} onsent={() => (aPartager = null)} /></Modal>{/if}

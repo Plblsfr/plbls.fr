@@ -64,7 +64,7 @@ describe('SablierDonnees', () => {
     expect(vide.getByRole('region', { name: 'Mes données' })).toBeInTheDocument()
   })
 
-  it('C4 : l’effacement n’active le bouton qu’avec le mot EFFACER exact, puis efface et remet la section à zéro', async () => {
+  it('C4 : l’effacement n’active le bouton qu’avec le mot EFFACER, majuscules ou non, puis efface et remet la section à zéro', async () => {
     const effacer = vi.spyOn(sablierApi, 'effacer').mockResolvedValue(undefined)
     sablier.nonVus = { trophies: 2, recaps: 1 }
     sablier.charge = true
@@ -76,7 +76,7 @@ describe('SablierDonnees', () => {
     const valider = boite.getByRole('button', { name: 'Effacer définitivement' })
     const champ = boite.getByLabelText('Écris EFFACER pour confirmer')
     expect(valider).toBeDisabled()
-    for (const essai of ['effacer', 'EFFACE', 'EFFACER !']) {
+    for (const essai of ['efface', 'EFFACE', 'EFFACER !']) {
       await fireEvent.input(champ, { target: { value: essai } })
       expect(valider).toBeDisabled()
     }

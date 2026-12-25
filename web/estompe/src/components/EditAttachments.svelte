@@ -78,5 +78,5 @@
   .edit-att-x:focus-visible { outline: none; box-shadow: var(--anneau); }
   .edit-att-empty { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1.5px dashed var(--trait-fort); border-radius: 12px; color: var(--gris); font-size: 13px; }
   .over { outline: 2px dashed var(--rose-fonce); outline-offset: 4px; border-radius: 12px; }
-  @media (pointer: coarse) { .edit-att-x { width: 32px; height: 32px; } }
+  @media (pointer: coarse) { .edit-att-x { top: -16px; right: -16px; width: 44px; height: 44px; border: 9px solid transparent; background-clip: padding-box; } }
 </style>

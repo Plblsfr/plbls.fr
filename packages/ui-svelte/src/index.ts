@@ -1,6 +1,8 @@
 export { default as Alerte } from './composants/Alerte.svelte'
 export { default as Attente } from './composants/Attente.svelte'
+export { default as BarreActions } from './composants/BarreActions.svelte'
 export { default as Bouton } from './composants/Bouton.svelte'
+export { default as BoutonFichier } from './composants/BoutonFichier.svelte'
 export { default as BoutonIcone } from './composants/BoutonIcone.svelte'
 export { default as ChampDate } from './composants/ChampDate.svelte'
 export { default as ChampRecherche } from './composants/ChampRecherche.svelte'

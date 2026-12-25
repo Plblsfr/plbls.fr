@@ -1,7 +1,7 @@
 <script lang="ts">
   import LiensLegaux from './LiensLegaux.svelte'
   import { evenements } from '../lib/evenement.svelte'
-  import { confirmer, Icon, Interrupteur, surcoucheOuverte, BoutonIcone, Bouton } from '@plbls/ui-svelte'
+  import { confirmer, Icon, Interrupteur, surcoucheOuverte, BoutonIcone, Bouton, BoutonFichier } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { fermableParRetour } from '../lib/retour'
   import CameraPreview from './CameraPreview.svelte'
@@ -70,11 +70,7 @@
   }
 
   let avatarBusy = $state(false)
-  async function pickAvatar(e: Event) {
-    const input = e.currentTarget as HTMLInputElement
-    const file = input.files?.[0]
-    input.value = ''
-    if (!file) return
+  async function pickAvatar([file]: File[]) {
     avatarBusy = true
     try {
       await api.setAvatar(await squareAvatar(file))
@@ -85,11 +81,7 @@
     }
   }
   let serverAvatarBusy = $state('')
-  async function pickServerAvatar(sid: string, e: Event) {
-    const input = e.currentTarget as HTMLInputElement
-    const file = input.files?.[0]
-    input.value = ''
-    if (!file) return
+  async function pickServerAvatar(sid: string, [file]: File[]) {
     serverAvatarBusy = sid
     try {
       await api.setServerAvatar(sid, await squareAvatar(file))
@@ -221,9 +213,7 @@
             <span class="v-note">Connecté en tant que</span>
             <strong class="p-pseudo">{app.pseudo}</strong>
             {#if app.peut('profile.avatar')}<div class="row">
-              <label class="plbls-button plbls-button--compact" class:is-busy={avatarBusy}>
-                <Icon name="envoie" size={16} />Changer l'avatar<input type="file" accept="image/*" hidden onchange={pickAvatar} disabled={avatarBusy} />
-              </label>
+              <BoutonFichier variante="plein" compact icone="envoie" occupe={avatarBusy} accept="image/*" onfichiers={pickAvatar}>Changer l'avatar</BoutonFichier>
               <Bouton variante="discret" compact onclick={removeAvatar} disabled={avatarBusy}>Supprimer</Bouton>
             </div>{/if}
           </div>
@@ -237,9 +227,7 @@
                 <div class="p-ligne">
                   <Avatar pseudo={app.pseudo} userId={app.meId} serverId={sv.id} size="sm" />
                   <strong class="p-grow v-ell">{sv.name}</strong>
-                  <label class="plbls-button plbls-button--compact plbls-button--contour" class:is-busy={serverAvatarBusy === sv.id}>
-                    Changer<input type="file" accept="image/*" hidden onchange={(e) => pickServerAvatar(sv.id, e)} disabled={serverAvatarBusy === sv.id} />
-                  </label>
+                  <BoutonFichier compact occupe={serverAvatarBusy === sv.id} aria-label="Changer ma photo sur {sv.name}" accept="image/*" onfichiers={(f) => pickServerAvatar(sv.id, f)}>Changer</BoutonFichier>
                   {#if avatars.serverVersion(app.meId, sv.id)}
                     <Bouton variante="discret" compact onclick={() => removeServerAvatar(sv.id)} disabled={serverAvatarBusy === sv.id}>Retirer</Bouton>
                   {/if}

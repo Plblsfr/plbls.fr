@@ -60,7 +60,7 @@
     .ia-pieces { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
     .ia-pieces li { display: inline-flex; align-items: center; gap: 6px; max-width: 260px; }
     .ia-pieces img { width: 28px; height: 28px; object-fit: cover; border-radius: var(--r-xs); }
-    .ia-joindre { cursor: pointer; width: 40px; height: 40px; border-radius: 999px; }
+    .ia-joindre { width: 40px; height: 40px; border-radius: 999px; }
     .ia-envoi { width: 40px; height: 40px; border-radius: 999px; background: var(--rose-fonce); color: var(--papier); }
     .ia-envoi:disabled { background: var(--papier-3); color: var(--gris); }
     .ia-md table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 8px 0; font-size: 13px; }

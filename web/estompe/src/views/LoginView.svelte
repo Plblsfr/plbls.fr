@@ -95,7 +95,4 @@
     .connexion { flex-direction: column; flex-wrap: nowrap; }
     .entree { flex: 1 0 auto; align-items: flex-start; padding: 32px 16px 40px; }
   }
-  @media (pointer: coarse) {
-    .actions :global(.plbls-button) { min-height: 44px; }
-  }
 </style>
