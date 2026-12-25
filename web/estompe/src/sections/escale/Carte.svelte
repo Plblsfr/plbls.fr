@@ -16,11 +16,11 @@
   import { onMount } from 'svelte'
   import type { GeoJSONSource, Map as CarteML, Marker } from 'maplibre-gl'
   import { decoderPolyline6 } from './polyline'
-  import { bornes, cercle as cercleGeo, FRANCE, ligne, type Collection, type Entite } from './geo'
+  import { bornes, cercle as cercleGeo, FRANCE, ligne, placeLibre, type Collection, type Entite } from './geo'
   import { styleIgn, varianteDeTheme, type Fond, type Variante } from './style-ign'
   import type { Position } from './api'
 
-  let { traces = [], marqueurs = [], hotels = [], hotelChoisi = '', cercle = null, fond = 'plan', pose = false, ecartGauche = 0, ecartBas = 0, onclic, onhotel, onmarqueur, label = 'Carte du voyage' }: {
+  let { traces = [], marqueurs = [], hotels = [], hotelChoisi = '', cercle = null, fond = 'plan', pose = false, onclic, onhotel, onmarqueur, label = 'Carte du voyage' }: {
     traces?: TraceCarte[]
     marqueurs?: Marqueur[]
     hotels?: HotelCarte[]
@@ -28,8 +28,6 @@
     cercle?: (Position & { rayon_km: number }) | null
     fond?: Fond
     pose?: boolean
-    ecartGauche?: number
-    ecartBas?: number
     onclic?: (p: Position) => void
     onhotel?: (id: string) => void
     onmarqueur?: (id: string) => void
@@ -44,6 +42,7 @@
   let variante = $state(varianteDeTheme(typeof document === 'undefined' ? null : document.documentElement.dataset.theme, typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches))
   let styleBase: StyleSpecification | null = null
   let dom: Marker[] = []
+  let aCadrer: Position[] = []
   let ml: typeof import('maplibre-gl') | null = null
 
   const jeton = (nom: string, defaut: string) => (getComputedStyle(document.documentElement).getPropertyValue(nom).trim() || defaut)
@@ -141,10 +140,13 @@
 
   export function cadrer(points: Position[]) {
     const b = bornes(points)
-    if (!carte || !b) return
-    const p = { top: 80, right: 80, bottom: 60 + ecartBas, left: 60 + ecartGauche }
-    if (b[0][0] === b[1][0] && b[0][1] === b[1][1]) carte.easeTo({ center: b[0], zoom: 11, padding: p })
-    else carte.fitBounds(b, { padding: p, maxZoom: 13, duration: 600 })
+    if (!b) return
+    if (!carte || !conteneur) { aCadrer = points; return }
+    const boite = (classe: string) => conteneur?.parentElement?.querySelector(`:scope > .${classe}`)?.getBoundingClientRect()
+    const p = placeLibre(conteneur.getBoundingClientRect(), { panneau: boite('voy-panneau'), ruban: boite('voy-ruban'), outils: boite('voy-outils'), zoom: boite('voy-zoom') })
+    const duration = aCadrer.length ? 0 : 600
+    if (b[0][0] === b[1][0] && b[0][1] === b[1][1]) carte.easeTo({ center: b[0], zoom: 11, offset: [(p.left - p.right) / 2, (p.top - p.bottom) / 2], duration })
+    else carte.fitBounds(b, { padding: p, maxZoom: 13, duration })
   }
 
   let fini = false
@@ -158,10 +160,11 @@
       styleBase = style
       fondApplique = fond
       varianteAppliquee = variante
-      const c = new m.Map({ container: conteneur, style: construire()!, bounds: FRANCE, maxBounds: [[-12, 38], [16, 54]], attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false })
+      const c = new m.Map({ container: conteneur, style: construire()!, bounds: FRANCE, maxBounds: [[-60, 5], [70, 72]], attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false })
       c.touchZoomRotate.disableRotation()
       c.addControl(new m.AttributionControl({ compact: true, customAttribution: 'itinéraire Valhalla, données © contributeurs OpenStreetMap' }), 'bottom-right')
       c.addControl(new m.ScaleControl({ unit: 'metric' }), 'bottom-left')
+      c.once('load', () => { if (conteneur && conteneur.clientWidth < 900) conteneur.querySelector('.maplibregl-compact-show')?.classList.remove('maplibregl-compact-show') })
       c.on('style.load', poserCouches)
       c.on('click', (e) => onclic?.({ lat: Math.round(e.lngLat.lat * 1e6) / 1e6, lon: Math.round(e.lngLat.lng * 1e6) / 1e6 }))
       c.on('sourcedata', (e) => { if (e.tile && !e.sourceId.startsWith('voy-')) { tuileVue = true; panne = false } })
@@ -170,6 +173,8 @@
         if (!tuileVue) panne = true
       })
       carte = c
+      cadrer(aCadrer)
+      aCadrer = []
     } catch (e) {
       console.error('[voyages] carte', e)
       panne = true
@@ -205,5 +210,5 @@
 
 <div class="voy-carte" bind:this={conteneur} role="region" aria-label={label}></div>
 {#if panne}
-  <div class="voy-carte-panne" style:left="{ecartGauche + 16}px"><Attente erreur="Le fond de carte ne répond pas. Tes étapes, tes horaires et tes coûts restent là." reessayer={recharger} /></div>
+  <div class="voy-carte-panne"><Attente erreur="Le fond de carte ne répond pas. Tes étapes, tes horaires et tes coûts restent là." reessayer={recharger} /></div>
 {/if}

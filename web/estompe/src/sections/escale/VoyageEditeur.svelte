@@ -33,7 +33,7 @@
   let erreur = $state('')
   let absent = $state(false)
   let carte = $state<ReturnType<typeof Carte>>()
-  let etroit = $state(false)
+  let hautRuban = $state(0)
 
   $effect(() => {
     const cible = id
@@ -58,15 +58,6 @@
       else erreur = messageOf(e, 'Voyages ne répond pas. Tes voyages ne sont pas effacés.')
     }
   }
-
-  $effect(() => {
-    if (typeof matchMedia !== 'function') return
-    const mq = matchMedia('(max-width: 720px)')
-    const suivre = () => (etroit = mq.matches)
-    suivre()
-    mq.addEventListener('change', suivre)
-    return () => mq.removeEventListener('change', suivre)
-  })
 
   const v = $derived(voyages.ouvert?.id === id ? voyages.ouvert : null)
   const lecture = $derived(voyages.horsLigne)
@@ -181,11 +172,11 @@
   }
 
   const fr = $derived(j ? frise(j) : null)
+  const avecRuban = $derived(!!v && (global ? !!calcul : !!j))
   const vehicule = $derived(v?.vehicule ?? null)
   const entete = $derived([joursCalcul.length ? periode(joursCalcul[0].depart.heure, joursCalcul.at(-1)!.arrivee.heure) : '', vehicule ? `${vehicule.nom} ${CARBURANTS[vehicule.carburant].toLowerCase()}` : ''].filter(Boolean).join(' · '))
   const contexteForm = $derived(j ? `${jourDeDate(j.date)}${formulaire?.edition ? '' : ` · après ${etapesDuJour.filter((e) => e.type !== 'nuit' || e === etapesDuJour[0]).at(-1)?.nom || 'le départ'}`}` : '')
 
-  const ecartGauche = $derived(etroit || replie ? 0 : 400)
 </script>
 
 {#if absent}
@@ -193,8 +184,8 @@
 {:else if erreur && !v}
   <div class="voy-page"><div class="voy-page-col"><a class="voy-retour" href={hrefs.voyages()}><Icon name="gauche" size={18} />Mes voyages</a><Attente titre="Ce voyage ne s’ouvre pas" {erreur} reessayer={() => lire()} /></div></div>
 {:else}
-  <div class="voy-editeur" class:voy-editeur--replie={replie}>
-    <Carte bind:this={carte} traces={tracesCarte} {marqueurs} hotels={hotelsCarte} hotelChoisi={nuitDuJour?.hebergement?.id ?? ''} {cercle} {fond} pose={!!formulaire || !!posePoint} {ecartGauche} ecartBas={etroit ? 280 : 150} onclic={clic} onhotel={(hid) => { const h = listeHotels.find((x) => x.id === hid); if (h && nuitDuJour && !lecture) void choisirHotel(nuitDuJour, h) }} onmarqueur={(eid) => { const e = v?.etapes.find((x) => x.id === eid); if (e && !lecture) { replie = false; formulaire = { edition: e, lieu: null } } }} label="Carte du voyage {v?.titre ?? ''}" />
+  <div class="voy-editeur" class:voy-editeur--replie={replie} style:--voy-bas={avecRuban ? `${hautRuban + 32}px` : undefined}>
+    <Carte bind:this={carte} traces={tracesCarte} {marqueurs} hotels={hotelsCarte} hotelChoisi={nuitDuJour?.hebergement?.id ?? ''} {cercle} {fond} pose={!!formulaire || !!posePoint} onclic={clic} onhotel={(hid) => { const h = listeHotels.find((x) => x.id === hid); if (h && nuitDuJour && !lecture) void choisirHotel(nuitDuJour, h) }} onmarqueur={(eid) => { const e = v?.etapes.find((x) => x.id === eid); if (e && !lecture) { replie = false; formulaire = { edition: e, lieu: null } } }} label="Carte du voyage {v?.titre ?? ''}" />
 
     {#if !v}
       <div class="voy-panneau voy-surface" aria-busy="true"><Attente texte="Lecture du voyage…" reessayer={() => lire()} /></div>
@@ -307,8 +298,8 @@
           {/if}
 
           <div class="voy-panneau-pied">
+            <Bouton variante={calcul ? 'plein' : 'contour'} compact disabled={!calcul} onclick={() => (modal = 'gps')}>Ouvrir dans mon GPS</Bouton>
             <a class="plbls-button plbls-button--contour plbls-button--compact" href={hrefs.voyages('v', v.id, 'feuille')}>Feuille de route</a>
-            <Bouton variante="contour" compact disabled={!calcul} onclick={() => (modal = 'gps')}>Ouvrir dans mon GPS</Bouton>
           </div>
         {/if}
       </section>
@@ -318,7 +309,7 @@
       <div class="voy-fonds voy-surface" role="group" aria-label="Fond de carte">
         {#each FONDS as f (f.id)}<button type="button" class="voy-chip voy-chip--plat" aria-pressed={fond === f.id} onclick={() => (fond = f.id)}>{f.label}</button>{/each}
       </div>
-      <Bouton class="voy-ombre" disabled={!v || lecture} onclick={() => (modal = 'partage')}><Icon name="envoie" size={16} />Partager</Bouton>
+      <Bouton variante="contour" class="voy-ombre" disabled={!v || lecture} onclick={() => (modal = 'partage')}><Icon name="envoie" size={16} />Partager</Bouton>
     </div>
     <div class="voy-zoom voy-surface">
       <button type="button" aria-label="Zoomer" onclick={() => carte?.zoomer(1)}><Icon name="plus" size={18} /></button>
@@ -326,7 +317,7 @@
     </div>
 
     {#if v && global && calcul}
-      <div class="voy-ruban voy-surface">
+      <div class="voy-ruban voy-surface" bind:offsetHeight={hautRuban}>
         <div class="voy-frise">
           <div class="voy-frise-tete"><span>{joursCalcul[0] ? `${heure(joursCalcul[0].depart.heure)} ${joursCalcul[0].depart.nom}` : ''}</span><span>{joursCalcul.length} jour{joursCalcul.length > 1 ? 's' : ''} · {km(calcul.totaux.distance_m)} · {duree(calcul.totaux.duree_conduite_s)} de route</span><span>{joursCalcul.at(-1) ? `${heure(joursCalcul.at(-1)!.arrivee.heure)} ${joursCalcul.at(-1)!.arrivee.nom}` : ''}</span></div>
           <p class="voy-lab">Carburant {euros(calcul.totaux.carburant_cents)} · péages {euros(calcul.totaux.peage_cents)} · hébergements {euros(calcul.totaux.hotel_cents)}</p>
@@ -334,7 +325,7 @@
         <div class="voy-cout-total"><span class="voy-lab">Tout le voyage</span><span class="voy-total">{euros(calcul.totaux.total_cents)}</span></div>
       </div>
     {:else if v && j && fr}
-      <div class="voy-ruban voy-surface">
+      <div class="voy-ruban voy-surface" bind:offsetHeight={hautRuban}>
         <div class="voy-frise">
           <div class="voy-frise-tete"><span>{heure(j.depart.heure)} {j.depart.nom}</span><span>{jourDeDate(j.date)} · {km(j.distance_m)} · {duree(j.duree_conduite_s)} de route · {j.pauses.length} pause{j.pauses.length > 1 ? 's' : ''}</span><span>{heure(j.arrivee.heure)} {j.nuit ? 'nuit' : j.arrivee.nom}</span></div>
           <div class="voy-frise-barre" aria-hidden="true">{#each fr.segments as s, i (i)}<span class="voy-frise-seg voy-frise-seg--{s.genre}" style:flex={s.poids}></span>{/each}</div>

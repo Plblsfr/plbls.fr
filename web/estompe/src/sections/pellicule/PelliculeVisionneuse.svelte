@@ -23,6 +23,7 @@
   const i = $derived(medias.findIndex((m) => m.id === id))
   const media = $derived(i >= 0 ? medias[i] : dernier)
   $effect(() => { if (i >= 0) dernier = medias[i] })
+  const aMoi = $derived(!!media && pellicule.aMoi(media))
   let infos = $state(false)
   let video = $state('')
   let erreurVideo = $state('')
@@ -122,18 +123,18 @@
   <div class="pel-vis" role="dialog" aria-modal="true" aria-label={media.name} use:pieger data-infos={infos ? '' : undefined}>
     <header class="pel-vis-barre">
       <BoutonIcone icone="gauche" label="Retour" raccourci="Échap" onclick={onclose} />
-      <span class="grow v-ell pel-vis-titre">{quand(media.taken_at)}</span>
+      <span class="grow v-ell pel-vis-titre">{aMoi ? '' : 'Partagée avec toi · '}{quand(media.taken_at)}</span>
       {#if media.deleted_at}
         <BoutonIcone icone="retablis" label="Restaurer" onclick={() => onrestore(media)} />
-      {:else}
+      {:else if aMoi}
         <BoutonIcone icone={media.favorite ? 'coeurplein' : 'coeur'} label={media.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'} actif={media.favorite} onclick={() => agir(pellicule.modifier(media, { favorite: !media.favorite }))} />
         <BoutonIcone icone="actualise" label="Faire pivoter" onclick={() => tourner(media)} />
         {#if media.kind === 'photo' && (media.preview || media.thumbnail)}<BoutonIcone icone="pinceau" label="Retoucher" actif={!!media.edits || !!media.rendered} onclick={() => (retouche = true)} />{/if}
         <BoutonIcone icone="plus" label="Ajouter à un album" bind:element={albumBouton} onclick={() => onalbum(media, albumBouton!)} />
         <BoutonIcone icone="boite" label={media.archived ? 'Désarchiver' : 'Archiver'} actif={media.archived} onclick={() => agir(pellicule.archiver([media], !media.archived))} />
-        <BoutonIcone icone="telecharge" label="Télécharger l’original" disabled={telechargement} onclick={() => telecharger(media)} />
-        <BoutonIcone icone="corbeille" label="Mettre à la corbeille" onclick={() => ondelete(media)} />
       {/if}
+      {#if !media.deleted_at}<BoutonIcone icone="telecharge" label="Télécharger l’original" disabled={telechargement} onclick={() => telecharger(media)} />{/if}
+      {#if aMoi && !media.deleted_at}<BoutonIcone icone="corbeille" label="Mettre à la corbeille" onclick={() => ondelete(media)} />{/if}
       <BoutonIcone icone="info" label="Informations" raccourci="I" actif={infos} onclick={() => (infos = !infos)} />
     </header>
     <div class="pel-vis-scene" role="presentation" class:pel-vis-glisse={glisse !== 0} style:--glisse="{glisse}px" onpointerdown={appuyer} onpointermove={glisser} onpointerup={lacher} onpointercancel={lacher}>

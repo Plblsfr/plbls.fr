@@ -214,7 +214,8 @@ export class AppStore {
   }
 
   private async loadPellicule() {
-    await this.demanderAcces('pellicule', pelliculeOn(), () => pelliculeApi.me(), (me) => me.permissions.access)
+    const moi = await this.demanderAcces('pellicule', pelliculeOn(), () => pelliculeApi.me(), (me) => me.permissions.access)
+    if (moi) pellicule.moi = moi.sub
     if (!this.pellicule) pellicule.reinitialiser()
   }
 

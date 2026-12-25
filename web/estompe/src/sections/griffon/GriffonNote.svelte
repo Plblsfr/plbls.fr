@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Attente, Icon, menuFrom, type MenuItem, BoutonIcone, Bouton, Alerte } from '@plbls/ui-svelte'
-  import { onDestroy } from 'svelte'
+  import { onDestroy, untrack } from 'svelte'
   import { api } from '../../lib/api'
   import { platform } from '../../lib/platform'
   import { hrefs, router } from '../../lib/route.svelte'
@@ -32,7 +32,8 @@
   const tags = $derived(griffon.tags.map((t) => t.tag))
   const dictee = new Dictee(() => platform.dictee)
   void dictee.verifier()
-  onDestroy(() => { void dictee.arreter() })
+  const ouverte = untrack(() => id)
+  onDestroy(() => { void dictee.arreter(); queueMicrotask(() => griffon.quitterVide(ouverte)) })
 
   $effect(() => {
     id
@@ -132,6 +133,7 @@
         onchange={(md) => griffon.modifierNote(id, { content: md })}
         existe={(t) => !!griffon.parTitre(t)}
         image={(s) => griffon.image(s)}
+        fichier={(s) => griffon.fichier(s)}
         {inclusion}
         {joindre}
         apercu={apercuLien}

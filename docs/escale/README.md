@@ -155,13 +155,20 @@ Sablier écarte un évènement qu'il ne connaît pas : le déployer avant Escale
 `GET /alertes?bbox=ouest,sud,est,nord` (1,5° de côté au plus) renvoie en GeoJSON les alertes que Virage affiche et annonce, et l'état de
 chaque source (`fraiche`, `ancienne`, `absente`) : une source en panne ne bloque pas les autres.
 
-- **Zones de danger** : le fichier public des radars fixes ne sert qu'à l'import. Chaque appareil est rattaché à une route par Valhalla
+- **Zones de danger** : le fichier public des radars fixes ne sert qu'à l'import. Le ministère publie chaque liste annuelle dans un nouveau fichier :
+  l'import lit le jeu de données et prend le dernier CSV ajouté. Une liste absente, illisible, sans ses colonnes ou qui compte moins des trois quarts des zones en place est refusée
+  (`erreur` dans `voyage_imports`, avertissement dans les logs) : les zones en place restent, et un nouvel essai part 15 min plus tard. Chaque appareil est rattaché à une route par Valhalla
   (`/locate`, puis un `/route` qui y passe), et seul un tronçon de 4 km (autoroute), 2 km (hors agglomération) ou 300 m (agglomération : 50 km/h ou moins)
   est enregistré. L'appareil est entre 15 et 40 % ou entre 60 et 85 % du tronçon, à une place tirée d'un secret créé par la migration :
-  stable d'un import à l'autre, jamais au centre. Position, numéro et type ne sont ni enregistrés, ni renvoyés, ni écrits dans les logs ; un
+  stable d'un import à l'autre, jamais au centre. Position, numéro et type ne sont ni enregistrés (le sens lu l'est sous une empreinte salée du numéro et de la place), ni renvoyés, ni écrits dans les logs ; un
   appareil déjà couvert par une zone n'en crée pas de seconde. La route est cherchée à 60 m, puis à 150 m : le fichier arrondit certaines positions à une centaine de mètres.
-  Le fichier officiel ne donne pas le sens contrôlé. Il vient de `api/escale/src/import/sens_radars.csv` (numéro et cap), tiré des directions que le ministère publiait en 2018
+  Le fichier officiel ne donne pas le sens contrôlé. Il vient de la fiche de l'appareil sur la carte officielle de la Sécurité routière (« TOURS vers BLOIS »), traduite en cap avec les communes de la Géoplateforme.
+  Une fiche est lue une seule fois, à une par seconde (environ une demi-heure au premier import, dans une boucle à part des autres sources) ; une fiche absente ou dont la place diffère de la liste est relue à l'import suivant.
+  Un appareil neuf ou déplacé est donc lu tout seul. Cinq échecs de suite arrêtent la lecture jusqu'à l'import suivant, sans bloquer les zones.
+  Les tourelles (`ETT`, `ETU`) sont exclues : elles peuvent contrôler les deux sens et la carte n'en écrit qu'un.
+  Sans fiche exploitable, le sens vient de `api/escale/src/import/sens_radars.csv` (numéro, cap et place), tiré des directions que le ministère publiait en 2018
   (« Rennes vers Lorient ») par `node scripts/virage/sens-radars.mjs <radars officiels> <radars 2018>`, pour les seuls appareils restés en place (même date de mise en service) ou remplacés exactement au même endroit, hors tourelles.
+  Un numéro qui change de place d'une liste à l'autre (plus de 5 m) perd ce sens, comme un radar nouveau : la liste de 2025 a par exemple échangé les places de deux radars de Bourges.
   Le sens n'est retenu que si la place de l'appareil le confirme : au bord de la chaussée de ce sens, ou à droite d'une route à double sens. Une position donnée à moins de quatre décimales ne confirme rien. La zone porte alors `cap` et Virage l'ignore dans l'autre sens.
   Sinon (toutes les tourelles, les radars à double sens et les cas douteux), la zone vaut pour les deux sens : une alerte en trop plutôt qu'une alerte manquée.
 - **Incidents** : Bison Futé (routes nationales non concédées). Seuls les évènements en cours d'une liste fermée de types sont gardés ; les
@@ -253,7 +260,8 @@ grandes routes, coûts) consultable hors ligne : chaque voyage calculé est gard
 | Tarifs gare à gare | APRR, data.gouv.fr | à confirmer avec le jeu de données | `ESCALE_PEAGES_TARIFS_URL`, tous les 30 jours |
 | Gares de péage | OpenStreetMap (Overpass) | ODbL | `ESCALE_PEAGES_GARES_URL`, tous les 30 jours |
 | Radars fixes (zones de danger) | Ministère de l'Intérieur, data.gouv.fr | Licence Ouverte | `ESCALE_RADARS_URL`, toutes les semaines |
-| Sens des radars | Ministère de l'Intérieur en 2018, « Radars automatiques » sur data.gouv.fr | Licence Ouverte 2.0 | aucun, fichier figé dans le dépôt |
+| Sens des radars | [Carte des radars](https://www.securite-routiere.gouv.fr/radars/carte-des-radars) de la Sécurité routière | aucune licence affichée ; source et date à citer | `ESCALE_RADARS_FICHES_URL`, avec les radars |
+| Sens des radars, secours | Ministère de l'Intérieur en 2018, « Radars automatiques » sur data.gouv.fr | Licence Ouverte 2.0 | aucun, fichier figé dans le dépôt |
 | Incidents | Bison Futé, `tipi.bison-fute.gouv.fr`, DATEX II | Licence Ouverte | `ESCALE_BISON_FUTE_URL`, toutes les 5 min |
 | Pluie en cours | Open-Meteo | CC BY 4.0, usage non commercial sans clé | aucun, lu à la demande par `ESCALE_METEO_URL` |
 | Trafic | TomTom Traffic API | conditions TomTom | aucun, lu à la demande avec `ESCALE_TOMTOM_CLE` |
@@ -315,7 +323,9 @@ Lues par `escale-api` dans son `.env`. **Absente** : valeur par défaut ; **vide
 | `ESCALE_PEAGES_TARIFS_URL`, `ESCALE_PEAGES_GARES_URL` | `plbls.env` | vides | péages estimés |
 | `ESCALE_PEAGES_HEURES` | `plbls.env` | `720` | — |
 | `ESCALE_PEAGE_CENTS_KM` | `plbls.env` | `9` | — |
-| `ESCALE_RADARS_URL` | — | fichier des radars fixes, lien stable data.gouv.fr | pas de zones de danger |
+| `ESCALE_RADARS_URL` | — | jeu de données des radars fixes, API de data.gouv.fr | pas de zones de danger |
+| `ESCALE_RADARS_FICHES_URL` | — | fiches de la carte officielle des radars | sens de 2018 seulement |
+| `ESCALE_GEOCODAGE_URL` | — | géocodage de la Géoplateforme | aucun sens nouveau, sauf points cardinaux |
 | `ESCALE_BISON_FUTE_URL` | — | évènements du réseau national | pas d'incidents |
 | `ESCALE_BORNES_URL`, `ESCALE_PARKINGS_URL` | — | liens stables data.gouv.fr | pas de bornes, pas de parkings |
 | `ESCALE_TOMTOM_CLE` | Vault `secret/escale`, facultative | — | pas de trafic (source `absente`) |
@@ -361,7 +371,7 @@ just escale-valhalla-dev  # Valhalla sur 127.0.0.1:8002
 - France seulement ; pas de prix d'hôtel automatique ni de réservation ; pas de guidage pas à pas ni de carte hors ligne ; pas de
   co-édition, de lien public ni de partage des coûts.
 - Le trafic TomTom est lu d'après sa documentation, sans essai avec une vraie clé.
-- Le sens des zones de danger n'est connu que pour une partie des emplacements déjà équipés en 2018 ; un appareil retourné depuis garderait l'ancien sens.
+- Le sens des zones de danger n'est connu ni pour les tourelles, ni quand la direction écrite et la place de l'appareil ne concordent pas ; un appareil retourné sur place garderait l'ancien sens.
 - La forme de la réponse `trace_attributes` n'est vérifiée que contre un faux Valhalla ; en cas d'écart, le repli par manœuvres rend
   les péages estimés.
 - Le repérage des gares par le nom est approximatif ; les coefficients des classes 2 à 5 sont des hypothèses.

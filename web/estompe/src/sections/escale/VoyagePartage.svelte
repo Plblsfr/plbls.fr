@@ -66,7 +66,7 @@
   </div></div>
 {:else}
   <div class="voy-editeur voy-editeur--lecture">
-    <Carte bind:this={carte} traces={jours.map((j) => ({ geometrie: j.geometrie, actif: true }))} {marqueurs} ecartGauche={400} label="Carte de l’itinéraire partagé {voyage?.titre ?? ''}" />
+    <Carte bind:this={carte} traces={jours.map((j) => ({ geometrie: j.geometrie, actif: true }))} {marqueurs} label="Carte de l’itinéraire partagé {voyage?.titre ?? ''}" />
     <section class="voy-panneau voy-surface" aria-label="Voyage partagé" aria-busy={!voyage}>
       {#if !voyage || !f}
         <Attente texte="Lecture du voyage…" reessayer={lire} />
