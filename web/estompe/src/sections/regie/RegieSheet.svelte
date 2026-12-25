@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Attente, Icon, EtatVide, Segments, Bouton } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
+  import { ApiError } from '../../lib/api'
   import { completerEntete } from '../../lib/entete.svelte'
   import { garderPlace } from '../../lib/place.svelte'
   import { DELAI_RECHERCHE, RechercheVive } from '../../lib/recherche.svelte'
@@ -25,7 +26,7 @@
     const reponses = await Promise.allSettled(LIBRARIES.map((l) => regieApi.library(l.key, q)))
     const [panne] = reponses.filter((r) => r.status === 'rejected')
     if (panne && reponses.every((r) => r.status === 'rejected')) throw panne.reason
-    muettes = LIBRARIES.filter((_, i) => reponses[i].status === 'rejected').map((l) => l.key)
+    muettes = LIBRARIES.filter((_, i) => { const r = reponses[i]; return r.status === 'rejected' && !(r.reason instanceof ApiError && r.reason.code === 'not_configured') }).map((l) => l.key)
     return reponses.flatMap((r, i) => (r.status === 'fulfilled' ? r.value.items.map((t) => ({ ...t, service: LIBRARIES[i].key })) : []))
   })
   const trouves = $derived((vive.resultats ?? []).filter((t) => !filtre || t.service === filtre))
