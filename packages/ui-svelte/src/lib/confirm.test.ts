@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach } from 'vitest'
-import { confirmation, confirmer, peutValider, saisir } from './confirm.svelte'
+import { confirmation, confirmer, garder, peutValider, saisir } from './confirm.svelte'
 import { ctxmenu, flipY } from './ctxmenu.svelte'
 
 describe('confirmer', () => {
@@ -25,6 +25,25 @@ describe('confirmer', () => {
     expect(confirmation.en?.titre).toBe('B')
     confirmation.en!.resoudre({ ok: true, valeur: '' })
     expect(await b).toBe(true)
+  })
+
+  it('garder enregistre, abandonne ou reste sur place', async () => {
+    let enregistre = 0
+    const demander = () => garder('Le rôle a été modifié.', async () => { enregistre++; return enregistre > 1 })
+    const reste = demander()
+    confirmation.en!.resoudre({ ok: false, valeur: '' })
+    expect(await reste).toBe(false)
+    const abandonne = demander()
+    expect(confirmation.en?.refus).toBe('Abandonner')
+    confirmation.en!.resoudre({ ok: false, refus: true, valeur: '' })
+    expect(await abandonne).toBe(true)
+    expect(enregistre).toBe(0)
+    const rate = demander()
+    confirmation.en!.resoudre({ ok: true, valeur: '' })
+    expect(await rate).toBe(false)
+    const reussi = demander()
+    confirmation.en!.resoudre({ ok: true, valeur: '' })
+    expect(await reussi).toBe(true)
   })
 
   it('saisir renvoie le texte, ou null si annulé', async () => {

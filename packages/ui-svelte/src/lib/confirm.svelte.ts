@@ -2,12 +2,13 @@ export type Demande = {
   titre: string
   message?: string
   action?: string
+  refus?: string
   destructif?: boolean
   saisie?: { label: string; valeur?: string; exiger?: string }
   case?: string
 }
 
-type Reponse = { ok: boolean; valeur: string }
+type Reponse = { ok: boolean; refus?: boolean; valeur: string }
 
 export const confirmation = $state<{ en: (Demande & { resoudre: (r: Reponse) => void }) | null }>({ en: null })
 
@@ -34,6 +35,11 @@ function demander(d: Demande): Promise<Reponse> {
 }
 
 export const confirmer = async (d: Demande) => (await demander(d)).ok
+
+export async function garder(message: string, enregistrer: () => Promise<boolean>): Promise<boolean> {
+  const r = await demander({ titre: 'Garder tes changements ?', message, action: 'Enregistrer', refus: 'Abandonner' })
+  return !!r.refus || (r.ok && (await enregistrer()))
+}
 
 export async function saisir(d: Demande & { saisie: NonNullable<Demande['saisie']> }): Promise<string | null> {
   const r = await demander(d)

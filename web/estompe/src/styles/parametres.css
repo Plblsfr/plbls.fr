@@ -48,6 +48,7 @@ legend.p-sec { margin-bottom: 14px; }
 
 .p-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; min-width: 0; }
 .p-ligne > label, .p-ligne .p-grow > label { font-size: 14.5px; color: var(--encre); }
+.p-nom { display: block; font-size: 14.5px; color: var(--encre); overflow-wrap: anywhere; }
 .p-ligne > .plbls-select { flex: 0 1 260px; width: 260px; min-width: 0; max-width: 100%; }
 .p-ligne > input[type='range'] { flex: 0 1 220px; width: 220px; min-width: 0; }
 .p-ligne-son > .plbls-select { flex-basis: 170px; width: 170px; }

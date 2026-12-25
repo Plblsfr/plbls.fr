@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Modal, Icon, Interrupteur, Segments, Bouton } from '@plbls/ui-svelte'
+  import { Modal, Icon, confirmer, Interrupteur, Segments, Bouton } from '@plbls/ui-svelte'
   import { api } from '../lib/api'
   import { app } from '../lib/store.svelte'
   import { notify, messageOf } from '../lib/ui'
@@ -39,6 +39,12 @@
   const icon = $derived(ALL_KINDS.find((k) => k.kind === kind)!.icon)
   const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id])
 
+  async function fermer(e?: Event) {
+    if (!name.trim() || busy) return onclose()
+    e?.preventDefault()
+    if (await confirmer({ titre: 'Abandonner ce salon ?', message: `« ${name.trim()} » n’est pas encore créé.`, action: 'Abandonner', destructif: true })) onclose()
+  }
+
   async function create() {
     touched = true
     if (!valid || busy) return
@@ -68,7 +74,7 @@
   }
 </script>
 
-<Modal title="Créer un salon" {onclose}>
+<Modal title="Créer un salon" onclose={fermer}>
   <form class="cc" onsubmit={(e) => { e.preventDefault(); void create() }}>
     {#if detail}<p class="v-note cc-in">dans {detail.server.name}</p>{/if}
     <div class="cc-cards" role="radiogroup" aria-label="Type de salon">
@@ -140,7 +146,7 @@
     </details>
 
     <div class="v-actions">
-      <Bouton variante="contour" onclick={onclose}>Annuler</Bouton>
+      <Bouton variante="contour" onclick={() => fermer()}>Annuler</Bouton>
       <Bouton type="submit" disabled={!valid || busy}>Créer le salon</Bouton>
     </div>
   </form>

@@ -19,7 +19,7 @@ export const SETTINGS_ICONS: Record<SettingsTab, IconName> = {
 }
 
 export const SETTINGS_INDEX: Record<SettingsTab, readonly string[]> = {
-  account: ['Avatar', 'Photo de profil par serveur', 'Se déconnecter', 'Profil', 'Session'],
+  account: ['Pseudo', 'Mot de passe', 'Adresse e-mail', 'Avatar', 'Photo de profil par serveur', 'Se déconnecter', 'Profil', 'Session'],
   notifications: ['Messages privés et mentions', 'Notification de test', 'Ne pas déranger', 'Types de notifications', 'Messages privés', 'Mentions', 'Messages de salon',
     'Activité vocale', 'Contenu et son', 'Aperçu des notifications', 'Son à la réception', 'Par serveur et par salon', 'Ignorer @everyone et @here', 'Push'],
   voice: ['Micro', 'Sortie audio', 'Caméra', 'Volume du micro', 'Réduction de bruit', 'Activation du micro', 'Détection de voix', 'Push-to-talk', 'Tester mon micro',

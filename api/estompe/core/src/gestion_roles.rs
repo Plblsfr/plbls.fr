@@ -673,6 +673,13 @@ async fn definir_surcharge(
             "tu ne peux modifier que des permissions que tu as",
         ));
     }
+    if rouvre_sans_le_dire(pool, &cid, rid, allow, deny).await? {
+        return Ok(write_err(
+            StatusCode::CONFLICT,
+            "override_changed",
+            "ce salon est privé et ses permissions ont changé entre-temps : relis-les avant de les modifier",
+        ));
+    }
     enregistrer_surcharge(pool, &sv.id, &cid, rid, allow, deny)
         .await
         .map_err(erreur)?;
@@ -682,6 +689,28 @@ async fn definir_surcharge(
     audit::audit(pool, &sv.id, &u.id, "channel.override", &salon).await;
     signaler(&state, pool, &sv.id, "").await;
     Ok(sans_contenu())
+}
+
+async fn rouvre_sans_le_dire(
+    pool: &PgPool,
+    salon: &str,
+    role: &str,
+    allow: Perm,
+    deny: Perm,
+) -> Result<bool, Response> {
+    let avant: Option<(i64, i64)> = sqlx::query_as(
+        "SELECT allow, deny FROM channel_overrides WHERE channel_id=$1::uuid AND role_id::text=$2",
+    )
+    .bind(salon)
+    .bind(role)
+    .fetch_optional(pool)
+    .await
+    .map_err(bd)?;
+    let Some((allow_avant, deny_avant)) = avant.map(|(a, d)| (a as Perm, d as Perm)) else {
+        return Ok(false);
+    };
+    let change = (allow_avant ^ allow) | (deny_avant ^ deny);
+    Ok(deny_avant & !deny & roles::VIEW_CHANNEL != 0 && change & !roles::VIEW_CHANNEL != 0)
 }
 
 async fn enregistrer_surcharge(
@@ -1457,6 +1486,20 @@ mod tests {
 
         let (_, l) = appel(&e, "alice", "GET", &chemin, None).await;
         assert_eq!(l.as_array().unwrap().len(), 2);
+        let sur_tous = format!("{chemin}/{tous}");
+        assert_eq!(
+            code(
+                &e,
+                "alice",
+                "PUT",
+                &sur_tous,
+                r#"{"allow":[],"deny":["mention_everyone"]}"#
+            )
+            .await,
+            (409, "override_changed".into())
+        );
+        assert!(!visible("autre").await);
+        assert_eq!(appel(&e, "alice", "GET", &chemin, None).await.1, l);
         assert_eq!(
             code(&e, "alice", "PUT", &format!("{chemin}/{tous}"), "{}")
                 .await

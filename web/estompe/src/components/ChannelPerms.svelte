@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Alerte, Bouton, Icon, Loader } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
@@ -19,12 +19,18 @@
   const groups = $derived(PERM_GROUPS.filter((g) => TITLES[channel?.kind ?? 'text'].includes(g.title)))
 
   let overrides = $state<Override[]>([])
+  let lecture = $state<'encours' | 'lue' | 'ratee'>('encours')
   // svelte-ignore state_referenced_locally
   let roleId = $state(roles.find((r) => r.is_default)?.id ?? roles[0]?.id ?? '')
 
   onMount(() => { void load() })
   async function load() {
-    overrides = await api.channelOverrides(sid, channelId).catch((e) => { notify.error(e); return [] })
+    try {
+      overrides = await api.channelOverrides(sid, channelId)
+      lecture = 'lue'
+    } catch {
+      lecture = 'ratee'
+    }
   }
 
   const current = $derived(overrides.find((o) => o.role_id === roleId) ?? { role_id: roleId, allow: [], deny: [] })
@@ -33,17 +39,17 @@
 
   const STATES: ['inherit' | 'allow' | 'deny', string][] = [['inherit', 'Hériter'], ['allow', 'Autoriser'], ['deny', 'Refuser']]
   async function set(key: PermKey, value: string) {
-    if (value === stateOf(key)) return
+    if (lecture !== 'lue' || value === stateOf(key)) return
     const allow = current.allow.filter((k) => k !== key)
     const deny = current.deny.filter((k) => k !== key)
     if (value === 'allow') allow.push(key)
     if (value === 'deny') deny.push(key)
     try {
       await api.setOverride(sid, channelId, roleId, allow, deny)
-      await load()
     } catch (e) {
       notify.error(e, 'Permission non modifiée')
     }
+    await load()
   }
 </script>
 
@@ -60,6 +66,13 @@
       <span class="tri"><span class="r"><Icon name="x" size={14} /></span></span>refuser
     </span>
   </div>
+  {#if lecture === 'encours'}
+    <div class="cp-attente"><Loader label="Lecture des permissions" /></div>
+  {:else if lecture === 'ratee'}
+    <Alerte ton="danger">Les permissions de ce salon n’ont pas pu être lues.
+      {#snippet action()}<Bouton variante="contour" compact onclick={() => { lecture = 'encours'; void load() }}>Réessayer</Bouton>{/snippet}
+    </Alerte>
+  {:else}
   {#each groups as g (g.title)}
     {#each g.perms as p (p.key)}
       <div class="cp-row">
@@ -76,6 +89,7 @@
       </div>
     {/each}
   {/each}
+  {/if}
   <p class="v-note cp-help">« Hériter » applique les permissions du rôle sur le serveur. Pour réserver un salon : refuse « Voir le salon » à « @tout le monde », puis autorise-le au rôle voulu.</p>
 </div>
 
@@ -85,6 +99,7 @@
   .cp-role { width: 220px; max-width: 100%; height: 36px; }
   .cp-legend { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
   .cp-legend .tri { margin-left: 6px; }
+  .cp-attente { display: flex; justify-content: center; padding: 24px 0; }
   .cp-row { display: flex; align-items: center; gap: 10px; min-height: 44px; box-shadow: 0 1px 0 var(--trait); font-size: 14px; }
   .tri { display: inline-flex; flex: none; padding: 2px; border-radius: var(--r-p); background: var(--papier-3); }
   .tri > span, .tri button { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 28px; padding: 0; border: 0; border-radius: var(--r-p); background: transparent; color: var(--gris); }

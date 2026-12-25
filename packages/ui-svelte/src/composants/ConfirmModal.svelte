@@ -68,6 +68,7 @@
       {/if}
       <div class="confirm-actions">
         <button class="plbls-button plbls-button--contour" data-annuler onclick={() => fermer(false)}>Annuler</button>
+        {#if d.refus}<button class="plbls-button plbls-button--contour" onclick={() => d.resoudre({ ok: false, refus: true, valeur })}>{d.refus}</button>{/if}
         <button class="plbls-button" class:plbls-button--danger={d.destructif} data-ok disabled={!valide} onclick={valider}>{d.action ?? 'Confirmer'}</button>
       </div>
     </div>
