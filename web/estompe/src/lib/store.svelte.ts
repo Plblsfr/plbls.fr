@@ -526,7 +526,7 @@ export class AppStore {
   private async rattraperMessages(derniers = this.derniersRecus()) {
     for (const key of Object.keys(this.convs)) {
       await this.chargements.get(key)?.fini.catch(() => {})
-      if (this.convs[key]?.loaded) await this.rafraichir(key, derniers.get(key))
+      if (this.convs[key]?.loaded) await this.rafraichir(key, derniers.get(key) ?? this.convs[key].messages.at(-1)?.id)
     }
   }
 

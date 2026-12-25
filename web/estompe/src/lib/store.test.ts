@@ -1166,6 +1166,26 @@ describe('serveurs, membres et présence', () => {
     expect(api.serverVoice).toHaveBeenCalledWith('s1')
     s.stopRealtime()
   })
+  it.each([true, false])('garde les messages plus anciens relus pendant que le temps réel s’ouvre (ouvert avant la première page : %s)', async (avant) => {
+    const attendues: ((m: Message[]) => void)[] = []
+    vi.mocked(api.channelMessages).mockImplementation((_, __, ___, apres) => apres
+      ? Promise.resolve({ messages: ['5', '6', '9'].map((id) => msg({ id })), has_more: false })
+      : new Promise((ok) => attendues.push((messages) => ok({ messages, has_more: true }))))
+    s.convs = {}
+    const ouverture = s.open('c:c1')
+    s.startRealtime()
+    if (avant) tempsReel.options?.onOpened?.()
+    await vi.waitFor(() => expect(attendues).toHaveLength(1))
+    attendues[0]([msg({ id: '9' })])
+    await ouverture
+    if (!avant) tempsReel.options?.onOpened?.()
+    await vi.waitFor(() => expect(attendues).toHaveLength(2))
+    expect(await s.loadFrom('c:c1', '5')).toBe(true)
+    attendues[1](['9', '10'].map((id) => msg({ id })))
+    await vi.waitFor(() => expect(s.convs['c:c1'].messages.at(-1)?.id).toBe('10'))
+    expect(s.convs['c:c1'].messages.map((m) => m.id)).toEqual(['5', '6', '9', '10'])
+    s.stopRealtime()
+  })
   it('retient l\'heure d\'arrivée et en déduit la durée de présence du salon', () => {
     expect(oldestSince(s.voice.v1)).toBeNull()
     ev('voice.state', { channel_id: 'v1', user_id: 'bob', pseudo: 'bob', joined: true, at: '2026-10-21T10:00:10Z' })
