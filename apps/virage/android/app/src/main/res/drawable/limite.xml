@@ -8,7 +8,7 @@
   <item android:bottom="2dp" android:left="2dp" android:right="2dp" android:top="2dp">
     <shape android:shape="oval">
       <solid android:color="#FFFFFF" />
-      <stroke android:width="5dp" android:color="#D0302A" />
+      <stroke android:width="5.5dp" android:color="@color/rouge" />
     </shape>
   </item>
 </layer-list>
