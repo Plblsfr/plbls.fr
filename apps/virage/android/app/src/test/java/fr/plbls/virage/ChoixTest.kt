@@ -26,7 +26,8 @@ class ChoixTest {
     assertEquals("moins de 1 €", texteTotal(60))
     assertEquals("+ 1 h 21, − 10 €", texteEcart(gratuit, rapide))
     assertEquals("− 1 h 21, + 10 €", texteEcart(rapide, gratuit))
-    assertEquals("même durée", texteEcart(rapide.copy(dureeS = 7250, peageCents = 1040), rapide))
+    assertEquals("− 1 h 21, + 5 €", texteEcart(rapide.copy(peageCents = 770, carburantCents = 1343), gratuit.copy(carburantCents = 1560)))
+    assertEquals("même durée", texteEcart(rapide.copy(dureeS = 7250, peageCents = 1020), rapide))
   }
 
   @Test

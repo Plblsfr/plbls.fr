@@ -6,6 +6,7 @@
   android:background="@drawable/pilule"
   android:backgroundTint="@color/surface"
   android:elevation="6dp"
+  android:foreground="@drawable/filet"
   android:gravity="center_vertical"
   android:minHeight="68dp"
   android:orientation="horizontal"

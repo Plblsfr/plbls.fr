@@ -21,6 +21,8 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 - **Design** : celui de plbls.fr ([direction artistique](../estompe/direction-artistique.md)). Ses couleurs sont recopiées dans `res/values/colors.xml`
   et `res/values-night/colors.xml`, ses polices sont dans `res/font`, avec leurs licences dans `assets/licences`.
   Android, contrairement à un navigateur, ne choisit pas la coupe de Bricolage Grotesque selon la taille du texte : `bricolage.xml` fixe `opsz` à 20, sans quoi tout prend la coupe d'affiche, plus serrée.
+  `papier` est le fond des pages, `panneau` celui du panneau du bas, `surface` celui de tout ce qui flotte sur la carte, avec un contour (`filet.xml`). Le rose est réservé à ce qui est choisi (trajet, consigne, option),
+  `rouge` est le seul rouge. Deux rayons : 28 dp pour ce qui flotte, 20 dp pour les cartes. `CouleursTest.kt` refuse un texte dont le contraste passe sous 4,5.
   Dans la voiture, Android Auto dessine lui-même les boutons et les panneaux : seuls la carte, le marqueur et la couleur principale sont à nous.
 - **Voiture** : Android for Cars App Library, catégorie `NAVIGATION`, `NavigationTemplate`. La carte est une `MapView` posée dans une `Presentation`,
   sur un écran virtuel branché sur la `Surface` que fournit Android Auto.
@@ -94,7 +96,7 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 - **Retard au-delà de 50 km** (`Circulation.kt`, sans Android) : les bouchons en route ne sont lus que sur 50 km, alors qu'Escale les compte sur 200 km. L'appli part donc du retard donné par le serveur, retire celui des
   bouchons déjà lus et garde le reste pour plus loin, jusqu'à ce que la lecture les atteigne. Aucun appel TomTom de plus. Un bouchon lointain qui se dissipe compte encore jusqu'à ce que la lecture dépasse ces 200 km, sauf si le serveur redonne le trajet entre-temps.
 - **Limitation de vitesse** (`Limitation.kt`) : elle vient des données OpenStreetMap de Valhalla. Avec une destination, elle arrive avec le trajet ; sans destination ou hors du trajet, le
-  téléphone la lit lui-même dans la carte routière qu'il a gardée, à partir des huit dernières positions, qui ne sortent pas du téléphone ; à l'arrêt, une seule suffit. Le panneau mord sur le rond de la vitesse (`Cadran.kt`, commun au téléphone et à la voiture), qui passe
+  téléphone la lit lui-même dans la carte routière qu'il a gardée, à partir des huit dernières positions, qui ne sortent pas du téléphone ; à l'arrêt, une seule suffit. Le panneau et le gendarme mordent sur le rond de la vitesse, avec 3 dp d'écart (`Cadran.kt`, commun au téléphone et à la voiture), qui passe
   au rouge au-delà de 5 km/h de trop ; au bout de 4 s, la voix le dit une fois. Pas de panneau quand la limite est inconnue. Deux cas l'abaissent, et une étiquette dit lequel :
   - **Temporaire** : limitation de chantier publiée par Bison Futé, sur son tronçon et dans son sens. Elle ne couvre que les routes nationales non concédées ;
   - **Pluie** : 110 au lieu de 130, 100 au lieu de 110, 80 au lieu de 90 sur une route à double sens. `GET /meteo` d'Escale est relu toutes les 5 min avec la position arrondie au dixième de degré

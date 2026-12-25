@@ -210,8 +210,8 @@ fun texteDuree(secondes: Int): String {
 
 fun texteEcart(trajet: Trajet, choisi: Trajet): String {
   fun signe(ecart: Int) = if (ecart > 0) "+" else "−"
-  val minutes = ((trajet.totalS - choisi.totalS) / 60.0).roundToInt()
-  val euros = ((trajet.totalCents - choisi.totalCents) / 100.0).roundToInt()
+  val minutes = (trajet.totalS / 60.0).roundToInt() - (choisi.totalS / 60.0).roundToInt()
+  val euros = (trajet.totalCents / 100.0).roundToInt() - (choisi.totalCents / 100.0).roundToInt()
   val duree = if (minutes == 0) "même durée" else "${signe(minutes)} ${texteDuree(minutes.absoluteValue * 60)}"
   return if (euros == 0) duree else "$duree, ${signe(euros)} ${euros.absoluteValue} €"
 }
