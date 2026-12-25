@@ -229,10 +229,10 @@ describe('activité', () => {
 
   it('jauges du serveur, avec seuils', () => {
     const [cpu, ram, medias, transcodage] = gauges(systeme())
-    expect(cpu).toEqual({ label: 'Processeur', percent: 42, detail: '8 cœurs (conteneur limité à 3) · charge 1,5 / 0,75 / 0,2', tone: '' })
-    expect([ram.percent, ram.tone, ram.detail]).toEqual([88, 'att', '14 Go sur 16 Go · conteneur 512 Mo'])
+    expect(cpu).toEqual({ label: 'Processeur', percent: 42, detail: '8 cœurs (limité à 3)', tone: '' })
+    expect([ram.percent, ram.tone, ram.detail]).toEqual([88, 'att', '14 Go sur 16 Go · dont 512 Mo pour les films'])
     expect([medias.label, medias.percent, medias.tone]).toEqual(['Disque · Médias', 95, 'dgr'])
-    expect([transcodage.label, transcodage.percent, transcodage.detail]).toEqual(['Disque · Transcodage', null, 'Illisible'])
+    expect([transcodage.label, transcodage.percent, transcodage.detail]).toEqual(['Disque · Conversion', null, 'Illisible'])
     expect(gauges(systeme({ cpu: { percent: null, cores: 1, load: null }, container: { cpus: null, memory_limit: null, memory_used: null } }))[0]).toMatchObject({ percent: null, detail: '1 cœur', tone: '' })
   })
 

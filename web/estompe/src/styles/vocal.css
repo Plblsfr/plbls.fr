@@ -112,7 +112,7 @@ html[data-theater] .watch-player .lecteur-fin :is(.vbtn.off, .vsplit:has(.off)) 
 .lecteur-media { position: absolute; inset: 0; background: #000; }
 .lecteur-haut { position: absolute; inset: 0 0 auto; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: calc(env(safe-area-inset-top) + 12px) 14px 28px; background: linear-gradient(rgb(0 0 0 / 70%), transparent); }
 .lecteur-haut a.lecteur-btn { color: inherit; }
-.lecteur-barre { position: absolute; inset: auto 0 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 28px 14px calc(env(safe-area-inset-bottom) + 10px); background: linear-gradient(transparent, rgb(0 0 0 / 75%)); }
+.lecteur-barre { position: absolute; inset: auto 0 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 28px 14px calc(env(safe-area-inset-bottom) + 10px); background: linear-gradient(transparent, rgb(0 0 0 / 75%) 28px); }
 .lecteur-position { flex: 1 1 100%; }
 .lecteur--compact .lecteur-barre { flex-wrap: nowrap; gap: 8px; padding: 36px 12px 8px; }
 .lecteur--compact .lecteur-position { flex: 1 1 64px; }
@@ -281,8 +281,9 @@ html[data-theater] .watch-player .lecteur-fin :is(.vbtn.off, .vsplit:has(.off)) 
 .adm-onglets { flex: none; align-self: flex-start; max-width: 100%; overflow-x: auto; scrollbar-width: none; scroll-behavior: smooth; }
 .adm-onglets > * { flex: none; }
 .adm-filtres { flex-wrap: wrap; border-radius: var(--r-l); }
+.adm-choix { display: contents; }
 .adm-demandeurs { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; font-size: 14px; }
-.adm-body { display: flex; flex-direction: column; min-width: 0; }
+.adm-body { display: flex; flex-direction: column; flex-basis: 220px; min-width: 0; }
 .adm-intro { display: flex; flex-direction: column; gap: var(--espace-2); padding: var(--espace-3) var(--espace-4); border-radius: var(--r-l); background: var(--surface); box-shadow: var(--o1); }
 .adm-intro-tete { display: flex; align-items: center; flex-wrap: wrap; gap: var(--espace-2); min-width: 0; }
 .adm-saisons { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
@@ -385,14 +386,14 @@ html[data-theater] .watch-player .lecteur-fin :is(.vbtn.off, .vsplit:has(.off)) 
 .film-more { align-self: center; }
 .film-hero { position: relative; flex: none; display: flex; flex-direction: column; gap: 24px; min-height: 380px; padding: 24px 48px 32px; overflow: hidden; background: #16130f; color: #f1ece6; }
 .film-hero-art { position: absolute; inset: 0; }
-.film-hero-art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #16130f 30%, rgb(22 19 15 / 60%) 65%, rgb(22 19 15 / 15%)), linear-gradient(transparent 50%, #16130f); }
+.film-hero-art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #16130f 30%, rgb(22 19 15 / 80%) min(940px, 88%), rgb(22 19 15 / 20%)), linear-gradient(transparent 50%, #16130f); }
 .film-hero-art .film-art-title { display: none; }
 .film-hero-art .film-disc { left: auto; right: 8%; top: -120px; width: 420px; }
 .film-hero-body { position: relative; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 32px; margin-top: auto; }
 .film-body-poster { flex: none; width: 200px; height: fit-content; margin: 0; border-radius: var(--r-l); box-shadow: var(--o3); }
-.film-info { flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.film-info { flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
 .film-info > p { margin: 0; }
-.film-info h2 { margin: 0; font-family: var(--f-titre); font-size: clamp(36px, 6vw, 72px); font-weight: 800; line-height: 1; letter-spacing: -0.05em; overflow-wrap: anywhere; }
+.film-info h2 { margin: 0; font-family: var(--f-titre); font-size: clamp(32px, 4vw, 72px); font-weight: 800; line-height: 1; letter-spacing: -0.05em; overflow-wrap: anywhere; }
 .film-overview { max-width: 640px; color: #d5cec6; }
 .film-hero .v-eyebrow { color: #f5aec4; }
 .film-hero .v-note, .film-hero .film-progress .v-mono { color: #d5cec6; }
@@ -404,7 +405,7 @@ html[data-theater] .watch-player .lecteur-fin :is(.vbtn.off, .vsplit:has(.off)) 
 .plbls-button.film-btn-rose:hover:not(:disabled, [aria-disabled='true']) { background: #fbe3eb; color: #16130f; }
 .plbls-button.film-btn-clair { background: transparent; color: #f1ece6; border-color: rgb(241 236 230 / 55%); text-decoration: none; }
 .plbls-button.film-btn-clair:hover:not(:disabled, [aria-disabled='true']) { background: rgb(241 236 230 / 14%); color: #f1ece6; border-color: #f1ece6; }
-.film-lien { padding: 0; border: 0; background: none; color: var(--gris); font: inherit; font-size: 14px; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.film-lien { min-height: var(--cible); padding: 0; border: 0; background: none; color: var(--gris); font: inherit; font-size: 14px; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .film-lien:hover { color: var(--encre); }
 .film-lien:focus-visible { outline: none; border-radius: var(--r-xs); box-shadow: var(--anneau); }
 .film-surligne { padding: 0 6px; border-radius: var(--r-xs); background: var(--rose); }
@@ -512,7 +513,11 @@ html[data-theater] .watch-player .lecteur-fin :is(.vbtn.off, .vsplit:has(.off)) 
   .film-page--flush { padding: 0; }
   .film-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
   .film-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .film-filters-title, .film-search, .film-filter:last-child { grid-column: 1 / -1; }
+  .film-filters-title, .film-search, .film-filter:last-child, .film-filters > :is(.v-seg, .v-tabs) { grid-column: 1 / -1; }
+  .film-filters > :is(.v-seg, .v-tabs) { flex-wrap: nowrap; justify-self: start; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .film-filters > :is(.v-seg, .v-tabs) > * { flex: none; }
+  .adm-item > .adm-choix { flex: 1 1 100%; display: flex; gap: 8px; }
+  .adm-item > .adm-choix > * { flex: 1; min-height: 44px; }
   .film-search { min-width: 0; }
   .film-filter, .film-select { width: 100%; min-width: 0; }
   .film-hero-art::after { background: linear-gradient(rgb(22 19 15 / 45%), rgb(22 19 15 / 88%) 35%, #16130f 75%); }

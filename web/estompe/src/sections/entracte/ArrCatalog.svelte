@@ -4,6 +4,7 @@
   import { DELAI_RECHERCHE, RechercheVive } from '../../lib/recherche.svelte'
   import { router } from '../../lib/route.svelte'
   import ArrAdd from './ArrAdd.svelte'
+  import ArrRaisons from './ArrRaisons.svelte'
   import { bytes, filterTitles, serviceName, serviceOf, titleLabel, titleState, type ArrError, type ArrQueueItem, type ArrService, type ArrTitle, type CatalogFilter } from './arr'
   import type { RequestKind, SearchResult } from './entracte'
 
@@ -47,7 +48,7 @@
             {#if deja}
               <Bouton variante="contour" compact aria-label={`Gérer ${r.title}`} onclick={() => ouvrir(r)}>Gérer</Bouton>
             {:else}
-              <Bouton compact aria-label={`Ajouter ${r.title}`} onclick={() => ouvrir(r)}><Icon name="plus" size={14} /> Ajouter…</Bouton>
+              <Bouton variante="contour" compact aria-label={`Ajouter ${r.title}`} onclick={() => ouvrir(r)}><Icon name="plus" size={14} /> Ajouter…</Bouton>
             {/if}
           </li>
         {/each}
@@ -63,7 +64,7 @@
     <Segments class="adm-filtres" label="État" valeur={filtre.state} onchange={(v) => router.regler({ etat: v })} options={[{ valeur: '', label: 'Tous' }, { valeur: 'missing', label: 'Manquants' }, { valeur: 'unmonitored', label: 'Non surveillés' }]} />
     <ChampRecherche class="film-search" label="Filtrer par titre" placeholder="Titre" maxlength={100} bind:valeur={() => filtre.text, (v) => router.regler({ q: v })} />
   </div>
-  {#each errors as e (e.service)}<p class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> {serviceName(e.service)} ne répond pas : {e.message}</p>{/each}
+  {#each errors as e (e.service)}<div class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> <ArrRaisons messages={[e.message]} service={e.service} defaut="{serviceName(e.service)} ne répond pas." /></div>{/each}
   {#if !titles}
     <Attente erreur={panne} reessayer={onreload} texte="Lecture du catalogue…" />
   {:else if !visibles.length}

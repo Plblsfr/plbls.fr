@@ -42,7 +42,7 @@ describe('formatage', () => {
     expect(trackNames(pistes)).toEqual(['Français · AAC, 5.1', 'Français · AAC, stéréo', 'Anglais'])
     expect(trackNames([{ n: 0, label: 'Français', language: 'fr' }, { n: 1, label: 'Français', language: 'fr' }])).toEqual(['Français', 'Français · 2'])
     expect(spokenTracks(pistes)).toBe('français, anglais')
-    expect(reasonLabel('double_extension')).toBe('Double extension')
+    expect(reasonLabel('double_extension')).toBe('Deux extensions à la suite')
     expect(reasonLabel('inconnue')).toBe('inconnue')
     expect(reasonLabel('serie_sans_tmdb')).toBe('Série ignorée : aucun identifiant TMDB dans Sonarr')
     expect(imageSubtitles(1)).toBe('1 piste de sous-titres image non prise en charge')

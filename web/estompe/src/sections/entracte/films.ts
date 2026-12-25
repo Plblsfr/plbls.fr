@@ -52,7 +52,7 @@ export const castType = (mode: 'direct' | 'hls'): string => (mode === 'hls' ? 'a
 const CAST_REFUSALS: Record<string, string> = {
   NotFoundError: 'Aucune télé ni appareil de diffusion trouvé sur ce réseau.',
   NotSupportedError: 'Ce titre ne peut pas être diffusé depuis ce navigateur.',
-  InvalidAccessError: 'Appuyez de nouveau sur « Diffuser » pour choisir l’appareil.',
+  InvalidAccessError: 'Touche « Diffuser » encore une fois pour choisir l’appareil.',
 }
 
 /** Message à afficher quand le navigateur refuse d'ouvrir le choix de l'appareil (rien si la personne a seulement fermé le choix). */
@@ -375,9 +375,9 @@ export const imageSubtitles = (n: number) => n > 1 ? `${n} pistes de sous-titres
 
 const REASONS: Record<string, string> = {
   extension_interdite: 'Extension interdite',
-  double_extension: 'Double extension',
-  conteneur_incoherent: 'Conteneur incohérent avec l’extension',
-  sans_flux_video: 'Aucun flux vidéo',
+  double_extension: 'Deux extensions à la suite',
+  conteneur_incoherent: 'Le contenu ne correspond pas à l’extension',
+  sans_flux_video: 'Aucune image dans le fichier',
   nom_suspect: 'Nom suspect',
   serie_sans_tmdb: 'Série ignorée : aucun identifiant TMDB dans Sonarr',
 }
