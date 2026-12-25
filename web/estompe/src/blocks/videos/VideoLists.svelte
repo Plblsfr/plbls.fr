@@ -67,7 +67,7 @@
       {#if !(l.id in renaming) && (links.length || tunes.length)}
         <div class="vlist-acts">
           {#if links.length}<Bouton variante="rose" compact onclick={() => onwatch(links)} title="La liste devient la file de la session"><Icon name="tele" size={14} /> Regarder</Bouton>{/if}
-          {#if tunes.length}<Bouton variante="rose" compact onclick={() => onwatch(tunes, 'music')} title="Les titres deviennent la file de la session Music2gether"><Icon name="note" size={14} /> Écouter</Bouton>{/if}
+          {#if tunes.length}<Bouton variante="rose" compact onclick={() => onwatch(tunes, 'music')} title="Tout le salon écoute ces titres, dans l’ordre"><Icon name="note" size={14} /> Écouter</Bouton>{/if}
           {#if tunes.length}
             <Bouton variante="contour" compact onclick={() => void solo.play(items.filter((p) => p.provider === 'ytmusic')).catch(fail)} title="Écouter la liste seul, sans session"><Icon name="casque" size={14} /> Écouter seul</Bouton>
             <BoutonIcone icone="shuffle" label="Écouter seul dans le désordre" titre="Mélanger" taille="sm" tailleIcone={16} onclick={() => void solo.play(items.filter((p) => p.provider === 'ytmusic'), { shuffle: true }).catch(fail)} />

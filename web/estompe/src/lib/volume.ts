@@ -20,12 +20,12 @@ export function participantMenu(o: {
   setMuted: (muted: boolean) => void; volume?: { label?: string; valeur: number; onchange: (volume: number) => void }; moderate: (mod: { mic_off: boolean; sound_off: boolean }) => void
 }): MenuItem[] {
   if (o.self) return []
-  const items: MenuItem[] = [{ label: o.muted ? 'Ne plus rendre muet pour moi' : 'Rendre muet pour moi', run: () => o.setMuted(!o.muted) }]
+  const items: MenuItem[] = [{ label: o.muted ? 'L’entendre à nouveau' : 'Ne plus l’entendre', run: () => o.setMuted(!o.muted) }]
   if (o.volume) items.push({ label: o.volume.label ?? 'Volume', curseur: { valeur: o.volume.valeur, min: 0, max: 300, pas: 5, unite: ' %', onchange: o.volume.onchange } })
   if (o.canModerate) {
     const mic = !!o.mod.mic_off, son = !!o.mod.sound_off
-    if (o.canMute ?? true) items.push({ label: mic ? 'Rétablir le micro du serveur' : 'Couper le micro du serveur', run: () => o.moderate({ mic_off: !mic, sound_off: son }) })
-    if (o.canDeafen ?? true) items.push({ label: son ? 'Rétablir le son du serveur' : 'Couper le son du serveur', run: () => o.moderate({ mic_off: mic, sound_off: !son }) })
+    if (o.canMute ?? true) items.push({ label: mic ? 'Lui rendre son micro' : 'Couper son micro pour tous', run: () => o.moderate({ mic_off: !mic, sound_off: son }) })
+    if (o.canDeafen ?? true) items.push({ label: son ? 'Lui rendre le son' : 'L’empêcher d’entendre', run: () => o.moderate({ mic_off: mic, sound_off: !son }) })
   }
   return items
 }

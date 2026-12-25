@@ -1,12 +1,11 @@
 <script lang="ts">
   import { BoutonIcone, Icon } from '@plbls/ui-svelte'
+  import { prefs } from '../../lib/prefs.svelte'
   import { app } from '../../lib/store.svelte'
   import { router, hrefs } from '../../lib/route.svelte'
   import { voice } from './voice.svelte'
   import { fluxApercu } from './stage'
   import { attach, basculerPip, pipAuto, pipDispo, suivrePip } from './video'
-
-  type Coin = 'bas-droite' | 'bas-gauche' | 'haut-droite' | 'haut-gauche'
 
   const route = $derived(router.page)
   const surScene = $derived(route.name === 'channel' && route.channelId === voice.channelId)
@@ -17,7 +16,6 @@
 
   let video = $state<HTMLVideoElement>()
   let fenetre = $state<HTMLElement>()
-  let coin = $state<Coin>('bas-droite')
   let decalage = $state<{ x: number; y: number } | null>(null)
   let depart = { x: 0, y: 0 }
   let enPip = $state(false)
@@ -44,7 +42,8 @@
     if (!parent || !r) return
     const droite = r.left + r.width / 2 > parent.left + parent.width / 2
     const bas = r.top + r.height / 2 > parent.top + parent.height / 2
-    coin = `${bas ? 'bas' : 'haut'}-${droite ? 'droite' : 'gauche'}`
+    prefs.coinEcran = `${bas ? 'bas' : 'haut'}-${droite ? 'droite' : 'gauche'}`
+    prefs.save()
     ;(e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId)
   }
   function basculerTaille(e: MouseEvent) {
@@ -54,7 +53,7 @@
 </script>
 
 {#if tile}
-  <div class="scr-mini {coin}" class:tire={!!decalage} class:grand bind:this={fenetre} style:translate={decalage ? `${decalage.x}px ${decalage.y}px` : undefined}
+  <div class="scr-mini {prefs.coinEcran}" class:tire={!!decalage} class:grand bind:this={fenetre} style:translate={decalage ? `${decalage.x}px ${decalage.y}px` : undefined}
     role="region" aria-label="Aperçu de l'écran de {tile.name}" onpointerdown={saisir} onpointermove={tirer} onpointerup={lacher} onpointercancel={lacher} ondblclick={basculerTaille}>
     <!-- svelte-ignore a11y_media_has_caption -->
     <video bind:this={video} use:attach={tile} autoplay playsinline muted></video>
@@ -76,6 +75,8 @@
   .scr-mini.haut-droite { right: 16px; top: 72px; }
   .scr-mini.haut-gauche { left: 16px; top: 72px; }
   :global(.app[data-onglets]) .scr-mini.bas-droite, :global(.app[data-onglets]) .scr-mini.bas-gauche { bottom: calc(80px + env(safe-area-inset-bottom)); }
+  :global(.main:has(.composer)) .scr-mini.bas-droite, :global(.main:has(.composer)) .scr-mini.bas-gauche { bottom: calc(96px + env(safe-area-inset-bottom)); }
+  :global(.main:has(> .barre-appel)) .scr-mini.haut-droite, :global(.main:has(> .barre-appel)) .scr-mini.haut-gauche { top: calc(124px + env(safe-area-inset-top)); }
   .scr-mini video { width: 100%; height: 100%; display: block; object-fit: contain; pointer-events: auto; }
   .scr-mini-barre { position: absolute; inset: 0 0 auto; display: flex; align-items: center; gap: 2px; padding: 6px; background: linear-gradient(rgb(0 0 0 / 55%), transparent); color: #f1ece6; opacity: 0; transition: opacity var(--d) var(--sortie); }
   .scr-mini:hover .scr-mini-barre, .scr-mini:focus-within .scr-mini-barre { opacity: 1; }

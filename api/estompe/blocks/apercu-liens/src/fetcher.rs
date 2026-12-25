@@ -346,6 +346,15 @@ pub struct OEmbed {
     pub thumbnail_url: String,
 }
 
+pub fn oembed_officiel(fournisseur: &str) -> Option<&'static str> {
+    match fournisseur {
+        "youtube" => Some("https://www.youtube.com/oembed"),
+        "vimeo" => Some("https://vimeo.com/api/oembed.json"),
+        "dailymotion" => Some("https://www.dailymotion.com/services/oembed"),
+        _ => None,
+    }
+}
+
 pub struct Fetcher {
     client: Client,
     non_filtre: bool,
