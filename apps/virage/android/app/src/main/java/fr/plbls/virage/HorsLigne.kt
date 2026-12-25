@@ -1,7 +1,8 @@
 package fr.plbls.virage
 
-import android.net.ConnectivityManager
 import android.content.res.AssetManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +29,9 @@ private const val CACHE_OCTETS = 200L shl 20
 private const val RELECTURE_RESEAU_MS = 5_000L
 
 fun Virage.telechargeable() = !reglages[Reglage.WIFI_SEUL] || !getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered
+
+fun Virage.enLigne() = getSystemService(ConnectivityManager::class.java)
+  .run { getNetworkCapabilities(activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true }
 
 fun Virage.telechargement(): Flow<Boolean> = flow {
   while (true) {

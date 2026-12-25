@@ -57,9 +57,11 @@ class Virage : Application() {
   val vitesse = MutableStateFlow<Vitesse?>(null)
   val rue = MutableStateFlow("")
   val gpsPerdu = MutableStateFlow(false)
+  val nuit = MutableStateFlow(false)
   val proche = MutableStateFlow<Proche?>(null)
   val circulation = Circulation()
   val proposition = MutableStateFlow<Proposition?>(null)
+  val apercu = MutableStateFlow<Apercu?>(null)
   val portee = CoroutineScope(SupervisorJob() + Dispatchers.Main)
   var suivie: Ligne? = null
   var parcouru by circulation::parcouru
@@ -108,6 +110,7 @@ class Virage : Application() {
       precedente = it.apply { precedente?.let(::garderLeCap) }
       recue = SystemClock.elapsedRealtime()
       gpsPerdu.value = false
+      nuit.value = soleilCouche(it.latitude, it.longitude, System.currentTimeMillis()) && (nuit.value || ServiceTrajet.enCours.value)
       atteinte.update { lieu -> lieu?.takeIf { _ -> ecart(Point.fromLngLat(lieu.longitude, lieu.latitude), Point.fromLngLat(it.longitude, it.latitude)) < QUITTEE_M } }
       trySend(it)
     }
@@ -171,5 +174,8 @@ fun fournisseur(disponibles: List<String>, api: Int = Build.VERSION.SDK_INT): St
 
 fun Context.positionAutorisee() =
   checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+fun Context.positionApproximative() =
+  !positionAutorisee() && checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
 val Context.virage get() = applicationContext as Virage

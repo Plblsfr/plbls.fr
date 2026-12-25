@@ -6,6 +6,7 @@ import androidx.core.content.edit
 import java.io.File
 import java.io.IOException
 
+private const val APPARENCE = "apparence"
 private const val ESSENCE = "essence"
 private const val CONSOMMATION = "consommation"
 private const val FORME = "fleche_forme"
@@ -13,6 +14,7 @@ private const val TEINTE = "fleche_teinte"
 private const val TAILLE = "fleche_taille"
 private const val CONTOUR = "fleche_contour"
 private const val QUARTS = "fleche_quarts"
+private const val POSITION_DEMANDEE = "position_demandee"
 
 enum class Reglage(val titre: Int, val detail: Int, val defaut: Boolean) {
   VITESSE(R.string.montrer_vitesse, R.string.montrer_vitesse_detail, true),
@@ -44,6 +46,10 @@ class Reglages(private val contexte: Context) {
 
   operator fun set(reglage: Reglage, valeur: Boolean) = memoire.edit { putBoolean(reglage.name, valeur) }
 
+  var apparence: Apparence
+    get() = choix(APPARENCE, Apparence.AUTOMATIQUE)
+    set(valeur) = memoire.edit { putString(APPARENCE, valeur.name) }
+
   var essence: Essence
     get() = Essence.entries.find { it.name == memoire.getString(ESSENCE, null) } ?: Essence.E10
     set(valeur) = memoire.edit { putString(ESSENCE, valeur.name) }
@@ -51,6 +57,10 @@ class Reglages(private val contexte: Context) {
   var consommation: Double?
     get() = memoire.getString(CONSOMMATION, null)?.let(::lireConso)
     set(valeur) = memoire.edit { putString(CONSOMMATION, valeur?.toString()) }
+
+  var positionDemandee: Boolean
+    get() = memoire.getBoolean(POSITION_DEMANDEE, false)
+    set(valeur) = memoire.edit { putBoolean(POSITION_DEMANDEE, valeur) }
 
   var fleche: Fleche
     get() {

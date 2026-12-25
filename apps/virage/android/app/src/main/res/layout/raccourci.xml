@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  style="@style/Puce"
+  android:layout_width="0dp"
+  android:layout_height="wrap_content"
+  android:layout_columnWeight="1"
+  android:layout_margin="4dp"
+  android:backgroundTint="@color/papier_3"
+  android:clickable="true"
+  android:focusable="true"
+  android:minHeight="48dp"
+  android:orientation="horizontal"
+  android:paddingHorizontal="6dp">
+
+  <ImageView
+    android:id="@+id/raccourci_image"
+    android:layout_width="20dp"
+    android:layout_height="20dp"
+    android:layout_marginEnd="6dp"
+    android:importantForAccessibility="no"
+    android:tint="@color/encre" />
+
+  <TextView
+    android:id="@+id/raccourci_nom"
+    style="@style/Puce"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:background="@null"
+    android:ellipsize="end"
+    android:maxLines="1"
+    android:minHeight="0dp"
+    android:paddingHorizontal="0dp" />
+</LinearLayout>

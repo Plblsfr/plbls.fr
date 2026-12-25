@@ -89,7 +89,7 @@ class Cadran @JvmOverloads constructor(contexte: Context, attributs: AttributeSe
     }
     val exces = etat?.exces == true
     vitesse.setBackgroundResource(if (exces) R.drawable.cadran_exces else R.drawable.cadran)
-    vitesse.setTextColor(context.getColor(if (exces) R.color.encre_inverse else R.color.encre))
+    vitesse.setTextColor(context.getColor(if (exces) R.color.encre_exces else R.color.encre))
     limite.text = etat?.limite?.toString()
     limite.calibrer(etat?.limite ?: 0, tailles.limite, tailles.limiteLongue)
     limite.contentDescription = etat?.limite?.let { context.getString(R.string.limite, it) }
