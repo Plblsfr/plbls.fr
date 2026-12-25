@@ -198,18 +198,40 @@ export function liens(md: string): string[] {
 export const FICHIER = 'griffon:file/'
 export const LOCAL = 'griffon:local/'
 
+export function epurer(texte: string): string {
+  return texte
+    .replace(/^[ \t]*\|?[ \t]*:?-{3,}[-:| \t]*$/gm, '')
+    .replace(/!?\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2')
+    .replace(/!?\[\[([^\]]+)\]\]/g, '$1')
+    .replace(/!?\[([^\]]*)\]\([^)\s]*\)/g, '$1')
+    .replace(/(^|\s)\[\^[^\]\s^]+\]:?/g, '$1')
+    .replace(/\[\^[^\]\s^]+\]/g, '')
+    .replace(/(^|[ \t]|… )(?:[-*+] )?\[[ xX]\] /gm, '$1')
+    .replace(/^[ \t]*(?:#{1,6}|[-*+]|\d{1,9}[.)])[ \t]+/gm, '')
+    .replace(/^[ \t]*(?:`{3,}|~{3,}).*$/gm, '')
+    .replace(/^>[ \t]?(?:\[![\w-]+\][+-]?[ \t]?)?/gm, '')
+    .replace(/^[ \t]*\|[ \t]*|[ \t]*\|[ \t]*$/gm, '')
+    .replace(/[ \t]*\|[ \t]*/g, ' · ')
+    .replace(/==|\*+|__|~~|`/g, '')
+}
+
 export function apercu(md: string, n = 140): string {
-  const texte = lire(md)
+  const blocs = lire(md)
+  const texte = epurer(blocs
     .filter((b) => b.type !== 'titre' && b.type !== 'code' && b.type !== 'image' && b.type !== 'separateur')
     .map((b) => (aDuTexte(b) ? b.texte : b.type === 'lien' ? b.url : b.type === 'inclusion' ? b.cible : ''))
-    .join(' ')
-    .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2')
-    .replace(/\[\[([^\]]+)\]\]/g, '$1')
-    .replace(/(?:^|\s)\[\^[^\]\s^]+\]:/g, ' ')
-    .replace(/\[\^[^\]\s^]+\]/g, '')
-    .replace(/==/g, '')
-    .replace(/[*_`~>]/g, '')
+    .join('\n'))
+    .replace(/[_>]/g, '')
     .replace(/\s+/g, ' ')
-    .trim()
+    .trim() || resume(blocs)
   return texte.length > n ? `${texte.slice(0, n - 1)}…` : texte
+}
+
+function resume(blocs: Bloc[]): string {
+  const titre = blocs.find((b) => b.type === 'titre')
+  if (titre?.type === 'titre') return epurer(titre.texte)
+  if (blocs.some((b) => b.type === 'code' && b.langue === 'mermaid')) return 'Schéma'
+  const image = blocs.find((b) => b.type === 'image')
+  if (image?.type === 'image') return /\.pdf$/i.test(image.alt) ? 'Fichier PDF' : 'Photo'
+  return blocs.some((b) => b.type === 'code') ? 'Code' : ''
 }
