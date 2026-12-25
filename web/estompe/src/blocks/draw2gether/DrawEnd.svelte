@@ -33,10 +33,8 @@
   <div class="actions">
     {#if isHost}
       <Bouton onclick={() => void api.drawStart(channelId).catch(fail)}>Rejouer</Bouton>
-      <Bouton variante="contour" onclick={() => void api.drawStop(channelId).catch(fail)}>Quitter</Bouton>
     {:else}
       <p class="v-note">L'hôte peut relancer une partie.</p>
-      <Bouton variante="contour" onclick={() => (g.hidden = true)}>Quitter</Bouton>
     {/if}
   </div>
 </div>

@@ -14,7 +14,7 @@ use axum::{
     extract::{Path, State},
     http::{HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
-    routing::{get, post, put},
+    routing::{delete, get, post, put},
 };
 use estompe_core::{
     api::ActiveUser,
@@ -295,6 +295,23 @@ async fn rejoindre(
     }
 }
 
+async fn quitter(
+    State(state): State<AppState>,
+    Extension(ctx): Extension<Arc<Contexte>>,
+    ActiveUser(user): ActiveUser,
+    Path(cid): Path<String>,
+) -> Response {
+    ctx.accrocher(&state);
+    let salon = match salon_ecriture(&state, &cid, &user, &ctx.actions, ACTIONS_MAX, FENETRE).await
+    {
+        Ok(s) => s,
+        Err(r) => return r,
+    };
+    ctx.depart(&state, &salon.serveur, &salon.id, &user.id)
+        .await;
+    sans_contenu()
+}
+
 async fn arreter(
     State(state): State<AppState>,
     Extension(ctx): Extension<Arc<Contexte>>,
@@ -529,7 +546,7 @@ type Doc = (
     &'static [(&'static str, &'static str)],
 );
 
-const DOCS: [Doc; 9] = [
+const DOCS: [Doc; 10] = [
     (
         HttpMethod::Get,
         "/voice/{cid}/draw",
@@ -552,6 +569,16 @@ const DOCS: [Doc; 9] = [
         "/voice/{cid}/draw",
         "Arrêter la partie",
         &[("204", "ok"), ("403", "forbidden"), ("404", "no_draw")],
+    ),
+    (
+        HttpMethod::Delete,
+        "/voice/{cid}/draw/me",
+        "Quitter la partie en restant dans le salon",
+        &[
+            ("204", "ok"),
+            ("403", "not_in_voice"),
+            ("429", "rate_limited"),
+        ],
     ),
     (
         HttpMethod::Put,
@@ -633,6 +660,7 @@ fn routes_partie() -> OpenApiRouter<AppState> {
             "/voice/{cid}/draw",
             get(lire).put(rejoindre).delete(arreter),
         )
+        .route("/voice/{cid}/draw/me", delete(quitter))
         .route("/voice/{cid}/draw/settings", put(reglages))
         .route("/voice/{cid}/draw/start", post(lancer))
         .route("/voice/{cid}/draw/choose", post(choisir))

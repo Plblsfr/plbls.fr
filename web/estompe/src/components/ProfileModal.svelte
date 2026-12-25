@@ -64,6 +64,7 @@
   const activity = $derived(app.activityOf(userId))
   const times = $derived(voiceTimes(app.voiceStats[serverId]?.[userId], app.voiceStatsAt[serverId] ?? 0, app.voiceSinceOf(serverId, userId), now))
   const mine = $derived(userId === app.meId)
+  const ici = $derived.by(() => { const p = router.page; return p.name === 'dm' && app.dms.find((d) => d.id === p.id)?.other.id === userId })
   const statsPubliques = $derived(sablierOn() && app.stats && !isBot(userId))
   const memberRoles = $derived(rolesOf(detail, member))
   const savedBanner = $derived(app.banners[userId] ?? member?.banner_color ?? '')
@@ -132,7 +133,7 @@
     <div class="pc-head">
       <Avatar {pseudo} {userId} {serverId} size="lg" status={presence} />
       <div class="pc-name">
-        <h2 class="v-titre v-ell" style:color={couleurLisible(nameColor(detail, member))}>{pseudo}</h2>
+        <h2 class="v-titre" style:color={couleurLisible(nameColor(detail, member))}>{pseudo}</h2>
         {#if isBot(userId)}<RoleBadge kind="bot" />{/if}
         {#if badges.length}<BadgeRow {badges} />{/if}
       </div>
@@ -160,7 +161,7 @@
         <div class="pc-sec">
           <span class="v-eyebrow">Rôles</span>
           <div class="pc-chips">
-            <span class="v-chip pc-chip">{userId === detail.server.owner_id ? 'Créateur' : 'Membre'}</span>
+            <span class="v-chip pc-chip">{userId === detail.server.owner_id ? 'Propriétaire' : 'Membre'}</span>
             {#each memberRoles as r (r.id)}
               <span class="v-chip pc-chip" style:--lisere={r.color || undefined}>{roleLabel(r)}{#if editable && assignable.some((a) => a.id === r.id)}<button class="pc-x" onclick={() => setRole(r.id, false)} aria-label="Retirer le rôle {r.name}" title="Retirer"><Icon name="x" size={12} /></button>{/if}</span>
             {/each}
@@ -179,7 +180,7 @@
           <div class="pc-sec">
             <span class="v-eyebrow">Membre depuis</span>
             <div class="pc-line"><span class="v-ell">{detail.server.name}</span><b class="v-mono">{date(member.joined_at)}</b></div>
-            {#if member.created_at}<div class="pc-line"><span>Estompe</span><b class="v-mono">{date(member.created_at)}</b></div>{/if}
+            {#if member.created_at}<div class="pc-line"><span>Plbls</span><b class="v-mono">{date(member.created_at)}</b></div>{/if}
           </div>
         {/if}
       {/if}
@@ -192,13 +193,13 @@
         </div>
       {/if}
       {#if statsPubliques}<SablierProfil id={userId} mien={mine} onregler={() => { onclose(); router.go(hrefs.stats('partage')) }} />{/if}
-      <div class="pc-actions">
+      {#if mine || (!ici && !isBot(userId))}<div class="pc-actions">
         {#if mine}
           <Bouton variante="contour" onclick={() => { onclose(); openSettings('account') }}><Icon name="crayon" size={16} />Modifier mon profil</Bouton>
-        {:else if !isBot(userId)}
+        {:else}
           <Bouton onclick={message}><Icon name="bulle" size={16} />Envoyer un message</Bouton>
         {/if}
-      </div>
+      </div>{/if}
     </div>
   </div>
 </div>
@@ -208,7 +209,7 @@
   .pc-back.modal { display: grid; place-items: center; padding: 8px; background: color-mix(in srgb, var(--papier) 55%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
   .pc { position: fixed; z-index: calc(var(--z-modal) + 11); display: flex; flex-direction: column; width: min(380px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow-y: auto; background: var(--surface); border-radius: var(--r-xl); box-shadow: var(--o3); scrollbar-width: thin; outline: none; animation: v-monte var(--d-l) var(--sortie); }
   .pc:focus-visible { box-shadow: var(--o3), var(--anneau); }
-  .pc-back.modal .pc { position: static; }
+  .pc-back.modal .pc { position: relative; }
   .pc-banner { flex: none; height: 100px; background: linear-gradient(180deg, var(--banniere, var(--rose)), var(--surface)); }
   .pc-menu { position: absolute; top: 10px; right: 10px; background: var(--surface); color: var(--encre); box-shadow: var(--o1); }
   .pc-menu:hover:not(:disabled) { background: var(--papier-2); }
@@ -217,7 +218,7 @@
   .pc-head > :global(.av-wrap) { align-self: flex-start; }
   .pc-head :global(.av-dot--lg) { right: 2px; bottom: 8px; }
   .pc-name { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
-  .pc-name h2 { font-size: 28px; min-width: 0; max-width: 100%; }
+  .pc-name h2 { font-size: 28px; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
   .pc-statut { color: var(--gris); }
   .pc-etat { color: var(--encre); }
   .pc-to { align-self: flex-start; height: auto; min-height: 20px; white-space: normal; margin-top: 4px; }
@@ -244,7 +245,7 @@
   .pc-perso::-moz-color-swatch { border: 0; border-radius: calc(var(--r-s) - 2px); }
   .pc-ban-a { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .pc-ban-a :global(.plbls-button) { min-width: 0; }
-  .pc-actions { display: flex; gap: 8px; }
+  .pc-actions { position: sticky; bottom: 0; z-index: 1; display: flex; gap: 8px; margin: 0 -24px -24px; padding: 12px 24px calc(20px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--surface) 12px); }
   .pc-actions :global(.plbls-button) { flex: 1; }
   @media (pointer: coarse) { .pc-add { min-height: 44px; } }
   @media (max-width: 640px) { .pc-back.modal { place-items: end center; padding: 0; } .pc-back.modal .pc { width: 100%; border-radius: var(--r-xl) var(--r-xl) 0 0; max-height: 92dvh; } }

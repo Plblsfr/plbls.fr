@@ -19,6 +19,9 @@ export type CameraFx = 'none' | 'blur' | 'cutout' | 'image'
 export interface CamOverlay { enabled: boolean; x: number; y: number; size: number; shape: 'rect' | 'circle' | 'free'; margin: number; border: boolean; shadow: boolean; mirror: boolean }
 export type VideoCodecPref = 'auto' | 'vp9' | 'h264'
 
+export type CoinEcran = 'bas-droite' | 'bas-gauche' | 'haut-droite' | 'haut-gauche'
+const COINS: CoinEcran[] = ['bas-droite', 'bas-gauche', 'haut-droite', 'haut-gauche']
+
 interface Stored {
   desktopNotifications: boolean; density: Density; showPreviews: boolean; theme: Theme
   reduceMotion: boolean
@@ -69,6 +72,7 @@ interface Stored {
   /** Ordre des serveurs dans la barre de gauche (identifiants), choisi par glisser-déposer. */
   serverOrder: string[]
   railReplie: EtatRail
+  coinEcran: CoinEcran
   navigation: ModeNav
   servicesEpingles: string[]
   telechargementDemander: boolean | null
@@ -83,7 +87,7 @@ const DEFAULTS: Stored = { desktopNotifications: true, density: 'confortable', s
   vad: false, vadThreshold: -45, cameraQuality: '720p', videoCodec: 'auto', cameraFx: 'none', cameraBlur: 10, cameraBg: 'aube', customBg: '',
   camOverlay: { enabled: false, x: 1, y: 1, size: 0.22, shape: 'rect', margin: 24, border: false, shadow: true, mirror: false },
   soundVolume: 60, sons: {}, sonsPerso: {}, sonsMiensSeuls: false, sonsNePasDeranger: false, volumes: {}, musicVolume: 80, screenVolumes: {}, mutedVoice: {}, mutedScreen: {}, apercuEcran: true, settingsTab: 'account', notifAsked: false, notifReportee: '',
-  overlayWhen: 'games', overlayKey: 'Control+Shift+KeyO', overlayCorner: 'ml', overlaySize: 'md', overlayMode: 'all', overlayNatif: false, msgOverlay: 'both', msgHide: false, msgSeconds: 8, msgReplyKey: 'Control+Shift+KeyR', msgOpenKey: 'Control+Shift+KeyE', shareActivity: false, shareListening: false, floatingPlayer: true, debug: false, alpha: false, serverOrder: [], railReplie: { ...RAIL_DEFAUT }, navigation: 'classique', servicesEpingles: [],
+  overlayWhen: 'games', overlayKey: 'Control+Shift+KeyO', overlayCorner: 'ml', overlaySize: 'md', overlayMode: 'all', overlayNatif: false, msgOverlay: 'both', msgHide: false, msgSeconds: 8, msgReplyKey: 'Control+Shift+KeyR', msgOpenKey: 'Control+Shift+KeyE', shareActivity: false, shareListening: false, floatingPlayer: true, debug: false, alpha: false, serverOrder: [], railReplie: { ...RAIL_DEFAUT }, coinEcran: 'haut-droite', navigation: 'classique', servicesEpingles: [],
   telechargementDemander: null, telechargementDossier: null, decorsEteints: [], iaVerrou: null, iaReglages: false,
 }
 
@@ -99,7 +103,7 @@ function load(): Stored {
       const anciens = p.sons === undefined ? migrerAnciensSons(p) : { sons: lireSons(p.sons), sonsPerso: lireSonsPerso(p.sonsPerso) }
       for (const k of ['joinSound', 'leaveSound', 'customJoin', 'customLeave']) delete p[k]
       Object.assign(p, anciens)
-      return { ...DEFAULTS, ...p, camOverlay: { ...DEFAULTS.camOverlay, ...p.camOverlay }, railReplie: { ...RAIL_DEFAUT, ...p.railReplie }, navigation: modeNav(p.navigation), servicesEpingles: Array.isArray(p.servicesEpingles) ? p.servicesEpingles.filter((e: unknown) => typeof e === 'string') : [],
+      return { ...DEFAULTS, ...p, camOverlay: { ...DEFAULTS.camOverlay, ...p.camOverlay }, railReplie: { ...RAIL_DEFAUT, ...p.railReplie }, navigation: modeNav(p.navigation), coinEcran: COINS.includes(p.coinEcran) ? p.coinEcran : DEFAULTS.coinEcran, servicesEpingles: Array.isArray(p.servicesEpingles) ? p.servicesEpingles.filter((e: unknown) => typeof e === 'string') : [],
         telechargementDemander: typeof p.telechargementDemander === 'boolean' ? p.telechargementDemander : null, telechargementDossier: typeof p.telechargementDossier === 'string' && p.telechargementDossier ? p.telechargementDossier : null,
         iaVerrou: ['dix', 'heure', 'fermeture'].includes(p.iaVerrou) ? p.iaVerrou : null, iaReglages: p.iaReglages === true,
         decorsEteints: Array.isArray(p.decorsEteints) ? p.decorsEteints.filter((e: unknown) => typeof e === 'string').slice(-20) : [] }
@@ -177,6 +181,7 @@ class Prefs {
   alpha = $state(DEFAULTS.alpha)
   serverOrder = $state<string[]>(DEFAULTS.serverOrder)
   railReplie = $state<EtatRail>({ ...RAIL_DEFAUT })
+  coinEcran = $state<CoinEcran>('haut-droite')
   navigation = $state<ModeNav>(DEFAULTS.navigation)
   servicesEpingles = $state<string[]>(DEFAULTS.servicesEpingles)
   telechargementDemander = $state<boolean | null>(DEFAULTS.telechargementDemander)
@@ -196,7 +201,7 @@ class Prefs {
       ptt: this.ptt, pttKey: this.pttKey, voiceSounds: this.voiceSounds, screenRes: this.screenRes, screenFps: this.screenFps, screenAuto: this.screenAuto, screenMotion: this.screenMotion, watchAuto: this.watchAuto, watchAutoSet: this.watchAutoSet,
       vad: this.vad, vadThreshold: this.vadThreshold, cameraQuality: this.cameraQuality, videoCodec: this.videoCodec, cameraFx: this.cameraFx, cameraBlur: this.cameraBlur, cameraBg: this.cameraBg, customBg: this.customBg, camOverlay: $state.snapshot(this.camOverlay),
       soundVolume: this.soundVolume, sons: $state.snapshot(this.sons), sonsPerso: $state.snapshot(this.sonsPerso), sonsMiensSeuls: this.sonsMiensSeuls, sonsNePasDeranger: this.sonsNePasDeranger, volumes: $state.snapshot(this.volumes), musicVolume: this.musicVolume, screenVolumes: $state.snapshot(this.screenVolumes), mutedVoice: $state.snapshot(this.mutedVoice), mutedScreen: $state.snapshot(this.mutedScreen), apercuEcran: this.apercuEcran, settingsTab: this.settingsTab, notifAsked: this.notifAsked, notifReportee: this.notifReportee,
-      overlayWhen: this.overlayWhen, overlayKey: this.overlayKey, overlayCorner: this.overlayCorner, overlaySize: this.overlaySize, overlayMode: this.overlayMode, overlayNatif: this.overlayNatif, msgOverlay: this.msgOverlay, msgHide: this.msgHide, msgSeconds: this.msgSeconds, msgReplyKey: this.msgReplyKey, msgOpenKey: this.msgOpenKey, shareActivity: this.shareActivity, shareListening: this.shareListening, floatingPlayer: this.floatingPlayer, debug: this.debug, alpha: this.alpha, serverOrder: $state.snapshot(this.serverOrder), railReplie: $state.snapshot(this.railReplie), navigation: this.navigation, servicesEpingles: $state.snapshot(this.servicesEpingles),
+      overlayWhen: this.overlayWhen, overlayKey: this.overlayKey, overlayCorner: this.overlayCorner, overlaySize: this.overlaySize, overlayMode: this.overlayMode, overlayNatif: this.overlayNatif, msgOverlay: this.msgOverlay, msgHide: this.msgHide, msgSeconds: this.msgSeconds, msgReplyKey: this.msgReplyKey, msgOpenKey: this.msgOpenKey, shareActivity: this.shareActivity, shareListening: this.shareListening, floatingPlayer: this.floatingPlayer, debug: this.debug, alpha: this.alpha, serverOrder: $state.snapshot(this.serverOrder), railReplie: $state.snapshot(this.railReplie), navigation: this.navigation, coinEcran: this.coinEcran, servicesEpingles: $state.snapshot(this.servicesEpingles),
       telechargementDemander: this.telechargementDemander, telechargementDossier: this.telechargementDossier, decorsEteints: $state.snapshot(this.decorsEteints), iaVerrou: this.iaVerrou, iaReglages: this.iaReglages,
     }
     try { localStorage.setItem(KEY, JSON.stringify(s)) } catch { /* ignoré */ }

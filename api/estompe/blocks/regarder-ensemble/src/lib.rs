@@ -17,6 +17,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
+use estompe_block_apercu_liens::{Fetcher, oembed_officiel};
 use estompe_block_musique::{Musique, analyser_youtube_music};
 use estompe_core::{
     api::ActiveUser,
@@ -80,7 +81,34 @@ struct Contexte {
     tunes: Sessions,
     cinema: Sessions,
     musique: Arc<Musique>,
+    titres: Option<Titres>,
     accroche: Once,
+}
+
+type OEmbed = Box<dyn Fn(&str) -> Option<String> + Send + Sync>;
+
+struct Titres {
+    fetcher: Fetcher,
+    oembed: OEmbed,
+}
+
+impl Titres {
+    async fn lire(&self, provider: &str, video: &str) -> Option<Meta> {
+        let endpoint = (self.oembed)(provider)?;
+        let page = match provider {
+            "youtube" => format!("https://www.youtube.com/watch?v={video}"),
+            "vimeo" => format!("https://vimeo.com/{video}"),
+            _ => format!("https://www.dailymotion.com/video/{video}"),
+        };
+        let o = self.fetcher.oembed(&endpoint, &page).await.ok()?;
+        (!o.title.is_empty()).then(|| Meta {
+            title: o.title,
+            artist: o.author_name,
+            album: String::new(),
+            duration: 0,
+            cover: String::new(),
+        })
+    }
 }
 
 impl Contexte {
@@ -90,6 +118,24 @@ impl Contexte {
             Genre::Music => &self.tunes,
             Genre::Cinema => &self.cinema,
         }
+    }
+
+    fn titrer(self: &Arc<Self>, state: &AppState, salon: Salon, videos: Vec<(String, String)>) {
+        if self.titres.is_none() || videos.is_empty() {
+            return;
+        }
+        let (ctx, state) = (self.clone(), state.clone());
+        tokio::spawn(async move {
+            let Some(titres) = &ctx.titres else { return };
+            for (provider, video) in videos {
+                let Some(meta) = titres.lire(&provider, &video).await else {
+                    continue;
+                };
+                if let Some(e) = ctx.watch.titrer(&salon.id, &provider, &video, &meta) {
+                    publier(&state, Genre::Watch, &salon, Some(&e)).await;
+                }
+            }
+        });
     }
 
     fn accrocher(self: &Arc<Self>, state: &AppState) {
@@ -355,6 +401,14 @@ async fn films(
     Ok(items)
 }
 
+fn sans_titre<'a>(items: impl IntoIterator<Item = &'a Item>) -> Vec<(String, String)> {
+    items
+        .into_iter()
+        .filter(|i| i.meta.is_none() && oembed_officiel(&i.provider).is_some())
+        .map(|i| (i.provider.clone(), i.video.clone()))
+        .collect()
+}
+
 async fn elements(
     state: &AppState,
     ctx: &Contexte,
@@ -542,10 +596,13 @@ async fn demarrer(
             Err(m) => return invalide(&m),
         },
     };
-    appliquer(&state, &ctx, genre, &salon, false, |s, now| {
+    let titres = sans_titre(items.iter().chain(file.iter().flatten()));
+    let reponse = appliquer(&state, &ctx, genre, &salon, false, |s, now| {
         session::demarrer(s, &utilisateur(&user), items, file, now)
     })
-    .await
+    .await;
+    ctx.titrer(&state, salon, titres);
+    reponse
 }
 
 async fn arreter(
@@ -709,10 +766,13 @@ async fn ajouter(
         Ok(i) => i,
         Err(m) => return invalide(&m),
     };
-    appliquer(&state, &ctx, genre, &salon, true, |s, _| {
+    let titres = sans_titre(&items);
+    let reponse = appliquer(&state, &ctx, genre, &salon, true, |s, _| {
         session::ajouter(s.expect("session requise"), items)
     })
-    .await
+    .await;
+    ctx.titrer(&state, salon, titres);
+    reponse
 }
 
 async fn reordonner(
@@ -905,11 +965,16 @@ pub struct Lecteurs(Arc<Contexte>);
 
 impl Lecteurs {
     pub fn nouveau(musique: Arc<Musique>) -> Self {
+        Self::avec_titres(musique, None)
+    }
+
+    fn avec_titres(musique: Arc<Musique>, titres: Option<Titres>) -> Self {
         Lecteurs(Arc::new(Contexte {
             watch: Sessions::default(),
             tunes: Sessions::default(),
             cinema: Sessions::default(),
             musique,
+            titres,
             accroche: Once::new(),
         }))
     }
@@ -917,7 +982,13 @@ impl Lecteurs {
     pub fn partage() -> Self {
         static PARTAGE: OnceLock<Lecteurs> = OnceLock::new();
         PARTAGE
-            .get_or_init(|| Lecteurs::nouveau(Arc::new(Musique::new())))
+            .get_or_init(|| {
+                let titres = Titres {
+                    fetcher: Fetcher::new(false),
+                    oembed: Box::new(|p| oembed_officiel(p).map(String::from)),
+                };
+                Lecteurs::avec_titres(Arc::new(Musique::new()), Some(titres))
+            })
             .clone()
     }
 
@@ -955,7 +1026,7 @@ impl Lecteurs {
             }
         }
         if !videos.is_empty() {
-            let items = videos
+            let items: Vec<Item> = videos
                 .into_iter()
                 .map(|(provider, video)| Item {
                     id: session::nouvel_id(),
@@ -966,8 +1037,10 @@ impl Lecteurs {
                     meta: None,
                 })
                 .collect();
+            let titres = sans_titre(&items);
             self.demarrer_file(state, Genre::Watch, &cible, par, items)
                 .await;
+            self.0.titrer(state, cible, titres);
         }
     }
 
@@ -1013,12 +1086,13 @@ pub fn brancher(state: &AppState) {
 
 #[cfg(test)]
 mod tests {
-    use super::Lecteurs;
+    use super::{Lecteurs, Titres};
     use axum::{
         Router,
         body::{Body, to_bytes},
         http::{HeaderMap, Request, StatusCode, header},
     };
+    use estompe_block_apercu_liens::Fetcher;
     use estompe_block_musique::Musique;
     use estompe_core::{
         db::migrate_embarquees,
@@ -1102,6 +1176,10 @@ mod tests {
     }
 
     async fn env(avec_vocal: bool) -> Option<Env> {
+        env_avec(avec_vocal, false).await
+    }
+
+    async fn env_avec(avec_vocal: bool, avec_titres: bool) -> Option<Env> {
         let gateway = faux(|r| {
             let nom = r.entete("authorization").replace("Bearer ", "");
             (
@@ -1190,7 +1268,12 @@ mod tests {
             state.definir_vocal(vocal.clone());
         }
         let musique = Musique::avec_bases(&oembed.url, &oembed.url, &oembed.url);
-        let lecteurs = Lecteurs::nouveau(Arc::new(musique));
+        let adresse = oembed.url.clone();
+        let titres = avec_titres.then(|| Titres {
+            fetcher: Fetcher::new(true),
+            oembed: Box::new(move |p| (p != "vimeo").then(|| adresse.clone())),
+        });
+        let lecteurs = Lecteurs::avec_titres(Arc::new(musique), titres);
         let app = Router::from(lecteurs.routes().merge(lecteurs.routes_cinema()))
             .with_state(state.clone());
         Some(Env {
@@ -1774,6 +1857,30 @@ mod tests {
         assert_eq!(s["provider"], "file");
         assert_eq!(s["video"], "https://exemple.fr/a.mp4");
         assert_eq!(s["queue"].as_array().unwrap().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn titres_des_videos_lus_apres_le_lancement() {
+        let Some(e) = env_avec(true, true).await else {
+            return;
+        };
+        e.vocal.presents(&e.salon, &[&e.alice]);
+        let corps = r#"{"video":"https://youtu.be/dQw4w9WgXcQ","queue":["https://vimeo.com/76979871","https://exemple.fr/a.mp4","https://dai.ly/x8abc12"]}"#;
+        assert_eq!(e.code("alice", "PUT", &e.chemin("watch"), corps).await, 204);
+        let mut s = e.etat("watch").await;
+        for _ in 0..200 {
+            if s["queue"][2]["meta"].is_object() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            s = e.etat("watch").await;
+        }
+        assert_eq!(s["rev"], 1);
+        assert_eq!(s["meta"]["title"], "Titre oEmbed");
+        assert_eq!(s["meta"]["artist"], "Chaîne - Topic");
+        assert!(s["queue"][0]["meta"].is_null());
+        assert!(s["queue"][1]["meta"].is_null());
+        assert_eq!(s["queue"][2]["meta"]["title"], "Titre oEmbed");
     }
 
     #[tokio::test]

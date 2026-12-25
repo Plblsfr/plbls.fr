@@ -72,11 +72,11 @@ Une permission dont le bloc est désactivé n'est pas déclarée.
 | `estompe:vocal.join` | Rejoindre le vocal | ouverte | serveur | vocal | `POST /voice/{cid}/token` | connect + speak |
 | `estompe:vocal.video` | Caméra | ouverte | serveur | vocal | — | video |
 | `estompe:vocal.screen` | Partage d'écran | ouverte | serveur | vocal | `PUT /voice/{cid}/screen-preview`<br>`DELETE /voice/{cid}/screen-preview` | share_screen |
-| `estompe:soundboard.use` | Soundboard | ouverte | — | soundboard | `POST /voice/{cid}/sounds/{sid}` | — |
-| `estompe:soundboard.manage` | Gérer la soundboard | ouverte | — | soundboard | `POST /servers/{id}/sounds`<br>`PATCH /servers/{id}/sounds/{sid}`<br>`DELETE /servers/{id}/sounds/{sid}` | — |
+| `estompe:soundboard.use` | Sons | ouverte | — | soundboard | `POST /voice/{cid}/sounds/{sid}` | — |
+| `estompe:soundboard.manage` | Gérer les sons | ouverte | — | soundboard | `POST /servers/{id}/sounds`<br>`PATCH /servers/{id}/sounds/{sid}`<br>`DELETE /servers/{id}/sounds/{sid}` | — |
 | `estompe:music.use` | Musique | ouverte | — | musique | `GET /music/search`<br>`GET /music/resolve`<br>`GET /music/cover/{id}`<br>`PUT /voice/{cid}/music/**`<br>`POST /voice/{cid}/music/**`<br>`DELETE /voice/{cid}/music/**` | — |
 | `estompe:watch.organize` | Regarder ensemble | ouverte | serveur | regarder-ensemble | `PUT /voice/{cid}/watch/**`<br>`POST /voice/{cid}/watch/**`<br>`DELETE /voice/{cid}/watch/**`<br>`PUT /voice/{cid}/cinema/**`<br>`POST /voice/{cid}/cinema/**`<br>`DELETE /voice/{cid}/cinema/**` | organize_watch |
-| `estompe:draw2gether.use` | Draw2Gether | ouverte | — | draw2gether | `PUT /voice/{cid}/draw/**`<br>`POST /voice/{cid}/draw/**`<br>`DELETE /voice/{cid}/draw/**` | — |
+| `estompe:draw2gether.use` | Dessiner ensemble | ouverte | — | draw2gether | `PUT /voice/{cid}/draw/**`<br>`POST /voice/{cid}/draw/**`<br>`DELETE /voice/{cid}/draw/**` | — |
 | `estompe:transcription.use` | Transcription | ouverte | — | transcription | `POST /files/{id}/transcript`<br>`PUT /files/{id}/transcript` | — |
 
 ## Médias
