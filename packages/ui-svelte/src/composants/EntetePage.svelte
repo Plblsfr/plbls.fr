@@ -116,6 +116,7 @@
     .entete-bande { flex: none; padding: var(--entete-haut, env(safe-area-inset-top)) var(--espace-2) 0; background: var(--papier); box-shadow: 0 1px 0 var(--trait); }
     .entete-titre { padding-left: 2px; }
     .entete :global(.entete-loupe) { display: inline-grid; }
+    .entete-outils > :global(.plbls-button:has(svg)) { width: 44px; min-width: 44px; height: 44px; padding: 0; gap: 0; font-size: 0; }
     .entete-recherche { display: none; }
     .entete--cherche .entete-recherche { flex: 1; width: auto; display: flex; align-items: center; gap: 6px; padding-right: 4px; }
     .entete--cherche .entete-recherche > :global(.champ-recherche) { flex: 1; }

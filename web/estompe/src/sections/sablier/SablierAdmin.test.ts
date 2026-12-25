@@ -63,6 +63,15 @@ describe('administration des stats', () => {
     expect(liste.getAllByRole('rowheader').map((th) => th.textContent)).toEqual(['Camille'])
   })
 
+  it('d’un onglet à l’autre, l’en-tête garde la recherche et l’action de la page ouverte', async () => {
+    const vue = render(SablierSpace, { section: 'admin', id: 'trophees' })
+    expect(await vue.findByRole('link', { name: 'Nouveau trophée' })).toBeInTheDocument()
+    await vue.rerender({ section: 'admin', id: 'personnes' })
+    expect(await vue.findByRole('searchbox', { name: 'Chercher une personne' })).toBeInTheDocument()
+    await vue.rerender({ section: 'admin', id: 'totaux' })
+    expect(vue.queryByRole('searchbox', { name: 'Chercher une personne' })).toBeNull()
+  })
+
   it('C6 : les personnes sans compte sont listées, l’effacement passe par la même confirmation EFFACER', async () => {
     const effacer = vi.spyOn(adminApi, 'effacer').mockResolvedValue(undefined)
     render(ConfirmModal)

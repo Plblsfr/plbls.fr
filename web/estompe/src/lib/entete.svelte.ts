@@ -1,5 +1,5 @@
 import type { EntetePage } from '@plbls/ui-svelte'
-import { getContext, setContext, untrack, type ComponentProps } from 'svelte'
+import { getContext, setContext, type ComponentProps } from 'svelte'
 
 export type ContexteEntete = { menu: () => void; chercher?: () => void }
 export type PartieEntete = Partial<Omit<ComponentProps<typeof EntetePage>, 'onmenu'>>
@@ -14,10 +14,12 @@ class Complement {
 }
 export const complement = new Complement()
 
+let courante: PartieEntete | undefined
+
 export function completerEntete(lire: () => PartieEntete) {
   $effect.pre(() => {
     const partie = lire()
-    complement.partie = partie
-    return () => { if (untrack(() => complement.partie) === partie) complement.partie = {} }
+    complement.partie = courante = partie
+    return () => { if (courante === partie) complement.partie = courante = {} }
   })
 }
