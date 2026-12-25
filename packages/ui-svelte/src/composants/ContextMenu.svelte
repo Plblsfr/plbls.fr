@@ -68,10 +68,10 @@
           <input type="range" min={c.min} max={c.max} step={c.pas ?? 1} value={c.valeur} oninput={(e) => { valeurs[it.label] = +e.currentTarget.value; c.onchange(+e.currentTarget.value) }} />
         </label>
       {:else}
-      <button role={it.checked === undefined ? 'menuitem' : 'menuitemradio'} class="v-mi" class:dgr={it.danger} class:on={it.checked} aria-checked={it.checked} onmousedown={(e) => { if (gardeSaisie) e.preventDefault() }} onclick={() => { close(true); it.run() }}>
+      <button role={it.checked === undefined ? 'menuitem' : 'menuitemradio'} class="v-mi" class:dgr={it.danger} class:on={it.checked} aria-checked={it.checked} onmousedown={(e) => { if (gardeSaisie) e.preventDefault() }} aria-haspopup={it.sous ? 'menu' : undefined} onclick={() => { if (it.sous) { ctxmenu.at = { ...ctxmenu.at!, items: it.sous(), opener: opener ?? undefined }; return } close(true); it.run() }}>
         <span class="ctxmenu-label">{it.label}</span>
         {#if kbdOf(it)}<kbd class="v-kbd">{kbdOf(it)}</kbd>{/if}
-        {#if it.checked}<Icon name="ok" size={15} />{/if}
+        {#if it.checked}<Icon name="ok" size={15} />{:else if it.sous}<Icon name="droite" size={15} />{/if}
       </button>
       {/if}
     {/each}

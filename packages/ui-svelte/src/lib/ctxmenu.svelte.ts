@@ -1,10 +1,11 @@
 /** Curseur intégré au menu : `onchange` à chaque mouvement, `unite` écrite après la valeur affichée (« 120 % »). */
 export type MenuCurseur = { valeur: number; min: number; max: number; pas?: number; unite?: string; onchange: (valeur: number) => void }
 
-/** `sep` : trait de séparation au-dessus ; `checked` : entrée en cours (coche) ; `curseur` : réglage sans action, le menu reste ouvert. */
+/** `sep` : trait de séparation au-dessus ; `checked` : entrée en cours (coche) ; `curseur` : réglage sans action, le menu reste ouvert ; `sous` : remplace le menu par ces choix, au même endroit. */
 export type MenuItem =
-  | { label: string; run: () => void; danger?: boolean; sep?: boolean; checked?: boolean; curseur?: undefined }
-  | { label: string; curseur: MenuCurseur; sep?: boolean; run?: undefined; danger?: undefined; checked?: undefined }
+  | { label: string; run: () => void; danger?: boolean; sep?: boolean; checked?: boolean; curseur?: undefined; sous?: undefined }
+  | { label: string; sous: () => MenuItem[]; sep?: boolean; run?: undefined; danger?: undefined; checked?: undefined; curseur?: undefined }
+  | { label: string; curseur: MenuCurseur; sep?: boolean; run?: undefined; danger?: undefined; checked?: undefined; sous?: undefined }
 
 /** `up` : le menu s'ouvre vers le haut, son bord bas à `y` (ancré à un élément en bas d'écran). */
 export const ctxmenu = $state<{ at: { x: number; y: number; items: MenuItem[]; up?: boolean; haut?: number; opener?: Element; tactile?: boolean } | null }>({ at: null })
