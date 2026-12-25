@@ -146,7 +146,7 @@ class AlertesTest {
         {"id":"1","nom":"","adresse":"1 rue A","lat":46.0,"lon":3.0,"distance_m":900,"details":{"prix_mil":{"e10":1789,"gazole":1700}}},
         {"id":"2","nom":"Avia","adresse":"2 rue B, Moulins","lat":46.0,"lon":3.0,"distance_m":2900,"details":{"prix_mil":{"e10":1689},"prix_majs":{"e10":"2020-01-01T08:00:00Z"}}}]}""",
     )
-    assertEquals(listOf("1,689 €", "1,789 €"), lireProches(stations, Genre.CARBURANT, Essence.E10).map(Lieu::valeur))
+    assertEquals(listOf("1,689\u00a0€", "1,789\u00a0€"), lireProches(stations, Genre.CARBURANT, Essence.E10).map(Lieu::valeur))
     val (avia, sansMarque) = lireProches(stations, Genre.CARBURANT, Essence.E10)
     assertEquals(listOf("Avia" to "2 rue B, Moulins", "1 rue A" to ""), listOf(avia, sansMarque).map { it.nom to it.detail })
     assertEquals(listOf(true, false), listOf(avia, sansMarque).map { it.note.isNotEmpty() })
@@ -156,7 +156,7 @@ class AlertesTest {
         "details":{"places":222,"hauteur_cm":190,"gratuit":false,"tarif_1h_cents":250}}]}""",
     )
     val lu = lireProches(parking, Genre.PARKING, Essence.E10).single()
-    assertEquals("222 places, 1,90 m max" to "2,50 €/h", lu.detail to lu.valeur)
+    assertEquals("222 places, 1,90\u00a0m max" to "2,50\u00a0€/h", lu.detail to lu.valeur)
     assertFalse(lu.nom.isEmpty())
   }
 

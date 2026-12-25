@@ -24,6 +24,8 @@ enum class Diction(val titre: Int) {
   fun dit(parole: Parole) = this == TOUT || this == ALERTES && parole == Parole.ALERTE
 }
 
+fun prononcer(texte: String) = texte.replace(DECIMALE, "$1,$2").replace('\u00a0', ' ').replace("\u202f", "")
+
 class Voix(private val contexte: Context) {
   private val reglages = contexte.getSharedPreferences("reglages", Context.MODE_PRIVATE)
   private val audio = contexte.getSystemService(AudioManager::class.java)
@@ -91,7 +93,7 @@ class Voix(private val contexte: Context) {
     while (true) {
       val texte = file.suivant(SystemClock.elapsedRealtime()) ?: return rendreLeSon()
       if (audio.requestAudioFocus(attention) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return file.reporter()
-      if (moteur?.speak(texte.replace(DECIMALE, "$1,$2"), TextToSpeech.QUEUE_FLUSH, null, "${++numero}") == TextToSpeech.SUCCESS) return
+      if (moteur?.speak(prononcer(texte), TextToSpeech.QUEUE_FLUSH, null, "${++numero}") == TextToSpeech.SUCCESS) return
       file.finir()
     }
   }

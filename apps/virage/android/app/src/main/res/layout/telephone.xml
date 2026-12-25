@@ -847,8 +847,12 @@
             android:layout_height="wrap_content"
             android:layout_marginVertical="8dp"
             android:backgroundTint="@android:color/transparent"
+            android:gravity="start|center_vertical"
+            android:paddingHorizontal="0dp"
             android:text="@string/sources"
-            android:textColor="@color/gris" />
+            android:textColor="@color/gris"
+            android:textFontWeight="400"
+            android:textSize="15sp" />
 
           <Button
             android:id="@+id/connexion"
