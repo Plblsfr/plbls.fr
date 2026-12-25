@@ -3,7 +3,8 @@ import { app } from './store.svelte'
 import { notify } from './ui'
 import type { ConvKey, NotifyLevel } from './types'
 
-const NIVEAUX: [NotifyLevel, string][] = [['all', 'Tous les messages'], ['mentions', 'Mentions seulement'], ['none', 'Rien']]
+type Niveau = [NotifyLevel | '', string]
+const NIVEAUX: Niveau[] = [['all', 'Tous les messages'], ['mentions', 'Mentions seulement'], ['none', 'Rien']]
 
 export function niveauNotifs(key: ConvKey): NotifyLevel {
   const { levels } = app.notifySettings
@@ -12,16 +13,33 @@ export function niveauNotifs(key: ConvKey): NotifyLevel {
   return levels[id] ?? levels[app.channel(id)?.server.id ?? ''] ?? 'mentions'
 }
 
-async function regler(key: ConvKey, niveau: NotifyLevel) {
-  if (!app.notifyLus) await app.loadNotifySettings()
-  await app.saveNotifySettings({ levels: { ...app.notifySettings.levels, [key.slice(2)]: niveau } })
+export async function reglerNiveau(id: string, niveau: NotifyLevel | ''): Promise<boolean> {
+  try {
+    if (!app.notifyLus) await app.loadNotifySettings()
+    const levels = { ...app.notifySettings.levels }
+    if (niveau) levels[id] = niveau
+    else delete levels[id]
+    await app.saveNotifySettings({ levels })
+    return true
+  } catch (e) {
+    notify.error(e, 'Ce réglage n’a pas pu être enregistré')
+    return false
+  }
 }
 
-export const choixNotifs = (key: ConvKey): MenuItem[] =>
-  NIVEAUX.filter(([n]) => n !== 'mentions' || key.startsWith('c:')).map(([n, label]) => ({
+const choix = (id: string, nom: string, actuel: string, niveaux: Niveau[]): MenuItem[] =>
+  niveaux.map(([n, label]) => ({
     label,
-    checked: niveauNotifs(key) === n,
-    run: () => void regler(key, n).catch((e) => notify.error(e, 'Le réglage n’a pas pu être enregistré')),
+    checked: actuel === n,
+    run: () => void reglerNiveau(id, n).then((ok) => { if (ok) notify.ok(`Notifications de « ${nom} » : ${label.toLowerCase()}.`) }),
   }))
+
+export const choixNotifsServeur = (id: string, nom: string): MenuItem[] => choix(id, nom, app.notifySettings.levels[id] ?? 'mentions', NIVEAUX)
+
+export function choixNotifs(key: ConvKey): MenuItem[] {
+  const id = key.slice(2)
+  if (key.startsWith('d:')) return choix(id, app.nomDm(id) ?? 'cette conversation', niveauNotifs(key), NIVEAUX.filter(([n]) => n !== 'mentions'))
+  return choix(id, app.channel(id)?.channel.name ?? 'ce salon', app.notifySettings.levels[id] ?? '', [['', 'Comme le serveur'], ...NIVEAUX])
+}
 
 export const entreeNotifs = (key: ConvKey): MenuItem[] => [{ label: 'Notifications', suite: () => choixNotifs(key) }]

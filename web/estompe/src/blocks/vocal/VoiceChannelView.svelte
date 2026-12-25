@@ -12,7 +12,7 @@
   import Draw2Gether from '../draw2gether/Draw2Gether.svelte'
   import { draw, entrerDansLaPartie, quitterPartie } from '../draw2gether/draw.svelte'
   import RechercheMorceau from '../musique/RechercheMorceau.svelte'
-  import Inviter from '../../components/Inviter.svelte'
+  import { invitation as invite } from '../../lib/invitation.svelte'
   import { activites, menuEnsemble } from './ensemble'
   import NowPlaying from '../../components/NowPlaying.svelte'
   import { api } from '../../lib/api'
@@ -84,7 +84,6 @@
   const menu = $derived<MenuItem[]>([...(autreVue ? [{ label: autreVue.nom, icone: autreVue.icone, run: () => montrer(autreVue.type) }] : []), ...menuEnsemble(ensemble)])
 
   const peutInviter = $derived(app.can(serverId, 'create_invites'))
-  let inviter = $state(false)
 
   let dismissed = $state<string | null>(null)
   const focus = $derived<StageItem | undefined>(
@@ -194,7 +193,7 @@
           {#if people.length === 1}<p>Il n'y a que toi pour le moment.</p>{/if}
           <div class="stage-vide-actions">
             {#if cinema && app.movies}<a class="plbls-button v-rose" href={hrefs.films()}><Icon name="film" size={16} />Choisir un film</a>{/if}
-            {#if peutInviter && people.length === 1}<Bouton variante="contour" icone="plus" onclick={() => (inviter = true)}>Inviter</Bouton>{/if}
+            {#if peutInviter && people.length === 1}<Bouton variante="contour" icone="plus" onclick={() => (invite.sid = serverId!)}>Inviter</Bouton>{/if}
           </div>
         </div>
       {/if}
@@ -241,7 +240,6 @@
   {/if}
 </div>
 
-{#if inviter && serverId}<Inviter {serverId} nom={app.channel(channel.id)?.server.name ?? channel.name} onclose={() => (inviter = false)} />{/if}
 
 {#if startOpen === 'music'}
   <Modal title="Écouter ensemble" onclose={() => (startOpen = null)}>

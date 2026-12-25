@@ -51,6 +51,7 @@ test('créer un serveur, écrire en markdown, modifier et supprimer', async () =
   await alice.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Créer ou rejoindre un serveur' }).click()
   await alice.getByLabel('Créer un serveur').fill('Amis')
   await alice.getByRole('button', { name: 'Créer', exact: true }).click()
+  await alice.getByRole('button', { name: 'Plus tard' }).click()
   await expect(alice.getByRole('heading', { name: '# général' })).toBeVisible()
 
   await say(alice, 'Bonjour **monde** ||secret|| <b>pas du html</b>')
@@ -105,6 +106,7 @@ test('le glisser à la souris sélectionne le texte des messages, sur plusieurs 
 
 test('un lien d\'invitation fait rejoindre le serveur, les membres se voient', async () => {
   await alice.getByRole('button', { name: 'Paramètres du serveur' }).click()
+  await alice.getByRole('button', { name: /^Invitations/ }).click()
   await alice.getByRole('button', { name: 'Créer un lien' }).click()
   serverLink = await alice.locator('plbls-copy-field input').first().inputValue()
   expect(serverLink).toMatch(/#\/join\/[A-Z0-9]{5}-[A-Z0-9]{5}$/)
@@ -377,8 +379,8 @@ test.describe('vocal (vrai LiveKit, micro et caméra factices)', () => {
     }
     await alice.getByRole('button', { name: 'Paramètres', exact: true }).click()
     await alice.getByRole('dialog').getByRole('button', { name: 'Voix et vidéo' }).click()
-    const auto = alice.getByRole('dialog').getByRole('checkbox', { name: /Regarder automatiquement les streams/ })
-    await alice.getByRole('dialog').getByText(/Regarder automatiquement les streams/).click() // la case est recouverte par l'interrupteur dessiné
+    const auto = alice.getByRole('dialog').getByRole('checkbox', { name: /Ouvrir tout seul les partages d’écran/ })
+    await alice.getByRole('dialog').getByText(/Ouvrir tout seul les partages d’écran/).click() // la case est recouverte par l'interrupteur dessiné
     await expect(auto).not.toBeChecked()
     await alice.keyboard.press('Escape')
     await vc(bob).getByRole('button', { name: "Partager l'écran" }).click()

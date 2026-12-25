@@ -2,7 +2,8 @@
   import { Icon, Attente, Bouton, EtatVide } from '@plbls/ui-svelte'
   import { tick, onDestroy, onMount, untrack } from 'svelte'
   import { app, idAfter } from '../lib/store.svelte'
-  import { continues, dayKey, dayOf } from '../lib/format'
+  import { continues, dayKey, dayOf, isBot } from '../lib/format'
+  import { invitation } from '../lib/invitation.svelte'
   import { notify } from '../lib/ui'
   import { router } from '../lib/route.svelte'
   import { windowOf } from '../lib/virtual'
@@ -18,6 +19,11 @@
 
   const conv = $derived(app.conv(convKey))
   const envois = $derived(app.envois.de(convKey))
+  const seulSur = $derived.by(() => {
+    const sid = convKey.startsWith('c:') ? app.channel(convKey.slice(2))?.server.id : undefined
+    if (!sid || !app.can(sid, 'create_invites')) return ''
+    return app.details[sid]?.members.filter((m) => !isBot(m.id)).length === 1 ? sid : ''
+  })
   const pseudos = $derived([...app.pseudosOf(convKey), ...app.groupMentionsOf(convKey)])
   const readers = $derived(app.readers(convKey))
 
@@ -420,6 +426,7 @@
       <div class="thread-more"><button class="v-btn sm ghost" onclick={older} disabled={conv.loading}>Charger les messages précédents</button></div>
     {:else if conv.loaded}
       <div class="thread-start"><span class="thread-start-icon" aria-hidden="true"><Icon name="bulle" size={22} /></span><p class="thread-start-title">C’est le début de {nomConv}</p>{#if !conv.messages.length && app.canConv(convKey, 'send_messages')}<p class="v-note">Écris le premier message.</p>{/if}</div>
+      {#if !conv.messages.length && seulSur}<EtatVide class="thread-seul" icone="gens" titre="Tu es seul ici pour l’instant">{#snippet action()}<Bouton icone="plus" onclick={() => (invitation.sid = seulSur)}>Inviter des gens</Bouton>{/snippet}</EtatVide>{/if}
     {/if}
     <div class="cale" bind:this={caleEl} style:height="{win.top}px"></div>
     <div bind:this={rowsEl}>

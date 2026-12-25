@@ -2,7 +2,7 @@
   import LiensLegaux from './LiensLegaux.svelte'
   import { garderPlace } from '../lib/place.svelte'
   import { evenements } from '../lib/evenement.svelte'
-  import { confirmer, Icon, Interrupteur, surcoucheOuverte, BoutonIcone, Bouton, BoutonFichier, ChampRecherche } from '@plbls/ui-svelte'
+  import { confirmer, Icon, Interrupteur, Bouton, BoutonFichier, ChampRecherche, PanneauReglages, reglagesEnListe } from '@plbls/ui-svelte'
   import { lieux } from '../lib/lieux'
   import { classer } from '../lib/search'
   import { app } from '../lib/store.svelte'
@@ -11,8 +11,9 @@
   import CameraFxControls from './CameraFxControls.svelte'
   import CameraOverlayControls from './CameraOverlayControls.svelte'
   import type { ModeNav } from '../lib/rail'
-  import { prefs, type Density, type Theme, type NoiseMode, type ScreenRes, type CameraQuality, type VideoCodecPref } from '../lib/prefs.svelte'
-  import { avatars, squareAvatar } from '../blocks/avatars/avatars.svelte'
+  import { prefs, type Density, type Theme, type NoiseMode, type ScreenRes, type CameraQuality } from '../lib/prefs.svelte'
+  import { avatars } from '../blocks/avatars/avatars.svelte'
+  import IconCrop from './IconCrop.svelte'
   import { api } from '../lib/api'
   import Avatar from './Avatar.svelte'
   import { voice } from '../blocks/vocal/voice.svelte'
@@ -40,10 +41,9 @@
   let { section, onclose }: { section?: string; onclose: () => void } = $props()
 
   const valid = (t = '') => SETTINGS_TABS.some((x) => x.id === t) || pages.some((p) => p.id === t)
-  const enListe = () => typeof matchMedia !== 'undefined' && matchMedia('(max-width: 700px)').matches
   const tab = $derived(valid(section) ? section! : valid(prefs.settingsTab) ? prefs.settingsTab : 'account')
   const page = $derived(pages.find((p) => p.id === tab))
-  const view = $derived(section ? 'page' : 'list')
+  const nom = $derived(page?.label ?? SETTINGS_TABS.find((t) => t.id === tab)?.label ?? '')
   let query = $state('')
   const found = $derived(searchSettings(query, pages, platform.slots.settingsIndex))
   const ailleurs = $derived(query.trim() ? classer(lieux().filter((l) => l.reglage), query, (l) => [l.label, `${l.detail} ${l.mots}`]).slice(0, 5) : [])
@@ -53,52 +53,30 @@
     if (found.length) go(found[0].id)
     else if (ailleurs.length) router.go(ailleurs[0].href)
   }
-  onMount(() => { if (!section && !enListe()) router.remplacer(hrefs.parametres(tab)) })
+  onMount(() => { if (!section && !reglagesEnListe()) router.remplacer(hrefs.parametres(tab)) })
   function go(t: string) {
     prefs.settingsTab = t
     prefs.save()
-    if (enListe()) router.go(hrefs.parametres(t))
+    if (reglagesEnListe()) router.go(hrefs.parametres(t))
     else router.remplacer(hrefs.parametres(t))
   }
 
-  function keydown(e: KeyboardEvent) {
-    if (e.key !== 'Escape' || e.defaultPrevented) return
-    const t = e.target as HTMLElement | null
-    if (t instanceof HTMLInputElement && t.type === 'search' && t.value) return
-    if (surcoucheOuverte()) return
-    e.preventDefault()
-    onclose()
+  let cadrage = $state<{ file: File; serveur: string } | null>(null)
+  async function envoyerPhoto(img: Blob) {
+    const serveur = cadrage!.serveur
+    await (serveur ? api.setServerAvatar(serveur, img) : api.setAvatar(img))
+    cadrage = null
+    notify.ok('Photo changée')
   }
-
   let avatarBusy = $state(false)
-  async function pickAvatar([file]: File[]) {
-    avatarBusy = true
-    try {
-      await api.setAvatar(await squareAvatar(file))
-    } catch (e) {
-      notify.error(e, 'Cette photo n’a pas pu être enregistrée')
-    } finally {
-      avatarBusy = false
-    }
-  }
   let serverAvatarBusy = $state('')
-  async function pickServerAvatar(sid: string, [file]: File[]) {
-    serverAvatarBusy = sid
-    try {
-      await api.setServerAvatar(sid, await squareAvatar(file))
-    } catch (e) {
-      notify.error(e, 'Cette photo n’a pas pu être enregistrée')
-    } finally {
-      serverAvatarBusy = ''
-    }
-  }
   async function removeServerAvatar(sid: string) {
-    if (!(await confirmer({ titre: 'Retirer ta photo de ce serveur ?', message: 'On y verra de nouveau ta photo de profil. Pour remettre celle-ci, il faudra la choisir de nouveau.', action: 'Retirer la photo', destructif: true }))) return
+    if (!(await confirmer({ titre: 'Retirer ta photo de ce serveur ?', message: 'On y verra de nouveau ta photo habituelle. Pour remettre celle-ci, il faudra la choisir de nouveau.', action: 'Retirer la photo', destructif: true }))) return
     serverAvatarBusy = sid
     try { await api.deleteServerAvatar(sid); notify.ok('Photo retirée.') } catch (e) { notify.error(e, 'La photo n’a pas pu être retirée') } finally { serverAvatarBusy = '' }
   }
   async function removeAvatar() {
-    if (!(await confirmer({ titre: 'Retirer ta photo de profil ?', message: 'Tes initiales s’afficheront à la place. Pour remettre cette photo, il faudra la choisir de nouveau.', action: 'Retirer la photo', destructif: true }))) return
+    if (!(await confirmer({ titre: 'Retirer ta photo ?', message: 'Tes initiales s’afficheront à la place. Pour remettre cette photo, il faudra la choisir de nouveau.', action: 'Retirer la photo', destructif: true }))) return
     avatarBusy = true
     try { await api.deleteAvatar(); notify.ok('Photo retirée.') } catch (e) { notify.error(e, 'La photo n’a pas pu être retirée') } finally { avatarBusy = false }
   }
@@ -118,7 +96,25 @@
       cams = all.filter((d) => d.kind === 'videoinput')
     } catch { /* périphériques indisponibles */ }
   }
-  void listDevices()
+  onMount(() => {
+    const md = navigator.mediaDevices
+    const relire = () => void listDevices()
+    md?.addEventListener?.('devicechange', relire)
+    return () => md?.removeEventListener?.('devicechange', relire)
+  })
+  $effect(() => {
+    void [micTest.live, micTest.recording, camTest, voice.state]
+    void listDevices()
+  })
+  const muets = $derived(mics.length > 0 && mics.every((d) => !d.label))
+  async function autoriser() {
+    try {
+      for (const t of (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks()) t.stop()
+    } catch {
+      notify.fail('Le micro est bloqué : autorise-le dans les réglages du navigateur ou du téléphone.')
+    }
+    await listDevices()
+  }
 
   const label = (d: MediaDeviceInfo, i: number) => d.label || `Périphérique ${i + 1}`
   const pick = (id: string) => [...mics, ...speakers, ...cams].find((d) => d.deviceId === id)?.label ?? ''
@@ -141,7 +137,8 @@
   onDestroy(() => micTest.reset())
   $effect(() => { if (voice.state !== 'idle') micTest.stop() })
   const dbPct = (db: number) => Math.max(0, Math.min(100, ((db + 80) / 80) * 100))
-  // Activation du micro : toujours ouvert, détection de voix ou push-to-talk.
+  const seuilPct = $derived(Math.round(((prefs.vadThreshold + 75) / 60) * 100))
+  // Activation du micro : toujours ouvert, détection de voix ou touche à maintenir.
   const micMode = $derived(prefs.ptt ? 'ptt' : prefs.vad ? 'vad' : 'always')
   function setMicMode(m: string) {
     prefs.ptt = m === 'ptt'
@@ -173,43 +170,24 @@
   }
 </script>
 
-<svelte:window onkeydown={keydown} />
-
-<div class="parametres" role="dialog" aria-modal="false" aria-label="Paramètres" data-view={view} tabindex="-1" {@attach (n) => n.focus({ preventScroll: true })}>
-  <nav class="p-nav" aria-label="Catégories de réglages">
-    <div class="p-nav-h">
-      <span class="p-nav-titre">Paramètres</span>
-      <BoutonIcone icone="x" label="Fermer les paramètres" class="p-nav-fermer" onclick={onclose} />
-    </div>
+<PanneauReglages titre="Paramètres" class="parametres" defile={garderPlace} pages={found.map((t) => { const extra = pages.find((p) => p.id === t.id); return { id: t.id, label: t.label, icone: extra?.icon ?? SETTINGS_ICONS[t.id as SettingsTab], badge: extra?.badge ?? (t.id === 'nouveautes' ? nouveautes.unread || undefined : undefined), detail: t.hits.slice(0, 3).join(' · ') } })}
+  courante={tab} enPage={!!section} titrePage={nom} onchoisir={go} onliste={() => router.remonter(hrefs.parametres())} onfermer={onclose}>
+  {#snippet avant()}
     <form class="p-cherche" role="search" onsubmit={premier}><ChampRecherche label="Chercher un réglage" bind:valeur={query} /></form>
-    <div class="p-onglets">
-      {#each found as t (t.id)}
-        {@const extra = pages.find((p) => p.id === t.id)}
-        <button class="p-onglet" class:on={tab === t.id} aria-current={tab === t.id ? 'page' : undefined} onclick={() => go(t.id)}>
-          <Icon name={extra?.icon ?? SETTINGS_ICONS[t.id as SettingsTab]} size={18} />
-          <span class="p-onglet-txt"><span>{t.label}{#if extra?.badge} <span class="plbls-badge">{extra.badge}</span>{:else if t.id === 'nouveautes' && nouveautes.unread} <span class="plbls-badge">{nouveautes.unread}</span>{/if}</span>{#if t.hits.length}<span class="p-onglet-hits">{t.hits.slice(0, 3).join(' · ')}</span>{/if}</span>
-        </button>
-      {:else}
-        {#if !ailleurs.length}<p class="v-note p-vide">Aucun réglage ne correspond.</p>{/if}
-      {/each}
-      {#each ailleurs as l (l.href)}
-        <button class="p-onglet" onclick={() => router.go(l.href)}>
-          <Icon name={l.icone} size={18} />
-          <span class="p-onglet-txt"><span>{l.label}</span><span class="p-onglet-hits">Dans {l.detail}</span></span>
-        </button>
-      {/each}
-    </div>
-    <div class="p-legal"><LiensLegaux />{#if updater.version}<span class="p-version v-mono">Plbls {updater.version}</span>{/if}</div>
-  </nav>
+  {/snippet}
+  {#snippet suite()}
+    {#if !found.length && !ailleurs.length}<p class="v-note p-vide">Aucun réglage ne correspond.</p>{/if}
+    {#each ailleurs as l (l.href)}
+      <button type="button" class="p-onglet" onclick={() => router.go(l.href)}>
+        <Icon name={l.icone} size={18} />
+        <span class="p-onglet-txt"><span>{l.label}</span><span class="p-onglet-detail v-ell">Dans {l.detail}</span></span>
+      </button>
+    {/each}
+  {/snippet}
+  {#snippet pied()}
+    <LiensLegaux />{#if updater.version}<span class="p-version v-mono">Plbls {updater.version}</span>{/if}
+  {/snippet}
 
-  <div class="p-page">
-    <header class="p-top">
-      <Bouton variante="discret" compact class="p-retour" onclick={() => router.remonter(hrefs.parametres())}>‹ Paramètres</Bouton>
-      <h2 class="p-titre" id="set-h">{page?.label ?? SETTINGS_TABS.find((t) => t.id === tab)?.label}{#if page?.badge} <span class="plbls-badge">{page.badge}</span>{/if}</h2>
-      <Bouton variante="contour" compact onclick={onclose}><Icon name="x" size={16} />Fermer</Bouton>
-    </header>
-
-    <div class="p-corps" use:garderPlace aria-labelledby="set-h" role="region">
       {#if tab === 'account'}
         <section class="p-compte">
           <Avatar pseudo={app.pseudo} userId={app.meId} size="lg" />
@@ -217,8 +195,8 @@
             <span class="v-note">Connecté en tant que</span>
             <strong class="p-pseudo">{app.pseudo}</strong>
             {#if app.peut('profile.avatar')}<div class="row">
-              <BoutonFichier variante="plein" compact icone="envoie" occupe={avatarBusy} accept="image/*" onfichiers={pickAvatar}>Changer l'avatar</BoutonFichier>
-              <Bouton variante="discret" compact onclick={removeAvatar} disabled={avatarBusy}>Supprimer</Bouton>
+              <BoutonFichier variante="plein" compact icone="envoie" accept="image/*" onfichiers={([file]) => (cadrage = { file, serveur: '' })}>Changer ma photo</BoutonFichier>
+              {#if avatars.aPhoto(app.meId)}<Bouton variante="discret" compact onclick={removeAvatar} disabled={avatarBusy}>Retirer</Bouton>{/if}
             </div>{/if}
           </div>
         </section>
@@ -237,14 +215,14 @@
         </section>
         {#if app.servers.length}
           <section class="p-section">
-            <h3 class="p-sec">Photo de profil par serveur</h3>
-            <p class="v-note">Sans photo propre à un serveur, ta photo globale y est utilisée.</p>
+            <h3 class="p-sec">Ta photo sur chaque serveur</h3>
+            <p class="v-note">Sans photo propre à un serveur, ta photo habituelle y est utilisée.</p>
             <div class="p-carte">
               {#each app.servers as sv (sv.id)}
                 <div class="p-ligne">
                   <Avatar pseudo={app.pseudo} userId={app.meId} serverId={sv.id} size="sm" />
                   <strong class="p-grow v-ell">{sv.name}</strong>
-                  <BoutonFichier compact occupe={serverAvatarBusy === sv.id} aria-label="Changer ma photo sur {sv.name}" accept="image/*" onfichiers={(f) => pickServerAvatar(sv.id, f)}>Changer</BoutonFichier>
+                  <BoutonFichier compact aria-label="Changer ma photo sur {sv.name}" accept="image/*" onfichiers={([file]) => (cadrage = { file, serveur: sv.id })}>Changer</BoutonFichier>
                   {#if avatars.serverVersion(app.meId, sv.id)}
                     <Bouton variante="discret" compact onclick={() => removeServerAvatar(sv.id)} disabled={serverAvatarBusy === sv.id}>Retirer</Bouton>
                   {/if}
@@ -316,7 +294,7 @@
         </fieldset>
         <div class="p-carte">
           <Interrupteur bind:checked={prefs.showPreviews} onchange={() => prefs.save()}>Aperçu des liens</Interrupteur>
-          {#if transcriptionOn()}<Interrupteur bind:checked={prefs.transcribeAuto} onchange={() => prefs.save()}>Transcrire automatiquement mes messages vocaux{#if app.transcription === 'alpha'} <span class="plbls-badge">ALPHA</span>{/if}</Interrupteur>{/if}
+          {#if transcriptionOn()}<Interrupteur bind:checked={prefs.transcribeAuto} onchange={() => prefs.save()}>Transcrire automatiquement mes messages vocaux{#if app.transcription === 'alpha'} <span class="plbls-badge">à l’essai</span>{/if}</Interrupteur>{/if}
           <Interrupteur bind:checked={prefs.reduceMotion} onchange={() => prefs.save()} aria-describedby="p-motion-aide">Réduire les animations</Interrupteur>
           <p class="v-note p-aide" id="p-motion-aide">{prefs.reduceMotion ? 'Activé : animations réduites dans Plbls, quel que soit le réglage du système.' : 'Désactivé : suit le réglage du système.'}</p>
           {#if evenements.actif}
@@ -331,29 +309,36 @@
             <section class="p-section">
               <h3 class="p-sec">Micro et sortie</h3>
               <div class="p-carte">
-                <div class="p-ligne">
-                  <label class="p-grow" for="mic">Micro</label>
-                  <select id="mic" class="plbls-select" title={pick(prefs.micId)} bind:value={prefs.micId} onchange={() => change('audioinput')}>
-                    <option value="">Par défaut</option>
-                    {#each mics as d, i (d.deviceId)}<option value={d.deviceId}>{label(d, i)}</option>{/each}
-                  </select>
-                </div>
-                {#if canSink}
+                {#if muets}
                   <div class="p-ligne">
-                    <label class="p-grow" for="spk">Sortie audio</label>
-                    <select id="spk" class="plbls-select" title={pick(prefs.speakerId)} bind:value={prefs.speakerId} onchange={() => change('audiooutput')}>
+                    <span class="p-grow">Autorise le micro pour choisir parmi tes appareils</span>
+                    <Bouton variante="contour" compact onclick={autoriser}>Autoriser</Bouton>
+                  </div>
+                {:else}
+                  <div class="p-ligne">
+                    <label class="p-grow" for="mic">Micro</label>
+                    <select id="mic" class="plbls-select" title={pick(prefs.micId)} bind:value={prefs.micId} onchange={() => change('audioinput')}>
                       <option value="">Par défaut</option>
-                      {#each speakers as d, i (d.deviceId)}<option value={d.deviceId}>{label(d, i)}</option>{/each}
+                      {#each mics as d, i (d.deviceId)}<option value={d.deviceId}>{label(d, i)}</option>{/each}
+                    </select>
+                  </div>
+                  {#if canSink}
+                    <div class="p-ligne">
+                      <label class="p-grow" for="spk">Sortie audio</label>
+                      <select id="spk" class="plbls-select" title={pick(prefs.speakerId)} bind:value={prefs.speakerId} onchange={() => change('audiooutput')}>
+                        <option value="">Par défaut</option>
+                        {#each speakers as d, i (d.deviceId)}<option value={d.deviceId}>{label(d, i)}</option>{/each}
+                      </select>
+                    </div>
+                  {/if}
+                  <div class="p-ligne">
+                    <label class="p-grow" for="cam">Caméra</label>
+                    <select id="cam" class="plbls-select" title={pick(prefs.cameraId)} bind:value={prefs.cameraId} onchange={() => change('videoinput')}>
+                      <option value="">Par défaut</option>
+                      {#each cams as d, i (d.deviceId)}<option value={d.deviceId}>{label(d, i)}</option>{/each}
                     </select>
                   </div>
                 {/if}
-                <div class="p-ligne">
-                  <label class="p-grow" for="cam">Caméra</label>
-                  <select id="cam" class="plbls-select" title={pick(prefs.cameraId)} bind:value={prefs.cameraId} onchange={() => change('videoinput')}>
-                    <option value="">Par défaut</option>
-                    {#each cams as d, i (d.deviceId)}<option value={d.deviceId}>{label(d, i)}</option>{/each}
-                  </select>
-                </div>
                 <div class="p-ligne">
                   <label class="p-grow" for="gain">Volume du micro : <span class="v-mono">{prefs.micGain} %</span></label>
                   <input id="gain" type="range" min="0" max="300" step="5" bind:value={prefs.micGain} oninput={() => { void voice.setMicGain(); micTest.refresh() }} onchange={() => prefs.save()} />
@@ -363,7 +348,7 @@
                   <select id="noise" class="plbls-select" bind:value={prefs.noise} onchange={noiseChanged}>
                     <option value={'off' satisfies NoiseMode}>Désactivée</option>
                     <option value={'standard' satisfies NoiseMode}>Standard (navigateur)</option>
-                    <option value={'strong' satisfies NoiseMode}>Renforcée (clavier, musique, ventilateur…)</option>
+                    <option value={'strong' satisfies NoiseMode}>Renforcée (tous les bruits)</option>
                   </select>
                 </div>
                 <div class="p-ligne">
@@ -376,7 +361,7 @@
                   <select id="micmode" class="plbls-select" value={micMode} onchange={(e) => setMicMode(e.currentTarget.value)}>
                     <option value="always">Toujours ouvert</option>
                     <option value="vad">Détection de voix</option>
-                    <option value="ptt">Push-to-talk (touche à maintenir)</option>
+                    <option value="ptt">Parler en maintenant une touche</option>
                   </select>
                 </div>
                 {#if prefs.ptt}
@@ -412,7 +397,7 @@
                 </div>
                 {#if voice.state !== 'idle'}<p class="v-note">Quitte le salon vocal pour tester ton micro.</p>{/if}
                 {#if micTest.live}<p class="v-note">Sans casque, tu risques un écho : baisse le son ou mets un casque.</p>{/if}
-                {#if micTest.recording && prefs.ptt}<p class="v-note">Push-to-talk : maintiens <kbd>{prefs.pttKey.replace(/^Key/, '')}</kbd> pour enregistrer.</p>{/if}
+                {#if micTest.recording && prefs.ptt}<p class="v-note">Maintiens <kbd>{prefs.pttKey.replace(/^Key/, '')}</kbd> pour enregistrer.</p>{/if}
                 {#if micTest.error}<p class="small p-erreur" role="alert">{micTest.error}</p>{/if}
                 {#if micTest.live || micTest.recording || voice.state !== 'idle'}
                   {@const inCall = voice.state !== 'idle'}
@@ -423,8 +408,8 @@
                     <div class="meter-mark" style:left="{dbPct(prefs.vadThreshold)}%"></div>
                   </div>
                   <label class="p-seuil v-note">
-                    <span class="row"><span class="p-grow">Seuil de voix : <b class="v-mono">{prefs.vadThreshold} dB</b></span><span class="v-tag" class:ok={act}>{#if act}<Icon name="onde" size={14} />{/if}{act ? 'voix détectée' : 'silence'}</span></span>
-                    <input type="range" min="-75" max="-15" step="1" bind:value={prefs.vadThreshold} onchange={() => prefs.save()} aria-label="Seuil de détection de voix" />
+                    <span class="row"><span class="p-grow">Seuil de voix : <b class="v-mono">{seuilPct} %</b></span><span class="v-tag" class:ok={act}>{#if act}<Icon name="onde" size={14} />{/if}{act ? 'voix détectée' : 'silence'}</span></span>
+                    <input type="range" min="-75" max="-15" step="1" bind:value={prefs.vadThreshold} onchange={() => prefs.save()} aria-label="Seuil de détection de voix" aria-valuetext="{seuilPct} %" />
                   </label>
                 {/if}
                 {#if micTest.clip}
@@ -451,21 +436,13 @@
             <section class="p-section">
               <h3 class="p-sec">Caméra et partage d'écran</h3>
               <div class="p-carte">
-                <Interrupteur bind:checked={prefs.watchAuto} onchange={() => { prefs.watchAutoSet = true; prefs.save() }}>Regarder automatiquement les streams (sinon : bouton « Regarder » sur chaque stream)</Interrupteur>
+                <Interrupteur bind:checked={prefs.watchAuto} onchange={() => { prefs.watchAutoSet = true; prefs.save() }}>Ouvrir tout seul les partages d’écran (sinon : bouton « Regarder » sur chacun)</Interrupteur>
                 <div class="p-ligne">
                   <label class="p-grow" for="cq">Qualité de la caméra</label>
                   <select id="cq" class="plbls-select" bind:value={prefs.cameraQuality} onchange={restartCamera}>
                     <option value={'360p' satisfies CameraQuality}>360p (connexion faible)</option>
                     <option value={'720p' satisfies CameraQuality}>720p (recommandé)</option>
                     <option value={'1080p' satisfies CameraQuality}>1080p (connexion rapide)</option>
-                  </select>
-                </div>
-                <div class="p-ligne">
-                  <label class="p-grow" for="codec">Codec vidéo</label>
-                  <select id="codec" class="plbls-select" bind:value={prefs.videoCodec} onchange={restartCamera}>
-                    <option value={'auto' satisfies VideoCodecPref}>Automatique (VP8, le plus compatible)</option>
-                    <option value={'vp9' satisfies VideoCodecPref}>VP9 (plus net à débit égal, plus de processeur)</option>
-                    <option value={'h264' satisfies VideoCodecPref}>H.264 (accélération matérielle)</option>
                   </select>
                 </div>
                 <div class="p-ligne">
@@ -523,6 +500,6 @@
         <SettingsTelechargements />
         <SettingsVirage />
       {/if}
-    </div>
-  </div>
-</div>
+</PanneauReglages>
+
+{#if cadrage}<IconCrop file={cadrage.file} titre="Cadrer ta photo" echec="Ta photo n’a pas pu être envoyée. Réessaie dans un instant." onclose={() => (cadrage = null)} onconfirm={envoyerPhoto} />{/if}

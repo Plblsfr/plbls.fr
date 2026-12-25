@@ -1386,7 +1386,7 @@ export class AppStore {
     return (this.details[serveur].roles ?? []).filter((r) => !r.is_default).map((r) => r.name)
   }
 
-  /** Mentions de groupe proposables à la saisie : seulement si « Mentionner @tous, @présents et les rôles » est permis. */
+  /** Mentions de groupe proposables à la saisie : seulement si « Prévenir tout le monde ou un rôle » est permis. */
   groupSuggestionsOf(key: ConvKey | null): string[] {
     const info = key?.startsWith('c:') ? this.channel(key.slice(2)) : null
     return info && this.canConv(key, 'mention_everyone') ? [...Object.keys(GROUPES), ...this.rolesDe(info.server.id)] : []

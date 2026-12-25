@@ -11,7 +11,7 @@ import type { DemandeAcces, EtatDemande, LienInvitation,
   AdminLimit, AdminLimits, AdminLive, AdminOverview, AdminBadge, Badge, BadgeInput, AdminUser, AdminStats, AdminLogEntry, AdminError, Changelog, ChangelogEntry, ChangelogInput,
   Person,
   Attachment, Channel, DM, LinkPreview, Me, Mention, Message, MessagePage,
-  Server, ServerDetail, ServerInvite, Role, RoleInput, Override, AuditEntry, Ban, PermKey, VoiceParticipant, VoiceToken, WatchView, SessionKind, MusicTrack, CustomEmoji, SoundboardSound, GifResult, Status, NotifySettings,
+  Server, ServerDetail, ServerInvite, Role, RoleInput, Override, Acces, AuditEntry, Ban, PermKey, VoiceParticipant, VoiceToken, WatchView, SessionKind, MusicTrack, CustomEmoji, SoundboardSound, GifResult, Status, NotifySettings,
   NewPoll, Read, Report, ReportInput, ReportStatus, ChannelKind, NewChannel, VideosBoard, VideoList, WatchSession, Rsvp,
 } from './types'
 
@@ -226,6 +226,8 @@ export const api = {
   setMemberRole: (sid: string, uid: string, rid: string, on: boolean) => send<void>(on ? 'PUT' : 'DELETE', `/servers/${sid}/members/${uid}/roles/${rid}`),
   channelOverrides: (sid: string, cid: string) => get<Override[]>(`/servers/${sid}/channels/${cid}/overrides`),
   setOverride: (sid: string, cid: string, rid: string, allow: PermKey[], deny: PermKey[]) => send<void>('PUT', `/servers/${sid}/channels/${cid}/overrides/${rid}`, { allow, deny }),
+  channelAccess: (sid: string, cid: string) => get<Acces>(`/servers/${sid}/channels/${cid}/private`),
+  setChannelAccess: (sid: string, cid: string, a: Acces) => send<void>('PUT', `/servers/${sid}/channels/${cid}/private`, a),
   auditLog: (sid: string, f: { action?: string; target?: string } = {}) => get<AuditEntry[]>(`/servers/${sid}/audit-log?${new URLSearchParams(Object.entries(f).filter(([, v]) => v) as [string, string][])}`),
   kickMember: (sid: string, uid: string, reason: string) => post<void>(`/servers/${sid}/members/${uid}/kick`, { reason }),
   banMember: (sid: string, uid: string, b: { reason: string; duration: number; delete_messages: number }) => post<void>(`/servers/${sid}/members/${uid}/ban`, b),
