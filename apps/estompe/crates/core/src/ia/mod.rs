@@ -14,7 +14,7 @@ pub mod strata;
 pub mod web;
 
 use std::collections::HashMap;
-use std::fs::{self, File};
+use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -28,10 +28,14 @@ use tauri::ipc::{Channel, Response};
 use tauri::{AppHandle, Manager, State};
 
 use coffre::Cle;
+use reqwest::header::{CONTENT_RANGE, ETAG, IF_RANGE, RANGE};
+use reqwest::StatusCode;
+
 use moteur::{Config, Genre, Morceau, Serveur};
 
 const MEMOIRE_ARGON2: u32 = 64 * 1024;
 const PASSES_ARGON2: u32 = 3;
+const SILENCE_MAX: u32 = 30;
 #[cfg(not(target_os = "android"))]
 const INACTIVITE: Duration = Duration::from_secs(540);
 
@@ -187,12 +191,12 @@ pub fn ia_etat(app: AppHandle, ia: State<'_, Ia>) -> Result<Etat, String> {
 }
 
 #[tauri::command]
-pub async fn ia_ressources(ia: State<'_, Ia>) -> Result<ressources::Ressources, String> {
+pub async fn ia_ressources(app: AppHandle, ia: State<'_, Ia>) -> Result<ressources::Ressources, String> {
     #[cfg(not(target_os = "android"))]
     let pid = ia.texte.lock().await.as_ref().map(Serveur::pid);
     #[cfg(target_os = "android")]
     let pid = ia.local.lock().unwrap_or_else(|e| e.into_inner()).is_some().then(std::process::id);
-    let vram_totale = ia.vram.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|(_, v)| *v).filter(|v| *v > 0);
+    let vram_totale = Some(vram(&ia, &racine(&app)?).await?).filter(|v| *v > 0);
     let mut r = ia.mesureur.lock().unwrap_or_else(|e| e.into_inner()).mesurer(pid);
     r.vram_totale = vram_totale;
     Ok(r)
@@ -277,34 +281,91 @@ pub struct Avancement {
     total: Option<u64>,
 }
 
-async fn telecharger(url: &str, mut ecrire: impl FnMut(&[u8]) -> Result<(), String>, annule: &AtomicBool, canal: &Channel<Avancement>) -> Result<(), String> {
-    let mut reponse = client()?.get(url).send().await.map_err(|e| e.to_string())?;
+async fn telecharger(url: &str, ecrire: impl FnMut(&[u8]) -> Result<(), String>, annule: &AtomicBool, canal: &Channel<Avancement>) -> Result<(), String> {
+    recevoir(client()?.get(url).send().await.map_err(|e| e.to_string())?, 0, ecrire, annule, |a| drop(canal.send(a))).await
+}
+
+async fn recevoir(mut reponse: reqwest::Response, depart: u64, mut ecrire: impl FnMut(&[u8]) -> Result<(), String>, annule: &AtomicBool, avancer: impl Fn(Avancement)) -> Result<(), String> {
     if !reponse.status().is_success() {
         return Err(format!("téléchargement refusé : HTTP {}", reponse.status()));
     }
-    let total = reponse.content_length();
-    let (mut recu, mut dernier) = (0u64, Instant::now());
-    while let Some(morceau) = reponse.chunk().await.map_err(|e| e.to_string())? {
+    let total = reponse.content_length().map(|t| t + depart);
+    let (mut recu, mut dernier, mut silence) = (depart, Instant::now(), 0);
+    loop {
+        let suite = tokio::time::timeout(Duration::from_secs(1), reponse.chunk()).await;
         if annule.load(Ordering::Acquire) {
             return Err(crate::telechargements::ANNULE.into());
         }
+        let Ok(suite) = suite else {
+            silence += 1;
+            if silence >= SILENCE_MAX {
+                return Err("connection timed out".into());
+            }
+            continue;
+        };
+        silence = 0;
+        let Some(morceau) = suite.map_err(|e| e.to_string())? else { break };
         ecrire(&morceau)?;
         recu += morceau.len() as u64;
         if dernier.elapsed() > Duration::from_millis(250) {
             dernier = Instant::now();
-            let _ = canal.send(Avancement { recu, total });
+            avancer(Avancement { recu, total });
         }
     }
-    let _ = canal.send(Avancement { recu, total: Some(recu) });
+    avancer(Avancement { recu, total: Some(recu) });
     Ok(())
+}
+
+fn oublier_partiel(cible: &Path) {
+    let _ = fs::remove_file(cible.with_extension("partiel"));
+    let _ = fs::remove_file(cible.with_extension("etag"));
+}
+
+async fn telecharger_fichier(url: &str, cible: &Path, annule: &AtomicBool, avancer: impl Fn(Avancement)) -> Result<(), String> {
+    let (partiel, marque) = (cible.with_extension("partiel"), cible.with_extension("etag"));
+    let deja = fs::metadata(&partiel).map(|m| m.len()).unwrap_or(0);
+    let mut demande = client()?.get(url);
+    if let (1.., Ok(etag)) = (deja, fs::read_to_string(&marque)) {
+        demande = demande.header(RANGE, format!("bytes={deja}-")).header(IF_RANGE, etag);
+    }
+    let reponse = demande.send().await.map_err(|e| e.to_string())?;
+    if reponse.status() == StatusCode::RANGE_NOT_SATISFIABLE && entete(&reponse, CONTENT_RANGE) == Some(&format!("bytes */{deja}")) {
+        let _ = fs::remove_file(&marque);
+        return fs::rename(&partiel, cible).map_err(|e| e.to_string());
+    }
+    if reponse.status() == StatusCode::RANGE_NOT_SATISFIABLE {
+        oublier_partiel(cible);
+    }
+    let reprise = reponse.status() == StatusCode::PARTIAL_CONTENT;
+    if !reponse.status().is_success() {
+        return Err(format!("téléchargement refusé : HTTP {}", reponse.status()));
+    }
+    if !reprise {
+        match entete(&reponse, ETAG) {
+            Some(etag) => fs::write(&marque, etag).map_err(|e| e.to_string())?,
+            None => drop(fs::remove_file(&marque)),
+        }
+    }
+    let fichier = fs::OpenOptions::new().create(true).write(true).append(reprise).truncate(!reprise).open(&partiel).map_err(|e| e.to_string())?;
+    let mut sortie = std::io::BufWriter::new(fichier);
+    let recu = recevoir(reponse, if reprise { deja } else { 0 }, |m| sortie.write_all(m).map_err(|e| e.to_string()), annule, avancer).await;
+    let ecrit = sortie.flush().map_err(|e| e.to_string());
+    drop(sortie);
+    recu.and(ecrit)?;
+    let _ = fs::remove_file(&marque);
+    fs::rename(&partiel, cible).map_err(|e| e.to_string())
+}
+
+fn entete(reponse: &reqwest::Response, nom: reqwest::header::HeaderName) -> Option<&str> {
+    reponse.headers().get(nom)?.to_str().ok()
 }
 
 #[tauri::command]
 pub async fn ia_moteur_installer(app: AppHandle, ia: State<'_, Ia>, genre: Genre, canal: Channel<Avancement>) -> Result<(), String> {
     ia.cle()?;
     let p = moteur::paquet(genre).ok_or("moteur indisponible sur cette plateforme")?;
-    let id = format!("moteur-{}", p.dossier);
-    let annule = ia.annulation(&id);
+    let id = if genre == Genre::Texte { "moteur-texte" } else { "moteur-images" };
+    let annule = ia.annulation(id);
     let mut archive = Vec::new();
     let resultat = telecharger(
         p.url,
@@ -316,7 +377,7 @@ pub async fn ia_moteur_installer(app: AppHandle, ia: State<'_, Ia>, genre: Genre
         &canal,
     )
     .await;
-    ia.terminer(&id);
+    ia.terminer(id);
     resultat?;
     let r = racine(&app)?;
     tauri::async_runtime::spawn_blocking(move || moteur::installer_archive(&r, p, &archive)).await.map_err(|e| e.to_string())?
@@ -538,7 +599,7 @@ pub async fn ia_hf_fichiers(app: AppHandle, ia: State<'_, Ia>, genre: Genre, dep
 }
 
 #[tauri::command]
-pub async fn ia_hf_telecharger(app: AppHandle, ia: State<'_, Ia>, genre: Genre, depot: String, chemin: String, canal: Channel<Avancement>) -> Result<String, String> {
+pub async fn ia_hf_telecharger(app: AppHandle, ia: State<'_, Ia>, genre: Genre, depot: String, chemin: String, id: Option<String>, canal: Channel<Avancement>) -> Result<String, String> {
     ia.cle()?;
     modeles::depot_valide(&depot)?;
     let fichier = modeles::nom_local(&depot, &chemin);
@@ -547,19 +608,32 @@ pub async fn ia_hf_telecharger(app: AppHandle, ia: State<'_, Ia>, genre: Genre, 
         return Ok(fichier);
     }
     fs::create_dir_all(cible.parent().ok_or("dossier des modèles introuvable")?).map_err(|e| e.to_string())?;
-    let partiel = cible.with_extension("partiel");
-    let mut sortie = std::io::BufWriter::new(File::create(&partiel).map_err(|e| e.to_string())?);
-    let id = format!("hf-{fichier}");
+    let id = id.unwrap_or_else(|| format!("hf-{fichier}"));
     let annule = ia.annulation(&id);
-    let resultat = telecharger(&modeles::url_fichier(&depot, &chemin), |m| sortie.write_all(m).map_err(|e| e.to_string()), &annule, &canal).await;
+    let resultat = telecharger_fichier(&modeles::url_fichier(&depot, &chemin), &cible, &annule, |a| drop(canal.send(a))).await;
     ia.terminer(&id);
-    let resultat = resultat.and_then(|_| sortie.flush().map_err(|e| e.to_string()));
-    drop(sortie);
-    match resultat {
-        Ok(()) => fs::rename(&partiel, &cible).map_err(|e| e.to_string()).map(|_| fichier),
-        Err(e) => {
-            let _ = fs::remove_file(&partiel);
-            Err(e)
+    if annule.load(Ordering::Acquire) && ia.cle().is_ok() {
+        oublier_partiel(&cible);
+    }
+    resultat.map(|_| fichier)
+}
+
+#[tauri::command]
+pub fn ia_hf_abandonner(app: AppHandle, ia: State<'_, Ia>, genre: Genre, depot: String, chemins: Vec<String>) -> Result<(), String> {
+    ia.cle()?;
+    modeles::depot_valide(&depot)?;
+    let r = racine(&app)?;
+    let cibles = chemins.iter().map(|c| modeles::chemin(&r, genre, &modeles::nom_local(&depot, c))).collect::<Result<Vec<_>, _>>()?;
+    abandonner(&cibles);
+    Ok(())
+}
+
+fn abandonner(cibles: &[PathBuf]) {
+    let incomplet = cibles.iter().any(|c| !c.exists());
+    for c in cibles {
+        oublier_partiel(c);
+        if incomplet {
+            let _ = fs::remove_file(c);
         }
     }
 }
@@ -1348,5 +1422,77 @@ mod tests {
         assert!(avec_loras(&r, "x", &[l("o__d--style.safetensors", 9.0)]).is_err());
         assert!(avec_loras(&r, "x", &[l("../o__d--style.safetensors", 1.0)]).is_err());
         fs::remove_dir_all(&r).unwrap();
+    }
+
+    fn dossier_test(nom: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("ia-{nom}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    fn servir(reponses: Vec<String>) -> (String, std::thread::JoinHandle<Vec<String>>) {
+        use std::io::Read;
+        let ecoute = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/m.gguf", ecoute.local_addr().unwrap());
+        let fil = std::thread::spawn(move || {
+            reponses
+                .into_iter()
+                .map(|r| {
+                    let (mut s, _) = ecoute.accept().unwrap();
+                    let (mut demande, mut o) = (Vec::new(), [0u8; 1]);
+                    while !demande.ends_with(b"\r\n\r\n") && s.read(&mut o).unwrap() == 1 {
+                        demande.push(o[0]);
+                    }
+                    s.write_all(r.as_bytes()).unwrap();
+                    String::from_utf8(demande).unwrap().to_ascii_lowercase()
+                })
+                .collect()
+        });
+        (url, fil)
+    }
+
+    #[test]
+    fn un_telechargement_coupe_reprend_ou_il_en_etait() {
+        let cible = dossier_test("reprise").join("m.gguf");
+        let (url, fil) = servir(vec![
+            "HTTP/1.1 200 OK\r\netag: \"a\"\r\ncontent-length: 10\r\nconnection: close\r\n\r\nabcd".into(),
+            "HTTP/1.1 206 Partial Content\r\ncontent-length: 6\r\nconnection: close\r\n\r\nefghij".into(),
+        ]);
+        let recu = Mutex::new(Vec::new());
+        let lancer = || tauri::async_runtime::block_on(telecharger_fichier(&url, &cible, &AtomicBool::new(false), |a| recu.lock().unwrap().push((a.recu, a.total))));
+        assert!(lancer().is_err());
+        assert_eq!(fs::read(cible.with_extension("partiel")).unwrap(), b"abcd");
+        lancer().unwrap();
+        assert_eq!(fs::read(&cible).unwrap(), b"abcdefghij");
+        assert_eq!(recu.lock().unwrap().last(), Some(&(10, Some(10))));
+        assert!(!cible.with_extension("partiel").exists() && !cible.with_extension("etag").exists());
+        let demandes = fil.join().unwrap();
+        assert!(!demandes[0].contains("range:"));
+        assert!(demandes[1].contains("range: bytes=4-") && demandes[1].contains("if-range: \"a\""));
+    }
+
+    #[test]
+    fn un_fichier_change_en_ligne_repart_de_zero() {
+        let cible = dossier_test("change").join("m.gguf");
+        fs::write(cible.with_extension("partiel"), "vieux").unwrap();
+        fs::write(cible.with_extension("etag"), "\"a\"").unwrap();
+        let (url, fil) = servir(vec!["HTTP/1.1 200 OK\r\netag: \"b\"\r\ncontent-length: 3\r\nconnection: close\r\n\r\nnew".into()]);
+        tauri::async_runtime::block_on(telecharger_fichier(&url, &cible, &AtomicBool::new(false), |_| ())).unwrap();
+        fil.join().unwrap();
+        assert_eq!(fs::read(&cible).unwrap(), b"new");
+    }
+
+    #[test]
+    fn abandonner_efface_les_parties_d_un_modele_incomplet_seulement() {
+        let d = dossier_test("abandon");
+        let (a, b) = (d.join("m-1.gguf"), d.join("m-2.gguf"));
+        fs::write(&a, "1").unwrap();
+        fs::write(b.with_extension("partiel"), "2").unwrap();
+        abandonner(&[a.clone(), b.clone()]);
+        assert_eq!(fs::read_dir(&d).unwrap().count(), 0);
+        fs::write(&a, "1").unwrap();
+        abandonner(&[a.clone()]);
+        assert!(a.exists());
     }
 }
