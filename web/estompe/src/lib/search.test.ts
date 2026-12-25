@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { clearRecentSearches, excerpt, highlightTerms, recentSearches, rememberSearch, suggestions } from './search'
+import { classer, clearRecentSearches, excerpt, highlightTerms, parForce, rang, recentSearches, rememberSearch, suggestions } from './search'
 
 const ctx = { pseudos: ['Alice', 'Bob'], channels: ['général', 'jeux'], servers: ['Mon serveur'] }
 
 describe('suggestions', () => {
-  it('propose les clés de filtre, sans tenir compte des accents', () => {
-    expect(suggestions('bonjour ap', ctx)).toEqual([{ label: 'après: AAAA-MM-JJ', insert: 'bonjour après:' }])
-    expect(suggestions('epi', ctx).map((s) => s.insert)).toEqual(['épinglé:'])
+  it('ne propose jamais de code à taper', () => {
+    expect(suggestions('bonjour ap', ctx)).toEqual([])
+    expect(suggestions('épi', ctx)).toEqual([])
   })
   it('propose les valeurs du filtre en cours', () => {
     expect(suggestions('truc de:al', ctx)).toEqual([{ label: 'Alice', insert: 'truc de:Alice ' }])
@@ -19,6 +19,31 @@ describe('suggestions', () => {
     expect(suggestions('-de', ctx)).toEqual([])
     expect(suggestions('"de', ctx)).toEqual([])
     expect(suggestions('', ctx)).toEqual([])
+  })
+})
+
+describe('classement', () => {
+  it('trouve sans accents, par morceau de mot et par mots proches', () => {
+    expect(rang('theme', 'Thème')).toBe(0)
+    expect(rang('griffon', 'Notes (Griffon)')).toBe(1)
+    expect(rang('sbo', 'Lisbonne')).toBe(2)
+    expect(rang('sourdine', 'Micro coupé', 'sourdine muet')).toBe(3)
+    expect(rang('avis', 'Travis')).toBe(2)
+    expect(rang('sourd xyz', 'Micro coupé', 'sourdine')).toBe(-1)
+    expect(rang('  ', 'Thème')).toBe(-1)
+  })
+  it('met les débuts de titre devant et garde l’ordre des ex aequo', () => {
+    expect(classer(['Vers Lisbonne', 'Rouen', 'Lisbonne, mai', 'Lisbonne'], 'lis', (t) => [t])).toEqual(['Lisbonne, mai', 'Lisbonne', 'Vers Lisbonne'])
+  })
+})
+
+describe('ordre des groupes', () => {
+  const ordre = (saisie: string, ...g: string[][]) => parForce(g, saisie, (l) => l).map((l) => l[0])
+  it('met devant ce qui commence par la saisie, à la fin ce qui n’est trouvé que dans le contenu', () => {
+    expect(ordre('lis', ['elise_g'], ['Idées cadeaux'], ['Vers Lisbonne'])).toEqual(['Vers Lisbonne', 'elise_g', 'Idées cadeaux'])
+  })
+  it('garde l’ordre prévu à force égale', () => {
+    expect(ordre('sar', ['Sarah'], ['Sarl Kerjean'])).toEqual(['Sarah', 'Sarl Kerjean'])
   })
 })
 
