@@ -20,6 +20,7 @@ use crate::{
     etat::AppState,
     garde::{Garde, Personne},
     http::{bd, corps, introuvable, invalide, ok},
+    normalisation,
     periodes::{self, Periode, Reglage},
     personnes,
     releves::{OPERATION, OPERATIONS},
@@ -29,10 +30,13 @@ use crate::{
 pub const HISTORIQUE: usize = 12;
 pub const MOYENNE: usize = 3;
 pub const FENETRE_ABONNEMENTS: u64 = 800;
+pub const RECHERCHE_MAX: usize = 100;
+pub const RESULTATS_MAX: i64 = 50;
 
 pub fn routes_stats() -> Vec<Entree> {
     let acces = || Garde::Droit(Droit::Acces);
     vec![
+        entree(Method::GET, "/operations", acces(), get(chercher)),
         entree(Method::GET, "/settings", acces(), get(lire_reglage)),
         entree(Method::PUT, "/settings", acces(), put(ecrire_reglage)),
         entree(Method::GET, "/periods", acces(), get(lister_periodes)),
@@ -251,6 +255,38 @@ pub async fn resume(
         "income": b.revenus,
         "savings": b.epargne,
     })))
+}
+
+pub async fn chercher(
+    State(state): State<AppState>,
+    p: Personne,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Response, Response> {
+    let texte = q.get("q").map(String::as_str).unwrap_or_default();
+    if texte.chars().count() > RECHERCHE_MAX {
+        return Err(invalide("q : 100 caractères au plus"));
+    }
+    let mots: Vec<String> = normalisation::mots(texte)
+        .iter()
+        .map(|m| commun::sql::contient(m))
+        .collect();
+    if mots.is_empty() {
+        return Err(invalide("q : un mot attendu"));
+    }
+    let operations: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT {OPERATION} FROM {OPERATIONS}
+         WHERE o.sub = $1
+           AND translate(upper(concat_ws(' ', o.libelle, o.commercant_brut, m.nom)),
+                         'ÀÂÄÁÃÇÉÈÊËÎÏÍÑÔÖÓÕÙÛÜÚŸàâäáãçéèêëîïíñôöóõùûüúÿ',
+                         'AAAAACEEEEIIINOOOOUUUUYAAAAACEEEEIIINOOOOUUUUY') LIKE ALL($2)
+         ORDER BY o.date_comptee DESC, o.id DESC LIMIT {RESULTATS_MAX}"
+    )))
+    .bind(p.sub())
+    .bind(mots)
+    .fetch_all(state.pool())
+    .await
+    .map_err(bd)?;
+    Ok(ok(&json!({ "operations": operations })))
 }
 
 pub async fn detail_categorie(
