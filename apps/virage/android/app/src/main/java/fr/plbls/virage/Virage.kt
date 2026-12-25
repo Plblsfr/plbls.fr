@@ -27,9 +27,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.maplibre.android.MapLibre
+import org.maplibre.geojson.Point
 
 private const val DEPLACEMENT_M = 5
 private const val ESTIME = "estime"
@@ -38,6 +40,7 @@ private const val PERTE_ARRET_MS = 10_000L
 private const val ESTIME_MAX_MS = 3 * 60_000L
 private const val FRAICHE_MS = 30_000L
 private const val ATTENTE_POSITION_MS = 10_000L
+private const val QUITTEE_M = 1000.0
 
 class Virage : Application() {
   val journal by lazy { Journal(File(noBackupFilesDir, "journal")) }
@@ -47,6 +50,8 @@ class Virage : Application() {
   val carnet by lazy { Carnet(this) }
   val statistiques by lazy { Statistiques(this) }
   val enRoute = MutableStateFlow<EnRoute?>(null)
+  val atteinte = MutableStateFlow<Lieu?>(null)
+  val drapeau get() = enRoute.value?.arrivee ?: atteinte.value
   val guidage = MutableStateFlow<Guidage?>(null)
   val bulletin = MutableStateFlow<Bulletin?>(null)
   val vitesse = MutableStateFlow<Vitesse?>(null)
@@ -105,6 +110,7 @@ class Virage : Application() {
       recue = SystemClock.elapsedRealtime()
       gpsPerdu.value = false
       nuit.value = soleilCouche(it.latitude, it.longitude, System.currentTimeMillis()) && (nuit.value || ServiceTrajet.enCours.value)
+      atteinte.update { lieu -> lieu?.takeIf { _ -> ecart(Point.fromLngLat(lieu.longitude, lieu.latitude), Point.fromLngLat(it.longitude, it.latitude)) < QUITTEE_M } }
       trySend(it)
     }
     launch {
