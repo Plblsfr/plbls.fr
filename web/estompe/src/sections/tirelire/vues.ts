@@ -10,7 +10,7 @@ export interface Onglet { id: IdOnglet; label: string; href: string }
 export const ONGLETS: Onglet[] = [
   { id: 'mois', label: 'Mois', href: hrefs.tirelire() },
   { id: 'evolution', label: 'Évolution', href: hrefs.tirelire('evolution') },
-  { id: 'abonnements', label: 'Abonnements', href: hrefs.tirelire('abonnements') },
+  { id: 'abonnements', label: 'Réguliers', href: hrefs.tirelire('abonnements') },
   { id: 'import', label: 'Importer', href: hrefs.tirelire('import') },
 ]
 

@@ -1,9 +1,11 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Bouton, BoutonFichier, Icon } from '@plbls/ui-svelte'
   import { CONTROLES, messageRefus, raisonControle, type Issue } from './envoi'
   import { euros, instant, intervalle, pluriel } from './formats'
 
-  let { issue, occupe = false, onretry }: { issue: Issue; occupe?: boolean; onretry?: () => void } = $props()
+  let { issue, occupe = false, onretry, onfichiers }: { issue: Issue; occupe?: boolean; onretry?: () => void; onfichiers: (f: File[]) => void } = $props()
+
+  const PAS_UN_RELEVE = ['not_a_pdf', 'unreadable_pdf', 'unknown_format', 'too_large']
 </script>
 
 {#if issue.status === 'imported'}
@@ -53,6 +55,8 @@
     {:else if refus}
       <p role="alert" class="tir-fort">{messageRefus(refus)}</p>
     {/if}
-    {#if onretry}<button class="tir-bouton" disabled={occupe} onclick={onretry}>Réessayer</button>{/if}
+    {#if refus && PAS_UN_RELEVE.includes(refus.code)}
+      <BoutonFichier accept="application/pdf,.pdf" multiple disabled={occupe} {onfichiers}>Choisir un autre fichier</BoutonFichier>
+    {:else if onretry}<Bouton variante="contour" disabled={occupe} onclick={onretry}>Réessayer</Bouton>{/if}
   </section>
 {/if}

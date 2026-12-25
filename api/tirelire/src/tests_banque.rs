@@ -557,3 +557,36 @@ async fn retour_annule_ou_incomplet() {
     );
     assert!(b.requetes("POST", "/sessions").is_empty());
 }
+#[tokio::test]
+async fn relier_demande_la_permission_sauf_si_deja_relie() {
+    let Some((e, b, _)) = env_banque().await else {
+        return;
+    };
+    e.droits
+        .lock()
+        .unwrap()
+        .insert("sub-alice".to_string(), vec!["access"]);
+    let demande = json!({ "bank": BANQUE });
+    let r = e.get("alice", "/bank/links").await;
+    assert_eq!(r.json()["enabled"], false);
+    let r = e.envoyer("alice", "POST", "/bank/links", &demande).await;
+    assert_eq!(r.statut, StatusCode::FORBIDDEN, "{}", r.texte());
+    assert!(b.requetes("POST", "/auth").is_empty());
+
+    sqlx::query("INSERT INTO personnes (sub) VALUES ('sub-alice') ON CONFLICT DO NOTHING")
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO liaisons (sub, session, banque, pays, valide_jusqu_au)
+         VALUES ('sub-alice', 'ancienne', $1, 'FR', now() - interval '1 day')",
+    )
+    .bind(BANQUE)
+    .execute(e.state.pool())
+    .await
+    .unwrap();
+    let r = e.get("alice", "/bank/links").await;
+    assert_eq!(r.json()["enabled"], true);
+    let r = e.envoyer("alice", "POST", "/bank/links", &demande).await;
+    assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+}
