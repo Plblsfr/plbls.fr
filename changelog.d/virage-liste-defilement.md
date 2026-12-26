@@ -1,1 +1,0 @@
-- [x] Virage : liste qui débordait au défilement. Sur le téléphone, la liste des stations se dessinait sur la carte, au-dessus du panneau, quand on la faisait défiler ; les autres listes (recherche, favoris, parkings) dépassaient au-dessus de la barre de recherche. La liste s'arrête maintenant sous la barre. Non fait : rien d'autre ne change. Non vérifié : vrai téléphone.

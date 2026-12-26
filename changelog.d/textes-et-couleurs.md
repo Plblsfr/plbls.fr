@@ -1,5 +1,0 @@
-- [x] Des textes plus grands partout. Plus aucun mot sous 12 px, et les phrases d'explication font 14 px, dans toute l'app : menu, barre du bas, messages, lecteur, réglages, voyages, statistiques.
-- [x] Des couleurs qui se lisent dans tous les thèmes, « Nuit » comprise. Le nom d'une personne garde la teinte de son rôle, éclaircie ou foncée selon le thème ; les nombres du menu, ceux de la carte des photos, les cases à cocher, le choix en cours et les graphiques de Tirelire ressortent mieux.
-- [x] Un « Supprimer » discret le reste. Il s'écrit en rouge, sans fond plein, sur une étape, un voyage, un véhicule ou un évènement.
-- [x] La moyenne de tes dépenses s'écrit au-dessus du graphique, et ne cache plus une barre.
-- [x] Retouche photo : « Revenir à l'original » enlève toutes les retouches, « Effacer un détail » nettoie un endroit de la photo. « Rétablir » et « Gomme » n'ont plus qu'un seul sens.

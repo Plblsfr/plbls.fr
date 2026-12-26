@@ -1,1 +1,0 @@
-- [x] Virage : l'interrupteur des réglages redevient fin et rose, comme avant les groupes de lignes. Toucher la ligne entière le bascule toujours. Non fait : rien d'autre ne change. Non vérifié : vrai téléphone.

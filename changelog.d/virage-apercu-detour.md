@@ -1,1 +1,0 @@
-- [x] Virage : la carte montre de nouveau les deux tracés d'un détour. Depuis la nouvelle bande sous la consigne, le cadrage était annulé dès que la proposition apparaissait. L'écart écrit sur un tracé se calcule maintenant sur les totaux et les durées affichés. Non vérifié : vrai téléphone, vraie voiture.
