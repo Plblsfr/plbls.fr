@@ -44,8 +44,10 @@ test('planche par jour, visionneuse, favori, archive et pages suivantes', async 
 
   await page.getByRole('link', { name: 'Archive', exact: true }).first().click()
   await expect(photo(page, 'IMG_1002.jpg')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Importer' })).toHaveCount(0)
   await page.getByRole('link', { name: 'Favoris', exact: true }).first().click()
   await expect(page.getByRole('button', { name: /^Photo / })).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'Importer' })).toHaveCount(0)
 })
 
 test('sélection, nouvel album, partage et corbeille', async ({ page }) => {

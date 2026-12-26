@@ -1,0 +1,1 @@
+- [x] Pellicule : « Importer » n’apparaît plus dans Favoris ni dans Archive, où les photos importées n’arrivaient pas. Non vérifié : app Windows et téléphones réels.

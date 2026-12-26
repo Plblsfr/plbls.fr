@@ -210,7 +210,7 @@
   const ici = $derived(!zone ? 0 : liste?.charge && !liste.next ? medias.length : (pellicule.lieux?.filter((l) => dansZone(l, zone)).length ?? medias.length))
   const titre = $derived(zone ? `${pluriel(ici, 'photo')} ici` : vue === 'album' ? (detail?.album.name ?? 'Album') : vue === 'personne' ? (ensemble ? nomsEnsemble.join(' et ') : (personne?.name ?? 'Sans nom')) : TITRES[vue])
   const retour = $derived(zone ? { label: 'Carte', href: hrefs.pellicule('carte') } : vue === 'album' ? { label: 'Albums', href: hrefs.pellicule('albums') } : vue === 'personne' ? { label: 'Personnes', href: hrefs.pellicule('personnes') } : undefined)
-  const importable = $derived((vue === 'photos' && !(liste?.charge && !medias.length)) || vue === 'favoris' || vue === 'archive' || (vue === 'album' && peutAjouter && !!medias.length))
+  const importable = $derived((vue === 'photos' && !(liste?.charge && !medias.length)) || (vue === 'album' && peutAjouter && !!medias.length))
   const selectionAMoi = $derived(selection.every((m) => pellicule.aMoi(m)))
   const enRoute = $derived(pellicule.imports.filter((i) => i.suivi.etat !== 'fini' && i.suivi.etat !== 'present').length)
   const rates = $derived(pellicule.imports.filter((i) => i.suivi.etat === 'erreur').length)
