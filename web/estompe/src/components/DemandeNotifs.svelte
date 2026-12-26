@@ -22,7 +22,6 @@
 {/if}
 
 <style>
-  :global(.demande-notifs) { flex-wrap: wrap; }
   :global(.demande-notifs .alerte-corps) { flex-basis: 260px; }
   :global(.demande-notifs .alerte-action) { gap: 12px; }
 </style>

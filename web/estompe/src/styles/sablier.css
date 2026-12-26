@@ -181,7 +181,9 @@
 .sab-table-action { text-align: right !important; color: var(--gris); }
 .sab-table--liste tbody tr { position: relative; }
 .sab-table--liste tbody tr:hover { background: var(--papier-2); }
-.sab-table--liste td { white-space: normal; }
+.sab-table--liste:not(.sab-table--personnes) td, .sab-table--personnes tbody th { white-space: normal; }
+.sab-table--personnes tbody th { overflow-wrap: anywhere; }
+.sab-seul { display: none; }
 .sab-lien { display: flex; align-items: center; gap: 10px; min-height: max(32px, var(--cible)); color: inherit; text-decoration: none; }
 .sab-lien::after { content: ''; position: absolute; inset: 0; }
 .sab-lien:focus-visible { outline: none; }
@@ -263,6 +265,7 @@ body:has(.sab .v-barre) .plbls-toast-pile { bottom: calc(100px + env(safe-area-i
   .sab-chaleur { grid-template-columns: minmax(0, 1fr); }
   .sab-table--liste, .sab-table--liste tbody { display: block; }
   .sab-table--liste thead { display: none; }
+  .sab-seul { display: inline; }
   .sab-table--liste tbody tr { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; padding: 10px 40px 10px 4px; border-top: 1px solid var(--trait); }
   .sab-table--liste tbody tr:first-child { border-top: 0; }
   .sab-table--liste tbody th, .sab-table--liste td { padding: 0; border: 0; white-space: normal; }

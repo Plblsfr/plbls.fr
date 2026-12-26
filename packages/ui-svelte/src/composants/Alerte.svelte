@@ -29,8 +29,9 @@
 </div>
 
 <style>
+  .v-alert { flex-wrap: wrap; }
   .alerte-icone { display: inline-flex; flex: none; margin-top: 1px; }
-  .alerte-corps { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-width: 0; }
+  .alerte-corps { display: flex; flex-direction: column; gap: 2px; flex: 1 1 min(140px, 100% - 30px); min-width: 0; }
   .alerte-titre { font-weight: 700; }
-  .alerte-action { display: flex; align-items: center; flex: none; }
+  .alerte-action { display: flex; align-items: center; flex: none; max-width: 100%; margin-left: auto; }
 </style>

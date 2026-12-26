@@ -45,7 +45,7 @@
     <div class="sab-alerte"><Icon name="oeil" size={18} /><p>Ouvrir les stats d’une personne est noté au journal. Elle voit ton nom et la date dans « Partage et données ».</p></div>
     {#if connus.length}
       <div class="sab-card sab-card--tableau">
-        <table class="sab-table sab-table--liste">
+        <table class="sab-table sab-table--liste sab-table--personnes">
           <thead><tr><th scope="col">Personne</th><th scope="col">Dernière activité</th><th scope="col">Temps actif</th><th scope="col">Premier jour</th><th scope="col"><span class="v-sr">Ouvrir</span></th></tr></thead>
           <tbody>
             {#each connus as p (p.sub)}
@@ -53,7 +53,7 @@
                 <th scope="row"><a class="sab-lien" href={hrefs.stats('admin', 'personnes', p.sub)}><span class="v-sr">Voir ses stats,</span> <PersonneCompte sub={p.sub} nom={nomPersonne(p)} detail />{#if p.sub === moi}<span class="sab-etiquette">toi</span>{/if}</a></th>
                 <td>{ilYA(p.last_day, aujourdhui)}</td>
                 <td class:sab-table-rien={!(p.active_seconds_total > 0)}>{p.active_seconds_total > 0 ? duree(p.active_seconds_total) : '—'}</td>
-                <td class:sab-table-rien={!p.first_day}>{p.first_day ? `depuis le ${jourLong(p.first_day)}` : '—'}</td>
+                <td class:sab-table-rien={!p.first_day}>{#if p.first_day}<span class="sab-seul">depuis le&nbsp;</span>{jourLong(p.first_day)}{:else}—{/if}</td>
                 <td class="sab-table-action" aria-hidden="true"><Icon name="droite" size={18} /></td>
               </tr>
             {/each}

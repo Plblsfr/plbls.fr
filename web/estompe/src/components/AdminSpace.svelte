@@ -135,7 +135,7 @@
                 <td class="adm-nom"><span class="adm-srv"><ServerIcon server={{ id: s.id, name: s.name, icon_version: 0 }} /><b>{s.name}</b></span></td>
                 <td class="adm-doux">{pluriel(s.members, 'membre')} · {pluriel(s.channels, 'salon')}</td>
                 <td class="adm-doux">{pluriel(s.messages, 'message')}</td>
-                <td class="adm-doux">{s.last_message_at ? `dernier ${when(s.last_message_at)}` : 'aucun message'}</td>
+                <td class="adm-doux">{#if s.last_message_at}<span class="adm-seul">dernier&nbsp;</span>{when(s.last_message_at)}{:else}aucun message{/if}</td>
                 <td class="adm-act"><button class="plbls-button plbls-button--compact plbls-button--discret adm-dgr" onclick={() => dropServer(s.id, s.name)}>Supprimer</button></td>
               </tr>
             {:else}<tr><td colspan="5" class="adm-doux">{mot ? 'Aucun serveur ne correspond' : 'Aucun serveur'}</td></tr>{/each}
@@ -301,6 +301,10 @@
   .adm-pre { margin: 0; padding: 12px; overflow: auto; max-height: 24rem; border-radius: var(--r); background: var(--papier-2); color: var(--encre); font-family: var(--f-mono); font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
   .adm-pre:focus-visible { outline: none; box-shadow: var(--anneau); }
   @media (max-width: 720px) { .adm-page { padding: 16px; } }
+  @container adm (min-width: 752.02px) {
+    .adm-tb td.adm-doux:not(:last-child) { white-space: nowrap; }
+    .adm-nom { overflow-wrap: anywhere; }
+  }
   @container adm (min-width: 900px) { .adm-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   @container adm (max-width: 460px) { .adm-stats { grid-template-columns: minmax(0, 1fr); } }
   @container adm (max-width: 752px) {

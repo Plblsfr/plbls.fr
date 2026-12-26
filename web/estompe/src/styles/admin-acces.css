@@ -70,7 +70,6 @@
 .acc-verdict.refus { color: var(--danger); }
 .acc-donner { flex-wrap: wrap; }
 .acc-verifier { flex: 1 1 260px; max-width: 420px; }
-.acc-demande { flex-wrap: wrap; }
 .acc-demande .alerte-corps { flex-basis: 240px; }
 .acc-demande .alerte-action { flex: 0 1 auto; flex-wrap: wrap; gap: 8px 12px; }
 .acc-bloque { align-self: flex-start; margin-top: 4px; }

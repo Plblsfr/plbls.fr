@@ -20,7 +20,7 @@
 .theater-exit:hover { background: var(--papier-3); }
 .theater-exit:focus-visible { outline: none; box-shadow: var(--anneau); }
 
-.vc-alerte { flex-wrap: wrap; justify-content: flex-end; gap: 8px 12px; padding: 10px 12px; font-size: 14px; }
+.vc-alerte { justify-content: flex-end; gap: 8px 12px; padding: 10px 12px; font-size: 14px; }
 .vc-alerte .alerte-corps { flex: 1 1 160px; }
 .vc-alerte .alerte-action { gap: 6px; }
 .stage > .vc-alerte { position: absolute; left: 50%; bottom: 96px; z-index: 4; width: min(600px, calc(100% - 16px)); transform: translateX(-50%); box-shadow: var(--o2); }
