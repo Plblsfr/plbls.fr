@@ -43,6 +43,7 @@ export const FICHES: Fiche[] = [
       { nom: 'taille', type: `'sm' \\| 'md' \\| 'lg'`, defaut: `'md'`, role: '30, 36 ou 48 px.' },
       { nom: 'tailleIcone', type: 'number', role: 'Taille de l’icône (15, 18 ou 20 px selon `taille`).' },
       { nom: 'actif', type: 'boolean', role: 'Bouton à bascule : pose `aria-pressed` (fond rose).' },
+      { nom: 'nonLus', type: 'number', defaut: '0', role: 'Messages non lus : une pastille dans le coin, et « 3 messages non lus » ajouté au nom.' },
       { nom: 'element', type: 'HTMLButtonElement', role: 'Liable (`bind:element`).' },
       { nom: '…', type: 'HTMLButtonAttributes', role: '`onclick`, `disabled`, `class`…' },
     ],
@@ -133,7 +134,7 @@ export const FICHES: Fiche[] = [
       { nom: 'photo', type: 'Snippet<[personne]>', role: 'Photo de la ligne, fournie par l’app.' },
       { nom: 'label', type: 'string', role: 'Nom accessible du champ et de la liste.' },
       { nom: 'placeholder', type: 'string', defaut: `'Nom ou pseudo'`, role: 'Texte indicatif.' },
-      { nom: 'choix', type: 'string[]', defaut: '[]', role: 'Clés choisies, liable (`bind:choix`).' },
+      { nom: 'choix', type: 'string[]', defaut: '[]', role: 'Clés choisies, liable (`bind:choix`). Sans `multiple`, le choix est oublié dès que le texte tapé le fait sortir de la liste : on n’agit jamais sur une ligne qu’on ne voit plus.' },
       { nom: 'multiple', type: 'boolean', defaut: 'false', role: 'Plusieurs personnes : toucher ajoute ou retire, les noms choisis se lisent sous le champ.' },
       { nom: 'onchoix', type: '(personne) => void', role: 'Appelé à chaque choix, pour agir tout de suite.' },
       { nom: 'action', type: 'string', role: 'Mot affiché au bout de chaque ligne quand la toucher agit (« Envoyer », « Ajouter »).' },
@@ -166,6 +167,56 @@ export const FICHES: Fiche[] = [
       { nom: 'id, required, disabled, placeholder, class', type: '—', role: 'Comme un champ natif.' },
     ],
     exemple: `<ChampDate type="datetime-local" label="Début" bind:value={debut} min={maintenant} />`,
+  },
+  {
+    nom: 'EntetePage',
+    famille: 'Navigation',
+    resume: 'Bande du haut d’une page : menu, retour, nom de la page, puis la recherche et l’action principale, toujours aux mêmes places.',
+    remplace: '`.main-head`, `.svc`, `.grf-barre`, `.pel-barre`, `.tir-tete`, `.voy-tete`, `.sab-tete`, `.film-filters-title` et les autres titres posés sous la bande.',
+    props: [
+      { nom: 'titre', type: 'string', role: 'Nom de la page, dans le seul `h1`. Deux lignes au plus ; le toucher le montre en entier.' },
+      { nom: 'onmenu', type: '() => void', role: 'Ouvre le menu : le bouton se montre sous 900 px.' },
+      { nom: 'nonLus', type: 'number', role: 'Messages non lus, en pastille sur le bouton du menu.' },
+      { nom: 'retour', type: '{ label: string; href?: string; vers?: string; onclick?: () => void }', role: 'Flèche vers la page du dessus, pour une fiche ou un album. `vers` : une autre adresse d’où l’on peut venir.' },
+      { nom: 'detail', type: 'string \\| Snippet', role: 'Une ligne sous le titre : un nombre, un état.' },
+      { nom: 'outils', type: 'Snippet', role: 'Actions secondaires, avant la recherche.' },
+      { nom: 'recherche', type: 'RechercheEntete \\| RechercheOuvrir', role: 'Champ de la page (props de `ChampRecherche`, plus `onfermer`), ou `{ label, raccourci, ouvrir }` pour un bouton qui ouvre une autre recherche.' },
+      { nom: 'action', type: 'Snippet', role: 'Un seul `Bouton`, l’action principale : à droite sur ordinateur, dans une barre en bas sous 720 px.' },
+    ],
+    exemple: `<EntetePage titre="Albums" onmenu={ouvrirMenu} recherche={{ label: 'Rechercher dans tes photos', valeur: q, oninput: chercher }}>
+  {#snippet action()}<Bouton icone="plus" onclick={nouvelAlbum}>Nouvel album</Bouton>{/snippet}
+</EntetePage>`,
+    accessibilite: 'Un seul `h1` par page. Le titre se lit en entier d’abord ; quand il ne reste plus 160 px pour le champ, une loupe le remplace, l’ouvre dans la bande et lui donne le focus ; Échap, Retour et la flèche le ferment et rendent le focus. Son parent doit être une colonne flex dont la zone du milieu défile : la barre du bas prend sa place dans la page et ne recouvre rien.',
+  },
+  {
+    nom: 'PanneauReglages',
+    famille: 'Navigation',
+    resume: 'Coquille des réglages : la liste des pages à gauche, la page à droite ; sous 700 px, la liste puis une page en plein écran.',
+    remplace: 'Les menus latéraux et les en-têtes écrits à la main des réglages personnels et de ceux d’un serveur.',
+    props: [
+      { nom: 'titre', type: 'string', role: 'Nom des réglages, au-dessus de la liste et sur le retour du téléphone.' },
+      { nom: 'role', type: `'dialog' \\| 'region'`, defaut: `'dialog'`, role: 'Rôle de l’ensemble, nommé par `titre`.' },
+      { nom: 'pages', type: 'PageReglages[]', role: '`{ id, label, icone, badge?, detail? }`.' },
+      { nom: 'courante', type: 'string', role: 'Page montrée.' },
+      { nom: 'enPage', type: 'boolean', role: 'Sous 700 px : la page plutôt que la liste.' },
+      { nom: 'titrePage', type: 'string', role: 'Titre de la page, dans le seul `h1`.' },
+      { nom: 'onchoisir', type: '(id: string) => void', role: 'Une page est choisie.' },
+      { nom: 'onliste', type: '() => void', role: 'Retour à la liste (téléphone).' },
+      { nom: 'onfermer', type: '() => void', role: 'Croix, « Fermer » et Échap.' },
+      { nom: 'labelFermer', type: 'string', defaut: `'Fermer les paramètres'`, role: 'Nom de la croix de la liste.' },
+      { nom: 'plein', type: 'boolean', defaut: 'false', role: 'La page occupe toute la zone et gère elle-même son défilement.' },
+      { nom: 'defile', type: 'Action', role: 'Action posée sur la zone qui défile.' },
+      { nom: 'avant', type: 'Snippet', role: 'Au-dessus de la liste : recherche, nom du serveur.' },
+      { nom: 'suite', type: 'Snippet', role: 'À la suite des pages : résultats d’ailleurs.' },
+      { nom: 'pied', type: 'Snippet', role: 'En bas de la liste.' },
+      { nom: 'note', type: 'Snippet', role: 'Une ligne à droite du titre, sur ordinateur.' },
+      { nom: 'barre', type: 'Snippet', role: 'Sous la page, sans la recouvrir : « Modifications non enregistrées ».' },
+      { nom: 'children', type: 'Snippet', role: 'La page.' },
+    ],
+    exemple: `<PanneauReglages titre="Paramètres" {pages} {courante} enPage={!!section} titrePage="Compte" onchoisir={aller} onliste={retour} onfermer={fermer}>
+  <Interrupteur bind:checked={actif}>Aperçu des liens</Interrupteur>
+</PanneauReglages>`,
+    accessibilite: 'Prend le focus à l’ouverture. Échap ferme, sauf depuis une recherche remplie ou sous une fenêtre ouverte. Sous 480 px, le retour et « Fermer » ne montrent que leur dessin et gardent leur nom.',
   },
   {
     nom: 'Segments',
@@ -202,6 +253,22 @@ export const FICHES: Fiche[] = [
   {#snippet action()}<Bouton variante="lien" compact onclick={reessayer}>Réessayer</Bouton>{/snippet}
 </Alerte>`,
     accessibilite: '`danger` pose `role="alert"` (annoncé tout de suite), les autres tons `role="status"`.',
+  },
+  {
+    nom: 'Annonce',
+    famille: 'Retour',
+    resume: 'Une nouvelle sur une seule ligne de 44 px, au bas d’un menu : on la touche pour en savoir plus, ou on l’écarte.',
+    remplace: '`.maj` de `UpdateNotice` et `.nvn` de `NouveautesNotice`.',
+    props: [
+      { nom: 'icone', type: 'IconName', role: 'Icône au début de la ligne.' },
+      { nom: 'children', type: 'Snippet', role: 'Texte, coupé s’il dépasse : l’essentiel d’abord.' },
+      { nom: 'onclick', type: '() => void', role: 'Le texte devient un bouton.' },
+      { nom: 'action', type: 'Snippet', role: 'Un seul bouton compact, à droite.' },
+      { nom: 'onecarter', type: '() => void', role: 'Montre la croix. Retenir ce qui a été écarté est à la charge de l’appelant.' },
+      { nom: 'labelEcarter', type: 'string', defaut: `'Écarter cette annonce'`, role: 'Nom accessible de la croix.' },
+    ],
+    exemple: `<Annonce icone="etincelle" onclick={ouvrirLaNote} onecarter={ecarter}>Nouveautés : <strong>La recherche va plus vite</strong></Annonce>`,
+    accessibilite: 'Posée en `role="status"` : lue quand elle arrive, sans prendre le focus.',
   },
   {
     nom: 'Attente',
@@ -377,7 +444,7 @@ const nom = await saisir({ titre: 'Renommer', saisie: { label: 'Nom', valeur: an
   {
     nom: 'ContextMenu',
     famille: 'Surcouches',
-    resume: 'Menu contextuel unique de l’app, piloté par l’action `ctx` (clic droit) et `menuFrom` (menu ancré à un bouton). À monter une fois, à la racine.',
+    resume: 'Menu contextuel unique de l’app, piloté par l’action `ctx` (clic droit, appui long) et `menuFrom` (menu ancré à un bouton). Un appui long sur un écran de 900 px ou moins l’ouvre en panneau, en bas de l’écran. À monter une fois, à la racine.',
     remplace: 'Les menus `v-menu` locaux (`.composer-plus`) et leur gestion d’Échap, du clic extérieur et des flèches.',
     props: [],
     exemple: `<div use:ctx={() => [{ label: 'Copier', run: copier }, { label: 'Volume', curseur: { valeur: 100, min: 0, max: 200, unite: ' %', onchange: regler } }, { label: 'Supprimer', danger: true, sep: true, run: supprimer }]}>…</div>
@@ -387,7 +454,7 @@ const nom = await saisir({ titre: 'Renommer', saisie: { label: 'Nom', valeur: an
   {
     nom: 'confirmer · garder · saisir',
     famille: 'Utilitaires',
-    resume: '`confirmer(demande)` renvoie `true` si la personne valide ; `saisir(demande)` renvoie le texte saisi ou `null`. `garder(message, enregistrer)` demande « Garder tes changements ? » avant de quitter un brouillon et dit si l’on peut partir : `enregistrer` renvoie `true` quand c’est fait ; Échap laisse sur place. `Demande` : `{ titre, message?, action?, refus?, destructif?, saisie?: { label, valeur?, exiger? }, case? }`.',
+    resume: '`confirmer(demande)` renvoie `true` si la personne valide ; `saisir(demande)` renvoie le texte saisi ou `null`, et sélectionne une `saisie.valeur` de départ : la frappe la remplace. `garder(message, enregistrer)` demande « Garder tes changements ? » avant de quitter un brouillon et dit si l’on peut partir : `enregistrer` renvoie `true` quand c’est fait ; Échap laisse sur place. `Demande` : `{ titre, message?, action?, refus?, annuler?, destructif?, saisie?: { label, valeur?, exiger?, requis?, verifier? }, case? }`. `requis` rend le champ obligatoire : c’est la phrase affichée tant qu’il est vide. `saisie.verifier(valeur)` fait le travail avant de fermer et rend un texte vide quand c’est bon ; sinon la boîte reste ouverte avec le texte tapé et ce refus sous le champ.',
     props: [],
     exemple: `await confirmer({ titre: 'Supprimer le serveur ?', destructif: true, saisie: { label: 'Nom du serveur', exiger: nom } })
 if (modifie && !(await garder('Le rôle « Organisation » a été modifié.', enregistrer))) return`,
@@ -395,7 +462,7 @@ if (modifie && !(await garder('Le rôle « Organisation » a été modifié.', e
   {
     nom: 'ctx · menuFrom',
     famille: 'Utilitaires',
-    resume: '`use:ctx={() => MenuItem[]}` ouvre le menu au clic droit (liste vide : menu natif ; le menu natif reste sur les champs et les liens). `menuFrom(el, items, up?)` l’ancre sous (ou au-dessus de) un élément. `MenuItem` : `{ label, run, danger?, sep?, checked? }`, ou `{ label, curseur: { valeur, min, max, pas?, unite?, onchange }, sep? }` pour un réglage qui laisse le menu ouvert.',
+    resume: '`use:ctx={() => MenuItem[]}` ouvre le menu au clic droit (liste vide : menu natif ; le menu natif reste sur les champs et les liens). `menuFrom(el, items, up?)` l’ancre sous (ou au-dessus de) un élément. `MenuItem` : `{ label, run, danger?, sep?, checked? }`, `{ label, curseur: { valeur, min, max, pas?, unite?, onchange }, sep? }` pour un réglage qui laisse le menu ouvert, `{ label, suite: () => MenuItem[] }` pour d’autres entrées à la même place, ou `{ label, rapides: [{ label, texte, run }] }` pour une rangée de boutons. Une entrée peut porter une icône (`icone`), une ligne grise sous son libellé (`aide`), et rester affichée sans effet (`inactif`) quand il faut dire pourquoi l’action manque : `{ label: \'Partager ton écran\', icone: \'ecran\', aide: \'Se fait depuis un ordinateur\', inactif: true, run: () => {} }`.',
     props: [],
     exemple: `menuFrom(bouton, [{ label: 'Paramètres', run: ouvrir }], true)`,
   },

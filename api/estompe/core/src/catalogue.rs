@@ -82,7 +82,7 @@ impl Entree {
 }
 
 pub static CATALOGUE: &[Entree] = &[
-    e("access", "Accès", "Utiliser Estompe", "Lire et suivre ses serveurs, salons et conversations ; base de toutes les autres fonctionnalités")
+    e("access", "Accès", "Utiliser la messagerie", "Lire et suivre ses serveurs, salons et conversations ; base de toutes les autres fonctionnalités")
         .ferme()
         .routes(&[
             "GET /servers", "GET /servers/{id}", "POST /servers/{id}/leave", "GET /servers/{id}/icon",
@@ -118,6 +118,7 @@ pub static CATALOGUE: &[Entree] = &[
             "POST /servers/{id}/channels", "PUT /servers/{id}/channels/order", "PATCH /servers/{id}/channels/{cid}",
             "DELETE /servers/{id}/channels/{cid}", "PUT /servers/{id}/channels/{cid}/moderation",
             "GET /servers/{id}/channels/{cid}/overrides", "PUT /servers/{id}/channels/{cid}/overrides/{rid}",
+            "GET /servers/{id}/channels/{cid}/private", "PUT /servers/{id}/channels/{cid}/private",
         ])
         .plafond(roles::MANAGE_CHANNELS),
     e("roles.manage", "Serveurs", "Gérer les rôles", "Créer, ordonner, modifier et attribuer les rôles d'un serveur (plafond de « Gérer les rôles »)")
@@ -203,10 +204,10 @@ pub static CATALOGUE: &[Entree] = &[
         .bloc("vocal")
         .routes(&["PUT /voice/{cid}/screen-preview", "DELETE /voice/{cid}/screen-preview"])
         .plafond(roles::SHARE_SCREEN),
-    e("soundboard.use", "Vocal", "Soundboard", "Jouer les sons de la soundboard dans le salon vocal rejoint")
+    e("soundboard.use", "Vocal", "Sons", "Jouer les sons du serveur dans le salon vocal rejoint")
         .bloc("soundboard")
         .routes(&["POST /voice/{cid}/sounds/{sid}"]),
-    e("soundboard.manage", "Vocal", "Gérer la soundboard", "Ajouter, renommer ou supprimer des sons de serveur")
+    e("soundboard.manage", "Vocal", "Gérer les sons", "Ajouter, renommer ou supprimer des sons de serveur")
         .bloc("soundboard")
         .routes(&["POST /servers/{id}/sounds", "PATCH /servers/{id}/sounds/{sid}", "DELETE /servers/{id}/sounds/{sid}"]),
     e("music.use", "Vocal", "Musique", "Chercher de la musique et piloter la musique d'un salon vocal")
@@ -220,7 +221,7 @@ pub static CATALOGUE: &[Entree] = &[
             "PUT /voice/{cid}/cinema/**", "POST /voice/{cid}/cinema/**", "DELETE /voice/{cid}/cinema/**",
         ])
         .plafond(roles::ORGANIZE_WATCH),
-    e("draw2gether.use", "Vocal", "Draw2Gether", "Jouer à Draw2Gether dans un salon vocal")
+    e("draw2gether.use", "Vocal", "Dessiner ensemble", "Dessiner et deviner ensemble dans un salon vocal")
         .bloc("draw2gether")
         .routes(&["PUT /voice/{cid}/draw/**", "POST /voice/{cid}/draw/**", "DELETE /voice/{cid}/draw/**"]),
     e("transcription.use", "Vocal", "Transcription", "Transcrire les messages vocaux et corriger une transcription")
@@ -249,7 +250,7 @@ pub static CATALOGUE: &[Entree] = &[
     e("admin.view", "Administration", "Vue d'ensemble", "Tableau de bord, statistiques, connexions en direct")
         .ferme()
         .routes(&["GET /admin/overview", "GET /admin/stats", "GET /admin/live"]),
-    e("admin.users", "Administration", "Comptes Estompe", "Chercher, suspendre et rétablir des comptes")
+    e("admin.users", "Administration", "Utilisateurs", "Chercher, suspendre et rétablir des comptes")
         .ferme()
         .routes(&["* /admin/users/**"]),
     e("admin.servers", "Administration", "Serveurs", "Supprimer n'importe quel serveur")
@@ -258,7 +259,7 @@ pub static CATALOGUE: &[Entree] = &[
     e("admin.logs", "Administration", "Journaux", "Journal d'administration et erreurs de l'API")
         .ferme()
         .routes(&["GET /admin/log", "GET /admin/errors"]),
-    e("admin.bot", "Administration", "Compte « Estompe »", "Envoyer des messages du compte « Estompe »")
+    e("admin.bot", "Administration", "Écrire aux gens", "Envoyer un message à une personne ou à tout le monde")
         .ferme()
         .routes(&["* /admin/bot/**"]),
     e("admin.changelog", "Administration", "Nouveautés", "Rédiger, publier et retirer les notes de version")
@@ -368,7 +369,7 @@ pub fn actives<'a>(blocs: &'a [String]) -> impl Iterator<Item = &'static Entree>
 pub fn manifeste(blocs: &[String], ressources_url: &str) -> Value {
     json!({
         "app": APP,
-        "name": "Estompe",
+        "name": "Messagerie",
         "description": "Messagerie écrite et vocale",
         "resource_types": [{
             "key": SERVEUR,
@@ -557,7 +558,7 @@ Une permission dont le bloc est désactivé n'est pas déclarée.\n",
     }
     d.push_str(
         "\n## aegis\n\n| Permission | Libellé | Défaut | Contrôle |\n| --- | --- | --- | --- |\n\
-| `aegis:admin` | Administrer les permissions | fermée | toute l'API d'administration ; rôle système « Administrateur aegis » |\n",
+| `aegis:admin` | Administrer les accès | fermée | toute l'API d'administration ; rôle système « Administrateur des accès » |\n",
     );
     d
 }

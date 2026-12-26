@@ -333,7 +333,7 @@ impl OptionsTexte {
             return Err("options supplémentaires trop longues".into());
         }
         if let Some(o) = self.supplementaires.split_whitespace().find(|o| OPTIONS_INTERDITES.contains(&o.split('=').next().unwrap_or(o))) {
-            return Err(format!("option réservée à Estompe : {o}"));
+            return Err(format!("option réservée à Plbls : {o}"));
         }
         Ok(())
     }

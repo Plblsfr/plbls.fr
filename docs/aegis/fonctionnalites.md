@@ -24,7 +24,7 @@ Une permission dont le bloc est désactivé n'est pas déclarée.
 
 | Permission | Libellé | Défaut | Ressource | Bloc | Routes protégées | Plafond |
 | --- | --- | --- | --- | --- | --- | --- |
-| `estompe:access` | Utiliser Estompe | fermée | — | — | `GET /servers`<br>`GET /servers/{id}`<br>`POST /servers/{id}/leave`<br>`GET /servers/{id}/icon`<br>`GET /channels/{cid}/messages`<br>`GET /channels/{cid}/pins`<br>`POST /channels/{cid}/read`<br>`GET /channels/{cid}/reads`<br>`POST /channels/{cid}/typing`<br>`GET /dms`<br>`GET /dms/{id}/messages`<br>`GET /dms/{id}/pins`<br>`POST /dms/{id}/read`<br>`GET /dms/{id}/reads`<br>`POST /dms/{id}/typing`<br>`PATCH /messages/{id}`<br>`DELETE /messages/{id}`<br>`PUT /messages/{id}/pin`<br>`DELETE /messages/{id}/pin`<br>`DELETE /messages/{id}/reactions/{emoji}`<br>`GET /messages/{id}/poll/votes`<br>`GET /files/{id}`<br>`POST /files/{id}/link`<br>`GET /files/{id}/thumb`<br>`GET /emojis`<br>`GET /emojis/{eid}/image`<br>`GET /sounds`<br>`GET /sounds/{sid}/audio`<br>`GET /unread`<br>`GET /notifications`<br>`POST /notifications/read`<br>`GET /me/notify-settings`<br>`PUT /me/notify-settings`<br>`GET /me/camera-background`<br>`DELETE /me/camera-background`<br>`GET /avatars`<br>`GET /users/{id}/avatar`<br>`GET /servers/{id}/avatars`<br>`GET /servers/{id}/users/{uid}/avatar`<br>`GET /statuses`<br>`GET /banners`<br>`GET /users/{id}/badges`<br>`GET /badges/{id}/icon`<br>`GET /reports`<br>`GET /push/key`<br>`DELETE /push/subscription`<br>`DELETE /push/fcm`<br>`DELETE /push/desktop`<br>`GET /servers/{id}/voice`<br>`GET /servers/{id}/voice/stats`<br>`GET /servers/{id}/music`<br>`GET /servers/{id}/watch`<br>`GET /voice/{cid}/music`<br>`GET /voice/{cid}/watch`<br>`GET /servers/{id}/cinema`<br>`GET /voice/{cid}/cinema`<br>`GET /voice/{cid}/draw`<br>`GET /voice/{cid}/screen-preview/{uid}`<br>`GET /channels/{cid}/videos`<br>`GET /channels/{cid}/videos/posts/{mid}/thumb`<br>`GET /ws`<br>`POST /ws-ticket`<br>`GET /changelog`<br>`POST /changelog/seen` | — |
+| `estompe:access` | Utiliser la messagerie | fermée | — | — | `GET /servers`<br>`GET /servers/{id}`<br>`POST /servers/{id}/leave`<br>`GET /servers/{id}/icon`<br>`GET /channels/{cid}/messages`<br>`GET /channels/{cid}/pins`<br>`POST /channels/{cid}/read`<br>`GET /channels/{cid}/reads`<br>`POST /channels/{cid}/typing`<br>`GET /dms`<br>`GET /dms/{id}/messages`<br>`GET /dms/{id}/pins`<br>`POST /dms/{id}/read`<br>`GET /dms/{id}/reads`<br>`POST /dms/{id}/typing`<br>`PATCH /messages/{id}`<br>`DELETE /messages/{id}`<br>`PUT /messages/{id}/pin`<br>`DELETE /messages/{id}/pin`<br>`DELETE /messages/{id}/reactions/{emoji}`<br>`GET /messages/{id}/poll/votes`<br>`GET /files/{id}`<br>`POST /files/{id}/link`<br>`GET /files/{id}/thumb`<br>`GET /emojis`<br>`GET /emojis/{eid}/image`<br>`GET /sounds`<br>`GET /sounds/{sid}/audio`<br>`GET /unread`<br>`GET /notifications`<br>`POST /notifications/read`<br>`GET /me/notify-settings`<br>`PUT /me/notify-settings`<br>`GET /me/camera-background`<br>`DELETE /me/camera-background`<br>`GET /avatars`<br>`GET /users/{id}/avatar`<br>`GET /servers/{id}/avatars`<br>`GET /servers/{id}/users/{uid}/avatar`<br>`GET /statuses`<br>`GET /banners`<br>`GET /users/{id}/badges`<br>`GET /badges/{id}/icon`<br>`GET /reports`<br>`GET /push/key`<br>`DELETE /push/subscription`<br>`DELETE /push/fcm`<br>`DELETE /push/desktop`<br>`GET /servers/{id}/voice`<br>`GET /servers/{id}/voice/stats`<br>`GET /servers/{id}/music`<br>`GET /servers/{id}/watch`<br>`GET /voice/{cid}/music`<br>`GET /voice/{cid}/watch`<br>`GET /servers/{id}/cinema`<br>`GET /voice/{cid}/cinema`<br>`GET /voice/{cid}/draw`<br>`GET /voice/{cid}/screen-preview/{uid}`<br>`GET /channels/{cid}/videos`<br>`GET /channels/{cid}/videos/posts/{mid}/thumb`<br>`GET /ws`<br>`POST /ws-ticket`<br>`GET /changelog`<br>`POST /changelog/seen` | — |
 
 ## Serveurs
 
@@ -34,7 +34,7 @@ Une permission dont le bloc est désactivé n'est pas déclarée.
 | `estompe:servers.join` | Rejoindre un serveur | ouverte | — | — | `POST /server-invites/{code}/join` | — |
 | `estompe:servers.manage` | Gérer un serveur | ouverte | serveur | — | `PATCH /servers/{id}`<br>`DELETE /servers/{id}`<br>`PUT /servers/{id}/icon`<br>`DELETE /servers/{id}/icon`<br>`POST /servers/{id}/transfer` | manage_server |
 | `estompe:servers.invite` | Inviter | ouverte | serveur | — | `GET /servers/{id}/invites`<br>`POST /servers/{id}/invites`<br>`DELETE /servers/{id}/invites/{code}` | create_invites |
-| `estompe:channels.manage` | Gérer les salons | ouverte | serveur | — | `POST /servers/{id}/channels`<br>`PUT /servers/{id}/channels/order`<br>`PATCH /servers/{id}/channels/{cid}`<br>`DELETE /servers/{id}/channels/{cid}`<br>`PUT /servers/{id}/channels/{cid}/moderation`<br>`GET /servers/{id}/channels/{cid}/overrides`<br>`PUT /servers/{id}/channels/{cid}/overrides/{rid}` | manage_channels |
+| `estompe:channels.manage` | Gérer les salons | ouverte | serveur | — | `POST /servers/{id}/channels`<br>`PUT /servers/{id}/channels/order`<br>`PATCH /servers/{id}/channels/{cid}`<br>`DELETE /servers/{id}/channels/{cid}`<br>`PUT /servers/{id}/channels/{cid}/moderation`<br>`GET /servers/{id}/channels/{cid}/overrides`<br>`PUT /servers/{id}/channels/{cid}/overrides/{rid}`<br>`GET /servers/{id}/channels/{cid}/private`<br>`PUT /servers/{id}/channels/{cid}/private` | manage_channels |
 | `estompe:roles.manage` | Gérer les rôles | ouverte | serveur | — | `POST /servers/{id}/roles`<br>`PATCH /servers/{id}/roles/{rid}`<br>`DELETE /servers/{id}/roles/{rid}`<br>`PUT /servers/{id}/roles-order`<br>`PUT /servers/{id}/members/{uid}/roles/{rid}`<br>`DELETE /servers/{id}/members/{uid}/roles/{rid}` | manage_roles |
 | `estompe:audit.view` | Journaux de serveur | ouverte | serveur | — | `GET /servers/{id}/audit-log`<br>`GET /servers/{id}/members/{uid}/history`<br>`GET /servers/{id}/voice/moderation-log` | view_audit_log |
 
@@ -72,11 +72,11 @@ Une permission dont le bloc est désactivé n'est pas déclarée.
 | `estompe:vocal.join` | Rejoindre le vocal | ouverte | serveur | vocal | `POST /voice/{cid}/token` | connect + speak |
 | `estompe:vocal.video` | Caméra | ouverte | serveur | vocal | — | video |
 | `estompe:vocal.screen` | Partage d'écran | ouverte | serveur | vocal | `PUT /voice/{cid}/screen-preview`<br>`DELETE /voice/{cid}/screen-preview` | share_screen |
-| `estompe:soundboard.use` | Soundboard | ouverte | — | soundboard | `POST /voice/{cid}/sounds/{sid}` | — |
-| `estompe:soundboard.manage` | Gérer la soundboard | ouverte | — | soundboard | `POST /servers/{id}/sounds`<br>`PATCH /servers/{id}/sounds/{sid}`<br>`DELETE /servers/{id}/sounds/{sid}` | — |
+| `estompe:soundboard.use` | Sons | ouverte | — | soundboard | `POST /voice/{cid}/sounds/{sid}` | — |
+| `estompe:soundboard.manage` | Gérer les sons | ouverte | — | soundboard | `POST /servers/{id}/sounds`<br>`PATCH /servers/{id}/sounds/{sid}`<br>`DELETE /servers/{id}/sounds/{sid}` | — |
 | `estompe:music.use` | Musique | ouverte | — | musique | `GET /music/search`<br>`GET /music/resolve`<br>`GET /music/cover/{id}`<br>`PUT /voice/{cid}/music/**`<br>`POST /voice/{cid}/music/**`<br>`DELETE /voice/{cid}/music/**` | — |
 | `estompe:watch.organize` | Regarder ensemble | ouverte | serveur | regarder-ensemble | `PUT /voice/{cid}/watch/**`<br>`POST /voice/{cid}/watch/**`<br>`DELETE /voice/{cid}/watch/**`<br>`PUT /voice/{cid}/cinema/**`<br>`POST /voice/{cid}/cinema/**`<br>`DELETE /voice/{cid}/cinema/**` | organize_watch |
-| `estompe:draw2gether.use` | Draw2Gether | ouverte | — | draw2gether | `PUT /voice/{cid}/draw/**`<br>`POST /voice/{cid}/draw/**`<br>`DELETE /voice/{cid}/draw/**` | — |
+| `estompe:draw2gether.use` | Dessiner ensemble | ouverte | — | draw2gether | `PUT /voice/{cid}/draw/**`<br>`POST /voice/{cid}/draw/**`<br>`DELETE /voice/{cid}/draw/**` | — |
 | `estompe:transcription.use` | Transcription | ouverte | — | transcription | `POST /files/{id}/transcript`<br>`PUT /files/{id}/transcript` | — |
 
 ## Médias
@@ -101,10 +101,10 @@ Une permission dont le bloc est désactivé n'est pas déclarée.
 | Permission | Libellé | Défaut | Ressource | Bloc | Routes protégées | Plafond |
 | --- | --- | --- | --- | --- | --- | --- |
 | `estompe:admin.view` | Vue d'ensemble | fermée | — | — | `GET /admin/overview`<br>`GET /admin/stats`<br>`GET /admin/live` | — |
-| `estompe:admin.users` | Comptes Estompe | fermée | — | — | `* /admin/users/**` | — |
+| `estompe:admin.users` | Utilisateurs | fermée | — | — | `* /admin/users/**` | — |
 | `estompe:admin.servers` | Serveurs | fermée | — | — | `* /admin/servers/**` | — |
 | `estompe:admin.logs` | Journaux | fermée | — | — | `GET /admin/log`<br>`GET /admin/errors` | — |
-| `estompe:admin.bot` | Compte « Estompe » | fermée | — | — | `* /admin/bot/**` | — |
+| `estompe:admin.bot` | Écrire aux gens | fermée | — | — | `* /admin/bot/**` | — |
 | `estompe:admin.changelog` | Nouveautés | fermée | — | — | `* /admin/changelog/**` | — |
 | `estompe:admin.events` | Évènements | fermée | — | — | `* /admin/events/**` | — |
 | `estompe:admin.limits` | Limites de stockage | fermée | — | — | `* /admin/limits/**` | — |
@@ -144,4 +144,4 @@ Une permission dont le bloc est désactivé n'est pas déclarée.
 
 | Permission | Libellé | Défaut | Contrôle |
 | --- | --- | --- | --- |
-| `aegis:admin` | Administrer les permissions | fermée | toute l'API d'administration ; rôle système « Administrateur aegis » |
+| `aegis:admin` | Administrer les accès | fermée | toute l'API d'administration ; rôle système « Administrateur des accès » |

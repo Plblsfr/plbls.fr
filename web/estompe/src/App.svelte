@@ -4,7 +4,7 @@
   import { app } from './lib/store.svelte'
   import { prefs } from './lib/prefs.svelte'
   import { appliquerDecor, evenements } from './lib/evenement.svelte'
-  import { hrefs, router } from './lib/route.svelte'
+  import { router } from './lib/route.svelte'
   import { sectionOuverte, sessionOuverte, suivreUtilisation } from './lib/battement'
   import { platform } from './lib/platform'
   import { titrePage } from './lib/servicesnav'
@@ -14,7 +14,6 @@
   import DeniedView from './views/DeniedView.svelte'
   import AdminView from './views/AdminView.svelte'
   import Shell from './views/Shell.svelte'
-  import SectionsShell from './views/SectionsShell.svelte'
   import IaHorsSession from './sections/ia/IaHorsSession.svelte'
   import { ESPACE_IA } from './sections/ia/ia'
   import OfflineView from './views/OfflineView.svelte'
@@ -75,8 +74,6 @@
   <AdminView />
 {:else if app.phase === 'activate'}
   <ActivateView />
-{:else if app.phase === 'sections'}
-  <SectionsShell />
 {:else if app.phase === 'offline'}
   <OfflineView />
 {:else}

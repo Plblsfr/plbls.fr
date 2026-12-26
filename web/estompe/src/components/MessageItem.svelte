@@ -2,7 +2,7 @@
   import { Icon, ctx, menuFrom, selectionIn, selectAll, type MenuItem, confirmer, BoutonIcone, BoutonFichier } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
-  import { renderMarkdown, firstLink } from '../lib/markdown'
+  import { apercuCitation, renderMarkdown, firstLink } from '../lib/markdown'
   import RoleBadge from './RoleBadge.svelte'
   import BadgeInline from '../blocks/badges/BadgeInline.svelte'
   import { timeOf, isBot } from '../lib/format'
@@ -27,8 +27,14 @@
   import PartageCard from './PartageCard.svelte'
   import { voyagesActifs } from '../sections/escale/voyages.svelte'
   import { fermeDehors, placePopup, popupAt } from '../lib/popup'
+  import { tick, untrack } from 'svelte'
+  import { ajusterHauteur } from '../lib/champ'
+  import { cleCorrection, noterBrouillon, relireBrouillon } from '../lib/drafts.svelte'
+  import { tropLong } from '../lib/files'
+  import { auDoigt } from '../lib/pointeur'
+  import { telecharger } from '../lib/telechargements.svelte'
 
-  let { message: m, cont, pseudos, convKey, readers = [], fresh = false, aller }: { message: Message; cont: boolean; pseudos: string[]; convKey: string; readers?: Read[]; fresh?: boolean; aller?: (id: string) => Promise<boolean> } = $props()
+  let { message: m, cont, pseudos, convKey, readers = [], fresh = false, aller }: { message: Message; cont: boolean; pseudos: string[]; convKey: string; readers?: Read[]; fresh?: boolean; aller?: (id: string) => Promise<void> } = $props()
 
   const MAX_READERS = 5
   let seen = $state(false)
@@ -68,15 +74,12 @@
   })
 
   async function jumpTo(id: string) {
-    if (aller) {
-      if (!(await aller(id))) notify.info('Ce message est plus haut dans l\'historique.')
-      return
-    }
+    if (aller) return aller(id)
     const el = document.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`)
     if (!el) return notify.info('Ce message est plus haut dans l\'historique.')
     el.scrollIntoView({ block: 'center', behavior: 'smooth' })
     el.classList.add('flash')
-    setTimeout(() => el.classList.remove('flash'), 1500)
+    setTimeout(() => el.classList.remove('flash'), 2500)
   }
 
   async function togglePin() {
@@ -99,13 +102,17 @@
   const texte = $derived(voyage && voyageIntegre ? sansLienVoyage(m.content) : partage && partageIntegre ? sansLienPartage(m.content) : lienIntegre && link ? m.content.replace(link, '').trim() : m.content)
   const html = $derived(renderMarkdown(texte, pseudos, emojis.names(), (p) => app.nomDuPseudo(convKey, p)))
 
-  let editing = $state(false)
-  let draft = $state('')
+  type Correction = { texte: string; fichiers: Message['attachments'] }
+  const correction = untrack(() => (mine ? relireBrouillon<Correction>(cleCorrection(m.id)) : null))
+  let editing = $state(!!correction)
+  let draft = $state(correction?.texte ?? '')
+  let champ = $state<HTMLTextAreaElement>()
+  let glisse = $state(false)
   let picker = $state(false)
   let pickerAuDoigt = $state(false)
   let pickerFrom: HTMLElement | null = null
 
-  let items = $state<EditItem[]>([])
+  let items = $state<EditItem[]>(correction?.fichiers.map((att, key) => ({ key, att, name: att.name })) ?? [])
   let attach = $state<EditAttachments>()
   let proposeDelete = $state(false)
   const uploading = $derived(items.some((i) => !i.att && !i.failed))
@@ -115,19 +122,40 @@
     items = m.attachments.map((att, key) => ({ key, att, name: att.name }))
     proposeDelete = false
     editing = true
+    void tick().then(() => {
+      champ?.focus()
+      champ?.setSelectionRange(draft.length, draft.length)
+    })
+  }
+
+  $effect(() => {
+    void draft
+    if (champ) ajusterHauteur(champ, window.innerHeight / 2)
+  })
+
+  $effect(() => {
+    if (!editing) return
+    const fichiers = items.flatMap((i) => (i.att ? [i.att] : []))
+    const pareil = draft === m.content && fichiers.length === m.attachments.length && fichiers.every((f, i) => f.id === m.attachments[i].id)
+    noterBrouillon(cleCorrection(m.id), pareil ? null : { texte: draft, fichiers })
+  })
+
+  function finirCorrection() {
+    editing = false
+    noterBrouillon(cleCorrection(m.id), null)
   }
 
   async function saveEdit() {
     const text = draft.trim()
-    if (uploading || items.some((i) => i.failed)) return
+    if (uploading || items.some((i) => i.failed) || tropLong(text)) return
     if (!text && items.length === 0) return void (proposeDelete = true)
     const ids = items.map((i) => i.att!.id)
     const same = ids.length === m.attachments.length && ids.every((id, i) => id === m.attachments[i].id)
-    if (text === m.content && same) return void (editing = false)
+    if (text === m.content && same) return finirCorrection()
     try {
       const updated = await api.editMessage(m.id, text, same ? undefined : ids)
       Object.assign(m, { content: updated.content, edited_at: updated.edited_at, mentions: updated.mentions, attachments: updated.attachments })
-      editing = false
+      finirCorrection()
     } catch (e) {
       notify.error(e, 'Modification impossible')
     }
@@ -139,8 +167,8 @@
   }
 
   function editKey(e: KeyboardEvent) {
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void saveEdit() }
-    if (e.key === 'Escape') editing = false
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !auDoigt()) { e.preventDefault(); void saveEdit() }
+    if (e.key === 'Escape') { e.preventDefault(); finirCorrection() }
   }
 
   async function remove() {
@@ -148,13 +176,19 @@
     await app.deleteMessage(convKey, m.id).catch((e) => notify.error(e, 'Suppression impossible'))
   }
 
-  const copy = (t: string) => void navigator.clipboard.writeText(t).catch((e) => notify.error(e, 'Copie impossible'))
-  const menu = (): MenuItem[] => m.system ? [] : [
+  const copy = (t: string, quoi: string) => void navigator.clipboard.writeText(t).then(() => notify.ok(quoi), (e) => notify.error(e, 'Copie impossible'))
+  const vocal = $derived(m.attachments.find((a) => a.kind === 'voice' && !a.expired))
+  const menu = (reagir = true): MenuItem[] => m.system ? [] : [
+    ...(reagir && canReact ? [
+      { label: 'Réagir', rapides: QUICK_REACTIONS.slice(0, 3).map((e) => ({ label: `Réagir avec ${e}`, texte: e, run: () => void react(e) })) },
+      { label: 'Plus de réactions', run: ouvrirPicker },
+    ] : []),
     { label: 'Répondre', run: () => app.repondre(convKey, m) },
     ...(m.reactions.length ? [{ label: 'Voir les réactions', run: () => (who = m.reactions[0].emoji) }] : []),
-    ...(body && selectionIn(body) ? [{ label: 'Copier la sélection', run: () => copy(selectionIn(body!)) }] : []),
+    ...(body && selectionIn(body) ? [{ label: 'Copier la sélection', run: () => copy(selectionIn(body!), 'Texte copié.') }] : []),
     ...(body ? [{ label: 'Sélectionner le texte', run: () => selectAll(body!) }] : []),
-    ...(m.content ? [{ label: 'Copier le message', run: () => copy(m.content) }] : []),
+    ...(m.content ? [{ label: 'Copier le message', run: () => copy(m.content, 'Message copié.') }] : []),
+    ...(vocal ? [{ label: 'Télécharger', run: () => void telecharger({ url: () => api.fileDownloadUrl(vocal.id), nom: vocal.name, taille: vocal.size }) }] : []),
     ...(canPin ? [{ label: m.pinned_at ? 'Désépingler' : 'Épingler', run: togglePin }] : []),
     ...(mine ? [{ label: 'Modifier', run: startEdit }] : []),
     ...(canRemove ? [{ label: 'Supprimer', run: () => void remove(), danger: true }] : []),
@@ -163,6 +197,13 @@
   let who = $state<string | null>(null) // emoji dont on affiche les personnes (appui long ou clic droit)
   const whoReaction = $derived(m.reactions.find((r) => r.emoji === who))
 
+  let racine: HTMLElement
+  function ouvrirPicker() {
+    pickerFrom = racine
+    pickerAuDoigt = auDoigt()
+    picker = true
+  }
+
   function togglePicker(e: MouseEvent) {
     pickerFrom = e.currentTarget as HTMLElement
     pickerAuDoigt = 'pointerType' in e && e.pointerType === 'touch'
@@ -170,10 +211,16 @@
   }
 
   function nearPicker(node: HTMLElement) {
-    const a = (pickerFrom?.isConnected ? pickerFrom : node.parentElement!).getBoundingClientRect()
-    const { left, top } = placePopup(a, node.offsetWidth, node.offsetHeight, window.innerWidth, window.innerHeight)
-    node.style.left = `${left}px`
-    node.style.top = `${top}px`
+    const placer = () => {
+      const a = (pickerFrom?.isConnected ? pickerFrom : node.parentElement!).getBoundingClientRect()
+      const { left, top } = placePopup(a, node.offsetWidth, node.offsetHeight, window.innerWidth, window.innerHeight)
+      node.style.left = `${left}px`
+      node.style.top = `${top}px`
+    }
+    placer()
+    const ro = new ResizeObserver(placer)
+    ro.observe(node)
+    return { destroy: () => ro.disconnect() }
   }
 
   function closePicker() {
@@ -199,7 +246,7 @@
   })
 
   function moreActions(e: MouseEvent) {
-    const items = menu()
+    const items = menu(false)
     if (items.length) menuFrom(e.currentTarget as Element, items)
   }
 
@@ -219,7 +266,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-<article class="msg" class:cont class:head={!cont} class:first={!cont} class:mine class:system={m.system} class:ment={mentioned} class:v-anim-monte={fresh} class:editing data-id={m.id} tabindex="0" use:ctx={menu} onmouseenter={placeTools} onfocusin={() => (actif = true)} onpointerdown={() => (actif = true)}>
+<article bind:this={racine} class="msg" class:cont class:head={!cont} class:first={!cont} class:mine class:system={m.system} class:ment={mentioned} class:v-anim-monte={fresh} class:editing data-id={m.id} tabindex="0" use:ctx={menu} onmouseenter={placeTools} onfocusin={() => (actif = true)} onpointerdown={() => (actif = true)}>
   <div class="msg-gutter">
     {#if !cont && !m.system}<button class="profile-link msg-av" onclick={() => openProfile(m.author.id, serverId)} aria-label="Profil de {nom(m.author.id, m.author.pseudo)}"><Avatar pseudo={m.author.pseudo} userId={m.author.id} {serverId} /></button>{/if}
     {#if m.pinned_at && (cont || m.system)}<span class="pinned" role="img" aria-label="Message épinglé" title="Message épinglé"><Icon name="epingle" size={13} /></span>{/if}
@@ -228,7 +275,7 @@
   <div class="msg-col">
     {#if m.reply_to}
       <button class="reply-ref" onclick={() => jumpTo(m.reply_to!.id)} title="Aller au message">
-        <Icon name="repondre" size={14} /><span class="reply-author">{nom(m.reply_to.author.id, m.reply_to.author.pseudo)}</span><span class="reply-text">{m.reply_to.content}</span>
+        <Icon name="repondre" size={14} /><span class="reply-author">{nom(m.reply_to.author.id, m.reply_to.author.pseudo)}</span><span class="reply-text">{apercuCitation(m.reply_to.content)}</span>
       </button>
     {/if}
     {#if !cont && !m.system}
@@ -242,16 +289,20 @@
     {/if}
 
     {#if editing}
-      <div class="edit-box">
-        <EditAttachments bind:this={attach} bind:items canAttach={app.canConv(convKey, 'attach_files')} />
-        <textarea class="plbls-textarea" rows="2" bind:value={draft} onkeydown={editKey} onpaste={editPaste} maxlength="4000" aria-label="Modifier le message"></textarea>
+      <div class="edit-box" role="group" aria-label="Correction du message"
+        ondragover={(e) => { if (e.dataTransfer?.types.includes('Files')) { e.preventDefault(); glisse = true } }}
+        ondragleave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) glisse = false }}
+        ondrop={(e) => { glisse = false; if (!e.dataTransfer?.files.length) return; e.preventDefault(); void attach?.add(e.dataTransfer.files) }}>
+        <EditAttachments bind:this={attach} bind:items {glisse} canAttach={app.canConv(convKey, 'attach_files')} />
+        <textarea class="plbls-textarea" rows="1" bind:this={champ} enterkeyhint={auDoigt() ? 'enter' : 'done'} bind:value={draft} onkeydown={editKey} onpaste={editPaste} aria-label="Modifier le message"></textarea>
+        {#if tropLong(draft)}<p class="edit-empty" role="alert">Message trop long : 4 000 signes au plus.</p>{/if}
         {#if proposeDelete}
-          <p class="edit-empty">Un message ne peut pas être vide. <button class="v-btn sm sec" onclick={() => { editing = false; proposeDelete = false; void remove() }}>Supprimer le message</button></p>
+          <p class="edit-empty">Un message ne peut pas être vide. <button class="v-btn sm sec" onclick={() => { finirCorrection(); proposeDelete = false; void remove() }}>Supprimer le message</button></p>
         {/if}
         <div class="edit-actions">
           {#if app.canConv(convKey, 'attach_files')}<BoutonFichier label="Joindre un fichier" class="sm" multiple onfichiers={(f) => void attach?.add(f)} />{/if}
           <button class="v-btn sm" disabled={uploading} onclick={saveEdit}>Enregistrer</button>
-          <button class="v-btn sm sec" onclick={() => (editing = false)}>Annuler</button>
+          <button class="v-btn sm sec" onclick={finirCorrection}>Annuler</button>
           <span class="edit-hint"><kbd class="v-kbd">Entrée</kbd> pour valider · <kbd class="v-kbd">Échap</kbd> pour annuler</span>
         </div>
       </div>

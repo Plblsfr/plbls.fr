@@ -34,18 +34,18 @@ describe('barre de fenêtre sans cadre', () => {
 
   it('la barre suit la hauteur de la barre des espaces et du bandeau de reconnexion', () => {
     expect(css).toMatch(/html:has\(\.app\[data-espaces\]\)[^\n]*\.barre-fenetre \{ height: 52px;/)
-    expect(css).toMatch(/@media \(max-width: 900px\) \{\n[^\n]*\.app\[data-espaces\][^\n]*\.barre-fenetre \{ height: 48px; \}/)
     expect(css).toMatch(/\.conn-banner\)[^\n]*\.barre-fenetre \{ height: 32px;/)
   })
 
-  it('la bande des sections est au moins aussi haute que la barre', () => {
-    expect(regle('.svc-tete')).toContain('min-height: max(56px, var(--cadre-h))')
+  it('l’en-tête de page laisse la place des boutons', () => {
+    expect(regle('.entete')).toContain('var(--cadre-boutons)')
+    expect(regle('.entete-bande', 'max-width: 720px')).toContain('var(--cadre-boutons)')
   })
 })
 
 describe('en-têtes qui ne touchent pas le haut de la fenêtre', () => {
   it('ne réservent plus la place des boutons en navigation Espaces ni sous le bandeau de reconnexion', () => {
-    expect(css).toContain(".app[data-espaces] :is(.main-head, .svc-tete, .marge-tete, .p-top, .p-nav-h, .ssp-top, .ssp-nav-h)) { --cadre-boutons: 0px; }")
-    expect(css).toContain(".main:has(> .conn-banner) :is(.main-head, .svc-tete, .p-top, .p-nav-h, .ssp-top, .ssp-nav-h)) { --cadre-boutons: 0px; }")
+    expect(css).toContain(".app[data-espaces] :is(.main-head, .entete, .entete-bande, .marge-tete, .p-top, .p-nav-h, .ssp-top, .ssp-nav-h)) { --cadre-boutons: 0px; }")
+    expect(css).toContain(".main:has(> .conn-banner) :is(.main-head, .entete, .entete-bande, .p-top, .p-nav-h, .ssp-top, .ssp-nav-h)) { --cadre-boutons: 0px; }")
   })
 })

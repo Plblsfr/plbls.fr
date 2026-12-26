@@ -3,8 +3,9 @@ export type Demande = {
   message?: string
   action?: string
   refus?: string
+  annuler?: string
   destructif?: boolean
-  saisie?: { label: string; valeur?: string; exiger?: string }
+  saisie?: { label: string; valeur?: string; exiger?: string; requis?: string; verifier?: (valeur: string) => string | Promise<string> }
   case?: string
 }
 
@@ -14,6 +15,7 @@ export const confirmation = $state<{ en: (Demande & { resoudre: (r: Reponse) => 
 
 export function peutValider(d: Demande, valeur: string, coche: boolean): boolean {
   if (d.saisie?.exiger !== undefined && valeur.trim().toLowerCase() !== d.saisie.exiger.trim().toLowerCase()) return false
+  if (d.saisie?.requis && !valeur.trim()) return false
   return !d.case || coche
 }
 

@@ -12,7 +12,7 @@
 | **Groupe** | Ensemble de comptes ; il reçoit des rôles et des règles comme un compte. Appartenance avec expiration possible | `Modérateurs` |
 | **Liaison** | Rôle donné à un compte ou un groupe, partout ou sur une ressource, avec expiration possible | `Modérateur` → alice sur le serveur X |
 | **Tout le monde** | Rôle système appliqué à tout compte connecté, non supprimable, non liable | |
-| **Administrateur aegis** | Rôle système qui porte `aegis:admin` | |
+| **Administrateur des accès** | Rôle système qui porte `aegis:admin` | |
 
 Tables : `apps`, `resource_types`, `permissions`, `accounts` (annuaire), `groups`, `group_members`, `roles`, `rules`,
 `role_bindings`, `audit_log` (`api/aegis/migrations`). Toute mutation et son entrée de journal sont dans la même transaction.

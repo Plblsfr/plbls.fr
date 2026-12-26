@@ -1,15 +1,17 @@
 <script lang="ts">
   import { Attente, Icon, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
+  import { completerEntete } from '../../lib/entete.svelte'
   import { router, hrefs } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
   import { nomPersonne } from './admin'
   import { admin } from './admin.svelte'
   import { confirmerEffacementDe } from './effacement'
-  import { dateHeure, jourLocal, jourLong } from './formats'
+  import { dateHeure, jourLocal, jourMoyen } from './formats'
   import { intitule, libelleRecap } from './periodes'
   import { lecturesDe, sablierApi } from './sablier'
+  import SablierAttente from './SablierAttente.svelte'
   import SablierCarte from './SablierCarte.svelte'
   import SablierPeriode, { suivrePeriode } from './SablierPeriode.svelte'
   import SablierRecap from './SablierRecap.svelte'
@@ -41,7 +43,7 @@
   const nom = $derived(app.nomDuCompte(sub, nomCompte))
   const moi = $derived(sub === app.sablierMe?.sub)
   const pret = $derived(etat.charge && !!etat.stats && !!etat.trophees && !!etat.series)
-  const liste = $derived(etat.stats ? cartes(etat.stats, nomSalon, etat.aujourdhui, SALON_INACCESSIBLE) : [])
+  const liste = $derived(etat.statsAJour ? cartes(etat.statsAJour, nomSalon, etat.aujourdhui, SALON_INACCESSIBLE) : [])
 
   async function effacer() {
     if (effacement || !(await confirmerEffacementDe(nom))) return
@@ -56,14 +58,11 @@
       effacement = false
     }
   }
+
+  completerEntete(() => ({ titre: nom, retour: { label: 'Personnes', href: hrefs.stats('admin', 'personnes') }, detail: etat.premierJour ? `Depuis le ${jourMoyen(etat.premierJour)}` : undefined }))
 </script>
 
 <section class="sab-sec" aria-label="Stats de {nom}">
-  <div class="sab-ligne"><a class="plbls-button plbls-button--contour plbls-button--compact" href={hrefs.stats('admin', 'personnes')} data-retour><Icon name="gauche" size={16} />Personnes</a></div>
-  <div class="sab-col" style:gap="0">
-    <h2 class="sab-h2">{nom}</h2>
-    {#if etat.premierJour}<p class="sab-note">Premier jour d’activité : {jourLong(etat.premierJour)}</p>{/if}
-  </div>
   {#if !pret}
     <Attente titre="Les stats ne s’affichent pas" erreur={etat.erreur} reessayer={() => ouvrir()} texte="Lecture des stats…" />
   {:else if etat.stats && etat.trophees && etat.series}
@@ -77,9 +76,15 @@
       <Attente erreur={etat.erreur} reessayer={() => etat.chargerStats()} />
     {/if}
     <p class="sab-note">{intitule(etat.periode, etat.date, etat.aujourdhui)} · mêmes stats que celles que {nom} voit</p>
-    <div class="sab-g sab-g2">
-      {#each liste as c (c.domaine)}<SablierCarte carte={c} periode={etat.periode} date={etat.date} aujourdhui={etat.aujourdhui} />{/each}
-    </div>
+    {#if !etat.erreur}
+      {#if etat.statsAJour}
+        <div class="sab-g sab-g2">
+          {#each liste as c (c.domaine)}<SablierCarte carte={c} periode={etat.periode} date={etat.date} aujourdhui={etat.aujourdhui} />{/each}
+        </div>
+      {:else}
+        <SablierAttente />
+      {/if}
+    {/if}
     <SablierSeries series={etat.series} />
     <SablierTrophees trophees={etat.trophees} periode={etat.periode} date={etat.date} aujourdhui={etat.aujourdhui} />
     {#if etat.recaps?.length}
@@ -93,7 +98,7 @@
   {/if}
   <div class="sab-card">
     <div class="sab-tete" style:align-items="center">
-      <div class="sab-col"><p class="sab-h3">Effacer les données de {nom}</p><p class="sab-note">Stats, trophées, récaps et réglages, définitivement. La collecte continue ensuite. Un import d’historique rejoué après l’effacement serait compté de nouveau.</p></div>
+      <div class="sab-col"><p class="sab-h3">Effacer les données de {nom}</p><p class="sab-note">Stats, trophées, récaps et réglages, définitivement. Stats recommence à compter ensuite. Un import d’historique rejoué après l’effacement serait compté de nouveau.</p></div>
       <Bouton danger disabled={effacement} onclick={effacer}>Effacer ses données…</Bouton>
     </div>
   </div>

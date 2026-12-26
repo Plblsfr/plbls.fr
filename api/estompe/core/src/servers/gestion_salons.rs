@@ -4,7 +4,7 @@ pub(super) fn salon_invalide() -> Response {
     write_err(
         StatusCode::BAD_REQUEST,
         "invalid_channel",
-        "nom : 1 à 30 caractères ; type : text, voice, videos, music ou cinema",
+        "nom : 1 à 60 caractères ; type : text, voice, videos, music ou cinema",
     )
 }
 
@@ -29,7 +29,7 @@ pub(super) async fn creer_salon(
     if !acc.can(roles::MANAGE_CHANNELS) {
         return Ok(interdit());
     }
-    let nom = nom_propre(&nom_brut, 30);
+    let nom = nom_propre(&nom_brut, 60);
     let sujet = sujet_brut.trim().to_string();
     let invalide =
         |code: &str, message: &str| Ok(write_err(StatusCode::BAD_REQUEST, code, message));
@@ -265,11 +265,11 @@ pub(super) async fn renommer_salon(
     let cid = id_salon(&p)?;
     let entree = decode(body).await?;
     let brut = champ_texte(&entree, "name").ok_or_else(mauvais)?;
-    let Some(nom) = nom_propre(&brut, 30) else {
+    let Some(nom) = nom_propre(&brut, 60) else {
         return Ok(write_err(
             StatusCode::BAD_REQUEST,
             "invalid_name",
-            "nom : 1 à 30 caractères",
+            "nom : 1 à 60 caractères",
         ));
     };
     let r = sqlx::query("UPDATE channels SET name=$3 WHERE id=$2::uuid AND server_id=$1::uuid")

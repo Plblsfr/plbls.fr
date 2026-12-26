@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { Icon, BoutonIcone } from '@plbls/ui-svelte'
+  import { BoutonIcone, Icon } from '@plbls/ui-svelte'
   import { router } from '../../lib/route.svelte'
   import type { Categorie, Historique } from './api'
   import { hauteur, milieu, mouvements, moyenneHistorique, titreDe } from './calculs'
   import { ecartRond, eurosRonds, moisSeul, sensDe } from './formats'
   import { hrefMois } from './vues'
 
-  let { historique, categories = null, onmenu }: { historique: Historique; categories?: Categorie[] | null; onmenu?: () => void } = $props()
+  let { historique, categories = null }: { historique: Historique; categories?: Categorie[] | null } = $props()
 
   const points = $derived(historique.periods)
   const choisi = $derived(points.findIndex((p) => p.id === router.parametre('periode')))
@@ -16,14 +16,11 @@
   const moyenne = $derived(moyenneHistorique(points))
   const bouge = $derived(mouvements(points, categories))
   const nom = (i: number) => `${titreDe(points[i])}${points[i].current ? ' (en cours)' : ''}`
+  const choisir = (i: number) => router.regler({ periode: points[i].id })
 </script>
 
-<header class="tir-tete-bloc">
-  <div class="tir-tete-ligne">
-    {#if onmenu}<BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />{/if}
-    <h1 class="tir-titre">Évolution</h1>
-  </div>
-  <p class="tir-note" style:font-size="14px">Dépenses des {points.length} dernières périodes · touche une barre pour la voir</p>
+<header class="tir-intro">
+  <p class="tir-note" style:font-size="14px">Tes dépenses sur {points.length} mois. Touche une barre pour la voir.</p>
 </header>
 
 <div class="tir-corps tir-etroit">
@@ -32,16 +29,17 @@
   {:else}
     <section class="tir-graphe" aria-label="Dépenses par période">
       <div class="tir-graphe-tete">
-        <span class="tir-texte">{point ? nom(ici) : ''}</span>
-        <strong>{point ? eurosRonds(point.total) : ''}</strong>
+        <BoutonIcone icone="gauche" label="Mois précédent" disabled={ici <= 0} onclick={() => choisir(ici - 1)} />
+        <p aria-live="polite"><span class="tir-texte">{point ? nom(ici) : ''}</span><strong>{point ? eurosRonds(point.total) : ''}</strong></p>
+        <BoutonIcone icone="droite" label="Mois suivant" disabled={ici >= points.length - 1} onclick={() => choisir(ici + 1)} />
       </div>
-      {#if moyenne !== null && max > 0}<p class="tir-note tir-moyenne-texte"><span aria-hidden="true"></span>En moyenne {eurosRonds(moyenne)}</p>{/if}
+      {#if moyenne !== null && max > 0}<p class="tir-note tir-moyenne-texte"><span aria-hidden="true"></span>Moyenne sur {moyenne.mois} mois : {eurosRonds(moyenne.montant)}</p>{/if}
       <div class="tir-barres">
         {#if moyenne !== null && max > 0}
-          <div class="tir-moyenne" style:bottom="{hauteur(moyenne, max)}%"></div>
+          <div class="tir-moyenne" style:bottom="{hauteur(moyenne.montant, max)}%"></div>
         {/if}
         {#each points as p, i (p.id)}
-          <button class="tir-barre" class:tir-barre--encours={p.current} aria-pressed={i === ici} aria-label="{nom(i)} : {eurosRonds(p.total)}" onclick={() => router.regler({ periode: p.id })}>
+          <button class="tir-barre" class:tir-barre--encours={p.current} aria-pressed={i === ici} aria-label="{nom(i)} : {eurosRonds(p.total)}" onclick={() => choisir(i)}>
             <span style:height="{hauteur(p.total, max)}%"></span>
           </button>
         {/each}

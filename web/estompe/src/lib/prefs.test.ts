@@ -27,18 +27,16 @@ describe('réduire les animations', () => {
 })
 
 describe('navigation', () => {
-  afterEach(() => { prefs.navigation = 'classique'; prefs.servicesEpingles = []; prefs.save() })
+  afterEach(() => { prefs.navigation = 'classique'; prefs.menuReplie = false; prefs.save() })
 
-  it('garde la navigation classique sans épingle par défaut', () => {
+  it('garde la navigation classique et le menu déplié par défaut', () => {
     expect(prefs.navigation).toBe('classique')
-    expect(prefs.servicesEpingles).toEqual([])
+    expect(prefs.menuReplie).toBe(false)
   })
-  it('enregistre le mode choisi et les services épinglés', () => {
-    prefs.navigation = 'lanceur'
-    prefs.servicesEpingles = ['films', 'musique']
+  it('enregistre le mode choisi et le menu replié', () => {
+    prefs.navigation = 'espaces'
+    prefs.menuReplie = true
     prefs.save()
-    const lu = JSON.parse(localStorage.getItem('estompe.prefs') ?? '{}')
-    expect(lu.navigation).toBe('lanceur')
-    expect(lu.servicesEpingles).toEqual(['films', 'musique'])
+    expect(JSON.parse(localStorage.getItem('estompe.prefs') ?? '{}')).toMatchObject({ navigation: 'espaces', menuReplie: true })
   })
 })

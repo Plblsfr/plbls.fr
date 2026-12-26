@@ -45,7 +45,7 @@ components:
     Note:
       description: |
         `{id, folder_id, title, content, tags, links, version, revision, updated_by, created_at, updated_at, deleted_at, role}`.
-        `title` : 300 caractères au plus, « Sans titre » si vide ; `content` : markdown, 1 Mo au plus ; `tags` : tags du contenu en
+        `title` : 300 caractères au plus, peut être vide ; `content` : markdown, 1 Mo au plus ; `tags` : tags du contenu en
         minuscules ; `links` : titres visés par les liens `[[…]]`, en minuscules ; `version` : +1 à chaque écriture ;
         `updated_by` : `sub` de la dernière personne qui l'a écrite ; `deleted_at` : date de mise à la corbeille ou `null`.
       type: object
@@ -158,13 +158,13 @@ paths:
         "404": {$ref: "#/components/responses/404"}
     put:
       summary: Écrire une note (titre, contenu, dossier)
-      description: "Corps `{title, content, folder_id, version, device?}` ; `device` : nom de l'appareil, repris dans le titre d'une copie de conflit."
+      description: "Corps `{title, content, folder_id, version, device?, merge?}` ; `device` : nom de l'appareil, repris dans le titre d'une copie de conflit ; `merge` : le client réunit lui-même les changements, le 409 ne crée alors aucune copie."
       responses:
         "200": {description: Note}
         "400": {$ref: "#/components/responses/400"}
         "403": {$ref: "#/components/responses/403"}
         "404": {$ref: "#/components/responses/404"}
-        "409": {description: "`conflict` : `{error, message, note: Note (actuelle), copy: Note (contenu envoyé)}`"}
+        "409": {description: "`conflict` : `{error, message, note: Note (actuelle), copy: Note (contenu envoyé)}` ; sans `copy` avec `merge`"}
         "413": {description: "`too_large`"}
     delete:
       summary: Mettre une note à la corbeille

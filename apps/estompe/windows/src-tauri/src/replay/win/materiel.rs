@@ -153,7 +153,7 @@ pub fn gpu(amf_permis: bool) -> Result<Gpu, String> {
             return Ok(Gpu { adaptateur, nom, h264, hevc, amf });
         }
     }
-    Err("aucun encodeur vidéo matériel (AMD, NVIDIA ou Intel) : l'instant replay est indisponible sur cette machine".into())
+    Err("ta carte graphique ne sait pas enregistrer de vidéo pendant un jeu".into())
 }
 
 fn ecran(fenetre: Option<isize>) -> HMONITOR {

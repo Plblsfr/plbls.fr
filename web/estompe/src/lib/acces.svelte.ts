@@ -3,7 +3,7 @@ import { api } from './api'
 import { messageOf, notify } from './ui'
 
 export const enc = encodeURIComponent
-const ECHEC = 'aegis a refusé la demande'
+const ECHEC = 'Le changement a été refusé.'
 
 export type Effet = 'allow' | 'deny'
 export type Sujet = 'role' | 'group' | 'account'
@@ -79,6 +79,7 @@ export const nomCompte = (c: Pick<Compte, 'email' | 'display_name' | 'sub'> | nu
 export const nomPersonne = (c: Compte & { pseudo?: string }) => c.display_name || c.pseudo || c.email || c.sub
 
 export const quand = (d: string | null | undefined) => (d ? new Date(d).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—')
+export const venue = (d: string | null | undefined) => (d ? `vu ${quand(d)}` : 'jamais venu')
 
 export const versIso = (local: string) => (local ? new Date(local).toISOString() : null)
 
@@ -99,19 +100,19 @@ export const ICONES_ETAT: Record<Etat, 'ok' | 'x' | 'minus' | 'filtre'> = {
 export const origine = (s: Source): string => {
   switch (s.kind) {
     case 'tout_le_monde': return 'Tout le monde'
-    case 'compte': return 'règle directe'
+    case 'compte': return 'un droit à part'
     case 'groupe': return `groupe ${s.group}`
     case 'role': return `rôle ${s.role}${s.group ? ` (via le groupe ${s.group})` : ''}${s.scope_id ? ` sur ${s.scope_id}` : ''}`
   }
 }
 
 export const ACTIONS: Record<string, string> = {
-  manifest: 'manifeste reçu', 'role.create': 'rôle créé', 'role.update': 'rôle modifié', 'role.delete': 'rôle supprimé',
+  manifest: 'service mis à jour', 'role.create': 'rôle créé', 'role.update': 'rôle modifié', 'role.delete': 'rôle supprimé',
   'group.create': 'groupe créé', 'group.update': 'groupe modifié', 'group.delete': 'groupe supprimé',
   'group.member.add': 'ajouté au groupe', 'group.member.remove': 'retiré du groupe',
-  'binding.create': 'rôle donné', 'binding.delete': 'rôle retiré', 'rule.allow': 'permission accordée', 'rule.deny': 'permission refusée',
-  'rule.update': 'règle modifiée', 'rule.delete': 'règle supprimée', 'access.grant': 'accès donné', 'access.invite': 'entré par une invitation', 'account.copy': 'droits copiés', 'account.purge': 'droits retirés',
-  'permissions.purge': 'permissions obsolètes purgées', expire: 'expiré',
+  'binding.create': 'rôle donné', 'binding.delete': 'rôle retiré', 'rule.allow': 'droit donné', 'rule.deny': 'droit refusé',
+  'rule.update': 'droit à part modifié', 'rule.delete': 'droit à part retiré', 'access.grant': 'accès donné', 'access.invite': 'entré par une invitation', 'account.copy': 'droits copiés', 'account.purge': 'droits retirés',
+  'permissions.purge': 'droits disparus effacés', expire: 'expiré',
 }
 
 export const tonAction = (a: string) =>
@@ -123,9 +124,9 @@ export const seDistingue = (e: Explication) => e.rules.some((r) => r.source.kind
 
 export const FILTRES_EFFECTIFS: Record<FiltreEffectifs, { label: string; garde: (e: Explication) => boolean }> = {
   distingue: { label: 'Ce qui le distingue', garde: seDistingue },
-  autorise: { label: 'Autorisées', garde: (e) => e.state === 'autorise' || e.state === 'partiel' },
-  refuse: { label: 'Refusées', garde: (e) => e.state === 'refuse' || e.state === 'non_defini' },
-  tout: { label: 'Toutes', garde: () => true },
+  autorise: { label: 'Autorisés', garde: (e) => e.state === 'autorise' || e.state === 'partiel' },
+  refuse: { label: 'Refusés', garde: (e) => e.state === 'refuse' || e.state === 'non_defini' },
+  tout: { label: 'Tous', garde: () => true },
 }
 
 const simplifier = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()

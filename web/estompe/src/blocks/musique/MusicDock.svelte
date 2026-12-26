@@ -8,7 +8,7 @@
   // Ailleurs il est hors écran : la musique continue, le mini-lecteur de la barre latérale suffit.
   const cid = $derived(voice.channelId && voice.state !== 'idle' && app.music[voice.channelId] ? voice.channelId : '')
   let host = $state<HTMLElement>()
-  let rect = $state<{ top: number; left: number; width: number; height: number } | null>(null)
+  let rect = $state<{ top: number; left: number; width: number; height: number; coupe: string } | null>(null)
 
   $effect(() => {
     if (!cid || !host) return
@@ -31,7 +31,9 @@
     const update = () => {
       const r = slot.getBoundingClientRect()
       const view = slot.closest('.np')?.getBoundingClientRect()
-      rect = view && (r.bottom < view.top || r.top > view.bottom) ? null : { top: r.top, left: r.left, width: r.width, height: r.height }
+      const dehors = view && (r.bottom <= view.top || r.top >= view.bottom)
+      const coupe = view ? `${Math.max(0, view.top - r.top)}px 0 ${Math.max(0, r.bottom - view.bottom)}px` : '0'
+      rect = dehors ? null : { top: r.top, left: r.left, width: r.width, height: r.height, coupe }
     }
     update()
     const ro = new ResizeObserver(update)
@@ -44,5 +46,5 @@
 
 {#if cid}
   <div class="music-dock" class:docked={!!rect} bind:this={host} aria-label="Lecteur YouTube"
-    style={rect ? `top:${rect.top}px;left:${rect.left}px;width:${rect.width}px;height:${rect.height}px` : ''}></div>
+    style={rect ? `top:${rect.top}px;left:${rect.left}px;width:${rect.width}px;height:${rect.height}px;clip-path:inset(${rect.coupe} round var(--r-l))` : ''}></div>
 {/if}

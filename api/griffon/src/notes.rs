@@ -38,6 +38,8 @@ struct Modification {
     version: i32,
     #[serde(default)]
     device: Option<String>,
+    #[serde(default)]
+    merge: bool,
 }
 
 async fn inserer(
@@ -159,6 +161,11 @@ pub fn titre_de_copie(
         Some(a) => format!(" (conflit {a}, {date})"),
         None => format!(" (conflit, {date})"),
     };
+    let titre = if titre.is_empty() {
+        acces::SANS_TITRE
+    } else {
+        titre
+    };
     let garde = acces::TITRE_MAX.saturating_sub(suffixe.chars().count());
     format!("{}{suffixe}", titre.chars().take(garde).collect::<String>())
 }
@@ -197,6 +204,16 @@ async fn modifier_(
         return Err(acces::interdit_ecriture());
     }
     if n.version != m.version || n.deleted_at.is_some() {
+        if m.merge {
+            return Err(json(
+                StatusCode::CONFLICT,
+                &json!({
+                    "error": "conflict",
+                    "message": "la note a changé ailleurs",
+                    "note": n,
+                }),
+            ));
+        }
         let copie = Uuid::new_v4();
         let (proprietaire, place) = match n.folder_id {
             Some(d) => match acces::dossier_cible(&mut tx, p, d).await.map_err(bd)? {
@@ -227,7 +244,7 @@ async fn modifier_(
             StatusCode::CONFLICT,
             &json!({
                 "error": "conflict",
-                "message": "la note a changé ailleurs : vos modifications sont dans une copie",
+                "message": "la note a changé ailleurs : tes modifications sont dans une copie",
                 "note": n,
                 "copy": copie,
             }),

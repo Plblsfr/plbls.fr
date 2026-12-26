@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Loader, Modal, Interrupteur, Bouton } from '@plbls/ui-svelte'
+  import { Loader, Modal, Interrupteur, Bouton, Segments } from '@plbls/ui-svelte'
   import CameraPreview from './CameraPreview.svelte'
   import CameraFxControls from './CameraFxControls.svelte'
   import { platform, type CaptureSource } from '../lib/platform'
@@ -11,7 +11,7 @@
   const PRESETS: { id: string; label: string; hint: string; res: ScreenRes; fps: ScreenFps; motion: boolean }[] = [
     { id: 'fluide', label: 'Fluide', hint: 'Jeux et vidéos : mouvement fluide', res: '1080p', fps: 60, motion: true },
     { id: 'net', label: 'Net', hint: 'Documents et code : image nette', res: '1440p', fps: 30, motion: false },
-    { id: 'eco', label: 'Économie de données', hint: 'Connexion lente ou mobile', res: '720p', fps: 30, motion: true },
+    { id: 'eco', label: 'Économie de données', hint: 'Connexion lente ou téléphone', res: '720p', fps: 30, motion: true },
   ]
   const preset = (p: (typeof PRESETS)[number]) => { prefs.screenRes = p.res; prefs.screenFps = p.fps; prefs.screenMotion = p.motion }
   const mbps = (bits: number) => `${(bits / 1e6).toFixed(bits < 1e7 ? 1 : 0).replace('.0', '')} Mb/s`
@@ -19,7 +19,7 @@
   // Choix effectif : ramené aux plafonds du serveur (affichés grisés dans les listes).
   const eff = $derived(clampScreen(prefs.screenRes, prefs.screenFps, voice.maxScreen))
   const resOk = (r: ScreenRes) => SCREEN_RES[r].height <= voice.maxScreen.height
-  const resNote = (r: ScreenRes) => resOk(r) ? '' : SCREEN_RES[r].height > voice.limits.height ? ' (non proposé par le serveur)' : ' (au-delà de ton écran)'
+  const resNote = (r: ScreenRes) => resOk(r) ? undefined : SCREEN_RES[r].height > voice.limits.height ? 'Pas proposé ici' : 'Plus grand que ton écran'
   const kind = $derived(voice.picker)
   const close = () => voice.closePicker()
   let shot = $state<HTMLVideoElement>() // aperçu de l'écran choisi
@@ -104,7 +104,7 @@
         </div>
         {#if loadError || voice.error}<p class="picker-err-line small" role="alert">{loadError || voice.error}</p>{/if}
         <div class="row picker-actions">
-          <Bouton variante="contour" onclick={() => void voice.pickScreen('system')} title="Si la liste ne montre pas ce que tu cherches">Autre méthode</Bouton>
+          <Bouton variante="contour" onclick={() => void voice.pickScreen('system')} title="Si la liste ne montre pas ce que tu cherches">Choisir autrement</Bouton>
           <Bouton variante="contour" onclick={() => void loadSources()}>Actualiser</Bouton>
           <Bouton variante="contour" onclick={close}>Annuler</Bouton>
         </div>
@@ -127,26 +127,19 @@
           {/each}
         </div>
         <details class="advanced">
-          <summary>Avancé</summary>
+          <summary>Détails</summary>
         <div class="plbls-field">
-          <label class="plbls-field__label" for="pq">Résolution</label>
-          <select id="pq" class="plbls-select" value={eff.res} onchange={(e) => (prefs.screenRes = e.currentTarget.value as ScreenRes)}>
-            {#each Object.keys(SCREEN_RES) as r (r)}<option value={r} disabled={!resOk(r as ScreenRes)}>{RES_LABEL[r as ScreenRes]}{resNote(r as ScreenRes)}</option>{/each}
-          </select>
+          <span class="plbls-field__label">Résolution</span>
+          <Segments mode="radios" label="Résolution" valeur={eff.res} options={(Object.keys(SCREEN_RES) as ScreenRes[]).map((r) => ({ valeur: r, label: RES_LABEL[r], desactive: !resOk(r), titre: resNote(r) }))} onchange={(r) => (prefs.screenRes = r)} />
         </div>
         <div class="plbls-field">
-          <label class="plbls-field__label" for="pf">Images par seconde</label>
-          <select id="pf" class="plbls-select" value={eff.fps} onchange={(e) => (prefs.screenFps = Number(e.currentTarget.value) as ScreenFps)}>
-            {#each SCREEN_FPS as f (f)}<option value={f} disabled={f > voice.limits.fps}>{f} i/s{f > voice.limits.fps ? ' (non proposé par le serveur)' : ''}</option>{/each}
-          </select>
-          <p class="small v-mute">Partage : <strong>{RES_LABEL[eff.res]} · {eff.fps} i/s</strong>, environ {mbps(screenBitrate(eff.res, eff.fps))} montants.
-            {#if prefs.screenAuto}Si la connexion ou l'ordinateur ne suit pas, la qualité baisse toute seule ({prefs.screenMotion ? 'résolution d\'abord, puis images/s' : 'images/s d\'abord, puis résolution'}).{:else}La qualité choisie est maintenue, même si la connexion est mauvaise.{/if}
-            {#if eff.fps > 60}Beaucoup de systèmes plafonnent la capture d'écran à 60 i/s.{/if}
-            {#if SCREEN_RES[eff.res].height > 1080}Au-delà de 1080p, chaque spectateur consomme aussi beaucoup côté serveur.{/if}</p>
+          <span class="plbls-field__label">Images par seconde</span>
+          <Segments mode="radios" label="Images par seconde" valeur={eff.fps} options={SCREEN_FPS.map((f) => ({ valeur: f, label: String(f), desactive: f > voice.limits.fps, titre: f > voice.limits.fps ? 'Pas proposé ici' : undefined }))} onchange={(f) => (prefs.screenFps = f)} />
+          <p class="small v-mute">Ta connexion doit pouvoir envoyer environ {mbps(screenBitrate(eff.res, eff.fps))}. Plus d'images : plus fluide. Une plus grande résolution : plus net.</p>
         </div>
         </details>
-        <Interrupteur bind:checked={prefs.screenMotion}>Privilégier la fluidité (jeux, vidéos) plutôt que la netteté du texte</Interrupteur>
-        <Interrupteur bind:checked={prefs.screenAuto}>Réduire automatiquement si la connexion ne suit pas</Interrupteur>
+        <Interrupteur bind:checked={prefs.screenMotion}>Plutôt fluide que net (jeux, vidéos)</Interrupteur>
+        <Interrupteur bind:checked={prefs.screenAuto}>Baisser la qualité si la connexion ne suit pas</Interrupteur>
       {:else}
         <CameraPreview oncams={(l) => (cams = l)} />
         <div class="plbls-field">
@@ -157,19 +150,21 @@
           </select>
         </div>
         <CameraFxControls />
+        <details class="advanced">
+        <summary>Détails</summary>
         <div class="plbls-field">
           <label class="plbls-field__label" for="pcq">Qualité</label>
           <select id="pcq" class="plbls-select" bind:value={prefs.cameraQuality}>
             {#each Object.keys(CAMERA) as q (q)}<option value={q}>{CAMERA_LABEL[q as CameraQuality]}</option>{/each}
           </select>
-          <p class="small v-mute">Débit montant : environ {mbps(CAMERA[prefs.cameraQuality].bitrate)}.</p>
         </div>
+        </details>
       {/if}
       {#if !sourceStep}
       {#if voice.error}<p class="picker-err-line small" role="alert">{voice.error}</p>{/if}
       <div class="row picker-actions">
         <Bouton variante="contour" onclick={close}>Annuler</Bouton>
-        {#if kind === 'screen' && !live}<Bouton variante="contour" onclick={() => voice.changeSource()}>Changer de source</Bouton>{/if}
+        {#if kind === 'screen' && !live}<Bouton variante="contour" onclick={() => voice.changeSource()}>Choisir autre chose</Bouton>{/if}
         <Bouton onclick={start} disabled={(kind === 'screen' && !live && !voice.preview && !voice.nativeSource)}>{live ? 'Appliquer' : kind === 'screen' ? 'Partager' : 'Activer la caméra'}</Bouton>
       </div>
       {/if}

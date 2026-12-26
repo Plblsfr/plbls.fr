@@ -182,7 +182,7 @@ export async function simulerTirelire(page: Page, p: Profil & { tirelire?: boole
     const corps = () => (req.postDataJSON() ?? {}) as Record<string, unknown>
     srv.appels.push({ methode, chemin: url.pathname, requete: url.search, corps: methode !== 'GET' && methode !== 'DELETE' && url.pathname !== '/statements/import' ? corps() : undefined })
     const inconnu = () => json(route, { error: 'not_found', message: 'introuvable' }, 404)
-    if (url.pathname === '/me') return json(route, { sub: 'kc-moi', name: 'Camille', email: '', permissions: { access: srv.acces } })
+    if (url.pathname === '/me') return json(route, { sub: 'kc-moi', name: 'Camille', email: '', permissions: { access: srv.acces, bank: true } })
     if (!srv.acces) return json(route, { error: 'forbidden', message: 'permission tirelire:access manquante' }, 403)
     if (url.pathname === '/accounts') return json(route, { accounts: srv.releves.length ? [{ id: 1, bank: 'cmb', iban: 'FR00 0000 0000 0000 0000 0000 000', bic: null, number: null, reference: null, holder: 'Camille Exemple', savings: false, statements: srv.releves.length }] : [] })
     if (url.pathname === '/categories') return json(route, { categories: CATEGORIES })
@@ -231,29 +231,41 @@ export async function simulerTirelire(page: Page, p: Profil & { tirelire?: boole
     if (url.pathname === '/periods') return json(route, { periods: periodes, known_through: srv.connu() })
     if (url.pathname === '/summary') {
       const p = trouver()
-      if (!p) return periodes.length ? inconnu() : json(route, { period: null, known_through: null, questions: 0, total: 0, previous: null, average: null, categories: [], to_confirm: { key: 'a_confirmer', name: 'À confirmer', amount: 0, share_bp: null, operations: 0 }, income: 0, savings: 0 })
+      if (!p) return periodes.length ? inconnu() : json(route, { period: null, known_through: null, questions: 0, total: 0, previous: null, average: null, categories: [], to_confirm: { key: 'a_confirmer', name: 'À classer', amount: 0, share_bp: null, operations: 0 }, income: 0, savings: 0 })
       const r = srv.resume(p)
       const i = periodes.indexOf(p)
       const avant = periodes[i + 1]
       const ref = avant ? srv.resume(avant).total : 0
       const moyennes = periodes.slice(i + 1).filter((x) => x.complete).slice(0, 3)
       const moy = moyennes.length ? Math.round(moyennes.reduce((s, x) => s + srv.resume(x).total, 0) / moyennes.length) : 0
+      const jour = p.current && avant ? new Date(Date.parse(avant.start) + Date.parse(srv.connu()!) - Date.parse(p.start)).toISOString().slice(0, 10) : null
+      let memeJour: Record<string, unknown> | undefined
+      if (avant && jour) {
+        const date = [jour, avant.end].sort()[0]
+        const m = srv.resume({ ...avant, end: date })
+        memeJour = { date, total: m.total, difference: r.total - m.total, change_bp: null, categories: m.categories, to_confirm: { key: 'a_confirmer', name: 'À classer', amount: m.aConfirmer, share_bp: m.part(m.aConfirmer), operations: m.sans } }
+      }
       return json(route, {
         period: p, known_through: srv.connu(), questions: srv.questions(), total: r.total,
-        previous: avant ? { period: avant, total: ref, difference: r.total - ref, change_bp: ref > 0 ? Math.round(((r.total - ref) * 10_000) / ref) : null } : null,
+        previous: avant ? { period: avant, total: ref, difference: r.total - ref, change_bp: ref > 0 ? Math.round(((r.total - ref) * 10_000) / ref) : null, same_day: memeJour } : null,
         average: moyennes.length ? { periods: moyennes.map((x) => x.id), total: moy, difference: r.total - moy, change_bp: moy > 0 ? Math.round(((r.total - moy) * 10_000) / moy) : null } : null,
-        categories: r.categories, to_confirm: { key: 'a_confirmer', name: 'À confirmer', amount: r.aConfirmer, share_bp: r.part(r.aConfirmer), operations: r.sans }, income: r.income, savings: r.savings,
+        categories: r.categories, to_confirm: { key: 'a_confirmer', name: 'À classer', amount: r.aConfirmer, share_bp: r.part(r.aConfirmer), operations: r.sans }, income: r.income, savings: r.savings,
       })
     }
     const detail = /^\/summary\/categories\/([a-z_]+)$/.exec(url.pathname)
     if (detail) {
       const cle = detail[1]
       const p = trouver()
-      const cat = cle === 'a_confirmer' ? { key: 'a_confirmer', name: 'À confirmer', kind: null } : CATEGORIES.find((c) => c.key === cle)
+      const cat = cle === 'a_confirmer' ? { key: 'a_confirmer', name: 'À classer', kind: null } : CATEGORIES.find((c) => c.key === cle)
       if (!p || !cat) return inconnu()
       const ops = srv.dans(p).filter((o) => (cle === 'a_confirmer' ? o.category === null && o.direction === 'debit' : o.category === cle)).sort((a, b) => b.counted_date.localeCompare(a.counted_date) || b.id - a.id)
       const total = ops.reduce((s, o) => s + (o.direction === 'debit' ? o.amount : -o.amount), 0)
       return json(route, { category: cat, period: p, total: cle === 'revenus' ? -total : total, operations: ops.map(({ mois: _m, ...o }) => o) })
+    }
+    if (url.pathname === '/operations' && methode === 'GET') {
+      const q = (url.searchParams.get('q') ?? '').toLowerCase()
+      const trouvees = srv.operations.filter((o) => o.merchant_name?.toLowerCase().includes(q)).sort((a, b) => b.counted_date.localeCompare(a.counted_date) || b.id - a.id).slice(0, 50)
+      return json(route, { operations: trouvees.map(({ mois: _m, ...o }) => o) })
     }
     if (url.pathname === '/history') {
       return json(route, {

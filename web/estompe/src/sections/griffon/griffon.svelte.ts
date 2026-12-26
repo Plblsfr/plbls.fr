@@ -2,10 +2,10 @@ import { DELAI_RELANCE } from '@plbls/ui-svelte'
 import { ApiError } from '../../lib/api'
 import type { Cible } from '../../components/Partager.svelte'
 import { platform } from '../../lib/platform'
-import { conflit, griffonApi, horsLigne, message, type ClientGriffon, type Dossier, type Genre, type Note, type PartageDonne, type PartageRecu, type Partages, type Resultat, type Role, type Synchro } from './api'
-import { depotPour, type Depot } from './depot'
-import { ajouter, apresEcriture, creationEnAttente, enAttente, reorienter, type Operation } from './file'
-import { FICHIER, LOCAL, liens, nouvelId, tags } from './format'
+import { conflit, FICHIER_MAX, griffonApi, horsLigne, message, type ClientGriffon, type Dossier, type Genre, type Note, type PartageDonne, type PartageRecu, type Partages, type Resultat, type Role, type Synchro, TYPES_FICHIER } from './api'
+import { depotPour, type Depot, type Refus, type RefusFichier } from './depot'
+import { ajouter, apresEcriture, creationEnAttente, enAttente, fusionner, reorienter, type Base, type Operation } from './file'
+import { epurer, FICHIER, LOCAL, liens, nouvelId, tags } from './format'
 
 export const DELAI_ECRITURE = 800
 export const PERIODE_SYNCHRO = 60_000
@@ -32,7 +32,7 @@ export function chercherLocalement(notes: Note[], q: string, tag?: string): Resu
     .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
     .slice(0, 50)
     .map((n) => {
-      const texte = n.content.replace(/\s+/g, ' ')
+      const texte = epurer(n.content).replace(/\s+/g, ' ')
       const normal = sansAccents(texte)
       const i = mots.length ? normal.indexOf(mots[0]) : -1
       const debut = Math.max(0, i - 60)
@@ -41,6 +41,29 @@ export function chercherLocalement(notes: Note[], q: string, tag?: string): Resu
         : `${debut ? '… ' : ''}${texte.slice(debut, i)}\u{e000}${texte.slice(i, i + mots[0].length)}\u{e001}${texte.slice(i + mots[0].length, i + 120)}`
       return { id: n.id, folder_id: n.folder_id, title: n.title, snippet, tags: n.tags, updated_at: n.updated_at }
     })
+}
+
+function raisonDe(e: unknown): string {
+  const statut = e instanceof ApiError ? e.status : 0
+  if (conflit(e)) return 'cette note a été mise à la corbeille.'
+  if (statut === 403) return 'tu ne peux plus modifier cette note.'
+  if (e instanceof ApiError && e.code === 'not_found') return 'cette note n’existe plus ou n’est plus partagée avec toi.'
+  if (statut === 413) return 'elle est trop longue. Raccourcis-la pour qu’elle soit de nouveau enregistrée.'
+  return message(e, 'Griffon les a refusés.')
+}
+
+const MO = 1024 * 1024
+export const refusAvantEnvoi = (f: File): string =>
+  !TYPES_FICHIER.includes(f.type) ? 'Seuls les images PNG, JPEG, GIF, WebP et les PDF peuvent être joints.' : f.size > FICHIER_MAX ? `Il dépasse ${FICHIER_MAX / MO} Mo.` : ''
+
+function raisonFichier(e: unknown): string {
+  const statut = e instanceof ApiError ? e.status : 0
+  if (statut === 413) return `Il dépasse ${FICHIER_MAX / MO} Mo.`
+  if (statut === 400 || statut === 415) return 'Il est vide ou abîmé, ou ce n’est ni une image ni un PDF.'
+  if (conflit(e) || statut === 409) return 'Cette note est dans la corbeille.'
+  if (statut === 403) return 'Tu ne peux plus modifier cette note.'
+  if (statut === 404) return 'Cette note n’existe plus ou n’est plus partagée avec toi.'
+  return message(e, 'Griffon l’a refusé.')
 }
 
 const maintenant = () => new Date().toISOString()
@@ -57,9 +80,11 @@ export class EtatGriffon {
   reseau = $state<EtatReseau>('inconnu')
   synchronisation = $state(false)
   erreur = $state('')
+  refusFichiers = $state.raw<Record<string, RefusFichier>>({})
   partages = $state.raw<Partages | null>(null)
   erreurPartages = $state('')
-  conflits = $state.raw<{ de: string; vers: string; titre: string }[]>([])
+  conflits = $state.raw<{ de: string; vers: string; titre: string; ligne?: boolean }[]>([])
+  refus = $state.raw<Record<string, Refus>>({})
   sub = $state('')
   private depot: Depot | null = null
   private envoi: Promise<void> | null = null
@@ -93,6 +118,8 @@ export class EtatGriffon {
       this.notes = Object.fromEntries(e.notes.map((n) => [n.id, n]))
       this.dossiers = Object.fromEntries(e.dossiers.map((d) => [d.id, d]))
       this.file = e.file
+      this.refus = e.refus ?? {}
+      this.refusFichiers = e.refusFichiers ?? {}
       this.curseur = e.curseur
       this.charge = true
       this.lu = e.curseur > 0
@@ -127,6 +154,8 @@ export class EtatGriffon {
     this.erreur = ''
     this.partages = null
     this.conflits = []
+    this.refus = {}
+    this.refusFichiers = {}
     this.sub = ''
     this.neuve = ''
     this.depot = null
@@ -146,7 +175,7 @@ export class EtatGriffon {
   async sauvegarderMaintenant() {
     this.arreter(this.minuteurSauvegarde)
     this.minuteurSauvegarde = null
-    await this.depot?.enregistrer({ curseur: this.curseur, notes: this.liste.filter((n) => n.id !== this.neuve), dossiers: Object.values(this.dossiers), file: this.file })
+    await this.depot?.enregistrer({ curseur: this.curseur, notes: this.liste.filter((n) => n.id !== this.neuve), dossiers: Object.values(this.dossiers), file: this.file, refus: this.refus, refusFichiers: this.refusFichiers })
   }
 
   private mettreNote(n: Note) { this.notes = { ...this.notes, [n.id]: n } }
@@ -196,11 +225,16 @@ export class EtatGriffon {
     for (const d of s.folders) dossiers[d.id] = enAttente(this.file, d.id) && dossiers[d.id] ? { ...d, name: dossiers[d.id].name, parent_id: dossiers[d.id].parent_id } : d
     for (const n of s.notes) {
       const l = notes[n.id]
-      notes[n.id] = enAttente(this.file, n.id) && l ? { ...n, title: l.title, content: l.content, folder_id: l.folder_id, tags: l.tags, links: l.links, version: l.version } : n
+      if (l && (enAttente(this.file, n.id) || this.refus[n.id])) notes[n.id] = { ...n, title: l.title, content: l.content, folder_id: l.folder_id, tags: l.tags, links: l.links, version: l.version }
+      else if (!l || n.version >= l.version) notes[n.id] = n
     }
     const vNotes = new Set(s.visible.notes)
     const vDossiers = new Set(s.visible.folders)
-    for (const id of Object.keys(notes)) if (!vNotes.has(id) && id !== this.neuve && !creationEnAttente(this.file, id)) delete notes[id]
+    for (const id of Object.keys(notes)) {
+      if (vNotes.has(id) || id === this.neuve || enAttente(this.file, id)) continue
+      if (this.refus[id]) notes[id] = { ...notes[id], role: notes[id].deleted_at ? notes[id].role : 'read' }
+      else delete notes[id]
+    }
     for (const id of Object.keys(dossiers)) if (!vDossiers.has(id) && !creationEnAttente(this.file, id)) delete dossiers[id]
     this.notes = notes
     this.dossiers = dossiers
@@ -229,7 +263,11 @@ export class EtatGriffon {
       } catch (e) {
         if (tour !== this.tour) return
         if (horsLigne(e)) { this.reseau = 'hors-ligne'; fini = false }
-        else if (!this.resoudre(op, e)) this.erreur = message(e, 'Une modification a été refusée par Griffon.')
+        else if (!this.resoudre(op, e)) {
+          if (op.op === 'creer-note' || op.op === 'ecrire-note') this.refuser(op, e)
+          else if (op.op === 'joindre') this.refuserFichier(op, raisonFichier(e), !(e instanceof ApiError && [400, 413, 415].includes(e.status)))
+          else this.erreur = message(e, 'Une modification a été refusée par Griffon.')
+        }
       } finally {
         this.enCours = false
       }
@@ -242,14 +280,90 @@ export class EtatGriffon {
   private resoudre(op: Operation, e: unknown): boolean {
     const c = conflit(e)
     if (!c || op.op !== 'ecrire-note') return false
-    const suite = this.file.filter((o) => o !== op)
     const dernier = this.notes[op.id]
+    if (!c.copy) {
+      if (!op.base || !dernier || c.note.deleted_at) return false
+      this.reunir(op, op.base, dernier, c.note)
+      return true
+    }
+    const suite = this.file.filter((o) => o !== op)
     const encore = suite.some((o) => o.op === 'ecrire-note' && o.id === op.id)
     this.file = [op, ...reorienter(suite, op.id, c.copy.id, c.copy.version)]
     this.mettreNote(c.note)
     this.mettreNote(encore && dernier ? { ...c.copy, content: dernier.content, tags: dernier.tags, links: dernier.links } : c.copy)
     this.conflits = [...this.conflits, { de: op.id, vers: c.copy.id, titre: c.copy.title }]
     return true
+  }
+
+  private reunir(op: Operation, base: Base, mien: Note, leur: Note) {
+    const suite = this.file.filter((o) => o !== op && !(o.op === 'ecrire-note' && o.id === op.id))
+    const r = fusionner(base, mien, leur)
+    if (r) {
+      const note = { ...leur, ...r, tags: tags(r.content), links: liens(r.content) }
+      this.mettreNote(note)
+      const reste = r.title === leur.title && r.content === leur.content && r.folder_id === leur.folder_id
+      const ecriture: Operation[] = reste ? [] : [{ op: 'ecrire-note', id: op.id, ...r, version: leur.version, base: { title: leur.title, content: leur.content, folder_id: leur.folder_id } }]
+      this.file = [op, ...ecriture, ...suite]
+      return
+    }
+    this.file = [op, ...suite]
+    this.mettreNote(leur)
+    const dossier = mien.folder_id && this.dossiers[mien.folder_id] && this.dossiers[mien.folder_id].role !== 'read' ? mien.folder_id : null
+    const heure = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+    const titre = `${(mien.title || 'Sans titre').slice(0, 260)} (ta version de ${heure})`
+    const copie = this.creerNote(dossier, titre, mien.content)
+    this.conflits = [...this.conflits, { de: op.id, vers: copie, titre, ligne: true }]
+  }
+
+  private refuser(op: Operation & { op: 'creer-note' | 'ecrire-note' }, e: unknown) {
+    const n = this.notes[op.id]
+    if (!n) return
+    const code = e instanceof ApiError ? e.code : ''
+    const supprimee = conflit(e)?.note.deleted_at
+    if (supprimee) this.mettreNote({ ...n, deleted_at: supprimee })
+    else if (code === 'read_only' || (code === 'not_found' && op.op === 'ecrire-note')) this.mettreNote({ ...n, role: 'read' })
+    else if (code.startsWith('folder') && op.op === 'ecrire-note' && op.base) this.mettreNote({ ...n, folder_id: op.base.folder_id })
+    const base = this.refus[op.id]?.base ?? (op.op === 'ecrire-note' ? op.base : undefined)
+    this.refus = { ...this.refus, [op.id]: { raison: raisonDe(e), base } }
+  }
+
+  private refuserFichier(op: Operation & { op: 'joindre' }, raison: string, reessayer: boolean) {
+    this.refusFichiers = { ...this.refusFichiers, [`${LOCAL}${op.local}`]: { note: op.id, nom: op.nom, type: op.type, raison, reessayer } }
+    this.sauvegarder()
+  }
+
+  private oublierRefusFichier(src: string) {
+    const { [src]: _, ...reste } = this.refusFichiers
+    this.refusFichiers = reste
+    this.sauvegarder()
+  }
+
+  reessayerFichier(src: string) {
+    const r = this.refusFichiers[src]
+    if (!r) return
+    this.oublierRefusFichier(src)
+    this.enfiler({ op: 'joindre', id: r.note, local: src.slice(LOCAL.length), nom: r.nom, type: r.type })
+  }
+
+  async retirerFichier(src: string) {
+    this.oublierRefusFichier(src)
+    await this.depot?.oublierImage(src.slice(LOCAL.length))
+  }
+
+  private oublierRefus(id: string) {
+    if (!this.refus[id]) return
+    const reste = { ...this.refus }
+    delete reste[id]
+    this.refus = reste
+    this.sauvegarder()
+  }
+
+  garderMonTexte(id: string): string {
+    const n = this.notes[id]
+    const copie = this.creerNote(null, n.title, n.content)
+    this.oublierRefus(id)
+    void this.synchroniser().then(() => { this.curseur = 0; return this.synchroniser() })
+    return copie
   }
 
   private async executer(op: Operation) {
@@ -260,7 +374,7 @@ export class EtatGriffon {
         return
       }
       case 'ecrire-note': {
-        const n = await this.api.ecrireNote(op.id, { title: op.title, content: op.content, folder_id: op.folder_id, version: op.version, device: this.appareil() || undefined })
+        const n = await this.api.ecrireNote(op.id, { title: op.title, content: op.content, folder_id: op.folder_id, version: op.version, device: this.appareil() || undefined, merge: op.base ? true : undefined })
         this.apresNote(n)
         return
       }
@@ -278,7 +392,7 @@ export class EtatGriffon {
       case 'restaurer-dossier': this.apresDossier(await this.api.restaurerDossier(op.id)); return
       case 'joindre': {
         const blob = await this.depot?.image(op.local)
-        if (!blob) return
+        if (!blob) { this.refuserFichier(op, 'Il n’est plus sur cet appareil. Joins-le de nouveau.', false); return }
         const f = await this.api.joindre(op.id, blob, op.nom)
         await this.depot?.garderImage(f.id, blob)
         await this.depot?.oublierImage(op.local)
@@ -289,11 +403,12 @@ export class EtatGriffon {
   }
 
   private apresNote(n: Note) {
+    this.oublierRefus(n.id)
     const reste = this.file.slice(1)
     if (enAttente(reste, n.id) && this.notes[n.id]) {
       const l = this.notes[n.id]
       this.mettreNote({ ...n, title: l.title, content: l.content, folder_id: l.folder_id, tags: l.tags, links: l.links })
-      this.file = [this.file[0], ...apresEcriture(reste, n.id, n.version)]
+      this.file = [this.file[0], ...apresEcriture(reste, n.id, n.version, { title: n.title, content: n.content, folder_id: n.folder_id })]
     } else this.mettreNote(n)
   }
 
@@ -352,7 +467,8 @@ export class EtatGriffon {
     if (suivant.title === n.title && suivant.content === n.content && suivant.folder_id === n.folder_id) return
     this.mettreNote(suivant)
     if (id === this.neuve) { this.garderNeuve(id, DELAI_ECRITURE); return }
-    this.enfiler({ op: 'ecrire-note', id, folder_id: suivant.folder_id, title: suivant.title, content: suivant.content, version: n.version }, DELAI_ECRITURE)
+    const base = this.refus[id]?.base ?? { title: n.title, content: n.content, folder_id: n.folder_id }
+    this.enfiler({ op: 'ecrire-note', id, folder_id: suivant.folder_id, title: suivant.title, content: suivant.content, version: n.version, base }, DELAI_ECRITURE)
   }
 
   supprimerNote(id: string) {
@@ -458,9 +574,13 @@ export class EtatGriffon {
     return true
   }
 
-  async joindre(note: string, fichier: Blob, nom: string): Promise<string> {
+  async joindre(note: string, fichier: Blob, nom: string, refus = ''): Promise<string> {
     const local = nouvelId()
     this.garderNeuve(note)
+    if (refus) {
+      this.refuserFichier({ op: 'joindre', id: note, local, nom, type: fichier.type }, refus, false)
+      return `${LOCAL}${local}`
+    }
     await this.depot?.garderImage(local, fichier)
     this.enfiler({ op: 'joindre', id: note, local, nom, type: fichier.type })
     return `${LOCAL}${local}`
@@ -490,13 +610,15 @@ export class EtatGriffon {
 
   async chercher(q: string, tag?: string): Promise<{ resultats: Resultat[]; local: boolean }> {
     if (!q.trim() && !tag) return { resultats: [], local: false }
+    const locaux = chercherLocalement(this.liste, q, tag)
     if (this.reseau !== 'hors-ligne') {
       try {
+        const vus = new Set(locaux.map((x) => x.id))
         const r = await this.api.chercher(q, tag)
-        return { resultats: r.results.filter((x) => this.notes[x.id] ?? true), local: false }
+        return { resultats: [...locaux, ...r.results.filter((x) => !vus.has(x.id)).map((x) => ({ ...x, snippet: epurer(x.snippet) }))], local: false }
       } catch (e) { if (!horsLigne(e)) throw e }
     }
-    return { resultats: chercherLocalement(this.liste, q, tag), local: true }
+    return { resultats: locaux, local: true }
   }
 
   async chargerPartages() {

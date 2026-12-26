@@ -1,3 +1,4 @@
+import { isBot, NOM_BOT } from './format'
 import type { Member, PermKey, Role, ServerDetail } from './types'
 
 export interface PermInfo { key: PermKey; label: string; desc: string }
@@ -23,7 +24,7 @@ export const PERM_GROUPS: PermGroup[] = [
     { key: 'send_messages', label: 'Envoyer des messages', desc: 'Écrire dans les salons texte.' },
     { key: 'attach_files', label: 'Envoyer des pièces jointes et des messages vocaux', desc: 'Joindre des fichiers et enregistrer des messages vocaux.' },
     { key: 'add_reactions', label: 'Ajouter des réactions', desc: 'Réagir aux messages avec un emoji.' },
-    { key: 'mention_everyone', label: 'Mentionner @everyone et les rôles', desc: 'Notifier tout le salon ou les membres d\'un rôle.' },
+    { key: 'mention_everyone', label: 'Prévenir tout le monde ou un rôle', desc: 'Écrire @tous, @présents ou @ suivi d’un rôle : tous ceux qui sont visés reçoivent une notification.' },
     { key: 'manage_messages', label: 'Gérer les messages', desc: 'Supprimer et épingler les messages des autres, clore leurs sondages.' },
     { key: 'create_polls', label: 'Créer des sondages', desc: 'Lancer un sondage dans un salon.' },
   ] },
@@ -37,7 +38,7 @@ export const PERM_GROUPS: PermGroup[] = [
     { key: 'move_members', label: 'Déplacer des membres', desc: 'Changer un participant de salon vocal, même vers un salon privé auquel il n’a pas accès.' },
     { key: 'disconnect_members', label: 'Déconnecter des membres', desc: 'Retirer un participant du vocal sans l\'expulser du serveur.' },
   ] },
-  { title: 'Esquisses', perms: [
+  { title: 'Vidéos et musique', perms: [
     { key: 'organize_watch', label: 'Organiser des séances', desc: 'Planifier une séance « Regarder ensemble » ou d\'écoute et marquer les vidéos et morceaux comme vus ou écoutés. Publier et gérer les publications des autres suivent les permissions des salons texte.' },
   ] },
 ]
@@ -67,7 +68,7 @@ export const topPosition = (detail: ServerDetail | undefined, member: Pick<Membe
 export const isTimedOut = (m: Pick<Member, 'timeout_until'> | undefined, now = Date.now()) => !!m?.timeout_until && Date.parse(m.timeout_until) > now
 
 /** Pseudo affiché sur le serveur : le pseudo de serveur s'il existe. */
-export const shownName = (m: Pick<Member, 'pseudo' | 'nickname'>) => m.nickname || m.pseudo
+export const shownName = (m: Pick<Member, 'id' | 'pseudo' | 'nickname'>) => (isBot(m.id) ? NOM_BOT : m.nickname || m.pseudo)
 
 export interface MemberGroup { role: Role | null; members: Member[] }
 

@@ -3,7 +3,9 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../lib/api'
 import type { EvenementAdmin, EvenementSaisie } from '../../lib/evenement'
+import { router } from '../../lib/route.svelte'
 import { evenements } from '../../lib/evenement.svelte'
+import Entete from '../Entete.svelte'
 import EvenementsAdmin from './EvenementsAdmin.svelte'
 
 const noel: EvenementAdmin = { id: 'e1', decor: 'noel', name: 'Noël 2026', starts_on: '2026-12-01', ends_on: '2027-01-06', active: false, subtitle: '', message: '', updated_at: '2026-12-01T10:00:00Z' }
@@ -26,9 +28,10 @@ beforeEach(() => {
   })
   vi.spyOn(api, 'deleteEvenement').mockImplementation(async (id: string) => { liste = liste.filter((x) => x.id !== id) })
 })
-afterEach(() => { confirmation.en?.resoudre({ ok: false, valeur: '' }); vi.restoreAllMocks() })
+afterEach(() => { confirmation.en?.resoudre({ ok: false, valeur: '' }); vi.restoreAllMocks(); router.remplacer('#/'); localStorage.clear() })
 
 const ouvrir = async () => {
+  render(Entete)
   render(EvenementsAdmin)
   return screen.findByRole('button', { name: /Noël 2026/ })
 }
@@ -37,7 +40,7 @@ describe('administration des évènements', () => {
   it('active le décor de Noël livré désactivé, avec surtitre automatique dans l’aperçu', async () => {
     const ligne = await ouvrir()
     expect(ligne.textContent).toContain('désactivé')
-    expect(ligne.textContent).toContain('du 1 décembre 2026 au 6 janvier 2027')
+    expect(ligne.textContent).toContain('du 1er décembre 2026 au 6 janvier 2027')
     await fireEvent.click(ligne)
     const apercu = screen.getByRole('complementary', { name: 'Aperçu' })
     expect(apercu.textContent).toContain('J-18 · nuit de Noël')
@@ -52,7 +55,7 @@ describe('administration des évènements', () => {
 
   it('propose un nouvel évènement de Noël et bloque un nom vide', async () => {
     await ouvrir()
-    await fireEvent.click(screen.getByRole('button', { name: /Nouvel évènement/ }))
+    await fireEvent.click(screen.getByRole('button', { name: /Créer un évènement/ }))
     const nom = screen.getByLabelText('Nom') as HTMLInputElement
     expect(nom.value).toBe('Noël 2026')
     await fireEvent.input(nom, { target: { value: ' ' } })
@@ -67,7 +70,7 @@ describe('administration des évènements', () => {
 
   it('change de thème : dates proposées, aperçu et accessoire du thème choisi', async () => {
     await ouvrir()
-    await fireEvent.click(screen.getByRole('button', { name: /Nouvel évènement/ }))
+    await fireEvent.click(screen.getByRole('button', { name: /Créer un évènement/ }))
     await fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Décor' })).getByRole('radio', { name: 'Halloween' }))
     expect((screen.getByLabelText('Nom') as HTMLInputElement).value).toBe('Halloween 2027')
     const apercu = screen.getByRole('complementary', { name: 'Aperçu' })

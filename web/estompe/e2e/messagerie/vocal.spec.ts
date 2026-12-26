@@ -28,7 +28,7 @@ test('push-to-talk : une touche qui n\'écrit rien ouvre le micro depuis le cham
   await reglages.getByLabel('Réduction de bruit').selectOption('standard')
   await reglages.getByLabel('Activation du micro').selectOption('ptt')
   await reglages.getByRole('button', { name: 'Changer', exact: true }).click()
-  await reglages.getByPlaceholder('Appuie sur une touche…').press('F8')
+  await reglages.getByLabel('Touche pour parler : nouvelle touche').press('F8')
   await p.keyboard.press('Escape')
   await p.getByRole('link', { name: 'général' }).click()
   await composer(p).click()

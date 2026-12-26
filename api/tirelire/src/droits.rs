@@ -16,14 +16,16 @@ const CACHE_MAX: usize = 2000;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Droit {
     Acces,
+    Banque,
 }
 
 impl Droit {
-    pub const TOUS: [Droit; 1] = [Droit::Acces];
+    pub const TOUS: [Droit; 2] = [Droit::Acces, Droit::Banque];
 
     pub fn cle(self) -> &'static str {
         match self {
             Droit::Acces => "access",
+            Droit::Banque => "bank",
         }
     }
 
@@ -37,6 +39,10 @@ impl Droit {
                 "Accès à Tirelire",
                 "Importer ses relevés de compte, voir ses comptes, ses relevés et ses opérations",
             ),
+            Droit::Banque => (
+                "Relier sa banque",
+                "Relier sa banque pour que Tirelire lise ses opérations. Tant que le contrat avec Enable Banking n’est pas signé, seuls les comptes du responsable peuvent être lus",
+            ),
         }
     }
 }
@@ -44,12 +50,14 @@ impl Droit {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Droits {
     pub access: bool,
+    pub bank: bool,
 }
 
 impl Droits {
     pub fn a(&self, d: Droit) -> bool {
         match d {
             Droit::Acces => self.access,
+            Droit::Banque => self.bank,
         }
     }
 }
@@ -85,6 +93,7 @@ pub fn lire_effectifs(v: &Value) -> Droits {
     };
     Droits {
         access: accorde(Droit::Acces),
+        bank: accorde(Droit::Banque),
     }
 }
 
@@ -160,7 +169,7 @@ mod tests {
         assert_eq!(m["app"], "tirelire");
         let p = m["permissions"].as_array().unwrap();
         let cles: Vec<&str> = p.iter().map(|x| x["key"].as_str().unwrap()).collect();
-        assert_eq!(cles, ["access"]);
+        assert_eq!(cles, ["access", "bank"]);
         assert!(p.iter().all(|x| x["open_default"] == false));
         assert!(p.iter().all(|x| !x["label"].as_str().unwrap().is_empty()
             && !x["description"].as_str().unwrap().is_empty()));
@@ -178,6 +187,10 @@ mod tests {
         assert!(accorde(json!(["*"]), json!([])));
         assert!(!accorde(json!(["*"]), json!(["*"])));
         assert!(!accorde(json!([]), json!([])));
+        let banque = lire_effectifs(
+            &json!({"permissions": {"tirelire:bank": {"allow": ["*"], "deny": []}}}),
+        );
+        assert!(banque.bank && !banque.access);
         let ailleurs = json!({"permissions": {"entracte:admin": {"allow": ["*"], "deny": []}}});
         assert_eq!(lire_effectifs(&ailleurs), Droits::default());
         assert_eq!(lire_effectifs(&json!({})), Droits::default());

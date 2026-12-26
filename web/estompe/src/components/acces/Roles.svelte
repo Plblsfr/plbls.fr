@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { Attente, Icon, Segments, Bouton } from '@plbls/ui-svelte'
+  import { Attente, Icon, Modal, pluriel, Bouton } from '@plbls/ui-svelte'
+  import { completerEntete } from '../../lib/entete.svelte'
+  import ChoixService from './ChoixService.svelte'
   import { charger, ecrire, executer, lire, type Catalogue, type Effet, type RoleDetail, type RoleResume } from '../../lib/acces.svelte'
   import { messageOf } from '../../lib/ui'
   import { router } from '../../lib/route.svelte'
@@ -13,6 +15,8 @@
   let cible = $state<string | null>(null)
   const app = $derived(router.parametre('app'))
   let nom = $state('')
+  let creation = $state(false)
+  completerEntete(() => (choisi ? {} : { action }))
 
   async function lireDetails() {
     const liste = roles.data
@@ -38,15 +42,17 @@
     const regles = details?.[role]?.rules.filter((x) => x.permission === permission) ?? []
     return { effet: (regles.find((x) => x.resource === '*')?.effect ?? '') as Effet | '', exceptions: regles.filter((x) => x.resource !== '*').length }
   }
-  const qui = (r: RoleResume) => (r.system === 'tout-le-monde' ? 'tous les comptes' : `${r.accounts_count} compte${r.accounts_count > 1 ? 's' : ''}`)
+  const qui = (r: RoleResume) => (r.system === 'tout-le-monde' ? 'chaque compte connecté' : pluriel(r.accounts_count, 'utilisateur'))
   const ouvrir = (id: string, permission: string | null = null) => { cible = permission; router.ouvrirFiche('role', id) }
   const fermer = () => { router.fermerFiche('role'); roles.reload() }
   const creer = async (e: SubmitEvent) => {
     e.preventDefault()
     const r = await executer(ecrire<RoleDetail>('POST', '/roles', { name: nom, rules: [] }), 'Rôle créé')
-    if (r) { nom = ''; roles.reload(); ouvrir(r.id) }
+    if (r) { nom = ''; creation = false; roles.reload(); ouvrir(r.id) }
   }
 </script>
+
+{#snippet action()}<Bouton onclick={() => (creation = true)}><Icon name="plus" size={16} />Créer un rôle</Bouton>{/snippet}
 
 {#if choisi}
   {#key choisi}<RoleEditeur id={choisi} {catalogue} {cible} appInitiale={courante?.key} onChange={roles.reload} onBack={fermer} onDelete={fermer} />{/key}
@@ -55,8 +61,13 @@
 {:else if details === null}
   <Attente texte="Lecture des rôles…" erreur={erreurDetails} reessayer={lireDetails} />
 {:else}
-  <div class="acc-outils">
-    <Segments label="Application" valeur={courante?.key} onchange={(v) => router.regler({ app: v })} options={catalogue.apps.map((a) => ({ valeur: a.key, label: a.name }))} />
+  <div class="perm-lignes acc-roles-l">
+    {#each roles.data as r (r.id)}
+      <button type="button" class="perm-ligne" onclick={() => ouvrir(r.id)}><b>{r.name}</b><span class="v-mute">{qui(r)}</span></button>
+    {/each}
+  </div>
+  <div class="acc-outils acc-grille-o">
+    <ChoixService valeur={courante?.key} onchange={(v) => router.regler({ app: v })} options={catalogue.apps.map((a) => ({ valeur: a.key, label: a.name }))} />
     <ul class="acc-legende" aria-label="Légende">
       <li><span class="acc-case" data-e="allow"><Icon name="ok" size={12} /></span>autorise</li>
       <li><span class="acc-case" data-e="deny"><Icon name="x" size={12} /></span>refuse</li>
@@ -68,7 +79,7 @@
       <table class="acc-grille">
         <thead>
           <tr>
-            <th scope="col" class="acc-grille-p">Permission</th>
+            <th scope="col" class="acc-grille-p">Droit</th>
             {#each roles.data as r (r.id)}
               <th scope="col"><button class="acc-grille-r" onclick={() => ouvrir(r.id)}><b>{r.name}</b><span class="v-note">{qui(r)}</span><span class="acc-grille-m">Modifier</span></button></th>
             {/each}
@@ -79,7 +90,7 @@
             <tr class="acc-grille-cat"><th scope="colgroup" colspan={roles.data.length + 1}>{c.nom}</th></tr>
             {#each c.perms as p (p.name)}
               <tr>
-                <th scope="row" class="acc-grille-p"><span>{p.label}</span><span class="v-mono v-mute">{p.name}</span></th>
+                <th scope="row" class="acc-grille-p"><span>{p.label}</span></th>
                 {#each roles.data as r (r.id)}
                   {@const x = cellule(r.id, p.name)}
                   <td>
@@ -90,18 +101,21 @@
               </tr>
             {/each}
           {:else}
-            <tr><td colspan={roles.data.length + 1} class="v-note">Cette application ne déclare aucune permission.</td></tr>
+            <tr><td colspan={roles.data.length + 1} class="v-note">Ce service n’a aucun droit à régler.</td></tr>
           {/each}
         </tbody>
       </table>
     </div>
   </section>
-  <p class="v-note">Une case ouvre l'éditeur du rôle sur cette permission. « Tout le monde » s'applique à chaque compte connecté, les autres rôles s'y ajoutent ; un refus l'emporte toujours sur un accord.</p>
-  <details class="perm-nouveau acc-nouveau">
-    <summary>Nouveau rôle</summary>
+  <p class="v-note acc-grille-note">Une case ouvre l'éditeur du rôle sur ce droit. « Tout le monde » s'applique à chaque compte connecté, les autres rôles s'y ajoutent ; un refus l'emporte toujours sur un accord.</p>
+{/if}
+
+{#if creation}
+  <Modal title="Créer un rôle" onclose={() => (creation = false)}>
     <form class="perm-form" onsubmit={creer}>
-      <div class="plbls-field"><label class="plbls-field__label" for="acc-role-nom">Nom</label><input class="plbls-input" id="acc-role-nom" bind:value={nom} maxlength="80" required /></div>
+      <!-- svelte-ignore a11y_autofocus -->
+      <div class="plbls-field"><label class="plbls-field__label" for="acc-role-nom">Nom</label><input class="plbls-input" id="acc-role-nom" bind:value={nom} maxlength="80" required autofocus /></div>
       <Bouton type="submit">Créer</Bouton>
     </form>
-  </details>
+  </Modal>
 {/if}

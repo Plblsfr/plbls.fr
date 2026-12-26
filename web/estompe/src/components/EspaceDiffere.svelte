@@ -1,10 +1,13 @@
 <script lang="ts" generics="P extends Record<string, any>">
   import type { Component } from 'svelte'
-  import { Attente, Bouton } from '@plbls/ui-svelte'
+  import { Bouton, Attente } from '@plbls/ui-svelte'
+  import { ongletsService } from '../lib/ongletsservice'
+  import { router } from '../lib/route.svelte'
+  import Entete from './Entete.svelte'
   import { app } from '../lib/store.svelte'
   import { NOMS_SERVICES, type Service } from '../lib/services'
 
-  let { charger, service, ...props }: { charger: () => Promise<{ default: Component<P> }>; service?: Service } & P = $props()
+  let { charger, service, dedans = false, ...props }: { charger: () => Promise<{ default: Component<P> }>; service?: Service; dedans?: boolean } & P = $props()
   // svelte-ignore state_referenced_locally
   let chargement = $state.raw(charger())
   async function recharger() {
@@ -13,6 +16,7 @@
     chargement = essai
   }
 
+  const avecEntete = $derived(!dedans && !!ongletsService(router.page))
   const nom = $derived(service ? NOMS_SERVICES[service] : '')
   const lisibleSansService = $derived(service === 'griffon' || service === 'escale')
   const enPanne = $derived(!!service && !!app.pannes[service] && !lisibleSansService)
@@ -20,13 +24,16 @@
 </script>
 
 {#if enPanne || attendu}
+  {#if avecEntete}<Entete />{/if}
   <Attente titre="{nom} ne répond pas" texte="Ouverture de {nom}…" erreur={enPanne} reessayer={() => app.redemander()} />
 {:else}
   {#await chargement}
+    {#if avecEntete}<Entete />{/if}
     <Attente titre="Cette page n’a pas pu s’ouvrir" texte="Ouverture en cours…" reessayer={recharger} />
   {:then { default: Espace }}
     <Espace {...props as unknown as P} />
   {:catch}
+    {#if avecEntete}<Entete />{/if}
     <Attente titre="Cette page n’a pas pu s’ouvrir" erreur="Vérifie ta connexion. Si ça dure, recharge l’app." reessayer={recharger}>
       {#snippet action()}<Bouton variante="contour" onclick={() => location.reload()}>Recharger l’app</Bouton>{/snippet}
     </Attente>

@@ -4,11 +4,12 @@
   import { app } from '../../lib/store.svelte'
   import { prefs } from '../../lib/prefs.svelte'
   import { platform } from '../../lib/platform'
+  import { touchesLisibles } from '../../lib/touches'
   import { openSettings } from '../../lib/settings.svelte'
+  import { hrefs, router } from '../../lib/route.svelte'
   import Quality from '../../components/Quality.svelte'
   import { soundboard } from '../soundboard/soundboard.svelte'
 
-  // Les mêmes commandes servent dans le panneau latéral (`panel` : qualité dans l'en-tête, options dans un menu « … ») et dans la barre flottante du mode plein cadre.
   let { panel = false }: { panel?: boolean } = $props()
 
   const where = $derived(voice.channelId ? app.channel(voice.channelId) : null)
@@ -23,14 +24,12 @@
   // parle alors que le micro est coupé : le signal du micro dépasse le seuil de voix
   const mutedTalking = $derived(voice.muted && !voice.deafened && voice.level > prefs.vadThreshold)
 
-  // Choix rapide du micro ou de la sortie audio : la liste n'est lisible qu'une fois l'accès au micro accordé (appel en cours).
-  async function devices(e: MouseEvent, kind: 'audioinput' | 'audiooutput') {
-    const from = e.currentTarget as Element
+  async function devices(from: Element, kind: 'audioinput' | 'audiooutput') {
     const list = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === kind)
     const cur = kind === 'audioinput' ? prefs.micId : prefs.speakerId
     const items: MenuItem[] = [{ label: 'Par défaut', checked: !cur, run: () => choose(kind, '') }]
     list.filter((d) => d.deviceId !== 'default').forEach((d, i) => items.push({ label: d.label || (kind === 'audioinput' ? `Micro ${i + 1}` : `Sortie ${i + 1}`), checked: d.deviceId === cur, run: () => choose(kind, d.deviceId) }))
-    items.push({ label: kind === 'audioinput' ? 'Seuil de voix et réglages audio…' : 'Réglages audio…', sep: true, run: () => openSettings('voice') })
+    items.push({ label: kind === 'audioinput' ? 'Réglages du micro…' : 'Réglages du son…', sep: true, run: () => openSettings('voice') })
     menuFrom(from, items, true)
   }
   function choose(kind: 'audioinput' | 'audiooutput', id: string) {
@@ -40,56 +39,72 @@
     void voice.switchDevice(kind)
   }
   const overlay = platform.voiceOverlay
-  const ov = $derived(overlay?.hidden() ? "Afficher l'overlay des voix" : "Masquer l'overlay des voix")
+  const ov = $derived(overlay?.hidden() ? 'Afficher les voix par-dessus les jeux' : 'Masquer les voix par-dessus les jeux')
   const scr = $derived(voice.screen ? 'Arrêter le partage' : "Partager l'écran")
   const showOverlay = !!overlay?.available()
-  // Dans le panneau (largeur fixe), le partage puis la caméra passent dans le menu « … » quand la rangée est trop étroite.
+  const tactile = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
   let w = $state(0)
-  const showShare = $derived(!panel || !w || w >= 264)
-  const showCam = $derived(!panel || !w || w >= 224)
+  let fenetre = $state(0)
+  const doigt = $derived(tactile || (!panel && fenetre > 0 && fenetre <= 480))
+  const PAS = 48
+  const places = $derived.by(() => {
+    if (!doigt) return !panel || !w || w >= 304 ? 3 : w >= 264 ? 2 : w >= 224 ? 1 : 0
+    const largeur = panel ? w : Math.min(fenetre - 60, 640)
+    return Math.max(0, Math.floor((largeur + 4) / PAS) - (allowed('speak') ? 4 : 3))
+  })
   const silent = $derived(prefs.vad && !prefs.ptt && !voice.muted && !voice.voiceActive)
   const canSounds = $derived(!!where && app.on('soundboard') && allowed('speak'))
-  const showSounds = $derived(canSounds && (!panel || !w || w >= 304))
+  const visibles = $derived([allowed('video') && 'camera', canShare && 'ecran', canSounds && 'sons'].filter(Boolean).slice(0, places))
+  const showCam = $derived(visibles.includes('camera'))
+  const showShare = $derived(visibles.includes('ecran'))
+  const showSounds = $derived(visibles.includes('sons'))
+  const suite = $derived(doigt || (canShare && voice.screen) || showOverlay || (allowed('video') && !showCam) || (canShare && !showShare) || (canSounds && !showSounds))
 
   function sounds(from: Element) {
     const cid = voice.channelId
     if (!where || !cid) return
     const list = soundboard.duServeur(where.server.id)
-    const items: MenuItem[] = list.length ? list.map((s) => ({ label: s.name, run: () => void soundboard.jouer(cid, s.id) })) : [{ label: 'Aucun son : ajoute-en dans les paramètres du serveur', run: () => {} }]
+    const items: MenuItem[] = list.length ? list.map((s) => ({ label: s.name, run: () => void soundboard.jouer(cid, s.id) })) : app.can(where.server.id, 'manage_server')
+      ? [{ label: 'Ajouter des sons…', icone: 'plus', aide: 'Des sons courts que tout le salon entend', run: () => router.go(hrefs.reglagesServeur(where.server.id, 'sounds')) }]
+      : [{ label: 'Aucun son dans ce serveur', aide: 'Demande à la personne qui le gère d’en ajouter', inactif: true, run: () => {} }]
     menuFrom(from, items, true)
   }
 
   function more(e: MouseEvent) {
     const from = e.currentTarget as Element
     const items: MenuItem[] = []
-    if (!showCam && allowed('video')) items.push({ label: cam, run: () => voice.requestCamera(), checked: voice.camera })
-    if (!showShare && canShare) items.push({ label: scr, run: () => voice.requestScreen(), checked: voice.screen })
-    if (!showSounds && canSounds) items.push({ label: 'Soundboard…', run: () => sounds(from) })
-    if (canShare && voice.screen) items.push({ label: 'Qualité du partage', run: () => (voice.picker = 'screen') })
-    if (showOverlay) items.push({ label: ov, run: overlay!.toggle, checked: overlay!.hidden() })
+    if (!showCam && allowed('video')) items.push({ label: cam, icone: 'camera', run: () => voice.requestCamera(), checked: voice.camera })
+    if (!showShare && canShare) items.push({ label: scr, icone: 'ecran', run: () => voice.requestScreen(), checked: voice.screen })
+    if (!showSounds && canSounds) items.push({ label: 'Sons…', icone: 'onde', run: () => sounds(from) })
+    if (canShare && voice.screen) items.push({ label: 'Qualité du partage…', icone: 'curseurs', run: () => (voice.picker = 'screen') })
+    if (doigt && allowed('speak')) items.push({ label: 'Choisir le micro…', icone: 'mic', sep: items.length > 0, run: () => void devices(from, 'audioinput') })
+    if (doigt) items.push({ label: 'Choisir la sortie audio…', icone: 'casque', run: () => void devices(from, 'audiooutput') })
+    if (showOverlay) items.push({ label: ov, icone: 'oeil', run: overlay!.toggle, checked: overlay!.hidden() })
     menuFrom(from, items, true)
   }
 </script>
 
-<div class="vctl" bind:clientWidth={w} role="group" aria-label="Commandes vocales">
-  {#if !panel}<span class="vquality"><Quality q={me} /></span><span class="vsep" aria-hidden="true"></span>{/if}
+<svelte:window bind:innerWidth={fenetre} />
+
+<div class="vctl" class:vctl--doigt={doigt} bind:clientWidth={w} role="group" aria-label="Commandes vocales">
+  {#if !panel && !doigt && me && me !== 'unknown'}<span class="vquality"><Quality q={me} /></span><span class="vsep" aria-hidden="true"></span>{/if}
   {#if allowed('speak')}
     <span class="vsplit">
       <button class="vbtn" class:off={voice.muted} class:silent aria-pressed={voice.muted} onclick={() => voice.toggleMute()} aria-label={mic} title={tip(mic, SHORTCUT.mute)}><Icon name={voice.muted ? 'mic-off' : 'mic'} size={20} />{#if !voice.muted}<span class="vlevel" aria-hidden="true" style:width="{pct(voice.level)}%" class:over={voice.level > prefs.vadThreshold}></span>{/if}</button>
-      <button class="vcaret" onclick={(e) => void devices(e, 'audioinput')} aria-haspopup="menu" aria-label="Choisir le micro" title="Choisir le micro"><Icon name="chevron" size={12} /></button>
+      {#if !doigt}<button class="vcaret" onclick={(e) => void devices(e.currentTarget, 'audioinput')} aria-haspopup="menu" aria-label="Choisir le micro" title="Choisir le micro"><Icon name="chevron" size={12} /></button>{/if}
     </span>
   {/if}
   <span class="vsplit">
     <button class="vbtn" class:off={voice.deafened} aria-pressed={voice.deafened} onclick={() => voice.toggleDeafen()} aria-label={ear} title={tip(ear, SHORTCUT.deafen)}><Icon name={voice.deafened ? 'headphones-off' : 'headphones'} size={20} /></button>
-    <button class="vcaret" onclick={(e) => void devices(e, 'audiooutput')} aria-haspopup="menu" aria-label="Choisir la sortie audio" title="Choisir la sortie audio"><Icon name="chevron" size={12} /></button>
+    {#if !doigt}<button class="vcaret" onclick={(e) => void devices(e.currentTarget, 'audiooutput')} aria-haspopup="menu" aria-label="Choisir la sortie audio" title="Choisir la sortie audio"><Icon name="chevron" size={12} /></button>{/if}
   </span>
-  {#if allowed('video') && showCam}<button class="vbtn" class:on={voice.camera} aria-pressed={voice.camera} onclick={() => voice.requestCamera()} aria-label={cam} title={tip(cam, SHORTCUT.camera)}><Icon name={voice.camera ? 'camera' : 'camera-off'} size={20} /></button>{/if}
-  {#if canShare && showShare}
+  {#if showCam}<button class="vbtn" class:on={voice.camera} aria-pressed={voice.camera} onclick={() => voice.requestCamera()} aria-label={cam} title={tip(cam, SHORTCUT.camera)}><Icon name={voice.camera ? 'camera' : 'camera-off'} size={20} /></button>{/if}
+  {#if showShare}
     <button class="vbtn" class:on={voice.screen} aria-pressed={voice.screen} onclick={() => voice.requestScreen()} aria-label={scr} title={tip(scr, SHORTCUT.screen)}><Icon name="monitor" size={20} /></button>
   {/if}
-  {#if showSounds}<button class="vbtn" onclick={(e) => sounds(e.currentTarget)} aria-haspopup="menu" aria-label="Soundboard" title="Soundboard"><Icon name="onde" size={20} /></button>{/if}
-  {#if panel}
-    {#if canShare && voice.screen || showOverlay || !showShare || !showCam || (canSounds && !showSounds)}
+  {#if showSounds}<button class="vbtn" onclick={(e) => sounds(e.currentTarget)} aria-haspopup="menu" aria-label="Sons" title="Sons"><Icon name="onde" size={20} /></button>{/if}
+  {#if panel || doigt}
+    {#if suite}
       <button class="vbtn" onclick={more} aria-haspopup="menu" aria-label="Plus d'options" title="Plus d'options"><Icon name="more" size={20} /></button>
     {/if}
   {:else}
@@ -107,5 +122,6 @@
 {#if mutedTalking}<p class="small vwarn" role="status">Ton micro est coupé</p>{/if}
 
 {#if panel && prefs.ptt}
-  <p class="small v-mute vptt">Push-to-talk : maintiens <kbd>{prefs.pttKey.replace(/^Key/, '')}</kbd>{voice.talking ? ' · tu parles' : ''}</p>
+  <p class="small v-mute vptt">Parler en appuyant : maintiens <kbd>{touchesLisibles(prefs.pttKey)}</kbd>{voice.talking ? ' · tu parles' : ''}</p>
+  {#if platform.globalPtt?.refus(prefs.pttKey)}<p class="small vwarn" role="status">{platform.globalPtt.refus(prefs.pttKey)}</p>{/if}
 {/if}

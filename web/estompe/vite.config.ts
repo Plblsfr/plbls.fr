@@ -1,5 +1,5 @@
 import { defineConfig } from 'vitest/config'
-import { loadEnv } from 'vite'
+import { loadEnv, type Plugin } from 'vite'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { VitePWA } from 'vite-plugin-pwa'
 import { readFileSync } from 'node:fs'
@@ -21,8 +21,16 @@ const nativeEnv = (mode: string) => {
   return Object.fromEntries(Object.entries(VARIABLES_NATIVES).map(([vite, cle]) => [`import.meta.env.${vite}`, JSON.stringify(env[vite] || plblsEnv[cle] || '')]))
 }
 
+const guillemetsInsecables: Plugin = {
+  name: 'guillemets-insecables',
+  apply: 'build',
+  enforce: 'pre',
+  transform: (code, id) => (/\.(svelte|ts)$/.test(id) ? { code: code.replaceAll('« ', '«\u00a0').replaceAll(' »', '\u00a0»'), map: null } : null),
+}
+
 export default defineConfig(({ mode }) => ({
   plugins: [
+    guillemetsInsecables,
     svelte(),
     VitePWA({
       registerType: 'autoUpdate',

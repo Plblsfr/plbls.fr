@@ -33,7 +33,7 @@ impl Droit {
     fn textes(self) -> (&'static str, &'static str, &'static str) {
         match self {
             Droit::Escale => (
-                "Escale",
+                "Voyages",
                 "Voyages en voiture",
                 "Préparer ses voyages en voiture (étapes, nuits, coûts) et ouvrir ceux qu'on lui partage par message",
             ),

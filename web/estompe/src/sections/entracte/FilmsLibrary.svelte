@@ -26,7 +26,6 @@
 
   const fromList = $derived(section === 'continue')
   const accueil = $derived(!section)
-  const heading = $derived(({ movies: 'Films', series: 'Séries', continue: 'Reprendre' } as Record<string, string>)[section ?? ''] ?? '')
   const affiches = $derived(fromList ? films.resume : items)
   const filtering = $derived(!!(genre || year))
   const gridHeading = $derived(accueil ? (filtering ? genre || 'Résultats' : 'Ajouts récents') : '')
@@ -97,20 +96,17 @@
 </script>
 
 <div class="film-page" bind:this={page} tabindex="-1" use:garderPlace>
-  {#if !accueil}
+  {#if !accueil && !fromList}
     <div class="film-filters">
-      <h2 class="v-titre film-filters-title">{heading}</h2>
-      {#if !fromList}
         <label class="film-filter"><span class="v-sr">Genre</span>
-          <select class="plbls-select film-select" bind:value={() => genre, (v) => router.regler({ genre: v })}><option value="">Tous les genres</option>{#each genres as g (g)}<option value={g}>{g}</option>{/each}</select>
+          <select class="plbls-select film-select" bind:value={() => genre, (v) => router.regler({ genre: v })}><option value="">Genre</option>{#each genres as g (g)}<option value={g}>{g}</option>{/each}</select>
         </label>
         <label class="film-filter"><span class="v-sr">Année</span>
-          <select class="plbls-select film-select" bind:value={() => year, (v) => router.regler({ annee: v })}>{#each YEARS as y (y.value)}<option value={y.value}>{y.value ? y.label : 'Toutes les années'}</option>{/each}</select>
+          <select class="plbls-select film-select" bind:value={() => year, (v) => router.regler({ annee: v })}>{#each YEARS as y (y.value)}<option value={y.value}>{y.value ? y.label : 'Année'}</option>{/each}</select>
         </label>
         <label class="film-filter"><span class="v-sr">Tri</span>
           <select class="plbls-select film-select" bind:value={() => sort, (v) => router.regler({ tri: v === 'recent' ? '' : v })}><option value="recent">Ajout récent</option><option value="title">Titre</option><option value="year">Année</option></select>
         </label>
-      {/if}
     </div>
   {/if}
 
@@ -139,7 +135,7 @@
                 <a class="film-reprise" href={hrefs.films('watch', r.id)}>
                   <span class="film-reprise-art"><FilmPoster id={r.id} title={r.series_title ?? r.title} image={r.backdrop} type="fond" width={480} /><span class="film-reprise-play" aria-hidden="true"><Icon name="lecture" size={14} /></span></span>
                   <span class="film-reprise-meta">
-                    <strong class="v-ell">{r.series_title ?? r.title}</strong>
+                    <strong>{r.series_title ?? r.title}</strong>
                     {#if episodeLabel(r) || r.progress}<span class="v-mono v-mute">{[episodeLabel(r), r.progress ? remaining(r.progress) : ''].filter(Boolean).join(' · ')}</span>{/if}
                     <span class="film-bar"><span style="width:{percent(r.progress)}"></span></span>
                   </span>
@@ -167,7 +163,9 @@
         </div>
       </Attente>
     {:else if !affiches.length}
-      <EtatVide icone="film">{fromList ? 'Rien à reprendre. Un film commencé et pas fini s’affiche ici, à la bonne minute.' : filtering ? 'Aucun titre ne correspond.' : 'Aucun titre sur le serveur pour l’instant.'}</EtatVide>
+      <EtatVide icone="film" texte={fromList ? 'Les films que tu commences t’attendent ici, à l’endroit où tu t’es arrêté.' : filtering ? 'Aucun titre ne correspond.' : 'Aucun titre disponible pour l’instant.'}>
+        {#snippet action()}{#if fromList}<a class="plbls-button plbls-button--contour" href={hrefs.films()}>Voir les films</a>{/if}{/snippet}
+      </EtatVide>
     {:else}
       <div class="film-grid">
         {#each affiches as i (i.id)}
@@ -207,6 +205,9 @@
   .film-retirable { position: relative; min-width: 0; }
   .film-retirable > .film-reprise { padding-right: 64px; }
   .film-retirable > .film-reprise ~ :global(.film-retirer) { position: absolute; top: 50%; right: 10px; transform: translateY(-50%); }
-  .film-retirable > .film-card ~ :global(.film-retirer) { position: absolute; top: 6px; left: 6px; border-radius: 50%; background: var(--surface); color: var(--encre); box-shadow: var(--o1); }
+  .film-retirable:has(> .film-card) { container-type: inline-size; }
+  .film-retirable > .film-card:not(:only-child) > .v-ell { padding-right: max(36px, var(--cible)); }
+  .film-retirable > .film-card ~ :global(.film-retirer) { position: absolute; top: calc(150cqi + 4px); right: 0; }
+  @media (max-width: 720px) { .film-grid:has(:global(.film-retirer)) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .film-card-absent { background: var(--papier); color: var(--encre-douce, inherit); }
 </style>

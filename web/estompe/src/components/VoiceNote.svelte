@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { Icon, BoutonIcone } from '@plbls/ui-svelte'
+  import { Icon, BoutonIcone, confirmer, surcoucheOuverte } from '@plbls/ui-svelte'
   import VoiceMessage from './VoiceMessage.svelte'
   import { onDestroy, onMount } from 'svelte'
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
-  import { Recorder } from '../lib/recorder.svelte'
+  import { prisesGardees, Recorder } from '../lib/recorder.svelte'
   import { micCause } from '../blocks/vocal/voice.svelte'
   import { notify } from '../lib/ui'
   import { prefs } from '../lib/prefs.svelte'
@@ -17,6 +17,7 @@
   const CANCEL_PX = 80
   const LOCK_PX = 60
   const MIN_MS = 1000
+  const A_GARDER_MS = 3000
   const rec = new Recorder()
   // svelte-ignore state_referenced_locally
   let holding = $state(hold !== null)
@@ -24,7 +25,11 @@
   let sending = $state(false)
   let failed = $state(false)
   let preview = $state('')
-  let starting = $state(true)
+  // svelte-ignore state_referenced_locally
+  const gardee = prisesGardees.get(convKey)
+  let starting = $state(!gardee)
+  let fini = false
+  let quitte = false
   // Transcription (EST-158) : le fichier est envoyé dès qu'on la demande, puis réutilisé à l'envoi du message.
   let up: Promise<Attachment> | null = null
   let known = $state<string | null>(null)
@@ -38,13 +43,19 @@
   const clock = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
 
   onMount(async () => {
+    if (gardee) {
+      prisesGardees.delete(convKey)
+      return rec.reprendre(gardee)
+    }
     try {
       await rec.start()
     } catch (e) {
       notify.fail(micCause(e))
+      fini = true
       onclose()
       return
     }
+    if (quitte) return rec.cancel()
     starting = false
   })
 
@@ -57,7 +68,18 @@
     return () => URL.revokeObjectURL(url)
   })
 
-  onDestroy(() => rec.cancel())
+  const dureePrise = () => rec.take?.duration ?? rec.elapsed
+
+  onDestroy(() => {
+    quitte = true
+    if (fini || dureePrise() < A_GARDER_MS) return rec.cancel()
+    const cle = convKey
+    void rec.stop().then(() => {
+      if (!rec.take) return
+      prisesGardees.set(cle, rec.take)
+      notify.info('Message vocal gardé : il t’attend dans cette conversation.')
+    })
+  })
 
   function move(e: PointerEvent) {
     if (!holding || origin === null) return
@@ -85,9 +107,22 @@
   }
 
   function discard(msg?: string) {
+    fini = true
     rec.cancel()
     if (msg) notify.info(msg)
     onclose()
+  }
+
+  async function abandonner() {
+    if (sending) return
+    if (dureePrise() >= A_GARDER_MS && !(await confirmer({ titre: 'Abandonner ce message vocal ?', message: 'Il ne sera pas envoyé, et tu ne pourras pas le retrouver.', action: 'Abandonner', annuler: 'Continuer', destructif: true }))) return
+    discard()
+  }
+
+  function echap(e: KeyboardEvent) {
+    if (e.key !== 'Escape' || e.defaultPrevented || surcoucheOuverte()) return
+    e.preventDefault()
+    void abandonner()
   }
 
   /** Arrête l'enregistrement ; `send` enchaîne l'envoi, sinon on passe à l'écoute. */
@@ -137,6 +172,7 @@
       // Envoi rapide (sans aperçu) : la transcription arrive ensuite par message.updated.
       if (known === null && !tried && transcriptionOn() && prefs.transcribeAuto) void api.transcribe(a.id).catch(() => {})
       app.reply = null
+      fini = true
       onclose()
     } catch (e) {
       // L'enregistrement reste en écoute : « Réessayer » renvoie le même fichier.
@@ -148,7 +184,7 @@
   }
 </script>
 
-<svelte:window onpointermove={move} onpointerup={release} onpointercancel={interrupted} />
+<svelte:window onkeydown={echap} onpointermove={move} onpointerup={release} onpointercancel={interrupted} />
 
 <div class="composer-in voice-note" class:cancel={gesture === 'cancel'} class:lock={gesture === 'lock'} class:tenu={holding} class:review={rec.state === 'review'} role="group" aria-label="Message vocal">
   {#if starting}
@@ -161,14 +197,14 @@
     </span>
     <span class="vn-hold" aria-hidden="true"><Icon name="mic" size={22} /></span>
   {:else if rec.state === 'recording'}
-    <button class="v-ib vn-dgr" onclick={() => discard()} aria-label="Annuler l'enregistrement" title="Annuler"><Icon name="corbeille" /></button>
+    <button class="v-ib vn-dgr" onclick={abandonner} aria-label="Annuler l'enregistrement" title="Annuler"><Icon name="corbeille" /></button>
     <span class="rec"><i></i>{clock(rec.elapsed)}</span>
     <span class="wave grow" aria-hidden="true">{#each bars as v, i (i)}<span style="height: {Math.max(8, v)}%"></span>{/each}</span>
     <BoutonIcone icone="pause" label="Mettre en pause et écouter" titre="Pause" onclick={() => finish(false)} />
     <button class="composer-send" onclick={() => finish(true)} aria-label="Envoyer le message vocal" title="Envoyer"><Icon name="envoi" size={18} /></button>
   {:else if rec.state === 'review'}
     <div class="vn-row">
-      <button class="v-ib vn-dgr" onclick={() => discard()} aria-label="Supprimer le message vocal" title="Supprimer" disabled={sending}><Icon name="corbeille" /></button>
+      <button class="v-ib vn-dgr" onclick={abandonner} aria-label="Supprimer le message vocal" title="Supprimer" disabled={sending}><Icon name="corbeille" /></button>
       {#if rec.take}<VoiceMessage apercu={preview} attachment={{ id: '', name: rec.take.name, mime: rec.take.blob.type, size: rec.take.blob.size, expired: false, kind: 'voice', duration_ms: rec.take.duration, waveform: rec.take.waveform }} />{/if}
       <button class="composer-send" class:is-busy={sending} onclick={submit} disabled={sending} aria-label={failed ? 'Réessayer' : 'Envoyer le message vocal'} title={failed ? 'Réessayer' : 'Envoyer'}><Icon name="envoi" size={18} /></button>
     </div>

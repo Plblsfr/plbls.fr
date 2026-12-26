@@ -40,7 +40,7 @@ async function appliquer(s: EtatOverlay | null) {
 export function startReplayOverlay() {
   $effect.root(() => {
     $effect(() => {
-      const s = etatOverlay(replay.etat, replay.reglages.actif, $state.snapshot(replay.messages))
+      const s = etatOverlay(replay.etat, replay.reglages, $state.snapshot(replay.messages))
       void prefs.overlayCorner
       dernier = s
       file = file.then(() => appliquer(s)).catch((e) => console.warn('replay-overlay', e))

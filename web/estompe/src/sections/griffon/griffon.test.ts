@@ -2,7 +2,7 @@ import { describe, expect, it, type Mock, vi } from 'vitest'
 import { ApiError } from '../../lib/api'
 import type { ClientGriffon, Dossier, Note, Synchro } from './api'
 import { depotMemoire } from './depot'
-import { chercherLocalement, EtatGriffon } from './griffon.svelte'
+import { chercherLocalement, EtatGriffon, refusAvantEnvoi } from './griffon.svelte'
 
 const T = '2026-12-01T10:00:00Z'
 
@@ -147,15 +147,51 @@ describe('état de Griffon', () => {
     expect(etat.erreur).toBe('')
   })
 
-  it('un refus définitif retire l’opération et le signale', async () => {
+  it('un refus garde le texte, même après rechargement, jusqu’à ce qu’on le mette dans une nouvelle note', async () => {
     const api = client()
     api.ecrireNote.mockImplementationOnce(async () => { throw new ApiError(403, 'read_only', 'lecture seule') })
-    const { etat } = monter(api, depotMemoire({ curseur: 1, notes: [note('a')], dossiers: [], file: [] }))
+    const { etat, depot } = monter(api, depotMemoire({ curseur: 1, notes: [note('a')], dossiers: [], file: [] }))
     await etat.ouvrir('sub-a')
-    etat.modifierNote('a', { content: 'x' })
+    etat.modifierNote('a', { content: 'mon texte' })
     await etat.envoyer()
     expect(etat.file).toEqual([])
-    expect(etat.erreur).toBe('lecture seule')
+    expect(etat.refus.a.raison).toBe('tu ne peux plus modifier cette note.')
+    await etat.sauvegarderMaintenant()
+    const relu = monter(client({ synchroniser: vi.fn(async () => synchro([note('a', { content: 'serveur', role: 'read', version: 2 })])) }), depot).etat
+    await relu.ouvrir('sub-a')
+    expect(relu.notes.a).toMatchObject({ content: 'mon texte', role: 'read' })
+    const copie = relu.garderMonTexte('a')
+    expect(relu.refus).toEqual({})
+    expect(relu.notes[copie]).toMatchObject({ content: 'mon texte', role: 'owner' })
+    await vi.waitFor(() => expect(relu.notes.a?.content).toBe('serveur'))
+  })
+
+  it('réunit les changements de deux personnes sur des lignes différentes, sans copie', async () => {
+    const api = client()
+    const leur = note('a', { content: '- [x] Pain\n- [ ] Lait\n- [ ] Couches', version: 4 })
+    api.ecrireNote.mockImplementationOnce(async () => { throw new ApiError(409, 'conflict', 'conflit', { note: leur }) })
+    const { etat } = monter(api, depotMemoire({ curseur: 1, notes: [note('a', { content: '- [ ] Pain\n- [ ] Lait', version: 3 })], dossiers: [], file: [] }))
+    await etat.ouvrir('sub-a')
+    etat.modifierNote('a', { content: '- [ ] Pain\n- [x] Lait' })
+    await etat.envoyer()
+    expect(api.ecrireNote.mock.calls[0][1]).toMatchObject({ merge: true, version: 3 })
+    expect(api.ecrireNote.mock.calls[1][1]).toMatchObject({ content: '- [x] Pain\n- [x] Lait\n- [ ] Couches', version: 4 })
+    expect(Object.keys(etat.notes)).toEqual(['a'])
+    expect(etat.conflits).toEqual([])
+  })
+
+  it('ne crée une copie que si la même ligne a changé des deux côtés', async () => {
+    const api = client()
+    api.ecrireNote.mockImplementationOnce(async () => { throw new ApiError(409, 'conflict', 'conflit', { note: note('a', { content: 'Lait entier', version: 4 }) }) })
+    const { etat } = monter(api, depotMemoire({ curseur: 1, notes: [note('a', { content: 'Lait', version: 3 })], dossiers: [], file: [] }))
+    await etat.ouvrir('sub-a')
+    etat.modifierNote('a', { content: 'Lait écrémé' })
+    await etat.envoyer()
+    const [conflit] = etat.conflits
+    expect(conflit.ligne).toBe(true)
+    expect(etat.notes.a.content).toBe('Lait entier')
+    expect(etat.notes[conflit.vers]).toMatchObject({ content: 'Lait écrémé', title: expect.stringMatching(/^a \(ta version de \d\d:\d\d\)$/) })
+    expect(api.creerNote).toHaveBeenCalledTimes(1)
   })
 
   it('n’écrit pas une note en lecture seule', async () => {
@@ -225,6 +261,38 @@ describe('état de Griffon', () => {
     expect(etat.notes.a.content).toBe('![x](griffon:file/f1)')
     expect(depot.images.has('f1')).toBe(true)
     expect(api.ecrireNote).toHaveBeenLastCalledWith('a', expect.objectContaining({ content: '![x](griffon:file/f1)' }))
+  })
+
+  it('garde un fichier refusé dans la note, avec sa raison, puis le renvoie', async () => {
+    let refuse = true
+    const api = client({ joindre: vi.fn(async () => { if (refuse) throw new ApiError(403, 'read_only', 'lecture seule'); return { id: 'f1' } }) })
+    const { etat, depot } = monter(api, depotMemoire({ curseur: 1, notes: [note('a')], dossiers: [], file: [] }))
+    await etat.ouvrir('sub-a')
+    const src = await etat.joindre('a', new Blob(['png'], { type: 'image/png' }), 'x.png')
+    etat.modifierNote('a', { content: `![](${src})` })
+    await etat.envoyer()
+    await etat.sauvegarderMaintenant()
+    expect(etat.notes.a.content).toBe(`![](${src})`)
+    expect(depot.etat?.refusFichiers).toEqual({ [src]: { note: 'a', nom: 'x.png', type: 'image/png', raison: 'Tu ne peux plus modifier cette note.', reessayer: true } })
+    refuse = false
+    etat.reessayerFichier(src)
+    expect(etat.refusFichiers).toEqual({})
+    await etat.envoyer()
+    await etat.envoyer()
+    expect(etat.notes.a.content).toBe('![](griffon:file/f1)')
+  })
+
+  it('un fichier trop gros ne part pas et ne se renvoie pas', async () => {
+    const { etat, api } = monter()
+    await etat.ouvrir('sub-a')
+    const id = etat.creerNote(null)
+    const gros = new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'gros.pdf', { type: 'application/pdf' })
+    const src = await etat.joindre(id, gros, gros.name, refusAvantEnvoi(gros))
+    await etat.envoyer()
+    expect(api.joindre).not.toHaveBeenCalled()
+    expect(etat.refusFichiers[src]).toMatchObject({ nom: 'gros.pdf', raison: 'Il dépasse 10 Mo.', reessayer: false })
+    await etat.retirerFichier(src)
+    expect(etat.refusFichiers).toEqual({})
   })
 })
 

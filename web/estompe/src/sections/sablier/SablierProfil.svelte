@@ -6,15 +6,18 @@
   import { NOM_DOMAINE } from './stats'
   import FilmBadgeLigne from '../entracte/FilmBadgeLigne.svelte'
 
-  let { id, mien = false, onregler }: { id: string; mien?: boolean; onregler?: () => void } = $props()
+  let { id, mien = false, onregler, version = 0, onlu }: { id: string; mien?: boolean; onregler?: () => void; version?: number; onlu?: (p: Profil | null) => void } = $props()
   let profil = $state.raw<Profil | null>(null)
   let choix = $state<'mois' | 'total'>('mois')
 
+  let lu = ''
   $effect(() => {
     const cible = id
-    profil = null
+    void version
+    if (cible !== lu) profil = null
+    lu = cible
     let actif = true
-    sablierApi.profil(cible).then((p) => { if (actif) profil = p }, () => {})
+    sablierApi.profil(cible).then((p) => { if (actif) { profil = p; onlu?.(p) } }, () => { if (actif) onlu?.(null) })
     return () => { actif = false }
   })
 

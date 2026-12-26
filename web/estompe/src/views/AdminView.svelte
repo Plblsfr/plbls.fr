@@ -2,19 +2,22 @@
   import Particules from '../components/evenements/Particules.svelte'
   import { Icon, Bouton } from '@plbls/ui-svelte'
   import AdminSpace from '../components/AdminSpace.svelte'
-  import { adminSection } from '../lib/admin'
+  import { adminSection, titreSection } from '../lib/admin'
+  import { aTraiter } from '../lib/atraiter.svelte'
   import { logout } from '../lib/auth'
+  import { poserEntete } from '../lib/entete.svelte'
   import { router, hrefs } from '../lib/route.svelte'
   import { app } from '../lib/store.svelte'
   import { tiroirOuvert, tiroirParRetour } from '../lib/retour'
   import { tiroirTactile } from '../lib/tiroirtactile'
 
   let nav = $state(false)
+  poserEntete({ menu: () => (nav = true) })
   $effect(() => tiroirParRetour({ ouvert: () => nav, ouvrir: () => (nav = true) }))
   $effect(() => { if (nav) return tiroirOuvert(() => (nav = false)) })
   const route = $derived(router.current)
   const section = $derived(route.name === 'admin' ? route.section : undefined)
-  const actif = $derived(adminSection(section, app.adminSections))
+  const actif = $derived(adminSection(section, app.adminSections, aTraiter.lignes.length > 0))
   $effect(() => { if (route.name !== 'admin') router.remplacer(hrefs.admin(actif)) })
 </script>
 
@@ -24,15 +27,15 @@
     <aside class="side">
       <div class="side-head"><h2>Administration</h2></div>
       <div class="side-list">
-        <div class="side-title">Sections</div>
-        {#each app.adminSections as s (s.id)}
+        {#each app.adminSections as s, i (s.id)}
+          {#if s.groupe !== app.adminSections[i - 1]?.groupe}<div class="side-title">{s.groupe}</div>{/if}
           <a class="nav-item" class:active={actif === s.id} href={hrefs.admin(s.id)} aria-current={actif === s.id ? 'page' : undefined}>
-            <Icon name={s.icon} size={16} /><span class="v-ell">{s.label}</span>
+            <Icon name={s.icon} size={16} /><span class="v-ell">{titreSection(s.label)}</span>
           </a>
         {/each}
       </div>
       <div class="adm-seule-pied">
-        <p class="v-note">Ton compte n'a pas accès à la messagerie d'Estompe : seule l'administration est ouverte.</p>
+        <p class="v-note">Ton compte n'a pas accès à la messagerie : seule l'administration est ouverte.</p>
         <Bouton variante="lien" onclick={() => logout()}>Se déconnecter</Bouton>
       </div>
     </aside>
@@ -40,7 +43,7 @@
   <button class="scrim" aria-label="Fermer le menu" onclick={() => (nav = false)}></button>
   <main class="main" id="main" tabindex="-1">
     <Particules />
-    <AdminSpace {section} onmenu={() => (nav = true)} />
+    <AdminSpace {section} />
   </main>
 </div>
 

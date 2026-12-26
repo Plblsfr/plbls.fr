@@ -1,24 +1,16 @@
 <script lang="ts">
-  import { Interrupteur, Bouton } from '@plbls/ui-svelte'
+  import { Alerte, Interrupteur } from '@plbls/ui-svelte'
+  import SaisieTouche from '../../../../web/estompe/src/components/SaisieTouche.svelte'
   import { prefs } from '../../../../web/estompe/src/lib/prefs.svelte'
-  import { notify } from '../../../../web/estompe/src/lib/ui'
-  import { checkGlobalPtt } from './ptt-global'
-  import { overlayAccelerator, OVERLAY_POS } from './overlay'
+  import { checkGlobalPtt, refusDe } from './ptt-global.svelte'
+  import { OVERLAY_POS } from './overlay'
   import { invoke } from '../../crates/core/ts/tauri'
 
   let natifDisponible = $state(false)
   invoke<boolean>('overlay_natif_disponible').then((v) => (natifDisponible = v)).catch(() => {})
 
-  let capturingOverlay = $state<'overlayKey' | 'msgReplyKey' | 'msgOpenKey' | null>(null)
-  async function captureOverlayKey(e: KeyboardEvent) {
-    e.preventDefault()
-    const key = overlayAccelerator(e)
-    const field = capturingOverlay
-    if (!key || !field) return
-    capturingOverlay = null
-    const err = await checkGlobalPtt(key)
-    if (err) return notify.info(err)
-    prefs[field] = key
+  function retenir(champ: 'overlayKey' | 'msgReplyKey' | 'msgOpenKey', touche: string) {
+    prefs[champ] = touche
     prefs.save()
   }
 </script>
@@ -45,14 +37,8 @@
   {#if natifDisponible}
     <Interrupteur bind:checked={prefs.overlayNatif} onchange={() => prefs.save()}>Overlay natif, sans webview (expérimental)</Interrupteur>
   {/if}
-  <div class="row">
-    <span class="small">Masquer / afficher : <kbd>{prefs.overlayKey.replace(/Key/g, '')}</kbd></span>
-    {#if capturingOverlay === 'overlayKey'}
-      <input class="plbls-input" readonly placeholder="Appuie sur le raccourci…" onkeydown={captureOverlayKey} onblur={() => (capturingOverlay = null)} {@attach (n) => n.focus()} />
-    {:else}
-      <Bouton variante="contour" compact onclick={() => (capturingOverlay = 'overlayKey')}>Changer</Bouton>
-    {/if}
-  </div>
+  <SaisieTouche label="Masquer / afficher" valeur={prefs.overlayKey} verifier={checkGlobalPtt} onchoisir={(t) => retenir('overlayKey', t)} />
+  {#if refusDe(prefs.overlayKey)}<Alerte ton="attention">{refusDe(prefs.overlayKey)}</Alerte>{/if}
   <div class="row">
     <select class="plbls-select" aria-label="Messages affichés dans l'overlay" bind:value={prefs.msgOverlay} onchange={() => prefs.save()}>
       <option value="both">Messages : MP et mentions</option><option value="dm">Messages : MP seulement</option><option value="mention">Messages : mentions seulement</option><option value="off">Messages : rien</option>
@@ -64,14 +50,8 @@
     </div>
     <Interrupteur bind:checked={prefs.msgHide} onchange={() => prefs.save()}>Masquer le contenu des messages dans l'overlay (expéditeur seulement)</Interrupteur>
     {#each [['msgReplyKey', 'Répondre au dernier message'], ['msgOpenKey', 'Ouvrir la conversation']] as const as [field, label] (field)}
-      <div class="row">
-        <span class="small">{label} : <kbd>{prefs[field].replace(/Key/g, '')}</kbd></span>
-        {#if capturingOverlay === field}
-          <input class="plbls-input" readonly placeholder="Appuie sur le raccourci…" onkeydown={captureOverlayKey} onblur={() => (capturingOverlay = null)} {@attach (n) => n.focus()} />
-        {:else}
-          <Bouton variante="contour" compact onclick={() => (capturingOverlay = field)}>Changer</Bouton>
-        {/if}
-      </div>
+      <SaisieTouche {label} valeur={prefs[field]} verifier={checkGlobalPtt} onchoisir={(t) => retenir(field, t)} />
+      {#if refusDe(prefs[field])}<Alerte ton="attention">{refusDe(prefs[field])}</Alerte>{/if}
     {/each}
     <p class="v-note">Les messages suivent tes réglages de notifications (niveaux, aperçu, ne pas déranger) et le mode de l'overlay ci-dessus. Les raccourcis ne sont actifs que pendant l'affichage d'un message.</p>
   {/if}

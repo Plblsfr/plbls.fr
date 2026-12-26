@@ -382,20 +382,26 @@ async fn utilisateurs(
             .find(|c| c["sub"] == sub)?["display_name"]
             .as_str()
     };
+    let administrateurs =
+        futures_util::future::join_all(lignes.iter().map(|l| est_admin(&state, &l.4))).await;
     let l: Vec<Value> = lignes
         .iter()
-        .map(|(id, pseudo, cree, suspendu, sub, serveurs, messages)| {
-            json!({
-                "id": id,
-                "pseudo": pseudo,
-                "created_at": rfc3339(cree),
-                "suspended": suspendu,
-                "sub": sub,
-                "name": nom(sub),
-                "servers": serveurs,
-                "messages": messages,
-            })
-        })
+        .zip(administrateurs)
+        .map(
+            |((id, pseudo, cree, suspendu, sub, serveurs, messages), admin)| {
+                json!({
+                    "id": id,
+                    "pseudo": pseudo,
+                    "created_at": rfc3339(cree),
+                    "suspended": suspendu,
+                    "admin": admin,
+                    "sub": sub,
+                    "name": nom(sub),
+                    "servers": serveurs,
+                    "messages": messages,
+                })
+            },
+        )
         .collect();
     Ok(write_json(StatusCode::OK, &Value::Array(l)))
 }
@@ -565,7 +571,7 @@ async fn erreurs(State(state): State<AppState>, _: Admin) -> Result<Response, Re
 }
 
 async fn bot(_: Admin) -> Result<Response, Response> {
-    Ok(write_json(StatusCode::OK, &json!({ "pseudo": "Estompe" })))
+    Ok(write_json(StatusCode::OK, &json!({ "pseudo": "Plbls" })))
 }
 
 pub async fn ecrire_bot(
@@ -882,6 +888,9 @@ mod tests {
         assert_eq!(u["suspended"], false);
         assert_eq!(u["servers"], 0);
         assert_eq!(u["messages"], 0);
+        assert_eq!(u["admin"], false);
+        let (_, l) = admin(&e, "GET", "/admin/users?q=root", None).await;
+        assert_eq!(l[0]["admin"], true);
         assert!(u["created_at"].as_str().unwrap().ends_with('Z'));
         let (_, l) = admin(&e, "GET", "/admin/users?q=%C3%A9inconnu", None).await;
         assert_eq!(l, json!([]));
@@ -1095,7 +1104,7 @@ mod tests {
     async fn bot_donne_son_pseudo() {
         let Some(e) = env().await else { return };
         let (s, v) = admin(&e, "GET", "/admin/bot", None).await;
-        assert_eq!((s, v), (StatusCode::OK, json!({ "pseudo": "Estompe" })));
+        assert_eq!((s, v), (StatusCode::OK, json!({ "pseudo": "Plbls" })));
     }
 
     struct Salons(String);

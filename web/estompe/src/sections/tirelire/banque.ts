@@ -1,13 +1,36 @@
 import type { Banque, EtatLiaison, Liaison } from './api'
+import { iso } from './formats'
+
+export const PREVENIR = 10 * 86_400_000
+
+export interface EtatBanque { fini: boolean; liaison: Liaison; jour: string }
+
+const jusqua = (l: Liaison) => l.accounts.map((c) => c.synced_through).filter((d): d is string => !!d).sort().at(-1) ?? (l.synced_at ?? l.valid_until).slice(0, 10)
+
+export function etatBanque(liaisons: Liaison[], maintenant = Date.now()): EtatBanque | null {
+  const vivante = (l: Liaison) => l.state === 'active' && Date.parse(l.valid_until) > maintenant
+  const perdue = liaisons.find((l) => !vivante(l) && !liaisons.some((a) => a.bank === l.bank && vivante(a)))
+  if (perdue) return { fini: true, liaison: perdue, jour: jusqua(perdue) }
+  const bientot = liaisons.find((l) => vivante(l) && Date.parse(l.valid_until) - maintenant <= PREVENIR && !liaisons.some((a) => a.bank === l.bank && Date.parse(a.valid_until) - maintenant > PREVENIR && vivante(a)))
+  return bientot ? { fini: false, liaison: bientot, jour: iso(new Date(bientot.valid_until)) } : null
+}
+
+export type PremiereLecture = 'en_cours' | 'prete' | 'ratee'
+
+export function premiereLecture(liaisons: Liaison[]): PremiereLecture | null {
+  if (!liaisons.length) return null
+  if (liaisons.some((l) => l.state === 'active' && !l.synced_at && !l.error)) return 'en_cours'
+  return liaisons.some((l) => !l.synced_at && l.error) ? 'ratee' : 'prete'
+}
 
 export type Retour = 'liee' | 'annulee' | 'expiree' | 'refus' | 'sans_compte' | 'erreur'
 
 export const RETOURS: Record<Retour, { ok: boolean; texte: string }> = {
-  liee: { ok: true, texte: 'Banque reliée. La première synchronisation est en cours : tes opérations arrivent dans un instant.' },
+  liee: { ok: true, texte: 'Banque reliée.' },
   annulee: { ok: false, texte: 'Liaison annulée chez la banque.' },
   expiree: { ok: false, texte: 'Le lien vers la banque a expiré. Recommence la liaison.' },
   refus: { ok: false, texte: 'Liaison refusée : recommence depuis l’app, connecté à ton compte.' },
-  sans_compte: { ok: false, texte: 'La banque n’a partagé aucun compte en euros. En mode restreint, seuls les comptes liés à l’application Enable Banking sont rendus.' },
+  sans_compte: { ok: false, texte: 'Ta banque n’a donné accès à aucun compte. Recommence en choisissant ton compte courant, ou importe un relevé PDF.' },
   erreur: { ok: false, texte: 'La banque n’a pas validé la liaison. Réessaie plus tard.' },
 }
 

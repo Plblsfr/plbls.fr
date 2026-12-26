@@ -14,10 +14,10 @@
   import { hrefs, router } from '../lib/route.svelte'
   import { garderRecherche, rechercheGardee, searchNav, type Filtre, type IdChoix } from '../lib/search.svelte'
   import { classer, clearRecentSearches, excerpt, fold, highlightTerms, parForce, quote, recentSearches, rememberSearch, suggestions, trier, type Scope } from '../lib/search'
-  import { dayOf, isBot, timeOf } from '../lib/format'
+  import { dayOf, isBot, NOM_BOT, timeOf } from '../lib/format'
   import { messageOf, notify } from '../lib/ui'
   import { platform } from '../lib/platform'
-  import { openSettings, searchSettings } from '../lib/settings.svelte'
+  import { openSettings, SANS_MESSAGERIE, searchSettings } from '../lib/settings.svelte'
   import { openProfile } from '../lib/profile.svelte'
   import { openReport } from '../blocks/signalements/report.svelte'
   import { voice } from '../blocks/vocal/voice.svelte'
@@ -133,10 +133,10 @@
 
   const gens = $derived.by<Entree[]>(() => {
     if (!libre || prefixe === '>' || prefixe === '#' || (!texte && prefixe !== '@')) return []
-    const trouves = texte ? classer(personnes, texte, (p) => [[p.pseudo, ...p.surnoms].join(' ')]) : personnes
+    const trouves = texte ? classer(personnes, texte, (p) => [[isBot(p.id) ? NOM_BOT : p.pseudo, ...p.surnoms].join(' ')]) : personnes
     return trouves.slice(0, texte ? 5 : 50).map((p) => {
       const label = p.surnoms.find((s) => texte && fold(s).includes(texte) && !fold(p.pseudo).includes(texte)) ?? app.nomDe(p.id, p.pseudo)
-      return { id: `p:${p.id}`, personne: p, label, detail: label === p.pseudo ? 'Message privé' : p.pseudo, run: () => void ecrire(p) }
+      return { id: `p:${p.id}`, personne: p, label, detail: label === p.pseudo || isBot(p.id) ? 'Message privé' : p.pseudo, run: () => void ecrire(p) }
     })
   })
 
@@ -162,7 +162,9 @@
     return { id: c.channel.id, name: c.channel.name, serveur: c.server.id }
   })
 
+  const discussions = $derived(app.phase !== 'sections')
   const actions = $derived.by<Entree[]>(() => [
+    ...(discussions ? [
     { id: 'dm', icone: 'bulle', label: 'Nouveau message privé', mots: 'écrire', run: () => (sous = 'dm') },
     { id: 'serveur', icone: 'plus', label: 'Créer ou rejoindre un serveur', mots: 'invitation', run: () => (sous = 'create') },
     ...(salonVocal ? [{ id: 'vocal', icone: 'vol', label: `Rejoindre « ${salonVocal.name} »`, run: () => puis(() => voice.join(salonVocal.id, { muet: !app.can(salonVocal.serveur, 'speak', salonVocal.id) })) } satisfies Entree] : []),
@@ -177,13 +179,14 @@
       run: () => puis(() => app.setStatus(st).catch((err) => notify.error(err, 'Changement de statut impossible'))),
     })),
     { id: 'profil', icone: 'perso', label: 'Voir mon profil', run: () => puis(() => openProfile(app.meId, serverId)) },
+    ] satisfies Entree[] : []),
     { id: 'parametres', icone: 'reglages', label: 'Paramètres', mots: 'réglages', run: () => puis(() => openSettings('account')) },
     { id: 'sortie', icone: 'sortie', label: 'Se déconnecter', mots: 'déconnexion', run: () => puis(() => logout()) },
   ])
 
   const reglages = $derived.by<Entree[]>(() => {
     if (!libre || !texte || prefixe === '@' || prefixe === '#') return []
-    const trouves = searchSettings(texte, pages, platform.slots.settingsIndex)
+    const trouves = searchSettings(texte, pages, platform.slots.settingsIndex).filter((t) => discussions || SANS_MESSAGERIE.includes(t.id))
       .flatMap((t) => [...(fold(t.label).includes(texte) ? [{ onglet: t.id, label: t.label, detail: 'Paramètres' }] : []), ...t.hits.filter((h) => h !== t.label && h !== 'Se déconnecter').map((h) => ({ onglet: t.id, label: h, detail: `Paramètres › ${t.label}` }))])
     return trier(trouves, texte, (r) => [r.label]).slice(0, 5).map((r) => ({ id: `r:${r.onglet}:${r.label}`, icone: 'reglages', label: r.label, detail: r.detail, run: () => puis(() => openSettings(r.onglet)) }))
   })
@@ -201,7 +204,7 @@
   const options = $derived.by<Entree[]>(() => {
     if (choix === 'de') return [
       option('de', 'Moi', `de:${quote(app.pseudo)}`, { personne: { id: app.meId, pseudo: app.pseudo } }),
-      ...personnes.map((p) => option('de', p.pseudo, `de:${quote(p.pseudo)}`, { personne: p, mots: p.surnoms.join(' ') })),
+      ...personnes.map((p) => option('de', isBot(p.id) ? NOM_BOT : p.pseudo, `de:${quote(p.pseudo)}`, { personne: p, mots: p.surnoms.join(' ') })),
     ]
     if (choix === 'dans') return app.servers.flatMap((s) => (app.details[s.id]?.channels ?? []).filter((c) => c.kind === 'text').map((c) => option('dans', `# ${c.name}`, `dans:${quote(`#${c.name}`)} serveur:${quote(s.name)}`, { icone: 'hash', label: c.name, detail: s.name })))
     if (choix === 'date') return [
@@ -284,6 +287,7 @@
   async function run(older = false, demande = false) {
     const q = brut
     if (!q || busy && older) return
+    if (!discussions) { searched = q; return }
     const mine = ++seq
     busy = true
     erreur = ''
@@ -432,30 +436,32 @@
 
         {#if !choix && !prefixe}
           <section class="resultats" aria-label="Résultats">
-            <div class="v-mh" role="status">{brut ? 'Messages' : 'Chercher dans les messages'}{frais && results.length ? ` · ${more ? `plus de ${results.length} résultats` : pluriel(results.length, 'résultat')}` : ''}</div>
-            <div class="affiner">
-              {#each CHOIX as c (c.id)}
-                {@const f = filtresChoisis[c.id]}
-                {#if f}<Puce actif onretirer={() => oublier(c.id)} labelRetirer="Retirer « {f.label} »">{f.label}</Puce>{:else}<Puce contour onclick={() => choisir(c.id)}>{c.label}</Puce>{/if}
-              {/each}
-              {#if scopes.length > 1}
-                <div class="v-seg" role="group" aria-label="Où">
-                  {#each scopes as [v, label, court] (v)}<button type="button" aria-pressed={scope === v} aria-label={label} title={label} onclick={() => (scope = v)}><span class="v-ell">{court}</span></button>{/each}
-                </div>
-              {/if}
-              {#if results.length}
-                <div class="v-seg" role="group" aria-label="Tri">
-                  <button type="button" aria-pressed={sort === 'relevance'} onclick={() => (sort = 'relevance')}>Pertinence</button>
-                  <button type="button" aria-pressed={sort === 'date'} onclick={() => (sort = 'date')}>Plus récents</button>
-                </div>
-              {/if}
-            </div>
+            {#if discussions}
+              <div class="v-mh" role="status">Messages{frais && results.length ? ` · ${more ? `plus de ${results.length} résultats` : pluriel(results.length, 'résultat')}` : ''}</div>
+              <div class="affiner">
+                {#each CHOIX as c (c.id)}
+                  {@const f = filtresChoisis[c.id]}
+                  {#if f}<Puce actif onretirer={() => oublier(c.id)} labelRetirer="Retirer « {f.label} »">{f.label}</Puce>{:else}<Puce contour onclick={() => choisir(c.id)}>{c.label}</Puce>{/if}
+                {/each}
+                {#if scopes.length > 1}
+                  <div class="v-seg" role="group" aria-label="Où">
+                    {#each scopes as [v, label, court] (v)}<button type="button" aria-pressed={scope === v} aria-label={label} title={label} onclick={() => (scope = v)}><span class="v-ell">{court}</span></button>{/each}
+                  </div>
+                {/if}
+                {#if results.length}
+                  <div class="v-seg" role="group" aria-label="Tri">
+                    <button type="button" aria-pressed={sort === 'relevance'} onclick={() => (sort = 'relevance')}>Pertinence</button>
+                    <button type="button" aria-pressed={sort === 'date'} onclick={() => (sort = 'date')}>Plus récents</button>
+                  </div>
+                {/if}
+              </div>
+            {/if}
             {#if ailleurs}<p class="v-note ailleurs" role="status">Rien dans {scope === 'conv' ? convNom : serverName}. Ailleurs :</p>{/if}
             {#if !results.length && (busy || erreur)}
               <Attente texte="Recherche dans les messages…" {erreur} reessayer={() => run(false, true)} />
             {:else if vide}
               <EtatVide icone="cherche" titre={query.trim() ? `Aucun résultat pour « ${query.trim()} ».` : 'Aucun message ne correspond.'} />
-            {:else if frais && !busy && !results.length}
+            {:else if discussions && frais && !busy && !results.length}
               <EtatVide discret>Aucun message ne correspond.</EtatVide>
             {/if}
             <div id="palette-messages" role="listbox" aria-label="Messages trouvés">
@@ -493,7 +499,7 @@
   :global(plbls-modal:has(.palette) .plbls-modal__entete) { padding: 14px 16px 0 20px; align-items: center; }
   :global(plbls-modal:has(.palette) .plbls-modal__entete > h3) { font-size: 15px; color: var(--gris); }
   :global(plbls-modal:has(.palette) .plbls-modal__fond) { inset: var(--vvt, 0px) 0 auto; height: var(--vvh, 100dvh); }
-  :global(plbls-modal:has(.palette) .plbls-modal__corps) { height: min(560px, 76dvh, var(--vvh, 100dvh) - 116px); padding: 0; }
+  :global(plbls-modal:has(.palette) .plbls-modal__corps) { height: min(560px, 76dvh, var(--vvh, 100dvh) - 116px); padding: 0; overflow: hidden; }
   :global(plbls-modal:has(.palette) .plbls-modal) { overflow: hidden; }
   .palette { height: 100%; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
   .barre { display: flex; align-items: center; gap: 10px; padding: 10px 16px 12px; border-bottom: 1px solid var(--trait); }
@@ -506,6 +512,7 @@
   .corps { min-height: 0; overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
   .jour { padding: 4px 10px; }
   .entree { height: auto; min-height: 40px; padding-block: 6px; }
+  .entree:not(.on):hover { background: var(--papier-2); }
   .entree-icone { flex: none; display: grid; place-items: center; width: 24px; }
   .entree-label { min-width: 0; }
   .entree-detail { flex: 1 1 0; min-width: 48px; text-align: right; margin-left: auto; font-size: 12px; }

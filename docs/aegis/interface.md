@@ -30,5 +30,5 @@ Captures de la section seule, sur des données simulées (comptes, rôles et ser
 ## Ailleurs dans Estompe
 
 - Les sections d'administration existantes suivent chacune leur permission (`estompe:admin.users`, `admin.badges`…).
-- L'interface masque ce que le compte n'a pas : bouton GIF, création ou adhésion à un serveur, avatar, Draw2Gether,
+- L'interface masque ce que le compte n'a pas : bouton GIF, création ou adhésion à un serveur, avatar, dessin,
   signalement ; les droits de serveur renvoyés par l'API sont déjà plafonnés (partage d'écran, caméra, envoi…).

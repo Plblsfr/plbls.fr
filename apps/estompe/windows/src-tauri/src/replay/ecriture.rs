@@ -50,12 +50,12 @@ fn ecrire_fichier(chemin: &Path, i: &Instantane) -> io::Result<u64> {
 
 pub fn ecrire(t: &Tache) -> Result<Ecrit, Erreur> {
     if t.instantane.video.is_empty() {
-        return Err(Erreur::nouvelle("tampon-vide", "Rien à enregistrer : le tampon est vide."));
+        return Err(Erreur::nouvelle("tampon-vide", "Rien à enregistrer : le jeu vient de démarrer."));
     }
     let annexes = galerie::creer_annexes(&t.dossier).map_err(|e| erreur(&e, &t.dossier))?;
     let utilise = galerie::utilise(&t.dossier);
     if utilise >= t.quota {
-        return Err(Erreur::nouvelle("quota", "Clip non enregistré : le quota du dossier des clips est atteint. Supprime d'anciens clips pour continuer."));
+        return Err(Erreur::nouvelle("quota", "Clip non enregistré : la place réservée aux clips est pleine. Supprime d'anciens clips pour continuer."));
     }
     let chemin = galerie::chemin_libre(&t.dossier, &galerie::nom_clip(&t.jeu, &t.date));
     let nom = chemin.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -68,7 +68,7 @@ pub fn ecrire(t: &Tache) -> Result<Ecrit, Erreur> {
     let f = t.instantane.format;
     let duree_s = t.instantane.duree() as f64 / UNITE_TEMPS as f64;
     let pistes_audio = [&t.instantane.jeu, &t.instantane.micro].iter().filter(|p| !p.is_empty()).count() as u32;
-    let annexe = Annexe { jeu: t.jeu.clone(), date: t.date.iso(), duree_s, codec: f.codec, largeur: f.largeur, hauteur: f.hauteur, ips: f.ips, pistes_audio, origine: None };
+    let annexe = Annexe { jeu: t.jeu.clone(), date: t.date.iso(), duree_s, codec: f.codec, largeur: f.largeur, hauteur: f.hauteur, ips: f.ips, pistes_audio, voix: Some(!t.instantane.micro.is_empty()), origine: None };
     let _ = fs::write(galerie::annexe(&t.dossier, &chemin, "json"), serde_json::to_vec(&annexe).unwrap_or_default());
     Ok(Ecrit {
         clip: ClipEnregistre { chemin: chemin.to_string_lossy().into_owned(), nom, jeu: t.jeu.clone(), duree_s, taille_octets: taille },
@@ -121,7 +121,7 @@ mod tests {
         assert_eq!((e.clip.taille_octets, e.quota_atteint), (fs::metadata(&e.chemin).unwrap().len(), false));
         assert!((e.clip.duree_s - 2.0).abs() < 0.001);
         let a = galerie::lire_annexe(&d, &e.chemin).unwrap();
-        assert_eq!((a.jeu.as_str(), a.pistes_audio, a.ips, a.date.as_str()), ("Mon: Jeu", 2, 30, "2026-11-12T00:00:00"));
+        assert_eq!((a.jeu.as_str(), a.pistes_audio, a.voix, a.ips, a.date.as_str()), ("Mon: Jeu", 2, Some(true), 30, "2026-11-12T00:00:00"));
         assert_eq!(galerie::lire_annexe(&d, &ecrire(&tache(&d, false, 1 << 30)).unwrap().chemin).unwrap().pistes_audio, 1);
         let restes: Vec<_> = fs::read_dir(d.join(galerie::ANNEXES)).unwrap().flatten().filter(|f| f.path().extension().is_some_and(|x| x == "part")).collect();
         assert!(restes.is_empty());

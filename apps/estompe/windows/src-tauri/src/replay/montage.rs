@@ -341,7 +341,7 @@ pub fn planifier(m: &Montage, infos: &BTreeMap<String, Infos>) -> Result<Plan, S
         morceaux.push(Morceau { entree, images: (a, b), vitesse: s.vitesse, son, sortie });
     }
     if morceaux.is_empty() {
-        return Err("rien à exporter : tous les segments sont retirés".into());
+        return Err("rien à exporter : garde au moins un passage".into());
     }
     let total: u64 = morceaux.iter().map(|x| x.sortie).sum();
     let image = |t: f64| ((t * ips as f64).round() as u64).min(total);
@@ -680,7 +680,7 @@ pub fn preparer(ffmpeg: Ffmpeg, encodeurs: &[&str], dossier: &Path, clip: &Path,
     } else {
         let cible = galerie::annexe(dossier, clip, "apercu.mp4");
         let mut produire = |partiel: &Path| {
-            let mut dernier = "aucun encodeur H.264 disponible".to_string();
+            let mut dernier = "la carte graphique ne répond pas".to_string();
             for encodeur in encodeurs {
                 match lancer(ffmpeg, arguments_apercu(clip, partiel, encodeur, infos.ips), infos.duree_s, &enfant, &jamais, progres) {
                     Ok(()) => return Ok(()),
@@ -713,7 +713,7 @@ fn id_valide(id: &str) -> bool {
 
 fn fichier_projet(dossier: &Path, id: &str) -> Result<PathBuf, String> {
     if !id_valide(id) {
-        return Err("projet inconnu".into());
+        return Err("montage inconnu".into());
     }
     Ok(dossier.join(galerie::ANNEXES).join(PROJETS).join(format!("{id}.json")))
 }
@@ -790,10 +790,10 @@ pub fn projets(dossier: &Path) -> Vec<Resume> {
 
 pub fn renommer_projet(dossier: &Path, id: &str, nom: &str) -> Result<(), String> {
     let fichier = fichier_projet(dossier, id)?;
-    let mut m = fs::read(&fichier).ok().and_then(|o| lire_projet(&o, None)).ok_or("projet introuvable ou illisible")?;
+    let mut m = fs::read(&fichier).ok().and_then(|o| lire_projet(&o, None)).ok_or("montage introuvable ou illisible")?;
     m.nom = galerie::nettoyer(nom);
     if m.nom.is_empty() {
-        return Err("nom de projet invalide".into());
+        return Err("nom de montage invalide".into());
     }
     ecrire_projet(dossier, id, &m)
 }
@@ -818,7 +818,7 @@ pub fn ouvrir(ffmpeg: Ffmpeg, encodeurs: &[&str], dossier: &Path, cible: &Cible,
     migrer(dossier);
     let lire = |id: &str| fichier_projet(dossier, id).ok().and_then(|f| fs::read(f).ok()).and_then(|o| lire_projet(&o, None));
     let (id, projet) = match cible {
-        Cible::Projet(id) => (id.to_string(), Some(lire(id).ok_or("Ce projet est introuvable ou illisible.")?)),
+        Cible::Projet(id) => (id.to_string(), Some(lire(id).ok_or("Ce montage est introuvable ou illisible.")?)),
         Cible::Clip(clip) => {
             let source = nom_de(clip, true);
             let existant = fichiers_projets(dossier).into_iter().find_map(|(id, _, _)| lire(&id).filter(|m| sources(m) == [source.as_str()]).map(|m| (id, m)));
@@ -840,7 +840,7 @@ pub fn ouvrir(ffmpeg: Ffmpeg, encodeurs: &[&str], dossier: &Path, cible: &Cible,
         }
     }
     if clips.is_empty() {
-        return Err("Tous les clips de ce projet sont introuvables : ils ont été déplacés ou supprimés hors de Plbls.".into());
+        return Err("Tous les clips de ce montage sont introuvables : ils ont été déplacés ou supprimés hors de Plbls.".into());
     }
     Ok(Ouverture { id, projet, clips, manquants })
 }
@@ -887,7 +887,7 @@ pub fn exporter(ffmpeg: Ffmpeg, d: &Demande, annule: &AtomicBool, enfant: &Enfan
     let annexes = galerie::creer_annexes(d.dossier).map_err(|e| format!("Export impossible : dossier des clips inaccessible ({e})."))?;
     let utilise = galerie::utilise(d.dossier);
     if utilise >= d.quota {
-        return Err(Echec::Erreur("Export impossible : le quota du dossier des clips est atteint. Supprime d'anciens clips puis relance l'export ; le montage est conservé.".into()));
+        return Err(Echec::Erreur("Export impossible : la place réservée aux clips est pleine. Supprime d'anciens clips puis relance l'export ; le montage est conservé.".into()));
     }
     let surface = (plan.largeur * plan.hauteur) as f64 / (plan.toile.0 * plan.toile.1) as f64;
     let debit = |e: &Entree| debit_export(fs::metadata(d.dossier.join(&e.source)).map_or(0, |m| m.len()), infos[&e.source].duree_s, infos[&e.source].codec);
@@ -914,7 +914,7 @@ pub fn exporter(ffmpeg: Ffmpeg, d: &Demande, annule: &AtomicBool, enfant: &Enfan
     if arguments("libopenh264").iter().map(|a| a.len() + 3).sum::<usize>() > ARGUMENTS_MAX {
         return abandon(Echec::Erreur("Export impossible : le montage compte trop de passages pour un seul export. Réunis ou retire des passages ; le montage est conservé.".into()));
     }
-    let mut dernier = "aucun encodeur H.264 disponible".to_string();
+    let mut dernier = "la carte graphique ne répond pas".to_string();
     let mut reussi = None;
     for encodeur in d.encodeurs {
         if annule.load(Ordering::SeqCst) {
@@ -959,12 +959,21 @@ pub fn exporter(ffmpeg: Ffmpeg, d: &Demande, annule: &AtomicBool, enfant: &Enfan
         hauteur: plan.hauteur,
         ips: plan.ips,
         pistes_audio: u32::from(plan.morceaux.iter().any(|m| m.son)),
+        voix: Some(voix_gardee(d.dossier, d.montage)),
         origine: Some(nom_de(&premier, false)),
     };
     let _ = fs::write(galerie::annexe(d.dossier, &chemin, "json"), serde_json::to_vec(&annexe).unwrap_or_default());
     let _ = ffmpeg().and_then(|mut c| c.args(galerie::arguments_vignette(&chemin, &galerie::annexe(d.dossier, &chemin, "jpg"))).output().map_err(|e| e.to_string()));
     let taille = fs::metadata(&chemin).map_or(0, |m| m.len());
     Ok(Exporte { chemin, logiciel, quota_atteint: utilise + taille >= d.quota })
+}
+
+fn voix_gardee(dossier: &Path, m: &Montage) -> bool {
+    m.segments.iter().filter(|s| s.garde && !s.muet).any(|s| {
+        let Some(a) = galerie::lire_annexe(dossier, &dossier.join(&s.source)).filter(Annexe::avec_voix) else { return false };
+        let piste = usize::from(a.pistes_audio > 1);
+        m.volumes.get(&s.source).and_then(|v| v.get(piste)).map_or(true, |v| !v.muet && v.volume > 0.0)
+    })
 }
 
 fn dossier_clip(dossier: &Path, nom: &str) -> Result<PathBuf, String> {
@@ -1057,7 +1066,7 @@ pub async fn montage_ouvrir(app: AppHandle, etat: State<'_, Replay>, chemin: Opt
         let cible = match (&source, &projet) {
             (Some(s), _) => Cible::Clip(s),
             (None, Some(id)) => Cible::Projet(id),
-            (None, None) => return Err("projet inconnu".to_string()),
+            (None, None) => return Err("montage inconnu".to_string()),
         };
         ouvrir(&|| crate::video::command(&app), &encodeurs(&app), &dossier, &cible, &mut emettre_preparation(&app))
     });
@@ -1118,8 +1127,8 @@ pub fn montage_exporter(app: AppHandle, etat: State<Replay>, projet: String, mon
         let dernier = replay.exports.taches.lock().ok().and_then(|mut t| t.remove(&id)).map_or(debut, |t| t.etat);
         let fin = match resultat {
             Ok(e) => {
-                let quota = e.quota_atteint.then_some("Quota du dossier des clips atteint : supprime d'anciens clips pour continuer à enregistrer.");
-                let logiciel = e.logiciel.then_some("Encodeur matériel indisponible ou en échec : l'export a été fait par l'encodeur logiciel.");
+                let quota = e.quota_atteint.then_some("La place réservée aux clips est pleine : supprime d'anciens clips pour continuer à enregistrer.");
+                let logiciel = e.logiciel.then_some("L'export a été fait sans la carte graphique, qui ne répondait pas.");
                 let message = [logiciel, quota].into_iter().flatten().collect::<Vec<_>>().join(" ");
                 EtatExport { pct: 100, etat: "fini", chemin: Some(e.chemin.to_string_lossy().into_owned()), logiciel: e.logiciel, message: Some(message).filter(|m| !m.is_empty()), ..dernier }
             }
@@ -1525,6 +1534,24 @@ mod tests {
     }
 
     #[test]
+    fn voix_du_montage_selon_les_passages_et_les_volumes() {
+        let d = dossier_test("voix-montage");
+        let annexes = galerie::creer_annexes(&d).unwrap();
+        let info = |pistes_audio, voix| Annexe { jeu: "Jeu".into(), date: String::new(), duree_s: 3.0, codec: Codec::H264, largeur: 320, hauteur: 240, ips: 30, pistes_audio, voix, origine: None };
+        let ecrire = |a: &Annexe| fs::write(annexes.join(format!("{CLIP}.json")), serde_json::to_vec(a).unwrap()).unwrap();
+        ecrire(&info(2, None));
+        assert!(voix_gardee(&d, &montage(vec![segment(0.0, 1.0, true)], &[])));
+        assert!(voix_gardee(&d, &montage(vec![segment(0.0, 1.0, true)], &[(0.0, true), (1.0, false)])));
+        assert!(!voix_gardee(&d, &montage(vec![segment(0.0, 1.0, true)], &[(1.0, false), (1.0, true)])));
+        assert!(!voix_gardee(&d, &montage(vec![segment(0.0, 1.0, false), de(CLIP, 1.0, 2.0, 1.0, true)], &[])));
+        ecrire(&info(1, Some(true)));
+        assert!(voix_gardee(&d, &montage(vec![segment(0.0, 1.0, true)], &[(1.0, false)])));
+        ecrire(&info(1, Some(false)));
+        assert!(!voix_gardee(&d, &montage(vec![segment(0.0, 1.0, true)], &[(1.0, false)])));
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
     fn export_reel_avec_ffmpeg() {
         let Some(encodeur) = encodeur_local() else {
             eprintln!("ignoré : ffmpeg ou encodeur H.264 logiciel absent de cette machine");
@@ -1584,7 +1611,7 @@ mod tests {
         assert_eq!(exporter(&ffmpeg_local, &Demande { id: 3, ..demande }, &annule, &enfant, &mut |_, _| {}), Err(Echec::Annule));
         annule.store(false, Ordering::SeqCst);
         let quota = exporter(&ffmpeg_local, &Demande { id: 4, quota: 1, ..demande }, &annule, &enfant, &mut |_, _| {});
-        assert!(matches!(quota, Err(Echec::Erreur(ref m)) if m.contains("quota") && m.contains("conservé")), "{quota:?}");
+        assert!(matches!(quota, Err(Echec::Erreur(ref m)) if m.contains("pleine") && m.contains("conservé")), "{quota:?}");
         let echec = exporter(&ffmpeg_local, &Demande { id: 5, encodeurs: &["encodeur_absent"], ..demande }, &annule, &enfant, &mut |_, _| {});
         assert!(matches!(echec, Err(Echec::Erreur(ref m)) if m.starts_with("Export impossible") && m.ends_with("Le montage est conservé.")), "{echec:?}");
         let texte_faux = Montage { textes: vec![texte(0.5, 1.0)], ..m.clone() };

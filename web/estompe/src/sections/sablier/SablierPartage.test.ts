@@ -1,6 +1,8 @@
-import { fireEvent, render, waitFor } from '@testing-library/svelte'
+import { fireEvent, render, waitFor, within } from '@testing-library/svelte'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import Entete from '../../components/Entete.svelte'
 import { ApiError, filmsApi } from '../../lib/api'
+import { app } from '../../lib/store.svelte'
 import type { FilmDetail } from '../entracte/films'
 import { partage } from './essais'
 import SablierPartage from './SablierPartage.svelte'
@@ -9,7 +11,7 @@ import { sablierApi, type ChoixPartage, type Partage, type Profil } from './sabl
 import { sablier } from './sablier.svelte'
 
 beforeEach(() => { sablier.reinitialiser() })
-afterEach(() => { vi.restoreAllMocks(); sablier.reinitialiser() })
+afterEach(() => { vi.restoreAllMocks(); sablier.reinitialiser(); app.meId = '' })
 
 function serveur() {
   const etat: Partage = partage()
@@ -33,69 +35,64 @@ function serveur() {
 }
 const bloc = (vue: { container: HTMLElement }) => vue.container.querySelector('[data-bloc="stats-profil"]')
 
+async function monter() {
+  app.meId = 'u-moi'
+  render(Entete)
+  const vue = render(SablierPartage)
+  await fireEvent.click(await vue.findByRole('button', { name: 'Ajouter une stat' }))
+  const fenetre = await waitFor(() => { const f = document.querySelector<HTMLElement>('plbls-modal'); expect(f).not.toBeNull(); return f! })
+  expect(fenetre.getAttribute('title')).toBe('Ce que les autres voient')
+  return { vue, choix: within(fenetre) }
+}
+
 describe('partage sur le profil', () => {
   it('C6 : rien n’est public par défaut, et le profil n’a alors pas de bloc', async () => {
     const { lireProfil } = serveur()
-    const vue = render(SablierPartage)
-    const reglages = await vue.findAllByRole('switch')
-    expect(reglages).toHaveLength(4)
-    for (const r of reglages) expect(r).not.toBeChecked()
-    expect(vue.getByText('0 affiché sur 1 débloqué. Un nouveau trophée est privé.')).toBeInTheDocument()
-    expect(vue.getByText('Vu seulement par qui a aussi accès à Entracte.')).toBeInTheDocument()
-    const profil = render(SablierProfil, { id: 'u-moi' })
+    const { vue, choix } = await monter()
+    const puces = choix.getAllByRole('button', { pressed: false })
+    expect(puces.map((p) => p.textContent?.trim())).toEqual(['Temps actif', 'Messages envoyés', 'Films vus', 'Encore un épisode'])
+    expect(choix.queryAllByRole('button', { pressed: true })).toEqual([])
+    expect(choix.getByText('Vu seulement par qui a aussi accès à Entracte.')).toBeInTheDocument()
     await waitFor(() => expect(lireProfil).toHaveBeenCalledWith('u-moi'))
-    await waitFor(() => expect(lireProfil.mock.results[0].type).toBe('return'))
-    expect(bloc(profil)).toBeNull()
+    expect(await vue.findByText(/les autres ne voient aucune de tes stats/)).toBeInTheDocument()
+    expect(bloc(vue)).toBeNull()
   })
 
-  it('C6 : une stat rendue publique part en PUT, apparaît sur le profil vu par une autre personne, puis disparaît repassée en privé', async () => {
-    const { partager, lireProfil } = serveur()
-    const vue = render(SablierPartage)
-    const messages = (await vue.findByRole('switch', { name: 'Messages envoyés' })) as HTMLInputElement
-    await fireEvent.click(messages)
-    await waitFor(() => expect(partager).toHaveBeenCalledWith({ stats: { 'messaging.messages': true } }))
-    await waitFor(() => expect(sablier.partage?.stats.find((s) => s.key === 'messaging.messages')?.shared).toBe(true))
-
-    const autre = render(SablierProfil, { id: 'u-moi' })
-    await waitFor(() => expect(bloc(autre)).not.toBeNull())
-    expect(lireProfil).toHaveBeenCalledWith('u-moi')
-    expect(bloc(autre)!.textContent).toContain('Messages envoyés')
-    expect(bloc(autre)!.textContent).toContain('642')
-    expect(bloc(autre)!.textContent).not.toContain('Temps actif')
-    await fireEvent.click(autre.getByRole('button', { name: 'Total' }))
-    expect(bloc(autre)!.textContent).toContain('8 640')
-    expect(autre.queryByRole('button', { name: 'Régler ce que j’affiche' })).toBeNull()
-    autre.unmount()
-
-    await fireEvent.click(vue.getByRole('switch', { name: 'Messages envoyés' }))
-    await waitFor(() => expect(partager).toHaveBeenLastCalledWith({ stats: { 'messaging.messages': false } }))
-    const apres = render(SablierProfil, { id: 'u-moi' })
-    await waitFor(() => expect(lireProfil.mock.results.at(-1)?.type).toBe('return'))
-    await waitFor(() => expect(lireProfil).toHaveBeenCalledTimes(2))
-    expect(bloc(apres)).toBeNull()
-  })
-
-  it('C6 : un trophée se partage par son identifiant et paraît sur le profil', async () => {
+  it('C6 : une stat choisie part en PUT et paraît aussitôt dans l’aperçu, puis disparaît touchée de nouveau', async () => {
     const { partager } = serveur()
-    const vue = render(SablierPartage)
-    await fireEvent.click(await vue.findByRole('switch', { name: 'Encore un épisode' }))
-    await waitFor(() => expect(partager).toHaveBeenCalledWith({ trophies: { 2: true } }))
-    expect(await vue.findByText('1 affiché sur 1 débloqué. Un nouveau trophée est privé.')).toBeInTheDocument()
-    const profil = render(SablierProfil, { id: 'u-moi', mien: true, onregler: () => {} })
-    await waitFor(() => expect(bloc(profil)).not.toBeNull())
-    expect(bloc(profil)!.textContent).toContain('Encore un épisode')
-    expect(bloc(profil)!.textContent).toContain('Palier 2 · 14 nov. 2026')
-    expect(profil.getByRole('button', { name: 'Régler ce que j’affiche' })).toBeInTheDocument()
+    const { vue, choix } = await monter()
+    await fireEvent.click(choix.getByRole('button', { name: 'Messages envoyés' }))
+    await waitFor(() => expect(partager).toHaveBeenCalledWith({ stats: { 'messaging.messages': true } }))
+    await waitFor(() => expect(bloc(vue)).not.toBeNull())
+    expect(bloc(vue)!.textContent).toContain('Messages envoyés')
+    expect(bloc(vue)!.textContent).toContain('642')
+    expect(bloc(vue)!.textContent).not.toContain('Temps actif')
+    await fireEvent.click(vue.getByRole('button', { name: 'Total' }))
+    expect(bloc(vue)!.textContent).toContain('8 640')
+    expect(vue.queryByRole('button', { name: 'Régler ce que j’affiche' })).toBeNull()
+    await fireEvent.click(choix.getByRole('button', { name: 'Messages envoyés', pressed: true }))
+    await waitFor(() => expect(partager).toHaveBeenLastCalledWith({ stats: { 'messaging.messages': false } }))
+    await waitFor(() => expect(bloc(vue)).toBeNull())
   })
 
-  it('un refus du serveur remet le réglage et le dit', async () => {
+  it('C6 : un trophée se choisit sur sa médaille et paraît sur le profil', async () => {
+    const { partager } = serveur()
+    const { vue, choix } = await monter()
+    await fireEvent.click(choix.getByRole('button', { name: 'Encore un épisode' }))
+    await waitFor(() => expect(partager).toHaveBeenCalledWith({ trophies: { 2: true } }))
+    await waitFor(() => expect(bloc(vue)).not.toBeNull())
+    expect(bloc(vue)!.textContent).toContain('Palier 2 · 14 nov. 2026')
+    const profil = render(SablierProfil, { id: 'u-moi', mien: true, onregler: () => {} })
+    expect(await profil.findByRole('button', { name: 'Régler ce que j’affiche' })).toBeInTheDocument()
+  })
+
+  it('un refus du serveur remet le choix et le dit', async () => {
     serveur()
     vi.spyOn(sablierApi, 'partager').mockRejectedValue(new ApiError(400, 'invalid', 'stat non partageable'))
-    const vue = render(SablierPartage)
-    const r = (await vue.findByRole('switch', { name: 'Temps actif' })) as HTMLInputElement
-    await fireEvent.click(r)
-    await waitFor(() => expect(r.checked).toBe(false))
-    await waitFor(() => expect(r).toBeEnabled())
+    const { choix } = await monter()
+    const puce = choix.getByRole('button', { name: 'Temps actif' })
+    await fireEvent.click(puce)
+    await waitFor(() => expect(puce.getAttribute('aria-pressed')).toBe('false'))
   })
 
   it('le bloc du profil reste absent si Sablier échoue', async () => {
@@ -132,18 +129,16 @@ describe('partage sur le profil', () => {
     })
     vi.spyOn(sablierApi, 'partage').mockImplementation(async () => structuredClone(etat))
     vi.spyOn(sablierApi, 'profil').mockImplementation(async () => ({ month: [], total: [], trophies: [], badges: badges.filter((b) => b.shared).map(({ shared: _s, ...b }) => b) }))
-    const vue = render(SablierPartage)
-    await waitFor(() => expect(vue.getAllByText('Le Grand Film').length).toBeGreaterThan(0))
-    expect(vue.getByText('0 affiché sur 2. Un nouveau badge est privé ; vu seulement par qui a aussi accès à Entracte.')).toBeInTheDocument()
-    const reglages = vue.getAllByRole('switch', { name: 'Afficher sur mon profil' })
+    const { vue, choix } = await monter()
+    await waitFor(() => expect(choix.getAllByText('Le Grand Film').length).toBeGreaterThan(0))
+    const reglages = choix.getAllByRole('switch', { name: 'Afficher sur mon profil' })
     expect(reglages).toHaveLength(2)
     await fireEvent.click(reglages[1])
     await waitFor(() => expect(partager).toHaveBeenCalledWith({ badges: { 'movie:f1': true } }))
-    const profil = render(SablierProfil, { id: 'u-moi' })
-    await waitFor(() => expect(bloc(profil)).not.toBeNull())
-    expect(profil.getByText('Badges d’Entracte')).toBeInTheDocument()
-    await waitFor(() => expect(bloc(profil)!.textContent).toContain('Le Grand Film'))
-    expect(bloc(profil)!.textContent).toContain('Film terminé · 1 mars 2026')
-    expect(bloc(profil)!.textContent).not.toContain('Saison 2')
+    await waitFor(() => expect(bloc(vue)).not.toBeNull())
+    expect(bloc(vue)!.textContent).toContain('Badges d’Entracte')
+    await waitFor(() => expect(bloc(vue)!.textContent).toContain('Le Grand Film'))
+    expect(bloc(vue)!.textContent).toContain('Film terminé · 1 mars 2026')
+    expect(bloc(vue)!.textContent).not.toContain('Saison 2')
   })
 })

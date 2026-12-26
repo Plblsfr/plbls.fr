@@ -11,7 +11,7 @@ export const pagesIa = (): PageEspace[] => [
   ...(ia.etat?.images.disponible === false ? [] : [{ label: 'Images', section: 'images', mots: 'créer dessin photo' }, { label: 'Vidéos', section: 'videos', mots: 'créer' }]),
   ...(ia.etat?.outils && atelier.etat?.disponible ? [{ label: 'Atelier', section: 'atelier' }] : []),
   { label: 'Modèles', section: 'modeles', mots: 'installer' },
-  { label: 'Paramètres', section: 'parametres', mots: 'réglages code verrouillage', reglage: true },
+  { label: 'Réglages de l’IA', section: 'parametres', mots: 'paramètres code verrouillage', reglage: true },
 ]
 
 export async function contenusIa(): Promise<ContenuEspace[]> {

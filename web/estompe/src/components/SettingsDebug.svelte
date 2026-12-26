@@ -5,6 +5,8 @@
   import { notify } from '../lib/ui'
   import { telecharger } from '../lib/telechargements.svelte'
   import { platform } from '../lib/platform'
+  import { prefs, type VideoCodecPref } from '../lib/prefs.svelte'
+  import { voice } from '../blocks/vocal/voice.svelte'
 
   const Extra = platform.slots.settingsDebug
 
@@ -32,14 +34,26 @@
     try { await navigator.clipboard.writeText(all()); notify.info('Journal copié.') } catch { notify.info('Copie impossible.') }
   }
   function exportLog() {
-    void telecharger({ blob: new Blob([all()], { type: 'text/plain' }), nom: `estompe-debug-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.log` })
+    void telecharger({ blob: new Blob([all()], { type: 'text/plain' }), nom: `plbls-journal-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.log` })
   }
 </script>
 
 <section class="p-section">
+  <div class="p-carte">
+    <div class="p-ligne">
+      <label class="p-grow" for="codec">Codec vidéo</label>
+      <select id="codec" class="plbls-select" bind:value={prefs.videoCodec} onchange={() => { prefs.save(); void voice.restartCamera() }}>
+        <option value={'auto' satisfies VideoCodecPref}>Automatique</option>
+        <option value={'vp9' satisfies VideoCodecPref}>VP9 (plus net à débit égal, plus de processeur)</option>
+        <option value={'h264' satisfies VideoCodecPref}>H.264 (accélération matérielle)</option>
+      </select>
+    </div>
+  </div>
+</section>
+<section class="p-section">
   <div class="p-carte p-carte-pleine">
-    <Interrupteur checked={debug.enabled} onchange={(coche) => debug.setEnabled(coche)} aria-describedby="debug-aide"><strong>Mode debug</strong></Interrupteur>
-    <p class="v-note" id="debug-aide">Enregistre les actions, erreurs et évènements internes (vocal, partage d'écran, réseau). Jamais de jetons, de mots de passe ni de contenu de message. À joindre à un ticket en cas de problème.</p>
+    <Interrupteur checked={debug.enabled} onchange={(coche) => debug.setEnabled(coche)} aria-describedby="debug-aide"><strong>Journal technique</strong></Interrupteur>
+    <p class="v-note" id="debug-aide">Note ce que fait l’app (vocal, partage d’écran, réseau) pour aider à comprendre un problème. Aucun message ni mot de passe. Il part avec ton prochain signalement.</p>
 
     {#if Extra && debug.enabled}<div class="debug-extra"><Extra /></div>{/if}
 
@@ -56,7 +70,7 @@
       {#each shown as e (e)}
         <div class="debug-{e.l}">{formatEntry(e)}</div>
       {:else}
-        <span class="debug-vide">{debug.enabled ? 'Aucune ligne.' : 'Mode debug désactivé : rien n’est enregistré.'}</span>
+        <span class="debug-vide">{debug.enabled ? 'Aucune ligne.' : 'Journal arrêté : rien n’est noté.'}</span>
       {/each}
     </div>
     <div class="debug-bar">
@@ -75,8 +89,8 @@
   .debug-cherche { flex: 1 1 200px; min-width: 0; }
   .debug-pousse { flex: 1; }
   .debug-vider { color: var(--danger); }
-  .debug-log { height: 16rem; overflow: auto; padding: 12px; border-radius: var(--r); background: var(--encre); color: var(--papier); font-size: var(--t-min); line-height: 1.6; letter-spacing: 0; white-space: pre-wrap; word-break: break-word; }
-  .debug-warn { color: var(--attention-fond); font-weight: 600; }
-  .debug-error { color: var(--danger-fond); font-weight: 700; }
+  .debug-log { height: 16rem; overflow: auto; padding: 12px; border-radius: var(--r); background: var(--papier-2); color: var(--encre); font-size: var(--t-min); line-height: 1.6; letter-spacing: 0; white-space: pre-wrap; word-break: break-word; }
+  .debug-warn { color: var(--attention); font-weight: 600; }
+  .debug-error { color: var(--danger); font-weight: 700; }
   .debug-vide { opacity: 0.75; }
 </style>

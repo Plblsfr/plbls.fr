@@ -1,29 +1,26 @@
 <script lang="ts">
-  import { Attente, Icon } from '@plbls/ui-svelte'
+  import { Icon, Attente } from '@plbls/ui-svelte'
+  import { completerEntete } from '../../lib/entete.svelte'
   import { hrefs } from '../../lib/route.svelte'
-  import type { CleCategorie, Periode } from './api'
+  import type { Periode } from './api'
   import { titreDe } from './calculs'
   import { pluriel } from './formats'
   import TirelireCarte from './TirelireCarte.svelte'
   import { tirelire } from './tirelire.svelte'
 
-  let { periode = null, frequentes = [] }: { periode?: Periode | null; frequentes?: CleCategorie[] } = $props()
+  let { periode = null }: { periode?: Periode | null } = $props()
 
   const total = $derived(tirelire.cartes.length)
   const courante = $derived(tirelire.aFaire[0] ?? null)
   const faites = $derived(total - tirelire.aFaire.length)
   const detaille = $derived(total <= 12)
+
+  completerEntete(() => (courante ? { detail: `${faites + 1} sur ${total}` } : {}))
 </script>
 
 <div class="tir-questions">
-  <header class="tir-tete">
-    <a class="tir-ib" href={hrefs.tirelire()} data-retour aria-label="Fermer"><Icon name="x" size={20} /></a>
-    <h1 class="tir-tete-texte">À confirmer</h1>
-    {#if courante}<span class="tir-note" style:padding-right="12px">{faites + 1} sur {total}</span>{/if}
-  </header>
-
   {#if tirelire.questions === null}
-    <Attente titre="Les questions ne s’affichent pas" texte="Lecture des questions…" erreur={tirelire.erreurQuestions} reessayer={() => tirelire.chargerQuestions()} />
+    <Attente titre="Les dépenses à classer ne s’affichent pas" texte="Lecture des dépenses à classer…" erreur={tirelire.erreurQuestions} reessayer={() => tirelire.chargerQuestions()} />
   {:else if courante}
     {#if detaille}
       <div class="tir-progression" role="progressbar" aria-label="Progression" aria-valuemin={0} aria-valuemax={total} aria-valuenow={faites}>
@@ -35,7 +32,7 @@
       </div>
     {/if}
     {#key courante.operation.id}
-      <TirelireCarte carte={courante} categories={tirelire.categories} {frequentes} occupe={tirelire.occupe} erreur={tirelire.erreurReponse}
+      <TirelireCarte carte={courante} categories={tirelire.categories} occupe={tirelire.occupe} erreur={tirelire.erreurReponse}
         onrepondre={(cle, demander) => void tirelire.repondre(courante, cle, demander)} />
     {/key}
   {:else}
@@ -43,7 +40,7 @@
       <span class="tir-fini-rond"><Icon name="ok" size={32} /></span>
       <h2>Tout est classé</h2>
       <p class="tir-texte">{tirelire.repondues ? `${pluriel(tirelire.repondues, 'réponse enregistrée', 'réponses enregistrées')}. ` : ''}{periode ? `${titreDe(periode)} est à jour.` : 'Tes dépenses sont à jour.'}</p>
-      <a class="tir-bouton" href={hrefs.tirelire()} data-retour>Retour au mois</a>
+      <a class="plbls-button" href={hrefs.tirelire()} data-retour>Voir mon mois</a>
     </section>
   {/if}
 </div>

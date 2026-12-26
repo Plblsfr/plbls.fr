@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import { Alerte, Attente, Bouton, BoutonIcone, ChampDate, ChampRecherche, ChoixPersonne, ConfirmModal, ContextMenu, confirmer, ctx, EtatVide, Etiquette, garder, Icon, Interrupteur, Loader, LogoChargement, menuFrom, Modal, NOMS_ICONES, Progression, Puce, pieger, saisir, Segments, Squelette, BarreActions, BoutonFichier } from '../src/index'
+  import { Alerte, Annonce, Attente, Bouton, BoutonIcone, ChampDate, ChampRecherche, ChoixPersonne, ConfirmModal, ContextMenu, confirmer, ctx, EntetePage, EtatVide, Etiquette, garder, Icon, Interrupteur, Loader, LogoChargement, menuFrom, Modal, NOMS_ICONES, Progression, Puce, pieger, saisir, Segments, Squelette, BarreActions, BoutonFichier, PanneauReglages } from '../src/index'
   import type { MenuItem } from '../src/index'
   import { type Fiche, FICHES } from '../doc/fiches'
 
@@ -10,6 +10,7 @@
   let { autonome = false }: { autonome?: boolean } = $props()
 
   const depart = typeof document === 'undefined' ? 'light' : (document.documentElement.dataset.theme ?? 'light')
+  let pageDemo = $state('compte')
   let theme = $state(depart)
   $effect(() => { document.documentElement.dataset.theme = theme })
   $effect(() => () => { if (!autonome) document.documentElement.dataset.theme = depart })
@@ -44,7 +45,7 @@
   const icones = $derived(NOMS_ICONES.filter((n) => n.includes(filtreIcones.trim().toLowerCase())))
   const travailler = () => { occupe = true; setTimeout(() => (occupe = false), 1500) }
   let volumeDemo = $state(100)
-  const entrees = (): MenuItem[] => [{ label: 'Copier', run: () => (retour = 'Copier') }, { label: 'Renommer', run: () => (retour = 'Renommer') }, { label: 'Volume', curseur: { valeur: volumeDemo, min: 0, max: 200, pas: 5, unite: ' %', onchange: (v) => (volumeDemo = v) } }, { label: 'Supprimer', danger: true, sep: true, run: () => (retour = 'Supprimer') }]
+  const entrees = (): MenuItem[] => [{ label: 'Réactions', rapides: ['👍', '❤️', '😂'].map((texte) => ({ label: `Réagir avec ${texte}`, texte, run: () => (retour = texte) })) }, { label: 'Copier', icone: 'copie', run: () => (retour = 'Copier') }, { label: 'Imprimer', icone: 'note', aide: 'Se fait depuis un ordinateur', inactif: true, run: () => {} }, { label: 'Renommer', run: () => (retour = 'Renommer') }, { label: 'Volume', curseur: { valeur: volumeDemo, min: 0, max: 200, pas: 5, unite: ' %', onchange: (v) => (volumeDemo = v) } }, { label: 'Notifications', suite: () => ['Tous les messages', 'Rien'].map((label) => ({ label, checked: retour === label, run: () => (retour = label) })) }, { label: 'Supprimer', danger: true, sep: true, run: () => (retour = 'Supprimer') }]
 </script>
 
 {#snippet demoBouton()}
@@ -112,10 +113,31 @@
   </div>
 {/snippet}
 
+{#snippet demoEntetePage()}
+  <div class="page">
+    <EntetePage titre="Albums" detail="4 albums" onmenu={() => (retour = 'Menu')} recherche={{ label: 'Rechercher dans tes photos', placeholder: 'Rechercher', valeur: recherche, oninput: (v) => (recherche = v) }}>
+      {#snippet action()}<Bouton icone="plus" onclick={() => (retour = 'Nouvel album')}>Nouvel album</Bouton>{/snippet}
+    </EntetePage>
+  </div>
+{/snippet}
+
+{#snippet demoPanneauReglages()}
+  <div class="reglages">
+    <PanneauReglages titre="Paramètres" role="region" pages={[{ id: 'compte', label: 'Compte', icone: 'perso' }, { id: 'sons', label: 'Sons', icone: 'vol' }]} courante={pageDemo} enPage titrePage={pageDemo === 'sons' ? 'Sons' : 'Compte'} onchoisir={(id) => (pageDemo = id)} onliste={() => (retour = 'liste')} onfermer={() => (retour = 'fermer')}>
+      <p class="v-note">Le contenu de la page.</p>
+    </PanneauReglages>
+  </div>
+{/snippet}
+
 {#snippet demoSegments()}
   <Segments label="Période" bind:valeur={periode} options={[{ valeur: 'semaine', label: 'Semaine' }, { valeur: 'mois', label: 'Mois' }, { valeur: 'annee', label: 'Année' }]} />
   <Segments label="Rubriques" mode="onglets" apparence="onglets" bind:valeur={onglet} options={[{ valeur: 'films', label: 'Films', compte: 12 }, { valeur: 'series', label: 'Séries', compte: 4 }, { valeur: 'docs', label: 'Documentaires', desactive: true }]} />
   <Segments label="Type de salon" mode="radios" apparence="puces" bind:valeur={puces[0]} options={[{ valeur: 'texte', label: 'Texte', icone: 'hash' }, { valeur: 'vocal', label: 'Vocal', icone: 'volume' }, { valeur: 'cinema', label: 'Cinéma', icone: 'film' }]} />
+{/snippet}
+
+{#snippet demoAnnonce()}
+  <Annonce icone="etincelle" onclick={() => {}} onecarter={() => {}}>Nouveautés : <strong>La recherche va plus vite</strong></Annonce>
+  <Annonce icone="telecharge">Version <strong>2.4.0</strong>{#snippet action()}<Bouton compact>Mettre à jour</Bouton>{/snippet}</Annonce>
 {/snippet}
 
 {#snippet demoAlerte()}
@@ -239,7 +261,7 @@
       <Segments label="Thème" bind:valeur={theme} options={THEMES} />
     </header>
     {#each FICHES as f (f.nom)}
-      {@const demos: Record<string, Snippet> = { Bouton: demoBouton, BoutonIcone: demoBoutonIcone, BoutonFichier: demoBoutonFichier, BarreActions: demoBarreActions, Interrupteur: demoInterrupteur, ChampRecherche: demoChampRecherche, ChampDate: demoChampDate, Segments: demoSegments, Alerte: demoAlerte, Attente: demoAttente, EtatVide: demoEtatVide, Loader: demoLoader, Squelette: demoSquelette, Progression: demoProgression, Etiquette: demoEtiquette, Puce: demoPuce, Icon: demoIcon, LogoChargement: demoLogoChargement, Modal: demoModal, ConfirmModal: demoConfirmModal, ContextMenu: demoContextMenu, 'confirmer · garder · saisir': confirmerSaisir, 'ctx · menuFrom': ctxMenuFrom, 'pieger · bouclerTab · surcoucheOuverte': focus }}
+      {@const demos: Record<string, Snippet> = { Bouton: demoBouton, BoutonIcone: demoBoutonIcone, BoutonFichier: demoBoutonFichier, BarreActions: demoBarreActions, Interrupteur: demoInterrupteur, ChampRecherche: demoChampRecherche, ChampDate: demoChampDate, Segments: demoSegments, PanneauReglages: demoPanneauReglages, Annonce: demoAnnonce, Alerte: demoAlerte, Attente: demoAttente, EtatVide: demoEtatVide, Loader: demoLoader, Squelette: demoSquelette, Progression: demoProgression, Etiquette: demoEtiquette, Puce: demoPuce, Icon: demoIcon, LogoChargement: demoLogoChargement, Modal: demoModal, ConfirmModal: demoConfirmModal, ContextMenu: demoContextMenu, 'confirmer · garder · saisir': confirmerSaisir, 'ctx · menuFrom': ctxMenuFrom, 'pieger · bouclerTab · surcoucheOuverte': focus }}
       <section class="v-card fiche" id="vitrine-{f.nom}">
         <h2>{f.nom}</h2>
         <p>{f.resume}</p>
@@ -259,23 +281,26 @@
 </div>
 
 <style>
+  .page { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--trait); border-radius: var(--r); }
   .vitrine { display: grid; grid-template-columns: 220px minmax(0, 1fr); align-items: start; }
   .vitrine.autonome { grid-template-columns: 240px minmax(0, 1fr); min-height: 100dvh; }
   .sommaire { position: sticky; top: 0; display: flex; flex-direction: column; gap: 2px; max-height: 100dvh; padding: 24px 16px; overflow-y: auto; border-right: 1px solid var(--trait); }
   .autonome .sommaire { height: 100dvh; }
   .vitrine:not(.autonome) .sommaire { max-height: calc(100dvh - 120px); padding: 0 16px 0 0; }
-  .sommaire a { padding: 4px 8px; border-radius: var(--r-xs); color: var(--encre-2); font-size: 14px; text-decoration: none; }
+  .sommaire > * { flex: none; max-width: 100%; overflow-wrap: anywhere; }
+  .sommaire a { min-height: var(--cible); padding: 4px 8px; align-content: center; border-radius: var(--r-xs); color: var(--encre-2); font-size: 14px; text-decoration: none; }
   .sommaire a:hover { background: var(--papier-2); color: var(--encre); }
   .famille { margin: 14px 0 4px; color: var(--gris); font-size: 12px; font-weight: 700; }
-  main { display: grid; gap: 20px; max-width: 980px; min-width: 0; padding: 24px 32px 64px; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; max-width: 980px; min-width: 0; padding: 24px 32px 64px; }
+  .tete :global(.v-seg) { max-width: 100%; flex-wrap: wrap; border-radius: var(--r-l); }
   .vitrine:not(.autonome) main { padding: 0 0 32px 24px; }
   .tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
-  .fiche { display: grid; gap: 12px; scroll-margin-top: 16px; }
+  .fiche { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; scroll-margin-top: 16px; }
   .fiche h2 { margin: 0; font-family: var(--f-titre); }
   .fiche p { margin: 0; }
-  .demo { display: grid; gap: 12px; padding: 20px; border-radius: var(--r); background: var(--papier); }
+  .demo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 20px; border-radius: var(--r); background: var(--papier); }
   .ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
   th { padding: 6px 8px; border-bottom: 1px solid var(--trait); color: var(--gris); font-family: var(--f-mono); font-size: var(--t-min); font-weight: 400; text-align: left; text-transform: uppercase; }
   td { padding: 6px 8px; border-bottom: 1px solid var(--trait); vertical-align: top; }
   pre { margin: 0; padding: 14px; overflow-x: auto; border-radius: var(--r); background: var(--papier-2); font-family: var(--f-mono); font-size: 12px; }
@@ -284,9 +309,18 @@
   .logo { width: 64px; height: 64px; }
   .zone { display: grid; place-items: center; height: 80px; border: 1.5px dashed var(--trait-fort); border-radius: var(--r); color: var(--gris); }
   .piege { display: grid; gap: 10px; }
-  @media (max-width: 760px) {
-    .vitrine { grid-template-columns: 1fr; }
-    .sommaire, .autonome .sommaire { position: static; height: auto; max-height: none; border-right: 0; border-bottom: 1px solid var(--trait); }
+  @container (max-width: 760px) {
+    .vitrine, .vitrine.autonome { grid-template-columns: minmax(0, 1fr); }
+    thead { display: none; }
+    table, tbody, tr, td { display: block; }
+    tr { padding: 6px 0; border-bottom: 1px solid var(--trait); }
+    td { padding: 0; border: 0; overflow-wrap: anywhere; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .fiche { overflow-wrap: anywhere; }
+    .demo :global(:is(.v-seg, .v-tabs)) { flex-wrap: wrap; }
+    .sommaire, .autonome .sommaire { position: static; flex-flow: row wrap; height: auto; max-height: none; border-right: 0; border-bottom: 1px solid var(--trait); }
+    .famille { flex-basis: 100%; }
     .vitrine:not(.autonome) main { padding: 16px 0 32px; }
   }
+  .reglages { display: flex; height: 320px; overflow: hidden; }
 </style>

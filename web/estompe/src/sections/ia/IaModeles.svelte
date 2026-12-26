@@ -1,13 +1,16 @@
 <script lang="ts">
-  import { Alerte, Attente, Bouton, BoutonIcone, ChampRecherche, EtatVide, Etiquette, Icon, Segments, confirmer, Loader } from '@plbls/ui-svelte'
+  import { Bouton, BoutonIcone, EtatVide, Etiquette, Icon, Segments, confirmer, Attente } from '@plbls/ui-svelte'
+  import { completerEntete } from '../../lib/entete.svelte'
   import { onMount } from 'svelte'
-  import { ARCHITECTURES_STRATA, AVIS, CONTEXTES, estimerModele, etalonnage, kilo, memoireContexte, nomLisible, taille, usageModele, type Depot, type FichierHf, type Genre, type Memoire, type Modele } from './ia'
+  import { ARCHITECTURES_STRATA, AVIS, CONTEXTES, ESPACE_IA, accompagne, direErreur, estimerModele, etalonnage, familleImage, kilo, memoireContexte, nomLisible, precision, projecteurPar, taille, usageModele, usageSimple, type Depot, type FichierHf, type Genre, type Memoire, type Modele } from './ia'
   import { garderPlace } from '../../lib/place.svelte'
+  import { hrefs, router } from '../../lib/route.svelte'
   import { appeler, ia, texteErreur } from './ia.svelte'
+  import IaErreur from './IaErreur.svelte'
   import IaTravaux from './IaTravaux.svelte'
   import IaStrata from './IaStrata.svelte'
 
-  let { onmenu, importable }: { onmenu: () => void; importable: boolean } = $props()
+  let { importable }: { importable: boolean } = $props()
 
   const vues = $derived(ia.vues)
   const genre = $derived(vues.genre)
@@ -15,12 +18,16 @@
   let depot = $state<string | null>(null)
   let fichiers = $state<FichierHf[] | null>(null)
   let erreur = $state('')
+  let importe = $state(false)
   let cherche = $state(false)
   let panne = $state('')
 
   const strata = $derived(genre === 'texte' && !!ia.etat?.strata?.installe)
-  const locaux = $derived(ia.modeles.filter((m) => m.genre === genre))
-  const options = $derived([{ valeur: 'texte' as Genre, label: 'Texte et fichiers' }, ...(ia.etat?.images.disponible ? [{ valeur: 'images' as Genre, label: 'Images' }, { valeur: 'loras' as Genre, label: 'LoRAs' }, { valeur: 'videos' as Genre, label: 'Vidéos' }] : [])])
+  const locaux = $derived(ia.modeles.filter((m) => m.genre === genre && !accompagne(m)))
+  const autour = $derived(ia.modeles.filter((m) => m.genre === genre && accompagne(m)))
+  const options = $derived([{ valeur: 'texte' as Genre, label: 'Texte et fichiers' }, ...(ia.etat?.images.disponible ? [{ valeur: 'images' as Genre, label: 'Images' }, { valeur: 'loras' as Genre, label: 'Styles' }, { valeur: 'videos' as Genre, label: 'Vidéos' }] : [])])
+
+  const exemple = $derived(genre === 'texte' ? 'Par exemple : gemma 3, qwen3, mistral' : genre === 'loras' ? 'Par exemple : z-image, sdxl' : genre === 'videos' ? 'Par exemple : wan2.2' : 'Par exemple : z-image, qwen image edit, sdxl')
 
   async function tenter(f: () => Promise<unknown>) {
     erreur = ''
@@ -29,6 +36,19 @@
     } catch (e) {
       erreur = texteErreur(e)
     }
+  }
+
+  async function importer() {
+    importe = true
+    await tenter(() => ia.importer(genre))
+    importe = false
+  }
+
+  async function utiliser(fichier: string) {
+    if (genre === 'texte') await ia.enregistrerIndex({ ...ia.index, modele: fichier })
+    else if (genre === 'images') ia.choisirModeleImage(familleImage(fichier).retouche ? 'retouche' : 'creation', fichier)
+    else ia.choisirModeleVideo(fichier)
+    router.go(hrefs.space(ESPACE_IA, genre === 'texte' ? 'discussion' : genre))
   }
 
   function changerGenre() {
@@ -48,6 +68,7 @@
       depots = await appeler<Depot[]>('ia_hf_chercher', { genre, texte })
       panne = ''
     } catch (e) {
+      depots = null
       panne = texteErreur(e)
     } finally {
       cherche = false
@@ -110,81 +131,128 @@
     void tenter(() => ia.enregistrerReglagesModele(m.fichier, { ...r, contexte: valeur ? Number(valeur) : null }))
   }
 
-  const present = (f: FichierHf) => !!depot && ia.modeles.some((m) => m.fichier === `${depot?.replace('/', '__')}--${f.chemin.split('/').pop()}` && !m.manquantes)
+  const cible = (f: FichierHf) => ({ libelle: '', depot: depot ?? '', fichier: f })
+  const dire = (brut: string) => direErreur(brut)?.texte ?? ''
+
+  completerEntete(() => ({ recherche: { label: 'Rechercher un modèle', placeholder: exemple, valeur: vues.modele, delai: 400, oninput: (v) => (vues.modele = v), onrecherche: (v) => void chercher(v) }, action: importable ? action : undefined }))
 </script>
 
-<header class="main-head">
-  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
-  <div class="main-head-t"><h1 class="v-ell">Modèles</h1></div>
-</header>
+{#snippet action()}<Bouton icone="dossier" occupe={importe} onclick={importer}>Importer un fichier</Bouton>{/snippet}
+
+{#snippet utilisable(m: { fichier: string }, nom: string)}{#if genre !== 'loras'}<Bouton variante="contour" compact aria-label="Utiliser {nom}" onclick={() => tenter(() => utiliser(m.fichier))}>Utiliser</Bouton>{/if}{/snippet}
 
 <div class="ia-page" use:garderPlace={ia.places}>
   {#if options.length > 1}<Segments {options} bind:valeur={vues.genre} label="Type de modèle" onchange={changerGenre} />{/if}
-  {#if erreur}<Alerte ton="danger">{erreur}</Alerte>{/if}
+  {#if importe}<p class="v-note" role="status">Copie en cours… Un gros modèle prend quelques minutes.</p>{/if}
+  <IaErreur brut={erreur} />
   <IaTravaux prefixe="hf-" />
 
+  {#if !vues.modele.trim()}
   <section>
-    <div class="ia-titre"><h2 class="side-title">Sur cet appareil</h2>{#if importable}<Bouton variante="contour" compact icone="dossier" onclick={() => tenter(() => ia.importer(genre))}>Importer un fichier…</Bouton>{/if}</div>
+    <h2 class="side-title">Sur cet appareil</h2>
     {#if locaux.length}
       <ul class="ia-liste">
         {#each locaux as m (m.fichier)}
+          {@const nom = ia.nom(m.fichier)}
+          {@const mem = memoires[m.fichier]}
           <li>
-            <Icon name={m.projecteur ? 'oeil' : genre === 'texte' ? 'bulle' : genre === 'videos' ? 'film' : 'image'} size={18} />
-            <div class="grow ia-infos"><strong class="v-ell" title={m.fichier}>{nomLisible(m.fichier)}</strong><span class="v-note">{taille(m.taille)} · {usageModele(m.genre, m.fichier)}</span>{#if memoires[m.fichier]}{@const mem = memoires[m.fichier]}{@const choisi = ia.reglagesModele(m.fichier).contexte}<div class="ia-estim"><select class="plbls-input plbls-select" aria-label="Contexte de {nomLisible(m.fichier)}" title="Contexte par défaut des discussions avec ce modèle" value={choisi == null ? '' : String(choisi)} onchange={(e) => regler(m, e.currentTarget.value)}>{#each CONTEXTES as c (c)}<option value={c == null ? '' : String(c)} disabled={c != null && !!mem?.gabarit.contexte_max && c > mem.gabarit.contexte_max}>{c == null ? 'Contexte auto' : `Contexte ${kilo(c)}`}</option>{/each}</select><span class="v-note" title="Estimation : poids du modèle et cache du contexte, vitesse d’écriture selon la part des poids lue à chaque jeton et la mémoire où elle se trouve, recalée sur les vitesses mesurées dans tes discussions.">{resume(m)}</span></div>{/if}{#if m.manquantes}<span class="v-note ia-manque">{m.manquantes} partie{m.manquantes > 1 ? 's' : ''} manquante{m.manquantes > 1 ? 's' : ''} : retélécharge ce modèle depuis Hugging Face.</span>{/if}</div>
-            {#if strata && !m.projecteur && !m.manquantes && ARCHITECTURES_STRATA.includes(memoires[m.fichier]?.gabarit.architecture ?? '')}<Bouton variante="contour" compact title="Lancer ce fichier avec le moteur Strata" disabled={!!ia.journalStrata?.id} onclick={() => tenter(() => ia.preparerStrata(`strata:fichier/${m.fichier}`))}>Strata</Bouton>{/if}
-            <BoutonIcone icone="corbeille" label="Supprimer {nomLisible(m.fichier)}" titre="Supprimer" onclick={() => supprimer(m)} />
+            <Icon name={genre === 'texte' ? 'bulle' : genre === 'videos' ? 'film' : 'image'} size={18} />
+            <div class="grow ia-infos">
+              <strong>{nom}</strong>
+              <span class="v-note">{[taille(m.taille), usageSimple(m.genre, m.fichier, !!projecteurPar(m.fichier, ia.modeles)), genre === 'texte' && (ia.lent(m) ? 'répond lentement' : ia.index.vitesses?.[m.fichier] && 'répond vite')].filter(Boolean).join(' · ')}</span>
+              {#if m.manquantes}<span class="v-note ia-manque">Il en manque un morceau : télécharge-le à nouveau.</span>{/if}
+            </div>
+            <span class="ia-gestes">
+              {#if !m.manquantes}{@render utilisable(m, nom)}{/if}
+              <BoutonIcone icone="corbeille" label="Supprimer {nom}" titre="Supprimer" onclick={() => supprimer(m)} />
+            </span>
+            <details class="ia-technique">
+              <summary>Détails techniques</summary>
+              <p class="v-note">{m.fichier}</p>
+              <p class="v-note">{usageModele(m.genre, m.fichier)}</p>
+              {#if mem}
+                {@const choisi = ia.reglagesModele(m.fichier).contexte}
+                <label class="ia-estim"><span class="v-note">Mémoire de la discussion</span><select class="plbls-input plbls-select" aria-label="Mémoire de la discussion avec {nom}" value={choisi == null ? '' : String(choisi)} onchange={(e) => regler(m, e.currentTarget.value)}>{#each CONTEXTES as c (c)}<option value={c == null ? '' : String(c)} disabled={c != null && !!mem.gabarit.contexte_max && c > mem.gabarit.contexte_max}>{c == null ? 'Automatique' : kilo(c)}</option>{/each}</select></label>
+                <p class="v-note" title="Estimation : poids du modèle et cache du contexte, vitesse d’écriture selon la part des poids lue à chaque jeton et la mémoire où elle se trouve, recalée sur les vitesses mesurées dans tes discussions.">{resume(m)}</p>
+              {/if}
+              {#if strata && !m.manquantes && ARCHITECTURES_STRATA.includes(mem?.gabarit.architecture ?? '')}<Bouton variante="contour" compact disabled={!!ia.journalStrata?.id} onclick={() => tenter(() => ia.preparerStrata(`strata:fichier/${m.fichier}`))}>Lancer avec le moteur Strata</Bouton>{/if}
+            </details>
           </li>
         {/each}
       </ul>
     {:else}
-      <EtatVide discret>{genre === 'videos' ? 'Aucun modèle de vidéos. Le plus simple : les modèles conseillés de la page Vidéos, téléchargés avec leurs composants.' : genre === 'loras' ? 'Aucun LoRA. Un LoRA (safetensors) ajuste un modèle d’images de la même base (SDXL, Z-Image…) : choisis-le ensuite dans la page Images.' : genre === 'texte' ? 'Aucun modèle de texte. Les modèles au format GGUF sont pris en charge.' : 'Aucun modèle d’images. SD 1.5 et SDXL en un fichier (safetensors ou GGUF), Z-Image (création) ou Qwen-Image-Edit (retouche), avec leurs composants téléchargeables depuis la page Images.'}</EtatVide>
+      <EtatVide discret>{genre === 'videos' ? 'Aucun modèle de vidéos. Le plus simple : ouvre la page Vidéos, Plbls en télécharge un pour toi.' : genre === 'loras' ? 'Aucun style. Un style change le rendu d’un modèle d’images de la même famille. Tu le choisis ensuite dans les réglages de la page Images.' : genre === 'texte' ? 'Aucun modèle pour discuter. Le plus simple : pose ta question à l’accueil, Plbls télécharge une IA adaptée à cet appareil.' : 'Aucun modèle d’images. Le plus simple : ouvre la page Images, Plbls en télécharge un pour toi.'}</EtatVide>
+    {/if}
+    {#if autour.length}
+      <details class="ia-technique">
+        <summary>Fichiers d’accompagnement ({autour.length})</summary>
+        <ul class="ia-liste">
+          {#each autour as m (m.fichier)}
+            <li>
+              <Icon name="file" size={18} />
+              <div class="grow ia-infos"><strong>{ia.nom(m.fichier)}</strong><span class="v-note">{taille(m.taille)} · {usageModele(m.genre, m.fichier)}</span></div>
+              <BoutonIcone icone="corbeille" label="Supprimer {ia.nom(m.fichier)}" titre="Supprimer" onclick={() => supprimer(m)} />
+            </li>
+          {/each}
+        </ul>
+      </details>
     {/if}
   </section>
 
   {#if strata}<IaStrata {tenter} />{/if}
+  {/if}
 
   <section>
-    <h2 class="side-title">Hugging Face</h2>
-    <ChampRecherche label="Rechercher un modèle sur Hugging Face" placeholder={genre === 'texte' ? 'Par exemple : gemma 3, qwen3, mistral' : genre === 'loras' ? 'Par exemple : z-image lora, sdxl style' : genre === 'videos' ? 'Par exemple : wan2.2 gguf' : 'Par exemple : z-image, qwen image edit, sdxl'} bind:valeur={vues.modele} delai={400} onrecherche={chercher} />
+    <h2 class="side-title">Modèles en ligne</h2>
     {#if !depot && (cherche || panne)}
-      <Attente erreur={panne} reessayer={() => chercher(vues.modele)} texte="Recherche…" />
+      <Attente erreur={dire(panne)} reessayer={() => chercher(vues.modele)} texte="Recherche…" />
     {:else if depot}
-      <div class="ia-titre"><Bouton variante="discret" compact icone="gauche" onclick={() => { depot = null; fichiers = null; panne = '' }}>Résultats</Bouton><strong class="v-ell">{depot}</strong></div>
+      <div class="ia-titre"><Bouton variante="discret" compact icone="gauche" onclick={() => { depot = null; fichiers = null; panne = '' }}>Résultats</Bouton><strong class="ia-nom-depot">{nomLisible(depot.split('/').pop() ?? depot)}</strong></div>
       {#if !fichiers}
-        <Attente erreur={panne} reessayer={() => ouvrir(depot!)} texte="Lecture des fichiers…" />
+        <Attente erreur={dire(panne)} reessayer={() => ouvrir(depot!)} texte="Lecture des fichiers…" />
       {:else if !fichiers.length}
-        <EtatVide discret>Aucun fichier compatible dans ce dépôt.</EtatVide>
+        <EtatVide discret>Rien ici ne marche avec Plbls. Essaie un autre résultat.</EtatVide>
       {:else}
+        {#if genre === 'texte'}<p class="v-note">C’est la même IA en plusieurs tailles. Prends la plus grande qui « Tourne bien ».{fichiers.some((f) => f.projecteur) ? ' Pour qu’elle lise les photos, ajoute aussi « Lecture des photos ».' : ''}</p>
+        {:else if genre === 'videos'}<p class="v-note">Le plus simple reste les modèles conseillés, dans les réglages de la page Vidéos : les autres peuvent ne pas marcher.</p>
+        {:else if genre === 'loras'}<p class="v-note">Un style ne marche qu’avec un modèle d’images de la même famille.</p>
+        {:else}<p class="v-note">Ce qui manque au modèle pour marcher se télécharge ensuite depuis la page Images.</p>{/if}
         <ul class="ia-liste">
           {#each fichiers as f (f.chemin)}
+            {@const local = `${depot.replace('/', '__')}--${f.chemin.split('/').pop()}`}
+            {@const nom = f.projecteur ? 'Lecture des photos' : nomLisible(local)}
             <li>
               <Icon name={f.projecteur ? 'oeil' : 'file'} size={18} />
-              <div class="grow ia-infos"><span class="v-ell" title={f.chemin}>{f.chemin}</span><span class="v-note">{taille(f.taille)}{(f.parties ?? 1) > 1 ? ` · en ${f.parties} parties, toutes téléchargées` : ''} · {usageModele(genre, `${depot}--${f.chemin}`)}</span>{#if f.avis && f.avis !== 'fluide'}<span class="v-note">{AVIS[f.avis].detail}</span>{/if}</div>
-              {#if f.avis}<Etiquette ton={AVIS[f.avis].ton} titre={AVIS[f.avis].detail}>{AVIS[f.avis].texte}</Etiquette>{/if}
-              {#if present(f)}<span class="v-tag">Téléchargé</span>{:else}<Bouton variante="contour" compact icone="telecharge" disabled={ia.travaux.some((t) => t.libelle.startsWith(f.chemin.split('/').pop() ?? f.chemin))} onclick={() => tenter(() => ia.telecharger(genre, depot ?? '', f))}>Télécharger</Bouton>{/if}
+              <div class="grow ia-infos"><strong>{nom}</strong><span class="v-note">{[taille(f.taille), !f.projecteur && precision(f.chemin), (f.projecteur || genre !== 'texte') && usageSimple(genre, local)].filter(Boolean).join(' · ')}</span>{#if f.avis && f.avis !== 'fluide'}<span class="v-note">{AVIS[f.avis].detail}</span>{/if}</div>
+              <span class="ia-gestes">
+                {#if f.avis}<Etiquette ton={AVIS[f.avis].ton} titre={AVIS[f.avis].detail}>{AVIS[f.avis].texte}</Etiquette>{/if}
+                {#if ia.present(cible(f))}{#if accompagne({ genre, fichier: local, projecteur: f.projecteur }) || genre === 'loras'}<span class="v-tag">Téléchargé</span>{:else}{@render utilisable({ fichier: local }, nom)}{/if}
+                {:else}<Bouton variante="contour" compact icone="telecharge" disabled={ia.enRoute(cible(f))} onclick={() => tenter(() => ia.telecharger(genre, depot ?? '', f))}>Télécharger</Bouton>{/if}
+              </span>
             </li>
           {/each}
         </ul>
-        {#if genre === 'texte'}<p class="v-note">Choisis une quantification (Q4_K_M est un bon compromis). L’étiquette compare la taille du fichier à la mémoire de cet appareil et vérifie que le moteur installé connaît le modèle. Pour lire les images, télécharge aussi le fichier mmproj du même dépôt.</p>
-        {:else if genre === 'videos'}<p class="v-note">Seuls FastWan 2.2 TI2V 5B et Wan 2.2 TI2V 5B, T2V A14B et I2V A14B sont préréglés : prends le fichier du modèle (pour les A14B, celui « LowNoise »), les autres composants se téléchargent depuis la page Vidéos.</p>
-        {:else if genre === 'loras'}<p class="v-note">Le nom du fichier ou du dépôt indique d’habitude le modèle de base. S’il n’est pas reconnu, vérifie-le sur la page du dépôt : un LoRA ne marche qu’avec un modèle de la même base.</p>
-        {:else}<p class="v-note">Les modèles de création servent à créer des images ; seuls les modèles de retouche (Qwen-Image-Edit) modifient une image sans la redessiner entièrement. Les composants demandés se téléchargent ensuite depuis la page Images.</p>{/if}
+        <details class="ia-technique">
+          <summary>Détails techniques</summary>
+          <p class="v-note">Publié par {depot} sur Hugging Face.</p>
+          <ul class="ia-technique-liste">{#each fichiers as f (f.chemin)}<li class="v-note">{f.chemin} · {taille(f.taille)}{(f.parties ?? 1) > 1 ? ` · en ${f.parties} parties` : ''} · {usageModele(genre, `${depot}--${f.chemin}`)}</li>{/each}</ul>
+        </details>
       {/if}
     {:else if depots}
       {#if depots.length}
         <ul class="ia-liste">
           {#each depots as d (d.id)}
             <li>
-              <button class="ia-depot grow" onclick={() => ouvrir(d.id)}><strong class="v-ell">{d.id}</strong><span class="v-note">{d.telechargements.toLocaleString('fr-FR')} téléchargements · {d.aimes.toLocaleString('fr-FR')} j’aime</span></button>
+              <button class="ia-depot grow" onclick={() => ouvrir(d.id)}><strong>{nomLisible(d.id.split('/').pop() ?? d.id)}</strong><span class="v-note">par {d.id.split('/')[0]} · {d.telechargements.toLocaleString('fr-FR')} téléchargements</span></button>
               <Icon name="droite" size={16} />
             </li>
           {/each}
         </ul>
       {:else}
-        <EtatVide discret>Aucun dépôt trouvé.</EtatVide>
+        <EtatVide discret>Aucun modèle à ce nom.</EtatVide>
       {/if}
     {:else}
-      <p class="v-note">La recherche interroge Hugging Face : seuls les mots cherchés et les fichiers téléchargés transitent. Tes discussions ne quittent jamais cet appareil.</p>
+      <p class="v-note">Cherche un modèle à télécharger avec la recherche en haut de la page. Seuls les mots cherchés partent sur internet : tes discussions ne quittent jamais cet appareil.</p>
     {/if}
   </section>
 </div>
@@ -194,10 +262,19 @@
   .ia-page section { display: flex; flex-direction: column; gap: var(--espace-2); }
   .ia-titre { display: flex; align-items: center; gap: 8px; justify-content: space-between; min-width: 0; }
   .ia-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-  .ia-liste li { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--trait); min-width: 0; }
-  .ia-infos, .ia-depot { display: flex; flex-direction: column; min-width: 0; }
+  .ia-liste li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 4px; border-bottom: 1px solid var(--trait); min-width: 0; }
+  .ia-liste li > .ia-technique { flex-basis: 100%; margin: -6px 0 -6px 24px; color: var(--gris); }
+  .ia-liste li > .ia-technique summary { font-weight: 500; }
+  .ia-infos, .ia-depot { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex-basis: 200px; overflow-wrap: anywhere; }
+  .ia-nom-depot { margin-right: auto; min-width: 0; overflow-wrap: anywhere; }
+  .ia-gestes { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+  .ia-technique-liste { margin: 8px 0 0; padding-left: 20px; overflow-wrap: anywhere; }
+  .ia-page > :global(*) { flex: none; }
   .ia-estim { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
-  .ia-estim select { width: auto; padding-block: 2px; }
+  .ia-estim select { width: auto; }
   .ia-manque { color: var(--danger, var(--rose-fonce)); }
-  .ia-depot { border: 0; background: none; padding: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+  .ia-depot { border: 0; background: none; padding: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; min-height: var(--cible); justify-content: center; }
+  @media (max-width: 620px) {
+    .ia-liste li > .ia-infos { flex-basis: calc(100% - 28px); }
+  }
 </style>

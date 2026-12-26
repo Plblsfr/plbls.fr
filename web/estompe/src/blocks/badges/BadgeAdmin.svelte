@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Icon, Modal, confirmer, ChampRecherche, Bouton, BoutonFichier } from '@plbls/ui-svelte'
+  import { Alerte, Icon, Modal, confirmer, Bouton, BoutonFichier, pluriel } from '@plbls/ui-svelte'
+  import { completerEntete } from '../../lib/entete.svelte'
   import Avatar from '../../components/Avatar.svelte'
   import BadgeIcon from './BadgeIcon.svelte'
   import ChoixCompteEstompe, { type CompteChoisi } from '../../components/ChoixCompteEstompe.svelte'
@@ -8,6 +9,9 @@
   import { notify } from '../../lib/ui'
   import { router } from '../../lib/route.svelte'
   import { squareAvatar } from '../avatars/avatars.svelte'
+  import BrouillonRepris from '../../components/BrouillonRepris.svelte'
+  import { Saisie } from '../../lib/saisies.svelte'
+  import { tick } from 'svelte'
   import { BADGE_ICON_ACCEPT, BADGE_SORTS, badgeIconProblem, filterBadges, type BadgeSort } from './badges'
   import type { AdminBadge } from '../../lib/types'
 
@@ -21,14 +25,19 @@
   let open = $state<string | null>(null)
   let busy = $state(false)
   let message = $state('')
-  let form = $state({ name: '', description: '', color: '#3b82f6', sort_order: 0 })
+  let brouillon = $state.raw(new Saisie('badge:nouveau', { name: '', description: '', color: '#3b82f6', sort_order: 0 }))
+  const form = $derived(brouillon.valeur)
+  $effect(() => { if (open) brouillon.garder() })
+  let cree = $state(false)
+  let donner = $state<HTMLElement>()
   let icon = $state<{ blob: Blob; url: string } | null>(null)
   let dropIcon = $state(false)
   const current = $derived(badges.find((b) => b.id === open))
 
   function show(b?: AdminBadge) {
+    brouillon = new Saisie(`badge:${b?.id ?? 'nouveau'}`, b ? { name: b.name, description: b.description, color: b.color, sort_order: b.sort_order } : { name: '', description: '', color: '#3b82f6', sort_order: 0 })
+    cree = false
     open = b ? b.id : 'new'
-    form = b ? { name: b.name, description: b.description, color: b.color, sort_order: b.sort_order } : { name: '', description: '', color: '#3b82f6', sort_order: 0 }
     clearIcon()
     message = ''
     picked = []
@@ -59,15 +68,28 @@
     try {
       const body = { ...form, name: form.name.trim(), description: form.description.trim(), sort_order: Number(form.sort_order) || 0 }
       let id = open!
-      if (open === 'new') {
+      const nouveau = id === 'new'
+      if (nouveau) {
         id = (await api.createBadge(body)).id
+        brouillon.enregistree(`badge:${id}`)
         open = id
-      } else await api.updateBadge(id, body)
+      } else {
+        await api.updateBadge(id, body)
+        brouillon.enregistree()
+      }
       if (icon) await api.setBadgeIcon(id, icon.blob)
       else if (dropIcon) await api.deleteBadgeIcon(id)
       clearIcon()
       await reload()
-      close()
+      if (!nouveau) {
+        close()
+        notify.ok('Badge enregistré.')
+        return
+      }
+      cree = true
+      await tick()
+      donner?.scrollIntoView?.({ block: 'nearest' })
+      donner?.querySelector('input')?.focus()
     } catch (e) {
       message = String((e as Error).message ?? e)
       await reload().catch(() => {})
@@ -82,6 +104,7 @@
     if (!(await confirmer({ titre: 'Supprimer le badge ?', message: `Supprimer le badge « ${current.name} » ? ${n ? `Il sera retiré à ${count(n).toLowerCase()}.` : 'Personne ne le détient.'} Cette action est définitive.`, action: 'Supprimer', destructif: true }))) return
     busy = true
     try {
+      brouillon.abandonner()
       await api.deleteBadge(open!)
       await reload()
       close()
@@ -99,34 +122,41 @@
       await reload()
     } catch (e) { fail(e) }
   }
-  const revoke = async (pseudo: string) => {
-    const id = current!.id
+  const revoke = async (pseudo: string, nom: string) => {
+    const badge = current!
+    if (!(await confirmer({ titre: 'Retirer le badge', message: `Retirer « ${badge.name} » à ${nom} ?`, action: 'Retirer', destructif: true }))) return
     try {
-      await api.revokeBadge(id, pseudo)
+      await api.revokeBadge(badge.id, pseudo)
       await reload()
-      notify.annulable(`Badge retiré à ${pseudo}.`, async () => { await api.grantBadges(id, [pseudo]); await reload() })
+      notify.ok(`Badge retiré à ${nom}.`)
     } catch (e) { fail(e) }
   }
-  const count = (n: number) => (n === 0 ? 'Aucun détenteur' : n === 1 ? '1 détenteur' : `${n} détenteurs`)
+  const annuler = () => {
+    brouillon.abandonner()
+    close()
+  }
+  const count = (n: number) => (n === 0 ? 'Personne ne l’a' : pluriel(n, 'personne'))
+
+  completerEntete(() => ({ recherche: { label: 'Rechercher un badge', valeur: query, oninput: (v) => router.regler({ q: v }) }, action }))
 </script>
 
+{#snippet action()}<Bouton onclick={() => show()}><Icon name="plus" size={16} />Créer un badge</Bouton>{/snippet}
+
 <div class="bar">
-  <ChampRecherche class="bar-q" label="Rechercher un badge" bind:valeur={() => query, (v) => router.regler({ q: v })} />
   <select class="plbls-select bar-sort" aria-label="Trier par" bind:value={() => sort, (v) => router.regler({ tri: v === 'order' ? '' : v })}>
     {#each BADGE_SORTS as [v, label]}<option value={v}>{label}</option>{/each}
   </select>
-  <Bouton onclick={() => show()}><Icon name="plus" size={16} />Nouveau badge</Bouton>
 </div>
 
 <ul class="grid">
   {#each shown as b (b.id)}
     <li>
-      <button class="bd" onclick={() => show(b)} aria-label="Modifier le badge {b.name}" style:--accent={b.color}>
+      <button class="bd" onclick={() => show(b)} aria-label="Modifier le badge {b.name}{b.description ? `, ${b.description}` : ''}, {count(b.holders.length)}" style:--accent={b.color}>
         <span class="bi"><BadgeIcon badge={b} size={26} /></span>
         <span class="bd-txt">
           <b class="v-ell">{b.name}</b>
           {#if b.description}<span class="v-note desc">{b.description}</span>{/if}
-          <span class="v-mono v-mute">{count(b.holders.length)}</span>
+          <span class="v-note">{count(b.holders.length)}</span>
         </span>
       </button>
     </li>
@@ -136,7 +166,8 @@
 {#if open}
   <Modal title={current ? 'Modifier le badge' : 'Nouveau badge'} wide onclose={close}>
     <div class="stk">
-      <form class="stk" onsubmit={(e) => { e.preventDefault(); void save() }}>
+      {#if brouillon.repris}<BrouillonRepris onabandonner={() => brouillon.abandonner()} />{/if}
+      <form id="bd-form" class="stk" onsubmit={(e) => { e.preventDefault(); void save() }}>
         <div class="icon-row" style:--accent={form.color}>
           <span class="bi big" title="Aperçu">
             {#if icon}<img src={icon.url} alt="" width="44" height="44" />
@@ -157,53 +188,54 @@
             </div>
           </div>
         </div>
-        <div class="plbls-field"><label class="plbls-field__label" for="bd-name">Nom</label><input id="bd-name" class="plbls-input" bind:value={form.name} required minlength="2" maxlength="32" /></div>
+        <div class="plbls-field"><label class="plbls-field__label" for="bd-name">Nom</label><!-- svelte-ignore a11y_autofocus -->
+        <input id="bd-name" class="plbls-input" bind:value={form.name} required minlength="2" maxlength="32" autofocus /></div>
         <div class="plbls-field"><label class="plbls-field__label" for="bd-desc">Description</label><input id="bd-desc" class="plbls-input" bind:value={form.description} maxlength="200" /></div>
         <div class="row-w">
-          <div class="plbls-field grow"><label class="plbls-field__label" for="bd-color">Couleur d'accent</label><span class="row-w"><input id="bd-color" class="swatch" type="color" bind:value={form.color} /><span class="v-mono v-mute">{form.color}</span></span></div>
+          <div class="plbls-field grow"><label class="plbls-field__label" for="bd-color">Couleur d'accent</label><input id="bd-color" class="swatch" type="color" bind:value={form.color} /></div>
           <div class="plbls-field"><label class="plbls-field__label" for="bd-order">Ordre d'affichage</label><input id="bd-order" class="plbls-input v-mono num" type="number" min="0" max="9999" bind:value={form.sort_order} /></div>
         </div>
         {#if message}<p class="err" role="alert"><Icon name="alerte" size={14} />{message}</p>{/if}
-        <div class="v-actions">
-          {#if current}<button type="button" class="plbls-button plbls-button--discret dgr" onclick={remove}>Supprimer</button>{/if}
-          <span class="grow"></span>
-          <Bouton variante="contour" onclick={close}>Annuler</Bouton>
-          <Bouton type="submit" disabled={busy}>{current ? 'Enregistrer' : 'Créer'}</Bouton>
-        </div>
       </form>
 
       {#if current}
-        <section class="stk holders-sec" aria-label="Détenteurs">
+        <section class="stk holders-sec" aria-label="Qui a ce badge" bind:this={donner}>
+          {#if cree}<Alerte ton="ok">Badge créé. À qui le donner ?</Alerte>{/if}
           <h3 class="v-lbl">{count(current.holders.length)}</h3>
           <ul class="holders">
             {#each current.holders as h (h.id)}
               <li class="v-chip">
                 <Avatar pseudo={h.pseudo} userId={h.id} size="sm" />
                 <span class="v-ell">{app.nomDe(h.id, h.pseudo)}</span>
-                <button class="chip-x" onclick={() => revoke(h.pseudo)} aria-label="Retirer à {app.nomDe(h.id, h.pseudo)}" title="Retirer"><Icon name="x" size={12} /></button>
+                <button class="chip-x" onclick={() => revoke(h.pseudo, app.nomDe(h.id, h.pseudo))} aria-label="Retirer à {app.nomDe(h.id, h.pseudo)}" title="Retirer"><Icon name="x" size={12} /></button>
               </li>
             {/each}
           </ul>
           <div class="stk tight">
-            <ChoixCompteEstompe label="Ajouter des détenteurs" exclus={[...current.holders, ...picked].map((h) => h.id)} action="Ajouter" onchoix={(c) => (picked = [...picked, c])} />
+            <ChoixCompteEstompe label="Donner ce badge à" exclus={[...current.holders, ...picked].map((h) => h.id)} action="Ajouter" onchoix={(c) => (picked = [...picked, c])} />
             {#if picked.length}
               <div class="row-w">
                 {#each picked as u (u.id)}
                   <span class="v-chip on">{u.nom} <button type="button" class="chip-x" onclick={() => (picked = picked.filter((p) => p.id !== u.id))} aria-label="Ne pas ajouter {u.nom}"><Icon name="x" size={12} /></button></span>
                 {/each}
-                <Bouton compact onclick={grant}>Attribuer à {picked.length} compte{picked.length > 1 ? 's' : ''}</Bouton>
+                <Bouton compact onclick={grant}>Donner à {pluriel(picked.length, 'personne')}</Bouton>
               </div>
             {/if}
           </div>
         </section>
       {/if}
+      <div class="v-actions">
+        {#if current}<button type="button" class="plbls-button plbls-button--discret dgr" onclick={remove}>Supprimer</button>{/if}
+        <span class="grow"></span>
+        <Bouton variante="contour" onclick={cree ? close : annuler}>{cree ? 'Terminer' : 'Annuler'}</Bouton>
+        <Bouton type="submit" form="bd-form" disabled={busy}>{current ? 'Enregistrer' : 'Créer'}</Bouton>
+      </div>
     </div>
   </Modal>
 {/if}
 
 <style>
   .bar { display: flex; flex-wrap: wrap; gap: 8px; }
-  :global(.bar-q) { flex: 1 1 14rem; }
   .bar-sort { width: auto; flex: 0 1 220px; }
   .grow { flex: 1 1 auto; min-width: 0; }
   .grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: 12px; }
@@ -215,7 +247,7 @@
   .bi { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 18%, var(--surface)); color: color-mix(in srgb, var(--accent) 70%, var(--encre)); font-size: 22px; }
   .bi.big { width: 72px; height: 72px; border-radius: 22px; }
   .bi.real { width: 18px; height: 18px; border-radius: 6px; font-size: var(--t-min); }
-  .desc { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14px; }
+  .desc { color: var(--gris); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14px; }
   .icon-row { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
   .stk { display: flex; flex-direction: column; gap: 14px; }
   .stk.tight { gap: 6px; }

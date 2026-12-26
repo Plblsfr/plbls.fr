@@ -1,6 +1,6 @@
 <script lang="ts" module>
   import type { StyleSpecification } from 'maplibre-gl'
-  import { lireStyle } from './style-ign'
+  import { lireStyle, styleIgn, varianteDeTheme, type Fond, type Variante } from './style-ign'
 
   let base: Promise<StyleSpecification> | null = null
   const chargerBase = () => (base ??= lireStyle().catch((e) => { base = null; throw e }))
@@ -12,15 +12,14 @@
 </script>
 
 <script lang="ts">
-  import { Attente } from '@plbls/ui-svelte'
+  import { Attente, ctx, type MenuItem } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import type { GeoJSONSource, Map as CarteML, Marker } from 'maplibre-gl'
   import { decoderPolyline6 } from './polyline'
   import { bornes, cercle as cercleGeo, FRANCE, ligne, placeLibre, type Collection, type Entite } from './geo'
-  import { styleIgn, varianteDeTheme, type Fond, type Variante } from './style-ign'
   import type { Position } from './api'
 
-  let { traces = [], marqueurs = [], hotels = [], hotelChoisi = '', cercle = null, fond = 'plan', pose = false, onclic, onhotel, onmarqueur, label = 'Carte du voyage' }: {
+  let { traces = [], marqueurs = [], hotels = [], hotelChoisi = '', cercle = null, fond = 'plan', pose = false, onclic, onhotel, onmarqueur, menu, label = 'Carte du voyage' }: {
     traces?: TraceCarte[]
     marqueurs?: Marqueur[]
     hotels?: HotelCarte[]
@@ -31,6 +30,7 @@
     onclic?: (p: Position) => void
     onhotel?: (id: string) => void
     onmarqueur?: (id: string) => void
+    menu?: (p: Position) => MenuItem[]
     label?: string
   } = $props()
 
@@ -44,6 +44,15 @@
   let dom: Marker[] = []
   let aCadrer: Position[] = []
   let ml: typeof import('maplibre-gl') | null = null
+  let appui = { x: 0, y: 0 }
+
+  const point = (p: { lat: number; lng: number }): Position => ({ lat: Math.round(p.lat * 1e6) / 1e6, lon: Math.round(p.lng * 1e6) / 1e6 })
+  const viser = (e: PointerEvent | MouseEvent) => (appui = { x: e.clientX, y: e.clientY })
+  function entrees(): MenuItem[] {
+    if (!menu || !carte || !conteneur) return []
+    const r = conteneur.getBoundingClientRect()
+    return menu(point(carte.unproject([appui.x - r.left, appui.y - r.top])))
+  }
 
   const jeton = (nom: string, defaut: string) => (getComputedStyle(document.documentElement).getPropertyValue(nom).trim() || defaut)
 
@@ -160,13 +169,15 @@
       styleBase = style
       fondApplique = fond
       varianteAppliquee = variante
-      const c = new m.Map({ container: conteneur, style: construire()!, bounds: FRANCE, maxBounds: [[-60, 5], [70, 72]], attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false })
+      const c = new m.Map({ container: conteneur, style: construire()!, bounds: FRANCE, maxBounds: [[-60, 5], [70, 72]], attributionControl: false, locale: { 'AttributionControl.ToggleAttribution': 'Sources de la carte', 'Map.Title': 'Carte', 'Marker.Title': 'Repère' }, dragRotate: false, pitchWithRotate: false, touchPitch: false })
       c.touchZoomRotate.disableRotation()
       c.addControl(new m.AttributionControl({ compact: true, customAttribution: 'itinéraire Valhalla, données © contributeurs OpenStreetMap' }), 'bottom-right')
       c.addControl(new m.ScaleControl({ unit: 'metric' }), 'bottom-left')
-      c.once('load', () => { if (conteneur && conteneur.clientWidth < 900) conteneur.querySelector('.maplibregl-compact-show')?.classList.remove('maplibregl-compact-show') })
+      const credits = conteneur.querySelector('.maplibregl-compact-show')
+      credits?.classList.remove('maplibregl-compact-show')
+      credits?.removeAttribute('open')
       c.on('style.load', poserCouches)
-      c.on('click', (e) => onclic?.({ lat: Math.round(e.lngLat.lat * 1e6) / 1e6, lon: Math.round(e.lngLat.lng * 1e6) / 1e6 }))
+      c.on('click', (e) => onclic?.(point(e.lngLat)))
       c.on('sourcedata', (e) => { if (e.tile && !e.sourceId.startsWith('voy-')) { tuileVue = true; panne = false } })
       c.on('error', (e) => {
         console.error('[voyages] carte', e.error)
@@ -208,7 +219,7 @@
   })
 </script>
 
-<div class="voy-carte" bind:this={conteneur} role="region" aria-label={label}></div>
+<div class="voy-carte" bind:this={conteneur} role="region" aria-label={label} use:ctx={entrees} onpointerdowncapture={viser} oncontextmenucapture={viser}></div>
 {#if panne}
   <div class="voy-carte-panne"><Attente erreur="Le fond de carte ne répond pas. Tes étapes, tes horaires et tes coûts restent là." reessayer={recharger} /></div>
 {/if}

@@ -1,19 +1,30 @@
 import { messageDe } from './admin.svelte'
 import { ajouterJours, jourLocal } from './formats'
-import { borner, precedente, suivante } from './periodes'
+import { borner, debutDe, precedente, suivante } from './periodes'
 import { sablierApi, type ChoixPartage, type ClientSablier, type Domaine, type JourDuree, type NonVus, type Partage, type Periode, type Recap, type RecapResume, type Series, type Stats, type TropheeDebloque, type Trophees } from './sablier'
 import { estVide, PLUS_LARGE } from './stats'
 
 export interface Ailleurs { periode: Periode; date: string }
 
 const DOMAINES: Domaine[] = ['usage', 'entracte', 'messaging', 'virage']
+const PROPOSES = 'sablier.recaps.proposes'
+
+function dejaPropose(id: number): boolean {
+  try {
+    const ids: unknown = JSON.parse(localStorage.getItem(PROPOSES) ?? '[]')
+    if (Array.isArray(ids) && ids.includes(id)) return true
+    localStorage.setItem(PROPOSES, JSON.stringify([...(Array.isArray(ids) ? ids : []), id].slice(-50)))
+  } catch { return false }
+  return false
+}
 
 export class NavigationPeriode {
   periode = $state<Periode>('month')
   date = $state('')
   premierJour = $state<string | null>(null)
 
-  constructor(protected jour: () => string = jourLocal, private surChangement: () => void = () => {}) {
+  constructor(protected jour: () => string = jourLocal, private surChangement: () => void = () => {}, readonly defaut: Periode = 'month') {
+    this.periode = defaut
     this.date = this.jour()
   }
 
@@ -52,6 +63,7 @@ export class NavigationPeriode {
 export class EtatSablier extends NavigationPeriode {
   nonVus = $state.raw<NonVus>({ trophies: 0, recaps: 0 })
   stats = $state.raw<Stats | null>(null)
+  private statsCle = $state('')
   ailleurs = $state.raw<Partial<Record<Domaine, Ailleurs | null>>>({})
   trophees = $state.raw<Trophees | null>(null)
   series = $state.raw<Series | null>(null)
@@ -65,22 +77,25 @@ export class EtatSablier extends NavigationPeriode {
   partage = $state.raw<Partage | null>(null)
   erreurPartage = $state('')
   private tour = 0
-  private recapPropose = false
+  private file: Promise<unknown> = Promise.resolve()
 
   constructor(private api: ClientSablier = sablierApi, jour: () => string = jourLocal, private consultation = false) {
-    super(jour)
+    super(jour, undefined, 'week')
   }
 
   protected changer() { void this.chargerStats() }
+
+  get statsAJour() { return this.statsCle === `${this.periode} ${this.date}` ? this.stats : null }
 
   get pastille() { return this.nonVus.trophies + this.nonVus.recaps > 0 }
 
   reinitialiser() {
     this.tour++
     this.nonVus = { trophies: 0, recaps: 0 }
-    this.periode = 'month'
+    this.periode = this.defaut
     this.date = this.jour()
     this.stats = null
+    this.statsCle = ''
     this.ailleurs = {}
     this.trophees = null
     this.series = null
@@ -94,7 +109,6 @@ export class EtatSablier extends NavigationPeriode {
     this.erreurRecaps = ''
     this.partage = null
     this.erreurPartage = ''
-    this.recapPropose = false
   }
 
   async chargerNonVus() {
@@ -125,14 +139,15 @@ export class EtatSablier extends NavigationPeriode {
   async chargerStats() {
     const tour = ++this.tour
     const { periode, date } = this
+    this.erreur = ''
     try {
-      const stats = await this.lireStats(periode, date)
+      const [stats, avant] = await Promise.all([this.lireStats(periode, date), periode === 'week' ? this.api.usage('week', ajouterJours(debutDe('week', date), -1)).catch(() => undefined) : undefined])
       if (tour !== this.tour) return
-      this.stats = stats
+      this.stats = { ...stats, avant }
+      this.statsCle = `${periode} ${date}`
       this.premierJour = stats.usage.first_day
       this.ailleurs = {}
       this.charge = true
-      this.erreur = ''
       void this.chercherAilleurs(tour, stats, periode, date)
     } catch (e) {
       if (tour !== this.tour) return
@@ -172,18 +187,25 @@ export class EtatSablier extends NavigationPeriode {
     await this.chargerStats()
     if (this.erreur) return
     await this.chargerNonVus()
-    if (!this.recapPropose && this.nonVus.recaps > 0) {
-      this.recapPropose = true
+    if (this.nonVus.recaps > 0 && !this.annonces.length) {
       await this.chargerRecaps()
-      this.recapAnnonce = this.recaps?.find((r) => !r.seen) ?? null
+      const recap = this.recaps?.find((r) => !r.seen)
+      if (recap && !dejaPropose(recap.id)) this.recapAnnonce = recap
     }
   }
 
-  async tropheeVu(id: number) {
-    if (this.consultation) return
-    this.annonces = this.annonces.filter((t) => t.id !== id)
-    if (this.trophees) this.trophees = { ...this.trophees, unlocked: this.trophees.unlocked.map((t) => (t.id === id ? { ...t, seen: true } : t)) }
-    try { await this.api.marquerVus({ trophies: [id] }) } catch { return }
+  async ouvrirTrophees() {
+    this.erreur = ''
+    try { this.trophees = await this.api.trophees() } catch (e) { this.erreur = messageDe(e); return }
+    this.annonces = []
+    await this.tropheesVus(this.trophees.unlocked.filter((t) => !t.seen).map((t) => t.id))
+  }
+
+  async tropheesVus(ids: number[]) {
+    if (this.consultation || !ids.length) return
+    this.annonces = this.annonces.filter((t) => !ids.includes(t.id))
+    if (this.trophees) this.trophees = { ...this.trophees, unlocked: this.trophees.unlocked.map((t) => (ids.includes(t.id) ? { ...t, seen: true } : t)) }
+    try { await this.api.marquerVus({ trophies: ids }) } catch { return }
     await this.chargerNonVus()
   }
 
@@ -207,7 +229,9 @@ export class EtatSablier extends NavigationPeriode {
   }
 
   async partager(choix: ChoixPartage) {
-    const reglages = await this.api.partager(choix)
+    const envoi = this.file.catch(() => {}).then(() => this.api.partager(choix))
+    this.file = envoi
+    const reglages = await envoi
     this.partage = reglages
     if (this.trophees && choix.trophies) {
       const partages = new Map(reglages.trophies.map((t) => [t.id, t.shared]))

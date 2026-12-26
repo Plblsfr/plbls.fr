@@ -112,8 +112,8 @@ for (const [nom, viewport] of [['portrait', { width: 390, height: 844 }], ['pays
 
     test('le mode cinéma remplit l’écran, ses commandes tiennent dans la fenêtre et laissent voir le film', async ({ page }) => {
       await seance(page)
-      await page.getByRole('button', { name: 'Mode cinéma' }).click()
-      await expect(page.getByRole('button', { name: 'Quitter le mode cinéma' })).toBeVisible()
+      await page.getByRole('button', { name: 'Agrandir' }).click()
+      await expect(page.getByRole('button', { name: 'Réduire' })).toBeVisible()
       await expect.poll(() => pleinEcran(page)).toBe(true)
       await expect.poll(async () => (await mesurer(page)).lecteur).toEqual({ largeur: viewport.width, hauteur: viewport.height })
       const m = await mesurer(page)
@@ -123,13 +123,13 @@ for (const [nom, viewport] of [['portrait', { width: 390, height: 844 }], ['pays
       expect(m.partBarre).toBeLessThan(0.4)
       expect(m.hauteurQuitter).toBeLessThanOrEqual(44)
       await expect(page.getByRole('alert')).toHaveCount(0)
-      for (const nom of ['Piste audio', 'Sous-titres', 'Qualité', 'Préchargement', 'Vitesse']) {
+      for (const nom of ['Piste audio', 'Sous-titres', 'Qualité', 'Chargement', 'Vitesse']) {
         const choix = page.getByRole('combobox', { name: nom })
         await choix.evaluate((e) => e.scrollIntoView({ block: 'nearest', inline: 'nearest' }))
         await expect(choix).toBeInViewport({ ratio: 1 })
       }
-      await page.getByRole('button', { name: 'Quitter le mode cinéma' }).click()
-      await expect(page.getByRole('button', { name: 'Mode cinéma', exact: true })).toBeVisible()
+      await page.getByRole('button', { name: 'Réduire' }).click()
+      await expect(page.getByRole('button', { name: 'Agrandir', exact: true })).toBeVisible()
       await expect.poll(() => pleinEcran(page)).toBe(false)
     })
   })
@@ -158,20 +158,20 @@ test.describe('grand écran', () => {
   const ecran = { width: 1600, height: 900 }
   test.use({ viewport: ecran, screen: ecran })
 
-  for (const navigation of ['classique', 'lanceur', 'arbre', 'espaces'] as const) {
+  for (const navigation of ['classique', 'espaces'] as const) {
     test(`navigation ${navigation} : le plein écran demandé par le mode cinéma couvre tout l’écran, rail déplié et marge ouverte`, async ({ page }) => {
-      await page.addInitScript((nav) => localStorage.setItem('estompe.prefs', JSON.stringify({ navigation: nav, railReplie: { service: false, messagerie: false } })), navigation)
+      await page.addInitScript((nav) => localStorage.setItem('estompe.prefs', JSON.stringify({ navigation: nav, menuReplie: false })), navigation)
       await seance(page)
       await expect(page.locator('.app')).toHaveAttribute('data-marge', 'ouverte')
-      await page.getByRole('button', { name: 'Mode cinéma' }).click()
-      await expect(page.getByRole('button', { name: 'Quitter le mode cinéma' })).toBeVisible()
+      await page.getByRole('button', { name: 'Agrandir' }).click()
+      await expect(page.getByRole('button', { name: 'Réduire' })).toBeVisible()
       await expect.poll(() => pleinEcran(page)).toBe(true)
       const taille = { largeur: ecran.width, hauteur: ecran.height }
       await expect.poll(() => couverture(page)).toEqual({ element: 'racine', ecran: taille, fenetre: taille, page: taille, hors: [] })
       await expect.poll(async () => (await mesurer(page)).lecteur).toEqual({ largeur: ecran.width - 24, hauteur: ecran.height - 24 })
       expect((await mesurer(page)).horsEcran).toEqual([])
       await page.evaluate(() => document.exitFullscreen())
-      await expect(page.getByRole('button', { name: 'Mode cinéma', exact: true })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Agrandir', exact: true })).toBeVisible()
       await expect(page.locator('html')).not.toHaveAttribute('data-theater')
     })
   }
@@ -188,7 +188,7 @@ test.describe('curseur en mode cinéma', () => {
 
   test('le curseur masqué pendant la lecture revient dès que la souris bouge', async ({ page }) => {
     await seance(page)
-    await page.getByRole('button', { name: 'Mode cinéma' }).click()
+    await page.getByRole('button', { name: 'Agrandir' }).click()
     await expect.poll(() => pleinEcran(page)).toBe(true)
     await page.evaluate(async () => {
       const { app } = await import('/src/lib/store.svelte.ts')

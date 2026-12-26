@@ -521,6 +521,59 @@ async fn liaison_synchronisation_et_releve() {
 }
 
 #[tokio::test]
+async fn classement_manuel_garde_a_l_import_du_releve() {
+    let Some((e, b, _)) = env_banque().await else {
+        return;
+    };
+    let etat = lier(&e, &b, "alice").await;
+    retour(
+        &e,
+        &format!("/bank/callback?code=c1&state={etat}"),
+        Some("alice"),
+    )
+    .await;
+    attendre_synchro(&e).await;
+    let op = b
+        .releve
+        .operations
+        .iter()
+        .find(|o| o.genre.cle() == "carte")
+        .unwrap();
+    let id: i64 = sqlx::query_scalar(
+        "INSERT INTO operations (sub, compte_id, reference, date_operation, date_valeur, type, section, libelle, montant, sens)
+         SELECT 'sub-alice', id, 'lue-a-la-banque', $1, $1, 'carte', '', 'LU PAR LA BANQUE', $2, $3 FROM comptes
+         RETURNING id",
+    )
+    .bind(op.date_operation)
+    .bind(op.montant)
+    .bind(op.sens.cle())
+    .fetch_one(e.state.pool())
+    .await
+    .unwrap();
+    let r = e
+        .envoyer(
+            "alice",
+            "PUT",
+            &format!("/operations/{id}/category"),
+            &json!({ "category": "loisirs" }),
+        )
+        .await;
+    assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+
+    let r = e
+        .importer("alice", &[("a.pdf", &pdf(&pages(TROIS_PAGES), "a"))])
+        .await;
+    assert_eq!(r.json()["results"][0]["status"], "imported");
+    let classees: Vec<(String, String)> = sqlx::query_as(
+        "SELECT libelle, categorie FROM operations WHERE sub = 'sub-alice' AND origine = 'manuelle'",
+    )
+    .fetch_all(e.state.pool())
+    .await
+    .unwrap();
+    assert_eq!(classees, [(op.libelle.clone(), "loisirs".to_string())]);
+}
+
+#[tokio::test]
 async fn retour_annule_ou_incomplet() {
     let Some((e, b, _)) = env_banque().await else {
         return;
@@ -556,4 +609,37 @@ async fn retour_annule_ou_incomplet() {
         format!("{APP}?banque=expiree")
     );
     assert!(b.requetes("POST", "/sessions").is_empty());
+}
+#[tokio::test]
+async fn relier_demande_la_permission_sauf_si_deja_relie() {
+    let Some((e, b, _)) = env_banque().await else {
+        return;
+    };
+    e.droits
+        .lock()
+        .unwrap()
+        .insert("sub-alice".to_string(), vec!["access"]);
+    let demande = json!({ "bank": BANQUE });
+    let r = e.get("alice", "/bank/links").await;
+    assert_eq!(r.json()["enabled"], false);
+    let r = e.envoyer("alice", "POST", "/bank/links", &demande).await;
+    assert_eq!(r.statut, StatusCode::FORBIDDEN, "{}", r.texte());
+    assert!(b.requetes("POST", "/auth").is_empty());
+
+    sqlx::query("INSERT INTO personnes (sub) VALUES ('sub-alice') ON CONFLICT DO NOTHING")
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO liaisons (sub, session, banque, pays, valide_jusqu_au)
+         VALUES ('sub-alice', 'ancienne', $1, 'FR', now() - interval '1 day')",
+    )
+    .bind(BANQUE)
+    .execute(e.state.pool())
+    .await
+    .unwrap();
+    let r = e.get("alice", "/bank/links").await;
+    assert_eq!(r.json()["enabled"], true);
+    let r = e.envoyer("alice", "POST", "/bank/links", &demande).await;
+    assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
 }

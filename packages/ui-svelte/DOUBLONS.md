@@ -14,7 +14,7 @@ bouton lui-même, ou rendu à vérifier à l'écran avant de changer.
 | `<button class="plbls-button">` | 57 | `Bouton` | directives `class:` (`class:is-busy` → `occupe`), boutons dont le `<style>` local vise `button`, boutons qui contiennent un autre bouton |
 | `<button class="v-ib">` | 40 | `BoutonIcone` | contenu autre qu'une icône (pastille, compteur, avatar), directives `use:`/`class:`, classes visées par le style local (`.vn-dgr`, `.pc-menu`, `.lect-ib`…) |
 | `v-tag` | 56 | `Etiquette` | ton calculé avec les codes du kit (`{queueTone(q.state)}` → `ok`, `att`, `dgr`) : passer ces fonctions aux tons d'`Etiquette` |
-| `<input type="search">` dans un habillage propre | 21 | `ChampRecherche` | habillages à icône voisine (`.gifp-search`, `.members-filtre`, `.grf-recherche`, `.p-cherche`) à aligner sur le dessin commun ; combobox (`RechercheLieu`, ajout de détenteurs de `BadgeAdmin`) |
+| `<input type="search">` dans un habillage propre | 16 | `ChampRecherche` | habillages à icône voisine (`.gifp-search`, `.members-filtre`, `.grf-recherche`, `.p-cherche`) à aligner sur le dessin commun ; combobox (`RechercheLieu`, ajout de détenteurs de `BadgeAdmin`) |
 | `v-chip` | 21 | `Puce`, `Segments apparence="puces"` | choix multiples (`CreateChannelModal`), état `line` lié au choix (`ModerationModal`, `PollModal`) |
 | `v-alert` / `plbls-alert` | 10 | `Alerte` | superposées à la vidéo (`lecteur-msg` de `FilmPlayer` et `WatchTogether`), alertes qui portent une barre de progression (replay Windows) |
 | `v-seg` / `v-tabs` | 7 | `Segments` | libellés courts avec libellé accessible long (`SearchModal`), réactions emoji (`MessageItem`), segments d'icônes (`VideosView`), épaisseurs (`DrawPlay`) |
@@ -26,16 +26,13 @@ bouton lui-même, ou rendu à vérifier à l'écran avant de changer.
 
 | Motif | Copies | Composant à créer |
 |---|---|---|
-| En-tête de section avec bouton tiroir (burger), titre et actions | 14 | `EnteteSection` |
 | Chargement d'affiche ou de pochette en blob avec repli (`FilmPoster`, `EntractePoster`) | 2 | `Affiche` |
 | Ligne de liste (vignette, titre, sous-titre, actions) | 4 versions | `LigneListe` |
 | Tuile de statistique (valeur, libellé, variation) | 5 | `TuileStat` |
 | Tableaux (6 styles de `table`) | 6 | classe `v-table` dans `kit.css`, puis `Tableau` |
 | Mini-lecteurs (`MusicMini`, `SoloMini`) | 2 | `MiniLecteur` (présentation seule, l'état reste dans l'app) |
 | Sélecteurs à grille et recherche (`EmojiPicker`, `GifPicker`) | 2 | `GrilleChoix` |
-| Coquille de réglages, menu latéral et panneau (`SettingsModal`, `ServerSettingsModal`) | 2 | `PanneauReglages` |
-| Tiroir de navigation et fond (`scrim`) sur mobile | 3 vues | `Tiroir` |
-| Carte d'annonce (`UpdateNotice`, `NouveautesNotice`) | 2 | `Annonce` |
+| Tiroir de navigation et fond (`scrim`) sur mobile | 2 vues | `Tiroir` |
 | Indicateur d'enregistrement au micro : point, chrono et barres de niveau (`VoiceNote`, `SoundboardSettings`) | 2 | `IndicateurEnregistrement` |
 
 ## Formateurs

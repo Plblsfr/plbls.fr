@@ -113,7 +113,7 @@ pub fn run() {
             mesures::mesures_demarrer, mesures::mesures_arreter, mesures::mesures_systeme, webview2_options::webview2_options_get, webview2_options::webview2_options_set,
             replay::replay_disponible, replay::replay_options, replay::replay_configurer, replay::replay_etat, replay::replay_sauvegarder, replay::replay_partage,
             replay::replay_clips, replay::replay_renommer, replay::replay_supprimer, replay::replay_ouvrir_dossier, replay::replay_stockage, replay::replay_vers_h264,
-            replay::replay_choisir_executable, replay::replay_choisir_dossier,
+            replay::replay_choisir_executable, replay::replay_choisir_dossier, replay::replay_fenetres,
             replay::montage_ouvrir, replay::montage_clip, replay::montage_projets, replay::montage_renommer, replay::montage_supprimer,
             replay::montage_enregistrer, replay::montage_exporter, replay::montage_annuler, replay::montage_exports,
             overlay_natif::overlay_natif_disponible, overlay_natif::overlay_natif_afficher, overlay_natif::overlay_natif_fermer,
@@ -122,7 +122,7 @@ pub fn run() {
             estompe_core::ia::ia_etat, estompe_core::ia::ia_ressources, estompe_core::ia::ia_gabarit, estompe_core::ia::ia_creer, estompe_core::ia::ia_deverrouiller, estompe_core::ia::ia_verrouiller, estompe_core::ia::ia_effacer,
             estompe_core::ia::ia_lire, estompe_core::ia::ia_ecrire, estompe_core::ia::ia_supprimer, estompe_core::ia::ia_lister,
             estompe_core::ia::ia_moteur_installer, estompe_core::ia::ia_moteur_verifier, estompe_core::ia::ia_moteur_mettre_a_jour, estompe_core::ia::ia_moteur_revenir, estompe_core::ia::ia_annuler, estompe_core::ia::ia_modeles, estompe_core::ia::ia_modele_supprimer, estompe_core::ia::ia_strata_installer, estompe_core::ia::ia_strata_modeles, estompe_core::ia::ia_strata_catalogue, estompe_core::ia::ia_strata_preparer, estompe_core::ia::ia_strata_arreter,
-            estompe_core::ia::ia_hf_chercher, estompe_core::ia::ia_web_chercher, estompe_core::ia::ia_hf_fichiers, estompe_core::ia::ia_hf_telecharger, estompe_core::ia::ia_discuter, estompe_core::ia::ia_generer, estompe_core::ia::ia_video,
+            estompe_core::ia::ia_hf_chercher, estompe_core::ia::ia_web_chercher, estompe_core::ia::ia_hf_fichiers, estompe_core::ia::ia_hf_telecharger, estompe_core::ia::ia_hf_abandonner, estompe_core::ia::ia_discuter, estompe_core::ia::ia_generer, estompe_core::ia::ia_video,
             telechargements::ia_importer,
             estompe_core::ia::atelier::atelier_etat, estompe_core::ia::atelier::atelier_installer, estompe_core::ia::atelier::atelier_modeles, estompe_core::ia::atelier::atelier_ouvrir, estompe_core::ia::atelier::atelier_orchestre_etat, estompe_core::ia::atelier::atelier_envoyer, estompe_core::ia::atelier::atelier_fermer,
             estompe_core::debuglog::debug_set, estompe_core::debuglog::debug_write, estompe_core::debuglog::debug_read, estompe_core::debuglog::debug_clear]);

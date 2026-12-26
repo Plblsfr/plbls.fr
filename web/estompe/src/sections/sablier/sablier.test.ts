@@ -89,9 +89,9 @@ describe('données, journal et administration', () => {
   it('lit le journal de ses consultations et rend l’export en fichier nommé', async () => {
     fetchMock.mockResolvedValueOnce(json(200, [{ date: '2026-11-12T20:14:00Z', admin_name: 'Sacha', action: 'consultation' }]))
     expect((await sablierApi.vues())[0].admin_name).toBe('Sacha')
-    fetchMock.mockResolvedValueOnce(new Response('{"sub":"kc-moi"}', { status: 200, headers: { 'Content-Type': 'application/json', 'Content-Disposition': 'attachment; filename="sablier-export-2026-11-18.json"' } }))
+    fetchMock.mockResolvedValueOnce(new Response('{"sub":"kc-moi"}', { status: 200, headers: { 'Content-Type': 'application/json', 'Content-Disposition': 'attachment; filename="mes-stats-2026-11-18.json"' } }))
     const f = await sablierApi.exporter()
-    expect(f.nom).toBe('sablier-export-2026-11-18.json')
+    expect(f.nom).toBe('mes-stats-2026-11-18.json')
     expect(await f.blob.text()).toBe('{"sub":"kc-moi"}')
     expect(appels()).toEqual(['GET /views', 'GET /export'])
   })
@@ -130,7 +130,7 @@ describe('état de la section', () => {
     expect(etat.recapAnnonce).toBeNull()
     expect(etat.pastille).toBe(false)
     await etat.lireRecap(12)
-    await etat.tropheeVu(2)
+    await etat.tropheesVus([2])
     expect(marquer).not.toHaveBeenCalled()
     expect(nonVus).not.toHaveBeenCalled()
   })
@@ -147,13 +147,14 @@ describe('état de la section', () => {
     const { lus, client } = appels()
     const etat = new EtatSablier(client, () => AUJOURDHUI)
     await etat.ouvrir()
-    expect(lus).toEqual(['usage year 2026-11-18', 'usage month 2026-11-18', 'entracte month 2026-11-18', 'messaging month 2026-11-18'])
+    expect(lus).toEqual(['usage year 2026-11-18', 'usage week 2026-11-18', 'entracte week 2026-11-18', 'messaging week 2026-11-18', 'usage week 2026-11-15'])
     lus.length = 0
-    etat.choisir('week')
-    await vi.waitFor(() => expect(lus).toHaveLength(3))
-    expect(lus).toEqual(['usage week 2026-11-18', 'entracte week 2026-11-18', 'messaging week 2026-11-18'])
+    etat.choisir('month')
+    expect(etat.statsAJour).toBeNull()
+    await vi.waitFor(() => expect(etat.statsAJour).not.toBeNull())
+    expect(lus).toEqual(['usage month 2026-11-18', 'entracte month 2026-11-18', 'messaging month 2026-11-18'])
     lus.length = 0
-    etat.choisir('week')
+    etat.choisir('month')
     expect(lus).toEqual([])
   })
 
@@ -187,6 +188,7 @@ describe('état de la section', () => {
   it('C3 : reculer et avancer rechargent, sans dépasser le premier jour ni la période en cours', async () => {
     const { lus, client } = appels()
     const etat = new EtatSablier(client, () => AUJOURDHUI)
+    etat.periode = 'month'
     await etat.ouvrir()
     expect(etat.premierJour).toBe('2026-09-03')
     lus.length = 0
@@ -234,17 +236,36 @@ describe('état de la section', () => {
     expect(etat.pastille).toBe(true)
     await etat.ouvrir()
     expect(etat.annonces.map((t) => t.id)).toEqual([2])
-    expect(etat.recapAnnonce?.id).toBe(12)
-    await etat.tropheeVu(2)
+    expect(etat.recapAnnonce).toBeNull()
+    await etat.tropheesVus([2])
     expect(marquer).toHaveBeenCalledWith({ trophies: [2] })
     expect(etat.annonces).toEqual([])
     expect(etat.nonVus).toEqual({ trophies: 0, recaps: 1 })
     expect(etat.pastille).toBe(true)
+    await etat.ouvrir()
+    expect(etat.recapAnnonce).toBeNull()
+    etat.annonces = []
+    etat.trophees = null
+    localStorage.clear()
+    await etat.chargerRecaps()
     await etat.lireRecap(12)
     expect(marquer).toHaveBeenCalledWith({ recaps: [12] })
     await vi.waitFor(() => expect(etat.pastille).toBe(false))
     expect(etat.recapAnnonce).toBeNull()
     expect(etat.recaps?.find((r) => r.id === 12)?.seen).toBe(true)
+  })
+
+  it('l’annonce d’un récap ne se montre qu’une fois sur l’appareil, quelle que soit la réponse', async () => {
+    localStorage.clear()
+    const client = () => fauxClient({ trophees: async () => ({ unlocked: [], in_progress: [], hidden_remaining: 0 }), nonVus: async () => ({ trophies: 0, recaps: 1 }) })
+    const premier = new EtatSablier(client(), () => AUJOURDHUI)
+    await premier.ouvrir()
+    expect(premier.recapAnnonce?.id).toBe(12)
+    premier.remettreRecap()
+    const ensuite = new EtatSablier(client(), () => AUJOURDHUI)
+    await ensuite.ouvrir()
+    expect(ensuite.recapAnnonce).toBeNull()
+    expect(ensuite.pastille).toBe(true)
   })
 
   it('Sablier injoignable : une erreur à afficher, puis « Réessayer » recharge', async () => {
@@ -273,8 +294,8 @@ describe('état de la section', () => {
 describe('liensSablier', () => {
   it('signale les trophées et récaps non vus et réserve l’administration', () => {
     const liens = liensSablier({ trophies: 1, recaps: 0 }, false)
-    expect(liens.map((l) => l.nouveau)).toEqual(['Nouveau trophée', '', ''])
-    expect(liensSablier({ trophies: 0, recaps: 2 }, true).map((l) => l.id)).toEqual([undefined, 'recaps', 'partage', 'admin'])
+    expect(liens.map((l) => l.nouveau)).toEqual(['', 'Nouveau trophée', '', ''])
+    expect(liensSablier({ trophies: 0, recaps: 2 }, true).map((l) => l.id)).toEqual([undefined, 'trophees', 'recaps', 'partage', 'admin'])
   })
   it('active l’accueil pour une rubrique inconnue', () => {
     const liens = liensSablier({ trophies: 0, recaps: 0 }, false)

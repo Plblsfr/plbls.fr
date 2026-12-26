@@ -16,10 +16,7 @@
 
 <div class="film-page sab" use:garderPlace>
   <div class="sab-page">
-    <header class="sab-sec">
-      <h1 class="sab-h1">Tes <span class="sab-hl">récaps</span></h1>
       <p class="sab-note">Un récap par mois et par année terminés, figé le 1er du mois suivant. Le prochain arrive le {prochainRecap(sablier.aujourdhui)}.</p>
-    </header>
     {#if !rangement}
       <Attente titre="Les stats ne s’affichent pas" erreur={sablier.erreurRecaps} reessayer={() => sablier.chargerRecaps()} texte="Lecture des récaps…" />
     {:else if !sablier.recaps?.length}

@@ -1,7 +1,11 @@
 import type { Dossier, Note } from './api'
-import type { Operation } from './file'
+import type { Base, Operation } from './file'
 
-export interface Etat { curseur: number; notes: Note[]; dossiers: Dossier[]; file: Operation[] }
+export type Refus = { raison: string; base?: Base }
+
+export interface RefusFichier { note: string; nom: string; type: string; raison: string; reessayer: boolean }
+
+export interface Etat { curseur: number; notes: Note[]; dossiers: Dossier[]; file: Operation[]; refus?: Record<string, Refus>; refusFichiers?: Record<string, RefusFichier> }
 
 export interface Depot {
   charger(): Promise<Etat | null>

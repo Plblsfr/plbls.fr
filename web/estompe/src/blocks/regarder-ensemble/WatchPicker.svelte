@@ -7,6 +7,7 @@
   import { notify } from '../../lib/ui'
   import { voice } from '../vocal/voice.svelte'
   import type { SessionKind } from '../../lib/types'
+  import SansSalonCinema from './SansSalonCinema.svelte'
   import { peutPiloter, presents, roomKind, situation, type Situation } from './watch'
 
   let { serverId, links, kind = 'watch', position = 0, onclose }: { serverId?: string; links: string[]; kind?: SessionKind; position?: number; onclose: () => void } = $props()
@@ -76,8 +77,10 @@
         </span>
       </li>
     {:else}
-      {@const room = kind === 'cinema' ? 'salon cinéma' : 'salon vocal'}
-      <li><EtatVide>{serverId ? `Aucun ${room} disponible sur ce serveur.` : `Aucun ${room} disponible.`}</EtatVide></li>
+      <li>
+        {#if kind === 'cinema'}<SansSalonCinema {servers} oncree={(r) => void lancer(r)} />
+        {:else}<EtatVide>{serverId ? 'Aucun salon vocal disponible sur ce serveur.' : 'Aucun salon vocal disponible.'}</EtatVide>{/if}
+      </li>
     {/each}
   </ul>
 </Modal>

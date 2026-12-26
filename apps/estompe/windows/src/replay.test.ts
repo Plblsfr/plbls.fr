@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { overlayAccelerator } from './overlay'
+import { combinaison, touchesLisibles } from '../../../../web/estompe/src/lib/touches'
 import {
-  ajouterJeu, ajouterMessage, coinOverlay, dateClip, decisionEnvoi, detailsClip, DEFAUTS, dureeClip, dureeTampon, ecrireReglages, ETAT_INITIAL, etatOverlay, GO, jeuxDe, libelleMicro, lireReglages,
-  messageClip, messageErreur, messageEtat, nomExecutable, partUtilisee, raccourciLisible, reglagesMoteur, taille, tailleOverlay, TAILLE_OVERLAY, trierClips, type Clip, type Etat, type MessageOverlay,
+  ajouterJeu, ajouterMessage, avecVoix, clipsALiberer, coinOverlay, dateClip, decisionEnvoi, detailsClip, DEFAUTS, dureeClip, dureeTampon, ecrireReglages, ETAT_INITIAL, etatOverlay, GO, jeuxDe, jeuxProposes, libelleMicro, lireReglages,
+  messageClip, messageErreur, messageEtat, montagesTouches, nomComplet, nomDonne, nomExecutable, nomJeu, partUtilisee, phraseDossier, phraseEtat, plageClips, quand, raccourciPris, reglagesMoteur, sousTitreClip, taille, tailleOverlay,
+  TAILLE_OVERLAY, titreNom, trierClips, trouverClips, type Clip, type Etat, type MessageOverlay,
 } from './replay'
 
 const MO = 1024 ** 2
 const clip = (p: Partial<Clip>): Clip => ({ chemin: `C:\\Clips\\${p.nom ?? 'a'}.mp4`, nom: 'a', jeu: 'Jeu', date: '2026-11-12T10:00:00', dureeS: 30, tailleOctets: 40 * MO, vignette: null, codec: 'h264', largeur: 1920, hauteur: 1080, ips: 60, pistesAudio: 1, ...p })
 const etat = (p: Partial<Etat>): Etat => ({ ...ETAT_INITIAL, ...p })
 
-describe('réglages de l’instant replay', () => {
+describe('réglages des clips', () => {
   it('part des défauts de l’issue, fonction désactivée', () => {
     expect(lireReglages(null)).toEqual(DEFAUTS)
     expect(DEFAUTS).toMatchObject({ actif: false, resolution: '1080p', ips: 60, dureeS: 30, qualite: 'haute', micro: false, curseur: false, raccourci: 'Alt+F10', dossier: null, quotaGo: 20, jeuxAjoutes: [], jeuxExclus: [] })
@@ -18,6 +19,11 @@ describe('réglages de l’instant replay', () => {
     const r = { ...DEFAUTS, actif: true, resolution: '1440p' as const, ips: 144, dureeS: 120, micro: true, jeuxExclus: ['a.exe'] }
     expect(lireReglages(ecrireReglages(r))).toEqual(r)
     expect(lireReglages(JSON.stringify({ ...r, version: '1.2.0' }))).toEqual(r)
+  })
+  it('retient l’ancien dossier, même quand c’était celui du départ', () => {
+    for (const dossierPrecedent of [null, 'D:\\Clips']) expect(lireReglages(ecrireReglages({ ...DEFAUTS, dossierPrecedent })).dossierPrecedent).toBe(dossierPrecedent)
+    expect(lireReglages(JSON.stringify({ dossierPrecedent: ' ' })).dossierPrecedent).toBeUndefined()
+    expect('dossierPrecedent' in reglagesMoteur({ ...DEFAUTS, dossierPrecedent: null }, { libelle: null, reduction: 'off', gain: 1 })).toBe(false)
   })
   it('ramène une valeur illisible ou hors bornes à une valeur admise', () => {
     expect(lireReglages('{')).toEqual(DEFAUTS)
@@ -51,19 +57,22 @@ describe('réglages de l’instant replay', () => {
     expect(ajouterJeu(['a.exe'], '  ')).toEqual(['a.exe'])
     expect(nomExecutable('C:\\Jeux\\Mon Jeu\\jeu.exe')).toBe('jeu.exe')
     expect(nomExecutable('jeu.exe')).toBe('jeu.exe')
+    expect([nomJeu('C:\\Jeux\\Mon Jeu.EXE'), nomJeu('Rocket League')]).toEqual(['Mon Jeu', 'Rocket League'])
+  })
+  it('propose les jeux ouverts puis ceux des clips, sans ceux déjà choisis', () => {
+    const fenetres = [{ nom: 'Hades', chemin: 'C:\\Hades\\Hades.exe' }, { nom: 'Rocket League', chemin: 'D:\\RL\\RocketLeague.exe' }]
+    const clips = [clip({ jeu: 'Rocket League' }), clip({ jeu: 'Fortnite' }), clip({ jeu: null })]
+    expect(jeuxProposes(fenetres, clips, [], true)).toEqual([{ nom: 'Hades', valeur: 'C:\\Hades\\Hades.exe', ouvert: true }, { nom: 'Rocket League', valeur: 'D:\\RL\\RocketLeague.exe', ouvert: true }])
+    expect(jeuxProposes(fenetres, clips, ['hades.exe'], false).map((j) => [j.nom, j.valeur])).toEqual([['Rocket League', 'RocketLeague.exe'], ['Fortnite', 'Fortnite']])
+    expect(jeuxProposes([], clips, ['Fortnite'], false).map((j) => j.nom)).toEqual(['Rocket League'])
   })
 })
 
 describe('raccourci de sauvegarde', () => {
-  const touche = (p: Partial<KeyboardEvent>) => overlayAccelerator({ code: 'F10', ctrlKey: false, altKey: false, shiftKey: false, metaKey: false, ...p })
-  it('le raccourci par défaut est celui que produit Alt+F10', () => {
-    expect(touche({ altKey: true })).toBe(DEFAUTS.raccourci)
-    expect(touche({ code: 'AltLeft', altKey: true })).toBe('')
-  })
-  it('s’affiche sans les préfixes des codes de touche', () => {
-    expect(raccourciLisible('Alt+F10')).toBe('Alt + F10')
-    expect(raccourciLisible('Control+Shift+KeyR')).toBe('Ctrl + Shift + R')
-    expect(raccourciLisible('Digit5')).toBe('5')
+  it('le raccourci par défaut est celui que produit Alt+F10, et se lit en français', () => {
+    expect(combinaison({ code: 'F10', ctrlKey: false, altKey: true, shiftKey: false, metaKey: false })).toBe(DEFAUTS.raccourci)
+    expect(touchesLisibles(DEFAUTS.raccourci)).toBe('Alt + F10')
+    expect(raccourciPris(DEFAUTS.raccourci)).toBe('Alt + F10 est déjà pris par un autre logiciel : aucun clip ne sera enregistré.')
   })
 })
 
@@ -81,9 +90,12 @@ describe('formatage', () => {
     expect(partUtilisee({ utiliseOctets: 30 * GO, quotaOctets: 20 * GO })).toBe(100)
     expect(partUtilisee({ utiliseOctets: 1, quotaOctets: 0 })).toBe(0)
   })
-  it('détails d’un clip, sans les informations absentes', () => {
-    expect(detailsClip(clip({ codec: 'hevc', hauteur: 2160, ips: 144, pistesAudio: 2 }))).toBe('40 Mo · 2160p · 144 i/s · HEVC · piste micro')
-    expect(detailsClip(clip({ codec: null, hauteur: 0, ips: 0, pistesAudio: 0 }))).toBe('40 Mo')
+  it('détails d’un clip : la définition seulement si elle change, et ta voix', () => {
+    expect(detailsClip(clip({ hauteur: 1080, pistesAudio: 1 }), '1080p')).toBe('40 Mo')
+    expect(detailsClip(clip({ hauteur: 2160, pistesAudio: 2 }), '1080p')).toBe('40 Mo · 2160p · avec ta voix')
+    expect(detailsClip(clip({ hauteur: 1440 }), 'native')).toBe('40 Mo')
+    expect(detailsClip(clip({ codec: null, hauteur: 0, ips: 0, pistesAudio: 0 }), '1080p')).toBe('40 Mo')
+    expect([avecVoix(clip({ pistesAudio: 1, voix: true })), avecVoix(clip({ pistesAudio: 2, voix: false }))]).toEqual([true, false])
   })
   it('date d’un clip, vide si elle est illisible', () => {
     expect(dateClip('2026-11-12T10:05:00')).toContain('12 novembre 2026')
@@ -91,7 +103,61 @@ describe('formatage', () => {
   })
 })
 
+describe('nom d’un clip', () => {
+  const maintenant = new Date(2026, 11, 25, 9, 0)
+  it('dit le jour et l’heure à la place du nom de fichier', () => {
+    expect(titreNom('Counter-Strike 2 2026-12-24 21-14-05', maintenant)).toBe('Hier, 21:14')
+    expect(titreNom('Counter-Strike 2 2026-12-25 00-05-59.mp4', maintenant)).toBe('Aujourd’hui, 00:05')
+    expect(titreNom('Counter-Strike 2 2026-11-02 08-30-00 (montage 2)', maintenant)).toBe('2 novembre, 08:30 (montage 2)')
+    expect(titreNom('Hades 2025-12-24 21-14-05', maintenant)).toBe('24 décembre 2025, 21:14')
+    expect(quand(new Date(2026, 11, 23, 23, 59), maintenant)).toBe('23 décembre, 23:59')
+  })
+  it('garde le nom donné par la personne, et met alors la date dessous', () => {
+    const c = { nom: 'Doublé sur le pont', jeu: 'Counter-Strike 2', date: '2026-12-24T21:14:05' }
+    expect([titreNom(c.nom), nomComplet(c), nomDonne(c.nom), sousTitreClip(c, maintenant)]).toEqual(['Doublé sur le pont', 'Doublé sur le pont', 'Doublé sur le pont', 'Counter-Strike 2 · Hier, 21:14'])
+    const auto = { ...c, nom: 'Counter-Strike 2 2020-12-24 21-14-05', jeu: null }
+    expect([nomDonne(auto.nom), sousTitreClip(auto), nomComplet(auto)]).toEqual(['', 'Counter-Strike 2', '24 décembre 2020, 21:14, Counter-Strike 2'])
+  })
+})
+
+describe('état et dossier', () => {
+  it('dit l’état en une phrase', () => {
+    const r = { actif: true, dureeS: 60 }
+    expect(phraseEtat(etat({ etat: 'arme', jeu: 'Hades' }), r)).toBe('Prêt : les 60 dernières secondes de ta partie sur Hades sont gardées.')
+    expect(phraseEtat(etat({ etat: 'arme' }), { ...r, dureeS: 120 })).toBe('Prêt : les 2 dernières minutes de ta partie sont gardées.')
+    expect(phraseEtat(ETAT_INITIAL, r)).toBe('En attente d’un jeu.')
+    expect(phraseEtat(etat({ etat: 'arme' }), { ...r, actif: false })).toContain('Désactivé')
+    expect(phraseEtat(etat({ etat: 'pause', raison: 'tu partages ton écran' }), r)).toBe('En pause : tu partages ton écran. Le début de ta partie est gardé.')
+  })
+  it('dit ce qui reste dans l’ancien dossier', () => {
+    expect(phraseDossier(6, 0, null, 'D:\\Clips')).toBe('Tes 6 clips restent dans ton dossier Vidéos et ne seront plus affichés ici. Les nouveaux iront dans D:\\Clips.')
+    expect(phraseDossier(1, 0, 'D:\\Clips', null)).toBe('Ton clip reste dans D:\\Clips et ne sera plus affiché ici. Les nouveaux iront dans ton dossier Vidéos.')
+    expect(phraseDossier(2, 1, null, 'E:')).toContain('Tes 2 clips et ton montage restent')
+  })
+})
+
 describe('galerie', () => {
+  it('cherche par nom, jeu ou date écrite en lettres', () => {
+    const l = [clip({ nom: 'Doublé sur le pont', jeu: 'Counter-Strike 2', date: '2026-12-03T10:00:00' }), clip({ nom: 'Hades 2026-11-02 21-14-05', jeu: 'Hades', date: '2026-11-02T21:14:05' })]
+    expect(['pont', 'double', 'counter', '2 novembre', 'hades', 'rien', ''].map((q) => trouverClips(l, q).length)).toEqual([1, 1, 1, 1, 1, 0, 2])
+  })
+  it('choisit les plus anciens jusqu’à libérer un quart de la place', () => {
+    const l = [clip({ nom: 'c', date: '2026-11-03T08:00:00', tailleOctets: 3 * GO }), clip({ nom: 'a', date: '2026-11-01T08:00:00', tailleOctets: 3 * GO }), clip({ nom: 'b', date: '2026-11-02T08:00:00', tailleOctets: 3 * GO })]
+    expect(clipsALiberer(l, { utiliseOctets: 10 * GO, quotaOctets: 10 * GO }).map((c) => c.nom).sort()).toEqual(['a'])
+    expect(clipsALiberer(l, { utiliseOctets: 11 * GO, quotaOctets: 10 * GO }).map((c) => c.nom)).toEqual(['a', 'b'])
+    expect(clipsALiberer(l, { utiliseOctets: 7 * GO, quotaOctets: 10 * GO })).toEqual([])
+  })
+  it('nomme les montages touchés par une suppression, et rien sinon', () => {
+    const projets = [{ nom: 'Soirée de mardi', clips: ['a.mp4', 'b.mp4'] }, { nom: 'Finale', clips: ['a.mp4'] }]
+    expect(montagesTouches([clip({ nom: 'c' })], projets)).toBe('')
+    expect(montagesTouches([clip({ nom: 'b' })], projets)).toBe(' Il sert dans ton montage « Soirée de mardi », qui perdra ce passage.')
+    expect(montagesTouches([clip({ nom: 'a' }), clip({ nom: 'c' })], projets)).toBe(' Certains servent dans tes montages « Soirée de mardi » et « Finale », qui perdront ces passages.')
+  })
+  it('prend une suite de clips avec Maj, dans les deux sens', () => {
+    expect(plageClips(['a', 'b', 'c', 'd'], 'c', 'a')).toEqual(['a', 'b', 'c'])
+    expect(plageClips(['a', 'b'], 'parti', 'b')).toEqual(['b'])
+  })
+
   const clips = [clip({ nom: 'vieux', date: '2026-11-10T08:00:00' }), clip({ nom: 'recent', date: '2026-11-12T09:00:00', jeu: 'Autre jeu' }), clip({ nom: 'depose', date: '2026-11-11T08:00:00Z', jeu: null }), clip({ nom: 'milieu', date: '2026-11-11T20:00:00' })]
   it('trie du plus récent au plus ancien, dates locales et UTC mêlées', () => {
     expect(trierClips(clips).map((c) => c.nom)).toEqual(['recent', 'milieu', 'depose', 'vieux'])
@@ -124,14 +190,14 @@ describe('envoi dans un salon', () => {
   })
 })
 
-describe('overlay de l’instant replay', () => {
+describe('affichage en jeu des clips', () => {
   const m = (id: string): MessageOverlay => ({ id, genre: 'info', texte: id })
   it('annonce la pause, l’indisponibilité et la reprise avec leur raison', () => {
     const arme = etat({ etat: 'arme', jeu: 'Jeu' })
-    expect(messageEtat(arme, etat({ etat: 'pause', raison: 'le partage d\'écran est prioritaire' }))).toEqual({ genre: 'info', texte: 'Instant replay en pause : le partage d\'écran est prioritaire' })
-    expect(messageEtat(arme, etat({ etat: 'indisponible', raison: 'capture refusée' }))).toEqual({ genre: 'erreur', texte: 'Instant replay indisponible : capture refusée' })
-    expect(messageEtat(etat({ etat: 'pause' }), arme)).toEqual({ genre: 'info', texte: 'Instant replay repris' })
-    expect(messageEtat(etat({ etat: 'pause', raison: 'a' }), etat({ etat: 'pause', raison: 'b' }))?.texte).toBe('Instant replay en pause : b')
+    expect(messageEtat(arme, etat({ etat: 'pause', raison: 'le partage d\'écran est prioritaire' }))).toEqual({ genre: 'info', texte: 'Clips en pause : le partage d\'écran est prioritaire' })
+    expect(messageEtat(arme, etat({ etat: 'indisponible', raison: 'capture refusée' }))).toEqual({ genre: 'erreur', texte: 'Aucun clip possible pour l’instant : capture refusée' })
+    expect(messageEtat(etat({ etat: 'pause' }), arme)).toEqual({ genre: 'info', texte: 'Clips : c’est reparti' })
+    expect(messageEtat(etat({ etat: 'pause', raison: 'a' }), etat({ etat: 'pause', raison: 'b' }))?.texte).toBe('Clips en pause : b')
   })
   it('ne dit rien pour un armement, une fermeture du jeu ou un état répété', () => {
     expect(messageEtat(ETAT_INITIAL, etat({ etat: 'arme' }))).toBeNull()
@@ -152,16 +218,18 @@ describe('overlay de l’instant replay', () => {
     expect(ajouterMessage([m('a'), m('b'), m('c')], m('d')).map((x) => x.id)).toEqual(['b', 'c', 'd'])
   })
   it('n’ouvre la fenêtre que pour l’indicateur ou un message', () => {
-    expect(etatOverlay(ETAT_INITIAL, true, [])).toBeNull()
-    expect(etatOverlay(etat({ etat: 'arme' }), false, [])).toBeNull()
-    expect(etatOverlay(etat({ etat: 'arme' }), true, [])).toEqual({ indicateur: true, messages: [] })
-    expect(etatOverlay(etat({ etat: 'pause' }), true, [m('a')])).toEqual({ indicateur: false, messages: [m('a')] })
+    const r = { actif: true, micro: false }
+    expect(etatOverlay(ETAT_INITIAL, r, [])).toBeNull()
+    expect(etatOverlay(etat({ etat: 'arme' }), { actif: false, micro: true }, [])).toBeNull()
+    expect(etatOverlay(etat({ etat: 'arme' }), r, [])).toEqual({ indicateur: true, micro: false, messages: [] })
+    expect(etatOverlay(etat({ etat: 'arme' }), { actif: true, micro: true }, [])).toEqual({ indicateur: true, micro: true, messages: [] })
+    expect(etatOverlay(etat({ etat: 'pause' }), { actif: true, micro: true }, [m('a')])).toEqual({ indicateur: false, micro: false, messages: [m('a')] })
   })
   it('dimensionne la fenêtre et évite le coin des participants', () => {
     const { l, indicateur, ligne, ecart } = TAILLE_OVERLAY
-    expect(tailleOverlay({ indicateur: true, messages: [] })).toEqual({ w: l, h: indicateur })
-    expect(tailleOverlay({ indicateur: true, messages: [m('a'), m('b')] })).toEqual({ w: l, h: indicateur + 2 * ligne + 2 * ecart })
-    expect(tailleOverlay({ indicateur: false, messages: [m('a')] })).toEqual({ w: l, h: ligne })
+    expect(tailleOverlay({ indicateur: true, micro: false, messages: [] })).toEqual({ w: l, h: indicateur })
+    expect(tailleOverlay({ indicateur: true, micro: false, messages: [m('a'), m('b')] })).toEqual({ w: l, h: indicateur + 2 * ligne + 2 * ecart })
+    expect(tailleOverlay({ indicateur: false, micro: false, messages: [m('a')] })).toEqual({ w: l, h: ligne })
     expect(coinOverlay('ml')).toBe('tr')
     expect(coinOverlay('tr')).toBe('tl')
   })

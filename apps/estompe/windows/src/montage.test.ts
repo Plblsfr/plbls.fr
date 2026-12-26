@@ -3,7 +3,7 @@ import {
   actionClavier, ajouterClip, ajouterTexte, annuler, appliquer, axe, bloc, bornerCadre, bornes, cadreAu, cadrePixels, cadencesPossibles, caler, clipsDe, CLIPS_MAX, corps, couper, deplacer, deplacerClip, dessinerTexte,
   dimensionsSortie, duree, dureeFinale, formatDe, formaterTemps, gain, gardes, hauteursPossibles, historique, imageDe, images, initial, inscrire, lieu, lireProjet, lireTemps, nomTravail, pas, pics, policeCss,
   position, recadrer, refus, regler, reglerSegment, reglerSortie, reglerTexte, restaurer, retablir, retirer, retirerClip, retirerTexte, rogner, saccade, sourceDe, sourcesDe, suite, tempsImage, textesA, toile,
-  traceOnde, versAxe, versMontage, VERSION, type Cadre, type Montage, type Pinceau, type Source, type Texte,
+  traceOnde, versAxe, versMontage, VERSION, voixGardee, type Cadre, type Montage, type Pinceau, type Source, type Texte,
 } from './montage'
 
 const S: Source = { nom: 'Jeu.mp4', dureeS: 10, ips: 60, pistes: 2, largeur: 1920, hauteur: 1080 }
@@ -423,8 +423,17 @@ describe('affichage et clavier de l’éditeur', () => {
     for (const k of [' ', 'ArrowLeft', 'c', 'Delete']) expect(actionClavier(t(k), true)).toBeNull()
     expect(actionClavier(t('z', { ctrlKey: true }), true)).toBeNull()
   })
+  it('dit si ta voix reste dans le montage', () => {
+    const clips = [{ chemin: 'C:\\Clips\\Jeu.mp4', pistesAudio: 2 }]
+    const m = initial(S)
+    expect(voixGardee(m, clips)).toBe(true)
+    expect([regler(m, S, 1, { muet: true }), regler(m, S, 1, { volume: 0 }), reglerSegment(m, 0, { muet: true }), retirer(m, 0)].map((x) => voixGardee(x, clips))).toEqual([false, false, false, false])
+    expect(voixGardee(regler(m, S, 0, { muet: true }), clips)).toBe(true)
+    expect(voixGardee(m, [{ chemin: 'C:\\Clips\\Jeu.mp4', pistesAudio: 1, voix: false }])).toBe(false)
+    expect(voixGardee(m, [])).toBe(false)
+  })
   it('nomme un export en cours', () => {
     expect(nomTravail({ nom: 'Jeu', logiciel: false })).toBe('Export de « Jeu »')
-    expect(nomTravail({ nom: 'Jeu', logiciel: true })).toBe('Export de « Jeu » (encodeur logiciel)')
+    expect(nomTravail({ nom: 'Jeu', logiciel: true })).toBe('Export de « Jeu » (sans la carte graphique)')
   })
 })

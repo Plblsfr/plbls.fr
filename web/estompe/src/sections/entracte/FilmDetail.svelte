@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { Attente, EtatVide, Icon, Etiquette, confirmer, Segments, Bouton, BoutonIcone } from '@plbls/ui-svelte'
+  import { Attente, EtatVide, Icon, Etiquette, confirmer, Segments, Bouton, BoutonIcone, menuFrom } from '@plbls/ui-svelte'
   import { ApiError, filmsApi } from '../../lib/api'
+  import { completerEntete } from '../../lib/entete.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import { messageOf, notify } from '../../lib/ui'
@@ -11,7 +12,7 @@
   import { garderPlace } from '../../lib/place.svelte'
   import { hrefRecherche } from './entracte'
   import { films } from './films.svelte'
-  import { imageSubtitles, markedProgress, percent, pickEpisode, remaining, resumeAt, shortDuration, trackName, type FilmDetail, type FilmItem } from './films'
+  import { episodeLabel, imageSubtitles, markedProgress, percent, pickEpisode, remaining, resumeAt, shortDuration, spokenTracks, type FilmDetail, type FilmItem } from './films'
 
   let { id }: { id: string } = $props()
 
@@ -33,9 +34,14 @@
   const telecharger = $derived(!!app.entracteMe?.permissions.download)
   const started = $derived(!!play && resumeAt(play) > 0)
   const prog = $derived(play?.progress && !play.progress.seen ? play.progress : null)
-  const short = (e: FilmItem) => (e.season != null && e.episode != null ? `S${e.season}E${e.episode}` : '')
+  const dl: Record<string, FilmDownload | undefined> = {}
+  const menuEpisode = (el: HTMLElement, e: FilmItem) => menuFrom(el, [
+    ...(telecharger && e.available !== false ? [{ label: 'Télécharger', run: () => dl[e.id]?.ouvrir() }] : []),
+    { label: e.progress?.seen ? 'Marquer comme non vu' : 'Marquer comme vu', run: () => void marquer(e.id, [e], !e.progress?.seen, `« ${e.title} »`) },
+  ])
   const vus = $derived(episodes.filter((e) => e.progress?.seen).length)
   const retour = $derived(item?.kind === 'series' ? { href: hrefs.films('series'), label: 'Séries' } : item?.kind === 'movie' ? { href: hrefs.films('movies'), label: 'Films' } : { href: hrefs.films(), label: 'Bibliothèque' })
+  completerEntete(() => (item ? { titre: item.title, retour } : { retour }))
   const serieVue = $derived(tous.length > 0 && tous.every((e) => e.progress?.seen))
   const saisonVue = $derived(episodes.length > 0 && vus === episodes.length)
   let envoi = false
@@ -112,18 +118,17 @@
   <div class="film-page film-page--flush" use:garderPlace>
     <div class="film-hero">
       <span class="film-hero-art"><FilmPoster id={item.id} {title} image={item.backdrop} type="fond" width={1280} /></span>
-      <a class="film-back plbls-button plbls-button--compact film-btn-clair" href={retour.href} data-retour><Icon name="gauche" size={14} /> {retour.label}</a>
       <div class="film-hero-body">
         {#if item.kind !== 'series' || item.poster}<span class="film-card-art film-body-poster"><FilmPoster id={item.id} {title} image={item.poster} width={480} /></span>{/if}
         <div class="film-info">
           <p class="v-eyebrow">{facts}</p>
-          <h1>{title}</h1>
+          <h2>{title}</h2>
           {#if item.overview}<p class="film-overview">{item.overview}</p>{/if}
           {#if play || item.kind !== 'series' || tous.length}
             {@const verb = `${started ? 'Reprendre' : 'Regarder'} seul`}
             <div class="film-actions">
               {#if play}
-                <a class="plbls-button film-btn-rose" href={hrefs.films('watch', play.id)} aria-label={item.kind === 'series' && play.season != null && play.episode != null ? `${verb}, saison ${play.season} épisode ${play.episode}` : undefined}><Icon name="lecture" size={18} /> {verb}{item.kind === 'series' && short(play) ? ` · ${short(play)}` : ''}</a>
+                <a class="plbls-button film-btn-rose" href={hrefs.films('watch', play.id)} aria-label={item.kind === 'series' && play.season != null && play.episode != null ? `${verb}, saison ${play.season} épisode ${play.episode}` : undefined}><Icon name="lecture" size={18} /> {verb}{item.kind === 'series' && episodeLabel(play) ? ` · ${episodeLabel(play)}` : ''}</a>
                 {#if cinema}<Bouton class="film-btn-clair" onclick={() => (picker = true)}><Icon name="film" size={18} /> {seance.libelle}</Bouton>{/if}
                 {#if telecharger && item.kind !== 'series'}<FilmDownload item={play} />{/if}
               {/if}
@@ -140,12 +145,12 @@
             </div>
           {/if}
           {#if item.available === false && item.kind !== 'series'}
-            <p class="v-note film-absent"><Etiquette>Indisponible</Etiquette> Le fichier de ce titre n’est plus sur le serveur.{#if item.progress?.seen && item.seen_at} Il reste dans ton historique.{/if}</p>
+            <p class="v-note film-absent"><Etiquette>Indisponible</Etiquette> Ce titre n’est plus disponible.{#if item.progress?.seen && item.seen_at} Il reste dans ton historique.{/if}</p>
           {/if}
           {#if item.audio?.length || item.subtitles?.length || item.image_subtitles}
             <dl class="film-tracks v-note">
-              {#if item.audio?.length}<div><dt>Audio</dt><dd>{item.audio.map(trackName).join(' · ')}</dd></div>{/if}
-              {#if item.subtitles?.length}<div><dt>Sous-titres</dt><dd>{item.subtitles.map(trackName).join(' · ')}</dd></div>{/if}
+              {#if item.audio?.length}<div><dt>Audio</dt><dd>{spokenTracks(item.audio)}</dd></div>{/if}
+              {#if item.subtitles?.length}<div><dt>Sous-titres</dt><dd>{spokenTracks(item.subtitles)}</dd></div>{/if}
               {#if item.image_subtitles}<div><dt>Non lisibles</dt><dd>{imageSubtitles(item.image_subtitles)}</dd></div>{/if}
             </dl>
           {/if}
@@ -184,8 +189,9 @@
                 <span class="v-mono v-mute film-episode-duree">{shortDuration(e.duration)}</span>
               </a>
               <span class="film-episode-actions">
-                {#if telecharger && e.available !== false}<FilmDownload item={e} compact />{/if}
-                <BoutonIcone icone="ok" actif={!!e.progress?.seen} label="Vu : {short(e)}, {e.title}" titre={e.progress?.seen ? 'Marquer comme non vu' : 'Marquer comme vu'} onclick={() => void marquer(e.id, [e], !e.progress?.seen, `« ${e.title} »`)} />
+                {#if telecharger && e.available !== false}<FilmDownload item={e} compact bind:this={dl[e.id]} />{/if}
+                <BoutonIcone class="film-episode-vu" icone="ok" actif={!!e.progress?.seen} label="Vu : {episodeLabel(e)}, {e.title}" titre={e.progress?.seen ? 'Marquer comme non vu' : 'Marquer comme vu'} onclick={() => void marquer(e.id, [e], !e.progress?.seen, `« ${e.title} »`)} />
+                <BoutonIcone class="film-episode-plus" icone="more" label="Actions de {episodeLabel(e)}, {e.title}" titre="Actions" onclick={(ev) => menuEpisode(ev.currentTarget as HTMLElement, e)} />
               </span>
             </li>
           {/each}
@@ -197,7 +203,7 @@
     <WatchPicker links={[`film:${seance.film}`]} kind="cinema" position={resumeAt(play)} onclose={() => (picker = false)} />
   {/if}
 {:else if absent}
-  <div class="film-page"><EtatVide icone="film" titre="Ce titre n’est plus là" texte="Il a été retiré du serveur, ou le lien est incomplet.">{#snippet action()}<a class="plbls-button" href={hrefs.films()}>Retour à la bibliothèque</a>{/snippet}</EtatVide></div>
+  <div class="film-page"><EtatVide icone="film" titre="Ce titre n’est plus là" texte="Il n’est plus disponible, ou le lien est incomplet.">{#snippet action()}<a class="plbls-button" href={hrefs.films()}>Retour à la bibliothèque</a>{/snippet}</EtatVide></div>
 {:else}
   <div class="film-page"><Attente titre="Ce titre ne s’affiche pas" {erreur} reessayer={lire} /></div>
 {/if}
@@ -215,4 +221,15 @@
   .film-episode-ligne:has(.cur) :global(.film-dl-mini), .film-episode-ligne:has(.cur) :global(.v-ib) { color: var(--encre); }
   .film-absent { display: flex; align-items: center; gap: var(--espace-2); }
   @media (max-width: 720px) { .dl .film-episode-duree { display: none; } }
+  .film-episode-actions > :global(.film-episode-plus) { display: none; }
+  @media (max-width: 480px) {
+    .film-episode-ligne > .film-episode, .film-episode-ligne.dl > .film-episode { gap: 8px; padding-right: 52px; }
+    .film-episode-actions { right: 4px; }
+    .film-episode-actions > :global(.film-dl-mini), .film-episode-actions > :global(.film-episode-vu) { display: none; }
+    .film-episode-actions > :global(.film-episode-plus) { display: grid; width: 44px; height: 44px; }
+    .film-episode-n { width: 18px; }
+    .film-episode-art { width: 72px; }
+    .film-episode-duree { display: none; }
+    .film-episode-body strong { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
+  }
 </style>

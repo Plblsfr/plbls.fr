@@ -12,6 +12,7 @@ import { shouldSubscribe } from './stage'
 import { messageOf, notify } from '../../lib/ui'
 import { platform, type CaptureSource } from '../../lib/platform'
 import { debug } from '../../lib/debuglog.svelte'
+import type { SessionKind } from '../../lib/types'
 import type { Room, Track as LkTrack, LocalVideoTrack, AudioCaptureOptions, VideoCaptureOptions, TrackPublishOptions } from 'livekit-client'
 
 /** Résolutions du partage d'écran ; le débit est donné pour 30 images/s (voir screenBitrate). */
@@ -77,9 +78,29 @@ export function audioConstraints(): AudioCaptureOptions {
 
 export type VoiceState = 'idle' | 'connecting' | 'connected'
 
-export interface VocalPerdu { channelId: string; muted: boolean; deafened: boolean; avantSourdine: boolean; motif: string }
+export interface VocalPerdu { channelId: string; muted: boolean; deafened: boolean; avantSourdine: boolean; motif: string; rappel?: boolean }
 
 const RETOURS_MS = [0, 3_000, 8_000, 15_000, 30_000]
+const MEMOIRE = 'estompe.vocal'
+
+const memoriser = (appel: { channelId: string; muted: boolean } | null) => {
+  try {
+    if (appel) sessionStorage.setItem(MEMOIRE, JSON.stringify(appel))
+    else sessionStorage.removeItem(MEMOIRE)
+  } catch {
+    return
+  }
+}
+
+const memorise = (): { channelId: string; muted: boolean } | null => {
+  try {
+    const lu = JSON.parse(sessionStorage.getItem(MEMOIRE) ?? 'null') as { channelId?: unknown; muted?: unknown } | null
+    return typeof lu?.channelId === 'string' ? { channelId: lu.channelId, muted: lu.muted !== false } : null
+  } catch {
+    return null
+  }
+}
+
 const SORTIES_VOULUES = new Set(['CLIENT_INITIATED', 'PARTICIPANT_REMOVED', 'ROOM_DELETED'])
 
 const TOUCHES_DE_SAISIE = new Set(['Enter', 'Backspace', 'Delete', 'Tab', 'Escape', 'Shift', 'AltGraph', 'Dead', 'Process', 'Unidentified', 'Home', 'End', 'PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'])
@@ -151,6 +172,7 @@ class VoiceController {
   error = $state('')
   micManque = $state<'' | 'refus' | 'panne'>('')
   grand = $state<string | null>(null)
+  vue = $state<{ salon: string; type: SessionKind } | null>(null)
   private ouverture: Promise<boolean> | null = null
   /** Identités (ids d'utilisateurs) en train de parler. */
   speaking = $state<Record<string, true>>({})
@@ -229,6 +251,7 @@ class VoiceController {
     this.state = 'connecting'
     this.muted = !!opts.muet
     this.channelId = channelId
+    memoriser({ channelId, muted: !!opts.muet })
     let attempt: Room | undefined
     try {
       const [{ Room, RoomEvent, Track, DisconnectReason }, t] = await Promise.all([import('livekit-client'), api.voiceToken(channelId)])
@@ -306,7 +329,7 @@ class VoiceController {
           const { muted, deafened, mutedBeforeDeaf: avantSourdine } = this
           this.reset()
           const nom = reason === undefined ? '' : DisconnectReason[reason]
-          if (SORTIES_VOULUES.has(nom)) return
+          if (SORTIES_VOULUES.has(nom)) return nom === 'CLIENT_INITIATED' ? undefined : memoriser(null)
           if (!etabli) return this.manquer(channelId, !!opts.muet)
           const ailleurs = nom === 'DUPLICATE_IDENTITY'
           this.perdu = { channelId, muted, deafened, avantSourdine, motif: ailleurs ? 'Tu as rejoint le vocal depuis un autre appareil.' : 'Vocal coupé : la connexion est perdue.' }
@@ -340,6 +363,7 @@ class VoiceController {
       this.deafened = false
       this.talking = false
       if (!opts.muet) await this.ouvrirMicro()
+      if (this.room !== room) return
       this.listenKeys()
       this.startPoll()
       this.state = 'connected'
@@ -354,6 +378,7 @@ class VoiceController {
       await this.quitter()
       this.refuse = e instanceof ApiError && e.status >= 400 && e.status < 500
       if (!this.refuse) return this.manquer(channelId, !!opts.muet)
+      memoriser(null)
       this.error = e instanceof ApiError && e.code === 'voice_full' ? 'Salon vocal complet (10 participants maximum).' : messageOf(e, 'Connexion au vocal impossible.')
     }
   }
@@ -363,6 +388,14 @@ class VoiceController {
     if (this.perdu) return
     this.perdu = { channelId, muted, deafened: false, avantSourdine: false, motif: 'Le vocal ne répond pas.' }
     this.programmerRetour(1)
+  }
+
+  rappeler(nomDe: (channelId: string) => string | undefined) {
+    const appel = memorise()
+    if (!appel || this.perdu || this.state !== 'idle') return
+    const nom = nomDe(appel.channelId)
+    if (!nom) return memoriser(null)
+    this.perdu = { ...appel, deafened: false, avantSourdine: false, motif: `Tu étais dans ${nom}.`, rappel: true }
   }
 
   oublierPerdu() {
@@ -503,6 +536,7 @@ class VoiceController {
 
   private publishState() {
     this.syncCall()
+    if (this.state === 'connected' && this.channelId) memoriser({ channelId: this.channelId, muted: this.muted })
     this.room?.localParticipant.setAttributes({ muted: this.muted ? '1' : '', deaf: this.deafened ? '1' : '' })
       .catch((e) => debug.log('error', 'vocal', `état du micro non publié : ${errText(e)}`))
   }
@@ -611,7 +645,7 @@ class VoiceController {
       else if (kind === 'audioinput') await this.reconfigureMic()
       else await this.room.switchActiveDevice(kind, id || 'default')
     } catch {
-      this.error = 'Impossible de changer de périphérique.'
+      this.error = 'Impossible de changer de micro ou de sortie audio.'
     }
   }
 
@@ -649,6 +683,7 @@ class VoiceController {
   }
 
   private listenKeys() {
+    this.offKeys?.()
     const typing = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null
       return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
@@ -662,7 +697,6 @@ class VoiceController {
     const down = (e: KeyboardEvent) => {
       const saisie = typing(e)
       if (e.code === prefs.pttKey && !(saisie && sertALaSaisie(e.key))) set(true)
-      if (saisie) return
       if (!e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey) return
       const act = { KeyM: () => this.toggleMute(), KeyD: () => this.toggleDeafen(), KeyV: () => this.requestCamera(), KeyS: () => this.requestScreen() }[e.code]
       if (act) { e.preventDefault(); void act() }
@@ -705,12 +739,13 @@ class VoiceController {
     this.offGlobal = null
     await release?.()
     if (off || !platform.globalPtt || !prefs.ptt || document.hasFocus() || seq !== this.globalSeq) return
+    const deja = platform.globalPtt.refus(prefs.pttKey)
     try {
       const unregister = await platform.globalPtt.register(prefs.pttKey, set)
       if (seq === this.globalSeq) this.offGlobal = unregister
       else await unregister()
     } catch (e) {
-      notify.info((e as Error).message)
+      if (!deja) notify.info((e as Error).message)
     }
   }
 
@@ -736,7 +771,7 @@ class VoiceController {
   /** Dans l'app Windows, la liste maison (écrans, fenêtres, aperçus) est la méthode par défaut ; `'system'` force le sélecteur du système en repli. */
   async pickScreen(mode?: 'system' | 'alpha') {
     const own = !!platform.capture && mode !== 'system'
-    debug.log('info', 'partage', `sélecteur ${own ? 'Estompe' : 'système'}`)
+    debug.log('info', 'partage', `sélecteur ${own ? 'Plbls' : 'système'}`)
     this.error = ''
     this.dropPreview()
     if (own) {
@@ -872,10 +907,10 @@ class VoiceController {
       // Un serveur sans cette route renvoie un jeton normal : Rust se connecterait avec notre identité et LiveKit nous éjecterait du salon.
       const sub = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub as string
       if (!sub.endsWith('#screen')) throw new Error("le serveur ne gère pas encore le partage natif (jeton sans `#screen`), il faut déployer le backend")
-      notify.info(`Partage natif : ${await platform.capture!.start(url, token, src.id, fps, SCREEN_RES[res].height, screenBitrate(res, fps), prefs.screenAudio, prefs.screenMotion, () => this.finNative())}`)
+      debug.log('info', 'partage natif', await platform.capture!.start(url, token, src.id, fps, SCREEN_RES[res].height, screenBitrate(res, fps), prefs.screenAudio, prefs.screenMotion, () => this.finNative()))
     } catch (e) {
       debug.log('error', 'partage natif', `échec : ${e instanceof Error ? e.message : String(e)}`)
-      this.error = `Partage d'écran natif impossible : ${e instanceof Error ? e.message : String(e)}`
+      this.error = "Partage d'écran impossible. Réessaie, ou choisis une autre fenêtre."
       return
     }
     this.closePicker()
@@ -888,7 +923,7 @@ class VoiceController {
     if (!this.nativeShare) return
     this.nativeShare = false
     this.screen = !!this.room?.localParticipant.isScreenShareEnabled
-    notify.info("Partage d'écran arrêté : la source n'est plus disponible.")
+    notify.info("Partage d'écran arrêté : la fenêtre partagée est fermée.")
     this.syncTiles()
   }
 
@@ -941,7 +976,7 @@ class VoiceController {
         void lp?.setAttributes({ overlay: '1' })
       } catch (e) {
         debug.log('error', 'incrustation', `impossible : ${e instanceof Error ? e.message : String(e)}`)
-        this.error = "Incrustation de la caméra indisponible sur cet appareil."
+        this.error = "Ta caméra ne peut pas s'afficher dans le partage sur cet appareil."
       }
       this.syncTiles()
     }))
@@ -1040,7 +1075,7 @@ class VoiceController {
     let strikes = 0
     setTimeout(() => {
       const got = this.localScreen()?.mediaStreamTrack.getSettings().frameRate
-      if (got && got < cur.fps * 0.85) notify.info(`Le système limite la capture à ${Math.round(got)} images/s.`)
+      if (got && got < cur.fps * 0.85) debug.log('warn', 'partage', `capture limitée à ${Math.round(got)} images/s`)
     }, 2000)
     if (!prefs.screenAuto) return
     this.adapt = setInterval(async () => {
@@ -1055,7 +1090,7 @@ class VoiceController {
       if (!next) return
       cur = next
       await this.applyScreen(track, next)
-      notify.info(`Connexion ou ordinateur limités : partage réduit à ${next.res} · ${next.fps} images/s.`)
+      notify.info('Ton partage est un peu moins net : la connexion ou l’ordinateur ne suit pas.')
     }, 3000)
   }
 
@@ -1119,6 +1154,7 @@ class VoiceController {
 
   async leave() {
     this.essai++
+    memoriser(null)
     this.oublierPerdu()
     await this.quitter()
   }

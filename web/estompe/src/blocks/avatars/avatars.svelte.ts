@@ -21,6 +21,10 @@ class Avatars {
     } catch { /* la photo globale reste affichée */ }
   }
 
+  aPhoto(userId: string): boolean {
+    return !!this.versions[userId]
+  }
+
   /** Évènement `server_avatar.updated` (version 0 = photo du serveur supprimée). */
   updateServer(serverId: string, userId: string, version: number) {
     const v = (this.serverVersions[serverId] ??= {})
@@ -148,7 +152,7 @@ export function cropRect(w: number, h: number, { zoom, x, y }: Crop = { zoom: 1,
 }
 
 /** Recadre une image en carré (centré, ou selon `crop`) et la réduit à 256 px (WebP, sinon PNG, ou JPEG si elle reste trop lourde). */
-export async function squareAvatar(file: Blob, side = 256, crop?: Crop): Promise<Blob> {
+export async function squareAvatar(file: Blob, side = 256, crop?: Crop, sansWebp = false): Promise<Blob> {
   const bmp = await createImageBitmap(file)
   const { sx, sy, size } = cropRect(bmp.width, bmp.height, crop)
   const canvas = document.createElement('canvas')
@@ -156,7 +160,7 @@ export async function squareAvatar(file: Blob, side = 256, crop?: Crop): Promise
   canvas.getContext('2d')!.drawImage(bmp, sx, sy, size, size, 0, 0, side, side)
   bmp.close()
   const toBlob = (type: string, q?: number) => new Promise<Blob | null>((r) => canvas.toBlob(r, type, q))
-  const webp = await toBlob('image/webp', 0.9)
+  const webp = sansWebp ? null : await toBlob('image/webp', 0.9)
   if (webp?.type === 'image/webp' && webp.size <= 200 << 10) return webp
   const png = await toBlob('image/png')
   if (png && png.size <= 200 << 10) return png

@@ -1,21 +1,18 @@
 <script lang="ts">
-  import { Icon, Modal, Alerte, BoutonIcone, Bouton } from '@plbls/ui-svelte'
-  import { fermableParRetour } from '../../../../web/estompe/src/lib/retour'
-  import { onDestroy, untrack } from 'svelte'
+  import { Icon, Modal, BoutonIcone, Bouton, ChampRecherche, Segments, surcoucheOuverte } from '@plbls/ui-svelte'
+  import { onDestroy, tick, untrack } from 'svelte'
+  import { completerEntete } from '../../../../web/estompe/src/lib/entete.svelte'
   import {
     actionClavier, ajouterTexte, axe, bloc, bornerCadre, bornerTexte, bornes, cadencesPossibles, cadreAu, CADRE_PLEIN, clipsDe, couper, deplacer, deplacerClip, duree, dureeFinale, formatDe, formaterTemps, gain, HABILLAGES,
     hauteursPossibles, imageDe, lieu, lireTemps, pas, pics, POLICES, position, RACCOURCIS, RAPPORTS, recadrer, regler, reglerSegment, reglerSortie, reglerTexte, retirerClip, retirerTexte, rogner, saccade, sourceDe, sourcesDe,
     suite, tempsImage, TEXTE_MAX, textesA, traceOnde, versAxe, versMontage, VITESSES, type Action, type Cadre, type ClipOuvert, type Cote, type Habillage, type Lieu, type Montage, type Rapport, type Texte,
   } from './montage'
   import { ajouterAuMontage, defaire, editeur, exporter, fermerEditeur, modifier, policePrete, refaire, tracerTexte } from './montage.svelte'
-  import { dureeClip } from './replay'
+  import { detailsClip, dureeClip, sousTitreClip, titreNom, trierClips, trouverClips } from './replay'
   import { replay, urlFichier } from './replay.svelte'
-
-  let { onmenu }: { onmenu: () => void } = $props()
 
   const POINTS = 600
   const parImage = 'requestVideoFrameCallback' in HTMLVideoElement.prototype
-  const sansExtension = (nom: string) => nom.replace(/\.mp4$/i, '')
   const pourcent = (x: number) => `${x * 100}%`
 
   const m = $derived(editeur.historique!.present)
@@ -30,7 +27,7 @@
   let lecture = $state(false)
   let illisibles = $state<Record<string, boolean>>({})
   let choisi = $state(-1)
-  let glisse = $state<{ cote: Cote; t: number; i: number; total: number } | null>(null)
+  let glisse = $state<{ cote: Cote; t: number; i: number } | null>(null)
   let ecoute = $state<Record<number, number>>({})
   let son = $state<Record<string, 'chargement' | 'pret' | 'erreur'>>({})
   let ondes = $state<Record<string, string[]>>({})
@@ -41,7 +38,11 @@
   let boites = $state<Record<number, { x: number; y: number; l: number; h: number }>>({})
   let ajout = $state(false)
   let sortie = $state(false)
-  $effect(() => fermableParRetour(fermerEditeur))
+  let cherche = $state('')
+  let heureFausse = $state('')
+  let largeurFenetre = $state(0)
+  let sansImage = $state<Record<string, boolean>>({})
+  let champTexte = $state<HTMLTextAreaElement>()
 
   const i = $derived(Math.min(ou.i, m.segments.length - 1))
   const seg = $derived(m.segments[i])
@@ -53,9 +54,12 @@
   const clipCible = $derived(clips.find((c) => c.source === segCible.source)!)
   const debutBloc = $derived(bloc(m, cible)[0])
   const vue = $derived(glisse ? rogner(m, sources[m.segments[glisse.i].source], glisse.cote, glisse.t, glisse.i) : m)
-  const ligneTemps = $derived(axe(vue))
-  const total = $derived(glisse?.total ?? ligneTemps.total)
+  const ligneTemps = $derived(axe(m))
+  const { total } = $derived(ligneTemps)
   const b = $derived(bornes(vue, debutBloc))
+  const avant = $derived(bornes(m, debutBloc))
+  const bordA = $derived({ debut: ligneTemps.debuts[debutBloc] + b.debut - avant.debut, fin: ligneTemps.debuts[debutBloc] + b.fin - avant.debut })
+  const retrait = $derived(!glisse ? null : glisse.cote === 'debut' ? { a: ligneTemps.debuts[debutBloc], l: b.debut - avant.debut } : { a: bordA.fin, l: avant.fin - b.fin })
   const finale = $derived(dureeFinale(vue))
   const format = $derived(formatDe(m, sources))
   const temps = $derived(versMontage(m, u))
@@ -208,30 +212,52 @@
     placer(pas(m, { i, t }, n, sources))
   }
   function changer(apres: Montage, selection = -1) {
-    const [avant, v] = [u, actif()]
+    const [ici, v] = [u, actif()]
     if (!modifier(apres)) return
     choisi = selection
     v?.pause()
-    placer(lieu(m, Math.min(avant, axe(m).total - 1e-6)), false, v)
+    placer(lieu(m, Math.min(ici, axe(m).total - 1e-6)), false, v)
+  }
+  function versBord(cote: Cote) {
+    const [a, z] = bloc(m, cible)
+    const v = actif()
+    v?.pause()
+    placer(cote === 'debut' ? { i: a, t: m.segments[a].debut } : { i: z - 1, t: m.segments[z - 1].fin }, false, v)
+  }
+  function rognerBord(cote: Cote, vers: number, j = cible) {
+    const [a] = bloc(m, j)
+    modifier(rogner(m, sources[m.segments[j].source], cote, vers, j))
+    choisi = a
+    versBord(cote)
+    choisi = -1
   }
   function historique(faire: () => void) {
-    const [avant, v] = [u, actif()]
+    const [ici, v] = [u, actif()]
+    validerTexte()
     faire()
     choisi = -1
     texteChoisi = -1
     v?.pause()
-    placer(lieu(m, Math.min(avant, axe(m).total - 1e-6)), false, v)
+    placer(lieu(m, Math.min(ici, axe(m).total - 1e-6)), false, v)
   }
   const basculerSegment = () => modifier(reglerSegment(m, cible, { garde: !segCible.garde }))
   const couperIci = () => changer(couper(m, sources[seg.source], t, i))
   const ACTIONS: Record<Action, () => void> = {
     lecture: basculerLecture, precedente: () => image1(-1), suivante: () => image1(1), couper: couperIci,
-    annuler: () => historique(defaire), retablir: () => historique(refaire), basculer: basculerSegment,
+    annuler: () => historique(defaire), retablir: () => historique(refaire), basculer: () => (texte ? supprimerTexte() : basculerSegment()),
+  }
+  function renoncer(champ: HTMLElement | null) {
+    if (champ) champ.blur()
+    else if (recadrage) recadrage = false
+    else if (choisi >= 0 || texteChoisi >= 0) choisi = texteChoisi = -1
+    else fermerEditeur()
   }
   function clavier(e: KeyboardEvent) {
     const cibleClavier = e.target as HTMLElement
-    if (!racine || !(racine.contains(cibleClavier) || cibleClavier === document.body) || e.defaultPrevented || ajout || sortie) return
-    const action = actionClavier(e, cibleClavier.matches('input:not([type="range"]), textarea, select, [contenteditable="true"]'))
+    if (!racine || !(racine.contains(cibleClavier) || cibleClavier === document.body) || e.defaultPrevented || surcoucheOuverte()) return
+    const champ = cibleClavier.matches('input:not([type="range"]), textarea, select, [contenteditable="true"]')
+    if (e.key === 'Escape') { e.preventDefault(); renoncer(champ ? cibleClavier : null); return }
+    const action = actionClavier(e, champ)
     if (!action || (action === 'lecture' && cibleClavier.matches('button, a')) || (['lecture', 'precedente', 'suivante'].includes(action) && cibleClavier.matches('input[type="range"]'))) return
     e.preventDefault()
     ACTIONS[action]()
@@ -250,15 +276,28 @@
     if (capture(e) && ligne) aller(axeA(e))
   }
   let prise = { x: 0, y: 0, borne: 0, debut: 0, fin: 0, cadre: CADRE_PLEIN as Cadre }
+  function montrerBord(cote: Cote) {
+    const { ips } = srcCible
+    const v = actif()
+    if (v) v.currentTime = tempsImage(cote === 'debut' ? Math.round(b.debut * ips) : Math.round(b.fin * ips) - 1, ips)
+  }
   function poignee(e: PointerEvent, cote: Cote) {
-    if (e.type === 'pointerdown') prise = { ...prise, x: e.clientX, borne: bornes(m, cible)[cote] }
+    if (e.type === 'pointerdown') {
+      validerTexte()
+      texteChoisi = -1
+      prise = { ...prise, x: e.clientX, borne: bornes(m, cible)[cote] }
+      versBord(cote)
+    }
     if (!capture(e) || !ligne) return
-    const instant = prise.borne + ((e.clientX - prise.x) / Math.max(1, ligne.getBoundingClientRect().width)) * (glisse?.total ?? ligneTemps.total)
-    if (e.type === 'pointerup') {
+    const instant = prise.borne + ((e.clientX - prise.x) / Math.max(1, ligne.getBoundingClientRect().width)) * total
+    if (e.type === 'pointermove') {
+      glisse = { cote, t: instant, i: glisse?.i ?? cible }
+      montrerBord(cote)
+    } else if (e.type !== 'pointerdown') {
       const fin = glisse
       glisse = null
-      if (fin) changer(rogner(m, sources[m.segments[fin.i].source], fin.cote, fin.t, fin.i))
-    } else glisse = { cote, t: instant, i: cible, total: glisse?.total ?? ligneTemps.total }
+      if (fin) rognerBord(fin.cote, fin.t, fin.i)
+    }
   }
   function poigneeClavier(e: KeyboardEvent, cote: Cote) {
     const actuel = bornes(m, cible)[cote]
@@ -267,7 +306,7 @@
     if (vers === null) return
     e.preventDefault()
     e.stopPropagation()
-    changer(rogner(m, srcCible, cote, vers, cible), cote === 'debut' ? debutBloc : -1)
+    rognerBord(cote, vers)
   }
   function teteClavier(e: KeyboardEvent) {
     const saut = e.shiftKey ? sources[seg.source].ips : 1
@@ -278,10 +317,9 @@
     actif()?.pause()
     placer(vers)
   }
-  function saisie(e: Event, appliquerTemps: (instant: number) => void, actuel: () => number) {
-    const champ = e.currentTarget as HTMLInputElement
+  function saisie(champ: HTMLInputElement, nom: string, appliquerTemps: (instant: number) => void, actuel: () => number) {
     const lu = lireTemps(champ.value)
-    champ.setAttribute('aria-invalid', String(lu === null))
+    heureFausse = lu === null ? nom : ''
     if (lu === null) return
     appliquerTemps(lu)
     champ.value = formaterTemps(actuel())
@@ -292,7 +330,9 @@
     modifier(regler(m, srcCible, k, { volume: valeur / 100 }))
   }
   function choisir(j: number) {
+    validerTexte()
     choisi = j
+    texteChoisi = -1
     ecoute = {}
   }
 
@@ -333,13 +373,31 @@
     dessiner(p)
     return { update: dessiner, destroy: () => { tour = -1 } }
   }
+  function validerTexte() {
+    const g = texteGlisse
+    if (!g || !('contenu' in g.patch || 'couleur' in g.patch)) return
+    texteGlisse = null
+    if (g.patch.contenu !== undefined && !g.patch.contenu.trim()) enleverTexte(g.k)
+    else modifier(reglerTexte(m, g.k, g.patch))
+  }
+  function enleverTexte(k: number) {
+    modifier(retirerTexte(m, k))
+    if (texteChoisi === k) texteChoisi = -1
+    else if (texteChoisi > k) texteChoisi--
+  }
+  function prendreTexte(k: number) {
+    validerTexte()
+    choisi = -1
+    texteChoisi = Math.min(k, m.textes.length - 1)
+  }
+  const ecrireTexte = (patch: Partial<Texte>) => (texteGlisse = { k: texteChoisi, patch })
   function choisirTexte(k: number) {
-    texteChoisi = k
+    prendreTexte(k)
     const x = m.textes[k]
     if (x && (temps < x.debut || temps >= x.fin)) aller(versAxe(m, x.debut))
   }
   function tirerTexte(e: PointerEvent, k: number) {
-    if (e.type === 'pointerdown') { prise = { ...prise, x: e.clientX, y: e.clientY, debut: m.textes[k].x, fin: m.textes[k].y }; texteChoisi = k }
+    if (e.type === 'pointerdown') { prise = { ...prise, x: e.clientX, y: e.clientY, debut: m.textes[k].x, fin: m.textes[k].y }; prendreTexte(k) }
     if (!capture(e) || !ecran) return
     const r = ecran.getBoundingClientRect()
     const patch = { x: prise.debut + (e.clientX - prise.x) / Math.max(1, r.width), y: prise.fin + (e.clientY - prise.y) / Math.max(1, r.height) }
@@ -355,77 +413,72 @@
   }
   function tirerIntervalle(e: PointerEvent, k: number, bord: Cote | null) {
     e.stopPropagation()
-    if (e.type === 'pointerdown') { prise = { ...prise, borne: versMontage(m, axeA(e)), debut: m.textes[k].debut, fin: m.textes[k].fin }; texteChoisi = k }
+    if (e.type === 'pointerdown') { prise = { ...prise, borne: versMontage(m, axeA(e)), debut: m.textes[k].debut, fin: m.textes[k].fin }; prendreTexte(k) }
     if (!capture(e) || !ligne) return
     const instant = versMontage(m, axeA(e))
     const ecart = Math.min(dureeFinale(m) - prise.fin, Math.max(-prise.debut, instant - prise.borne))
     const patch = bord === 'debut' ? { debut: Math.min(instant, prise.fin - 0.1) } : bord === 'fin' ? { fin: Math.max(instant, prise.debut + 0.1) } : { debut: prise.debut + ecart, fin: prise.fin + ecart }
     if (e.type === 'pointerup') { texteGlisse = null; modifier(reglerTexte(m, k, patch)) } else texteGlisse = { k, patch }
   }
-  function nouveauTexte() {
-    if (!modifier(ajouterTexte(m, temps))) return
+  async function nouveauTexte() {
+    validerTexte()
+    const n = m.textes.length
+    if (!modifier(ajouterTexte(m, temps)) || m.textes.length === n) return
     recadrage = false
-    texteChoisi = m.textes.length - 1
+    prendreTexte(n)
+    await tick()
+    champTexte?.focus()
+    champTexte?.select()
   }
-  function supprimerTexte() {
-    modifier(retirerTexte(m, texteChoisi))
-    texteChoisi = -1
-  }
+  const supprimerTexte = () => { texteGlisse = null; enleverTexte(texteChoisi) }
   const reglerLeTexte = (patch: Partial<Texte>) => modifier(reglerTexte(m, texteChoisi, patch))
   async function ajouter(c: (typeof disponibles)[number]) {
     ajout = false
     await ajouterAuMontage(c)
   }
-  function lancer() {
+  function lancer(envoyer: boolean) {
     sortie = false
-    void exporter()
+    void exporter(envoyer)
   }
+
+  completerEntete(() => ({ titre: titreNom(m.nom), detail: largeurFenetre >= 1100 ? 'Montage' : undefined, retour: { label: 'Retour aux clips', onclick: fermerEditeur }, outils, action }))
 </script>
 
-<svelte:window onkeydown={clavier} />
-
-<header class="main-head">
-  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
-  <BoutonIcone icone="gauche" label="Retour aux clips" onclick={fermerEditeur} />
-  <div class="main-head-t"><h1 class="v-ell" title={m.nom}>{m.nom}</h1><span class="plbls-badge">Montage</span></div>
-  <div class="main-head-actions">
-    <BoutonIcone icone="annule" label="Annuler" raccourci="Ctrl + Z" onclick={ACTIONS.annuler} disabled={!editeur.historique?.passe.length} />
-    <BoutonIcone icone="retablis" label="Rétablir" raccourci="Ctrl + Y" onclick={ACTIONS.retablir} disabled={!editeur.historique?.futur.length} />
-    <Bouton compact onclick={() => (sortie = true)} disabled={!!travail || finale <= 0}><Icon name="telecharge" size={16} />Exporter</Bouton>
+{#snippet outils()}
+  <BoutonIcone icone="annule" label="Annuler" raccourci="Ctrl + Z" onclick={ACTIONS.annuler} disabled={!editeur.historique?.passe.length} />
+  <BoutonIcone icone="retablis" label="Rétablir" raccourci="Ctrl + Y" onclick={ACTIONS.retablir} disabled={!editeur.historique?.futur.length} />
+{/snippet}
+{#snippet heure(nom: string, valeur: number, appliquerTemps: (instant: number) => void, actuel: () => number)}
+  <div class="ed-heure">
+    <label>{nom}<input class="plbls-input v-mono" class:plbls-input--error={heureFausse === nom} inputmode="decimal" value={formaterTemps(valeur)} aria-invalid={heureFausse === nom} aria-describedby={heureFausse === nom ? 'ed-heure-fausse' : undefined} onchange={(e) => saisie(e.currentTarget, nom, appliquerTemps, actuel)} /></label>
+    {#if heureFausse === nom}<span class="ed-fausse" id="ed-heure-fausse" role="alert">Écris une heure comme 0:12,50.</span>{/if}
   </div>
-</header>
+{/snippet}
+{#snippet action()}<Bouton onclick={() => (sortie = true)} disabled={!!travail || finale <= 0} title={finale <= 0 ? 'Garde au moins un passage' : travail ? 'Un export est déjà en cours' : undefined}><Icon name="telecharge" size={16} />Exporter</Bouton>{/snippet}
+
+<svelte:window onkeydown={clavier} bind:innerWidth={largeurFenetre} />
+
 <div class="ed-page" bind:this={racine}>
-  {#if travail}
-    <div class="v-alert ed-export" role="status">
-      <div class="plbls-progress grow">
-        <div class="plbls-progress__entete"><span>{travail.libelle}</span><span>{travail.pct} %</span></div>
-        <div class="plbls-progress__piste" role="progressbar" aria-label={travail.libelle} aria-valuemin="0" aria-valuemax="100" aria-valuenow={travail.pct}><div class="plbls-progress__remplissage" style:width="{travail.pct}%"></div></div>
-      </div>
-      <Bouton variante="contour" compact onclick={travail.annuler}>Annuler l’export</Bouton>
-    </div>
-  {/if}
-  {#if editeur.preparation}
-    <Alerte ton="info" icone="ciseaux">Préparation de « {editeur.preparation.nom} »{editeur.preparation.pct === null ? '…' : ` : ${editeur.preparation.pct} %`}</Alerte>
-  {/if}
   {#if editeur.message}
     <div class="v-alert {editeur.message.genre}" role={editeur.message.genre === 'dgr' ? 'alert' : 'status'}>
       <Icon name={editeur.message.genre === 'ok' ? 'ok' : 'alerte'} size={18} /><span class="grow">{editeur.message.texte}</span>
+      {#if editeur.message.action}{@const { label, run } = editeur.message.action}<Bouton compact icone="envoi" onclick={() => void run()}>{label}</Bouton>{/if}
       <BoutonIcone icone="x" label="Fermer le message" taille="sm" tailleIcone={16} onclick={() => (editeur.message = null)} />
     </div>
   {/if}
   <div class="ed-clips" role="list" aria-label="Clips du montage">
     {#each ordre as nom, k (nom)}
       <div class="ed-clip" class:actif={nom === segCible.source} role="listitem" draggable="true" ondragstart={(e) => saisir(e, 'clip', k)} ondragover={(e) => survoler(e, 'clip')} ondrop={(e) => deposer(e, 'clip', k)}>
-        <Icon name="film" size={16} /><span class="v-ell" title={sansExtension(nom)}>{sansExtension(nom)}</span><span class="v-mono v-mute">{dureeClip(sources[nom].dureeS)}</span>
-        <BoutonIcone icone="gauche" label="Déplacer {sansExtension(nom)} vers le début" titre="Déplacer vers le début" taille="sm" tailleIcone={14} disabled={k === 0} onclick={() => changer(deplacerClip(m, nom, k - 1))} />
-        <BoutonIcone icone="droite" label="Déplacer {sansExtension(nom)} vers la fin" titre="Déplacer vers la fin" taille="sm" tailleIcone={14} disabled={k === ordre.length - 1} onclick={() => changer(deplacerClip(m, nom, k + 1))} />
-        <BoutonIcone icone="x" label="Retirer {sansExtension(nom)} du montage" titre="Retirer du montage (le fichier reste dans la galerie)" taille="sm" tailleIcone={14} disabled={ordre.length === 1} onclick={() => changer(retirerClip(m, nom))} />
+        <Icon name="film" size={16} /><span class="v-ell" title={titreNom(nom)}>{titreNom(nom)}</span><span class="v-mono v-mute">{dureeClip(sources[nom].dureeS)}</span>
+        <BoutonIcone icone="gauche" label="Déplacer {titreNom(nom)} vers le début" titre="Déplacer vers le début" taille="sm" tailleIcone={14} disabled={k === 0} onclick={() => changer(deplacerClip(m, nom, k - 1))} />
+        <BoutonIcone icone="droite" label="Déplacer {titreNom(nom)} vers la fin" titre="Déplacer vers la fin" taille="sm" tailleIcone={14} disabled={k === ordre.length - 1} onclick={() => changer(deplacerClip(m, nom, k + 1))} />
+        <BoutonIcone icone="x" label="Retirer {titreNom(nom)} du montage" titre="Retirer du montage (le fichier reste dans la galerie)" taille="sm" tailleIcone={14} disabled={ordre.length === 1} onclick={() => changer(retirerClip(m, nom))} />
       </div>
     {/each}
-    <Bouton variante="contour" compact onclick={() => (ajout = true)} disabled={!!editeur.preparation}><Icon name="plus" size={16} />Ajouter un clip</Bouton>
+    <Bouton variante="contour" compact onclick={() => { cherche = ''; ajout = true }} disabled={!!editeur.preparation}><Icon name="plus" size={16} />Ajouter un clip</Bouton>
   </div>
   <div class="ed-ecran">
-    <div class="ed-cadre" bind:this={ecran} style:width="min(100%, calc(38vh * {recadrage ? format.toile[0] / format.toile[1] : format.largeur / format.hauteur}))" style:aspect-ratio="{recadrage ? format.toile[0] : format.largeur} / {recadrage ? format.toile[1] : format.hauteur}">
+    <div class="ed-cadre" bind:this={ecran} style:width="min(100%, calc(var(--haut) * {recadrage ? format.toile[0] / format.toile[1] : format.largeur / format.hauteur}))" style:aspect-ratio="{recadrage ? format.toile[0] : format.largeur} / {recadrage ? format.toile[1] : format.hauteur}">
       <div class="ed-toile" style:left={recadrage ? '0' : pourcent(-format.cadre[2] / format.cadre[0])} style:top={recadrage ? '0' : pourcent(-format.cadre[3] / format.cadre[1])}
         style:width={recadrage ? '100%' : pourcent(format.toile[0] / format.cadre[0])} style:height={recadrage ? '100%' : pourcent(format.toile[1] / format.cadre[1])}>
         {#each clips as c (c.source)}
@@ -456,70 +509,6 @@
       {/if}
     </div>
   </div>
-  <div class="ed-barre">
-    <div class="ed-groupe">
-      <BoutonIcone icone="precedent" label="Image précédente" raccourci="←" onclick={ACTIONS.precedente} />
-      <button class="v-ib lg" onclick={basculerLecture} disabled={illisibles[seg.source] || finale <= 0} aria-label={lecture ? 'Pause' : 'Lecture'} title="{lecture ? 'Pause' : 'Lecture'} (Espace)"><Icon name={lecture ? 'pause' : 'lecture'} size={20} /></button>
-      <BoutonIcone icone="suivant" label="Image suivante" raccourci="→" onclick={ACTIONS.suivante} />
-      <span class="ed-temps v-mono" aria-live="off"><b>{formaterTemps(versMontage(vue, u))}</b> / <span title="Durée finale après montage">{formaterTemps(finale)}</span></span>
-    </div>
-    <div class="ed-groupe">
-      <Bouton variante="contour" compact onclick={couperIci} disabled={couper(m, sources[seg.source], t, i) === m} title="Poser un point de coupe (C)"><Icon name="ciseaux" size={16} />Couper ici</Bouton>
-      <Bouton variante="contour" compact onclick={basculerSegment} title="Retirer ou restaurer le segment (Suppr)">
-        <Icon name={segCible.garde ? 'corbeille' : 'actualise'} size={16} />{segCible.garde ? 'Retirer le segment' : 'Restaurer le segment'}
-      </Bouton>
-      <Bouton variante="contour" compact aria-pressed={recadrage} onclick={() => { recadrage = !recadrage; cadreGlisse = null }}><Icon name="recadre" size={16} />{recadrage ? 'Terminer le recadrage' : 'Recadrer'}</Bouton>
-      <Bouton variante="contour" compact onclick={nouveauTexte}><Icon name="plus" size={16} />Ajouter un texte</Bouton>
-    </div>
-    <div class="ed-groupe ed-saisies">
-      <label>Position<input class="plbls-input v-mono" inputmode="decimal" value={formaterTemps(temps)} onchange={(e) => saisie(e, (x) => aller(versAxe(m, x)), () => temps)} /></label>
-      <label>Début<input class="plbls-input v-mono" inputmode="decimal" value={formaterTemps(b.debut)} onchange={(e) => saisie(e, (x) => changer(rogner(m, srcCible, 'debut', x, cible), debutBloc), () => bornes(m, cible).debut)} /></label>
-      <label>Fin<input class="plbls-input v-mono" inputmode="decimal" value={formaterTemps(b.fin)} onchange={(e) => saisie(e, (x) => changer(rogner(m, srcCible, 'fin', x, cible), debutBloc), () => bornes(m, cible).fin)} /></label>
-    </div>
-  </div>
-  {#if recadrage}
-    <div class="ed-panneau" role="group" aria-label="Recadrage">
-      <label>Rapport
-        <select class="plbls-select" value={m.cadre.rapport} onchange={(e) => modifier(recadrer(m, cadreAu(e.currentTarget.value as Rapport, m.cadre, format.toile), format.toile))}>
-          {#each RAPPORTS as r (r)}<option value={r}>{r === 'libre' ? 'Libre' : r}</option>{/each}
-        </select>
-      </label>
-      <Bouton variante="contour" compact onclick={() => modifier(recadrer(m, CADRE_PLEIN, format.toile))}>Image entière</Bouton>
-      <span class="v-note">Sortie : {format.largeur} × {format.hauteur}. Le cadre vaut pour tout le montage ; glisse-le, tire son coin, ou règle-le aux flèches (Maj pour la taille).</span>
-    </div>
-  {:else if texte}
-    <div class="ed-panneau" role="group" aria-label="Bloc de texte">
-      <label class="ed-large">Texte<textarea class="plbls-textarea" rows="2" maxlength={TEXTE_MAX} value={texte.contenu} onchange={(e) => { reglerLeTexte({ contenu: e.currentTarget.value }); e.currentTarget.value = m.textes[texteChoisi]?.contenu ?? '' }}></textarea></label>
-      <label>Police
-        <select class="plbls-select" value={texte.police} onchange={(e) => reglerLeTexte({ police: e.currentTarget.value })}>{#each POLICES as p (p)}<option value={p}>{p}</option>{/each}</select>
-      </label>
-      <label>Taille<input type="range" min="2" max="40" step="1" value={Math.round(texte.taille * 100)} aria-valuetext="{Math.round(texte.taille * 100)} % du petit côté de l’image" oninput={(e) => (texteGlisse = { k: texteChoisi, patch: { taille: Number(e.currentTarget.value) / 100 } })}
-        onchange={(e) => { texteGlisse = null; reglerLeTexte({ taille: Number(e.currentTarget.value) / 100 }) }} /></label>
-      <label>Couleur<input type="color" value={texte.couleur} onchange={(e) => reglerLeTexte({ couleur: e.currentTarget.value })} /></label>
-      <label>Lisibilité
-        <select class="plbls-select" value={texte.habillage} onchange={(e) => reglerLeTexte({ habillage: e.currentTarget.value as Habillage })}>{#each HABILLAGES as [id, nom] (id)}<option value={id}>{nom}</option>{/each}</select>
-      </label>
-      <label>Apparaît à<input class="plbls-input v-mono" inputmode="decimal" value={formaterTemps(texte.debut)} onchange={(e) => saisie(e, (x) => reglerLeTexte({ debut: Math.min(x, texte.fin - 0.1) }), () => m.textes[texteChoisi]?.debut ?? 0)} /></label>
-      <label>Disparaît à<input class="plbls-input v-mono" inputmode="decimal" value={formaterTemps(texte.fin)} onchange={(e) => saisie(e, (x) => reglerLeTexte({ fin: x }), () => m.textes[texteChoisi]?.fin ?? 0)} /></label>
-      <Bouton variante="contour" compact onclick={supprimerTexte}><Icon name="corbeille" size={16} />Supprimer le texte</Bouton>
-      <span class="v-note">Glisse le texte dans l’aperçu pour le placer. Accents et émojis sont exportés tels qu’affichés ici.</span>
-    </div>
-  {:else}
-    <div class="ed-panneau" role="group" aria-label="Segment choisi">
-      <span class="ed-quoi v-ell" title={sansExtension(segCible.source)}>Segment {cible + 1} · {sansExtension(segCible.source)}</span>
-      <label>Vitesse
-        <select class="plbls-select" value={segCible.vitesse} onchange={(e) => changer(reglerSegment(m, cible, { vitesse: Number(e.currentTarget.value) }), cible)}>
-          {#each VITESSES as v (v)}<option value={v}>{String(v).replace('.', ',')}×</option>{/each}
-        </select>
-      </label>
-      <Bouton variante="contour" compact aria-pressed={segCible.muet} onclick={() => modifier(reglerSegment(m, cible, { muet: !segCible.muet }))}><Icon name={segCible.muet ? 'volcoupe' : 'vol'} size={16} />{segCible.muet ? 'Son du segment coupé' : 'Couper le son du segment'}</Bouton>
-      <BoutonIcone icone="gauche" label="Déplacer le segment vers le début" disabled={cible === 0} onclick={() => changer(deplacer(m, cible, cible - 1), cible - 1)} />
-      <BoutonIcone icone="droite" label="Déplacer le segment vers la fin" disabled={cible === m.segments.length - 1} onclick={() => changer(deplacer(m, cible, cible + 1), cible + 1)} />
-      {#if segCible.garde && saccade(segCible, srcCible, format.ips)}
-        <span class="v-tag att ed-saccade" role="status"><Icon name="alerte" size={14} />Saccades : {srcCible.ips} i/s à {String(segCible.vitesse).replace('.', ',')}× ne donnent que {Math.round(srcCible.ips * segCible.vitesse)} images par seconde pour une sortie à {format.ips} i/s.</span>
-      {/if}
-    </div>
-  {/if}
   <div class="ed-table">
     <div class="ed-noms">
       <div class="ed-nom ed-h-regle v-note">Montage : {formaterTemps(temps)} / {formaterTemps(finale)}</div>
@@ -530,13 +519,13 @@
         {@const niveau = Math.round((ecoute[k] ?? v.volume) * 100)}
         <div class="ed-nom ed-h-piste">
           {#if p}
-            <button class="v-ib sm" aria-pressed={v.muet} aria-label="Couper la piste {p.nom}" title={v.muet ? 'Rétablir le son de la piste' : 'Couper le son de la piste'} onclick={() => modifier(regler(m, srcCible, k, { muet: !v.muet }))}><Icon name={v.muet ? 'volcoupe' : 'vol'} size={16} /></button>
-            <span class="ed-piste v-ell" title="{p.nom} de {sansExtension(segCible.source)}">{p.nom}</span>
-            <input type="range" min="0" max="200" step="5" value={niveau} disabled={v.muet} aria-label="Volume de la piste {p.nom}" aria-valuetext="{niveau} %"
+            <button class="v-ib sm" aria-pressed={v.muet} aria-label="Couper le son : {p.nom}" title={v.muet ? 'Remettre le son' : 'Couper le son'} onclick={() => modifier(regler(m, srcCible, k, { muet: !v.muet }))}><Icon name={v.muet ? 'volcoupe' : 'vol'} size={16} /></button>
+            <span class="ed-piste v-ell" title="{p.nom} de {titreNom(segCible.source)}">{p.nom}</span>
+            <input type="range" min="0" max="200" step="5" value={niveau} disabled={v.muet} aria-label="Volume : {p.nom}" aria-valuetext="{niveau} %"
               oninput={(e) => (ecoute[k] = Number(e.currentTarget.value) / 100)} onchange={(e) => reglerVolume(k, Number(e.currentTarget.value))} />
             <span class="ed-pct v-mono">{v.muet ? 'muet' : `${niveau} %`}</span>
           {:else}
-            <Icon name="volcoupe" size={16} /><span class="v-note v-ell">Pas de piste {k === 1 ? 'micro' : k + 1} dans ce clip</span>
+            <Icon name="volcoupe" size={16} /><span class="v-note v-ell">Pas de {k === 1 ? 'micro' : 'son'} dans ce clip</span>
           {/if}
         </div>
       {/each}
@@ -552,20 +541,20 @@
         <span class="v-mono">0:00</span><span class="v-mono">{formaterTemps(finale)}</span>
       </div>
       <div class="ed-segments ed-h-piste">
-        {#each vue.segments as s, j (j)}
-          <button class="ed-segment" class:retire={!s.garde} class:raccord={j > 0 && vue.segments[j - 1].source !== s.source} aria-pressed={!glisse && cible === j} style:left={pc(ligneTemps.debuts[j])} style:width={pc(s.fin - s.debut)}
+        {#each m.segments as s, j (j)}
+          <button class="ed-segment" class:retire={!s.garde} class:raccord={j > 0 && m.segments[j - 1].source !== s.source} aria-pressed={!texte && cible === j} style:left={pc(ligneTemps.debuts[j])} style:width={pc(s.fin - s.debut)}
             draggable="true" ondragstart={(e) => saisir(e, 'segment', j)} ondragover={(e) => survoler(e, 'segment')} ondrop={(e) => deposer(e, 'segment', j)} onclick={() => choisir(j)}
-            aria-label="Segment {j + 1}, {sansExtension(s.source)}, de {formaterTemps(s.debut)} à {formaterTemps(s.fin)}, {s.garde ? 'gardé' : 'retiré'}{s.vitesse === 1 ? '' : `, vitesse ${String(s.vitesse).replace('.', ',')}×`}{s.muet ? ', son coupé' : ''}"
-            title="{sansExtension(s.source)} : {formaterTemps(s.debut)} – {formaterTemps(s.fin)}{s.garde ? '' : ' (retiré)'}">{#if s.vitesse !== 1}<span class="v-mono">{String(s.vitesse).replace('.', ',')}×</span>{/if}{#if s.muet}<Icon name="volcoupe" size={12} />{/if}</button>
+            aria-label="Passage {j + 1}, {titreNom(s.source)}, de {formaterTemps(s.debut)} à {formaterTemps(s.fin)}, {s.garde ? 'gardé' : 'retiré'}{s.vitesse === 1 ? '' : `, vitesse ${String(s.vitesse).replace('.', ',')}×`}{s.muet ? ', son coupé' : ''}"
+            title="{titreNom(s.source)} : {formaterTemps(s.debut)} – {formaterTemps(s.fin)}{s.garde ? '' : ' (retiré)'}">{#if s.vitesse !== 1}<span class="v-mono">{String(s.vitesse).replace('.', ',')}×</span>{/if}{#if s.muet}<Icon name="volcoupe" size={12} />{/if}</button>
         {/each}
         {#each ['debut', 'fin'] as const as cote (cote)}
           <div class="ed-poignee {cote}" role="slider" tabindex="0" aria-label={cote === 'debut' ? 'Début gardé' : 'Fin gardée'} aria-valuemin="0" aria-valuemax={srcCible.dureeS} aria-valuenow={b[cote]} aria-valuetext={formaterTemps(b[cote])}
-            style:left={pc(ligneTemps.debuts[debutBloc] + (cote === 'fin' ? b.fin - b.debut : 0))} onpointerdown={(e) => poignee(e, cote)} onpointermove={(e) => poignee(e, cote)} onpointerup={(e) => poignee(e, cote)} onkeydown={(e) => poigneeClavier(e, cote)}></div>
+            style:left="clamp(-10px, {pc(bordA[cote])}, calc(100% + 10px))" onpointerdown={(e) => poignee(e, cote)} onpointermove={(e) => poignee(e, cote)} onpointerup={(e) => poignee(e, cote)} onpointercancel={(e) => poignee(e, cote)} onkeydown={(e) => poigneeClavier(e, cote)}></div>
         {/each}
       </div>
       {#each { length: nombrePistes } as _, k (k)}
         <div class="ed-onde ed-h-piste" role="presentation" onpointerdown={tete} onpointermove={tete}>
-          {#each vue.segments as s, j (j)}
+          {#each m.segments as s, j (j)}
             {@const entier = duree(sources[s.source])}
             {#if ondes[s.source]?.[k]}
               <svg class:muette={m.volumes[s.source]?.[k]?.muet || s.muet} viewBox="{(s.debut / entier) * POINTS} 0 {((s.fin - s.debut) / entier) * POINTS} 100" preserveAspectRatio="none" aria-hidden="true" style:left={pc(ligneTemps.debuts[j])} style:width={pc(s.fin - s.debut)}><path d={ondes[s.source][k]} /></svg>
@@ -576,60 +565,130 @@
         </div>
       {/each}
       {#each textes as x, k (k)}
-        {@const gauche = versAxe(vue, x.debut)}
+        {@const gauche = versAxe(m, x.debut)}
         <div class="ed-h-texte ed-intervalles">
           <div class="ed-intervalle" class:choisi={texteChoisi === k} role="slider" tabindex="0" aria-label="Intervalle du texte « {x.contenu} »" aria-valuemin="0" aria-valuemax={finale} aria-valuenow={x.debut} aria-valuetext="de {formaterTemps(x.debut)} à {formaterTemps(x.fin)}"
-            style:left={pc(gauche)} style:width={pc(Math.max(0, versAxe(vue, Math.min(x.fin, finale)) - gauche))} onpointerdown={(e) => tirerIntervalle(e, k, null)} onpointermove={(e) => tirerIntervalle(e, k, null)} onpointerup={(e) => tirerIntervalle(e, k, null)}
+            style:left={pc(gauche)} style:width={pc(Math.max(0, versAxe(m, Math.min(x.fin, finale)) - gauche))} onpointerdown={(e) => tirerIntervalle(e, k, null)} onpointermove={(e) => tirerIntervalle(e, k, null)} onpointerup={(e) => tirerIntervalle(e, k, null)}
             onkeydown={(e) => { const d = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0; if (!d) return; e.preventDefault(); e.stopPropagation(); const ecart = Math.min(finale - x.fin, Math.max(-x.debut, d * (e.shiftKey ? 1 : 0.1))); texteChoisi = k; modifier(reglerTexte(m, k, { debut: x.debut + ecart, fin: x.fin + ecart })) }}>
             {#each ['debut', 'fin'] as const as bord (bord)}<span class="ed-bord {bord}" role="presentation" onpointerdown={(e) => tirerIntervalle(e, k, bord)} onpointermove={(e) => tirerIntervalle(e, k, bord)} onpointerup={(e) => tirerIntervalle(e, k, bord)}></span>{/each}
           </div>
         </div>
       {/each}
-      {#each vue.segments as s, j (j)}{#if !s.garde}<div class="ed-hors" style:left={pc(ligneTemps.debuts[j])} style:width={pc(s.fin - s.debut)} style:height="calc(var(--piste) * {nombrePistes})"></div>{/if}{/each}
-      <div class="ed-tete" style:left={pc(u)}></div>
+      {#each m.segments as s, j (j)}{#if !s.garde}<div class="ed-hors" style:left={pc(ligneTemps.debuts[j])} style:width={pc(s.fin - s.debut)} style:height="calc(var(--piste) * {nombrePistes})"></div>{/if}{/each}
+      {#if retrait && retrait.l > 0}<div class="ed-retrait" style:left={pc(retrait.a)} style:width={pc(retrait.l)} style:height="calc(var(--piste) * {nombrePistes + 1})"></div>{/if}
+      <div class="ed-tete" style:left="clamp(-10px, {pc(glisse ? bordA[glisse.cote] : u)}, calc(100% + 10px))"></div>
     </div>
   </div>
+  <div class="ed-barre">
+    <div class="ed-groupe">
+      <BoutonIcone icone="precedent" label="Image précédente" raccourci="←" onclick={ACTIONS.precedente} />
+      <button class="v-ib lg" onclick={basculerLecture} disabled={illisibles[seg.source] || finale <= 0} aria-label={lecture ? 'Pause' : 'Lecture'} title="{lecture ? 'Pause' : 'Lecture'} (Espace)"><Icon name={lecture ? 'pause' : 'lecture'} size={20} /></button>
+      <BoutonIcone icone="suivant" label="Image suivante" raccourci="→" onclick={ACTIONS.suivante} />
+      <span class="ed-temps v-mono" aria-live="off"><b>{formaterTemps(versMontage(m, u))}</b> / <span title="Durée finale après montage">{formaterTemps(finale)}</span></span>
+    </div>
+    <div class="ed-groupe">
+      <Bouton variante="contour" compact onclick={couperIci} disabled={couper(m, sources[seg.source], t, i) === m} title="Poser un point de coupe (C)"><Icon name="ciseaux" size={16} />Couper ici</Bouton>
+      <Bouton variante="contour" compact aria-pressed={recadrage} onclick={() => { recadrage = !recadrage; cadreGlisse = null }}><Icon name="recadre" size={16} />{recadrage ? 'Terminer le recadrage' : 'Recadrer'}</Bouton>
+      <Bouton variante="contour" compact onclick={nouveauTexte}><Icon name="plus" size={16} />Ajouter un texte</Bouton>
+    </div>
+    <div class="ed-groupe ed-saisies">
+      {@render heure('Position', temps, (x) => aller(versAxe(m, x)), () => temps)}
+      {@render heure('Début', b.debut, (x) => rognerBord('debut', x), () => bornes(m, cible).debut)}
+      {@render heure('Fin', b.fin, (x) => rognerBord('fin', x), () => bornes(m, cible).fin)}
+    </div>
+  </div>
+  {#if recadrage}
+    <div class="ed-panneau" role="group" aria-label="Recadrage">
+      <label>Format
+        <select class="plbls-select" value={m.cadre.rapport} onchange={(e) => modifier(recadrer(m, cadreAu(e.currentTarget.value as Rapport, m.cadre, format.toile), format.toile))}>
+          {#each RAPPORTS as r (r)}<option value={r}>{r === 'libre' ? 'Libre' : r}</option>{/each}
+        </select>
+      </label>
+      <Bouton variante="contour" compact onclick={() => modifier(recadrer(m, CADRE_PLEIN, format.toile))}>Image entière</Bouton>
+      <span class="v-note">Sortie : {format.largeur} × {format.hauteur}. Le cadre vaut pour tout le montage ; glisse-le, tire son coin, ou règle-le aux flèches (Maj pour la taille).</span>
+    </div>
+  {:else if texte}
+    <div class="ed-panneau" role="group" aria-label="Bloc de texte">
+      <label class="ed-large">Texte<textarea class="plbls-textarea" rows="2" maxlength={TEXTE_MAX} bind:this={champTexte} value={texte.contenu} oninput={(e) => ecrireTexte({ contenu: e.currentTarget.value })} onchange={validerTexte}></textarea></label>
+      <label>Police
+        <select class="plbls-select" value={texte.police} onchange={(e) => reglerLeTexte({ police: e.currentTarget.value })}>{#each POLICES as p (p)}<option value={p}>{p}</option>{/each}</select>
+      </label>
+      <label>Taille<input type="range" min="2" max="40" step="1" value={Math.round(texte.taille * 100)} aria-valuetext="{Math.round(texte.taille * 100)} % du petit côté de l’image" oninput={(e) => (texteGlisse = { k: texteChoisi, patch: { taille: Number(e.currentTarget.value) / 100 } })}
+        onchange={(e) => { texteGlisse = null; reglerLeTexte({ taille: Number(e.currentTarget.value) / 100 }) }} /></label>
+      <label>Couleur<input type="color" value={texte.couleur} oninput={(e) => ecrireTexte({ couleur: e.currentTarget.value })} onchange={validerTexte} /></label>
+      <label>Lisibilité
+        <select class="plbls-select" value={texte.habillage} onchange={(e) => reglerLeTexte({ habillage: e.currentTarget.value as Habillage })}>{#each HABILLAGES as [id, nom] (id)}<option value={id}>{nom}</option>{/each}</select>
+      </label>
+      {@render heure('Apparaît à', texte.debut, (x) => reglerLeTexte({ debut: Math.min(x, texte.fin - 0.1) }), () => m.textes[texteChoisi]?.debut ?? 0)}
+      {@render heure('Disparaît à', texte.fin, (x) => reglerLeTexte({ fin: x }), () => m.textes[texteChoisi]?.fin ?? 0)}
+      <Bouton variante="contour" compact onclick={supprimerTexte}><Icon name="corbeille" size={16} />Supprimer le texte</Bouton>
+      <span class="v-note">Glisse le texte dans l’aperçu pour le placer. Accents et émojis sont exportés tels qu’affichés ici.</span>
+    </div>
+  {:else}
+    <div class="ed-panneau" role="group" aria-label="Passage choisi">
+      <span class="ed-quoi v-ell" title={titreNom(segCible.source)}>Passage {cible + 1} · {titreNom(segCible.source)}</span>
+      <label>Vitesse
+        <select class="plbls-select" value={segCible.vitesse} onchange={(e) => changer(reglerSegment(m, cible, { vitesse: Number(e.currentTarget.value) }), cible)}>
+          {#each VITESSES as v (v)}<option value={v}>{String(v).replace('.', ',')}×</option>{/each}
+        </select>
+      </label>
+      <Bouton variante="contour" compact aria-pressed={segCible.muet} onclick={() => modifier(reglerSegment(m, cible, { muet: !segCible.muet }))}><Icon name={segCible.muet ? 'volcoupe' : 'vol'} size={16} />{segCible.muet ? 'Remettre le son' : 'Couper le son'}</Bouton>
+      <Bouton variante="contour" compact onclick={basculerSegment} title="{segCible.garde ? 'Retirer' : 'Remettre'} ce passage (Suppr)"><Icon name={segCible.garde ? 'corbeille' : 'actualise'} size={16} />{segCible.garde ? 'Retirer le passage' : 'Remettre le passage'}</Bouton>
+      <BoutonIcone icone="gauche" label="Déplacer le passage vers le début" disabled={cible === 0} onclick={() => changer(deplacer(m, cible, cible - 1), cible - 1)} />
+      <BoutonIcone icone="droite" label="Déplacer le passage vers la fin" disabled={cible === m.segments.length - 1} onclick={() => changer(deplacer(m, cible, cible + 1), cible + 1)} />
+      {#if segCible.garde && saccade(segCible, srcCible, format.ips)}
+        <span class="v-tag att ed-saccade" role="status"><Icon name="alerte" size={14} />Image saccadée à cette vitesse : {Math.round(srcCible.ips * segCible.vitesse)} images par seconde au lieu de {format.ips}.</span>
+      {/if}
+    </div>
+  {/if}
   <ul class="ed-raccourcis v-note" aria-label="Raccourcis clavier">
     {#each RACCOURCIS as r (r.libelle)}<li>{#each r.touches as k (k)}<kbd class="v-kbd">{k}</kbd>{/each}<span>{r.libelle}</span></li>{/each}
   </ul>
 </div>
 
 {#if ajout}
+  {@const trouves = trouverClips(trierClips(disponibles), cherche)}
   <Modal title="Ajouter un clip au montage" onclose={() => (ajout = false)}>
     {#if disponibles.length}
+      <ChampRecherche label="Rechercher un clip" placeholder="Nom, jeu ou date" bind:valeur={cherche} />
       <ul class="ed-choix">
-        {#each disponibles as c (c.chemin)}
-          <li><button class="ed-choix-clip" onclick={() => ajouter(c)}><Icon name="film" size={18} /><span class="grow v-ell">{c.nom}</span><span class="v-note">{[c.dureeS && dureeClip(c.dureeS), c.hauteur && `${c.hauteur}p`, c.ips && `${c.ips} i/s`, c.codec === 'hevc' && 'HEVC'].filter(Boolean).join(' · ')}</span></button></li>
+        {#each trouves as c (c.chemin)}
+          <li><button class="ed-choix-clip" onclick={() => ajouter(c)}>
+            <span class="ed-vignette">{#if c.vignette && !sansImage[c.chemin]}<img src={urlFichier(c.vignette)} alt="" loading="lazy" onerror={() => (sansImage[c.chemin] = true)} />{:else}<Icon name="film" size={18} />{/if}</span>
+            <span class="ed-choix-textes"><strong class="v-ell">{titreNom(c.nom)}</strong><span class="v-note v-ell">{sousTitreClip(c)}</span></span>
+            <span class="v-note">{[c.dureeS && dureeClip(c.dureeS), detailsClip(c, replay.reglages.resolution)].filter(Boolean).join(' · ')}</span>
+          </button></li>
         {/each}
       </ul>
+      {#if !trouves.length}<p class="v-note" role="status">Aucun clip trouvé. Essaie un autre nom, un autre jeu ou une autre date.</p>{/if}
     {:else}
       <p class="v-note">Tous les clips de la galerie sont déjà dans ce montage.</p>
     {/if}
   </Modal>
 {/if}
 {#if sortie}
+  {@const entier = formatDe(reglerSortie(m, { hauteur: null }), sources)}
   <Modal title="Exporter le montage" onclose={() => (sortie = false)}>
     <div class="ed-sortie">
-      <label class="plbls-field"><span class="plbls-field__label">Résolution</span>
-        <select class="plbls-select" value={m.sortie.hauteur ?? 0} onchange={(e) => modifier(reglerSortie(m, { hauteur: Number(e.currentTarget.value) || null }))}>
-          <option value={0}>Celle du cadre ({formatDe(reglerSortie(m, { hauteur: null }), sources).largeur} × {formatDe(reglerSortie(m, { hauteur: null }), sources).hauteur})</option>
-          {#each hauteursPossibles(format) as h (h)}<option value={h}>{h}p</option>{/each}
-        </select>
-      </label>
-      <label class="plbls-field"><span class="plbls-field__label">Cadence</span>
-        <select class="plbls-select" value={format.ips} onchange={(e) => modifier(reglerSortie(m, { ips: Number(e.currentTarget.value) }))}>
-          {#each cadencesPossibles(m, sources) as c (c)}<option value={c}>{c} i/s</option>{/each}
-        </select>
-      </label>
-      <p class="v-note">Nouveau fichier H.264 + AAC de {formaterTemps(finale)}, en {format.largeur} × {format.hauteur} à {format.ips} i/s. Les clips d’origine ne sont pas modifiés ; l’export continue si tu fermes l’éditeur.</p>
-      <Bouton onclick={lancer}><Icon name="telecharge" size={16} />Lancer l’export</Bouton>
+      <div class="plbls-field plbls-field--large"><span class="plbls-field__label">Résolution</span>
+        <Segments mode="radios" label="Résolution" valeur={m.sortie.hauteur} options={[{ valeur: null, label: `Pleine (${entier.hauteur}p)`, titre: `${entier.largeur} × ${entier.hauteur}` }, ...hauteursPossibles(format).map((h) => ({ valeur: h, label: `${h}p` }))]} onchange={(hauteur) => modifier(reglerSortie(m, { hauteur }))} />
+      </div>
+      <div class="plbls-field plbls-field--large"><span class="plbls-field__label">Images par seconde</span>
+        <Segments mode="radios" label="Images par seconde" valeur={format.ips} options={cadencesPossibles(m, sources).map((c) => ({ valeur: c, label: String(c) }))} onchange={(ips) => modifier(reglerSortie(m, { ips }))} />
+      </div>
+      <p class="v-note">Un nouveau clip de {formaterTemps(finale)}, en {format.largeur} × {format.hauteur}. Tes clips d’origine ne changent pas, et l’export continue si tu quittes cette page.</p>
     </div>
+    {#snippet pied()}
+      <Bouton variante="contour" icone="envoi" onclick={() => lancer(true)}>Exporter et envoyer</Bouton>
+      <Bouton icone="telecharge" onclick={() => lancer(false)}>Exporter</Bouton>
+    {/snippet}
   </Modal>
 {/if}
 
 <style>
-  .ed-page { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px; padding: 20px 24px 24px; scrollbar-width: thin; }
+  .ed-page { --haut: 38vh; flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px; padding: 20px 24px 24px; scrollbar-width: thin; }
   .ed-page > * { flex-shrink: 0; }
+  @media (max-height: 800px) { .ed-page { --haut: 28vh; gap: 12px; padding-top: 14px; } }
   .ed-page .v-alert { align-items: center; }
   .ed-clips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .ed-clip { display: flex; align-items: center; gap: 6px; max-width: 340px; min-width: 0; padding: 2px 4px 2px 10px; border-radius: var(--r-p); background: var(--papier-2); color: var(--encre-2); font-size: 13px; cursor: grab; }
@@ -660,8 +719,10 @@
   .ed-temps { margin-left: 8px; font-size: 14px; color: var(--gris); white-space: nowrap; }
   .ed-temps b { color: var(--encre); }
   .ed-saisies { margin-left: auto; gap: 12px; }
-  .ed-saisies label { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--gris); }
-  .ed-saisies input { width: 92px; min-height: 32px; padding: 4px 8px; font-size: 13px; }
+  .ed-heure { position: relative; }
+  .ed-heure label { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--gris); }
+  .ed-heure input { width: 92px; min-height: 32px; padding: 4px 8px; font-size: 13px; }
+  .ed-fausse { display: block; margin-top: 4px; color: var(--danger); font-size: 13px; }
   .ed-table { display: grid; grid-template-columns: minmax(220px, 280px) minmax(320px, 1fr); border-radius: var(--r-l); background: var(--surface); box-shadow: var(--o1); overflow-x: auto; }
   .ed-noms { display: flex; flex-direction: column; border-right: 1px solid var(--trait); }
   .ed-nom { display: flex; align-items: center; gap: 8px; padding: 0 12px; min-width: 0; font-size: 13px; }
@@ -699,13 +760,18 @@
   .ed-bord.debut { left: 0; }
   .ed-bord.fin { right: 0; }
   .ed-hors { position: absolute; top: calc(var(--regle) + var(--piste)); background: color-mix(in srgb, var(--surface) 72%, transparent); pointer-events: none; }
+  .ed-retrait { position: absolute; top: var(--regle); z-index: 2; background: repeating-linear-gradient(135deg, var(--papier-3) 0 6px, var(--papier-2) 6px 12px); opacity: 0.85; pointer-events: none; }
   .ed-tete { position: absolute; top: 0; bottom: 0; z-index: 4; width: 2px; margin-left: -1px; background: var(--danger); pointer-events: none; }
   .ed-raccourcis { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 0; list-style: none; }
   .ed-raccourcis li { display: flex; align-items: center; gap: 4px; }
   .ed-raccourcis span { margin-left: 2px; }
-  .ed-choix { display: flex; flex-direction: column; gap: 4px; max-height: 50vh; margin: 0; padding: 0; overflow: auto; list-style: none; }
+  .ed-choix { display: flex; flex-direction: column; gap: 4px; max-height: 50vh; margin: 12px 0 0; padding: 0; overflow: auto; list-style: none; }
   .ed-choix-clip { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; border-radius: var(--r); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-  .ed-choix-clip:hover, .ed-choix-clip:focus-visible { outline: none; background: var(--papier-2); }
+  .ed-choix-clip:hover { background: var(--papier-2); }
+  .ed-choix-clip:focus-visible { outline: none; box-shadow: var(--anneau-in); }
+  .ed-choix-textes { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+  .ed-vignette { display: grid; flex: none; place-items: center; width: 88px; aspect-ratio: 16 / 9; border-radius: var(--r-xs); background: var(--papier-2); color: var(--gris); overflow: hidden; }
+  .ed-vignette img { width: 100%; height: 100%; object-fit: cover; }
   .ed-sortie { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
   .ed-sortie .plbls-field { align-self: stretch; }
 </style>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Attente, EtatVide, Etiquette, Bouton, BoutonIcone, confirmer } from '@plbls/ui-svelte'
   import { filmsApi } from '../../lib/api'
+  import { completerEntete } from '../../lib/entete.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { messageOf, notify } from '../../lib/ui'
   import { garderPlace } from '../../lib/place.svelte'
@@ -63,17 +64,16 @@
   }
 
   $effect(() => { void load(0) })
+  completerEntete(() => (total ? { detail: `${total} ${total > 1 ? 'titres vus' : 'titre vu'}` } : {}))
 </script>
 
 <div class="film-page" bind:this={page} tabindex="-1" use:garderPlace>
-  <div class="film-filters">
-    <h2 class="v-titre film-filters-title">Historique</h2>
-    {#if total > 0}<span class="v-note">{total} {total > 1 ? 'titres vus' : 'titre vu'}</span>{/if}
-  </div>
   {#if erreur || (loading && !items.length)}
     <Attente {erreur} reessayer={() => load(0)} texte="Lecture de ton historique…" />
   {:else if !days.length}
-    <EtatVide icone="film">Aucun film vu pour l’instant. Ce que tu regardes jusqu’au bout s’affiche ici, jour par jour.</EtatVide>
+    <EtatVide icone="film" texte="Ce que tu as vu s’inscrit ici, jour par jour, quand tu l’as regardé jusqu’au bout.">
+      {#snippet action()}<a class="plbls-button plbls-button--contour" href={hrefs.films()}>Voir les films</a>{/snippet}
+    </EtatVide>
   {:else}
     {#each days as d (d.key)}
       <section class="film-jour" aria-label={d.label}>
@@ -84,7 +84,7 @@
               <a class="film-vu" href={cible(e)}>
                 <span class="film-vu-art"><FilmPoster id={serie(e) ? e.item.series_id! : e.item.id} title={titre(e)} image={serie(e) || e.item.poster} /></span>
                 <span class="film-vu-texte">
-                  <strong class="v-ell">{titre(e)}</strong>
+                  <strong>{titre(e)}</strong>
                   <span class="v-note v-ell">{detail(e)}</span>
                 </span>
                 {#if e.episodes.every((x) => x.available === false)}<Etiquette>Indisponible</Etiquette>{/if}
@@ -117,6 +117,6 @@
   .film-vu-art :global(.film-art-title) { display: none; }
   .film-vu-art :global(.film-art--flat) { padding: 0; }
   .film-vu-texte { display: flex; flex-direction: column; flex: 1; min-width: 0; gap: 2px; }
-  .film-vu-texte strong { font-size: 14.5px; }
+  .film-vu-texte strong { font-size: 14.5px; overflow-wrap: anywhere; }
   .film-vu-heure { flex: none; }
 </style>

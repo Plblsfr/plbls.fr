@@ -3,7 +3,8 @@ import { app } from '../../lib/store.svelte'
 import { estPanne, messageOf } from '../../lib/ui'
 import { voyagesApi, type EtapeEntree, type Hebergement, type PatchEtape, type PatchVoyage, type Position, type Vehicule, type VehiculeEntree, type Voyage, type VoyagePartage, type VoyageResume } from './api'
 import { depotMemoire, depotPour, ecrireIndex, indexAvec, indexSans, lireIndex, type Depot, type EntreeIndex, type VoyageGarde } from './depot'
-import { manques, versEntree } from './etapes'
+import { manques, titreAuto, versEntree } from './etapes'
+import { nommerNuits } from './geocodage'
 
 export const voyagesActifs = () => app.escale
 
@@ -29,6 +30,8 @@ export class EtatVoyages {
   apercus = $state.raw<Record<string, VoyageGarde>>({})
   hebergements = $state.raw<{ cle: string; liste: Hebergement[]; maj_at: string | null; erreur: string } | null>(null)
   vehiculeDefaut = $state('')
+  brouillons: Record<string, { choix: string[]; message: string }> = $state({})
+  private tour = 0
 
   constructor(private api: Api = voyagesApi, private fabrique: (compte: string) => Depot = depotPour) {}
 
@@ -54,6 +57,9 @@ export class EtatVoyages {
     this.hebergements = null
     this.gardes = []
     this.apercus = {}
+    this.brouillons = {}
+    this.calcul = ''
+    this.tour++
   }
 
   choisirVehiculeDefaut(id: string) {
@@ -78,11 +84,11 @@ export class EtatVoyages {
     this.vehicules = await this.api.vehicules()
   }
 
-  async garder(v: Voyage | VoyagePartage, partage = false) {
+  async garder(v: Voyage | VoyagePartage, recu?: Pick<EntreeIndex, 'message' | 'de'>) {
     if (!v.calcul || !this.compte) return
     const garde_at = new Date().toISOString()
     await this.depot.enregistrer({ ...v, garde_at })
-    const index = indexAvec(lireIndex(), this.compte, { id: v.id, titre: v.titre, garde_at, ...(partage ? { partage: true } : {}) })
+    const index = indexAvec(lireIndex(), this.compte, { id: v.id, titre: v.titre, garde_at, ...(recu ? { partage: true, ...recu } : {}) })
     ecrireIndex(index)
     this.gardes = index.voyages
   }
@@ -95,12 +101,13 @@ export class EtatVoyages {
   }
 
   async ouvrir(id: string) {
-    if (this.ouvert?.id !== id) { this.ouvert = null; this.hebergements = null; this.erreurCalcul = '' }
+    if (this.ouvert?.id !== id) { this.ouvert = null; this.hebergements = null; this.erreurCalcul = ''; this.calcul = ''; this.tour++ }
     try {
       const v = await this.api.lire(id)
       this.ouvert = v
       this.horsLigne = false
       if (v.calcul && !v.calcul_perime) void this.garder(v)
+      void this.nommer(v)
     } catch (e) {
       if (!estPanne(e)) throw e
       const g = await this.depot.lire(id)
@@ -110,6 +117,14 @@ export class EtatVoyages {
       this.gardeAt = garde_at
       this.horsLigne = true
     }
+  }
+
+  private async nommer(v: Voyage) {
+    if (!v.calcul) return
+    const calcul = await nommerNuits(v.calcul)
+    if (calcul === v.calcul || this.ouvert?.calcul !== v.calcul) return
+    this.ouvert = { ...this.ouvert, calcul }
+    if (!this.ouvert.calcul_perime) await this.garder(this.ouvert)
   }
 
   async lireGarde(id: string): Promise<VoyageGarde | null> {
@@ -138,9 +153,11 @@ export class EtatVoyages {
   }
 
   private async apres(v: Voyage, recalculer: boolean) {
+    const titre = titreAuto(v)
+    if (titre) v = await this.api.modifier(v.id, { titre }).catch(() => v)
     this.ouvert = v
     this.liste = this.liste.map((r) => (r.id === v.id ? { ...r, titre: v.titre, updated_at: v.updated_at } : r))
-    if (recalculer && !manques(v.etapes.map(versEntree)).length) await this.calculer()
+    if (recalculer && !manques(v.etapes.map(versEntree)).length) void this.calculer()
   }
 
   private async ecrire(faire: (id: string) => Promise<Voyage>, recalculer = true) {
@@ -157,20 +174,21 @@ export class EtatVoyages {
   async calculer() {
     const v = this.ouvert
     if (!v) return
+    const tour = ++this.tour
     this.calcul = 'en_cours'
     this.erreurCalcul = ''
     try {
-      const calcul = await this.api.calculer(v.id)
-      if (this.ouvert?.id !== v.id) return
+      const calcul = await nommerNuits(await this.api.calculer(v.id))
+      if (tour !== this.tour || this.ouvert?.id !== v.id) return
       const maj = { ...this.ouvert, calcul, calcul_perime: false }
       this.ouvert = maj
       const premier = calcul.jours[0]
-      this.liste = this.liste.map((r) => (r.id === v.id ? { ...r, calcule_at: calcul.calcule_at, depart_at: premier?.depart.heure ?? r.depart_at, resume: { jours: calcul.jours.length, distance_m: calcul.totaux.distance_m, duree_conduite_s: calcul.totaux.duree_conduite_s, total_cents: calcul.totaux.total_cents } } : r))
+      this.liste = this.liste.map((r) => (r.id === v.id ? { ...r, calcule_at: calcul.calcule_at, depart_at: premier?.depart.heure ?? r.depart_at, resume: { jours: calcul.jours.length, distance_m: calcul.totaux.distance_m, duree_conduite_s: calcul.totaux.duree_conduite_s, total_cents: calcul.totaux.total_cents, fin_at: calcul.jours.at(-1)?.arrivee.heure, apercu: calcul.apercu } } : r))
       await this.garder(maj)
     } catch (e) {
-      this.erreurCalcul = messageCalcul(e)
+      if (tour === this.tour) this.erreurCalcul = messageCalcul(e)
     } finally {
-      this.calcul = ''
+      if (tour === this.tour) this.calcul = ''
     }
   }
 
@@ -200,8 +218,9 @@ export class EtatVoyages {
 
   async partage(id: string, message: string): Promise<VoyagePartage> {
     try {
-      const v = await this.api.partage(id, message)
-      void this.garder(v, true)
+      const lu = await this.api.partage(id, message)
+      const v = lu.calcul ? { ...lu, calcul: await nommerNuits(lu.calcul) } : lu
+      void this.garder(v, { message, de: v.proprietaire })
       return v
     } catch (e) {
       if (!estPanne(e)) throw e

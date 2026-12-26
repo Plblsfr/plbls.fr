@@ -1,11 +1,13 @@
 <script lang="ts">
-  import { Attente, confirmer, Icon, Etiquette, Segments, Bouton, Alerte, Interrupteur, BarreActions } from '@plbls/ui-svelte'
+  import { Attente, confirmer, fermableParRetour, garder, Icon, Etiquette, pluriel, Bouton, Alerte, Interrupteur, BarreActions } from '@plbls/ui-svelte'
   import { tick, untrack } from 'svelte'
   import {
     charger, ecrire, executer, permissionsModifiees, quand, resumeModifications,
     type Catalogue, type Compte, type Effet, type LiaisonVue, type RegleSaisie, type RoleDetail,
   } from '../../lib/acces.svelte'
+  import { router } from '../../lib/route.svelte'
   import ChoixCompte from './ChoixCompte.svelte'
+  import ChoixService from './ChoixService.svelte'
   import ChoixRessource from './ChoixRessource.svelte'
   import NomRessource from './NomRessource.svelte'
 
@@ -25,15 +27,21 @@
   let ajoutEffet = $state<Effet>('deny')
   let donner = $state(false)
   let vise = false
+  let rempli = false
 
-  $effect(() => {
-    const r = role.data
-    if (!r) return
+  const remplir = (r: RoleDetail) => {
     nom = r.name
     description = r.description
     joker = Object.fromEntries(r.rules.filter((x) => x.resource === '*').map((x) => [x.permission, x.effect]))
     precises = r.rules.filter((x) => x.resource !== '*').map((x) => ({ permission: x.permission, resource: x.resource, effect: x.effect }))
     depart = r.rules.map((x) => ({ permission: x.permission, resource: x.resource, effect: x.effect }))
+  }
+
+  $effect(() => {
+    const r = role.data
+    if (!r) return
+    untrack(() => { if (!rempli || !modifie) remplir(r) })
+    rempli = true
     if (cible && !vise) {
       vise = true
       const a = catalogue.apps.find((x) => x.permissions.some((p) => p.name === cible))
@@ -70,10 +78,32 @@
 
   const enregistrer = async () => {
     const r = await executer(ecrire<RoleDetail>('PUT', `/roles/${id}`, { name: nom, description, rules: regles }), 'Rôle enregistré')
-    if (r) { role.reload(); onChange() }
+    if (r) { remplir(r); role.reload(); onChange() }
+    return !!r
+  }
+  const abandonner = () => { if (role.data) remplir(role.data) }
+  const quitter = async () => {
+    if (!modifie) return true
+    const ok = await garder(`Le rôle « ${role.data?.name ?? ''} » a été modifié.`, enregistrer)
+    if (ok && modifie) abandonner()
+    return ok
+  }
+  const retour = async () => { if (await quitter()) onBack?.() }
+  $effect(() => (modifie ? fermableParRetour(() => void retour()) : undefined))
+  function retenir(e: MouseEvent) {
+    const cible = (e.target as Element | null)?.closest?.<HTMLElement>('a[href^="#"], [role="tab"]')
+    if (!cible || !modifie || e.ctrlKey || e.metaKey || e.shiftKey) return
+    e.preventDefault()
+    e.stopPropagation()
+    void quitter().then((ok) => {
+      if (!ok) return
+      const href = cible.getAttribute('href')
+      if (href) router.go(href)
+      else cible.click()
+    })
   }
   const supprimer = async () => {
-    if (!(await confirmer({ titre: 'Supprimer le rôle', message: `Supprimer « ${nom} » ? Ses ${role.data?.bindings.length ?? 0} liaison(s) disparaissent.`, action: 'Supprimer', destructif: true }))) return
+    if (!(await confirmer({ titre: 'Supprimer le rôle', message: `Supprimer « ${nom} » ? ${role.data?.bindings.length ? `Il sera retiré à ${pluriel(role.data.bindings.length, 'personne ou groupe', 'personnes et groupes')}.` : 'Personne ne l’a.'}`, action: 'Supprimer', destructif: true }))) return
     if ((await executer(ecrire('DELETE', `/roles/${id}`), 'Rôle supprimé')) !== null) onDelete()
   }
   const retirer = async (l: LiaisonVue) => {
@@ -85,6 +115,8 @@
   }
 </script>
 
+<svelte:window onclickcapture={retenir} onbeforeunload={(e) => { if (modifie) e.preventDefault() }} />
+
 {#if role.data === null}
   <section class="v-card perm-carte"><Attente erreur={role.error} reessayer={role.reload} /></section>
 {:else}
@@ -92,17 +124,17 @@
   {@const groupes = r.bindings.filter((l) => l.subject_kind === 'group')}
   {@const comptes = r.bindings.filter((l) => l.subject_kind !== 'group')}
   <header class="acc-tete">
-    {#if onBack}<Bouton variante="contour" compact onclick={onBack}><Icon name="gauche" size={14} /> Rôles</Bouton>{/if}
+    {#if onBack}<Bouton variante="contour" compact onclick={retour}><Icon name="gauche" size={14} /> Rôles</Bouton>{/if}
     <div class="acc-tete-t">
       <h2 class="perm-t acc-role-t">{r.name}</h2>
-      <p class="v-note">{r.system === 'tout-le-monde' ? `Rôle système, appliqué d'office · ${r.accounts_count} compte${r.accounts_count > 1 ? 's' : ''} dans l'annuaire` : `S'ajoute à « Tout le monde » · ${comptes.length} compte${comptes.length > 1 ? 's' : ''} et ${groupes.length} groupe${groupes.length > 1 ? 's' : ''}`}</p>
+      <p class="v-note">{r.system === 'tout-le-monde' ? `Appliqué d’office à tout le monde · ${pluriel(r.accounts_count, 'utilisateur')}` : `S'ajoute à « Tout le monde » · ${pluriel(comptes.length, 'utilisateur')}${groupes.length ? ` et ${pluriel(groupes.length, 'groupe')}` : ''}`}</p>
     </div>
     {#if !r.system}<button class="perm-suppr" onclick={supprimer}>Supprimer le rôle</button>{/if}
   </header>
   {#if r.system === 'tout-le-monde'}
-    <Alerte icone={false}>Ce rôle s'applique à <b>tous les comptes connectés</b>. Retirer une permission ici la ferme pour tous, sauf pour qui la reçoit par un autre rôle, un groupe ou une règle directe.</Alerte>
+    <Alerte icone={false}>Ce rôle s'applique à <b>tous les gens connectés</b>. Retirer un droit ici le ferme pour tous, sauf pour qui le reçoit par un autre rôle, un groupe ou un droit à part.</Alerte>
   {:else if r.system === 'admin'}
-    <Alerte ton="danger" icone={false}>Ce rôle donne <b>aegis:admin</b> : l'administration de toutes les permissions.</Alerte>
+    <Alerte ton="danger" icone={false}>Ce rôle permet de régler les droits de tout le monde.</Alerte>
   {/if}
 
   <div class="acc-role-cols">
@@ -110,10 +142,10 @@
       <div class="perm-form">
         <div class="plbls-field"><label class="plbls-field__label" for="acc-re-nom">Nom</label><input class="plbls-input" id="acc-re-nom" bind:value={nom} disabled={!!r.system} maxlength="80" /></div>
         <div class="plbls-field"><label class="plbls-field__label" for="acc-re-desc">Description</label><input class="plbls-input" id="acc-re-desc" bind:value={description} maxlength="300" /></div>
-        <div class="plbls-field"><label class="plbls-field__label" for="acc-re-f">Filtrer</label><input class="plbls-input" id="acc-re-f" type="search" bind:value={filtre} placeholder="permission, catégorie" /></div>
+        <div class="plbls-field"><label class="plbls-field__label" for="acc-re-f">Filtrer</label><input class="plbls-input" id="acc-re-f" type="search" bind:value={filtre} placeholder="droit, catégorie" /></div>
       </div>
       <div class="acc-outils">
-        <Segments label="Application" valeur={courante?.key} onchange={(v) => (app = v)} options={catalogue.apps.map((a) => ({ valeur: a.key, label: a.name, compte: compteApp(a.key) }))} />
+        <ChoixService valeur={courante?.key} onchange={(v) => (app = v)} options={catalogue.apps.map((a) => ({ valeur: a.key, label: a.name, compte: compteApp(a.key) }))} />
         <Interrupteur bind:checked={seulementDefini}>Seulement ce que ce rôle définit</Interrupteur>
       </div>
 
@@ -132,7 +164,7 @@
               <li class="acc-regle" class:change id="acc-perm-{p.name}">
                 <div class="acc-regle-t">
                   <span class="acc-regle-n"><b>{p.label}</b>{#if change}<Etiquette ton="encre">modifié</Etiquette>{/if}</span>
-                  <span class="v-note"><span class="v-mono">{p.name}</span> · {p.open_default ? 'ouverte par défaut' : 'fermée par défaut'}{p.description ? ` · ${p.description}` : ''}</span>
+                  <span class="v-note">{p.open_default ? 'ouvert au départ' : 'fermé au départ'}{p.description ? ` · ${p.description}` : ''}</span>
                   {#if p.resource_type}
                     <div class="acc-precis">
                       {#each precises.map((x, i) => [x, i] as const).filter(([x]) => x.permission === p.name) as [x, i] (x.resource)}
@@ -158,12 +190,12 @@
             {/each}
           </ul>
         {:else}
-          <p class="v-note acc-regles-vide">{seulementDefini ? 'Ce rôle ne définit rien dans cette application.' : 'Aucune permission ne correspond.'}</p>
+          <p class="v-note acc-regles-vide">{seulementDefini ? 'Ce rôle ne règle rien dans ce service.' : 'Aucun droit ne correspond.'}</p>
         {/each}
       </div>
 
-      <BarreActions active={modifie} message={modifie ? resume : `${regles.length} règle${regles.length > 1 ? 's' : ''} · aucune modification`}>
-        <Bouton variante="contour" disabled={!modifie} onclick={() => role.reload()}>Annuler</Bouton>
+      <BarreActions active={modifie} message={modifie ? resume : `${pluriel(regles.length, 'droit réglé', 'droits réglés')} · aucune modification`}>
+        <Bouton variante="contour" disabled={!modifie} onclick={() => { abandonner(); void role.reload() }}>Annuler</Bouton>
         <Bouton disabled={!modifie} onclick={enregistrer}>Enregistrer</Bouton>
       </BarreActions>
     </section>
@@ -171,9 +203,9 @@
     <aside class="v-well acc-qui">
       <h3 class="perm-t2">Qui a ce rôle</h3>
       {#if r.system === 'tout-le-monde'}
-        <p class="v-note">Tous les comptes ({r.accounts_count} dans l'annuaire).</p>
+        <p class="v-note">Tout le monde ({pluriel(r.accounts_count, 'utilisateur')}).</p>
       {:else}
-        {#each [['Groupes', groupes], ['Comptes', comptes]] as const as [titre, liste] (titre)}
+        {#each [['Groupes', groupes], ['Utilisateurs', comptes]] as const as [titre, liste] (titre)}
           <h4 class="acc-sur">{titre} · {liste.length}</h4>
           <ul class="acc-qui-l">
             {#each liste as l (l.id)}
@@ -184,8 +216,8 @@
           </ul>
         {/each}
         {#if donner}
-          <div class="plbls-field"><label class="plbls-field__label" for="acc-re-donner">Donner ce rôle à un compte, partout</label><ChoixCompte id="acc-re-donner" label="Donner ce rôle à un compte" onPick={donnerA} /></div>
-          <p class="v-note">Pour une portée, une expiration ou un groupe : fiche du compte ou onglet Groupes.</p>
+          <div class="plbls-field"><label class="plbls-field__label" for="acc-re-donner">Donner ce rôle à une personne, partout</label><ChoixCompte id="acc-re-donner" label="Donner ce rôle à une personne" onPick={donnerA} /></div>
+          <p class="v-note">Pour le limiter à un endroit, lui donner une fin ou le donner à un groupe : fiche de la personne ou onglet Groupes.</p>
         {:else}
           <Bouton compact onclick={() => (donner = true)}>+ Donner ce rôle</Bouton>
         {/if}

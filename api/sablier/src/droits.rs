@@ -52,11 +52,11 @@ impl Droit {
     fn libelle(self) -> (&'static str, &'static str) {
         match self {
             Droit::Acces => (
-                "Accès à Sablier",
+                "Accès à Stats",
                 "Voir ses statistiques, ses trophées, ses séries de jours et ses récaps, et choisir ce qui paraît sur son profil",
             ),
             Droit::Admin => (
-                "Administrer Sablier",
+                "Administrer Stats",
                 "Configurer les trophées, voir les statistiques de chaque personne et les totaux, lire le journal des consultations, effacer les données d'une personne",
             ),
         }
@@ -91,13 +91,13 @@ impl Droits {
 pub fn manifeste() -> Value {
     json!({
         "app": APPLICATION,
-        "name": "Sablier",
+        "name": "Stats",
         "description": "Statistiques",
         "permissions": Droit::TOUS.iter().map(|d| {
             let (label, description) = d.libelle();
             json!({
                 "key": d.cle(),
-                "category": "Sablier",
+                "category": "Stats",
                 "label": label,
                 "description": description,
                 "open_default": false,

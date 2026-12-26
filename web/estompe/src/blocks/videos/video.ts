@@ -1,8 +1,9 @@
-import { api } from '../../lib/api'
+import { SvelteMap } from 'svelte/reactivity'
+import { api, ApiError } from '../../lib/api'
 import { platform } from '../../lib/platform'
 import { app } from '../../lib/store.svelte'
 import type { Attachment } from '../../lib/types'
-import { checkSize, prepareUpload, sizeLabel } from '../../lib/files'
+import { estVideo, prepareUpload, tropLourd } from '../../lib/files'
 
 const MAX_THUMB = 60 * 1024
 
@@ -60,21 +61,42 @@ export async function mp4Codec(file: Blob): Promise<string | null> {
 }
 
 /**
- * Envoie une vidéo MP4 jointe à un message, avec sa miniature et sa durée (lue par le serveur). Si la plateforme sait convertir (app Windows), un codec autre que
+ * Envoie une vidéo MP4 ou MOV jointe à un message, avec sa miniature et sa durée (lue par le serveur). Si la plateforme sait convertir (app Windows), un codec autre que
  * H.264 (HEVC, AV1 : souvent illisibles dans un navigateur) est converti d'abord ; sans encodeur, l'original part tel quel.
  */
-export async function uploadVideoFile(file: File): Promise<Attachment> {
+export async function uploadVideoFile(file: File, onProgress: (sent: number, total: number) => void = (envoye, total) => avancees.set(file, Math.floor((envoye * 100) / total)), signal?: AbortSignal): Promise<Attachment> {
   let blob: Blob = file
   if (platform.toH264 && (await mp4Codec(file)) !== 'avc1') blob = await platform.toH264(file).catch(() => file)
-  if (blob.size > app.limits.video) throw new Error(`Vidéo trop grosse (${sizeLabel(app.limits.video)} maximum)`)
-  return api.uploadVideo(blob, file.name, await videoThumb(blob), () => {})
+  if (blob.size > app.limits.video) throw refusTaille()
+  return api.uploadVideo(blob, file.name, await videoThumb(blob), onProgress, signal)
 }
 
-/** Envoie un fichier (compression des images, vidéo en deux temps) ; lève une erreur si trop gros ou refusé. */
-export async function uploadAttachment(file: File): Promise<Attachment> {
-  if (file.type === 'video/mp4') return uploadVideoFile(file)
+export const avancees = new SvelteMap<File, number>()
+const enCours = new WeakMap<File, Promise<Attachment>>()
+
+/** Envoie un fichier (compression des images, vidéo en deux temps) ; lève une erreur si trop gros ou refusé. Un fichier déjà en route n'est jamais envoyé deux fois, sauf avec `neuf`. */
+export function uploadAttachment(file: File, neuf = false): Promise<Attachment> {
+  const deja = neuf ? undefined : enCours.get(file)
+  if (deja) return deja
+  const p = televerser(file).catch((e) => { enCours.delete(file); throw e }).finally(() => avancees.delete(file))
+  enCours.set(file, p)
+  return p
+}
+
+async function televerser(file: File): Promise<Attachment> {
+  if (estVideo(file)) return uploadVideoFile(file)
   const { blob, name } = await prepareUpload(file)
-  const tooBig = checkSize(blob.size, app.limits.file)
-  if (tooBig) throw new Error(tooBig)
+  if (blob.size > app.limits.file) throw refusTaille()
   return api.upload(blob, name)
+}
+
+const refusTaille = () => new ApiError(413, 'file_too_large', tropLourd(app.limits))
+
+export interface Refus { texte: string; definitif: boolean }
+
+export function refusFichier(e: unknown): Refus {
+  if (!(e instanceof ApiError) || e.status === 0) return { texte: 'Connexion au serveur impossible.', definitif: false }
+  if (e.code === 'file_too_large' || e.code === 'http_413') return { texte: tropLourd(app.limits), definitif: true }
+  if (e.status === 429 || e.status >= 500) return { texte: 'Le fichier n’est pas parti.', definitif: false }
+  return { texte: e.message, definitif: true }
 }

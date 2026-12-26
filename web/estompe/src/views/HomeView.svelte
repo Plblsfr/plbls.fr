@@ -1,20 +1,29 @@
 <script lang="ts">
+  import { Icon, EtatVide, Bouton } from '@plbls/ui-svelte'
   import { garderPlace } from '../lib/place.svelte'
-  import { Icon, EtatVide, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import Avatar from '../components/Avatar.svelte'
   import ATraiter from '../components/ATraiter.svelte'
   import DemandeNotifs from '../components/DemandeNotifs.svelte'
+  import Entete from '../components/Entete.svelte'
   import { aTraiter } from '../lib/atraiter.svelte'
   import { lastViewConv, lastViewHref } from '../lib/lastview'
   import { app } from '../lib/store.svelte'
   import { voice } from '../blocks/vocal/voice.svelte'
   import { hrefs, router } from '../lib/route.svelte'
-  import { openSearch } from '../lib/search.svelte'
-  import { STATUS_LABEL, timeOf } from '../lib/format'
+  import { enumerer, STATUS_LABEL, timeOf } from '../lib/format'
+  import { apercuMessage } from '../lib/markdown'
+  import { reprendre } from '../lib/reprendre.svelte'
+  import { servicesNav } from '../lib/servicesnav'
   import { notify } from '../lib/ui'
-  import { convKeyOf, type ConvKey, type Mention } from '../lib/types'
+  import { convKeyOf, type ConvKey, type DM, type Mention } from '../lib/types'
 
-  let { onmenu, oncreate, onecrire }: { onmenu: () => void; oncreate: () => void; onecrire: () => void } = $props()
+  const VISIBLES = 6
+
+  let { oncreate, onecrire }: { oncreate: () => void; onecrire: () => void } = $props()
+
+  const discussions = $derived(app.phase !== 'sections')
+  const services = $derived(discussions ? [] : servicesNav({ name: 'home' }).filter((s) => s.id !== 'estompe'))
+  reprendre.suivre()
 
   const reprise = $derived.by(() => {
     const href = lastViewHref(app.meId, app.servers, app.dms)
@@ -39,13 +48,13 @@
 
   const quand = (iso: string) => new Date(iso).toDateString() === new Date(now).toDateString() ? timeOf(iso) : courte.format(new Date(iso))
 
-  function lieu(key: ConvKey): { nom: string; href: string; dm: boolean } | null {
+  function lieu(key: ConvKey): { nom: string; href: string; dm?: DM } | null {
     if (key.startsWith('d:')) {
-      const d = app.dms.find((x) => x.id === key.slice(2))
-      return d ? { nom: app.nomDe(d.other.id, d.other.pseudo), href: hrefs.dm(d.id), dm: true } : null
+      const dm = app.dms.find((x) => x.id === key.slice(2))
+      return dm ? { nom: app.nomDe(dm.other.id, dm.other.pseudo), href: hrefs.dm(dm.id), dm } : null
     }
     const c = app.channel(key.slice(2))
-    return c ? { nom: `${c.server.name} › # ${c.channel.name}`, href: hrefs.channel(c.server.id, c.channel.id), dm: false } : null
+    return c ? { nom: `${c.server.name} › # ${c.channel.name}`, href: hrefs.channel(c.server.id, c.channel.id) } : null
   }
 
   const mentions = $derived.by(() => {
@@ -54,7 +63,6 @@
       .filter((m) => !(m.group && m.server_id && ignored.includes(m.server_id)))
       .map((m) => ({ m, l: lieu(convKeyOf(m)) }))
       .filter((x): x is { m: Mention; l: NonNullable<ReturnType<typeof lieu>> } => x.l !== null)
-      .sort((a, b) => b.m.created_at.localeCompare(a.m.created_at))
   })
 
   const nonLus = $derived.by(() => {
@@ -64,6 +72,23 @@
       .map(([k, n]) => ({ k, n, l: lieu(k) }))
       .filter((x): x is { k: ConvKey; n: number; l: NonNullable<ReturnType<typeof lieu>> } => x.l !== null)
   })
+
+  interface Ligne { cle: string; href: string; qui?: { id: string; pseudo: string; serveur?: string }; nom: string; ou?: string; date?: string; texte: string; n?: number; mention?: boolean }
+  const debut = (contenu: string) => apercuMessage(contenu) || 'Pièce jointe'
+  const nouveaux = (n: number) => `${n} nouveau${n > 1 ? 'x' : ''} message${n > 1 ? 's' : ''}`
+
+  const aRattraper = $derived.by((): Ligne[] => {
+    const pourMoi: Ligne[] = [
+      ...mentions.map(({ m, l }) => ({ cle: m.message_id, href: `${l.href}/${m.message_id}`, qui: { ...m.author, serveur: m.server_id }, nom: app.nomDe(m.author.id, m.author.pseudo, m.server_id), ou: l.dm ? undefined : l.nom, date: m.created_at, texte: debut(m.content), mention: true })),
+      ...nonLus.flatMap(({ k, n, l }) => (l.dm ? [{ cle: k, href: l.href, qui: l.dm.other, nom: l.nom, date: l.dm.last_message?.created_at, texte: l.dm.last_message ? debut(l.dm.last_message.content) : nouveaux(n), n }] : [])),
+    ]
+    return [
+      ...pourMoi.sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '')),
+      ...nonLus.flatMap(({ k, n, l }) => (l.dm ? [] : [{ cle: k, href: l.href, nom: l.nom, texte: nouveaux(n), n }])),
+    ]
+  })
+  let tout = $state(false)
+  const montrees = $derived(tout || aRattraper.length <= VISIBLES + 1 ? aRattraper : aRattraper.slice(0, VISIBLES))
 
   function toutLu() {
     const keys = [...new Set([...mentions.map((x) => convKeyOf(x.m)), ...nonLus.map((x) => x.k)])]
@@ -92,7 +117,8 @@
     if (!dedans(channelId) && app.can(serverId, 'connect', channelId)) void voice.join(channelId, { muet: !app.can(serverId, 'speak', channelId) })
   }
 
-  const enLigne = $derived(app.dms.filter((d) => app.presenceOf(d.other.id) !== 'off'))
+  const presents = $derived(app.dms.filter((d) => app.presenceOf(d.other.id) !== 'off'))
+  const proches = $derived([...presents, ...app.dms.filter((d) => !presents.includes(d))].slice(0, VISIBLES))
 
   function occupation(id: string): string {
     for (const v of vocaux) if (v.ps.some((p) => p.user_id === id)) return `En vocal · ${v.info.channel.name}`
@@ -111,19 +137,16 @@
 
 </script>
 
-<header class="main-head">
-  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
-  <h1 class="grow">Accueil</h1>
-  <button class="v-btn sec sm palette" onclick={openSearch} aria-label="Rechercher ou aller à…" aria-keyshortcuts="Control+K">
-    <Icon name="cherche" size={16} /><span class="palette-libelle">Rechercher ou aller à…</span><span class="v-kbd">Ctrl K</span>
-  </button>
-</header>
+{#snippet ecrire()}<Bouton icone="edit" onclick={onecrire}>Écrire à quelqu'un</Bouton>{/snippet}
+<Entete titre="Accueil" action={app.servers.length ? ecrire : undefined} />
 
 <div class="accueil" use:garderPlace>
   <div class="contenu">
     <div class="salut">
       <span class="v-eyebrow">{date}</span>
-      {#if app.servers.length === 0}
+      {#if !discussions}
+        <h2 class="v-titre">{salut}{#if app.compte.nom}, <span class="v-surl">{app.compte.nom}</span>{/if}.</h2>
+      {:else if app.servers.length === 0}
         <h2 class="v-titre">Bienvenue, <span class="v-surl">{app.pseudo}</span>.</h2>
       {:else}
         <h2 class="v-titre">{salut}, <span class="v-surl">{app.pseudo}</span>.</h2>
@@ -131,9 +154,7 @@
       {/if}
     </div>
 
-    <DemandeNotifs />
-
-    {#if app.servers.length === 0}
+    {#if discussions && app.servers.length === 0}
       <div class="v-empty depart">
         <span class="depart-icone" aria-hidden="true"><Icon name="calque" size={32} /></span>
         <div class="depart-texte">
@@ -144,36 +165,26 @@
       </div>
     {/if}
 
-    {#if mentions.length || nonLus.length || vocaux.length}
+    {#if aRattraper.length || vocaux.length}
       <div class="grille">
-        {#if mentions.length || nonLus.length}
+        {#if aRattraper.length}
           <section class="v-card carte" aria-labelledby="h-rattraper">
             <div class="carte-tete"><h3 id="h-rattraper" class="grow">À rattraper</h3><button class="v-btn sm ghost" onclick={toutLu}>Tout marquer lu</button></div>
             <ul class="lignes">
-              {#each mentions.slice(0, 6) as { m, l } (m.message_id)}
+              {#each montrees as l (l.cle)}
                 <li>
-                  <button class="ligne mention" onclick={() => router.go(`${l.href}/${m.message_id}`)}>
-                    <Avatar pseudo={m.author.pseudo} userId={m.author.id} serverId={m.server_id ?? ''} size="sm" />
+                  <a class="ligne" class:mention={l.mention} href={l.href}>
+                    {#if l.qui}<Avatar pseudo={l.qui.pseudo} userId={l.qui.id} serverId={l.qui.serveur ?? ''} />{:else}<span class="ligne-icone" aria-hidden="true"><Icon name="hash" size={16} /></span>{/if}
                     <span class="ligne-corps">
-                      <span class="ligne-meta"><span class="v-ell"><b>{app.nomDe(m.author.id, m.author.pseudo, m.server_id)}</b> {l.dm ? 'en message privé' : 'dans'} {#if !l.dm}<b>{l.nom}</b>{/if}</span><span class="v-mono">{quand(m.created_at)}</span></span>
-                      <span class="v-ell">{m.content || 'Pièce jointe'}</span>
+                      <span class="ligne-meta"><span class="v-ell"><b>{l.nom}</b>{#if l.ou}{' '}dans <b>{l.ou}</b>{/if}</span>{#if l.date}<span class="v-mono">{quand(l.date)}</span>{/if}</span>
+                      <span class="v-ell" class:v-mute={!l.qui}>{l.texte}</span>
                     </span>
-                  </button>
-                </li>
-              {/each}
-              {#each nonLus.slice(0, 6) as { k, n, l } (k)}
-                <li>
-                  <button class="ligne" onclick={() => router.go(l.href)}>
-                    <span class="ligne-icone" aria-hidden="true"><Icon name={l.dm ? 'arobase' : 'hash'} size={16} /></span>
-                    <span class="ligne-corps">
-                      <span class="v-ell"><b>{l.nom}</b></span>
-                      <span class="v-note">{n} nouveau{n > 1 ? 'x' : ''} message{n > 1 ? 's' : ''}</span>
-                    </span>
-                    <span class="v-badge rose">{n}</span>
-                  </button>
+                    {#if l.n}<span class="v-badge rose" aria-label={nouveaux(l.n)}>{l.n}</span>{/if}
+                  </a>
                 </li>
               {/each}
             </ul>
+            {#if montrees.length < aRattraper.length}<button class="v-btn sm ghost suite" onclick={() => (tout = true)}>Voir les {aRattraper.length - montrees.length} autres</button>{/if}
           </section>
         {/if}
 
@@ -190,9 +201,9 @@
                 </span>
                 <span class="vocal-gens">
                   {#each v.ps.slice(0, 4) as p (p.user_id)}<Avatar pseudo={p.pseudo} userId={p.user_id} serverId={v.info.server.id} size="sm" speaking={voice.channelId === v.id && !!voice.speaking[p.user_id]} />{/each}
-                  {#if v.ps.length > 4}<span class="v-note">+{v.ps.length - 4}</span>{/if}
                 </span>
               </div>
+              <p class="vocal-noms">{enumerer(v.ps.map((p) => app.nomDe(p.user_id, p.pseudo, v.info.server.id)), v.ps.length)}</p>
               <button class="v-btn blk {dedans(v.id) ? 'sec' : 'rose'}" onclick={() => rejoindre(v.info.server.id, v.id)}>
                 {dedans(v.id) ? `Ouvrir « ${v.info.channel.name} »` : app.can(v.info.server.id, 'connect', v.id) ? `Rejoindre « ${v.info.channel.name} »` : `Voir « ${v.info.channel.name} »`}
               </button>
@@ -204,25 +215,56 @@
 
     <ATraiter />
 
-    {#if app.servers.length > 0 && !mentions.length && !nonLus.length && !aTraiter.lignes.length}
+    {#if discussions}<DemandeNotifs />{/if}
+
+    {#if app.servers.length > 0 && !aRattraper.length && !aTraiter.lignes.length}
       <EtatVide icone="ok" titre="Tu as tout lu">
-        {#snippet action()}
-          <Bouton onclick={onecrire}>Écrire à quelqu'un</Bouton>
-          {#if reprise}<a class="reprise" href={reprise.href}>Reprendre {reprise.nom}</a>{/if}
-        {/snippet}
+        {#snippet action()}{#if reprise}<a class="reprise" href={reprise.href}>Reprendre {reprise.nom}</a>{/if}{/snippet}
       </EtatVide>
     {/if}
 
-    {#if enLigne.length}
-      <section class="v-card carte" aria-labelledby="h-en-ligne">
-        <div class="carte-tete"><h3 id="h-en-ligne" class="grow">En ligne</h3><span class="v-note">{enLigne.length} sur {app.dms.length}</span></div>
+    {#if reprendre.elements.length}
+      <section class="v-card carte" aria-labelledby="h-reprendre">
+        <h3 id="h-reprendre">Reprendre</h3>
         <ul class="gens">
-          {#each enLigne as d (d.id)}
+          {#each reprendre.elements as r (r.id)}
             <li>
-              <button class="personne" onclick={() => router.go(hrefs.dm(d.id))}>
+              <a class="personne" href={r.href}>
+                <span class="pastille" aria-hidden="true"><Icon name={r.icone} size={26} /></span>
+                <span class="ligne-corps"><b class="v-ell">{r.titre}</b><span class="v-note">{r.detail}</span></span>
+              </a>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
+
+    {#if services.length}
+      <section class="v-card carte" aria-labelledby="h-services">
+        <h3 id="h-services">Tes services</h3>
+        <ul class="gens">
+          {#each services as s (s.id)}
+            <li>
+              <a class="personne" href={s.href}>
+                <span class="pastille" aria-hidden="true"><Icon name={s.icon} size={26} /></span>
+                <span class="ligne-corps"><b class="v-ell">{s.label}</b>{#if s.quoi}<span class="v-note v-ell">{s.quoi}</span>{/if}</span>
+              </a>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
+
+    {#if proches.length && reprendre.pret}
+      <section class="v-card carte" aria-labelledby="h-conversations">
+        <div class="carte-tete"><h3 id="h-conversations" class="grow">Conversations</h3>{#if presents.length}<span class="v-note">{presents.length} en ligne</span>{/if}</div>
+        <ul class="gens">
+          {#each proches as d (d.id)}
+            <li>
+              <a class="personne" href={hrefs.dm(d.id)}>
                 <Avatar pseudo={d.other.pseudo} userId={d.other.id} status={app.presenceOf(d.other.id)} />
                 <span class="ligne-corps"><b class="v-ell">{app.nomDe(d.other.id, d.other.pseudo)}</b><span class="v-note v-ell">{occupation(d.other.id)}</span></span>
-              </button>
+              </a>
             </li>
           {/each}
         </ul>
@@ -233,8 +275,6 @@
 </div>
 
 <style>
-  .palette { gap: 10px; color: var(--gris); }
-  .palette .v-kbd { margin-left: 4px; }
   .accueil { flex: 1; min-height: 0; overflow: auto; }
   .contenu { display: flex; flex-direction: column; gap: 28px; max-width: 1100px; padding: 32px 40px 48px; }
   .salut { display: flex; flex-direction: column; gap: 6px; }
@@ -248,10 +288,10 @@
   .grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 20px; align-items: start; }
   .carte { display: flex; flex-direction: column; gap: 12px; padding: 18px; }
   .carte-tete { display: flex; align-items: center; gap: 8px; }
-  .carte-tete h3 { margin: 0; font-size: 15px; font-weight: 700; }
+  .carte h3 { margin: 0; font-size: 15px; font-weight: 700; }
   .lignes, .gens { margin: 0; padding: 0; list-style: none; }
   .lignes { display: flex; flex-direction: column; gap: 2px; margin: 0 -6px; }
-  .ligne, .personne { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; padding: 10px 8px; border: 0; border-radius: var(--r-s); background: transparent; color: var(--encre); font: inherit; text-align: left; cursor: pointer; transition: background var(--d) var(--sortie); }
+  .ligne, .personne { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; padding: 10px 8px; border: 0; border-radius: var(--r-s); background: transparent; color: var(--encre); font: inherit; text-align: left; text-decoration: none; cursor: pointer; transition: background var(--d) var(--sortie); }
   .ligne:hover, .personne:hover { background: var(--papier-2); }
   .ligne.mention { background: var(--rose-doux); }
   .ligne.mention:hover { background: color-mix(in srgb, var(--rose) 60%, var(--rose-doux)); }
@@ -260,7 +300,10 @@
   .ligne-meta { display: flex; align-items: baseline; gap: 8px; color: var(--gris); font-size: 14px; }
   .ligne-meta > .v-ell { flex: 1; }
   .ligne-meta b { color: var(--encre); }
-  .ligne-icone { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 8px; background: var(--papier-2); color: var(--gris); }
+  .ligne-icone { display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: var(--r-s); background: var(--papier-2); color: var(--gris); }
+  .pastille { --logo-corps: #3a3550; display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 10px; background: #fde8ef; color: #3a3550; }
+  .suite { align-self: flex-start; }
+  .vocal-noms { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
   .vocal { display: flex; align-items: center; gap: 12px; min-width: 0; }
   .vocal-icone { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 14px; background: var(--rose); color: var(--encre); }
   .vocal-gens { display: flex; align-items: center; gap: 4px; flex: none; }
@@ -268,12 +311,7 @@
   @media (max-width: 900px) {
     .contenu { padding: 24px 16px 40px; gap: 20px; }
   }
-  @media (max-width: 560px) {
-    .palette-libelle, .palette .v-kbd { display: none; }
-    .palette { padding: 0 10px; }
-  }
   @media (pointer: coarse) {
     .ligne, .personne { min-height: 44px; }
-    .palette { min-height: 44px; min-width: 44px; }
   }
 </style>

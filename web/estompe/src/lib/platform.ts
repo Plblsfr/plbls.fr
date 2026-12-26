@@ -68,6 +68,7 @@ export interface NotificationDriver {
 export interface GlobalPttDriver {
   register(code: string, onChange: (on: boolean) => void): Promise<() => Promise<void>>
   check(code: string): Promise<string>
+  refus(code: string): string
 }
 
 export interface DebugStore {
@@ -83,8 +84,9 @@ export interface Space {
   title: string
   icon: IconName
   visible(): boolean
+  pastille?(): string
   nav: Component
-  page: Component<{ section?: string; onmenu: () => void }>
+  page: Component<{ section?: string }>
   pages?(): PageEspace[]
   contenus?(): Promise<ContenuEspace[]>
 }

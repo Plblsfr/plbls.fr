@@ -6,6 +6,7 @@ import { router } from '../../lib/route.svelte'
 import { app } from '../../lib/store.svelte'
 import { admin } from './admin.svelte'
 import { AUJOURDHUI, catalogue, fauxClient, journal, personnes, statsPleines, tropheesAdmin, trophees } from './essais'
+import Entete from '../../components/Entete.svelte'
 import SablierAdmin from './SablierAdmin.svelte'
 import SablierSpace from './SablierSpace.svelte'
 import { adminApi, sablierApi, type ClientSablier, type SablierMe } from './sablier'
@@ -35,13 +36,13 @@ beforeEach(() => {
     return new Response(JSON.stringify(corps), { status: 200, headers: { 'Content-Type': 'application/json' } })
   }))
 })
-afterEach(() => { confirmation.en?.resoudre({ ok: false, valeur: '' }); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); router.remplacer('#/'); sablier.reinitialiser(); admin.reinitialiser(); app.sablierMe = null; app.details = {}; history.replaceState(null, '', '#/') })
+afterEach(() => { sessionStorage.clear(); confirmation.en?.resoudre({ ok: false, valeur: '' }); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); router.remplacer('#/'); sablier.reinitialiser(); admin.reinitialiser(); app.sablierMe = null; app.details = {}; history.replaceState(null, '', '#/') })
 
 describe('administration des stats', () => {
   it('C1 : sans sablier:admin, la route d’administration retombe sur le jeu et les trophées', async () => {
     app.sablierMe = moi(false)
     const lister = vi.mocked(adminApi.personnes)
-    const vue = render(SablierSpace, { section: 'admin', id: 'personnes', detail: 'kc-camille', onmenu: () => {} })
+    const vue = render(SablierSpace, { section: 'admin', id: 'personnes', detail: 'kc-camille' })
     expect(await vue.findByRole('region', { name: 'Stats par domaine' })).toBeInTheDocument()
     expect(vue.queryByRole('heading', { name: 'Administration des stats' })).toBeNull()
     expect(vue.queryByRole('navigation', { name: 'Administration' })).toBeNull()
@@ -50,16 +51,25 @@ describe('administration des stats', () => {
   })
 
   it('C1 : avec sablier:admin, les onglets et la liste des personnes', async () => {
-    const vue = render(SablierSpace, { section: 'admin', onmenu: () => {} })
+    const vue = render(SablierSpace, { section: 'admin' })
     expect(vue.getByRole('heading', { level: 1, name: 'Administration des stats' })).toBeInTheDocument()
     const onglets = within(vue.getByRole('navigation', { name: 'Administration' })).getAllByRole('link')
     expect(onglets.map((a) => [a.textContent, a.getAttribute('href'), a.getAttribute('aria-current')])).toEqual([['Personnes', '#/stats/admin/personnes', 'page'], ['Totaux', '#/stats/admin/totaux', null], ['Journal', '#/stats/admin/journal', null], ['Trophées', '#/stats/admin/trophees', null]])
     const liste = within(await vue.findByRole('region', { name: 'Personnes' }))
     expect(liste.getByText(/est noté au journal/)).toBeInTheDocument()
-    expect(liste.getAllByRole('rowheader').map((th) => th.textContent)).toEqual(['Camille', 'moitoi'])
+    expect(liste.getAllByRole('rowheader').map((th) => th.textContent)).toEqual(['Voir ses stats, Camille', 'Voir ses stats, moitoi'])
     expect(liste.getByRole('link', { name: 'Voir ses stats, Camille' })).toHaveAttribute('href', '#/stats/admin/personnes/kc-camille')
-    await fireEvent.input(liste.getByLabelText('Chercher une personne'), { target: { value: 'cam' } })
-    expect(liste.getAllByRole('rowheader').map((th) => th.textContent)).toEqual(['Camille'])
+    await fireEvent.input(vue.getByLabelText('Chercher une personne'), { target: { value: 'cam' } })
+    expect(liste.getAllByRole('rowheader').map((th) => th.textContent)).toEqual(['Voir ses stats, Camille'])
+  })
+
+  it('d’un onglet à l’autre, l’en-tête garde la recherche et l’action de la page ouverte', async () => {
+    const vue = render(SablierSpace, { section: 'admin', id: 'trophees' })
+    expect(await vue.findByRole('link', { name: 'Créer un trophée' })).toBeInTheDocument()
+    await vue.rerender({ section: 'admin', id: 'personnes' })
+    expect(await vue.findByRole('searchbox', { name: 'Chercher une personne' })).toBeInTheDocument()
+    await vue.rerender({ section: 'admin', id: 'totaux' })
+    expect(vue.queryByRole('searchbox', { name: 'Chercher une personne' })).toBeNull()
   })
 
   it('C6 : les personnes sans compte sont listées, l’effacement passe par la même confirmation EFFACER', async () => {
@@ -69,7 +79,7 @@ describe('administration des stats', () => {
     const sans = within(await vue.findByRole('region', { name: 'Personnes sans compte' }))
     expect(sans.getByText('Compte supprimé · 7f3a…c2')).toBeInTheDocument()
     expect(sans.getByText(/Stats du 3 mars 2024 au 12 juin 2026 · dernière activité il y a 5 mois/)).toBeInTheDocument()
-    expect(sans.queryByText(/cette liste est approximative/)).toBeNull()
+    expect(sans.queryByText(/celle-ci est approximative/)).toBeNull()
     await fireEvent.click(sans.getByRole('button', { name: 'Effacer ses données…, Compte supprimé · 7f3a…c2' }))
     const boite = within(await waitFor(() => { const d = document.querySelector<HTMLElement>('[role="alertdialog"]'); expect(d).not.toBeNull(); return d! }))
     expect(boite.getByText(/Un import d’historique rejoué ensuite serait compté de nouveau/)).toBeInTheDocument()
@@ -87,7 +97,7 @@ describe('administration des stats', () => {
     vi.mocked(adminApi.personnes).mockResolvedValue({ directory: 'local', people: personnes().people.filter((p) => p.known) })
     const vue = render(SablierAdmin, { onglet: 'personnes' })
     const sans = within(await vue.findByRole('region', { name: 'Personnes sans compte' }))
-    expect(sans.getByRole('note')).toHaveTextContent('cette liste est approximative')
+    expect(sans.getByRole('note')).toHaveTextContent('celle-ci est approximative')
     expect(sans.getByText('Aucune personne sans compte.')).toBeInTheDocument()
   })
 
@@ -147,7 +157,11 @@ describe('administration des stats', () => {
     expect(await page.findByText('3 trophées, 2 actifs. Un trophée désactivé n’est plus affiché et revient s’il est réactivé.')).toBeInTheDocument()
     const ligne = within(page.getByRole('rowheader', { name: /Appel fleuve/ }).closest('tr')!)
     expect(ligne.getByText('caché')).toBeInTheDocument()
-    expect(ligne.getByText('3 h')).toBeInTheDocument()
+    expect(ligne.getByText(/^Exploit particulier : .+ \(3 h\)$/)).toBeInTheDocument()
+    expect(ligne.getByText('Personne ne l’a encore')).toBeInTheDocument()
+    const platine = page.getByRole('rowheader', { name: /Platine/ }).closest('tr')!
+    expect(platine).toHaveTextContent('Débloqué par 4 personnes')
+    expect(platine).not.toHaveTextContent('· tout')
     const actif = ligne.getByRole('switch', { name: 'Appel fleuve actif' }) as HTMLInputElement
     expect(actif.checked).toBe(false)
     await fireEvent.click(actif)
@@ -160,13 +174,14 @@ describe('administration des stats', () => {
     const vue = render(SablierAdmin, { onglet: 'trophees', detail: 'nouveau' })
     const page = within(await vue.findByRole('region', { name: 'Créer un trophée' }))
     await fireEvent.click(await page.findByRole('button', { name: 'Enregistrer' }))
-    expect(page.getAllByText('De 1 à 60 caractères.').length).toBeGreaterThan(0)
+    await waitFor(() => expect(page.getByLabelText('Nom')).toHaveFocus())
+    expect(page.getByText('Donne un nom au trophée.')).toBeInTheDocument()
     expect(creer).not.toHaveBeenCalled()
     await fireEvent.input(page.getByLabelText('Nom'), { target: { value: 'Mélomane' } })
-    expect((page.getByLabelText('Clé') as HTMLInputElement).value).toBe('melomane')
+    expect(page.queryByLabelText('Clé')).toBeNull()
     await fireEvent.input(page.getByLabelText('Description'), { target: { value: 'Du temps passé à écouter.' } })
     await fireEvent.click(page.getByRole('button', { name: 'Icône casque' }))
-    await fireEvent.change(page.getByLabelText('Stat du catalogue'), { target: { value: 'usage.active_seconds' } })
+    await fireEvent.change(page.getByLabelText('Ce qui est compté'), { target: { value: 'usage.active_seconds' } })
     await fireEvent.change(page.getByLabelText('Période'), { target: { value: 'month' } })
     expect(page.getByText('Seuils par palier, en heures')).toBeInTheDocument()
     await fireEvent.input(page.getByLabelText('Palier 1'), { target: { value: '10' } })
@@ -182,13 +197,28 @@ describe('administration des stats', () => {
     await waitFor(() => expect(router.current).toMatchObject({ name: 'stats', section: 'admin', id: 'trophees', detail: undefined }))
   })
 
+  it('un trophée en cours d’écriture se retrouve au retour, et « Annuler » demande avant de le perdre', async () => {
+    render(ConfirmModal)
+    const premiere = render(SablierAdmin, { onglet: 'trophees', detail: 'nouveau' })
+    await fireEvent.input(await premiere.findByLabelText('Nom'), { target: { value: 'Marmotte' } })
+    premiere.unmount()
+    const vue = render(SablierAdmin, { onglet: 'trophees', detail: 'nouveau' })
+    expect(((await vue.findByLabelText('Nom')) as HTMLInputElement).value).toBe('Marmotte')
+    await fireEvent.click(vue.getByRole('button', { name: 'Annuler' }))
+    const boite = within(await waitFor(() => { const d = document.querySelector<HTMLElement>('[role="alertdialog"]'); expect(d).not.toBeNull(); return d! }))
+    expect(boite.getByText('Abandonner ce trophée ?')).toBeInTheDocument()
+    await fireEvent.click(boite.getByRole('button', { name: 'Abandonner' }))
+    await waitFor(() => expect(sessionStorage.length).toBe(0))
+  })
+
   it('modifier un trophée n’envoie que les champs changés, et affiche le refus du serveur', async () => {
     const modifier = vi.spyOn(adminApi, 'modifier').mockRejectedValueOnce(new ApiError(400, 'invalid', 'thresholds : strictement croissants')).mockImplementation(async (_id, t) => ({ ...tropheesAdmin()[0], ...t }) as never)
+    render(Entete)
     const vue = render(SablierAdmin, { onglet: 'trophees', detail: '6' })
     const page = within(await vue.findByRole('region', { name: 'Modifier un trophée' }))
-    expect(await page.findByRole('heading', { name: 'Modifier « Platine »' })).toBeInTheDocument()
+    expect(await vue.findByRole('heading', { name: 'Modifier « Platine »' })).toBeInTheDocument()
     expect(page.queryByLabelText('Clé')).toBeNull()
-    expect(page.queryByRole('button', { name: 'Exploit codé' })).toBeNull()
+    expect(page.queryByRole('button', { name: 'Exploit particulier' })).toBeNull()
     expect((page.getByLabelText('Palier 2') as HTMLInputElement).value).toBe('100')
     await fireEvent.input(page.getByLabelText('Palier 2'), { target: { value: '90' } })
     await fireEvent.click(page.getByRole('button', { name: 'Enregistrer' }))
@@ -204,12 +234,12 @@ describe('administration des stats', () => {
     const page = within(await vue.findByRole('region', { name: 'Créer un trophée' }))
     await fireEvent.input(await page.findByLabelText('Nom'), { target: { value: 'Bavard' } })
     await fireEvent.input(page.getByLabelText('Description'), { target: { value: 'Un très long appel.' } })
-    await fireEvent.click(page.getByRole('button', { name: 'Exploit codé' }))
-    expect((page.getByLabelText('Paramètre, en heures') as HTMLInputElement).value).toBe('3')
-    await fireEvent.input(page.getByLabelText('Paramètre, en heures'), { target: { value: '5' } })
+    await fireEvent.click(page.getByRole('button', { name: 'Exploit particulier' }))
+    expect((page.getByLabelText('Valeur à atteindre, en heures') as HTMLInputElement).value).toBe('3')
+    await fireEvent.input(page.getByLabelText('Valeur à atteindre, en heures'), { target: { value: '5' } })
     await fireEvent.click(page.getByRole('button', { name: 'Enregistrer' }))
     await waitFor(() => expect(creer).toHaveBeenCalledWith({ key: 'bavard', name: 'Bavard', description: 'Un très long appel.', icon: 'trophee', hidden: false, active: true, kind: 'exploit', exploit: 'long_appel', parameter: 18_000 }))
-    await fireEvent.change(page.getByLabelText('Exploit codé'), { target: { value: 'mois_parfait' } })
-    expect(page.queryByLabelText(/^Paramètre/)).toBeNull()
+    await fireEvent.change(page.getByLabelText('Exploit particulier'), { target: { value: 'mois_parfait' } })
+    expect(page.queryByLabelText(/^Valeur à atteindre/)).toBeNull()
   })
 })

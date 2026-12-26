@@ -316,7 +316,7 @@ async fn connexion(
                     Ok(true) => permission_hs = None,
                     Ok(false) => {
                         state.acces_retire(&user_id).await;
-                        break Some((ACCES_RETIRE, "accès à Estompe retiré"));
+                        break Some((ACCES_RETIRE, "accès à la messagerie retiré"));
                     }
                 }
             }
@@ -983,7 +983,7 @@ mod tests {
         e.avancer(Duration::from_secs(31));
         assert_eq!(
             fermeture(&mut w).await,
-            Some((4403, "accès à Estompe retiré".to_string()))
+            Some((4403, "accès à la messagerie retiré".to_string()))
         );
         assert_eq!(*appels.lock().unwrap(), [a]);
     }

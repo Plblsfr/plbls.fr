@@ -29,6 +29,8 @@ export function lignesATraiter(a: Attentes): ATraiterLigne[] {
 
 class ATraiter {
   attentes = $state.raw<Attentes>({ films: [], problemes: 0, signalements: [], pannes: [], demandes: [] })
+  lu = $state(false)
+  echec = $state('')
   lignes = $derived(lignesATraiter(this.attentes))
   films = $derived(app.movies && app.entracteMe?.permissions.admin ? this.attentes.films.length : 0)
   regie = $derived(this.attentes.problemes)
@@ -39,7 +41,8 @@ class ATraiter {
     const tour = ++this.tour
     const avant = this.attentes
     const section = (id: string) => app.adminSections.some((s) => s.id === id)
-    const lire = <T>(permis: boolean, appel: () => Promise<T>, vide: T, garde: T) => (permis ? appel().catch(() => garde) : Promise.resolve(vide))
+    let manque = false
+    const lire = <T>(permis: boolean, appel: () => Promise<T>, vide: T, garde: T) => (permis ? appel().catch(() => { manque = true; return garde }) : Promise.resolve(vide))
     const [films, problemes, signalements, pannes, demandes] = await Promise.all([
       lire(app.movies && !!app.entracteMe?.permissions.admin, async () => (await entracteApi.adminRequests({ state: 'en_attente' })).items, [], avant.films),
       lire(app.regie, async () => problems(await regieApi.status()), 0, avant.problemes),
@@ -47,7 +50,10 @@ class ATraiter {
       lire(app.vigie, async () => (await vigieApi.lister()).filter((m) => m.state === 'down'), [], avant.pannes),
       lire(section('acces'), () => api.accessRequests(), [], avant.demandes),
     ])
-    if (tour === this.tour) this.attentes = { films, problemes, signalements, pannes, demandes }
+    if (tour !== this.tour) return
+    this.attentes = { films, problemes, signalements, pannes, demandes }
+    this.echec = manque ? 'Impossible de lire tout ce qui attend pour le moment.' : ''
+    this.lu = true
   }
 
   suivre = () => {

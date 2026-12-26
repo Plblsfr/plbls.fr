@@ -1,0 +1,6 @@
+- [x] Stats s'ouvre sur tes chiffres de la semaine. La page s'appelle « Mes stats » : la semaine d'abord, avec l'écart par rapport à la semaine d'avant et une barre par jour qu'on touche pour lire sa durée, puis les jours d'affilée, les douze derniers mois (entiers, même au téléphone) et les trois trophées les plus proches. Tant qu'une période n'est pas lue, aucun chiffre d'une autre ne reste affiché. Non vérifié : un vrai téléphone.
+- [x] Les trophées ont leur page. « Débloqués », « En cours » ou « Tous », les terminés en tête, avec une recherche par nom. Plusieurs trophées gagnés s'annoncent en une seule fenêtre au lieu d'une par trophée.
+- [x] Choisir ce que les autres voient se fait depuis l'aperçu de ta fiche. « Ajouter une stat » ouvre une fenêtre où l'on touche les stats et les médailles à montrer. Ce que les autres voient ne change pas tant que tu ne touches à rien.
+- [x] Le récap se feuillette au doigt, nomme ses médailles, et n'est annoncé qu'une fois.
+- [x] Administration des stats : les listes tiennent dans l'écran et chaque ligne s'ouvre, « Enregistrer » reste visible, un trophée à moitié écrit n'est plus perdu, et le formulaire dit quoi corriger.
+- [x] Des mots simples dans Stats. « Jours d'affilée », « Trajets », « Télécharger » ; le fichier téléchargé s'appelle « mes-stats » suivi de la date.

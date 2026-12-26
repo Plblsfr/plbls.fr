@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Abonnement } from './api'
-import { abregeDe, apresReponse, arcs, cartesDe, choixDe, CIRCONFERENCE, demanderParDefaut, descriptionAnneau, ecartTotal, groupesAbonnements, hauteur, lignes, milieu, moisDe, moyenneAvant, moyenneHistorique, mouvements, parJour, portees, raisonDe, restantes, segmentsDe, titreDe, voisines } from './calculs'
+import { abregeDe, apresReponse, arcs, cartesDe, CIRCONFERENCE, comparaison, demanderParDefaut, descriptionAnneau, ecartTotal, groupesAbonnements, hauteur, lignes, milieu, moisDe, moyenneAvant, moyenneHistorique, mouvements, parJour, porteeReponse, portees, precision, raisonDe, repere, restantes, segmentsDe, titreDe, voisines } from './calculs'
 import { operation, periode, point, question, resume } from './essais'
 
 const n = (t: string) => t.replace(/[  ]/g, ' ')
@@ -36,13 +36,35 @@ describe('lignes de l’accueil et écarts', () => {
     expect(ecartTotal(nov)).toBe(12_800)
   })
 
+  it('mois en cours : compare au même jour, pas au mois entier', () => {
+    const entier = resume(periode(2026, 10), [['courses', 39_800]])
+    const enCours = resume(periode(2026, 11, { current: true }), [['courses', 12_000]], {
+      previous: { period: entier.period!, total: 39_800, difference: -27_800, change_bp: -7000, same_day: { date: '2026-10-25', total: 12_000, difference: 0, change_bp: 0, categories: [{ key: 'courses', name: 'Courses', amount: 12_000, share_bp: 10_000, operations: 1 }], to_confirm: { key: 'a_confirmer', name: 'À classer', amount: 0, share_bp: 0, operations: 0 } } },
+    })
+    expect(lignes(enCours, entier)[0].ecart).toBe(0)
+    expect(ecartTotal(enCours)).toBe(0)
+    expect(n(repere(enCours)!.colonne)).toBe('au 25 oct.')
+    expect(comparaison(0, repere(enCours)!.phrase)).toBe('Comme au 25 octobre')
+    expect(n(comparaison(21_600, repere(enCours)!.phrase))).toBe('+216 € par rapport au 25 octobre')
+    const fini = { ...enCours, previous: { period: entier.period!, total: 39_800, difference: -27_800, change_bp: -7000 } }
+    expect(repere(fini)).toEqual({ colonne: 'écart oct.', phrase: 'octobre' })
+    expect(n(comparaison(-27_800, 'octobre'))).toBe('−278 € par rapport à octobre')
+  })
+
+  it('n’écrit pas deux fois le nom du commerçant', () => {
+    const o = { merchant_name: 'Crêperie du Steïr', merchant: 'CREPERIE DU STEIR', label: 'CARTE CREPERIE', category_source: null }
+    expect(precision(o)).toBe('')
+    expect(precision({ ...o, merchant: 'CREPERIE QUIMPER' })).toBe('CREPERIE QUIMPER')
+    expect(precision({ ...o, category_source: 'manuelle' })).toBe('classée par toi')
+  })
+
   it('sans résumé précédent, pas d’écart', () => {
     expect(lignes(nov, null).every((x) => x.ecart === null && x.precedent === null)).toBe(true)
     expect(ecartTotal(oct)).toBeNull()
   })
 
   it('décrit l’anneau en toutes lettres', () => {
-    expect(n(descriptionAnneau(lignes(nov, oct), nov))).toBe('Répartition des dépenses de novembre 2026 : Logement 780 €, Courses 412 €, Transport 187 €, Restaurants 142 €, à confirmer 94 €')
+    expect(n(descriptionAnneau(lignes(nov, oct), nov))).toBe('Répartition des dépenses de novembre 2026 : Logement 780 €, Courses 412 €, Transport 187 €, Restaurants 142 €, à classer 94 €')
   })
 
   it('découpe l’anneau en arcs proportionnels avec un espace, sans segment négatif ou nul', () => {
@@ -78,7 +100,7 @@ describe('détail et évolution', () => {
   })
 
   it('moyenne sur les périodes complètes, hauteur des barres', () => {
-    expect(moyenneHistorique(points)).toBe(175_000)
+    expect(moyenneHistorique(points)).toEqual({ montant: 175_000, mois: 11 })
     expect(moyenneHistorique([])).toBeNull()
     expect(hauteur(90, 180)).toBe(50)
     expect(hauteur(1, 100_000)).toBe(2)
@@ -86,7 +108,7 @@ describe('détail et évolution', () => {
   })
 
   it('moyenne habituelle d’une catégorie sur les 3 périodes complètes qui précèdent', () => {
-    expect(moyenneAvant(points, 'restaurants', '2026-11-01')).toBe(14_000)
+    expect(moyenneAvant(points, 'restaurants', '2026-11-01')).toEqual({ montant: 14_000, mois: 3 })
     expect(moyenneAvant(points, 'courses', '2025-12-01')).toBeNull()
   })
 
@@ -121,17 +143,18 @@ describe('questions', () => {
     expect(cartesDe(qs).map((c) => c.operation.id)).toEqual([11, 12, 13, 14])
   })
 
-  it('deux choix : la suggestion, puis la catégorie la plus fréquente, sinon un repli', () => {
-    expect(choixDe(qs[0], ['courses', 'logement'])).toEqual(['transport', 'courses'])
-    expect(choixDe(qs[0], ['transport'])).toEqual(['transport', 'courses'])
-    expect(choixDe(qs[1])).toEqual(['courses', 'transport'])
-    expect(raisonDe(qs[0], ['transport', 'courses'])).toBe('Ce commerce a plusieurs activités : transport ou courses ?')
-    expect(raisonDe(qs[1], [])).toBe('Commerçant introuvable dans la base des entreprises.')
+  it('dit pourquoi on demande, sans mot de métier ni catégorie devinée', () => {
+    expect(raisonDe(qs[0])).toBe('Ce commerce vend plusieurs choses.')
+    expect(raisonDe(qs[1])).toBe('Tirelire ne connaît pas ce commerçant.')
+    expect(raisonDe(qs[2])).toBe('La banque ne dit pas à qui tu as payé.')
   })
 
-  it('« toujours me demander » cochée par défaut pour un commerçant ambigu', () => {
-    expect(qs.map(demanderParDefaut)).toEqual([true, false, false])
+  it('« toujours me demander » cochée d’avance seulement si la personne l’a demandé', () => {
+    expect(qs.map(demanderParDefaut)).toEqual([false, false, false])
     expect(demanderParDefaut(question(6, [1], { reason: 'ambigu' }))).toBe(true)
+    expect(porteeReponse(false, 8)).toBe('Ta réponse vaudra pour ses 8 dépenses, et pour les prochaines.')
+    expect(porteeReponse(false, 1)).toBe('Ta réponse vaudra aussi pour les prochaines.')
+    expect(porteeReponse(true, 8)).toBe('Tirelire te redemandera à chaque fois.')
   })
 
   it('cochée : cette opération et marquage ambigu si besoin ; décochée : tout le commerçant', () => {

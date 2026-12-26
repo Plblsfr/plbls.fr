@@ -3,7 +3,7 @@ import { app } from '../../../../web/estompe/src/lib/store.svelte'
 import { prefs } from '../../../../web/estompe/src/lib/prefs.svelte'
 import { avatars } from '../../../../web/estompe/src/blocks/avatars/avatars.svelte'
 import { router } from '../../../../web/estompe/src/lib/route.svelte'
-import { registerGlobalPtt } from './ptt-global'
+import { registerGlobalPtt } from './ptt-global.svelte'
 import { tapNotifications } from '../../../../web/estompe/src/blocks/notifications/notify'
 import { notify } from '../../../../web/estompe/src/lib/ui'
 import { dataUrl, overlayUi } from './overlay.svelte'
@@ -105,7 +105,7 @@ export function startMsgOverlay() {
         let stop = false
         registerGlobalPtt(code, (on) => on && run())
           .then((r) => { if (stop) void r(); else release = r })
-          .catch((e) => notify.info((e as Error).message))
+          .catch(() => {})
         return () => { stop = true; void release?.() }
       })
     }

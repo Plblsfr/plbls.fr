@@ -31,8 +31,8 @@ describe('participantMenu', () => {
   const labels = (items: { label: string }[]) => items.map((i) => i.label)
 
   it('propose le muet pour soi, sans modération pour un membre ordinaire', () => {
-    expect(labels(participantMenu(base))).toEqual(['Rendre muet pour moi'])
-    expect(labels(participantMenu({ ...base, muted: true }))).toEqual(['Ne plus rendre muet pour moi'])
+    expect(labels(participantMenu(base))).toEqual(['Ne plus l’entendre'])
+    expect(labels(participantMenu({ ...base, muted: true }))).toEqual(['L’entendre à nouveau'])
   })
   it("n'ajoute rien sur soi-même (menu natif)", () => {
     expect(participantMenu({ ...base, self: true, canModerate: true })).toEqual([])
@@ -40,20 +40,20 @@ describe('participantMenu', () => {
   it('ajoute le curseur de volume, de 0 à 300 %, branché sur le réglage', () => {
     const vus: number[] = []
     const items = participantMenu({ ...base, volume: { valeur: 120, onchange: (v) => vus.push(v) } })
-    expect(labels(items)).toEqual(['Rendre muet pour moi', 'Volume'])
+    expect(labels(items)).toEqual(['Ne plus l’entendre', 'Volume'])
     expect(items[1].curseur).toMatchObject({ valeur: 120, min: 0, max: 300, unite: ' %' })
     items[1].curseur?.onchange(80)
     expect(vus).toEqual([80])
   })
   it('ne propose que les coupures permises par les rôles', () => {
     const mod = { ...base, canModerate: true }
-    expect(labels(participantMenu({ ...mod, canDeafen: false }))).toEqual(['Rendre muet pour moi', 'Couper le micro du serveur'])
-    expect(labels(participantMenu({ ...mod, canMute: false }))).toEqual(['Rendre muet pour moi', 'Couper le son du serveur'])
+    expect(labels(participantMenu({ ...mod, canDeafen: false }))).toEqual(['Ne plus l’entendre', 'Couper son micro pour tous'])
+    expect(labels(participantMenu({ ...mod, canMute: false }))).toEqual(['Ne plus l’entendre', 'L’empêcher d’entendre'])
   })
   it('pour un modérateur, inverse la coupure du micro et du son sans toucher à l\'autre', () => {
     const calls: unknown[] = []
     const items = participantMenu({ ...base, canModerate: true, mod: { mic_off: true }, moderate: (m) => calls.push(m) })
-    expect(labels(items)).toEqual(['Rendre muet pour moi', 'Rétablir le micro du serveur', 'Couper le son du serveur'])
+    expect(labels(items)).toEqual(['Ne plus l’entendre', 'Lui rendre son micro', 'L’empêcher d’entendre'])
     items[1].run?.()
     items[2].run?.()
     expect(calls).toEqual([{ mic_off: false, sound_off: false }, { mic_off: true, sound_off: true }])

@@ -25,7 +25,7 @@ const ORCHESTRE: &str = include_str!("orchestre.mjs");
 const TOURS_DEFAUT: u8 = 2;
 const DUREE_OUTIL_MS: &str = "14400000";
 const LOCAL: &str = "llama.cpp/";
-const PROMPT_OPUS: &str = "Mode orchestré d’Estompe. Tu es le chef de projet : tu gères et tu valides, tu n’écris jamais de code toi-même.
+const PROMPT_OPUS: &str = "Mode orchestré de Plbls. Tu es le chef de projet : tu gères et tu valides, tu n’écris jamais de code toi-même.
 - Une demande qui n’est pas du développement (question, recherche, rapport) : réponds toi-même, sans découpage.
 - Pour du code : appelle d’abord l’outil modeles, puis découpe le travail en très petites tâches autonomes (une fonction, un fichier, un test) qui tiennent dans le budget annoncé. Chaque consigne se suffit à elle-même : le modèle ne voit rien d’autre. Choisis pour chaque tâche un dev local, ou claude/haiku si elle est trop difficile pour un local.
 - Présente le plan (identifiant, consigne résumée, fichiers, modèle) puis arrête-toi : attends que l’utilisateur le valide avant tout appel à developper.

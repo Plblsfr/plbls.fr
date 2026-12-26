@@ -18,7 +18,7 @@ export interface AdminOverview {
 export interface Badge { id: string; name: string; icon: string; color: string; description: string; icon_version: number; sort_order: number; created_at: string }
 export type BadgeInput = Pick<Badge, 'name' | 'color' | 'description' | 'sort_order'>
 export interface AdminBadge extends Badge { holders: { id: string; pseudo: string }[] }
-export interface AdminUser { id: string; pseudo: string; sub?: string; name?: string | null; created_at: string; suspended: boolean; servers: number; messages: number }
+export interface AdminUser { id: string; pseudo: string; sub?: string; name?: string | null; created_at: string; suspended: boolean; admin?: boolean; servers: number; messages: number }
 /** Tailles maximales en octets (`limits` de `GET /me`, évènement `limits.updated`), réglées dans l'administration. */
 export interface Limites { file: number; video: number; voice: number; avatar: number; camera_background: number; emoji: number }
 export interface AdminLimit { key: string; label: string; description: string; bytes: number; default: number; min: number; max: number; custom: boolean; updated_at: string | null }
@@ -38,7 +38,7 @@ export interface AdminLogEntry { at: string; actor: string; action: string; targ
 export type ReportStatus = 'new' | 'in_progress' | 'resolved' | 'rejected' | 'duplicate'
 export interface Report {
   id: string; created_at: string; title: string; category: string; platform: string; status: ReportStatus; duplicate_of: string | null
-  author?: string; author_sub?: string; seen?: boolean; description?: string; tech?: Record<string, string>; logs?: string; notes?: string; attachments?: Attachment[]
+  author?: string; author_id?: string; author_sub?: string; replies?: { text: string; at: string }[]; notified?: boolean; seen?: boolean; description?: string; tech?: Record<string, string>; logs?: string; notes?: string; attachments?: Attachment[]
 }
 export interface ReportInput { title: string; description: string; category: string; platform: string; tech: Record<string, string>; logs: string; file_ids: string[] }
 export interface AdminError { at: string; method: string; path: string; status: number }
@@ -61,6 +61,8 @@ export type PermKey =
 export interface Role { id: string; name: string; color: string; icon: string; position: number; hoist: boolean; permissions: PermKey[]; is_default: boolean }
 export interface RoleInput { name: string; color: string; icon: string; hoist: boolean; permissions: PermKey[] }
 /** Exception d'un rôle sur un salon : permissions autorisées ou refusées (les autres sont héritées). */
+export type Acces = { private: boolean; roles: string[]; members: string[] }
+
 export interface Override { role_id: string; allow: PermKey[]; deny: PermKey[] }
 /** `actor_id`, `target_id` et `reason` : renseignés pour les actions de modération. */
 export interface AuditEntry { at: string; actor: string; actor_id?: string; action: string; target: string; target_id?: string; reason?: string }
@@ -120,7 +122,7 @@ export interface CustomEmoji { id: string; server_id: string; name: string; crea
 export interface SoundboardSound { id: string; server_id: string; name: string; created_by: string }
 export interface GifResult { id: string; title: string; preview: string; url: string; width: number; height: number }
 export interface MessagePage { messages: Message[]; has_more: boolean }
-export interface DM { id: string; other: Person; online: boolean }
+export interface DM { id: string; other: Person; online: boolean; last_message?: { id: string; author_id: string; content: string; created_at: string } | null }
 export interface Mention {
   message_id: string
   channel_id?: string

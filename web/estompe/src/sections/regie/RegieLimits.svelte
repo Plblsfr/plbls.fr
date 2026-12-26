@@ -2,7 +2,7 @@
   import { Modal, Bouton, Interrupteur } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
   import { notify } from '../../lib/ui'
-  import { limitBytes, limitInput, regieApi, type GlobalTransfer } from './regie'
+  import { connexionTexte, limitBytes, limitInput, regieApi, type GlobalTransfer } from './regie'
 
   let { transfer, onclose }: { transfer: GlobalTransfer; onclose: () => void } = $props()
 
@@ -23,6 +23,7 @@
 </script>
 
 <Modal title="Limites de débit" {onclose}>
+  <p class="v-note">Connexion {connexionTexte(transfer.connection)}{transfer.peers !== undefined ? ` · ${transfer.peers} pairs` : ''}</p>
   <form class="rg-form" onsubmit={save}>
     <p class="v-note">Limites globales de qBittorrent, en Ko/s. Vide : sans limite.{transfer.alternative ? ' Les valeurs affichées sont celles du mode alternatif, actif.' : ''}</p>
     <label class="plbls-field"><span>Réception (Ko/s)</span><input class="plbls-input" inputmode="decimal" aria-invalid={d === null} bind:value={download} /></label>

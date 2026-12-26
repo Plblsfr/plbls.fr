@@ -7,8 +7,8 @@ Chaque composant a une démonstration dans la vitrine (`npm run vitrine --worksp
 
 - **Actions** : [Bouton](#bouton), [BoutonIcone](#boutonicone), [BoutonFichier](#boutonfichier), [BarreActions](#barreactions)
 - **Saisie** : [Interrupteur](#interrupteur), [ChampRecherche](#champrecherche), [ChoixPersonne](#choixpersonne), [ChampDate](#champdate)
-- **Navigation** : [Segments](#segments)
-- **Retour** : [Alerte](#alerte), [Attente](#attente), [EtatVide](#etatvide), [Loader](#loader), [Squelette](#squelette), [Progression](#progression)
+- **Navigation** : [EntetePage](#entetepage), [PanneauReglages](#panneaureglages), [Segments](#segments)
+- **Retour** : [Alerte](#alerte), [Annonce](#annonce), [Attente](#attente), [EtatVide](#etatvide), [Loader](#loader), [Squelette](#squelette), [Progression](#progression)
 - **Affichage** : [Etiquette](#etiquette), [Puce](#puce), [Icon](#icon), [LogoChargement](#logochargement)
 - **Surcouches** : [Modal](#modal), [ConfirmModal](#confirmmodal), [ContextMenu](#contextmenu)
 - **Utilitaires** : [confirmer · garder · saisir](#confirmer--garder--saisir), [ctx · menuFrom](#ctx--menufrom), [relancer](#relancer), [pieger · bouclerTab · surcoucheOuverte](#pieger--bouclertab--surcoucheouverte), [fermableParRetour · fermerDerniere · fermerOuvertes · nombreOuvertes · surOuvertes](#fermableparretour--fermerderniere--fermerouvertes--nombreouvertes--surouvertes), [octets · duree · pluriel](#octets--duree--pluriel)
@@ -53,6 +53,7 @@ Bouton carré qui ne montre qu’une icône (`v-ib`). Le nom accessible est obli
 | `taille` | `'sm' \| 'md' \| 'lg'` | `'md'` | 30, 36 ou 48 px. |
 | `tailleIcone` | `number` |  | Taille de l’icône (15, 18 ou 20 px selon `taille`). |
 | `actif` | `boolean` |  | Bouton à bascule : pose `aria-pressed` (fond rose). |
+| `nonLus` | `number` | `0` | Messages non lus : une pastille dans le coin, et « 3 messages non lus » ajouté au nom. |
 | `element` | `HTMLButtonElement` |  | Liable (`bind:element`). |
 | `…` | `HTMLButtonAttributes` |  | `onclick`, `disabled`, `class`… |
 
@@ -168,7 +169,7 @@ Choisir une ou plusieurs personnes (ou un salon) : photo, nom affiché, pseudo e
 | `photo` | `Snippet<[personne]>` |  | Photo de la ligne, fournie par l’app. |
 | `label` | `string` |  | Nom accessible du champ et de la liste. |
 | `placeholder` | `string` | `'Nom ou pseudo'` | Texte indicatif. |
-| `choix` | `string[]` | `[]` | Clés choisies, liable (`bind:choix`). |
+| `choix` | `string[]` | `[]` | Clés choisies, liable (`bind:choix`). Sans `multiple`, le choix est oublié dès que le texte tapé le fait sortir de la liste : on n’agit jamais sur une ligne qu’on ne voit plus. |
 | `multiple` | `boolean` | `false` | Plusieurs personnes : toucher ajoute ou retire, les noms choisis se lisent sous le champ. |
 | `onchoix` | `(personne) => void` |  | Appelé à chaque choix, pour agir tout de suite. |
 | `action` | `string` |  | Mot affiché au bout de chaque ligne quand la toucher agit (« Envoyer », « Ajouter »). |
@@ -210,6 +211,66 @@ Champ de date, de date et heure ou d’heure avec calendrier dessiné (même for
 ```
 
 ## Navigation
+
+### EntetePage
+
+Bande du haut d’une page : menu, retour, nom de la page, puis la recherche et l’action principale, toujours aux mêmes places.
+
+**Remplace** : `.main-head`, `.svc`, `.grf-barre`, `.pel-barre`, `.tir-tete`, `.voy-tete`, `.sab-tete`, `.film-filters-title` et les autres titres posés sous la bande.
+
+| Prop | Type | Défaut | Rôle |
+|---|---|---|---|
+| `titre` | `string` |  | Nom de la page, dans le seul `h1`. Deux lignes au plus ; le toucher le montre en entier. |
+| `onmenu` | `() => void` |  | Ouvre le menu : le bouton se montre sous 900 px. |
+| `nonLus` | `number` |  | Messages non lus, en pastille sur le bouton du menu. |
+| `retour` | `{ label: string; href?: string; vers?: string; onclick?: () => void }` |  | Flèche vers la page du dessus, pour une fiche ou un album. `vers` : une autre adresse d’où l’on peut venir. |
+| `detail` | `string \| Snippet` |  | Une ligne sous le titre : un nombre, un état. |
+| `outils` | `Snippet` |  | Actions secondaires, avant la recherche. |
+| `recherche` | `RechercheEntete \| RechercheOuvrir` |  | Champ de la page (props de `ChampRecherche`, plus `onfermer`), ou `{ label, raccourci, ouvrir }` pour un bouton qui ouvre une autre recherche. |
+| `action` | `Snippet` |  | Un seul `Bouton`, l’action principale : à droite sur ordinateur, dans une barre en bas sous 720 px. |
+
+```svelte
+<EntetePage titre="Albums" onmenu={ouvrirMenu} recherche={{ label: 'Rechercher dans tes photos', valeur: q, oninput: chercher }}>
+  {#snippet action()}<Bouton icone="plus" onclick={nouvelAlbum}>Nouvel album</Bouton>{/snippet}
+</EntetePage>
+```
+
+**Accessibilité** : Un seul `h1` par page. Le titre se lit en entier d’abord ; quand il ne reste plus 160 px pour le champ, une loupe le remplace, l’ouvre dans la bande et lui donne le focus ; Échap, Retour et la flèche le ferment et rendent le focus. Son parent doit être une colonne flex dont la zone du milieu défile : la barre du bas prend sa place dans la page et ne recouvre rien.
+
+### PanneauReglages
+
+Coquille des réglages : la liste des pages à gauche, la page à droite ; sous 700 px, la liste puis une page en plein écran.
+
+**Remplace** : Les menus latéraux et les en-têtes écrits à la main des réglages personnels et de ceux d’un serveur.
+
+| Prop | Type | Défaut | Rôle |
+|---|---|---|---|
+| `titre` | `string` |  | Nom des réglages, au-dessus de la liste et sur le retour du téléphone. |
+| `role` | `'dialog' \| 'region'` | `'dialog'` | Rôle de l’ensemble, nommé par `titre`. |
+| `pages` | `PageReglages[]` |  | `{ id, label, icone, badge?, detail? }`. |
+| `courante` | `string` |  | Page montrée. |
+| `enPage` | `boolean` |  | Sous 700 px : la page plutôt que la liste. |
+| `titrePage` | `string` |  | Titre de la page, dans le seul `h1`. |
+| `onchoisir` | `(id: string) => void` |  | Une page est choisie. |
+| `onliste` | `() => void` |  | Retour à la liste (téléphone). |
+| `onfermer` | `() => void` |  | Croix, « Fermer » et Échap. |
+| `labelFermer` | `string` | `'Fermer les paramètres'` | Nom de la croix de la liste. |
+| `plein` | `boolean` | `false` | La page occupe toute la zone et gère elle-même son défilement. |
+| `defile` | `Action` |  | Action posée sur la zone qui défile. |
+| `avant` | `Snippet` |  | Au-dessus de la liste : recherche, nom du serveur. |
+| `suite` | `Snippet` |  | À la suite des pages : résultats d’ailleurs. |
+| `pied` | `Snippet` |  | En bas de la liste. |
+| `note` | `Snippet` |  | Une ligne à droite du titre, sur ordinateur. |
+| `barre` | `Snippet` |  | Sous la page, sans la recouvrir : « Modifications non enregistrées ». |
+| `children` | `Snippet` |  | La page. |
+
+```svelte
+<PanneauReglages titre="Paramètres" {pages} {courante} enPage={!!section} titrePage="Compte" onchoisir={aller} onliste={retour} onfermer={fermer}>
+  <Interrupteur bind:checked={actif}>Aperçu des liens</Interrupteur>
+</PanneauReglages>
+```
+
+**Accessibilité** : Prend le focus à l’ouverture. Échap ferme, sauf depuis une recherche remplie ou sous une fenêtre ouverte. Sous 480 px, le retour et « Fermer » ne montrent que leur dessin et gardent leur nom.
 
 ### Segments
 
@@ -258,6 +319,27 @@ Message posé dans la page : information, succès, attention ou erreur, avec ic�
 ```
 
 **Accessibilité** : `danger` pose `role="alert"` (annoncé tout de suite), les autres tons `role="status"`.
+
+### Annonce
+
+Une nouvelle sur une seule ligne de 44 px, au bas d’un menu : on la touche pour en savoir plus, ou on l’écarte.
+
+**Remplace** : `.maj` de `UpdateNotice` et `.nvn` de `NouveautesNotice`.
+
+| Prop | Type | Défaut | Rôle |
+|---|---|---|---|
+| `icone` | `IconName` |  | Icône au début de la ligne. |
+| `children` | `Snippet` |  | Texte, coupé s’il dépasse : l’essentiel d’abord. |
+| `onclick` | `() => void` |  | Le texte devient un bouton. |
+| `action` | `Snippet` |  | Un seul bouton compact, à droite. |
+| `onecarter` | `() => void` |  | Montre la croix. Retenir ce qui a été écarté est à la charge de l’appelant. |
+| `labelEcarter` | `string` | `'Écarter cette annonce'` | Nom accessible de la croix. |
+
+```svelte
+<Annonce icone="etincelle" onclick={ouvrirLaNote} onecarter={ecarter}>Nouveautés : <strong>La recherche va plus vite</strong></Annonce>
+```
+
+**Accessibilité** : Posée en `role="status"` : lue quand elle arrive, sans prendre le focus.
 
 ### Attente
 
@@ -477,7 +559,7 @@ const nom = await saisir({ titre: 'Renommer', saisie: { label: 'Nom', valeur: an
 
 ### ContextMenu
 
-Menu contextuel unique de l’app, piloté par l’action `ctx` (clic droit) et `menuFrom` (menu ancré à un bouton). À monter une fois, à la racine.
+Menu contextuel unique de l’app, piloté par l’action `ctx` (clic droit, appui long) et `menuFrom` (menu ancré à un bouton). Un appui long sur un écran de 900 px ou moins l’ouvre en panneau, en bas de l’écran. À monter une fois, à la racine.
 
 **Remplace** : Les menus `v-menu` locaux (`.composer-plus`) et leur gestion d’Échap, du clic extérieur et des flèches.
 
@@ -492,7 +574,7 @@ Menu contextuel unique de l’app, piloté par l’action `ctx` (clic droit) et 
 
 ### confirmer · garder · saisir
 
-`confirmer(demande)` renvoie `true` si la personne valide ; `saisir(demande)` renvoie le texte saisi ou `null`. `garder(message, enregistrer)` demande « Garder tes changements ? » avant de quitter un brouillon et dit si l’on peut partir : `enregistrer` renvoie `true` quand c’est fait ; Échap laisse sur place. `Demande` : `{ titre, message?, action?, refus?, destructif?, saisie?: { label, valeur?, exiger? }, case? }`.
+`confirmer(demande)` renvoie `true` si la personne valide ; `saisir(demande)` renvoie le texte saisi ou `null`, et sélectionne une `saisie.valeur` de départ : la frappe la remplace. `garder(message, enregistrer)` demande « Garder tes changements ? » avant de quitter un brouillon et dit si l’on peut partir : `enregistrer` renvoie `true` quand c’est fait ; Échap laisse sur place. `Demande` : `{ titre, message?, action?, refus?, annuler?, destructif?, saisie?: { label, valeur?, exiger?, requis?, verifier? }, case? }`. `requis` rend le champ obligatoire : c’est la phrase affichée tant qu’il est vide. `saisie.verifier(valeur)` fait le travail avant de fermer et rend un texte vide quand c’est bon ; sinon la boîte reste ouverte avec le texte tapé et ce refus sous le champ.
 
 ```svelte
 await confirmer({ titre: 'Supprimer le serveur ?', destructif: true, saisie: { label: 'Nom du serveur', exiger: nom } })
@@ -501,7 +583,7 @@ if (modifie && !(await garder('Le rôle « Organisation » a été modifié.', e
 
 ### ctx · menuFrom
 
-`use:ctx={() => MenuItem[]}` ouvre le menu au clic droit (liste vide : menu natif ; le menu natif reste sur les champs et les liens). `menuFrom(el, items, up?)` l’ancre sous (ou au-dessus de) un élément. `MenuItem` : `{ label, run, danger?, sep?, checked? }`, ou `{ label, curseur: { valeur, min, max, pas?, unite?, onchange }, sep? }` pour un réglage qui laisse le menu ouvert.
+`use:ctx={() => MenuItem[]}` ouvre le menu au clic droit (liste vide : menu natif ; le menu natif reste sur les champs et les liens). `menuFrom(el, items, up?)` l’ancre sous (ou au-dessus de) un élément. `MenuItem` : `{ label, run, danger?, sep?, checked? }`, `{ label, curseur: { valeur, min, max, pas?, unite?, onchange }, sep? }` pour un réglage qui laisse le menu ouvert, `{ label, suite: () => MenuItem[] }` pour d’autres entrées à la même place, ou `{ label, rapides: [{ label, texte, run }] }` pour une rangée de boutons. Une entrée peut porter une icône (`icone`), une ligne grise sous son libellé (`aide`), et rester affichée sans effet (`inactif`) quand il faut dire pourquoi l’action manque : `{ label: 'Partager ton écran', icone: 'ecran', aide: 'Se fait depuis un ordinateur', inactif: true, run: () => {} }`.
 
 ```svelte
 menuFrom(bouton, [{ label: 'Paramètres', run: ouvrir }], true)

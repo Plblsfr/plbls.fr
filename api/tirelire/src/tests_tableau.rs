@@ -203,6 +203,11 @@ async fn semestre(e: &Env, sub: &str) {
                 .await;
         }
     }
+    sqlx::query("UPDATE operations SET type = 'carte' WHERE libelle = 'MARCHE' AND sub = $1")
+        .bind(sub)
+        .execute(e.state.pool())
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
@@ -325,10 +330,10 @@ async fn accueil_et_detail_sur_un_releve_importe() {
     assert_eq!(ligne(&fev, "loisirs")["amount"], 875);
     assert_eq!(ligne(&fev, "loisirs")["operations"], 3);
     assert_eq!(ligne(&fev, "sante")["amount"], -1_240);
-    assert_eq!(ligne(&fev, "abonnements")["name"], "Abonnements et télécom");
+    assert_eq!(ligne(&fev, "abonnements")["name"], "Abonnements");
     assert_eq!(
         fev["to_confirm"],
-        json!({"key": "a_confirmer", "name": "À confirmer", "amount": 3_865, "share_bp": 6_225,
+        json!({"key": "a_confirmer", "name": "À classer", "amount": 3_865, "share_bp": 6_225,
             "operations": 2})
     );
     let lignes = fev["categories"].as_array().unwrap();
@@ -358,11 +363,17 @@ async fn accueil_et_detail_sur_un_releve_importe() {
     assert_eq!(mars["period"]["current"], true);
     assert_eq!(mars["total"], 25_000 + 45_000 + 5_885 + 500);
     assert_eq!(mars["income"], 0);
+    let avant = &mars["previous"];
+    assert_eq!(avant["period"], p["periods"][1]);
     assert_eq!(
-        mars["previous"],
-        json!({"period": p["periods"][1], "total": 6_209, "difference": 76_385 - 6_209,
-            "change_bp": 113_023})
+        (&avant["total"], &avant["difference"], &avant["change_bp"]),
+        (&json!(6_209), &json!(76_385 - 6_209), &json!(113_023))
     );
+    let meme_jour = &avant["same_day"];
+    assert_eq!(meme_jour["date"], "2025-02-07");
+    assert_eq!(meme_jour["total"], 0);
+    assert_eq!(meme_jour["difference"], 76_385);
+    assert_eq!(meme_jour["categories"], json!([]));
     assert_eq!(
         e.get("alice", "/summary?period=2025-03-31").await.json(),
         mars

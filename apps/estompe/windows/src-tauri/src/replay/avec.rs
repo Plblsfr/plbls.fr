@@ -4,10 +4,10 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Manager, State};
 
 use super::galerie;
-use super::types::{Clip, Codec, Disponibilite, EtatPublic, Options, Reglages, Stockage};
+use super::types::{Clip, Codec, Disponibilite, EtatPublic, Fenetre, Options, Reglages, Stockage};
 
 #[cfg(not(windows))]
-const HORS_WINDOWS: &str = "instant replay disponible sous Windows uniquement";
+const HORS_WINDOWS: &str = "les clips n'existent que sous Windows";
 
 #[derive(Default)]
 pub struct Replay {
@@ -70,7 +70,7 @@ pub(crate) fn convertir(app: &AppHandle, dossier: &Path, source: &Path, taille_m
     std::fs::create_dir_all(&envois).map_err(|e| e.to_string())?;
     let sortie = envois.join(format!("{}.mp4", crate::video::temp_tag()));
     let encodeurs: Vec<Option<&str>> = if copie { vec![None] } else { crate::video::encoders(app).iter().map(|e| Some(*e)).collect() };
-    let mut dernier = "aucun encodeur matériel H.264 disponible".to_string();
+    let mut dernier = "la carte graphique ne répond pas".to_string();
     for encodeur in encodeurs {
         let arguments = galerie::arguments_envoi(source, &sortie, encodeur.map(|e| (e, kbps, hauteur)), pistes);
         match crate::video::command(app)?.args(arguments).output() {
@@ -78,7 +78,7 @@ pub(crate) fn convertir(app: &AppHandle, dossier: &Path, source: &Path, taille_m
                 let obtenu = std::fs::metadata(&sortie).map_or(0, |m| m.len());
                 if taille_max.is_some_and(|m| obtenu > m) {
                     let _ = std::fs::remove_file(&sortie);
-                    return Err("le clip réencodé dépasse encore la limite d'envoi".into());
+                    return Err("même plus légère, la copie du clip dépasse la limite d'envoi".into());
                 }
                 return Ok(sortie);
             }
@@ -204,6 +204,14 @@ pub async fn replay_vers_h264(app: AppHandle, etat: State<'_, Replay>, chemin: S
     tache.await.map_err(|e| e.to_string())?.map(|c| c.to_string_lossy().into_owned())
 }
 
+#[tauri::command(async)]
+pub fn replay_fenetres() -> Result<Vec<Fenetre>, String> {
+    #[cfg(windows)]
+    return Ok(crate::jeux::fenetres().into_iter().map(|(nom, chemin)| Fenetre { nom, chemin }).collect());
+    #[cfg(not(windows))]
+    Err(HORS_WINDOWS.into())
+}
+
 async fn choisir(app: AppHandle, dossiers: bool) -> Result<Option<String>, String> {
     #[cfg(windows)]
     {
@@ -233,6 +241,6 @@ mod tests {
 
     #[test]
     fn dossier_des_clips_par_defaut() {
-        assert_eq!(galerie::dossier_effectif(Replay::default().reglages().dossier.as_deref(), Some("/videos".into())), Ok("/videos/Estompe".into()));
+        assert_eq!(galerie::dossier_effectif(Replay::default().reglages().dossier.as_deref(), Some("/videos".into())), Ok("/videos/Plbls".into()));
     }
 }

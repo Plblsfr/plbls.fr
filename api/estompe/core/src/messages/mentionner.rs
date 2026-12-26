@@ -63,8 +63,11 @@ pub(super) fn groupes_cites(contenu: &str) -> (bool, bool) {
     if !contenu.contains('@') {
         return (false, false);
     }
-    let c = citees(contenu, &["everyone", "here"]);
-    (c.contains(&0), c.contains(&1))
+    let c = citees(
+        contenu,
+        &["everyone", "tous", "here", "présents", "presents"],
+    );
+    (c.iter().any(|&i| i < 2), c.iter().any(|&i| i >= 2))
 }
 
 pub(super) const DELAI_GROUPE_SECONDES: f64 = 120.0;
@@ -88,7 +91,7 @@ pub(super) async fn debit_groupe_depasse(
     }
     sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM messages WHERE channel_id=$1::uuid AND author_id=$2::uuid AND id<>$3
-         AND created_at > now() - make_interval(secs => $4) AND content ~* '@(everyone|here)')",
+         AND created_at > now() - make_interval(secs => $4) AND content ~* '@(everyone|here|tous|pr[ée]sents)')",
     )
     .bind(salon)
     .bind(auteur)

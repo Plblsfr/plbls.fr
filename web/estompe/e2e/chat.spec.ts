@@ -51,6 +51,7 @@ test('créer un serveur, écrire en markdown, modifier et supprimer', async () =
   await alice.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Créer ou rejoindre un serveur' }).click()
   await alice.getByLabel('Créer un serveur').fill('Amis')
   await alice.getByRole('button', { name: 'Créer', exact: true }).click()
+  await alice.getByRole('button', { name: 'Plus tard' }).click()
   await expect(alice.getByRole('heading', { name: '# général' })).toBeVisible()
 
   await say(alice, 'Bonjour **monde** ||secret|| <b>pas du html</b>')
@@ -105,6 +106,7 @@ test('le glisser à la souris sélectionne le texte des messages, sur plusieurs 
 
 test('un lien d\'invitation fait rejoindre le serveur, les membres se voient', async () => {
   await alice.getByRole('button', { name: 'Paramètres du serveur' }).click()
+  await alice.getByRole('button', { name: /^Invitations/ }).click()
   await alice.getByRole('button', { name: 'Créer un lien' }).click()
   serverLink = await alice.locator('plbls-copy-field input').first().inputValue()
   expect(serverLink).toMatch(/#\/join\/[A-Z0-9]{5}-[A-Z0-9]{5}$/)
@@ -126,13 +128,13 @@ test('les messages, mentions et réactions arrivent en temps réel', async () =>
   // Alice regarde l'accueil : un message de Bob qui la mentionne fait apparaître une pastille sur le serveur
   await alice.getByRole('link', { name: 'Messages privés' }).click()
   await say(bob, 'Salut @alice, ça va ?')
-  await expect(alice.getByRole('link', { name: 'Amis' }).locator('.pip')).toHaveText('1')
+  await expect(alice.locator('.rail').getByRole('link', { name: 'Amis' }).locator('.pip')).toHaveText('1')
 
-  await alice.getByRole('link', { name: 'Amis' }).click()
+  await alice.locator('.rail').getByRole('link', { name: 'Amis' }).click()
   const hello = alice.locator('.msg').filter({ hasText: 'Salut' })
   await expect(hello).toBeVisible()
   await expect(hello.locator('.mention')).toHaveText('@alice')
-  await expect(alice.getByRole('link', { name: 'Amis' }).locator('.pip')).toHaveCount(0) // mention lue en ouvrant le salon
+  await expect(alice.locator('.rail').getByRole('link', { name: 'Amis' }).locator('.pip')).toHaveCount(0) // mention lue en ouvrant le salon
 
   // Réaction d'Alice, vue par Bob
   await hello.hover()
@@ -145,13 +147,13 @@ test('les messages, mentions et réactions arrivent en temps réel', async () =>
 test('les messages privés et les fichiers', async () => {
   // Alice écrit à Bob depuis la liste des membres
   await alice.getByTitle('Actions pour bob').click()
-  await alice.getByRole('button', { name: 'Écrire à bob' }).click()
+  await alice.getByRole('menuitem', { name: 'Écrire' }).click()
   await expect(alice.getByRole('heading', { name: '@ bob' })).toBeVisible()
   await say(alice, 'Un message privé')
 
   await expect(bob.getByRole('link', { name: 'Messages privés' }).locator('.pip')).toBeVisible()
   await bob.getByRole('link', { name: 'Messages privés' }).click()
-  await bob.getByRole('link', { name: /alice/ }).click()
+  await bob.locator('.nav-drawer').getByRole('link', { name: /alice/ }).click()
   await expect(bob.locator('.msg').filter({ hasText: 'Un message privé' })).toBeVisible()
 
   // Image + document
@@ -171,7 +173,7 @@ test('les messages privés et les fichiers', async () => {
   await expect(img).toBeVisible()
   await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0)
   await expect(withFiles.getByRole('link', { name: /notes\.txt/ })).toBeVisible()
-  await alice.getByRole('link', { name: 'Amis' }).click()
+  await alice.locator('.rail').getByRole('link', { name: 'Amis' }).click()
   await expect(alice.getByRole('heading', { name: '# général' })).toBeVisible()
   await alice.screenshot({ path: 'test-results/desktop.png' })
   await bob.screenshot({ path: 'test-results/desktop-dm.png' })
@@ -180,7 +182,7 @@ test('les messages privés et les fichiers', async () => {
 test('un utilisateur extérieur ne voit ni le serveur ni les messages', async ({ browser }) => {
   const carol = await (await userContext(browser, 'carol')).newPage()
   await activate(carol, 'carol')
-  await expect(carol.getByRole('link', { name: 'Amis' })).toHaveCount(0)
+  await expect(carol.locator('.rail').getByRole('link', { name: 'Amis' })).toHaveCount(0)
   await carol.goto(E2E.app + '/#/s/00000000-0000-0000-0000-000000000000')
   await expect(carol.getByRole('heading', { name: "Ce salon n'existe plus, ou tu n'y as pas accès" })).toBeVisible()
 })
@@ -190,11 +192,11 @@ test('le serveur est utilisable au téléphone', async ({ browser }) => {
   const phone = await ctx.newPage()
   await phone.setViewportSize({ width: 390, height: 800 })
   await phone.goto(E2E.app)
-  await expect(phone.getByRole('button', { name: 'Menu' })).toBeVisible()
-  await phone.getByRole('button', { name: 'Menu' }).click()
+  await expect(phone.getByRole('navigation', { name: 'Onglets' }).getByRole('button', { name: 'Menu' })).toBeVisible()
+  await phone.getByRole('navigation', { name: 'Onglets' }).getByRole('button', { name: 'Menu' }).click()
   await phone.waitForTimeout(400)
   await phone.screenshot({ path: 'test-results/mobile-menu.png' })
-  await phone.getByRole('link', { name: 'Amis' }).click()
+  await phone.locator('.rail').getByRole('link', { name: 'Amis' }).click()
   await expect(phone.locator('.app')).toHaveAttribute('data-nav', 'closed') // le menu se referme après le choix
   await phone.waitForTimeout(400) // fin de la transition
   await expect(phone.getByRole('heading', { name: '@ bob' }).or(phone.getByRole('heading', { name: '# général' }))).toBeVisible()
@@ -216,10 +218,10 @@ test('répondre, épingler et rechercher un message', async () => {
   await target.getByRole('button', { name: 'Épingler' }).click()
   await expect(target.locator('.pinned')).toBeVisible()
   await alice.getByRole('button', { name: 'Messages épinglés' }).click()
-  await expect(alice.getByRole('region', { name: 'Marge' })).toContainText('Rendez-vous à 20h')
+  await expect(alice.getByRole('region', { name: 'Panneau' })).toContainText('Rendez-vous à 20h')
   await alice.getByRole('button', { name: 'Messages épinglés' }).click()
 
-  await alice.getByRole('button', { name: 'Rechercher' }).click()
+  await alice.locator('.main').getByRole('button', { name: 'Rechercher' }).click()
   await alice.getByRole('searchbox', { name: 'Rechercher' }).fill('cinéma')
   await alice.getByRole('searchbox', { name: 'Rechercher' }).press('Enter')
   await expect(alice.getByRole('region', { name: 'Résultats' })).toContainText('devant le cinéma')
@@ -229,7 +231,7 @@ test('répondre, épingler et rechercher un message', async () => {
 
 test("l'indicateur « écrit… » et le brouillon par conversation", async () => {
   await bob.goto(E2E.app)
-  await bob.getByRole('link', { name: 'Amis' }).click()
+  await bob.locator('.rail').getByRole('link', { name: 'Amis' }).click()
   await bob.getByRole('link', { name: /général/ }).first().click()
   await expect(composer(bob)).toBeVisible()
   await alice.waitForTimeout(3100) // le signal « écrit… » est limité à un toutes les 3 s
@@ -293,7 +295,7 @@ test.describe('accessibilité (axe-core)', () => {
 
   test('la conversation, les paramètres et le salon vocal', async () => {
     await alice.goto(E2E.app)
-    await alice.getByRole('link', { name: 'Amis' }).click()
+    await alice.locator('.rail').getByRole('link', { name: 'Amis' }).click()
     await alice.getByRole('link', { name: /général/ }).first().click()
     await expect(composer(alice)).toBeVisible()
     await audit(alice, 'conversation')
@@ -313,7 +315,7 @@ test.describe('vocal (vrai LiveKit, micro et caméra factices)', () => {
   test('deux personnes, caméra, qualité, sourdine casque, détection de voix', async () => {
     for (const p of [alice, bob]) {
       await p.goto(E2E.app)
-      await p.getByRole('link', { name: 'Amis' }).click()
+      await p.locator('.rail').getByRole('link', { name: 'Amis' }).click()
       await p.getByRole('link', { name: /vocal/ }).first().click()
       await join(p).click()
     }
@@ -343,9 +345,9 @@ test.describe('vocal (vrai LiveKit, micro et caméra factices)', () => {
     // sourdine casque : l'autre voit l'indicateur
     const bobTile = alice.locator('.stage .ptile').filter({ hasText: 'bob' })
     await vc(bob).getByRole('button', { name: 'Couper le son' }).click()
-    await expect(bobTile.getByRole('img', { name: 'Sourdine casque' })).toBeVisible({ timeout: 10_000 })
+    await expect(bobTile.getByRole('img', { name: "N'entend pas" })).toBeVisible({ timeout: 10_000 })
     await vc(bob).getByRole('button', { name: 'Réactiver le son' }).click()
-    await expect(bobTile.getByRole('img', { name: 'Sourdine casque' })).toHaveCount(0, { timeout: 10_000 })
+    await expect(bobTile.getByRole('img', { name: "N'entend pas" })).toHaveCount(0, { timeout: 10_000 })
 
     // micro coupé : indicateur visible
     await vc(bob).getByRole('button', { name: /Couper le micro/ }).click()
@@ -370,15 +372,15 @@ test.describe('vocal (vrai LiveKit, micro et caméra factices)', () => {
   test('un partage d\'écran est reçu par les autres participants, qui choisissent de le regarder', async () => {
     for (const p of [alice, bob]) {
       await p.goto(E2E.app)
-      await p.getByRole('link', { name: 'Amis' }).click()
+      await p.locator('.rail').getByRole('link', { name: 'Amis' }).click()
       await p.getByRole('link', { name: /vocal/ }).first().click()
       await join(p).click()
       await expect(vc(p).getByRole('button', { name: /Couper le micro/ })).toBeVisible({ timeout: 20_000 })
     }
     await alice.getByRole('button', { name: 'Paramètres', exact: true }).click()
     await alice.getByRole('dialog').getByRole('button', { name: 'Voix et vidéo' }).click()
-    const auto = alice.getByRole('dialog').getByRole('checkbox', { name: /Regarder automatiquement les streams/ })
-    await alice.getByRole('dialog').getByText(/Regarder automatiquement les streams/).click() // la case est recouverte par l'interrupteur dessiné
+    const auto = alice.getByRole('dialog').getByRole('checkbox', { name: /Ouvrir tout seul les partages d’écran/ })
+    await alice.getByRole('dialog').getByText(/Ouvrir tout seul les partages d’écran/).click() // la case est recouverte par l'interrupteur dessiné
     await expect(auto).not.toBeChecked()
     await alice.keyboard.press('Escape')
     await vc(bob).getByRole('button', { name: "Partager l'écran" }).click()

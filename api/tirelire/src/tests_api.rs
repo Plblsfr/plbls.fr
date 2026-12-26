@@ -91,7 +91,7 @@ async fn moi_annonce_la_permission() {
     let Some(e) = env().await else { return };
     assert_eq!(
         e.get("alice", "/me").await.json(),
-        json!({"sub": "sub-alice", "name": "alice", "email": "alice@x.fr", "permissions": {"access": true}})
+        json!({"sub": "sub-alice", "name": "alice", "email": "alice@x.fr", "permissions": {"access": true, "bank": true}})
     );
     assert_eq!(
         e.get("personne", "/me").await.json()["permissions"]["access"],

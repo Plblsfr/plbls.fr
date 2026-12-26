@@ -16,7 +16,7 @@ info:
     personne répond 404 dans un chemin, 400 dans un corps. Les montants sont des entiers en centimes ; les dates sont au format
     `AAAA-MM-JJ`.
 
-    Catégories : liste fixe (`GET /categories`), désignée par sa clé. Une opération sans catégorie est « à confirmer ».
+    Catégories : liste fixe (`GET /categories`), désignée par sa clé. Une opération sans catégorie est « à classer ».
 servers:
   - url: https://api.plbls.fr/tirelire
 components:
@@ -40,7 +40,7 @@ components:
         date à laquelle l'opération compte, date d'achat d'un paiement par carte, sinon date d'opération ; `amount` : centimes,
         toujours positif ; `direction` : `debit` ou `credit` ; `merchant_id`, `merchant_name` et `merchant_ambiguous` : commerçant ou
         tiers déduit du libellé (`null` si rien n'a pu en être déduit), s'il est marqué ambigu, et la catégorie qui lui est donnée ; `category` : clé de catégorie,
-        `null` tant que l'opération est à confirmer ; `category_source` : `manuelle`, `commercant`, `type`, `sirene` ou `null`.
+        `null` tant que l'opération est à classer ; `category_source` : `manuelle`, `commercant`, `type`, `sirene` ou `null`.
       type: object
     Categorie:
       description: |
@@ -133,7 +133,7 @@ paths:
               properties:
                 file: { type: array, items: { type: string, format: binary } }
       responses:
-        "200": { description: "`{results: [{file, status, statement?, error?}], questions}` ; `questions` : nombre d'opérations de la personne encore à confirmer (sans catégorie), après l'envoi" }
+        "200": { description: "`{results: [{file, status, statement?, error?}], questions}` ; `questions` : nombre d'opérations de la personne encore à classer (sans catégorie), après l'envoi" }
         "400": { description: "`invalid` : corps illisible, aucun champ `file`, ou plus de 24 fichiers" }
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
@@ -187,7 +187,7 @@ paths:
       summary: "Corriger la catégorie d'une opération (`tirelire:access`)"
       description: |
         Corps `{category, scope}`. `category` : clé de catégorie, ou `null` pour retirer la correction et revenir au classement
-        automatique (l'opération redevient à confirmer si rien ne s'applique) ; champ obligatoire. `scope` : `operation` (défaut) ou `merchant`.
+        automatique (l'opération redevient à classer si rien ne s'applique) ; champ obligatoire. `scope` : `operation` (défaut) ou `merchant`.
         - `operation` : l'opération seule, origine `manuelle` ; jamais modifiée ensuite par le classement automatique.
           Avec `null`, l'opération est reclassée automatiquement.
         - `merchant` : `category` devient la catégorie du commerçant de l'opération (et retire son marquage ambigu si elle n'est
@@ -204,7 +204,7 @@ paths:
                 category: { type: [string, "null"] }
                 scope: { type: string, enum: [operation, merchant] }
       responses:
-        "200": { description: "`{operation: Operation, before: Operation, questions}` ; `before` : l'opération avant la correction, pour l'annuler ; `questions` : nombre d'opérations encore à confirmer" }
+        "200": { description: "`{operation: Operation, before: Operation, questions}` ; `before` : l'opération avant la correction, pour l'annuler ; `questions` : nombre d'opérations encore à classer" }
         "400": { description: "`invalid` : corps illisible, champ inconnu, catégorie inconnue, `scope` invalide, ou `merchant` pour une opération sans commerçant" }
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
@@ -213,11 +213,11 @@ paths:
         "503": { $ref: "#/components/responses/503" }
   /questions:
     get:
-      summary: "Opérations à confirmer, groupées par commerçant (`tirelire:access`)"
+      summary: "Opérations à classer, groupées par commerçant (`tirelire:access`)"
       description: |
         `{questions: [{merchant_id, merchant_name, reason, suggestion, count, operations: [{id, date, amount, direction, type, label}]}], total}`.
         Une opération sans commerçant forme son propre groupe (`merchant_id` et `merchant_name` `null`). Groupes du plus récent au
-        plus ancien, opérations de même ; `date` : date à laquelle l'opération compte ; `total` : nombre d'opérations à confirmer.
+        plus ancien, opérations de même ; `date` : date à laquelle l'opération compte ; `total` : nombre d'opérations à classer.
         `reason` : `ambigu` (commerçant marqué ambigu par la personne : chaque nouvelle opération est une question),
         `naf_ambigu` (activité SIRENE trouvée mais qui ne désigne pas une seule catégorie : station-service, tabac, hypermarché…),
         `introuvable` (rien trouvé, ou pas encore cherché), `sans_commercant`. `suggestion` : catégorie proposée ou `null`
@@ -353,7 +353,9 @@ paths:
         `to_confirm` : débits sans catégorie (`key: a_confirmer`). `income` : crédits moins débits classés `revenus` ; `savings` :
         débits moins crédits classés `epargne` ; ni l'un ni l'autre ne compte dans `total`. `questions` : opérations de la personne
         sans catégorie, toutes périodes confondues.
-        `previous` : `{period, total, difference, change_bp}` pour la période qui précède, ou `null` ;
+        `previous` : `{period, total, difference, change_bp, same_day?}` pour la période qui précède, ou `null` ; `same_day`,
+        présent tant que la période demandée est en cours : `{date, total, difference, change_bp, categories: [ligne], to_confirm: ligne}`,
+        la période précédente arrêtée au même nombre de jours depuis son début que `known_through` (au plus sa fin) ;
         `average` : `{periods: [id], total, difference, change_bp}` sur les 3 dernières périodes complètes qui précèdent (moins s'il
         n'y en a pas 3, `null` s'il n'y en a aucune), arrondie au centime ; `difference` : `total` moins celui de la référence ;
         `change_bp` : écart rapporté à la référence en points de base (`null` si la référence n'est pas positive).
@@ -374,7 +376,7 @@ paths:
       summary: "Opérations d'une catégorie sur une période (`tirelire:access`)"
       description: |
         `{category, period, total, operations: [Operation]}`, opérations de la plus récente à la plus ancienne (date comptée).
-        `category` : `Categorie`, ou `{key: a_confirmer, name: "À confirmer", kind: null}` pour les débits sans catégorie (les crédits
+        `category` : `Categorie`, ou `{key: a_confirmer, name: "À classer", kind: null}` pour les débits sans catégorie (les crédits
         sans catégorie ne comptent pas dans les dépenses et n'y figurent pas). `total` : débits moins crédits (crédits moins débits pour
         `revenus`), égal au montant de la ligne de `GET /summary`.
       responses:
@@ -400,11 +402,13 @@ paths:
         "503": { $ref: "#/components/responses/503" }
   /subscriptions:
     get:
-      summary: "Abonnements : paiements récurrents détectés et encore actifs (`tirelire:access`)"
+      summary: "Paiements réguliers détectés et encore actifs (`tirelire:access`)"
       description: |
         `{subscriptions: [{merchant_id, name, category, category_name, cadence, amount, occurrences, first, last, next, monthly}],
         monthly_total, known_through}`, par équivalent mensuel décroissant. Débits d'un même commerçant, hors `epargne`, sur les
-        800 jours qui précèdent `known_through`, de montants proches (écart d'au plus 2 € ou 10 % du plus grand) ; `cadence` :
+        800 jours qui précèdent `known_through`, de montants proches (écart d'au plus 2 € ou 10 % du plus grand) ; pour un commerçant
+        jamais payé par carte, tous montants confondus d'abord. Les séries d'un commerçant ne sont gardées que si elles couvrent
+        ensemble au moins 8 de ses débits sur 10 depuis leur début. `cadence` :
         `monthly` (au moins 3 occurrences espacées de 25 à 35 jours) ou `yearly` (au moins 2, espacées de 350 à 380 jours) ; encore
         actif si la dernière occurrence date d'au plus 1,5 cadence (45 ou 547 jours) avant `known_through`. `category` : celle de la
         dernière occurrence ; `amount` : médiane des 3 dernières occurrences (moyenne arrondie des deux s'il n'y en a que 2) ;
@@ -445,7 +449,8 @@ paths:
       responses:
         "200":
           description: |
-            `{enabled, links: [link]}`. `enabled` : connexion bancaire configurée sur le serveur.
+            `{enabled, links: [link]}`. `enabled` : la personne peut relier une banque (connexion bancaire configurée sur le serveur,
+            et permission `tirelire:bank` ou une liaison déjà faite).
             `link` : `{id, bank, country, valid_until, state, synced_at, error, created_at, accounts: [{id, iban, name, synced_from, synced_through, operations}]}` ;
             `state` : `active`, `expiree` (fin de l'accès donné à la banque) ou `revoquee` ; `error` : code de la dernière synchronisation
             en échec (`expired_session`, `rate_limited`…), `null` après une synchronisation réussie ; `operations` : opérations synchronisées du compte.
@@ -453,8 +458,9 @@ paths:
         "403": { $ref: "#/components/responses/403" }
         "503": { $ref: "#/components/responses/503" }
     post:
-      summary: "Commencer la liaison d'une banque (`tirelire:access`)"
+      summary: "Commencer la liaison d'une banque (`tirelire:access` et `tirelire:bank`)"
       description: |
+        Sans `tirelire:bank`, seule une personne qui a déjà une liaison peut en commencer une (la renouveler, par exemple) ; sinon 403.
         Corps `{bank, country?}` (`country` : `FR` par défaut), nom tel que rendu par `GET /bank/banks`. Crée un `state` aléatoire à
         usage unique valable 30 minutes et demande à Enable Banking (`POST /auth`, lecture des soldes et des opérations, au plus
         180 jours) le lien d'autorisation, à ouvrir dans le navigateur. La banque renvoie ensuite le navigateur vers `GET /bank/callback`.
@@ -488,7 +494,7 @@ paths:
       parameters:
         - { name: id, in: path, required: true, schema: { type: integer } }
       responses:
-        "200": { description: "`{link, added, questions}` : liaison à jour, opérations ajoutées, opérations à confirmer de la personne" }
+        "200": { description: "`{link, added, questions}` : liaison à jour, opérations ajoutées, opérations à classer de la personne" }
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
         "404": { description: "`not_found` : liaison inconnue ou d'une autre personne" }

@@ -43,11 +43,11 @@
   $effect(() => { person; untrack(() => void history.recommencer()) })
 
   async function stop(t: ActivityTranscode) {
-    const quoi = t.title?.name ?? 'ce transcodage'
+    const quoi = t.title?.name ?? 'ce titre'
     const qui = t.viewers.length ? ` La lecture de ${t.viewers.map(personName).join(', ')} s’arrête.` : ''
-    if (!(await confirmer({ titre: `Arrêter le transcodage de « ${quoi} »`, message: `ffmpeg est arrêté et ses segments supprimés.${qui}`, action: 'Arrêter', destructif: true }))) return
+    if (!(await confirmer({ titre: `Arrêter la conversion de « ${quoi} » ?`, message: `La conversion en cours est abandonnée.${qui}`, action: 'Arrêter', destructif: true }))) return
     busy = `t${t.id}`
-    try { await entracteApi.activityStopTranscode(t.id); notify.ok('Transcodage arrêté.') } catch (e) { notify.error(e, 'Le transcodage n’a pas pu être arrêté') } finally { busy = ''; await load() }
+    try { await entracteApi.activityStopTranscode(t.id); notify.ok('Conversion arrêtée.') } catch (e) { notify.error(e, 'La conversion n’a pas pu être arrêtée') } finally { busy = ''; await load() }
   }
 </script>
 
@@ -69,7 +69,7 @@
 <section class="film-section">
   <div class="film-section-head">
     <h2 class="v-titre">En cours</h2>
-    {#if tasks}<span class="v-note">Réencodages en cours : {runningEncodes(tasks.transcodes)}/{tasks.limits.transcodes} · threads : {tasks.limits.threads || 'tous'}</span>{/if}
+    {#if tasks}<span class="v-note">Conversions en cours : {runningEncodes(tasks.transcodes)} sur {tasks.limits.transcodes}</span>{/if}
   </div>
   {#if !tasks}
     <Attente erreur={pannes.tasks} reessayer={load} />
@@ -84,19 +84,18 @@
             <strong class="v-ell">{t.title?.name ?? 'Titre inconnu'}</strong>
             <span class="v-note">Lecture · {transcodeQuality(t)} · {t.viewers.length ? t.viewers.map(personName).join(', ') : 'aucun lecteur'}{t.started_at ? ` · ${ago(t.started_at, now)}` : ''}</span>
             <span class="adm-suivi">
-              <span class="adm-jauge" role="progressbar" aria-label={`Transcodage de ${t.title?.name ?? 'titre inconnu'}`} aria-valuemin="0" aria-valuemax="100" aria-valuenow={c ?? undefined}><span style:width="{c ?? 0}%"></span></span>
+              <span class="adm-jauge" role="progressbar" aria-label={`Conversion de ${t.title?.name ?? 'titre inconnu'}`} aria-valuemin="0" aria-valuemax="100" aria-valuenow={c ?? undefined}><span style:width="{c ?? 0}%"></span></span>
               <span class="adm-mono">{clock(t.covered)}{t.duration ? ` / ${clock(t.duration)}` : ''}</span>
-              <span class="v-note adm-mono">{t.description}</span>
             </span>
           </span>
-          <span class="adm-col"><span class="v-lbl">CPU</span><span class="adm-mono">{cpuLabel(t.cpu)}</span></span>
+          <span class="adm-col"><span class="v-lbl">Processeur</span><span class="adm-mono">{cpuLabel(t.cpu)}</span></span>
           <span class="adm-col"><span class="v-lbl">Mémoire</span><span class="adm-mono">{octets(t.memory)}</span></span>
-          <Bouton variante="contour" compact danger disabled={busy === `t${t.id}`} aria-label={`Arrêter le transcodage de ${t.title?.name ?? 'titre inconnu'}`} onclick={() => void stop(t)}>Arrêter</Bouton>
+          <Bouton variante="contour" compact danger disabled={busy === `t${t.id}`} aria-label={`Arrêter la conversion de ${t.title?.name ?? 'titre inconnu'}`} onclick={() => void stop(t)}>Arrêter</Bouton>
         </li>
       {/each}
       {#each directes as s (s.id)}
         <li class="adm-item adm-tache">
-          <span class="grow adm-body"><strong class="v-ell">{s.title.name}</strong><span class="v-note">Lecture directe, sans transcodage · {personName(s.user)}</span></span>
+          <span class="grow adm-body"><strong class="v-ell">{s.title.name}</strong><span class="v-note">Lecture directe, sans conversion · {personName(s.user)}</span></span>
         </li>
       {/each}
     </ul>
@@ -120,9 +119,9 @@
           <tr>
             <td class="v-ell"><span class="adm-presence" class:actif={u.active} aria-hidden="true"></span><PersonneCompte sub={u.sub} nom={u.name || u.sub} detail />{#if u.streams}{' '}<Etiquette ton="info">{u.streams === 1 ? 'regarde' : `${u.streams} lectures`}</Etiquette>{/if}{#if u.active}{' '}<span class="v-sr">(actif)</span>{/if}</td>
             <td title={date(u.last_seen)}>{ago(u.last_seen, now)}</td>
-            <td class="adm-num">{u.playbacks}</td>
-            <td class="adm-num">{u.downloads}</td>
-            <td class="adm-num">{u.requests}</td>
+            <td class="adm-num" data-c="Lectures">{u.playbacks}</td>
+            <td class="adm-num" data-c="Téléch.">{u.downloads}</td>
+            <td class="adm-num" data-c="Requêtes">{u.requests}</td>
           </tr>
         {/each}
       </tbody>
@@ -134,7 +133,7 @@
   <div class="film-filters">
     <h2 class="v-titre film-filters-title">Historique des téléchargements</h2>
     <label class="film-search"><Icon name="perso" size={16} /><span class="v-sr">Personne</span>
-      <select class="plbls-input" bind:value={person}>
+      <select class="plbls-select" bind:value={person}>
         <option value="">Tout le monde</option>
         {#each users?.items ?? [] as u (u.sub)}<option value={u.sub}>{personName(u)}</option>{/each}
       </select>

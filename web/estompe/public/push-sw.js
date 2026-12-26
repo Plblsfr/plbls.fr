@@ -7,10 +7,10 @@ self.addEventListener('push', (event) => {
   try { d = event.data ? event.data.json() : {} } catch { /* corps illisible */ }
   // Actions rapides : seulement pour un message (pas pour l'activité vocale).
   const actions = d.conv && d.msg
-    ? [{ action: 'reply', type: 'text', title: 'Répondre', placeholder: 'Votre réponse…' }, { action: 'read', title: 'Marquer comme lu' }]
+    ? [{ action: 'reply', type: 'text', title: 'Répondre', placeholder: 'Ta réponse…' }, { action: 'read', title: 'Marquer comme lu' }]
     : []
   // Toujours afficher : Safari révoque l'abonnement d'un push qui n'affiche rien. Le serveur n'envoie rien à une application connectée.
-  event.waitUntil(self.registration.showNotification(d.title || 'Estompe', {
+  event.waitUntil(self.registration.showNotification(d.title || 'Plbls', {
     body: d.body || '', tag: d.tag, silent: !!d.silent, actions,
     data: { url: d.url || '/', conv: d.conv, msg: d.msg }, icon: '/icon.svg', badge: '/icon.svg',
   }))

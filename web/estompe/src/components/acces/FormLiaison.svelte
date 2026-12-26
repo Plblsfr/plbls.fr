@@ -27,15 +27,15 @@
     </select>
   </div>
   <div class="plbls-field">
-    <label class="plbls-field__label" for="{uid}-t">Portée</label>
+    <label class="plbls-field__label" for="{uid}-t">Où</label>
     <select class="plbls-select" id="{uid}-t" bind:value={portee} onchange={() => (ressource = null)}>
       <option value="">Partout</option>
-      {#each types as t (t.cle)}<option value={t.cle}>Une ressource : {t.nom}</option>{/each}
+      {#each types as t (t.cle)}<option value={t.cle}>Un seul : {t.nom}</option>{/each}
     </select>
   </div>
   {#if portee}
     <div class="plbls-field perm-compte">
-      <label class="plbls-field__label" for="{uid}-s">Ressource</label>
+      <label class="plbls-field__label" for="{uid}-s">Lequel</label>
       {#if ressource}<p class="perm-en-ligne"><b>{ressource.name}</b><Bouton variante="lien" compact onclick={() => (ressource = null)}>Changer</Bouton></p>
       {:else}<ChoixRessource id="{uid}-s" type={portee} onPick={(r) => (ressource = r)} />{/if}
     </div>
@@ -46,4 +46,4 @@
   </div>
   <Bouton type="submit" disabled={!role || (!!portee && !ressource)}>Donner le rôle</Bouton>
 </form>
-{#if portee}<p class="v-note">Avec une portée, seules les permissions du rôle qui se restreignent à ce type de ressource s'appliquent, et seulement sur cette ressource.</p>{/if}
+{#if portee}<p class="v-note">Limité à un endroit, le rôle ne donne que les droits qui le concernent, et seulement là.</p>{/if}

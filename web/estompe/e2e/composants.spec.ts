@@ -49,6 +49,16 @@ test('Avec estompe:admin.components : catalogue vivant, sommaire sans changer de
   expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe(theme)
 })
 
+test('À 1024 px : la page tient dans son volet, un guillemet ne quitte jamais son mot', async ({ page }) => {
+  await simuler(page, true)
+  await page.setViewportSize({ width: 1024, height: 700 })
+  await page.goto('/#/admin/composants')
+  await expect(page.getByRole('heading', { level: 2, name: 'Segments' })).toBeVisible()
+  const volet = page.locator('.adm-page')
+  expect(await volet.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0)
+  expect(await volet.evaluate((e) => e.textContent?.match(/.{0,20}(« | »).{0,20}/)?.[0])).toBeUndefined()
+})
+
 test('Navigation Espaces : en fenêtre étroite, molette et flèches donnent accès à tous les onglets', async ({ page }) => {
   await simuler(page, true)
   await page.route(/^http:\/\/(tirelire|griffon|escale|regie)\.test\//, (route) => {
@@ -58,18 +68,18 @@ test('Navigation Espaces : en fenêtre étroite, molette et flèches donnent acc
   await page.addInitScript(() => localStorage.setItem('estompe.prefs', JSON.stringify({ navigation: 'espaces' })))
   await page.setViewportSize({ width: 1600, height: 700 })
   await page.goto('/')
-  const espaces = page.getByRole('navigation', { name: 'Espaces' })
+  const espaces = page.getByRole('navigation', { name: 'Services', exact: true })
   const premier = espaces.getByRole('link').first()
   const dernier = espaces.getByRole('link').last()
-  const suivants = page.getByRole('button', { name: 'Espaces suivants' })
-  const precedents = page.getByRole('button', { name: 'Espaces précédents' })
+  const suivants = page.getByRole('button', { name: 'Services suivants' })
+  const precedents = page.getByRole('button', { name: 'Services précédents' })
   await expect(dernier).toBeInViewport({ ratio: 0.99 })
   await expect(suivants).toHaveCount(0)
   await expect(precedents).toHaveCount(0)
 
-  await page.setViewportSize({ width: 480, height: 700 })
+  await page.setViewportSize({ width: 910, height: 700 })
   await expect(suivants).toBeVisible()
-  await expect(dernier).not.toBeInViewport()
+  await expect(dernier).not.toBeInViewport({ ratio: 0.99 })
   if (process.env.CAPTURE_ESPACES) await page.locator('.espaces-barre').screenshot({ path: `${process.env.CAPTURE_ESPACES}-debut.png` })
   await espaces.hover()
   await page.mouse.wheel(0, 200)
@@ -88,7 +98,7 @@ test('Navigation Espaces : en fenêtre étroite, molette et flèches donnent acc
   }).toPass()
   await dernier.click()
   await expect(dernier).toHaveAttribute('aria-current', 'page')
-  await page.setViewportSize({ width: 420, height: 700 })
+  await page.setViewportSize({ width: 905, height: 700 })
   await expect(dernier).toBeInViewport({ ratio: 0.99 })
 })
 

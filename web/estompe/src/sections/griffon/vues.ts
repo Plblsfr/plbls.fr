@@ -19,7 +19,7 @@ export const requeteDe = (requete?: string) => {
 export type IdLien = 'notes' | 'partages' | 'corbeille'
 
 export const LIENS: { id: IdLien; label: string; href: string }[] = [
-  { id: 'notes', label: 'Notes', href: hrefs.griffon() },
+  { id: 'notes', label: 'Mes notes', href: hrefs.griffon() },
   { id: 'partages', label: 'Partagées', href: hrefs.griffon('partages') },
   { id: 'corbeille', label: 'Corbeille', href: hrefs.griffon('corbeille') },
 ]

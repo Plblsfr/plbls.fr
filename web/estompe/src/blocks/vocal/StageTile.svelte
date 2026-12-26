@@ -80,6 +80,9 @@
     <figure class="video-tile">
       <!-- svelte-ignore a11y_media_has_caption -->
       <video bind:this={video} use:attach={tile} autoplay playsinline muted class:mirror={self && !tile.screen} class:masque={masque} onresize={measure} onloadedmetadata={measure}></video>
+      {#if masque}
+        <div class="ptile-masque"><Icon name="ecran" size={28} /><strong>Tu partages ton écran</strong><span>Aperçu masqué</span><button class="plbls-button plbls-button--compact" onclick={() => apercu(true)}><Icon name="oeil" size={15} /> Afficher l'aperçu</button></div>
+      {/if}
       <figcaption class="ptile-meta">
         {#if speaking}{@render wave()}{/if}
         <Icon name={tile.screen ? 'ecran' : 'cam'} size={14} />
@@ -88,9 +91,6 @@
         <Quality q={voice.quality[item.userId]} />
         <Watchers list={voice.watchers[tile.sid] ?? []} />
       </figcaption>
-      {#if masque}
-        <div class="ptile-masque"><Icon name="ecran" size={28} /><strong>Tu partages ton écran</strong><span>Aperçu masqué</span><button class="plbls-button plbls-button--compact" onclick={() => apercu(true)}><Icon name="oeil" size={15} /> Afficher l'aperçu</button></div>
-      {/if}
     </figure>
   {:else}
     <div class="ptile-avatar"><Avatar pseudo={item.name} userId={item.userId} {serverId} /></div>
@@ -124,7 +124,7 @@
 {/snippet}
 
 {#snippet states()}
-  {#if st?.deaf}<span class="ptile-st off" role="img" aria-label="Sourdine casque" title="Sourdine casque"><Icon name="casqueoff" size={14} /></span>{:else if st?.muted}<span class="ptile-st off" role="img" aria-label="Micro coupé" title="Micro coupé"><Icon name="micoff" size={14} /></span>{/if}
+  {#if st?.deaf}<span class="ptile-st off" role="img" aria-label="N'entend pas" title="N'entend pas"><Icon name="casqueoff" size={14} /></span>{:else if st?.muted}<span class="ptile-st off" role="img" aria-label="Micro coupé" title="Micro coupé"><Icon name="micoff" size={14} /></span>{/if}
   {@render mods()}
 {/snippet}
 
@@ -173,11 +173,19 @@
   .ptile-ask-txt { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; margin: 0; font-size: 13px; }
   .ptile-tag { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: var(--r-xs); background: var(--rose); color: var(--encre); font-size: var(--t-min); font-weight: 600; flex: none; }
   .ptile-mods { display: inline-flex; }
-  .tile-tools { position: absolute; top: 10px; right: 10px; z-index: 4; display: flex; gap: 4px; opacity: 0; transition: opacity var(--d) var(--sortie); }
+  .tile-tools { position: absolute; top: 10px; right: 10px; z-index: 4; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: calc(100% - 20px); opacity: 0; transition: opacity var(--d) var(--sortie); }
   .ptile:hover .tile-tools, .ptile:focus-within .tile-tools { opacity: 1; }
   @media (hover: none) { .tile-tools { opacity: 1; } }
   .tile-tools button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 32px; height: 32px; padding: 0 8px; border: 0; border-radius: var(--r-s); background: var(--surface); color: var(--encre); box-shadow: var(--o1); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: background var(--d) var(--sortie); }
   .tile-tools button:hover { background: var(--papier-2); }
   .tile-tools button:focus-visible { outline: none; box-shadow: var(--anneau); }
   @media (pointer: coarse) { .tile-tools button { min-width: 44px; height: 44px; } }
+  @container (max-height: 64px) {
+    .ptile-avatar :global(.av), .ptile-ask .ptile-avatar :global(.av) { width: 40px; height: 40px; font-size: 14px; }
+    .tile-tools, .ptile-ask-txt, .ptile-meta > :global(:not(.v-ell, .ptile-st, .ptile-mod)) { display: none; }
+    .ptile-meta > .v-ell { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+    .ptile-meta:not(:has(.ptile-st, .ptile-mod)) { background: none; box-shadow: none; }
+    .ptile-meta { right: 0; bottom: 0; left: auto; height: 20px; padding: 0 3px; }
+    .ptile-ask { flex-direction: row; max-width: 100%; padding: 6px; }
+  }
 </style>

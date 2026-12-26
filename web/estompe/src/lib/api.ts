@@ -11,7 +11,7 @@ import type { DemandeAcces, EtatDemande, LienInvitation,
   AdminLimit, AdminLimits, AdminLive, AdminOverview, AdminBadge, Badge, BadgeInput, AdminUser, AdminStats, AdminLogEntry, AdminError, Changelog, ChangelogEntry, ChangelogInput,
   Person,
   Attachment, Channel, DM, LinkPreview, Me, Mention, Message, MessagePage,
-  Server, ServerDetail, ServerInvite, Role, RoleInput, Override, AuditEntry, Ban, PermKey, VoiceParticipant, VoiceToken, WatchView, SessionKind, MusicTrack, CustomEmoji, SoundboardSound, GifResult, Status, NotifySettings,
+  Server, ServerDetail, ServerInvite, Role, RoleInput, Override, Acces, AuditEntry, Ban, PermKey, VoiceParticipant, VoiceToken, WatchView, SessionKind, MusicTrack, CustomEmoji, SoundboardSound, GifResult, Status, NotifySettings,
   NewPoll, Read, Report, ReportInput, ReportStatus, ChannelKind, NewChannel, VideosBoard, VideoList, WatchSession, Rsvp,
 } from './types'
 
@@ -54,7 +54,7 @@ const DELAI_ENVOI = 300_000
 const DELAI_RECHERCHE = 180_000
 const DELAI_SECOND_ESSAI = 10_000
 
-export interface OptionsAppel { discret?: boolean; delai?: number; signal?: AbortSignal; cache?: RequestCache }
+export interface OptionsAppel { discret?: boolean; delai?: number; signal?: AbortSignal; cache?: RequestCache; keepalive?: boolean }
 
 function premiereReponse(demander: (signal: AbortSignal) => Promise<Response>): Promise<Response> {
   return new Promise((ok, ko) => {
@@ -84,7 +84,7 @@ async function call(base: string, method: string, path: string, body?: unknown, 
   const attempt = () => insister ? premiereReponse(demander) : demander(options.signal ?? AbortSignal.timeout(options.delai ?? (brut || body instanceof FormData ? DELAI_ENVOI : DELAI)))
   const demander = async (signal: AbortSignal) => {
     const h = await headers(body !== undefined && !brut && !(body instanceof FormData))
-    const init: RequestInit = { method, credentials: 'include', headers: h, cache: options.cache, signal }
+    const init: RequestInit = { method, credentials: 'include', headers: h, cache: options.cache, keepalive: options.keepalive, signal }
     if (brut) { h['Content-Type'] = body.type; init.body = body }
     else if (body instanceof FormData) init.body = body
     else if (body !== undefined) init.body = JSON.stringify(body)
@@ -199,7 +199,7 @@ export const api = {
   accessRequests: () => get<DemandeAcces[]>('/admin/acces/requests'),
   refuseAccess: (id: string) => send<void>('DELETE', `/admin/acces/requests/${enc(id)}`),
   adminReport: (id: string) => get<Report>(`/admin/reports/${id}`),
-  updateReport: (id: string, r: { status: string; duplicate_of?: string; notes: string }) => send<Report>('PATCH', `/admin/reports/${id}`, r),
+  updateReport: (id: string, r: { status: string; duplicate_of?: string; notes: string; reply?: string; message?: string }) => send<Report>('PATCH', `/admin/reports/${id}`, r),
   deleteReport: (id: string) => send<void>('DELETE', `/admin/reports/${id}`),
   sendReport: (r: ReportInput) => post<{ id: string; status: ReportStatus }>('/reports', r),
   myReports: () => get<Report[]>('/reports'),
@@ -226,6 +226,8 @@ export const api = {
   setMemberRole: (sid: string, uid: string, rid: string, on: boolean) => send<void>(on ? 'PUT' : 'DELETE', `/servers/${sid}/members/${uid}/roles/${rid}`),
   channelOverrides: (sid: string, cid: string) => get<Override[]>(`/servers/${sid}/channels/${cid}/overrides`),
   setOverride: (sid: string, cid: string, rid: string, allow: PermKey[], deny: PermKey[]) => send<void>('PUT', `/servers/${sid}/channels/${cid}/overrides/${rid}`, { allow, deny }),
+  channelAccess: (sid: string, cid: string) => get<Acces>(`/servers/${sid}/channels/${cid}/private`),
+  setChannelAccess: (sid: string, cid: string, a: Acces) => send<void>('PUT', `/servers/${sid}/channels/${cid}/private`, a),
   auditLog: (sid: string, f: { action?: string; target?: string } = {}) => get<AuditEntry[]>(`/servers/${sid}/audit-log?${new URLSearchParams(Object.entries(f).filter(([, v]) => v) as [string, string][])}`),
   kickMember: (sid: string, uid: string, reason: string) => post<void>(`/servers/${sid}/members/${uid}/kick`, { reason }),
   banMember: (sid: string, uid: string, b: { reason: string; duration: number; delete_messages: number }) => post<void>(`/servers/${sid}/members/${uid}/ban`, b),
@@ -253,6 +255,7 @@ export const api = {
   watchStart: (cid: string, video: string, queue?: string[], kind: SessionKind = 'watch') => send<void>('PUT', `/voice/${cid}/${kind}`, { video, queue }),
   draw: (cid: string) => get<DrawView>(`/voice/${cid}/draw`),
   drawJoin: (cid: string) => send<void>('PUT', `/voice/${cid}/draw`),
+  drawLeave: (cid: string) => send<void>('DELETE', `/voice/${cid}/draw/me`),
   drawStop: (cid: string) => send<void>('DELETE', `/voice/${cid}/draw`),
   drawSettings: (cid: string, b: Record<string, unknown>) => send<void>('PUT', `/voice/${cid}/draw/settings`, b),
   drawStart: (cid: string) => post<void>(`/voice/${cid}/draw/start`),
@@ -321,10 +324,10 @@ export const api = {
   unreact: (id: string, emoji: string) => send<void>('DELETE', `/messages/${id}/reactions/${enc(emoji)}`),
 
   unread: () => get<{ channels: string[]; dms: string[]; counts: Record<string, number>; last_read?: Record<string, string> }>('/unread'),
-  markRead: (key: string, dernier?: string) => post<void>(`${convPath(key)}/read`, dernier ? { last_id: dernier } : {}),
+  markRead: (key: string, dernier?: string) => requestAt<void>(API_URL, 'POST', `${convPath(key)}/read`, dernier ? { last_id: dernier } : {}, { keepalive: true }),
 
   notifications: () => get<Mention[]>('/notifications'),
-  readNotifications: (messageIds: string[] = []) => post<void>('/notifications/read', { message_ids: messageIds }),
+  readNotifications: (messageIds: string[] = []) => requestAt<void>(API_URL, 'POST', '/notifications/read', { message_ids: messageIds }, { keepalive: true }),
 
   /** Envoie un fichier en attente d'un message ; `voice` pour un message vocal (durée en ms, forme d'onde). */
   upload: (file: Blob, name: string, voice?: { duration: number; waveform: number[] }) => {
