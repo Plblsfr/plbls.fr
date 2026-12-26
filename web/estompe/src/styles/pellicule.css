@@ -6,9 +6,9 @@
 .pel-barre { display: flex; align-items: center; gap: var(--espace-2); min-height: 60px; padding: env(safe-area-inset-top) var(--espace-6) 0; background: var(--rose-doux); box-shadow: 0 1px 0 var(--trait); }
 .pel-barre-titre { min-width: 0; font-size: 15px; font-weight: 600; }
 
-.pel-gestes { display: flex; flex: none; justify-content: center; gap: 4px; padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); background: var(--papier); box-shadow: 0 -1px 0 var(--trait); }
+.pel-gestes { display: flex; flex: none; justify-content: center; gap: 4px; padding: 6px 4px calc(6px + var(--bas, env(safe-area-inset-bottom))); background: var(--papier); box-shadow: 0 -1px 0 var(--trait); }
 .pel-gestes > .plbls-button { flex: 1; flex-direction: column; gap: 4px; min-width: 0; max-width: 120px; min-height: 56px; padding: 6px 2px; font-size: var(--t-min); }
-.pel-vis .pel-gestes { background: #0b0b0c; box-shadow: 0 -1px 0 rgb(255 255 255 / 0.12); }
+.pel-vis .pel-gestes { --bas: env(safe-area-inset-bottom); background: #0b0b0c; box-shadow: 0 -1px 0 rgb(255 255 255 / 0.12); }
 .pel-vis .pel-gestes > .plbls-button, .pel-vis .pel-gestes > .plbls-button:hover:not(:disabled) { color: #f2f2f2; }
 
 .pel-defile { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
