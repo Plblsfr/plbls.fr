@@ -1,0 +1,1 @@
+- [x] Livraison de Virage : le test du journal de conduite attend la fin du trajet précédent avant d'effacer le journal, un échec au hasard ne bloque plus la livraison. Non vérifié : test corrigé pas encore lancé sur un appareil.
