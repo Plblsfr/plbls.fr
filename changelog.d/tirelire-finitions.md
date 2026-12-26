@@ -1,9 +1,0 @@
-- [x] Le mois en cours se compare au même jour. Tirelire compare tes dépenses avec le mois d’avant arrêté à la même date, pour le total et chaque catégorie. Non fait : rien.
-- [x] Toucher une catégorie montre ses dépenses. Les flèches des mois sont de part et d’autre de l’anneau, et sur un petit téléphone les noms se lisent en entier. Non fait : rien.
-- [x] Tu peux chercher une dépense en haut de « Mois », puis la ranger ailleurs. Non fait : les 50 résultats les plus récents seulement.
-- [x] « Paiements réguliers » ne compte plus le supermarché ni la crêperie, et l’électricité qui change de montant y reste chaque mois. La catégorie s’appelle « Abonnements ». Non fait : un commerçant chez qui tu vas à date fixe peut encore y apparaître.
-- [x] Classer est plus rapide. Toutes les catégories se voient, et ta réponse vaut pour le commerçant, sauf si tu coches « Toujours me demander ». Non fait : rien.
-- [x] Importer met en avant un seul geste, avec des mots simples. « Mettre à jour », « Délier » et « Reconnecter » disent ce qu’ils font. Non fait : rien. Non vérifié : vraie banque, vrai clavier de téléphone.
-- [x] « Relier ma banque » demande maintenant un droit à part. Sans lui, on importe des relevés PDF ; une banque déjà reliée le reste. Non fait : rien. Non vérifié : vraie banque.
-- [x] Tirelire dit quand ta banque n’est plus lue, ou va bientôt l’être, et suit la première lecture jusqu’au bout. Non fait : rien. Non vérifié : vraie banque.
-- [x] Dans « Évolution », deux flèches passent d’un mois à l’autre, et les boutons de Tirelire ont la même forme qu’ailleurs. Non fait : rien.
