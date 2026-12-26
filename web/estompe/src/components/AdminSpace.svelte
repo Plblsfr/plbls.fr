@@ -225,8 +225,12 @@
       <h2 class="adm-t">Erreurs du serveur (30 jours)</h2>
       {#if !erreurs.data}<Attente erreur={erreurs.erreur} reessayer={erreurs.lire} />
       {:else if enErreur.length}
-        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-        <pre class="adm-pre" tabindex="0">{#each enErreur as e}<span class="v-mute">{when(e.at)}</span>  <b>{e.status}</b>  {e.method} {e.path}{'\n'}{/each}</pre>
+        <p class="v-note">La dernière date du {when(enErreur[0].at).replace(' ', ' à ')}.</p>
+        <details class="advanced" open={!!mot}>
+          <summary>Détails techniques</summary>
+          <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+          <pre class="adm-pre" tabindex="0">{#each enErreur as e}<span class="v-mute">{when(e.at)}</span>  <b>{e.status}</b>  {e.method} {e.path}{'\n'}{/each}</pre>
+        </details>
       {:else}<p class="v-note">{mot ? 'Aucune erreur ne correspond' : 'Aucune erreur'}</p>{/if}
     </section>
     <section class="v-card adm-card">

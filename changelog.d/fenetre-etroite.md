@@ -12,4 +12,5 @@
 - [x] Voyages : « Ajouter un véhicule » amène la fiche à l’écran, avec le curseur dans le nom.
 - [x] Toutes les listes à choix ont le même dessin, et le champ d’une petite fenêtre (« Nouvel album », « Renommer ») en prend toute la largeur.
 - [x] Dates et textes : « du 1er décembre », « jamais venu » pour un compte qui ne s’est pas encore connecté, « relevés au 26 nov. » dans Tirelire.
+- [x] Administration, Journal : la date de la dernière erreur du serveur se lit d’abord, les lignes de code sont sous « Détails techniques ».
 - [x] Quitter une conversation pendant qu’elle charge ne provoque plus d’erreur. Non vérifié : vrais téléphones, vraie tablette, Safari et app Windows réelle, seules leurs tailles ont été simulées.
