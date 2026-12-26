@@ -1,0 +1,15 @@
+- [x] Dans une petite fenêtre (1024 px de large, par exemple), les pages se règlent sur la place qui leur reste à côté du menu. Administration, accès, signalements et évènements passent sur une seule colonne au lieu d’être coupés, et les grands tableaux deviennent des listes.
+- [x] Voyages dans une petite fenêtre : la carte garde sa place, les véhicules passent sur une colonne et les noms d’étapes se lisent en entier.
+- [x] Entracte, côté administration : dans « Demandes », « Manquants » et la fiche d’une série, les boutons restent groupés et le titre garde sa ligne.
+- [x] L’en-tête d’une page montre sa seconde ligne en entier (dates et véhicule d’un voyage, « Partagée avec », « Enregistrement… »). La recherche lui laisse la place, et la barre de Griffon ne bouge plus pendant l’enregistrement.
+- [x] La liste des emojis reste entière à l’écran quand elle s’agrandit après son ouverture.
+- [x] Une fenêtre comme « Nouveau badge » prend la hauteur de son contenu : plus de grand vide en dessous, ni de texte coupé quand elle est longue.
+- [x] Un guillemet ou un point ne reste plus seul au bout d’une ligne, et les textes d’aide des champs se lisent en entier.
+- [x] La nouveauté annoncée en haut de l’app s’affiche sur trois lignes au plus au lieu d’être coupée.
+- [x] Tablette : les cartes de voyage et de statistiques vont deux par deux, « Reprendre » montre les titres en entier, et la liste des rôles d’un serveur garde ses boutons sur la même ligne.
+- [x] Petit téléphone (320 px) : plus aucune page ne glisse de côté. L’activité d’Entracte devient une liste, un relevé refusé dans Tirelire se lit en entier, et les titres de l’historique passent à la ligne.
+- [x] Régie : le filtre choisi se voit. Au doigt, les pages disent « Choisis » au lieu de « Glisse », puisqu’il n’y a rien à glisser.
+- [x] Voyages : « Ajouter un véhicule » amène la fiche à l’écran, avec le curseur dans le nom.
+- [x] Toutes les listes à choix ont le même dessin, et le champ d’une petite fenêtre (« Nouvel album », « Renommer ») en prend toute la largeur.
+- [x] Dates et textes : « du 1er décembre », « jamais venu » pour un compte qui ne s’est pas encore connecté, « relevés au 26 nov. » dans Tirelire.
+- [x] Quitter une conversation pendant qu’elle charge ne provoque plus d’erreur. Non vérifié : vrais téléphones, vraie tablette, Safari et app Windows réelle, seules leurs tailles ont été simulées.
