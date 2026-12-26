@@ -111,7 +111,7 @@
 .sab-g-proches { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
 .sab-g-pieces { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: var(--espace-3); }
 .sab-proche-num { font-family: var(--f-titre); font-size: 20px; font-weight: 600; line-height: 1.15; letter-spacing: -0.02em; }
-.sab-piece { display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; padding: 20px 12px 16px; border-radius: var(--r-l); background: var(--surface); box-shadow: var(--o1); text-align: center; }
+.sab-piece { display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; padding: 20px 12px 16px; border-radius: var(--r-l); background: var(--surface); box-shadow: var(--o1); text-align: center; text-wrap: balance; }
 .sab-piece .sab-note { font-size: 14px; line-height: 1.4; }
 .sab-piece .sab-piece-note { color: var(--encre-2); font-weight: 500; }
 .sab-piece--cache { justify-content: center; border: 1.5px dashed var(--trait-fort); background: transparent; box-shadow: none; }
@@ -200,7 +200,7 @@
 .sab-pip { flex: none; width: 9px; height: 9px; margin-left: auto; border-radius: 50%; background: var(--rose-fonce); }
 
 .sab-annonce { display: flex; flex-direction: column; align-items: center; gap: var(--espace-4); text-align: center; }
-.sab-annonce p { margin: 0; }
+.sab-annonce p { margin: 0; text-wrap: balance; }
 .sab-annonce .sab-h1 { font-size: 32px; }
 .sab-annonce-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .sab-medailles { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 14px 8px; width: 100%; margin: 0; padding: 0; list-style: none; }
@@ -268,7 +268,8 @@ body:has(.sab .v-barre) .plbls-toast-pile { bottom: calc(100px + env(safe-area-i
   .sab-table--liste tbody th, .sab-table--liste td { padding: 0; border: 0; white-space: normal; }
   .sab-table--liste tbody th { flex: 1 0 100%; }
   .sab-table--liste td { font-size: 14px; color: var(--gris); }
-  .sab-table--liste:not(.sab-table--trophees) td:not(.sab-table-action, .sab-table-actif):has(+ td:not(.sab-table-action, .sab-table-actif))::after { content: ' ·'; }
+  .sab-table--liste td.sab-table-rien { display: none; }
+  .sab-table--liste:not(.sab-table--trophees) td:not(.sab-table-action, .sab-table-actif):has(+ td:not(.sab-table-action, .sab-table-actif, .sab-table-rien), + .sab-table-rien + td:not(.sab-table-action, .sab-table-actif, .sab-table-rien))::after { content: ' ·'; }
   .sab-table--liste td.sab-table-action { position: absolute; top: 50%; right: 6px; transform: translateY(-50%); }
   .sab-table--trophees tbody tr { padding-right: 100px; }
   .sab-table--trophees td.sab-table-actif { position: absolute; top: 50%; right: 34px; transform: translateY(-50%); }

@@ -77,7 +77,7 @@
     <Attente titre="Les téléchargements ne s’affichent pas" erreur={suivi.failed} reessayer={() => suivi.start()} texte="Lecture des téléchargements…" />
   {:else if suivi.data.torrents}
     <div class="film-filters">
-      <Segments label="État" apparence="onglets" valeur={group} onchange={(v) => router.regler({ etat: v })} options={[{ valeur: '' as const, label: 'Tous', compte: all.length }, ...GROUPS.filter((g) => counts[g.id] || group === g.id).map((g) => ({ valeur: g.id, label: g.label, compte: counts[g.id] }))]} />
+      <Segments label="État" valeur={group} onchange={(v) => router.regler({ etat: v })} options={[{ valeur: '' as const, label: 'Tous', compte: all.length }, ...GROUPS.filter((g) => counts[g.id] || group === g.id).map((g) => ({ valeur: g.id, label: g.label, compte: counts[g.id] }))]} />
     </div>
 
     {#if !shown.length}

@@ -23,6 +23,7 @@
 .voy-poignee { display: none; }
 .voy-jours-liste { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .voy-jours-liste .voy-etape { grid-template-columns: minmax(0, 1fr) auto; }
+.voy-jours-liste .voy-etape-nom { white-space: normal; overflow-wrap: anywhere; }
 
 .voy-icone { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; border: 1px solid var(--trait); border-radius: var(--rayon); background: transparent; color: inherit; cursor: pointer; }
 .voy-icone:hover { background: var(--creme-creux); }
@@ -44,7 +45,7 @@
 .voy-couts .plbls-button--lien { min-height: max(28px, var(--cible)); }
 
 
-.voy-page { flex: 1; min-height: 0; overflow-y: auto; }
+.voy-page { container-type: inline-size; flex: 1; min-height: 0; overflow-y: auto; }
 .voy-page-col { display: flex; flex-direction: column; gap: 20px; max-width: 1040px; margin: 0 auto; padding: 28px 24px 48px; }
 .voy-page-col--large { max-width: 1200px; }
 .voy-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; }
@@ -73,7 +74,7 @@
 .voy-vehicule-page { padding: 22px; }
 .voy-champ--large { grid-column: 1 / -1; }
 
-.voy-editeur { --voy-bas: 16px; position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--creme-creux); }
+.voy-editeur { --voy-bas: 16px; container-type: inline-size; position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--creme-creux); }
 .voy-carte, .voy-carte.maplibregl-map { position: absolute; inset: 0; }
 .voy-carte-panne { position: absolute; left: 412px; right: 16px; top: 72px; z-index: 1; display: flex; justify-content: center; }
 .voy-carte-panne > * { max-width: 460px; }
@@ -198,10 +199,9 @@ button.voy-pin::after { content: ''; position: absolute; inset: -10px; }
 .voy-card-corps :where(p, ol, dl, dd) { margin: 0; padding: 0; }
 .voy-card-titre { font: 700 22px/1.15 var(--font-titre); }
 .voy-card-chiffres { display: flex; gap: 8px; }
-.voy-card-chiffres > div { flex: 1; padding: 8px 10px; border-radius: var(--rayon); background: var(--creme-creux); }
+.voy-card-chiffres > div { flex: auto; padding: 8px 10px; border-radius: var(--rayon); background: var(--creme-creux); }
 .voy-card-chiffres dd { font-weight: 600; }
 .voy-card-cout { --gris: var(--encre); background: var(--rose) !important; }
-.voy-card-cout dt { font-size: 12px; }
 .voy-card-etapes { display: flex; flex-direction: column; gap: 4px; list-style: none; font-size: 14px; }
 .voy-card-etapes li { display: flex; gap: 10px; }
 .voy-card-etapes .voy-heure { min-width: 44px; color: var(--gris); }
@@ -245,9 +245,8 @@ button.voy-pin::after { content: ''; position: absolute; inset: -10px; }
 .voy-feuille-couts dd { font-weight: 700; }
 .voy-masque { display: none; }
 
-@media (max-width: 900px) {
-  .voy-vehicules, .voy-envoi { grid-template-columns: minmax(0, 1fr); }
-}
+@container (max-width: 860px) { .voy-vehicules { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) { .voy-envoi { grid-template-columns: minmax(0, 1fr); } }
 
 @media (min-width: 721px) and (max-width: 1100px) {
   .voy-panneau-pied { gap: 6px; padding-inline: 12px; }
@@ -298,6 +297,17 @@ button.voy-pin::after { content: ''; position: absolute; inset: -10px; }
   .voy-feuille-meta { text-align: left; }
 }
 
+@media (min-width: 721px) {
+  @container (max-width: 680px) {
+    .voy-fonds { display: none; }
+    .voy-outils .voy-fond-court { display: inline-flex; }
+    .voy-panneau { width: clamp(256px, calc(100% - 248px), 312px); }
+    .voy-carte-panne { left: 344px; }
+    .voy-frise-tete { flex-wrap: wrap; gap: 0 12px; }
+    .voy-frise-tete > :nth-child(2) { order: 1; flex-basis: 100%; }
+    .voy-couts { padding-left: 0; border-left: 0; }
+  }
+}
 @media (max-width: 350px) {
   .voy-fonds { display: none; }
   .voy-outils .voy-fond-court { display: inline-flex; }

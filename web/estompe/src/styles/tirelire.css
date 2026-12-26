@@ -192,6 +192,13 @@ button.tir-anneau { cursor: pointer; }
 .tir-ctl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .tir-ctl th, .tir-ctl td { padding: 4px 6px; text-align: right; border-bottom: 1px solid color-mix(in srgb, var(--danger) 20%, transparent); }
 .tir-ctl th:first-child { text-align: left; }
+@media (max-width: 380px) {
+  .tir-ctl, .tir-ctl :is(thead, tbody) { display: block; }
+  .tir-ctl tr { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid color-mix(in srgb, var(--danger) 20%, transparent); }
+  .tir-ctl :is(th, td) { padding: 4px 2px; border: 0; }
+  .tir-ctl thead th:first-child { display: none; }
+  .tir-ctl tbody th { grid-column: 1 / -1; padding-bottom: 0; }
+}
 .tir-inconnues { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 10px; background: var(--surface); font-family: var(--f-mono); font-size: 12px; overflow-wrap: anywhere; }
 .tir-inconnues li span { color: var(--gris); margin-right: 8px; }
 .tir-releves li { display: flex; align-items: center; gap: 10px; min-height: 52px; border-top: 1px solid var(--trait); }

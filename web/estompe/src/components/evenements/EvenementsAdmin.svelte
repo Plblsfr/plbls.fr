@@ -33,10 +33,8 @@
   const charger = lecture.lire
   void charger()
 
-  const periode = (e: Pick<EvenementSaisie, 'starts_on' | 'ends_on'>) => {
-    const f = (j: string) => new Date(`${j}T12:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
-    return `du ${f(e.starts_on)} au ${f(e.ends_on)}`
-  }
+  const jourLong = (j: string, annee?: 'numeric') => new Date(`${j}T12:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: annee }).replace(/^1 /, '1er ')
+  const periode = (e: Pick<EvenementSaisie, 'starts_on' | 'ends_on'>) => `du ${jourLong(e.starts_on, 'numeric')} au ${jourLong(e.ends_on, 'numeric')}`
 
   const ouverte = $derived(router.parametre('evenement'))
   const chargees = $derived(!!lecture.data)
@@ -136,7 +134,7 @@
         <p class="v-note" id="evt-actif-aide">Désactivé, l'évènement reste ici sans rien afficher. Chacun peut aussi l'éteindre pour lui (boule sur la page de connexion, Paramètres › Apparence).</p>
         <div class="plbls-field">
           <label class="plbls-field__label" for="evt-surtitre">Surtitre de la page de connexion</label>
-          <input id="evt-surtitre" class="plbls-input" maxlength={SURTITRE_MAX} placeholder="Automatique : compte à rebours, Joyeux Noël, Bonne année…" bind:value={edition.saisie.subtitle} />
+          <input id="evt-surtitre" class="plbls-input" maxlength={SURTITRE_MAX} placeholder="Automatique : Joyeux Noël, Bonne année…" bind:value={edition.saisie.subtitle} />
         </div>
         <div class="plbls-field">
           <label class="plbls-field__label" for="evt-message">Message</label>
@@ -146,7 +144,7 @@
         {#if echec}<div {@attach (n: HTMLElement) => n.scrollIntoView?.({ block: 'center' })}><Alerte ton="danger">{echec}</Alerte></div>{/if}
       </form>
       <aside class="evt-apercu" aria-label="Aperçu">
-        <span class="v-eyebrow">Aperçu · page de connexion le {new Date(`${jourApercu}T12:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}</span>
+        <span class="v-eyebrow">Aperçu · page de connexion le {jourLong(jourApercu)}</span>
         <div class="evt-vitrine" style:--c-fond={themeApercu?.ciel.fond} style:--c-encre={themeApercu?.ciel.encre} style:--c-accent={themeApercu?.ciel.accent}>
           {#key edition.saisie.decor}<ScenePage decor={edition.saisie.decor} compact />{/key}
           <span class="evt-logo">plbls<span>.fr</span><Accessoire decor={edition.saisie.decor} /></span>
@@ -208,7 +206,7 @@
   .evt-grille { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
   .evt-form { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
   .evt-form > p { margin: -6px 0 0; }
-  .evt-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .evt-dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 12px; }
   .evt-apercu { position: sticky; top: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
   .evt-vitrine { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 24px; min-height: 280px; padding: 20px; border-radius: var(--r-l); background: var(--c-fond); color: var(--c-encre); box-shadow: var(--o1); }
   .evt-logo, .evt-texte { position: relative; z-index: 1; }
@@ -219,6 +217,5 @@
   .evt-surtitre { font-family: var(--f-mono); font-size: var(--t-min); opacity: 0.75; }
   .evt-titre { font-family: var(--f-titre); font-size: 24px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; }
   .evt-message { font-size: 14px; opacity: 0.8; overflow-wrap: anywhere; }
-  @media (max-width: 960px) { .evt-grille { grid-template-columns: minmax(0, 1fr); } .evt-apercu { position: static; } }
-  @media (max-width: 520px) { .evt-dates { grid-template-columns: minmax(0, 1fr); } }
+  @container adm (max-width: 752px) { .evt-grille { grid-template-columns: minmax(0, 1fr); } .evt-apercu { position: static; } }
 </style>

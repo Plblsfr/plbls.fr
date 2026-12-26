@@ -137,7 +137,7 @@
   {:else if sons.length < SONS_PAR_SERVEUR}
     <div class="sb-drop" class:over role="group" aria-label="Ajouter un son" ondragover={(e) => { e.preventDefault(); over = true }} ondragleave={() => (over = false)} ondrop={(e) => { e.preventDefault(); over = false; stage(e.dataTransfer?.files[0]) }}>
       <span class="sb-drop-i"><Icon name="onde" size={28} /></span>
-      <span class="grow sb-col"><b>Glisse un son ici</b><span class="v-note">MP3, OGG ou WAV · {sizeLabel(SON_TAILLE_MAX)} au plus</span></span>
+      <span class="grow sb-col"><b><span class="a-la-souris">Glisse un son ici</span><span class="au-doigt">Choisis un son</span></b><span class="v-note">MP3, OGG ou WAV · {sizeLabel(SON_TAILLE_MAX)} au plus</span></span>
       <div class="sb-acts">
         <Bouton variante="contour" compact icone="mic" occupe={ouverture} onclick={enregistrer}>Enregistrer</Bouton>
         <BoutonFichier compact accept={FORMATS_SON.join(',')} onfichiers={([f]) => stage(f)}>Ajouter un son</BoutonFichier>
@@ -174,6 +174,7 @@
   .sb-pending { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .sb-drop { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 20px; border: 1.5px dashed var(--trait-fort); border-radius: var(--r-l); }
   .sb-drop.over { border-color: var(--encre); background: var(--rose-doux); }
+  .sb-drop > .sb-col { flex-basis: 200px; }
   .sb-drop-i { display: inline-flex; color: var(--rose-texte); }
   .sb-rec { display: flex; align-items: center; gap: 12px; }
   .sb-chrono { display: inline-flex; align-items: center; gap: 8px; font-family: var(--f-mono); font-size: 13px; font-variant-numeric: tabular-nums; color: var(--encre); white-space: nowrap; }

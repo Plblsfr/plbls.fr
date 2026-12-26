@@ -127,7 +127,7 @@
     {#if onBack}<Bouton variante="contour" compact onclick={retour}><Icon name="gauche" size={14} /> Rôles</Bouton>{/if}
     <div class="acc-tete-t">
       <h2 class="perm-t acc-role-t">{r.name}</h2>
-      <p class="v-note">{r.system === 'tout-le-monde' ? `Appliqué d’office à tout le monde · ${pluriel(r.accounts_count, 'utilisateur')}` : `S'ajoute à « Tout le monde » · ${pluriel(comptes.length, 'utilisateur')} et ${pluriel(groupes.length, 'groupe')}`}</p>
+      <p class="v-note">{r.system === 'tout-le-monde' ? `Appliqué d’office à tout le monde · ${pluriel(r.accounts_count, 'utilisateur')}` : `S'ajoute à « Tout le monde » · ${pluriel(comptes.length, 'utilisateur')}${groupes.length ? ` et ${pluriel(groupes.length, 'groupe')}` : ''}`}</p>
     </div>
     {#if !r.system}<button class="perm-suppr" onclick={supprimer}>Supprimer le rôle</button>{/if}
   </header>

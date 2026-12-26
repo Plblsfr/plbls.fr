@@ -499,7 +499,7 @@
   :global(plbls-modal:has(.palette) .plbls-modal__entete) { padding: 14px 16px 0 20px; align-items: center; }
   :global(plbls-modal:has(.palette) .plbls-modal__entete > h3) { font-size: 15px; color: var(--gris); }
   :global(plbls-modal:has(.palette) .plbls-modal__fond) { inset: var(--vvt, 0px) 0 auto; height: var(--vvh, 100dvh); }
-  :global(plbls-modal:has(.palette) .plbls-modal__corps) { height: min(560px, 76dvh, var(--vvh, 100dvh) - 116px); padding: 0; }
+  :global(plbls-modal:has(.palette) .plbls-modal__corps) { height: min(560px, 76dvh, var(--vvh, 100dvh) - 116px); padding: 0; overflow: hidden; }
   :global(plbls-modal:has(.palette) .plbls-modal) { overflow: hidden; }
   .palette { height: 100%; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
   .barre { display: flex; align-items: center; gap: 10px; padding: 10px 16px 12px; border-bottom: 1px solid var(--trait); }
@@ -512,6 +512,7 @@
   .corps { min-height: 0; overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
   .jour { padding: 4px 10px; }
   .entree { height: auto; min-height: 40px; padding-block: 6px; }
+  .entree:not(.on):hover { background: var(--papier-2); }
   .entree-icone { flex: none; display: grid; place-items: center; width: 24px; }
   .entree-label { min-width: 0; }
   .entree-detail { flex: 1 1 0; min-width: 48px; text-align: right; margin-left: auto; font-size: 12px; }

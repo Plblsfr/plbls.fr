@@ -290,7 +290,7 @@
               {#each joursCalcul as x (x.index)}
                 <li>
                   <button type="button" class="voy-etape" onclick={() => voirJour(x.index)}>
-                    <span class="voy-etape-texte"><span class="voy-etape-nom">{x.depart.nom || 'Départ'} → {x.nuit ? (x.nuit.hebergement?.nom || (x.arrivee.nom ? `nuit vers ${x.arrivee.nom}` : 'nuit à placer')) : x.arrivee.nom}</span><span class="voy-lab">{jourDeDate(x.date)} · {km(x.distance_m)} · {duree(x.duree_conduite_s)} de route{avecCarburant(x) ? '' : ' · hors carburant'}</span></span>
+                    <span class="voy-etape-texte"><span class="voy-etape-nom">{x.depart.nom || 'Départ'} → {x.nuit ? (x.nuit.hebergement?.nom || (x.arrivee.nom ? `nuit vers ${x.arrivee.nom}` : 'nuit à placer')) : x.arrivee.nom}</span><span class="voy-lab">{jourDeDate(x.date)} · {km(x.distance_m)} · {duree(x.duree_conduite_s)} de route{avecCarburant(x) ? '' : '\u00a0· hors carburant'}</span></span>
                     <span class="voy-heure">{euros(x.total_cents)}</span>
                   </button>
                 </li>
@@ -347,7 +347,7 @@
             <details class="voy-details">
               <summary>Réglages du voyage<Icon name="bas" size={16} /></summary>
               <label class="voy-champ">Véhicule
-                <select class="plbls-input" value={v.vehicule_id ?? ''} onchange={(ev) => void ecrire(() => voyages.modifier({ vehicule_id: ev.currentTarget.value || null }), 'Le véhicule n’a pas pu être changé')}>
+                <select class="plbls-select" value={v.vehicule_id ?? ''} onchange={(ev) => void ecrire(() => voyages.modifier({ vehicule_id: ev.currentTarget.value || null }), 'Le véhicule n’a pas pu être changé')}>
                   <option value="">Aucun</option>
                   {#each voyages.vehicules as x (x.id)}<option value={x.id}>{x.nom}</option>{/each}
                 </select>

@@ -132,6 +132,6 @@
 <style>
   .dl-corps { flex-basis: 340px; gap: 4px; }
   .dl-avance { flex: 0 1 220px; display: flex; flex-direction: column; gap: 6px; }
-  .dl-avance .adm-jauge { flex: none; }
+  .dl-avance .adm-jauge { flex: none; width: 100%; }
   .dl-etat { justify-content: space-between; }
 </style>

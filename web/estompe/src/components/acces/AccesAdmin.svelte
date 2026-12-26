@@ -17,7 +17,7 @@
 
 <div class="perm acc">
   <Segments class="acc-onglets" mode="onglets" id="acc-onglet" controle="acc-panneau" label="Gestion des accès" valeur={onglet} onchange={(v) => router.remplacer(hrefs.admin('acces', v))} options={ordre.map((o) => ({ valeur: o, label: ONGLETS[o] }))} />
-  <div id="acc-panneau" role="tabpanel" aria-labelledby="acc-onglet-{onglet}">
+  <div id="acc-panneau" class="perm-pile" role="tabpanel" aria-labelledby="acc-onglet-{onglet}">
     {#if catalogue.data === null}
       <Attente erreur={catalogue.error} reessayer={catalogue.reload} />
     {:else if onglet === 'comptes'}<Comptes catalogue={catalogue.data} />

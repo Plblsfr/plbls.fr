@@ -233,7 +233,7 @@
   .role-list-h { display: flex; align-items: center; gap: 8px; padding: 0 4px 10px 6px; }
   .role-row { display: flex; align-items: center; gap: 2px; border-radius: var(--r-s); }
   .role-row.active { background: var(--surface); box-shadow: var(--o1); }
-  .role-name { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; height: 42px; padding: 0 10px; border: 0; border-radius: var(--r-s); background: transparent; color: var(--encre-2); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+  .role-name { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; height: 42px; padding: 0 8px; border: 0; border-radius: var(--r-s); background: transparent; color: var(--encre-2); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
   .role-name:hover { background: var(--papier-2); color: var(--encre); }
   .role-row.active .role-name { color: var(--encre); font-weight: 600; }
   .role-row.active .role-name:hover { background: transparent; }

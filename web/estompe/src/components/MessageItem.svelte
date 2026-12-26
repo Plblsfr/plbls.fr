@@ -211,10 +211,16 @@
   }
 
   function nearPicker(node: HTMLElement) {
-    const a = (pickerFrom?.isConnected ? pickerFrom : node.parentElement!).getBoundingClientRect()
-    const { left, top } = placePopup(a, node.offsetWidth, node.offsetHeight, window.innerWidth, window.innerHeight)
-    node.style.left = `${left}px`
-    node.style.top = `${top}px`
+    const placer = () => {
+      const a = (pickerFrom?.isConnected ? pickerFrom : node.parentElement!).getBoundingClientRect()
+      const { left, top } = placePopup(a, node.offsetWidth, node.offsetHeight, window.innerWidth, window.innerHeight)
+      node.style.left = `${left}px`
+      node.style.top = `${top}px`
+    }
+    placer()
+    const ro = new ResizeObserver(placer)
+    ro.observe(node)
+    return { destroy: () => ro.disconnect() }
   }
 
   function closePicker() {

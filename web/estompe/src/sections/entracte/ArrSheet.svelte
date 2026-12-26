@@ -127,11 +127,13 @@
                 <Interrupteur checked={s.monitored} disabled={busy === `s${s.number}`} aria-label={`Surveiller : ${saisonNom(s)}`} onchange={(on) => void update(`s${s.number}`, { seasons: [{ number: s.number, monitored: on }] }, `${saisonNom(s)} ${on ? 'surveillée' : 'non surveillée'}.`)} />
                 <strong class="grow">{saisonNom(s)}</strong>
                 <span class="v-tag {s.episode_files >= s.episodes && s.episodes > 0 ? 'ok' : s.monitored && s.episodes > 0 ? 'att' : ''}">{s.episode_files} sur {s.episodes}</span>
-                {#if s.number > 0}
-                  <Bouton variante="contour" compact disabled={busy === `rs${s.number}`} onclick={() => void search(`rs${s.number}`, { title: id, season: s.number }, `${label}, saison ${s.number}`)}>Rechercher la saison</Bouton>
-                  <Bouton variante="contour" compact onclick={() => onreleases({ service: 'sonarr', title: id, season: s.number, label: `${label} · Saison ${s.number}` })}>Choisir une version…</Bouton>
-                {/if}
-                <Bouton variante="contour" compact aria-expanded={open === s.number} onclick={() => (open = open === s.number ? null : s.number)}>Épisodes <Icon name={open === s.number ? 'bas' : 'droite'} size={14} /></Bouton>
+                <span class="adm-choix">
+                  {#if s.number > 0}
+                    <Bouton variante="contour" compact disabled={busy === `rs${s.number}`} onclick={() => void search(`rs${s.number}`, { title: id, season: s.number }, `${label}, saison ${s.number}`)}>Rechercher la saison</Bouton>
+                    <Bouton variante="contour" compact onclick={() => onreleases({ service: 'sonarr', title: id, season: s.number, label: `${label} · Saison ${s.number}` })}>Choisir une version…</Bouton>
+                  {/if}
+                  <Bouton variante="contour" compact aria-expanded={open === s.number} onclick={() => (open = open === s.number ? null : s.number)}>Épisodes <Icon name={open === s.number ? 'bas' : 'droite'} size={14} /></Bouton>
+                </span>
               </div>
               {#if open === s.number}
                 <ul class="adm-sous">
@@ -141,11 +143,12 @@
                     <li>
                       <Interrupteur checked={e.monitored} disabled={busy === `e${e.id}`} aria-label={`Surveiller ${code}`} onchange={(on) => void monitorEpisode(e, on)} />
                       <span class="adm-code">{code}</span>
-                      <span class="grow">{e.title ?? ''}</span>
-                      <span class="v-note">{fichier(e)}</span>
+                      <span class="grow adm-body"><span>{e.title ?? ''}</span><span class="v-note">{fichier(e)}</span></span>
                       <span class="v-tag {ton}">{mot}</span>
-                      <Bouton variante="contour" compact disabled={busy === `re${e.id}`} aria-label={`Rechercher ${code}`} onclick={() => void search(`re${e.id}`, { episodes: [e.id] }, `${label} ${code}`)}>Rechercher</Bouton>
-                      <Bouton variante="contour" compact aria-label={`Choisir une version pour ${code}`} onclick={() => onreleases({ service: 'sonarr', episode: e.id, label: `${label} · ${code}` })}>Choisir…</Bouton>
+                      <span class="adm-choix">
+                        <Bouton variante="contour" compact disabled={busy === `re${e.id}`} aria-label={`Rechercher ${code}`} onclick={() => void search(`re${e.id}`, { episodes: [e.id] }, `${label} ${code}`)}>Rechercher</Bouton>
+                        <Bouton variante="contour" compact aria-label={`Choisir une version pour ${code}`} onclick={() => onreleases({ service: 'sonarr', episode: e.id, label: `${label} · ${code}` })}>Choisir…</Bouton>
+                      </span>
                     </li>
                   {:else}
                     <li><span class="v-note">Aucun épisode connu.</span></li>

@@ -16,7 +16,7 @@
       <dl class="voy-card-chiffres">
         <div><dt class="voy-lab">Distance</dt><dd>{r.distance}</dd></div>
         <div><dt class="voy-lab">Route</dt><dd>{r.route}</dd></div>
-        <div class="voy-card-cout"><dt>Coût</dt><dd>{r.cout}</dd></div>
+        <div class="voy-card-cout"><dt class="voy-lab">Coût</dt><dd>{r.cout}</dd></div>
       </dl>
       <ol class="voy-card-etapes">
         {#each r.lignes as l, i (i)}<li><span class="voy-heure">{l.quand}</span>{l.texte}</li>{/each}

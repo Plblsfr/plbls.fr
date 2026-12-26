@@ -74,11 +74,11 @@
       <SablierMedaille icone="histoire" taille="xl" pose />
       {#if recap.kind === 'year'}
         <h3 class="sab-h1">Ton année <span class="sab-hl sab-hl--pose">{recap.period.slice(0, 4)}</span> est prête</h3>
-        <p>Quelques écrans pour revoir ton année : ce que tu as regardé, écouté et écrit.</p>
+        <p>Quelques écrans pour revoir ton année&nbsp;: ce que tu as regardé, écouté et écrit.</p>
       {:else}
         {@const de = deMois(`${recap.period}-01`)}
         <h3 class="sab-h1">Ton mois {de.startsWith('d’') ? 'd’' : 'de '}<span class="sab-hl sab-hl--pose">{de.slice(de.startsWith('d’') ? 2 : 3)}</span> est prêt</h3>
-        <p>Quelques écrans pour revoir ton mois : ce que tu as regardé, écouté et écrit.</p>
+        <p>Quelques écrans pour revoir ton mois&nbsp;: ce que tu as regardé, écouté et écrit.</p>
       {/if}
       <p class="sab-note">Il reste dans « Récaps », tu peux le regarder plus tard.</p>
       <div class="sab-annonce-actions">

@@ -94,7 +94,7 @@
           {#if saisies[l.key]}
             <div class="lim-champ">
               <input id="lim-{l.key}" class="plbls-input v-mono" inputmode="decimal" aria-invalid={!!err} aria-describedby={err ? `lim-err-${l.key}` : undefined} bind:value={saisies[l.key].valeur} />
-              <select class="plbls-input" aria-label="Unité ({l.label})" bind:value={saisies[l.key].unite}>
+              <select class="plbls-select" aria-label="Unité ({l.label})" bind:value={saisies[l.key].unite}>
                 {#each UNITES as u (u.nom)}<option value={u.nom}>{u.nom}</option>{/each}
               </select>
             </div>
@@ -130,7 +130,7 @@
   .lim-t .v-note { flex-basis: 100%; }
   .lim-champ { display: flex; gap: 6px; }
   .lim-champ input { width: 7rem; height: 36px; text-align: right; }
-  .lim-champ select { width: 4.5rem; height: 36px; }
+  .lim-champ select { width: 5.25rem; }
   .lim-act { display: flex; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
   .lim-echec { grid-column: 1 / -1; order: 1; }
   .lim-err { grid-column: 2 / -1; color: var(--danger); font-size: 14px; }

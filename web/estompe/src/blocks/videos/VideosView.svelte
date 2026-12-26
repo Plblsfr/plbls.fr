@@ -80,7 +80,7 @@
   {#if board && tab === 'videos' && canSend}
     <form class="vpublish" onsubmit={publish}>
       <span class="vpublish-ic" aria-hidden="true"><Icon name="lien" size={16} /></span>
-      <input class="plbls-input grow" bind:value={link} placeholder={isMusic ? 'Coller un lien YouTube Music (morceau, album ou liste)' : 'Coller un lien de vidéo (YouTube, Twitch, Vimeo, Dailymotion, fichier…)'} aria-label={isMusic ? 'Lien du morceau à publier' : 'Lien de la vidéo à publier'} maxlength="2000" />
+      <input class="plbls-input grow" bind:value={link} placeholder={isMusic ? 'Coller un lien YouTube Music' : 'Coller un lien de vidéo'} aria-label={isMusic ? 'Lien du morceau à publier' : 'Lien de la vidéo à publier'} maxlength="2000" />
       <Bouton type="submit" disabled={!link.trim() || sending}>Publier</Bouton>
     </form>
   {/if}

@@ -33,7 +33,7 @@
               <tr class:acc-obsolete={!!p.obsolete_at}>
                 <td><button type="button" class="acc-lien" aria-expanded={ouverte === p.name} onclick={() => (ouverte = ouverte === p.name ? null : p.name)}><b>{p.label}</b></button><br /><span class="v-note">{p.description}</span></td>
                 <td data-c="Catégorie">{p.category || '—'}</td>
-                <td data-c="Se limite à">{a.resource_types.find((t) => t.key === p.resource_type)?.name ?? '—'}</td>
+                <td data-c="Se limite à" class:perm-rien={!p.resource_type}>{a.resource_types.find((t) => t.key === p.resource_type)?.name ?? '—'}</td>
                 <td data-c="Au départ">{#if p.open_default}<Etiquette ton="ok">ouvert</Etiquette>{:else}<Etiquette>fermé</Etiquette>{/if}</td>
                 <td data-c="Réglages">{p.rules_count}</td>
               </tr>

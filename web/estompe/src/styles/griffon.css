@@ -237,4 +237,7 @@ li[data-checked='true'] .grf-echeance-puce.grf-retard { background: var(--papier
   .grf-note-titre { font-size: 26px; }
 }
 @media (max-width: 720px) { .grf[data-vue='note'] .entete-action { display: none; } }
+.entete-detail:has(> .grf-statut) { display: flex; gap: 4px; }
+.entete-detail > .grf-lieu { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.entete-detail > .grf-statut { flex: none; min-width: 8.5em; }
 @media (max-width: 360px) { .grf-lieu { display: none; } }

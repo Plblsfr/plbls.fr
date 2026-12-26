@@ -127,8 +127,6 @@ html[data-theater] .app, html[data-theater] .app[data-sans-panneau][data-marge='
 plbls-modal .plbls-modal { max-width: 560px; }
 plbls-modal[data-wide] .plbls-modal { max-width: 760px; }
 plbls-modal .plbls-modal__corps { max-height: min(76dvh, var(--vvh, 100dvh) - 116px, 720px); overflow-y: auto; }
-/* Paramètres : taille fixe, seul le contenu de l'onglet défile (EST-35) */
-plbls-modal[data-wide] .plbls-modal__corps { height: min(560px, 76dvh); max-height: none; overflow: hidden; }
 
 
 
@@ -258,6 +256,8 @@ body:has(.plbls-toast) :is(.film-page, .voy-page, .tir-defile, .pel-defile, .grf
 
 /* Salon « Vidéos » (EST-149) */
 .wrap { flex-wrap: wrap; }
+.au-doigt { display: none; }
+@media (hover: none) { .a-la-souris { display: none; } .au-doigt { display: inline; } }
 
 
 .cc-done { position: fixed; z-index: var(--z-notification); top: calc(72px + env(safe-area-inset-top)); right: 20px; display: flex; align-items: center; gap: var(--espace-3); max-width: calc(100vw - 32px); padding: var(--espace-2) var(--espace-2) var(--espace-2) var(--espace-4); background: var(--surface); color: var(--encre); border-radius: var(--rayon-pilule); box-shadow: var(--o3); animation: v-fondu var(--d) var(--sortie); }

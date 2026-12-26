@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Attente, Icon, confirmer, garder, menuFrom, type MenuItem, BoutonIcone, Etiquette, Bouton, BoutonFichier, BarreActions, PanneauReglages, reglagesEnListe } from '@plbls/ui-svelte'
+  import { Attente, Icon, confirmer, garder, menuFrom, type MenuItem, BoutonIcone, Etiquette, Bouton, BoutonFichier, BarreActions, PanneauReglages, reglagesEnListe, pluriel } from '@plbls/ui-svelte'
   import { garderPlace } from '../lib/place.svelte'
   import { fermableParRetour } from '../lib/retour'
   import type { IconName } from '@plbls/ui-svelte'
@@ -73,6 +73,8 @@
     'voice.move': 'a déplacé en vocal', 'voice.disconnect': 'a déconnecté du vocal', 'message.delete': 'a supprimé un message de', 'message.bulk_delete': 'a supprimé en masse',
     'server.transfer': 'a transféré le serveur à',
   }
+  const AUDIT_LIEN: Record<string, string> = { 'role.assign': 'à', 'role.unassign': 'à', 'member.nickname': 'en', 'voice.move': 'vers' }
+  const cibleAudit = (action: string, cible: string) => (cible ? ` ${cible.split(' → ').filter(Boolean).map((x) => `« ${x} »`).join(` ${AUDIT_LIEN[action] ?? '→'} `)}` : '')
   const AUDIT_FILTERS: [string, string][] = [['', 'Toutes les actions'], ['member', 'Modération des membres'], ['role', 'Rôles'], ['channel', 'Salons'], ['voice', 'Vocal'], ['message', 'Messages'], ['server', 'Serveur']]
   $effect(() => { if (tab === 'audit') void audit.recommencer() })
   $effect(() => { if (tab === 'bans') void bans.lire() })
@@ -267,7 +269,7 @@
             <li>
               <time class="v-mono v-mute" datetime={e.at} title={new Date(e.at).toLocaleString('fr-FR')}>{short(e.at)}</time>
               <span class="ssp-log-i {auditTone(e.action)}"><Icon name={auditIcon(e.action)} size={16} /></span>
-              <span><b>{e.actor}</b> {AUDIT_LABEL[e.action] ?? e.action}{e.target ? ` « ${e.target} »` : ''}{e.reason ? ` — ${e.reason}` : ''}</span>
+              <span><b>{e.actor}</b> {AUDIT_LABEL[e.action] ?? e.action}{cibleAudit(e.action, e.target)}{e.reason ? ` — ${e.reason}` : ''}</span>
             </li>
           {:else}
             <li class="ssp-vide v-note">Aucune action enregistrée.</li>
@@ -305,7 +307,7 @@
               <plbls-copy-field class="grow" label="Lien d'invitation" value={link(i.code)}></plbls-copy-field>
               <button class="plbls-button plbls-button--compact plbls-button--discret ssp-dgr" onclick={() => revoke(i.code)}>Supprimer le lien</button>
             </div>
-            <span class="v-mono v-mute">Par {i.created_by} · {i.uses ?? 0}{i.max_uses ? ` / ${i.max_uses}` : ''} utilisation(s) · {i.expires_at ? `expire le ${new Date(i.expires_at).toLocaleString('fr-FR')}` : 'sans expiration'}</span>
+            <span class="v-mono v-mute">Par {i.created_by} · {i.max_uses ? `${i.uses ?? 0} sur ${pluriel(i.max_uses, 'utilisation')}` : pluriel(i.uses ?? 0, 'utilisation')} · {i.expires_at ? `expire le ${new Date(i.expires_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}` : 'sans expiration'}</span>
             {#if i.opens_access}<span class="v-note">Ce lien ouvre aussi Plbls à la personne qui l'utilise : envoie-le seulement à quelqu'un que tu connais.</span>{/if}
           </div>
         {:else}
@@ -336,7 +338,7 @@
         {:else if mine.length < MAX_EMOJIS}
           <div class="ssp-drop" class:over role="group" aria-label="Ajouter un emoji" ondragover={(e) => { e.preventDefault(); over = true }} ondragleave={() => (over = false)} ondrop={(e) => { e.preventDefault(); over = false; void stageEmoji(e.dataTransfer?.files[0]) }}>
             <span class="ssp-drop-i"><Icon name="envoie" size={28} /></span>
-            <b class="grow"><span class="ssp-souris">Glisse une image ici</span><span class="ssp-doigt">Choisis une image</span></b>
+            <b class="grow"><span class="a-la-souris">Glisse une image ici</span><span class="au-doigt">Choisis une image</span></b>
             <BoutonFichier compact accept="image/*" onfichiers={([f]) => void stageEmoji(f)}>Ajouter un emoji</BoutonFichier>
           </div>
         {/if}
@@ -479,6 +481,8 @@
   .ssp-icon :global(.sv-icon) { width: 96px; height: 96px; border-radius: 28px; font-size: 32px; }
   .ssp-count { align-self: flex-end; }
   .ssp-preview { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+  .ssp-preview > .v-note { flex-basis: 100%; }
+  .ssp-preview > b { flex: 0 1 auto; min-width: 0; }
   .ssp-rail { display: inline-flex; }
   .ssp-rail :global(.sv-icon) { width: 40px; height: 40px; border-radius: 12px; font-size: 13px; box-shadow: inset 0 -3px 0 var(--rose-fonce); }
   .ssp-inv-form { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
@@ -505,7 +509,6 @@
   .ssp-drop.over { border-color: var(--encre); background: var(--rose-doux); }
   .ssp-drop-i { display: inline-flex; color: var(--rose-texte); }
   .ssp-emojis { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
-  .ssp-doigt { display: none; }
   .ssp-emoji { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 10px; border-radius: var(--r); background: var(--papier-2); text-align: center; }
   .ssp-emoji img { flex: none; width: 36px; height: 36px; object-fit: contain; }
   .ssp-emoji-txt { display: flex; flex-direction: column; min-width: 0; max-width: 100%; }
@@ -522,8 +525,6 @@
   .ssp-chan .grip { display: inline-flex; cursor: grab; color: var(--gris-2); }
   @media (hover: none) {
     .ssp-chan .acts { opacity: 1; }
-    .ssp-souris { display: none; }
-    .ssp-doigt { display: inline; }
     .ssp-emojis { grid-template-columns: minmax(0, 1fr); }
     .ssp-emoji { flex-direction: row; flex-wrap: wrap; gap: 10px; padding: 6px 6px 6px 12px; text-align: left; }
     .ssp-emoji-txt { flex: 1; }

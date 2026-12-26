@@ -3,7 +3,7 @@
   import { tick } from 'svelte'
   import { chercherLieux, type Lieu } from './geocodage'
 
-  let { onchoix, placeholder = 'Ajouter une étape : ville, adresse…', label = 'Rechercher un lieu', valeur = '', note = '' }: { onchoix: (l: Lieu) => void; placeholder?: string; label?: string; valeur?: string; note?: string } = $props()
+  let { onchoix, placeholder = 'Ville ou adresse à ajouter', label = 'Rechercher un lieu', valeur = '', note = '' }: { onchoix: (l: Lieu) => void; placeholder?: string; label?: string; valeur?: string; note?: string } = $props()
 
   let texte = $state('')
   $effect(() => { texte = valeur })

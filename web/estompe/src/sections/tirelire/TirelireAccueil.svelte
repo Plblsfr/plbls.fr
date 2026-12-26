@@ -22,7 +22,7 @@
   const lienVers = (p: Periode) => (p.id === plusRecente ? hrefMois() : hrefMois(p.id))
   const total = $derived(ecartTotal(resume))
   const ecart = $derived(ligne ? ligne.ecart : total)
-  const etat = $derived(resume.period.current && resume.known_through ? `en cours · relevés jusqu’au ${leJour(resume.known_through)}` : resume.period.complete ? '' : 'période incomplète')
+  const etat = $derived(resume.period.current && resume.known_through ? `en cours · relevés au ${leJour(resume.known_through)}` : resume.period.complete ? '' : 'période incomplète')
   const modeTexte = $derived(!reglage ? '' : reglage.period === 'jour' ? `du ${reglage.start_day === 1 ? '1er' : reglage.start_day} de chaque mois` : reglage.period === 'paie' ? 'à partir du jour de la paie' : 'du 1er au dernier jour du mois')
   const aConfirmer = $derived(resume.to_confirm.amount > 0 || resume.questions > 0)
 

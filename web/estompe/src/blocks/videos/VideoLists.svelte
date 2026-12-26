@@ -55,7 +55,7 @@
 <div class="stack vlists">
   {#if canEdit}
     <form class="vlist-new" onsubmit={create}>
-      <input class="plbls-input grow" bind:value={name} maxlength="60" placeholder="Nouvelle liste (« À voir ce week-end »…)" aria-label="Nom de la nouvelle liste" />
+      <input class="plbls-input grow" bind:value={name} maxlength="60" placeholder="Nom de la nouvelle liste" aria-label="Nom de la nouvelle liste" />
       <Interrupteur bind:checked={collaborative}>Collaborative</Interrupteur>
       <Bouton type="submit" disabled={!name.trim()}>Créer</Bouton>
     </form>

@@ -135,7 +135,7 @@
                 <a class="film-reprise" href={hrefs.films('watch', r.id)}>
                   <span class="film-reprise-art"><FilmPoster id={r.id} title={r.series_title ?? r.title} image={r.backdrop} type="fond" width={480} /><span class="film-reprise-play" aria-hidden="true"><Icon name="lecture" size={14} /></span></span>
                   <span class="film-reprise-meta">
-                    <strong class="v-ell">{r.series_title ?? r.title}</strong>
+                    <strong>{r.series_title ?? r.title}</strong>
                     {#if episodeLabel(r) || r.progress}<span class="v-mono v-mute">{[episodeLabel(r), r.progress ? remaining(r.progress) : ''].filter(Boolean).join(' · ')}</span>{/if}
                     <span class="film-bar"><span style="width:{percent(r.progress)}"></span></span>
                   </span>
@@ -208,5 +208,6 @@
   .film-retirable:has(> .film-card) { container-type: inline-size; }
   .film-retirable > .film-card:not(:only-child) > .v-ell { padding-right: max(36px, var(--cible)); }
   .film-retirable > .film-card ~ :global(.film-retirer) { position: absolute; top: calc(150cqi + 4px); right: 0; }
+  @media (max-width: 720px) { .film-grid:has(:global(.film-retirer)) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .film-card-absent { background: var(--papier); color: var(--encre-douce, inherit); }
 </style>
