@@ -6,6 +6,11 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## api 1.3.0 / applis 1.17.1 - 2026-12-26
 
+- [x] Menu du téléphone plus fluide. Ouvrir le menu en glissant depuis une conversation ne recalcule plus toute la page : les messages et le champ de message restent en place, la barre du bas monte avec le doigt au lieu d'apparaître d'un coup, et le menu glisse sans être redessiné à chaque mouvement. Le bouton du menu en profite aussi. Non vérifié : vrais téléphones (Android et iPhone), app Android.
+- [x] Virage : effacer le journal pendant un trajet n'enlève plus le début de la conduite en cours (version, heure). Le test qui bloquait la livraison efface maintenant le journal en plein trajet, au lieu de dépendre du moment. Non vérifié : vrai téléphone.
+
+## api 1.3.0 / applis 1.17.1 - 2026-12-26
+
 - [x] Chaque page commence de la même façon, dans Griffon, Pellicule, Entracte, Tirelire, Voyages, Stats, Régie, l'IA locale, les Clips, l'administration et l'accueil. La bande du haut porte le nom de la page, puis la recherche, puis l'action principale, aux mêmes places partout ; les titres et les rangées de boutons qui s'empilaient dessous ont disparu. Une page sans recherche à elle propose « Rechercher partout ». Sur téléphone, la bande reste fixe, une loupe ouvre la recherche dedans et l'action principale passe en bas, sous le pouce, sans rien cacher. Non fait : l'en-tête des salons et des messages privés, qui ne change pas ; les dossiers de Griffon restent à gauche des notes. Non vérifié : un vrai téléphone.
 - [x] Recherche ajoutée dans la liste des voyages et dans les clips, et pendant la frappe dans la fiche technique de Régie et la liste des utilisateurs.
 - [x] Les dossiers de Griffon sont dans le panneau de gauche. Ils sont sous « Mes notes », avec « Nouveau dossier » et les mots-clés ; la seconde colonne disparaît et la note gagne la place. L'accueil montre d'abord les notes récentes. Sur téléphone, le panneau s'ouvre avec le bouton du menu. Non fait : rien. Non vérifié : vrai téléphone.

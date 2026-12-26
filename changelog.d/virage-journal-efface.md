@@ -1,1 +1,0 @@
-- [x] Virage : effacer le journal pendant un trajet n'enlève plus le début de la conduite en cours (version, heure). Le test qui bloquait la livraison efface maintenant le journal en plein trajet, au lieu de dépendre du moment. Non vérifié : vrai téléphone.
