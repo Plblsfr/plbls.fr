@@ -15,7 +15,7 @@ Recopie d'une source HEVC : l'appareil doit annoncer `hevc` pour une source 8 bi
 le rendu sur un écran SDR est laissé au navigateur) ; toute autre profondeur est réencodée. La profondeur est lue par ffprobe à l'analyse
 du fichier ; pour un fichier analysé avant, elle est relue à la première lecture puis gardée. Si l'appareil ne décode finalement pas la vidéo
 recopiée (erreur de décodage, ou flux sans image), le lecteur rouvre seul un flux réencodé à la même position et n'annonce plus ce codec
-(`entracte.refus`, retenu sur l'appareil) ; une erreur de réseau ne retire aucun codec.
+(`entracte.refus`, retenu une semaine sur l'appareil, puis le codec est réessayé) ; une erreur de réseau ne retire aucun codec.
 
 Départ en cours de titre (`start`) : une vidéo réencodée sur le CPU commence au multiple de 4 s qui précède la position demandée (voir
 « Segments d'un réencodage »), une vidéo réencodée par le matériel exactement à la position demandée. Une vidéo recopiée ne peut commencer
@@ -27,7 +27,9 @@ MPEG-TS), la reprise reste approchée, à un groupe d'images près.
 La playlist n'est alors servie qu'une fois écrit le segment qui suit celui du point de reprise (5 s d'attente au plus) : servie plus tôt,
 le lecteur atteindrait la fin du premier segment avant de recharger la playlist et s'arrêterait quelques secondes.
 
-Paliers manuels, jamais au-dessus de la source : Originale (12 Mb/s au plus si réencodée), 1080p (8 Mb/s), 720p (4 Mb/s), 480p (1,5 Mb/s).
+Paliers manuels, jamais au-dessus de la source : Originale (12 Mb/s au plus si réencodée), 1080p (8 Mb/s au plus), 720p (4 Mb/s), 480p (1,5 Mb/s).
+Sur le CPU, Originale et 1080p sont encodées à qualité constante (`-preset superfast -crf 20`, plafonnée au débit du palier) : une image simple
+prend moins de débit et moins de processeur qu'à débit fixe. 720p et 480p gardent `veryfast` et un débit visé.
 Changer de piste audio, de palier ou de sous-titres rouvre un flux à la position courante (`start`) ; l'ancien est fermé et son
 transcodage arrêté. En HLS, la position réelle vaut `offset` (renvoyé par l'API) plus le temps du lecteur.
 
@@ -53,6 +55,8 @@ avec la même piste audio produisent donc les mêmes segments.
   alors en place).
 - Une demande de préchargement (`?avance=1`, envoyée par le lecteur pour ce qu'il charge en avance) ne déplace jamais un transcodage : elle
   reçoit `404` et le lecteur réessaie plus tard. Seule la lecture décide où ffmpeg travaille.
+- La liste n'est servie qu'une fois écrits le segment du point de départ et le suivant (5 s d'attente au plus, puis un seul suffit) : la lecture
+  démarre avec une marge au lieu d'attendre le deuxième segment.
 - La recopie et les modes matériels gardent une liste écrite par ffmpeg au fil du transcodage, dont les segments dépendent du point de départ.
   Entracte y ajoute `#EXT-X-START` à la position demandée : sans lui, un lecteur prendrait cette liste ouverte pour un direct et partirait de sa fin.
 
@@ -99,14 +103,16 @@ ou une autre piste en lance un autre. Rouvrir sa propre lecture à une position 
   piste audio, et point de départ quand le découpage en dépend).
 - Journaux : au démarrage et à l'arrêt de chaque transcodage, le codec de la source, recopie ou réencodage (et son mode), le palier,
   la durée produite, la vitesse (× temps réel) et le nombre de lecteurs au plus. Si ffmpeg échoue, ses 10 dernières lignes d'erreur
-  (4 Ko au plus) ; elles ne sont jamais renvoyées au client.
+  (4 Ko au plus) ; elles ne sont jamais renvoyées au client. S'y ajoutent les segments redemandés après 10 s de silence, servis après plus de 8 s
+  ou jamais écrits, et, pour une source HEVC réencodée en « Originale », les codecs que l'appareil annonce.
 
 ## Pannes
 
 Dans « Regarder seul », une panne passagère (réseau coupé, `502`, `503`, `504`, sauf `transcode_failed`) rouvre seule un flux à la position
 atteinte, après 1, 2, 4, 8, 15 puis 15 s ; le compte repart à zéro dès que la lecture reprend. Une erreur définitive (`403`, `404`,
 `too_many_streams`, `transcode_failed` après l'essai en HLS) ou la dernière tentative manquée affiche la cause, « Réessayer » (même
-position) et « Retour à la fiche ». Au salon cinéma, l'erreur est montrée aussitôt, avec « Recharger ». Dans les deux cas, un flux fermé
+position) et « Retour à la fiche ». Un stockage des médias qui ne répond pas en 10 s donne `502 medias_unavailable` en lecture directe et au
+téléchargement. Au salon cinéma, l'erreur est montrée aussitôt, avec « Recharger ». Dans les deux cas, un flux fermé
 ou des segments effacés (`401 stream_expired`) sont rouverts une fois, à la position visée si la personne se déplaçait.
 
 ## Préchargement
@@ -117,14 +123,15 @@ que le reste (plages `buffered` de la vidéo et segments gardés en mémoire, ra
 
 - Lecture directe : la vidéo est créée avec `preload="auto"`, le navigateur charge donc avant le premier appui sur lecture ; la quantité
   gardée en avance reste décidée par le navigateur, quel que soit le réglage.
-- HLS (hls.js) : au moins 60 s d'avance dans le tampon de la vidéo, et jusqu'à 100 Mo quand le débit le permet (10 min au plus, soit
-  environ 100 s en 1080p, 200 s en 720p), contre 30 s et 60 Mo par défaut. Seules les 20 s déjà lues y sont gardées. Le navigateur borne
-  ce tampon (de l'ordre de 150 Mo) : aller plus loin passe par le réglage ci-dessous.
+- HLS (hls.js) : 60 s d'avance dans le tampon de la vidéo, contre 30 s par défaut. Seules les 20 s déjà lues y sont gardées. Aller plus loin
+  passe par le réglage ci-dessous.
 - Réglage « Préchargement » (panneau « Audio et sous-titres » du lecteur, liste de la barre au salon cinéma), retenu sur l'appareil avec
   les autres préférences de lecture : « Normal » (le tampon ci-dessus), « Long » (15 min d'avance, 2 Go au plus) ou « Tout le film »
   (jusqu'à la fin, 16 Go au plus). Hors « Normal », le lecteur télécharge lui-même les segments HLS en avance
   (`web/estompe/src/blocks/regarder-ensemble/avance.ts`) : le premier seul, puis trois à la fois, le plus proche de la position d'abord ;
-  après un échec il revient à un seul, et s'arrête au bout de trois échecs de suite. hls.js prend les segments chargés au lieu de les
+  après un échec il revient à un seul, et s'arrête au bout de trois échecs de suite, jusqu'à ce que la lecture obtienne un segment. Une requête
+  qui ne reçoit plus rien pendant 10 s est abandonnée et refaite (`?relance=1`, noté dans les journaux du serveur) : sans ce délai, un seul segment
+  sans réponse arrêtait la lecture pour toujours. hls.js prend les segments chargés au lieu de les
   redemander, un saut dans la partie chargée est donc immédiat. Changer le réglage ne rouvre pas le flux.
 - Les segments chargés en avance sont gardés sur le disque de l'appareil (OPFS, dossier `entracte-avance/<cache>`, `depot.ts`), ou en mémoire
   si l'appareil n'a pas ce stockage ou refuse l'écriture. Un segment est reconnu par la clé `cache` du flux et son nom : un flux rouvert

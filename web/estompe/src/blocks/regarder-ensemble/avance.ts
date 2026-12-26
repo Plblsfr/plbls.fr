@@ -1,10 +1,11 @@
 import type { FragmentLoaderConstructor, FragmentLoaderContext, HlsConfig, Loader } from 'hls.js'
 import { mergeRanges, type BufferPref, type Range } from '../../sections/entracte/films'
+import { debug } from '../../lib/debuglog.svelte'
 import { memoire, type Depot } from './depot'
 
 export interface Frag { url: string; start: number; duration: number }
 export interface Budget { seconds: number; bytes: number }
-export interface Demande { prefetch: boolean; signal: AbortSignal }
+export interface Demande { prefetch: boolean; relance: boolean; signal: AbortSignal }
 export type Fetcher = (url: string, demande: Demande) => Promise<Blob>
 export interface Options { depot?: Depot; parallel?: number }
 
@@ -18,16 +19,41 @@ export const PARALLELE = 3
 const KEEP_BEHIND = 30
 const RETRY_MS = 5000
 const MAX_FAILURES = 3
+export const SILENCE_MS = 10_000
 
 export class PasPret extends Error {}
+export class Muet extends Error {}
 
 export const nomDeSegment = (url: string) => url.split(/[?#]/)[0].split('/').pop() || url
 
-const download: Fetcher = async (url, { prefetch, signal }) => {
-  const r = await fetch(prefetch ? `${url}${url.includes('?') ? '&' : '?'}avance=1` : url, { signal })
-  if (prefetch && r.status === 404) throw new PasPret()
-  if (!r.ok) throw new Error(`HTTP ${r.status}`)
-  return r.blob()
+export const telecharger: Fetcher = async (url, { prefetch, relance, signal }) => {
+  const stop = new AbortController()
+  const arreter = () => stop.abort()
+  signal.addEventListener('abort', arreter)
+  let muet = false
+  let garde: ReturnType<typeof setTimeout> | undefined
+  const vivant = () => { clearTimeout(garde); garde = setTimeout(() => { muet = true; stop.abort() }, SILENCE_MS) }
+  vivant()
+  try {
+    const marques = [prefetch && 'avance=1', relance && 'relance=1'].filter(Boolean).join('&')
+    const r = await fetch(marques ? `${url}${url.includes('?') ? '&' : '?'}${marques}` : url, { signal: stop.signal })
+    if (prefetch && r.status === 404) throw new PasPret()
+    if (!r.ok) throw new Error(`HTTP ${r.status}`)
+    const lecteur = r.body?.getReader()
+    if (!lecteur) return await r.blob()
+    const morceaux: Uint8Array<ArrayBuffer>[] = []
+    for (;;) {
+      vivant()
+      const { done, value } = await lecteur.read()
+      if (done) return new Blob(morceaux)
+      morceaux.push(value)
+    }
+  } catch (e) {
+    throw muet ? new Muet(nomDeSegment(url)) : e
+  } finally {
+    clearTimeout(garde)
+    signal.removeEventListener('abort', arreter)
+  }
 }
 
 interface Vol { promise: Promise<Blob>; stop: AbortController }
@@ -43,11 +69,12 @@ export class Avance {
   private prefetching = 0
   private gone = false
   private failures = 0
+  private muets = new Set<string>()
   private retry: ReturnType<typeof setTimeout> | undefined
   private waiting: string | null = null
   private hold: ReturnType<typeof setTimeout> | undefined
 
-  constructor(budget: Budget | (() => Budget | null), private position: () => number, private get: Fetcher = download, options: Options = {}) {
+  constructor(budget: Budget | (() => Budget | null), private position: () => number, private get: Fetcher = telecharger, options: Options = {}) {
     this.budget = typeof budget === 'function' ? budget : () => budget
     this.owned = !options.depot
     this.depot = options.depot ?? memoire()
@@ -97,9 +124,17 @@ export class Avance {
 
   private load(url: string, name: string, prefetch: boolean): Promise<Blob> {
     const stop = new AbortController()
-    const promise = this.get(url, { prefetch, signal: stop.signal }).then(async (b) => {
+    const promise = this.get(url, { prefetch, relance: this.muets.has(name), signal: stop.signal }).then(async (b) => {
+      this.muets.delete(name)
+      this.failures = 0
       if (this.active) await this.depot.put(name, b)
       return b
+    }, (e: unknown) => {
+      if (e instanceof Muet) {
+        this.muets.add(name)
+        debug.log('warn', 'lecteur', `${name} sans réponse depuis ${SILENCE_MS / 1000} s, nouvelle demande`)
+      }
+      throw e
     }).finally(() => { if (this.flying.get(name)?.promise === promise) this.flying.delete(name) })
     this.flying.set(name, { promise, stop })
     return promise

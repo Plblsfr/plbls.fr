@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Avance, BUDGETS, PARALLELE, PasPret, nomDeSegment, type Frag } from './avance'
+import { Avance, BUDGETS, PARALLELE, PasPret, nomDeSegment, SILENCE_MS, telecharger, type Frag } from './avance'
 import { memoire } from './depot'
 
 const frags = (n: number, d = 4): Frag[] => Array.from({ length: n }, (_, i) => ({ url: `seg${i}`, start: i * d, duration: d }))
@@ -7,7 +7,7 @@ const blob = (size: number) => new Blob([new Uint8Array(size)])
 const settle = async () => { for (let i = 0; i < 50; i++) await Promise.resolve() }
 
 describe('préchargement des segments d’un film', () => {
-  afterEach(() => vi.useRealTimers())
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 
   it('ne précharge rien de plus au réglage normal, et prévoit plus au réglage long qu’au réglage complet borné', () => {
     expect(BUDGETS.normal).toBeNull()
@@ -198,5 +198,48 @@ describe('préchargement des segments d’un film', () => {
     a.destroy()
     expect(a.ranges()).toEqual([])
     expect(a.bytes).toBe(0)
+  })
+
+  it('redemande un segment dont la requête ne répond plus, et le signale au serveur', async () => {
+    vi.useFakeTimers()
+    const asked: string[] = []
+    vi.stubGlobal('fetch', vi.fn((u: string, { signal }: { signal: AbortSignal }) => {
+      asked.push(u)
+      if (asked.length > 1) return Promise.resolve(new Response(new Uint8Array(7)))
+      return new Promise((_, ko) => signal.addEventListener('abort', () => ko(new Error('abandon'))))
+    }))
+    const a = new Avance({ seconds: 4, bytes: 1e9 }, () => 0)
+    a.setFragments([{ url: 'seg0', start: 0, duration: 4 }])
+    const lu = a.fetch('seg0')
+    await vi.advanceTimersByTimeAsync(SILENCE_MS)
+    expect((await lu).size).toBe(7)
+    expect(asked).toEqual(['seg0?avance=1', 'seg0?relance=1'])
+    a.destroy()
+  })
+
+  it('n’abandonne pas un téléchargement lent qui avance encore', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(new ReadableStream({
+      async start(c) { for (let i = 0; i < 4; i++) { await new Promise((ok) => setTimeout(ok, SILENCE_MS - 1000)); c.enqueue(new Uint8Array(5)) } c.close() },
+    }))))
+    const p = telecharger('seg0', { prefetch: false, relance: false, signal: new AbortController().signal })
+    await vi.advanceTimersByTimeAsync(4 * SILENCE_MS)
+    expect((await p).size).toBe(20)
+  })
+
+  it('reprend le préchargement après une panne dès que la lecture obtient un segment', async () => {
+    vi.useFakeTimers()
+    let panne = true
+    const a = new Avance({ seconds: 100, bytes: 1e9 }, () => 0, async () => { if (panne) throw new Error('réseau'); return blob(10) })
+    a.setFragments(frags(5))
+    for (let i = 0; i < 6; i++) { await settle(); await vi.advanceTimersByTimeAsync(5000) }
+    panne = false
+    a.wake()
+    await settle()
+    expect(a.ranges()).toEqual([])
+    await a.fetch('seg0')
+    a.wake()
+    await settle()
+    expect(a.ranges()).toEqual([[0, 20]])
   })
 })

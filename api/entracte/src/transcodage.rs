@@ -67,7 +67,7 @@ impl Parametres {
 
     pub fn serie(&self) -> String {
         if self.sur_grille() {
-            "g".into()
+            "g2".into()
         } else {
             format!("d{}", (self.origine * 1000.0).round() as i64)
         }
@@ -158,11 +158,18 @@ pub fn encodeur(mode: ModeMateriel, hauteur: Option<i64>, grille: bool) -> Vec<S
         ),
     };
     let b = debit(hauteur);
+    let grande = mode == ModeMateriel::Cpu && hauteur.is_none_or(|h| h >= 1080);
     let mut v = vec!["-vf".to_string(), filtre];
-    v.extend(codec.iter().map(|s| s.to_string()));
+    v.extend(codec.iter().map(|s| match *s {
+        "veryfast" if grande => "superfast".to_string(),
+        s => s.to_string(),
+    }));
+    if grande {
+        v.extend(["-crf".into(), "20".into()]);
+    } else {
+        v.extend(["-b:v".into(), format!("{b}k")]);
+    }
     v.extend([
-        "-b:v".into(),
-        format!("{b}k"),
         "-maxrate".into(),
         format!("{b}k"),
         "-bufsize".into(),
@@ -1113,6 +1120,20 @@ mod tests {
     }
 
     #[test]
+    fn ligne_cpu_grande_image() {
+        for (hauteur, plafond) in [(None, "12000k"), (Some(1080), "8000k")] {
+            let l = ligne(&params(ModeMateriel::Cpu, hauteur));
+            assert!(
+                l.contains(&format!(
+                    "-preset superfast -profile:v high -crf 20 -maxrate {plafond} "
+                )),
+                "{l}"
+            );
+            assert!(!l.contains("-b:v"), "{l}");
+        }
+    }
+
+    #[test]
     fn ligne_vaapi() {
         let l = ligne(&params(ModeMateriel::Vaapi, Some(1080)));
         assert!(l.contains("-hwaccel vaapi -hwaccel_device /dev/dri/renderD128 -hwaccel_output_format vaapi -ss"), "{l}");
@@ -1211,7 +1232,7 @@ mod tests {
         assert!(!l.contains("-copyts") && !l.contains("libx264"), "{l}");
         assert!(p.fmp4() && !p.sur_grille());
         assert_eq!(p.serie(), "d124000");
-        assert_eq!(params(ModeMateriel::Cpu, Some(720)).serie(), "g");
+        assert_eq!(params(ModeMateriel::Cpu, Some(720)).serie(), "g2");
     }
 
     #[test]

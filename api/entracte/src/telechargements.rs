@@ -138,10 +138,7 @@ pub async fn demander(
     let (_, chemin, _) = bibliotheque::fichier_de(&state, id)
         .await?
         .ok_or_else(introuvable)?;
-    let taille = tokio::fs::metadata(&chemin)
-        .await
-        .map_err(|_| introuvable())?
-        .len();
+    let taille = lecture::media(tokio::fs::metadata(&chemin)).await?.len();
     let nom = nom_de_fichier(&libelle(&l), &chemin);
     let exp = maintenant_unix() + DUREE_LIEN;
     let jeton = signer(&state.config().secret_flux, p.sub(), id, exp);
@@ -216,11 +213,8 @@ pub async fn fichier(
     let (_, chemin, _) = bibliotheque::fichier_de(&state, id)
         .await?
         .ok_or_else(introuvable)?;
-    let mut f = tokio::fs::File::open(&chemin).await.map_err(|e| {
-        tracing::warn!("téléchargement : {e}");
-        introuvable()
-    })?;
-    let taille = f.metadata().await.map_err(|_| introuvable())?.len();
+    let mut f = lecture::media(tokio::fs::File::open(&chemin)).await?;
+    let taille = lecture::media(f.metadata()).await?.len();
     let mut r = Response::new(Body::empty());
     let (debut, longueur) = match lecture::plage(&entetes, taille) {
         Err(()) => {

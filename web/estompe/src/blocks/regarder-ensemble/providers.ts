@@ -242,6 +242,7 @@ function htmlVideo(el: HTMLElement, h: Handlers, crossOrigin = false, nativeHls:
           avance = av
           if (av) l.on(Hls.Events.LEVEL_UPDATED, (_, d) => av.setFragments(d.details.fragments.map((x) => ({ url: x.url, start: x.start, duration: x.duration }))))
           l.on(Hls.Events.ERROR, (_, d) => {
+            if (d.details === 'bufferStalledError') debug.log('warn', 'lecteur', `lecture bloquée à ${v.currentTime.toFixed(1)} s, tampon ${bufferedAhead(v.currentTime, ranges()).toFixed(1)} s`)
             if (!d.fatal) return
             debug.log('warn', 'lecteur', `HLS ${d.type} : ${d.details}${d.response ? ` (HTTP ${d.response.code})` : ''}`)
             h.onError('Le flux vidéo ne peut pas être lu (réseau ou accès refusé).', d.type === 'mediaError', d.type === 'networkError' ? coupureReseau(d.response?.code, d.networkDetails) : undefined)

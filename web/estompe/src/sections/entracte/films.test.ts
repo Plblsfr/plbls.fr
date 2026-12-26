@@ -216,6 +216,8 @@ describe('préférences de lecture', () => {
     refuseCodec(m, 'hevc')
     refuseCodec(m, 'hevc')
     expect(refusedCodecs(m)).toEqual(['hevc'])
+    expect(refusedCodecs(memoire({ 'entracte.refus': JSON.stringify({ hevc: Date.now() - 8 * 24 * 3600 * 1000 }) }))).toEqual([])
+    expect(refusedCodecs(memoire({ 'entracte.refus': '["hevc"]' }))).toEqual([])
     expect(support(() => 'probably', refusedCodecs(m)).video).toEqual(['h264', 'vp9', 'av1'])
     expect(support(() => 'probably', refusedCodecs(m)).audio).toContain('aac')
   })
