@@ -28,7 +28,7 @@
             <td><span class="v-tag {r.effect === 'allow' ? 'ok' : 'dgr'}">{r.effect === 'allow' ? 'Donné' : 'Refusé'}</span></td>
             <td data-c="Où"><NomRessource type={typeDe(noms, r.permission)} id={r.resource} /></td>
             <td class="v-note" data-c="Expire">{r.expires_at ? quand(r.expires_at) : 'jamais'}</td>
-            <td class="v-note" data-c="Note">{r.note || '—'}</td>
+            <td class="v-note" data-c="Note" class:perm-rien={!r.note}>{r.note || '—'}</td>
             <td class="v-mono v-mute" data-c="Par">{r.granted_by}</td>
             <td class="perm-act"><button class="perm-suppr" onclick={() => supprimer(r)}>Retirer</button></td>
           </tr>

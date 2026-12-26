@@ -119,9 +119,9 @@
           <tr>
             <td class="v-ell"><span class="adm-presence" class:actif={u.active} aria-hidden="true"></span><PersonneCompte sub={u.sub} nom={u.name || u.sub} detail />{#if u.streams}{' '}<Etiquette ton="info">{u.streams === 1 ? 'regarde' : `${u.streams} lectures`}</Etiquette>{/if}{#if u.active}{' '}<span class="v-sr">(actif)</span>{/if}</td>
             <td title={date(u.last_seen)}>{ago(u.last_seen, now)}</td>
-            <td class="adm-num">{u.playbacks}</td>
-            <td class="adm-num">{u.downloads}</td>
-            <td class="adm-num">{u.requests}</td>
+            <td class="adm-num" data-c="Lectures">{u.playbacks}</td>
+            <td class="adm-num" data-c="Téléch.">{u.downloads}</td>
+            <td class="adm-num" data-c="Requêtes">{u.requests}</td>
           </tr>
         {/each}
       </tbody>
@@ -133,7 +133,7 @@
   <div class="film-filters">
     <h2 class="v-titre film-filters-title">Historique des téléchargements</h2>
     <label class="film-search"><Icon name="perso" size={16} /><span class="v-sr">Personne</span>
-      <select class="plbls-input" bind:value={person}>
+      <select class="plbls-select" bind:value={person}>
         <option value="">Tout le monde</option>
         {#each users?.items ?? [] as u (u.sub)}<option value={u.sub}>{personName(u)}</option>{/each}
       </select>

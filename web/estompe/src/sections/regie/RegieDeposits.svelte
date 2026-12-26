@@ -60,7 +60,7 @@
   {#if !data}
     <Attente {erreur} reessayer={load} texte="Lecture des dépôts…" />
   {:else if !data.items.length}
-    <EtatVide icone="envoie">Aucun dépôt pour l’instant. Glisse un .torrent ici, ou choisis-le avec le bouton.</EtatVide>
+    <EtatVide icone="envoie">Aucun dépôt pour l’instant. <span class="a-la-souris">Glisse un .torrent ici, ou choisis-le avec le bouton.</span><span class="au-doigt">Choisis un .torrent avec le bouton.</span></EtatVide>
   {:else}
     <ul class="rg-list">
       {#each data.items as d (d.id)}

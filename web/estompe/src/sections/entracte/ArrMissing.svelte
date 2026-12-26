@@ -64,9 +64,11 @@
         {#each parts.movies as m (m.title_id)}
           <li class="adm-item">
             <span class="grow adm-body"><strong>{titleLabel(m)}</strong><span class="v-note">{recherche(m)}</span></span>
-            <Bouton variante="contour" compact disabled={busy === `r${m.title_id}`} onclick={() => void search(`r${m.title_id}`, 'radarr', { title: m.title_id! }, m.title ?? 'film')}>Rechercher</Bouton>
-            <Bouton variante="contour" compact onclick={() => onreleases({ service: 'radarr', title: m.title_id!, label: titleLabel(m) })}>Choisir une version…</Bouton>
-            <Bouton variante="contour" compact aria-label={`Gérer ${m.title ?? 'ce film'}`} onclick={() => onsheet('radarr', m.title_id!)}>Gérer</Bouton>
+            <span class="adm-choix">
+              <Bouton variante="contour" compact disabled={busy === `r${m.title_id}`} onclick={() => void search(`r${m.title_id}`, 'radarr', { title: m.title_id! }, m.title ?? 'film')}>Rechercher</Bouton>
+              <Bouton variante="contour" compact onclick={() => onreleases({ service: 'radarr', title: m.title_id!, label: titleLabel(m) })}>Choisir une version…</Bouton>
+              <Bouton variante="contour" compact aria-label={`Gérer ${m.title ?? 'ce film'}`} onclick={() => onsheet('radarr', m.title_id!)}>Gérer</Bouton>
+            </span>
           </li>
         {/each}
       </ul>
@@ -78,20 +80,23 @@
           <li class="adm-item adm-pile">
             <div class="adm-ligne">
               <span class="grow adm-body"><strong>{g.title} · Saison {g.season}</strong><span class="v-note">{g.episodes.length} épisode{g.episodes.length > 1 ? 's' : ''} manquant{g.episodes.length > 1 ? 's' : ''}</span></span>
-              <Bouton variante="contour" compact disabled={busy === g.key} onclick={() => void search(g.key, 'sonarr', { title: g.title_id, season: g.season }, `${g.title}, saison ${g.season}`)}>Rechercher la saison</Bouton>
-              <Bouton variante="contour" compact onclick={() => onreleases({ service: 'sonarr', title: g.title_id, season: g.season, label: `${g.title} · Saison ${g.season}` })}>Choisir une version…</Bouton>
-              <Bouton variante="contour" compact aria-label={`Gérer ${g.title}`} onclick={() => onsheet('sonarr', g.title_id)}>Gérer</Bouton>
+              <span class="adm-choix">
+                <Bouton variante="contour" compact disabled={busy === g.key} onclick={() => void search(g.key, 'sonarr', { title: g.title_id, season: g.season }, `${g.title}, saison ${g.season}`)}>Rechercher la saison</Bouton>
+                <Bouton variante="contour" compact onclick={() => onreleases({ service: 'sonarr', title: g.title_id, season: g.season, label: `${g.title} · Saison ${g.season}` })}>Choisir une version…</Bouton>
+                <Bouton variante="contour" compact aria-label={`Gérer ${g.title}`} onclick={() => onsheet('sonarr', g.title_id)}>Gérer</Bouton>
+              </span>
             </div>
             <ul class="adm-sous">
               {#each g.episodes as m (m.episode?.id)}
                 {@const code = episodeCode(m.episode)}
                 <li>
                   <span class="adm-code">{code}</span>
-                  <span class="grow">{m.episode?.title ?? ''}</span>
-                  <span class="v-note">{recherche(m)}</span>
+                  <span class="grow adm-body"><span>{m.episode?.title ?? ''}</span><span class="v-note">{recherche(m)}</span></span>
                   {#if m.episode?.id}
-                    <Bouton variante="contour" compact disabled={busy === `e${m.episode.id}`} aria-label={`Rechercher ${code}`} onclick={() => void search(`e${m.episode!.id}`, 'sonarr', { episodes: [m.episode!.id!] }, `${g.title} ${code}`)}>Rechercher</Bouton>
-                    <Bouton variante="contour" compact aria-label={`Choisir une version pour ${code}`} onclick={() => onreleases({ service: 'sonarr', episode: m.episode!.id!, label: `${g.title} · ${code}` })}>Choisir…</Bouton>
+                    <span class="adm-choix">
+                      <Bouton variante="contour" compact disabled={busy === `e${m.episode.id}`} aria-label={`Rechercher ${code}`} onclick={() => void search(`e${m.episode!.id}`, 'sonarr', { episodes: [m.episode!.id!] }, `${g.title} ${code}`)}>Rechercher</Bouton>
+                      <Bouton variante="contour" compact aria-label={`Choisir une version pour ${code}`} onclick={() => onreleases({ service: 'sonarr', episode: m.episode!.id!, label: `${g.title} · ${code}` })}>Choisir…</Bouton>
+                    </span>
                   {/if}
                 </li>
               {/each}

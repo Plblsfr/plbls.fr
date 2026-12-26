@@ -40,7 +40,7 @@ describe('administration des évènements', () => {
   it('active le décor de Noël livré désactivé, avec surtitre automatique dans l’aperçu', async () => {
     const ligne = await ouvrir()
     expect(ligne.textContent).toContain('désactivé')
-    expect(ligne.textContent).toContain('du 1 décembre 2026 au 6 janvier 2027')
+    expect(ligne.textContent).toContain('du 1er décembre 2026 au 6 janvier 2027')
     await fireEvent.click(ligne)
     const apercu = screen.getByRole('complementary', { name: 'Aperçu' })
     expect(apercu.textContent).toContain('J-18 · nuit de Noël')

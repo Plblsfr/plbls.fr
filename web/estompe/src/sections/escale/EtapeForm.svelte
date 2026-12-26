@@ -103,7 +103,7 @@
     {#if erreur}<p class="voy-erreur" role="alert">{erreur}</p>{/if}
     <p class="voy-lab">Tu pourras changer la date plus tard.</p>
   {:else if type === 'arret'}
-    <label class="voy-champ">Durée de l’arrêt<select class="plbls-input" bind:value={dureeMin}>{#each DUREES as d (d)}<option value={d}>{d < 60 ? `${d} min` : `${Math.floor(d / 60)} h${d % 60 ? ` ${d % 60}` : ''}`}</option>{/each}</select></label>
+    <label class="voy-champ">Durée de l’arrêt<select class="plbls-select" bind:value={dureeMin}>{#each DUREES as d (d)}<option value={d}>{d < 60 ? `${d} min` : `${Math.floor(d / 60)} h${d % 60 ? ` ${d % 60}` : ''}`}</option>{/each}</select></label>
   {:else if type === 'passage'}
     <p class="voy-lab">La route passe par là, sans t’y arrêter.</p>
   {:else if type === 'nuit' && !position}

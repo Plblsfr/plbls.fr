@@ -91,7 +91,7 @@
   })
 </script>
 
-{#snippet suivi()}<span class="adm-pt" aria-hidden="true"></span>Actualisé toutes les 5 secondes{/snippet}
+{#snippet suivi()}<span class="adm-pt" aria-hidden="true"></span>Actualisé toutes les 5 s{/snippet}
 
 <Entete titre={title} detail={current === 'stats' ? suivi : undefined} {recherche} />
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -135,7 +135,7 @@
                 <td class="adm-nom"><span class="adm-srv"><ServerIcon server={{ id: s.id, name: s.name, icon_version: 0 }} /><b>{s.name}</b></span></td>
                 <td class="adm-doux">{pluriel(s.members, 'membre')} · {pluriel(s.channels, 'salon')}</td>
                 <td class="adm-doux">{pluriel(s.messages, 'message')}</td>
-                <td class="adm-doux">{s.last_message_at ? `dernier ${when(s.last_message_at)}` : 'aucun message'}</td>
+                <td class="adm-doux">{#if s.last_message_at}<span class="adm-seul">dernier&nbsp;</span>{when(s.last_message_at)}{:else}aucun message{/if}</td>
                 <td class="adm-act"><button class="plbls-button plbls-button--compact plbls-button--discret adm-dgr" onclick={() => dropServer(s.id, s.name)}>Supprimer</button></td>
               </tr>
             {:else}<tr><td colspan="5" class="adm-doux">{mot ? 'Aucun serveur ne correspond' : 'Aucun serveur'}</td></tr>{/each}
@@ -225,8 +225,12 @@
       <h2 class="adm-t">Erreurs du serveur (30 jours)</h2>
       {#if !erreurs.data}<Attente erreur={erreurs.erreur} reessayer={erreurs.lire} />
       {:else if enErreur.length}
-        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-        <pre class="adm-pre" tabindex="0">{#each enErreur as e}<span class="v-mute">{when(e.at)}</span>  <b>{e.status}</b>  {e.method} {e.path}{'\n'}{/each}</pre>
+        <p class="v-note">La dernière date du {when(enErreur[0].at).replace(' ', ' à ')}.</p>
+        <details class="advanced" open={!!mot}>
+          <summary>Détails techniques</summary>
+          <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+          <pre class="adm-pre" tabindex="0">{#each enErreur as e}<span class="v-mute">{when(e.at)}</span>  <b>{e.status}</b>  {e.method} {e.path}{'\n'}{/each}</pre>
+        </details>
       {:else}<p class="v-note">{mot ? 'Aucune erreur ne correspond' : 'Aucune erreur'}</p>{/if}
     </section>
     <section class="v-card adm-card">
@@ -256,7 +260,7 @@
 
 <style>
   .adm-pt { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--ok); }
-  .adm-page { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 20px; padding: 24px; background: var(--papier); scrollbar-width: thin; }
+  .adm-page { container: adm / inline-size; flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 20px; padding: 24px; background: var(--papier); scrollbar-width: thin; }
   .adm-page:focus-visible { outline: none; box-shadow: var(--anneau-in); }
   .adm-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   .adm-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -269,16 +273,15 @@
   .adm-tb tbody tr:last-child td { border-bottom: 0; }
   .adm-tb tr.off td { background: var(--danger-fond); }
   .adm-act { text-align: right; white-space: nowrap; }
-  @media (max-width: 1200px) { .adm-act { white-space: normal; } .adm-act .plbls-button { white-space: nowrap; } }
   .adm-act .plbls-button, .adm-tb td :global(.v-tag), .adm-kv .v-mono, :global(.entete-detail:has(.adm-pt)) { font-size: 14px; }
-  .adm-doux { color: var(--gris); }
+  .adm-doux { color: var(--gris); text-wrap: balance; }
   .adm-seul { display: none; }
   .adm-voir { display: inline-flex; align-items: center; align-self: flex-start; min-height: max(24px, var(--cible)); color: var(--encre); font-size: 14px; }
   .adm-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .adm-dgr { color: var(--danger); }
   .adm-srv { display: inline-flex; align-items: center; gap: 8px; }
   .adm-srv :global(.sv-icon) { width: 28px; height: 28px; border-radius: 9px; font-size: var(--t-min); }
-  .adm-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+  .adm-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
   .adm-st { display: flex; flex-direction: column; gap: 4px; padding: 18px; border-radius: var(--r-l); background: var(--surface); box-shadow: var(--o1); min-width: 0; }
   .adm-st b { font-family: var(--f-titre); font-size: 34px; letter-spacing: -0.04em; line-height: 1.1; overflow-wrap: anywhere; }
   .adm-st :global(.v-prog) { margin-top: 6px; }
@@ -297,9 +300,19 @@
   .adm-parts { margin: 4px 0 0; padding-left: 24px; display: flex; flex-direction: column; gap: 2px; color: var(--encre-2); }
   .adm-pre { margin: 0; padding: 12px; overflow: auto; max-height: 24rem; border-radius: var(--r); background: var(--papier-2); color: var(--encre); font-family: var(--f-mono); font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
   .adm-pre:focus-visible { outline: none; box-shadow: var(--anneau); }
-  @media (max-width: 960px) { .adm-grid { grid-template-columns: minmax(0, 1fr); } }
-  @media (max-width: 720px) {
-    .adm-page { padding: 16px; }
+  @media (max-width: 720px) { .adm-page { padding: 16px; } }
+  @container adm (min-width: 752.02px) {
+    .adm-tb td.adm-doux:not(:last-child) { white-space: nowrap; }
+    .adm-nom { overflow-wrap: anywhere; }
+  }
+  @container adm (min-width: 900px) { .adm-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @container adm (max-width: 460px) { .adm-stats { grid-template-columns: minmax(0, 1fr); } }
+  @container adm (max-width: 752px) {
+    .adm-grid { grid-template-columns: minmax(0, 1fr); }
+    .adm-act { white-space: normal; }
+    .adm-act .plbls-button { white-space: nowrap; }
+  }
+  @container adm (max-width: 688px) {
     .adm-tb, .adm-tb tbody, .adm-tb td { display: block; }
     .adm-tb thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .adm-tb tr { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; padding: 12px 0; border-bottom: 1px solid var(--trait); }
@@ -308,7 +321,7 @@
     .adm-tb tr.off { margin-inline: -8px; padding-inline: 8px; border-radius: var(--r); background: var(--danger-fond); }
     .adm-tb tr.off td { background: none; }
     .adm-tb td.adm-nom, .adm-tb td.adm-act { flex-basis: 100%; }
-    .adm-act { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 4px; white-space: normal; }
+    .adm-act { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 4px; }
     .adm-seul { display: inline; }
   }
 </style>

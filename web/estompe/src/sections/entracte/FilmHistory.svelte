@@ -84,7 +84,7 @@
               <a class="film-vu" href={cible(e)}>
                 <span class="film-vu-art"><FilmPoster id={serie(e) ? e.item.series_id! : e.item.id} title={titre(e)} image={serie(e) || e.item.poster} /></span>
                 <span class="film-vu-texte">
-                  <strong class="v-ell">{titre(e)}</strong>
+                  <strong>{titre(e)}</strong>
                   <span class="v-note v-ell">{detail(e)}</span>
                 </span>
                 {#if e.episodes.every((x) => x.available === false)}<Etiquette>Indisponible</Etiquette>{/if}
@@ -117,6 +117,6 @@
   .film-vu-art :global(.film-art-title) { display: none; }
   .film-vu-art :global(.film-art--flat) { padding: 0; }
   .film-vu-texte { display: flex; flex-direction: column; flex: 1; min-width: 0; gap: 2px; }
-  .film-vu-texte strong { font-size: 14.5px; }
+  .film-vu-texte strong { font-size: 14.5px; overflow-wrap: anywhere; }
   .film-vu-heure { flex: none; }
 </style>

@@ -77,4 +77,8 @@
   .nva-item .v-note { grid-column: 1; }
   .nva-tags { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; grid-column: 2; grid-row: 1 / span 2; }
   .nva-version { color: var(--gris); font-size: 14px; white-space: nowrap; }
+  @media (max-width: 400px) {
+    .nva-item { grid-template-columns: minmax(0, 1fr); }
+    .nva-tags { grid-column: 1; grid-row: auto; justify-content: flex-start; }
+  }
 </style>

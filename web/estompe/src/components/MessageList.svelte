@@ -185,12 +185,13 @@
         if (repere) el.style.overflowAnchor = 'none'
       })
     } catch {
-      el.style.overflowAnchor = 'auto'
+      if (el) el.style.overflowAnchor = 'auto'
       failed = true
       return
     }
     failed = false
     await tick()
+    if (!el) return
     mesurer()
     if (repere) {
       retrouver(repere)
@@ -313,6 +314,7 @@
   async function reprendre(id: string, y: number) {
     if (!conv.messages.some((m) => m.id === id)) await app.loadFrom(convKey, id).catch(() => {})
     await tick()
+    if (!el) return
     const t = await amener(rows.findIndex((r) => r.m?.id === id), () => el.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`))
     if (t) el.scrollTop += t.getBoundingClientRect().top - el.getBoundingClientRect().top - y
     else allerEnBas()

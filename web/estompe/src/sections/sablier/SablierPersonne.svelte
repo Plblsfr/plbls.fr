@@ -8,7 +8,7 @@
   import { nomPersonne } from './admin'
   import { admin } from './admin.svelte'
   import { confirmerEffacementDe } from './effacement'
-  import { dateHeure, jourLocal, jourLong } from './formats'
+  import { dateHeure, jourLocal, jourMoyen } from './formats'
   import { intitule, libelleRecap } from './periodes'
   import { lecturesDe, sablierApi } from './sablier'
   import SablierAttente from './SablierAttente.svelte'
@@ -59,7 +59,7 @@
     }
   }
 
-  completerEntete(() => ({ titre: nom, retour: { label: 'Personnes', href: hrefs.stats('admin', 'personnes') }, detail: etat.premierJour ? `Premier jour d’activité : ${jourLong(etat.premierJour)}` : undefined }))
+  completerEntete(() => ({ titre: nom, retour: { label: 'Personnes', href: hrefs.stats('admin', 'personnes') }, detail: etat.premierJour ? `Depuis le ${jourMoyen(etat.premierJour)}` : undefined }))
 </script>
 
 <section class="sab-sec" aria-label="Stats de {nom}">

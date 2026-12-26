@@ -72,7 +72,7 @@ test('accueil : périodes, anneau, écarts, détail d’une catégorie et reclas
   await telephone(page)
   await page.goto('/#/tirelire')
   await expect(page.getByRole('heading', { level: 1, name: 'Novembre 2026' })).toBeVisible()
-  await expect(page.getByText('en cours · relevés jusqu’au 26 nov.')).toBeVisible()
+  await expect(page.getByText('en cours · relevés au 26 nov.')).toBeVisible()
   await expect(centre(page)).toContainText('dépensé')
   await expect(page.locator('.tir-compare')).toContainText('par rapport au 26 octobre')
   await expect(page.locator('.tir-tableau-tete')).toContainText('au 26 oct.')

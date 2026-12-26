@@ -162,7 +162,7 @@
           <div class="plbls-field grow"><label class="plbls-field__label" for="ed-titre">Titre (facultatif)</label><input id="ed-titre" class="plbls-input" bind:value={b.title} maxlength="120" placeholder="Plbls {b.version || '…'}" {@attach curseurAuDepart} /></div>
         </div>
         <div class="plbls-field"><label class="plbls-field__label" for="ed-intro">Introduction <span class="v-note">· {b.intro.length} / 1000</span></label><textarea id="ed-intro" class="plbls-input plbls-textarea" rows="2" bind:value={b.intro} maxlength="1000"></textarea></div>
-        <div class="plbls-field"><label class="plbls-field__label" for="ed-avert">Avertissement (facultatif)</label><input id="ed-avert" class="plbls-input ed-avert" class:rempli={!!b.warning.trim()} bind:value={b.warning} maxlength="300" placeholder="Ce que l'utilisateur doit savoir avant tout, par exemple une donnée perdue." /></div>
+        <div class="plbls-field"><label class="plbls-field__label" for="ed-avert">Avertissement (facultatif)</label><input id="ed-avert" class="plbls-input ed-avert" class:rempli={!!b.warning.trim()} bind:value={b.warning} maxlength="300" placeholder="À savoir avant tout, par exemple une donnée perdue" /></div>
       </section>
 
       <section class="v-card ed-carte" aria-labelledby="ed-une-t">

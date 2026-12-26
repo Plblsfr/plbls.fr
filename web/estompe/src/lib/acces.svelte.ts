@@ -79,6 +79,7 @@ export const nomCompte = (c: Pick<Compte, 'email' | 'display_name' | 'sub'> | nu
 export const nomPersonne = (c: Compte & { pseudo?: string }) => c.display_name || c.pseudo || c.email || c.sub
 
 export const quand = (d: string | null | undefined) => (d ? new Date(d).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—')
+export const venue = (d: string | null | undefined) => (d ? `vu ${quand(d)}` : 'jamais venu')
 
 export const versIso = (local: string) => (local ? new Date(local).toISOString() : null)
 

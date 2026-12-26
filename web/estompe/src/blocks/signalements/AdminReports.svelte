@@ -101,7 +101,7 @@
   .rp-detail { display: flex; flex-direction: column; gap: 14px; padding: 18px 22px; min-width: 0; }
   .rp-back { display: none; align-self: flex-start; }
   :global(.v-empty.rp-empty) { margin: auto 0; }
-  @media (max-width: 900px) {
+  @container adm (max-width: 752px) {
     .rp-panes { grid-template-columns: minmax(0, 1fr); }
     .rp-list { border-right: 0; max-height: none; }
     .rp-panes.detail .rp-list, .rp-panes:not(.detail) .rp-detail { display: none; }

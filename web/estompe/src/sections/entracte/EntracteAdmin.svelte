@@ -281,21 +281,23 @@
               {/if}
             </span>
             {#if suivi.kind === 'none'}<span class="v-tag {stateTone(r.state)}">{stateLabel(r.state)}</span>{:else}<span class="v-tag {SUIVI[suivi.kind][1]}">{SUIVI[suivi.kind][0]}</span>{/if}
-            {#if r.state === 'en_attente' || r.state === 'acceptee'}
+            {#if r.state === 'en_attente' || r.state === 'acceptee' || (titre && r.state !== 'refusee')}
               <span class="adm-choix">
-                <Bouton variante="contour" compact danger disabled={busy === r.id} onclick={() => void refuse(r)}>Refuser</Bouton>
-                {#if r.state === 'en_attente' || !r.sent}
-                  <Bouton variante="contour" compact disabled={busy === r.id} onclick={() => (accepting = r)}>{r.state === 'acceptee' ? 'Renvoyer' : 'Accepter…'}</Bouton>
+                {#if r.state === 'en_attente' || r.state === 'acceptee'}
+                  <Bouton variante="contour" compact danger disabled={busy === r.id} onclick={() => void refuse(r)}>Refuser</Bouton>
+                  {#if r.state === 'en_attente' || !r.sent}
+                    <Bouton variante="contour" compact disabled={busy === r.id} onclick={() => (accepting = r)}>{r.state === 'acceptee' ? 'Renvoyer' : 'Accepter…'}</Bouton>
+                  {/if}
                 {/if}
+                {#if suivi.kind === 'missing' && titre}
+                  <Bouton variante="contour" compact disabled={busy === r.id} onclick={() => void searchRequest(r, titre)}>Relancer la recherche</Bouton>
+                  <Bouton variante="contour" compact onclick={() => chooseRelease(r, titre)}>Choisir une version…</Bouton>
+                {:else if suivi.kind === 'blocked'}
+                  <Bouton variante="contour" compact onclick={() => choisir('telechargements')}>Voir le téléchargement</Bouton>
+                {/if}
+                {#if titre}<Bouton variante="contour" compact aria-label={`Gérer ${r.title}`} onclick={() => openSheet(titre.service, titre.id)}>Gérer</Bouton>{/if}
               </span>
             {/if}
-            {#if suivi.kind === 'missing' && titre}
-              <Bouton variante="contour" compact disabled={busy === r.id} onclick={() => void searchRequest(r, titre)}>Relancer la recherche</Bouton>
-              <Bouton variante="contour" compact onclick={() => chooseRelease(r, titre)}>Choisir une version…</Bouton>
-            {:else if suivi.kind === 'blocked'}
-              <Bouton variante="contour" compact onclick={() => choisir('telechargements')}>Voir le téléchargement</Bouton>
-            {/if}
-            {#if titre && r.state !== 'refusee'}<Bouton variante="contour" compact aria-label={`Gérer ${r.title}`} onclick={() => openSheet(titre.service, titre.id)}>Gérer</Bouton>{/if}
           </li>
           {/each}
         </ul>

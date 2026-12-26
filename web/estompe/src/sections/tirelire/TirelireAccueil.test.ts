@@ -21,7 +21,7 @@ describe('accueil', () => {
   it('période, navigation, total au centre et écart avec la précédente', () => {
     const vue = monter()
     expect(vue.getByRole('heading', { level: 1, name: 'Novembre 2026' })).toBeInTheDocument()
-    expect(vue.getByText('en cours · relevés jusqu’au 26 nov.')).toBeInTheDocument()
+    expect(vue.getByText('en cours · relevés au 26 nov.')).toBeInTheDocument()
     expect(vue.getByRole('link', { name: 'Période précédente : Octobre 2026' })).toHaveAttribute('href', '#/tirelire/mois/2026-10-01')
     expect(vue.getByLabelText('Pas de période suivante')).toHaveAttribute('aria-disabled', 'true')
     const anneau = vue.getByRole('img')

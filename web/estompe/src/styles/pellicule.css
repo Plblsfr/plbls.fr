@@ -45,7 +45,7 @@
 .pel-img :is(img, canvas) { display: block; width: 100%; height: 100%; object-fit: cover; rotate: var(--rotation, 0deg); }
 .pel-img-attente { display: grid; place-items: center; width: 100%; height: 100%; background: var(--papier-2); color: var(--gris); }
 
-.pel-albums { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 16px; }
+.pel-albums { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(170px, 50% - 8px), 1fr)); gap: 16px; }
 .pel-album { display: flex; flex-direction: column; gap: 2px; color: inherit; text-decoration: none; }
 .pel-album-couv { display: block; aspect-ratio: 1; margin-bottom: 6px; border-radius: var(--r-m); overflow: hidden; background: var(--papier-2); }
 .pel-album:hover strong { text-decoration: underline; }

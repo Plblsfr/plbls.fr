@@ -287,6 +287,7 @@
   .sommaire { position: sticky; top: 0; display: flex; flex-direction: column; gap: 2px; max-height: 100dvh; padding: 24px 16px; overflow-y: auto; border-right: 1px solid var(--trait); }
   .autonome .sommaire { height: 100dvh; }
   .vitrine:not(.autonome) .sommaire { max-height: calc(100dvh - 120px); padding: 0 16px 0 0; }
+  .sommaire > * { flex: none; max-width: 100%; overflow-wrap: anywhere; }
   .sommaire a { min-height: var(--cible); padding: 4px 8px; align-content: center; border-radius: var(--r-xs); color: var(--encre-2); font-size: 14px; text-decoration: none; }
   .sommaire a:hover { background: var(--papier-2); color: var(--encre); }
   .famille { margin: 14px 0 4px; color: var(--gris); font-size: 12px; font-weight: 700; }
@@ -308,7 +309,7 @@
   .logo { width: 64px; height: 64px; }
   .zone { display: grid; place-items: center; height: 80px; border: 1.5px dashed var(--trait-fort); border-radius: var(--r); color: var(--gris); }
   .piege { display: grid; gap: 10px; }
-  @media (max-width: 760px) {
+  @container (max-width: 760px) {
     .vitrine, .vitrine.autonome { grid-template-columns: minmax(0, 1fr); }
     thead { display: none; }
     table, tbody, tr, td { display: block; }
@@ -316,7 +317,9 @@
     td { padding: 0; border: 0; overflow-wrap: anywhere; }
     pre { white-space: pre-wrap; overflow-wrap: anywhere; }
     .fiche { overflow-wrap: anywhere; }
-    .sommaire, .autonome .sommaire { position: static; height: auto; max-height: none; border-right: 0; border-bottom: 1px solid var(--trait); }
+    .demo :global(:is(.v-seg, .v-tabs)) { flex-wrap: wrap; }
+    .sommaire, .autonome .sommaire { position: static; flex-flow: row wrap; height: auto; max-height: none; border-right: 0; border-bottom: 1px solid var(--trait); }
+    .famille { flex-basis: 100%; }
     .vitrine:not(.autonome) main { padding: 16px 0 32px; }
   }
   .reglages { display: flex; height: 320px; overflow: hidden; }

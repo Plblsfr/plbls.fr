@@ -94,23 +94,23 @@
 </header>
 
 <style>
-  .entete { --champ: clamp(200px, 22vw, 320px); --bouton: 176px; flex: none; display: flex; align-items: center; gap: 10px; padding: var(--entete-haut, env(safe-area-inset-top)) var(--espace-6) 0; background: var(--papier); box-shadow: 0 1px 0 var(--trait); }
+  .entete { --champ: clamp(264px, 22vw, 320px); --bouton: 176px; flex: none; display: flex; align-items: center; gap: 10px; padding: var(--entete-haut, env(safe-area-inset-top)) var(--espace-6) 0; background: var(--papier); box-shadow: 0 1px 0 var(--trait); }
   .entete-bande { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: var(--entete-hauteur, 60px); }
   .entete :global(:is(.entete-menu, .entete-loupe, .entete-fermer)) { display: none; }
   .entete :global(.entete-retour) { flex: none; margin-left: -8px; }
   .entete-titre { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
   .entete-titre::before { content: attr(data-titre); height: 0; max-width: 480px; padding-right: 2px; overflow: hidden; visibility: hidden; white-space: nowrap; font-family: var(--f-titre); font-size: 18px; font-weight: 700; letter-spacing: -0.03em; }
-  .entete-titre > * { contain: inline-size; }
+  h1 { contain: inline-size; }
   h1 { display: -webkit-box; margin: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; font-family: var(--f-titre); font-size: 18px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.2; }
   .entete-titre:has(.entete-detail) h1 { -webkit-line-clamp: 1; line-clamp: 1; }
   h1:focus { outline: none; }
   .entete-titre h1:focus { -webkit-line-clamp: none; line-clamp: none; }
-  .entete-detail { overflow: hidden; font-size: 14px; line-height: 1.3; color: var(--gris); white-space: nowrap; text-overflow: ellipsis; }
+  .entete-detail { min-width: 100%; max-width: 280px; overflow: hidden; font-size: 14px; line-height: 1.3; color: var(--gris); white-space: nowrap; text-overflow: ellipsis; }
   .entete-outils { flex: none; display: flex; align-items: center; gap: var(--espace-1); }
-  .entete-recherche { flex: 0 1000 var(--champ); min-width: 40px; display: flex; align-items: center; justify-content: flex-end; gap: 6px; container-type: inline-size; }
+  .entete-recherche { flex: 0 1000000 var(--champ); min-width: 40px; display: flex; align-items: center; justify-content: flex-end; gap: 6px; container-type: inline-size; }
   .entete-recherche--large { flex-basis: calc(var(--champ) + var(--bouton) + 10px); }
   .entete-recherche > :global(.champ-recherche) { flex: 1; min-width: 0; }
-  @container (max-width: 159.98px) {
+  @container (max-width: 199.98px) {
     .entete-recherche > :global(:not(.entete-loupe)) { display: none; }
     .entete-recherche > :global(.entete-loupe) { display: inline-grid; }
   }
@@ -126,7 +126,6 @@
   .entete-action > :global(*) { flex: 1; min-width: 0; padding-inline: 12px; white-space: nowrap; }
 
   @media (max-width: 1100px) {
-    .entete { --champ: 180px; }
     .entete-lanceur :global(:is(kbd, .v-kbd)) { display: none; }
     .entete-outils > :global(.plbls-button:has(svg):not(:only-child)) { width: 44px; min-width: 44px; height: 44px; padding: 0; gap: 0; font-size: 0; }
   }

@@ -53,7 +53,7 @@
         {#each files as f (f.name)}
           <li>
             <label class="adm-coche grow"><input class="adm-case" type="checkbox" checked={chosen.includes(f.name)} disabled={!importable(f)} onchange={() => toggle(f.name)} />
-              <span class="adm-body"><span class="adm-mono">{f.name}</span>
+              <span class="grow adm-body"><span class="adm-mono">{f.name}</span>
                 <span class="v-note">{[f.title, f.episodes.map(episodeCode).filter(Boolean).join(', '), f.quality, nomsLangues(f.languages), bytes(f.size)].filter(Boolean).join(' · ') || 'non reconnu'}</span>
                 {#if f.rejections.length}<span class="v-note adm-att"><Icon name="alerte" size={14} /> <ArrRaisons messages={f.rejections} service={item.service} /></span>{/if}
               </span>

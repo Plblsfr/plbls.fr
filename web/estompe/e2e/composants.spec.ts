@@ -49,6 +49,16 @@ test('Avec estompe:admin.components : catalogue vivant, sommaire sans changer de
   expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe(theme)
 })
 
+test('À 1024 px : la page tient dans son volet, un guillemet ne quitte jamais son mot', async ({ page }) => {
+  await simuler(page, true)
+  await page.setViewportSize({ width: 1024, height: 700 })
+  await page.goto('/#/admin/composants')
+  await expect(page.getByRole('heading', { level: 2, name: 'Segments' })).toBeVisible()
+  const volet = page.locator('.adm-page')
+  expect(await volet.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0)
+  expect(await volet.evaluate((e) => e.textContent?.match(/.{0,20}(« | »).{0,20}/)?.[0])).toBeUndefined()
+})
+
 test('Navigation Espaces : en fenêtre étroite, molette et flèches donnent accès à tous les onglets', async ({ page }) => {
   await simuler(page, true)
   await page.route(/^http:\/\/(tirelire|griffon|escale|regie)\.test\//, (route) => {

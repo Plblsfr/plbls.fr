@@ -42,7 +42,7 @@
     const regles = details?.[role]?.rules.filter((x) => x.permission === permission) ?? []
     return { effet: (regles.find((x) => x.resource === '*')?.effect ?? '') as Effet | '', exceptions: regles.filter((x) => x.resource !== '*').length }
   }
-  const qui = (r: RoleResume) => (r.system === 'tout-le-monde' ? 'tout le monde' : pluriel(r.accounts_count, 'utilisateur'))
+  const qui = (r: RoleResume) => (r.system === 'tout-le-monde' ? 'chaque compte connecté' : pluriel(r.accounts_count, 'utilisateur'))
   const ouvrir = (id: string, permission: string | null = null) => { cible = permission; router.ouvrirFiche('role', id) }
   const fermer = () => { router.fermerFiche('role'); roles.reload() }
   const creer = async (e: SubmitEvent) => {
