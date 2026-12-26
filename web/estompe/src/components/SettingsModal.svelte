@@ -162,6 +162,7 @@
   const DENSITIES = [['confortable', 'Confortable'], ['compacte', 'Compacte']] as const satisfies readonly (readonly [Density, string])[]
   const NAVIGATIONS = [
     ['classique', 'Classique', 'Services et serveurs dans la même liste, salons à côté.'],
+    ['arbre', 'Arbre', 'Une seule colonne : services en tuiles, salons rangés sous leur serveur.'],
     ['espaces', 'Espaces', 'Services en onglets dans une barre en haut, serveurs et salons à gauche.'],
   ] as const satisfies readonly (readonly [ModeNav, string, string])[]
 </script>

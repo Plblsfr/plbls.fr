@@ -10,8 +10,8 @@ export function animerRail(doc: DocTransition, reduit: boolean, maj: () => Promi
   return transition.finished.then(() => {}, () => {}).finally(() => { delete doc.documentElement.dataset.railAnim })
 }
 
-export type ModeNav = 'classique' | 'espaces'
+export type ModeNav = 'classique' | 'arbre' | 'espaces'
 
-export const MODES_NAV: readonly ModeNav[] = ['classique', 'espaces']
+export const MODES_NAV: readonly ModeNav[] = ['classique', 'arbre', 'espaces']
 
 export const modeNav = (valeur: unknown): ModeNav => (MODES_NAV.includes(valeur as ModeNav) ? (valeur as ModeNav) : 'classique')

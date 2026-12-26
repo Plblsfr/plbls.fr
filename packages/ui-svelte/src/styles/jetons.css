@@ -87,7 +87,7 @@
 
 :root {
   --t-min: 12px;
-  --dock-rose: #f6c6d6; --dock-attention: #f0bf62;
+  --dock-rose: #f6c6d6; --dock-attention: #f0bf62; --dock-ok: #7fd1a2;
   --f-titre: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', 'Estompe Emoji', system-ui, sans-serif;
   --f-texte: 'Instrument Sans Variable', 'Instrument Sans', 'Estompe Emoji', system-ui, sans-serif;
   --f-mono: 'JetBrains Mono Variable', 'JetBrains Mono', 'Estompe Emoji', ui-monospace, monospace;
