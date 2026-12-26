@@ -71,7 +71,8 @@ class ServiceTrajetTest {
 
   @Test
   fun leJournalRaconteLaConduite() {
-    contexte.virage.journal.effacer()
+    attendre { !ServiceTrajet.enCours.value }
+    instrumentation.runOnMainSync { contexte.virage.journal.effacer() }
     rouler()
     instrumentation.runOnMainSync { ServiceTrajet.arreter(contexte) }
     verifierLArret()
