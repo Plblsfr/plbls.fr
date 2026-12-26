@@ -28,11 +28,13 @@ private const val APPELS_MAX = 15
 class Journal(private val dossier: File, private val horloge: () -> Long = SystemClock::elapsedRealtime) {
   private var fichier: File? = null
   private var debut = 0L
+  private var entete = emptyArray<Pair<String, Any?>>()
 
   @Synchronized
   fun ouvrir(vararg champs: Pair<String, Any?>) {
     fichier = creer()
-    noter("debut", "heure" to OffsetDateTime.now().toString(), *champs)
+    entete = arrayOf("heure" to OffsetDateTime.now().toString(), *champs)
+    noter("debut", *entete)
   }
 
   @Synchronized
@@ -58,7 +60,10 @@ class Journal(private val dossier: File, private val horloge: () -> Long = Syste
   fun copier(vers: OutputStream) = conduites().forEach { conduite -> conduite.inputStream().use { it.copyTo(vers) } }
 
   @Synchronized
-  fun effacer() = conduites().forEach(File::delete)
+  fun effacer() {
+    conduites().forEach(File::delete)
+    noter("debut", *entete)
+  }
 
   @Synchronized
   fun vide() = conduites().isEmpty()
