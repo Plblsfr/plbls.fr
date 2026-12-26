@@ -270,6 +270,27 @@ test.describe('téléphone', () => {
     await expect(page.locator('.scrim')).toBeHidden()
   })
 
+  test('ouvrir le menu ne déplace ni les messages ni le champ de message, la barre du bas monte avec le doigt', async ({ page }) => {
+    await salon(page, true, true)
+    const places = () => page.evaluate(() => ['.messages', '.composer'].map((s) => document.querySelector(s)!.getBoundingClientRect().toJSON()))
+    const hautBarre = () => page.locator('.tabbar').evaluate((el) => el.getBoundingClientRect().top)
+    const avant = await places()
+    await expect(page.locator('.tabbar')).toBeHidden()
+    const d = await doigt(page)
+    await d.poser(60, 400)
+    await d.glisser([60, 400], [260, 400])
+    expect(await hautBarre()).toBeGreaterThan(740)
+    expect(await hautBarre()).toBeLessThan(800)
+    expect(await places()).toEqual(avant)
+    await page.screenshot({ path: test.info().outputPath('en-cours.png') })
+    await d.glisser([260, 400], [380, 400])
+    await d.lever()
+    await expect.poll(hautBarre).toBe(736)
+    await expect(page.locator('.tabbar')).toBeVisible()
+    expect(await places()).toEqual(avant)
+    await page.screenshot({ path: test.info().outputPath('ouvert.png') })
+  })
+
   test('une notification ne bloque pas le toucher sur le menu ouvert', async ({ page }) => {
     await salon(page, true, true)
     await page.getByRole('button', { name: 'Menu', exact: false }).first().tap()

@@ -32,6 +32,7 @@ export function tiroirTactile(app: HTMLElement, etat: { ouvert: () => boolean; r
   let depart: { x: number; y: number; t: number; ouvert: boolean } | null = null
   let tiroir: HTMLElement | null = null
   let voile: HTMLElement | null = null
+  let barre: HTMLElement | null = null
   let largeur = 0
   let origine = 0
   let part = 0
@@ -43,7 +44,8 @@ export function tiroirTactile(app: HTMLElement, etat: { ouvert: () => boolean; r
     if (!tiroir) return
     tiroir.removeAttribute('style')
     voile?.removeAttribute('style')
-    tiroir = voile = null
+    barre?.removeAttribute('style')
+    tiroir = voile = barre = null
   }
 
   function debut(e: TouchEvent) {
@@ -64,12 +66,14 @@ export function tiroirTactile(app: HTMLElement, etat: { ouvert: () => boolean; r
       tiroir = app.querySelector<HTMLElement>(':scope > .nav-drawer')
       voile = app.querySelector<HTMLElement>(':scope > .scrim')
       if (!tiroir) { depart = null; return }
+      barre = app.querySelector<HTMLElement>(':scope:not([data-onglets]) > .tabbar')
       largeur = tiroir.offsetWidth
       origine = x
       dernier = { x, t: e.timeStamp }
       vitesse = 0
-      tiroir.style.transition = 'none'
+      Object.assign(tiroir.style, { transition: 'none', boxShadow: 'var(--o3)' })
       if (voile) Object.assign(voile.style, { transition: 'none', visibility: 'visible' })
+      if (barre) Object.assign(barre.style, { transition: 'none', visibility: 'visible' })
     }
     e.preventDefault()
     part = Math.min(1, Math.max(0, (depart.ouvert ? 1 : 0) + (x - origine) / largeur))
@@ -77,6 +81,7 @@ export function tiroirTactile(app: HTMLElement, etat: { ouvert: () => boolean; r
     dernier = { x, t: e.timeStamp }
     tiroir.style.transform = `translateX(${(part - 1) * 100}%)`
     if (voile) voile.style.opacity = String(part)
+    if (barre) barre.style.transform = `translateY(${(1 - part) * 101}%)`
   }
 
   function fin(e: TouchEvent) {

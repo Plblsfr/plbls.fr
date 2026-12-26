@@ -143,7 +143,7 @@
   const onglet = $derived(ongletEffectif(marge.onglet, !!detail && route.name === 'channel', !!convMarge))
   const avecMarge = $derived(marge.visible && !!onglet && !page)
   $effect(() => { if (avecMarge && !marge.large) nav = false })
-  const onglets = $derived(nav || page || (!convKey && !channel))
+  const onglets = $derived(page || (!convKey && !channel))
   const ouvrirReglages = () => { nav = false; openSettings() }
   const ouvrirReglagesServeur = (id = serverId) => { nav = false; router.go(hrefs.reglagesServeur(id)) }
   const tenirSaisie = (e: FocusEvent) => {
