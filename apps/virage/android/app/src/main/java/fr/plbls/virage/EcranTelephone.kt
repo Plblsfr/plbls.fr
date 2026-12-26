@@ -1058,6 +1058,7 @@ class EcranTelephone : Ecran() {
 }
 
 fun View.annoncer(cle: Any, texte: String) {
+  android.util.Log.i("ESSAI", "annoncer $texte shown=$isShown memecle=${tag == cle} a11y=${context.getSystemService(android.view.accessibility.AccessibilityManager::class.java).isEnabled} parents=${generateSequence(this) { it.parent as? View }.map { it.visibility }.toList()}")
   if (tag == cle || !isShown) return
   tag = cle
   if (contentDescription == texte) sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) else contentDescription = texte

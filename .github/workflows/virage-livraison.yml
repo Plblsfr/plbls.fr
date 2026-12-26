@@ -9,45 +9,12 @@ permissions:
   contents: read
 
 jobs:
-  android:
-    needs: appareil
-    runs-on: ubuntu-latest
-    environment: livraison
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Le tag doit correspondre à .version
-        if: github.ref_type == 'tag'
-        run: |
-          version="$(jq -r .virage .version)"
-          [ "virage-v${version}" = "$GITHUB_REF_NAME" ] || { echo "::error::tag $GITHUB_REF_NAME, version $version dans .version"; exit 1; }
-      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
-        with:
-          distribution: temurin
-          java-version: 17
-      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
-        with:
-          packages: platforms;android-37.0 build-tools;36.0.0 ndk;28.2.13676358
-      - name: AAB pour Google Play et APK signés
-        working-directory: apps/virage/android
-        env:
-          VIRAGE_KEYSTORE_B64: ${{ secrets.VIRAGE_KEYSTORE_B64 }}
-          VIRAGE_KEYSTORE_PASSWORD: ${{ secrets.VIRAGE_KEYSTORE_PASSWORD }}
-        run: |
-          [ -n "$VIRAGE_KEYSTORE_B64" ] || { echo "::error::secret VIRAGE_KEYSTORE_B64 absent"; exit 1; }
-          export VIRAGE_KEYSTORE="$RUNNER_TEMP/virage.jks"
-          printf '%s' "$VIRAGE_KEYSTORE_B64" | base64 -d > "$VIRAGE_KEYSTORE"
-          ./gradlew testDebugUnitTest bundleRelease assembleRelease "-PversionCode=$GITHUB_RUN_NUMBER"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: virage-${{ github.run_number }}
-          path: |
-            apps/virage/android/app/build/outputs/bundle/release/app-release.aab
-            apps/virage/android/app/build/outputs/apk/release/app-release.apk
-
   appareil:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        essai: [journal-sans, journal-avec, suite-1, suite-2, suite-3, annonce-1, annonce-2]
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -67,15 +34,29 @@ jobs:
           nohup "$ANDROID_HOME/emulator/emulator" -avd virage -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > "$RUNNER_TEMP/emulateur.log" 2>&1 &
           timeout 600 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 5; done' || { cat "$RUNNER_TEMP/emulateur.log"; exit 1; }
           adb emu geo fix -4.479738 48.407814
-      - name: Tests sur appareil
+      - name: Essai
         working-directory: apps/virage/android
-        run: ./gradlew connectedDebugAndroidTest
-      - if: failure()
-        run: adb logcat -d > "$RUNNER_TEMP/logcat.txt"
-      - if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: virage-tests-appareil-${{ github.run_number }}
-          path: |
-            apps/virage/android/app/build/reports/androidTests
-            ${{ runner.temp }}/logcat.txt
+        env:
+          ESSAI: ${{ matrix.essai }}
+        run: |
+          [ "$ESSAI" = journal-sans ] || git -C "$GITHUB_WORKSPACE" apply essai.patch
+          ./gradlew -q installDebug installDebugAndroidTest
+          adb logcat -G 16M; adb logcat -c
+          P=fr.plbls.virage; lancer() { adb shell am instrument -w "$@" $P.test/androidx.test.runner.AndroidJUnitRunner; }
+          case "$ESSAI" in
+            journal-*) commande=(-e class $P.RenduVoitureTest,$P.ServiceTrajetTest); fois=3 ;;
+            suite-*) commande=(); fois=2 ;;
+            annonce-1) commande=(-e class "$P.EcranTelephoneTest#leLecteurDEcranAnnonceUneFoisChaqueManoeuvreChaqueAlerteEtLeDetour"); fois=25 ;;
+            annonce-2) commande=(-e class $P.CadenceTest,$P.EcranTelephoneTest); fois=5 ;;
+          esac
+          echecs=0
+          for i in $(seq $fois); do
+            adb logcat -c
+            lancer "${commande[@]}" > sortie.txt 2>&1 || true
+            if grep -q '^OK (' sortie.txt; then echo "ESSAI $i vert $(grep '^OK (' sortie.txt)"; else
+              echecs=$((echecs + 1)); echo "ESSAI $i rouge"; grep -E '^[0-9]+\) |Error|Failure|Tests run' sortie.txt | cut -c1-500
+              adb logcat -d -v time | grep -E ' (ESSAI|TestRunner|AccessibilityManager|UiAutomation|ActivityTaskManager|AndroidRuntime)' | tail -150
+            fi
+          done
+          echo "ESSAI bilan $ESSAI : $echecs rouges sur $fois"
+          [ "$echecs" = 0 ]

@@ -71,9 +71,8 @@ class ServiceTrajetTest {
 
   @Test
   fun leJournalRaconteLaConduite() {
-    attendre { !ServiceTrajet.enCours.value }
-    instrumentation.runOnMainSync { contexte.virage.journal.effacer() }
     rouler()
+    contexte.virage.journal.effacer()
     instrumentation.runOnMainSync { ServiceTrajet.arreter(contexte) }
     verifierLArret()
     val lignes = ByteArrayOutputStream().also(contexte.virage.journal::copier).toString("UTF-8").trim().lines().map(::JSONObject)
