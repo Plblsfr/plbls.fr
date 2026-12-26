@@ -40,6 +40,17 @@ class JournalTest {
   }
 
   @Test
+  fun effacerEnConduiteGardeLeDebut() {
+    journal.ouvrir("voiture" to true)
+    journal.noter("gps", "perdu" to true)
+    journal.effacer()
+    journal.noter("arrivee")
+    journal.fermer()
+    assertEquals(listOf("debut", "arrivee", "fin"), lignes().map { it.getString("quoi") })
+    assertTrue(lignes().first().getBoolean("voiture"))
+  }
+
+  @Test
   fun resteBorne() {
     repeat(25) {
       journal.ouvrir()
