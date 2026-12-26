@@ -28,7 +28,7 @@ export const SETTINGS_INDEX: Record<SettingsTab, readonly string[]> = {
     'Arrière-plan de la caméra', 'Flou', "Incruster ma caméra dans mon partage d'écran", "Afficher ce que j'écoute", "Résolution du partage d'écran", 'Images par seconde du partage'],
   sons: ['Général', 'Sons du vocal', 'Volume des sons', 'Mes actions', 'Le salon', 'Messages', 'Micro coupé', 'Micro réactivé', 'Casque coupé', 'Casque réactivé', 'Touche de parole enfoncée', 'Touche de parole relâchée', 'Je rejoins un salon', 'Je quitte le salon',
     "Quelqu'un arrive", "Quelqu'un part", "Un partage d'écran commence", 'Connexion perdue', 'Message ou mention reçus', 'Feutré', 'Classique', 'Mon fichier', 'Seulement mes actions', 'Aucun son quand mon statut est « Ne pas déranger »'],
-  appearance: ['Thème', 'Système', 'Clair', 'Sépia', 'Sombre', 'Nuit', 'Noir pur', 'Navigation', 'Classique', 'Espaces', 'Densité des messages', 'Confortable', 'Compacte', 'Aperçu des liens',
+  appearance: ['Thème', 'Système', 'Clair', 'Sépia', 'Sombre', 'Nuit', 'Noir pur', 'Navigation', 'Classique', 'Arbre', 'Espaces', 'Densité des messages', 'Confortable', 'Compacte', 'Aperçu des liens',
     'Transcrire automatiquement mes messages vocaux', 'Réduire les animations', 'Décor'],
   app: ['Mise à jour', 'Version installée', 'Télécharger', 'Windows', 'Android', 'Téléchargements', 'Demander où enregistrer chaque fichier', 'Dossier de téléchargement', 'Virage', 'GPS', 'Raccourcis du clavier'],
   debug: ['Codec vidéo', 'Journal technique', 'Copier', 'Exporter', 'Vider'],

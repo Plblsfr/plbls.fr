@@ -33,6 +33,7 @@
 
   const route = $derived(router.page)
   const tiroir = $derived(mode === 'tiroir')
+  const arbre = $derived(tiroir || (mode === 'arbre' && !replie))
   const discussions = $derived(app.phase !== 'sections')
   const homeActive = $derived(route.name === 'home' || route.name === 'dm')
   const servers = $derived(orderServers(app.servers, prefs.serverOrder))
@@ -114,9 +115,9 @@
       {#if dmMentions}<span class="pip rail-badge" aria-label="{dmMentions} mentions">{dmMentions}</span>
       {:else if dmUnread}<span class="pip pip-nb rail-badge" aria-label="{dmUnread} nouveaux messages">{badge(dmUnread)}</span>{/if}
     </a>
-    {#if tiroir}{@render chevron(PRIVES, 'les messages privés')}{/if}
+    {#if arbre}{@render chevron(PRIVES, 'les messages privés')}{/if}
   </div>
-  {#if tiroir && ouverts.includes(PRIVES)}<div class="rail-deplie">{@render deplie('')}</div>{/if}
+  {#if arbre && ouverts.includes(PRIVES)}<div class="rail-deplie">{@render deplie('')}</div>{/if}
 {/snippet}
 
 {#snippet service(s: ServiceNav)}
@@ -126,7 +127,7 @@
   </a>
 {/snippet}
 
-<nav class="rail" class:replie class:tiroir class:espaces={mode === 'espaces'} aria-label="Navigation principale">
+<nav class="rail" class:replie class:tiroir class:arbre={arbre && !tiroir} class:espaces={mode === 'espaces'} aria-label="Navigation principale">
   {#if !tiroir}
     <div class="rail-tete">
       <span class="rail-logo" aria-hidden="true"><Icon name="plbls" size={28} /><Accessoire /></span>
@@ -136,14 +137,14 @@
     <button class="rail-cherche" onclick={openSearch} title="Rechercher (Ctrl+K)" aria-keyshortcuts="Control+K"><Icon name="cherche" size={18} /><span class="rail-l grow">Rechercher</span><kbd class="rail-l" aria-hidden="true">Ctrl K</kbd></button>
   {/if}
   <div class="rail-list" class:suite bind:this={list}>
-    {#if tiroir}
+    {#if arbre}
       {#if services.length}
         <p class="rail-titre">Services</p>
         <div class="rail-grille">
           {#each services as s (s.id)}
-            <a class="rail-tuile" class:active={s.actif} href={s.href} aria-label={nomService(s)} aria-current={s.actif ? 'page' : undefined}>
+            <a class="rail-tuile" class:active={s.actif} href={s.href} title={tiroir ? undefined : s.titre} aria-label={nomService(s)} aria-current={s.actif ? 'page' : undefined}>
               <span class="app-pastille"><Icon name={s.icon} size={24} /></span><span class="v-ell">{s.id === 'admin' ? 'Admin' : s.label}</span>
-              {#if s.quoi}<span class="rail-tuile-quoi v-ell">{s.quoi}</span>{/if}
+              {#if tiroir && s.quoi}<span class="rail-tuile-quoi v-ell">{s.quoi}</span>{/if}
               {#if s.nombre}<span class="pip rail-badge" aria-hidden="true">{badge(s.nombre)}</span>{:else if s.pastille}<span class="sab-pip rail-point"></span>{/if}
             </a>
           {/each}
@@ -178,16 +179,16 @@
             {#if m}<span class="pip rail-badge" aria-label="{m} mentions">{m}</span>
             {:else if u && !active}<span class="rail-point rail-nonlu" role="img" aria-label="Nouveaux messages"></span>{/if}
           </a>
-          {#if tiroir}{@render chevron(s.id, s.name)}{/if}
+          {#if arbre}{@render chevron(s.id, s.name)}{/if}
         </div>
-        {#if tiroir && ouverts.includes(s.id)}<div class="rail-deplie">{@render deplie(s.id)}</div>{/if}
+        {#if arbre && ouverts.includes(s.id)}<div class="rail-deplie">{@render deplie(s.id)}</div>{/if}
       {/each}
       <button class="rail-item rail-add" onclick={onadd} title="Créer ou rejoindre un serveur" aria-label="Créer ou rejoindre un serveur"><span class="rail-ico"><Icon name="plus" size={16} /></span><span class="rail-l v-ell">Créer ou rejoindre</span></button>
     {/if}
     {#if tiroir}<NouveautesNotice />{/if}
     <div class="rail-fin" bind:this={fin}></div>
   </div>
-  {#if dock}<div class="rail-dock">{@render dock()}</div>{/if}
+  {#if dock}<div class="rail-dock" class:side--integre={!tiroir}>{@render dock()}</div>{/if}
 </nav>
 
 <style>
@@ -196,7 +197,7 @@
   .rail-logo { position: relative; display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: var(--r-s); background: var(--rose); color: var(--encre); font-family: var(--f-titre); font-weight: 800; font-size: 18px; line-height: 1; }
   .rail-logo { --logo-corps: #3a3550; background: #f6c6d6; }
   .rail-nom { flex: 1; min-width: 0; font-family: var(--f-titre); font-size: 17px; font-weight: 700; letter-spacing: -0.03em; }
-  .rail-bascule { display: grid; place-items: center; flex: none; width: 34px; height: 34px; padding: 0; border: 0; border-radius: var(--r-s); background: transparent; color: var(--rail-doux); cursor: pointer; }
+  .rail-bascule { display: grid; place-items: center; flex: none; width: max(34px, var(--cible)); height: max(34px, var(--cible)); padding: 0; border: 0; border-radius: var(--r-s); background: transparent; color: var(--rail-doux); cursor: pointer; }
   .rail-cherche { display: flex; align-items: center; gap: 8px; min-height: max(38px, var(--cible)); margin: 8px 0 4px; padding: 0 10px; border: 0; border-radius: var(--r-s); background: var(--rail-survol); color: var(--rail-doux); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
   .rail-cherche kbd { font-family: var(--f-mono); font-size: var(--t-min); background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dock-texte) 30%, transparent); }
   .rail-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: transparent transparent; }
@@ -227,6 +228,10 @@
   .rail-dock :global(.dock-w) { padding-left: 0; padding-right: 0; margin: 0 var(--espace-2); }
 
   .tiroir { padding: 0 10px; }
+  .arbre { --rail-l: 288px; }
+  .arbre .rail-grille { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .rail-grille + .rail-deplie { margin-top: 8px; }
+  .arbre .rail-chevron { width: max(38px, var(--cible)); height: max(38px, var(--cible)); }
   .tiroir .rail-titre { margin-top: 10px; }
   .espaces .rail-logo, .espaces .rail-nom, .espaces .rail-cherche { display: none; }
   .espaces .rail-tete { justify-content: flex-end; }

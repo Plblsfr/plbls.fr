@@ -46,11 +46,11 @@ describe('animerRail', () => {
 
 describe('modeNav', () => {
   it('garde un mode connu', () => {
-    expect(MODES_NAV).toEqual(['classique', 'espaces'])
-    for (const m of ['classique', 'espaces']) expect(modeNav(m)).toBe(m)
+    expect(MODES_NAV).toEqual(['classique', 'arbre', 'espaces'])
+    for (const m of ['classique', 'arbre', 'espaces']) expect(modeNav(m)).toBe(m)
   })
-  it('ramène les navigations retirées à la navigation classique', () => {
-    for (const m of ['lanceur', 'arbre']) expect(modeNav(m)).toBe('classique')
+  it('ramène la navigation retirée à la navigation classique', () => {
+    expect(modeNav('lanceur')).toBe('classique')
   })
   it('revient à la navigation classique pour une valeur inconnue ou absente', () => {
     expect(modeNav('onglets')).toBe('classique')

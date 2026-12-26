@@ -12,7 +12,7 @@
 .app[data-espaces] { grid-template-rows: auto minmax(0, 1fr); }
 .app[data-espaces] .main-head { padding-top: 0; }
 .app[data-espaces] { --entete-haut: 0px; }
-.side--integre { --papier: var(--dock-fond); --rose-texte: var(--dock-rose); --attention: var(--dock-attention); --encre: var(--dock-texte); --encre-2: color-mix(in srgb, var(--dock-texte) 84%, var(--dock-fond)); --gris: color-mix(in srgb, var(--dock-texte) 68%, var(--dock-fond)); --surface: color-mix(in srgb, var(--dock-texte) 12%, transparent); --papier-2: color-mix(in srgb, var(--dock-texte) 9%, transparent); --papier-3: color-mix(in srgb, var(--dock-texte) 14%, transparent); --trait: color-mix(in srgb, var(--dock-texte) 14%, transparent); --o1: none; color: var(--encre); background: transparent; box-shadow: none; }
+.side--integre { --papier: var(--dock-fond); --rose-texte: var(--dock-rose); --attention: var(--dock-attention); --ok: var(--dock-ok); --encre: var(--dock-texte); --encre-2: color-mix(in srgb, var(--dock-texte) 84%, var(--dock-fond)); --gris: color-mix(in srgb, var(--dock-texte) 68%, var(--dock-fond)); --surface: color-mix(in srgb, var(--dock-texte) 12%, transparent); --papier-2: color-mix(in srgb, var(--dock-texte) 9%, transparent); --papier-3: color-mix(in srgb, var(--dock-texte) 14%, transparent); --trait: color-mix(in srgb, var(--dock-texte) 14%, transparent); --o1: none; color: var(--encre); background: transparent; box-shadow: none; }
 .side--integre .side-head { min-height: 40px; padding: 0 0 0 10px; box-shadow: none; }
 .side--integre .side-head h2 { font-size: 13.5px; font-weight: 600; letter-spacing: 0; color: var(--gris); }
 .side--integre .side-head .v-ib { width: 32px; height: 32px; }

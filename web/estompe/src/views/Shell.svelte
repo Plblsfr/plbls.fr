@@ -137,7 +137,7 @@
   const discussions = $derived(app.phase !== 'sections')
   const mode = $derived(etroit ? 'tiroir' : discussions ? prefs.navigation : 'classique')
   const replie = $derived(!etroit && prefs.menuReplie)
-  const sansPanneau = $derived(etroit || (serre && page) || (!discussions && route.name === 'home'))
+  const sansPanneau = $derived(etroit || mode === 'arbre' || (serre && page) || (!discussions && route.name === 'home'))
   const reduit = () => prefs.reduceMotion || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)
   const basculer = () => void animerRail(document, reduit(), async () => { prefs.menuReplie = !prefs.menuReplie; prefs.save(); await tick() })
   const onglet = $derived(ongletEffectif(marge.onglet, !!detail && route.name === 'channel', !!convMarge))
