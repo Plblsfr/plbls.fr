@@ -1,2 +1,0 @@
-- [x] Pellicule : « Importer » n’apparaît plus dans Favoris ni dans Archive, où les photos importées n’arrivaient pas.
-- [x] iPhone : plus de bande vide au-dessus de la barre du bas, sous « Ouvrir dans mon GPS » d’un voyage et sous les actions des photos choisies. Non vérifié : un vrai iPhone, sa barre d’accueil a été simulée.
