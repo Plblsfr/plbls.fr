@@ -25,11 +25,13 @@ un Dock unique et une palette de commandes. Les styles sont posés au-dessus de 
 4. **Tout passe par Ctrl K** : la palette va à un serveur, un salon, un MP ou un espace, lance une action existante, ou cherche dans les messages avec les filtres.
 5. **Lisible sans couleur** : présence par formes (disque, demi-lune, barre, anneau), contraste AA dans tous les thèmes, cibles de 44 px au toucher, focus visible.
 6. **Un code, quatre écrans** : sous 1200 px la marge passe par-dessus le contenu, sous 900 px la navigation devient un tiroir unique (services en grille, salons dépliés sous leur serveur) avec barre d'onglets et la marge une feuille.
+   Rail et panneau prennent jusqu'à 450 px : une page qui change de disposition regarde la largeur de son volet (`@container`), pas celle de la fenêtre (`@media`).
 
 ## Typographie, formes, mouvement
 
 - Bricolage Grotesque (titres), Instrument Sans (texte, 15 px), JetBrains Mono (heures, compteurs, codes, raccourcis) : polices auto-hébergées (`@fontsource-variable`).
 - Aucun texte sous 12 px (`--t-min` dans `jetons.css`), aucune phrase sous 14 px (`.v-note`, `.plbls-field__aide`) ; `scripts/check-tailles.mjs`, lancé par `npm run lint`, refuse une taille plus petite.
+- Guillemets « » : taper une espace ordinaire, `web/estompe/vite.config.ts` la rend insécable à la construction.
 - La couleur d'un rôle passe par `couleurLisible` (`lib/roles.ts`) avant d'écrire un nom : la teinte reste, la clarté suit le thème (`--nom-min`, `--nom-max`).
 - Rayons 6, 10, 14, 20, 28 et pilule ; avatars et pavés en carrés adoucis. Élévations `--o1` (posé), `--o2` (menu), `--o3` (fenêtre).
 - Icônes : `Icon` de `@plbls/ui-svelte`, trait de 1,8 sur une grille de 24, noms français (`epingle`, `repondre`, `micoff`…) ; les anciens noms restent acceptés.

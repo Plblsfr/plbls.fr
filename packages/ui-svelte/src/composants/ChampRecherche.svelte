@@ -48,6 +48,7 @@
   .champ-recherche { position: relative; display: flex; align-items: center; min-width: 0; }
   .champ-recherche-icone { position: absolute; left: 12px; display: inline-flex; color: var(--gris-2); pointer-events: none; }
   .champ-recherche .plbls-input { width: 100%; height: 36px; min-height: max(36px, var(--cible)); padding-block: 0; padding-left: 36px; padding-right: 34px; font-size: 14px; }
+  .champ-recherche .plbls-input:placeholder-shown { padding-right: 12px; }
   .champ-recherche .plbls-input::-webkit-search-cancel-button { display: none; }
   .arrondi .plbls-input { border-radius: var(--r-p); }
   .champ-recherche-effacer { position: absolute; right: 6px; display: inline-grid; place-items: center; width: max(26px, var(--cible)); height: max(26px, var(--cible)); padding: 0; border: 0; border-radius: var(--r-p); background: transparent; color: var(--gris); cursor: pointer; }

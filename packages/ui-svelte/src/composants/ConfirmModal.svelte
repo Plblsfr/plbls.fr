@@ -75,7 +75,7 @@
       {#if d.saisie || d.case}
         <div class="confirm-body">
           {#if d.saisie}
-            <div class="plbls-field">
+            <div class="plbls-field plbls-field--large">
               <label class="plbls-field__label" for="confirm-saisie">{d.saisie.label}</label>
               <input id="confirm-saisie" class="plbls-input" class:plbls-input--error={!!refus} bind:value={valeur} autocomplete="off" aria-required={d.saisie.requis ? true : undefined} aria-invalid={!!refus} aria-describedby={refus ? 'confirm-refus' : d.saisie.requis ? 'confirm-requis' : undefined} oninput={() => (refus = '')} />
               {#if refus}<span class="plbls-field__message" id="confirm-refus" role="alert">{refus}</span>{:else if d.saisie.requis}<span class="plbls-field__aide" id="confirm-requis">{d.saisie.requis}</span>{/if}

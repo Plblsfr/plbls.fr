@@ -26,5 +26,5 @@
 
 <style>
   .v-ib:has(.non-lus) { position: relative; }
-  .non-lus { position: absolute; top: 2px; left: 55%; display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: var(--r-p); background: var(--rose-fonce); color: var(--sur-rose-fonce); box-shadow: 0 0 0 2px var(--papier); font-family: var(--f-mono); font-size: var(--t-min); font-weight: 700; line-height: 1; }
+  .non-lus { position: absolute; top: 2px; right: -2px; display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: var(--r-p); background: var(--rose-fonce); color: var(--sur-rose-fonce); box-shadow: 0 0 0 2px var(--papier); font-family: var(--f-mono); font-size: var(--t-min); font-weight: 700; line-height: 1; }
 </style>
