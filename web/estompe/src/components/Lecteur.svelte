@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Icon, surcoucheOuverte } from '@plbls/ui-svelte'
-  import type { Snippet } from 'svelte'
-  import { basculeSon, borne, clock, IDLE_MS, pas, SEEK_STEP, seekTrack, shortcut, VOLUME_STEP, type Range, type Shortcut } from '../lib/lecteur'
+  import { untrack, type Snippet } from 'svelte'
+  import { basculeSon, borne, CHARGEMENT_MS, clock, IDLE_MS, pas, SEEK_STEP, seekTrack, shortcut, VOLUME_STEP, type Range, type Shortcut } from '../lib/lecteur'
 
   type Centre = 'lecture' | 'chargement' | null
 
@@ -47,11 +47,13 @@
   let hauteurBarre = $state(0)
   let drag = $state<number | null>(null)
   let idle = $state(false)
+  let discret = $state(false)
   let minuterie: ReturnType<typeof setTimeout> | undefined
 
   const d = $derived(Number.isFinite(duree) && duree > 0 ? duree : 0)
   const affiche = $derived(drag ?? position)
-  const milieu = $derived<Centre>(centre !== undefined ? centre : !lecture && pilotable && commandes ? 'lecture' : null)
+  const voulu = $derived<Centre>(centre !== undefined ? centre : !lecture && pilotable && commandes ? 'lecture' : null)
+  const milieu = $derived<Centre>(discret && voulu === 'lecture' ? 'chargement' : voulu)
   const pct = (v: number, max: number) => `${max ? Math.min(100, (v / max) * 100) : 0}%`
 
   const aller = (s: number) => { if (pilotable) onseek(borne(s, d)) }
@@ -65,16 +67,30 @@
   }
 
   const wake = () => {
+    if (discret) return
     idle = false
     clearTimeout(minuterie)
     minuterie = setTimeout(() => { idle = lecture && !garder && drag === null && !racine?.querySelector(':focus-visible') }, IDLE_MS)
   }
-  $effect(() => { void lecture; void garder; wake() })
+  const finirDiscret = () => { discret = false; if (!lecture || garder) wake() }
+  const resterDiscret = (ms: number) => { clearTimeout(minuterie); minuterie = setTimeout(finirDiscret, ms) }
+  $effect(() => {
+    void lecture
+    void garder
+    untrack(() => {
+      if (!discret) wake()
+      else if (lecture || garder) finirDiscret()
+      else resterDiscret(CHARGEMENT_MS)
+    })
+  })
   let reveil = false
   const reveiller = () => { reveil = false; wake() }
   function appui(e: PointerEvent) {
-    reveil = idle && e.pointerType !== 'mouse' && !(e.target as Element).closest('button, a')
-    if (!reveil) wake()
+    const endormi = idle && e.pointerType !== 'mouse'
+    discret = endormi && !!(e.target as Element).closest('button, a')
+    reveil = endormi && !discret
+    if (discret) resterDiscret(IDLE_MS)
+    else if (!reveil) wake()
   }
   function clic(e: MouseEvent) {
     if (!reveil) return

@@ -1,5 +1,6 @@
 /** Sans geste pendant ce temps, une lecture en cours masque ses commandes. */
 export const IDLE_MS = 2500
+export const CHARGEMENT_MS = 10_000
 
 export type Shortcut = 'toggle' | 'back' | 'forward' | 'louder' | 'quieter' | 'mute' | 'fullscreen' | 'skip'
 export const SEEK_STEP = 10
