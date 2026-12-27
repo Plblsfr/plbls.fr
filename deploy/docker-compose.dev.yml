@@ -86,3 +86,4 @@ configs:
       CREATE DATABASE escale;
       CREATE DATABASE pellicule;
       CREATE DATABASE vigie;
+      CREATE DATABASE grenier;
