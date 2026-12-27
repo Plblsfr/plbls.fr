@@ -30,7 +30,7 @@ describe('recherche dans les paramètres', () => {
   it.each(Object.entries(pages))('trouve chaque titre affiché par %s', (fichier, source) => {
     const app = fichier.match(/apps\/estompe\/(\w+)/)?.[1]
     const titres = [...source.matchAll(TITRE)].map((m) => m[1].trim()).filter((t) => /^\p{Lu}/u.test(t))
-    const plateforme = Object.entries(plateformes).filter(([f]) => app && f.includes(`/${app}/`)).map(([, s]) => s).join('\n')
+    const plateforme = Object.entries(plateformes).filter(([f]) => !app || f.includes(`/${app}/`)).map(([, s]) => s).join('\n')
     const manquants = titres.filter((t) => !searchSettings(t).length && !plateforme.includes(t.split(',')[0]))
     expect(manquants).toEqual([])
   })

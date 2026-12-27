@@ -3,6 +3,7 @@
 pub mod callback;
 pub mod commands;
 pub mod debuglog;
+pub mod dictee;
 pub mod ia;
 pub mod telechargements;
 pub mod vision;

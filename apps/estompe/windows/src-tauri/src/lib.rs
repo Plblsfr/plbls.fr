@@ -4,7 +4,6 @@ mod mesures;
 mod overlay_natif;
 mod replay;
 mod capture;
-mod dictee;
 mod capture_fenetre;
 mod screen_native;
 mod telechargements;
@@ -64,7 +63,7 @@ pub fn run() {
         .manage(screen_native::ScreenNative::default())
         .manage(mesures::Mesures::default())
         .manage(replay::Replay::default())
-        .manage(dictee::Dictee::default())
+        .manage(estompe_core::dictee::Dictee::default())
         .manage(estompe_core::ia::Ia::default())
         .manage(estompe_core::vision::Vision::default())
         .setup(|#[allow(unused_variables)] app| {
@@ -117,7 +116,8 @@ pub fn run() {
             replay::montage_ouvrir, replay::montage_clip, replay::montage_projets, replay::montage_renommer, replay::montage_supprimer,
             replay::montage_enregistrer, replay::montage_exporter, replay::montage_annuler, replay::montage_exports,
             overlay_natif::overlay_natif_disponible, overlay_natif::overlay_natif_afficher, overlay_natif::overlay_natif_fermer,
-            dictee::dictee_disponible, dictee::dictee_demarrer, dictee::dictee_arreter,
+            estompe_core::dictee::dictee_etat, estompe_core::dictee::dictee_installer, estompe_core::dictee::dictee_annuler, estompe_core::dictee::dictee_supprimer,
+            estompe_core::dictee::dictee_commencer, estompe_core::dictee::dictee_ajouter, estompe_core::dictee::dictee_terminer, estompe_core::dictee::dictee_abandonner,
             estompe_core::vision::vision_etat, estompe_core::vision::vision_preparer, estompe_core::vision::vision_analyser,
             estompe_core::ia::ia_etat, estompe_core::ia::ia_ressources, estompe_core::ia::ia_gabarit, estompe_core::ia::ia_creer, estompe_core::ia::ia_deverrouiller, estompe_core::ia::ia_verrouiller, estompe_core::ia::ia_effacer,
             estompe_core::ia::ia_lire, estompe_core::ia::ia_ecrire, estompe_core::ia::ia_supprimer, estompe_core::ia::ia_lister,

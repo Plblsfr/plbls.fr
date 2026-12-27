@@ -5,8 +5,10 @@
   import { BubbleMenu } from '@tiptap/extension-bubble-menu'
   import { FileHandler } from '@tiptap/extension-file-handler'
   import { Placeholder } from '@tiptap/extensions'
-  import { NodeSelection, TextSelection } from '@tiptap/pm/state'
+  import { NodeSelection, TextSelection, type Transaction } from '@tiptap/pm/state'
   import { computePosition, flip, offset, shift } from '@floating-ui/dom'
+  import BoutonDictee from '../../components/BoutonDictee.svelte'
+  import type { Dictee } from '../../lib/dictee.svelte'
   import Lightbox from '../../components/Lightbox.svelte'
   import { platform } from '../../lib/platform'
   import { router } from '../../lib/route.svelte'
@@ -33,6 +35,7 @@
     reessayerFichier = () => {},
     retirerFichier = () => {},
     apercu,
+    dictee,
     titres: tousLesTitres = [],
     tags = [],
   }: {
@@ -48,6 +51,7 @@
     reessayerFichier?: (src: string) => void
     retirerFichier?: (src: string) => void
     apercu: (url: string) => Promise<Apercu | null>
+    dictee?: Dictee
     titres?: string[]
     tags?: string[]
   } = $props()
@@ -308,13 +312,34 @@
     editor?.commands.focus('start')
   }
 
-  export function insererTexte(texte: string) {
+  let oublierDictee = () => {}
+
+  export function dicter() {
     const e = editor
-    if (!e || !e.isEditable || !texte) return
+    oublierDictee()
+    if (!e || !e.isEditable) return () => false
     if (!e.isFocused) e.commands.focus('end')
-    const { from } = e.state.selection
-    const avant = from > 1 ? e.state.doc.textBetween(from - 1, from) : ''
-    e.chain().focus().insertContent(avant && !/\s/.test(avant) ? ` ${texte}` : texte).run()
+    if (!e.state.selection.$from.parent.isTextblock) e.chain().insertContentAt(e.state.selection.to, { type: 'paragraph' }).setTextSelection(e.state.selection.to + 1).run()
+    let { from, to } = e.state.selection
+    const espace = /\S/.test(from > 1 ? e.state.doc.textBetween(from - 1, from) : '') ? ' ' : ''
+    let touche = false
+    const suivre = ({ transaction: t }: { transaction: Transaction }) => {
+      if (!t.docChanged || t.getMeta('dictee')) return
+      for (const m of t.mapping.maps) {
+        m.forEach((debut, fin) => { if (debut < to && fin > from) touche = true })
+        from = m.map(from, 1)
+        to = Math.max(from, m.map(to, -1))
+      }
+    }
+    e.on('transaction', suivre)
+    oublierDictee = () => { e.off('transaction', suivre) }
+    return (texte: string) => {
+      if (e.isDestroyed || !e.isEditable || touche) return false
+      const insere = texte && espace + texte
+      e.view.dispatch(e.state.tr.insertText(insere, from, to).setMeta('dictee', true).scrollIntoView())
+      to = from + insere.length
+      return true
+    }
   }
 
   function fichiersChoisis(ev: Event) {
@@ -548,6 +573,7 @@
     {#if lien}
       {@render champLien()}
     {:else}
+      {#if dictee}<BoutonDictee {dictee} commencer={dicter} class="grf-outil" />{/if}
       {#each barreOutils as o (o.label)}
         <button type="button" class="grf-outil" class:on={o.on?.()} aria-label={o.label} aria-pressed={o.on ? o.on() : undefined} disabled={o.ok ? !o.ok() : false} onpointerdown={commandeMobile(o.run)} onclick={(e) => e.preventDefault()}><Icon name={o.icone} size={20} /></button>
       {/each}

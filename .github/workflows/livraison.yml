@@ -273,6 +273,44 @@ jobs:
           cache-from: type=registry,ref=${{ env.ESTOMPE_IMAGE }}:buildcache
           cache-to: type=registry,ref=${{ env.ESTOMPE_IMAGE }}:buildcache,mode=max
 
+  estompe-dictee-image:
+    needs: changements
+    if: (github.ref == 'refs/heads/main' && needs.changements.outputs.image_dictee == 'true') || startsWith(github.ref, 'refs/tags/estompe-api-v')
+    runs-on: ubuntu-latest
+    environment: packages
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.PACKAGES_PAT || secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.ESTOMPE_IMAGE }}-dictee
+          tags: |
+            type=edge,branch=main
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/estompe-api-v') }}
+            type=sha,prefix=sha-
+            type=match,pattern=estompe-api-v(.*),group=1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: api/estompe/dictee/Dockerfile
+          push: true
+          provenance: false
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=registry,ref=${{ env.ESTOMPE_IMAGE }}-dictee:buildcache
+          cache-to: type=registry,ref=${{ env.ESTOMPE_IMAGE }}-dictee:buildcache,mode=max
+
   # .version d'Estompe : recalculé à chaque fusion d'après toutes les fusions pas encore comptées (une montée par élément : minor s'il y a une feat/,
   # sinon patch), poussé sur la branche unique ci/version avec une seule PR « chore(version) » (main est protégée), à fusionner au moment de livrer.
   # La même PR regroupe changelog.d/ dans une section de CHANGELOG.md : une section par PR de version fusionnée.

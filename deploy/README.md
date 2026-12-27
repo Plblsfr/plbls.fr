@@ -34,7 +34,7 @@ après avoir vidé `.dev/valhalla` (fichiers écrits par root dans le conteneur)
 ## Production
 
 Une seule stack Compose avec [`docker-compose.yml`](docker-compose.yml) : `auth-gateway`, `redis`, `aegis`,
-`entracte-api`, `sablier-api`, `tirelire-api`, `griffon-api`, `escale-api`, `pellicule-api`, `vigie`, `grenier-api`, `regie-api`, `web`, `estompe-api`, `transcribe`, `valhalla`, `photon`, `livekit`, `cdn`.
+`entracte-api`, `sablier-api`, `tirelire-api`, `griffon-api`, `escale-api`, `pellicule-api`, `vigie`, `grenier-api`, `regie-api`, `web`, `estompe-api`, `dictee`, `transcribe`, `valhalla`, `photon`, `livekit`, `cdn`.
 Les services se joignent par leur nom sur le réseau de la stack ; `aegis`, `entracte-api`, `sablier-api`, `tirelire-api`, `griffon-api`, `escale-api`, `pellicule-api`, `vigie`, `grenier-api` et `estompe-api` rejoignent
 aussi `postgres-net` (PostgreSQL partagé, `postgres-main`, une base par service), `auth-gateway` le réseau du reverse proxy (`PROXY_NETWORK`, où est aussi Keycloak),
 `entracte-api` et `regie-api` celui de la stack média (`MEDIAS_NETWORK` : Radarr, Sonarr, Lidarr, Prowlarr, qBittorrent ; obligatoire, le déploiement échoue sans lui plutôt que de joindre
@@ -47,6 +47,7 @@ autre service n'y écrit. `entracte-api`, `estompe-api` et `escale-api` y publie
 démarrer ni ne tombe s'il est arrêté (évènements abandonnés à l'émission, consommation reprise au retour).
 `entracte-api` monte `ENTRACTE_MEDIAS` en lecture seule et garde ses transcodages dans le volume `entracte-transcodage`.
 `regie-api` n'a pas de base : il monte `REGIE_DEPOTS` en écriture, sous le groupe `REGIE_GID`.
+`dictee` (dictée vocale, moteur et modèle dans l'image) est seul sur son réseau `internal: true`, joint par `estompe-api` ; voir [`dictee.md`](../docs/estompe/dictee.md).
 Les sauvegardes de `postgres-main` sont faites hors de cette stack.
 
 `valhalla` (routage des voyages d'Escale, image `valhalla-scripted`) n'est joint que par `escale-api` (`ESCALE_VALHALLA_URL=http://valhalla:8002`,
@@ -121,7 +122,7 @@ sur `nginxinc/nginx-unprivileged` (utilisateur 101, port 8080) ; le volume `cdn-
 Redis a un healthcheck, et les clients qui en dépendent pour fonctionner (`auth-gateway`, `aegis`, `estompe-api`) attendent `service_healthy`. Tous les services ont
 `no-new-privileges`. `cap_drop: [ALL]` sur ceux qui tournent sans root ou n'ont besoin d'aucune capacité (backends, nginx, LiveKit) ;
 pas sur Redis (son entrypoint change de propriétaire puis d'utilisateur), `transcribe`, `valhalla` ni `photon` (root, leur entrypoint prépare leur volume).
-`read_only` avec un `tmpfs` sur `/tmp` pour les backends distroless (`auth-gateway`, `aegis`, `estompe-api`) et pour `regie-api`, `sablier-api`, `tirelire-api`, `escale-api`, `vigie` et `grenier-api`, qui n'écrivent rien, et pour `griffon-api`, qui n'écrit que dans son volume `griffon-fichiers`, et pour `pellicule-api`, qui n'écrit que dans son volume `pellicule-envois` (fichiers reçus en attente de traitement ; les photos sont dans le stockage S3) ;
+`read_only` avec un `tmpfs` sur `/tmp` pour les backends distroless (`auth-gateway`, `aegis`, `estompe-api`, `dictee`) et pour `regie-api`, `sablier-api`, `tirelire-api`, `escale-api`, `vigie` et `grenier-api`, qui n'écrivent rien, et pour `griffon-api`, qui n'écrit que dans son volume `griffon-fichiers`, et pour `pellicule-api`, qui n'écrit que dans son volume `pellicule-envois` (fichiers reçus en attente de traitement ; les photos sont dans le stockage S3) ;
 pas pour ce qui écrit ailleurs au démarrage (nginx, `entracte-api` et ffmpeg, Redis, LiveKit, `transcribe`, `valhalla`, `photon`).
 
 ### Ajouter une variable

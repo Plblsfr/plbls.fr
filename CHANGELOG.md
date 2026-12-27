@@ -4,9 +4,10 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
-## api 1.3.0 / applis 1.18.1 - 2026-12-27
+## api 1.4.0 / applis 1.19.0 - 2026-12-27
 
 - [x] Entracte : lecture moins lourde pour le serveur et pour l'appareil. Un réencodage s'arrête quand il a 5 min d'avance sur la lecture, comme une recopie, et repart au fil de la lecture : un film en pause ou abandonné n'occupe plus le processeur jusqu'à sa fin. Un film H.264 10 bits est réencodé au lieu d'être recopié, car la plupart des navigateurs ne le décodent pas. Les films lus directement et les téléchargements sont lus par blocs de 256 Ko. Dans le lecteur, le flux vidéo est traité hors du fil de l'interface, et « Originale » est signalée comme la qualité recommandée. Non fait : un réencodage suspendu garde sa place parmi ceux autorisés en même temps. Non vérifié : la charge et le débit sur le VPS, un vrai téléphone, les apps Windows et Android, une télé.
+- [x] Dictée vocale dans les messages, l'IA locale et Griffon. Un micro écrit ce que tu dis au fil de la voix, sur notre serveur ou, dans les apps, sur l'appareil si le serveur ne répond pas (toujours sur l'appareil dans l'IA locale). Dans Griffon, elle remplace la reconnaissance vocale de Windows et d'Android. Non fait : remplacer le micro du clavier du téléphone, impossible pour une app. Non vérifié : vrais Windows et Android, vitesse sur le serveur de production, effet sur les salons vocaux.
 
 ## api 1.3.0 / applis 1.18.0 - 2026-12-27
 

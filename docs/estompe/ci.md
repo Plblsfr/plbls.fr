@@ -30,6 +30,7 @@ documentation seule ne lance que `conventions`, ce `front` léger (et `changelog
 |---|---|---|
 | `rust` | `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `deny.toml`, tout `Dockerfile`, `api/**` (membres du workspace) | `rust-lint` |
 | `estompe_api` | `api/estompe/**`, `deploy/estompe/.env.example`, `docs/estompe/openapi.yaml`, `scripts/estompe/paquets-cargo.sh`, fichiers Cargo racine, `.dockerignore` | `rust-test` (Estompe), `estompe-e2e`, `estompe-api-image` ; sur `main` : image `:edge` de l'API |
+| `image_dictee` | `api/estompe/dictee/**`, `api/commun/**`, fichiers Cargo racine, `plbls.env` | `estompe-dictee-image` ; sur `main` : image `:edge` de la dictée |
 | `catalogue_permissions` | `api/estompe/core/src/catalogue.rs`, `docs/aegis/fonctionnalites.md` (générée, vérifiée par un test) | `rust-test` (Estompe) |
 | `aegis_server` | `api/aegis/**`, `api/commun/**`, fichiers Cargo racine | `rust-test` (aegis, avec PostgreSQL et Redis ; commun) |
 | `security_server` | `api/security/**`, `api/commun/**`, fichiers Cargo racine | `rust-test` (security avec Redis et un faux Keycloak ; commun) |
@@ -72,6 +73,7 @@ documentation seule ne lance que `conventions`, ce `front` léger (et `changelog
   ffmpeg épinglé, puis `cargo check` de l'app Windows pour la cible `x86_64-pc-windows-gnu` avec `instant-replay` (seul contrôle du code Windows du moteur : il n'est jamais exécuté en CI).
 - `estompe-api-image` : construit l'image de l'API sans la publier (cache `:buildcache` du registre en lecture), la démarre à côté d'un
   PostgreSQL et attend `GET /readyz` (60 s au plus). Conteneurs et tag portent l'identifiant du run.
+- `estompe-dictee-image` : construit l'image de la dictée sans la publier, la démarre sans réseau et attend `GET /healthz` (modèle chargé, 90 s au plus).
 - `entracte-image` : construit l'image d'Entracte sans la publier (cache GitHub Actions), la démarre avec `deploy/entracte/.env.example`
   à côté d'un PostgreSQL, attend `GET /readyz`, vérifie ffprobe et le repli sur le CPU d'un mode matériel sans périphérique.
 - `sablier-image` : de même pour Sablier (cache GitHub Actions `sablier`), démarrée avec `deploy/sablier/.env.example` sans Redis :
@@ -97,6 +99,7 @@ documentation seule ne lance que `conventions`, ce `front` léger (et `changelog
 - `ui-dist` : tag `ui-v*` : archives de `packages/ui/dist` jointes à la release.
 - `estompe-api-image` : image `ghcr.io/plblsfr/estompe` (`edge` sur `main`, `X.Y.Z`, `latest`, `sha-…` sur le
   tag `estompe-api-vX.Y.Z`), cache d'image `:buildcache` alimenté ici.
+- `estompe-dictee-image` : image `ghcr.io/plblsfr/estompe-dictee`, mêmes tags, publiée avec l'API (tag `estompe-api-vX.Y.Z`).
 - `estompe-version` : à chaque fusion dans `main`, recalcule `.version` (éléments d'Estompe et services) d'après toutes les fusions depuis le dernier commit de `main` qui a
   modifié `.version` (une montée par élément : minor si une fusion `feat/` l'a touché, sinon patch ; nom de branche lu dans le message du commit de fusion, voir `docs/estompe/AGENTS.md`), recopie la version des services
   dans leurs manifestes (`api/<service>/Cargo.toml`, `Cargo.lock`, `packages/ui/package.json`, `package-lock.json`), pousse le tout sur la branche unique

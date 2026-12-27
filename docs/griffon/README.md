@@ -101,13 +101,8 @@ Chaque écriture de note porte la `version` lue. Si la note a changé depuis sur
 
 ## Dictée
 
-La dictée existe seulement dans les apps natives, avec le moteur de reconnaissance de l'appareil. L'audio n'est pas conservé et ne
-part vers aucun service. La dictée est en français ; le texte reconnu s'insère dans le bloc en cours. Il n'y a pas de dictée sur le web.
-
-| Plateforme | Moteur |
-|---|---|
-| Android | `SpeechRecognizer.createOnDeviceSpeechRecognizer` (Android 12 et plus). Le bouton n'apparaît pas si l'appareil n'a pas de reconnaissance embarquée. |
-| Windows | reconnaissance SAPI 5 dans le processus, grammaire de dictée française. Le bouton n'apparaît pas si la reconnaissance vocale française n'est pas installée dans Windows. |
+Bouton « Dicter » sous le titre de la note et dans la barre d'outils au-dessus du clavier du téléphone. Le texte s'écrit au fil de la
+voix dans le bloc en cours. C'est la dictée commune à toute l'app : voir [`dictee.md`](../estompe/dictee.md).
 
 ## Chiffrement au repos
 

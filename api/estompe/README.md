@@ -15,7 +15,7 @@ licences, sources et avis de sécurité contrôlés par `../../deny.toml` (cargo
 - `core` (`estompe-core`) : cœur. Feature `testutil` : `testutil::postgres()` crée une base par test sur `TEST_DATABASE_URL` (supprimée à la fin, avec les bases rattachées par `BasePostgres::supprimer_aussi`), ou démarre un conteneur (testcontainers) sans cette variable ; sinon `None`.
 - `block` (`estompe-block`) : mécanisme de blocs.
 - `blocks/<nom>` (`estompe-block-<nom>`) : un crate par bloc optionnel, mêmes noms que `web/estompe/src/blocks/registry.ts` : gifs, musique, vocal,
-  regarder-ensemble, draw2gether, transcription, videos, apercu-liens, notifications, emojis, avatars, badges, signalements, activite-statut.
+  regarder-ensemble, draw2gether, transcription, videos, apercu-liens, notifications, emojis, avatars, badges, signalements, activite-statut, dictee.
 
 Dépendances : `core` ne dépend d'aucun bloc ; un bloc dépend de `core`, de `block`, et d'un autre bloc seulement s'il le déclare dans `Needs`
 (`regarder-ensemble`, `draw2gether` et `transcription` dépendent de `vocal`) ; `estompe-api` assemble tout ; aucune dépendance circulaire.
@@ -167,10 +167,10 @@ Les cas de succès de chaque route (corps valides, données créées) restent da
 
 | Bloc | Dépend de |
 |---|---|
-| `gifs`, `musique`, `vocal`, `videos`, `apercu-liens`, `notifications`, `emojis`, `avatars`, `badges`, `signalements`, `activite-statut` | aucun |
+| `gifs`, `musique`, `vocal`, `videos`, `apercu-liens`, `notifications`, `emojis`, `avatars`, `badges`, `signalements`, `activite-statut`, `dictee` | aucun |
 | `regarder-ensemble`, `draw2gether`, `transcription` | `vocal` |
 
-La liste de référence est `block_list()` dans `estompe-api/src/main.rs` (le test `les_quinze_blocs` la fige).
+La liste de référence est `block_list()` dans `estompe-api/src/main.rs` (le test `les_seize_blocs` la fige).
 
 ## Ajouter un bloc
 
@@ -179,7 +179,7 @@ Exemple à suivre : `blocks/gifs`. Pour un bloc `mon-bloc` :
 1. **Crate** : créer `blocks/mon-bloc/Cargo.toml` (copie de celui de `blocks/gifs` : `name = "estompe-block-mon-bloc"`, `[lints] workspace = true`, dépendances `estompe-core`, `estompe-block` et `axum`, `utoipa`, `utoipa-axum`, `serde`… issues de `[workspace.dependencies]` ; `estompe-core` avec la feature `testutil` en `[dev-dependencies]`). `blocks/*` est déjà un membre du workspace. Une dépendance absente de `[workspace.dependencies]` s'y ajoute d'abord, jamais directement dans le crate.
 2. **Déclaration** : ajouter `estompe-block-mon-bloc = { path = "blocks/mon-bloc" }` à `[workspace.dependencies]` de `Cargo.toml`, et `estompe-block-mon-bloc.workspace = true` aux dépendances de `estompe-api/Cargo.toml`. `core` ne doit jamais dépendre d'un bloc (la CI le vérifie).
 3. **Code** : `src/lib.rs` expose `pub fn mount(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>` qui fusionne les routes du bloc (`router.merge(routes())`). Les routes utilisent les extracteurs du cœur (`api::ActiveUser`, `api::Auth`), `http::{write_json, write_err, decode}` et `state::AppState`. Chaque route est décrite avec `openapi::operation` et `openapi::documenter`, avec les codes de réponse réels. Tout évènement visible par d'autres passe par le hub du cœur. Un bloc qui a besoin d'un autre le déclare dans `needs`.
-4. **Enregistrement** : ajouter un `Block { name: "mon-bloc", needs: &[…], mount: estompe_block_mon_bloc::mount }` à `block_list()` dans `estompe-api/src/main.rs` (le nom est celui du dossier et de `web/estompe/src/blocks/mon-bloc/`), puis mettre à jour le test `les_quinze_blocs` et un test « bloc désactivé : routes absentes » sur le modèle de `gifs_absent_quand_le_bloc_est_desactive`.
+4. **Enregistrement** : ajouter un `Block { name: "mon-bloc", needs: &[…], mount: estompe_block_mon_bloc::mount }` à `block_list()` dans `estompe-api/src/main.rs` (le nom est celui du dossier et de `web/estompe/src/blocks/mon-bloc/`), puis mettre à jour le test `les_seize_blocs` et un test « bloc désactivé : routes absentes » sur le modèle de `gifs_absent_quand_le_bloc_est_desactive`.
 5. **Variable** : `BLOCK_MON_BLOC` (tirets remplacés par `_`) dans [`plbls.env`](../../plbls.env), section Estompe (`BLOCK_MON_BLOC=true` ; l'image le porte, le compose ne change pas), ainsi que toute variable propre au bloc, lue par `Config` si elle est commune ou par le bloc lui-même.
 6. **Documentation** : `docs/estompe/openapi.yaml` (chaque route) et `docs/estompe/realtime.md` (chaque évènement). Le test `openapi_compatible_avec_le_contrat_go` échoue si le code et ce fichier divergent.
 7. **Tests** : dans le module `#[cfg(test)]` de `src/lib.rs`, avec `testutil::postgres()`, `testutil::faux` (gateway et aegis) et les migrations (`db::migrate_embarquees`). Couvrir le cas nominal, le refus de droits, les entrées invalides et l'absence du bloc quand il est désactivé.

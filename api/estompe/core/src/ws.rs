@@ -86,7 +86,7 @@ pub async fn on_presence(state: AppState, user_id: String, online: bool) {
     }
 }
 
-fn origine_autorisee(state: &AppState, headers: &HeaderMap) -> bool {
+pub fn origine_autorisee(state: &AppState, headers: &HeaderMap) -> bool {
     let Some(origine) = headers.get(header::ORIGIN) else {
         return true;
     };

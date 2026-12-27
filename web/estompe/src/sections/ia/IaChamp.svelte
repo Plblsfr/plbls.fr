@@ -1,6 +1,9 @@
 <script lang="ts">
   import { tick, type Snippet } from 'svelte'
   import { Alerte, BoutonFichier, BoutonIcone, Icon } from '@plbls/ui-svelte'
+  import BoutonDictee from '../../components/BoutonDictee.svelte'
+  import { Dictee } from '../../lib/dictee.svelte'
+  import { ZoneDictee } from '../../lib/dictee-zone'
   import type { Mode } from './ia'
   import { lirePiece } from './fichiers'
   import { ia, texteErreur } from './ia.svelte'
@@ -30,6 +33,23 @@
   const saisie = $derived(ia.saisie(cle))
   const vide = $derived(!saisie.texte.trim() && !saisie.pieces.length)
 
+  const dictee = new Dictee(true)
+  $effect(() => {
+    void cle
+    return () => dictee.abandonner()
+  })
+  function dicter() {
+    const ici = cle
+    const zone = new ZoneDictee(saisie.texte, champ!.selectionStart, champ!.selectionEnd)
+    return (dicte: string) => {
+      const r = zone.ecrire(ia.saisie(ici).texte, dicte)
+      if (!r) return false
+      ia.ecrire(ici, { texte: r.texte })
+      void tick().then(() => { champ?.setSelectionRange(r.curseur, r.curseur); if (champ) champ.scrollTop = champ.scrollHeight })
+      return true
+    }
+  }
+
   export const placer = () => void tick().then(() => placerCurseur(champ, curseur))
   $effect(() => {
     void cle
@@ -57,14 +77,15 @@
     }
   }
 
-  function envoyer() {
+  async function envoyer() {
+    await dictee.arreter()
     if (!vide && !lecture && !desactive && (!occupe || suivi)) void onenvoyer()
   }
 
   function clavier(e: KeyboardEvent) {
     if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return
     e.preventDefault()
-    envoyer()
+    void envoyer()
   }
 
   const dansLaPage = (e: DragEvent) => joindre && e.target instanceof Element && !!e.target.closest('.ia-espace') && !!e.dataTransfer?.types.includes('Files')
@@ -83,7 +104,7 @@
 
 <svelte:window ondragover={(e) => { if (dansLaPage(e)) e.preventDefault() }} ondrop={deposer} />
 
-<form class="ia-saisie" onsubmit={(e) => { e.preventDefault(); envoyer() }}>
+<form class="ia-saisie" onsubmit={(e) => { e.preventDefault(); void envoyer() }}>
   {#if refus}<Alerte ton="danger">{refus}</Alerte>{/if}
   {@render avant?.()}
   <div class="ia-boite">
@@ -94,11 +115,12 @@
         {/each}
       </ul>
     {/if}
-    <textarea rows={lignes} placeholder={auClavier() && lignes === 1 ? `${placeholder} (Maj+Entrée : nouvelle ligne)` : placeholder} aria-label={label} value={saisie.texte} oninput={(e) => ia.ecrire(cle, { texte: e.currentTarget.value })} bind:this={champ} onkeydown={clavier} onpaste={coller}></textarea>
+    <textarea rows={lignes} placeholder={dictee.phase === 'ecoute' ? 'Je t’écoute…' : auClavier() && lignes === 1 ? `${placeholder} (Maj+Entrée : nouvelle ligne)` : placeholder} aria-label={label} value={saisie.texte} oninput={(e) => ia.ecrire(cle, { texte: e.currentTarget.value })} bind:this={champ} onkeydown={clavier} onpaste={coller}></textarea>
     <div class="ia-saisie-ligne">
       {#if joindre}<BoutonFichier class="ia-joindre" label="Joindre des fichiers" multiple={mode !== 'video'} accept={mode === 'discuter' ? undefined : 'image/*'} onfichiers={(f) => void ajouter(f)} />{/if}
       {@render outils?.()}
       <span class="ia-fin">
+        <BoutonDictee {dictee} commencer={dicter} class="ia-dicter" />
         {#if occupe}<BoutonIcone icone="stop" label="Arrêter" class="ia-envoi" onclick={() => void onarreter?.()} />{/if}
         {#if !occupe || suivi}<BoutonIcone type="submit" icone="envoi" label={envoi} class="ia-envoi" disabled={vide || lecture || desactive} />{/if}
       </span>

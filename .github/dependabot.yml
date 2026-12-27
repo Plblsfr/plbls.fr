@@ -46,7 +46,7 @@ updates:
 
   # --- images Docker : une PR pour tous les Dockerfile, une pour tous les compose ---
   - package-ecosystem: docker
-    directories: [/api/aegis, /api/entracte, /api/escale, /api/estompe, /api/grenier, /api/griffon, /api/pellicule, /api/regie, /api/sablier, /api/security, /api/tirelire, /api/vigie, /web/estompe/plateforme, /deploy/estompe/ci, /packages/ui]
+    directories: [/api/aegis, /api/entracte, /api/escale, /api/estompe, /api/estompe/dictee, /api/grenier, /api/griffon, /api/pellicule, /api/regie, /api/sablier, /api/security, /api/tirelire, /api/vigie, /web/estompe/plateforme, /deploy/estompe/ci, /packages/ui]
     schedule: { interval: weekly }
     groups:
       dockerfiles: { patterns: ["*"] }
