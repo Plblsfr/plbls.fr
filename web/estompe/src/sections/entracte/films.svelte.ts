@@ -1,4 +1,5 @@
 import { entracteApi, filmsApi } from '../../lib/api'
+import type { CatalogueItem } from './entracte'
 import { resumeKey, type FilmItem } from './films'
 
 export const RELECTURE_MS = 60_000
@@ -12,6 +13,7 @@ class FilmsState {
   seen = $state(0)
   resume = $state<FilmItem[]>([])
   readonly listes = new Map<string, { items: FilmItem[]; total: number }>()
+  readonly catalogues = new Map<string, { items: CatalogueItem[]; page: number; encore: boolean; genres: string[]; le: number }>()
   pending = $state(0)
   private luLe = 0
   private suiviJusque = 0

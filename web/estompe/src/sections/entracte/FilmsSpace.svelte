@@ -4,6 +4,7 @@
   import FilmPlayer from './FilmPlayer.svelte'
   import FilmHistory from './FilmHistory.svelte'
   import FilmBadges from './FilmBadges.svelte'
+  import FilmsCatalogue from './FilmsCatalogue.svelte'
   import FilmsLibrary from './FilmsLibrary.svelte'
   import EntracteSearch from './EntracteSearch.svelte'
   import EntracteAdmin from './EntracteAdmin.svelte'
@@ -52,6 +53,8 @@
     <FilmHistory />
   {:else if section === 'badges' || section === 'badge'}
     <FilmBadges cle={section === 'badge' ? id : undefined} />
+  {:else if section === 'catalogue'}
+    <FilmsCatalogue />
   {:else}
     <FilmsLibrary {section} />
   {/if}

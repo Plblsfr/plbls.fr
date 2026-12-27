@@ -7,7 +7,7 @@ import { servicesNav } from './servicesnav'
 export interface Lieu { href: string; label: string; detail: string; icone: IconName; mots: string; reglage: boolean }
 
 const MOTS: Record<string, string> = {
-  [hrefs.films('catalogue')]: 'parcourir découvrir genres résumé films séries',
+  [hrefs.films('catalogue')]: 'parcourir découvrir genres résumé films séries demander',
   [hrefs.films('movies')]: 'cinéma',
   [hrefs.films('seen')]: 'déjà vus regardés',
   [hrefs.films('requests')]: 'demander un film une série',
