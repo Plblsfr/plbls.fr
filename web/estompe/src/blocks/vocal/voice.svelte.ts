@@ -356,6 +356,7 @@ class VoiceController {
         .on(RoomEvent.Disconnected, (reason) => debug.log('warn', 'vocal', `déconnecté (raison ${reason ?? 'inconnue'})`))
       void logAudioEnv()
       await room.connect(t.url, t.token, { autoSubscribe: false }) // un partage d'écran n'est reçu qu'à la demande (syncSubs)
+      if (prefs.speakerId) void room.switchActiveDevice('audiooutput', prefs.speakerId).catch((e) => debug.log('warn', 'vocal', `sortie audio choisie indisponible : ${errText(e)}`))
       this.syncSubs()
       debug.log('info', 'vocal', 'connecté')
       if (old) await old.disconnect().catch(() => {})
