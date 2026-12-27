@@ -54,6 +54,11 @@ la table des routes l'impose (`api/entracte/src/routes.rs`) et un test parcourt 
 - Identifiants publics propres à Entracte (UUID) : aucune réponse ne contient de chemin de fichier, d'identifiant Radarr/Sonarr ni d'URL TMDB.
   L'identifiant TMDB d'un titre, lui, est public (recherche et demandes). Seules les routes `/admin/arr/…`, réservées à l'administrateur,
   portent les identifiants et les dossiers racines de Radarr/Sonarr (voir « Pilotage de Radarr et Sonarr »).
+- Genres : TMDB nomme autrement ceux des séries (« Science-Fiction & Fantastique », « Kids »). Entracte les range sous les noms des films
+  (« Science-Fiction » et « Fantastique », « Enfants »), pour qu'un filtre trouve les deux.
+
+Dans l'app, « Catalogue » montre ensemble les films et séries présents, filtrés par type, genre et année ; toucher une affiche ouvre un
+aperçu avec le résumé, sans quitter la liste.
 
 Attribution : l'app affiche « Données et images fournies par TMDB » (conditions d'utilisation de l'API TMDB).
 

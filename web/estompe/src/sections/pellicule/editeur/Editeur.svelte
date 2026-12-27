@@ -4,7 +4,7 @@
   import { notify } from '../../../lib/ui'
   import type { Media } from '../api'
   import { pellicule } from '../pellicule.svelte'
-  import { Editeur, type Onglet } from './editeur.svelte'
+  import { Editeur, type Onglet } from './etat.svelte'
   import { copiable } from './modele'
   import Historique from './Historique.svelte'
   import Panneau from './Panneau.svelte'

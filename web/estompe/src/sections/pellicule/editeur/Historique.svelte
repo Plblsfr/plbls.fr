@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Icon } from '@plbls/ui-svelte'
-  import type { Editeur } from './editeur.svelte'
+  import type { Editeur } from './etat.svelte'
 
   let { ed }: { ed: Editeur } = $props()
 </script>

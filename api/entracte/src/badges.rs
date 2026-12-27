@@ -752,7 +752,18 @@ mod tests {
                 .await
                 .unwrap();
         }
+        sqlx::query("UPDATE titres SET genres = '{Drame,Action & Adventure,Kids}' WHERE id = $1")
+            .bind(serie)
+            .execute(&pool)
+            .await
+            .unwrap();
         crate::MIGRATIONS.run(&pool).await.unwrap();
+        let genres: Vec<String> = sqlx::query_scalar("SELECT genres FROM titres WHERE id = $1")
+            .bind(serie)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(genres, ["Drame", "Action", "Aventure", "Enfants"]);
         let nouveaux = attribuer(&pool, None).await.unwrap();
         assert_eq!(
             nouveaux

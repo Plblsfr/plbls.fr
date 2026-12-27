@@ -25,8 +25,8 @@ export const MAX_SHOTS = 5
 const MAX_LOG_LINES = 300
 const DRAFT_KEY = 'estompe.report-draft'
 
-/** Plateforme au vocabulaire du serveur (l'app Windows s'annonce « windows » au temps réel). */
-export const reportPlatform = () => { const p = platform.id(); return p === 'windows' ? 'desktop' : p }
+/** Plateforme au vocabulaire du serveur (les apps d'ordinateur s'annoncent « windows » ou « macos » au temps réel). */
+export const reportPlatform = () => { const p = platform.id(); return p === 'windows' || p === 'macos' ? 'desktop' : p }
 
 /** Dernières lignes du journal debug, déjà expurgées à l'écriture (voir `redact`). */
 export const recentLogs = () => debug.entries.slice(-MAX_LOG_LINES).map(formatEntry).join('\n')

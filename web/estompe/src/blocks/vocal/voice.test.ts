@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { audioConstraints, micError, voice, voiceStates } from './voice.svelte'
+import { api } from '../../lib/api'
 import { gateOpen, micTest } from '../../lib/mictest.svelte'
 import { prefs } from '../../lib/prefs.svelte'
 import { applyCameraFx } from '../../lib/camerafx'
@@ -278,5 +279,39 @@ describe('appel interrompu par un rechargement', () => {
     await voice.leave()
     voice.rappeler(nomDe)
     expect(voice.perdu).toBeNull()
+  })
+})
+
+describe('sortie audio choisie', () => {
+  const rejoindre = async (sortie: string) => {
+    const appels: string[] = []
+    const Room = class {
+      remoteParticipants = new Map()
+      localParticipant = { identity: 'moi', attributes: {}, trackPublications: new Map(), videoTrackPublications: new Map(), setAttributes: async () => {} }
+      on() { return this }
+      connect = async () => { appels.push('connect') }
+      disconnect = async () => {}
+      switchActiveDevice = async (type: string, id: string) => { appels.push(`${type} ${id}`); throw new Error('sortie débranchée') }
+    }
+    vi.doMock('livekit-client', async (original) => ({ ...(await original<object>()), Room }))
+    vi.spyOn(api, 'voiceToken').mockResolvedValue({ url: 'ws://x', token: 't' } as never)
+    prefs.speakerId = sortie
+    await voice.join('salon', { muet: true })
+    const etat = voice.state
+    await voice.leave()
+    return { appels, etat }
+  }
+  afterEach(() => {
+    prefs.speakerId = ''
+    vi.doUnmock('livekit-client')
+    vi.restoreAllMocks()
+  })
+
+  it('est appliquée une fois la salle connectée, sans bloquer le vocal si elle est débranchée', async () => {
+    expect(await rejoindre('enceintes')).toEqual({ appels: ['connect', 'audiooutput enceintes'], etat: 'connected' })
+  })
+
+  it('ne change rien avec la sortie par défaut', async () => {
+    expect(await rejoindre('')).toEqual({ appels: ['connect'], etat: 'connected' })
   })
 })

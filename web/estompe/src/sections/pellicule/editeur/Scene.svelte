@@ -1,7 +1,7 @@
 <script lang="ts">
   import { saisir as demander } from '@plbls/ui-svelte'
   import { tailleSortie } from './atelier'
-  import type { Editeur } from './editeur.svelte'
+  import type { Editeur } from './etat.svelte'
   import { CADRE_PLEIN, matriceSortie, projeter, tailleTournee, type Cadre, type Note, type Point, type Retouche, type Trait } from './modele'
   import { annoter, echelleSortie, versSortie } from './rendu'
 

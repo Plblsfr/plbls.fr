@@ -40,7 +40,7 @@
     { label: e.progress?.seen ? 'Marquer comme non vu' : 'Marquer comme vu', run: () => void marquer(e.id, [e], !e.progress?.seen, `« ${e.title} »`) },
   ])
   const vus = $derived(episodes.filter((e) => e.progress?.seen).length)
-  const retour = $derived(item?.kind === 'series' ? { href: hrefs.films('series'), label: 'Séries' } : item?.kind === 'movie' ? { href: hrefs.films('movies'), label: 'Films' } : { href: hrefs.films(), label: 'Bibliothèque' })
+  const retour = $derived(item?.kind === 'series' ? { href: hrefs.films('series'), label: 'Séries', vers: hrefs.films('catalogue') } : item?.kind === 'movie' ? { href: hrefs.films('movies'), label: 'Films', vers: hrefs.films('catalogue') } : { href: hrefs.films(), label: 'Bibliothèque' })
   completerEntete(() => (item ? { titre: item.title, retour } : { retour }))
   const serieVue = $derived(tous.length > 0 && tous.every((e) => e.progress?.seen))
   const saisonVue = $derived(episodes.length > 0 && vus === episodes.length)

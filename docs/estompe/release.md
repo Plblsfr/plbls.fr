@@ -26,7 +26,7 @@ Un tag annoté, créé par la CI sur la fusion de la PR de version (`ci/version`
 | Tag | Livre | Version lue dans `.version` |
 |---|---|---|
 | `estompe-api-vX.Y.Z` | image Docker de l'API (`ghcr.io/plblsfr/estompe`, `latest` + `X.Y.Z`) | `api` |
-| `estompe-app-vX.Y.Z` | web (image `ghcr.io/plblsfr/web`), installeur Windows, APK Android | `app` |
+| `estompe-app-vX.Y.Z` | web (image `ghcr.io/plblsfr/web`), installeur Windows, app Mac, APK Android | `app` |
 
 La fusion de la PR de version livre tous les éléments qu'elle monte. La PR `release/…` (mise à jour forcée) se fusionne donc avant elle. Il n'y a plus de tag `v*`.
 Ne jamais écraser ni supprimer un tag existant ; en secours, pousser un tag seul (`push origin <tag>`), jamais `--tags`.

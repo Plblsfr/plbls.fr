@@ -33,6 +33,11 @@ fn memoire_basse(w: &tauri::Window, bas: bool) {
     }
 }
 
+#[tauri::command]
+fn relancer(app: tauri::AppHandle) {
+    app.restart();
+}
+
 pub fn run() {
     #[cfg(all(feature = "instant-replay", windows))]
     if let Some(code) = replay::essai_encodeur(std::env::args().skip(1)) {
@@ -104,7 +109,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![video::video_to_h264, estompe_core::commands::oauth_start, estompe_core::commands::oauth_wait, estompe_core::commands::native_fetch, estompe_core::commands::secret_set, estompe_core::commands::secret_get, estompe_core::commands::secret_delete,
+        .invoke_handler(tauri::generate_handler![relancer, video::video_to_h264, estompe_core::commands::oauth_start, estompe_core::commands::oauth_wait, estompe_core::commands::native_fetch, estompe_core::commands::secret_set, estompe_core::commands::secret_get, estompe_core::commands::secret_delete,
             estompe_core::telechargements::telechargement_lancer, estompe_core::telechargements::telechargement_ecrire, estompe_core::telechargements::telechargement_annuler,
             telechargements::telechargement_destination, telechargements::telechargement_choisir_dossier,
             foreground::foreground_info, capture::capture_sources, capture::capture_thumb, capture::capture_self,
@@ -144,6 +149,10 @@ pub fn run() {
             if let tauri::RunEvent::Exit = e {
                 use tauri::Manager as _;
                 tauri::async_runtime::block_on(app.state::<estompe_core::ia::Ia>().arreter_moteurs());
+            }
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = e {
+                show_main(app);
             }
         });
 }

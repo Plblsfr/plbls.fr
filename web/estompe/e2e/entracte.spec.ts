@@ -15,7 +15,7 @@ const pistes = {
 }
 
 type Titre = Omit<typeof film, 'season' | 'episode' | 'series_id' | 'series_title' | 'progress'> & { season: number | null; episode: number | null; series_id: string | null; series_title: string | null; progress: { position: number; duration: number; seen: boolean } | null; seen_at?: string }
-type Profil = { estompe: boolean; entracte: boolean; admin?: boolean; telechargement?: boolean; historique?: Titre[]; reprise?: Titre[]; episodes?: Titre[]; refuser?: boolean }
+type Profil = { estompe: boolean; entracte: boolean; admin?: boolean; telechargement?: boolean; historique?: Titre[]; reprise?: Titre[]; episodes?: Titre[]; catalogue?: Titre[]; refuser?: boolean }
 
 const SERIE = '66666666-6666-6666-6666-666666666666'
 const serie = { ...film, id: SERIE, kind: 'series', title: 'Les Veilleurs', overview: 'Dans un port coupé du monde, une équipe de nuit surveille ce que la mer rapporte.', duration: 0 }
@@ -119,8 +119,12 @@ async function simuler(page: Page, p: Profil) {
     }
     switch (url.pathname) {
       case '/me': return json(route, { sub: 'kc-moi', name: 'moi', email: '', permissions: { access: p.entracte, request: p.entracte, admin: !!p.admin, download: !!p.telechargement }, push: { web: false, fcm: false } })
-      case '/library': return json(route, { items: [film], total: 1 })
-      case '/genres': return json(route, { genres: ['Drame'] })
+      case '/library': {
+        const q = url.searchParams
+        const items = (p.catalogue ?? [film]).filter((t) => !p.catalogue || ((!q.get('kind') || t.kind === q.get('kind')) && (!q.get('genre') || t.genres.includes(q.get('genre')!))))
+        return json(route, { items, total: items.length })
+      }
+      case '/genres': return json(route, { genres: p.catalogue ? [...new Set(p.catalogue.flatMap((t) => t.genres))].sort() : ['Drame'] })
       case '/continue': return json(route, { items: p.reprise ?? [] })
       case '/history': return json(route, { items: p.historique ?? [], total: (p.historique ?? []).length })
       case '/notifications': return json(route, { items: [], last_id: 0 })
@@ -175,6 +179,52 @@ test('Historique : un jour par section, les épisodes d’une série regroupés'
   await expect(veille.locator('.film-vu').nth(1)).toContainText('S1 É6 · Épisode 6')
   if (process.env.CAPTURE_HISTORIQUE) await page.screenshot({ path: process.env.CAPTURE_HISTORIQUE })
 })
+
+const catalogue: Titre[] = [
+  { ...film, overview: 'Le gardien d’un cinéma de quartier découvre, la veille de la fermeture, une bobine que personne n’a jamais projetée. En la montant, il reconnaît la salle, les fauteuils, et lui-même au dernier rang.' },
+  { ...serie, year: 2023, genres: ['Science-Fiction', 'Drame'], backdrop: true, overview: 'Dans un port coupé du monde, une équipe de nuit surveille ce que la mer rapporte. Quand une balise éteinte depuis trente ans se remet à émettre, chacun entend un message différent.' },
+  { ...film, id: '88888888-8888-8888-8888-888888888881', title: 'Orbite basse', genres: ['Science-Fiction', 'Thriller'], year: 2024, backdrop: true, overview: 'Seule à bord d’une station qu’on démonte, une ingénieure comprend que l’équipage de relève n’a jamais quitté la Terre.' },
+  { ...film, id: '88888888-8888-8888-8888-888888888882', title: 'La Combe', genres: ['Comédie'], year: 2018, overview: null },
+]
+
+for (const [nom, options] of [['ordinateur', {}], ['téléphone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }]] as const) {
+  test.describe(`Catalogue, ${nom}`, () => {
+    test.use(options)
+    test('films et séries filtrés par type et genre, résumé sans quitter la liste', async ({ page }) => {
+      await simuler(page, { estompe: false, entracte: true, catalogue })
+      const cartes = page.locator('.film-card')
+      const capturer = async (quoi: string) => { if (process.env.CAPTURES) await page.screenshot({ path: `${process.env.CAPTURES}/catalogue-${quoi}-${nom}.png`, animations: 'disabled' }) }
+      await page.goto('/#/films/catalogue')
+      await expect(page.getByRole('heading', { name: 'Catalogue', level: 1 })).toBeVisible()
+      await expect(cartes).toHaveCount(4)
+      await capturer('liste')
+      await page.getByRole('combobox', { name: 'Genre' }).selectOption('Science-Fiction')
+      await expect(cartes).toHaveCount(2)
+      await page.getByRole('button', { name: 'Films', exact: true }).click()
+      await expect(cartes).toHaveCount(1)
+      await cartes.first().click()
+      const apercu = page.getByRole('dialog', { name: 'Orbite basse' })
+      await expect(apercu).toContainText('Seule à bord d’une station')
+      await expect(apercu.getByRole('link', { name: 'Regarder' })).toHaveAttribute('href', `#/films/watch/${catalogue[2].id}`)
+      await capturer('apercu')
+      await page.goBack()
+      await expect(apercu).toHaveCount(0)
+      await expect(page).toHaveURL(/#\/films\/catalogue\?/)
+      await expect(cartes).toHaveCount(1)
+      await page.getByRole('button', { name: 'Séries', exact: true }).click()
+      await expect(cartes.first()).toContainText('Les Veilleurs')
+      await page.getByRole('combobox', { name: 'Genre' }).selectOption('Comédie')
+      await page.getByRole('button', { name: 'Effacer les filtres' }).click()
+      await expect(cartes).toHaveCount(4)
+      await cartes.first().click()
+      await page.getByRole('dialog').getByRole('link', { name: 'Voir la fiche' }).click()
+      await expect(page.getByRole('heading', { name: 'Le Film du soir', level: 2 })).toBeVisible()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await page.getByRole('link', { name: 'Films', exact: true }).and(page.locator('.entete-retour')).click()
+      await expect(page).toHaveURL(/#\/films\/catalogue$/)
+    })
+  })
+}
 
 test('Estompe seul : la messagerie, aucune entrée Entracte', async ({ page }) => {
   await simuler(page, { estompe: true, entracte: false })

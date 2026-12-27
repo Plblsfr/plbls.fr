@@ -37,6 +37,7 @@ système de Chromium doivent être présentes).
 - `src/blocks/<nom>` : un dossier par bloc optionnel (composants, état, tests), avec les noms et dépendances des blocs du backend (`registry.ts`). Le serveur annonce les blocs actifs dans `blocks` de `GET /me` ; `app.on('<nom>')` masque l'interface d'un bloc désactivé ou dont une dépendance l'est. Un nouveau bloc : l'ajouter à `BLOCKS` (le test échoue pour un dossier non déclaré).
 - `src/components`, `src/views` : interface du cœur.
 - Micro du vocal (`src/lib/micprocessor.ts`) : en réduction de bruit « Renforcée » (par défaut), DeepFilterNet3 (paquet npm `@lofcz/deepfilternet-web`, MIT ou Apache-2.0, modèle intégré au WASM de 34 Mo, 12,8 Mo en gzip), chargé à la demande depuis le site lui-même, jamais depuis un CDN, et compilé une fois par session. Son worklet (`deepfilter.worklet.ts`) ajoute un `TextDecoder` minimal, absent du contexte d'un AudioWorklet. Il exige un `AudioContext` à 48 kHz : à une autre fréquence, ou si le WASM ne se charge pas, RNNoise (`@sapphi-red/web-noise-suppressor`) le remplace, ce que le journal de débogage indique (`vocal`). Le WASM n'est pas précaché par le service worker.
+- Écho du vocal : l'annulation d'écho du navigateur ne retire que le son joué sur la sortie qu'elle surveille. LiveKit n'applique pas à son `AudioContext` la sortie passée à la création de la salle, donc `join` la réapplique avec `switchActiveDevice` une fois connecté ; sans cela, le son sort par la sortie par défaut et l'écho n'est plus retiré.
 - `src/fonts/twemoji.woff2` : police couleur des emojis (famille `Estompe Emoji`, `src/styles/emoji.css`), placée après la police de texte et avant celle du système, pour que tous les appareils affichent les mêmes emojis, y compris ceux que la police du système n'a pas (drapeaux, emojis récents sous Windows). C'est Twemoji 15.0.3 au format COLR (paquet npm `twemoji-colr-font`, OFL-1.1 ; dessins de Twitter sous CC-BY 4.0), où chaque ligature qui contient `U+FE0F` a une copie sans ce caractère : Chromium retire `U+FE0F` avant de composer le texte, sans quoi les touches (1️⃣) et les séquences genrées ou de drapeaux s'affichent en morceaux. Pour une nouvelle version, refaire cette copie avec fontTools (`GSUB`, sous-tables de ligatures), puis vérifier dans Chromium que chaque emoji de `emoji-data.json` s'affiche en un seul glyphe.
 - Navigation (`views/Shell.svelte`) : le rail (`ServerRail`) liste, avec leurs noms, les services (messages privés, Entracte, Stats, Tirelire, Régie,
   espaces de plateforme, administration) puis les serveurs. À côté, le panneau (`SidePanel`) montre partout la navigation
@@ -345,6 +346,23 @@ Les options actives figurent dans le journal de debug et dans l'export de mesure
 
 Feature cargo `overlay-natif`, désactivée par défaut : overlay des participants du vocal rendu par Slint, avec son moteur logiciel, dans une fenêtre Win32 transparente,
 sans webview. Fonctionnement, rendu comparé et mesures restantes : [docs/estompe/overlay-natif.md](../../docs/estompe/overlay-natif.md).
+
+## Application Mac (essai, sans compte Apple)
+
+Même projet Tauri que l'app Windows (`apps/estompe/windows/src-tauri`), complété par `tauri.macos.conf.json` et `Info.plist` ; le front est dans `apps/estompe/macos/src`
+(`--mode macos`) et reprend la connexion, les mises à jour, les téléchargements et le raccourci push-to-talk de Windows. L'app est universelle (Apple Silicon et Intel), pour macOS 14 ou plus.
+L'origine de sa fenêtre est `tauri://localhost`, à garder dans les variables `*ALLOWED_ORIGINS` de `plbls.env`.
+
+- **Signature** : ad hoc (`signingIdentity: "-"`), gratuite. L'app n'est pas validée par Apple : à la première ouverture, il faut passer par Réglages Système › Confidentialité et sécurité › « Ouvrir quand même ».
+- **Après une mise à jour** : macOS ne reconnaît pas la nouvelle version comme la même app. Il peut redemander l'accès au micro et à la caméra, et le mot de passe de session pour lire le trousseau, où est gardé le refresh token.
+- **Mises à jour** : même `latest.json` que Windows (`darwin-aarch64` et `darwin-x86_64`, ajoutés par `ajouter-latest.mjs`), même clé de signature. L'app doit être dans Applications, pas ouverte depuis le dmg.
+- **Absents** : overlay, clips, IA locale, dictée sur l'appareil, jeu en cours, choix du dossier de téléchargement. Un clic sur une notification n'ouvre pas la conversation. Les statistiques de Sablier comptent l'app comme « web ».
+
+```sh
+apps/estompe/macos/scripts/release-macos.sh   # sur un Mac → web/estompe/plateforme/dist-updates/Estompe.dmg
+```
+
+En PR, le job `estompe-macos` compile l'app, l'installe depuis le dmg, vérifie qu'elle démarre et garde le dmg 7 jours (artefact `app-mac`). À la livraison, le job `macos` le publie sur `/updates/Estompe.dmg`.
 
 ## Applications Android et iOS (hors stores)
 

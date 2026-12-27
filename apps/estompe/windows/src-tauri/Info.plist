@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key>
+  <string>fr</string>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Plbls utilise le micro dans les salons vocaux et pour les messages vocaux.</string>
+  <key>NSCameraUsageDescription</key>
+  <string>Plbls utilise la caméra quand tu l’actives dans un salon vocal.</string>
+</dict>
+</plist>

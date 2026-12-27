@@ -154,13 +154,14 @@ export function seasonsLabel(r: Pick<EntracteRequest, 'kind' | 'seasons'>): stri
   return r.seasons.length === 1 ? `Saison ${r.seasons[0]}` : `Saisons ${r.seasons.join(', ')}`
 }
 
-export type RubriqueIcon = 'maison' | 'film' | 'tele' | 'ok' | 'bulle' | 'bouclier' | 'medaille' | 'telecharge' | 'reglages'
+export type RubriqueIcon = 'grid' | 'maison' | 'film' | 'tele' | 'ok' | 'bulle' | 'bouclier' | 'medaille' | 'telecharge' | 'reglages'
 export interface Rubrique { id: string | undefined; label: string; icon: RubriqueIcon; count: number; alerte: boolean }
 
 /** Rubriques d'Entracte selon les permissions : « Reprendre » vit dans l'accueil, la recherche dans l'en-tête. */
 export function rubriques(droits: EntracteMe['permissions'] | undefined, n: { movies: number; series: number; pending: number }): Rubrique[] {
   const liste: Rubrique[] = [
     { id: undefined, label: 'Accueil', icon: 'maison', count: 0, alerte: false },
+    { id: 'catalogue', label: 'Catalogue', icon: 'grid', count: 0, alerte: false },
     { id: 'movies', label: 'Films', icon: 'film', count: n.movies, alerte: false },
     { id: 'series', label: 'Séries', icon: 'tele', count: n.series, alerte: false },
     { id: 'seen', label: 'Historique', icon: 'ok', count: 0, alerte: false },
