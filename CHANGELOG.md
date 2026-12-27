@@ -4,6 +4,10 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
+## api 1.3.0 / applis 1.18.0 - 2026-12-27
+
+- [x] Grenier, nouveau service de suivi du serveur de stockage. Le NAS envoie ses mesures à `POST https://api.plbls.fr/grenier/measurements` (jeton `GRENIER_NAS_TOKEN`) ; une section « NAS » de l'Administration montre une ligne par appareil (Pi, disques, volume, onduleur) en vert, orange ou rouge, avec sa valeur et sa courbe sur 24 h ou 30 jours, et le détail au toucher. Mesures gardées 30 jours, lecture réservée à `grenier:admin`. Nouveaux composants `Courbes` et `MiniCourbe` dans `@plbls/ui-svelte`. Non fait : le script du NAS et les mails d'alerte, envoyés par le NAS. Non vérifié : envoi depuis la vraie Pi, apps Windows et Android.
+
 ## api 1.3.0 / applis 1.17.2 - 2026-12-27
 
 - [x] Entracte : plus de gel sans fin, conversion des films x265 plus rapide. Avec le préchargement « Long » ou « Tout le film », un segment dont la requête ne répond plus est redemandé après 10 s au lieu d'arrêter la lecture. « Originale » et 1080p sont converties en qualité constante avec un préréglage plus rapide, et la lecture démarre avec deux segments d'avance. Un appareil qui a échoué une fois sur du x265 le réessaie après une semaine. Un stockage des films lent ou coupé ne bloque plus un thread du serveur et donne une erreur au bout de 10 s. Journaux : segments redemandés, lents ou absents. Non vérifié : la cause réseau de la requête bloquée, un vrai NFS coupé, la vitesse sur le VPS, iPhone, télé et apps Windows et Android.
