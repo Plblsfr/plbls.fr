@@ -1,6 +1,6 @@
 import type { Capacites, Me } from './types'
 
-export type Right = 'access' | 'admin' | 'acces' | 'users' | 'vigie'
+export type Right = 'access' | 'admin' | 'acces' | 'users' | 'vigie' | 'grenier'
 
 export const ADMIN_SECTIONS = [
   { id: 'atraiter', label: 'à traiter', icon: 'alerte', groupe: 'À traiter', right: null },
@@ -13,6 +13,7 @@ export const ADMIN_SECTIONS = [
   { id: 'evenements', label: 'évènements', icon: 'etoile', groupe: 'Contenu', right: 'admin', cap: 'estompe:admin.events' },
   { id: 'bot', label: 'écrire aux gens', icon: 'mail', groupe: 'Contenu', right: 'admin', cap: 'estompe:admin.bot' },
   { id: 'vigie', label: 'surveillances', icon: 'cible', groupe: 'Technique', right: 'vigie' },
+  { id: 'grenier', label: 'NAS', icon: 'boite', groupe: 'Technique', right: 'grenier' },
   { id: 'stats', label: 'statistiques', icon: 'chart', groupe: 'Technique', right: 'admin', cap: 'estompe:admin.view' },
   { id: 'limites', label: 'limites', icon: 'boite', groupe: 'Technique', right: 'admin', cap: 'estompe:admin.limits' },
   { id: 'logs', label: 'journal', icon: 'file', groupe: 'Technique', right: 'admin', cap: 'estompe:admin.logs' },

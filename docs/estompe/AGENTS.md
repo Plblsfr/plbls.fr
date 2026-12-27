@@ -58,7 +58,7 @@ Règles du cycle :
 ## Version montée à la livraison
 
 La version de chaque élément (`api` et `app` pour Estompe ; `security`, `aegis`, `entracte`, `sablier`, `regie`, `tirelire`,
-`griffon`, `escale`, `pellicule`, `vigie`, `ui` pour les services ; `virage` pour l'appli GPS), stockée dans `.version`, monte **une seule fois par livraison**, quand on fusionne la PR de version
+`griffon`, `escale`, `pellicule`, `vigie`, `grenier`, `ui` pour les services ; `virage` pour l'appli GPS), stockée dans `.version`, monte **une seule fois par livraison**, quand on fusionne la PR de version
 (`ci/version`, tenue à jour par le job `estompe-version` de `livraison.yml` avec `scripts/estompe/bump-version.mjs`). Pour chaque élément touché
 par les fusions en attente depuis la précédente PR de version :
 

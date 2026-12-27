@@ -1,0 +1,78 @@
+openapi: 3.1.0
+info:
+  title: Grenier
+  version: 1.0.0
+  description: |
+    Suivi du serveur de stockage de plbls.fr. Ce document suit le code : chaque route de `api/grenier/src/routes.rs` y figure, et rien
+    d'autre (vérifié par un test).
+
+    Lecture : cookie de session du gateway (`__Secure-plbls_sid`) ou `Authorization: Bearer` (apps natives), permission aegis
+    `grenier:admin`, fermée par défaut. Envoi : jeton `GRENIER_NAS_TOKEN`. Erreurs : `{"error": "<code>", "message": "…"}`.
+servers:
+  - url: https://api.plbls.fr/grenier
+security:
+  - session: []
+  - bearer: []
+paths:
+  /healthz:
+    get:
+      summary: Santé du processus
+      security: []
+      responses:
+        "200": { description: En vie }
+  /readyz:
+    get:
+      summary: Disponibilité de la base
+      security: []
+      responses:
+        "200": { description: Prêt }
+        "503": { description: Base injoignable }
+  /me:
+    get:
+      summary: Identité et permissions du connecté
+      responses:
+        "200": { description: "`{sub, name, email, permissions: {admin}}`" }
+        "401": { description: Connexion requise }
+  /measurements:
+    post:
+      summary: "Mesure du NAS, envoyée toutes les 60 s"
+      description: "Datée par l'heure de réception (`horodatage` est gardé pour information). Toutes les clés sont obligatoires ; `null` pour une valeur illisible, sauf `horodatage` et `disques[].nom`. Clé inconnue ignorée. Bornes : températures de -50 à 150, pourcentages de 0 à 100, compteurs entiers positifs ou nuls, `bridage` hexadécimal (`0x0`), `libreOctets` au plus `totalOctets`, 32 disques au plus, noms uniques, corps de 64 Kio au plus."
+      security: [{ nas: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              horodatage: "2026-12-27T06:43:00+01:00"
+              pi: { temperatureC: 44.8, bridage: "0x0", chargeCpu: 0.35, ramUtiliseePct: 21, uptimeS: 86400 }
+              disques: [{ nom: sdb, temperatureC: 36, smartOk: true, secteursReallouees: 0, secteursEnAttente: 0 }]
+              volume: { totalOctets: 4000000000000, libreOctets: 3870000000000, erreursBtrfs: 0 }
+              onduleur: { etat: OL, batteriePct: 99, autonomieS: 3880 }
+      responses:
+        "204": { description: Mesure enregistrée }
+        "400": { description: "`invalid` : corps illisible, clé absente ou valeur hors bornes (le message la nomme)" }
+        "401": { description: Jeton absent ou faux }
+        "404": { description: Route coupée sans `GRENIER_NAS_TOKEN` }
+        "413": { description: Corps de plus de 64 Kio }
+  /latest:
+    get:
+      summary: Dernière mesure (grenier:admin)
+      responses:
+        "200": { description: "`{received_at, age, measurement}` : `age` en secondes depuis la réception, `measurement` au format de `POST /measurements` ; les trois `null` sans mesure" }
+        "401": { description: Connexion requise }
+        "403": { description: Permission grenier:admin requise }
+  /history:
+    get:
+      summary: Températures et place libre (grenier:admin)
+      description: "Un point par 5 min sur 24 h, par 2 h sur 30 jours : température la plus haute et place libre la plus basse de l'intervalle. Un intervalle sans mesure n'a pas de point."
+      parameters: [{ name: period, in: query, schema: { type: string, enum: [24h, 30d], default: 24h } }]
+      responses:
+        "200": { description: "`{period, step, points: [{at, pi, free, disks: {<nom>: température}}]}` ; `step` en secondes, `free` en octets, `null` si illisible" }
+        "400": { description: Période inconnue }
+        "401": { description: Connexion requise }
+        "403": { description: Permission grenier:admin requise }
+components:
+  securitySchemes:
+    session: { type: apiKey, in: cookie, name: __Secure-plbls_sid }
+    bearer: { type: http, scheme: bearer }
+    nas: { type: http, scheme: bearer, description: "Jeton `GRENIER_NAS_TOKEN`" }

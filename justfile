@@ -87,6 +87,9 @@ test-pellicule:
 test-vigie:
     cargo test --locked -p vigie
 
+test-grenier:
+    cargo test --locked -p grenier
+
 # Reconstruit packages/ui/dist (non versionné)
 build-ui:
     npm ci && npm run build --workspace packages/ui
@@ -190,6 +193,13 @@ vigie-dev-run:
 
 vigie-image:
     docker build -f api/vigie/Dockerfile -t vigie:local .
+
+# Grenier : backend sur 127.0.0.1:8102, demande dev-up, le gateway et aegis (AEGIS_URL=http://127.0.0.1:8091)
+grenier-dev-run:
+    set -a && . deploy/dev.env && set +a && AEGIS_URL="${AEGIS_URL:-http://127.0.0.1:8091}" cargo run -p grenier
+
+grenier-image:
+    docker build -f api/grenier/Dockerfile -t grenier:local .
 
 # Escale : backend sur 127.0.0.1:8099, demande dev-up, le gateway, aegis (AEGIS_URL=http://127.0.0.1:8091) et, pour calculer, just escale-valhalla-dev
 escale-dev-run:

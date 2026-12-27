@@ -12,6 +12,7 @@ import { griffonApi, griffonOn, type GriffonMe } from '../sections/griffon/api'
 import { griffon } from '../sections/griffon/griffon.svelte'
 import { escaleOn, voyagesApi } from '../sections/escale/api'
 import { vigieApi, vigieOn } from '../sections/vigie/api'
+import { grenierApi, grenierOn } from '../sections/grenier/api'
 import { pelliculeApi, pelliculeOn } from '../sections/pellicule/api'
 import { pellicule } from '../sections/pellicule/pellicule.svelte'
 import { regieApi, regieOn } from '../sections/regie/regie'
@@ -92,7 +93,8 @@ export class AppStore {
   capacites = $state.raw<Capacites | null>(null)
   isAdmin = $derived(this.rights.includes('admin'))
   vigie = $state(false)
-  adminSections = $derived(adminSections(this.vigie ? [...this.rights, 'vigie'] : this.rights, this.capacites))
+  grenier = $state(false)
+  adminSections = $derived(adminSections([...this.rights, ...(['vigie', 'grenier'] as const).filter((s) => this[s])], this.capacites))
   adminVue = $state<string>()
   peut = (nom: string, ressource = '*') => autorise(this.capacites, `estompe:${nom}`, ressource)
   movies = $state(false)
@@ -219,7 +221,7 @@ export class AppStore {
 
   private signalerPanne(service: Service) {
     this.pannes[service] = true
-    this[service] = accesConnu(service) ?? (service === 'regie' || service === 'vigie' ? this.isAdmin : true)
+    this[service] = accesConnu(service) ?? (service === 'regie' || service === 'vigie' || service === 'grenier' ? this.isAdmin : true)
     this.surveillerPannes()
   }
 
@@ -252,11 +254,12 @@ export class AppStore {
 
   private loadEscale() { return this.demanderAcces('escale', escaleOn(), () => voyagesApi.me(), (me) => me.permissions.access) }
   private loadVigie() { return this.demanderAcces('vigie', vigieOn(), () => vigieApi.me(), (me) => me.permissions.admin) }
+  private loadGrenier() { return this.demanderAcces('grenier', grenierOn(), () => grenierApi.me(), (me) => me.permissions.admin) }
   private loadRegie() { return this.demanderAcces('regie', regieOn(), () => regieApi.me(), (me) => me.permissions.admin) }
 
   private lectures: Record<Service, () => Promise<unknown>> = {
     movies: () => this.loadEntracte(), stats: () => this.loadSablier(), tirelire: () => this.loadTirelire(), griffon: () => this.loadGriffon(),
-    pellicule: () => this.loadPellicule(), escale: () => this.loadEscale(), vigie: () => this.loadVigie(), regie: () => this.loadRegie(),
+    pellicule: () => this.loadPellicule(), escale: () => this.loadEscale(), vigie: () => this.loadVigie(), grenier: () => this.loadGrenier(), regie: () => this.loadRegie(),
   }
 
   private loadSections(enPanne = false) {
@@ -371,7 +374,7 @@ export class AppStore {
   }
 
   private unServiceRepond() {
-    return [entracteOn() && 'movies', sablierOn() && 'stats', tirelireOn() && 'tirelire', griffonOn() && 'griffon', pelliculeOn() && 'pellicule', escaleOn() && 'escale', vigieOn() && 'vigie', regieOn() && 'regie']
+    return [entracteOn() && 'movies', sablierOn() && 'stats', tirelireOn() && 'tirelire', griffonOn() && 'griffon', pelliculeOn() && 'pellicule', escaleOn() && 'escale', vigieOn() && 'vigie', grenierOn() && 'grenier', regieOn() && 'regie']
       .some((s) => s && !this.attentes[s as Service] && !this.pannes[s as Service])
   }
 
@@ -393,7 +396,7 @@ export class AppStore {
   private applyMe(me: Me) {
     this.rights = rightsOf(me)
     this.capacites = me.capabilities ?? null
-    for (const s of ['regie', 'vigie'] as const) if (this.pannes[s]) this.signalerPanne(s)
+    for (const s of ['regie', 'vigie', 'grenier'] as const) if (this.pannes[s]) this.signalerPanne(s)
     if (!me.allowed || !me.activated) return
     this.limits = mergeLimits(DEFAULT_LIMITS, { ...(me.max_video_size ? { video: me.max_video_size } : {}), ...me.limits })
     this.transcription = me.transcription ?? ''

@@ -31,6 +31,7 @@ const MOTS: Record<string, string> = {
   [hrefs.admin('logs')]: 'logs erreurs actions',
   [hrefs.admin('acces')]: 'rôles droits permissions suspendre',
   [hrefs.admin('vigie')]: 'pannes alertes',
+  [hrefs.admin('grenier')]: 'serveur stockage raspberry disques température onduleur',
   [hrefs.admin('reports')]: 'bugs',
 }
 const REGLAGES = [hrefs.films('reglages'), hrefs.stats('partage'), hrefs.voyages('vehicules')]

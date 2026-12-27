@@ -257,7 +257,7 @@
       <VoiceChannelView {channel} onmenu={() => (nav = true)} />
     {:else if channel?.kind === 'videos' || channel?.kind === 'music'}
       {#key channel.id}<VideosView {channel} {serverId} onmenu={() => (nav = true)} />{/key}
-    {:else if route.name === 'admin' && app.attentes.vigie && !app.pannes.vigie}
+    {:else if route.name === 'admin' && ((app.attentes.vigie && !app.pannes.vigie) || (app.attentes.grenier && !app.pannes.grenier))}
       <Entete titre="Administration" />
       <Attente titre="Plbls ne répond pas" texte="Ouverture de la page…" reessayer={() => app.redemander()} />
     {:else if service || route.name === 'admin' || route.name === 'space'}

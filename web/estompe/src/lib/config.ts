@@ -15,6 +15,7 @@ interface RuntimeConfig {
   /** API d'Escale (voyages en voiture) ; vide = pas de section Voyages. */
   escaleUrl?: string
   vigieUrl?: string
+  grenierUrl?: string
   /** Adresse publique du front web, pour les liens partagés depuis les apps natives ; vide = origine de la page. */
   webUrl?: string
 }
@@ -34,6 +35,7 @@ export const config = {
   pelliculeUrl: strip(rc.pelliculeUrl || import.meta.env.VITE_PELLICULE_URL || ''),
   escaleUrl: strip(rc.escaleUrl || import.meta.env.VITE_ESCALE_URL || ''),
   vigieUrl: strip(rc.vigieUrl || import.meta.env.VITE_VIGIE_URL || ''),
+  grenierUrl: strip(rc.grenierUrl || import.meta.env.VITE_GRENIER_URL || ''),
   webUrl: strip(rc.webUrl || import.meta.env.VITE_WEB_URL || ''),
 }
 

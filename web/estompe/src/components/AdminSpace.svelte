@@ -17,6 +17,7 @@
   import EspaceDiffere from './EspaceDiffere.svelte'
   import AccesAdmin from './acces/AccesAdmin.svelte'
   import VigieAdmin from '../sections/vigie/VigieAdmin.svelte'
+  import GrenierAdmin from '../sections/grenier/GrenierAdmin.svelte'
   import { hrefs, router } from '../lib/route.svelte'
   import { Lecture } from '../lib/lecture.svelte'
   import { notify } from '../lib/ui'
@@ -249,6 +250,9 @@
 
   {:else if current === 'vigie'}
     <VigieAdmin />
+
+  {:else if current === 'grenier'}
+    <GrenierAdmin />
 
   {:else if current === 'acces'}
     <AccesAdmin />
