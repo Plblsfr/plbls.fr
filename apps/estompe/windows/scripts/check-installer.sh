@@ -14,7 +14,7 @@ echec() {
 }
 h=$(w /tmp/latest.json latest.json)
 echo "$h" | grep -q ' 200 ' || echec "latest.json absent" "$h"
-url=$(docker exec "$c" cat /tmp/latest.json | sed -n 's/.*"url": *"\([^"]*\)".*/\1/p')
+url=$(docker exec "$c" cat /tmp/latest.json | sed -n 's/.*"url": *"\([^"]*\.exe\)".*/\1/p')
 exe=${url##*/updates/}
 case "$exe" in Estompe_*_x64-setup.exe) ;; *) echec "URL inattendue dans latest.json : $url" ;; esac
 for f in "$exe" "$exe.sig" Estompe-setup.exe "Estompe-setup.exe?v=0.0.0"; do

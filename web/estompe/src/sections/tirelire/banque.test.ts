@@ -47,6 +47,7 @@ describe('liaison bancaire', () => {
   it('ouvre la banque dans l’onglet sur le web, par un lien dans les apps', () => {
     expect(dansApp('tauri.localhost')).toBe(true)
     expect(dansApp('estompe.plbls.fr')).toBe(false)
+    expect(dansApp('localhost', 'tauri:')).toBe(true)
     const clic = vi.fn((e: Event) => e.preventDefault())
     document.addEventListener('click', clic)
     ouvrirLien('https://auth.enablebanking.com/ais/start', 'tauri.localhost')

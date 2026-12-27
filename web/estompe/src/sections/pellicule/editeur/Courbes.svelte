@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Bouton, Segments } from '@plbls/ui-svelte'
-  import type { Editeur } from './editeur.svelte'
+  import type { Editeur } from './etat.svelte'
   import { COURBE_DROITE, histogramme, interpoler, type Canal, type Point } from './modele'
   import { reduire } from './masques'
 

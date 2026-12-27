@@ -8,7 +8,7 @@ un pour les apps natives d'Estompe. Runners GitHub (`ubuntu-latest`).
 | `ci.yml` | toute PR (un push annule le run précédent de la PR) | contrôles de ce que la PR touche, puis job final `ci` |
 | `pr-conventions.yml` | toute PR, et à chaque modification de sa description | nom de branche et description (`scripts/ci-conventions-pr.mjs`) |
 | `livraison.yml` | push sur `main`, tags `aegis-v*`, `entracte-v*`, `sablier-v*`, `regie-v*`, `tirelire-v*`, `griffon-v*`, `escale-v*`, `pellicule-v*`, `vigie-v*`, `grenier-v*`, `security-v*`, `ui-v*`, `estompe-api-v*`, lancement manuel | publie ce que la fusion a changé, sans rejouer les tests |
-| `estompe-livraison-app.yml` | tag `estompe-app-v*` ou lancement manuel (case `beta` : appelle `estompe-beta.yml`) | front web, installeur Windows signé, APK, image `ghcr.io/plblsfr/web` (aucune release GitHub) |
+| `estompe-livraison-app.yml` | tag `estompe-app-v*` ou lancement manuel (case `beta` : appelle `estompe-beta.yml`) | front web, installeur Windows signé, app Mac, APK, image `ghcr.io/plblsfr/web` (aucune release GitHub) |
 | `estompe-beta.yml` | lancement manuel sur la branche d'une PR | check, tests et build du front de la PR, puis image `ghcr.io/plblsfr/web:beta` (et `beta-pr<n>`, `beta-<sha>`) ; ni `latest`, ni tag, ni release |
 | `packages-cleanup.yml` | chaque dimanche, ou à la main | nettoyage des images de `ghcr.io/plblsfr/*` |
 | `_changements.yml`, `_image.yml` | appelés par les autres | ce qu'un évènement touche ; build, publication et release d'une image |
@@ -42,7 +42,7 @@ documentation seule ne lance que `conventions`, ce `front` léger (et `changelog
 | `pellicule_server` | `api/pellicule/**`, `api/commun/**`, `docs/pellicule/openapi.yaml` (vérifié par un test), fichiers Cargo racine | `rust-test` (Pellicule, avec PostgreSQL, ffmpeg et exiftool ; commun) |
 | `vigie_server` | `api/vigie/**`, `api/commun/**`, `docs/vigie/openapi.yaml` (vérifié par un test), fichiers Cargo racine | `rust-test` (Vigie, avec PostgreSQL ; commun) |
 | `grenier_server` | `api/grenier/**`, `api/commun/**`, `docs/grenier/openapi.yaml` (vérifié par un test), fichiers Cargo racine | `rust-test` (Grenier, avec PostgreSQL ; commun) |
-| `estompe_tauri` | `apps/estompe/**` (`windows`, `android`, `crates/core`) | `estompe-tauri` |
+| `estompe_tauri` | `apps/estompe/**` (`windows`, `android`, `crates/core`) | `estompe-tauri`, `estompe-macos` |
 | `estompe` | `{api,web,apps,docs,deploy,scripts}/estompe/**`, `.version`, `CHANGELOG.md`, `changelog.d/**`, `agents/**` | `changelog` |
 | `lint` | JS, TS, Svelte, CSS, JSON, shell, Python, Markdown, configs des linters, `scripts/**`, `deploy/docker-compose.yml` et les `.env.example` | `front` (`just lint`, dont les liens Markdown internes) |
 | `npm`, `front_*` | fichiers npm racine, `scripts/*` ; chaque projet npm (`web/estompe` compte aussi le TS des apps natives et `scripts/estompe/*.mjs`) | `front` : check, test, build des projets touchés (tous si les fichiers npm racine changent) |
@@ -69,6 +69,7 @@ documentation seule ne lance que `conventions`, ce `front` léger (et `changelog
   Les services tournent à côté du runner : joignables par `localhost` et leur port publié. Une base par test sur un seul serveur.
 - `estompe-e2e` : messagerie et vocal de bout en bout (`npm run e2e`) avec la vraie API, PostgreSQL et LiveKit dans Docker, le build du front et
   Chromium ; lancé si l'API ou le front d'Estompe est touché. Cache Cargo propre (`estompe-e2e-v1`).
+- `estompe-macos` (runner macOS) : app Mac universelle, installée depuis son dmg et démarrée ; dmg et capture dans l'artefact `app-mac`.
 - `estompe-tauri` : tests des apps Tauri (GTK/WebKit), dont ceux des features `overlay-natif` et `instant-replay` (logique sans GPU ; l'éditeur de clips y exporte un clip de synthèse avec le ffmpeg installé par apt), `cargo check` de l'app Android,
   ffmpeg épinglé, puis `cargo check` de l'app Windows pour la cible `x86_64-pc-windows-gnu` avec `instant-replay` (seul contrôle du code Windows du moteur : il n'est jamais exécuté en CI).
 - `estompe-api-image` : construit l'image de l'API sans la publier (cache `:buildcache` du registre en lecture), la démarre à côté d'un
@@ -134,7 +135,7 @@ Un tag ne déclenche que son composant. Lancé à la main sur `main`, tout est r
 |---|---|---|---|
 | `packages` | `main`, tags `*-v*` | `build` de `_image.yml` hors PR, `estompe-api-image` et `estompe-ci-image` de `livraison.yml`, `image` d'`estompe-livraison-app.yml`, `packages-cleanup.yml` | `write:packages` et `delete:packages` |
 | `beta` | toutes, chaque lancement approuvé par le propriétaire | `image` d'`estompe-beta.yml` | jeton distinct, `write:packages` seulement |
-| `livraison` | `main`, tags `*-v*` | `windows` d'`estompe-livraison-app.yml` (image de job `estompe-ci`), `android` | `read:packages` (avec les secrets de signature) |
+| `livraison` | `main`, tags `*-v*` | `windows` d'`estompe-livraison-app.yml` (image de job `estompe-ci`), `macos`, `android` | `read:packages` (avec les secrets de signature) |
 
 `scripts/configurer-github.sh` crée les trois environnements et leurs règles de branche (et le relecteur de `beta`). Reste à la main
 (Settings › Environments) : y créer les secrets `PACKAGES_PAT`, puis supprimer le secret `PACKAGES_PAT` du dépôt (Settings › Secrets and
@@ -151,6 +152,7 @@ peut pas publier ; les autres jobs se rabattent sur `GITHUB_TOKEN`, qui n'écrit
   `rust-toolchain.toml`, repli sur le préfixe. `actions/cache/restore` puis `save` explicites ; une PR n'écrit que si la clé exacte manque.
   `CARGO_INCREMENTAL=0` et sans infos de débogage pour réduire la taille. `cargo-deny` a son propre cache par version.
 - Cargo (apps Tauri) : `tauri-test-v1-`, clé sur leurs `Cargo.lock`, écrit par les PR seulement.
+- Cargo (app Mac) : `tauri-mac-ci-` (PR) et `tauri-mac-release-` (livraison), clé sur le `Cargo.lock` de l'app Windows.
 - npm : `actions/setup-node` avec `node-version-file: .nvmrc` et `cache: npm` (un seul `package-lock.json`).
 - Docker : `type=gha` par image pour `_image.yml`, `:buildcache` dans le registre pour l'API Estompe. Le `Dockerfile` Rust compile les
   dépendances dans leur couche (`cargo-chef`).

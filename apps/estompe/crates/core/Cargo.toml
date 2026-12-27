@@ -26,8 +26,8 @@ bzip2 = "0.6"
 tar = "0.4"
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
-# Coffre de l'OS : Credential Manager sous Windows (le refresh token y est stocké, jamais sur disque en clair) ; inutile sur Android
-keyring = { version = "3", default-features = false, features = ["windows-native"] }
+# Coffre de l'OS : Credential Manager sous Windows, trousseau sous macOS (le refresh token y est stocké, jamais sur disque en clair) ; inutile sur Android
+keyring = { version = "3", default-features = false, features = ["windows-native", "apple-native"] }
 zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [target.'cfg(windows)'.dependencies]
