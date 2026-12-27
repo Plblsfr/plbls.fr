@@ -11,10 +11,13 @@ la qualité voulue, la piste audio et la position de départ.
   160 kb/s ; vidéo réencodée en H.264 (segments MPEG-TS), ou recopiée sans réencodage en « Originale » quand l'appareil sait la décoder
   (seul l'audio est converti) : source H.264 en MPEG-TS, source HEVC en fMP4 (`init.mp4` puis `segNNNNN.m4s`).
 
-Recopie d'une source HEVC : l'appareil doit annoncer `hevc` pour une source 8 bits et `hevc10` pour une source 10 bits (HDR compris, dont
-le rendu sur un écran SDR est laissé au navigateur) ; toute autre profondeur est réencodée. La profondeur est lue par ffprobe à l'analyse
-du fichier ; pour un fichier analysé avant, elle est relue à la première lecture puis gardée. Si l'appareil ne décode finalement pas la vidéo
-recopiée (erreur de décodage, ou flux sans image), le lecteur rouvre seul un flux réencodé à la même position et n'annonce plus ce codec
+Recopie selon la profondeur de couleur : une source H.264 n'est recopiée qu'en 8 bits (la plupart des navigateurs ne décodent pas le H.264
+10 bits, réencodé même si l'appareil annonce `h264`). Pour une source HEVC, l'appareil doit annoncer `hevc` en 8 bits et `hevc10` en 10 bits
+(HDR compris, dont le rendu sur un écran SDR est laissé au navigateur). Toute autre profondeur est réencodée. La profondeur est lue par
+ffprobe à l'analyse du fichier ; si elle manque, elle est relue à la première lecture en « Originale » par un appareil qui annonce ce codec,
+puis gardée. Une source H.264 dont la profondeur reste inconnue est recopiée, une source HEVC est réencodée.
+
+Si l'appareil ne décode finalement pas la vidéo recopiée (erreur de décodage, ou flux sans image), le lecteur rouvre seul un flux réencodé à la même position et n'annonce plus ce codec
 (`entracte.refus`, retenu une semaine sur l'appareil, puis le codec est réessayé) ; une erreur de réseau ne retire aucun codec.
 
 Départ en cours de titre (`start`) : une vidéo réencodée sur le CPU commence au multiple de 4 s qui précède la position demandée (voir
@@ -27,7 +30,8 @@ MPEG-TS), la reprise reste approchée, à un groupe d'images près.
 La playlist n'est alors servie qu'une fois écrit le segment qui suit celui du point de reprise (5 s d'attente au plus) : servie plus tôt,
 le lecteur atteindrait la fin du premier segment avant de recharger la playlist et s'arrêterait quelques secondes.
 
-Paliers manuels, jamais au-dessus de la source : Originale (12 Mb/s au plus si réencodée), 1080p (8 Mb/s au plus), 720p (4 Mb/s), 480p (1,5 Mb/s).
+Paliers manuels, jamais au-dessus de la source : Originale (affichée « Originale (recommandée) » dans le lecteur, parce qu'elle seule permet la
+lecture directe et la recopie ; 12 Mb/s au plus si réencodée), 1080p (8 Mb/s au plus), 720p (4 Mb/s), 480p (1,5 Mb/s).
 Sur le CPU, Originale et 1080p sont encodées à qualité constante (`-preset superfast -crf 20`, plafonnée au débit du palier) : une image simple
 prend moins de débit et moins de processeur qu'à débit fixe. 720p et 480p gardent `veryfast` et un débit visé.
 Changer de piste audio, de palier ou de sous-titres rouvre un flux à la position courante (`start`) ; l'ancien est fermé et son
@@ -62,13 +66,16 @@ avec la même piste audio produisent donc les mêmes segments.
 
 ## Charge du processeur
 
-Sans bride, ffmpeg réencode le titre aussi vite que le processeur le permet jusqu'à la fin du fichier, même si personne ne regarde si loin :
-la liste HLS est complète dès l'ouverture et le processeur reste à plus de 90 % tant que le titre n'est pas fini.
+Un réencodage est limité de deux façons : sa vitesse, et son avance sur la lecture.
 
+- Avance : ffmpeg est suspendu dès qu'il a 5 min d'avance sur le lecteur le plus avancé, et reprend quand cette avance passe sous 290 s (voir
+  « Place sur le disque »). L'écart est court exprès : après une reprise, ffmpeg rattrape à pleine vitesse le temps passé suspendu, malgré
+  `-readrate` ; des suspensions courtes donnent de petits pics de processeur au lieu de longs. Pendant une pause de la lecture, ffmpeg finit
+  donc par s'arrêter de travailler.
 - `ENTRACTE_TRANSCODE_VITESSE` (2 par défaut, `0` pour supprimer la bride) : ffmpeg lit la source à ce multiple du temps réel (`-readrate`,
-  avec 30 s lues d'emblée pour remplir le premier segment et le tampon du lecteur). Le réencodage garde de l'avance sur la lecture sans
-  occuper le processeur en continu. Une lecture qui saute plus loin repart de là, comme avant. Ne concerne ni la recopie (voir « Place
-  sur le disque ») ni les segments déjà écrits ; le préchargement « Tout le film » avance donc à cette vitesse au plus.
+  avec 30 s lues d'emblée pour remplir le premier segment et le tampon du lecteur). Le réencodage prend de l'avance sur la lecture sans
+  occuper tout le processeur. Un saut à plus de 5 min en avant sort de la partie écrite et relance ffmpeg à cette position.
+  Ne concerne ni la recopie (voir « Place sur le disque ») ni les segments déjà écrits ; le préchargement « Tout le film » avance donc à cette vitesse au plus.
 - `ENTRACTE_TRANSCODE_THREADS` (0 par défaut = tous les cœurs) : `-threads` de libx264, pour laisser des cœurs à Keycloak, aux API et
   à la base. Sans effet sur les modes matériels.
 - Une limite `cpus:` sur le service `entracte-api` du compose borne en plus l'ensemble des ffmpeg.
@@ -80,12 +87,12 @@ la liste HLS est complète dès l'ouverture et le processeur reste à plus de 90
 
 Une recopie écrit aussi vite que le disque le permet : sans frein, un film entier serait sur le disque en quelques secondes.
 
-- Chaque seconde, ffmpeg est suspendu (`SIGSTOP`) pour toute recopie qui a 5 min d'avance sur le dernier segment servi à son lecteur le plus
-  avancé (préchargement compris). Il reprend (`SIGCONT`) dès qu'un lecteur demande un segment à moins de 3 min de la fin de ce qui est
-  écrit, ou attend un segment ou une liste. Un saut plus loin rouvre un flux, comme un saut hors de la partie écrite.
-- Quand le dossier temporaire dépasse les trois quarts de `ENTRACTE_TRANSCODE_MAX_GO` (vérifié toutes les 10 s), les réencodages sont suspendus
-  de la même façon, et les segments à plus de 5 min derrière la lecture de tous les lecteurs du transcodage sont effacés. Revenir dans la partie
-  effacée relance ffmpeg à cette position (réencodage sur le CPU) ou répond `401 stream_expired` (recopie, mode matériel) : le lecteur rouvre un flux.
+- Chaque seconde, ffmpeg est suspendu (`SIGSTOP`) pour tout transcodage, recopie ou réencodage, qui a 5 min d'avance sur le dernier segment
+  servi à son lecteur le plus avancé (préchargement compris). Il reprend (`SIGCONT`) dès qu'un lecteur demande un segment à moins de 3 min
+  (recopie) ou de 290 s (réencodage) de la fin de ce qui est écrit, ou attend un segment ou une liste. Un saut à plus de 5 min en avant sort de
+  la partie écrite : il relance ffmpeg à cette position (réencodage sur le CPU) ou rouvre un flux (recopie, mode matériel).
+- Quand le dossier temporaire dépasse les trois quarts de `ENTRACTE_TRANSCODE_MAX_GO` (vérifié toutes les 10 s), les segments à plus de
+  5 min derrière la lecture de tous les lecteurs du transcodage sont effacés. Revenir dans la partie effacée relance ffmpeg à cette position (réencodage sur le CPU) ou répond `401 stream_expired` (recopie, mode matériel) : le lecteur rouvre un flux.
 - Si le dossier dépasse quand même la limite, le transcodage le plus lourd parmi ceux qui n'ont aucun lecteur récent (rien reçu depuis 60 s) est
   arrêté, ses fichiers supprimés et ses flux fermés ; à défaut, le plus lourd de tous. Chaque lecteur reçoit `401` et doit rouvrir une lecture.
 
