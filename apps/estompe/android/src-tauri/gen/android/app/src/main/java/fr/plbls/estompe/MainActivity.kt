@@ -75,7 +75,6 @@ class EstompeNative(private val activity: MainActivity) {
   @Volatile private var progress = 0f
   @Volatile var openUrl = ""
   private val session by lazy { Session(activity) }
-  val dictee by lazy { Dictee(activity) }
   val diffusion by lazy { Diffusion(activity) }
   @JavascriptInterface fun fcmToken(): String = token
   @JavascriptInterface fun takeOpenUrl(): String = openUrl.also { openUrl = "" }
@@ -85,9 +84,6 @@ class EstompeNative(private val activity: MainActivity) {
   @JavascriptInterface fun arrierePlan() { activity.runOnUiThread { activity.moveTaskToBack(true) } }
   @JavascriptInterface fun pipState(json: String) { val o = JSONObject(json); activity.runOnUiThread { activity.setPip(o.optBoolean("active"), o.optBoolean("square"), o.optBoolean("playing")) } }
   @JavascriptInterface fun installState(): String = install
-  @JavascriptInterface fun dicteeDisponible(langue: String): Boolean = dictee.disponible()
-  @JavascriptInterface fun dicteeDemarrer(langue: String): String = dictee.demarrer(langue)
-  @JavascriptInterface fun dicteeArreter() = dictee.arreter()
   @JavascriptInterface fun installProgress(): Float = progress
   @JavascriptInterface fun castDisponible(): Boolean = diffusion.pret
   @JavascriptInterface fun castEtat(): String = diffusion.etat()
@@ -307,7 +303,6 @@ class MainActivity : TauriActivity() {
 
   override fun onPause() {
     super.onPause()
-    native.dictee.couper()
     if (VoiceService.running || PlaybackService.running) keepWebViewAlive()
   }
 

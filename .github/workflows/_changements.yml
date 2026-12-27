@@ -37,6 +37,7 @@ on:
       image_pellicule: { value: "${{ jobs.changements.outputs.image_pellicule }}" }
       image_vigie: { value: "${{ jobs.changements.outputs.image_vigie }}" }
       image_grenier: { value: "${{ jobs.changements.outputs.image_grenier }}" }
+      image_dictee: { value: "${{ jobs.changements.outputs.image_dictee }}" }
       image_security: { value: "${{ jobs.changements.outputs.image_security }}" }
       image_ui: { value: "${{ jobs.changements.outputs.image_ui }}" }
 
@@ -79,6 +80,7 @@ jobs:
       image_pellicule: ${{ steps.c.outputs.image_pellicule }}
       image_vigie: ${{ steps.c.outputs.image_vigie }}
       image_grenier: ${{ steps.c.outputs.image_grenier }}
+      image_dictee: ${{ steps.c.outputs.image_dictee }}
       image_security: ${{ steps.c.outputs.image_security }}
       image_ui: ${{ steps.c.outputs.image_ui }}
     steps:
@@ -105,7 +107,7 @@ jobs:
           c estompe_api 'api/estompe/**' '!**/*.md' deploy/estompe/.env.example docs/estompe/openapi.yaml \
             scripts/estompe/paquets-cargo.sh "${cargo[@]}" .dockerignore plbls.env
           c catalogue_permissions api/estompe/core/src/catalogue.rs docs/aegis/fonctionnalites.md
-          c estompe_tauri 'apps/estompe/**' '!**/*.md' plbls.env
+          c estompe_tauri 'apps/estompe/**' 'api/estompe/dictee/**' '!**/*.md' plbls.env
           c estompe_ci_image 'deploy/estompe/ci/**'
           c aegis_server 'api/aegis/**' 'api/commun/**' "${cargo[@]}"
           c security_server 'api/security/**' 'api/commun/**' '!**/*.md' "${cargo[@]}"
@@ -138,6 +140,7 @@ jobs:
           c image_pellicule "${cargo[@]}" .dockerignore 'api/pellicule/**' 'api/commun/**' '!**/*.md' deploy/pellicule/.env.example plbls.env
           c image_vigie "${cargo[@]}" "${npm[@]}" 'api/vigie/**' 'api/commun/**' 'web/vigie/**' 'packages/ui/**' 'packages/ui-svelte/**' tsconfig.base.json '!**/*.md' deploy/vigie/.env.example plbls.env
           c image_grenier "${cargo[@]}" .dockerignore 'api/grenier/**' 'api/commun/**' '!**/*.md' deploy/grenier/.env.example plbls.env
+          c image_dictee "${cargo[@]}" .dockerignore 'api/estompe/dictee/**' 'api/commun/**' '!**/*.md' plbls.env
           c image_ui "${npm[@]}" 'packages/ui/**' '!**/*.md' "${image[@]}"
       - id: e
         name: Projets npm à vérifier (job front)

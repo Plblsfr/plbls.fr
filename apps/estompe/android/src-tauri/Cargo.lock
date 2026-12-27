@@ -456,6 +456,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "bzip2"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f3a53fac24f34a81bc9954b5d6cfce0c21e18ec6959f44f56e8e90e4bb7c346c"
+dependencies = [
+ "libbz2-rs-sys",
+]
+
+[[package]]
 name = "cairo-rs"
 version = "0.18.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1145,7 +1154,9 @@ version = "0.0.0"
 dependencies = [
  "argon2",
  "base64 0.22.1",
+ "bzip2",
  "chacha20poly1305",
+ "estompe-dictee",
  "flate2",
  "image",
  "keyring",
@@ -1162,6 +1173,14 @@ dependencies = [
  "windows-sys 0.61.2",
  "zeroize",
  "zip",
+]
+
+[[package]]
+name = "estompe-dictee"
+version = "0.0.0"
+dependencies = [
+ "libloading 0.9.1",
+ "serde_json",
 ]
 
 [[package]]
@@ -2321,6 +2340,12 @@ dependencies = [
  "libloading 0.7.4",
  "once_cell",
 ]
+
+[[package]]
+name = "libbz2-rs-sys"
+version = "0.2.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1d7ec35daa100c021d93d843dffb47767f7a042751403fccb254424fb4ba9252"
 
 [[package]]
 name = "libc"

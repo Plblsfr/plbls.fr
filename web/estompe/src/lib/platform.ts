@@ -104,15 +104,20 @@ export interface SettingsPage {
   page: Component
 }
 
-export interface RappelsDictee {
-  partiel(texte: string): void
-  final(texte: string): void
-  fin(erreur?: string): void
+export type TexteDicte = (texte: string, fin: boolean) => void
+
+export interface FluxDictee {
+  ajouter(son: ArrayBuffer): void
+  terminer(): void
+  abandonner(): void
 }
 
-export interface DicteeDriver {
-  disponible(langue: string): Promise<boolean>
-  demarrer(langue: string, rappels: RappelsDictee): Promise<() => Promise<void>>
+export interface DicteeLocale {
+  etat(): Promise<{ installe: boolean; taille: number }>
+  installer(avancer: (a: { recu: number; total: number | null }) => void): Promise<void>
+  annuler(): Promise<void>
+  supprimer(): Promise<void>
+  ouvrir(recevoir: TexteDicte, perdu: () => void): Promise<FluxDictee>
 }
 
 export type SourceEnregistrement = { url: string; nom: string; taille: number | null } | { blob: Blob; nom: string }
@@ -202,7 +207,7 @@ export interface Platform {
   network?: NetworkDriver
   /** Application au premier plan (jeu en cours), si la plateforme sait la détecter. */
   foregroundApp?(): Promise<string | null>
-  dictee?: DicteeDriver
+  dictee?: DicteeLocale
   enregistrement?: EnregistrementDriver
   ouvrirFichier?(url: () => Promise<string | null>): Promise<boolean>
   cast?: CastDriver

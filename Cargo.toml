@@ -16,6 +16,7 @@ members = [
   "api/estompe/estompe-api",
   "api/estompe/core",
   "api/estompe/block",
+  "api/estompe/dictee",
   "api/estompe/blocks/*",
 ]
 exclude = ["apps/estompe/crates", "apps/estompe/windows", "apps/estompe/android"]
@@ -92,6 +93,8 @@ estompe-block-avatars = { path = "api/estompe/blocks/avatars" }
 estompe-block-badges = { path = "api/estompe/blocks/badges" }
 estompe-block-signalements = { path = "api/estompe/blocks/signalements" }
 estompe-block-activite-statut = { path = "api/estompe/blocks/activite-statut" }
+estompe-block-dictee = { path = "api/estompe/blocks/dictee" }
+estompe-dictee = { path = "api/estompe/dictee" }
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }

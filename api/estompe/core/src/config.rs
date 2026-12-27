@@ -43,6 +43,7 @@ pub struct Config {
     pub transcribe_model: String,
     pub transcribe_alpha: bool,
     pub transcribe_language: String,
+    pub dictee_url: String,
     pub entracte_url: String,
     pub entracte_token: String,
     pub sablier_token: String,
@@ -143,6 +144,7 @@ impl Config {
             transcribe_model: env("TRANSCRIBE_MODEL", "Systran/faster-whisper-small"),
             transcribe_alpha: get("TRANSCRIBE_ALPHA") != "false",
             transcribe_language: get("TRANSCRIBE_LANGUAGE"),
+            dictee_url: get("DICTEE_URL"),
             entracte_url: get("ENTRACTE_INTERNE_URL")
                 .trim_end_matches('/')
                 .to_string(),
@@ -286,6 +288,7 @@ mod tests {
             ("TRANSCRIBE_MODEL", "mod"),
             ("TRANSCRIBE_ALPHA", "false"),
             ("TRANSCRIBE_LANGUAGE", "fr"),
+            ("DICTEE_URL", "ws://d"),
             ("LIVEKIT_API_URL", "http://lk:1"),
             ("VOICE_MAX_SCREEN_FPS", "30"),
             ("VOICE_MAX_SCREEN_HEIGHT", "1080"),
@@ -312,6 +315,7 @@ mod tests {
         assert_eq!(c.transcribe_model, "mod");
         assert!(!c.transcribe_alpha);
         assert_eq!(c.transcribe_language, "fr");
+        assert_eq!(c.dictee_url, "ws://d");
         assert_eq!(c.livekit.api_url, "http://lk:1");
         assert_eq!(
             (c.livekit.max_screen_fps, c.livekit.max_screen_height),

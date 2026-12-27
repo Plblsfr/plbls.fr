@@ -52,7 +52,6 @@ a.grf-item-lien[href]:hover { background: var(--papier-2); }
 .grf-outils .grf-bulle-lien { flex: 1; min-width: 0; }
 .grf-outils .grf-bulle-lien input { flex: 1; width: auto; min-width: 0; height: 40px; }
 .grf-outils .grf-bulle-btn { width: 44px; height: 40px; }
-.grf-micro.grf-enregistre { background: var(--danger-fond); color: var(--danger); }
 .grf-dictee { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: var(--r-s); background: var(--rose-doux); color: var(--encre-2); font-size: 14px; }
 .grf-onde { width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--danger); animation: grf-pouls 1.2s ease-in-out infinite; }
 @keyframes grf-pouls { 50% { transform: scale(0.6); opacity: 0.5; } }
