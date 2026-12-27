@@ -85,6 +85,11 @@ fn block_list() -> Vec<Block<AppState>> {
             needs: &[],
             mount: estompe_block_activite_statut::mount,
         },
+        Block {
+            name: "dictee",
+            needs: &[],
+            mount: estompe_block_dictee::mount,
+        },
     ]
 }
 
@@ -434,7 +439,7 @@ mod tests {
     }
 
     #[test]
-    fn les_quinze_blocs() {
+    fn les_seize_blocs() {
         let blocs = block_list();
         let noms: Vec<_> = blocs.iter().map(|b| b.name).collect();
         assert_eq!(
@@ -454,7 +459,8 @@ mod tests {
                 "avatars",
                 "badges",
                 "signalements",
-                "activite-statut"
+                "activite-statut",
+                "dictee"
             ]
         );
         for b in &blocs {

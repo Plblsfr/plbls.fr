@@ -277,7 +277,7 @@ services:
       redis: { condition: service_healthy }
       livekit: { condition: service_started }
     expose: ["8080"]
-    networks: [default, postgres-net, redis]
+    networks: [default, postgres-net, redis, dictee]
 
   transcribe:
     image: ghcr.io/speaches-ai/speaches:0.8.3-cpu@sha256:21e3df06d842fb7802ab470dd77c25f0e8c0d22950e8d8c6ae886e851af53ef8
@@ -285,6 +285,17 @@ services:
     security_opt: [no-new-privileges:true]
     volumes: [transcribe-models:/home/ubuntu/.cache/huggingface/hub]
     expose: ["8000"]
+
+  dictee:
+    image: ghcr.io/plblsfr/estompe-dictee:${ESTOMPE_DICTEE_TAG:-latest}
+    restart: unless-stopped
+    <<: [*durci, *lecture-seule]
+    environment:
+      - RUST_LOG
+    cpu_shares: 256
+    mem_limit: 2g
+    expose: ["8080"]
+    networks: [dictee]
 
   valhalla:
     image: ghcr.io/valhalla/valhalla-scripted:3.9.3@sha256:d438516425e785442562852d2f38d048478b6895bb15850491b81332f85bc4be
@@ -423,6 +434,8 @@ networks:
     external: true
     name: ${MEDIAS_NETWORK:?MEDIAS_NETWORK est obligatoire (réseau de la stack média, jamais celui du reverse proxy)}
   redis:
+    internal: true
+  dictee:
     internal: true
 
 volumes:

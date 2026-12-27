@@ -99,7 +99,7 @@ pub static CATALOGUE: &[Entree] = &[
             "GET /servers/{id}/voice/stats", "GET /servers/{id}/music", "GET /servers/{id}/watch", "GET /voice/{cid}/music",
             "GET /voice/{cid}/watch", "GET /servers/{id}/cinema", "GET /voice/{cid}/cinema", "GET /voice/{cid}/draw", "GET /voice/{cid}/screen-preview/{uid}",
             "GET /channels/{cid}/videos",
-            "GET /channels/{cid}/videos/posts/{mid}/thumb", "GET /ws", "POST /ws-ticket", "GET /changelog", "POST /changelog/seen",
+            "GET /channels/{cid}/videos/posts/{mid}/thumb", "GET /ws", "GET /ws/dictee", "POST /ws-ticket", "GET /changelog", "POST /changelog/seen",
         ]),
     e("servers.create", "Serveurs", "Créer un serveur", "Créer de nouveaux serveurs").routes(&["POST /servers"]),
     e("servers.join", "Serveurs", "Rejoindre un serveur", "Rejoindre un serveur avec un lien d'invitation")

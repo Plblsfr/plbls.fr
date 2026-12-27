@@ -2,9 +2,9 @@
   import { Attente, Icon, menuFrom, type MenuItem, BoutonIcone, Bouton, Alerte } from '@plbls/ui-svelte'
   import { onDestroy, untrack } from 'svelte'
   import { api } from '../../lib/api'
-  import { platform } from '../../lib/platform'
   import { completerEntete } from '../../lib/entete.svelte'
-  import { Dictee } from './dictee.svelte'
+  import BoutonDictee from '../../components/BoutonDictee.svelte'
+  import { Dictee } from '../../lib/dictee.svelte'
   import { apercu } from './format'
   import type GriffonEditeur from './GriffonEditeur.svelte'
   import GriffonPersonnes from './GriffonPersonnes.svelte'
@@ -30,20 +30,14 @@
     chargement = essai
   }
   const tags = $derived(griffon.tags.map((t) => t.tag))
-  const dictee = new Dictee(() => platform.dictee)
-  void dictee.verifier()
+  const dictee = new Dictee()
   const ouverte = untrack(() => id)
-  onDestroy(() => { void dictee.arreter(); queueMicrotask(() => griffon.quitterVide(ouverte)) })
+  onDestroy(() => { queueMicrotask(() => griffon.quitterVide(ouverte)) })
 
   $effect(() => {
     id
-    return () => { void dictee.arreter() }
+    return () => dictee.abandonner()
   })
-
-  function basculerDictee() {
-    if (dictee.actif) { void dictee.arreter(); return }
-    void dictee.demarrer((t) => editeur?.insererTexte(t))
-  }
 
   function joindre(f: File): Promise<string> {
     return griffon.joindre(id, f, f.name, refusAvantEnvoi(f))
@@ -100,11 +94,7 @@
         <div class="grf-garder"><Bouton compact onclick={() => router.go(hrefNote(griffon.garderMonTexte(id)))}>Garder mon texte dans une nouvelle note</Bouton></div>
       </Alerte>
     {/if}
-    {#if dictee.actif || dictee.erreur}
-      <p class="grf-dictee" role="status" aria-live="polite">
-        {#if dictee.erreur}{dictee.erreur}{:else}<span class="grf-onde" aria-hidden="true"></span>{dictee.partiel || 'Je t’écoute…'}{/if}
-      </p>
-    {/if}
+    {#if dictee.phase === 'ecoute'}<p class="grf-dictee" role="status"><span class="grf-onde" aria-hidden="true"></span>Je t’écoute…</p>{/if}
     <textarea
       class="grf-note-titre"
       rows="1"
@@ -117,7 +107,7 @@
       onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); editeur?.focaliser() } }}
     ></textarea>
     <p class="grf-meta">Modifiée {quand(note.updated_at)}{note.tags.length ? ' · ' : ''}{#each note.tags as t, i (t)}{i ? ' ' : ''}<a class="grf-tag" href={hrefTag(t)}>#{t}</a>{/each}
-      {#if dictee.disponible && !lecture}<Bouton variante="contour" compact class={dictee.actif ? 'grf-micro grf-enregistre' : 'grf-micro'} icone={dictee.actif ? 'micoff' : 'mic'} aria-pressed={dictee.actif} title={dictee.actif ? undefined : 'La voix est transcrite sur cet appareil'} onclick={basculerDictee}>{dictee.actif ? 'Arrêter la dictée' : 'Dicter'}</Bouton>{/if}
+      {#if !lecture && editeur}<BoutonDictee {dictee} commencer={() => editeur!.dicter()} texte />{/if}
     </p>
     {#if !note.deleted_at}<GriffonPersonnes genre="note" {id} role={note.role} {onpartager} />{/if}
     {#await chargement}
@@ -138,6 +128,7 @@
         reessayerFichier={(s) => griffon.reessayerFichier(s)}
         retirerFichier={(s) => void griffon.retirerFichier(s)}
         apercu={apercuLien}
+        {dictee}
         {titres}
         {tags}
       />

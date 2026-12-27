@@ -3,6 +3,9 @@
   import { Loader, Icon, confirmer, surcoucheOuverte, BoutonIcone, octets } from '@plbls/ui-svelte'
   import PollModal from './PollModal.svelte'
   import VoiceNote from './VoiceNote.svelte'
+  import BoutonDictee from './BoutonDictee.svelte'
+  import { Dictee } from '../lib/dictee.svelte'
+  import { ZoneDictee } from '../lib/dictee-zone'
   import { tick, onMount, onDestroy, untrack } from 'svelte'
   import { app } from '../lib/store.svelte'
   import { estVideo, sizeLabel, tropLong } from '../lib/files'
@@ -71,6 +74,21 @@
   let plus = $state(false)
   $effect(() => { if (plus) return fermableParRetour(() => (plus = false)) })
   let fileInput = $state<HTMLInputElement>()
+
+  const dictee = new Dictee()
+  onDestroy(() => dictee.abandonner())
+  function dicter() {
+    const zone = new ZoneDictee(text, ta.selectionStart, ta.selectionEnd)
+    return (dicte: string) => {
+      const r = ta && zone.ecrire(text, dicte)
+      if (!r) return false
+      const suivre = ta.selectionStart === ta.selectionEnd
+      text = r.texte
+      typed()
+      void tick().then(() => { if (!ta) return; if (suivre) ta.setSelectionRange(r.curseur, r.curseur); sync(); ta.scrollTop = ta.scrollHeight })
+      return true
+    }
+  }
 
   let ecarte = $state<number | null>(null)
   const mentionLue = $derived(mentionAt(text, caret))
@@ -262,6 +280,7 @@
   }
 
   async function send() {
+    await dictee.arreter()
     if (!canSend) return
     if (app.canConv(convKey, 'mention_everyone')) {
       const touches = Math.max(0, ...groupesCites(text).map((g) => app.groupCountOf(convKey, g) ?? 0))
@@ -438,7 +457,7 @@
           bind:value={text}
           rows="1"
           enterkeyhint={auDoigt() ? 'enter' : 'send'}
-          {placeholder}
+          placeholder={dictee.phase === 'ecoute' ? 'Je t’écoute…' : placeholder}
           aria-label={placeholder}
           oninput={() => { sync(); typed(); convert() }}
           onclick={sync}
@@ -455,11 +474,12 @@
           <BoutonIcone icone="sourire" label="Emojis" class="composer-ib" onclick={(e) => { emojiAuDoigt = 'pointerType' in e && e.pointerType === 'touch'; emoji ? closeEmoji() : (emoji = true); gif = false; plus = false }} aria-expanded={emoji} aria-haspopup="dialog" />
           {#if emoji}<EmojiPicker onpick={addEmoji} onclose={closeEmoji} recherche={!emojiAuDoigt} />{/if}
         </span>
+        <BoutonDictee {dictee} commencer={dicter} class="composer-ib" />
       </div>
       {/if}
     </div>
     {#if !voiceOn}
-      {#if text.trim() || files.length}
+      {#if text.trim() || files.length || dictee.actif}
         <button class="composer-send" disabled={!canSend} onclick={send} aria-label="Envoyer" title="Envoyer"><Icon name="envoi" size={18} /></button>
       {:else if canAttach}
         <button class="composer-send" onpointerdown={voicePress} onclick={voiceClick} aria-label="Message vocal" title="Message vocal"><Icon name="mic" size={18} /></button>

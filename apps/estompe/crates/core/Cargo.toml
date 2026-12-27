@@ -21,6 +21,9 @@ tokio = { version = "1", features = ["time", "sync", "macros"] }
 libloading = "0.9"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp"] }
 tract-onnx = "0.21"
+moteur-dictee = { package = "estompe-dictee", path = "../../../../api/estompe/dictee", default-features = false }
+bzip2 = "0.6"
+tar = "0.4"
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
 # Coffre de l'OS : Credential Manager sous Windows (le refresh token y est stocké, jamais sur disque en clair) ; inutile sur Android
@@ -33,9 +36,7 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_
 [target.'cfg(target_os = "android")'.dependencies]
 webpki-root-certs = "1"
 flate2 = "1"
-tar = "0.4"
 
 [dev-dependencies]
 webpki-root-certs = "1"
 flate2 = "1"
-tar = "0.4"

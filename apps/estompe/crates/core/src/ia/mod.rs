@@ -277,8 +277,8 @@ pub fn ia_lister(app: AppHandle, ia: State<'_, Ia>, prefixe: String) -> Result<V
 
 #[derive(Serialize, Clone)]
 pub struct Avancement {
-    recu: u64,
-    total: Option<u64>,
+    pub recu: u64,
+    pub total: Option<u64>,
 }
 
 async fn telecharger(url: &str, ecrire: impl FnMut(&[u8]) -> Result<(), String>, annule: &AtomicBool, canal: &Channel<Avancement>) -> Result<(), String> {
@@ -321,7 +321,7 @@ fn oublier_partiel(cible: &Path) {
     let _ = fs::remove_file(cible.with_extension("etag"));
 }
 
-async fn telecharger_fichier(url: &str, cible: &Path, annule: &AtomicBool, avancer: impl Fn(Avancement)) -> Result<(), String> {
+pub(crate) async fn telecharger_fichier(url: &str, cible: &Path, annule: &AtomicBool, avancer: impl Fn(Avancement)) -> Result<(), String> {
     let (partiel, marque) = (cible.with_extension("partiel"), cible.with_extension("etag"));
     let deja = fs::metadata(&partiel).map(|m| m.len()).unwrap_or(0);
     let mut demande = client()?.get(url);

@@ -28,6 +28,7 @@
   import { SANS_MESSAGERIE, searchSettings, SETTINGS_ICONS, SETTINGS_TABS, type SettingsTab } from '../lib/settings.svelte'
   import SettingsNotifications from '../blocks/notifications/SettingsNotifications.svelte'
   import SaisieTouche from './SaisieTouche.svelte'
+  import SettingsDictee from './SettingsDictee.svelte'
   import SettingsDebug from './SettingsDebug.svelte'
   import SettingsSons from './SettingsSons.svelte'
   import SettingsTelechargements from './SettingsTelechargements.svelte'
@@ -412,6 +413,7 @@
               </div>
             </section>
 
+            {#if platform.dictee}<SettingsDictee />{/if}
             {#if Ptt || Player}
               <div class="p-carte">
                 {#if Ptt}<Ptt />{/if}

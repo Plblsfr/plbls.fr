@@ -1,0 +1,36 @@
+[package]
+name = "estompe-dictee"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+name = "dictee"
+
+[[bin]]
+name = "dictee"
+path = "src/main.rs"
+required-features = ["serveur"]
+
+[features]
+default = ["serveur"]
+serveur = ["dep:anyhow", "dep:axum", "dep:commun", "dep:futures-util", "dep:tokio", "dep:tracing", "dep:tracing-subscriber"]
+
+[dependencies]
+libloading = "0.9"
+serde_json.workspace = true
+anyhow = { workspace = true, optional = true }
+axum = { workspace = true, optional = true }
+commun = { workspace = true, optional = true }
+futures-util = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true }
+tracing = { workspace = true, optional = true }
+tracing-subscriber = { workspace = true, optional = true }
+
+[dev-dependencies]
+tokio-tungstenite.workspace = true

@@ -9,6 +9,13 @@ export async function invoke<T = void>(cmd: string, args?: InvokeArgs, options?:
   return call<T>(cmd, args, options)
 }
 
+export async function canal<T>(recevoir: (message: T) => void) {
+  const { Channel } = await import('@tauri-apps/api/core')
+  const c = new Channel<T>()
+  c.onmessage = recevoir
+  return c
+}
+
 /** fetch fait par Rust (commande native_fetch) : sans en-tête Origin, que Keycloak refuse depuis le webview. */
 export async function nativeFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const headers = Object.entries((init?.headers ?? {}) as Record<string, string>)

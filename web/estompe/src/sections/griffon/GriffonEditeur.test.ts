@@ -101,11 +101,16 @@ describe('éditeur de Griffon', () => {
     expect(vue.container.querySelector('.grf-echeance-puce')).toHaveTextContent('15 janv.')
   })
 
-  it('la dictée insère le texte et publie le Markdown', async () => {
+  it('la dictée remplace son texte au fil de la voix et publie le Markdown', async () => {
     const { vue, dernier } = monter('Bonjour')
     await waitFor(() => expect(prose(vue.container)).not.toBeNull())
-    vue.component.insererTexte('à tous')
+    const ecrire = vue.component.dicter()
+    expect(ecrire('à')).toBe(true)
+    expect(ecrire('à tous')).toBe(true)
     await waitFor(() => expect(dernier()).toBe('Bonjour à tous'))
+    await vue.rerender({ contenu: 'Autre chose' })
+    expect(ecrire('à tous et à')).toBe(false)
+    expect(dernier()).toBe('Bonjour à tous')
   })
 
   it('reprend le contenu reçu d’ailleurs sans le republier', async () => {

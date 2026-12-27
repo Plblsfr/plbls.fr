@@ -79,6 +79,7 @@
     .ia-pieces img { width: 28px; height: 28px; object-fit: cover; border-radius: var(--r-xs); }
     .ia-joindre { width: max(40px, var(--cible)); height: max(40px, var(--cible)); border-radius: 999px; }
     .ia-envoi { width: max(40px, var(--cible)); height: max(40px, var(--cible)); border-radius: 999px; background: var(--rose-fonce); color: var(--sur-rose-fonce); }
+    .ia-dicter { width: max(40px, var(--cible)); height: max(40px, var(--cible)); border-radius: 999px; }
     .ia-envoi:disabled { background: var(--papier-3); color: var(--gris); }
     .ia-md table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 8px 0; font-size: 14px; }
     .ia-md th, .ia-md td { border: 1px solid var(--trait); padding: 4px 8px; text-align: left; vertical-align: top; }

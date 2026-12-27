@@ -183,7 +183,7 @@ système de Chromium doivent être présentes).
   - `GriffonSpace` : recherche ; vues accueil, dossier, note, tag,
     recherche, partages, corbeille et lien `[[Titre]]` (`vues.ts`). Sous 760 px, le panneau devient un tiroir.
   - `GriffonNote` : fil d'Ariane, titre, tags, éditeur, rétroliens, menu (déplacer : `GriffonDeplacer`, partager : `GriffonPartage`,
-    exporter en Markdown, corbeille) et bouton de dictée quand la plateforme en a une.
+    exporter en Markdown, corbeille) et bouton de dictée.
   - `GriffonEditeur` : éditeur riche bâti sur Tiptap (ProseMirror), chargé à part (`import()` dans `GriffonNote`) ; le Markdown reste
     la source. `schema.ts` décrit les nœuds de Griffon (liens `[[…]]`, échéances, encadrés, inclusions, aperçus de liens, images
     jointes, surlignage `==…==`, notes de bas de page `[^n]`, HTML gardé en bloc brut) et convertit Markdown ↔ document (`versDoc`, `versMarkdown`, testé aller-retour) ;
@@ -193,7 +193,7 @@ système de Chromium doivent être présentes).
     transformer, dupliquer, supprimer), bulle de mise en forme sur la sélection, barre d'outils au-dessus du clavier sur écran tactile.
     `GriffonImage` affiche les fichiers joints ; `rendu.ts` surligne les résultats de recherche.
   - Hors ligne : `depot.ts` (IndexedDB par compte), `file.ts` (file des écritures rejouée au retour du réseau), `griffon.svelte.ts`
-    (état, synchronisation `GET /sync`, copies de conflit signalées). `dictee.svelte.ts` : dictée native (`platform.dictee`), absente sur le web.
+    (état, synchronisation `GET /sync`, copies de conflit signalées).
   - Styles : `src/styles/griffon.css` (classes `grf-*`).
 - `src/sections/pellicule` : section Pellicule (photos et vidéos, API à part : service `pellicule`, permission `pellicule:access`).
   Affichée selon `GET /me` de Pellicule (`app.pellicule`, `loadPellicule`) ; `pelliculeUrl` : `PELLICULE_PUBLIC_URL` de l'image, `VITE_PELLICULE_URL`

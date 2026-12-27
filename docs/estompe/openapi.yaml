@@ -2515,6 +2515,18 @@ paths:
       security: []
       parameters: [{name: ticket, in: query, required: true, schema: {type: string}}]
       responses: {"101": {description: Switching Protocols}, "401": {description: bad_ticket}}
+  /ws/dictee:
+    get:
+      tags: [temps réel]
+      summary: "WebSocket de dictée : son mono 16 kHz en 16 bits, texte au fil de la voix (voir docs/dictee.md)"
+      security: []
+      parameters: [{name: ticket, in: query, required: true, schema: {type: string}}]
+      responses:
+        "101": {description: Switching Protocols}
+        "401": {description: bad_ticket}
+        "409": {description: "`dictation_active` : une seule dictée à la fois par personne"}
+        "501": {description: dictation_disabled}
+        "503": {description: "`dictation_busy` : aucune place libre ou service injoignable"}
 
 components:
   securitySchemes:
