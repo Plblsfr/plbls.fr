@@ -15,12 +15,12 @@ describe('plateforme web', () => {
     expect(platform.spaces).toEqual([])
     expect(platform.updates.installOnBlock).toBe(true)
   })
-  it("ne propose un installeur que sur Android et Windows", () => {
+  it("ne propose un installeur que sur Android, Windows et Mac", () => {
     expect(appareil('Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 0)).toBe('windows')
     expect(appareil('Mozilla/5.0 (Linux; Android 15; Pixel 8)', 5)).toBe('android')
     expect(appareil('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', 5)).toBe('ios')
     expect(appareil('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 5)).toBe('ios')
-    expect(appareil('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 0)).toBe('')
+    expect(appareil('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 0)).toBe('mac')
     expect(appareil('Mozilla/5.0 (X11; Linux x86_64)', 0)).toBe('')
   })
   it("donne une adresse d'installeur propre à chaque version, qu'aucun cache n'a pu garder", () => {

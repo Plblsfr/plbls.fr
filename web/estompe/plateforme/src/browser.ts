@@ -2,8 +2,10 @@ export const isStandalone = () => typeof matchMedia !== 'undefined' && matchMedi
 
 export const installeur = (fichier: string) => `/updates/${fichier}?v=${encodeURIComponent(__APP_VERSION__)}`
 
-export const appareil = (agent = navigator.userAgent, points = navigator.maxTouchPoints): 'android' | 'ios' | 'windows' | '' =>
-  /Android/.test(agent) ? 'android' : /iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && points > 1) ? 'ios' : /Windows/.test(agent) ? 'windows' : ''
+export const appareil = (agent = navigator.userAgent, points = navigator.maxTouchPoints): 'android' | 'ios' | 'windows' | 'mac' | '' =>
+  /Android/.test(agent) ? 'android' : /iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && points > 1) ? 'ios' : /Windows/.test(agent) ? 'windows' : /Macintosh/.test(agent) ? 'mac' : ''
+
+export const OUVERTURE_MAC = 'Pour macOS 14 ou plus. Glisse Plbls dans Applications et ouvre-la. macOS la bloque la première fois : va dans Réglages Système › Confidentialité et sécurité, puis clique sur « Ouvrir quand même ».'
 
 export async function ouvrirFichier(url: () => Promise<string | null>): Promise<boolean> {
   const onglet = window.open('', '_blank')

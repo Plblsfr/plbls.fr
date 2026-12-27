@@ -52,7 +52,7 @@ export function filtrer(banques: Banque[], texte: string): Banque[] {
 
 export const aReconnecter = (l: Liaison) => l.state !== 'active'
 
-export const dansApp = (hote = location.hostname) => hote === 'tauri.localhost'
+export const dansApp = (hote = location.hostname, protocole = location.protocol) => hote === 'tauri.localhost' || protocole === 'tauri:'
 
 export function ouvrirLien(url: string, hote = location.hostname) {
   if (!dansApp(hote)) {

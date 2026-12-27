@@ -8,15 +8,16 @@ import { fileURLToPath } from 'node:url'
 // Version de l'app : celle de tauri.conf.json (la CI y écrit celle de .version avant le build).
 const appVersion: string = JSON.parse(readFileSync('../../apps/estompe/windows/src-tauri/tauri.conf.json', 'utf8')).version
 
-// Chaque plateforme (web, windows, android) a son dossier avec son `src/platform.ts` ; le mode de build la choisit (`--mode windows`).
-// web : plateforme/ (image nginx) ; windows et android : apps/estompe/<plateforme> (coques Tauri).
-const platformOf = (mode: string) => (mode === 'windows' || mode === 'android' ? `../../apps/estompe/${mode}` : './plateforme')
+// Chaque plateforme (web, windows, macos, android) a son dossier avec son `src/platform.ts` ; le mode de build la choisit (`--mode windows`).
+// web : plateforme/ (image nginx) ; windows, macos et android : apps/estompe/<plateforme> (coques Tauri).
+const native = (mode: string) => ['windows', 'macos', 'android'].includes(mode)
+const platformOf = (mode: string) => (native(mode) ? `../../apps/estompe/${mode}` : './plateforme')
 const dir = (p: string) => fileURLToPath(new URL(p, import.meta.url))
 
 const plblsEnv = Object.fromEntries(readFileSync('../../plbls.env', 'utf8').split('\n').map((l) => /^([A-Z0-9_]+)=(.*)$/.exec(l.trim())).filter((m) => m !== null).map((m) => [m[1], m[2]]))
 const VARIABLES_NATIVES = { VITE_API_URL: 'API_URL', VITE_GATEWAY_URL: 'GATEWAY_URL', VITE_KEYCLOAK_ISSUER: 'KEYCLOAK_ISSUER', VITE_ENTRACTE_URL: 'ENTRACTE_PUBLIC_URL', VITE_REGIE_URL: 'REGIE_PUBLIC_URL', VITE_SABLIER_URL: 'SABLIER_PUBLIC_URL', VITE_TIRELIRE_URL: 'TIRELIRE_PUBLIC_URL', VITE_GRIFFON_URL: 'GRIFFON_PUBLIC_URL', VITE_PELLICULE_URL: 'PELLICULE_PUBLIC_URL', VITE_ESCALE_URL: 'ESCALE_PUBLIC_URL', VITE_VIGIE_URL: 'VIGIE_PUBLIC_URL', VITE_GRENIER_URL: 'GRENIER_PUBLIC_URL', VITE_WEB_URL: 'WEB_PUBLIC_URL' }
 const nativeEnv = (mode: string) => {
-  if (mode !== 'windows' && mode !== 'android') return {}
+  if (!native(mode)) return {}
   const env = loadEnv(mode, process.cwd(), 'VITE_')
   return Object.fromEntries(Object.entries(VARIABLES_NATIVES).map(([vite, cle]) => [`import.meta.env.${vite}`, JSON.stringify(env[vite] || plblsEnv[cle] || '')]))
 }
@@ -34,8 +35,8 @@ export default defineConfig(({ mode }) => ({
     svelte(),
     VitePWA({
       registerType: 'autoUpdate',
-      injectRegister: mode === 'windows' || mode === 'android' ? false : 'auto',
-      selfDestroying: mode === 'windows' || mode === 'android',
+      injectRegister: native(mode) ? false : 'auto',
+      selfDestroying: native(mode),
       manifest: {
         name: 'Plbls',
         short_name: 'Plbls',
@@ -69,7 +70,7 @@ export default defineConfig(({ mode }) => ({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],
-    include: ['src/**/*.test.ts', 'plateforme/src/**/*.test.ts', '../../apps/estompe/windows/src/**/*.test.ts', '../../apps/estompe/android/src/**/*.test.ts', '../../apps/estompe/crates/core/ts/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'plateforme/src/**/*.test.ts', '../../apps/estompe/windows/src/**/*.test.ts', '../../apps/estompe/macos/src/**/*.test.ts', '../../apps/estompe/android/src/**/*.test.ts', '../../apps/estompe/crates/core/ts/**/*.test.ts'],
     css: false,
     testTimeout: 20000, // runners CI lents : le 1er rendu à froid dépasse 5 s
   },

@@ -346,6 +346,23 @@ Les options actives figurent dans le journal de debug et dans l'export de mesure
 Feature cargo `overlay-natif`, désactivée par défaut : overlay des participants du vocal rendu par Slint, avec son moteur logiciel, dans une fenêtre Win32 transparente,
 sans webview. Fonctionnement, rendu comparé et mesures restantes : [docs/estompe/overlay-natif.md](../../docs/estompe/overlay-natif.md).
 
+## Application Mac (essai, sans compte Apple)
+
+Même projet Tauri que l'app Windows (`apps/estompe/windows/src-tauri`), complété par `tauri.macos.conf.json` et `Info.plist` ; le front est dans `apps/estompe/macos/src`
+(`--mode macos`) et reprend la connexion, les mises à jour, les téléchargements et le raccourci push-to-talk de Windows. L'app est universelle (Apple Silicon et Intel), pour macOS 14 ou plus.
+L'origine de sa fenêtre est `tauri://localhost`, à garder dans les variables `*ALLOWED_ORIGINS` de `plbls.env`.
+
+- **Signature** : ad hoc (`signingIdentity: "-"`), gratuite. L'app n'est pas validée par Apple : à la première ouverture, il faut passer par Réglages Système › Confidentialité et sécurité › « Ouvrir quand même ».
+- **Après une mise à jour** : macOS ne reconnaît pas la nouvelle version comme la même app. Il peut redemander l'accès au micro et à la caméra, et le mot de passe de session pour lire le trousseau, où est gardé le refresh token.
+- **Mises à jour** : même `latest.json` que Windows (`darwin-aarch64` et `darwin-x86_64`, ajoutés par `ajouter-latest.mjs`), même clé de signature. L'app doit être dans Applications, pas ouverte depuis le dmg.
+- **Absents** : overlay, clips, IA locale, dictée sur l'appareil, jeu en cours, choix du dossier de téléchargement. Un clic sur une notification n'ouvre pas la conversation. Les statistiques de Sablier comptent l'app comme « web ».
+
+```sh
+apps/estompe/macos/scripts/release-macos.sh   # sur un Mac → web/estompe/plateforme/dist-updates/Estompe.dmg
+```
+
+En PR, le job `estompe-macos` compile l'app, l'installe depuis le dmg, vérifie qu'elle démarre et garde le dmg 7 jours (artefact `app-mac`). À la livraison, le job `macos` le publie sur `/updates/Estompe.dmg`.
+
 ## Applications Android et iOS (hors stores)
 
 Même code Tauri 2 que l'app Windows, projet Android commité dans `apps/estompe/android/src-tauri/gen/android` (capacités mobiles : `apps/estompe/android/src-tauri/capabilities/mobile.json`). Connexion en PKCE dans le navigateur système ; redirection `fr.plbls.estompe:/callback` (schéma privé, RFC 8252) au lieu du serveur loopback, que le système suspend avec l'app. **Le client Keycloak `plbls-android` (public, PKCE) doit accepter l'URI de redirection `fr.plbls.estompe:/callback`.** La connexion en cours (state, verifier PKCE) est gardée dans le stockage de l'app pendant 10 minutes : si Android recharge la page ou relance l'app pendant que l'utilisateur est dans le navigateur, la page suivante échange le code reçu au lieu de le perdre ; une redirection reçue hors connexion est ignorée, et un échec de l'échange s'affiche sans renvoyer vers Keycloak. Mise à jour intégrée : l'app lit `/updates/android.json` (version et SHA-256 publiés par `release-android.sh`), télécharge l'APK, vérifie sa somme (le natif refuse un APK dont la somme diffère) et ouvre l'installeur Android (permission « installer des applications inconnues » demandée au premier essai) ; la première installation reste manuelle. Session : le refresh token est gardé côté Kotlin (`Session.kt`), chiffré en AES-GCM par une clé du Keystore Android, exclu des sauvegardes (`allowBackup="false"`, `dataExtractionRules`) et jamais renvoyé au front ; l'échange du code, le renouvellement et la déconnexion passent par le canal `window.EstompeSession` (`addWebMessageListener`, injecté dans le seul cadre principal d'origine `https://tauri.localhost`, jamais dans les lecteurs intégrés en iframe), qui ne rend que des jetons d'accès. L'émetteur Keycloak et l'API utilisés par le natif (actions des notifications) sont figés au build (`BuildConfig`, mêmes `VITE_KEYCLOAK_ISSUER` et `VITE_API_URL` que le front : variable d'environnement, sinon `KEYCLOAK_ISSUER` et `API_URL` de `plbls.env`). Sur une WebView sans `addWebMessageListener`, le refresh token reste dans le stockage de la page et les actions des notifications ne sont pas authentifiées.
