@@ -31,7 +31,7 @@
     etape = vers
   })
 
-  const TITRES: Record<string, string> = { movies: 'Films', series: 'Séries', continue: 'Reprendre', search: 'Recherche', requests: 'Mes demandes', seen: 'Historique', badges: 'Badges', badge: 'Badges', item: 'Fiche', reglages: 'Réglages', admin: 'Administration d’Entracte' }
+  const TITRES: Record<string, string> = { catalogue: 'Catalogue', movies: 'Films', series: 'Séries', continue: 'Reprendre', search: 'Recherche', requests: 'Mes demandes', seen: 'Historique', badges: 'Badges', badge: 'Badges', item: 'Fiche', reglages: 'Réglages', admin: 'Administration d’Entracte' }
   const titre = $derived(TITRES[section ?? ''] ?? 'Accueil d’Entracte')
 </script>
 

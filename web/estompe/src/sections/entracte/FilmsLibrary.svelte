@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { Attente, Icon, EtatVide, Bouton, BoutonIcone, Squelette } from '@plbls/ui-svelte'
+  import { Attente, Icon, EtatVide, Bouton, BoutonIcone, Segments, Squelette } from '@plbls/ui-svelte'
   import { filmsApi } from '../../lib/api'
   import { hrefs, router } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import { messageOf, notify } from '../../lib/ui'
   import { garderPlace } from '../../lib/place.svelte'
+  import FilmApercu from './FilmApercu.svelte'
   import FilmPoster from './FilmPoster.svelte'
   import { films } from './films.svelte'
   import { episodeLabel, percent, remaining, shortDuration, yearOptions, type FilmItem } from './films'
@@ -14,6 +15,9 @@
   const PAGE = 40
   const ACCUEIL = 14
   const YEARS = yearOptions(new Date().getFullYear())
+  const TYPES = [{ valeur: '', label: 'Tout' }, { valeur: 'movie', label: 'Films' }, { valeur: 'series', label: 'Séries' }]
+  const catalogue = $derived(section === 'catalogue')
+  const nature = $derived(section === 'movies' ? 'movie' : section === 'series' ? 'series' : catalogue ? router.parametre('type') : '')
   const genre = $derived(router.parametre('genre'))
   const year = $derived(router.parametre('annee'))
   const sort = $derived(router.parametre('tri') || 'recent')
@@ -22,12 +26,13 @@
   let total = $state(0)
   let loading = $state(true)
   let erreur = $state('')
+  let apercu = $state<FilmItem | null>(null)
   let turn = 0
 
   const fromList = $derived(section === 'continue')
   const accueil = $derived(!section)
   const affiches = $derived(fromList ? films.resume : items)
-  const filtering = $derived(!!(genre || year))
+  const filtering = $derived(!!(genre || year || (catalogue && nature)))
   const gridHeading = $derived(accueil ? (filtering ? genre || 'Résultats' : 'Ajouts récents') : '')
   const showResume = $derived(accueil && !filtering && films.resume.length > 0)
   const une = $derived(films.resume[0])
@@ -41,8 +46,7 @@
 
   function params(start: number): Record<string, string> {
     const p: Record<string, string> = { start: String(start), limit: String(accueil && !filtering ? ACCUEIL : PAGE), sort }
-    if (section === 'movies') p.kind = 'movie'
-    if (section === 'series') p.kind = 'series'
+    if (nature) p.kind = nature
     if (genre) p.genre = genre
     if (year) p.year = year
     return p
@@ -50,7 +54,7 @@
 
   async function load(start: number) {
     const mine = ++turn
-    const cle = [section, genre, year, sort].join('|')
+    const cle = [section, nature, genre, year, sort].join('|')
     const garde = start ? undefined : films.listes.get(cle)
     if (garde) ({ items, total } = garde)
     loading = true
@@ -77,6 +81,12 @@
     } finally { if (mine === turn) loading = false }
   }
 
+  function ouvrirApercu(e: MouseEvent, i: FilmItem) {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
+    e.preventDefault()
+    apercu = i
+  }
+
   let page: HTMLElement
   async function retirer(i: FilmItem) {
     const titre = i.series_title ?? i.title
@@ -89,7 +99,7 @@
     } catch (e) { notify.error(e, `« ${titre} » n’a pas pu être retiré de Reprendre`) }
   }
 
-  $effect(() => { section; genre; year; sort; erreur = ''; void load(0) })
+  $effect(() => { section; nature; genre; year; sort; erreur = ''; void load(0) })
   const lireGenres = () => filmsApi.genres().then((g) => { genres = g.genres }).catch(() => {})
   const relire = () => Promise.all([load(0), genres.length ? null : lireGenres(), accueil ? films.refresh(!!app.entracteMe?.permissions.admin).catch(() => {}) : null])
   void lireGenres()
@@ -98,6 +108,7 @@
 <div class="film-page" bind:this={page} tabindex="-1" use:garderPlace>
   {#if !accueil && !fromList}
     <div class="film-filters">
+        {#if catalogue}<Segments label="Films ou séries" valeur={nature} onchange={(v) => router.regler({ type: v })} options={TYPES} />{/if}
         <label class="film-filter"><span class="v-sr">Genre</span>
           <select class="plbls-select film-select" bind:value={() => genre, (v) => router.regler({ genre: v })}><option value="">Genre</option>{#each genres as g (g)}<option value={g}>{g}</option>{/each}</select>
         </label>
@@ -164,13 +175,13 @@
       </Attente>
     {:else if !affiches.length}
       <EtatVide icone="film" texte={fromList ? 'Les films que tu commences t’attendent ici, à l’endroit où tu t’es arrêté.' : filtering ? 'Aucun titre ne correspond.' : 'Aucun titre disponible pour l’instant.'}>
-        {#snippet action()}{#if fromList}<a class="plbls-button plbls-button--contour" href={hrefs.films()}>Voir les films</a>{/if}{/snippet}
+        {#snippet action()}{#if fromList}<a class="plbls-button plbls-button--contour" href={hrefs.films()}>Voir les films</a>{:else if filtering}<Bouton variante="contour" onclick={() => router.regler({ type: '', genre: '', annee: '' })}>Effacer les filtres</Bouton>{/if}{/snippet}
       </EtatVide>
     {:else}
       <div class="film-grid">
         {#each affiches as i (i.id)}
           <div class="film-retirable">
-            <a class="film-card" href={target(i)}>
+            <a class="film-card" href={target(i)} aria-haspopup={catalogue ? 'dialog' : undefined} onclick={catalogue ? (e) => ouvrirApercu(e, i) : undefined}>
               <span class="film-card-art">
                 <FilmPoster id={fromSeries(i) ? i.series_id! : i.id} title={i.series_title ?? i.title} image={fromSeries(i) || i.poster} />
                 {#if i.available === false}<span class="film-card-vu film-card-absent">Indisponible</span>
@@ -199,6 +210,7 @@
     </section>
   {/if}
 </div>
+{#if apercu}<FilmApercu item={apercu} onclose={() => (apercu = null)} />{/if}
 
 <style>
   .film-page:focus { outline: none; }
