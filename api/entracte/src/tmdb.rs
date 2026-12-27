@@ -79,6 +79,20 @@ fn texte(v: &Value, cle: &str) -> Option<String> {
         .map(String::from)
 }
 
+fn genres_communs(nom: String) -> Vec<String> {
+    let communs: &[&str] = match nom.as_str() {
+        "Action & Adventure" => &["Action", "Aventure"],
+        "Science-Fiction & Fantastique" => &["Science-Fiction", "Fantastique"],
+        "War & Politics" => &["Guerre", "Politique"],
+        "Kids" => &["Enfants"],
+        "News" => &["Actualités"],
+        "Reality" => &["Téléréalité"],
+        "Talk" => &["Débats"],
+        _ => return vec![nom],
+    };
+    communs.iter().map(|g| g.to_string()).collect()
+}
+
 pub fn chemin_image_valide(chemin: &str) -> bool {
     chemin.len() <= 80
         && chemin.starts_with('/')
@@ -222,7 +236,12 @@ impl<'a> Tmdb<'a> {
             resume: texte(v, "overview"),
             genres: v["genres"]
                 .as_array()
-                .map(|g| g.iter().filter_map(|x| texte(x, "name")).collect())
+                .map(|g| {
+                    g.iter()
+                        .filter_map(|x| texte(x, "name"))
+                        .flat_map(genres_communs)
+                        .collect()
+                })
                 .unwrap_or_default(),
             affiche: image(v, "poster_path"),
             fond: image(v, "backdrop_path"),
@@ -358,6 +377,18 @@ impl<'a> Tmdb<'a> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn genres_des_series_nommes_comme_ceux_des_films() {
+        let f = Tmdb::fiche(
+            &json!({"name": "La Série", "genres": [{"name": "Science-Fiction & Fantastique"}, {"name": "Drame"}, {"name": "Kids"}]}),
+            false,
+        );
+        assert_eq!(
+            f.genres,
+            ["Science-Fiction", "Fantastique", "Drame", "Enfants"]
+        );
+    }
 
     #[test]
     fn fiche_de_film_et_de_serie() {

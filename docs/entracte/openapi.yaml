@@ -83,6 +83,7 @@ paths:
   /genres:
     get:
       summary: "Genres des titres présents"
+      description: "Mêmes noms pour les films et les séries : un genre double de TMDB (« Action & Adventure ») en donne deux (« Action », « Aventure »)."
       responses:
         "200": { description: "`{genres: [string]}`" }
         "403": { $ref: "#/components/responses/403" }

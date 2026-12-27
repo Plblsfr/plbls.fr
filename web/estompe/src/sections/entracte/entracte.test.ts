@@ -186,14 +186,14 @@ describe('états de la détection des intros', () => {
 describe('rubriques', () => {
   const n = { movies: 12, series: 3, pending: 2 }
   it('quatre rubriques sans permission, « Mes demandes » et « Administration » selon les droits', () => {
-    expect(rubriques(undefined, n).map((r) => r.label)).toEqual(['Accueil', 'Films', 'Séries', 'Historique', 'Badges', 'Réglages'])
-    expect(rubriques({ access: true, request: true, admin: false }, n).map((r) => r.id)).toEqual([undefined, 'movies', 'series', 'seen', 'badges', 'requests', 'reglages'])
+    expect(rubriques(undefined, n).map((r) => r.label)).toEqual(['Accueil', 'Catalogue', 'Films', 'Séries', 'Historique', 'Badges', 'Réglages'])
+    expect(rubriques({ access: true, request: true, admin: false }, n).map((r) => r.id)).toEqual([undefined, 'catalogue', 'movies', 'series', 'seen', 'badges', 'requests', 'reglages'])
     const admin = rubriques({ access: true, request: false, admin: true }, n).at(-1)!
     expect(admin).toMatchObject({ id: 'admin', count: 2, alerte: true })
     expect(rubriques({ access: true, request: false, admin: true }, { ...n, pending: 0 }).at(-1)!.alerte).toBe(false)
   })
   it('plus de rubrique « Téléchargements », même avec la permission', () => {
-    expect(rubriques({ access: true, request: true, admin: false, download: true }, n).map((r) => r.id)).toEqual([undefined, 'movies', 'series', 'seen', 'badges', 'requests', 'reglages'])
+    expect(rubriques({ access: true, request: true, admin: false, download: true }, n).map((r) => r.id)).toEqual([undefined, 'catalogue', 'movies', 'series', 'seen', 'badges', 'requests', 'reglages'])
   })
   it('aucune rubrique pendant une recherche, « Reprendre » éclaire l’accueil', () => {
     expect(rubriqueActive('requests', 'search')).toBe(false)
