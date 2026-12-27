@@ -14,15 +14,23 @@ pub const OPTIONS_SOBRES: &[&str] = &[
     "--js-flags=--optimize-for-size",
 ];
 
-pub fn arguments_sobres() -> String {
+pub const SANS_PLAN_VIDEO: &str = "--disable_direct_composition_video_overlays";
+
+pub fn arguments(sobres: bool) -> String {
+    let (fonctions, options) = if sobres {
+        (FONCTIONS_SOBRES, OPTIONS_SOBRES)
+    } else {
+        (&[][..], &[][..])
+    };
     let fonctions = FONCTIONS_TAURI
         .iter()
-        .chain(FONCTIONS_SOBRES)
+        .chain(fonctions)
         .copied()
         .collect::<Vec<_>>()
         .join(",");
-    std::iter::once(format!("--disable-features={fonctions}"))
-        .chain(OPTIONS_SOBRES.iter().map(|o| (*o).to_owned()))
+    [format!("--disable-features={fonctions}"), SANS_PLAN_VIDEO.to_owned()]
+        .into_iter()
+        .chain(options.iter().map(|o| (*o).to_owned()))
         .collect::<Vec<_>>()
         .join(" ")
 }
@@ -48,10 +56,10 @@ pub fn enregistrer(dossier: &Path, oui: bool) -> std::io::Result<()> {
 }
 
 pub fn appliquer(dossier: Option<&Path>) -> Option<String> {
-    if std::env::var_os(VARIABLE).is_some() || dossier.is_some_and(|d| !active(d)) {
+    if std::env::var_os(VARIABLE).is_some() {
         return None;
     }
-    let args = arguments_sobres();
+    let args = arguments(dossier.map_or(true, active));
     std::env::set_var(VARIABLE, &args);
     Some(args)
 }
@@ -105,7 +113,7 @@ mod tests {
 
     #[test]
     fn une_seule_liste_de_fonctions_desactivees_qui_garde_celles_de_tauri() {
-        let args = arguments_sobres();
+        let args = arguments(true);
         assert_eq!(args.matches("--disable-features=").count(), 1);
         assert!(args.starts_with(
             "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,SpareRendererForSitePerProcess,BackForwardCache "
@@ -116,6 +124,15 @@ mod tests {
         assert!(!args.contains("CalculateNativeWinOcclusion"));
         assert!(!args.contains("--disable-extensions"));
         assert!(!args.contains("--disable-component-update"));
+    }
+
+    #[test]
+    fn plan_video_materiel_coupe_avec_ou_sans_options_sobres() {
+        assert!(arguments(true).contains(SANS_PLAN_VIDEO));
+        assert_eq!(
+            arguments(false),
+            "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable_direct_composition_video_overlays"
+        );
     }
 
     #[test]

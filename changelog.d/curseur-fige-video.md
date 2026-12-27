@@ -1,0 +1,1 @@
+- [x] Curseur figé en plein écran vidéo dans l'app Windows. La vidéo ne passe plus par un plan matériel séparé de la carte graphique, soupçonné de figer l'image du curseur alors que la souris bougeait toujours. Non fait : le curseur reste visible pendant la lecture dans l'app. Non vérifié : app Windows réelle, effet sur la consommation pendant une vidéo.

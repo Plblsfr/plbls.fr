@@ -332,6 +332,8 @@ Au démarrage, avant toute webview, `apps/estompe/windows/src-tauri/src/webview2
 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` (même environnement pour la fenêtre principale et les overlays, sinon WebView2 refuse de les créer) :
 `--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,SpareRendererForSitePerProcess,BackForwardCache` (les trois premières sont celles de Tauri par défaut,
 réunies en une seule liste car seule la dernière `--disable-features` compte), `--renderer-process-limit=1`, `--disable-site-isolation-trials` et `--js-flags=--optimize-for-size`.
+`--disable_direct_composition_video_overlays` s'ajoute toujours, même options désactivées : la vidéo est composée avec la page au lieu d'aller dans un plan matériel de la carte graphique,
+soupçonné de figer l'image du curseur en plein écran (le pointeur réel, lui, continue de bouger).
 Options de l'étude écartées :
 - `CalculateNativeWinOcclusion` : sous Windows, c'est elle qui arrête le rendu d'une fenêtre recouverte, par un jeu par exemple ;
 - `--disable-extensions` : sans effet, les extensions de WebView2 sont désactivées par défaut ;
@@ -339,7 +341,7 @@ Options de l'étude écartées :
 
 Fenêtre principale réduite ou masquée : niveau de mémoire cible bas (`ICoreWebView2_19::MemoryUsageTargetLevel`), rétabli quand elle reprend le focus.
 L'interrupteur « Options d'économie de mémoire de WebView2 » (Paramètres › Débogage) écrit `options-webview2` dans `%LOCALAPPDATA%\fr.plbls.estompe` pour
-les désactiver au prochain démarrage et comparer les mesures. Une variable `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` déjà définie est laissée telle quelle.
+désactiver les options d'économie au prochain démarrage et comparer les mesures. Une variable `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` déjà définie est laissée telle quelle.
 Les options actives figurent dans le journal de debug et dans l'export de mesures.
 
 ### Overlay natif (expérimental)
