@@ -39,6 +39,7 @@ const ATTENTE_SEGMENT: Duration = Duration::from_secs(30);
 const SEGMENT_LENT: Duration = Duration::from_secs(8);
 const ATTENTE_MEDIA: Duration = Duration::from_secs(10);
 const PAS: Duration = Duration::from_millis(150);
+pub const BLOC_LECTURE: usize = 256 * 1024;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Support {
@@ -571,7 +572,7 @@ pub async fn direct(
     h.insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
     h.insert(header::CONTENT_LENGTH, HeaderValue::from(longueur));
     let garde = state.flux().lecture(&a.flux);
-    let flux = ReaderStream::new(f.take(longueur));
+    let flux = ReaderStream::with_capacity(f.take(longueur), BLOC_LECTURE);
     *r.body_mut() = Body::from_stream(futures_util::StreamExt::map(flux, move |m| {
         garde.avancer();
         m
