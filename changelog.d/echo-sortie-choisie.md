@@ -1,1 +1,0 @@
-- [x] Écho des salons vocaux en haut-parleur. Quand une sortie audio est choisie dans les Paramètres, le vocal joue maintenant les voix sur cette sortie dès l'arrivée dans le salon, et l'annulation d'écho les retire du micro. Avant, le son partait sur la sortie par défaut et l'écho passait entièrement. Non vérifié : vrai haut-parleur, app Windows, Android, Safari et Firefox.
