@@ -101,7 +101,7 @@ pub fn lisible_tel_quel(a: &Analyse, s: &Support, audio: usize, palier: &str) ->
 pub fn recopiable(v: &Video, s: &Support) -> bool {
     let annonce = |nom: &str| s.video.iter().any(|c| c == nom);
     match (v.codec.as_str(), v.bits) {
-        ("h264", _) => annonce("h264"),
+        ("h264", None | Some(8)) => annonce("h264"),
         ("hevc", Some(8)) => annonce("hevc"),
         ("hevc", Some(10)) => annonce("hevc10"),
         _ => false,
@@ -287,9 +287,9 @@ pub async fn ouvrir(
     let mut cache = Value::Null;
     let url = if mode == Mode::Hls {
         if hauteur.is_none()
-            && video.codec == "hevc"
+            && matches!(video.codec.as_str(), "h264" | "hevc")
             && video.bits.is_none()
-            && support.video.iter().any(|c| c.starts_with("hevc"))
+            && support.video.iter().any(|c| c.starts_with(&video.codec))
         {
             completer_bits(&state, fichier, &chemin, &mut video).await;
         }
@@ -1138,6 +1138,8 @@ mod tests {
             audio: vec![],
         };
         assert!(recopiable(&video("h264", None), &appareil(&["h264"])));
+        assert!(recopiable(&video("h264", Some(8)), &appareil(&["h264"])));
+        assert!(!recopiable(&video("h264", Some(10)), &appareil(&["h264"])));
         assert!(!recopiable(&video("h264", Some(8)), &appareil(&["hevc"])));
         assert!(recopiable(&video("hevc", Some(8)), &appareil(&["hevc"])));
         assert!(!recopiable(&video("hevc", Some(10)), &appareil(&["hevc"])));
