@@ -64,6 +64,8 @@ describe('lecteur de films : préchargement', () => {
     await vi.waitFor(() => expect(hlsjs.loadSource).toHaveBeenCalled())
     expect(hlsjs.config).toHaveBeenCalledWith(expect.objectContaining(TAMPON_FILM))
     expect(TAMPON_FILM.maxBufferLength).toBeGreaterThan(30)
+    expect(hlsjs.config.mock.calls[0][0].workerPath).toMatch(/hls\.worker.*\.js/)
+    expect(hlsjs.config.mock.calls[0][0].enableWorker).not.toBe(false)
     charge(el.querySelector('video')!, [[0, 64]])
     expect(a.buffered!()).toEqual([[1200, 1264]])
     a.destroy()
