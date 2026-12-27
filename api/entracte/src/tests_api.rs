@@ -1266,6 +1266,11 @@ async fn changer_de_palier_ou_de_piste_reprend_a_la_meme_position() {
         ouvrir(&e, "alice", &a, json!({"audio": 4})).await.statut,
         StatusCode::BAD_REQUEST
     );
+    sqlx::query("UPDATE fichiers SET infos = infos #- '{video,bits}' WHERE titre_id::text = $1")
+        .bind(&a)
+        .execute(e.state.pool())
+        .await
+        .unwrap();
     let r3 = ouvrir(
         &e,
         "alice",
@@ -1280,6 +1285,14 @@ async fn changer_de_palier_ou_de_piste_reprend_a_la_meme_position() {
         .parametres(r3["stream_id"].as_str().unwrap())
         .unwrap();
     assert_eq!(r3["video"], json!({"codec": "h264", "copy": true}));
+    let bits: Option<i32> = sqlx::query_scalar(
+        "SELECT (infos #>> '{video,bits}')::int FROM fichiers WHERE titre_id::text = $1",
+    )
+    .bind(&a)
+    .fetch_one(e.state.pool())
+    .await
+    .unwrap();
+    assert_eq!(bits, Some(8), "la profondeur manquante est relue en H.264");
     assert_ne!(r2["cache"], r3["cache"]);
     assert_eq!(
         (r3["mode"].clone(), p.copie_video, p.debut),

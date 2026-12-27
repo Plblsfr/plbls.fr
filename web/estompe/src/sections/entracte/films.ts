@@ -109,7 +109,7 @@ export function refuseCodec(store: Pick<Storage, 'getItem' | 'setItem'> | null, 
   try { store?.setItem(REFUSED_KEY, JSON.stringify(Object.fromEntries([...refusedCodecs(store), codec].map((c) => [c, Date.now()])))) } catch { return }
 }
 
-export const QUALITY_LABEL: Record<Quality, string> = { original: 'Originale', '1080p': '1080p', '720p': '720p', '480p': '480p' }
+export const QUALITY_LABEL: Record<Quality, string> = { original: 'Originale (recommandée)', '1080p': '1080p', '720p': '720p', '480p': '480p' }
 const QUALITY_KEY = 'entracte.qualite'
 
 /** Palier choisi sur cet appareil, repris à la lecture suivante (repli sur « Originale » s'il n'est pas proposé). */

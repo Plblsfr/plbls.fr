@@ -231,13 +231,13 @@ function htmlVideo(el: HTMLElement, h: Handlers, crossOrigin = false, nativeHls:
         v.load()
       }
       if (isHls(ref) && !(nativeHls() && v.canPlayType(HLS_MIME))) {
-        void import('hls.js').then(({ default: Hls }) => {
+        void Promise.all([import('hls.js'), import('hls.js/dist/hls.worker.js?url')]).then(([{ default: Hls }, { default: workerPath }]) => {
           if (!Hls.isSupported()) {
             if (v.canPlayType(HLS_MIME)) return native()
             return h.onError("Ce flux HLS n'est pas pris en charge par cet appareil.")
           }
           const av = prechargement ? new Avance(prechargement.budget, () => v.currentTime, undefined, { depot: prechargement.depot() }) : null
-          const l = new Hls({ enableWorker: false, ...hlsConfig, ...(av ? { fLoader: cachedLoader(Hls.DefaultConfig.loader as new (c: HlsConfig) => Loader<FragmentLoaderContext>, av) } : {}) })
+          const l = new Hls({ workerPath, ...hlsConfig, ...(av ? { fLoader: cachedLoader(Hls.DefaultConfig.loader as new (c: HlsConfig) => Loader<FragmentLoaderContext>, av) } : {}) })
           hls = l
           avance = av
           if (av) l.on(Hls.Events.LEVEL_UPDATED, (_, d) => av.setFragments(d.details.fragments.map((x) => ({ url: x.url, start: x.start, duration: x.duration }))))

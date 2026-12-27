@@ -243,7 +243,10 @@ pub async fn fichier(
     if let Some(v) = en_piece_jointe(&nom_de_fichier(&libelle(&l), &chemin)) {
         h.insert(header::CONTENT_DISPOSITION, v);
     }
-    *r.body_mut() = Body::from_stream(ReaderStream::new(f.take(longueur)));
+    *r.body_mut() = Body::from_stream(ReaderStream::with_capacity(
+        f.take(longueur),
+        lecture::BLOC_LECTURE,
+    ));
     Ok(r)
 }
 

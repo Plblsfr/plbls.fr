@@ -212,7 +212,7 @@ impl AppState {
             let mut t = tokio::time::interval(Duration::from_secs(1));
             loop {
                 t.tick().await;
-                etat.transcodeur().freiner(false).await;
+                etat.transcodeur().freiner().await;
             }
         });
         if self.emetteur().actif() {
