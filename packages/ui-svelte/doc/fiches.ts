@@ -382,6 +382,21 @@ export const FICHES: Fiche[] = [
     exemple: `<Courbes label="Températures" {instants} {series} {debut} {fin} ecart={600_000} formater={(v) => \`\${v} °C\`} dater={(t) => new Date(t).toLocaleString('fr-FR')} />`,
   },
   {
+    nom: 'MiniCourbe',
+    famille: 'Affichage',
+    resume: 'Petite courbe sans axe, à côté d’une valeur déjà écrite, avec un seuil en pointillés. Décorative (`aria-hidden`) : pour lire des valeurs, `Courbes`.',
+    props: [
+      { nom: 'instants', type: 'number[]', role: 'Date de chaque point, en millisecondes, dans l’ordre.' },
+      { nom: 'valeurs', type: '(number \\| null)[]', role: 'Une valeur par instant, `null` si elle manque.' },
+      { nom: 'debut', type: 'number', role: 'Début de l’axe du temps.' },
+      { nom: 'fin', type: 'number', role: 'Fin de l’axe du temps.' },
+      { nom: 'ecart', type: 'number', role: 'Écart (ms) au-delà duquel deux points ne sont plus reliés.' },
+      { nom: 'seuil', type: 'number', role: 'Limite tracée en pointillés.' },
+      { nom: 'etendueMin', type: 'number', defaut: '1', role: 'Plus petite étendue de l’échelle : évite de grossir une variation infime.' },
+    ],
+    exemple: `<MiniCourbe {instants} {valeurs} {debut} {fin} ecart={600_000} seuil={45} />`,
+  },
+  {
     nom: 'Etiquette',
     famille: 'Affichage',
     resume: 'Petite étiquette de statut (`v-tag`).',

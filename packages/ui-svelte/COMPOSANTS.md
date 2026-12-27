@@ -9,7 +9,7 @@ Chaque composant a une démonstration dans la vitrine (`npm run vitrine --worksp
 - **Saisie** : [Interrupteur](#interrupteur), [ChampRecherche](#champrecherche), [ChoixPersonne](#choixpersonne), [ChampDate](#champdate)
 - **Navigation** : [EntetePage](#entetepage), [PanneauReglages](#panneaureglages), [Segments](#segments)
 - **Retour** : [Alerte](#alerte), [Annonce](#annonce), [Attente](#attente), [EtatVide](#etatvide), [Loader](#loader), [Squelette](#squelette), [Progression](#progression)
-- **Affichage** : [Courbes](#courbes), [Etiquette](#etiquette), [Puce](#puce), [Icon](#icon), [LogoChargement](#logochargement)
+- **Affichage** : [Courbes](#courbes), [MiniCourbe](#minicourbe), [Etiquette](#etiquette), [Puce](#puce), [Icon](#icon), [LogoChargement](#logochargement)
 - **Surcouches** : [Modal](#modal), [ConfirmModal](#confirmmodal), [ContextMenu](#contextmenu)
 - **Utilitaires** : [confirmer · garder · saisir](#confirmer--garder--saisir), [ctx · menuFrom](#ctx--menufrom), [relancer](#relancer), [pieger · bouclerTab · surcoucheOuverte](#pieger--bouclertab--surcoucheouverte), [fermableParRetour · fermerDerniere · fermerOuvertes · nombreOuvertes · surOuvertes](#fermableparretour--fermerderniere--fermerouvertes--nombreouvertes--surouvertes), [octets · duree · pluriel](#octets--duree--pluriel)
 
@@ -476,6 +476,24 @@ Une ou plusieurs courbes dans le temps, sur une seule échelle. Les valeurs du p
 
 ```svelte
 <Courbes label="Températures" {instants} {series} {debut} {fin} ecart={600_000} formater={(v) => `${v} °C`} dater={(t) => new Date(t).toLocaleString('fr-FR')} />
+```
+
+### MiniCourbe
+
+Petite courbe sans axe, à côté d’une valeur déjà écrite, avec un seuil en pointillés. Décorative (`aria-hidden`) : pour lire des valeurs, `Courbes`.
+
+| Prop | Type | Défaut | Rôle |
+|---|---|---|---|
+| `instants` | `number[]` |  | Date de chaque point, en millisecondes, dans l’ordre. |
+| `valeurs` | `(number \| null)[]` |  | Une valeur par instant, `null` si elle manque. |
+| `debut` | `number` |  | Début de l’axe du temps. |
+| `fin` | `number` |  | Fin de l’axe du temps. |
+| `ecart` | `number` |  | Écart (ms) au-delà duquel deux points ne sont plus reliés. |
+| `seuil` | `number` |  | Limite tracée en pointillés. |
+| `etendueMin` | `number` | `1` | Plus petite étendue de l’échelle : évite de grossir une variation infime. |
+
+```svelte
+<MiniCourbe {instants} {valeurs} {debut} {fin} ecart={600_000} seuil={45} />
 ```
 
 ### Etiquette

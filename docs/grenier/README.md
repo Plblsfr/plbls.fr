@@ -19,6 +19,9 @@ Code : `web/estompe/src/sections/grenier`.
 | Orange | Pi à 70 °C ou plus, ou bridée en ce moment ; disque à 45 °C ou plus, ou avec des secteurs réalloués ou en attente ; volume plein à plus de 85 % ; onduleur sur secteur dans un état autre que `OL` seul (`OL CHRG`) ; valeur illisible |
 | Rouge | disque à 50 °C ou plus, ou refusé par SMART ; erreur btrfs ; onduleur qui n'est plus sur secteur ; aucune mesure depuis 5 minutes |
 
+Chaque appareil a sa ligne : état, valeur, petite courbe avec sa limite en pointillés. Une ligne en orange ou en rouge s'ouvre d'elle-même ;
+les autres au toucher, avec le détail et la grande courbe.
+
 Les courbes montrent les températures et la place libre sur 24 h (un point par 5 min) ou 30 jours (un point par 2 h), avec la température la
 plus haute et la place libre la plus basse de chaque intervalle. Grenier n'envoie aucune alerte : le NAS envoie lui-même ses mails.
 

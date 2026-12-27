@@ -2,7 +2,7 @@ import { cleanup, render } from '@testing-library/svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { grenierApi } from './api'
 import GrenierAdmin from './GrenierAdmin.svelte'
-import { cartes, type NasMesure } from './nas'
+import { cartes, titre, type NasMesure } from './nas'
 
 describe('état du NAS', () => {
   const mesure = (over: Partial<NasMesure> = {}): NasMesure => ({
@@ -33,6 +33,13 @@ describe('état du NAS', () => {
     expect(['OL', 'OL CHRG', 'OB DISCHRG', 'LB'].map(onduleur)).toEqual(['ok', 'attention', 'danger', 'danger'])
   })
 
+  it('résume le nombre de points', () => {
+    const chaud = { ...mesure().disques[0], temperatureC: 46 }
+    expect(titre(cartes(mesure()))).toBe('Tout va bien')
+    expect(titre(cartes(mesure({ disques: [chaud] })))).toBe('1 point à surveiller')
+    expect(titre(cartes(mesure({ disques: [chaud], volume: { ...mesure().volume, erreursBtrfs: 1 } })))).toBe('2 points à régler')
+  })
+
   it('signale une valeur illisible sans masquer un état plus grave', () => {
     expect([pi({ temperatureC: null }), onduleur(null), disque({ temperatureC: null, smartOk: false })]).toEqual(['attention', 'attention', 'danger'])
   })
@@ -43,7 +50,9 @@ describe('état du NAS', () => {
     vi.spyOn(grenierApi, 'historique').mockResolvedValue({ period: '24h', step: 300, points: [] })
     const page = render(GrenierAdmin)
     await vi.waitFor(() => expect(page.getByRole('status').textContent).toContain('Tout va bien'))
-    expect(page.getByText('Aucune mesure sur cette période.')).toBeTruthy()
+    expect(page.container.querySelectorAll('details')).toHaveLength(4)
+    expect(page.container.querySelectorAll('details[open]')).toHaveLength(0)
+    expect(page.container.querySelectorAll('.mini-courbe')).toHaveLength(3)
     cleanup()
     derniere.mockResolvedValue({ received_at: recue, age: 360, measurement: mesure() })
     const muette = render(GrenierAdmin)

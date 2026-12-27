@@ -16,6 +16,7 @@ import ChoixPersonne from './ChoixPersonne.svelte'
 import ConfirmModal from './ConfirmModal.svelte'
 import ContextMenu from './ContextMenu.svelte'
 import Courbes from './Courbes.svelte'
+import MiniCourbe from './MiniCourbe.svelte'
 import EntetePage from './EntetePage.svelte'
 import EtatVide from './EtatVide.svelte'
 import Etiquette from './Etiquette.svelte'
@@ -334,6 +335,18 @@ describe('Etiquette et Progression', () => {
     expect(container.querySelector('.v-prog')).toHaveAttribute('aria-hidden', 'true')
     expect(container.querySelector('.v-prog')).toHaveClass('prog-indetermine')
     expect(container.querySelector('i')).toHaveStyle({ width: '100%' })
+  })
+})
+
+describe('MiniCourbe', () => {
+  it('trace la courbe, le seuil au-dessus, et rien pour une série vide', () => {
+    const props = { instants: [0, 60, 600], debut: 0, fin: 600, ecart: 100 }
+    const { container } = render(MiniCourbe, { ...props, valeurs: [36, 38, 37], seuil: 45 })
+    expect(container.querySelector('path')!.getAttribute('d')!.match(/M/g)).toHaveLength(2)
+    expect(container.querySelector('line')).toHaveAttribute('y1', '3')
+    const vide = render(MiniCourbe, { ...props, valeurs: [null, null, null] }).container
+    expect(vide.querySelector('path')).toHaveAttribute('d', '')
+    expect(vide.querySelector('line')).toBeNull()
   })
 })
 
