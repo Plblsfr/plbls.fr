@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { combler } from './gomme'
-import { basculer, contient } from './editeur.svelte'
+import { basculer, contient } from './etat.svelte'
 import { trouverCiel } from './masques'
 import { ajusterFormat, ameliorer, copiable, couleurFiltre, interpoler, inverse, matriceSortie, neutre, normaliser, ouvrirRetouche, pivoter, projeter, retourner, tableCourbes, tailleTournee, versSource, type Point, type Retouche } from './modele'
 

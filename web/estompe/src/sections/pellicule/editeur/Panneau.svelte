@@ -4,7 +4,7 @@
   import { pellicule } from '../pellicule.svelte'
   import Courbes from './Courbes.svelte'
   import Curseur from './Curseur.svelte'
-  import { SUGGESTIONS, contient, type Editeur } from './editeur.svelte'
+  import { SUGGESTIONS, contient, type Editeur } from './etat.svelte'
   import { CADRE_PLEIN, FILTRES, GROUPES, REGLAGES, REGLAGES_ZONE, ZONES, ajusterFormat, copiable, cssFiltre, pivoter, retourner, tailleTournee, type OutilNote, type Reglage, type Trait, type Zone } from './modele'
   import Historique from './Historique.svelte'
   import Regle from './Regle.svelte'
