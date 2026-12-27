@@ -323,6 +323,10 @@ class VoiceController {
           this.syncTiles()
         })
         .on(RoomEvent.TrackUnmuted, () => this.syncTiles())
+        .on(RoomEvent.ParticipantPermissionsChanged, (_avant, p) => {
+          const rendu = p.isLocal && p.permissions?.canPublishSources.includes(Track.sourceToProto(Track.Source.Microphone))
+          if (rendu && this.room === room && this.state === 'connected' && !this.muted) void this.avoirMicro()
+        })
         .on(RoomEvent.Disconnected, (reason) => {
           if (this.room !== room || this.quittees.has(room)) return
           const etabli = this.state === 'connected'
