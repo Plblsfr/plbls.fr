@@ -133,6 +133,9 @@ pub async fn menage(state: &AppState) {
     {
         tracing::warn!("ménage de l'historique des téléchargements : {e}");
     }
+    if let Err(e) = crate::nas::purger(state.pool()).await {
+        tracing::warn!("ménage des mesures du NAS : {e}");
+    }
     if let Err(e) = crate::images::nettoyer(state.pool()).await {
         tracing::warn!("ménage des images : {e}");
     }

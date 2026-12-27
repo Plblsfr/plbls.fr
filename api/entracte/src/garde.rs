@@ -21,6 +21,7 @@ pub enum Garde {
     Jeton(&'static str),
     Service(&'static str),
     Webhook(&'static str),
+    Nas(&'static str),
     Public(&'static str),
 }
 
@@ -32,6 +33,7 @@ impl Garde {
             | Garde::Jeton(m)
             | Garde::Service(m)
             | Garde::Webhook(m)
+            | Garde::Nas(m)
             | Garde::Public(m) => Some(m),
         }
     }
@@ -202,6 +204,19 @@ pub async fn garder(
                     StatusCode::UNAUTHORIZED,
                     "unauthorized",
                     "jeton de webhook attendu",
+                );
+            }
+        }
+        Garde::Nas(_) => {
+            let attendu = &state.config().jeton_nas;
+            if attendu.is_empty() {
+                return StatusCode::NOT_FOUND.into_response();
+            }
+            if !jetons_egaux(attendu, bearer(req.headers())) {
+                return erreur(
+                    StatusCode::UNAUTHORIZED,
+                    "unauthorized",
+                    "jeton du NAS attendu",
                 );
             }
         }

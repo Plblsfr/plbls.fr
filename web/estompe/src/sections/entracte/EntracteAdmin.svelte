@@ -22,10 +22,11 @@
   import EntractePoster from './EntractePoster.svelte'
   import { films } from './films.svelte'
   import EntracteActivite from './EntracteActivite.svelte'
+  import EntracteNas from './EntracteNas.svelte'
   import EntracteIntros from './EntracteIntros.svelte'
   import { failedSends, folderKept, seasonsLabel, sourceLabel, stateLabel, stateTone, type EntracteRequest, type EntracteStatus, type RequestState } from './entracte'
 
-  const RUBRIQUES = ['demandes', 'telechargements', 'manquants', 'catalogue', 'ecartes', 'intros', 'activite'] as const
+  const RUBRIQUES = ['demandes', 'telechargements', 'manquants', 'catalogue', 'ecartes', 'intros', 'activite', 'nas'] as const
   type Rubrique = (typeof RUBRIQUES)[number]
   const adresse = $derived(router.page.name === 'films' ? router.page : { id: undefined, detail: undefined })
   let derniere: Rubrique = 'demandes'
@@ -121,6 +122,7 @@
     { valeur: 'ecartes', label: 'Fichiers écartés' },
     { valeur: 'intros', label: 'Intros' },
     { valeur: 'activite', label: 'Activité' },
+    { valeur: 'nas', label: 'NAS' },
   ])
   let page = $state<HTMLElement>()
   $effect(() => {
@@ -325,6 +327,8 @@
     <EntracteIntros />
   {:else if tab === 'activite'}
     <EntracteActivite />
+  {:else if tab === 'nas'}
+    <EntracteNas />
   {/if}
 </div>
 {/if}

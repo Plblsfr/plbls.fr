@@ -484,6 +484,7 @@ async fn env_avec(regler: impl FnOnce(&mut Config)) -> Option<Env> {
     cfg.dossier_transcodage = transcodage.path().join("t");
     cfg.jeton_service = "jeton-service-estompe".into();
     cfg.jeton_webhook = "jeton-webhook".into();
+    cfg.jeton_nas = "jeton-nas".into();
     regler(&mut cfg);
     let pool = PgPoolOptions::new()
         .max_connections(5)
@@ -715,7 +716,7 @@ async fn chaque_route_protegee_refuse_sans_session_et_sans_permission() {
                     json!({"access": false, "request": false, "admin": false, "download": false})
                 );
             }
-            Garde::Service(_) | Garde::Webhook(_) => {
+            Garde::Service(_) | Garde::Webhook(_) | Garde::Nas(_) => {
                 assert_eq!(
                     appel(&e, Some("admin"), m, &chemin, corps.clone())
                         .await
@@ -4915,4 +4916,76 @@ async fn images_inutiles_effacees_par_le_menage() {
         compte(&e, "SELECT count(*) FROM images WHERE cle = '342/a101.jpg' AND lu_le > now() - interval '1 hour'").await,
         1
     );
+}
+
+fn mesure_nas(pi: Value, sdb: Value, libre: i64) -> Value {
+    json!({
+        "horodatage": "2026-12-27T06:43:00+01:00",
+        "pi": {"temperatureC": pi, "bridage": "0x0", "chargeCpu": 0.35, "ramUtiliseePct": 21, "uptimeS": 86400},
+        "disques": [{"nom": "sdb", "temperatureC": sdb, "smartOk": true, "secteursReallouees": 0, "secteursEnAttente": 0}],
+        "volume": {"totalOctets": 4_000_000_000_000_i64, "libreOctets": libre, "erreursBtrfs": 0},
+        "onduleur": {"etat": "OL", "batteriePct": 99, "autonomieS": 3880}
+    })
+}
+
+#[tokio::test]
+async fn nas_recoit_affiche_et_purge_les_mesures() {
+    let Some(e) = env().await else { return };
+    let envoyer = |jeton: &'static str, corps: Value| {
+        appel(&e, Some(jeton), "POST", "/nas/measurements", Some(corps))
+    };
+    let vide = get(&e, "admin", "/admin/nas/latest").await.json();
+    assert_eq!(vide["measurement"], Value::Null);
+    assert_eq!(
+        envoyer("admin", mesure_nas(json!(44.8), json!(36), 10))
+            .await
+            .statut,
+        StatusCode::UNAUTHORIZED
+    );
+    let refus = envoyer("jeton-nas", json!({"pi": {}})).await;
+    assert_eq!(refus.statut, StatusCode::BAD_REQUEST);
+    assert_eq!(refus.json()["error"], "invalid");
+    for corps in [
+        mesure_nas(json!(44.8), json!(36), 3_870_000_000_000),
+        mesure_nas(json!(61), Value::Null, 3_860_000_000_000),
+    ] {
+        assert_eq!(
+            envoyer("jeton-nas", corps).await.statut,
+            StatusCode::NO_CONTENT
+        );
+    }
+    let v = get(&e, "admin", "/admin/nas/latest").await.json();
+    assert_eq!(v["measurement"]["pi"]["temperatureC"], json!(61.0));
+    assert_eq!(v["measurement"]["disques"][0]["temperatureC"], Value::Null);
+    assert!(v["age"].as_i64().unwrap() < 60);
+
+    sqlx::query("UPDATE nas_mesures SET recue_le = date_trunc('hour', now()) - interval '2 days'")
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    let jour = get(&e, "admin", "/admin/nas/history?period=24h")
+        .await
+        .json();
+    assert_eq!(jour["points"], json!([]));
+    let mois = get(&e, "admin", "/admin/nas/history?period=30d")
+        .await
+        .json();
+    assert_eq!(mois["points"].as_array().unwrap().len(), 1);
+    let point = &mois["points"][0];
+    assert_eq!(point["pi"], json!(61.0));
+    assert_eq!(point["disks"]["sdb"].as_f64(), Some(36.0));
+    assert_eq!(point["free"], json!(3_860_000_000_000_i64));
+    assert_eq!(
+        get(&e, "admin", "/admin/nas/history?period=1y")
+            .await
+            .statut,
+        StatusCode::BAD_REQUEST
+    );
+
+    assert_eq!(crate::nas::purger(e.state.pool()).await.unwrap(), 0);
+    sqlx::query("UPDATE nas_mesures SET recue_le = now() - interval '31 days'")
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    assert_eq!(crate::nas::purger(e.state.pool()).await.unwrap(), 2);
 }

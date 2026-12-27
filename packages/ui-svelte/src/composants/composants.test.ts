@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/svelte'
 import { createRawSnippet, tick } from 'svelte'
 import { describe, expect, it, vi } from 'vitest'
 import { saisir } from '../lib/confirm.svelte'
+import { graduations } from '../lib/courbes'
 import { ctxmenu } from '../lib/ctxmenu.svelte'
 import { fermerDerniere } from '../lib/retour'
 import Alerte from './Alerte.svelte'
@@ -14,6 +15,7 @@ import ChampRecherche from './ChampRecherche.svelte'
 import ChoixPersonne from './ChoixPersonne.svelte'
 import ConfirmModal from './ConfirmModal.svelte'
 import ContextMenu from './ContextMenu.svelte'
+import Courbes from './Courbes.svelte'
 import EntetePage from './EntetePage.svelte'
 import EtatVide from './EtatVide.svelte'
 import Etiquette from './Etiquette.svelte'
@@ -332,6 +334,36 @@ describe('Etiquette et Progression', () => {
     expect(container.querySelector('.v-prog')).toHaveAttribute('aria-hidden', 'true')
     expect(container.querySelector('.v-prog')).toHaveClass('prog-indetermine')
     expect(container.querySelector('i')).toHaveStyle({ width: '100%' })
+  })
+})
+
+describe('Courbes', () => {
+  const props = {
+    label: 'Températures', instants: [0, 60, 120, 600], debut: 0, fin: 600, ecart: 100,
+    series: [{ nom: 'Pi', valeurs: [40, 45, 50, 52] }, { nom: 'sdb', valeurs: [30, null, 31, 32] }],
+    formater: (v: number) => `${v} °C`, dater: (t: number) => `t${t}`,
+  }
+
+  it('coupe la ligne sur un trou et sur une valeur absente', () => {
+    const { container } = render(Courbes, props)
+    const [pi, sdb] = [...container.querySelectorAll('path')].map((p) => p.getAttribute('d')!.match(/M/g)!.length)
+    expect([pi, sdb]).toEqual([2, 3])
+  })
+
+  it('lit les dernières valeurs, puis celles choisies au clavier', async () => {
+    render(Courbes, props)
+    const lecteur = screen.getByRole('slider', { name: 'Températures' })
+    expect(lecteur).toHaveAttribute('aria-valuetext', 't600 : Pi 52 °C, sdb 32 °C')
+    await fireEvent.keyDown(lecteur, { key: 'Home' })
+    await fireEvent.keyDown(lecteur, { key: 'ArrowRight' })
+    expect(lecteur).toHaveAttribute('aria-valuetext', 't60 : Pi 45 °C, sdb illisible')
+  })
+
+  it('gradue sur des valeurs rondes, même pour une série plate ou vide', () => {
+    expect(graduations([31, 52])).toEqual([30, 40, 50, 60])
+    expect(graduations([44, 44])).toEqual([44, 45])
+    expect(graduations([null])).toEqual([0, 1])
+    expect(graduations([3.87e12, 3.871e12], 1e10)).toEqual([3.87e12, 3.88e12])
   })
 })
 

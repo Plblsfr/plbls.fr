@@ -4,6 +4,7 @@ import { ApiError, entracteApi } from '../../lib/api'
 import { platform } from '../../lib/platform'
 import { ago, coverage, cpuLabel, gauges, octets, personName, qualityLabel, transcodeQuality, type ActivitySystem } from './activite'
 import { entracte } from './entracte.svelte'
+import { cartes, type NasMesure } from './nas'
 import RequestForm from './RequestForm.svelte'
 import { changedChoice, failedSends, rubriqueActive, rubriques, requestSteps, sourceLabel, freeSpace, initialChoice, coverageTone, introAnalysed, introCoverage, introLabel, outroShare, introPending, introTone, freshNotifications, requestBody, requestableSeasons, seasonsLabel, sections, splitSearch, stateLabel, stateTone, type IntroSeason, type IntroSeries, type RequestableSeries, type SearchResult, type SendOptions } from './entracte'
 
@@ -268,5 +269,39 @@ describe('activité', () => {
     expect(ago('2026-12-06T09:45:00Z', t)).toBe('il y a 2 h 15')
     expect(ago('2026-12-04T12:00:00Z', t)).toBe('il y a 2 jours')
     expect(ago(null, t)).toBe('')
+  })
+})
+
+describe('état du NAS', () => {
+  const mesure = (over: Partial<NasMesure> = {}): NasMesure => ({
+    horodatage: '2026-12-27T06:43:00+01:00',
+    pi: { temperatureC: 44.8, bridage: '0x0', chargeCpu: 0.35, ramUtiliseePct: 21, uptimeS: 86400 },
+    disques: [{ nom: 'sdb', temperatureC: 36, smartOk: true, secteursReallouees: 0, secteursEnAttente: 0 }],
+    volume: { totalOctets: 4e12, libreOctets: 3.87e12, erreursBtrfs: 0 },
+    onduleur: { etat: 'OL', batteriePct: 99, autonomieS: 3880 },
+    ...over,
+  })
+  const tons = (m: NasMesure) => cartes(m).map((c) => c.ton)
+  const pi = (over: Partial<NasMesure['pi']>) => tons(mesure({ pi: { ...mesure().pi, ...over } }))[0]
+  const disque = (over: Partial<NasMesure['disques'][number]>) => tons(mesure({ disques: [{ ...mesure().disques[0], ...over }] }))[1]
+  const volume = (over: Partial<NasMesure['volume']>) => tons(mesure({ volume: { ...mesure().volume, ...over } }))[2]
+  const onduleur = (etat: string | null) => tons(mesure({ onduleur: { ...mesure().onduleur, etat } }))[3]
+
+  it('est vert pour la mesure d’exemple', () => {
+    expect(tons(mesure())).toEqual(['ok', 'ok', 'ok', 'ok'])
+    expect(cartes(mesure()).map((c) => c.valeur)).toEqual(['44,8 °C', '36 °C', '3,87 To libres', 'Sur secteur'])
+  })
+
+  it('suit les seuils', () => {
+    expect([pi({ temperatureC: 69.9 }), pi({ temperatureC: 70 })]).toEqual(['ok', 'attention'])
+    expect([pi({ bridage: '0x50005' }), pi({ bridage: '0x50000' })]).toEqual(['attention', 'ok'])
+    expect([44.9, 45, 49.9, 50].map((temperatureC) => disque({ temperatureC }))).toEqual(['ok', 'attention', 'attention', 'danger'])
+    expect([disque({ secteursReallouees: 1 }), disque({ secteursEnAttente: 2 }), disque({ smartOk: false })]).toEqual(['attention', 'attention', 'danger'])
+    expect([volume({ libreOctets: 0.6e12 }), volume({ libreOctets: 0.59e12 }), volume({ erreursBtrfs: 1 })]).toEqual(['ok', 'attention', 'danger'])
+    expect(['OL', 'OL CHRG', 'OB DISCHRG', 'LB'].map(onduleur)).toEqual(['ok', 'attention', 'danger', 'danger'])
+  })
+
+  it('signale une valeur illisible sans masquer un état plus grave', () => {
+    expect([pi({ temperatureC: null }), onduleur(null), disque({ temperatureC: null, smartOk: false })]).toEqual(['attention', 'attention', 'danger'])
   })
 })

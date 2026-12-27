@@ -11,7 +11,7 @@ use crate::{
     droits::Droit::{Acces, Admin, Demande, Telechargement},
     etat::AppState,
     garde::{self, Garde},
-    gestion, interne, intros, lecture, progression, push, telechargements,
+    gestion, interne, intros, lecture, nas, progression, push, telechargements,
 };
 
 pub struct Route {
@@ -311,6 +311,24 @@ pub fn table() -> Vec<(Route, MethodRouter<AppState>)> {
             "/admin/activity/system",
             Garde::Droit(Admin),
             get(activite::systeme),
+        ),
+        r(
+            Method::POST,
+            "/nas/measurements",
+            Garde::Nas("appelé par le NAS toutes les 60 s avec le jeton ENTRACTE_NAS_TOKEN"),
+            post(nas::recevoir),
+        ),
+        r(
+            Method::GET,
+            "/admin/nas/latest",
+            Garde::Droit(Admin),
+            get(nas::derniere),
+        ),
+        r(
+            Method::GET,
+            "/admin/nas/history",
+            Garde::Droit(Admin),
+            get(nas::historique),
         ),
         r(
             Method::GET,

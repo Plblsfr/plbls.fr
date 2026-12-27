@@ -308,12 +308,26 @@ Code et tests : `api/entracte/src/activite.rs`, `web/estompe/src/sections/entrac
 - Les transcodages de lecture ne sont pas historisés : ils vivent en mémoire et disparaissent à leur arrêt (le journal d'Entracte garde une
   ligne par transcodage arrêté). Aucun chemin de fichier n'est renvoyé.
 
+## Serveur de stockage
+
+Rubrique « NAS » de l'administration (`/admin/nas/…`, voir [`openapi.yaml`](openapi.yaml)), rafraîchie toutes les 60 s tant que la page est visible.
+Code et tests : `api/entracte/src/nas.rs`, `web/estompe/src/sections/entracte/EntracteNas.svelte`, `web/estompe/src/sections/entracte/nas.ts`.
+
+- **Réception** : le NAS envoie ses mesures toutes les 60 s à `POST /nas/measurements` (jeton `ENTRACTE_NAS_TOKEN`). Elles sont datées à
+  leur réception : l'horloge du NAS peut être fausse après un démarrage. Table `nas_mesures`, gardée 30 jours (ménage horaire).
+- **Couleurs** : orange pour la Pi à 70 °C ou bridée en ce moment, un disque à 45 °C ou avec des secteurs réalloués ou en attente, un volume
+  plein à plus de 85 %, un onduleur sur secteur dans un état autre que `OL` seul (`OL CHRG`), ou une valeur illisible ; rouge pour un disque
+  à 50 °C ou refusé par SMART, une erreur btrfs, un onduleur qui n'est plus sur secteur, ou aucune mesure depuis 5 minutes.
+- **Courbes** : températures et place libre sur 24 h (un point par 5 min) ou 30 jours (un point par 2 h), avec la température la plus haute
+  et la place libre la plus basse de chaque intervalle.
+- **Alertes** : aucune ici, le NAS envoie lui-même ses mails.
+
 ## Actions manuelles
 
 - `plbls.fr-infra` : base `entracte` sur `postgres-main` (`CREATE DATABASE entracte OWNER plbls;`, propriétaire : l'utilisateur commun `DATABASE_USER`), sous-domaine
   `api.plbls.fr/entracte` et sa route, Radarr et Sonarr joignables depuis la stack (réseau `MEDIAS_NETWORK`), dossier des médias monté en
   lecture seule (`ENTRACTE_MEDIAS`, mêmes chemins que Radarr/Sonarr ou `ENTRACTE_CHEMINS`), périphérique de transcodage ([transcodage.md](transcodage.md)).
-- Vault, `secret/entracte` : `AEGIS_TOKEN_ENTRACTE`, `ENTRACTE_STREAM_SECRET`, `ENTRACTE_SERVICE_TOKEN`,
+- Vault, `secret/entracte` : `AEGIS_TOKEN_ENTRACTE`, `ENTRACTE_STREAM_SECRET`, `ENTRACTE_SERVICE_TOKEN`, `ENTRACTE_NAS_TOKEN`,
   `ENTRACTE_RADARR_API_KEY`, `ENTRACTE_SONARR_API_KEY`, `ENTRACTE_TMDB_API_KEY`.
 - aegis : rien à déclarer (il lit `AEGIS_TOKEN_ENTRACTE` comme application `entracte`), puis les permissions aux comptes.
 - Radarr et Sonarr : webhook vers `https://api.plbls.fr/entracte/webhooks/radarr` (ou `/webhooks/sonarr`), jeton en mot de passe (facultatif).

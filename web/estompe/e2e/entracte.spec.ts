@@ -59,6 +59,8 @@ function administration(chemin: string, methode: string): unknown {
     case '/admin/arr/history': return { items: [{ service: 'sonarr', title_id: 7, tmdb_id: 601, title: 'Andor', year: 2022, episode: { id: 704, season: 1, number: 4, title: 'Aldhani' }, event: 'failed', release: 'Andor.S01E04.FRENCH.1080p.WEB.H264-GROUPE', quality: 'WEBDL-1080p', date: '2026-11-19T13:00:00Z', indexer: 'Indexeur 3', reason: 'Aucun fichier vidéo' }], errors: [] }
     case '/admin/arr/blocklist': return { items: [], errors: [] }
     case '/admin/arr/sonarr/titles/7': return ficheSerie
+    case '/admin/nas/latest': return { received_at: new Date(Date.now() - 20_000).toISOString(), age: 20, measurement: { horodatage: new Date().toISOString(), pi: { temperatureC: 44.8, bridage: '0x0', chargeCpu: 0.35, ramUtiliseePct: 21, uptimeS: 86400 }, disques: [{ nom: 'sda', temperatureC: 46, smartOk: true, secteursReallouees: 0, secteursEnAttente: 0 }, { nom: 'sdb', temperatureC: 36, smartOk: true, secteursReallouees: 0, secteursEnAttente: 0 }], volume: { totalOctets: 4e12, libreOctets: 3.87e12, erreursBtrfs: 0 }, onduleur: { etat: 'OL', batteriePct: 99, autonomieS: 3880 } } }
+    case '/admin/nas/history': return { period: '24h', step: 300, points: Array.from({ length: 288 }, (_, i) => ({ at: new Date(Date.now() - (287 - i) * 300_000).toISOString(), pi: 45 + Math.sin(i / 20) * 6, free: 3.9e12 - i * 1e8, disks: { sda: 41 + Math.sin(i / 40) * 5, sdb: 35 + Math.cos(i / 40) * 2 } })).filter((_, i) => i < 100 || i > 120) }
     default: return null
   }
 }
@@ -174,6 +176,25 @@ test('Historique : un jour par section, les épisodes d’une série regroupés'
   await expect(veille.locator('.film-vu').first()).toContainText('Indisponible')
   await expect(veille.locator('.film-vu').nth(1)).toContainText('S1 É6 · Épisode 6')
   if (process.env.CAPTURE_HISTORIQUE) await page.screenshot({ path: process.env.CAPTURE_HISTORIQUE })
+})
+
+test('Administration : état et courbes du NAS', async ({ page }) => {
+  await simuler(page, { estompe: false, entracte: true, admin: true })
+  await page.goto('/#/films/admin/nas')
+  await expect(page.locator('.nas-etat')).toContainText('À surveiller')
+  await expect(page.locator('.nas-cartes li')).toHaveCount(5)
+  await expect(page.locator('.nas-cartes li', { hasText: 'Disque sda' })).toContainText('45 °C ou plus')
+  const courbe = page.getByRole('slider', { name: 'Températures' })
+  await courbe.press('Home')
+  await expect(courbe).toHaveAttribute('aria-valuenow', '0')
+  await expect(page.getByRole('slider', { name: 'Place libre' })).toHaveAttribute('aria-valuetext', /3,87 To/)
+  if (process.env.CAPTURES) {
+    await courbe.blur()
+    await page.setViewportSize({ width: 1280, height: 1150 })
+    await page.screenshot({ path: `${process.env.CAPTURES}/nas-ordinateur.png`, animations: 'disabled' })
+    await page.setViewportSize({ width: 390, height: 1700 })
+    await page.screenshot({ path: `${process.env.CAPTURES}/nas-telephone.png`, animations: 'disabled' })
+  }
 })
 
 test('Estompe seul : la messagerie, aucune entrée Entracte', async ({ page }) => {

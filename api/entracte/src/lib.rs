@@ -23,6 +23,7 @@ pub mod interne;
 pub mod intros;
 pub mod lecture;
 pub mod materiel;
+pub mod nas;
 pub mod progression;
 pub mod push;
 pub mod routes;

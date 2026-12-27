@@ -27,6 +27,10 @@ components:
       type: http
       scheme: bearer
       description: "jeton `ENTRACTE_SERVICE_TOKEN` partagé avec Estompe"
+    nas:
+      type: http
+      scheme: bearer
+      description: "jeton `ENTRACTE_NAS_TOKEN` du serveur de stockage"
   parameters:
     id:
       name: id
@@ -458,6 +462,43 @@ paths:
       description: "`cpu.percent` : occupation de la machine mesurée sur 250 ms ; `memory` : mémoire de la machine (`/proc/meminfo`) ; `container` : limites cgroup v2 du conteneur (`null` sans limite) ; `disks` : `medias`, `downloads` et `transcoding`, en octets (`null` si illisible) ; `transcoding_dir` : octets occupés par les segments HLS."
       responses:
         "200": { description: "`{cpu: {percent, cores, load: [1, 5, 15]}, memory: {total, available}, container: {cpus, memory_limit, memory_used}, disks: [{name, total, used, available}], transcoding_dir}`" }
+        "403": { $ref: "#/components/responses/403" }
+  /nas/measurements:
+    post:
+      summary: "Mesure du serveur de stockage, envoyée toutes les 60 s"
+      description: "Datée par l'heure de réception (`horodatage` est gardé pour information). Toutes les clés sont obligatoires ; `null` pour une valeur illisible, sauf `horodatage` et `disques[].nom`. Clé inconnue ignorée. Bornes : températures de -50 à 150, pourcentages de 0 à 100, compteurs entiers positifs ou nuls, `libreOctets` au plus `totalOctets`, 32 disques au plus, noms uniques, corps de 64 Kio au plus."
+      security: [{ nas: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              horodatage: "2026-12-27T06:43:00+01:00"
+              pi: { temperatureC: 44.8, bridage: "0x0", chargeCpu: 0.35, ramUtiliseePct: 21, uptimeS: 86400 }
+              disques: [{ nom: sdb, temperatureC: 36, smartOk: true, secteursReallouees: 0, secteursEnAttente: 0 }]
+              volume: { totalOctets: 4000000000000, libreOctets: 3870000000000, erreursBtrfs: 0 }
+              onduleur: { etat: OL, batteriePct: 99, autonomieS: 3880 }
+      responses:
+        "204": { description: mesure enregistrée }
+        "400": { description: "`invalid` : corps illisible, clé absente ou valeur hors bornes (le message la nomme)" }
+        "401": { description: jeton invalide }
+        "404": { description: route coupée sans `ENTRACTE_NAS_TOKEN` }
+  /admin/nas/latest:
+    get:
+      summary: "Dernière mesure du serveur de stockage"
+      responses:
+        "200": { description: "`{received_at, age, measurement}` : `age` en secondes depuis la réception, `measurement` au format de `POST /nas/measurements` ; les trois `null` sans mesure" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+  /admin/nas/history:
+    get:
+      summary: "Températures et place libre du serveur de stockage"
+      description: "Un point par 5 min sur 24 h, par 2 h sur 30 jours : température la plus haute et place libre la plus basse de l'intervalle. Un intervalle sans mesure n'a pas de point."
+      parameters: [{ name: period, in: query, schema: { type: string, enum: [24h, 30d], default: 24h } }]
+      responses:
+        "200": { description: "`{period, step, points: [{at, pi, free, disks: {<nom>: température}}]}` ; `step` en secondes, `free` en octets, `null` si illisible" }
+        "400": { description: période inconnue }
+        "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
   /admin/intros:
     get:
