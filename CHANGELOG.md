@@ -4,6 +4,10 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
+## api 1.3.0 / applis 1.17.2 - 2026-12-27
+
+- [x] Entracte : plus de gel sans fin, conversion des films x265 plus rapide. Avec le préchargement « Long » ou « Tout le film », un segment dont la requête ne répond plus est redemandé après 10 s au lieu d'arrêter la lecture. « Originale » et 1080p sont converties en qualité constante avec un préréglage plus rapide, et la lecture démarre avec deux segments d'avance. Un appareil qui a échoué une fois sur du x265 le réessaie après une semaine. Un stockage des films lent ou coupé ne bloque plus un thread du serveur et donne une erreur au bout de 10 s. Journaux : segments redemandés, lents ou absents. Non vérifié : la cause réseau de la requête bloquée, un vrai NFS coupé, la vitesse sur le VPS, iPhone, télé et apps Windows et Android.
+
 ## api 1.3.0 / applis 1.17.1 - 2026-12-26
 
 - [x] Menu du téléphone plus fluide. Ouvrir le menu en glissant depuis une conversation ne recalcule plus toute la page : les messages et le champ de message restent en place, la barre du bas monte avec le doigt au lieu d'apparaître d'un coup, et le menu glisse sans être redessiné à chaque mouvement. Le bouton du menu en profite aussi. Non vérifié : vrais téléphones (Android et iPhone), app Android.
