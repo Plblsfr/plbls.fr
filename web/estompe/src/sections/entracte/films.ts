@@ -95,16 +95,18 @@ export function support(canPlay: (mime: string) => string, refused: string[] = [
 
 const REFUSED_KEY = 'entracte.refus'
 
-/** Codecs vidéo que cet appareil annonce mais n'a pas su lire : plus jamais demandés tels quels. */
+const REFUS_MS = 7 * 24 * 3600 * 1000
+
+/** Codecs vidéo que cet appareil annonce mais n'a pas su lire : plus demandés tels quels pendant une semaine. */
 export function refusedCodecs(store: Pick<Storage, 'getItem'> | null): string[] {
   try {
-    const v: unknown = JSON.parse(store?.getItem(REFUSED_KEY) ?? '[]')
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
+    const v = JSON.parse(store?.getItem(REFUSED_KEY) ?? '{}') as Record<string, unknown>
+    return Object.keys(v).filter((c) => typeof v[c] === 'number' && Date.now() - v[c] < REFUS_MS)
   } catch { return [] }
 }
 
 export function refuseCodec(store: Pick<Storage, 'getItem' | 'setItem'> | null, codec: string) {
-  try { store?.setItem(REFUSED_KEY, JSON.stringify([...new Set([...refusedCodecs(store), codec])])) } catch { return }
+  try { store?.setItem(REFUSED_KEY, JSON.stringify(Object.fromEntries([...refusedCodecs(store), codec].map((c) => [c, Date.now()])))) } catch { return }
 }
 
 export const QUALITY_LABEL: Record<Quality, string> = { original: 'Originale', '1080p': '1080p', '720p': '720p', '480p': '480p' }

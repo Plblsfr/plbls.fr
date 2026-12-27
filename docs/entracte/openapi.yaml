@@ -216,6 +216,7 @@ paths:
       responses:
         "200": { description: lien signé }
         "404": { $ref: "#/components/responses/404" }
+        "502": { description: "`medias_unavailable` : le stockage des médias ne répond pas en 10 s" }
   /download/{jeton}:
     parameters:
       - { $ref: "#/components/parameters/jeton" }
@@ -230,6 +231,7 @@ paths:
         "403": { description: permission retirée ou session d'une autre personne }
         "404": { description: titre inconnu ou sans fichier }
         "416": { description: plage invalide }
+        "502": { description: "`medias_unavailable` : le stockage des médias ne répond pas en 10 s" }
   /continue:
     get:
       summary: "Reprendre (titres commencés, épisode suivant d'une série en cours)"
@@ -277,6 +279,7 @@ paths:
         "401": { $ref: "#/components/responses/stream401" }
         "403": { description: flux d'une autre personne, ou accès retiré }
         "416": { description: plage invalide }
+        "502": { description: "`medias_unavailable` : le stockage des médias ne répond pas en 10 s" }
   /stream/{jeton}/hls.m3u8:
     parameters: [{ $ref: "#/components/parameters/jeton" }]
     get:

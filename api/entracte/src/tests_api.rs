@@ -1489,7 +1489,7 @@ async fn un_transcodage_partage_entre_les_spectateurs_d_un_titre() {
         (json!(1.5), json!(0.0))
     );
     assert_eq!(alice["cache"], bob["cache"]);
-    assert!(alice["cache"].as_str().unwrap().ends_with("-480p-0-g"));
+    assert!(alice["cache"].as_str().unwrap().ends_with("-480p-0-g2"));
     assert_ne!(alice["url"], bob["url"]);
 
     let autre = ouvrir(&e, "admin", &a, json!({"quality": "original"})).await;

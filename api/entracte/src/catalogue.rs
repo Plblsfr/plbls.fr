@@ -221,8 +221,14 @@ impl Synchro<'_> {
     }
 
     async fn fichier(&mut self, titres: &[Uuid], f: &FichierArr) -> Result<bool, sqlx::Error> {
-        let config = self.state.config();
-        let Some(local) = chemin_local(&config.chemins, &config.medias, &f.chemin) else {
+        let etat = self.state.clone();
+        let distant = f.chemin.clone();
+        let local = tokio::task::spawn_blocking(move || {
+            chemin_local(&etat.config().chemins, &etat.config().medias, &distant)
+        })
+        .await
+        .unwrap_or_default();
+        let Some(local) = local else {
             tracing::warn!("fichier hors de ENTRACTE_MEDIAS ignoré : {}", f.chemin);
             self.lus += 1;
             self.inaccessibles += 1;

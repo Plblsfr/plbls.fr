@@ -36,6 +36,8 @@ use crate::{
 const ATTENTE_PLAYLIST: Duration = Duration::from_secs(40);
 const ATTENTE_AVANCE: Duration = Duration::from_secs(5);
 const ATTENTE_SEGMENT: Duration = Duration::from_secs(30);
+const SEGMENT_LENT: Duration = Duration::from_secs(8);
+const ATTENTE_MEDIA: Duration = Duration::from_secs(10);
 const PAS: Duration = Duration::from_millis(150);
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -292,6 +294,13 @@ pub async fn ouvrir(
             completer_bits(&state, fichier, &chemin, &mut video).await;
         }
         let copie_video = hauteur.is_none() && recopiable(&video, &support);
+        if hauteur.is_none() && !copie_video && video.codec == "hevc" {
+            tracing::info!(
+                "source hevc {} bits réencodée : l’appareil n’annonce que {}",
+                video.bits.map_or("?".into(), |b| b.to_string()),
+                support.video.join(", ")
+            );
+        }
         let mut params = Parametres {
             source: PathBuf::from(&chemin),
             index_video: video.index,
@@ -502,6 +511,28 @@ pub(crate) fn plage(entetes: &HeaderMap, taille: u64) -> Result<Option<(u64, u64
     Ok(Some((a, b)))
 }
 
+pub(crate) async fn media<T>(
+    lecture: impl Future<Output = std::io::Result<T>>,
+) -> Result<T, Response> {
+    match tokio::time::timeout(ATTENTE_MEDIA, lecture).await {
+        Ok(Ok(v)) => Ok(v),
+        Ok(Err(e)) => {
+            tracing::warn!("média illisible : {e}");
+            Err(introuvable())
+        }
+        Err(_) => {
+            tracing::warn!(
+                "stockage des médias muet depuis {} s",
+                ATTENTE_MEDIA.as_secs()
+            );
+            Err(http::indisponible(
+                "medias_unavailable",
+                "le stockage des films ne répond pas",
+            ))
+        }
+    }
+}
+
 pub async fn direct(
     State(state): State<AppState>,
     Path(jeton): Path<String>,
@@ -512,11 +543,8 @@ pub async fn direct(
         return Err(jeton_refuse());
     }
     let (chemin, _) = fichier(&state, a.ouverture.fichier).await?;
-    let mut f = tokio::fs::File::open(&chemin).await.map_err(|e| {
-        tracing::warn!("lecture directe : {e}");
-        introuvable()
-    })?;
-    let taille = f.metadata().await.map_err(|_| introuvable())?.len();
+    let mut f = media(tokio::fs::File::open(&chemin)).await?;
+    let taille = media(f.metadata()).await?.len();
     let mut r = Response::new(Body::empty());
     let (debut, longueur) = match plage(&entetes, taille) {
         Err(()) => {
@@ -650,7 +678,7 @@ pub async fn hls(
         .and(abonnement.duree)
         .map(|duree| transcodage::playlist_de_grille(abonnement.premier, duree));
     let avance = if liste.is_some() {
-        0.0
+        f64::MIN_POSITIVE
     } else {
         abonnement.avance
     };
@@ -755,10 +783,20 @@ pub async fn segment(
         return Err(jeton_refuse());
     }
     let _garde = state.flux().lecture(&a.flux);
-    let avance = requete
-        .as_deref()
-        .is_some_and(|q| q.split('&').any(|c| c == "avance=1"));
-    let limite = Instant::now() + ATTENTE_SEGMENT;
+    let marque = |nom: &str| {
+        requete
+            .as_deref()
+            .is_some_and(|q| q.split('&').any(|c| c == nom))
+    };
+    let avance = marque("avance=1");
+    if marque("relance=1") {
+        tracing::warn!(
+            "lecture {} : {nom} redemandé, la requête d’avant est restée sans réponse",
+            &a.flux[..8]
+        );
+    }
+    let arrivee = Instant::now();
+    let limite = arrivee + ATTENTE_SEGMENT;
     let mut place = None;
     loop {
         let dossier = state
@@ -767,6 +805,13 @@ pub async fn segment(
             .ok_or_else(introuvable)?;
         if let Ok(octets) = tokio::fs::read(dossier.join(&nom)).await {
             state.transcodeur().noter_lecture(&a.flux, &nom);
+            if arrivee.elapsed() > SEGMENT_LENT {
+                tracing::warn!(
+                    "lecture {} : {nom} servi après {} s d’attente",
+                    &a.flux[..8],
+                    arrivee.elapsed().as_secs()
+                );
+            }
             let mut r = Response::new(Body::from(octets));
             entetes_de_flux(&mut r, mime);
             return Ok(r);
@@ -784,6 +829,11 @@ pub async fn segment(
             Some(_) => {}
         }
         if state.transcodeur().etat(&a.flux) != Etat::EnCours || Instant::now() > limite {
+            tracing::warn!(
+                "lecture {} : {nom} absent après {} s d’attente",
+                &a.flux[..8],
+                arrivee.elapsed().as_secs()
+            );
             return Err(introuvable());
         }
         state.transcodeur().reprendre(&a.flux);

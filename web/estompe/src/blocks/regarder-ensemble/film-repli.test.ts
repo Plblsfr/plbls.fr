@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import { ApiError, filmsApi } from '../../lib/api'
 import { platform as installee } from '@platform'
-import { castRefusal, RETRY_DELAYS, type CastDriver, type CastState, type CastStatus, type FilmDetail, type FilmPlayback } from '../../sections/entracte/films'
+import { castRefusal, RETRY_DELAYS, refusedCodecs, type CastDriver, type CastState, type CastStatus, type FilmDetail, type FilmPlayback } from '../../sections/entracte/films'
 import { providers, type PState } from './providers'
 
 const hlsjs = vi.hoisted(() => ({ loadSource: vi.fn(), attachMedia: vi.fn(), on: {} as Record<string, (e: string, d: unknown) => void> }))
@@ -127,7 +127,7 @@ describe('lecteur de films : repli sur le flux transcodé', () => {
     await vi.waitFor(() => expect(playback).toHaveBeenCalledTimes(2))
     expect(playback.mock.calls[1][1]).toEqual(expect.objectContaining({ start: 120, quality: 'original' }))
     expect(annonces(playback.mock.calls[1])).toEqual(['h264', 'vp9', 'av1'])
-    expect(JSON.parse(localStorage.getItem('entracte.refus')!)).toEqual(['hevc'])
+    expect(refusedCodecs(localStorage)).toEqual(['hevc'])
     expect(erreurs).toEqual([])
     a.destroy()
 
@@ -171,7 +171,7 @@ describe('lecteur de films : repli sur le flux transcodé', () => {
     largeur(video, 0)
     video.dispatchEvent(new Event('loadedmetadata'))
     await vi.waitFor(() => expect(playback).toHaveBeenCalledTimes(2))
-    expect(JSON.parse(localStorage.getItem('entracte.refus')!)).toEqual(['hevc'])
+    expect(refusedCodecs(localStorage)).toEqual(['hevc'])
     a.destroy()
     localStorage.clear()
   })
