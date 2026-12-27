@@ -27,6 +27,7 @@ const RAFALE_INITIALE: &str = "30";
 pub const MAX_RECOPIES: usize = 20;
 const AVANCE_MAX: f64 = 300.0;
 const AVANCE_REPRISE: f64 = 180.0;
+const AVANCE_REPRISE_REENCODAGE: f64 = 290.0;
 const MARGE_ARRIERE: f64 = 300.0;
 const ERREURS_OCTETS: usize = 4096;
 const ERREURS_LIGNES: usize = 10;
@@ -869,12 +870,12 @@ impl Transcodeur {
             .is_some_and(|((premier, _), i)| i < premier)
     }
 
-    pub async fn freiner(&self, place_comptee: bool) {
+    pub async fn freiner(&self) {
         let candidates: Vec<(u64, PathBuf, SystemTime)> = self
             .verrou()
             .taches
             .iter_mut()
-            .filter(|(_, t)| t.reprise.is_none() && (place_comptee || t.parametres.copie_video))
+            .filter(|(_, t)| t.reprise.is_none())
             .filter_map(|(rang, t)| {
                 (t.statut() == Etat::EnCours).then(|| (*rang, t.dossier.clone(), t.depuis))
             })
@@ -899,9 +900,14 @@ impl Transcodeur {
             if total - lu < AVANCE_MAX {
                 continue;
             }
+            let avance_reprise = if t.parametres.copie_video {
+                AVANCE_REPRISE
+            } else {
+                AVANCE_REPRISE_REENCODAGE
+            };
             let reprise = segments
                 .iter()
-                .find(|(_, fin)| total - fin < AVANCE_REPRISE)
+                .find(|(_, fin)| total - fin < avance_reprise)
                 .and_then(|(nom, _)| indice_de_segment(nom));
             if reprise.is_some()
                 && let Some(t) = r.taches.get_mut(&rang)
@@ -1507,10 +1513,10 @@ mod tests {
             .await
             .unwrap();
         ecrire_segments(&d, 0, 29, 10.0);
-        t.freiner(false).await;
+        t.freiner().await;
         assert!(!suspendu(&t, "a"), "290 s d'avance");
         ecrire_segments(&d, 0, 40, 10.0);
-        t.freiner(false).await;
+        t.freiner().await;
         assert!(suspendu(&t, "a"), "400 s d'avance");
         assert_eq!(t.etat("a"), Etat::EnCours);
         t.noter_lecture("a", "init.mp4");
@@ -1518,22 +1524,22 @@ mod tests {
         assert!(suspendu(&t, "a"));
         t.noter_lecture("a", "seg00022.ts");
         assert!(!suspendu(&t, "a"), "moins de 180 s d'avance");
-        t.freiner(false).await;
+        t.freiner().await;
         assert!(!suspendu(&t, "a"));
 
         t.noter_lecture("a", "seg00000.ts");
-        t.freiner(false).await;
+        t.freiner().await;
         assert!(suspendu(&t, "a"));
         t.reprendre("a");
         assert!(!suspendu(&t, "a"), "un segment attendu relance ffmpeg");
-        t.freiner(false).await;
+        t.freiner().await;
         assert!(suspendu(&t, "a"));
         assert!(t.rejoindre("b", 0, abo(350.0)).await);
         t.reprendre("b");
-        t.freiner(false).await;
+        t.freiner().await;
         assert!(!suspendu(&t, "a"), "le lecteur le plus avancé compte");
         t.arreter("b").await;
-        t.freiner(false).await;
+        t.freiner().await;
         assert!(suspendu(&t, "a"));
         let pid = t.pid("a").unwrap();
         t.arreter("a").await;
@@ -1554,13 +1560,15 @@ mod tests {
             .await
             .unwrap();
         ecrire_segments(&d, 31, 100, 4.0);
-        t.freiner(false).await;
-        assert!(!suspendu(&t, "c"));
-        t.freiner(true).await;
-        assert!(
-            suspendu(&t, "c"),
-            "un réencodage s'arrête si la place manque"
-        );
+        t.freiner().await;
+        assert!(suspendu(&t, "c"), "un réencodage a la même avance au plus");
+        t.noter_lecture("c", "seg00057.ts");
+        assert!(suspendu(&t, "c"), "292 s d'avance");
+        t.noter_lecture("c", "seg00058.ts");
+        assert!(!suspendu(&t, "c"), "moins de 290 s d'avance");
+        t.noter_lecture("c", "seg00031.ts");
+        t.freiner().await;
+        assert!(suspendu(&t, "c"));
         assert_eq!(
             t.demarrer(&ffmpeg, "e", &p, abo(0.0), 1).await,
             Err(Refus::Charge),
@@ -1650,7 +1658,7 @@ mod tests {
             .unwrap();
         let limite = std::time::Instant::now() + std::time::Duration::from_secs(20);
         let texte = loop {
-            t.freiner(false).await;
+            t.freiner().await;
             let texte = String::from_utf8(journal.0.lock().unwrap().clone()).unwrap();
             if texte.contains("en échec") {
                 break texte;

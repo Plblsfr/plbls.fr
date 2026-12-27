@@ -973,7 +973,6 @@ pub async fn menage(state: &AppState) {
     let max = state.config().transcodage_max_octets;
     let t = state.transcodeur();
     if t.taille().await > max / 4 * 3 {
-        t.freiner(true).await;
         t.effacer_lus().await;
     }
     let recents = state.flux().recents(Instant::now());
