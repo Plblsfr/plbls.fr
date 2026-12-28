@@ -72,14 +72,22 @@ export function freeSpace(octets: number | null): string {
 
 export interface SearchResult extends Partial<Omit<FilmItem, 'id' | 'kind' | 'title' | 'year'>> {
   id: string | null
-  kind: 'movie' | 'series' | 'episode'
+  kind: FilmItem['kind']
   title: string
   year: number | null
   present: boolean
   tmdb_id: number
   poster_url?: string | null
+  backdrop_url?: string | null
   requestable: boolean
   request?: EntracteRequest | null
+}
+
+export type CatalogueItem = Omit<SearchResult, 'tmdb_id' | 'requestable'> & Partial<Pick<SearchResult, 'tmdb_id' | 'requestable'>>
+export const cleCatalogue = (i: CatalogueItem) => (i.tmdb_id == null ? `${i.id}` : `${i.kind}-${i.tmdb_id}`)
+export const demandeEnCours = (i: CatalogueItem) => !!i.request && (i.request.state === 'en_attente' || i.request.state === 'acceptee')
+export function sansDoublons(items: CatalogueItem[]): CatalogueItem[] {
+  return [...new Map(items.map((i) => [cleCatalogue(i), i])).values()]
 }
 
 export interface RequestableSeason {

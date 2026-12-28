@@ -124,6 +124,8 @@ async function simuler(page: Page, p: Profil) {
         const items = (p.catalogue ?? [film]).filter((t) => !p.catalogue || ((!q.get('kind') || t.kind === q.get('kind')) && (!q.get('genre') || t.genres.includes(q.get('genre')!))))
         return json(route, { items, total: items.length })
       }
+      case '/discover': return json(route, { items: decouverte(Number(url.searchParams.get('page'))), more: url.searchParams.get('page') === '1', genres: ['Comédie', 'Horreur', 'Science-Fiction'] })
+      case '/requests': return json(route, { ...demandeEnCours, id: 'r501', tmdb_id: 501, title: 'Le Règne animal', state: 'en_attente' }, 201)
       case '/genres': return json(route, { genres: p.catalogue ? [...new Set(p.catalogue.flatMap((t) => t.genres))].sort() : ['Drame'] })
       case '/continue': return json(route, { items: p.reprise ?? [] })
       case '/history': return json(route, { items: p.historique ?? [], total: (p.historique ?? []).length })
@@ -187,41 +189,57 @@ const catalogue: Titre[] = [
   { ...film, id: '88888888-8888-8888-8888-888888888882', title: 'La Combe', genres: ['Comédie'], year: 2018, overview: null },
 ]
 
+const absent = { id: null, kind: 'movie', tmdb_id: 501, title: 'Le Règne animal', year: 2023, overview: 'Dans un monde où certains humains se changent peu à peu en animaux, un père cherche sa femme disparue dans la forêt et découvre que son fils se transforme aussi.', genres: ['Science-Fiction', 'Drame'], present: false, requestable: true, poster_url: null, backdrop_url: '/images/tmdb/fond.jpg', request: null }
+const decouverte = (n: number) => n === 1
+  ? [{ ...catalogue[2], present: true, tmdb_id: 11, requestable: false }, absent, { ...catalogue[1], present: true, tmdb_id: 12, requestable: true },
+    { ...absent, tmdb_id: 502, title: 'Dune : Deuxième partie', year: 2024, request: demandeEnCours }, { ...absent, kind: 'series', tmdb_id: 601, title: 'Andor', year: 2022, overview: null }]
+  : [absent, { ...absent, tmdb_id: 503, title: 'La Combe d’en face', genres: ['Comédie'] }]
+
 for (const [nom, options] of [['ordinateur', {}], ['téléphone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }]] as const) {
   test.describe(`Catalogue, ${nom}`, () => {
     test.use(options)
-    test('films et séries filtrés par type et genre, résumé sans quitter la liste', async ({ page }) => {
-      await simuler(page, { estompe: false, entracte: true, catalogue })
+    test('tous les titres, demande d’un absent depuis son résumé, puis les seuls disponibles', async ({ page }) => {
+      const s = await simuler(page, { estompe: false, entracte: true, catalogue })
       const cartes = page.locator('.film-card')
       const capturer = async (quoi: string) => { if (process.env.CAPTURES) await page.screenshot({ path: `${process.env.CAPTURES}/catalogue-${quoi}-${nom}.png`, animations: 'disabled' }) }
       await page.goto('/#/films/catalogue')
       await expect(page.getByRole('heading', { name: 'Catalogue', level: 1 })).toBeVisible()
-      await expect(cartes).toHaveCount(4)
+      await expect(cartes).toHaveCount(5)
+      await expect(cartes.filter({ hasText: 'Orbite basse' })).toContainText('Disponible')
+      await expect(cartes.filter({ hasText: 'Dune' })).toContainText('Demandé')
       await capturer('liste')
-      await page.getByRole('combobox', { name: 'Genre' }).selectOption('Science-Fiction')
-      await expect(cartes).toHaveCount(2)
-      await page.getByRole('button', { name: 'Films', exact: true }).click()
-      await expect(cartes).toHaveCount(1)
-      await cartes.first().click()
-      const apercu = page.getByRole('dialog', { name: 'Orbite basse' })
-      await expect(apercu).toContainText('Seule à bord d’une station')
-      await expect(apercu.getByRole('link', { name: 'Regarder' })).toHaveAttribute('href', `#/films/watch/${catalogue[2].id}`)
+      await page.getByRole('button', { name: 'Afficher plus' }).click()
+      await expect(cartes).toHaveCount(6)
+
+      await cartes.filter({ hasText: 'Le Règne animal' }).click()
+      const apercu = page.getByRole('dialog', { name: 'Le Règne animal' })
+      await expect(apercu).toContainText('se changent peu à peu en animaux')
+      await expect(apercu.getByText('Pas encore disponible', { exact: true })).toBeVisible()
       await capturer('apercu')
+      await apercu.getByRole('button', { name: 'Demander', exact: true }).click()
+      await apercu.getByRole('button', { name: 'Envoyer la demande' }).click()
+      await expect(apercu.getByText('Demandé par toi · en attente')).toBeVisible()
       await page.goBack()
       await expect(apercu).toHaveCount(0)
-      await expect(page).toHaveURL(/#\/films\/catalogue\?/)
-      await expect(cartes).toHaveCount(1)
-      await page.getByRole('button', { name: 'Séries', exact: true }).click()
-      await expect(cartes.first()).toContainText('Les Veilleurs')
-      await page.getByRole('combobox', { name: 'Genre' }).selectOption('Comédie')
+      await expect(cartes.filter({ hasText: 'Le Règne animal' })).toContainText('Demandé')
+
+      await page.getByRole('combobox', { name: 'Genre' }).selectOption('Horreur')
+      await page.getByRole('button', { name: 'Films', exact: true }).click()
+      await page.getByRole('combobox', { name: 'Tri' }).selectOption('rating')
+      await expect.poll(() => s.lectures.some((l) => l.startsWith('/discover') && l.includes('kind=movie') && l.includes('genre=Horreur') && l.includes('sort=rating'))).toBe(true)
+
+      await page.getByRole('combobox', { name: 'Disponibilité' }).selectOption('disponibles')
       await page.getByRole('button', { name: 'Effacer les filtres' }).click()
       await expect(cartes).toHaveCount(4)
-      await cartes.first().click()
+      await page.getByRole('combobox', { name: 'Genre' }).selectOption('Science-Fiction')
+      await expect(cartes).toHaveCount(2)
+      await cartes.filter({ hasText: 'Orbite basse' }).click()
       await page.getByRole('dialog').getByRole('link', { name: 'Voir la fiche' }).click()
-      await expect(page.getByRole('heading', { name: 'Le Film du soir', level: 2 })).toBeVisible()
+      await expect(page).toHaveURL(new RegExp(`#/films/item/${catalogue[2].id}`))
       await expect(page.getByRole('dialog')).toHaveCount(0)
-      await page.getByRole('link', { name: 'Films', exact: true }).and(page.locator('.entete-retour')).click()
-      await expect(page).toHaveURL(/#\/films\/catalogue$/)
+      await page.goBack()
+      await expect(page).toHaveURL(/voir=disponibles/)
+      await expect(cartes).toHaveCount(2)
     })
   })
 }

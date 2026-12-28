@@ -13,13 +13,13 @@ use uuid::Uuid;
 
 use crate::{
     arr,
-    bibliotheque::{COLONNES, jointures, public, uuid},
+    bibliotheque::{COLONNES, annees, jointures, largeur, public, uuid},
     droits::Droit,
     etat::AppState,
     garde::Personne,
     http::{self, bd, erreur, horodatage, introuvable, invalide, objet, ok},
     images,
-    tmdb::{Fiche, Tmdb, chemin_image_valide, correspond},
+    tmdb::{Fiche, Filtres, PAGE_MAX, Resultat, Tmdb, Tri, chemin_image_valide, correspond},
     tvmaze,
 };
 
@@ -71,12 +71,13 @@ fn demande_publique(l: &PgRow, admin: bool) -> Value {
 pub async fn image_tmdb(
     State(state): State<AppState>,
     Path(nom): Path<String>,
+    Query(q): Query<HashMap<String, String>>,
 ) -> Result<Response, Response> {
     let chemin = format!("/{nom}");
     if !chemin_image_valide(&chemin) {
         return Err(introuvable());
     }
-    let (mime, octets) = images::lire(&state, &chemin, images::LARGEURS[0])
+    let (mime, octets) = images::lire(&state, &chemin, largeur(&q)?)
         .await?
         .ok_or_else(introuvable)?;
     Ok(images::reponse(mime, octets))
@@ -160,6 +161,19 @@ pub async fn rechercher(
     } else {
         Vec::new()
     };
+    items.extend(presenter(&state, p.sub(), resultats, vus).await?);
+    Ok(ok(
+        &json!({ "items": items, "tmdb_error": erreur_tmdb.is_some() }),
+    ))
+}
+
+async fn presenter(
+    state: &AppState,
+    sub: &str,
+    resultats: Vec<Resultat>,
+    mut vus: BTreeSet<(String, i64)>,
+) -> Result<Vec<Value>, Response> {
+    let mut items = Vec::new();
     let cles: Vec<(String, i64)> = resultats
         .iter()
         .map(|r| (r.genre.to_string(), r.tmdb_id))
@@ -174,7 +188,7 @@ pub async fn rechercher(
              ON c.genre = t.genre AND c.tmdb_id = t.tmdb_id",
             jointures("$1")
         )))
-        .bind(p.sub())
+        .bind(sub)
         .bind(&genres)
         .bind(&ids)
         .fetch_all(state.pool())
@@ -184,7 +198,7 @@ pub async fn rechercher(
         .map(|l| ((l.get::<String, _>("genre"), l.get::<i64, _>("tmdb_id")), l))
         .collect()
     };
-    let demandes = demandes_par_titre(&state, &cles).await?;
+    let demandes = demandes_par_titre(state, &cles).await?;
     for r in resultats {
         let cle = (r.genre.to_string(), r.tmdb_id);
         if vus.contains(&cle) {
@@ -201,6 +215,7 @@ pub async fn rechercher(
                 "title": r.titre,
                 "year": r.annee,
                 "overview": r.resume,
+                "genres": r.genres,
                 "poster": false,
                 "available": false,
             }),
@@ -208,13 +223,86 @@ pub async fn rechercher(
         v["present"] = json!(present);
         v["tmdb_id"] = json!(r.tmdb_id);
         v["poster_url"] = json!(url_affiche(r.affiche.as_deref()));
+        v["backdrop_url"] = json!(url_affiche(r.fond.as_deref()));
         v["requestable"] = json!(!present || r.genre == "serie");
         v["request"] = demandes.get(&cle).cloned().unwrap_or(Value::Null);
         items.push(v);
     }
-    Ok(ok(
-        &json!({ "items": items, "tmdb_error": erreur_tmdb.is_some() }),
-    ))
+    Ok(items)
+}
+
+pub async fn decouvrir(
+    State(state): State<AppState>,
+    p: Personne,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Response, Response> {
+    let champ = |nom: &str| q.get(nom).map(String::as_str).filter(|v| !v.is_empty());
+    let (films, series) = match champ("kind") {
+        None => (true, true),
+        Some("movie") => (true, false),
+        Some("series") => (false, true),
+        Some(_) => return Err(invalide("type inconnu")),
+    };
+    let tri = match champ("sort") {
+        None | Some("popular") => Tri::Populaires,
+        Some("rating") => Tri::Notes,
+        Some("recent") => Tri::Recents,
+        Some(_) => return Err(invalide("tri inconnu")),
+    };
+    let annees = champ("year")
+        .map(|a| annees(a).ok_or_else(|| invalide("année invalide")))
+        .transpose()?;
+    let page = match champ("page") {
+        None => 1,
+        Some(n) => n
+            .parse()
+            .ok()
+            .filter(|n| (1..=PAGE_MAX).contains(n))
+            .ok_or_else(|| invalide("page invalide"))?,
+    };
+    let genres = state.genres_tmdb().await.map_err(tmdb_indisponible)?;
+    let genre = champ("genre");
+    if genre.is_some_and(|g| !genres.noms().contains(&g)) {
+        return Err(invalide("genre inconnu"));
+    }
+    let filtres = Filtres {
+        genre,
+        annees,
+        tri,
+        page,
+    };
+    let tmdb = Tmdb::new(state.config(), state.http());
+    let lire = |demande: bool, film: bool| {
+        let (tmdb, filtres) = (&tmdb, &filtres);
+        async move {
+            if demande {
+                tmdb.decouvrir(film, filtres, genres).await
+            } else {
+                Ok((Vec::new(), false))
+            }
+        }
+    };
+    let ((films, encore_films), (series, encore_series)) =
+        tokio::try_join!(lire(films, true), lire(series, false)).map_err(tmdb_indisponible)?;
+    let mut resultats = Vec::with_capacity(films.len() + series.len());
+    let (mut films, mut series) = (films.into_iter(), series.into_iter());
+    loop {
+        let (f, s) = (films.next(), series.next());
+        if f.is_none() && s.is_none() {
+            break;
+        }
+        resultats.extend(f.into_iter().chain(s));
+    }
+    Ok(ok(&json!({
+        "items": presenter(&state, p.sub(), resultats, BTreeSet::new()).await?,
+        "more": encore_films || encore_series,
+        "genres": genres.noms(),
+    })))
+}
+
+fn tmdb_indisponible(e: crate::tmdb::Erreur) -> Response {
+    tracing::warn!("{e}");
+    http::indisponible("tmdb_unavailable", "TMDB injoignable")
 }
 
 struct EtatSaison {
@@ -239,10 +327,7 @@ async fn saisons_tmdb(
         .await
         .map_err(|e| match e {
             crate::tmdb::Erreur::Introuvable => introuvable(),
-            e => {
-                tracing::warn!("{e}");
-                http::indisponible("tmdb_unavailable", "TMDB injoignable")
-            }
+            e => tmdb_indisponible(e),
         })?;
     let disponibles: HashMap<i32, i64> = sqlx::query(
         "SELECT e.saison, count(*) FROM titres s JOIN titres e ON e.serie_id = s.id AND e.present

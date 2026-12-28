@@ -218,6 +218,12 @@ pub fn table() -> Vec<(Route, MethodRouter<AppState>)> {
         ),
         r(
             Method::GET,
+            "/discover",
+            Garde::Droit(Acces),
+            get(demandes::decouvrir),
+        ),
+        r(
+            Method::GET,
             "/search/series/{tmdb_id}",
             Garde::Droit(Acces),
             get(demandes::saisons_demandables),

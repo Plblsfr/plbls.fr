@@ -57,8 +57,10 @@ la table des routes l'impose (`api/entracte/src/routes.rs`) et un test parcourt 
 - Genres : TMDB nomme autrement ceux des séries (« Science-Fiction & Fantastique », « Kids »). Entracte les range sous les noms des films
   (« Science-Fiction » et « Fantastique », « Enfants »), pour qu'un filtre trouve les deux.
 
-Dans l'app, « Catalogue » montre ensemble les films et séries présents, filtrés par type, genre et année ; toucher une affiche ouvre un
-aperçu avec le résumé, sans quitter la liste.
+Dans l'app, « Catalogue » montre les films et séries de TMDB, présents ou non (`GET /discover`), filtrés par type, genre et année, triés par
+popularité, note (300 votes au moins) ou date de sortie ; « Disponibles » n'y laisse que les titres présents (`GET /library`). Sans genre
+choisi, les journaux et débats télévisés sont écartés. Toucher une affiche ouvre un aperçu avec le résumé, sans quitter la liste : on y
+regarde un titre présent, on y demande un titre absent. Entracte lit la liste des genres de TMDB une fois par démarrage.
 
 Attribution : l'app affiche « Données et images fournies par TMDB » (conditions d'utilisation de l'API TMDB).
 

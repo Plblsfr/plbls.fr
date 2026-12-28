@@ -43,6 +43,8 @@ pub struct Resultat {
     pub affiche: Option<String>,
     pub titre_original: Option<String>,
     pub popularite: f64,
+    pub genres: Vec<String>,
+    pub fond: Option<String>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -106,31 +108,139 @@ fn image(v: &Value, cle: &str) -> Option<String> {
     texte(v, cle).filter(|c| chemin_image_valide(c))
 }
 
-fn resultats(v: &Value) -> Vec<Resultat> {
-    v["results"]
-        .as_array()
-        .map(|r| {
-            r.iter()
-                .filter_map(|x| {
-                    let (genre, titre, original, date) = match x["media_type"].as_str()? {
-                        "movie" => ("film", "title", "original_title", "release_date"),
-                        "tv" => ("serie", "name", "original_name", "first_air_date"),
-                        _ => return None,
-                    };
-                    Some(Resultat {
-                        genre,
-                        tmdb_id: x["id"].as_i64()?,
-                        titre: texte(x, titre)?,
-                        annee: annee(x[date].as_str()),
-                        resume: texte(x, "overview"),
-                        affiche: image(x, "poster_path"),
-                        titre_original: texte(x, original),
-                        popularite: x["popularity"].as_f64().unwrap_or(0.0),
-                    })
-                })
-                .collect()
-        })
+fn resultat(x: &Value, media: &str) -> Option<Resultat> {
+    let (genre, titre, original, date) = match media {
+        "movie" => ("film", "title", "original_title", "release_date"),
+        "tv" => ("serie", "name", "original_name", "first_air_date"),
+        _ => return None,
+    };
+    Some(Resultat {
+        genre,
+        tmdb_id: x["id"].as_i64()?,
+        titre: texte(x, titre)?,
+        annee: annee(x[date].as_str()),
+        resume: texte(x, "overview"),
+        genres: Vec::new(),
+        affiche: image(x, "poster_path"),
+        fond: image(x, "backdrop_path"),
+        titre_original: texte(x, original),
+        popularite: x["popularity"].as_f64().unwrap_or(0.0),
+    })
+}
+
+fn liste<T>(v: &Value, f: impl Fn(&Value) -> Option<T>) -> Vec<T> {
+    v.as_array()
+        .map(|r| r.iter().filter_map(f).collect())
         .unwrap_or_default()
+}
+
+fn resultats(v: &Value) -> Vec<Resultat> {
+    liste(&v["results"], |x| resultat(x, x["media_type"].as_str()?))
+}
+
+pub const PAGE_MAX: i64 = 500;
+
+pub struct Genres {
+    films: Vec<(i64, Vec<String>)>,
+    series: Vec<(i64, Vec<String>)>,
+}
+
+impl Genres {
+    fn de(&self, film: bool) -> &[(i64, Vec<String>)] {
+        if film { &self.films } else { &self.series }
+    }
+
+    pub fn noms(&self) -> Vec<&str> {
+        let mut noms: Vec<&str> = [&self.films, &self.series]
+            .into_iter()
+            .flatten()
+            .flat_map(|(_, n)| n.iter().map(String::as_str))
+            .collect();
+        noms.sort_by_key(|n| normaliser(n));
+        noms.dedup();
+        noms
+    }
+
+    fn ids(&self, film: bool, nom: &str) -> String {
+        self.de(film)
+            .iter()
+            .filter(|(_, noms)| noms.iter().any(|n| n == nom))
+            .map(|(id, _)| id.to_string())
+            .collect::<Vec<_>>()
+            .join("|")
+    }
+
+    fn noms_de(&self, film: bool, ids: &Value) -> Vec<String> {
+        liste(ids, Value::as_i64)
+            .iter()
+            .filter_map(|id| self.de(film).iter().find(|(g, _)| g == id))
+            .flat_map(|(_, noms)| noms.clone())
+            .collect()
+    }
+}
+
+#[derive(Clone, Copy)]
+pub enum Tri {
+    Populaires,
+    Notes,
+    Recents,
+}
+
+pub struct Filtres<'a> {
+    pub genre: Option<&'a str>,
+    pub annees: Option<(i32, i32)>,
+    pub tri: Tri,
+    pub page: i64,
+}
+
+fn params_decouverte(
+    film: bool,
+    f: &Filtres,
+    genres: &Genres,
+    aujourdhui: chrono::NaiveDate,
+) -> Option<Vec<(String, String)>> {
+    let date = if film {
+        "primary_release_date"
+    } else {
+        "first_air_date"
+    };
+    let (tri, votes) = match f.tri {
+        Tri::Populaires => ("popularity".to_string(), 0),
+        Tri::Notes => ("vote_average".to_string(), 300),
+        Tri::Recents => (date.to_string(), 10),
+    };
+    let mut p = vec![
+        ("include_adult".to_string(), "false".to_string()),
+        ("page".into(), f.page.to_string()),
+        ("sort_by".into(), format!("{tri}.desc")),
+        ("vote_count.gte".into(), votes.to_string()),
+    ];
+    match f.genre {
+        Some(g) => {
+            let ids = genres.ids(film, g);
+            if ids.is_empty() {
+                return None;
+            }
+            p.push(("with_genres".into(), ids));
+        }
+        None if !film => {
+            let ids = ["Actualités", "Débats"].map(|g| genres.ids(false, g));
+            p.push(("without_genres".into(), ids.join("|")));
+        }
+        None => {}
+    }
+    let mut fin = f.annees.map(|(_, a)| format!("{a}-12-31"));
+    if matches!(f.tri, Tri::Recents) {
+        let jour = aujourdhui.to_string();
+        fin = Some(fin.map_or(jour.clone(), |a| a.min(jour)));
+    }
+    if let Some((de, _)) = f.annees {
+        p.push((format!("{date}.gte"), format!("{de}-01-01")));
+    }
+    if let Some(fin) = fin {
+        p.push((format!("{date}.lte"), fin));
+    }
+    Some(p)
 }
 
 pub fn normaliser(texte: &str) -> String {
@@ -308,6 +418,43 @@ impl<'a> Tmdb<'a> {
         Ok(classer(q, resultats(&v)))
     }
 
+    async fn genres_de(&self, media: &str) -> Result<Vec<(i64, Vec<String>)>, Erreur> {
+        let v = self.lire(&format!("/genre/{media}/list"), &[]).await?;
+        Ok(liste(&v["genres"], |g| {
+            Some((g["id"].as_i64()?, genres_communs(texte(g, "name")?)))
+        }))
+    }
+
+    pub async fn genres(&self) -> Result<Genres, Erreur> {
+        let (films, series) = tokio::try_join!(self.genres_de("movie"), self.genres_de("tv"))?;
+        Ok(Genres { films, series })
+    }
+
+    pub async fn decouvrir(
+        &self,
+        film: bool,
+        f: &Filtres<'_>,
+        genres: &Genres,
+    ) -> Result<(Vec<Resultat>, bool), Erreur> {
+        let Some(params) = params_decouverte(film, f, genres, chrono::Utc::now().date_naive())
+        else {
+            return Ok((Vec::new(), false));
+        };
+        let params: Vec<(&str, &str)> = params
+            .iter()
+            .map(|(c, v)| (c.as_str(), v.as_str()))
+            .collect();
+        let media = if film { "movie" } else { "tv" };
+        let v = self.lire(&format!("/discover/{media}"), &params).await?;
+        let items = liste(&v["results"], |x| {
+            let mut r = resultat(x, media)?;
+            r.genres = genres.noms_de(film, &x["genre_ids"]);
+            Some(r)
+        });
+        let pages = v["total_pages"].as_i64().unwrap_or(0).min(PAGE_MAX);
+        Ok((items, f.page < pages))
+    }
+
     pub async fn corriger(
         &self,
         q: &str,
@@ -379,6 +526,72 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    fn decouverte_genres_annees_et_tris() {
+        let g = |id: i64, nom: &str| (id, genres_communs(nom.into()));
+        let genres = Genres {
+            films: vec![g(1, "Fantastique"), g(2, "Horreur")],
+            series: vec![
+                g(3, "Science-Fiction & Fantastique"),
+                g(4, "News"),
+                g(5, "Talk"),
+            ],
+        };
+        assert_eq!(
+            genres.noms(),
+            [
+                "Actualités",
+                "Débats",
+                "Fantastique",
+                "Horreur",
+                "Science-Fiction"
+            ]
+        );
+        assert_eq!(
+            genres.noms_de(false, &json!([3, 99])),
+            ["Science-Fiction", "Fantastique"]
+        );
+        let jour = chrono::NaiveDate::from_ymd_opt(2026, 12, 27).unwrap();
+        let lire = |film, genre, annees, tri| {
+            params_decouverte(
+                film,
+                &Filtres {
+                    genre,
+                    annees,
+                    tri,
+                    page: 2,
+                },
+                &genres,
+                jour,
+            )
+            .map(|p| {
+                p.into_iter()
+                    .collect::<std::collections::BTreeMap<String, String>>()
+            })
+        };
+        let film = lire(
+            true,
+            Some("Fantastique"),
+            Some((2020, 2026)),
+            Tri::Populaires,
+        )
+        .unwrap();
+        assert_eq!(film["with_genres"], "1");
+        assert_eq!(film["primary_release_date.gte"], "2020-01-01");
+        assert_eq!(film["primary_release_date.lte"], "2026-12-31");
+        assert_eq!(film["page"], "2");
+        let serie = lire(false, None, Some((2020, 2026)), Tri::Recents).unwrap();
+        assert_eq!(serie["without_genres"], "4|5");
+        assert_eq!(serie["first_air_date.lte"], "2026-12-27");
+        assert_eq!(serie["sort_by"], "first_air_date.desc");
+        assert!(lire(false, Some("Horreur"), None, Tri::Notes).is_none());
+        assert!(
+            !lire(true, None, None, Tri::Notes)
+                .unwrap()
+                .contains_key("without_genres")
+        );
+    }
+
+    #[test]
     fn genres_des_series_nommes_comme_ceux_des_films() {
         let f = Tmdb::fiche(
             &json!({"name": "La Série", "genres": [{"name": "Science-Fiction & Fantastique"}, {"name": "Drame"}, {"name": "Kids"}]}),
@@ -426,6 +639,8 @@ mod tests {
             affiche: None,
             titre_original: original.map(String::from),
             popularite,
+            genres: Vec::new(),
+            fond: None,
         }
     }
 

@@ -77,7 +77,7 @@ pub fn uuid(id: &str) -> Result<Uuid, Response> {
     Uuid::parse_str(id).map_err(|_| introuvable())
 }
 
-fn annees(texte: &str) -> Option<(i32, i32)> {
+pub fn annees(texte: &str) -> Option<(i32, i32)> {
     let (a, b) = texte.split_once('-').unwrap_or((texte, texte));
     let (a, b) = (a.trim().parse::<i32>().ok()?, b.trim().parse::<i32>().ok()?);
     let ok = |x: i32| (1880..=2100).contains(&x);
@@ -411,6 +411,17 @@ pub async fn episodes(
     Ok(ok(&json!({ "items": items })))
 }
 
+pub fn largeur(q: &HashMap<String, String>) -> Result<u32, Response> {
+    match q.get("w") {
+        None => Ok(images::LARGEURS[0]),
+        Some(w) => w
+            .parse::<u32>()
+            .ok()
+            .filter(|w| images::LARGEURS.contains(w))
+            .ok_or_else(|| invalide("largeur non proposée")),
+    }
+}
+
 pub async fn image(
     State(state): State<AppState>,
     Path(id): Path<String>,
@@ -422,14 +433,7 @@ pub async fn image(
         Some("backdrop") => true,
         Some(_) => return Err(invalide("type d'image inconnu")),
     };
-    let largeur = match q.get("w") {
-        None => images::LARGEURS[0],
-        Some(w) => w
-            .parse::<u32>()
-            .ok()
-            .filter(|w| images::LARGEURS.contains(w))
-            .ok_or_else(|| invalide("largeur non proposée"))?,
-    };
+    let largeur = largeur(&q)?;
     let chemin: Option<String> = sqlx::query_scalar(if fond {
         "SELECT coalesce(t.fond, s.fond) FROM titres t LEFT JOIN titres s ON s.id = t.serie_id WHERE t.id = $1"
     } else {
