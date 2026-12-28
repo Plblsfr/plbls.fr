@@ -26,9 +26,6 @@ header .doux, #taille button { background: #2c2724; color: var(--papier) } #tail
 #panneau { width: 340px; overflow: auto; padding: 16px; background: var(--blanc); border-left: 1px solid var(--trait); display: flex; flex-direction: column; gap: 14px }
 #panneau > * { flex: none }
 .modes, .duo { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: var(--creux) } .modes button, .duo button { min-height: 40px; padding: 0 6px; font-size: 15px; background: none; border-radius: 10px } .modes button[aria-pressed=true], .duo button[aria-pressed=true] { background: var(--encre) }
-.choisi { display: flex; align-items: center; gap: 8px } .choisi b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px }
-.gestes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px } .gestes button { flex-direction: column; gap: 3px; min-height: 60px; padding: 6px 2px; font-size: 13px }
-.gestes .rouge { color: #a1281f }
 label.r, .r { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 15px } .r span { display: flex; justify-content: space-between; gap: 8px } .r em { font-style: normal; color: var(--gris) }
 input:not([type=range]):not([type=color]):not([type=file]), textarea { width: 100%; min-height: 44px; padding: 9px 12px; border: 1.5px solid var(--trait); border-radius: 12px; background: #fff; font-size: 16px; font-weight: 400 } textarea { min-height: 84px; resize: vertical }
 input[type=range] { width: 100%; height: 30px; margin: 0; accent-color: var(--encre) }
@@ -45,11 +42,14 @@ ul.liste { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px } ul
 .bas { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end }
 pre { margin: 0; padding: 14px; border-radius: 14px; background: var(--encre); color: var(--papier); font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 45vh; overflow: auto }
 #dit { position: fixed; z-index: 9; left: 50%; top: 72px; translate: -50% 0; padding: 12px 20px; border-radius: 999px; background: var(--encre); color: var(--papier); font-weight: 600; pointer-events: none; max-width: calc(100vw - 24px) } #dit:empty { display: none }
+#barre { position: absolute; z-index: 2; display: flex; gap: 2px; padding: 4px; border-radius: 16px; background: var(--encre); color: var(--papier); box-shadow: 0 8px 24px rgb(22 19 15 / 30%) } #barre button { min-height: 40px; padding: 0 11px; background: none; font-size: 14px; gap: 6px } #barre button:hover { background: #3a332e } #barre svg { width: 18px; height: 18px }
+#etiquette { position: fixed; z-index: 9; left: 0; top: 0; padding: 8px 14px; border-radius: 12px; background: var(--rose); font-weight: 600; pointer-events: none } body[data-vol], body[data-vol] * { cursor: grabbing !important } .tuiles button { cursor: grab }
 @media (max-width: 860px) {
   body { grid-template-columns: minmax(0, 1fr) } header { padding: 6px 8px; gap: 6px } header .doux span { display: none } header .doux { padding: 0 11px } .fort { padding: 0 16px }
   #panneau { position: fixed; z-index: 3; inset: auto 0 0; width: auto; max-height: 46dvh; border: 0; border-radius: 20px 20px 0 0; box-shadow: 0 -8px 30px rgb(22 19 15 / 25%); padding: 12px; gap: 10px }
   #panneau.bas-seul { max-height: none } dialog { padding: 16px }
-  .gestes button { min-height: 54px }
+  #barre button { flex-direction: column; gap: 2px; min-height: 50px; padding: 0 9px; font-size: 12px }
+  .modes button { min-height: 46px }
 }
 @media (max-width: 420px) { #taille button:not([aria-pressed=false]) { display: none } }
 @media (prefers-reduced-motion: reduce) { #cadre { transition: none } }

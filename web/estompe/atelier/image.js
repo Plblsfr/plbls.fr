@@ -27,10 +27,10 @@ export async function stylesDe(doc) {
 
 function preparer(racine) {
   const copie = racine.cloneNode(true)
-  copie.querySelectorAll('link, script, style, base, #at-repere i, source').forEach((e) => e.remove())
+  copie.querySelectorAll('link, script, style, base, #at-repere > i, source').forEach((e) => e.remove())
   copie.querySelectorAll('[data-defile]').forEach((e) => {
     const [y, x] = e.dataset.defile.split(',').map(Number)
-    for (const c of e.children) c.style.translate = `${-x}px ${-y}px`
+    for (const c of e.children) { const [u = '0px', v = '0px'] = c.style.translate.replace('none', '').split(' ').filter(Boolean); c.style.translate = `calc(${u} - ${x}px) calc(${v} - ${y}px)` }
   })
   copie.querySelectorAll('[data-modale]').forEach((e) => { e.setAttribute('open', ''); e.style.cssText += ';position:fixed;inset:0;margin:auto;z-index:99' })
   copie.querySelectorAll('[popover]').forEach((e) => { e.dataset.bulle !== undefined || e.id === 'at-repere' ? e.removeAttribute('popover') : e.remove() })

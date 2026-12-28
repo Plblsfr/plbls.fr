@@ -2,18 +2,19 @@ import { BLOCS, STYLES, COULEURS, CSS_BLOCS } from './catalogue.js'
 import { SOURCES } from './sources.js'
 import { PAGES } from './pages.js'
 import { imageDe, stylesDe } from './image.js'
+import { conteneur, defiler, enLigne, enveloppe, fantome, fente, traitDeFente } from './glisser.js'
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)]
-const vrai = $('#vrai'), calque = $('#calque'), cadre = $('#cadre'), scene = $('#scene'), panneau = $('#panneau'), tiroir = $('#tiroir')
+const vrai = $('#vrai'), calque = $('#calque'), cadre = $('#cadre'), scene = $('#scene'), panneau = $('#panneau'), tiroir = $('#tiroir'), barre = $('#barre'), etiquette = $('#etiquette')
 const ech = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 const icone = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`
 const plat = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 const petit = matchMedia('(max-width: 860px)')
 const memoire = { lire: (k) => { try { return JSON.parse(localStorage.getItem('atelier.' + k)) } catch { return null } }, garder: (k, v) => { try { localStorage.setItem('atelier.' + k, JSON.stringify(v)) } catch {} } }
-const etat = { mode: 'voir', taille: petit.matches ? 'tel' : 'ordi', profil: 'commun', app: 'plbls', outil: 'choisir', dessin: 'crayon', encre: '#c02a2a', sel: null, place: 'apres', passe: [], traits: [], ouvert: null, texte: { titre: '', pourquoi: '' }, idees: memoire.lire('idees') ?? [] }
-let D = null, traits = null, repere = null
+const etat = { mode: 'voir', taille: petit.matches ? 'tel' : 'ordi', profil: 'commun', app: 'plbls', outil: 'choisir', dessin: 'crayon', encre: '#c02a2a', sel: null, passe: [], traits: [], ouvert: null, texte: { titre: '', pourquoi: '' }, idees: memoire.lire('idees') ?? [] }
+let D = null, traits = null, repere = null, prise = null, plume = null
 
 let minuterieDit
-const dire = (t) => { $('#dit').textContent = t; clearTimeout(minuterieDit); minuterieDit = setTimeout(() => { $('#dit').textContent = '' }, 3500) }
+const dire = (t) => { $('#dit').textContent = t; clearTimeout(minuterieDit); minuterieDit = setTimeout(() => { $('#dit').textContent = '' }, 2000) }
 const adresse = () => { try { return vrai.contentWindow.location.hash || '#/' } catch { return '#/' } }
 const nomPage = () => { const h = adresse(); const p = PAGES.flatMap((g) => g.pages).find((x) => x.h === h && x.scene === etat.scene && (x.profil ?? 'commun') === etat.profil && (x.app ?? 'plbls') === etat.app); return p?.n ?? ((vrai.contentDocument?.title ?? '').replace(/^\(\d+\) /, '').replace(/ · Plbls$/, '') || 'Plbls') }
 
@@ -28,12 +29,14 @@ function cadrer() {
   suivre()
 }
 function suivre() {
+  if (prise) return
   let y = 0
   if (petit.matches && etat.mode === 'modifier' && etat.sel?.isConnected) {
     const k = +cadre.dataset.k, r = etat.sel.getBoundingClientRect(), libre = panneau.getBoundingClientRect().top - scene.getBoundingClientRect().top
     y = Math.min(0, Math.max(libre - r.bottom * k - 16, -r.top * k + 60, libre - parseFloat(cadre.style.height) * k))
   }
-  cadre.style.translate = `0 ${y}px`
+  cadre.style.translate = `0 ${y}px`; cadre.dataset.y = y
+  outiller()
 }
 new ResizeObserver(cadrer).observe(scene)
 
@@ -117,8 +120,14 @@ function photographier(doc) {
 html{-webkit-user-select:none;user-select:none;touch-action:pan-x pan-y}[data-neuf]{min-width:0}.at-boite{display:flex;flex-direction:column;gap:12px;min-height:44px}.at-boite:empty,[data-zone]:empty{min-height:64px;outline:2px dashed var(--gris-2);outline-offset:-3px}
 [data-neuf] :is(h1,h2,h3,p,ul,ol),:is(h1,h2,h3,p,ul,ol)[data-neuf]{margin-block:0}\n` + CSS_BLOCS + `
 #at-repere{all:unset;position:fixed;inset:0;width:100vw;height:100vh;margin:0;padding:0;border:0;background:none;overflow:visible;pointer-events:none;z-index:2147483647}#at-repere.dessine{pointer-events:auto;touch-action:none;cursor:crosshair}
-#at-repere i{position:absolute;box-sizing:border-box;border:3px solid #a8325c;border-radius:6px}#at-repere i.survol{border:2px dashed #a8325c}#at-repere i:empty{display:none}#at-repere i[data-v]{display:block}
-#at-repere svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}#at-repere text{font:700 17px system-ui;paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round}`
+#at-repere>i{position:absolute;box-sizing:border-box;border:calc(2px*var(--z)) solid #a8325c;border-radius:calc(4px*var(--z));display:none}#at-repere>i[data-v]{display:block}#at-repere>i.survol{border-color:#d97a9c}
+#at-repere>i.fente{border:0;border-radius:4px;background:#a8325c;box-shadow:0 0 0 calc(3px*var(--z)) rgb(168 50 92/25%)}#at-repere>i.fente.dedans{background:rgb(168 50 92/18%)}
+#at-repere>i.p{width:calc(14px*var(--z));height:calc(14px*var(--z));margin:calc(-7px*var(--z));border-radius:50%;background:#fff;pointer-events:auto;touch-action:none}#at-repere>i.p::after{content:'';position:absolute;inset:calc(-9px*var(--z))}
+#at-repere>i.p[data-p=e]{cursor:ew-resize}#at-repere>i.p[data-p=s]{cursor:ns-resize}#at-repere>i.p[data-p=se]{cursor:nwse-resize}
+#at-repere>.vol{position:absolute;left:0;top:0;opacity:.92;filter:drop-shadow(0 10px 18px rgb(22 19 15/35%));will-change:translate}
+#at-repere>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}#at-repere>svg text{font:700 17px system-ui;paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round}
+*{cursor:grab!important}html[data-vol] *{cursor:grabbing!important}[data-choisi]{touch-action:none}[data-parti]{opacity:.25!important}
+[data-ecrit]{outline:none;-webkit-user-select:text;user-select:text;cursor:text!important;caret-color:#a8325c!important;min-width:4px}`
   tete.append(st)
   return '<!doctype html>' + copie.outerHTML
 }
@@ -139,7 +148,7 @@ function rouvrir(d) {
 }
 async function modifier() {
   $('#modifier').disabled = true
-  etat.page = nomPage(); etat.route = adresse(); etat.sel = null; etat.passe = []; etat.traits = []; etat.outil = 'choisir'; etat.ouvert = null; etat.texte = { titre: '', pourquoi: '' }
+  etat.page = nomPage(); etat.route = adresse(); etat.sel = null; etat.passe = []; etat.traits = []; etat.outil = 'choisir'; etat.ouvert = petit.matches ? null : 'blocs'; etat.vide = false; etat.texte = { titre: '', pourquoi: '' }
   etat.origine = new Map()
   etat.mode = 'modifier'; panneau.hidden = false; panneau.innerHTML = ''; cadrer(); entete()
   await new Promise((r) => setTimeout(r, 120))
@@ -147,7 +156,7 @@ async function modifier() {
   await new Promise((r) => setTimeout(r, 320))
   etat.avant = photographier(vrai.contentDocument)
   D = await ouvrirCalque(etat.avant)
-  repere = D.createElement('div'); repere.id = 'at-repere'; repere.innerHTML = '<i class="survol"></i><i class="choix"></i><svg></svg>'
+  repere = D.createElement('div'); repere.id = 'at-repere'; repere.innerHTML = '<svg></svg><i class="survol"></i><i class="choix"></i><i class="p" data-p="e"></i><i class="p" data-p="s"></i><i class="p" data-p="se"></i><i class="fente"></i>'
   D.body.append(repere); repere.popover = 'manual'; repere.showPopover?.()
   traits = repere.querySelector('svg')
   brancher(); taire(true)
@@ -156,6 +165,7 @@ async function modifier() {
   dessiner(); entete(); cadrer()
 }
 function revenir() {
+  finirEcriture(); prise = null; barre.hidden = true
   etat.mode = 'voir'; etat.sel = null; etat.avant = null; cadre.classList.remove('edite'); calque.hidden = true; panneau.hidden = true; $('#consigne').hidden = true
   D = null; taire(false); cadrer(); entete()
 }
@@ -171,24 +181,178 @@ function chemin(el) {
   return l.join(' > ')
 }
 const source = (el) => { for (let e = el; e; e = e.parentElement) for (const c of e.classList) if (SOURCES[c]) return SOURCES[c]; return '' }
-function placer(i, el) { const r = el?.isConnected && el.getBoundingClientRect(); if (!r?.width) return i.removeAttribute('data-v'); i.dataset.v = ''; i.style.cssText = `left:${r.x - 3}px;top:${r.y - 3}px;width:${r.width + 6}px;height:${r.height + 6}px` }
-function choisir(el, garder) { etat.sel = el; if (!garder) etat.ouvert = null; placer(repere.querySelector('.survol'), null); dessiner(); reperer() }
-const reperer = () => { if (!D) return; placer(repere.querySelector('.choix'), etat.sel); tracer(); suivre() }
+function placer(i, el) { const r = el?.isConnected && el.getBoundingClientRect(); if (!r?.width) return i.removeAttribute('data-v'); i.dataset.v = ''; i.style.cssText = `left:${r.x - 2}px;top:${r.y - 2}px;width:${r.width + 4}px;height:${r.height + 4}px` }
+const EN_BLOC = 'button, a, select, input, textarea, [role=button], [role=switch], [role=tab], .plbls-toggle, .plbls-checkbox'
+const enTexte = (el) => /^(inline|contents)$/.test(getComputedStyle(el).display) && el.localName !== 'img'
+function unite(cible) {
+  let el = viser(cible)
+  if (!el) return null
+  const bloc = viser(el.closest(EN_BLOC))
+  if (bloc) return bloc
+  while (enTexte(el) && el.parentElement !== D.body && [...el.parentElement.children].every(enTexte)) el = el.parentElement
+  return el
+}
+function plusGrand() {
+  const r = etat.sel.getBoundingClientRect()
+  for (let p = viser(etat.sel.parentElement); p; p = viser(p.parentElement)) { const q = p.getBoundingClientRect(); if (q.width > r.width + 4 || q.height > r.height + 4) return choisir(p) }
+  dire('C’est le plus grand')
+}
+function choisir(el) {
+  if (etat.sel !== el) { etat.sel?.removeAttribute('data-choisi'); el?.setAttribute('data-choisi', '') }
+  etat.sel = el; if (el && !petit.matches && etat.outil === 'choisir') etat.ouvert = 'style'
+  if (!el && etat.ouvert === 'style') etat.ouvert = petit.matches ? null : 'blocs'
+  placer(repere.querySelector('.survol'), null); dessiner(); reperer()
+}
+const reperer = () => {
+  if (!D) return
+  const s = prise || plume ? null : etat.sel, r = s?.isConnected && s.getBoundingClientRect()
+  repere.style.setProperty('--z', 1 / +cadre.dataset.k)
+  placer(repere.querySelector('.choix'), plume?.el ?? s)
+  for (const p of repere.querySelectorAll('.p')) { const v = r?.width && !(p.dataset.p !== 'e' && r.height < 24 / cadre.dataset.k && p.dataset.p !== 'se'); p.toggleAttribute('data-v', !!v); if (v) p.style.cssText = `left:${p.dataset.p === 's' ? r.x + r.width / 2 : r.right}px;top:${p.dataset.p === 'e' ? r.y + r.height / 2 : r.bottom}px` }
+  tracer(); suivre()
+}
+function outiller() {
+  const s = etat.sel, r = D && s?.isConnected && !prise && !plume && etat.outil === 'choisir' && s.getBoundingClientRect(), k = +cadre.dataset.k
+  barre.hidden = !r?.width
+  if (barre.hidden) return
+  $('[data-geste=ecrire]', barre).hidden = !textes(s).length; $('[data-geste=image]', barre).hidden = !uneImage(s)
+  const X = parseFloat(cadre.style.left), Y = +cadre.dataset.y, bas = petit.matches ? panneau.getBoundingClientRect().top - scene.getBoundingClientRect().top : scene.clientHeight
+  const haut = Y + r.top * k - barre.offsetHeight - 14, y = haut > 6 ? haut : Y + r.bottom * k + 20
+  barre.style.left = Math.max(6, Math.min(scene.clientWidth - barre.offsetWidth - 6, X + (r.left + r.width / 2) * k - barre.offsetWidth / 2)) + 'px'
+  barre.style.top = Math.max(6, Math.min(bas - barre.offsetHeight - 6, y)) + 'px'
+}
 function brancher() {
-  const stop = (e) => { e.preventDefault(); e.stopPropagation() }
-  for (const t of ['mousedown', 'mouseup', 'dblclick', 'submit', 'contextmenu', 'dragstart', 'focusin']) D.addEventListener(t, stop, true)
-  D.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'z') annuler(); else if (e.key === 'Delete' || e.key === 'Backspace') gestes.retirer(); else if (e.key === 'Escape') choisir(null); stop(e) }, true)
-  D.addEventListener('click', (e) => {
-    stop(e)
-    if (etat.outil !== 'choisir') return
-    const el = viser(e.target)
-    if (etat.bouge) return deposer(el, e)
-    choisir(el)
-  }, true)
-  D.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && etat.outil === 'choisir') placer(repere.querySelector('.survol'), viser(e.target)) })
+  const stop = (e) => { if (plume?.n.contains(e.target)) return e.stopPropagation(); e.preventDefault(); e.stopPropagation() }
+  for (const t of ['mousedown', 'mouseup', 'click', 'dblclick', 'submit', 'contextmenu', 'dragstart', 'focusin']) D.addEventListener(t, stop, true)
+  D.addEventListener('keydown', (e) => { if (!plume) { clavier(e); return stop(e) } e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); finirEcriture() } else if (e.key === 'Escape') { e.preventDefault(); finirEcriture(true) } else if (e.key === ' ') { e.preventDefault(); D.execCommand('insertText', false, ' ') } }, true)
+  D.addEventListener('keyup', (e) => { if (e.key === ' ') e.preventDefault() }, true)
+  D.addEventListener('pointerdown', appuyer, true); D.addEventListener('pointermove', suivreDoigt, true)
+  D.addEventListener('pointerup', relacher, true); D.addEventListener('pointercancel', () => { appui = null; if (prise) finir(true) }, true)
   D.addEventListener('scroll', () => requestAnimationFrame(reperer), true)
   calque.contentWindow.addEventListener('resize', reperer)
   repere.addEventListener('pointerdown', poser); repere.addEventListener('pointermove', tirer); repere.addEventListener('pointerup', lacher)
+}
+function clavier(e) {
+  const s = etat.sel, pas = e.shiftKey ? 10 : 1, F = { ArrowLeft: [-pas, 0], ArrowRight: [pas, 0], ArrowUp: [0, -pas], ArrowDown: [0, pas] }[e.key], ctrl = e.ctrlKey || e.metaKey
+  if (ctrl && e.key === 'z') annuler()
+  else if (e.key === 'Escape') { if (prise) finir(true); else choisir(null) }
+  else if (!s) return
+  else if (e.key === 'Delete' || e.key === 'Backspace') gestes.retirer()
+  else if (ctrl && (e.key === 'd' || e.key === 'c')) gestes.copier()
+  else if (e.key === 'Enter') gestes.ecrire()
+  else if (F) decaler(s, ...F, s.dataset.at + 'fleches')
+  else return
+  e.preventDefault()
+}
+
+/* ---------- Attraper, glisser, étirer ---------- */
+let appui = null, dernier = { t: 0 }
+function appuyer(e) {
+  if (etat.outil !== 'choisir' || e.button || !e.isPrimary) return
+  if (plume) { if (plume.n.contains(e.target)) return; finirEcriture() }
+  calque.contentWindow.focus()
+  const p = e.target.closest?.('#at-repere > .p')
+  if (p) { appui = { etirer: p.dataset.p, x: e.clientX, y: e.clientY, r: etat.sel.getBoundingClientRect(), a: etat.sel.getAttribute('style') }; noter(etat.sel); return repere.setPointerCapture(e.pointerId) }
+  const el = unite(e.target)
+  appui = { x: e.clientX, y: e.clientY, el, cible: e.target, tient: etat.sel?.contains(e.target), souris: e.pointerType !== 'touch', id: e.pointerId }
+}
+function suivreDoigt(e) {
+  if (prise) return avancer(e.clientX, e.clientY, e.altKey)
+  if (appui?.etirer) return etirer(e.clientX - appui.x, e.clientY - appui.y)
+  if (!appui) { if (e.pointerType === 'mouse' && etat.outil === 'choisir' && !plume) placer(repere.querySelector('.survol'), unite(e.target)); return }
+  if (!appui.el || (!appui.souris && !appui.tient) || Math.hypot(e.clientX - appui.x, e.clientY - appui.y) * cadre.dataset.k < (appui.souris ? 4 : 8)) return
+  const el = enveloppe(appui.tient ? etat.sel : appui.el)
+  repere.setPointerCapture(appui.id)
+  attraper(el, appui.x, appui.y); avancer(e.clientX, e.clientY, e.altKey)
+}
+function relacher(e) {
+  const a = appui; appui = null
+  if (prise) return finir()
+  if (!a) return
+  if (a.etirer) { const s = etat.sel; if (s.getAttribute('style') !== a.a) faire(() => remettre(s, a.a)); dessiner(); return reperer() }
+  const deja = a.el && a.el === etat.sel, double = a.souris && dernier.el === a.el && e.timeStamp - dernier.t < 450
+  dernier = { el: a.el, t: e.timeStamp }
+  if (a.el && (double || (!a.souris && deja))) return ecrireIci(a.el, e.clientX, e.clientY)
+  if (!deja) choisir(a.el)
+}
+const remettre = (el, a) => (a === null ? el.removeAttribute('style') : el.setAttribute('style', a))
+function attraper(el, x, y, neuf) {
+  const vol = D.createElement('div'); vol.className = 'vol'
+  if (neuf) { vol.append(el); vol.style.width = 'max-content'; vol.style.maxWidth = '340px' } else { vol.append(fantome(el)); el.dataset.parti = '' }
+  const r = neuf ? null : el.getBoundingClientRect()
+  repere.querySelector('.fente').before(vol)
+  const v = vol.getBoundingClientRect()
+  prise = { el, neuf, vol, dx: neuf ? Math.min(v.width / 2, 60) : x - r.x, dy: neuf ? Math.min(v.height / 2, 24) : y - r.y, w: v.width, h: v.height, r }
+  D.documentElement.dataset.vol = ''; placer(repere.querySelector('.survol'), null); consigne(null); reperer(); outiller()
+  const tour = () => { if (!prise) return; if (prise.x !== undefined && defiler(D, prise.x, prise.y)) avancer(prise.x, prise.y, prise.alt); requestAnimationFrame(tour) }
+  requestAnimationFrame(tour)
+}
+function avancer(x, y, alt) {
+  Object.assign(prise, { x, y, alt }); prise.vol.style.translate = `${x - prise.dx}px ${y - prise.dy}px`
+  const f = prise.cible = alt ? null : fente(D, x, y, prise.el, 22 / cadre.dataset.k), i = repere.querySelector('.fente')
+  i.toggleAttribute('data-v', !!f && !f.reste); i.classList.toggle('dedans', !!f?.dedans)
+  if (f && !f.reste) { const [l, t, w, h] = traitDeFente(f); i.style.cssText = `left:${l}px;top:${t}px;width:${w}px;height:${h}px` }
+}
+function finir(abandon) {
+  const { el, neuf, vol, cible, x, y, dx, dy, w, r } = prise
+  prise = null; vol.remove(); delete el.dataset.parti; delete D.documentElement.dataset.vol; repere.querySelector('.fente').removeAttribute('data-v')
+  if (!abandon && x !== undefined) {
+    if (cible?.reste) dire('Remis à sa place')
+    else if (cible && neuf) { replacer(el, cible.parent, cible.suivant); faire(() => el.remove()) }
+    else if (cible) bouger(el, cible.parent, cible.suivant)
+    else if (!neuf && sousLe(el, x, y) === conteneur(el.parentElement)) decaler(el, x - dx - r.x, y - dy - r.y)
+    else detacher(el, x - dx, y - dy, neuf ? w : r.width, x, y)
+  }
+  choisir(el.isConnected ? el : null)
+}
+const sousLe = (el, x, y) => { const e = D.elementFromPoint(x, y); return conteneur(el.contains(e) ? el.parentElement : e) ?? D.body }
+function decaler(el, x, y, cle) {
+  noter(el)
+  const a = el.getAttribute('style'), pose = el.dataset.pose, [u = 0, v = 0] = (el.style.translate || '').split(' ').map(parseFloat)
+  if (getComputedStyle(el).display === 'inline') el.style.display = 'inline-block'
+  el.style.translate = `${Math.round((u || 0) + x)}px ${Math.round((v || 0) + y)}px`; el.dataset.pose = pose ?? 'pres'
+  faire(() => { remettre(el, a); pose === undefined ? delete el.dataset.pose : (el.dataset.pose = pose) }, cle)
+}
+function detacher(el, gx, gy, largeur, x, y) {
+  const c = sousLe(el, x, y), ca = c.getAttribute('style'), neuf = !el.isConnected
+  const o = noter(el), a = el.getAttribute('style'), pose = el.dataset.pose, p = el.parentElement, s = el.nextElementSibling, lache = !neuf && p !== c && figer(el)
+  if (getComputedStyle(c).position === 'static') c.style.position = 'relative'
+  c.append(el); if (lache) lache(o)
+  for (const [k, v] of Object.entries({ position: 'absolute', margin: '0', translate: 'none', right: 'auto', bottom: 'auto', left: '0px', top: '0px', width: `${Math.round(largeur)}px`, 'box-sizing': 'border-box', 'z-index': '5' })) el.style.setProperty(k, v, 'important')
+  const q = el.getBoundingClientRect()
+  el.style.setProperty('left', `${Math.round(gx - q.x)}px`, 'important'); el.style.setProperty('top', `${Math.round(gy - q.y)}px`, 'important'); el.dataset.pose = 'libre'
+  faire(() => { if (neuf) el.remove(); else { replacer(el, p, s); if (lache) lache(o, true); remettre(el, a) } remettre(c, ca); pose === undefined ? delete el.dataset.pose : (el.dataset.pose = pose) })
+}
+function etirer(x, y) {
+  const s = etat.sel, { etirer: p, r } = appui, image = /^(img|svg|video)$/.test(s.localName)
+  const w = Math.max(16, r.width + (p === 's' ? 0 : x)), h = Math.max(12, p === 'se' && image ? w * r.height / r.width : r.height + (p === 'e' ? 0 : y))
+  const poser = (k, v) => s.style.setProperty(k, v, 'important')
+  if (getComputedStyle(s).display === 'inline') poser('display', 'inline-block')
+  poser('box-sizing', 'border-box'); poser('flex', 'none')
+  if (p !== 's') { poser('width', `${Math.round(w)}px`); poser('max-width', 'none'); poser('min-width', '0') }
+  if (p !== 'e') { poser('height', `${Math.round(h)}px`); poser('max-height', 'none'); poser('min-height', '0') }
+  reperer()
+}
+
+/* ---------- Écrire dans la page ---------- */
+function ecrireIci(el, x, y) {
+  const c = x !== undefined && D.caretRangeFromPoint?.(x, y)?.startContainer, l = textes(el), t = l.includes(c) ? c : l[0]
+  if (!t) { if (uneImage(el)) return gestes.image(); if (!petit.matches) { etat.ouvert = 'style'; dessiner() } return dire('Pas de texte ici') }
+  finirEcriture()
+  const n = D.createElement('span'); n.contentEditable = 'plaintext-only'; n.dataset.ecrit = ''; n.textContent = t.data.trim()
+  plume = { n, t, el, avant: t.data }
+  if (etat.sel !== el) choisir(el)
+  t.replaceWith(n); n.focus()
+  const s = D.getSelection(); s.selectAllChildren(n)
+  n.addEventListener('blur', () => finirEcriture()); n.addEventListener('input', reperer)
+  consigne(petit.matches ? 'Écris, puis touche ailleurs' : 'Écris, puis Entrée'); reperer()
+}
+function finirEcriture(abandon) {
+  if (!plume) return
+  const { n, t, avant } = plume, v = n.textContent.replace(/\s+/g, ' ')
+  plume = null; n.replaceWith(t); consigne(null)
+  if (!abandon && v.trim() !== avant.trim()) ecrire(t, avant.match(/^\s*/)[0] + v.trim() + avant.match(/\s*$/)[0])
+  dessiner(); reperer()
 }
 
 /* ---------- Les changements, tous annulables ---------- */
@@ -198,59 +362,60 @@ function faire(defaire, cle) {
   else etat.passe.push({ defaire, cle, t })
   entete(); reperer()
 }
-function annuler() { const p = etat.passe.pop(); if (!p) return; p.defaire(); if (etat.sel && !etat.sel.isConnected) etat.sel = null; entete(); dessiner(); reperer(); dire('Annulé') }
+function annuler() { finirEcriture(); const p = etat.passe.pop(); if (!p) return; p.defaire(); if (etat.sel && !etat.sel.isConnected) choisir(null); entete(); dessiner(); reperer(); dire('Annulé') }
 const noter = (el) => { if (!etat.origine.has(el)) etat.origine.set(el, { style: el.getAttribute('style') ?? '', classe: el.className, nom: nom(el), chemin: chemin(el), source: source(el), textes: null, src: el.getAttribute('src'), indice: el.getAttribute('placeholder'), place: [el.parentElement, el.nextElementSibling], neuf: !!el.closest('[data-neuf]') }); return etat.origine.get(el) }
 const replacer = (el, p, s) => p.insertBefore(el, s?.parentElement === p ? s : null)
 const SUIT = /^(width|height|inline-size|block-size|perspective-origin|transform-origin|top|left|right|bottom|inset.*|-webkit-.*|margin.*|flex-basis|--.*)$/
 function figer(el) {
   const l = [el, ...el.querySelectorAll('*')].slice(0, 80).map((e) => { const c = getComputedStyle(e), v = {}; for (const k of c) if (!SUIT.test(k)) v[k] = c.getPropertyValue(k); return [e, e.getAttribute('style'), v] })
+  const w = el.getBoundingClientRect().width
   return (o, defaire) => {
     for (const [e, a, v] of l) {
       if (defaire) { a === null ? e.removeAttribute('style') : e.setAttribute('style', a); continue }
       const c = getComputedStyle(e), m = Object.keys(v).filter((k) => c.getPropertyValue(k) !== v[k])
       for (const k of m) e.style.setProperty(k, v[k])
     }
+    if (!defaire && el.getBoundingClientRect().width > w * 1.2) { el.style.boxSizing = 'border-box'; el.style.width = `${Math.ceil(w)}px` }
     o.fige = defaire ? null : el.getAttribute('style')
   }
 }
 const dansLot = (el) => el.closest('[data-neuf]')
 function bouger(el, parent, suivant) {
   if (!parent || el.contains(parent)) return dire('Impossible de le mettre là')
-  const o = noter(el), p = el.parentElement, s = el.nextElementSibling, lache = p !== parent && figer(el)
+  const o = noter(el), p = el.parentElement, s = el.nextElementSibling, a = el.getAttribute('style'), pose = el.dataset.pose
+  if (pose) { for (const k of ['translate', ...(pose === 'libre' ? ['position', 'left', 'top', 'right', 'bottom', 'margin', 'z-index'] : [])]) el.style.removeProperty(k); delete el.dataset.pose }
+  const lache = p !== parent && figer(el)
   replacer(el, parent, suivant); el.dataset.bouge = ''
   if (lache) lache(o)
-  faire(() => { replacer(el, p, s); if (lache) lache(o, true) }); el.scrollIntoView({ block: 'nearest' }); reperer()
+  faire(() => { replacer(el, p, s); if (lache) lache(o, true); remettre(el, a); if (pose) el.dataset.pose = pose }); el.scrollIntoView({ block: 'nearest' }); reperer()
 }
+const uneImage = (s) => (s.localName === 'img' ? s : s.querySelectorAll('img').length === 1 && !textes(s).length ? s.querySelector('img') : null)
 const gestes = {
-  avant() { const e = etat.sel, s = e.previousElementSibling; s ? bouger(e, e.parentElement, s) : dire('Déjà en premier') },
-  apres() { const e = etat.sel, s = e.nextElementSibling; s && s !== repere ? bouger(e, e.parentElement, s.nextElementSibling) : dire('Déjà en dernier') },
-  ailleurs() { etat.bouge = etat.sel; dessiner() },
-  copier() { const e = etat.sel, c = e.cloneNode(true); marquer(c, nom(e).split(' «')[0]); c.dataset.copie = nom(e); e.after(c); faire(() => c.remove()); choisir(c) },
+  ecrire() { ecrireIci(etat.sel) },
+  copier() { const e = etat.sel, c = e.cloneNode(true); marquer(c, nom(e).split(' «')[0]); c.dataset.copie = nom(e); e.after(c); faire(() => c.remove()); choisir(c); dire('Copié') },
   retirer() { const e = etat.sel; if (!e) return; noter(e); const p = e.parentElement, s = e.nextElementSibling; e.remove(); choisir(null); faire(() => replacer(e, p, s)); dire('Retiré') },
-  autour() { const p = viser(etat.sel.parentElement); p ? choisir(p, true) : dire('C’est le plus grand') },
-  dedans() { const c = [...etat.sel.children].find((x) => x.getBoundingClientRect().width); c ? choisir(viser(c) ?? c, true) : dire('Rien de plus petit dedans') },
+  autour: plusGrand,
+  image() { const f = document.createElement('input'), im = uneImage(etat.sel); f.type = 'file'; f.accept = 'image/*'; f.onchange = () => changerImage(im, f.files[0]); f.click() },
 }
-function deposer(cible, e) {
-  const el = etat.bouge
-  if (!cible || el.contains(cible)) return dire('Touche un autre endroit')
-  const r = cible.getBoundingClientRect(), haut = e.clientY < r.y + r.height / 2
-  etat.bouge = null
-  bouger(el, cible.parentElement, haut ? cible : cible.nextElementSibling); choisir(el)
-}
-function marquer(c, n) { c.removeAttribute('data-at'); c.querySelectorAll('[data-at]').forEach((x) => x.removeAttribute('data-at')); c.querySelectorAll('[id]').forEach((x) => x.removeAttribute('id')); c.dataset.neuf = ''; c.dataset.nom = n }
-function ajouter(g) {
+function changerImage(im, fichier) { if (!fichier) return; const l = new FileReader(); l.onload = () => { noter(im); const a = im.src; im.removeAttribute('srcset'); im.src = l.result; faire(() => { im.src = a }) }; l.readAsDataURL(fichier) }
+function marquer(c, n) { c.removeAttribute('data-at'); c.querySelectorAll('[data-at]').forEach((x) => x.removeAttribute('data-at')); c.querySelectorAll('[id]').forEach((x) => x.removeAttribute('id')); for (const k of ['choisi', 'parti', 'bouge']) delete c.dataset[k]; c.dataset.neuf = ''; c.dataset.nom = n }
+function fabriquer(g) {
   const b = BLOCS.find((x) => x.g === g), t = D.createElement('template'); t.innerHTML = b.html
-  const c = t.content.firstElementChild; marquer(c, b.nom); c.dataset.bloc = b.comp
-  const s = etat.sel, zone = s ?? D.querySelector('[data-zone]') ?? D.querySelector('dialog[open] > *') ?? D.querySelector('main') ?? D.body
-  if (!s || etat.place === 'dedans') zone.append(c); else if (etat.place === 'avant') s.before(c); else s.after(c)
-  faire(() => c.remove()); etat.ouvert = 'contenu'; etat.sel = c; etat.place = 'apres'
-  c.scrollIntoView({ block: 'center' }); dessiner(); reperer(); dire(`${b.nom} : ajouté`)
+  const c = D.importNode(t.content.firstElementChild, true); marquer(c, b.nom); c.dataset.bloc = b.comp
+  return c
+}
+function ajouter(g) {
+  const c = fabriquer(g), s = etat.sel, zone = s?.matches('[data-zone], .at-boite') ? s : !s && (D.querySelector('[data-zone]') ?? D.querySelector('dialog[open] > *') ?? D.querySelector('main') ?? D.body)
+  if (zone) zone.append(c)
+  else { let e = enveloppe(s); while (e.parentElement !== D.body && !e.parentElement.matches('main, dialog') && enLigne(e.parentElement, e.getBoundingClientRect())) e = e.parentElement; e.after(c) }
+  if (petit.matches) etat.ouvert = null
+  faire(() => c.remove()); choisir(c); c.scrollIntoView({ block: 'center' }); reperer(); dire(`${c.dataset.nom} : ajouté`)
 }
 function vider() {
   const z = D.querySelector('dialog[open]') ?? D.querySelector('main') ?? D.body, enfants = [...z.childNodes].filter((x) => x !== repere)
   const f = D.createElement('div'); f.dataset.zone = ''; f.style.cssText = 'display:flex;flex-direction:column;gap:16px;padding:24px;flex:1;overflow:auto;align-items:flex-start'
   enfants.forEach((x) => x.remove()); z.prepend(f); etat.vide = true
-  faire(() => { f.remove(); z.prepend(...enfants); etat.vide = false }); etat.sel = f; etat.place = 'dedans'; etat.ouvert = 'ajouter'; dessiner(); reperer()
+  faire(() => { f.remove(); z.prepend(...enfants); etat.vide = false }); choisir(null); etat.ouvert = 'blocs'; dessiner(); reperer()
 }
 const textes = (el) => { const l = [], w = D.createTreeWalker(el, 4); for (let n; (n = w.nextNode()) && l.length < 12;) if (n.data.trim() && !n.parentElement.closest('style, script')) l.push(n); return l }
 const ecrire = (n, v) => { const p = n.parentElement, o = noter(p), a = n.data; (o.textes ??= new Map()).has(n) || o.textes.set(n, a); n.data = v; faire(() => { n.data = a }, n) }
@@ -294,38 +459,31 @@ function demanderNote(c) {
 }
 
 /* ---------- Le panneau ---------- */
-const FL = { haut: 'M12 19V5M6 11l6-6 6 6', bas: 'M12 5v14M6 13l6 6 6-6', bouge: 'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3', copie: 'M8 8h12v12H8zM4 16V4h12', poubelle: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13', plus: 'M12 5v14M5 12h14', texte: 'M5 6h14M12 6v13', style: 'M12 4a8 8 0 1 0 0 16c2 0 1-3 3-3h3c4 0 2-13-6-13zM8 11h.01M12 8h.01M16 11h.01', autour: 'M8 8h8v8H8zM3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4', dedans: 'M4 4h16v16H4zM9 9h6v6H9z' }
-const bouton = (g, i, t, c = '') => `<button data-geste="${g}" class="${c}">${icone(FL[i])}${t}</button>`
-const volet = (g, i, t) => `<button data-volet="${g}" aria-pressed="${etat.ouvert === g}">${icone(FL[i])}${t}</button>`
+const FL = { ecrire: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4', copier: 'M8 8h12v12H8zM4 16V4h12', retirer: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13', autour: 'M8 8h8v8H8zM3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4', image: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5', blocs: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7', style: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4', dessin: 'M4 19c4-1 3-6 7-6s2 5 6 4M14 9l5-5 2 2-5 5z' }
+barre.innerHTML = [['ecrire', 'Écrire'], ['image', 'Changer l’image'], ['autour', 'Plus grand'], ['copier', 'Copier'], ['retirer', 'Retirer']].map(([g, t]) => `<button data-geste="${g}" aria-label="${t}" title="${t}">${icone(FL[g])}<span>${t}</span></button>`).join('')
+barre.addEventListener('pointerdown', (e) => e.preventDefault())
+barre.addEventListener('click', (e) => { const g = e.target.closest('button')?.dataset.geste; if (g) gestes[g]() })
 function consigne(t) { $('#consigne').hidden = !t; $('#consigne').textContent = t ?? '' }
 function dessiner() {
-  if (etat.mode !== 'modifier' && !D) return
+  if (etat.mode !== 'modifier' || !D) return
   repere.classList.toggle('dessine', etat.outil === 'dessiner')
-  const s = etat.sel
-  let h = `<div class="modes" role="group" aria-label="Façon de modifier"><button data-outil="choisir" aria-pressed="${etat.outil === 'choisir'}">Toucher</button><button data-outil="dessiner" aria-pressed="${etat.outil === 'dessiner'}">Dessiner</button></div>`
-  consigne(null)
-  if (etat.outil === 'dessiner') {
+  const s = etat.sel, o = etat.outil === 'dessiner' ? 'dessin' : etat.ouvert
+  let h = `<div class="modes" role="group" aria-label="Outils">${[['blocs', 'Blocs'], ['style', 'Style'], ['dessin', 'Dessin']].map(([k, n]) => `<button data-volet="${k}" aria-pressed="${o === k}">${icone(FL[k])}${n}</button>`).join('')}</div>`
+  if (!plume) consigne(null)
+  if (o === 'dessin') {
     h += `<div class="puces" role="group" aria-label="Outil">${[['crayon', 'Crayon'], ['fleche', 'Flèche'], ['cadre', 'Cadre'], ['note', 'Note'], ['gomme', 'Gomme']].map(([k, n]) => `<button data-dessin="${k}" aria-pressed="${etat.dessin === k}">${n}</button>`).join('')}</div><div class="couleurs" role="group" aria-label="Couleur">${[['#c02a2a', 'Rouge'], ['#1f5fa8', 'Bleu'], ['#16130f', 'Noir']].map(([c, n]) => `<button data-encre="${c}" aria-label="${n}" aria-pressed="${etat.encre === c}" style="background:${c}"></button>`).join('')}</div>`
     if (!etat.traits.length) consigne('Dessine directement sur la page')
-  } else if (etat.bouge) {
-    h += `<p>Touche l’endroit où mettre ${ech(nom(etat.bouge))}.</p><button data-geste="laisser">Le laisser où il est</button>`
-    consigne('Touche le nouvel endroit')
-  } else if (!s) {
-    if (etat.ouvert === 'ajouter') h += choixBlocs()
-    else { h += `<p class="aide">Touche ce que tu veux changer : un texte, un bouton, une image, tout se modifie.</p><div class="duo"><button data-volet="ajouter">${icone(FL.plus)}Ajouter un bloc</button><button data-geste="vider">Page vide</button></div>`; if (!etat.passe.length) consigne('Touche ce que tu veux changer') }
   } else {
-    h += `<div class="choisi"><b>${ech(nom(s))}</b><button data-geste="autour" aria-label="Prendre le bloc autour" title="Prendre le bloc autour">${icone(FL.autour)}</button><button data-geste="dedans" aria-label="Prendre un élément dedans" title="Prendre un élément dedans">${icone(FL.dedans)}</button></div>
-    <div class="gestes">${volet('contenu', 'texte', 'Texte')}${volet('style', 'style', 'Style')}${volet('ajouter', 'plus', 'Ajouter')}${bouton('retirer', 'poubelle', 'Retirer', 'rouge')}${bouton('avant', 'haut', 'Avant')}${bouton('apres', 'bas', 'Après')}${bouton('ailleurs', 'bouge', 'Déplacer')}${bouton('copier', 'copie', 'Copier')}</div>`
-    if (etat.ouvert === 'contenu') h += contenu(s)
-    if (etat.ouvert === 'style') h += reglages(s)
-    if (etat.ouvert === 'ajouter') h += choixBlocs()
+    if (o === 'blocs') h += `<p class="aide">${petit.matches ? 'Touche un bloc pour l’ajouter, puis glisse-le où tu veux.' : 'Glisse un bloc sur la page.'}</p>${choixBlocs()}<button data-geste="vider">Repartir d’une page vide</button>`
+    if (o === 'style') h += s ? `<h3>${ech(nom(s))}</h3>${contenu(s)}${reglages(s)}` : '<p class="aide">Choisis d’abord un élément sur la page.</p>'
+    if (!etat.passe.length && !s && !plume) consigne(petit.matches ? 'Touche un élément, puis glisse-le' : 'Glisse un élément pour le déplacer, double-clique pour écrire')
   }
-  const y = panneau.scrollTop; panneau.innerHTML = h; panneau.scrollTop = y
+  const y = panneau.scrollTop; panneau.innerHTML = h; panneau.scrollTop = panneau.dataset.o === String(o) ? y : 0; panneau.dataset.o = o
   apercus(); suivre()
 }
 function contenu(s) {
-  const l = textes(s), im = s.localName === 'img' ? s : s.querySelector('img'), ch = s.matches('input, textarea') ? s : s.querySelector('input:not([type=checkbox]):not([type=radio]), textarea')
-  return `<div class="r">${l.map((n, i) => `<textarea data-texte="${i}" rows="1" aria-label="Texte ${i + 1}" style="min-height:44px">${ech(n.data.trim())}</textarea>`).join('')}${ch ? `<label class="r">Texte dans le champ<input data-indice value="${ech(ch.getAttribute('placeholder'))}"></label>` : ''}${im ? '<label class="r">Remplacer l’image<input type="file" accept="image/*" data-image></label>' : ''}${!l.length && !ch && !im ? '<p class="aide">Rien à écrire ici. Essaie « Style ».</p>' : ''}</div>`
+  const ch = s.matches('input, textarea') ? s : s.querySelector('input:not([type=checkbox]):not([type=radio]), textarea')
+  return ch ? `<label class="r">Texte dans le champ<input data-indice value="${ech(ch.getAttribute('placeholder'))}"></label>` : ''
 }
 const calcule = (s, css) => getComputedStyle(s).getPropertyValue(css)
 function reglages(s) {
@@ -342,7 +500,7 @@ function champ(s, r) {
 const FAMILLES = [...new Set(BLOCS.map((b) => b.famille))]
 function choixBlocs() {
   const q = plat(etat.cherche ?? ''), l = BLOCS.filter((b) => !q || plat(b.nom + ' ' + b.famille + ' ' + b.comp).includes(q))
-  return `${etat.sel ? `<div class="duo" role="group" aria-label="Où l’ajouter">${[['avant', 'Avant'], ['apres', 'Après'], ['dedans', 'Dedans']].map(([k, n]) => `<button data-place="${k}" aria-pressed="${etat.place === k}">${n}</button>`).join('')}</div>` : ''}<input data-cherche type="search" aria-label="Chercher un bloc" placeholder="Chercher un bloc" value="${ech(etat.cherche)}">${FAMILLES.map((f) => { const m = l.filter((b) => b.famille === f); return m.length ? `<h3>${f}</h3><div class="tuiles">${m.map((b) => `<button data-bloc="${b.g}"><span class="vue" data-g="${b.g}"></span>${ech(b.nom)}</button>`).join('')}</div>` : '' }).join('') || '<p class="aide">Aucun bloc de ce nom.</p>'}`
+  return `<input data-cherche type="search" aria-label="Chercher un bloc" placeholder="Chercher un bloc" value="${ech(etat.cherche)}">${FAMILLES.map((f) => { const m = l.filter((b) => b.famille === f); return m.length ? `<h3>${f}</h3><div class="tuiles">${m.map((b) => `<button data-bloc="${b.g}"><span class="vue" data-g="${b.g}"></span>${ech(b.nom)}</button>`).join('')}</div>` : '' }).join('') || '<p class="aide">Aucun bloc de ce nom.</p>'}`
 }
 function apercus() {
   const v = $$('.vue', panneau); if (!v.length) return
@@ -350,35 +508,51 @@ function apercus() {
   if (!etat.feuille) { const f = new CSSStyleSheet(); let t = ''; for (const s of css) try { for (const r of s.cssRules) if (r.type !== 3) t += r.cssText + '\n' } catch {} f.replaceSync(t.replace(/:root\b|\bhtml\b/g, ':host') + CSS_BLOCS.replaceAll('[data-neuf]', '.b') + ':host{display:grid;align-items:center;height:84px;min-height:0!important;padding:8px;overflow:hidden;border-radius:14px;background:var(--papier);box-shadow:inset 0 0 0 1px var(--trait);pointer-events:none;font:16px/1.4 var(--f-texte);color:var(--encre)}.b{zoom:.6}.at-boite{display:flex;flex-direction:column;gap:12px;min-height:44px}.b :is(h1,h2,h3,p){margin:0}'); etat.feuille = f }
   for (const e of v) { const r = e.attachShadow({ mode: 'open' }); r.adoptedStyleSheets = [etat.feuille]; r.innerHTML = `<div class="b">${BLOCS.find((b) => b.g === e.dataset.g).html}</div>` }
 }
+let tuile = null
+const dansLaPage = (e) => { const r = cadre.getBoundingClientRect(), k = +cadre.dataset.k, q = scene.getBoundingClientRect(); return { x: (e.clientX - r.x) / k, y: (e.clientY - r.y) / k, dedans: e.clientX > q.left && e.clientX < q.right && e.clientY > q.top && e.clientY < q.bottom } }
+panneau.addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-bloc]'); if (b && e.pointerType !== 'touch' && !e.button) tuile = { g: b.dataset.bloc, n: b.textContent, x: e.clientX, y: e.clientY } })
+panneau.addEventListener('pointermove', (e) => {
+  if (!tuile || (!tuile.vole && Math.hypot(e.clientX - tuile.x, e.clientY - tuile.y) < 5)) return
+  if (!tuile.vole) { tuile.vole = true; panneau.setPointerCapture(e.pointerId); etiquette.textContent = tuile.n; document.body.dataset.vol = '' }
+  const p = dansLaPage(e)
+  etiquette.hidden = p.dedans; etiquette.style.translate = `${e.clientX + 12}px ${e.clientY + 12}px`
+  if (p.dedans) { if (!prise) attraper(fabriquer(tuile.g), p.x, p.y, true); prise.vol.hidden = false; avancer(p.x, p.y, e.altKey) }
+  else if (prise) { prise.vol.hidden = true; prise.x = undefined; repere.querySelector('.fente').removeAttribute('data-v') }
+})
+const lacherTuile = (abandon) => { const t = tuile; tuile = null; etiquette.hidden = true; delete document.body.dataset.vol; if (t?.vole) { etat.vientDeGlisser = true; setTimeout(() => { etat.vientDeGlisser = false }) } if (t && prise) finir(abandon) }
+panneau.addEventListener('pointerup', () => lacherTuile()); panneau.addEventListener('pointercancel', () => lacherTuile(true))
+panneau.addEventListener('dragstart', (e) => e.preventDefault())
 panneau.addEventListener('click', (e) => {
+  if (etat.vientDeGlisser) return
   const b = e.target.closest('button, summary'); if (!b) return
   const d = b.dataset
   if (b.localName === 'summary') { etat.styles = b.parentElement.open ? '' : b.parentElement.dataset.style; return }
-  if (d.outil) { etat.outil = d.outil; etat.bouge = null; if (d.outil === 'dessiner') etat.sel = null; dessiner(); reperer() }
+  if (d.volet) {
+    finirEcriture()
+    const meme = petit.matches && (d.volet === 'dessin' ? etat.outil === 'dessiner' : etat.outil === 'choisir' && etat.ouvert === d.volet)
+    etat.outil = d.volet === 'dessin' && !meme ? 'dessiner' : 'choisir'; etat.ouvert = d.volet === 'dessin' ? (petit.matches ? null : 'blocs') : meme ? null : d.volet
+    if (d.volet === 'dessin') choisir(null)
+    dessiner(); reperer()
+  }
   else if (d.dessin) { etat.dessin = d.dessin; dessiner() } else if (d.encre) { etat.encre = d.encre; dessiner() }
-  else if (d.volet) { etat.ouvert = etat.ouvert === d.volet ? null : d.volet; dessiner(); reperer() }
-  else if (d.place) { etat.place = d.place; dessiner() }
   else if (d.bloc) ajouter(d.bloc)
   else if (d.geste === 'vider') vider()
-  else if (d.geste === 'laisser') { etat.bouge = null; dessiner() }
-  else if (d.geste) gestes[d.geste]()
   else if ('variante' in d) { const s = etat.sel, a = s.className; noter(s); s.classList.remove(...d.parmi.split(' ')); if (d.variante) s.classList.add(d.variante); faire(() => { s.className = a }); dessiner() }
   else if (d.css) { regler(etat.sel, d.css, b.getAttribute('aria-pressed') === 'true' ? null : d.v); dessiner() }
 })
 const LIBRE = (t) => t.split(';').map((d) => d.trim()).filter((d) => /^[a-z-]+\s*:\s*[^{}<>]+$/i.test(d) && !/url\s*\(|expression|@import|position\s*:\s*fixed|javascript/i.test(d))
 panneau.addEventListener('input', (e) => {
   const i = e.target, d = i.dataset, s = etat.sel
-  if ('texte' in d) { const n = textes(s)[+d.texte] ?? i.noeud; i.noeud ??= n; ecrire(i.noeud, i.value) }
-  else if ('indice' in d) { const c = s.matches('input, textarea') ? s : s.querySelector('input:not([type=checkbox]):not([type=radio]), textarea'); noter(c); const a = c.placeholder; c.placeholder = i.value; faire(() => { c.placeholder = a }, c) }
-  else if ('image' in d) { const im = s.localName === 'img' ? s : s.querySelector('img'), l = new FileReader(); l.onload = () => { noter(im); const a = im.src; im.removeAttribute('srcset'); im.src = l.result; faire(() => { im.src = a }) }; if (i.files[0]) l.readAsDataURL(i.files[0]) }
+  if ('indice' in d) { const c = s.matches('input, textarea') ? s : s.querySelector('input:not([type=checkbox]):not([type=radio]), textarea'); noter(c); const a = c.placeholder; c.placeholder = i.value; faire(() => { c.placeholder = a }, c) }
   else if ('cherche' in d) { etat.cherche = i.value; dessiner(); const n = $('[data-cherche]', panneau); n.focus(); n.setSelectionRange(n.value.length, n.value.length) }
   else if ('libre' in d) { noter(s); const a = s.getAttribute('style'), b = s.dataset.libre ?? ''; for (const r of LIBRE(b)) s.style.removeProperty(r.split(':')[0].trim()); s.dataset.libre = i.value; for (const r of LIBRE(i.value)) { const [k, ...v] = r.split(':'); s.style.setProperty(k.trim(), v.join(':').trim()) } faire(() => { s.dataset.libre = b; a === null ? s.removeAttribute('style') : s.setAttribute('style', a) }, s.dataset.at + 'libre') }
   else if (d.css) { regler(s, d.css, i.value + (d.u ?? '')); const em = i.closest('label')?.querySelector('em'); if (em) em.textContent = i.value + d.u }
 })
 
 /* ---------- Ce qui a changé ---------- */
-const propre = (el) => { const c = el.cloneNode(true); for (const x of [c, ...c.querySelectorAll('*')]) for (const a of [...x.attributes]) if (/^data-(at|neuf|nom|bouge|bloc|copie|libre|defile)$/.test(a.name)) x.removeAttribute(a.name); return c.outerHTML.replace(/src="(data|blob):[^"]*"/g, 'src="(image)"') }
+const propre = (el) => { const c = el.cloneNode(true); for (const x of [c, ...c.querySelectorAll('*')]) for (const a of [...x.attributes]) if (/^data-(at|neuf|nom|bouge|bloc|copie|libre|defile|choisi|parti|pose)$/.test(a.name)) x.removeAttribute(a.name); return c.outerHTML.replace(/src="(data|blob):[^"]*"/g, 'src="(image)"') }
 const voisin = (el) => { const p = el.previousElementSibling, n = el.nextElementSibling; return p ? `après ${nom(p)}` : n && n !== repere ? `avant ${nom(n)}` : `dans ${nom(el.parentElement)}` }
+const ecart = (el) => { const [x = 0, y = 0] = el.style.translate.split(' ').map(parseFloat); return [x && `de ${Math.abs(x)} px vers la ${x > 0 ? 'droite' : 'gauche'}`, y && `de ${Math.abs(y)} px vers le ${y > 0 ? 'bas' : 'haut'}`].filter(Boolean).join(' et ') }
 function changements() {
   const l = []
   if (etat.vide) l.push({ t: 'La page repart de zéro', d: 'Tout le contenu d’avant est retiré.' })
@@ -389,8 +563,10 @@ function changements() {
     const bouge = el.dataset.bouge !== undefined && (el.parentElement !== o.place[0] || el.nextElementSibling !== o.place[1])
     if (bouge) l.push({ t: `Déplacer ${o.nom} ${voisin(el)}`, d: lieu })
     for (const [n, a] of o.textes ?? []) if (n.data !== a) l.push({ t: `Écrire « ${n.data.trim()} » à la place de « ${a.trim()} »`, d: lieu })
-    const st = el.getAttribute('style') ?? ''
-    if (st !== (o.fige ?? o.style)) l.push({ t: `Changer le style de ${o.nom}`, d: lieu, code: st.split(';').map((x) => x.trim()).filter((x) => x && !(o.fige ?? o.style).includes(x)).join('; ').replaceAll(' !important', '') })
+    const base = (o.fige ?? o.style).split(';').map((x) => x.trim()), pose = el.dataset.pose
+    if (pose) l.push(pose === 'libre' ? { t: `Poser ${o.nom} dans ${nom(el.parentElement)}`, d: lieu, code: `left: ${el.style.left}; top: ${el.style.top}` } : { t: `Déplacer ${o.nom} ${ecart(el)}`, d: lieu, code: `translate: ${el.style.translate}` })
+    const neuves = (el.getAttribute('style') ?? '').split(';').map((x) => x.trim()).filter((x) => x && !base.includes(x) && !(pose && /^(translate|position|left|top|right|bottom|inset|margin|z-index|display: inline-block)\b/.test(x)) && !(pose === 'libre' && /^(width|box-sizing)/.test(x)))
+    if (neuves.length) l.push({ t: `${neuves.every((x) => /^(width|height|flex|box-sizing|display|m(ax|in)-(width|height))\b/.test(x)) ? 'Changer la taille' : 'Changer le style'} de ${o.nom}`, d: lieu, code: neuves.join('; ').replaceAll(' !important', '') })
     if (el.className !== o.classe && typeof el.className === 'string') l.push({ t: `Changer la variante de ${o.nom}`, d: lieu, code: `class="${el.className.replace(/ ?svelte-\w+/g, '')}"` })
     if ((el.getAttribute('src') ?? '') !== (o.src ?? '')) l.push({ t: `Remplacer l’image ${o.nom}`, d: lieu })
     if ((el.getAttribute('placeholder') ?? '') !== (o.indice ?? '')) l.push({ t: `Écrire « ${el.placeholder} » dans ${o.nom}`, d: lieu })
@@ -410,7 +586,7 @@ function ouvrirTiroir(h) { tiroir.innerHTML = h; if (!tiroir.open) tiroir.showMo
 tiroir.addEventListener('click', (e) => { if (e.target === tiroir || e.target.closest('[data-fermer]')) tiroir.close() })
 const croix = `<button data-fermer aria-label="Fermer">${icone('M6 6l12 12M18 6 6 18')}</button>`
 function accueil() {
-  ouvrirTiroir(`<div class="tete"><h2 id="tiroir-titre">Une idée pour Plbls ?</h2>${croix}</div><p>Voici une copie de Plbls. Tout y est inventé : tu peux te promener et tout toucher, rien ne change pour de vrai.</p><ol class="pas"><li><span><b>Va sur la page</b> que tu veux changer, comme d’habitude.</span></li><li><span><b>Appuie sur Modifier</b>, puis touche ce que tu veux changer. Tu peux aussi dessiner.</span></li><li><span><b>Envoie</b> ton idée avec un mot pour l’expliquer.</span></li></ol><div class="bas">${etat.idees.length ? '<button data-idees>Mes idées envoyées</button>' : ''}<button class="noir" data-fermer autofocus>C’est parti</button></div>`)
+  ouvrirTiroir(`<div class="tete"><h2 id="tiroir-titre">Une idée pour Plbls ?</h2>${croix}</div><p>Voici une copie de Plbls. Tout y est inventé : tu peux te promener et tout toucher, rien ne change pour de vrai.</p><ol class="pas"><li><span><b>Va sur la page</b> que tu veux changer, comme d’habitude.</span></li><li><span><b>Appuie sur Modifier</b>, puis attrape un élément et glisse-le où tu veux. Double-clique sur un texte pour l’écrire.</span></li><li><span><b>Envoie</b> ton idée avec un mot pour l’expliquer.</span></li></ol><div class="bas">${etat.idees.length ? '<button data-idees>Mes idées envoyées</button>' : ''}<button class="noir" data-fermer autofocus>C’est parti</button></div>`)
 }
 function listePages(q = '') {
   const f = plat(q)
@@ -420,8 +596,9 @@ function listePages(q = '') {
   $('#cherche-page').oninput = (e) => listePages(e.target.value)
 }
 function envoi() {
+  finirEcriture()
   const l = changements()
-  if (!l.length) return ouvrirTiroir(`<div class="tete"><h2 id="tiroir-titre">Rien n’a changé</h2>${croix}</div><p>Touche un élément de la page pour le modifier, ou dessine par-dessus.</p><div class="bas"><button data-quitter>Quitter sans rien changer</button><button class="noir" data-fermer>Continuer</button></div>`)
+  if (!l.length) return ouvrirTiroir(`<div class="tete"><h2 id="tiroir-titre">Rien n’a changé</h2>${croix}</div><p>Glisse un élément de la page, change son texte ou dessine par-dessus.</p><div class="bas"><button data-quitter>Quitter sans rien changer</button><button class="noir" data-fermer>Continuer</button></div>`)
   ouvrirTiroir(`<div class="tete"><h2 id="tiroir-titre">Envoyer ton idée</h2>${croix}</div><form style="display:grid;gap:14px"><label class="r">En quelques mots<input id="idee-titre" required maxlength="90" autocomplete="off" placeholder="Voir qui vient à la soirée" value="${ech(etat.texte.titre)}"></label><label class="r">Pourquoi ce serait mieux<textarea id="idee-pourquoi" placeholder="On verrait tout de suite qui vient.">${ech(etat.texte.pourquoi)}</textarea></label><h3>Ce que tu changes (${l.length})</h3><ul class="liste">${l.map((c) => `<li>${ech(c.t)}</li>`).join('')}</ul><div class="bas"><button type="button" data-quitter>Tout abandonner</button><button type="button" data-fermer>Continuer à modifier</button><button class="noir">Envoyer</button></div></form>`)
   $('#idee-titre').oninput = (e) => { etat.texte.titre = e.target.value }; $('#idee-pourquoi').oninput = (e) => { etat.texte.pourquoi = e.target.value }
   $('form', tiroir).onsubmit = (e) => {
@@ -479,7 +656,7 @@ $('#pages').onclick = () => listePages()
 $('#modifier').onclick = () => (etat.mode === 'voir' ? modifier() : envoi())
 $('#annuler').onclick = annuler
 $('#taille').onclick = (e) => { const b = e.target.closest('button'); if (b) { etat.taille = petit.matches && scene.clientWidth <= 420 ? (etat.taille === 'tel' ? 'ordi' : 'tel') : b.dataset.t; cadrer(); entete() } }
-addEventListener('keydown', (e) => { if (etat.mode === 'modifier' && !tiroir.open && (e.ctrlKey || e.metaKey) && e.key === 'z' && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) { e.preventDefault(); annuler() } })
+addEventListener('keydown', (e) => { if (etat.mode === 'modifier' && D && !tiroir.open && !plume && !/INPUT|TEXTAREA|BUTTON|SUMMARY/.test(document.activeElement?.tagName)) clavier(e) })
 cadrer(); entete(); charger()
 if (parent !== window) parent.postMessage({ atelier: 'ouvert' }, '*')
 if (!memoire.lire('vu')) { accueil(); memoire.garder('vu', 1) }

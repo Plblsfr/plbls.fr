@@ -242,6 +242,9 @@ dessin), puis envoyer l'idée. Rien n'est à redessiner quand l'interface change
   une importmap remplace LiveKit par `faux-livekit.js`. Une page qui appelle une nouvelle route de l'API a besoin d'une réponse dans `donnees/`.
 - **Pages et blocs** : la liste des pages est dans `atelier/pages.js`, celle des blocs dans `atelier/catalogue.js`. `atelier/atelier.test.ts` échoue si un espace
   n'a aucune page, ou si un composant de `@plbls/ui-svelte` n'est pas proposé. On peut aussi atteindre une page absente de la liste en naviguant dans la copie.
+- **Gestes** : tout se fait sur la page (`atelier/atelier.js`, calculs dans `glisser.js`). Glisser un élément l'insère là où une barre rose s'affiche, sinon il reste où on le
+  lâche (Alt pour ne jamais l'insérer) ; les poignées l'étirent ; un double-clic, ou un second toucher, écrit dedans ; un bloc se glisse depuis le panneau.
+  Clavier : flèches, Suppr, Ctrl+D, Ctrl+Z.
 - **Envoi** : l'outil tourne dans une iframe et passe l'idée à `src/sections/atelier/AtelierSpace.svelte`, qui crée un signalement de catégorie `interface`
   avec une image avant, une image après, et dans les logs le détail de chaque changement avec son fichier source. Il se lit dans Administration > Signalements ; son auteur
   le suit dans Paramètres > Signalements. Même limite que les signalements : cinq par heure.

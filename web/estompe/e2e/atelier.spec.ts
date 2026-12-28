@@ -1,4 +1,4 @@
-import { type FrameLocator, expect, type Page, type Route, test } from '@playwright/test'
+import { type FrameLocator, expect, type Locator, type Page, type Route, test } from '@playwright/test'
 import { PAGES } from '../atelier/pages.js'
 
 type PageCopie = { n: string; h: string; profil?: string; app?: string; scene?: string }
@@ -37,9 +37,9 @@ test('Proposer une modification : l’idée part en signalement, avec l’image 
   const avant = await cles()
   await outil.getByRole('button', { name: 'Modifier' }).click()
   const calque = outil.frameLocator('#calque')
-  await calque.getByRole('heading', { level: 1 }).first().click()
-  await outil.getByRole('button', { name: 'Texte', exact: true }).click()
-  await outil.getByRole('textbox', { name: 'Texte 1' }).fill('Quoi de neuf ?')
+  await calque.getByRole('heading', { level: 1 }).first().dblclick({ position: { x: 12, y: 10 } })
+  await page.keyboard.type('Quoi de neuf ?')
+  await page.keyboard.press('Enter')
   await outil.getByRole('button', { name: 'Terminé' }).click()
   await outil.getByLabel('En quelques mots').fill('Un accueil plus simple')
   await outil.getByRole('button', { name: 'Envoyer', exact: true }).click()
@@ -54,6 +54,47 @@ test('Proposer une modification : l’idée part en signalement, avec l’image 
   await outil.getByRole('button', { name: 'Quitter l’Atelier' }).click()
   await expect(page).toHaveURL(/#\/$/)
   await expect(page.locator('iframe[title^="Atelier"]')).toHaveCount(0)
+})
+
+test('Modifier à la souris : glisser une ligne, poser un titre ailleurs, étirer, déposer un bloc, tout annuler', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('atelier.vu', '1'))
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/atelier/')
+  await pret(page)
+  await page.locator('#modifier').click()
+  await expect(page.locator('#cadre')).toHaveClass(/edite/)
+  const calque = page.frameLocator('#calque')
+  const milieu = async (l: Locator) => { const r = (await l.boundingBox())!; return { x: r.x + r.width / 2, y: r.y + r.height / 2, r } }
+  const glisser = async (de: { x: number; y: number }, x: number, y: number) => { await page.mouse.move(de.x, de.y); await page.mouse.down(); await page.mouse.move(x, y, { steps: 12 }); await page.mouse.up() }
+  const changements = async () => {
+    await page.locator('#modifier').click()
+    const l = await page.locator('dialog .liste li').allTextContents()
+    await page.locator('dialog [data-fermer]').first().click()
+    return l
+  }
+
+  const max = await milieu(calque.getByText('Tu peux regarder le budget').first())
+  await glisser(await milieu(calque.getByText('J’apporte le petit déjeuner').first()), max.x, max.y + 12)
+  expect(await changements()).toEqual([expect.stringMatching(/^Déplacer Ligne « lea-f.* après Ligne « Max/)])
+
+  const { r } = await milieu(calque.getByRole('heading', { name: /Bonjour/ }))
+  await glisser({ x: r.x + 15, y: r.y + 20 }, r.x + 90, r.y + 40)
+  expect((await changements())[1]).toMatch(/^Déplacer Titre « Bonjour.* vers la droite et .* vers le bas$/)
+
+  await calque.getByRole('button', { name: /Rejoindre « Jeux »/ }).click({ force: true })
+  const coin = await milieu(calque.locator('#at-repere > .p[data-p=se]'))
+  await glisser(coin, coin.x - 60, coin.y + 20)
+  expect((await changements())[2]).toMatch(/^Changer la taille de Bouton/)
+
+  await page.getByRole('button', { name: 'Blocs' }).click()
+  const cible = await milieu(calque.getByText('À rattraper').first())
+  await page.locator('[data-bloc=alerte]').scrollIntoViewIfNeeded()
+  await glisser(await milieu(page.locator('[data-bloc=alerte]')), cible.x, cible.y - 30)
+  expect((await changements())[3]).toMatch(/^Ajouter Alerte/)
+
+  for (let i = 0; i < 4; i++) await page.locator('#annuler').click()
+  await expect(page.locator('#annuler')).toBeDisabled()
+  expect(await changements()).toEqual([])
 })
 
 const toutes = PAGES.flatMap((g: { nom: string; pages: PageCopie[] }, i: number) => g.pages.map((p, j) => ({ ...p, groupe: g.nom, i, j })))
