@@ -13,6 +13,7 @@ La CI est commune au monorepo (`.github/workflows/` à la racine). Runners GitHu
 | `livraison.yml` | push sur `develop` et `main`, lancement manuel | `develop` : rien sans PR de livraison ouverte, sinon versions, contrôles et candidats ; `main` : publication |
 | `entretien.yml` | push sur `develop`, lancement manuel | caches lus par les PR, image de job, miroir de ffmpeg |
 | `estompe-beta.yml` | lancement manuel sur la branche d'une PR | check, tests et build du front de la PR, puis image `ghcr.io/plblsfr/web:beta` (et `beta-pr<n>`, `beta-<sha>`) ; ni `latest`, ni tag, ni release |
+| `sentinelle-analyse.yml` | chaque matin, ou à la main | failles connues des dépendances et des images, envoyées à Sentinelle ([`docs/sentinelle`](../sentinelle/README.md)) |
 | `packages-cleanup.yml` | chaque dimanche, ou à la main | nettoyage des images de `ghcr.io/plblsfr/*` |
 | `_image.yml`, `_natif.yml` | appelés par les autres | une image Docker ; une app native sur sa plateforme |
 

@@ -90,6 +90,9 @@ test-vigie:
 test-grenier:
     cargo test --locked -p grenier
 
+test-sentinelle:
+    cargo test --locked -p sentinelle
+
 # Reconstruit packages/ui/dist (non versionné)
 build-ui:
     npm ci && npm run build --workspace packages/ui
@@ -200,6 +203,13 @@ grenier-dev-run:
 
 grenier-image:
     docker build -f api/grenier/Dockerfile -t grenier:local .
+
+# Sentinelle : backend sur 127.0.0.1:8103, demande dev-up, le gateway et aegis (AEGIS_URL=http://127.0.0.1:8091)
+sentinelle-dev-run:
+    set -a && . deploy/dev.env && set +a && AEGIS_URL="${AEGIS_URL:-http://127.0.0.1:8091}" cargo run -p sentinelle
+
+sentinelle-image:
+    docker build -f api/sentinelle/Dockerfile -t sentinelle:local .
 
 # Escale : backend sur 127.0.0.1:8099, demande dev-up, le gateway, aegis (AEGIS_URL=http://127.0.0.1:8091) et, pour calculer, just escale-valhalla-dev
 escale-dev-run:

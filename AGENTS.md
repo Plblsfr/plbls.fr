@@ -3,8 +3,8 @@
 Monorepo plbls.fr (détail dans `README.md`) : `api/<projet>` (API Rust), `web/<projet>` (fronts servis dans les navigateurs), `apps/` (apps natives),
 `docs/<projet>`, `deploy/<projet>`, `scripts/<projet>` (outillage commun directement dans `scripts/`), `packages/` (libs partagées), `.github/workflows/` (CI).
 Un fichier va dans le dossier de son rôle, jamais dans celui d'un autre projet : par exemple un `.env.example` dans `deploy/<projet>/`, pas à côté du code.
-Déploiement : deux compose pour tout le dépôt, `deploy/docker-compose.dev.yml` (dépendances de dev, variables dans `deploy/dev.env`) et
-`deploy/docker-compose.yml` (production, une seule stack Compose : chaque service ne reçoit que ses variables, tirées du `.env` écrit au déploiement depuis les variables de la stack, secrets résolus depuis Vault : listées par leur nom dans `environment:` pour les backends Rust, interpolées `${VAR}` pour les autres, jamais de valeur écrite dans le compose ; un nom de variable n'appartient qu'à un projet, sauf les communes de `deploy/.env.example`) ; voir `deploy/README.md`.
+Déploiement : un compose de dev pour tout le dépôt, `deploy/docker-compose.dev.yml` (dépendances de dev, variables dans `deploy/dev.env`) et
+`deploy/<projet>/docker-compose.<service>.yml` (production, un compose autonome par service, sur le réseau externe `plbls-net` : chaque service ne reçoit que ses variables, tirées du `.env` écrit au déploiement depuis les variables de sa ressource, secrets résolus depuis Vault : listées par leur nom dans `environment:` pour les backends Rust, interpolées `${VAR}` pour les autres, jamais de valeur écrite dans le compose ; un nom de variable n'appartient qu'à un projet, sauf les communes de `deploy/.env.example`) ; voir `deploy/README.md`.
 L'infrastructure (Keycloak, PostgreSQL, stack média) est dans le dépôt privé `plbls.fr-infra`.
 
 ## Git
@@ -12,7 +12,7 @@ L'infrastructure (Keycloak, PostgreSQL, stack média) est dans le dépôt privé
 - Ne pas ajouter non plus de mention « Generated with Claude Code » dans les commits.
 - Ne jamais forcer un push ; ne pas pousser directement sur `develop` ni sur `main`, passer par une PR.
 - Toute branche part de `develop` et sa PR vise `develop`. `main` n'accepte que la PR de livraison, de `develop` vers `main`.
-- Tags de livraison : `<composant>-vX.Y.Z` (`security`, `aegis`, `entracte`, `sablier`, `regie`, `tirelire`, `griffon`, `escale`, `pellicule`, `vigie`, `grenier`, `ui`, `estompe-api`, `estompe-app`, `virage` ; `keycloak` dans `plbls.fr-infra`).
+- Tags de livraison : `<composant>-vX.Y.Z` (`security`, `aegis`, `entracte`, `sablier`, `regie`, `tirelire`, `griffon`, `escale`, `pellicule`, `vigie`, `grenier`, `sentinelle`, `ui`, `estompe-api`, `estompe-app`, `virage` ; `keycloak` dans `plbls.fr-infra`).
 
 ## CI
 - Un seul workflow de PR, `ci.yml`, sans filtre `paths` : `plan` (`scripts/ci-plan.mjs`, un JSON de ce que la PR touche), puis des jobs conditionnés à ce plan
@@ -28,7 +28,7 @@ L'infrastructure (Keycloak, PostgreSQL, stack média) est dans le dépôt privé
 - Détail (déclencheurs, caches, jobs) : `docs/estompe/ci.md`.
 
 ## Rust
-- Workspace Cargo unique à la racine (`Cargo.toml`) : membres `api/commun` (code partagé : en-têtes d'identité signés, jetons de service, client HTTP sans redirection, manifeste aegis, échappement `LIKE`, format et émission des évènements de statistiques), `api/security`, `api/aegis`, `api/entracte`, `api/sablier`, `api/regie`, `api/tirelire`, `api/griffon`, `api/escale`, `api/pellicule`, `api/vigie`, `api/grenier`, `api/estompe/*`.
+- Workspace Cargo unique à la racine (`Cargo.toml`) : membres `api/commun` (code partagé : en-têtes d'identité signés, jetons de service, client HTTP sans redirection, manifeste aegis, échappement `LIKE`, format et émission des évènements de statistiques), `api/security`, `api/aegis`, `api/entracte`, `api/sablier`, `api/regie`, `api/tirelire`, `api/griffon`, `api/escale`, `api/pellicule`, `api/vigie`, `api/grenier`, `api/sentinelle`, `api/estompe/*`.
   Un seul `Cargo.lock`, un seul `rust-toolchain.toml` (version aussi dans les `FROM rust:` des Dockerfiles, vérifiée par la CI), un seul `deny.toml`.
 - Versions et features communes dans `[workspace.dependencies]` ; un membre écrit `dep.workspace = true` (features en plus si besoin) et `[lints] workspace = true`.
 - Nouveau backend : `api/<nom>`, ajouté à `members`. `.dockerignore` racine et le `Dockerfile.dockerignore` d'aegis envoient déjà tout `api/` ; ajouter son nom à
@@ -49,10 +49,12 @@ point d'entrée de l'outillage (pas de Makefile par projet) : une commande de de
   qui contredisent le style du dépôt (`!`, `any`, `!important`…). `npm run lint` à la racine vérifie tout le dépôt. Exclus : copies de
   `@plbls/ui` (`vendor/plbls-ui`), fichiers générés ou tiers (`src-tauri/gen`, mediapipe). La même commande refuse une taille de texte sous 12 px
   (`scripts/check-tailles.mjs`) : écrire `var(--t-min)`.
-- **Interface** : avant d'écrire un bouton, un champ, un segment, une alerte, un état vide, une modale… chercher dans `@plbls/ui-svelte`
-  ([`COMPOSANTS.md`](packages/ui-svelte/COMPOSANTS.md)) et l'utiliser. S'il n'existe pas et qu'il est générique (aucun état ni appel d'API
-  d'une app), le créer dans la lib avec son test, sa fiche et sa démo (règles dans son [`README.md`](packages/ui-svelte/README.md)) ; un motif
-  répété sans composant va dans [`DOUBLONS.md`](packages/ui-svelte/DOUBLONS.md), retiré quand il est migré.
+- **Interface** : ne jamais recréer un élément (bouton, champ, segment, alerte, état vide, modale, carte…) sans avoir vérifié s'il existe dans
+  `@plbls/ui-svelte` ([`COMPOSANTS.md`](packages/ui-svelte/COMPOSANTS.md), composants puis classes CSS). S'il existe presque, regarder d'abord si une
+  variante, une prop ou un contenu l'adapte au besoin, et l'étendre. N'en créer un que si rien ne convient ; générique (aucun état ni appel
+  d'API d'une app), il va dans la lib avec son test, sa fiche et sa démo (règles dans son [`README.md`](packages/ui-svelte/README.md)).
+  Un élément fait deux fois mérite d'être unifié dans les composants : pas de deuxième copie ; à défaut, une ligne dans
+  [`DOUBLONS.md`](packages/ui-svelte/DOUBLONS.md), retirée quand il est migré.
 - **Svelte** : `svelte-check` (`npm run check` du projet). **Types** : chaque frontal étend `tsconfig.base.json` (strict, ES2022).
 - **Tests unitaires** : vitest dans chaque frontal et dans `packages/ui` (`src/**/*.test.ts` ou à côté du fichier testé) ;
   **e2e** : Playwright dans le projet testé (`<frontal>/e2e/*.spec.ts`, `playwright.config.ts`, `npm run e2e`).

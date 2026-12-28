@@ -39,6 +39,7 @@ case "$nom" in
 esac
 
 options=()
+utilisateur=postgres
 case "$nom" in
   entracte) options=(-e ENTRACTE_STREAM_SECRET= -e ENTRACTE_TRANSCODE_MODE=vaapi) ;;
   tirelire) options=(-e "TIRELIRE_CHIFFREMENT_CLE=$(openssl rand -base64 32)") ;;
@@ -47,10 +48,14 @@ case "$nom" in
     options=(-e "PELLICULE_CHIFFREMENT_CLE=$(openssl rand -base64 32)"
       -e PELLICULE_S3_ENDPOINT=http://127.0.0.1:9000 -e PELLICULE_S3_REGION=us-east-1 -e PELLICULE_S3_BUCKET=pellicule)
     ;;
+  sentinelle)
+    utilisateur=sentinelle
+    options=(-e SENTINELLE_DATABASE_PASSWORD=postgres)
+    ;;
 esac
 
-docker run -d --name "$pg" -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB="$nom" postgres:17-alpine
-timeout 60 sh -c "until docker exec $pg pg_isready -U postgres -h 127.0.0.1; do sleep 1; done"
+docker run -d --name "$pg" -e POSTGRES_USER="$utilisateur" -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB="$nom" postgres:17-alpine
+timeout 60 sh -c "until docker exec $pg pg_isready -U $utilisateur -h 127.0.0.1; do sleep 1; done"
 docker run -d --name "$api" --network "container:$pg" --env-file "deploy/$nom/.env.example" \
   -e DATABASE_URL='postgres://127.0.0.1:5432?sslmode=disable' -e DATABASE_USER=postgres -e DATABASE_PASSWORD=postgres "${options[@]}" "$image"
 attendre 60 /readyz
@@ -62,6 +67,6 @@ case "$nom" in
     timeout 60 sh -c "until docker logs $api 2>&1 | grep -q 'repli sur le CPU'; do sleep 1; done" || { docker logs "$api"; exit 1; }
     ;;
   *)
-    [ "$(docker exec "$pg" psql -U postgres -d "$nom" -Atc 'SELECT count(*) FROM _sqlx_migrations WHERE version = 1 AND success')" = 1 ] || { docker logs "$api"; exit 1; }
+    [ "$(docker exec "$pg" psql -U "$utilisateur" -d "$nom" -Atc 'SELECT count(*) FROM _sqlx_migrations WHERE version = 1 AND success')" = 1 ] || { docker logs "$api"; exit 1; }
     ;;
 esac

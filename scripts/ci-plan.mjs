@@ -105,18 +105,18 @@ export function planPr(complet) {
     ...(lourds.length ? [{ nom: 'entracte-sablier', paquets: paquets(lourds) }] : []),
   ]
 
-  const npm = touche(...NPM, 'scripts/*', 'biome.json', 'tsconfig.base.json')
+  const npm = touche(...NPM, 'scripts/*', 'scripts/sentinelle/**', 'biome.json', 'tsconfig.base.json')
   const estompe = npm || touche('web/estompe/**', 'packages/ui-svelte/**', 'apps/estompe/*/src/**', 'apps/estompe/*/src-tauri/tauri.conf.json', 'plbls.env',
     'apps/estompe/crates/core/ts/**', 'scripts/estompe/*.mjs', 'api/estompe/core/src/catalogue.rs', SANS_MD)
   const espaces = [
     [touche('packages/ui/**', SANS_MD), 'packages/ui'],
-    [touche('packages/ui-svelte/**', SANS_MD), 'packages/ui-svelte'],
+    [touche('packages/ui-svelte/**', 'packages/ui/src/scss/**', SANS_MD), 'packages/ui-svelte'],
     [false, 'packages/deepmerge'],
     [estompe, 'web/estompe'],
     [touche('web/vigie/**', 'packages/ui/**', 'packages/ui-svelte/**', SANS_MD), 'web/vigie'],
   ].filter(([oui]) => npm || oui).map(([, espace]) => espace)
   const lint = touche('**/*.scss', '**/*.html', '**/*.js', '**/*.mjs', '**/*.cjs', '**/*.ts', '**/*.svelte', '**/*.css', '**/*.json', '**/*.sh', '**/*.py', '**/*.md',
-    '.nvmrc', '.shellcheckrc', 'biome.json', 'ruff.toml', 'justfile', 'scripts/**', 'deploy/docker-compose.yml', 'deploy/**/.env.example')
+    '.nvmrc', '.shellcheckrc', 'biome.json', 'ruff.toml', 'justfile', 'scripts/**', 'deploy/*/docker-compose.*.yml', 'deploy/**/.env.example')
 
   const modifies = complet ? [] : git('diff', '--name-only', 'HEAD^1', 'HEAD').split('\n')
   const images = complet ? [] : Object.keys(IMAGES).filter((nom) => !IMAGES[nom].natifs)

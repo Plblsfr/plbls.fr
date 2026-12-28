@@ -1,0 +1,22 @@
+[Unit]
+Description=Envoie à Sentinelle les connexions et les changements du VPS
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/sentinelle-vps/vps.sh
+EnvironmentFile=/etc/sentinelle-vps.env
+StateDirectory=sentinelle-vps
+StateDirectoryMode=0700
+UMask=0077
+TimeoutStartSec=50
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_SYS_PTRACE

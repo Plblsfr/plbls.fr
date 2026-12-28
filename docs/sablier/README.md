@@ -11,7 +11,7 @@ d'Entracte, de la messagerie et de Virage, les trophées, les séries de jours, 
 | [`api/sablier`](../../api/sablier/README.md) | API Rust (axum, sqlx), membre du workspace Cargo |
 | [`api/commun`](../../api/commun/src/evenements.rs) | format des évènements (`evenements.rs`) et émission (`emission.rs`), partagés avec les services qui émettent |
 | [`openapi.yaml`](openapi.yaml) | routes, vérifiées par un test (chaque route du code y figure, et rien d'autre) |
-| [`deploy/sablier/.env.example`](../../deploy/sablier/.env.example) | secrets, service `sablier-api` de [`deploy/docker-compose.yml`](../../deploy/docker-compose.yml) |
+| [`deploy/sablier/.env.example`](../../deploy/sablier/.env.example) | secrets, service `sablier-api` de [`deploy/sablier/docker-compose.sablier-api.yml`](../../deploy/sablier/docker-compose.sablier-api.yml) |
 
 ## Permissions
 

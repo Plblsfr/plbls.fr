@@ -1,0 +1,1 @@
+- [x] Un Docker Compose par service. La production est décrite par deploy/<projet>/docker-compose.<service>.yml, durcissement écrit dans chaque service, réseau externe plbls-net. Non fait : ressources Coolify inchangées. Non vérifié : aucun déploiement réel, nom du réseau.

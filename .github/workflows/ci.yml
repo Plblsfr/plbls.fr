@@ -68,7 +68,7 @@ jobs:
         run: |
           node scripts/check-node.mjs
           npm run ui:check
-          node --test "scripts/*.test.mjs"
+          node --test "scripts/*.test.mjs" "scripts/sentinelle/*.test.mjs"
           node scripts/check-links.mjs
       - name: Lint (Biome, shellcheck, ruff)
         if: fromJSON(needs.plan.outputs.plan).lint

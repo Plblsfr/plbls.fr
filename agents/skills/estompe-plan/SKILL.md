@@ -24,6 +24,7 @@ Rôle : décider comment faire, sans écrire de code ni créer de branche.
 ## 2. Étude
 - `git fetch origin`, puis lire `docs/estompe/AGENTS.md` (conventions, pièges connus, commandes de build et de test ; pour un nouveau bloc backend, `api/estompe/README.md` « Ajouter un bloc » fournit les étapes à reprendre dans le plan) et le code concerné sur `origin/develop` (`git grep … origin/develop`, `git show origin/develop:<chemin>`).
 - Repérer les classes et fichiers de test existants qui couvriront le changement. Aucune nouvelle classe de test : les nouveaux tests vont dans la classe de test existante du code testé.
+- Interface : chercher chaque élément dans `packages/ui-svelte/COMPOSANTS.md`, sinon le composant à adapter. Un composant à créer se justifie dans le plan (« Avant de créer », `packages/ui-svelte/README.md`).
 - Si une décision d'architecture n'est pas couverte par le brief, poser la question avec AskUserQuestion avant d'écrire le plan.
 
 ## 3. plan.md

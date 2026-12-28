@@ -160,7 +160,7 @@ Une pré-version (`2.1.0-beta.1`) ne touche pas aux alias.
 
 **Réglages du dépôt GitHub** : aucun secret. Le registre ghcr.io s'authentifie avec `GITHUB_TOKEN`.
 
-**Côté déploiement** : service `cdn` de la stack [`deploy/docker-compose.yml`](../../deploy/docker-compose.yml), image
+**Côté déploiement** : service `cdn` de [`deploy/cdn/docker-compose.cdn.yml`](../../deploy/cdn/docker-compose.cdn.yml), image
 `ghcr.io/plblsfr/plbls-ui` (tag `CDN_TAG`), **volume sur `/srv`** (sans lui, les anciennes versions disparaissent à chaque
 déploiement), domaine `cdn.plbls.fr` vers le port `8080`, sonde `GET /health`. Test local, depuis la racine du dépôt : `docker build -f packages/ui/Dockerfile -t plbls-ui:local .`
 puis `docker run --rm -p 8080:8080 plbls-ui:local`.

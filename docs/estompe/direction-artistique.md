@@ -26,6 +26,7 @@ un Dock unique et une palette de commandes. Les styles sont posés au-dessus de 
 5. **Lisible sans couleur** : présence par formes (disque, demi-lune, barre, anneau), contraste AA dans tous les thèmes, cibles de 44 px au toucher, focus visible.
 6. **Un code, quatre écrans** : sous 1200 px la marge passe par-dessus le contenu, sous 900 px la navigation devient un tiroir unique (services en grille, salons dépliés sous leur serveur) avec barre d'onglets et la marge une feuille.
    Rail et panneau prennent jusqu'à 450 px : une page qui change de disposition regarde la largeur de son volet (`@container`), pas celle de la fenêtre (`@media`).
+7. **Rien en double** : chercher dans les composants, adapter celui qui s'en approche, ne créer qu'ensuite ; un élément fait deux fois devient un composant ([« Avant de créer »](../../packages/ui-svelte/README.md#avant-de-créer)).
 
 ## Typographie, formes, mouvement
 

@@ -1,0 +1,31 @@
+services:
+  regie-api:
+    image: ghcr.io/plblsfr/regie:${REGIE_TAG:-latest}
+    logging: { driver: json-file, options: { max-size: 20m, max-file: "5" } }
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs: [/tmp]
+    user: "65532:${REGIE_GID:-65532}"
+    environment:
+      - RUST_LOG
+      - SENTINELLE_TOKEN
+      - AEGIS_TOKEN_REGIE
+      - REGIE_RADARR_CLE
+      - REGIE_SONARR_CLE
+      - REGIE_LIDARR_CLE
+      - REGIE_PROWLARR_CLE
+      - REGIE_QBITTORRENT_CLE
+      - REGIE_QBITTORRENT_MOT_DE_PASSE
+    volumes:
+      - ${REGIE_DEPOTS:-/srv/medias/depots}:${REGIE_DEPOTS:-/srv/medias/depots}
+    expose: ["8080"]
+    networks: [plbls-net, medias]
+
+networks:
+  plbls-net:
+    external: true
+  medias:
+    external: true
+    name: ${MEDIAS_NETWORK:?MEDIAS_NETWORK est obligatoire (réseau de la stack média, jamais celui du reverse proxy)}

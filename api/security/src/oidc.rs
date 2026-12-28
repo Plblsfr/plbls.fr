@@ -52,6 +52,35 @@ pub struct TokenResponse {
     pub refresh_expires_in: Option<u64>,
 }
 
+pub const TYPES_SUIVIS: [&str; 12] = [
+    "LOGIN",
+    "LOGIN_ERROR",
+    "REGISTER",
+    "UPDATE_PASSWORD",
+    "UPDATE_EMAIL",
+    "UPDATE_TOTP",
+    "REMOVE_TOTP",
+    "UPDATE_CREDENTIAL",
+    "REMOVE_CREDENTIAL",
+    "RESET_PASSWORD",
+    "USER_DISABLED_BY_TEMPORARY_LOCKOUT",
+    "USER_DISABLED_BY_PERMANENT_LOCKOUT",
+];
+
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KcEvenement {
+    pub time: i64,
+    #[serde(rename = "type")]
+    pub genre: String,
+    pub client_id: Option<String>,
+    pub user_id: Option<String>,
+    pub ip_address: Option<String>,
+    pub error: Option<String>,
+    #[serde(default)]
+    pub details: Value,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct KcUser {
     pub id: String,
@@ -492,6 +521,18 @@ impl Oidc {
             req = req.json(c);
         }
         Ok(req.send().await?)
+    }
+
+    pub async fn evenements(&self, premier: usize, max: usize) -> anyhow::Result<Vec<KcEvenement>> {
+        let types: String = TYPES_SUIVIS.iter().map(|t| format!("&type={t}")).collect();
+        let r = self
+            .admin(
+                reqwest::Method::GET,
+                &format!("events?first={premier}&max={max}{types}"),
+                None,
+            )
+            .await?;
+        Ok(r.error_for_status()?.json().await?)
     }
 
     pub async fn compte(&self, id: &str) -> anyhow::Result<Value> {

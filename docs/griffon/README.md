@@ -9,7 +9,7 @@ moteur de reconnaissance de l'appareil.
 |---|---|
 | [`api/griffon`](../../api/griffon/README.md) | API Rust (axum, sqlx), membre du workspace Cargo, base `griffon` de PostgreSQL |
 | [`openapi.yaml`](openapi.yaml) | routes, vérifiées par un test : chaque route du code y figure, et rien d'autre |
-| [`deploy/griffon/.env.example`](../../deploy/griffon/.env.example) | secrets du service `griffon-api` de [`deploy/docker-compose.yml`](../../deploy/docker-compose.yml) |
+| [`deploy/griffon/.env.example`](../../deploy/griffon/.env.example) | secrets du service `griffon-api` de [`deploy/griffon/docker-compose.griffon-api.yml`](../../deploy/griffon/docker-compose.griffon-api.yml) |
 | `web/estompe/src/sections/griffon` | section Griffon de l'app Estompe, décrite dans [`web/estompe/README.md`](../../web/estompe/README.md) |
 
 ## Permission

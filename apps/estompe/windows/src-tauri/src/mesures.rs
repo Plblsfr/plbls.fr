@@ -91,6 +91,10 @@ pub fn filetime_en_epoque_ms(ticks: u64) -> Option<u64> {
     ticks.checked_sub(FILETIME_EPOQUE_UNIX).map(filetime_en_ms)
 }
 
+pub fn gpus() -> Vec<String> {
+    plateforme::gpus()
+}
+
 pub fn genre_processus(kind: i32) -> &'static str {
     match kind {
         0 => "navigateur",
@@ -231,7 +235,7 @@ pub fn mesures_systeme(app: AppHandle) -> Systeme {
             .map(|n| n.get())
             .unwrap_or(0),
         ram_mo: plateforme::ram_mo(),
-        gpu: plateforme::gpus(),
+        gpu: gpus(),
         facteur_echelle: app
             .get_webview_window("main")
             .and_then(|w| w.scale_factor().ok()),

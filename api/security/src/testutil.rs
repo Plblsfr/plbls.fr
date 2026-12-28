@@ -132,6 +132,15 @@ async fn clients() -> Json<Value> {
     Json(json!([{ "clientId": "web", "defaultClientScopes": [AUDIENCE] }]))
 }
 
+async fn evenements() -> Json<Value> {
+    Json(json!([
+        { "time": 3_000, "type": "UPDATE_PASSWORD", "userId": "u1", "ipAddress": "1.2.3.4", "clientId": "web" },
+        { "time": 2_000, "type": "LOGIN", "userId": "u1", "ipAddress": "1.2.3.4", "clientId": "web" },
+        { "time": 1_500, "type": "LOGIN_ERROR", "error": "invalid_user_credentials", "ipAddress": "10.0.0.2", "details": { "grant_type": "password", "client_auth_method": "client-secret" } },
+        { "time": 1_000, "type": "LOGIN", "userId": "u2" },
+    ]))
+}
+
 async fn moyens(State(e): State<Arc<Etat>>) -> Json<Value> {
     let c = e.compte.lock().unwrap();
     let mut m = vec![json!({ "type": "password" })];
@@ -248,6 +257,7 @@ impl FauxKeycloak {
             .route("/realms/t/token", post(jeton))
             .route("/realms/t/revoke", post(revoquer))
             .route("/admin/realms/t/clients", get(clients))
+            .route("/admin/realms/t/events", get(evenements))
             .route("/admin/realms/t/users/{id}", get(compte).put(modifier))
             .route("/admin/realms/t/users/{id}/credentials", get(moyens))
             .route(

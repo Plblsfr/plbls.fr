@@ -77,6 +77,14 @@ impl Store {
         redis::cmd("PING").query_async(&mut c).await
     }
 
+    pub async fn dernier_evenement(&self) -> redis::RedisResult<Option<i64>> {
+        self.redis.clone().get("connexions:dernier").await
+    }
+
+    pub async fn noter_evenement(&self, le: i64) -> redis::RedisResult<()> {
+        self.redis.clone().set("connexions:dernier", le).await
+    }
+
     pub async fn put_login(&self, state: &str, login: &PendingLogin) -> redis::RedisResult<()> {
         let mut c = self.redis.clone();
         c.set_ex(

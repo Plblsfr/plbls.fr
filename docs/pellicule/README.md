@@ -8,7 +8,7 @@ photothèque privée, avec favoris, archive, corbeille de 30 jours et albums par
 |---|---|
 | [`api/pellicule`](../../api/pellicule/README.md) | API Rust (axum, sqlx), membre du workspace Cargo, base `pellicule` de PostgreSQL |
 | [`openapi.yaml`](openapi.yaml) | routes, vérifiées par un test : chaque route du code y figure, et rien d'autre |
-| [`deploy/pellicule/.env.example`](../../deploy/pellicule/.env.example) | secrets du service `pellicule-api` de [`deploy/docker-compose.yml`](../../deploy/docker-compose.yml) |
+| [`deploy/pellicule/.env.example`](../../deploy/pellicule/.env.example) | secrets du service `pellicule-api` de [`deploy/pellicule/docker-compose.pellicule-api.yml`](../../deploy/pellicule/docker-compose.pellicule-api.yml) |
 
 ## Permission
 

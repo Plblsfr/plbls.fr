@@ -345,6 +345,10 @@ pub static HORS_PERMISSION: &[(&str, &str)] = &[
         "route interne appelée par Escale avec son jeton",
     ),
     (
+        "POST /internal/sentinelle/alertes",
+        "route interne appelée par Sentinelle avec son jeton",
+    ),
+    (
         "* /admin/acces/**",
         "administration des accès : jugée par aegis (aegis:admin ou rôle Keycloak)",
     ),
