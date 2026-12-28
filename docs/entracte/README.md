@@ -194,6 +194,12 @@ besoin de chapitres. Seules les séries sont concernées (ni films, ni saisie ma
   du groupe) ; un segment commun à deux épisodes seulement est rejeté dès que la saison en compte trois. Avec deux épisodes, leur
   unique paire suffit. Pour le générique, seul le début doit s'accorder : sa fin varie d'un épisode à l'autre (longueur de la
   distribution, scène après le générique) et ne sert pas au bouton.
+- **Rattrapage** des épisodes sans majorité, dans cet ordre : un groupe d'au moins 3 paires et 20 % des paires (deux musiques dans la
+  saison, ou un générique plus long dans une partie des épisodes ; le début le plus tôt du passage commun est alors retenu) ; puis la recherche
+  des passages déjà retenus ailleurs dans la saison, avec 2 bits de tolérance en plus et dès 10 s (deux tiers de la durée minimale).
+- **Générique estimé** : si au moins 3 épisodes et la moitié de la saison ont un générique, les épisodes restants reçoivent la plus
+  courte distance à la fin relevée dans la saison (au plus tard, pour ne pas couper l'épisode). La colonne `estime` les distingue et
+  l'administration affiche « estimé ». Une intro n'est jamais estimée : sa position change d'un épisode à l'autre.
 - **File** : un seul travailleur, une saison à la fois ; une analyse interrompue par un redémarrage reprend. États d'une saison :
   jamais analysée, en file, en cours, trouvée (nombre d'intros et de génériques), rien trouvé, erreur (message sans chemin de
   fichier). Moins de deux épisodes ou aucun consensus, ni sur l'intro ni sur le générique, donne « rien trouvé » ; un échec de
@@ -211,7 +217,7 @@ besoin de chapitres. Seules les séries sont concernées (ni films, ni saisie ma
   elles sont remises en file à la synchronisation suivante (les empreintes du début sont réutilisées), en mode manuel il faut
   « Analyser ». Leurs intros restent servies en attendant.
 - **Valider sur le serveur** : `entracte analyser-intro <dossier d'une saison>` calcule les empreintes des vidéos du dossier, les
-  compare et affiche les bornes des intros puis des génériques par épisode, sans base de données ni écriture. Dans le conteneur :
+  compare et affiche les bornes des intros puis des génériques par épisode, sans base de données, écriture ni estimation. Dans le conteneur :
   `docker exec <conteneur entracte-api> /app/entracte analyser-intro "/srv/medias/<série>/<saison>"`.
 
 ## Demandes

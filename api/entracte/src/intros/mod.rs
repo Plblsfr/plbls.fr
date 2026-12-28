@@ -187,7 +187,11 @@ struct Episode {
 type Bornes = Vec<(Uuid, Uuid, Segment)>;
 
 enum Verdict {
-    Trouvee { intros: Bornes, generiques: Bornes },
+    Trouvee {
+        intros: Bornes,
+        generiques: Bornes,
+        estimes: Vec<Uuid>,
+    },
     Rien,
 }
 
@@ -306,6 +310,36 @@ pub fn apres_intro(generique: Option<Segment>, intro: Option<Segment>) -> Option
     generique.filter(|g| intro.is_none_or(|i| g.debut >= i.fin))
 }
 
+pub fn estimer(
+    generiques: &[Option<Segment>],
+    intros: &[Option<Segment>],
+    durees: &[Option<f64>],
+) -> Vec<Option<Segment>> {
+    let restes: Vec<f64> = generiques
+        .iter()
+        .zip(durees)
+        .filter_map(|(g, d)| Some((*d)? - (*g)?.debut))
+        .filter(|r| *r > 0.0)
+        .collect();
+    if restes.len() < 3 || restes.len() * 2 < generiques.len() {
+        return vec![None; generiques.len()];
+    }
+    let reste = restes.into_iter().fold(f64::INFINITY, f64::min);
+    generiques
+        .iter()
+        .zip(intros)
+        .zip(durees)
+        .map(|((g, intro), duree)| {
+            let fin = duree.filter(|d| g.is_none() && *d > reste)?;
+            let estime = Segment {
+                debut: fin - reste,
+                fin,
+            };
+            apres_intro(Some(estime), *intro)
+        })
+        .collect()
+}
+
 async fn comparer_partie(
     state: &AppState,
     outil: Outil,
@@ -421,11 +455,19 @@ async fn analyser_saison(state: &AppState, serie: Uuid, saison: i32) -> Result<V
         .zip(&intros)
         .map(|(g, i)| apres_intro(g, *i))
         .collect();
-    let (intros, generiques) = (bornes(intros), bornes(generiques));
+    let durees: Vec<Option<f64>> = uniques.iter().map(|u| u.duree).collect();
+    let estimes = estimer(&generiques, &intros, &durees);
+    let (intros, mut generiques, estimes) = (bornes(intros), bornes(generiques), bornes(estimes));
+    generiques.extend(&estimes);
+    let estimes = estimes.into_iter().map(|(titre, _, _)| titre).collect();
     if intros.is_empty() && generiques.is_empty() {
         Ok(Verdict::Rien)
     } else {
-        Ok(Verdict::Trouvee { intros, generiques })
+        Ok(Verdict::Trouvee {
+            intros,
+            generiques,
+            estimes,
+        })
     }
 }
 
@@ -436,10 +478,14 @@ async fn enregistrer(
     signature: &str,
     resultat: Result<Verdict, String>,
 ) -> Result<(), sqlx::Error> {
-    let (etat, erreur, intros, generiques) = match resultat {
-        Ok(Verdict::Trouvee { intros, generiques }) => ("trouvee", None, intros, generiques),
-        Ok(Verdict::Rien) => ("rien", None, Vec::new(), Vec::new()),
-        Err(m) => ("erreur", Some(m), Vec::new(), Vec::new()),
+    let (etat, erreur, intros, generiques, estimes) = match resultat {
+        Ok(Verdict::Trouvee {
+            intros,
+            generiques,
+            estimes,
+        }) => ("trouvee", None, intros, generiques, estimes),
+        Ok(Verdict::Rien) => ("rien", None, Vec::new(), Vec::new(), Vec::new()),
+        Err(m) => ("erreur", Some(m), Vec::new(), Vec::new(), Vec::new()),
     };
     let mut tx = pool.begin().await?;
     let maj = sqlx::query(
@@ -479,6 +525,10 @@ async fn enregistrer(
                 .await?;
             }
         }
+        sqlx::query("UPDATE generiques SET estime = true WHERE titre_id = ANY($1)")
+            .bind(&estimes)
+            .execute(&mut *tx)
+            .await?;
     }
     tx.commit().await
 }
@@ -614,7 +664,7 @@ pub async fn detail(
            (SELECT coalesce(CASE WHEN jsonb_typeof(f.infos->'duree') = 'number' THEN (f.infos->>'duree')::double precision END, t.duree)
             FROM fichiers f JOIN fichiers_titres l ON l.fichier_id = f.id
             WHERE l.titre_id = t.id ORDER BY f.taille DESC, f.id LIMIT 1) AS duree,
-           i.debut, i.fin, g.debut, g.fin
+           i.debut, i.fin, g.debut, g.fin, g.estime
          FROM titres t
          LEFT JOIN intros i ON i.titre_id = t.id
          LEFT JOIN generiques g ON g.titre_id = t.id
@@ -638,6 +688,7 @@ pub async fn detail(
             "duration": l.get::<Option<f64>, _>(4).map(|d| d.round()),
             "intro": segment(l.get(5), l.get(6)),
             "outro": segment(l.get(7), l.get(8)),
+            "outro_estimated": l.get::<Option<bool>, _>(9).unwrap_or(false),
         });
         match saisons.last_mut() {
             Some(s) if s["number"] == json!(numero) => {
@@ -924,6 +975,26 @@ mod tests {
         );
         assert_eq!(apres_intro(Some(s(5.0, 30.0)), None), Some(s(5.0, 30.0)));
         assert_eq!(apres_intro(None, Some(s(10.0, 60.0))), None);
+    }
+
+    #[test]
+    fn generique_manquant_estime_au_plus_tard() {
+        let s = |debut: f64, fin: f64| Some(Segment { debut, fin });
+        let trouves = [s(960.0, 995.0), s(955.0, 1000.0), s(1010.0, 1045.0), None];
+        let durees = [Some(1000.0), Some(1000.0), Some(1050.0), Some(1200.0)];
+        assert_eq!(
+            estimer(&trouves, &[None; 4], &durees),
+            vec![None, None, None, s(1160.0, 1200.0)]
+        );
+        let durees_inconnues = [Some(1000.0), Some(1000.0), Some(1050.0), None];
+        assert_eq!(
+            estimer(&trouves, &[None; 4], &durees_inconnues),
+            vec![None; 4]
+        );
+        let peu = [trouves[0], trouves[1], None, None];
+        assert_eq!(estimer(&peu, &[None; 4], &durees), vec![None; 4]);
+        let intro = [None, None, None, s(1100.0, 1170.0)];
+        assert_eq!(estimer(&trouves, &intro, &durees), vec![None; 4]);
     }
 
     #[test]

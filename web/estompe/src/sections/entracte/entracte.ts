@@ -120,7 +120,7 @@ export interface IntroSeason { number: number; episodes: number; found: number; 
 export interface IntroSeries { id: string; title: string; year: number | null; seasons: IntroSeason[] }
 export interface IntroAdmin { mode: IntroMode; available: boolean; items: IntroSeries[] }
 export interface IntroSegment { debut: number; fin: number }
-export interface IntroEpisode { id: string; number: number; title: string; duration: number | null; intro: IntroSegment | null; outro: IntroSegment | null }
+export interface IntroEpisode { id: string; number: number; title: string; duration: number | null; intro: IntroSegment | null; outro: IntroSegment | null; outro_estimated?: boolean }
 export interface IntroDetail { id: string; seasons: { number: number; episodes: IntroEpisode[] }[] }
 
 const INTRO_LABEL: Record<IntroState, string> = {

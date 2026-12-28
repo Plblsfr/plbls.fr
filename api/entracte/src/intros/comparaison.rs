@@ -2,6 +2,7 @@ use std::collections::HashSet;
 
 pub const PAS: f64 = 1365.0 / 11025.0;
 const FENETRE: usize = 8;
+const MINORITE: f64 = 0.2;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Reglages {
@@ -167,11 +168,7 @@ fn mediane(mut valeurs: Vec<f64>) -> f64 {
     }
 }
 
-fn accord(candidats: &[Segment], paires: usize, r: &Reglages) -> Option<Segment> {
-    if paires == 0 {
-        return None;
-    }
-    let requis = ((r.consensus * paires as f64).ceil() as usize).max(paires.min(2));
+fn accord(candidats: &[Segment], requis: usize, r: &Reglages) -> Option<Segment> {
     let proches = |c: &Segment| -> Vec<Segment> {
         candidats
             .iter()
@@ -193,6 +190,50 @@ fn accord(candidats: &[Segment], paires: usize, r: &Reglages) -> Option<Segment>
     })
 }
 
+fn accord_partiel(candidats: &[Segment], requis: usize, r: &Reglages) -> Option<Segment> {
+    let retenu = accord(candidats, requis, r)?;
+    if !r.debut_seul {
+        return Some(retenu);
+    }
+    let mut lies: Vec<Segment> = candidats
+        .iter()
+        .filter(|c| c.debut <= retenu.debut && c.fin > retenu.debut)
+        .copied()
+        .collect();
+    lies.sort_by(|a, b| a.debut.total_cmp(&b.debut));
+    let plus_tot = lies.iter().find_map(|c| {
+        let groupe: Vec<Segment> = lies
+            .iter()
+            .filter(|x| (0.0..=r.tolerance).contains(&(x.debut - c.debut)))
+            .copied()
+            .collect();
+        accord(&groupe, requis, r)
+    });
+    plus_tot.or(Some(retenu))
+}
+
+fn part(total: usize, proportion: f64, au_moins: usize) -> usize {
+    ((proportion * total as f64).ceil() as usize).max(au_moins)
+}
+
+fn extrait(empreinte: &[u32], s: &Segment) -> Vec<u32> {
+    let fin = points(s.fin).min(empreinte.len());
+    empreinte[points(s.debut).min(fin)..fin].to_vec()
+}
+
+fn rechercher(empreinte: &[u32], modeles: &[Vec<u32>], r: &Reglages) -> Option<Segment> {
+    let souple = Reglages {
+        min: r.min * 2.0 / 3.0,
+        bits: (r.bits + 2).min(32),
+        ..*r
+    };
+    let trouves: Vec<Segment> = modeles
+        .iter()
+        .filter_map(|m| comparer(empreinte, m, &souple).map(|(s, _)| s))
+        .collect();
+    accord(&trouves, part(modeles.len(), MINORITE, 2), r)
+}
+
 pub fn analyser(empreintes: &[Vec<u32>], r: &Reglages) -> Vec<Option<Segment>> {
     let n = empreintes.len();
     let mut candidats: Vec<Vec<Segment>> = vec![Vec::new(); n];
@@ -204,9 +245,22 @@ pub fn analyser(empreintes: &[Vec<u32>], r: &Reglages) -> Vec<Option<Segment>> {
             }
         }
     }
-    candidats
+    let paires = n.saturating_sub(1);
+    let majorite = part(paires, r.consensus, paires.clamp(1, 2));
+    let minorite = part(paires, MINORITE, 3);
+    let retenus: Vec<Option<Segment>> = candidats
         .iter()
-        .map(|c| accord(c, n.saturating_sub(1), r))
+        .map(|c| accord(c, majorite, r).or_else(|| accord_partiel(c, minorite, r)))
+        .collect();
+    let modeles: Vec<Vec<u32>> = empreintes
+        .iter()
+        .zip(&retenus)
+        .filter_map(|(e, s)| Some(extrait(e, s.as_ref()?)))
+        .collect();
+    retenus
+        .into_iter()
+        .zip(empreintes)
+        .map(|(s, e)| s.or_else(|| rechercher(e, &modeles, r)))
         .collect()
 }
 
@@ -430,5 +484,59 @@ mod tests {
         b.extend_from_slice(&fin);
         let (sa, _) = comparer(&a, &b, &R).expect("un des deux morceaux");
         assert!((sa.fin - sa.debut - 20.0).abs() < 1.0, "{sa:?}");
+    }
+
+    const FIN: Reglages = Reglages {
+        max: 600.0,
+        debut_seul: true,
+        ..R
+    };
+
+    #[test]
+    fn generique_precede_d_un_passage_commun_a_la_moitie_de_la_saison() {
+        let mut h = Hasard(10);
+        let commun = h.suite(33.0);
+        let mut long = h.suite(10.0);
+        long.extend_from_slice(&commun);
+        let mut episodes: Vec<Vec<u32>> =
+            (0..9).map(|_| episode(&mut h, 60.0, &long, 0.0)).collect();
+        episodes.extend((0..11).map(|_| episode(&mut h, 80.0, &commun, 0.0)));
+        let r = analyser(&episodes, &FIN);
+        for (n, s) in r.into_iter().enumerate() {
+            let debut = if n < 9 { 60.0 } else { 80.0 };
+            proche(s, debut, 103.0 + if n < 9 { 0.0 } else { 10.0 });
+        }
+    }
+
+    #[test]
+    fn deux_musiques_dans_la_meme_saison() {
+        let mut h = Hasard(11);
+        let (x, y) = (h.suite(30.0), h.suite(40.0));
+        let mut episodes: Vec<Vec<u32>> = (0..4).map(|_| episode(&mut h, 50.0, &x, 20.0)).collect();
+        episodes.extend((0..8).map(|_| episode(&mut h, 25.0, &y, 20.0)));
+        for r in [R, FIN] {
+            for (n, s) in analyser(&episodes, &r).into_iter().enumerate() {
+                if n < 4 {
+                    proche(s, 50.0, 80.0);
+                } else {
+                    proche(s, 25.0, 65.0);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn intro_raccourcie_retrouvee_et_absente_laissee_vide() {
+        let mut h = Hasard(12);
+        let intro = h.suite(57.0);
+        let mut episodes: Vec<Vec<u32>> = (0..6)
+            .map(|_| episode(&mut h, 40.0, &intro, 60.0))
+            .collect();
+        episodes.push(episode(&mut h, 70.0, &intro[..points(12.0)], 60.0));
+        episodes.push(h.suite(150.0));
+        let r = analyser(&episodes, &R);
+        proche(r[5], 40.0, 97.0);
+        proche(r[6], 70.0, 82.0);
+        assert_eq!(r[7], None);
     }
 }

@@ -494,8 +494,8 @@ async fn lier(pool: &PgPool, titres: &[Uuid], chemin: &str) -> Result<(), sqlx::
         "INSERT INTO intros (titre_id, fichier_id, debut, fin)
          SELECT x, i.fichier_id, i.debut, i.fin FROM fichiers f JOIN intros i ON i.fichier_id = f.id, unnest($2::uuid[]) x
          WHERE f.chemin = $1 ON CONFLICT DO NOTHING",
-        "INSERT INTO generiques (titre_id, fichier_id, debut, fin)
-         SELECT x, g.fichier_id, g.debut, g.fin FROM fichiers f JOIN generiques g ON g.fichier_id = f.id, unnest($2::uuid[]) x
+        "INSERT INTO generiques (titre_id, fichier_id, debut, fin, estime)
+         SELECT x, g.fichier_id, g.debut, g.fin, g.estime FROM fichiers f JOIN generiques g ON g.fichier_id = f.id, unnest($2::uuid[]) x
          WHERE f.chemin = $1 ON CONFLICT DO NOTHING",
     ] {
         sqlx::query(requete)
