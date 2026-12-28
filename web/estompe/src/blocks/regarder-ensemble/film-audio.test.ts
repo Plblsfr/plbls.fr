@@ -49,7 +49,7 @@ describe('lecteur de films : son', () => {
     a.destroy()
   })
 
-  it('rétablit les sous-titres choisis quand le navigateur active une autre piste', async () => {
+  it('active les sous-titres une fois la vidéo prête et les rétablit quand le navigateur active une autre piste', async () => {
     localStorage.setItem('entracte.lecture', JSON.stringify({ subtitles: 'forced' }))
     const audio = [{ n: 0, label: 'VFF', language: 'fre' }]
     const subtitles = [{ n: 0, label: 'Français', language: 'fre', url: '/s/0' }, { n: 1, label: 'Forcés', language: 'fre', forced: true, url: '/s/1' }]
@@ -57,10 +57,17 @@ describe('lecteur de films : son', () => {
     const liste = Object.assign(new EventTarget(), { 0: { mode: 'disabled' }, 1: { mode: 'disabled' }, length: 2 })
     vi.spyOn(HTMLMediaElement.prototype, 'textTracks', 'get').mockReturnValue(liste as unknown as TextTrackList)
     const pistes = vi.fn()
-    const a = await providers.film(document.createElement('div'), { onState: () => {}, onError: () => {}, onTracks: pistes })
+    const el = document.createElement('div')
+    const a = await providers.film(el, { onState: () => {}, onError: () => {}, onTracks: pistes })
     a.load('f', 0, true)
     await vi.waitFor(() => expect(pistes).toHaveBeenCalled())
+    expect([liste[0].mode, liste[1].mode]).toEqual(['disabled', 'disabled'])
+    el.querySelector('video')!.dispatchEvent(new Event('canplay'))
     expect([liste[0].mode, liste[1].mode]).toEqual(['disabled', 'showing'])
+    a.setAudio?.(0)
+    await vi.waitFor(() => expect(pistes).toHaveBeenCalledTimes(2))
+    expect([liste[0].mode, liste[1].mode]).toEqual(['disabled', 'disabled'])
+    el.querySelector('video')!.dispatchEvent(new Event('canplay'))
     liste[0].mode = 'showing'
     liste.dispatchEvent(new Event('change'))
     expect([liste[0].mode, liste[1].mode]).toEqual(['disabled', 'showing'])

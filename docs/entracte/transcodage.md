@@ -40,6 +40,9 @@ transcodage arrêté. En HLS, la position réelle vaut `offset` (renvoyé par l'
 Sous-titres texte (SRT, WebVTT, ASS, SSA), intégrés au fichier ou à côté (`Film.fr.srt`), convertis en WebVTT par ffmpeg puis nettoyés
 (balises, scripts et liens retirés), mis en cache en base. Un sous-titre voisin ajouté, modifié ou retiré est pris en compte à la synchronisation suivante, sans
 relancer ffprobe. Les sous-titres image (PGS, VobSub, DVB) ne sont pas proposés : l'analyse retient leur index, leur codec et leur langue, et la fiche en affiche le nombre.
+La première demande d'une piste intégrée lit tout le fichier : elle peut durer plusieurs minutes sur un stockage distant. Le lecteur n'active donc la
+piste qu'une fois la vidéo prête (`canplay`) : active dès l'ouverture, Chrome attend sa réponse pour se dire prêt, et l'indicateur de chargement reste
+affiché, position figée, alors que l'image avance. Les répliques apparaissent dès que la piste arrive.
 Une piste n'est extraite qu'une fois à la fois : les requêtes simultanées sur la même piste attendent le même ffmpeg, deux extractions
 au plus tournent en même temps sur le serveur, et un échec est renvoyé tel quel pendant 60 s sans relancer ffmpeg.
 
