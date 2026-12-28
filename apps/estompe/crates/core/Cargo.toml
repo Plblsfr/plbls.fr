@@ -15,12 +15,12 @@ serde_json = "1"
 argon2 = "0.6"
 chacha20poly1305 = "0.11"
 zeroize = "1"
-sha2 = "0.10"
+sha2 = "0.11"
 base64 = "0.23"
 tokio = { version = "1", features = ["time", "sync", "macros"] }
 libloading = "0.9"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp"] }
-tract-onnx = "0.21"
+tract-onnx = "0.23"
 moteur-dictee = { package = "estompe-dictee", path = "../../../../api/estompe/dictee", default-features = false }
 bzip2 = "0.6"
 tar = "0.4"
