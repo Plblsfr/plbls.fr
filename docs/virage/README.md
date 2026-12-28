@@ -26,7 +26,7 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   `papier` est le fond des pages, `panneau` celui du panneau du bas, `surface` celui de tout ce qui flotte sur la carte, avec un contour (`filet.xml`). Le rose est réservé à ce qui est choisi (trajet, consigne, option),
   `rouge` est le seul rouge. Deux rayons : 28 dp pour ce qui flotte, 20 dp pour les cartes. `CouleursTest.kt` refuse un texte dont le contraste passe sous 4,5.
   Les icônes ont une grille de 24 et un trait de 2, sauf les flèches de guidage ; `SignesTest.kt` le vérifie.
-  Sur le téléphone, six tailles de texte (13, 15, 17, 20, 28 et 42 sp), des chiffres de même largeur partout où ils changent, et 12 dp autour de ce qui flotte sur la carte ; le loup ne se montre qu'à l'accueil et à l'arrivée.
+  Sur le téléphone, six tailles de texte (13, 15, 17, 20, 28 et 42 sp), des chiffres de même largeur partout où ils changent, et 12 dp autour de ce qui flotte sur la carte ; le logo ne se montre qu'à l'accueil et à l'arrivée.
   Dans la voiture, Android Auto dessine lui-même les boutons et les panneaux : seuls la carte, le marqueur et la couleur principale sont à nous.
   Tout ce que Virage pose sur cette carte (rue, musique, compteur, étiquettes) est du même gris foncé (`bandeau`), jour et nuit, proche de celui d'Android Auto : `Habit` dans `Cadran.kt` choisit les couleurs selon l'écran, pas selon le mode.
 - **Mouvement** (`Mouvement.kt`) : 160 ms pour une couleur, 280 ms pour un panneau, une alerte ou une consigne, 700 ms pour le tracé du trajet, qui se dessine en même temps que le surligneur, une fois à l'ouverture du choix et une fois par changement.
