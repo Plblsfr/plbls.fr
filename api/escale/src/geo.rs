@@ -34,6 +34,20 @@ pub fn decaler(p: Point, cap: f64, m: f64) -> Point {
     )
 }
 
+pub fn depuis_lambert93(x: f64, y: f64) -> Point {
+    const N: f64 = 0.725_607_765_053_267;
+    const C: f64 = 11_754_255.426_096;
+    const YS: f64 = 12_655_612.049_876;
+    const E: f64 = 0.081_819_191_042_816;
+    let (dx, dy) = (x - 700_000.0, YS - y);
+    let isometrique = -(dx.hypot(dy) / C).ln() / N;
+    let mut lat = 0.0f64;
+    for _ in 0..8 {
+        lat = (isometrique + E * (E * lat.sin()).atanh()).tanh().asin();
+    }
+    Point::new(lat.to_degrees(), 3.0 + (dx.atan2(dy) / N).to_degrees())
+}
+
 pub fn en_france(p: Point) -> bool {
     (41.0..=51.5).contains(&p.lat) && (-5.8..=9.9).contains(&p.lon)
 }
@@ -301,6 +315,17 @@ mod tests {
         let (so, ne) = t.bbox(1_000.0);
         assert!(so.lat < 46.0 && ne.lat > 46.0 && so.lon < 3.0 && ne.lon > 3.2);
         assert!(en_france(paris) && !en_france(Point::new(40.4, -3.7)));
+    }
+
+    #[test]
+    fn lambert93() {
+        let origine = depuis_lambert93(700_000.0, 6_600_000.0);
+        assert!(distance_m(origine, Point::new(46.5, 3.0)) < 0.1);
+        let paris = depuis_lambert93(652_469.02, 6_862_035.26);
+        assert!(
+            distance_m(paris, Point::new(48.8566, 2.3522)) < 30.0,
+            "{paris:?}"
+        );
     }
 
     #[test]

@@ -54,7 +54,7 @@ data class Trajet(
   val retardS: Int = 0,
   val fermeture: Boolean = false,
   val bouchonsInconnus: Boolean = false,
-  val bouchonsJusquaM: Int? = null,
+  val bouchonsConnusM: Int? = null,
   val limites: List<Pair<Int, Limite>> = emptyList(),
   val secouru: Boolean = false,
   val radars: Int? = null,
@@ -169,7 +169,7 @@ fun lireTrajets(reponse: JSONObject): List<Trajet> = reponse.optJSONArray("traje
     retardS = it.optInt("retard_s"),
     fermeture = it.optBoolean("fermeture"),
     bouchonsInconnus = absent,
-    bouchonsJusquaM = trafic?.optInt("verifie_m", distance)?.takeIf { m -> !absent && m < PART_VERIFIEE * distance },
+    bouchonsConnusM = trafic?.optInt("verifie_m", distance)?.takeIf { m -> !absent && m < PART_VERIFIEE * distance },
     limites = it.optJSONArray("limites").tableaux().map { l -> l.getInt(0).coerceIn(0, trace.lastIndex) to Limite(if (l.isNull(1)) null else l.getInt(1), l.optBoolean(2)) },
     radars = if (it.isNull("radars")) null else it.getInt("radars"),
   )

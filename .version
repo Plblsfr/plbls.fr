@@ -9,9 +9,9 @@
   "ui": "2.0.4",
   "tirelire": "1.2.0",
   "griffon": "1.2.0",
-  "escale": "1.6.0",
+  "escale": "1.7.0",
   "pellicule": "1.8.0",
   "vigie": "0.3.1",
-  "virage": "0.6.3",
+  "virage": "0.7.0",
   "grenier": "0.1.0"
 }

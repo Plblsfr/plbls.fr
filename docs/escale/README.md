@@ -122,12 +122,12 @@ trajet, ne rend que le meilleur trajet, sans variante sans péage ni tarif de p�
 
 - **Limitations** : `limites` donne la vitesse autorisée le long du tracé (`edge.speed_limit` de `/trace_attributes`, soit le `maxspeed` d'OpenStreetMap), par morceaux de
   100 km au plus, et dit si la route est à double sens sans séparation. `null` quand OpenStreetMap ne la connaît pas : elle n'est jamais devinée.
-- **Trafic** : `duree_s` est celle de Valhalla ; `retard_s` additionne les bouchons TomTom des 200 premiers kilomètres qui suivent le tracé dans le bon sens. Au-delà de 3 min, ou si une route est
+- **Trafic** : `duree_s` est celle de Valhalla ; `retard_s` additionne les bouchons connus des 200 premiers kilomètres qui suivent le tracé dans le bon sens. Au-delà de 3 min, ou si une route est
   fermée, un second calcul exclut ces tronçons (`exclude_locations`, 50 points au plus) et donne `sans_bouchon` s'il fait gagner au moins 2 min.
-  Un calcul attend TomTom 1 s au plus en tout ; le téléchargement continue et sert au calcul suivant. `trafic` donne, pour chaque trajet, l'état des bouchons
-  (`fraiche`, `ancienne`, `absente`) et `active: false` sans clé TomTom : `retard_s` à 0 ne veut dire « pas de bouchon » que si l'état est `fraiche`, et seulement sur les
-  `verifie_m` premiers mètres du trajet (200 km au plus, 0 si l'état est `absente`).
-- **Fermetures** : celles de Bison Futé comptent comme celles de TomTom, sur tout le trajet et même sans clé TomTom. Une fermeture connue par un seul point ne compte que si
+  Un calcul attend les états du trafic 3 s au plus en tout ; le téléchargement continue et sert au calcul suivant. `trafic` donne, pour chaque trajet, l'état des bouchons
+  (`fraiche`, `ancienne`, `absente`) et `active: false` sans source configurée. `verifie_m` est la longueur du trajet réellement suivie par des capteurs, en un ou plusieurs morceaux
+  (cherchée sur 200 km, 0 si l'état est `absente`) : ailleurs, `retard_s` à 0 ne veut pas dire « pas de bouchon ».
+- **Fermetures** : celles de Bison Futé comptent sur tout le trajet, même sans état du trafic. Une fermeture connue par un seul point ne compte que si
   le tracé y passe à moins de 15 m, pour ne pas prendre l'autre chaussée d'une route à deux fois deux voies.
 - **Radars** : `radars` compte les [zones de danger](#alertes-routières) que le tracé traverse dans leur sens, avec les règles des alertes de Virage. C'est un nombre de zones, sans leur place : deux appareils
   voisins n'en font qu'une, et une zone sans sens connu compte dans les deux. `null` tant que le fichier des radars n'a pas été importé, et sur un `recalcul`.
@@ -177,10 +177,11 @@ chaque source (`fraiche`, `ancienne`, `absente`) : une source en panne ne bloque
   Les mentions « Uniquement de jour », « Uniquement de nuit » et « week-end et jours fériés » (exception) sont appliquées : l'import n'enregistre que le créneau en cours ou le prochain,
   dans `debut_at` et `fin_at`. Le flux ne donne pas les heures : ce sont celles du début et de la fin de l'évènement quand elles conviennent (20 h 30 à 6 h pour une nuit), sinon 21 h à 6 h ou 7 h à 20 h.
   Une fermeture ou une limitation dont la période n'est pas comprise est ignorée. Une bretelle fermée est une `voie_fermee`, jamais une `fermeture`, et une limitation sur bretelle est ignorée.
-- **Trafic** : TomTom (`incidentDetails` v5), appelé par le serveur si `ESCALE_TOMTOM_CLE` est renseignée, par carreaux de 1° gardés 2 min en
-  mémoire (15 min si TomTom ne répond plus, source `ancienne`). Un carreau n'est téléchargé qu'une fois à la fois, et pas redemandé dans la minute qui suit un échec. TomTom ne reçoit que ces carreaux, jamais la position. Un incident déjà
-  signalé par Bison Futé à moins de 500 m n'est pas doublé. `trafic=non` évite cet appel. Ses conditions interdisent l'usage en voiture sans accord écrit et le cache pour plusieurs
-  utilisateurs : à revoir avant d'ouvrir Virage à d'autres personnes.
+- **Trafic** (`trafic.rs`) : états des routes publiés par Bison Futé (Traficolor), sans clé ni compte, lus à la demande et gardés 2 min en mémoire (15 min s'il ne répond plus, source `ancienne`). Après un échec,
+  rien n'est redemandé pendant une minute. Un réseau en panne n'empêche pas de lire les autres, et une mesure de plus de 15 min est ignorée. Aucune position n'est envoyée.
+  Un identifiant comme `35N0136T003_09D` donne le département, la route, la borne et le côté : le tronçon va de cette borne à celle de la station suivante du même côté (3 bornes au plus). Les autres stations sont placées par `refDir.csv`, et ignorées si `qtvDir.xml` ne leur compte aucun véhicule : un capteur mort y reste « congestionné » pendant des heures.
+  Les états ne donnent pas de vitesse : le retard suppose 60 km/h en circulation dense et 25 km/h dans un bouchon, contre 90 km/h (valeurs tirées des capteurs de vitesse voisins ; peu de mesures dans un bouchon).
+  Un bouchon déjà signalé par les incidents à moins de 500 m n'est pas doublé. `trafic=non` évite cette lecture.
 
 ### Météo et carte routière
 
@@ -264,7 +265,8 @@ grandes routes, coûts) consultable hors ligne : chaque voyage calculé est gard
 | Sens des radars, secours | Ministère de l'Intérieur en 2018, « Radars automatiques » sur data.gouv.fr | Licence Ouverte 2.0 | aucun, fichier figé dans le dépôt |
 | Incidents | Bison Futé, `tipi.bison-fute.gouv.fr`, DATEX II | Licence Ouverte | `ESCALE_BISON_FUTE_URL`, toutes les 5 min |
 | Pluie en cours | Open-Meteo | CC BY 4.0, usage non commercial sans clé | aucun, lu à la demande par `ESCALE_METEO_URL` |
-| Trafic | TomTom Traffic API | conditions TomTom | aucun, lu à la demande avec `ESCALE_TOMTOM_CLE` |
+| Trafic | [Bison Futé](https://www.data.gouv.fr/datasets/etat-de-circulation-en-temps-reel-sur-le-reseau-national-routier-non-concede), dossiers `TRAFICOLOR-DIR` et `QTV-DIR` | Licence Ouverte 2.0 | aucun, lu à la demande par `ESCALE_TRAFIC_URL` |
+| Bornes routières (place des états du trafic) | [Bornage du réseau routier national](https://www.data.gouv.fr/datasets/bornage-du-reseau-routier-national) | Licence Ouverte | aucun, lu à la demande par `ESCALE_REPERES_URL`, gardé 24 h |
 | Bornes de recharge | base nationale des IRVE, data.gouv.fr | Licence Ouverte | `ESCALE_BORNES_URL`, tous les jours |
 | Parkings hors voirie (environ 800, non exhaustif) | base nationale des lieux de stationnement, transport.data.gouv.fr | ODbL | `ESCALE_PARKINGS_URL`, toutes les semaines |
 
@@ -328,8 +330,8 @@ Lues par `escale-api` dans son `.env`. **Absente** : valeur par défaut ; **vide
 | `ESCALE_GEOCODAGE_URL` | — | géocodage de la Géoplateforme | aucun sens nouveau, sauf points cardinaux |
 | `ESCALE_BISON_FUTE_URL` | — | évènements du réseau national | pas d'incidents |
 | `ESCALE_BORNES_URL`, `ESCALE_PARKINGS_URL` | — | liens stables data.gouv.fr | pas de bornes, pas de parkings |
-| `ESCALE_TOMTOM_CLE` | Vault `secret/escale`, facultative | — | pas de trafic (source `absente`) |
-| `ESCALE_TOMTOM_URL` | — | `https://api.tomtom.com` | pas de trafic |
+| `ESCALE_TRAFIC_URL` | — | dossier public de Bison Futé | pas de trafic (source `absente`) |
+| `ESCALE_REPERES_URL` | — | bornage du réseau national, lien stable data.gouv.fr | pas de trafic (source `absente`) |
 
 Les périodes vides ou invalides reprennent leur défaut. Le service `valhalla` lit `VALHALLA_TILE_URLS`, `VALHALLA_FORCE_REBUILD`,
 `VALHALLA_THREADS` et `VALHALLA_RECONSTRUCTION_JOURS`, interpolées dans le compose avec leurs défauts ([`deploy/README.md`](../../deploy/README.md)).
@@ -361,7 +363,6 @@ just escale-valhalla-dev  # Valhalla sur 127.0.0.1:8002
 - Créer `secret/escale` dans Vault (`AEGIS_TOKEN_ESCALE`, `ESCALE_ESTOMPE_TOKEN`), le jeton `escale` chez aegis, le domaine
   `api.plbls.fr/escale` dans le reverse proxy, puis donner `escale:access` aux personnes concernées.
 
-- Pour le trafic dans Virage : créer une clé sur developer.tomtom.com et ajouter `ESCALE_TOMTOM_CLE` à `secret/escale`.
 - Premier build Valhalla sur le serveur, puis vérifier qu'il a assez de mémoire libre la nuit pour la reconstruction (sinon `VALHALLA_RECONSTRUCTION_JOURS=0`).
 - Trouver l'URL du CSV des tarifs APRR, en vérifier les colonnes, et préparer le CSV des gares (requête Overpass ci-dessus).
 - Vérifier les conditions d'usage de la Géoplateforme IGN (volumétrie, attribution).
@@ -370,7 +371,7 @@ just escale-valhalla-dev  # Valhalla sur 127.0.0.1:8002
 
 - France seulement ; pas de prix d'hôtel automatique ni de réservation ; pas de guidage pas à pas ni de carte hors ligne ; pas de
   co-édition, de lien public ni de partage des coûts.
-- Le trafic TomTom est lu d'après sa documentation, sans essai avec une vraie clé.
+- Le trafic ne couvre ni les départementales, ni les rues, ni les autoroutes à péage. Manquent aussi les réseaux dont les stations n'ont pas de position publiée (Lille, Metz et Nancy) et l'Île-de-France, absente du flux.
 - Le sens des zones de danger n'est connu ni pour les tourelles, ni quand la direction écrite et la place de l'appareil ne concordent pas ; un appareil retourné sur place garderait l'ancien sens.
 - La forme de la réponse `trace_attributes` n'est vérifiée que contre un faux Valhalla ; en cas d'écart, le repli par manœuvres rend
   les péages estimés.

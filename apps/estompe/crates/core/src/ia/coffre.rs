@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use argon2::{Algorithm, Argon2, Params, Version};
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
-use chacha20poly1305::aead::{Aead, AeadCore, KeyInit, OsRng, Payload};
+use chacha20poly1305::aead::{Aead, Generate, KeyInit, Payload};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
@@ -53,8 +53,8 @@ fn deriver(pin: &str, sel: &[u8], memoire: u32, passes: u32) -> Result<Cle, Stri
 }
 
 pub fn chiffrer(cle: &Cle, nom: &str, clair: &[u8]) -> Result<Vec<u8>, String> {
-    let nonce = XChaCha20Poly1305::generate_nonce(&mut OsRng);
-    let chiffre = XChaCha20Poly1305::new(cle.as_ref().into()).encrypt(&nonce, Payload { msg: clair, aad: nom.as_bytes() }).map_err(|_| "chiffrement impossible".to_string())?;
+    let nonce = XNonce::generate();
+    let chiffre = XChaCha20Poly1305::new((&**cle).into()).encrypt(&nonce, Payload { msg: clair, aad: nom.as_bytes() }).map_err(|_| "chiffrement impossible".to_string())?;
     let mut sortie = nonce.to_vec();
     sortie.extend(chiffre);
     Ok(sortie)
@@ -65,7 +65,7 @@ pub fn dechiffrer(cle: &Cle, nom: &str, donnees: &[u8]) -> Result<Vec<u8>, Strin
         return Err("donnée tronquée".into());
     }
     let (nonce, chiffre) = donnees.split_at(NONCE);
-    XChaCha20Poly1305::new(cle.as_ref().into()).decrypt(XNonce::from_slice(nonce), Payload { msg: chiffre, aad: nom.as_bytes() }).map_err(|_| "donnée illisible : code incorrect ou fichier altéré".to_string())
+    XChaCha20Poly1305::new((&**cle).into()).decrypt(&XNonce::try_from(nonce).map_err(|_| "donnée tronquée")?, Payload { msg: chiffre, aad: nom.as_bytes() }).map_err(|_| "donnée illisible : code incorrect ou fichier altéré".to_string())
 }
 
 pub fn configure(dossier: &Path) -> bool {
@@ -104,8 +104,11 @@ pub fn ouvrir(dossier: &Path, pin: &str) -> Result<Cle, String> {
 }
 
 pub fn getrandom(tampon: &mut [u8]) -> Result<(), String> {
-    use chacha20poly1305::aead::rand_core::RngCore;
-    OsRng.try_fill_bytes(tampon).map_err(|e| e.to_string())
+    for bloc in tampon.chunks_mut(32) {
+        let alea = <[u8; 32]>::try_generate().map_err(|e| e.to_string())?;
+        bloc.copy_from_slice(&alea[..bloc.len()]);
+    }
+    Ok(())
 }
 
 fn chemin_donnee(dossier: &Path, nom: &str) -> Result<PathBuf, String> {
@@ -177,6 +180,14 @@ mod tests {
         assert!(pin_valide("12345").is_err());
         assert!(pin_valide("1234567890123").is_err());
         assert!(pin_valide("12345a").is_err());
+    }
+
+    #[test]
+    fn donnee_chiffree_par_les_anciennes_versions_toujours_lisible() {
+        let cle = deriver("246810", &[7; 16], 1024, 1).unwrap();
+        let hexa = "090909090909090909090909090909090909090909090909a4e2749b1f0e29a82bcc8ea5f46ba2cbcbf413df46ae05";
+        let donnees: Vec<u8> = (0..hexa.len()).step_by(2).map(|i| u8::from_str_radix(&hexa[i..i + 2], 16).unwrap()).collect();
+        assert_eq!(dechiffrer(&cle, "conv-1", &donnees).unwrap(), b"bonjour");
     }
 
     #[test]

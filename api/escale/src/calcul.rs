@@ -40,7 +40,7 @@ impl From<ErreurRoutage> for ErreurCalcul {
 }
 
 const RETOUR_MATIN_MIN: u32 = 240;
-const PATIENCE_TRAFIC: Duration = Duration::from_secs(1);
+const PATIENCE_TRAFIC: Duration = Duration::from_secs(3);
 const RETARD_MIN_S: i64 = 180;
 const GAIN_MIN_S: f64 = 120.0;
 const STATIONS_ESSAYEES: usize = 20;
@@ -363,7 +363,7 @@ pub async fn trajets(
             "type": genre,
             "retard_s": genes.iter().filter(|g| !g.fermee).map(|g| g.retard_s).sum::<i64>(),
             "fermeture": genes.iter().any(|g| g.fermee),
-            "trafic": v.trafic.json(etat, chrono.trace.longueur_m()),
+            "trafic": v.trafic.json(etat, &chrono.trace),
             "limites": limites.iter().map(|l| json!([l.debut, l.kmh, l.double_sens])).collect::<Vec<_>>(),
             "geometrie": encoder_polyline6(&it.points),
             "distance_m": distance_m.round() as i64,
