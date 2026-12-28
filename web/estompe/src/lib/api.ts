@@ -500,6 +500,7 @@ export const entracteOn = () => !!ENTRACTE_URL
 export const entracteApi = {
   me: () => eget<EntracteMe>('/me'),
   search: (q: string) => eget<{ items: SearchResult[]; tmdb_error: boolean }>(`/search?q=${enc(q)}`),
+  discover: (f: Record<string, string>) => eget<{ items: SearchResult[]; more: boolean; genres: string[] }>(`/discover?${new URLSearchParams(f)}`),
   series: (tmdbId: number) => eget<RequestableSeries>(`/search/series/${tmdbId}`),
   poster: (url: string) => imageAt(ENTRACTE_URL, url),
   request: (b: { kind: RequestKind; tmdb_id: number; seasons?: number[] }) => esend<EntracteRequest>('POST', '/requests', b),

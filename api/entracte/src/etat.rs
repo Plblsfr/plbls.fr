@@ -14,6 +14,7 @@ use crate::{
     push::Push,
     sablier::{self, Lectures},
     sous_titres::{self, Extractions},
+    tmdb::{self, Genres, Tmdb},
     transcodage::Transcodeur,
 };
 
@@ -32,6 +33,7 @@ pub struct Inner {
     extractions: Extractions,
     reveil_intros: tokio::sync::Notify,
     outil_empreinte: tokio::sync::OnceCell<Option<Outil>>,
+    genres_tmdb: tokio::sync::OnceCell<Genres>,
     emetteur: Emetteur,
     lectures: Lectures,
     suivi: crate::activite::Suivi,
@@ -75,6 +77,7 @@ impl AppState {
             ),
             reveil_intros: tokio::sync::Notify::new(),
             outil_empreinte: tokio::sync::OnceCell::new(),
+            genres_tmdb: tokio::sync::OnceCell::new(),
             emetteur,
             lectures: Lectures::default(),
             suivi: crate::activite::Suivi::default(),
@@ -91,6 +94,13 @@ impl AppState {
 
     pub fn http(&self) -> &reqwest::Client {
         &self.0.http
+    }
+
+    pub async fn genres_tmdb(&self) -> Result<&Genres, tmdb::Erreur> {
+        self.0
+            .genres_tmdb
+            .get_or_try_init(|| async { Tmdb::new(self.config(), self.http()).genres().await })
+            .await
     }
 
     pub fn identites(&self) -> &Resolveur {

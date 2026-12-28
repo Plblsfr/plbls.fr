@@ -5,7 +5,7 @@ import { platform } from '../../lib/platform'
 import { ago, coverage, cpuLabel, gauges, octets, personName, qualityLabel, transcodeQuality, type ActivitySystem } from './activite'
 import { entracte } from './entracte.svelte'
 import RequestForm from './RequestForm.svelte'
-import { changedChoice, failedSends, rubriqueActive, rubriques, requestSteps, sourceLabel, freeSpace, initialChoice, coverageTone, introAnalysed, introCoverage, introLabel, outroShare, introPending, introTone, freshNotifications, requestBody, requestableSeasons, seasonsLabel, sections, splitSearch, stateLabel, stateTone, type IntroSeason, type IntroSeries, type RequestableSeries, type SearchResult, type SendOptions } from './entracte'
+import { sansDoublons, changedChoice, failedSends, rubriqueActive, rubriques, requestSteps, sourceLabel, freeSpace, initialChoice, coverageTone, introAnalysed, introCoverage, introLabel, outroShare, introPending, introTone, freshNotifications, requestBody, requestableSeasons, seasonsLabel, sections, splitSearch, stateLabel, stateTone, type IntroSeason, type IntroSeries, type RequestableSeries, type SearchResult, type SendOptions } from './entracte'
 
 const serie = (seasons: Partial<RequestableSeries['seasons'][number]>[]): RequestableSeries => ({
   tmdb_id: 201, title: 'La Série', year: 2019, poster_url: null,
@@ -202,6 +202,13 @@ describe('rubriques', () => {
     expect(rubriqueActive(undefined, 'continue')).toBe(true)
     expect(rubriqueActive(undefined, 'movies')).toBe(false)
     expect(rubriqueActive('movies', 'movies')).toBe(true)
+  })
+})
+
+describe('catalogue', () => {
+  it('un titre revenu à la page suivante ne compte qu’une fois ; un film et une série peuvent partager un numéro', () => {
+    const t = (kind: 'movie' | 'series', tmdb_id: number, title: string) => ({ id: null, kind, tmdb_id, title, year: null, present: false })
+    expect(sansDoublons([t('movie', 1, 'A'), t('series', 1, 'B'), t('movie', 2, 'C'), t('movie', 1, 'A')]).map((i) => i.title)).toEqual(['A', 'B', 'C'])
   })
 })
 

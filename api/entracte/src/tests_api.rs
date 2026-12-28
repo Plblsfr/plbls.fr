@@ -235,6 +235,17 @@ fn reponse_tmdb(r: &Requete, panne: &AtomicBool) -> (u16, Vec<(&'static str, Str
         "/3/tv/201/season/1" => corps(
             json!({"episodes": [{"episode_number": 1, "name": "Pilote", "runtime": 40}, {"episode_number": 2, "name": "Suite", "still_path": "/e2.jpg"}]}),
         ),
+        "/3/genre/movie/list" => {
+            corps(json!({"genres": [{"id": 18, "name": "Drame"}, {"id": 27, "name": "Horreur"}]}))
+        }
+        "/3/genre/tv/list" => corps(
+            json!({"genres": [{"id": 18, "name": "Drame"}, {"id": 10765, "name": "Science-Fiction & Fantastique"}]}),
+        ),
+        "/3/discover/movie" => corps(json!({"total_pages": 2, "results": [
+            {"id": 101, "title": "Film A", "release_date": "2020-01-01", "genre_ids": [18]},
+            {"id": 103, "title": "Film C", "release_date": "2022-03-03", "overview": "Un film absent", "genre_ids": [27], "poster_path": "/a103.jpg", "backdrop_path": "/f103.jpg"}]})),
+        "/3/discover/tv" => corps(json!({"total_pages": 1, "results": [
+            {"id": 201, "name": "La Série", "first_air_date": "2019-01-01", "genre_ids": [10765]}]})),
         "/search/shows" => corps(json!([{"score": 0.9, "show": {"name": "Daredevil"}}])),
         "/3/search/multi" if r.query.contains("query=dardevil") => corps(json!({"results": [
             {"media_type": "movie", "id": 900, "title": "Dark Devil", "popularity": 1.0}]})),
@@ -2655,6 +2666,47 @@ async fn recherche_demandes_administration_et_notifications() {
         .unwrap()
         .clone();
     assert_eq!(c["request"]["state"], "en_attente");
+
+    let d = get(&e, "alice", "/discover").await;
+    assert_eq!(d.statut, StatusCode::OK, "{}", d.texte());
+    sans_fuite(&e, &d.texte(), "/discover");
+    let dj = d.json();
+    let titres: Vec<(&str, bool)> = dj["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| (i["title"].as_str().unwrap(), i["present"] == true))
+        .collect();
+    assert_eq!(
+        titres,
+        [("Film A", true), ("La Série", true), ("Film C", false)]
+    );
+    assert!(dj["items"][0]["id"].is_string());
+    assert_eq!(dj["items"][2]["overview"], "Un film absent");
+    assert_eq!(dj["items"][2]["genres"], json!(["Horreur"]));
+    assert_eq!(dj["items"][2]["backdrop_url"], "/images/tmdb/f103.jpg");
+    assert_eq!(dj["items"][2]["request"]["state"], "en_attente");
+    assert_eq!(dj["more"], true);
+    assert_eq!(
+        dj["genres"],
+        json!(["Drame", "Fantastique", "Horreur", "Science-Fiction"])
+    );
+    let d = get(&e, "alice", "/discover?kind=series&genre=Horreur")
+        .await
+        .json();
+    assert_eq!(
+        (d["items"].clone(), d["more"].clone()),
+        (json!([]), json!(false))
+    );
+    for faux in [
+        "kind=x", "sort=x", "year=x", "page=0", "page=501", "genre=x",
+    ] {
+        assert_eq!(
+            get(&e, "alice", &format!("/discover?{faux}")).await.statut,
+            StatusCode::BAD_REQUEST,
+            "{faux}"
+        );
+    }
 
     let corrigee = get(&e, "alice", "/search?q=dardevil").await;
     assert_eq!(corrigee.statut, StatusCode::OK);

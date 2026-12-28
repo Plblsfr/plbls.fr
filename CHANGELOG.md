@@ -4,9 +4,10 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
-## api 1.4.0 / applis 1.19.1 - 2026-12-28
+## api 1.4.0 / applis 1.20.0 - 2026-12-28
 
 - [x] Entracte : « Passer l'intro » et « Épisode suivant » n'ouvrent plus l'interface du lecteur au toucher. Quand les commandes sont cachées, toucher un bouton resté à l'écran l'actionne et laisse les commandes cachées ; l'épisode suivant se charge avec l'indicateur d'attente, et les commandes reviennent s'il n'a pas démarré après 10 secondes. Vaut aussi pour le salon cinéma. Toucher l'image les rouvre comme avant. Non vérifié : téléphone réel.
+- [x] Catalogue d'Entracte : tous les films et séries, pas seulement ceux du serveur. La page « Catalogue » parcourt TMDB par type, genre et année, triée par popularité, note ou date de sortie. Un titre présent porte « Disponible », un titre absent se demande depuis l'aperçu qui montre son résumé. Le choix « Disponibles » garde l'ancienne vue. Non fait : la durée et le nombre de saisons d'un titre absent, que TMDB ne donne pas dans une liste. Non vérifié : vrai TMDB, vrai téléphone, apps Windows et Android.
 
 ## api 1.4.0 / applis 1.19.0 - 2026-12-27
 
