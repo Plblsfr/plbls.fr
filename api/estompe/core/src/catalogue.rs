@@ -205,7 +205,7 @@ pub static CATALOGUE: &[Entree] = &[
         .routes(&["POST /servers/{id}/sounds", "PATCH /servers/{id}/sounds/{sid}", "DELETE /servers/{id}/sounds/{sid}"]),
     e("music.use", "Vocal", "Musique", "Chercher de la musique et piloter la musique d'un salon vocal")
         .bloc("musique")
-        .routes(&["GET /music/search", "GET /music/resolve", "GET /music/cover/{id}", "PUT /voice/{cid}/music/**", "POST /voice/{cid}/music/**", "DELETE /voice/{cid}/music/**"]),
+        .routes(&["GET /music/search", "GET /music/resolve", "GET /music/similar", "GET /music/cover/{id}", "PUT /voice/{cid}/music/**", "POST /voice/{cid}/music/**", "DELETE /voice/{cid}/music/**"]),
     e("watch.organize", "Vocal", "Regarder ensemble", "Lancer et piloter « Regarder ensemble » et les séances du salon cinéma, dont le titre est vérifié par Entracte (plafond de « Organiser des séances »)")
         .serveur()
         .bloc("regarder-ensemble")

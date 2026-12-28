@@ -5,7 +5,8 @@ mod lien;
 mod session;
 
 use std::{
-    sync::{Arc, Once, OnceLock},
+    collections::HashSet,
+    sync::{Arc, Mutex, Once, OnceLock},
     time::{Duration, SystemTime},
 };
 
@@ -18,7 +19,7 @@ use axum::{
     routing::get,
 };
 use estompe_block_apercu_liens::{Fetcher, oembed_officiel};
-use estompe_block_musique::{Musique, analyser_youtube_music};
+use estompe_block_musique::{MusicMeta, Musique, Piste, analyser_youtube_music};
 use estompe_core::{
     api::ActiveUser,
     http::{champ, champ_texte, decode, internal, write_err, write_json},
@@ -37,6 +38,7 @@ use utoipa_axum::router::OpenApiRouter;
 const ACTIONS_MAX: usize = 30;
 const FENETRE: Duration = Duration::from_secs(10);
 const BOT: &str = "00000000-0000-0000-0000-000000000001";
+const LECTURE_AUTO: &str = "Lecture auto";
 const VIDEO_INVALIDE: &str = "lien non reconnu : YouTube, YouTube Music, Twitch, Vimeo, Dailymotion ou fichier vidéo (MP4, WebM, HLS)";
 const PISTE_INVALIDE: &str = "lien non reconnu : seuls les morceaux, albums et playlists de YouTube Music (music.youtube.com) sont acceptés";
 const FILM_INVALIDE: &str =
@@ -83,6 +85,7 @@ struct Contexte {
     musique: Arc<Musique>,
     titres: Option<Titres>,
     accroche: Once,
+    en_recherche: Mutex<HashSet<String>>,
 }
 
 type OEmbed = Box<dyn Fn(&str) -> Option<String> + Send + Sync>;
@@ -134,6 +137,49 @@ impl Contexte {
                 if let Some(e) = ctx.watch.titrer(&salon.id, &provider, &video, &meta) {
                     publier(&state, Genre::Watch, &salon, Some(&e)).await;
                 }
+            }
+        });
+    }
+
+    fn enchainer(self: &Arc<Self>, state: &AppState, genre: Genre, salon: &Salon) {
+        if genre != Genre::Music {
+            return;
+        }
+        let Some(e) = self.tunes.etat(&salon.id).filter(session::attend_suite) else {
+            return;
+        };
+        if !self.en_recherche.lock().unwrap().insert(salon.id.clone()) {
+            return;
+        }
+        let (ctx, state, salon) = (self.clone(), state.clone(), salon.clone());
+        tokio::spawn(async move {
+            let suite = ctx
+                .musique
+                .suite(&state.config().youtube_key, &ecoutes(&e))
+                .await;
+            ctx.en_recherche.lock().unwrap().remove(&salon.id);
+            if let Some(p) = suite {
+                let item = Item {
+                    id: session::nouvel_id(),
+                    provider: "youtube".into(),
+                    video: p.id,
+                    by: LECTURE_AUTO.into(),
+                    by_id: String::new(),
+                    meta: Some(meta(&p.meta)),
+                };
+                let suivant = ctx.tunes.appliquer(&salon.id, true, |s, now| {
+                    session::enchainer(s.expect("session requise"), &e.video, item, now)
+                });
+                if let Ok(suivant) = suivant {
+                    publier(&state, Genre::Music, &salon, suivant.as_ref()).await;
+                }
+            }
+            if ctx
+                .tunes
+                .etat(&salon.id)
+                .is_some_and(|n| n.video != e.video)
+            {
+                ctx.enchainer(&state, Genre::Music, &salon);
             }
         });
     }
@@ -207,6 +253,7 @@ async fn spectateurs(state: &AppState, titre: &str, ids: Vec<String>) -> Vec<Str
     sortie
 }
 
+#[derive(Clone)]
 struct Salon {
     serveur: String,
     id: String,
@@ -362,6 +409,25 @@ fn meta(m: &estompe_block_musique::MusicMeta) -> Meta {
         duration: m.duration,
         cover: m.cover.clone(),
     }
+}
+
+fn ecoutes(e: &Etat) -> Vec<Piste> {
+    let en_cours = std::iter::once((&e.video, &e.meta));
+    let passes = e.history.iter().rev().map(|i| (&i.video, &i.meta));
+    en_cours
+        .chain(passes)
+        .filter_map(|(video, meta)| {
+            let m = meta.as_ref()?;
+            Some(Piste {
+                id: video.clone(),
+                meta: MusicMeta {
+                    title: m.title.clone(),
+                    artist: m.artist.clone(),
+                    ..MusicMeta::default()
+                },
+            })
+        })
+        .collect()
 }
 
 fn item_film(f: FilmResolu, user: &Utilisateur<'_>) -> Item {
@@ -601,6 +667,7 @@ async fn demarrer(
         session::demarrer(s, &utilisateur(&user), items, file, now)
     })
     .await;
+    ctx.enchainer(&state, genre, &salon);
     ctx.titrer(&state, salon, titres);
     reponse
 }
@@ -660,10 +727,14 @@ async fn action(
         Ok(s) => s,
         Err(r) => return r,
     };
-    appliquer(&state, &ctx, genre, &salon, true, |s, now| {
+    let reponse = appliquer(&state, &ctx, genre, &salon, true, |s, now| {
         session::agir(s.expect("session requise"), &utilisateur(&user), &a, now)
     })
-    .await
+    .await;
+    if a.action == "ended" {
+        ctx.enchainer(&state, genre, &salon);
+    }
+    reponse
 }
 
 async fn pret(
@@ -720,9 +791,10 @@ async fn options(
         Ok::<_, Response>((
             type_de(&corps, "host_only", Value::as_bool)?,
             type_de(&corps, "repeat", |v| v.as_str().map(String::from))?,
+            type_de(&corps, "auto", Value::as_bool)?.filter(|_| genre == Genre::Music),
         ))
     })();
-    let (host_only, repeat) = match lues {
+    let (host_only, repeat, auto) = match lues {
         Ok(l) => l,
         Err(r) => return r,
     };
@@ -730,15 +802,18 @@ async fn options(
         Ok(s) => s,
         Err(r) => return r,
     };
-    appliquer(&state, &ctx, genre, &salon, true, |s, _| {
+    let reponse = appliquer(&state, &ctx, genre, &salon, true, |s, _| {
         session::options(
             s.expect("session requise"),
             &user.id,
             host_only,
             repeat.as_deref(),
+            auto,
         )
     })
-    .await
+    .await;
+    ctx.enchainer(&state, genre, &salon);
+    reponse
 }
 
 async fn ajouter(
@@ -976,6 +1051,7 @@ impl Lecteurs {
             musique,
             titres,
             accroche: Once::new(),
+            en_recherche: Mutex::default(),
         }))
     }
 
@@ -1171,15 +1247,15 @@ mod tests {
         salon: String,
         texte: String,
         cinema: String,
-        _faux: (Faux, Faux, Faux),
+        _faux: (Faux, Faux, Faux, Faux),
         _pg: BasePostgres,
     }
 
     async fn env(avec_vocal: bool) -> Option<Env> {
-        env_avec(avec_vocal, false).await
+        env_avec(avec_vocal, false, "").await
     }
 
-    async fn env_avec(avec_vocal: bool, avec_titres: bool) -> Option<Env> {
+    async fn env_avec(avec_vocal: bool, avec_titres: bool, cle: &str) -> Option<Env> {
         let gateway = faux(|r| {
             let nom = r.entete("authorization").replace("Bearer ", "");
             (
@@ -1198,6 +1274,26 @@ mod tests {
                     .to_string()
                     .into_bytes(),
             )
+        })
+        .await;
+        let youtube = faux(|r| {
+            let corps = match r.chemin.as_str() {
+                "/acr-lookup/json" => json!([{ "recording_mbid": "m", "artist_mbids": [] }]),
+                "/similar-recordings/json" => json!([
+                    { "recording_name": "Suite 1", "artist_credit_name": "Ninho" },
+                    { "recording_name": "Suite 2", "artist_credit_name": "Hamza" }
+                ]),
+                "/search" => {
+                    let id = if r.query.contains("Hamza") {
+                        "hhhhhhhhhhh"
+                    } else {
+                        "nnnnnnnnnnn"
+                    };
+                    json!({ "items": [{ "id": { "videoId": id } }] })
+                }
+                _ => return (404, vec![]),
+            };
+            (200, corps.to_string().into_bytes())
         })
         .await;
         let (pg, url) = testutil::postgres().await?;
@@ -1259,6 +1355,7 @@ mod tests {
             testutil::config_avec(&[
                 ("GATEWAY_URL", gateway.url.as_str()),
                 ("AEGIS_URL", permission.url.as_str()),
+                ("YOUTUBE_API_KEY", cle),
             ]),
             vec![],
         );
@@ -1267,7 +1364,8 @@ mod tests {
         if avec_vocal {
             state.definir_vocal(vocal.clone());
         }
-        let musique = Musique::avec_bases(&oembed.url, &oembed.url, &oembed.url);
+        let musique = Musique::avec_bases(&youtube.url, &oembed.url, &oembed.url)
+            .avec_listenbrainz(&youtube.url, &youtube.url);
         let adresse = oembed.url.clone();
         let titres = avec_titres.then(|| Titres {
             fetcher: Fetcher::new(true),
@@ -1286,7 +1384,7 @@ mod tests {
             salon: salons[0].clone(),
             texte: salons[1].clone(),
             cinema: salons[2].clone(),
-            _faux: (gateway, permission, oembed),
+            _faux: (gateway, permission, oembed, youtube),
             _pg: pg,
         })
     }
@@ -1861,7 +1959,7 @@ mod tests {
 
     #[tokio::test]
     async fn titres_des_videos_lus_apres_le_lancement() {
-        let Some(e) = env_avec(true, true).await else {
+        let Some(e) = env_avec(true, true, "").await else {
             return;
         };
         e.vocal.presents(&e.salon, &[&e.alice]);
@@ -2034,6 +2132,53 @@ mod tests {
         assert!(!e.etat("music").await.is_null());
         assert_eq!(e.code("alice", "DELETE", &musique, "").await, 204);
         assert!(e.etat("music").await.is_null());
+    }
+
+    #[tokio::test]
+    async fn la_lecture_auto_prepare_puis_lance_un_morceau_proche() {
+        let Some(e) = env_avec(true, false, "cle").await else {
+            return;
+        };
+        e.vocal.presents(&e.salon, &[&e.alice]);
+        let musique = e.chemin("music");
+        let lien = r#"{"video":"https://music.youtube.com/watch?v=eeeeeeeeeee"}"#;
+        assert_eq!(e.code("alice", "PUT", &musique, lien).await, 204);
+        assert_eq!(e.etat("music").await["auto"], false);
+        let options = format!("{musique}/options");
+        assert_eq!(
+            e.code("alice", "PUT", &options, r#"{"auto":true}"#).await,
+            204
+        );
+        let suite = async || {
+            for _ in 0..200 {
+                let s = e.etat("music").await;
+                if s["queue"].as_array().is_some_and(|q| !q.is_empty()) {
+                    return s;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            }
+            panic!("la file reste vide");
+        };
+        let s = suite().await;
+        assert_eq!(s["video"], "eeeeeeeeeee");
+        assert_eq!(s["queue"][0]["by"], "Lecture auto");
+        let prevu = s["queue"][0]["video"].clone();
+        let fin = format!(r#"{{"action":"ended","rev":{}}}"#, s["rev"]);
+        let action = format!("{musique}/action");
+        assert_eq!(e.code("alice", "POST", &action, &fin).await, 204);
+        assert_eq!(e.etat("music").await["video"], prevu);
+        let s = suite().await;
+        assert_ne!(s["queue"][0]["video"], prevu);
+
+        let video = e.chemin("watch");
+        let corps = format!(r#"{{"video":"{V1}"}}"#);
+        assert_eq!(e.code("alice", "PUT", &video, &corps).await, 204);
+        let options = format!("{video}/options");
+        assert_eq!(
+            e.code("alice", "PUT", &options, r#"{"auto":true}"#).await,
+            204
+        );
+        assert_eq!(e.etat("watch").await["auto"], false);
     }
 
     #[tokio::test]

@@ -2273,6 +2273,15 @@ paths:
       description: "Paramètre `url` : morceau, album ou playlist de `music.youtube.com`. Renvoie `{title, tracks: [{id, title, artist, album, duration, cover}]}` ; seules des métadonnées, la lecture se fait par le lecteur officiel YouTube côté client. Les albums et playlists exigent `YOUTUBE_API_KEY` (503 `no_music_api` sinon) ; 30 requêtes par minute et par personne, partagées avec la recherche (429)."
       parameters: [{name: url, in: query, required: true, schema: {type: string}}]
       responses: {"200": {description: ok}, "400": {description: bad_request}, "404": {description: not_found}, "429": {description: too_many_requests}, "503": {description: no_music_api}}
+  /music/similar:
+    get:
+      tags: [vocal]
+      summary: Morceaux proches d'un morceau écouté (ListenBrainz)
+      description: "Paramètres `artist` et `title` (300 caractères au plus), nettoyés avant l'envoi (« (Clip officiel) », artiste répété). Renvoie jusqu'à 20 morceaux `[{title, artist}]`, proches du morceau puis, s'il y en a moins de 5, d'artistes proches ; liste vide si le morceau est inconnu. Aucun appel à YouTube : l'ajout passe par `GET /music/search`. Réponses gardées 24 h, pannes 5 minutes (502 `music_unavailable`) ; hors cache, 30 requêtes par minute et par personne, partagées avec la recherche (429)."
+      parameters:
+        - {name: artist, in: query, required: true, schema: {type: string, maxLength: 300}}
+        - {name: title, in: query, required: true, schema: {type: string, maxLength: 300}}
+      responses: {"200": {description: ok}, "400": {description: bad_request}, "429": {description: too_many_requests}, "502": {description: music_unavailable}}
   /music/cover/{id}:
     get:
       tags: [vocal]
@@ -2324,8 +2333,8 @@ paths:
     put:
       tags: [vocal]
       summary: Options de la session — « seul l'hôte pilote » (hôte) et répétition (qui pilote)
-      description: "Corps `{host_only?, repeat?}` : `repeat` vaut \"\" (non), `one` (le morceau) ou `all` (la file). Champ absent : option inchangée."
-      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {host_only: {type: boolean}, repeat: {type: string, enum: ["", one, all]}}}}}}
+      description: "Corps `{host_only?, repeat?, auto?}` : `repeat` vaut \"\" (non), `one` (le morceau) ou `all` (la file) ; `auto` (qui pilote) : quand la file est vide et sans répétition, un morceau proche s'y ajoute seul (`by` « Lecture auto »). Champ absent : option inchangée."
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {host_only: {type: boolean}, repeat: {type: string, enum: ["", one, all]}, auto: {type: boolean}}}}}}
       responses: {"204": {description: ok}, "400": {description: mode de répétition inconnu}, "403": {description: forbidden}, "404": {description: no_music}}
   /voice/{cid}/music/queue:
     parameters: [{$ref: "#/components/parameters/ChannelId"}]

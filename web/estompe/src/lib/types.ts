@@ -139,13 +139,14 @@ export interface VoiceParticipant { user_id: string; pseudo: string; screen?: bo
 export interface MusicMeta { title: string; artist: string; album: string; duration: number; cover: string }
 /** Résultat de `GET /music/search` : un morceau décrit comme ceux d'une session. */
 export interface MusicTrack extends MusicMeta { id: string }
+export type MusicSuggestion = Pick<MusicMeta, 'title' | 'artist'>
 export interface WatchItem { id: string; provider: string; video: string; by: string; by_id: string; meta?: MusicMeta }
 /** Session « Regarder ensemble » (EST-143) : position courante = pos + (heure − at) × rate si playing. */
 export interface WatchState {
   rev: number; provider: string; video: string; playing: boolean; pos: number; rate: number; at: string
   host: string; host_only: boolean; by_id: string; by: string; act: string
   queue: WatchItem[]; ready: Record<string, boolean>; waiting?: string[]
-  meta?: MusicMeta; repeat: '' | 'one' | 'all'; history: WatchItem[]
+  meta?: MusicMeta; repeat: '' | 'one' | 'all'; auto?: boolean; history: WatchItem[]
 }
 /** Salon « Vidéos » (EST-149). `provider` : youtube, twitch_vod, twitch_clip, twitch_live, vimeo, dailymotion, file, page, simple (carte sans lecteur). */
 export interface VideoPost {
