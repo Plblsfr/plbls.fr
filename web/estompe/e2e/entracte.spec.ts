@@ -365,6 +365,33 @@ test.describe('grand écran', () => {
     await expect.poll(pleinEcran).toBe(false)
   })
 
+  test('Lecteur seul : « Épisode suivant » garde le plein écran, et Retour le quitte sans changer d’épisode', async ({ page }) => {
+    const episodes = [episodeDe(1, 1), episodeDe(1, 2)]
+    await simuler(page, { estompe: false, entracte: true, episodes })
+    for (const e of episodes) {
+      await page.route(`${ENTRACTE}/titles/${e.id}`, (route) => (route.request().method() === 'GET' ? json(route, { ...e, ...pistes }) : route.fallback()))
+      await page.route(`${ENTRACTE}/titles/${e.id}/playback`, (route) => (route.request().method() === 'POST' ? json(route, { stream_id: e.id, mode: 'direct', url: `/stream/${e.id}/direct`, duration: e.duration, audio: pistes.audio, subtitles: [], outro: { debut: 0, fin: 2900 } }) : route.fallback()))
+    }
+    await page.route(`${ENTRACTE}/stream/**`, () => {})
+    const pleinEcran = () => page.evaluate(() => !!document.fullscreenElement?.matches('.film-player'))
+    const suivant = new RegExp(`#/films/watch/${episodes[1].id}$`)
+    await page.goto(`/#/films/item/${SERIE}`)
+    await page.goto(`/#/films/watch/${episodes[0].id}`)
+    await expect(page.getByRole('button', { name: 'Audio et sous-titres' })).toBeVisible()
+    await page.getByRole('button', { name: 'Plein écran' }).click()
+    await expect.poll(pleinEcran).toBe(true)
+    await page.getByRole('button', { name: 'Épisode suivant', exact: true }).click()
+    await expect(page).toHaveURL(suivant)
+    await expect(page.locator('.film-player-title')).toContainText('Épisode 2')
+    await page.waitForTimeout(500)
+    expect(await pleinEcran()).toBe(true)
+    await page.evaluate(() => history.back())
+    await expect.poll(pleinEcran).toBe(false)
+    await expect(page).toHaveURL(suivant)
+    await page.evaluate(() => history.back())
+    await expect(page).toHaveURL(new RegExp(`#/films/watch/${episodes[0].id}$`))
+  })
+
   for (const estompe of [true, false]) test(`Lecteur seul : le menu de gauche laisse sa place au film et revient ensuite (${estompe ? 'avec' : 'sans'} messagerie)`, async ({ page }) => {
     await simuler(page, { estompe, entracte: true })
     await page.goto(`/#/films/watch/${film.id}`)

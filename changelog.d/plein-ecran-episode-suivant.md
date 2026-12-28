@@ -1,0 +1,1 @@
+- [x] Entracte : passer à l'épisode suivant garde le plein écran. Le bouton « Épisode suivant », « Lire maintenant » et l'enchaînement automatique changent d'épisode sans sortir du plein écran ; Retour le quitte ensuite, sans changer d'épisode. Non fait : plein écran natif d'iPhone, géré par le système. Non vérifié : téléphone réel, app Windows.
