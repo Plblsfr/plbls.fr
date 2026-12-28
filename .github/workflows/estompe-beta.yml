@@ -29,10 +29,10 @@ jobs:
     outputs:
       sha: ${{ steps.source.outputs.sha }}
     steps:
-      - name: Branche de la PR, pas main
-        if: github.ref == 'refs/heads/main' || github.ref_type == 'tag'
+      - name: Branche de la PR, ni main ni develop
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop' || github.ref_type == 'tag'
         run: |
-          echo "Lancer ce workflow sur la branche de la PR (menu « Use workflow from »), pas sur main ni sur un tag." >&2
+          echo "Lancer ce workflow sur la branche de la PR (menu « Use workflow from »), pas sur main, ni sur develop, ni sur un tag." >&2
           exit 1
       - name: Numéro de PR
         env:

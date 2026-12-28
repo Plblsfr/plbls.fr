@@ -264,7 +264,7 @@ première image encodée : un encodeur qui n'accepte que quelques images puis se
 
 ## Vérification
 
-Critères de l'issue. « Test » : test unitaire lancé en CI (`cargo test --lib --features instant-replay replay`, job `estompe-tauri`). « Non vérifié » : code écrit,
+Critères de l'issue. « Test » : test unitaire lancé en CI (`cargo test --lib --features instant-replay replay`, job `windows`). « Non vérifié » : code écrit,
 compilé pour Windows, jamais exécuté.
 
 | Critère | État |

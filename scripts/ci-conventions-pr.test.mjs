@@ -27,6 +27,14 @@ test('un numéro de ticket dans le nom est refusé', () => {
   assert.deepEqual(erreursBranche('feat/estompe-sondages'), []);
 });
 
+test('main n’accepte que develop', () => {
+  assert.deepEqual(erreursBranche('develop', 'main'), []);
+  for (const b of ['feat/sondages', 'dependabot/npm_and_yarn/npm-1f2e3d', 'release/ui-v0.3.0']) {
+    assert.match(erreursBranche(b, 'main')[0], /viser develop/, b);
+  }
+  assert.equal(erreursBranche('develop', 'develop').length, 1);
+});
+
 test('une description vide, absente ou faite seulement de commentaires est refusée', () => {
   for (const d of [undefined, null, '', '   \n ', '<!-- à remplir -->\n', '<!-<!-- imbriqué -->- à remplir -->']) {
     assert.equal(erreursDescription(d).length, 1, String(d));

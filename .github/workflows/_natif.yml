@@ -1,0 +1,100 @@
+name: _natif
+on:
+  workflow_call:
+    inputs:
+      projet: { required: true, type: string }
+      plateforme: { required: true, type: string }
+      mode: { required: true, type: string }
+      cle: { required: true, type: string }
+      verrous: { required: true, type: string }
+      candidat: { required: true, type: string }
+      prechauffer: { type: boolean, default: false }
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_PROFILE_TEST_DEBUG: 0
+  CARGO_TERM_COLOR: always
+
+jobs:
+  natif:
+    runs-on: ${{ inputs.plateforme == 'macos' && 'macos-latest' || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    environment: ${{ inputs.mode == 'construire' && 'livraison' || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            target
+            apps/*/*/src-tauri/target
+          key: natif-${{ inputs.mode }}-${{ inputs.projet }}-${{ inputs.plateforme }}-${{ inputs.verrous }}
+          restore-keys: natif-${{ inputs.mode }}-${{ inputs.projet }}-${{ inputs.plateforme }}-
+          lookup-only: ${{ inputs.prechauffer }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: inputs.plateforme == 'android'
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        if: inputs.plateforme == 'android'
+        with:
+          packages: ""
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: inputs.mode == 'construire' && inputs.plateforme != 'macos'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.PACKAGES_PAT || secrets.GITHUB_TOKEN }}
+      - name: ${{ inputs.mode }}
+        if: ${{ !(inputs.prechauffer && steps.cache.outputs.cache-hit == 'true') }}
+        env:
+          SCRIPT: apps/${{ inputs.projet }}/${{ inputs.plateforme }}/ci/${{ inputs.mode }}.sh
+          NATIVE_ALPHA: ${{ vars.NATIVE_ALPHA }}
+          KEYSTORE_B64: ${{ inputs.plateforme == 'android' && secrets[format('{0}_KEYSTORE_B64', inputs.cle)] || '' }}
+          KEYSTORE_PASSWORD: ${{ inputs.plateforme == 'android' && secrets[format('{0}_KEYSTORE_PASSWORD', inputs.cle)] || '' }}
+          GOOGLE_SERVICES_JSON_B64: ${{ inputs.plateforme == 'android' && secrets.GOOGLE_SERVICES_JSON_B64 || '' }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ inputs.plateforme != 'android' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+        run: '"$SCRIPT"'
+      - if: github.event_name != 'pull_request' && github.ref == 'refs/heads/develop' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            target
+            apps/*/*/src-tauri/target
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - if: inputs.mode != 'verifier'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.candidat }}
+          path: sortie
+          if-no-files-found: error
+          retention-days: 90
+          overwrite: true
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: echec-${{ inputs.candidat }}
+          path: sortie
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true

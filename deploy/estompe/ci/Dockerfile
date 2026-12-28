@@ -1,6 +1,6 @@
 # Image du job « windows » de la CI frontend : outils de compilation croisée déjà installés (EST-3).
-# Publiée par .github/workflows/estompe-ci-image.yml sous ghcr.io/plblsfr/estompe-ci:4 (et :latest). Le runner garde `latest` en cache et ne le retire pas : à chaque changement
-# de ce Dockerfile, incrémenter le numéro ici, dans ci-image.yml et dans livraison-app.yml pour forcer le tirage.
+# Publiée par .github/workflows/entretien.yml sous ghcr.io/plblsfr/estompe-ci:4 (et :latest). Le runner garde `latest` en cache et ne le retire pas : à chaque changement
+# de ce Dockerfile, incrémenter le numéro ici, dans entretien.yml et dans apps/estompe/windows/ci/construire.sh pour forcer le tirage.
 # :4 : SDK et CRT Windows (cargo-xwin) préchargés dans l'image, plus de téléchargement (~2 min) à chaque build.
 # :3 (EST-18) : en plus de mingw (build normal), cible MSVC avec cargo-xwin pour le build « alpha » (libwebrtc du SDK LiveKit n'existe pas pour mingw).
 # trixie : le paquet nsis de bookworm (3.08) n’a pas Win\RestartManager.nsh, requis par l’installeur Tauri (3.10 ici).
