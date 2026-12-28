@@ -57,7 +57,7 @@
         {#if mentions && !messagerie}<span class="pip" aria-label="{mentions} mentions">{mentions}</span>{/if}
       </a>
       {#each services as s (s.id)}
-        <a class="espace" class:active={s.actif} href={s.href} title={s.titre} aria-label={nomService(s)} aria-current={s.actif ? 'page' : undefined}>
+        <a class="espace" class:active={s.actif} href={s.href} target={s.externe ? '_blank' : undefined} title={s.titre} aria-label={nomService(s)} aria-current={s.actif ? 'page' : undefined}>
           <span class="app-pastille"><Icon name={s.icon} size={22} /></span><span>{s.label}</span>
           {#if s.nombre}<span class="pip" aria-hidden="true">{badge(s.nombre)}</span>{:else if s.pastille}<span class="sab-pip espaces-point"></span>{/if}
         </a>

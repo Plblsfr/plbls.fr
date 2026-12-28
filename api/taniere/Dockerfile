@@ -3,7 +3,9 @@ WORKDIR /repo
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY packages packages
 COPY web/taniere web/taniere
-RUN npm ci --workspace web/taniere --workspace packages/ui-svelte && npm run build --workspace web/taniere
+COPY web/estompe web/estompe
+COPY .version .version
+RUN npm ci --workspace web/taniere --workspace web/estompe --workspace packages/ui-svelte && npm run build --workspace web/taniere
 
 FROM rust:1.99.0-slim-trixie AS chef
 RUN cargo install cargo-chef --locked --version 0.1.78

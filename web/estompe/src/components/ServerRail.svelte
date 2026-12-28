@@ -121,7 +121,7 @@
 {/snippet}
 
 {#snippet service(s: ServiceNav)}
-  <a class="rail-item rail-app" class:active={s.actif} href={s.href} title={s.titre} aria-label={nomService(s)} aria-current={s.actif ? 'page' : undefined}>
+  <a class="rail-item rail-app" class:active={s.actif} href={s.href} target={s.externe ? '_blank' : undefined} title={s.titre} aria-label={nomService(s)} aria-current={s.actif ? 'page' : undefined}>
     <span class="rail-ico"><Icon name={s.icon} size={19} /></span><span class="rail-l grow v-ell">{s.label}{#if s.quoi}{' '}<span class="rail-quoi">{s.quoi}</span>{/if}</span>
     {#if s.nombre}<span class="pip rail-badge" aria-hidden="true">{badge(s.nombre)}</span>{:else if s.pastille}<span class="sab-pip rail-point"></span>{/if}
   </a>
@@ -142,8 +142,8 @@
         <p class="rail-titre">Services</p>
         <div class="rail-grille">
           {#each services as s (s.id)}
-            <a class="rail-tuile" class:active={s.actif} href={s.href} title={tiroir ? undefined : s.titre} aria-label={nomService(s)} aria-current={s.actif ? 'page' : undefined}>
-              <span class="app-pastille"><Icon name={s.icon} size={24} /></span><span class="v-ell">{s.id === 'admin' ? 'Admin' : s.label}</span>
+            <a class="rail-tuile" class:active={s.actif} href={s.href} target={s.externe ? '_blank' : undefined} title={tiroir ? undefined : s.titre} aria-label={nomService(s)} aria-current={s.actif ? 'page' : undefined}>
+              <span class="app-pastille"><Icon name={s.icon} size={24} /></span><span class="v-ell">{s.label}</span>
               {#if tiroir && s.quoi}<span class="rail-tuile-quoi v-ell">{s.quoi}</span>{/if}
               {#if s.nombre}<span class="pip rail-badge" aria-hidden="true">{badge(s.nombre)}</span>{:else if s.pastille}<span class="sab-pip rail-point"></span>{/if}
             </a>

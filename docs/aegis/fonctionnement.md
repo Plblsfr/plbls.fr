@@ -12,7 +12,6 @@
 | **Groupe** | Ensemble de comptes ; il reçoit des rôles et des règles comme un compte. Appartenance avec expiration possible | `Modérateurs` |
 | **Liaison** | Rôle donné à un compte ou un groupe, partout ou sur une ressource, avec expiration possible | `Modérateur` → alice sur le serveur X |
 | **Tout le monde** | Rôle système appliqué à tout compte connecté, non supprimable, non liable | |
-| **Administrateur des accès** | Rôle système qui porte `aegis:admin` | |
 
 Tables : `apps`, `resource_types`, `permissions`, `accounts` (annuaire), `groups`, `group_members`, `roles`, `rules`,
 `role_bindings`, `audit_log` (`api/aegis/migrations`). Toute mutation et son entrée de journal sont dans la même transaction.
@@ -33,8 +32,8 @@ sinon → REFUS
 - Une permission sans type de ressource ne se règle que partout. Une permission typée vérifiée sans ressource ne regarde que `*`.
 - Une **liaison avec portée** (`scope_type` = `app:type`, `scope_id`) ne garde, parmi les règles du rôle, que celles dont la
   permission a ce type, restreintes à cette ressource ; les autres règles du rôle sont ignorées pour cette liaison.
-- Le **super-admin** a le rôle Keycloak `server.admin_role` (`AEGIS_ADMIN_ROLE`, défaut `aegis-admin`) ou la permission `aegis:admin`. Le rôle
-  Keycloak est la porte de secours : on ne peut pas se verrouiller dehors. Un jeton de service n'est jamais administrateur.
+- L'**administrateur** a le rôle Keycloak `server.admin_role` (`TANIERE_ROLE`, défaut `administrateur`). Aucune permission aegis ne le donne :
+  on ne peut pas se verrouiller dehors. Un jeton de service n'est jamais administrateur.
 
 Forme calculée renvoyée aux applications (`POST /v1/effective`) et mise en cache :
 
@@ -82,7 +81,7 @@ un rôle qui contient un droit d'administration. Si aucun des deux ne donne `est
 
 `POST /v1/invited-access`, réservé au jeton d'Estompe, donne ces mêmes rôles à la personne qui ouvre le lien d'un administrateur
 (journal : `access.invite`, avec l'auteur du lien et le serveur). À chaque appel, aegis vérifie que l'auteur du lien administre **encore**
-les accès : permission `aegis:admin`, ou rôle Keycloak `AEGIS_ADMIN_ROLE` relu par `GET /internal/users/{id}/roles` de la passerelle
+les accès : rôle Keycloak `TANIERE_ROLE` relu par `GET /internal/users/{id}/roles` de la passerelle
 (même jeton que l'annuaire), et son compte Keycloak est actif. Passerelle muette : rien n'est donné. Un compte dont un administrateur s'est déjà occupé (rôle, groupe,
 règle ou ligne de journal) n'est jamais ouvert par un lien : un accès retiré ou refusé ne revient pas ainsi.
 
@@ -110,7 +109,7 @@ administration ─► aegis ─► PostgreSQL (vérité)
 ## Décisions
 
 - Le système global seulement : les rôles de serveur d'Estompe restent ; aegis leur sert de **plafond** ([fonctionnalites.md](fonctionnalites.md)).
-- Un seul niveau d'administration (super-admin).
+- Un seul niveau d'administration (rôle Keycloak).
 - Rôles multi-applications, groupes locaux, refus explicites, expiration, portée sur une ressource.
 - Une permission par fonctionnalité et par action sensible, déclarée par le code (pas de faute de frappe possible côté administration).
 - Journal d'audit sans limite de durée.

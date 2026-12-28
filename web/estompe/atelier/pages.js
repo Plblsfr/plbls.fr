@@ -211,30 +211,6 @@ export const PAGES = [
    {
     "n": "Partage et données",
     "h": "#/stats/partage"
-   },
-   {
-    "n": "Administration",
-    "h": "#/stats/admin"
-   },
-   {
-    "n": "Admin, une personne",
-    "h": "#/stats/admin/personnes/kc-theo"
-   },
-   {
-    "n": "Admin, totaux",
-    "h": "#/stats/admin/totaux"
-   },
-   {
-    "n": "Admin, journal",
-    "h": "#/stats/admin/journal"
-   },
-   {
-    "n": "Admin, trophées",
-    "h": "#/stats/admin/trophees"
-   },
-   {
-    "n": "Admin, nouveau trophée",
-    "h": "#/stats/admin/trophees/nouveau"
    }
   ]
  },
@@ -379,27 +355,6 @@ export const PAGES = [
   ]
  },
  {
-  "nom": "Régie, médias",
-  "pages": [
-   {
-    "n": "Santé",
-    "h": "#/regie"
-   },
-   {
-    "n": "Téléchargements",
-    "h": "#/regie/downloads"
-   },
-   {
-    "n": "Fiche technique",
-    "h": "#/regie/sheet"
-   },
-   {
-    "n": "Dépôts",
-    "h": "#/regie/deposits"
-   }
-  ]
- },
- {
   "nom": "Paramètres",
   "pages": [
    {
@@ -478,71 +433,6 @@ export const PAGES = [
    {
     "n": "Journal",
     "h": "#/s/4650aae6-918e-48c7-a003-5f79f7ce90bf/parametres/audit"
-   }
-  ]
- },
- {
-  "nom": "Administration",
-  "pages": [
-   {
-    "n": "À traiter",
-    "h": "#/admin/atraiter"
-   },
-   {
-    "n": "Signalements",
-    "h": "#/admin/reports"
-   },
-   {
-    "n": "Utilisateurs",
-    "h": "#/admin/users"
-   },
-   {
-    "n": "Accès",
-    "h": "#/admin/acces"
-   },
-   {
-    "n": "Badges",
-    "h": "#/admin/badges"
-   },
-   {
-    "n": "Serveurs",
-    "h": "#/admin/servers"
-   },
-   {
-    "n": "Nouveautés",
-    "h": "#/admin/nouveautes"
-   },
-   {
-    "n": "Évènements",
-    "h": "#/admin/evenements"
-   },
-   {
-    "n": "Écrire aux gens",
-    "h": "#/admin/bot"
-   },
-   {
-    "n": "Surveillances",
-    "h": "#/admin/vigie"
-   },
-   {
-    "n": "NAS",
-    "h": "#/admin/grenier"
-   },
-   {
-    "n": "Statistiques",
-    "h": "#/admin/stats"
-   },
-   {
-    "n": "Limites",
-    "h": "#/admin/limites"
-   },
-   {
-    "n": "Journal",
-    "h": "#/admin/logs"
-   },
-   {
-    "n": "Composants",
-    "h": "#/admin/composants"
    }
   ]
  },

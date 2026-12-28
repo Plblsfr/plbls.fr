@@ -15,7 +15,10 @@ use crate::{
 
 const TOUT: &[&str] = &["/admin/"];
 const LECTURES: [(&str, &[&str]); 4] = [
-    ("estompe", &["/files/", "/badges/", "/users/", "/servers/"]),
+    (
+        "estompe",
+        &["/avatars", "/files/", "/badges/", "/users/", "/servers/"],
+    ),
     ("vigie", &["/api/status"]),
     ("grenier", &["/latest", "/history"]),
     ("sentinelle", &["/overview", "/flaws", "/logs"]),

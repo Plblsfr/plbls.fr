@@ -7,7 +7,7 @@ import { hrefs, type Route } from './route.svelte'
 import { sablier } from '../sections/sablier/sablier.svelte'
 import { voyagesActifs } from '../sections/escale/voyages.svelte'
 
-export type ServiceNav = { id: string; href: string; label: string; titre: string; nom: string; quoi?: string; icon: IconName; actif: boolean; pastille?: string; nombre?: number; mots?: string }
+export type ServiceNav = { id: string; href: string; label: string; titre: string; nom: string; quoi?: string; icon: IconName; actif: boolean; pastille?: string; nombre?: number; mots?: string; externe?: boolean }
 
 const MESSAGERIE: Route['name'][] = ['home', 'dm', 'channel', 'join']
 
@@ -19,10 +19,9 @@ export const servicesNav = (route: Route): ServiceNav[] => [
   ...(app.griffon ? [{ id: 'griffon', href: hrefs.griffon(), label: 'Griffon', titre: 'Griffon · notes', nom: 'Griffon, notes', quoi: 'notes', icon: 'notes' as IconName, actif: route.name === 'griffon', mots: 'notes liste courses' }] : []),
   ...(app.pellicule ? [{ id: 'pellicule', href: hrefs.pellicule(), label: 'Pellicule', titre: 'Pellicule · photos', nom: 'Pellicule, photos', quoi: 'photos', icon: 'pellicule' as IconName, actif: route.name === 'pellicule', mots: 'photos vidéos images' }] : []),
   ...(voyagesActifs() ? [{ id: 'voyages', href: hrefs.voyages(), label: 'Voyages', titre: 'Voyages · itinéraires en voiture', nom: 'Voyages, itinéraires en voiture', quoi: 'trajets', icon: 'voyages' as IconName, actif: route.name === 'voyages', mots: 'trajet itinéraire route gps voiture' }] : []),
-  ...(app.regie ? [{ id: 'regie', href: hrefs.regie(), label: 'Régie', titre: 'Régie · administration des médias', nom: 'Régie, administration des médias', quoi: 'médias', icon: 'regie' as IconName, actif: route.name === 'regie', nombre: aTraiter.regie, mots: 'téléchargements médias torrent' }] : []),
   ...platform.spaces.filter((s) => s.visible()).map((s) => ({ id: `space-${s.id}`, href: hrefs.space(s.id), label: s.title, titre: s.title, nom: s.title, icon: s.icon, actif: route.name === 'space' && route.space === s.id, pastille: s.pastille?.() })),
   ...(app.phase !== 'sections' && !config.copie ? [{ id: 'atelier', href: hrefs.atelier(), label: 'Atelier', titre: 'Atelier · proposer une modification', nom: 'Atelier, idées pour modifier Plbls', quoi: 'idées', icon: 'pinceau' as IconName, actif: route.name === 'atelier', mots: 'proposer une modification idée redessiner changer interface maquette dessin' }] : []),
-  ...(app.adminSections.length ? [{ id: 'admin', href: hrefs.admin(aTraiter.lignes.length ? 'atraiter' : app.adminVue), label: 'Administration', titre: 'Administration', nom: 'Administration', icon: 'administration' as IconName, actif: route.name === 'admin', nombre: aTraiter.administration, mots: 'gérer' }] : []),
+  ...(app.isAdmin && config.taniereUrl ? [{ id: 'taniere', href: config.taniereUrl, externe: true, label: 'Tanière', titre: 'Tanière · administration', nom: 'Tanière, administration, nouvel onglet', quoi: 'administration', icon: 'administration' as IconName, actif: false, nombre: aTraiter.taniere }] : []),
 ]
 
 export const nomService = (s: ServiceNav) => (s.nombre ? `${s.nom}, ${s.nombre} à traiter` : s.pastille ? `${s.nom}, du nouveau` : s.nom)

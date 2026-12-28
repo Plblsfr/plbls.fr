@@ -1,7 +1,7 @@
 # Grenier
 
 Suivi du serveur de stockage de plbls.fr (le NAS, une Raspberry Pi 4), que plusieurs services peuvent utiliser. Le NAS envoie ses mesures,
-Grenier les garde 30 jours, l'Administration d'Estompe les affiche. Routes : [`openapi.yaml`](openapi.yaml). Code : [`api/grenier`](../../api/grenier/README.md).
+Grenier les garde 30 jours, [Tanière](../taniere/README.md) les affiche. Routes : [`openapi.yaml`](openapi.yaml). Code : [`api/grenier`](../../api/grenier/README.md).
 
 ## Envoi
 
@@ -10,9 +10,8 @@ datée à sa réception : l'horloge du NAS peut être fausse après un démarrag
 
 ## Affichage
 
-La section « NAS » de l'Administration (`https://plbls.fr/#/admin/grenier`) apparaît avec la permission aegis `grenier:admin` (« Voir l'état du
-NAS », fermée par défaut), si l'image web a `GRENIER_PUBLIC_URL`. Elle se met à jour toutes les 60 s tant que la page est visible.
-Code : `web/estompe/src/sections/grenier`.
+Dans Tanière, Machines › NAS (jeton `TANIERE_TOKEN`). La page se met à jour toutes les 60 s tant que la page est visible.
+Code : `web/taniere/src/sections/grenier`.
 
 | Couleur | Causes |
 |---|---|
@@ -28,8 +27,6 @@ plus haute et la place libre la plus basse de chaque intervalle. Grenier n'envoi
 ## Mise en service
 
 1. Base `grenier` sur le PostgreSQL partagé (les tables sont créées au démarrage).
-2. `AEGIS_TOKEN_GRENIER` et `GRENIER_NAS_TOKEN` dans Vault (`secret/grenier`) et dans les variables de la stack. Le premier est lu aussi par
-   aegis : redéployer aegis et Grenier.
+2. `GRENIER_NAS_TOKEN` (`secret/grenier`) et `TANIERE_TOKEN` (`secret/commun`) dans Vault et dans les variables de la stack.
 3. Route `api.plbls.fr/grenier` vers `grenier-api` port 8080, chemin retiré avant de transmettre.
-4. Permission `grenier:admin` dans Administration › accès d'Estompe.
-5. La valeur de `GRENIER_NAS_TOKEN` dans le script du NAS.
+4. La valeur de `GRENIER_NAS_TOKEN` dans le script du NAS.

@@ -94,12 +94,12 @@ jobs:
 
   front-e2e:
     needs: plan
-    if: fromJSON(needs.plan.outputs.plan).e2e_sections || fromJSON(needs.plan.outputs.plan).e2e_vigie
+    if: fromJSON(needs.plan.outputs.plan).e2e_sections || fromJSON(needs.plan.outputs.plan).e2e_vigie || fromJSON(needs.plan.outputs.plan).e2e_taniere
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        sections: [defilement regie, entracte sablier cinema, tirelire pellicule composants, atelier]
+        sections: [defilement, entracte sablier cinema, tirelire pellicule composants, atelier]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -121,6 +121,9 @@ jobs:
       - name: Page d'état de Vigie (API simulée)
         if: fromJSON(needs.plan.outputs.plan).e2e_vigie && strategy.job-index == 0
         run: npm run e2e --workspace web/vigie
+      - name: Tanière (API simulée)
+        if: fromJSON(needs.plan.outputs.plan).e2e_taniere && strategy.job-index == 1
+        run: npm run e2e --workspace web/taniere
 
   rust-lint:
     needs: plan

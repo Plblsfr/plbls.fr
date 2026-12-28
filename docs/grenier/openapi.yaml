@@ -6,13 +6,11 @@ info:
     Suivi du serveur de stockage de plbls.fr. Ce document suit le code : chaque route de `api/grenier/src/routes.rs` y figure, et rien
     d'autre (vérifié par un test).
 
-    Lecture : cookie de session du gateway (`__Secure-plbls_sid`) ou `Authorization: Bearer` (apps natives), permission aegis
-    `grenier:admin`, fermée par défaut. Envoi : jeton `GRENIER_NAS_TOKEN`. Erreurs : `{"error": "<code>", "message": "…"}`.
+    Lecture : par Tanière seulement, avec le jeton `TANIERE_TOKEN`. Envoi : jeton `GRENIER_NAS_TOKEN`. Erreurs : `{"error": "<code>", "message": "…"}`.
 servers:
   - url: https://api.plbls.fr/grenier
 security:
-  - session: []
-  - bearer: []
+  - taniere: []
 paths:
   /healthz:
     get:
@@ -50,23 +48,22 @@ paths:
         "413": { description: Corps de plus de 64 Kio }
   /latest:
     get:
-      summary: Dernière mesure (grenier:admin)
+      summary: Dernière mesure (Tanière)
       responses:
         "200": { description: "`{received_at, age, measurement}` : `age` en secondes depuis la réception, `measurement` au format de `POST /measurements` ; les trois `null` sans mesure" }
         "401": { description: Connexion requise }
-        "403": { description: Permission grenier:admin requise }
+        "403": { description: Réservé à Tanière }
   /history:
     get:
-      summary: Températures et place libre (grenier:admin)
+      summary: Températures et place libre (Tanière)
       description: "Un point par 5 min sur 24 h, par 2 h sur 30 jours : température la plus haute et place libre la plus basse de l'intervalle. Un intervalle sans mesure n'a pas de point."
       parameters: [{ name: period, in: query, schema: { type: string, enum: [24h, 30d], default: 24h } }]
       responses:
         "200": { description: "`{period, step, points: [{at, pi, free, disks: {<nom>: température}}]}` ; `step` en secondes, `free` en octets, `null` si illisible" }
         "400": { description: Période inconnue }
         "401": { description: Connexion requise }
-        "403": { description: Permission grenier:admin requise }
+        "403": { description: Réservé à Tanière }
 components:
   securitySchemes:
-    session: { type: apiKey, in: cookie, name: __Secure-plbls_sid }
-    bearer: { type: http, scheme: bearer }
+    taniere: { type: http, scheme: bearer, description: "Jeton `TANIERE_TOKEN`" }
     nas: { type: http, scheme: bearer, description: "Jeton `GRENIER_NAS_TOKEN`" }

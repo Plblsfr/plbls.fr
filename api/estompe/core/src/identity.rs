@@ -216,7 +216,7 @@ mod tests {
         }
         (
             200,
-            br#"{"id":"u1","name":"alice","email":"a@x.fr","roles":["user","aegis-admin",3]}"#
+            br#"{"id":"u1","name":"alice","email":"a@x.fr","roles":["user","administrateur",3]}"#
                 .to_vec(),
         )
     }

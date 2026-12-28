@@ -8,8 +8,7 @@ components `plbls-modal`, `toast`), qu'elle ne remplace pas.
 - Catalogue de tous les composants, leurs props, un exemple et leurs règles d'accessibilité, puis des classes CSS `plbls-*` et `v-*` :
   [`COMPOSANTS.md`](COMPOSANTS.md) (généré).
 - Vitrine vivante, avec les cinq thèmes : `npm run vitrine --workspace packages/ui-svelte` (port 4310). En production, la même vitrine
-  est la section « Composants » de l'administration d'Estompe (`#/admin/composants`), visible avec la permission aegis
-  `estompe:admin.components` (fermée par défaut) ; elle s'importe à la demande par `@plbls/ui-svelte/vitrine`.
+  est dans Tanière, Réglages › Composants ; elle s'importe à la demande par `@plbls/ui-svelte/vitrine`.
 - Doublons encore présents dans les apps et leur remplacement : [`DOUBLONS.md`](DOUBLONS.md).
 
 Paquet privé du workspace npm, sans étape de build : `exports` pointe vers les sources (`src/index.ts`), compilées par le Vite de l'app.
@@ -44,7 +43,7 @@ depuis n'importe quel composant.
 
 ## Avant de créer
 
-1. **Chercher.** Lire le sommaire de [`COMPOSANTS.md`](COMPOSANTS.md) (ou la page « Composants » de l'administration) et [`DOUBLONS.md`](DOUBLONS.md).
+1. **Chercher.** Lire le sommaire de [`COMPOSANTS.md`](COMPOSANTS.md) (ou la page « Composants » de Tanière) et [`DOUBLONS.md`](DOUBLONS.md).
    Ne jamais recréer un élément sans avoir vérifié qu'il n'existe pas déjà.
 2. **Adapter.** Un composant proche existe : voir si une variante, une prop ou un contenu (`children`, `action`) suffit au besoin, sans casser ses usages.
    L'étendre plutôt que d'en écrire un second.

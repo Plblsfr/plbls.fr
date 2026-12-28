@@ -7,9 +7,10 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { IMAGES, PLATEFORMES } from './ci-plan.mjs'
+import { SERVICES_RUST } from './estompe/version.mjs'
 
 const racine = fileURLToPath(new URL('..', import.meta.url))
-const VERSIONS = JSON.parse(await readFile(join(racine, '.version'), 'utf8'))
+const VERSIONS = { ...Object.fromEntries(SERVICES_RUST.map((s) => [s, '0.0.0'])), ...JSON.parse(await readFile(join(racine, '.version'), 'utf8')) }
 const SCRIPTS_NATIFS = execFileSync('git', ['ls-files', '-co', '--exclude-standard', 'apps/*/*/ci/*.sh'], { cwd: racine, encoding: 'utf8' }).trim().split('\n')
 const PREFIXES = { api: 'estompe-api', app: 'estompe-app' }
 
@@ -80,7 +81,7 @@ test('le code commun fait tester tous les services', async (t) => {
 test('le front d’Estompe lance ses e2e', async (t) => {
   const plan = await planPr(t, 'web/estompe/src/app.ts')
   assert.deepEqual([plan.front, plan.e2e, plan.e2e_sections, plan.e2e_vigie], [true, true, true, false])
-  assert.deepEqual(plan.espaces, ['web/estompe'])
+  assert.deepEqual(plan.espaces, ['web/estompe', 'web/taniere'])
   assert.deepEqual(noms(plan), [])
 })
 

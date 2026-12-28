@@ -1,0 +1,14 @@
+{
+  "extends": ["@tsconfig/svelte/tsconfig.json", "../../tsconfig.base.json"],
+  "compilerOptions": {
+    "types": ["svelte", "vite/client", "vitest/globals", "@testing-library/jest-dom"],
+    "allowJs": true,
+    "checkJs": false,
+    "verbatimModuleSyntax": true,
+    "paths": {
+      "$plbls/*": ["../estompe/src/*"],
+      "@platform": ["../estompe/plateforme/src/platform.ts"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.svelte", "../estompe/src/vite-env.d.ts"]
+}

@@ -413,8 +413,7 @@ mod tests {
                 200,
                 json!({"sub": "alice", "generation": 1, "valid_until": fin, "permissions": {
                     "estompe:access": {"allow": ["*"], "deny": []},
-                    "estompe:vocal.screen": {"allow": ["*"], "deny": ["srv-1"]},
-                    "aegis:admin": {"allow": ["*"], "deny": []}
+                    "estompe:vocal.screen": {"allow": ["*"], "deny": ["srv-1"]}
                 }})
                 .to_string()
                 .into_bytes(),
@@ -434,7 +433,7 @@ mod tests {
             )
             .await
             .unwrap();
-        assert!(d.a("estompe:access") && d.a("aegis:admin"));
+        assert!(d.a("estompe:access"));
         assert!(
             d.a_sur("estompe:vocal.screen", "srv-2") && !d.a_sur("estompe:vocal.screen", "srv-1")
         );

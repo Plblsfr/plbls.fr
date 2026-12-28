@@ -170,7 +170,7 @@ fn refuser(state: &AppState, r: Refus) -> Response {
     let interdit = |code: &str, message: &str, nom: String| {
         json(
             StatusCode::FORBIDDEN,
-            &json!({ "error": code, "message": message, "name": nom, "plbls": state.config().plbls_url }),
+            &json!({ "error": code, "message": message, "name": nom, "plbls": state.config().plbls_url, "gateway": state.config().gateway_publique }),
         )
     };
     match r {

@@ -1,7 +1,5 @@
 export const ESPACES = {
-  admin: () => import('../components/AdminSpace.svelte'),
   films: () => import('../sections/entracte/FilmsSpace.svelte'),
-  regie: () => import('../sections/regie/RegieSpace.svelte'),
   sablier: () => import('../sections/sablier/SablierSpace.svelte'),
   tirelire: () => import('../sections/tirelire/TirelireSpace.svelte'),
   griffon: () => import('../sections/griffon/GriffonSpace.svelte'),

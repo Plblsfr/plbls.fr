@@ -15,14 +15,16 @@ d'Entracte, de la messagerie et de Virage, les trophées, les séries de jours, 
 
 ## Permissions
 
-Déclarées à aegis par manifeste (application `sablier`, renvoyé toutes les 10 minutes), toutes fermées par défaut :
+Déclarée à aegis par manifeste (application `sablier`, renvoyé toutes les 10 minutes), fermée par défaut :
 
 | Permission | Ouvre |
 |---|---|
 | `sablier:access` | ses statistiques (temps d'utilisation, Entracte, messagerie, Virage), ses trophées, ses badges d'Entracte, ses séries, ses récaps, ses réglages de partage, la liste des admins qui ont consulté ses stats (`GET /views`), l'export (`GET /export`) et l'effacement (`DELETE /data`) de ses données, et les stats et trophées publics d'une autre personne (`GET /profiles/{user}`) |
-| `sablier:admin` | configuration des trophées (`/admin/trophies`, `/admin/catalogue`), statistiques, trophées et récaps de n'importe qui (`/admin/people/{sub}/…`), totaux globaux (`/admin/totals`), journal des consultations (`/admin/audit`), effacement des données d'une personne |
 
-La personne visée n'est un paramètre que sur les routes `sablier:admin` (`/admin/people/{sub}/…`) : les routes `sablier:access` lisent
+Les routes `/admin/*` (trophées, stats de n'importe qui, totaux, journal des consultations, effacement des données d'une personne) ne répondent
+qu'à [Tanière](../taniere/README.md), avec le jeton `TANIERE_TOKEN` ; l'administrateur y est nommé par `X-Taniere-Sub` et `X-Taniere-Nom`.
+
+La personne visée n'est un paramètre que sur les routes d'administration (`/admin/people/{sub}/…`) : les routes `sablier:access` lisent
 toujours la personne de la session. Seule exception, `GET /profiles/{user}` (identifiant Estompe de la personne, pas son `sub`), qui
 ne sert que ce que la cible a rendu public. Un test sur la table des routes le vérifie (`routes::tests::c1_…`).
 
@@ -32,7 +34,7 @@ sans la permission). aegis injoignable : 503 `aegis_unavailable` sur les routes 
 tout est refusé.
 
 `GET /me` répond à toute personne connectée, sans permission Sablier : identité, permissions, `sections` (ce qu'elle peut ouvrir :
-`stats` avec `sablier:access`, `admin` avec `sablier:admin` ; vide = section à ne pas afficher) et `heartbeat_seconds`, l'intervalle des
+`stats` avec `sablier:access` ; vide = section à ne pas afficher) et `heartbeat_seconds`, l'intervalle des
 battements. `permissions.entracte` et `permissions.virage` disent si la personne a `entracte:access` et `virage:access` : aegis ne rend
 à Sablier, dans `POST /v1/effective`, que les permissions de l'application `sablier` ; Sablier les demande donc par
 `POST /v1/check` (même cache, 30 s au plus). aegis injoignable : `GET /me` répond quand même, permissions toutes fausses.
@@ -226,7 +228,7 @@ Une conduite compte au jour où elle finit. La vitesse moyenne est la distance d
 
 ## Trophées
 
-Le catalogue des trophées est en base (`trophees`), configurable par les routes `sablier:admin`. Le jeu de départ (32 trophées) est
+Le catalogue des trophées est en base (`trophees`), configurable par les routes d'administration. Le jeu de départ (32 trophées) est
 inséré par la migration `0003`. Un trophée est de l'un de deux genres :
 
 - **paliers** (`kind: tiers`) : une stat du catalogue, une période (`day`, `week`, `month`, `all`) et 1 à 6 seuils strictement
@@ -349,7 +351,7 @@ Lire son propre profil passe par le même appel et rend ce que les autres verrai
 
 ## Administration
 
-Routes `sablier:admin`. La configuration des trophées est décrite plus haut ; le reste :
+Routes réservées à Tanière. La configuration des trophées est décrite plus haut ; le reste :
 
 **Vue d'une personne.** `GET /admin/people/{sub}/usage`, `/entracte`, `/messaging`, `/virage` (même période), `/trophies`,
 `/streaks`, `/recaps` et `/recaps/{id}` rendent pour n'importe quel `sub` ce que la personne lit elle-même par les routes du même nom,
@@ -401,7 +403,7 @@ moment de la consultation), la personne consultée, la date. La ligne est écrit
   personne à cette heure », pas quelle statistique.
 - Un admin qui consulte ses propres stats, par ses routes ou par `/admin/people/<son sub>/…`, n'est pas journalisé.
 - Un effacement fait par un admin ajoute toujours une ligne, d'action `effacement`, dans la transaction de l'effacement.
-- `GET /admin/audit?before=<id>&limit=` (`sablier:admin`) rend le journal complet, du plus récent au plus ancien, par pages (50 par
+- `GET /admin/audit?before=<id>&limit=` rend le journal complet, du plus récent au plus ancien, par pages (50 par
   défaut, 200 au plus ; `next_before` donne la suite), avec le nom connu de chaque personne consultée (annuaire d'aegis, ou local en
   repli : champ `directory`).
 - `GET /views` (`sablier:access`) rend à chacun « qui a consulté mes stats » : date, nom de l'admin et action, 500 lignes au plus,
@@ -429,7 +431,7 @@ refuser (JSON incomplet).
 (`effacement::effacer`), toutes les lignes de la personne dans les tables de `tables_personnelles()` : évènements bruts, agrégats,
 trophées débloqués, récaps, réglages de partage, badges, session Entracte en cours, dernier battement, ligne d'annuaire. Entracte garde
 ses propres badges : seuls ceux obtenus ensuite reviennent dans Sablier (ou tous, en relançant `entracte importer-sablier`). Toute autre valeur de
-`confirm` : 400, rien n'est effacé. `DELETE /admin/people/{sub}/data` (`sablier:admin`, même corps) fait la même chose pour une autre
+`confirm` : 400, rien n'est effacé. `DELETE /admin/people/{sub}/data` (Tanière, même corps) fait la même chose pour une autre
 personne.
 
 - Après l'effacement, toutes les routes de lecture répondent comme pour une personne sans activité, et le profil ne montre plus rien.
@@ -457,6 +459,7 @@ Valeurs non secrètes dans [`plbls.env`](../../plbls.env), secrets dans Vault ([
 | `SABLIER_ESTOMPE_URL`, `SABLIER_ESTOMPE_TOKEN` | adresse interne de l'API d'Estompe et jeton de service pour la visibilité des profils ; sans les deux, `GET /profiles/{user}` ne sert rien (listes vides) |
 | `SABLIER_REDIS_URL`, `SABLIER_REDIS_PASSWORD`, `SABLIER_FILE_MAX` | file d'évènements, communes à Sablier et aux services qui émettent |
 | `AEGIS_TOKEN_SABLIER` | jeton de l'application `sablier` chez aegis (Vault `secret/sablier`) |
+| `TANIERE_TOKEN` | jeton avec lequel Tanière appelle les routes `/admin/*` (Vault `secret/commun`) |
 | `SABLIER_PUBLIC_URL` | adresse publique de l'API, lue par le front d'Estompe |
 | `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD`, `GATEWAY_URL`, `GATEWAY_INTERNE_URL`, `AEGIS_URL` | communes ; base `sablier` |
 
@@ -484,13 +487,13 @@ Valeurs non secrètes dans [`plbls.env`](../../plbls.env), secrets dans Vault ([
 ## Section web
 
 La section « Stats » de l'app d'Estompe (`web/estompe/src/sections/sablier`, route `#/stats`) lit ces routes : elle s'affiche avec
-`sablier:access` d'après `GET /me`, et l'entrée « Administration » avec `sablier:admin`. Chiffres par période, page des trophées, récap en histoire,
+`sablier:access` d'après `GET /me`. Chiffres par période, page des trophées, récap en histoire,
 pastille (`GET /unseen`, `POST /seen`), partage (`GET`/`PUT /sharing`) et bloc du profil (`GET /profiles/{user}`) : voir
 [`web/estompe/README.md`](../../web/estompe/README.md), « Section Stats ». Le front rédige tous les textes à partir des totaux et des
 `highlights`, et lit le nom des salons dans ce que la personne peut voir.
 
 « Partage et données » porte aussi l'export (`GET /export`, enregistré en fichier), l'effacement (`DELETE /data`, après avoir écrit
-EFFACER) et le journal « qui a consulté mes stats » (`GET /views`). L'administration (`#/stats/admin`) lit `/admin/people`, les stats
+EFFACER) et le journal « qui a consulté mes stats » (`GET /views`). L'administration est dans Tanière (Contenu, Journal et la fiche d'une personne) : elle lit `/admin/people`, les stats
 d'une personne par `/admin/people/{sub}/…` avec un bandeau qui rappelle que la consultation est journalisée, `/admin/totals`,
 `/admin/audit` et la configuration des trophées (`/admin/trophies`, `/admin/catalogue`) ; l'effacement des données d'une personne
 demande la même confirmation.

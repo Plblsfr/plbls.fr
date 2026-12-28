@@ -1,14 +1,14 @@
 import { config } from './config'
 import { debug } from './debuglog.svelte'
 import type { DrawOp, DrawView } from '../blocks/draw2gether/draw'
-import type { Evenement, EvenementAdmin, EvenementSaisie } from './evenement'
+import type { Evenement } from './evenement'
 import type { FilmDetail, FilmItem, FilmPlayback, FilmReject, PlaybackRequest } from '../sections/entracte/films'
 import type { FilmBadge } from '../sections/entracte/badges'
 import { releaseQuery, type ArrBlocked, type ArrError, type ArrHistory, type ArrImportFile, type ArrMissing, type ArrQueueItem, type ArrRelease, type ArrService, type ArrSheet, type ArrTitle, type ReleaseTarget } from '../sections/entracte/arr'
 import type { ActivityHistoryItem, ActivitySystem, ActivityTasks, ActivityUsers } from '../sections/entracte/activite'
 import type { EntracteMe, EntracteNotification, EntracteRequest, EntracteStatus, IntroAdmin, IntroDetail, IntroMode, RequestKind, RequestableSeries, SearchResult, SendChoice, SendOptions } from '../sections/entracte/entracte'
-import type { DemandeAcces, EtatDemande, LienInvitation,
-  AdminLimit, AdminLimits, AdminLive, AdminOverview, AdminBadge, Badge, BadgeInput, AdminUser, AdminStats, AdminLogEntry, AdminError, Changelog, ChangelogEntry, ChangelogInput,
+import type { EtatDemande, LienInvitation,
+  Badge, Changelog, 
   Person,
   Attachment, Channel, DM, LinkPreview, Me, Mention, Message, MessagePage,
   Server, ServerDetail, ServerInvite, Role, RoleInput, Override, Acces, AuditEntry, Ban, PermKey, VoiceParticipant, VoiceToken, WatchView, SessionKind, MusicTrack, MusicSuggestion, CustomEmoji, SoundboardSound, GifResult, Status, NotifySettings,
@@ -166,41 +166,9 @@ const send = <T>(m: string, p: string, b?: unknown) => request<T>(m, p, b)
 
 export const api = {
   me: () => get<Me>('/me'),
-  acces: <T = void>(methode: string, chemin: string, corps?: unknown) => send<T>(methode, `/admin/acces${chemin}`, corps),
-  adminLive: () => get<AdminLive>('/admin/live'),
-  adminOverview: () => get<AdminOverview>('/admin/overview'),
-  adminBadges: () => get<AdminBadge[]>('/admin/badges'),
-  createBadge: (b: BadgeInput) => post<Badge>('/admin/badges', b),
-  deleteBadge: (id: string) => send<void>('DELETE', `/admin/badges/${id}`),
-  grantBadge: (id: string, pseudo: string) => send<void>('PUT', `/admin/badges/${id}/users/${enc(pseudo)}`),
-  revokeBadge: (id: string, pseudo: string) => send<void>('DELETE', `/admin/badges/${id}/users/${enc(pseudo)}`),
-  adminUsers: (q: string) => get<AdminUser[]>(`/admin/users?q=${enc(q)}`),
-  suspendUser: (id: string, on: boolean) => send<void>(on ? 'PUT' : 'DELETE', `/admin/users/${id}/suspension`),
-  adminDeleteServer: (id: string) => send<void>('DELETE', `/admin/servers/${id}`),
-  adminStats: () => get<AdminStats>('/admin/stats'),
-  adminLimits: () => get<AdminLimits>('/admin/limits'),
-  setAdminLimit: (key: string, bytes: number) => send<AdminLimit>('PUT', `/admin/limits/${key}`, { bytes }),
-  resetAdminLimit: (key: string) => send<AdminLimit>('DELETE', `/admin/limits/${key}`),
-  adminLog: () => get<AdminLogEntry[]>('/admin/log'),
-  adminErrors: () => get<AdminError[]>('/admin/errors'),
   changelog: () => get<Changelog>('/changelog'),
   changelogSeen: () => post<void>('/changelog/seen'),
-  adminChangelog: () => get<ChangelogEntry[]>('/admin/changelog'),
-  createChangelog: (c: ChangelogInput) => post<ChangelogEntry>('/admin/changelog', c),
-  updateChangelog: (id: string, c: ChangelogInput) => send<ChangelogEntry>('PUT', `/admin/changelog/${id}`, c),
-  deleteChangelog: (id: string) => send<void>('DELETE', `/admin/changelog/${id}`),
   evenements: () => requestAt<{ events: Evenement[] }>(API_URL, 'GET', '/events', undefined, { discret: true }),
-  adminEvenements: () => get<EvenementAdmin[]>('/admin/events'),
-  createEvenement: (e: EvenementSaisie) => post<EvenementAdmin>('/admin/events', e),
-  updateEvenement: (id: string, e: EvenementSaisie) => send<EvenementAdmin>('PUT', `/admin/events/${id}`, e),
-  deleteEvenement: (id: string) => send<void>('DELETE', `/admin/events/${id}`),
-  botMessage: (content: string, to: string) => post<{ sent: number }>('/admin/bot/messages', { content, to }),
-  adminReports: (f: Record<string, string>) => get<Report[]>(`/admin/reports?${new URLSearchParams(Object.entries(f).filter(([, v]) => v))}`),
-  accessRequests: () => get<DemandeAcces[]>('/admin/acces/requests'),
-  refuseAccess: (id: string) => send<void>('DELETE', `/admin/acces/requests/${enc(id)}`),
-  adminReport: (id: string) => get<Report>(`/admin/reports/${id}`),
-  updateReport: (id: string, r: { status: string; duplicate_of?: string; notes: string; reply?: string; message?: string }) => send<Report>('PATCH', `/admin/reports/${id}`, r),
-  deleteReport: (id: string) => send<void>('DELETE', `/admin/reports/${id}`),
   sendReport: (r: ReportInput) => post<{ id: string; status: ReportStatus }>('/reports', r),
   myReports: () => get<Report[]>('/reports'),
   userBadges: (id: string) => get<Badge[]>(`/users/${id}/badges`),
@@ -408,11 +376,7 @@ export const api = {
   deleteServerIcon: (sid: string) => send<void>('DELETE', `/servers/${sid}/icon`),
   setServerIcon: (sid: string, img: Blob) => putImage(`/servers/${sid}/icon`, img),
   serverIconBlobUrl: (sid: string, version: number) => imageUrl(`/servers/${sid}/icon?v=${version}`),
-  updateBadge: (id: string, b: BadgeInput) => send<Badge>('PUT', `/admin/badges/${id}`, b),
-  setBadgeIcon: (id: string, img: Blob) => putImage(`/admin/badges/${id}/icon`, img),
-  deleteBadgeIcon: (id: string) => send<void>('DELETE', `/admin/badges/${id}/icon`),
   badgeIconBlobUrl: (id: string, version: number) => imageUrl(`/badges/${id}/icon?v=${version}`),
-  grantBadges: (id: string, pseudos: string[]) => post<{ granted: number; missing: string[] }>(`/admin/badges/${id}/users`, { pseudos }),
   voiceStats: (sid: string) => get<Record<string, number>>(`/servers/${sid}/voice/stats`),
   avatarBlob: (userId: string, version: number, serverId = '') => blobAt(API_URL, `${serverId ? `/servers/${serverId}` : ''}/users/${userId}/avatar?v=${version}`),
   pushKey: () => get<{ public_key: string }>('/push/key'),

@@ -278,3 +278,10 @@ html[data-pip="watch"] .watch-player, html[data-pip="music"] .music-dock:not([da
 html[data-pip="watch"] .watch-player, html[data-pip="watch"] .watch-player *, html[data-pip="music"] .music-dock:not([data-solo]), html[data-pip="music"] .music-dock:not([data-solo]) *, html[data-pip="solo"] .music-dock[data-solo], html[data-pip="solo"] .music-dock[data-solo] * { visibility: visible; }
 html[data-pip] :is(.lecteur-barre, .lecteur-haut, .lecteur-grand, .lecteur-msg, .lecteur-saut) { display: none; }
 
+.av[data-initiales]::before { content: attr(data-initiales); }
+.av-c1 { background: var(--av-1); color: var(--av-1-t); }
+.av-c2 { background: var(--av-2); color: var(--av-2-t); }
+.av-c3 { background: var(--av-3); color: var(--av-3-t); }
+.av-c4 { background: var(--av-4); color: var(--av-4-t); }
+.av-c5 { background: var(--av-5); color: var(--av-5-t); }
+.av-c6 { background: var(--av-6); color: var(--av-6-t); }

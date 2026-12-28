@@ -192,16 +192,16 @@ describe("Retour ferme la dernière chose ouverte", () => {
 
   it('remonter à une liste rend celle d’où l’on vient, avec son filtre', async () => {
     nouvelle()
-    router.go('#/regie/sheet?q=phare')
-    router.go('#/regie/sheet/radarr/12')
+    router.go('#/films/admin?q=phare')
+    router.go('#/films/admin/radarr/12')
     const arrive = new Promise((r) => window.addEventListener('popstate', r, { once: true }))
-    router.remonter('#/regie/sheet')
+    router.remonter('#/films/admin')
     await arrive
-    expect(location.hash).toBe('#/regie/sheet?q=phare')
-    router.go('#/regie/sheet/radarr/12')
-    router.go('#/regie/sheet/radarr/13')
-    router.remonter('#/regie/sheet')
-    expect(location.hash).toBe('#/regie/sheet')
+    expect(location.hash).toBe('#/films/admin?q=phare')
+    router.go('#/films/admin/radarr/12')
+    router.go('#/films/admin/radarr/13')
+    router.remonter('#/films/admin')
+    expect(location.hash).toBe('#/films/admin')
   })
 
   it('rechargée fenêtre ouverte, la page ne garde pas l’étape de la fenêtre', async () => {

@@ -3,7 +3,7 @@
 # Aucune route pour l'instant : seuls /auth/*, /healthz et /readyz sont actifs.
 
 # aegis : permissions des comptes (administration depuis Estompe, droits du connecté). L'administration est jugée par aegis
-# (rôle Keycloak aegis-admin ou permission aegis:admin). aegis lit le même GATEWAY_IDENTITE_SECRET.
+# (rôle Keycloak administrateur). aegis lit le même GATEWAY_IDENTITE_SECRET.
 [[routes]]
 prefix = "/api/aegis"
 upstream = "http://aegis:8080"

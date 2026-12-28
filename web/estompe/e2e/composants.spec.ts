@@ -7,13 +7,12 @@ const cors = { 'access-control-allow-origin': ORIGINE, 'access-control-allow-cre
 const json = (route: Route, body: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body), headers: cors })
 const preflight = (route: Route) => route.fulfill({ status: 204, headers: { ...cors, 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } })
 
-async function simuler(page: Page, composants: boolean) {
-  const capabilities = { 'estompe:admin.users': { allow: ['*'], deny: [] }, 'estompe:admin.components': { allow: composants ? ['*'] : [], deny: [] } }
+async function simuler(page: Page) {
   await page.route(`${ESTOMPE}/**`, (route) => {
     const url = new URL(route.request().url())
     if (route.request().method() === 'OPTIONS') return preflight(route)
     switch (url.pathname) {
-      case '/me': return json(route, { activated: true, allowed: true, admin: true, rights: ['access', 'admin'], capabilities, id: 'me', pseudo: 'moi', sub: 'kc-moi', blocks: [] })
+      case '/me': return json(route, { activated: true, allowed: true, admin: false, rights: ['access'], id: 'me', pseudo: 'moi', sub: 'kc-moi', blocks: [] })
       case '/unread': return json(route, { channels: [], dms: [], counts: {} })
       case '/me/notify-settings': return json(route, { levels: {}, types: { dm: true, mention: true, channel: true, voice: true }, preview: true, sound: true })
       case '/avatars': case '/statuses': return json(route, {})
@@ -23,47 +22,11 @@ async function simuler(page: Page, composants: boolean) {
   })
 }
 
-test('Sans estompe:admin.components : pas de section Composants, l’adresse ramène à la première section', async ({ page }) => {
-  await simuler(page, false)
-  await page.goto('/#/admin/composants')
-  await expect(page.getByRole('heading', { level: 1, name: /Utilisateurs/ })).toBeVisible()
-  await expect(page.getByRole('link', { name: /^composants$/i })).toHaveCount(0)
-  await expect(page.locator('#vitrine-Bouton')).toHaveCount(0)
-})
-
-test('Avec estompe:admin.components : catalogue vivant, sommaire sans changer de route, thème rendu en sortant', async ({ page }) => {
-  await simuler(page, true)
-  await page.goto('/#/admin/composants')
-  await expect(page.getByRole('heading', { level: 1, name: /Composants/ })).toBeVisible()
-  await expect(page.getByRole('link', { name: /^composants$/i }).first()).toBeVisible()
-  await expect(page.getByRole('heading', { level: 2, name: 'Segments' })).toBeVisible()
-  if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE })
-  const theme = await page.evaluate(() => document.documentElement.dataset.theme)
-  await page.getByRole('navigation', { name: 'Composants' }).getByRole('link', { name: 'Alerte' }).click()
-  await expect(page).toHaveURL(/#\/admin\/composants$/)
-  await expect(page.getByText('Impossible de charger l’historique.').first()).toBeInViewport()
-  await page.getByRole('group', { name: 'Thème' }).getByRole('button', { name: 'Fusain' }).click()
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-  await page.goto('/#/admin/users')
-  await expect(page.locator('#vitrine-Bouton')).toHaveCount(0)
-  expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe(theme)
-})
-
-test('À 1024 px : la page tient dans son volet, un guillemet ne quitte jamais son mot', async ({ page }) => {
-  await simuler(page, true)
-  await page.setViewportSize({ width: 1024, height: 700 })
-  await page.goto('/#/admin/composants')
-  await expect(page.getByRole('heading', { level: 2, name: 'Segments' })).toBeVisible()
-  const volet = page.locator('.adm-page')
-  expect(await volet.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0)
-  expect(await volet.evaluate((e) => e.textContent?.match(/.{0,20}(« | »).{0,20}/)?.[0])).toBeUndefined()
-})
-
 test('Navigation Espaces : en fenêtre étroite, molette et flèches donnent accès à tous les onglets', async ({ page }) => {
-  await simuler(page, true)
-  await page.route(/^http:\/\/(tirelire|griffon|escale|regie)\.test\//, (route) => {
+  await simuler(page)
+  await page.route(/^http:\/\/(tirelire|griffon|escale|pellicule)\.test\//, (route) => {
     if (route.request().method() === 'OPTIONS') return preflight(route)
-    return json(route, new URL(route.request().url()).pathname === '/me' ? { sub: 'kc-moi', name: 'moi', email: '', permissions: { access: true, admin: true } } : [])
+    return json(route, new URL(route.request().url()).pathname === '/me' ? { sub: 'kc-moi', name: 'moi', email: '', permissions: { access: true, admin: false } } : [])
   })
   await page.addInitScript(() => localStorage.setItem('estompe.prefs', JSON.stringify({ navigation: 'espaces' })))
   await page.setViewportSize({ width: 1600, height: 700 })
@@ -104,7 +67,7 @@ test('Navigation Espaces : en fenêtre étroite, molette et flèches donnent acc
 
 test('Salons vidéos et musique : ouvrir la discussion ou « Marquer comme lu » efface la pastille, regarder les vidéos la garde', async ({ page }) => {
   const lus: string[] = []
-  await simuler(page, true)
+  await simuler(page)
   await page.route(`${ESTOMPE}/**`, (route) => {
     const { pathname } = new URL(route.request().url())
     if (route.request().method() === 'OPTIONS') return preflight(route)

@@ -571,14 +571,14 @@ const DOC: &[Doc] = &[
         HttpMethod::Get,
         "/admin/badges",
         "administration",
-        "Badges et pseudos qui les portent. Permission `estompe:admin`",
+        "Badges et pseudos qui les portent. Réservé à Tanière",
         &[("200", "ok"), NON_AUTH, INTERDIT],
     ),
     (
         HttpMethod::Post,
         "/admin/badges",
         "administration",
-        "Crée un badge. Journalisé. Permission `estompe:admin`",
+        "Crée un badge. Journalisé. Réservé à Tanière",
         &[
             ("201", "ok"),
             (
@@ -594,7 +594,7 @@ const DOC: &[Doc] = &[
         HttpMethod::Put,
         "/admin/badges/{id}",
         "administration",
-        "Modifie nom, couleur, description et ordre d'affichage. Journalisé. Permission `estompe:admin`",
+        "Modifie nom, couleur, description et ordre d'affichage. Journalisé. Réservé à Tanière",
         &[
             ("200", "ok"),
             (
@@ -611,14 +611,14 @@ const DOC: &[Doc] = &[
         HttpMethod::Delete,
         "/admin/badges/{id}",
         "administration",
-        "Supprime le badge et le retire à tous. Permission `estompe:admin`",
+        "Supprime le badge et le retire à tous. Réservé à Tanière",
         &[("204", "ok"), NON_AUTH, INTERDIT, INTROUVABLE],
     ),
     (
         HttpMethod::Put,
         "/admin/badges/{id}/icon",
         "administration",
-        "Remplace l'image du badge ; corps = le fichier. SVG nettoyé (64 Ko), WebP fixe, PNG ou JPEG (256 Ko, 512 px au plus). Permission `estompe:admin`",
+        "Remplace l'image du badge ; corps = le fichier. SVG nettoyé (64 Ko), WebP fixe, PNG ou JPEG (256 Ko, 512 px au plus). Réservé à Tanière",
         &[
             ("204", "ok"),
             ("400", "invalid_image"),
@@ -632,7 +632,7 @@ const DOC: &[Doc] = &[
         HttpMethod::Delete,
         "/admin/badges/{id}/icon",
         "administration",
-        "Supprime l'image du badge. Permission `estompe:admin`",
+        "Supprime l'image du badge. Réservé à Tanière",
         &[("204", "ok"), NON_AUTH, INTERDIT, INTROUVABLE],
     ),
     (
@@ -646,7 +646,7 @@ const DOC: &[Doc] = &[
         HttpMethod::Post,
         "/admin/badges/{id}/users",
         "administration",
-        "Attribue le badge à plusieurs pseudos (1 à 100). Journalisé. Permission `estompe:admin`",
+        "Attribue le badge à plusieurs pseudos (1 à 100). Journalisé. Réservé à Tanière",
         &[
             ("200", "ok"),
             ("400", "invalid_pseudos"),
@@ -659,7 +659,7 @@ const DOC: &[Doc] = &[
         HttpMethod::Put,
         "/admin/badges/{id}/users/{pseudo}",
         "administration",
-        "Attribue le badge au pseudo. Permission `estompe:admin`",
+        "Attribue le badge au pseudo. Réservé à Tanière",
         &[
             ("204", "ok"),
             NON_AUTH,
@@ -671,7 +671,7 @@ const DOC: &[Doc] = &[
         HttpMethod::Delete,
         "/admin/badges/{id}/users/{pseudo}",
         "administration",
-        "Retire le badge au pseudo. Permission `estompe:admin`",
+        "Retire le badge au pseudo. Réservé à Tanière",
         &[
             ("204", "ok"),
             NON_AUTH,

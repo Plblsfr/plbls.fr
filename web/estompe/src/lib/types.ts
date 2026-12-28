@@ -44,7 +44,7 @@ export interface ReportInput { title: string; description: string; category: str
 export interface AdminError { at: string; method: string; path: string; status: number }
 export interface Capacite { allow: string[]; deny: string[] }
 export type Capacites = Record<string, Capacite>
-export interface Me { activated: boolean; allowed: boolean; admin?: boolean; rights?: ('access' | 'admin' | 'acces' | 'users')[]; capabilities?: Capacites; id?: string; pseudo?: string; sub?: string; cinema?: boolean; max_video_size?: number; limits?: Partial<Limites>; transcription?: '' | 'alpha' | 'on'; blocks?: string[]; account_name?: string; access_requests?: Record<string, EtatDemande> }
+export interface Me { activated: boolean; allowed: boolean; admin?: boolean; rights?: ('access' | 'admin')[]; capabilities?: Capacites; id?: string; pseudo?: string; sub?: string; cinema?: boolean; max_video_size?: number; limits?: Partial<Limites>; transcription?: '' | 'alpha' | 'on'; blocks?: string[]; account_name?: string; access_requests?: Record<string, EtatDemande> }
 export type EtatDemande = 'pending' | 'refused' | 'granted'
 export interface LienInvitation { name: string; icon_version: number; members: number; invited_by: string; server_id?: string | null; opens_access?: boolean }
 export interface DemandeAcces { id: string; sub: string; service: string; permission: string; name: string; created_at: string; user_id: string | null }

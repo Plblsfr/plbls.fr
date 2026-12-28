@@ -6,11 +6,11 @@ routes dans [`openapi.yaml`](../../docs/vigie/openapi.yaml). L'image sert aussi 
 | Module | Rôle |
 |---|---|
 | `config.rs` | variables `VIGIE_*` et communes (valeurs dans [`plbls.env`](../../plbls.env), secrets dans [`deploy/vigie/.env.example`](../../deploy/vigie/.env.example)) |
-| `routes.rs` | table des routes de l'API, chacune avec une permission ou une exception motivée ; front statique et en-têtes de sécurité |
-| `garde.rs`, `identite.rs`, `droits.rs` | gateway (`/auth/me`), aegis (manifeste, `/v1/effective`), CORS et CSRF |
-| `etat.rs` | état partagé et tâches de fond : surveillances à vérifier chaque seconde, manifeste toutes les 10 minutes |
+| `routes.rs` | table des routes de l'API, chacune réservée à Tanière ou avec une exception motivée ; front statique et en-têtes de sécurité |
+| `garde.rs` | jeton de Tanière (`commun::taniere`) |
+| `etat.rs` | état partagé et tâches de fond : surveillances à vérifier chaque seconde |
 | `sondes.rs` | vérification HTTP ou TCP, passage en panne ou en ligne, agrégat du jour, incidents |
-| `surveillances.rs` | administration des surveillances (`vigie:admin`) |
+| `surveillances.rs` | administration des surveillances |
 | `statut.rs` | page d'état publique, gardée 10 secondes en mémoire |
 
 ## Développement

@@ -2,7 +2,7 @@
   import { Attente, Icon, Etiquette } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
   import { api } from '../../lib/api'
-  import { REPORT_CATEGORIES, REPORT_STATUS, label } from './report'
+  import { REPORT_CATEGORIES, REPORT_STATUS, label } from './libelles'
   import { hrefs } from '../../lib/route.svelte'
   import { openReport, reportNav } from './report.svelte'
   import { Lecture } from '../../lib/lecture.svelte'

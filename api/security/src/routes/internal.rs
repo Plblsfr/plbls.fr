@@ -177,7 +177,7 @@ mod tests {
         assert_eq!(lire(state.clone(), "admin-1", "autre").await.0, 401);
         assert_eq!(
             lire(state.clone(), "admin-1", "interne").await,
-            (200, r#"{"roles":["user","aegis-admin"]}"#.into())
+            (200, r#"{"roles":["user","administrateur"]}"#.into())
         );
         assert_eq!(lire(state.clone(), "desactive", "interne").await.0, 404);
         assert_eq!(lire(state.clone(), "inconnu", "interne").await.0, 404);

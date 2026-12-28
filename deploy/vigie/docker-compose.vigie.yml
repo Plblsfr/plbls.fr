@@ -11,7 +11,7 @@ services:
       - RUST_LOG
       - SENTINELLE_TOKEN
       - DATABASE_PASSWORD
-      - AEGIS_TOKEN_VIGIE
+      - TANIERE_TOKEN
     expose: ["8080"]
     networks: [plbls-net, postgres-net]
 

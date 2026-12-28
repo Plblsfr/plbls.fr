@@ -13,6 +13,7 @@ services:
       - DATABASE_PASSWORD
       - SABLIER_REDIS_PASSWORD
       - AEGIS_TOKEN_SABLIER
+      - TANIERE_TOKEN
       - SABLIER_ESTOMPE_TOKEN
     expose: ["8080"]
     networks: [plbls-net, postgres-net]
