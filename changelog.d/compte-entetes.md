@@ -1,0 +1,1 @@
+- [x] Paramètres › Compte s’ouvre de nouveau. L'écran affichait « Connexion au serveur impossible » : le gateway refusait les en-têtes de version et de plateforme envoyés par l'app. Non vérifié : écran ouvert avec un vrai compte en production.
