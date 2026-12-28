@@ -1,0 +1,19 @@
+meta {
+  name: POST /auth/account/passkey/confirm sans cookie
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{gw}}/auth/account/passkey/confirm
+  body: json
+  auth: none
+}
+
+body:json {
+  {"name":"x","client_data":"x","attestation_object":"x"}
+}
+
+tests {
+  test("401", function () { expect(res.status).to.equal(401); });
+}

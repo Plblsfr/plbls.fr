@@ -7,11 +7,7 @@ use dictee::{
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
-        )
-        .init();
+    commun::journal::initialiser("dictee");
     let env = commun::env::Env::charger();
     let c = Config::from_env(|k| env.get(k)).map_err(anyhow::Error::msg)?;
     let moteur =

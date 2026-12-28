@@ -1,4 +1,5 @@
 mod auth;
+mod courriel;
 mod identity;
 mod oidc;
 mod origin;
@@ -15,10 +16,7 @@ use axum::{
     http::{HeaderValue, Method, header},
     middleware,
 };
-use tower_http::{
-    cors::{AllowOrigin, CorsLayer},
-    trace::TraceLayer,
-};
+use tower_http::cors::{AllowOrigin, CorsLayer};
 
 use settings::Settings;
 
@@ -27,6 +25,7 @@ pub struct AppState {
     pub settings: Arc<Settings>,
     pub store: session::Store,
     pub oidc: Arc<oidc::Oidc>,
+    pub courriel: Option<courriel::Courriel>,
     /// Client du reverse proxy : pas de redirections suivies, pas de durée maximale (streaming).
     pub proxy_http: reqwest::Client,
 }
@@ -52,11 +51,7 @@ fn cors(settings: Arc<Settings>) -> CorsLayer {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
-        )
-        .init();
+    commun::journal::initialiser("security");
 
     let settings = Arc::new(Settings::load()?);
     let redis = redis::Client::open(settings.redis.url.as_str())?
@@ -72,6 +67,7 @@ async fn main() -> anyhow::Result<()> {
     let state = AppState {
         store: session::Store::new(redis),
         oidc: Arc::new(oidc::Oidc::new(settings.oidc.clone())?),
+        courriel: courriel::Courriel::depuis(&settings.smtp),
         proxy_http,
         settings: settings.clone(),
     };
@@ -80,6 +76,7 @@ async fn main() -> anyhow::Result<()> {
         .merge(routes::health::router())
         .merge(routes::assets::router())
         .merge(routes::web::router())
+        .merge(routes::compte::router())
         .merge(routes::internal::router())
         .merge(routes::proxy::router())
         .layer(middleware::from_fn_with_state(
@@ -87,7 +84,7 @@ async fn main() -> anyhow::Result<()> {
             routes::web::rate_limit,
         ))
         .layer(cors(settings.clone()))
-        .layer(TraceLayer::new_for_http())
+        .layer(middleware::from_fn(commun::journal::requetes))
         .with_state(state);
 
     let listener = tokio::net::TcpListener::bind(&settings.server.bind).await?;

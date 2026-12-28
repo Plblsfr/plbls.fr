@@ -91,6 +91,8 @@ Variables communes, de même nom et de même sens partout :
 | `SABLIER_REDIS_URL` / `SABLIER_REDIS_PASSWORD`, `SABLIER_FILE_MAX` | `plbls.env` / Vault `secret/commun` | file d'évènements des statistiques : `redis` (mot de passe de l'utilisateur ACL `sablier`), Sablier (lecture), Entracte, Estompe et Escale (émission) ; URL avec l'utilisateur, le mot de passe y est ajouté ; plafond de la file |
 | `GATEWAY_URL`, `GATEWAY_INTERNE_URL` | `plbls.env` | gateway public (navigateurs) ; le même par le réseau Docker pour aegis, entracte, estompe, regie, sablier, tirelire, griffon, escale, pellicule, vigie, grenier (aucun appel entre services ne sort du VPS) |
 | `GATEWAY_IDENTITE_SECRET`, `GATEWAY_INTERNE_TOKEN` | Vault `secret/commun` | en-têtes d'identité signés (gateway, aegis) ; Bearer des routes `/internal/*` du gateway (gateway, aegis) |
+| `GATEWAY__SMTP__URL`, `GATEWAY__SMTP__FROM` | Vault `secret/security` (l'expéditeur est facultatif) | envoi du code de changement d'adresse e-mail (gateway) |
+| `GATEWAY__PASSKEYS__RP_ID` | `plbls.env` | site des clés d'accès (gateway), le même que dans Keycloak ; vide : clés d'accès absentes de plbls.fr |
 | `AEGIS_URL`, `AEGIS_ADMIN_ROLE`, `AEGIS_REDIS_PREFIX` | `plbls.env` | aegis et ses clients |
 | `AEGIS_TOKEN_<APPLICATION>` | Vault `secret/<client>` | le client (son jeton) et aegis, qui accepte chaque variable du préfixe comme service `<nom>` en minuscules |
 | `ENTRACTE_INTERNE_URL`, `ENTRACTE_SERVICE_TOKEN` | `plbls.env` / Vault `secret/entracte` | Entracte et le salon cinéma d'Estompe |
@@ -105,6 +107,22 @@ Variables communes, de même nom et de même sens partout :
 - **Changer un secret** : le modifier dans Vault puis redéployer la stack ; les conteneurs ne relisent pas leur environnement.
 - **Noms** : une variable appartient à un seul projet, sauf les communes ci-dessus ; un jeton partagé par deux services n'a qu'un nom.
 - **Valeurs** : pas de `$` dans un secret (Compose l'interpréterait dans `.env`) ; `openssl rand -hex 32` convient.
+
+### Journaux
+
+Chaque backend Rust écrit sur sa sortie standard une ligne JSON par évènement (`api/commun/src/journal.rs`), réglée par `RUST_LOG` :
+
+| Champ | Sens |
+|---|---|
+| `timestamp`, `level`, `source`, `target`, `message` | date UTC, niveau, service, module et texte |
+| `request_id` | commun à toutes les lignes d'une même requête |
+| `method`, `path`, `route`, `status`, `duration_ms` | la requête et son résultat ; `route` est le motif (`/notes/{id}`), absent pour une adresse inconnue |
+| `ip`, `agent`, `user` | origine et identifiant du compte (`service:<nom>` pour un appel entre services, chez aegis) |
+
+Niveau d'une requête : `ERROR` pour un 5xx, `WARN` pour un 401, 403 ou 429, `INFO` sinon. Jamais écrits : les paramètres de requête (positions d'Escale), les corps, les cookies ;
+les jetons, codes d'invitation et tuiles de carte du chemin sont masqués. Les sondes réussies (`/healthz`, `/readyz`) sont ignorées. Un plantage (`target` `panique`) est écrit de la même façon.
+Estompe garde en plus le détail de ses échanges, corps courts compris (`api/estompe/README.md`).
+Docker garde au plus 5 fichiers de 20 Mo par service (`x-journaux` du compose).
 
 Domaines : deux hôtes, `plbls.fr` pour le web (`web` 8080, qui sert aussi `/updates/` des apps) et `api.plbls.fr` pour les API, un chemin
 par service retiré avant de transmettre (« strip path ») : `/security` (`auth-gateway`), `/estompe` (`estompe-api`), `/entracte`, `/regie`,

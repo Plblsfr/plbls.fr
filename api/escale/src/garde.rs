@@ -91,6 +91,7 @@ pub async fn personne(
     strict: bool,
 ) -> Result<Personne, Response> {
     let identite = identifier(state, entetes).await?;
+    commun::journal::personne(&identite.sub);
     let droits = match state.droits_de(&identite, droit).await {
         Ok(d) => d,
         Err(_) if !strict => Droits::default(),
