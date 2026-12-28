@@ -1,6 +1,6 @@
 # CI / CD (GitHub Actions)
 
-La CI est commune au monorepo (`.github/workflows/` à la racine). Runners GitHub (`ubuntu-latest`, `macos-latest` pour les apps Mac).
+La CI est commune au monorepo (`.github/workflows/` à la racine). Runners GitHub (`ubuntu-latest`, `macos-15-intel` pour les apps Mac, les machines Mac arm64 manquant trop souvent).
 
 1. **PR vers `develop`** : l'essentiel, en parallèle, sans construire d'image ni d'app.
 2. **PR de livraison**, de `develop` vers `main` : versions et changelog, tous les contrôles sur l'ensemble de ce qui part, puis les images et les apps, construites et essayées une seule fois.
