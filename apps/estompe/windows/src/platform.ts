@@ -12,6 +12,7 @@ import { contenusIa, pagesIa } from '../../../../web/estompe/src/sections/ia/rec
 import { auth } from './auth'
 import { enregistrementWindows } from './enregistrement'
 import { capture, captureSelf } from './capture'
+import { creerCle } from './cles'
 import { startMsgOverlay } from './msg-overlay.svelte'
 import MsgOverlay from './MsgOverlay.svelte'
 import { notifications } from './notifications'
@@ -38,6 +39,7 @@ export const platform: Platform = {
   updates,
   auth,
   notifications,
+  creerCle: /Windows/.test(navigator.userAgent) ? creerCle : undefined,
   capture,
   globalPtt,
   chrome: FenetreBarre,

@@ -11,6 +11,7 @@ use serde_json::json;
 
 use super::compte::{OTP, Preuve, Refus, connecte, moyens, panne, prouver};
 use crate::AppState;
+use crate::routes::secours;
 use crate::session;
 
 const PERIODE: u64 = 30;
@@ -96,7 +97,7 @@ pub async fn confirmer(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(corps): Json<Code>,
-) -> Result<StatusCode, Refus> {
+) -> Result<Response, Refus> {
     const EXPIRE: Refus = Refus(
         StatusCode::GONE,
         "otp_expired",
@@ -138,18 +139,40 @@ pub async fn confirmer(
         .await
         .map_err(|e| panne("activation de la double authentification", e))?;
     tracing::info!(user = %moi.id, "double authentification activée");
-    Ok(StatusCode::NO_CONTENT)
+    let codes = secours::remplacer(&state, &moi.id)
+        .await
+        .unwrap_or_default();
+    Ok(Json(json!({ "recovery_codes": codes })).into_response())
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+pub enum Retrait {
+    Preuve(Preuve),
+    ConnexionRecente {},
 }
 
 pub async fn retirer(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Json(preuve): Json<Preuve>,
+    Json(corps): Json<Retrait>,
 ) -> Result<StatusCode, Refus> {
     let moi = connecte(&state, &headers, Method::POST).await?;
-    prouver(&state, &moi.id, &preuve).await?;
+    match corps {
+        Retrait::Preuve(preuve) => {
+            prouver(&state, &moi.id, &preuve).await?;
+        }
+        Retrait::ConnexionRecente {} if moi.recent => {}
+        Retrait::ConnexionRecente {} => {
+            return Err(Refus(
+                StatusCode::FORBIDDEN,
+                "login_too_old",
+                "Ta connexion date de plus de dix minutes. Déconnecte-toi puis reconnecte-toi.",
+            ));
+        }
+    }
     for m in moyens(&state, &moi.id).await? {
-        if m["type"] == OTP
+        if (m["type"] == OTP || m["type"] == secours::SECOURS)
             && let Some(id) = m["id"].as_str()
         {
             state
@@ -208,9 +231,13 @@ mod tests {
         assert_eq!(appel("/confirm", json!({ "code": "abc" })).await.0, 400);
         assert!(kc.compte().moyens.is_empty());
         let code = code_a(&demande.secret, session::now() / PERIODE);
-        assert_eq!(appel("/confirm", json!({ "code": code })).await.0, 204);
+        let (s, v) = appel("/confirm", json!({ "code": code })).await;
+        assert_eq!(
+            (s, v["recovery_codes"].as_array().unwrap().len()),
+            (200, 12)
+        );
         assert_eq!(appel("/confirm", json!({ "code": code })).await.0, 410);
-        assert_eq!(kc.compte().moyens.len(), 1);
+        assert_eq!(kc.compte().moyens.len(), 2);
         assert_eq!(kc.compte().moyens[0]["type"], "otp");
 
         kc.compte().otp = Some("123456".into());
@@ -222,7 +249,14 @@ mod tests {
                 .0,
             403
         );
+        assert_eq!(appel("/remove", json!({})).await.0, 403);
+        let moyens = kc.compte().moyens.clone();
         assert_eq!(appel("/remove", preuve).await.0, 204);
+        assert!(kc.compte().moyens.is_empty(), "codes de secours compris");
+
+        kc.compte().moyens = moyens;
+        kc.compte().connexion = session::now() - 60;
+        assert_eq!(appel("/remove", json!({})).await.0, 204);
         assert!(kc.compte().moyens.is_empty());
     }
 }

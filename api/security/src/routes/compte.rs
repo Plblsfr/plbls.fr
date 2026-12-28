@@ -14,7 +14,7 @@ use crate::AppState;
 use crate::auth::{self, AuthError};
 use crate::courriel::adresse_valide;
 use crate::oidc::ChangementEmail;
-use crate::routes::{cles, otp};
+use crate::routes::{cles, otp, secours};
 use crate::session::{self, CODE_TTL, DemandeEmail};
 
 const MOT_DE_PASSE_MIN: usize = 8;
@@ -24,6 +24,7 @@ const FENETRE_MOT_DE_PASSE: u64 = 900;
 const ENVOIS: u64 = 5;
 const FENETRE_ENVOIS: u64 = 3600;
 const ESSAIS_CODE: u64 = 5;
+const CONNEXION_RECENTE: u64 = 600;
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -34,6 +35,7 @@ pub fn router() -> Router<AppState> {
         .route("/auth/account/otp", post(otp::demander))
         .route("/auth/account/otp/confirm", post(otp::confirmer))
         .route("/auth/account/otp/remove", post(otp::retirer))
+        .route("/auth/account/recovery-codes", post(secours::refaire))
         .route("/auth/account/passkey", post(cles::demander))
         .route("/auth/account/passkey/confirm", post(cles::confirmer))
         .route("/auth/account/passkey/remove", post(cles::retirer))
@@ -66,6 +68,7 @@ pub(super) fn panne(quoi: &str, e: impl std::fmt::Display) -> Refus {
 pub(super) struct Connecte {
     pub id: String,
     session: Option<String>,
+    pub recent: bool,
 }
 
 pub(super) async fn connecte(
@@ -101,6 +104,9 @@ pub(super) async fn connecte(
         .map_err(|e| panne("jeton du compte", e))?;
     Ok(Connecte {
         id: claims.sub,
+        recent: claims
+            .auth_time
+            .is_some_and(|t| t + CONNEXION_RECENTE > session::now()),
         session: claims.sid,
     })
 }
@@ -197,6 +203,8 @@ async fn lire(State(state): State<AppState>, headers: HeaderMap) -> Result<Respo
             "email": compte["email"].as_str().unwrap_or_default(),
             "email_editable": state.courriel.is_some(),
             "otp": otp,
+            "recent_login": moi.recent,
+            "recovery_codes": secours::restants(&moyens),
             "passkeys": cles::liste(&state, &moi.id, &moyens),
         })),
     )
@@ -547,7 +555,7 @@ pub(super) mod tests {
         assert_eq!(r.entete("cache-control"), "no-store");
         assert_eq!(
             serde_json::from_str::<Value>(&r.corps).unwrap(),
-            json!({ "email": "alice@example.org", "email_editable": false, "otp": false, "passkeys": null })
+            json!({ "email": "alice@example.org", "email_editable": false, "otp": false, "recent_login": false, "recovery_codes": null, "passkeys": null })
         );
         let anonyme = Request::get("/auth/account").body(Body::empty()).unwrap();
         assert_eq!(

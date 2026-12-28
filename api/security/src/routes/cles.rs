@@ -119,17 +119,62 @@ struct DonneesClient {
     origin: String,
 }
 
-fn lire_cle(rp: &str, defi: &str, client: &str, donnees: &str) -> Option<NouvelleCle> {
+fn origine_android(certificat: &str) -> Option<String> {
+    let octets = certificat
+        .split(':')
+        .map(|o| u8::from_str_radix(o, 16).ok())
+        .collect::<Option<Vec<u8>>>()?;
+    Some(format!(
+        "android:apk-key-hash:{}",
+        URL_SAFE_NO_PAD.encode(octets)
+    ))
+}
+
+fn origine_juste(state: &AppState, rp: &str, origine: &str) -> bool {
+    let s = &state.settings;
+    if s.server.extra_origins.iter().any(|o| o == origine)
+        || origine_android(&s.passkeys.android_cert).is_some_and(|o| o == origine)
+    {
+        return true;
+    }
+    let Ok(url) = Url::parse(origine) else {
+        return false;
+    };
+    let hote = url.host_str().unwrap_or_default();
+    let du_site = hote == rp || hote.strip_suffix(rp).is_some_and(|h| h.ends_with('.'));
+    du_site && (url.scheme() == "https" || hote == "localhost")
+}
+
+fn donnees_authentificateur(attestation: &[u8]) -> Option<&[u8]> {
+    const CLE_CBOR: &[u8] = b"\x68authData";
+    let i = attestation
+        .windows(CLE_CBOR.len())
+        .position(|f| f == CLE_CBOR)?;
+    let (taille, reste) = match attestation.get(i + CLE_CBOR.len()..)? {
+        [0x58, n, reste @ ..] => (usize::from(*n), reste),
+        [0x59, a, b, reste @ ..] => (usize::from(u16::from_be_bytes([*a, *b])), reste),
+        _ => return None,
+    };
+    reste.get(..taille)
+}
+
+fn lire_cle(
+    state: &AppState,
+    rp: &str,
+    defi: &str,
+    client: &str,
+    attestation: &str,
+) -> Option<NouvelleCle> {
     let client: DonneesClient =
         serde_json::from_slice(&URL_SAFE_NO_PAD.decode(client).ok()?).ok()?;
-    let origine = Url::parse(&client.origin).ok()?;
-    let hote = origine.host_str()?;
-    let hote_juste = hote == rp || hote.strip_suffix(rp).is_some_and(|h| h.ends_with('.'));
-    let sure = origine.scheme() == "https" || hote == "localhost";
-    if client.genre != "webauthn.create" || client.challenge != defi || !hote_juste || !sure {
+    if client.genre != "webauthn.create"
+        || client.challenge != defi
+        || !origine_juste(state, rp, &client.origin)
+    {
         return None;
     }
-    let d = URL_SAFE_NO_PAD.decode(donnees).ok()?;
+    let attestation = URL_SAFE_NO_PAD.decode(attestation).ok()?;
+    let d = donnees_authentificateur(&attestation)?;
     let (hachage, reste) = d.split_at_checked(32)?;
     let (entete, reste) = reste.split_at_checked(23)?;
     if hachage != Sha256::digest(rp).as_slice()
@@ -166,7 +211,7 @@ fn lire_cle(rp: &str, defi: &str, client: &str, donnees: &str) -> Option<Nouvell
 pub struct Creation {
     name: String,
     client_data: String,
-    authenticator_data: String,
+    attestation_object: String,
 }
 
 pub async fn confirmer(
@@ -202,10 +247,11 @@ pub async fn confirmer(
         ));
     };
     let Some(cle) = lire_cle(
+        &state,
         rp,
         &demande.defi,
         &corps.client_data,
-        &corps.authenticator_data,
+        &corps.attestation_object,
     ) else {
         return Err(Refus(
             StatusCode::BAD_REQUEST,
@@ -296,14 +342,28 @@ mod tests {
         d
     }
 
-    #[test]
-    fn cle_lue_seulement_pour_ce_site_et_ce_defi() {
+    fn attestation(donnees: &[u8]) -> String {
+        let mut a = b"\xa3\x63fmt\x64none\x67attStmt\xa0\x68authData\x58".to_vec();
+        a.push(donnees.len() as u8);
+        a.extend(donnees);
+        URL_SAFE_NO_PAD.encode(a)
+    }
+
+    #[tokio::test]
+    async fn cle_lue_seulement_pour_ce_site_et_ce_defi() {
+        let Some((mut state, _kc)) = etat().await else {
+            return;
+        };
+        let s = std::sync::Arc::make_mut(&mut state.settings);
+        s.server.extra_origins = vec!["https://tauri.localhost".into()];
+        s.passkeys.android_cert = "FB:FF:0A".into();
         let lire = |origine: &str, defi: &str, d: &[u8]| {
             lire_cle(
+                &state,
                 "plbls.fr",
                 "defi",
                 &client(origine, defi),
-                &URL_SAFE_NO_PAD.encode(d),
+                &attestation(d),
             )
         };
         let bon = donnees("plbls.fr", 0x45);
@@ -317,8 +377,16 @@ mod tests {
         let e = lire("https://beta.plbls.fr", "defi", &etendu).unwrap();
         assert_eq!(e.publique, c.publique, "extensions laissées de côté");
 
+        for origine in ["https://tauri.localhost", "android:apk-key-hash:-_8K"] {
+            assert!(lire(origine, "defi", &bon).is_some(), "{origine}");
+        }
         assert!(lire("https://plbls.fr", "autre", &bon).is_none());
-        for origine in ["https://faux-plbls.fr", "http://plbls.fr", "https://x.fr"] {
+        for origine in [
+            "https://faux-plbls.fr",
+            "http://plbls.fr",
+            "https://x.fr",
+            "android:apk-key-hash:AAAA",
+        ] {
             assert!(lire(origine, "defi", &bon).is_none(), "{origine}");
         }
         assert!(lire("https://plbls.fr", "defi", &donnees("x.fr", 0x45)).is_none());
@@ -362,7 +430,7 @@ mod tests {
             let corps = json!({
                 "name": " Téléphone ",
                 "client_data": client(origine, v["challenge"].as_str().unwrap()),
-                "authenticator_data": URL_SAFE_NO_PAD.encode(donnees("plbls.fr", 0x45)),
+                "attestation_object": attestation(&donnees("plbls.fr", 0x45)),
             });
             (v, appel("/confirm", corps.clone()).await.0, corps)
         };

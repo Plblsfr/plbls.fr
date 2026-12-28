@@ -48,6 +48,8 @@ pub struct CompteKc {
     pub otp: Option<String>,
     pub sessions: Vec<String>,
     pub moyens: Vec<Value>,
+    pub connexion: u64,
+    pub suivant: usize,
 }
 
 pub struct FauxKeycloak {
@@ -176,8 +178,9 @@ async fn modifier(State(e): State<Arc<Etat>>, Json(v): Json<Value>) -> StatusCod
         let mut c = e.compte.lock().unwrap();
         for m in nouveaux {
             let mut m = m.clone();
-            m["id"] = format!("moyen-{}", c.moyens.len()).into();
+            m["id"] = format!("moyen-{}", c.suivant).into();
             c.moyens.push(m);
+            c.suivant += 1;
         }
         return StatusCode::NO_CONTENT;
     }
@@ -232,6 +235,8 @@ impl FauxKeycloak {
                 otp: None,
                 sessions: vec!["s1".into(), "s2".into(), "s3".into()],
                 moyens: vec![],
+                connexion: 0,
+                suivant: 0,
             }),
         });
         let app = Router::new()
@@ -274,7 +279,7 @@ impl FauxKeycloak {
         let mut h = Header::new(Algorithm::RS256);
         h.kid = Some("k1".into());
         let mut c = json!({
-            "sub": "u1", "iss": self.etat.issuer, "aud": aud, "azp": "web", "exp": exp, "sid": "s1",
+            "sub": "u1", "auth_time": self.compte().connexion, "iss": self.etat.issuer, "aud": aud, "azp": "web", "exp": exp, "sid": "s1",
             "preferred_username": "alice", "email": "alice@example.org",
         });
         if let Some(n) = nonce {

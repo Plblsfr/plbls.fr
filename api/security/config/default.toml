@@ -28,6 +28,8 @@ from = "plbls.fr <no-reply@plbls.fr>"
 [passkeys]
 # rp_id : GATEWAY__PASSKEYS__RP_ID (plbls.fr), le même que dans la politique WebAuthn Passwordless du realm ; vide = clés d'accès absentes de plbls.fr
 rp_id = ""
+# android_cert : GATEWAY__PASSKEYS__ANDROID_CERT, empreinte SHA-256 du certificat de l'APK (AA:BB:…), la même que dans web/estompe/public/.well-known/assetlinks.json
+android_cert = ""
 
 # secret HMAC des en-têtes d'identité : GATEWAY_IDENTITE_SECRET ; redis.url : REDIS_URL et REDIS_PASSWORD ; internal.token : GATEWAY_INTERNE_TOKEN
 

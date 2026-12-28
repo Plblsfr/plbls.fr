@@ -4,19 +4,20 @@
   import { ApiError, requestAt } from '../lib/api'
   import { config } from '../lib/config'
   import { Lecture } from '../lib/lecture.svelte'
+  import { platform, type CleCreee, type OptionsCle } from '../lib/platform'
   import { copier } from '../lib/serveurs'
   import { messageOf, notify } from '../lib/ui'
   import CodeQr from './CodeQr.svelte'
 
   interface Cle { id: string; credential_id: string | null; name: string; created_at: number | null }
-  interface Compte { email: string; email_editable: boolean; otp: boolean; passkeys: { rp_id: string; keys: Cle[] } | null }
+  interface Compte { email: string; email_editable: boolean; otp: boolean; recent_login: boolean; recovery_codes: number | null; passkeys: { rp_id: string; keys: Cle[] } | null }
 
   let { nom }: { nom: string } = $props()
 
   const compte = new Lecture(() => requestAt<Compte>(config.gatewayUrl, 'GET', '/auth/account'), 'Ton compte n’a pas pu être lu.')
   onMount(() => void compte.lire())
 
-  let ouvert = $state<'' | 'mdp' | 'email' | 'code' | 'otp' | 'otp-code' | 'otp-retrait' | 'cle' | 'cle-retrait'>('')
+  let ouvert = $state<'' | 'mdp' | 'email' | 'code' | 'otp' | 'otp-code' | 'otp-retrait' | 'secours' | 'codes' | 'cle' | 'cle-retrait'>('')
   let occupe = $state(false)
   let erreur = $state('')
   let actuel = $state('')
@@ -28,8 +29,9 @@
   let secret = $state({ uri: '', secret: '' })
   let nomCle = $state('')
   let cible = $state<Cle | null>(null)
+  let codes = $state<string[]>([])
   const cles = $derived(compte.data?.passkeys)
-  const clesPossibles = $derived(!!cles && 'PublicKeyCredential' in window && 'parseCreationOptionsFromJSON' in PublicKeyCredential && `.${location.hostname}`.endsWith(`.${cles.rp_id}`))
+  const clesPossibles = $derived(!!cles && (!!platform.creerCle || ('PublicKeyCredential' in window && 'parseCreationOptionsFromJSON' in PublicKeyCredential && `.${location.hostname}`.endsWith(`.${cles.rp_id}`))))
   const type = $derived(montrer ? 'text' : 'password')
 
   function ouvrir(quoi: Exclude<typeof ouvert, ''>) {
@@ -41,6 +43,7 @@
     erreur = actuel = otp = nouveau = email = code = nomCle = ''
     secret = { uri: '', secret: '' }
     cible = null
+    codes = []
     montrer = false
   }
   const appeler = <T,>(chemin: string, corps: unknown) => requestAt<T>(config.gatewayUrl, 'POST', `/auth/account/${chemin}`, corps)
@@ -75,34 +78,48 @@
     ouvert = 'otp-code'
   }
   async function activerOtp() {
-    await appeler('otp/confirm', { code })
+    const r = await appeler<{ recovery_codes: string[] }>('otp/confirm', { code })
     if (compte.data) compte.data = { ...compte.data, otp: true }
-    fermer()
     notify.ok('Double authentification activée')
+    montrerCodes(r.recovery_codes)
+  }
+  async function refaireCodes() {
+    montrerCodes((await appeler<{ recovery_codes: string[] }>('recovery-codes', { current_password: actuel, otp })).recovery_codes)
+  }
+  function montrerCodes(recus: string[]) {
+    fermer()
+    if (compte.data) compte.data = { ...compte.data, recovery_codes: recus.length || null }
+    if (!recus.length) return notify.fail('Les codes de secours n’ont pas pu être créés. Refais-les depuis cette page.')
+    codes = recus.map((c) => c.match(/.{4}/g)!.join('-'))
+    ouvert = 'codes'
   }
   async function retirerOtp() {
-    await appeler('otp/remove', { current_password: actuel, otp })
-    if (compte.data) compte.data = { ...compte.data, otp: false }
+    await appeler('otp/remove', compte.data?.recent_login ? {} : { current_password: actuel, otp })
+    if (compte.data) compte.data = { ...compte.data, otp: false, recovery_codes: null }
     fermer()
     notify.ok('Double authentification retirée')
   }
   const appareil = () => [/Android/, /iPhone/, /iPad/, /Windows/, /Mac/].find((r) => r.test(navigator.userAgent))?.source ?? ''
   const oublier = async (rpId: string, credentialId: string | null) => {
-    if (credentialId && 'signalUnknownCredential' in PublicKeyCredential) await PublicKeyCredential.signalUnknownCredential({ rpId, credentialId }).catch(() => {})
+    if (credentialId && !platform.creerCle && 'signalUnknownCredential' in PublicKeyCredential) await PublicKeyCredential.signalUnknownCredential({ rpId, credentialId }).catch(() => {})
+  }
+  async function creerCleWeb(options: OptionsCle): Promise<CleCreee> {
+    const cle = (await navigator.credentials.create({ publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options) })) as PublicKeyCredential
+    const { clientDataJSON, attestationObject } = (cle.toJSON() as RegistrationResponseJSON).response
+    return { id: cle.id, client_data: clientDataJSON, attestation_object: attestationObject }
   }
   async function ajouterCle() {
-    const options = await appeler<PublicKeyCredentialCreationOptionsJSON & { rp: { id: string } }>('passkey', { current_password: actuel, otp })
-    let cle: PublicKeyCredential
+    const options = await appeler<OptionsCle>('passkey', { current_password: actuel, otp })
+    let cle: CleCreee
     try {
-      cle = (await navigator.credentials.create({ publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options) })) as PublicKeyCredential
+      cle = await (platform.creerCle ?? creerCleWeb)(options)
     } catch (x) {
       otp = ''
       const nom = (x as Error).name
       throw new ApiError(0, 'passkey', nom === 'InvalidStateError' ? 'Cet appareil a déjà une clé d’accès pour ton compte.' : nom === 'NotAllowedError' ? 'L’ajout a été annulé. Tu peux réessayer.' : 'Cet appareil n’a pas pu créer la clé d’accès.')
     }
-    const { clientDataJSON, authenticatorData } = (cle.toJSON() as RegistrationResponseJSON).response
     try {
-      await appeler('passkey/confirm', { name: nomCle, client_data: clientDataJSON, authenticator_data: authenticatorData })
+      await appeler('passkey/confirm', { name: nomCle, client_data: cle.client_data, attestation_object: cle.attestation_object })
     } catch (x) {
       otp = ''
       if (x instanceof ApiError && x.status >= 400 && x.status < 500) await oublier(options.rp.id, cle.id)
@@ -137,6 +154,12 @@
     {#if compte.data.otp}<Bouton variante="contour" compact aria-label="Retirer la double authentification" onclick={() => ouvrir('otp-retrait')}>Retirer</Bouton>
     {:else}<Bouton variante="contour" compact aria-label="Activer la double authentification" onclick={() => ouvrir('otp')}>Activer</Bouton>{/if}
   </div>
+  {#if compte.data.otp}
+    <div class="p-ligne">
+      <span class="p-grow"><span class="p-nom">Codes de secours : {compte.data.recovery_codes ?? 'aucun'}</span><span class="v-note">Pour te connecter si tu perds ton téléphone. Chaque code sert une fois.</span></span>
+      <Bouton variante="contour" compact aria-label={compte.data.recovery_codes == null ? 'Créer des codes de secours' : 'Refaire les codes de secours'} onclick={() => ouvrir('secours')}>{compte.data.recovery_codes == null ? 'Créer' : 'Refaire'}</Bouton>
+    </div>
+  {/if}
   {#if cles}
     <div class="p-ligne">
       <span class="p-grow"><span class="p-nom">Clés d’accès</span><span class="v-note">Pour te connecter avec ton empreinte, ton visage ou le code de ton appareil, sans mot de passe.{#if !clesPossibles} Pour en ajouter une, ouvre {cles.rp_id} dans un navigateur à jour.{/if}</span></span>
@@ -177,8 +200,10 @@
           <span class="plbls-field__aide" id="id-cle-aide">Pour la reconnaître dans la liste, par exemple le nom de l’appareil.</span>
         </div>
       {/if}
-      {@render preuve()}
-      <Interrupteur bind:checked={montrer}>Afficher le mot de passe</Interrupteur>
+      {#if ouvert !== 'otp-retrait' || !compte.data?.recent_login}
+        {@render preuve()}
+        <Interrupteur bind:checked={montrer}>Afficher le mot de passe</Interrupteur>
+      {/if}
       <div class="v-actions">
         <Bouton variante="contour" onclick={fermer}>Annuler</Bouton>
         <Bouton type="submit" {danger} {occupe}>{bouton}</Bouton>
@@ -252,7 +277,7 @@
       <div class="plbls-field">
         <label class="plbls-field__label" for="id-code">Code affiché par l’application</label>
         <input id="id-code" class="plbls-input v-mono" bind:value={code} inputmode="numeric" autocomplete="one-time-code" aria-describedby="id-code-aide" required />
-        <span class="plbls-field__aide" id="id-code-aide">Garde bien cette application : sans elle, seul l’administrateur pourra te rendre l’accès.</span>
+        <span class="plbls-field__aide" id="id-code-aide">Tu recevras ensuite des codes de secours, au cas où tu perdrais ce téléphone.</span>
       </div>
       <div class="v-actions">
         <Bouton variante="contour" onclick={fermer}>Annuler</Bouton>
@@ -261,7 +286,20 @@
     </form>
   </Modal>
 {:else if ouvert === 'otp-retrait'}
-  {@render demande('Retirer la double authentification', 'Ton mot de passe suffira de nouveau pour te connecter.', 'Retirer', retirerOtp, true)}
+  {@render demande('Retirer la double authentification', `Ton mot de passe suffira de nouveau pour te connecter, et tes codes de secours ne serviront plus.${compte.data?.recent_login ? '' : ' Téléphone perdu ? Déconnecte-toi, reconnecte-toi avec un code de secours, puis reviens ici dans les dix minutes.'}`, 'Retirer', retirerOtp, true)}
+{:else if ouvert === 'secours'}
+  {@render demande(compte.data?.recovery_codes == null ? 'Créer des codes de secours' : 'Refaire les codes de secours', 'Douze nouveaux codes vont s’afficher. Les anciens ne marcheront plus.', 'Continuer', refaireCodes)}
+{:else if ouvert === 'codes'}
+  <Modal title="Tes codes de secours" onclose={fermer}>
+    <div class="idt">
+      <p class="v-note">Garde-les hors de ce téléphone : ils ne seront plus affichés. À la connexion, le numéro du code à donner est indiqué.</p>
+      <ol class="idt-codes v-mono">{#each codes as c (c)}<li>{c}</li>{/each}</ol>
+      <div class="v-actions">
+        <Bouton variante="contour" onclick={async () => ((await copier(Promise.resolve(codes.map((c, i) => `${i + 1}. ${c}`).join('\n')))) ? notify.ok('Codes copiés') : notify.fail('Les codes n’ont pas pu être copiés'))}>Copier</Bouton>
+        <Bouton onclick={fermer}>C’est noté</Bouton>
+      </div>
+    </div>
+  </Modal>
 {:else if ouvert === 'cle'}
   {@render demande('Ajouter une clé d’accès', 'Ton appareil te demandera ensuite ton empreinte, ton visage ou son code.', 'Continuer', ajouterCle)}
 {:else if ouvert === 'cle-retrait'}
@@ -269,6 +307,7 @@
 {/if}
 
 <style>
+  .idt-codes { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px 24px; margin: 0; padding-left: 2.4em; list-style: decimal; }
   .idt-secret { overflow-wrap: anywhere; }
   .idt { display: flex; flex-direction: column; gap: 16px; }
 </style>

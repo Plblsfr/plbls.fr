@@ -115,6 +115,7 @@ pub struct Claims {
     pub azp: Option<String>,
     pub nonce: Option<String>,
     pub sid: Option<String>,
+    pub auth_time: Option<u64>,
     pub exp: u64,
     pub realm_access: Option<Roles>,
     pub resource_access: Option<HashMap<String, Roles>>,

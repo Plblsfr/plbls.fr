@@ -11,6 +11,7 @@ import IaPage from '../../../../web/estompe/src/sections/ia/IaPage.svelte'
 import { contenusIa, pagesIa } from '../../../../web/estompe/src/sections/ia/recherche'
 import { auth } from './auth'
 import { nativeBridge, nativeSession } from './bridge'
+import { creerCle } from './cles'
 import { castAndroid } from './diffusion'
 import { openFromNotification, setupLinks } from './links'
 import { notifications } from './notifications'
@@ -32,6 +33,7 @@ export const platform: Platform = {
   updates,
   auth,
   notifications,
+  creerCle,
   debugStore,
   screenshot: {
     auto: true,

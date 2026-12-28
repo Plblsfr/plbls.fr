@@ -4,7 +4,7 @@ import Identifiants from './Identifiants.svelte'
 
 type Appel = { methode: string; chemin: string; corps: Record<string, unknown> | undefined }
 
-function serveur(reponses: Record<string, [number, unknown]>, compte: unknown = { email: 'lea@exemple.fr', email_editable: true, otp: false, passkeys: null }) {
+function serveur(reponses: Record<string, [number, unknown]>, compte: unknown = { email: 'lea@exemple.fr', email_editable: true, otp: false, recent_login: false, recovery_codes: null, passkeys: null }) {
   const appels: Appel[] = []
   vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
     const chemin = new URL(url).pathname.replace(/^.*\/auth\/account/, '')
@@ -53,7 +53,7 @@ it('change l’adresse seulement après le code', async () => {
 })
 
 it('sans envoi d’e-mail, l’adresse ne se change pas ; avec la double authentification, le code est demandé', async () => {
-  serveur({}, { email: 'lea@exemple.fr', email_editable: false, otp: true, passkeys: null })
+  serveur({}, { email: 'lea@exemple.fr', email_editable: false, otp: true, recent_login: false, recovery_codes: null, passkeys: null })
   const v = render(Identifiants, { nom: 'lea' })
   await fireEvent.click(await v.findByRole('button', { name: 'Changer mon mot de passe' }))
   expect(v.queryByRole('button', { name: 'Changer mon adresse e-mail' })).toBeNull()
@@ -61,7 +61,7 @@ it('sans envoi d’e-mail, l’adresse ne se change pas ; avec la double authent
 })
 
 it('active la double authentification après un code, puis la retire', async () => {
-  const appels = serveur({ '/otp': [200, { uri: 'otpauth://totp/plbls.fr:lea?secret=ABCDEFGH', secret: 'ABCDEFGH' }], '/otp/confirm': [204, null], '/otp/remove': [204, null] })
+  const appels = serveur({ '/otp': [200, { uri: 'otpauth://totp/plbls.fr:lea?secret=ABCDEFGH', secret: 'ABCDEFGH' }], '/otp/confirm': [200, { recovery_codes: ['AAAABBBBCCCC'] }], '/otp/remove': [204, null] })
   const v = render(Identifiants, { nom: 'lea' })
   await fireEvent.click(await v.findByRole('button', { name: 'Activer la double authentification' }))
   await saisir(v.getByLabelText('Mot de passe actuel'), 'ancien')
@@ -71,6 +71,9 @@ it('active la double authentification après un code, puis la retire', async () 
   expect(v.getByText('ABCD EFGH')).toBeTruthy()
   await saisir(code, '123456')
   await fireEvent.submit(code.closest('form')!)
+  await v.findByText('AAAA-BBBB-CCCC')
+  await fireEvent.click(v.getByRole('button', { name: 'C’est noté' }))
+  expect(v.getByText('Codes de secours : 1')).toBeTruthy()
   await fireEvent.click(await v.findByRole('button', { name: 'Retirer la double authentification' }))
   await saisir(v.getByLabelText('Mot de passe actuel'), 'ancien')
   await saisir(v.getByLabelText('Code de double authentification'), '654321')
@@ -84,7 +87,7 @@ it('ajoute une clé d’accès, montre l’annulation et signale une clé refus�
   vi.stubGlobal('PublicKeyCredential', { parseCreationOptionsFromJSON: (o: unknown) => o, signalUnknownCredential: signaler })
   const creer = vi.fn(async (): Promise<unknown> => { throw new DOMException('', 'NotAllowedError') })
   Object.defineProperty(navigator, 'credentials', { configurable: true, value: { create: creer } })
-  const compte = { email: 'lea@exemple.fr', email_editable: true, otp: false, passkeys: { rp_id: 'localhost', keys: [] as unknown[] } }
+  const compte = { email: 'lea@exemple.fr', email_editable: true, otp: false, recent_login: false, recovery_codes: null, passkeys: { rp_id: 'localhost', keys: [] as unknown[] } }
   const reponses: Record<string, [number, unknown]> = { '/passkey': [200, { rp: { id: 'localhost' } }], '/passkey/confirm': [409, { error: 'name_taken', message: 'Une de tes clés porte déjà ce nom.' }] }
   const appels = serveur(reponses, compte)
   const v = render(Identifiants, { nom: 'lea' })
@@ -94,7 +97,7 @@ it('ajoute une clé d’accès, montre l’annulation et signale une clé refus�
   const form = v.getByLabelText('Nom de la clé').closest('form')!
   await fireEvent.submit(form)
   await v.findByText('L’ajout a été annulé. Tu peux réessayer.')
-  creer.mockResolvedValue({ id: 'abc', toJSON: () => ({ response: { clientDataJSON: 'c', authenticatorData: 'a' } }) })
+  creer.mockResolvedValue({ id: 'abc', toJSON: () => ({ response: { clientDataJSON: 'c', attestationObject: 'a' } }) })
   await fireEvent.submit(form)
   await v.findByText('Une de tes clés porte déjà ce nom.')
   expect(signaler).toHaveBeenCalledWith({ rpId: 'localhost', credentialId: 'abc' })
@@ -102,14 +105,24 @@ it('ajoute une clé d’accès, montre l’annulation et signale une clé refus�
   compte.passkeys.keys = [{ id: '1', credential_id: 'abc', name: 'Téléphone', created_at: 0 }]
   await fireEvent.submit(form)
   await v.findByRole('button', { name: 'Retirer la clé d’accès Téléphone' })
-  expect(appels.at(-2)!.corps).toEqual({ name: 'Téléphone', client_data: 'c', authenticator_data: 'a' })
+  expect(appels.at(-2)!.corps).toEqual({ name: 'Téléphone', client_data: 'c', attestation_object: 'a' })
 })
 
 it('hors du site, les clés d’accès se retirent mais ne s’ajoutent pas', async () => {
   vi.stubGlobal('PublicKeyCredential', { parseCreationOptionsFromJSON: () => ({}) })
-  serveur({}, { email: 'lea@exemple.fr', email_editable: true, otp: false, passkeys: { rp_id: 'plbls.fr', keys: [{ id: '1', credential_id: 'abc', name: 'Mac', created_at: null }] } })
+  serveur({}, { email: 'lea@exemple.fr', email_editable: true, otp: false, recent_login: false, recovery_codes: null, passkeys: { rp_id: 'plbls.fr', keys: [{ id: '1', credential_id: 'abc', name: 'Mac', created_at: null }] } })
   const v = render(Identifiants, { nom: 'lea' })
   await v.findByRole('button', { name: 'Retirer la clé d’accès Mac' })
   expect(v.queryByRole('button', { name: 'Ajouter une clé d’accès' })).toBeNull()
   expect(v.getByText(/ouvre plbls.fr dans un navigateur à jour/)).toBeTruthy()
+})
+
+it('après une connexion récente, la double authentification se retire sans l’ancien téléphone', async () => {
+  const appels = serveur({ '/otp/remove': [204, null] }, { email: 'lea@exemple.fr', email_editable: true, otp: true, recent_login: true, recovery_codes: 11, passkeys: null })
+  const v = render(Identifiants, { nom: 'lea' })
+  await fireEvent.click(await v.findByRole('button', { name: 'Retirer la double authentification' }))
+  expect(v.queryByLabelText('Mot de passe actuel')).toBeNull()
+  await fireEvent.submit(v.getByRole('button', { name: 'Retirer' }).closest('form')!)
+  await v.findByText('Double authentification : désactivée')
+  expect(appels.at(-1)!.corps).toEqual({})
 })

@@ -123,6 +123,8 @@ fn default_auth_per_minute() -> u64 {
 pub struct Passkeys {
     #[serde(default)]
     pub rp_id: String,
+    #[serde(default)]
+    pub android_cert: String,
 }
 
 #[derive(Clone, Default, Deserialize)]
