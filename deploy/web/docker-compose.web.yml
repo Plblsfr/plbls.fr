@@ -1,0 +1,33 @@
+services:
+  web:
+    image: ghcr.io/plblsfr/web:${WEB_TAG:-latest}
+    logging: { driver: json-file, options: { max-size: 20m, max-file: "5" } }
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      API_URL: ${API_URL:-}
+      GATEWAY_URL: ${GATEWAY_URL:-}
+      VOICE_URL: ${VOICE_URL:-}
+      KEYCLOAK_ISSUER: ${KEYCLOAK_ISSUER:-}
+      ENTRACTE_PUBLIC_URL: ${ENTRACTE_PUBLIC_URL:-}
+      REGIE_PUBLIC_URL: ${REGIE_PUBLIC_URL:-}
+      SABLIER_PUBLIC_URL: ${SABLIER_PUBLIC_URL:-}
+      TIRELIRE_PUBLIC_URL: ${TIRELIRE_PUBLIC_URL:-}
+      GRIFFON_PUBLIC_URL: ${GRIFFON_PUBLIC_URL:-}
+      PELLICULE_PUBLIC_URL: ${PELLICULE_PUBLIC_URL:-}
+      ESCALE_PUBLIC_URL: ${ESCALE_PUBLIC_URL:-}
+      VIGIE_PUBLIC_URL: ${VIGIE_PUBLIC_URL:-}
+      GRENIER_PUBLIC_URL: ${GRENIER_PUBLIC_URL:-}
+      SENTINELLE_PUBLIC_URL: ${SENTINELLE_PUBLIC_URL:-}
+    expose: ["8080"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+    networks: [plbls-net]
+
+networks:
+  plbls-net:
+    external: true

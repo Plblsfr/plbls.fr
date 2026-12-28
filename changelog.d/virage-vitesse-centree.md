@@ -1,1 +1,0 @@
-- [x] Virage : la vitesse reste au centre de son rond quand le panneau de limitation ou le gendarme est affiché, sur le téléphone et dans la voiture. Les chiffres ne descendent plus au bas du rond ; le panneau de limitation s'écarte un peu pour ne pas les toucher. Non vérifié : téléphone réel, vraie voiture.

@@ -1,12 +1,12 @@
 # Déploiement
 
-Deux compose pour tout le monorepo, une configuration non secrète commune et un `.env.example` de secrets par projet.
+Un compose de dev pour tout le monorepo, un compose de production par service, une configuration non secrète commune et un `.env.example` de secrets par projet.
 
 | Fichier | Rôle |
 |---|---|
 | [`docker-compose.dev.yml`](docker-compose.dev.yml) | dépendances de dev de tous les projets, éphémères |
 | [`dev.env`](dev.env) | variables des backends en dev (valeurs factices) |
-| [`docker-compose.yml`](docker-compose.yml) | production de tous les services |
+| `<projet>/docker-compose.<service>.yml` | production, un fichier par service |
 | [`../plbls.env`](../plbls.env) | valeurs non secrètes de production de tous les services, copiées dans chaque image au build (`/etc/plbls.env`) |
 | [`.env.example`](.env.example) | début des variables d'environnement de la stack : tags d'images, réseau de la stack média, secrets communs |
 | `<projet>/.env.example` | suite de l'onglet, secrets d'un projet en références Vault : [`security`](security/.env.example), [`aegis`](aegis/.env.example), [`estompe`](estompe/.env.example), [`entracte`](entracte/.env.example), [`regie`](regie/.env.example), [`sablier`](sablier/.env.example), [`tirelire`](tirelire/.env.example), [`griffon`](griffon/.env.example), [`pellicule`](pellicule/.env.example), [`vigie`](vigie/.env.example), [`grenier`](grenier/.env.example), [`sentinelle`](sentinelle/.env.example) |
@@ -33,22 +33,29 @@ après avoir vidé `.dev/valhalla` (fichiers écrits par root dans le conteneur)
 
 ## Production
 
-Une seule stack Compose avec [`docker-compose.yml`](docker-compose.yml) : `auth-gateway`, `redis`, `aegis`,
-`entracte-api`, `sablier-api`, `tirelire-api`, `griffon-api`, `escale-api`, `pellicule-api`, `vigie`, `grenier-api`, `sentinelle-api`, `regie-api`, `web`, `estompe-api`, `dictee`, `transcribe`, `valhalla`, `photon`, `livekit`, `cdn`.
-Les services se joignent par leur nom sur le réseau de la stack ; `aegis`, `entracte-api`, `sablier-api`, `tirelire-api`, `griffon-api`, `escale-api`, `pellicule-api`, `vigie`, `grenier-api`, `sentinelle-api` et `estompe-api` rejoignent
-aussi `postgres-net` (PostgreSQL partagé, `postgres-main`, une base par service), `auth-gateway` le réseau du reverse proxy (`PROXY_NETWORK`, où est aussi Keycloak),
+Chaque service a son compose autonome, `<projet>/docker-compose.<service>.yml`, déployé comme une ressource à part (Coolify), à partir des images publiées :
+[`auth-gateway`](security/docker-compose.auth-gateway.yml), [`redis`](redis/docker-compose.redis.yml), [`aegis`](aegis/docker-compose.aegis.yml),
+[`entracte-api`](entracte/docker-compose.entracte-api.yml), [`sablier-api`](sablier/docker-compose.sablier-api.yml), [`tirelire-api`](tirelire/docker-compose.tirelire-api.yml),
+[`griffon-api`](griffon/docker-compose.griffon-api.yml), [`escale-api`](escale/docker-compose.escale-api.yml), [`pellicule-api`](pellicule/docker-compose.pellicule-api.yml),
+[`vigie`](vigie/docker-compose.vigie.yml), [`grenier-api`](grenier/docker-compose.grenier-api.yml), [`sentinelle-api`](sentinelle/docker-compose.sentinelle-api.yml), [`regie-api`](regie/docker-compose.regie-api.yml), [`web`](web/docker-compose.web.yml),
+[`estompe-api`](estompe/docker-compose.estompe-api.yml), [`dictee`](estompe/docker-compose.dictee.yml), [`transcribe`](estompe/docker-compose.transcribe.yml),
+[`valhalla`](escale/docker-compose.valhalla.yml), [`photon`](escale/docker-compose.photon.yml), [`livekit`](estompe/docker-compose.livekit.yml), [`cdn`](cdn/docker-compose.cdn.yml).
+Dans ces documents, « les variables de la stack » sont les variables d'environnement de la ressource du service concerné.
+
+Les services se joignent par leur nom sur le réseau externe `plbls-net`, à créer une fois (`docker network create plbls-net`). `aegis`, `entracte-api`, `sablier-api`, `tirelire-api`, `griffon-api`, `escale-api`, `pellicule-api`, `vigie`, `grenier-api`, `sentinelle-api` et `estompe-api` rejoignent
+aussi `postgres-net` (PostgreSQL partagé, `postgres-main`, une base par service), `auth-gateway` et `livekit` le réseau du reverse proxy (`PROXY_NETWORK`, où est aussi Keycloak),
 `entracte-api` et `regie-api` celui de la stack média (`MEDIAS_NETWORK` : Radarr, Sonarr, Lidarr, Prowlarr, qBittorrent ; obligatoire, le déploiement échoue sans lui plutôt que de joindre
-le réseau du reverse proxy). Le Redis partagé (`redis` : sessions du gateway, cache et invalidations d'aegis, persistance AOF dans `redis-data`) est
-seul sur son réseau `internal: true`, joint par `auth-gateway`, `aegis`, `estompe-api`, `entracte-api`, `escale-api` et `sablier-api`, et exige `REDIS_PASSWORD` (`requirepass`).
+le réseau du reverse proxy). Le Redis partagé (`redis` : sessions du gateway, cache et invalidations d'aegis, persistance AOF dans `redis-data`) exige `REDIS_PASSWORD` (`requirepass`) ; il est joint par `auth-gateway`, `aegis`, `estompe-api`, `entracte-api`, `escale-api` et `sablier-api`.
 Il porte aussi la file d'évènements des statistiques (Redis Stream `sablier:evenements`), sous un second utilisateur, `sablier`, créé par la
 ligne de commande du service (`--user`, mot de passe `SABLIER_REDIS_PASSWORD`) : son ACL ne lui laisse que les clés `sablier:*` et les
 commandes de la file (`XADD`, `XREADGROUP`, `XACK`, `XGROUP CREATE`, connexion). Le préfixe `sablier:` est réservé à cette file : aucun
 autre service n'y écrit. `entracte-api`, `estompe-api` et `escale-api` y publient, `sablier-api` la consomme ; aucun n'attend Redis pour
 démarrer ni ne tombe s'il est arrêté (évènements abandonnés à l'émission, consommation reprise au retour).
+Aucun service n'en attend un autre au démarrage (`restart: unless-stopped` relance celui qui échoue).
 `entracte-api` monte `ENTRACTE_MEDIAS` en lecture seule et garde ses transcodages dans le volume `entracte-transcodage`.
 `regie-api` n'a pas de base : il monte `REGIE_DEPOTS` en écriture, sous le groupe `REGIE_GID`.
-`dictee` (dictée vocale, moteur et modèle dans l'image) est seul sur son réseau `internal: true`, joint par `estompe-api` ; voir [`dictee.md`](../docs/estompe/dictee.md).
-Les sauvegardes de `postgres-main` sont faites hors de cette stack.
+`dictee` (dictée vocale, moteur et modèle dans l'image) n'est joint que par `estompe-api` ; voir [`dictee.md`](../docs/estompe/dictee.md).
+Les sauvegardes de `postgres-main` sont faites hors de ce dépôt.
 
 `valhalla` (routage des voyages d'Escale, image `valhalla-scripted`) n'est joint que par `escale-api` (`ESCALE_VALHALLA_URL=http://valhalla:8002`,
 `plbls.env`) et n'a pas de domaine. Au premier démarrage, il télécharge le PBF de `VALHALLA_TILE_URLS` (France de Geofabrik par défaut)
@@ -105,7 +112,7 @@ Variables communes, de même nom et de même sens partout :
   dans Vault (`plbls.fr-infra`, `infra/vault`) : fournisseur nommé `plbls` dans l’outil de déploiement, moteur KV v2 `secret`, un secret
   `secret/commun` pour les secrets communs et un `secret/<projet>` par projet ; le champ porte le nom de la variable. Une référence vers
   un champ absent fait échouer le déploiement : un secret facultatif inutilisé reste vide dans l'onglet.
-- **Changer un secret** : le modifier dans Vault puis redéployer la stack ; les conteneurs ne relisent pas leur environnement.
+- **Changer un secret** : le modifier dans Vault puis redéployer les services qui le lisent ; les conteneurs ne relisent pas leur environnement.
 - **Noms** : une variable appartient à un seul projet, sauf les communes ci-dessus ; un jeton partagé par deux services n'a qu'un nom.
 - **Valeurs** : pas de `$` dans un secret (Compose l'interpréterait dans `.env`) ; `openssl rand -hex 32` convient.
 
@@ -123,7 +130,7 @@ Chaque backend Rust écrit sur sa sortie standard une ligne JSON par évènement
 Niveau d'une requête : `ERROR` pour un 5xx, `WARN` pour un 401, 403 ou 429, `INFO` sinon. Jamais écrits : les paramètres de requête (positions d'Escale), les corps, les cookies ;
 les jetons, codes d'invitation et tuiles de carte du chemin sont masqués. Les sondes réussies (`/healthz`, `/readyz`) sont ignorées. Un plantage (`target` `panique`) est écrit de la même façon.
 Estompe garde en plus le détail de ses échanges, corps courts compris (`api/estompe/README.md`).
-Docker garde au plus 5 fichiers de 20 Mo par service (`x-journaux` du compose). Chaque service envoie aussi ses lignes à Sentinelle, sans le détail des échanges d'Estompe
+Docker garde au plus 5 fichiers de 20 Mo par service (`logging` de chaque compose). Chaque service envoie aussi ses lignes à Sentinelle, sans le détail des échanges d'Estompe
 ([`docs/sentinelle`](../docs/sentinelle/README.md)).
 
 Domaines : deux hôtes, `plbls.fr` pour le web (`web` 8080, qui sert aussi `/updates/` des apps) et `api.plbls.fr` pour les API, un chemin
@@ -139,7 +146,7 @@ termine le TLS de `turn.plbls.fr` (`LIVEKIT_TURN_DOMAIN`, facultative, défaut d
 Durcissement : images tierces épinglées par `tag@sha256` (Renovate met les digests à jour). `web` et `cdn` sont construits
 sur `nginxinc/nginx-unprivileged` (utilisateur 101, port 8080) ; le volume `cdn-data` doit appartenir à cet utilisateur
 (`docker run --rm -v <projet>_cdn-data:/srv alpine chown -R 101:0 /srv`, une fois, pour un volume écrit par l'ancienne image).
-Redis a un healthcheck, et les clients qui en dépendent pour fonctionner (`auth-gateway`, `aegis`, `estompe-api`) attendent `service_healthy`. Tous les services ont
+Redis a un healthcheck. Tous les services ont
 `no-new-privileges`. `cap_drop: [ALL]` sur ceux qui tournent sans root ou n'ont besoin d'aucune capacité (backends, nginx, LiveKit) ;
 pas sur Redis (son entrypoint change de propriétaire puis d'utilisateur), `transcribe`, `valhalla` ni `photon` (root, leur entrypoint prépare leur volume).
 `read_only` avec un `tmpfs` sur `/tmp` pour les backends distroless (`auth-gateway`, `aegis`, `estompe-api`, `dictee`) et pour `regie-api`, `sablier-api`, `tirelire-api`, `escale-api`, `vigie`, `grenier-api` et `sentinelle-api`, qui n'écrivent rien, et pour `griffon-api`, qui n'écrit que dans son volume `griffon-fichiers`, et pour `pellicule-api`, qui n'écrit que dans son volume `pellicule-envois` (fichiers reçus en attente de traitement ; les photos sont dans le stockage S3) ;
@@ -155,8 +162,9 @@ Pour un backend Rust, ajouter aussi son nom (`- NOM`) à la section `environment
 
 ### Volumes
 
-Les volumes prennent le nom du projet Compose (`name: plbls`, ou le nom que l'outil de déploiement passe à `docker compose -p`) :
-`<projet>_redis-data`, `_estompe-data`, `_cdn-data`, `_transcribe-models`, `_entracte-transcodage`, `_valhalla-data`, `_photon-data` (`docker volume ls` pour les noms).
+Les volumes prennent le nom du projet Compose que l'outil de déploiement passe à `docker compose -p` (`<projet>_redis-data`, `_estompe-data`…,
+`docker volume ls` pour les noms). Seule exception : `valhalla-data`, partagé entre `valhalla` et `escale-api`, porte un nom fixe (`valhalla-data`,
+ou `VALHALLA_VOLUME` pour garder un volume existant, à donner aux deux ressources).
 Pour reprendre le contenu d'un autre volume : `docker run --rm -v <ancien>:/de -v <nouveau>:/vers alpine cp -a /de/. /vers/`.
 
 ### Retour arrière
@@ -165,8 +173,7 @@ Chaque tag `<composant>-vX.Y.Z` publie l'image `:X.Y.Z` en plus de `:latest` ; l
 restent sur `ghcr.io` (`packages-cleanup.yml`). En production, fixer chaque `*_TAG` des variables de la stack sur `X.Y.Z` plutôt que
 `latest` : la version qui tournait avant une livraison reste connue.
 
-1. Remettre le `*_TAG` du service fautif sur la version précédente dans les variables de la stack, puis redéployer la stack. Les autres
-   services ne changent pas.
+1. Remettre le `*_TAG` du service fautif sur la version précédente dans les variables de la stack, puis redéployer ce service.
 2. Base de données : une version plus ancienne démarre sur une base migrée par une plus récente. Les backends ignorent les migrations
    qu'ils ne connaissent pas (`ignore_missing` de sqlx ; table `schema_migrations` d'Estompe). Cela ne vaut que pour des migrations
    additives : une colonne ou une table supprimée ou renommée casse l'ancienne version. Une migration destructive se livre donc dans

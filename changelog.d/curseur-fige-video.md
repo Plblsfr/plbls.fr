@@ -1,1 +1,0 @@
-- [x] Curseur figé en plein écran vidéo dans l'app Windows, avec une carte graphique AMD. L'app change de mode d'affichage au démarrage sur ces cartes seulement, et le curseur suit de nouveau la souris. Non fait : le curseur reste visible pendant la lecture dans l'app. Non vérifié : transparence des overlays et consommation pendant une vidéo avec ce mode.

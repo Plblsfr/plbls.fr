@@ -3,7 +3,7 @@
 Les dépendances téléchargées au build sont épinglées (version + somme de contrôle ou digest) : une release amont
 compromise ne peut pas s'exécuter dans le stack.
 
-## Images (`deploy/docker-compose.yml`)
+## Images (`deploy/*/docker-compose.*.yml`)
 
 LiveKit, Redis et speaches (`transcribe`) sont épinglés par tag **et** digest (`image:tag@sha256:…`). Pour changer de version :
 choisir le tag, lire son digest (`docker manifest inspect <image>:<tag>` ou l'en-tête `Docker-Content-Digest` du

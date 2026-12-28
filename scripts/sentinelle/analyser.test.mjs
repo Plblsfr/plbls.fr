@@ -1,10 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { certificat, failles, images, nomImage, pagesOuvertes } from './analyser.mjs'
+import { certificat, composes, failles, images, nomImage, pagesOuvertes } from './analyser.mjs'
 
 test('toutes les images du compose sont analysées', () => {
-  const compose = readFileSync(new URL('../../deploy/docker-compose.yml', import.meta.url), 'utf8')
+  const compose = composes()
   const l = images(compose)
   assert.equal(l.length, new Set(compose.match(/^ +image: .+$/gm)).size)
   assert.ok(l.includes('ghcr.io/plblsfr/griffon:latest') && !l.some((i) => i.includes('$')))

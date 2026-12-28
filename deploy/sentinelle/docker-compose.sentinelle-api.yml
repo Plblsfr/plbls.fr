@@ -1,0 +1,24 @@
+services:
+  sentinelle-api:
+    image: ghcr.io/plblsfr/sentinelle:${SENTINELLE_TAG:-latest}
+    logging: { driver: json-file, options: { max-size: 20m, max-file: "5" } }
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      - RUST_LOG
+      - SENTINELLE_TOKEN
+      - SENTINELLE_DATABASE_PASSWORD
+      - SENTINELLE_ANALYSE_TOKEN
+      - AEGIS_TOKEN_SENTINELLE
+    expose: ["8080"]
+    ports: ["127.0.0.1:8103:8080"]
+    networks: [plbls-net, postgres-net]
+
+networks:
+  plbls-net:
+    external: true
+  postgres-net:
+    external: true
