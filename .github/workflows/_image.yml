@@ -1,110 +1,78 @@
-# Cycle commun à security, aegis, entracte, sablier, regie, tirelire, ui (appelé par ci.yml en PR, par livraison.yml sur main et sur tag) :
-#   PR            étape de test du Dockerfile, puis build à blanc
-#   push main     image :edge + :<sha> (sans rejouer l'étape de test, déjà passée dans la PR)
-#   tag <composant>-vX.Y.Z   image :X.Y.Z + :latest + :<sha>, puis release GitHub
 name: _image
 on:
   workflow_call:
     inputs:
-      name: { required: true, type: string }        # image ghcr.io/plblsfr/<name>
-      component: { required: true, type: string }   # préfixe de tag : <component>-vX.Y.Z
-      context: { required: true, type: string }
-      dockerfile: { type: string, default: '' }     # vide = <context>/Dockerfile
-      dir: { type: string, default: '' }            # dossier du projet (version, CHANGELOG.md) ; vide = context
-      test_target: { type: string, default: '' }    # étape Dockerfile construite comme test ; vide = pas de test
+      nom: { required: true, type: string }
+      dockerfile: { required: true, type: string }
+      candidat: { required: true, type: string }
+      contexte: { type: string, default: . }
+      preparation: { type: string, default: '' }
+      natifs: { type: string, default: '' }
+      publier: { type: boolean, default: false }
+      version: { type: string, default: '' }
     secrets:
       PACKAGES_PAT: { required: false }
 
-permissions:
-  contents: read
-
 jobs:
-  build:
+  image:
     runs-on: ubuntu-latest
-    environment: ${{ github.event_name != 'pull_request' && 'packages' || '' }}
-    permissions:
-      contents: read
-    outputs:
-      version: ${{ steps.v.outputs.version }}
+    environment: ${{ inputs.publier && 'packages' || '' }}
+    env:
+      IMAGE: ghcr.io/plblsfr/${{ inputs.nom }}
+      CANDIDAT: ghcr.io/plblsfr/${{ inputs.nom }}:${{ inputs.candidat }}
+      VERSION: ${{ inputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
-      - id: v
-        env:
-          COMPONENT: ${{ inputs.component }}
-          DIR: ${{ inputs.dir || inputs.context }}
-        run: |
-          if [ "$GITHUB_REF_TYPE" = tag ]; then
-            version="${GITHUB_REF_NAME#"$COMPONENT"-v}"
-            [ "$version" != "$GITHUB_REF_NAME" ] || { echo "tag ${GITHUB_REF_NAME} hors convention $COMPONENT-vX.Y.Z" >&2; exit 1; }
-            git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "le tag doit pointer un commit de main" >&2; exit 1; }
-            cd "$DIR"
-            if [ -f package.json ] && declared="$(node -p "require('./package.json').version || ''")" && [ -n "$declared" ] && [ "$declared" != "$version" ]; then
-              echo "package.json ($declared) != tag ($version)" >&2; exit 1
-            fi
-            if [ -f Cargo.toml ] && declared="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)" && [ -n "$declared" ] && [ "$declared" != "$version" ]; then
-              echo "Cargo.toml ($declared) != tag ($version)" >&2; exit 1
-            fi
-            echo "version=$version" >> "$GITHUB_OUTPUT"
-          fi
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - if: inputs.test_target != '' && github.event_name == 'pull_request'
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: ${{ inputs.context }}
-          file: ${{ inputs.dockerfile }}
-          target: ${{ inputs.test_target }}
-          cache-from: type=gha,scope=${{ inputs.name }}
-      - id: meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        with:
-          images: ghcr.io/plblsfr/${{ inputs.name }}
-          tags: |
-            type=edge,branch=main
-            type=raw,value=${{ steps.v.outputs.version }},enable=${{ steps.v.outputs.version != '' }}
-            type=raw,value=latest,enable=${{ steps.v.outputs.version != '' }}
-            type=sha,format=long,prefix=
-      - if: github.event_name != 'pull_request'
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: inputs.publier
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.PACKAGES_PAT }}
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      - id: candidat
+        name: Image déjà construite et essayée pour ces sources
+        if: inputs.publier
+        run: |
+          if docker buildx imagetools inspect "$CANDIDAT" >/dev/null 2>&1; then echo "existe=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: inputs.preparation != '' && steps.candidat.outputs.existe != 'true'
         with:
-          context: ${{ inputs.context }}
-          file: ${{ inputs.dockerfile }}
-          push: ${{ github.event_name != 'pull_request' }}
-          provenance: false
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=${{ inputs.name }}
-          cache-to: type=gha,scope=${{ inputs.name }},mode=max
-
-  release:
-    needs: build
-    if: needs.build.outputs.version != ''
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Release GitHub
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Apps natives à embarquer et préparation du contexte
+        if: inputs.preparation != '' && steps.candidat.outputs.existe != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          DIR: ${{ inputs.dir || inputs.context }}
-          VERSION: ${{ needs.build.outputs.version }}
+          NATIFS: ${{ inputs.natifs }}
+          PREPARATION: ${{ inputs.preparation }}
         run: |
-          cl="$DIR/CHANGELOG.md"
-          notes=(--generate-notes)
-          if [ -f "$cl" ] && awk -v v="$VERSION" '$0 ~ "^## \\[?"v"\\]?" {f=1; next} /^## /{f=0} f' "$cl" | grep -q .; then
-            awk -v v="$VERSION" '$0 ~ "^## \\[?"v"\\]?" {f=1; next} /^## /{f=0} f' "$cl" > notes.md
-            notes=(--notes-file notes.md)
-          fi
-          case "$VERSION" in *-*) pre=--prerelease;; *) pre=;; esac
-          # idempotent : ui-dist (livraison.yml) peut avoir déjà créé la release
-          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" "${notes[@]}" $pre || gh release view "$GITHUB_REF_NAME" >/dev/null
+          read -ra natifs <<<"$NATIFS"
+          node scripts/ci-artefact.mjs natifs "${natifs[@]}"
+          "$PREPARATION" natifs
+      - if: steps.candidat.outputs.existe != 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ inputs.contexte }}
+          build-contexts: racine=.
+          file: ${{ inputs.dockerfile }}
+          load: true
+          provenance: false
+          tags: ${{ env.CANDIDAT }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: ${{ inputs.publier && format('type=registry,ref={0}:buildcache', env.IMAGE) || '' }}
+          cache-to: ${{ inputs.publier && format('type=registry,ref={0}:buildcache,mode=max', env.IMAGE) || '' }}
+      - name: L'image démarre
+        if: steps.candidat.outputs.existe != 'true'
+        env:
+          NOM: ${{ inputs.nom }}
+        run: scripts/ci-essai-image.sh "$NOM" "$CANDIDAT"
+      - if: inputs.publier && steps.candidat.outputs.existe != 'true'
+        run: docker push "$CANDIDAT"
+      - name: Version et latest
+        if: inputs.publier && inputs.version != ''
+        run: docker buildx imagetools create --prefer-index=false -t "$IMAGE:$VERSION" -t "$IMAGE:latest" "$CANDIDAT"

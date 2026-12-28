@@ -18,8 +18,21 @@ jobs:
         with:
           sparse-checkout: scripts
           persist-credentials: false
-      - name: Nom de la branche et description
+      - name: Branche de départ, branche visée et description
         env:
+          BASE: ${{ github.base_ref }}
           BRANCHE: ${{ github.head_ref }}
           DESCRIPTION: ${{ github.event.pull_request.body }}
         run: node scripts/ci-conventions-pr.mjs
+
+  preparer-livraison:
+    if: >-
+      github.base_ref == 'main' && github.head_ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository
+      && contains(fromJSON('["opened", "reopened"]'), github.event.action)
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/livraison.yml/dispatches" -f ref=develop

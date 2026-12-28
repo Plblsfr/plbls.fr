@@ -1,9 +1,8 @@
-// Sans argument (CI, à chaque fusion dans main) : met à jour .version d'après les fusions de main pas encore comptées, une seule montée par élément (minor s'il y a une feat/, sinon patch),
-// recopie la version des services dans leurs manifestes (--manifestes) et affiche .version.
-// Fusions pas encore comptées : celles qui suivent, sur la première lignée de main, le dernier commit qui a modifié .version (fusion de la PR de version ou modification à la main).
-// Un service absent de .version part de la version de son manifeste.
+// Sans argument (CI, sur develop, quand une PR vers main est ouverte) : écrit dans .version les versions de main montées d'après les fusions pas encore livrées,
+// une seule montée par élément (minor s'il y a une feat/, sinon patch), et les recopie dans les manifestes des services. Relancé, donne le même résultat.
+// Fusions pas encore livrées : celles de develop qui suivent, sur la première lignée de main, le dernier commit qui a modifié .version.
+// Une version majeure écrite à la main sur develop est gardée.
 // Avec --manifestes : écrit la version de chaque service de .version (un service Rust absent de .version garde son manifeste) dans api/<service>/Cargo.toml, Cargo.lock, packages/ui/package.json et package-lock.json.
-// Avec --fichiers : liste les fichiers que la PR de version peut modifier.
 // Avec --apply (build des apps) : écrit les versions de .version dans les tauri.conf.json, Cargo.toml et Cargo.lock de apps/estompe/{windows,android}.
 // Les chemins sont relatifs à la racine du dépôt.
 import { execFileSync } from 'node:child_process'
@@ -22,12 +21,6 @@ const echapper = (s) => s.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&')
 const UI = 'packages/ui'
 const cargo = (s) => `api/${s}/Cargo.toml`
 const paquet = (s) => lire(cargo(s)).match(/^name = "(.*)"/m)[1]
-const FICHIERS = ['.version', ...SERVICES_RUST.map(cargo), 'Cargo.lock', `${UI}/package.json`, 'package-lock.json']
-
-function versionManifeste(service) {
-  if (service === 'ui') return lireJson(`${UI}/package.json`).version
-  return lire(cargo(service)).match(/^version = "(.*)"/m)[1]
-}
 
 function ecrireManifestes(versions) {
   for (const s of SERVICES_RUST.filter((s) => versions[s])) {
@@ -42,9 +35,7 @@ function ecrireManifestes(versions) {
 
 const versions = lireJson('.version')
 
-if (process.argv.includes('--fichiers')) {
-  console.log(FICHIERS.join('\n'))
-} else if (process.argv.includes('--manifestes')) {
+if (process.argv.includes('--manifestes')) {
   ecrireManifestes(versions)
 } else if (process.argv.includes('--apply')) {
   const v = versions.app
@@ -57,14 +48,14 @@ if (process.argv.includes('--fichiers')) {
     console.log(`${app} ${v}`)
   }
 } else {
-  const depart = { ...versions }
-  for (const s of [...SERVICES_RUST, 'ui']) depart[s] ??= versionManifeste(s)
-  const depuis = git('log', '-1', '--first-parent', '--format=%H', 'HEAD', '--', '.version') || 'HEAD^1'
-  const commits = git('rev-list', '--first-parent', '--reverse', `${depuis}..HEAD`).split('\n').filter(Boolean)
-  const next = pendingVersions(depart, commits.map((c) => ({
+  const depuis = git('log', '-1', '--first-parent', '--format=%H', 'origin/main', '--', '.version')
+  const commits = git('rev-list', '--first-parent', '--merges', '--reverse', `${depuis}..HEAD`).split('\n').filter(Boolean)
+  const next = pendingVersions(JSON.parse(git('show', 'origin/main:.version')), commits.map((c) => ({
     subject: git('log', '-1', '--format=%s', c),
     files: git('diff', '--name-only', `${c}^1`, c).split('\n').filter(Boolean),
   })))
+  const majeure = (v) => Number((v ?? '0').split('.')[0])
+  for (const [e, v] of Object.entries(versions)) if (majeure(v) > majeure(next[e])) next[e] = v
   ecrireJson('.version', next)
   ecrireManifestes(next)
   console.log(JSON.stringify(next))
