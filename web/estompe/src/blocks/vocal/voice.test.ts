@@ -315,3 +315,50 @@ describe('sortie audio choisie', () => {
     expect(await rejoindre('')).toEqual({ appels: ['connect'], etat: 'connected' })
   })
 })
+
+describe('micro rendu par un modérateur', () => {
+  const MICRO = 2
+  const moderer = async (moi: { muet: boolean; sources: number[] }) => {
+    let permissions: ((avant: unknown, p: unknown) => void) | undefined
+    let publie = false
+    const lp = {
+      identity: 'moi', isLocal: true, attributes: {}, trackPublications: new Map(), videoTrackPublications: new Map(), setAttributes: async () => {},
+      permissions: { canPublishSources: [] as number[] },
+      getTrackPublication: () => (publie ? { audioTrack: { mute: async () => {}, unmute: async () => {}, setProcessor: async () => {} } } : undefined),
+      setMicrophoneEnabled: vi.fn(async () => { publie = true }),
+    }
+    const Room = class {
+      remoteParticipants = new Map()
+      localParticipant = lp
+      on(ev: string, f: never) { if (ev === 'participantPermissionsChanged') permissions = f; return this }
+      connect = async () => {}
+      disconnect = async () => {}
+    }
+    vi.doMock('livekit-client', async (original) => ({ ...(await original<object>()), Room }))
+    vi.spyOn(api, 'voiceToken').mockResolvedValue({ url: 'ws://x', token: 't' } as never)
+    prefs.noise = 'off'
+    await voice.join('salon', { muet: moi.muet })
+    publie = false
+    lp.setMicrophoneEnabled.mockClear()
+    lp.permissions = { canPublishSources: moi.sources }
+    permissions?.({}, lp)
+    await new Promise((r) => setTimeout(r))
+    const appels = lp.setMicrophoneEnabled.mock.calls.length
+    await voice.leave()
+    return appels
+  }
+  afterEach(() => {
+    prefs.noise = 'strong'
+    vi.doUnmock('livekit-client')
+    vi.restoreAllMocks()
+  })
+
+  it('republie le micro sans quitter le salon', async () => {
+    expect(await moderer({ muet: false, sources: [1, MICRO] })).toBe(1)
+  })
+
+  it('laisse le micro fermé tant qu’il est coupé par le modérateur ou par la personne', async () => {
+    expect(await moderer({ muet: false, sources: [1] })).toBe(0)
+    expect(await moderer({ muet: true, sources: [1, MICRO] })).toBe(0)
+  })
+})
