@@ -14,15 +14,27 @@ pub const OPTIONS_SOBRES: &[&str] = &[
     "--js-flags=--optimize-for-size",
 ];
 
-pub fn arguments_sobres() -> String {
+pub const OPTIONS_AMD: &[&str] = &["--disable-direct-composition", "--disable-skia-graphite"];
+
+fn est_amd(gpu: &str) -> bool {
+    gpu.contains("AMD") || gpu.contains("Radeon")
+}
+
+pub fn arguments(sobres: bool, gpus: &[String]) -> String {
+    let (fonctions, options) = if sobres {
+        (FONCTIONS_SOBRES, OPTIONS_SOBRES)
+    } else {
+        (&[][..], &[][..])
+    };
+    let amd = if gpus.iter().any(|g| est_amd(g)) { OPTIONS_AMD } else { &[] };
     let fonctions = FONCTIONS_TAURI
         .iter()
-        .chain(FONCTIONS_SOBRES)
+        .chain(fonctions)
         .copied()
         .collect::<Vec<_>>()
         .join(",");
     std::iter::once(format!("--disable-features={fonctions}"))
-        .chain(OPTIONS_SOBRES.iter().map(|o| (*o).to_owned()))
+        .chain(options.iter().chain(amd).map(|o| (*o).to_owned()))
         .collect::<Vec<_>>()
         .join(" ")
 }
@@ -48,10 +60,10 @@ pub fn enregistrer(dossier: &Path, oui: bool) -> std::io::Result<()> {
 }
 
 pub fn appliquer(dossier: Option<&Path>) -> Option<String> {
-    if std::env::var_os(VARIABLE).is_some() || dossier.is_some_and(|d| !active(d)) {
+    if std::env::var_os(VARIABLE).is_some() {
         return None;
     }
-    let args = arguments_sobres();
+    let args = arguments(dossier.map_or(true, active), &crate::mesures::gpus());
     std::env::set_var(VARIABLE, &args);
     Some(args)
 }
@@ -105,7 +117,7 @@ mod tests {
 
     #[test]
     fn une_seule_liste_de_fonctions_desactivees_qui_garde_celles_de_tauri() {
-        let args = arguments_sobres();
+        let args = arguments(true, &[]);
         assert_eq!(args.matches("--disable-features=").count(), 1);
         assert!(args.starts_with(
             "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,SpareRendererForSitePerProcess,BackForwardCache "
@@ -116,6 +128,21 @@ mod tests {
         assert!(!args.contains("CalculateNativeWinOcclusion"));
         assert!(!args.contains("--disable-extensions"));
         assert!(!args.contains("--disable-component-update"));
+    }
+
+    #[test]
+    fn composition_directe_coupee_seulement_sur_carte_amd() {
+        let fin = "--disable-direct-composition --disable-skia-graphite";
+        let amd = ["AMD Radeon RX 7800 XT".to_owned()];
+        assert!(arguments(true, &amd).ends_with(fin));
+        assert_eq!(
+            arguments(false, &amd),
+            format!("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection {fin}")
+        );
+        for autre in ["NVIDIA GeForce RTX 3070", "Intel(R) UHD Graphics 630"] {
+            assert!(!arguments(true, &[autre.to_owned()]).contains("direct-composition"));
+        }
+        assert!(!arguments(true, &[]).contains("direct-composition"));
     }
 
     #[test]
