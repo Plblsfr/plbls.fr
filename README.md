@@ -49,11 +49,12 @@ Les réglages du dépôt public se posent avec `scripts/configurer-github.sh` (`
 - Actions : `GITHUB_TOKEN` en lecture par défaut, approbation des workflows de tout contributeur externe, actions épinglées par SHA ;
   les tags de livraison sont créés par la CI à la fusion de la PR de livraison (`scripts/ci-tags.sh`) ; en secours sous Windows, `scripts/creer-tags.bat` crée les tags annotés `<composant>-vX.Y.Z` sur `origin/main` (menu au clavier `scripts/creer-tags-menu.ps1` pour choisir les services, version proposée depuis `.version`) et les pousse un par un ;
 - environnements `livraison` et `packages` (branches `main` et `develop`) pour les secrets de signature ;
-- signalement privé des failles, alertes Dependabot, secret scanning avec push protection, CodeQL.
+- signalement privé des failles, alertes Dependabot, secret scanning avec push protection, CodeQL ;
+- mises à jour des dépendances par [Renovate](https://github.com/apps/renovate) (`.github/renovate.json`) : le vendredi soir, au plus une PR pour les correctifs, une pour les mineures et une pour les majeures (branches `ci/renovate-*`) ; les correctifs de sécurité arrivent à part, sans attendre.
 
 Le contrôle `conventions` (`pr-conventions.yml`, `scripts/ci-conventions-pr.mjs`) refuse une PR vers `main` qui ne vient pas de `develop`, une PR dont la branche n'est pas
 `<type>/<slug-court>` (type parmi `feat`, `fix`, `chore`, `docs`, `ci` ; slug en minuscules séparé par des tirets, sans numéro de ticket)
-ou `release/api-vA.B.C-app-vX.Y.Z` / `release/<composant>-vX.Y.Z`, et une PR sans description. Les branches `dependabot/` sont dispensées ;
+ou `release/api-vA.B.C-app-vX.Y.Z` / `release/<composant>-vX.Y.Z`, et une PR sans description.
 modifier la description relance le contrôle.
 
 Ni historique linéaire (incompatible avec le merge classique) ni commits signés obligatoires (le commit de version, job `version` de `livraison.yml`, n'est pas signé).

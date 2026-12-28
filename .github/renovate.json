@@ -1,0 +1,72 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended"
+  ],
+  "ignorePresets": [
+    ":semanticPrefixFixDepsChoreOthers"
+  ],
+  "semanticCommitType": "chore",
+  "timezone": "Europe/Paris",
+  "schedule": [
+    "* 17-23 * * 5"
+  ],
+  "branchPrefix": "ci/renovate-",
+  "prHourlyLimit": 0,
+  "separateMinorPatch": true,
+  "semanticCommitScope": "deps",
+  "commitMessageAction": "mettre à jour",
+  "ignorePaths": [
+    "**/node_modules/**",
+    "**/vendor/**",
+    "apps/estompe/android/src-tauri/gen/**"
+  ],
+  "packageRules": [
+    {
+      "matchUpdateTypes": [
+        "patch",
+        "pin",
+        "digest",
+        "pinDigest"
+      ],
+      "groupName": "correctifs"
+    },
+    {
+      "matchUpdateTypes": [
+        "minor"
+      ],
+      "groupName": "mineures"
+    },
+    {
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "groupName": "majeures"
+    },
+    {
+      "description": "Rust est épinglé à la main (rust-toolchain.toml, images, CI)",
+      "matchDepNames": [
+        "rust",
+        "dtolnay/rust-toolchain"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "svelte-check n'accepte TypeScript 7 qu'avec TypeScript 6 en parallèle",
+      "matchDepNames": [
+        "typescript"
+      ],
+      "allowedVersions": "<7"
+    },
+    {
+      "description": "Une montée majeure de PostgreSQL exige une migration des données",
+      "matchDepNames": [
+        "postgres"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "enabled": false
+    }
+  ]
+}

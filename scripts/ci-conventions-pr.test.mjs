@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import { erreursBranche, erreursDescription } from './ci-conventions-pr.mjs';
 
 test('les branches au format <type>/<slug-court> sont acceptées', () => {
-  for (const b of ['feat/sondages-multiples', 'fix/films', 'chore/maj-deps', 'docs/ci', 'ci/protection-main', 'ci/version-8f2e438', 'feat/vue-2-colonnes']) {
+  for (const b of ['feat/sondages-multiples', 'fix/films', 'chore/maj-deps', 'ci/renovate-patch-correctifs', 'docs/ci', 'ci/protection-main', 'ci/version-8f2e438', 'feat/vue-2-colonnes']) {
     assert.deepEqual(erreursBranche(b), [], b);
   }
 });
 
-test('les branches de release et de Dependabot sont acceptées', () => {
-  for (const b of ['release/api-v1.4.0-app-v2.10.3', 'release/ui-v0.3.0', 'dependabot/npm_and_yarn/npm-1f2e3d']) {
+test('les branches de release sont acceptées', () => {
+  for (const b of ['release/api-v1.4.0-app-v2.10.3', 'release/ui-v0.3.0']) {
     assert.deepEqual(erreursBranche(b), [], b);
   }
 });
@@ -29,7 +29,7 @@ test('un numéro de ticket dans le nom est refusé', () => {
 
 test('main n’accepte que develop', () => {
   assert.deepEqual(erreursBranche('develop', 'main'), []);
-  for (const b of ['feat/sondages', 'dependabot/npm_and_yarn/npm-1f2e3d', 'release/ui-v0.3.0']) {
+  for (const b of ['feat/sondages', 'ci/renovate-mineures', 'release/ui-v0.3.0']) {
     assert.match(erreursBranche(b, 'main')[0], /viser develop/, b);
   }
   assert.equal(erreursBranche('develop', 'develop').length, 1);

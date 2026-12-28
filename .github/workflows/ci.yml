@@ -36,7 +36,7 @@ jobs:
         run: node scripts/ci-plan.mjs ${{ github.event_name == 'pull_request' && 'pr' || 'complet' }}
 
   changelog:
-    if: github.event_name == 'pull_request' && github.base_ref != 'main' && !startsWith(github.head_ref, 'dependabot/')
+    if: github.event_name == 'pull_request' && github.base_ref != 'main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

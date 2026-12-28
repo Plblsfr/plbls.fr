@@ -49,7 +49,7 @@ L'app Windows d'Estompe est compilée depuis Linux, dans l'image `ghcr.io/plblsf
 
 ## `ci.yml` (PR)
 
-- `changelog` : exige un nouveau `changelog.d/*.md` ; exempté pour `ci/`, `docs/`, `release/` et Dependabot.
+- `changelog` : exige un nouveau `changelog.d/*.md` ; exempté pour `ci/`, `docs/` et `release/`.
 - `front` : version de Node, copies de `@plbls/ui`, tests des scripts communs, liens Markdown, `just lint`, `npm audit` d'Estompe, puis `check`, `test` et `build` de chaque espace npm touché.
 - `front-e2e` : sections de l'app selon les permissions (API simulées), réparties sur trois jobs, et la page d'état de Vigie.
 - `rust-lint` : une fois pour tout le workspace : version de Rust des Dockerfiles, fmt, clippy, règle « le cœur d'Estompe ne dépend d'aucun bloc », `cargo deny`.

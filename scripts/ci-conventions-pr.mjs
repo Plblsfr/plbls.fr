@@ -8,11 +8,9 @@ const formats = [
   new RegExp(`^release/api-${version}-app-${version}$`),
   new RegExp(`^release/[a-z0-9-]+-${version}$`),
 ];
-const dispensees = [/^dependabot\//];
 
 export function erreursBranche(branche, base = 'develop') {
   if (base === 'main') return branche === 'develop' ? [] : [`main n’accepte que des PR de develop : viser develop avec « ${branche} »`];
-  if (dispensees.some((re) => re.test(branche))) return [];
   if (!formats.some((re) => re.test(branche))) {
     return [
       `branche « ${branche} » hors convention : <type>/<slug-court>, type parmi ${types.join(', ')} ` +
