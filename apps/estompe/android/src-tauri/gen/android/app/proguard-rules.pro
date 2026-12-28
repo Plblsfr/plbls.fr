@@ -21,3 +21,6 @@
 #-renamesourcefileattribute SourceFile
 
 -keep class fr.plbls.estompe.OptionsDiffusion { <init>(); }
+
+-if class androidx.credentials.CredentialManager
+-keep class androidx.credentials.playservices.** { *; }

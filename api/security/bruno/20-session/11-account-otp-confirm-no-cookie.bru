@@ -1,0 +1,19 @@
+meta {
+  name: POST /auth/account/otp/confirm sans cookie
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{gw}}/auth/account/otp/confirm
+  body: json
+  auth: none
+}
+
+body:json {
+  {"code":"000000"}
+}
+
+tests {
+  test("401", function () { expect(res.status).to.equal(401); });
+}
