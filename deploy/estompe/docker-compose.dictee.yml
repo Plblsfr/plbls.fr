@@ -1,6 +1,7 @@
 services:
   dictee:
     image: ghcr.io/plblsfr/estompe-dictee:${ESTOMPE_DICTEE_TAG:-latest}
+    logging: { driver: json-file, options: { max-size: 20m, max-file: "5" } }
     restart: unless-stopped
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]

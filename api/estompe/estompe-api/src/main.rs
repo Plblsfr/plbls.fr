@@ -1,7 +1,5 @@
 use std::net::SocketAddr;
 
-mod journal_json;
-
 use axum::Router;
 use estompe_block::{Block, Set};
 use estompe_core::{config::Config, state::AppState};
@@ -155,13 +153,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
     }
-    tracing_subscriber::fmt()
-        .event_format(journal_json::FormatJson)
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
-        )
-        .init();
+    commun::journal::initialiser("estompe");
     let config = Config::load(|k| env.get(k)).unwrap_or_else(|e| {
         eprintln!("{e}");
         std::process::exit(1);

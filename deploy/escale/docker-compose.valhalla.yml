@@ -1,6 +1,7 @@
 services:
   valhalla:
     image: ghcr.io/valhalla/valhalla-scripted:3.9.3@sha256:d438516425e785442562852d2f38d048478b6895bb15850491b81332f85bc4be
+    logging: { driver: json-file, options: { max-size: 20m, max-file: "5" } }
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
     environment:

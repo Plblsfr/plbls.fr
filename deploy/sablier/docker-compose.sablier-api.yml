@@ -1,6 +1,7 @@
 services:
   sablier-api:
     image: ghcr.io/plblsfr/sablier:${SABLIER_TAG:-latest}
+    logging: { driver: json-file, options: { max-size: 20m, max-file: "5" } }
     restart: unless-stopped
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]

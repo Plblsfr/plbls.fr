@@ -1,0 +1,19 @@
+meta {
+  name: POST /auth/account/email/confirm sans cookie
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{gw}}/auth/account/email/confirm
+  body: json
+  auth: none
+}
+
+body:json {
+  {"code":"000000"}
+}
+
+tests {
+  test("401", function () { expect(res.status).to.equal(401); });
+}
