@@ -1,6 +1,7 @@
 # Nettoyage hebdomadaire de ghcr.io/plblsfr/* : on garde par image
 #   - les versions taguées latest / edge / beta / buildcache,
 #   - les 10 dernières versions numérotées (X.Y.Z),
+#   - les images candidates (candidat-…) de moins de 30 jours, en attente de leur tag de livraison,
 # et on supprime le reste (anciens :sha de main, vieilles versions).
 # Les versions sans tag ne sont pas touchées : ce sont parfois des enfants (attestations) d'une image conservée.
 # Secret PACKAGES_PAT de l'environnement packages (main seulement, voir docs/estompe/ci.md) : write:packages + delete:packages, aussi utilisé pour publier les images (GITHUB_TOKEN ne gère pas les packages d'un compte personnel).
@@ -25,7 +26,7 @@ jobs:
       GH_TOKEN: ${{ secrets.PACKAGES_PAT }}
       KEEP: 10
       # shortcut: liste fixe d'images, à compléter à chaque nouveau composant
-      PACKAGES: security aegis entracte sablier regie tirelire griffon escale pellicule vigie grenier plbls-ui keycloak estompe web estompe-ci
+      PACKAGES: security aegis entracte sablier regie tirelire griffon escale pellicule vigie grenier plbls-ui keycloak estompe estompe-dictee web estompe-ci
       DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
     steps:
       - run: |
@@ -41,7 +42,8 @@ jobs:
               | map({id, created_at, tags: .metadata.container.tags})
               | map(select(.tags|length>0)) as $t
               | ([$t[] | select(any(.tags[]; test("^[0-9]+\\.[0-9]+")))] | .[:$keep] | map(.id)) as $releases
-              | $t[] | select((.id as $i | $releases | index($i) | not) and (any(.tags[]; . == "latest" or . == "edge" or . == "beta" or . == "buildcache") | not))
+              | $t[] | select((.id as $i | $releases | index($i) | not) and (any(.tags[]; . == "latest" or . == "edge" or . == "beta" or . == "buildcache") | not)
+                  and ((any(.tags[]; startswith("candidat-")) and (.created_at | fromdate) > now - 30 * 86400) | not))
               | "\(.id) \(.tags|join(","))"' |
             while read -r id tags; do
               if [ "$DRY" = true ]; then echo "[dry-run] supprimerait $p#$id ($tags)"

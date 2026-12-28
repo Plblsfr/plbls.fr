@@ -1,14 +1,13 @@
-# CI de toute PR : un seul workflow, des jobs lancés selon ce que la PR touche (_changements.yml), puis le job final « ci »,
-# seul contrôle obligatoire du ruleset avec « conventions » (pr-conventions.yml). Rien n'est rejoué sur main : livraison.yml publie.
 name: ci
 on:
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number }}
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 env:
@@ -20,38 +19,25 @@ env:
   RUFF_VERSION: 0.16.9
 
 jobs:
-  changements:
+  plan:
     if: github.head_ref != 'ci/version'
-    uses: ./.github/workflows/_changements.yml
-
-  # PR de version (ci/version, ouverte par livraison.yml) : seuls .version et les manifestes des services changent, aucun autre job ne tourne.
-  version-seule:
-    if: github.head_ref == 'ci/version'
     runs-on: ubuntu-latest
+    outputs:
+      plan: ${{ steps.plan.outputs.plan }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          fetch-depth: 2
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-      - name: Seuls .version, les manifestes des services et le regroupement de changelog.d changent, au format attendu
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: |
-          supprimees="$(git diff --name-only --diff-filter=D "origin/$BASE_REF...HEAD" -- 'changelog.d/*.md' | grep -vxF changelog.d/README.md || true)"
-          autres="$(git diff --name-only "origin/$BASE_REF...HEAD" | grep -vxF -f <(node scripts/estompe/bump-version.mjs --fichiers; echo CHANGELOG.md; echo "$supprimees") || true)"
-          [ -z "$autres" ] || { echo "::error::la PR de version ne doit modifier que .version, les manifestes des services, CHANGELOG.md et supprimer des entrées de changelog.d, pas : $autres"; exit 1; }
-          git diff --numstat "origin/$BASE_REF...HEAD" -- CHANGELOG.md | awk '$2 != 0 { exit 1 }' || { echo "::error::la PR de version ne doit qu'ajouter des lignes à CHANGELOG.md"; exit 1; }
-          node -e 'const v = JSON.parse(require("fs").readFileSync(".version", "utf8")); const k = Object.keys(v).sort().join(); if (k !== "aegis,api,app,entracte,escale,grenier,griffon,pellicule,regie,sablier,security,tirelire,ui,vigie,virage" || !Object.values(v).every((x) => /^\d+\.\d+\.\d+$/.test(x))) { console.error(`::error::.version invalide : ${JSON.stringify(v)}`); process.exit(1) }'
-          node scripts/estompe/bump-version.mjs --manifestes
-          git diff --exit-code || { echo "::error::les manifestes des services ne reprennent pas les versions de .version"; exit 1; }
+      - id: plan
+        run: node scripts/ci-plan.mjs ${{ github.event_name == 'pull_request' && 'pr' || 'complet' }}
 
   changelog:
-    needs: changements
-    # Dependabot ne rédige pas d'entrée de changelog : la montée de version est tracée par sa PR
-    if: needs.changements.outputs.estompe == 'true' && !startsWith(github.head_ref, 'dependabot/')
+    needs: plan
+    if: fromJSON(needs.plan.outputs.plan).changelog && !startsWith(github.head_ref, 'dependabot/')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -70,8 +56,8 @@ jobs:
             || { echo "::error::la PR doit ajouter un fichier changelog.d/<sujet>.md (voir changelog.d/README.md)"; exit 1; }
 
   front:
-    needs: changements
-    if: needs.changements.outputs.front == 'true'
+    needs: plan
+    if: fromJSON(needs.plan.outputs.plan).front
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -88,39 +74,19 @@ jobs:
           npm run ui:check
           node --test "scripts/*.test.mjs"
           node scripts/check-links.mjs
-      - name: just, shellcheck et ruff
-        if: needs.changements.outputs.lint == 'true'
+      - name: Lint (Biome, shellcheck, ruff)
+        if: fromJSON(needs.plan.outputs.plan).lint
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends just shellcheck
           pipx install "ruff==${RUFF_VERSION}"
-      - name: Lint (Biome, shellcheck, ruff)
-        if: needs.changements.outputs.lint == 'true'
-        run: just lint
+          just lint
       - name: Audit des dépendances d'Estompe
-        if: contains(needs.changements.outputs.espaces, 'web/estompe')
+        if: contains(fromJSON(needs.plan.outputs.plan).espaces, 'web/estompe')
         run: npm audit --omit=dev --audit-level=high --workspace web/estompe
-      - name: Sections de l'app selon les permissions (e2e Playwright, API d'Estompe, d'Entracte, de Régie, de Sablier, de Tirelire et de Pellicule simulées)
-        if: contains(needs.changements.outputs.espaces, 'web/estompe')
-        run: |
-          npm exec --workspace web/estompe -- playwright install --with-deps chromium
-          npm run e2e:entracte --workspace web/estompe
-          npm run e2e:regie --workspace web/estompe
-          npm run e2e:sablier --workspace web/estompe
-          npm run e2e:tirelire --workspace web/estompe
-          npm run e2e:pellicule --workspace web/estompe
-          npm run e2e:cinema --workspace web/estompe
-          npm run e2e:defilement --workspace web/estompe
-          npm run e2e:composants --workspace web/estompe
-      - name: Page d'état de Vigie (e2e Playwright, API simulée)
-        if: contains(needs.changements.outputs.espaces, 'web/vigie')
-        run: |
-          npm exec --workspace web/vigie -- playwright install --with-deps chromium
-          npm run e2e --workspace web/vigie
       - name: Types, tests et build des projets touchés
-        if: needs.changements.outputs.espaces != ''
         env:
-          ESPACES: ${{ needs.changements.outputs.espaces }}
+          ESPACES: ${{ join(fromJSON(needs.plan.outputs.plan).espaces, ' ') }}
         run: |
           for espace in $ESPACES; do
             for script in check test build; do
@@ -130,9 +96,39 @@ jobs:
             done
           done
 
+  front-e2e:
+    needs: plan
+    if: fromJSON(needs.plan.outputs.plan).e2e_sections || fromJSON(needs.plan.outputs.plan).e2e_vigie
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        sections: [defilement regie, entracte sablier cinema, tirelire pellicule composants]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm exec --workspace web/estompe -- playwright install --with-deps chromium
+      - name: Sections de l'app (API simulées)
+        if: fromJSON(needs.plan.outputs.plan).e2e_sections
+        env:
+          SECTIONS: ${{ matrix.sections }}
+        run: |
+          for section in $SECTIONS; do
+            npm run "e2e:$section" --workspace web/estompe
+          done
+      - name: Page d'état de Vigie (API simulée)
+        if: fromJSON(needs.plan.outputs.plan).e2e_vigie && strategy.job-index == 0
+        run: npm run e2e --workspace web/vigie
+
   rust-lint:
-    needs: changements
-    if: needs.changements.outputs.rust == 'true'
+    needs: plan
+    if: fromJSON(needs.plan.outputs.plan).rust
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -186,10 +182,14 @@ jobs:
           key: ${{ steps.deny.outputs.cache-primary-key }}
 
   rust-test:
-    needs: changements
-    if: needs.changements.outputs.estompe_api == 'true' || needs.changements.outputs.catalogue_permissions == 'true' || needs.changements.outputs.aegis_server == 'true' || needs.changements.outputs.security_server == 'true' || needs.changements.outputs.entracte_server == 'true' || needs.changements.outputs.sablier_server == 'true' || needs.changements.outputs.regie_server == 'true' || needs.changements.outputs.tirelire_server == 'true' || needs.changements.outputs.griffon_server == 'true' || needs.changements.outputs.escale_server == 'true' || needs.changements.outputs.pellicule_server == 'true' || needs.changements.outputs.vigie_server == 'true' || needs.changements.outputs.grenier_server == 'true'
+    needs: plan
+    if: fromJSON(needs.plan.outputs.plan).tests[0] != null
     runs-on: ubuntu-latest
-    # le job tourne sur le runner (pas dans un conteneur) : les services ne sont joignables que par leur port publié
+    strategy:
+      fail-fast: false
+      matrix:
+        groupe: ${{ fromJSON(needs.plan.outputs.plan).tests }}
+    name: rust-test (${{ matrix.groupe.nom }})
     services:
       postgres:
         image: postgres:17-alpine
@@ -207,99 +207,33 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: PostgreSQL sans écriture synchrone
+        env:
+          PG: ${{ job.services.postgres.id }}
+        run: docker exec "$PG" psql -U postgres -c 'ALTER SYSTEM SET fsync = off' -c 'ALTER SYSTEM SET synchronous_commit = off' -c 'ALTER SYSTEM SET full_page_writes = off' -c 'SELECT pg_reload_conf()'
       - run: rustup toolchain install
-      - id: cargo
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: rust-test-v1-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
-          restore-keys: rust-test-v1-
-      - name: Tests de l'API Estompe (PostgreSQL 17)
-        if: needs.changements.outputs.estompe_api == 'true' || needs.changements.outputs.catalogue_permissions == 'true'
-        env:
-          TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
-        run: cargo test --locked $(scripts/estompe/paquets-cargo.sh)
-      - name: Tests de la crate commun (identité signée, jetons de service, clients HTTP, file d'évènements avec Redis)
-        if: needs.changements.outputs.aegis_server == 'true' || needs.changements.outputs.security_server == 'true' || needs.changements.outputs.entracte_server == 'true' || needs.changements.outputs.sablier_server == 'true' || needs.changements.outputs.regie_server == 'true' || needs.changements.outputs.tirelire_server == 'true' || needs.changements.outputs.griffon_server == 'true' || needs.changements.outputs.escale_server == 'true' || needs.changements.outputs.pellicule_server == 'true' || needs.changements.outputs.vigie_server == 'true' || needs.changements.outputs.grenier_server == 'true'
-        env:
-          TEST_REDIS_URL: redis://localhost:6379
-        run: cargo test --locked -p commun
-      - name: Tests d'aegis (PostgreSQL 17, Redis)
-        if: needs.changements.outputs.aegis_server == 'true'
-        env:
-          TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
-          TEST_REDIS_URL: redis://localhost:6379
-        run: cargo test --locked -p aegis
-      - name: Tests de security (Redis, faux Keycloak)
-        if: needs.changements.outputs.security_server == 'true'
-        env:
-          TEST_REDIS_URL: redis://localhost:6379
-        run: cargo test --locked -p auth-gateway
-      - name: ffmpeg pour les tests d'Entracte
-        if: needs.changements.outputs.entracte_server == 'true'
-        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg
-      - name: Tests d'Entracte (PostgreSQL 17, ffmpeg)
-        if: needs.changements.outputs.entracte_server == 'true'
-        env:
-          TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
-        run: cargo test --locked -p entracte
-      - name: Tests de Sablier (PostgreSQL 17, Redis)
-        if: needs.changements.outputs.sablier_server == 'true'
-        env:
-          TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
-          TEST_REDIS_URL: redis://localhost:6379
-        run: cargo test --locked -p sablier
-      - name: Tests de Régie (services simulés)
-        if: needs.changements.outputs.regie_server == 'true'
-        run: cargo test --locked -p regie
-      - name: Tests de Tirelire (PostgreSQL 17)
-        if: needs.changements.outputs.tirelire_server == 'true'
-        env:
-          TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
-        run: cargo test --locked -p tirelire
-      - name: Tests de Griffon (PostgreSQL 17)
-        if: needs.changements.outputs.griffon_server == 'true'
-        env:
-          TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
-        run: cargo test --locked -p griffon
-      - name: Tests d'Escale (PostgreSQL 17)
-        if: needs.changements.outputs.escale_server == 'true'
-        env:
-          TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
-        run: cargo test --locked -p escale
-      - name: ffmpeg et exiftool pour les tests de Pellicule
-        if: needs.changements.outputs.pellicule_server == 'true'
+          key: rust-test-v2-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: rust-test-v2-
+      - name: ffmpeg et exiftool (Entracte, Pellicule)
+        if: matrix.groupe.nom != 'estompe'
         run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg libimage-exiftool-perl
-      - name: Tests de Pellicule (PostgreSQL 17, S3 simulé, ffmpeg, exiftool)
-        if: needs.changements.outputs.pellicule_server == 'true'
-        env:
+      - env:
           TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
-        run: cargo test --locked -p pellicule
-      - name: Tests de Vigie (PostgreSQL 17)
-        if: needs.changements.outputs.vigie_server == 'true'
-        env:
-          TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
-        run: cargo test --locked -p vigie
-      - name: Tests de Grenier (PostgreSQL 17)
-        if: needs.changements.outputs.grenier_server == 'true'
-        env:
-          TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
-        run: cargo test --locked -p grenier
-      - if: steps.cargo.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ${{ steps.cargo.outputs.cache-primary-key }}
+          TEST_REDIS_URL: redis://localhost:6379
+          PAQUETS: ${{ matrix.groupe.paquets }}
+        run: |
+          read -ra paquets <<<"$PAQUETS"
+          cargo test --locked --no-fail-fast "${paquets[@]}"
 
   estompe-e2e:
-    needs: changements
-    if: needs.changements.outputs.estompe_api == 'true' || contains(needs.changements.outputs.espaces, 'web/estompe')
+    needs: plan
+    if: fromJSON(needs.plan.outputs.plan).e2e
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -312,31 +246,24 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - id: cargo
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: estompe-e2e-v1-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
-          restore-keys: estompe-e2e-v1-
+          key: rust-test-v2-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: rust-test-v2-
       - run: npm exec --workspace web/estompe -- playwright install --with-deps chromium
       - name: Messagerie et vocal de bout en bout (PostgreSQL, LiveKit, vraie API, vrai navigateur)
         run: npm run e2e --workspace web/estompe
-      - if: steps.cargo.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ${{ steps.cargo.outputs.cache-primary-key }}
 
   estompe-tauri:
-    needs: changements
-    if: needs.changements.outputs.estompe_tauri == 'true'
+    needs: plan
+    if: fromJSON(needs.plan.outputs.plan).tauri
     runs-on: ubuntu-latest
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -345,100 +272,22 @@ jobs:
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
         with:
           targets: x86_64-pc-windows-gnu
-      - id: cargo
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            apps/estompe/windows/src-tauri/target
-            apps/estompe/android/src-tauri/target
-          key: tauri-test-v1-${{ hashFiles('apps/estompe/windows/src-tauri/Cargo.lock', 'apps/estompe/android/src-tauri/Cargo.lock') }}
-          restore-keys: tauri-test-v1-
+            target
+          key: tauri-test-v2-${{ hashFiles('apps/estompe/**/Cargo.lock') }}
+          restore-keys: tauri-test-v2-
       - name: Tests du serveur MCP de l'Atelier orchestré
         run: node --test "apps/estompe/crates/core/src/ia/*.test.mjs"
-      - name: Tests de l'app Windows
-        working-directory: apps/estompe/windows/src-tauri
-        run: cargo test --lib
-      - name: Tests de l'overlay natif (feature overlay-natif)
-        working-directory: apps/estompe/windows/src-tauri
-        run: cargo test --lib --features overlay-natif overlay_natif
-      - name: Tests de l'instant replay et de l'éditeur de clips (feature instant-replay, logique sans GPU, export réel par le ffmpeg du runner)
-        working-directory: apps/estompe/windows/src-tauri
-        run: cargo test --lib --features instant-replay replay
-      - name: Tests du crate commun
-        working-directory: apps/estompe/crates/core
-        run: cargo test
-      - name: Compilation de l'app Android (hors Android)
-        working-directory: apps/estompe/android/src-tauri
-        run: mkdir -p ../../../../web/estompe/dist && cargo check
-      - name: ffmpeg épinglé téléchargeable et vérifié
-        run: TAURI_ENV_PLATFORM=windows node apps/estompe/windows/scripts/fetch-ffmpeg.mjs && test -s apps/estompe/windows/src-tauri/binaries/ffmpeg.exe
-      - name: Compilation Windows de l'instant replay et de la capture de fenêtre (mingw, sans édition de liens)
-        working-directory: apps/estompe/windows/src-tauri
-        run: cargo check --lib --target x86_64-pc-windows-gnu --features "instant-replay capture-fenetre"
-      - if: steps.cargo.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            apps/estompe/windows/src-tauri/target
-            apps/estompe/android/src-tauri/target
-          key: ${{ steps.cargo.outputs.cache-primary-key }}
-
-  estompe-macos:
-    needs: changements
-    if: needs.changements.outputs.estompe_tauri == 'true'
-    runs-on: macos-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
-        with:
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
-      - id: cargo
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            apps/estompe/windows/src-tauri/target
-          key: tauri-mac-ci-${{ hashFiles('apps/estompe/windows/src-tauri/Cargo.lock') }}
-          restore-keys: tauri-mac-ci-
-      - run: npm ci
-      - name: App Mac (signature ad hoc, sans mise à jour)
-        env:
-          PROFILE: ci
-        run: apps/estompe/macos/scripts/release-macos.sh
-      - name: Installation depuis le dmg et démarrage
-        run: apps/estompe/macos/scripts/essai-demarrage.sh web/estompe/plateforme/dist-updates/Estompe.dmg "$RUNNER_TEMP/essai"
-      - if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: app-mac
-          retention-days: 7
-          path: |
-            web/estompe/plateforme/dist-updates/Estompe.dmg
-            ${{ runner.temp }}/essai
-      - if: steps.cargo.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            apps/estompe/windows/src-tauri/target
-          key: ${{ steps.cargo.outputs.cache-primary-key }}
+      - name: Tests des apps Windows et Android et du crate commun, compilation pour Windows
+        run: scripts/estompe/tests-tauri.sh
 
   virage-android:
-    needs: changements
-    if: needs.changements.outputs.virage_android == 'true'
+    needs: plan
+    if: fromJSON(needs.plan.outputs.plan).virage
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -448,390 +297,32 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+          cache: gradle
       - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
           packages: platforms;android-37.0 build-tools;36.0.0 ndk;28.2.13676358
-      - name: Lint, tests et compilation (téléphone, voiture et test de rendu)
+      - name: Lint, tests et compilation des tests sur appareil
         working-directory: apps/virage/android
-        run: ./gradlew lint testDebugUnitTest assembleRelease assembleDebugAndroidTest
+        run: ./gradlew lint testDebugUnitTest assembleDebugAndroidTest
 
-  estompe-api-image:
-    needs: changements
-    if: needs.changements.outputs.estompe_api == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: api/estompe/Dockerfile
-          push: false
-          load: true
-          tags: estompe-api:pr-${{ github.run_id }}
-          cache-from: type=registry,ref=ghcr.io/plblsfr/estompe:buildcache
-      - name: L'image démarre et répond sur /readyz
-        run: |
-          docker run -d --name estompe-pr-pg-${{ github.run_id }} -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=estompe postgres:17-alpine
-          timeout 60 sh -c 'until docker exec estompe-pr-pg-${{ github.run_id }} pg_isready -U postgres -h 127.0.0.1; do sleep 1; done'
-          docker run -d --name estompe-pr-api-${{ github.run_id }} --network container:estompe-pr-pg-${{ github.run_id }} --env-file deploy/estompe/.env.example \
-            -e DATABASE_URL='postgres://127.0.0.1:5432?sslmode=disable' -e DATABASE_USER=postgres -e DATABASE_PASSWORD=postgres \
-            estompe-api:pr-${{ github.run_id }}
-          timeout 60 sh -c 'until docker run --rm --network container:estompe-pr-pg-${{ github.run_id }} postgres:17-alpine wget -qO- http://127.0.0.1:8080/readyz; do sleep 1; done' \
-            || { docker logs estompe-pr-api-${{ github.run_id }}; exit 1; }
-      - if: always()
-        run: docker rm -f estompe-pr-api-${{ github.run_id }} estompe-pr-pg-${{ github.run_id }}
-
-  estompe-dictee-image:
-    needs: changements
-    if: needs.changements.outputs.image_dictee == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: api/estompe/dictee/Dockerfile
-          push: false
-          load: true
-          tags: estompe-dictee:pr-${{ github.run_id }}
-          cache-from: type=registry,ref=ghcr.io/plblsfr/estompe-dictee:buildcache
-      - name: L'image charge le modèle et répond sur /healthz
-        run: |
-          docker run -d --name dictee-pr-${{ github.run_id }} --read-only --cap-drop ALL --network none estompe-dictee:pr-${{ github.run_id }}
-          timeout 90 sh -c 'until docker run --rm --network container:dictee-pr-${{ github.run_id }} postgres:17-alpine wget -qO- http://127.0.0.1:8080/healthz; do sleep 1; done' \
-            || { docker logs dictee-pr-${{ github.run_id }}; exit 1; }
-      - if: always()
-        run: docker rm -f dictee-pr-${{ github.run_id }}
-
-  entracte-image:
-    needs: changements
-    if: needs.changements.outputs.image_entracte == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: api/entracte/Dockerfile
-          push: false
-          load: true
-          tags: entracte:pr-${{ github.run_id }}
-          cache-from: type=gha,scope=entracte
-      - name: L'image démarre, applique ses migrations, répond sur /readyz et trouve ffmpeg
-        run: |
-          docker run -d --name entracte-pr-pg-${{ github.run_id }} -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=entracte postgres:17-alpine
-          timeout 60 sh -c 'until docker exec entracte-pr-pg-${{ github.run_id }} pg_isready -U postgres -h 127.0.0.1; do sleep 1; done'
-          docker run -d --name entracte-pr-api-${{ github.run_id }} --network container:entracte-pr-pg-${{ github.run_id }} --env-file deploy/entracte/.env.example \
-            -e DATABASE_URL='postgres://127.0.0.1:5432?sslmode=disable' -e DATABASE_USER=postgres -e DATABASE_PASSWORD=postgres -e ENTRACTE_STREAM_SECRET= \
-            -e ENTRACTE_TRANSCODE_MODE=vaapi entracte:pr-${{ github.run_id }}
-          timeout 60 sh -c 'until docker run --rm --network container:entracte-pr-pg-${{ github.run_id }} postgres:17-alpine wget -qO- http://127.0.0.1:8080/readyz; do sleep 1; done' \
-            || { docker logs entracte-pr-api-${{ github.run_id }}; exit 1; }
-          docker exec entracte-pr-api-${{ github.run_id }} ffprobe -version > /dev/null
-          timeout 60 sh -c 'until docker logs entracte-pr-api-${{ github.run_id }} 2>&1 | grep -q "repli sur le CPU"; do sleep 1; done' \
-            || { docker logs entracte-pr-api-${{ github.run_id }}; exit 1; }
-      - if: always()
-        run: docker rm -f entracte-pr-api-${{ github.run_id }} entracte-pr-pg-${{ github.run_id }}
-
-  sablier-image:
-    needs: changements
-    if: needs.changements.outputs.image_sablier == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: api/sablier/Dockerfile
-          push: false
-          load: true
-          tags: sablier:pr-${{ github.run_id }}
-          cache-from: type=gha,scope=sablier
-      - name: L'image démarre, applique ses migrations et répond sur /readyz
-        run: |
-          docker run -d --name sablier-pr-pg-${{ github.run_id }} -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=sablier postgres:17-alpine
-          timeout 60 sh -c 'until docker exec sablier-pr-pg-${{ github.run_id }} pg_isready -U postgres -h 127.0.0.1; do sleep 1; done'
-          docker run -d --name sablier-pr-api-${{ github.run_id }} --network container:sablier-pr-pg-${{ github.run_id }} --env-file deploy/sablier/.env.example \
-            -e DATABASE_URL='postgres://127.0.0.1:5432?sslmode=disable' -e DATABASE_USER=postgres -e DATABASE_PASSWORD=postgres \
-            sablier:pr-${{ github.run_id }}
-          timeout 60 sh -c 'until docker run --rm --network container:sablier-pr-pg-${{ github.run_id }} postgres:17-alpine wget -qO- http://127.0.0.1:8080/readyz; do sleep 1; done' \
-            || { docker logs sablier-pr-api-${{ github.run_id }}; exit 1; }
-          docker exec sablier-pr-pg-${{ github.run_id }} psql -U postgres -d sablier -Atc 'SELECT version FROM _sqlx_migrations WHERE success' | grep -qx 1 \
-            || { docker logs sablier-pr-api-${{ github.run_id }}; exit 1; }
-      - if: always()
-        run: docker rm -f sablier-pr-api-${{ github.run_id }} sablier-pr-pg-${{ github.run_id }}
-
-  regie-image:
-    needs: changements
-    if: needs.changements.outputs.image_regie == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: api/regie/Dockerfile
-          push: false
-          load: true
-          tags: regie:pr-${{ github.run_id }}
-          cache-from: type=gha,scope=regie
-      - name: L'image démarre et répond sur /healthz
-        run: |
-          docker run -d --name regie-pr-api-${{ github.run_id }} -p 127.0.0.1:18094:8080 --env-file deploy/regie/.env.example regie:pr-${{ github.run_id }}
-          timeout 60 sh -c 'until curl -fsS http://127.0.0.1:18094/healthz; do sleep 1; done' \
-            || { docker logs regie-pr-api-${{ github.run_id }}; exit 1; }
-      - if: always()
-        run: docker rm -f regie-pr-api-${{ github.run_id }}
-
-  tirelire-image:
-    needs: changements
-    if: needs.changements.outputs.image_tirelire == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: api/tirelire/Dockerfile
-          push: false
-          load: true
-          tags: tirelire:pr-${{ github.run_id }}
-          cache-from: type=gha,scope=tirelire
-      - name: L'image démarre, applique ses migrations et répond sur /readyz
-        run: |
-          docker run -d --name tirelire-pr-pg-${{ github.run_id }} -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=tirelire postgres:17-alpine
-          timeout 60 sh -c 'until docker exec tirelire-pr-pg-${{ github.run_id }} pg_isready -U postgres -h 127.0.0.1; do sleep 1; done'
-          docker run -d --name tirelire-pr-api-${{ github.run_id }} --network container:tirelire-pr-pg-${{ github.run_id }} --env-file deploy/tirelire/.env.example \
-            -e DATABASE_URL='postgres://127.0.0.1:5432?sslmode=disable' -e DATABASE_USER=postgres -e DATABASE_PASSWORD=postgres \
-            -e TIRELIRE_CHIFFREMENT_CLE="$(openssl rand -base64 32)" \
-            tirelire:pr-${{ github.run_id }}
-          timeout 60 sh -c 'until docker run --rm --network container:tirelire-pr-pg-${{ github.run_id }} postgres:17-alpine wget -qO- http://127.0.0.1:8080/readyz; do sleep 1; done' \
-            || { docker logs tirelire-pr-api-${{ github.run_id }}; exit 1; }
-          docker exec tirelire-pr-pg-${{ github.run_id }} psql -U postgres -d tirelire -Atc 'SELECT version FROM _sqlx_migrations WHERE success' | grep -qx 1 \
-            || { docker logs tirelire-pr-api-${{ github.run_id }}; exit 1; }
-      - if: always()
-        run: docker rm -f tirelire-pr-api-${{ github.run_id }} tirelire-pr-pg-${{ github.run_id }}
-
-  griffon-image:
-    needs: changements
-    if: needs.changements.outputs.image_griffon == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: api/griffon/Dockerfile
-          push: false
-          load: true
-          tags: griffon:pr-${{ github.run_id }}
-          cache-from: type=gha,scope=griffon
-      - name: L'image démarre, applique ses migrations et répond sur /readyz
-        run: |
-          docker run -d --name griffon-pr-pg-${{ github.run_id }} -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=griffon postgres:17-alpine
-          timeout 60 sh -c 'until docker exec griffon-pr-pg-${{ github.run_id }} pg_isready -U postgres -h 127.0.0.1; do sleep 1; done'
-          docker run -d --name griffon-pr-api-${{ github.run_id }} --network container:griffon-pr-pg-${{ github.run_id }} --env-file deploy/griffon/.env.example \
-            -e DATABASE_URL='postgres://127.0.0.1:5432?sslmode=disable' -e DATABASE_USER=postgres -e DATABASE_PASSWORD=postgres \
-            -e GRIFFON_CHIFFREMENT_CLE="$(openssl rand -base64 32)" \
-            griffon:pr-${{ github.run_id }}
-          timeout 60 sh -c 'until docker run --rm --network container:griffon-pr-pg-${{ github.run_id }} postgres:17-alpine wget -qO- http://127.0.0.1:8080/readyz; do sleep 1; done' \
-            || { docker logs griffon-pr-api-${{ github.run_id }}; exit 1; }
-          docker exec griffon-pr-pg-${{ github.run_id }} psql -U postgres -d griffon -Atc 'SELECT version FROM _sqlx_migrations WHERE success' | grep -qx 1 \
-            || { docker logs griffon-pr-api-${{ github.run_id }}; exit 1; }
-      - if: always()
-        run: docker rm -f griffon-pr-api-${{ github.run_id }} griffon-pr-pg-${{ github.run_id }}
-
-  vigie-image:
-    needs: changements
-    if: needs.changements.outputs.image_vigie == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: api/vigie/Dockerfile
-          push: false
-          load: true
-          tags: vigie:pr-${{ github.run_id }}
-          cache-from: type=gha,scope=vigie
-      - name: L'image démarre, applique ses migrations et répond sur /readyz
-        run: |
-          docker run -d --name vigie-pr-pg-${{ github.run_id }} -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=vigie postgres:17-alpine
-          timeout 60 sh -c 'until docker exec vigie-pr-pg-${{ github.run_id }} pg_isready -U postgres -h 127.0.0.1; do sleep 1; done'
-          docker run -d --name vigie-pr-api-${{ github.run_id }} --network container:vigie-pr-pg-${{ github.run_id }} --env-file deploy/vigie/.env.example \
-            -e DATABASE_URL='postgres://127.0.0.1:5432?sslmode=disable' -e DATABASE_USER=postgres -e DATABASE_PASSWORD=postgres \
-            vigie:pr-${{ github.run_id }}
-          timeout 60 sh -c 'until docker run --rm --network container:vigie-pr-pg-${{ github.run_id }} postgres:17-alpine wget -qO- http://127.0.0.1:8080/readyz; do sleep 1; done' \
-            || { docker logs vigie-pr-api-${{ github.run_id }}; exit 1; }
-          docker exec vigie-pr-pg-${{ github.run_id }} psql -U postgres -d vigie -Atc 'SELECT version FROM _sqlx_migrations WHERE success' | grep -qx 1 \
-            || { docker logs vigie-pr-api-${{ github.run_id }}; exit 1; }
-      - if: always()
-        run: docker rm -f vigie-pr-api-${{ github.run_id }} vigie-pr-pg-${{ github.run_id }}
-
-  grenier-image:
-    needs: changements
-    if: needs.changements.outputs.image_grenier == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: api/grenier/Dockerfile
-          push: false
-          load: true
-          tags: grenier:pr-${{ github.run_id }}
-          cache-from: type=gha,scope=grenier
-      - name: L'image démarre, applique ses migrations et répond sur /readyz
-        run: |
-          docker run -d --name grenier-pr-pg-${{ github.run_id }} -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=grenier postgres:17-alpine
-          timeout 60 sh -c 'until docker exec grenier-pr-pg-${{ github.run_id }} pg_isready -U postgres -h 127.0.0.1; do sleep 1; done'
-          docker run -d --name grenier-pr-api-${{ github.run_id }} --network container:grenier-pr-pg-${{ github.run_id }} --env-file deploy/grenier/.env.example \
-            -e DATABASE_URL='postgres://127.0.0.1:5432?sslmode=disable' -e DATABASE_USER=postgres -e DATABASE_PASSWORD=postgres \
-            grenier:pr-${{ github.run_id }}
-          timeout 60 sh -c 'until docker run --rm --network container:grenier-pr-pg-${{ github.run_id }} postgres:17-alpine wget -qO- http://127.0.0.1:8080/readyz; do sleep 1; done' \
-            || { docker logs grenier-pr-api-${{ github.run_id }}; exit 1; }
-          docker exec grenier-pr-pg-${{ github.run_id }} psql -U postgres -d grenier -Atc 'SELECT version FROM _sqlx_migrations WHERE success' | grep -qx 1 \
-            || { docker logs grenier-pr-api-${{ github.run_id }}; exit 1; }
-      - if: always()
-        run: docker rm -f grenier-pr-api-${{ github.run_id }} grenier-pr-pg-${{ github.run_id }}
-
-  pellicule-image:
-    needs: changements
-    if: needs.changements.outputs.image_pellicule == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: api/pellicule/Dockerfile
-          push: false
-          load: true
-          tags: pellicule:pr-${{ github.run_id }}
-          cache-from: type=gha,scope=pellicule
-      - name: L'image démarre, applique ses migrations et répond sur /readyz
-        run: |
-          docker run -d --name pellicule-pr-pg-${{ github.run_id }} -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=pellicule postgres:17-alpine
-          timeout 60 sh -c 'until docker exec pellicule-pr-pg-${{ github.run_id }} pg_isready -U postgres -h 127.0.0.1; do sleep 1; done'
-          docker run -d --name pellicule-pr-api-${{ github.run_id }} --network container:pellicule-pr-pg-${{ github.run_id }} --env-file deploy/pellicule/.env.example \
-            -e DATABASE_URL='postgres://127.0.0.1:5432?sslmode=disable' -e DATABASE_USER=postgres -e DATABASE_PASSWORD=postgres \
-            -e PELLICULE_CHIFFREMENT_CLE="$(openssl rand -base64 32)" \
-            -e PELLICULE_S3_ENDPOINT=http://127.0.0.1:9000 -e PELLICULE_S3_REGION=us-east-1 -e PELLICULE_S3_BUCKET=pellicule \
-            pellicule:pr-${{ github.run_id }}
-          timeout 60 sh -c 'until docker run --rm --network container:pellicule-pr-pg-${{ github.run_id }} postgres:17-alpine wget -qO- http://127.0.0.1:8080/readyz; do sleep 1; done' \
-            || { docker logs pellicule-pr-api-${{ github.run_id }}; exit 1; }
-          docker exec pellicule-pr-pg-${{ github.run_id }} psql -U postgres -d pellicule -Atc 'SELECT version FROM _sqlx_migrations WHERE success' | grep -qx 1 \
-            || { docker logs pellicule-pr-api-${{ github.run_id }}; exit 1; }
-      - if: always()
-        run: docker rm -f pellicule-pr-api-${{ github.run_id }} pellicule-pr-pg-${{ github.run_id }}
-
-  escale-image:
-    needs: changements
-    if: needs.changements.outputs.image_escale == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: api/escale/Dockerfile
-          push: false
-          load: true
-          tags: escale:pr-${{ github.run_id }}
-          cache-from: type=gha,scope=escale
-      - name: L'image démarre, applique ses migrations et répond sur /readyz
-        run: |
-          docker run -d --name escale-pr-pg-${{ github.run_id }} -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=escale postgres:17-alpine
-          timeout 60 sh -c 'until docker exec escale-pr-pg-${{ github.run_id }} pg_isready -U postgres -h 127.0.0.1; do sleep 1; done'
-          docker run -d --name escale-pr-api-${{ github.run_id }} --network container:escale-pr-pg-${{ github.run_id }} --env-file deploy/escale/.env.example \
-            -e DATABASE_URL='postgres://127.0.0.1:5432?sslmode=disable' -e DATABASE_USER=postgres -e DATABASE_PASSWORD=postgres \
-            escale:pr-${{ github.run_id }}
-          timeout 60 sh -c 'until docker run --rm --network container:escale-pr-pg-${{ github.run_id }} postgres:17-alpine wget -qO- http://127.0.0.1:8080/readyz; do sleep 1; done' \
-            || { docker logs escale-pr-api-${{ github.run_id }}; exit 1; }
-          docker exec escale-pr-pg-${{ github.run_id }} psql -U postgres -d escale -Atc 'SELECT version FROM _sqlx_migrations WHERE success' | grep -qx 1 \
-            || { docker logs escale-pr-api-${{ github.run_id }}; exit 1; }
-      - if: always()
-        run: docker rm -f escale-pr-api-${{ github.run_id }} escale-pr-pg-${{ github.run_id }}
-
-  image-aegis:
-    needs: changements
-    if: needs.changements.outputs.image_aegis == 'true'
-    permissions:
-      contents: write
+  images:
+    needs: plan
+    if: fromJSON(needs.plan.outputs.plan).images[0] != null
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.plan.outputs.plan).images }}
+    name: image ${{ matrix.image.nom }}
     uses: ./.github/workflows/_image.yml
     with:
-      component: aegis
-      name: aegis
-      context: .
-      dockerfile: api/aegis/Dockerfile
-      dir: api/aegis
-      test_target: test
-
-  image-security:
-    needs: changements
-    if: needs.changements.outputs.image_security == 'true'
-    permissions:
-      contents: write
-    uses: ./.github/workflows/_image.yml
-    with:
-      component: security
-      name: security
-      context: .
-      dockerfile: api/security/Dockerfile
-      dir: api/security
-      test_target: test
-
-  image-ui:
-    needs: changements
-    if: needs.changements.outputs.image_ui == 'true'
-    permissions:
-      contents: write
-    uses: ./.github/workflows/_image.yml
-    with:
-      component: ui
-      name: plbls-ui
-      context: .
-      dockerfile: packages/ui/Dockerfile
-      dir: packages/ui
-      test_target: build
+      nom: ${{ matrix.image.nom }}
+      dockerfile: ${{ matrix.image.dockerfile }}
+      candidat: ${{ matrix.image.candidat }}
 
   ci:
+    name: ${{ github.head_ref == 'ci/version' && 'ci (pull request)' || 'ci' }}
     if: always()
-    needs: [changements, version-seule, changelog, front, rust-lint, rust-test, estompe-e2e, estompe-tauri, estompe-macos, virage-android, estompe-api-image, estompe-dictee-image, entracte-image, sablier-image, regie-image, tirelire-image, griffon-image, pellicule-image, vigie-image, grenier-image, escale-image, image-aegis, image-security, image-ui]
+    needs: [plan, changelog, front, front-e2e, rust-lint, rust-test, estompe-e2e, estompe-tauri, virage-android, images]
     runs-on: ubuntu-latest
     steps:
       - name: Aucun job en échec ni annulé

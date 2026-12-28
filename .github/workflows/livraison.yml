@@ -1,11 +1,8 @@
-# Livraison : après une fusion dans main, publie seulement ce que la fusion a changé (images :edge, PR de version d'Estompe,
-# tags des versions fusionnées, image de job d'Estompe, caches partagés) sans rejouer les tests de la PR ; sur un tag <composant>-vX.Y.Z, publie ce composant.
-# Les apps natives d'Estompe (Windows, Android, image web) partent du tag estompe-app-v* : estompe-livraison-app.yml.
 name: livraison
 on:
   push:
-    branches: [main]
-    tags: ["aegis-v*", "entracte-v*", "sablier-v*", "regie-v*", "tirelire-v*", "griffon-v*", "escale-v*", "pellicule-v*", "vigie-v*", "grenier-v*", "security-v*", "ui-v*", "estompe-api-v*"]
+    branches: [main, ci/version]
+    tags: ["*-v*"]
   workflow_dispatch:
 
 permissions:
@@ -13,197 +10,125 @@ permissions:
 
 concurrency:
   group: livraison-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.ref == 'refs/heads/ci/version' }}
 
 env:
   CARGO_INCREMENTAL: 0
   CARGO_PROFILE_DEV_DEBUG: 0
   CARGO_PROFILE_TEST_DEBUG: 0
   CARGO_TERM_COLOR: always
-  ESTOMPE_IMAGE: ghcr.io/plblsfr/estompe
 
 jobs:
-  changements:
-    uses: ./.github/workflows/_changements.yml
+  plan:
+    if: github.ref == 'refs/heads/ci/version' || github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    outputs:
+      plan: ${{ steps.plan.outputs.plan }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Le tag pointe un commit de main
+        if: github.ref_type == 'tag'
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - id: plan
+        run: node scripts/ci-plan.mjs livraison
 
-  image-aegis:
-    needs: changements
-    if: (github.ref == 'refs/heads/main' && needs.changements.outputs.image_aegis == 'true') || startsWith(github.ref, 'refs/tags/aegis-v')
-    permissions:
-      contents: write
+  version-seule:
+    if: github.ref == 'refs/heads/ci/version'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Seuls .version, les manifestes des services et le regroupement de changelog.d changent, au format attendu
+        env:
+          BASE_REF: main
+        run: |
+          supprimees="$(git diff --name-only --diff-filter=D "origin/$BASE_REF...HEAD" -- 'changelog.d/*.md' | grep -vxF changelog.d/README.md || true)"
+          autres="$(git diff --name-only "origin/$BASE_REF...HEAD" | grep -vxF -f <(node scripts/estompe/bump-version.mjs --fichiers; echo CHANGELOG.md; echo "$supprimees") || true)"
+          [ -z "$autres" ] || { echo "::error::la PR de version ne doit modifier que .version, les manifestes des services, CHANGELOG.md et supprimer des entrées de changelog.d, pas : $autres"; exit 1; }
+          git diff --numstat "origin/$BASE_REF...HEAD" -- CHANGELOG.md | awk '$2 != 0 { exit 1 }' || { echo "::error::la PR de version ne doit qu'ajouter des lignes à CHANGELOG.md"; exit 1; }
+          node -e 'const v = JSON.parse(require("fs").readFileSync(".version", "utf8")); const k = Object.keys(v).sort().join(); if (k !== "aegis,api,app,entracte,escale,grenier,griffon,pellicule,regie,sablier,security,tirelire,ui,vigie,virage" || !Object.values(v).every((x) => /^\d+\.\d+\.\d+$/.test(x))) { console.error(`::error::.version invalide : ${JSON.stringify(v)}`); process.exit(1) }'
+          node scripts/estompe/bump-version.mjs --manifestes
+          git diff --exit-code || { echo "::error::les manifestes des services ne reprennent pas les versions de .version"; exit 1; }
+
+  controles:
+    if: github.ref == 'refs/heads/ci/version'
+    uses: ./.github/workflows/ci.yml
+
+  images:
+    needs: plan
+    if: fromJSON(needs.plan.outputs.plan).images[0] != null
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.plan.outputs.plan).images }}
+    name: image ${{ matrix.image.nom }}
     uses: ./.github/workflows/_image.yml
     with:
-      component: aegis
-      name: aegis
-      context: .
-      dockerfile: api/aegis/Dockerfile
-      dir: api/aegis
+      nom: ${{ matrix.image.nom }}
+      dockerfile: ${{ matrix.image.dockerfile }}
+      candidat: ${{ matrix.image.candidat }}
+      publier: true
+      version: ${{ fromJSON(needs.plan.outputs.plan).version }}
     secrets: inherit
 
-  image-entracte:
-    needs: changements
-    if: (github.ref == 'refs/heads/main' && needs.changements.outputs.image_entracte == 'true') || startsWith(github.ref, 'refs/tags/entracte-v')
+  app:
+    needs: plan
+    if: fromJSON(needs.plan.outputs.plan).app != ''
     permissions:
-      contents: write
-    uses: ./.github/workflows/_image.yml
+      contents: read
+      packages: write
+    uses: ./.github/workflows/_app.yml
     with:
-      component: entracte
-      name: entracte
-      context: .
-      dockerfile: api/entracte/Dockerfile
-      dir: api/entracte
+      candidat: ${{ fromJSON(needs.plan.outputs.plan).app }}
+      version: ${{ fromJSON(needs.plan.outputs.plan).version }}
     secrets: inherit
 
-  image-sablier:
-    needs: changements
-    if: (github.ref == 'refs/heads/main' && needs.changements.outputs.image_sablier == 'true') || startsWith(github.ref, 'refs/tags/sablier-v')
+  virage:
+    needs: plan
+    if: fromJSON(needs.plan.outputs.plan).virage != ''
     permissions:
-      contents: write
-    uses: ./.github/workflows/_image.yml
+      contents: read
+      actions: read
+    uses: ./.github/workflows/_virage.yml
     with:
-      component: sablier
-      name: sablier
-      context: .
-      dockerfile: api/sablier/Dockerfile
-      dir: api/sablier
+      candidat: ${{ fromJSON(needs.plan.outputs.plan).virage }}
+      version: ${{ fromJSON(needs.plan.outputs.plan).version }}
     secrets: inherit
 
-  image-regie:
-    needs: changements
-    if: (github.ref == 'refs/heads/main' && needs.changements.outputs.image_regie == 'true') || startsWith(github.ref, 'refs/tags/regie-v')
-    permissions:
-      contents: write
-    uses: ./.github/workflows/_image.yml
-    with:
-      component: regie
-      name: regie
-      context: .
-      dockerfile: api/regie/Dockerfile
-      dir: api/regie
-    secrets: inherit
+  ci:
+    name: ${{ github.ref == 'refs/heads/ci/version' && 'ci' || 'ci (livraison)' }}
+    if: ${{ always() && github.ref == 'refs/heads/ci/version' }}
+    needs: [plan, version-seule, controles, images, app, virage]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Aucun job en échec ni annulé
+        env:
+          RESULTATS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "$RESULTATS"
+          if echo "$RESULTATS" | grep -qE '"(failure|cancelled)"'; then exit 1; fi
 
-  image-tirelire:
-    needs: changements
-    if: (github.ref == 'refs/heads/main' && needs.changements.outputs.image_tirelire == 'true') || startsWith(github.ref, 'refs/tags/tirelire-v')
-    permissions:
-      contents: write
-    uses: ./.github/workflows/_image.yml
-    with:
-      component: tirelire
-      name: tirelire
-      context: .
-      dockerfile: api/tirelire/Dockerfile
-      dir: api/tirelire
-    secrets: inherit
-
-  image-griffon:
-    needs: changements
-    if: (github.ref == 'refs/heads/main' && needs.changements.outputs.image_griffon == 'true') || startsWith(github.ref, 'refs/tags/griffon-v')
-    permissions:
-      contents: write
-    uses: ./.github/workflows/_image.yml
-    with:
-      component: griffon
-      name: griffon
-      context: .
-      dockerfile: api/griffon/Dockerfile
-      dir: api/griffon
-    secrets: inherit
-
-  image-vigie:
-    needs: changements
-    if: (github.ref == 'refs/heads/main' && needs.changements.outputs.image_vigie == 'true') || startsWith(github.ref, 'refs/tags/vigie-v')
-    permissions:
-      contents: write
-    uses: ./.github/workflows/_image.yml
-    with:
-      component: vigie
-      name: vigie
-      context: .
-      dockerfile: api/vigie/Dockerfile
-      dir: api/vigie
-    secrets: inherit
-
-  image-grenier:
-    needs: changements
-    if: (github.ref == 'refs/heads/main' && needs.changements.outputs.image_grenier == 'true') || startsWith(github.ref, 'refs/tags/grenier-v')
-    permissions:
-      contents: write
-    uses: ./.github/workflows/_image.yml
-    with:
-      component: grenier
-      name: grenier
-      context: .
-      dockerfile: api/grenier/Dockerfile
-      dir: api/grenier
-    secrets: inherit
-
-  image-escale:
-    needs: changements
-    if: (github.ref == 'refs/heads/main' && needs.changements.outputs.image_escale == 'true') || startsWith(github.ref, 'refs/tags/escale-v')
-    permissions:
-      contents: write
-    uses: ./.github/workflows/_image.yml
-    with:
-      component: escale
-      name: escale
-      context: .
-      dockerfile: api/escale/Dockerfile
-      dir: api/escale
-    secrets: inherit
-
-  image-pellicule:
-    needs: changements
-    if: (github.ref == 'refs/heads/main' && needs.changements.outputs.image_pellicule == 'true') || startsWith(github.ref, 'refs/tags/pellicule-v')
-    permissions:
-      contents: write
-    uses: ./.github/workflows/_image.yml
-    with:
-      component: pellicule
-      name: pellicule
-      context: .
-      dockerfile: api/pellicule/Dockerfile
-      dir: api/pellicule
-    secrets: inherit
-
-  image-security:
-    needs: changements
-    if: (github.ref == 'refs/heads/main' && needs.changements.outputs.image_security == 'true') || startsWith(github.ref, 'refs/tags/security-v')
-    permissions:
-      contents: write
-    uses: ./.github/workflows/_image.yml
-    with:
-      component: security
-      name: security
-      context: .
-      dockerfile: api/security/Dockerfile
-      dir: api/security
-    secrets: inherit
-
-  image-ui:
-    needs: changements
-    if: (github.ref == 'refs/heads/main' && needs.changements.outputs.image_ui == 'true') || startsWith(github.ref, 'refs/tags/ui-v')
-    permissions:
-      contents: write
-    uses: ./.github/workflows/_image.yml
-    with:
-      component: ui
-      name: plbls-ui
-      context: .
-      dockerfile: packages/ui/Dockerfile
-      dir: packages/ui
-    secrets: inherit
-
-  # Joint dist/ (archives + fichiers seuls) à la release GitHub du tag `ui-v*`.
-  # Publier : ajouter la section du CHANGELOG.md, puis fusionner la PR de version (ci/version, qui monte package.json) : le job tags pose le tag.
-  ui-dist:
-    if: startsWith(github.ref, 'refs/tags/ui-v')
+  release:
+    needs: [plan, images]
+    if: github.ref_type == 'tag' && !startsWith(fromJSON(needs.plan.outputs.plan).composant, 'estompe-')
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    defaults:
-      run:
-        working-directory: packages/ui
+    env:
+      GH_TOKEN: ${{ github.token }}
+      COMPOSANT: ${{ fromJSON(needs.plan.outputs.plan).composant }}
+      VERSION: ${{ fromJSON(needs.plan.outputs.plan).version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -211,109 +136,29 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          cache: npm
-      - name: Le tag doit correspondre à package.json
+      - name: Release GitHub
         run: |
-          version="$(node -p "require('./package.json').version")"
-          [ "ui-v${version}" = "${GITHUB_REF_NAME}" ] || { echo "tag ${GITHUB_REF_NAME} != version ${version}" >&2; exit 1; }
-      - run: npm ci
-        working-directory: .
-      - run: npm run build
-      - name: Pièces jointes
+          dossier="api/$COMPOSANT"
+          if [ "$COMPOSANT" = ui ]; then dossier=packages/ui; fi
+          notes=(--generate-notes)
+          if [ -f "$dossier/CHANGELOG.md" ]; then
+            awk -v v="$VERSION" '$0 ~ "^## \\[?"v"\\]?" {f=1; next} /^## /{f=0} f' "$dossier/CHANGELOG.md" > notes.md
+            if grep -q . notes.md; then notes=(--notes-file notes.md); fi
+          fi
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" "${notes[@]}" || gh release view "$GITHUB_REF_NAME" >/dev/null
+      - name: Archives de @plbls/ui
+        if: fromJSON(needs.plan.outputs.plan).composant == 'ui'
+        working-directory: packages/ui
         run: |
+          npm ci --prefix ../..
+          npm run build
           mkdir -p release
-          name="plbls-ui-${GITHUB_REF_NAME#ui-}"
-          tar -czf "release/${name}.tgz" --transform "s,^dist,${name}," dist
-          (cd dist && zip -qr "../release/${name}.zip" .)
+          nom="plbls-ui-v$VERSION"
+          tar -czf "release/$nom.tgz" --transform "s,^dist,$nom," dist
+          (cd dist && zip -qr "../release/$nom.zip" .)
           cp dist/* release/
-      - name: Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          # la release est aussi créée par _image.yml (image-ui) : la première des deux la crée, puis on y joint dist
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes || gh release view "$GITHUB_REF_NAME" >/dev/null
           gh release upload "$GITHUB_REF_NAME" release/* --clobber
 
-  estompe-api-image:
-    needs: changements
-    if: (github.ref == 'refs/heads/main' && needs.changements.outputs.estompe_api == 'true') || startsWith(github.ref, 'refs/tags/estompe-api-v')
-    runs-on: ubuntu-latest
-    environment: packages
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.PACKAGES_PAT || secrets.GITHUB_TOKEN }}
-      - id: meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        with:
-          images: ${{ env.ESTOMPE_IMAGE }}
-          tags: |
-            type=edge,branch=main
-            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/estompe-api-v') }}
-            type=sha,prefix=sha-
-            type=match,pattern=estompe-api-v(.*),group=1
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: api/estompe/Dockerfile
-          push: true
-          provenance: false
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=registry,ref=${{ env.ESTOMPE_IMAGE }}:buildcache
-          cache-to: type=registry,ref=${{ env.ESTOMPE_IMAGE }}:buildcache,mode=max
-
-  estompe-dictee-image:
-    needs: changements
-    if: (github.ref == 'refs/heads/main' && needs.changements.outputs.image_dictee == 'true') || startsWith(github.ref, 'refs/tags/estompe-api-v')
-    runs-on: ubuntu-latest
-    environment: packages
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.PACKAGES_PAT || secrets.GITHUB_TOKEN }}
-      - id: meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        with:
-          images: ${{ env.ESTOMPE_IMAGE }}-dictee
-          tags: |
-            type=edge,branch=main
-            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/estompe-api-v') }}
-            type=sha,prefix=sha-
-            type=match,pattern=estompe-api-v(.*),group=1
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: api/estompe/dictee/Dockerfile
-          push: true
-          provenance: false
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=registry,ref=${{ env.ESTOMPE_IMAGE }}-dictee:buildcache
-          cache-to: type=registry,ref=${{ env.ESTOMPE_IMAGE }}-dictee:buildcache,mode=max
-
-  # .version d'Estompe : recalculé à chaque fusion d'après toutes les fusions pas encore comptées (une montée par élément : minor s'il y a une feat/,
-  # sinon patch), poussé sur la branche unique ci/version avec une seule PR « chore(version) » (main est protégée), à fusionner au moment de livrer.
-  # La même PR regroupe changelog.d/ dans une section de CHANGELOG.md : une section par PR de version fusionnée.
   estompe-version:
     if: github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[skip ci]')
     runs-on: ubuntu-latest
@@ -324,7 +169,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          # PAT (contents + pull-requests) : avec GITHUB_TOKEN, la PR ouverte ne déclencherait aucune CI
           token: ${{ secrets.CI_PAT }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -341,7 +185,7 @@ jobs:
           title="chore(version): $(git show HEAD:.version | node -e 'const a=JSON.parse(require("fs").readFileSync(0,"utf8")),b=JSON.parse(require("fs").readFileSync(".version","utf8"));console.log(Object.entries(b).filter(([k,x])=>a[k]!==x).map(([k,x])=>k+" "+x).join(", ")||"manifestes des services")')"
           git config user.name "estompe-ci" && git config user.email "ci@plbls.fr"
           if git ls-remote --exit-code --heads origin "$b" >/dev/null && git fetch origin "+refs/heads/$b:refs/remotes/origin/$b" && ! git merge-base --is-ancestor "origin/$b" "$sha"; then
-            git show "origin/$b:.version" | cmp -s - .version && { echo "$b est déjà à jour"; exit 0; }
+            git merge-base --is-ancestor "$sha" "origin/$b" && { echo "$b est déjà à jour"; exit 0; }
             cp .version "$RUNNER_TEMP/version" && git checkout -- "${fichiers[@]}"
             git switch -c "$b" "origin/$b"
             git merge --no-ff --no-commit "$sha" || true
@@ -355,7 +199,7 @@ jobs:
           git add -A -- "${fichiers[@]}" "${journal[@]}"
           git commit -m "$title"
           git push origin "$b"
-          body="Versions calculées par livraison.yml (job estompe-version) d'après toutes les fusions dans main depuis la dernière PR de version, jusqu'à $sha : éléments d'Estompe et services (security, aegis, entracte, sablier, regie, tirelire, griffon, escale, pellicule, vigie, grenier, ui), et Virage. Chaque élément ne monte qu'une fois par PR de version : minor si au moins une fusion feat/ l'a touché, sinon patch, quel que soit le nombre de fusions. Chaque nouvelle fusion met à jour cette PR au lieu d'en ouvrir une autre : ne la fusionner qu'au moment de livrer, car sa fusion crée le tag de chaque version montée (job tags) et lance donc toutes les livraisons. La fusion de cette PR ne change aucune version : elle ne modifie que .version et les manifestes des services ($(echo "${fichiers[@]:1}" | sed 's/ /, /g')), et regroupe les entrées de changelog.d/ dans une section de CHANGELOG.md à ces versions (fichiers supprimés). Les notes de version visibles par les utilisateurs se rédigent dans l'administration d'Estompe (Nouveautés), pas dans le dépôt."
+          body="Versions calculées par livraison.yml (job estompe-version) d'après toutes les fusions dans main depuis la dernière PR de version, jusqu'à $sha : éléments d'Estompe et services (security, aegis, entracte, sablier, regie, tirelire, griffon, escale, pellicule, vigie, grenier, ui), et Virage. Chaque élément ne monte qu'une fois par PR de version : minor si au moins une fusion feat/ l'a touché, sinon patch, quel que soit le nombre de fusions. Chaque nouvelle fusion met à jour cette PR au lieu d'en ouvrir une autre : ne la fusionner qu'au moment de livrer, car sa fusion crée le tag de chaque version montée (job tags), qui publie les images et les apps déjà construites et vérifiées sur cette PR. La fusion de cette PR ne change aucune version : elle ne modifie que .version et les manifestes des services ($(echo "${fichiers[@]:1}" | sed 's/ /, /g')), et regroupe les entrées de changelog.d/ dans une section de CHANGELOG.md à ces versions (fichiers supprimés). Les notes de version visibles par les utilisateurs se rédigent dans l'administration d'Estompe (Nouveautés), pas dans le dépôt."
           pr="$(gh pr list --head "$b" --base main --state open --json number --jq '.[0].number // empty')"
           if [ -n "$pr" ]; then gh pr edit "$pr" --title "$title" --body "$body"; else gh pr create --base main --head "$b" --title "$title" --body "$body"; fi
 
@@ -371,10 +215,8 @@ jobs:
           git config user.name "estompe-ci" && git config user.email "ci@plbls.fr"
           scripts/ci-tags.sh
 
-  # Image de job des builds natifs d'Estompe : incrémenter :4 ici, dans deploy/estompe/ci/Dockerfile et dans estompe-livraison-app.yml
   estompe-ci-image:
-    needs: changements
-    if: github.ref == 'refs/heads/main' && needs.changements.outputs.estompe_ci_image == 'true'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: packages
     permissions:
@@ -383,14 +225,20 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+      - id: modifiee
+        run: git diff --quiet HEAD^1 HEAD -- deploy/estompe/ci || echo "oui=true" >> "$GITHUB_OUTPUT"
+      - if: steps.modifiee.outputs.oui == 'true' || github.event_name == 'workflow_dispatch'
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - if: steps.modifiee.outputs.oui == 'true' || github.event_name == 'workflow_dispatch'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.PACKAGES_PAT || secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      - if: steps.modifiee.outputs.oui == 'true' || github.event_name == 'workflow_dispatch'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: deploy/estompe/ci
           push: true
@@ -401,8 +249,6 @@ jobs:
           cache-from: type=registry,ref=ghcr.io/plblsfr/estompe-ci:buildcache
           cache-to: type=registry,ref=ghcr.io/plblsfr/estompe-ci:buildcache,mode=max
 
-  # Miroir du ffmpeg épinglé (apps/estompe/windows/scripts/ffmpeg.json) en release ffmpeg-<tag> : BtbN purge ses autobuilds en une quinzaine de jours.
-  # S'arrête après la recherche si la release a déjà l'archive.
   estompe-ffmpeg-miroir:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -417,15 +263,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
 
-  # Caches partagés : une PR ne lit que les caches de sa branche et de main. Ils sont écrits ici, sur main, quand leur clé
-  # (Cargo.lock + rust-toolchain.toml, package-lock.json) n'existe pas encore ; sinon le job s'arrête après la recherche.
   cache-rust:
-    needs: changements
-    if: github.ref == 'refs/heads/main' && needs.changements.outputs.rust == 'true'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
-        cache: [rust-lint-v2, rust-test-v1]
+        cache: [rust-lint-v2, rust-test-v2, tauri-test-v2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -437,7 +281,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ matrix.cache }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          key: ${{ matrix.cache }}-${{ matrix.cache == 'tauri-test-v2' && hashFiles('apps/estompe/**/Cargo.lock') || hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
           lookup-only: true
       - if: steps.existe.outputs.cache-hit != 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -446,17 +290,30 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ matrix.cache }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          key: ${{ matrix.cache }}-${{ matrix.cache == 'tauri-test-v2' && hashFiles('apps/estompe/**/Cargo.lock') || hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
           restore-keys: ${{ matrix.cache }}-
-      - if: steps.existe.outputs.cache-hit != 'true'
+      - if: steps.existe.outputs.cache-hit != 'true' && matrix.cache != 'tauri-test-v2'
         env:
           CACHE: ${{ matrix.cache }}
         run: |
           rustup toolchain install
-          case "$CACHE" in
-            rust-lint-*) cargo clippy --workspace --all-targets --locked -- -D warnings ;;
-            rust-test-*) cargo test --locked --no-run $(scripts/estompe/paquets-cargo.sh) ;;
-          esac
+          if [ "$CACHE" = rust-lint-v2 ]; then
+            cargo clippy --workspace --all-targets --locked -- -D warnings
+          else
+            node scripts/ci-plan.mjs complet > "$RUNNER_TEMP/plan.json"
+            jq -r '.tests[].paquets' "$RUNNER_TEMP/plan.json" | while read -ra paquets; do cargo test --locked --no-run "${paquets[@]}"; done
+          fi
+      - if: steps.existe.outputs.cache-hit != 'true' && matrix.cache == 'tauri-test-v2'
+        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          targets: x86_64-pc-windows-gnu
+      - if: steps.existe.outputs.cache-hit != 'true' && matrix.cache == 'tauri-test-v2'
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/target
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends unzip ffmpeg libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libasound2-dev pkg-config gcc-mingw-w64-x86-64
+          scripts/estompe/tests-tauri.sh --no-run
       - if: steps.existe.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -464,11 +321,10 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ matrix.cache }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          key: ${{ matrix.cache }}-${{ matrix.cache == 'tauri-test-v2' && hashFiles('apps/estompe/**/Cargo.lock') || hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
 
   cache-npm:
-    needs: changements
-    if: github.ref == 'refs/heads/main' && needs.changements.outputs.npm_lock == 'true'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

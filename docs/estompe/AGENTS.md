@@ -83,7 +83,7 @@ Détails :
   Une fusion qui ne touche que `docs/`, `scripts/`, la CI… ne change rien.
 - À chaque fusion, la CI recalcule `.version` (toutes les fusions depuis la dernière modification de `.version` sur `main`) et met à jour une PR
   unique `ci/version` (« chore(version) ») : `main` est protégée, la CI n'y pousse pas. Cette PR ne modifie que `.version` et les manifestes des services, et regroupe les entrées de `changelog.d/` dans une section de `CHANGELOG.md` à ses versions (une section par PR de version fusionnée ; les notes de version des utilisateurs se publient dans l'administration d'Estompe, voir `docs/estompe/release.md`) :
-  dans `ci.yml`, seul le job `version-seule` tourne et vérifie qu'aucun autre fichier ne change. Ne la fusionner (« merge ») qu'au moment de livrer, après l'éventuelle PR `release/…` : chaque fusion de cette PR est une montée de version, et la CI crée aussitôt le tag de chaque élément monté (job `tags` de `livraison.yml`).
+  `livraison.yml` vérifie qu'aucun autre fichier ne change (`version-seule`), relance tous les contrôles et construit les images et les apps à livrer. Ne la fusionner (« merge ») qu'au moment de livrer, après l'éventuelle PR `release/…` : chaque fusion de cette PR est une montée de version, et la CI crée aussitôt le tag de chaque élément monté (job `tags` de `livraison.yml`), qui publie ce que la PR a construit.
   Ne pas modifier `.version` dans une autre PR, sauf pour une version majeure (les fusions pas encore comptées repartent alors de cette valeur).
   Au build, `bump-version.mjs --apply` recopie la version `app` dans `tauri.conf.json`, `Cargo.toml` et `Cargo.lock` de `windows` et `android`
   (l'espace de travail seulement) ; l'app ne propose la mise à jour que si la version publiée a augmenté.
@@ -165,10 +165,9 @@ Pendant le développement, du plus rapide au plus complet : `cargo check $(scrip
 - Permissions : toute nouvelle route est rattachée à une permission de `api/estompe/core/src/catalogue.rs` (ou, avec un motif, à `HORS_PERMISSION`), et tout nouveau droit de serveur est plafonné par une permission ; les tests `estompe-api` et `estompe-core` l'imposent. Après un changement du catalogue : `AEGIS_DOC=1 cargo test -p estompe-core catalogue::tests::documentation_a_jour` régénère `docs/aegis/fonctionnalites.md`.
 - Déploiement : services `estompe-api`, `web` et `livekit` de `deploy/docker-compose.yml` (voir `deploy/README.md`, « Variables ») : `estompe-api` charge tout le `.env`, `web` et `livekit` ne reçoivent que les variables de leur section `environment` (interpolées `${VAR}`) ; la base est `estompe` sur le PostgreSQL partagé (`postgres-main`), le Redis est le service `redis` commun. Nouvelle variable : valeur non secrète dans `plbls.env` (section Estompe), secret dans `deploy/estompe/.env.example` (valeur dans `secret/estompe` de Vault, référence `${{vault.plbls.estompe:CLE}}`), jamais en valeur dans le compose ; une variable lue par `web` ou `livekit` s'ajoute aussi à sa section `environment` ; aucun nom déjà utilisé par un autre projet de la stack, sauf les communes (`DATABASE_*`, `REDIS_*`, `VAPID_*`…).
 - CI (détail : `docs/estompe/ci.md`) : en PR, `ci.yml` à la racine lance `rust-lint` et `rust-test` (API Rust : fmt, clippy, cargo-deny, tests avec PostgreSQL),
-  `estompe-api-image` (build et démarrage de l'image), `front` (audit, types, tests, build), `estompe-tauri` (tests Rust des apps) et `changelog`
-  (entrée `changelog.d/` exigée), chacun seulement si la PR touche ses chemins. Après fusion, `livraison.yml` calcule `.version` (`estompe-version`),
-  publie l'image `:edge` de l'API si `api/estompe/` a changé et l'image de job de `deploy/estompe/ci/` ; tag `estompe-api-v*` : image versionnée de l'API.
-  `estompe-livraison-app.yml` (tag `estompe-app-v*` ou lancement manuel) : web, installeur Windows, APK.
+  `front` (audit, types, tests, build), `front-e2e`, `estompe-e2e`, `estompe-tauri` (tests Rust des apps) et `changelog`
+  (entrée `changelog.d/` exigée), chacun seulement si la PR touche ses chemins. La PR de version relance tout et construit l'image de l'API, le web, l'installeur Windows, l'app Mac et l'APK
+  (`livraison.yml`, `_image.yml`, `_app.yml`) ; les tags `estompe-api-v*` et `estompe-app-v*` les publient sans les reconstruire.
 
 ## Conventions
 

@@ -14,12 +14,11 @@ L'infrastructure (Keycloak, PostgreSQL, stack média) est dans le dépôt privé
 - Tags de livraison : `<composant>-vX.Y.Z` (`security`, `aegis`, `entracte`, `sablier`, `regie`, `tirelire`, `griffon`, `escale`, `pellicule`, `vigie`, `grenier`, `ui`, `estompe-api`, `estompe-app`, `virage` ; `keycloak` dans `plbls.fr-infra`).
 
 ## CI
-- Un seul workflow de PR, `ci.yml`, sans filtre `paths` : `changements` (`_changements.yml`, une sortie par groupe de chemins passés à
-  `scripts/ci-changements.sh`), puis des jobs conditionnés à ces sorties (`front` générique pour les projets npm, `rust-lint` une fois pour tout
-  le workspace, `rust-test`, `estompe-tauri`, images), et le job final `ci`, contrôle obligatoire. Nouveau projet : un groupe de chemins dans
-  `_changements.yml`, un job (ou un espace npm pour `front`) dans `ci.yml`, ajouté aux `needs` de `ci` ; le ruleset ne change pas.
-- Pas de tests sur `main` : `livraison.yml` (push `main`, tags `<composant>-vX.Y.Z`) publie seulement ce que la fusion a changé (images `:edge`,
-  PR de version d'Estompe et des services, tags de livraison à la fusion de cette PR, caches partagés). Les apps natives d'Estompe (`estompe-livraison-app.yml`) partent de leur tag ou d'un lancement manuel.
+- Un seul workflow de PR, `ci.yml`, sans filtre `paths` : `plan` (`scripts/ci-plan.mjs`, un JSON de ce que la PR touche), puis des jobs conditionnés à ce plan
+  (`front`, `front-e2e`, `rust-lint` une fois pour tout le workspace, `rust-test`, `estompe-e2e`, `estompe-tauri`, `virage-android`), et le job final `ci`, contrôle obligatoire.
+  Une PR ne construit une image que si son Dockerfile change. Nouveau service Rust : `SERVICES_RUST` de `scripts/estompe/version.mjs` (voir « Ajouter un projet » de `docs/estompe/ci.md`).
+- `livraison.yml` : sur `main`, met à jour la PR de version, pose les tags et les caches, sans test ni image ; sur la PR de version (`ci/version`), lance tous les contrôles et
+  construit une seule fois les images et les apps (`_image.yml`, `_app.yml`, `_virage.yml`) ; sur un tag `<composant>-vX.Y.Z`, leur donne leur numéro sans les reconstruire.
   `estompe-beta.yml` (lancement manuel) publie le front d'une PR en image `web:beta`, sans tag ni release.
 - Contrôles obligatoires du ruleset (`scripts/configurer-github.sh`) : `ci` et `conventions`.
 - Toute PR : branche `<type>/<slug-court>` (`feat`, `fix`, `chore`, `docs`, `ci`) ou `release/…`, et une description ; vérifié par `pr-conventions.yml`.
@@ -30,8 +29,8 @@ L'infrastructure (Keycloak, PostgreSQL, stack média) est dans le dépôt privé
 - Workspace Cargo unique à la racine (`Cargo.toml`) : membres `api/commun` (code partagé : en-têtes d'identité signés, jetons de service, client HTTP sans redirection, manifeste aegis, échappement `LIKE`, format et émission des évènements de statistiques), `api/security`, `api/aegis`, `api/entracte`, `api/sablier`, `api/regie`, `api/tirelire`, `api/griffon`, `api/escale`, `api/pellicule`, `api/vigie`, `api/grenier`, `api/estompe/*`.
   Un seul `Cargo.lock`, un seul `rust-toolchain.toml` (version aussi dans les `FROM rust:` des Dockerfiles, vérifiée par la CI), un seul `deny.toml`.
 - Versions et features communes dans `[workspace.dependencies]` ; un membre écrit `dep.workspace = true` (features en plus si besoin) et `[lints] workspace = true`.
-- Nouveau backend : `api/<nom>`, ajouté à `members`. `.dockerignore` racine et le `Dockerfile.dockerignore` d'aegis envoient déjà tout `api/` ; le groupe `rust` de `.github/workflows/_changements.yml`
-  couvre `api/**`, lui ajouter ses groupes d'image et de tests.
+- Nouveau backend : `api/<nom>`, ajouté à `members`. `.dockerignore` racine et le `Dockerfile.dockerignore` d'aegis envoient déjà tout `api/` ; ajouter son nom à
+  `SERVICES_RUST` de `scripts/estompe/version.mjs`, d'où viennent ses tests, son image et sa version.
 - Exception : les apps Tauri d'Estompe (`apps/estompe/{crates/core,windows,android}`) restent hors du workspace, avec leur `Cargo.lock` et la toolchain stable.
 - Contrôles : `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo deny check`.
 

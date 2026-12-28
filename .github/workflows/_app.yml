@@ -1,61 +1,37 @@
-name: estompe-livraison-app
-
+name: _app
 on:
-  push:
-    tags: ["estompe-app-v*"]
-  workflow_dispatch:
+  workflow_call:
     inputs:
-      beta:
-        description: "Publier seulement le front en image web:beta (voir estompe-beta.yml)"
-        type: boolean
-        default: false
-      pr:
-        description: "Avec beta : numéro de la PR, pour le tag beta-pr<n> (lancer sur la branche de la PR)"
-        type: string
-        required: false
-
-concurrency:
-  group: livraison-app-${{ github.ref }}
-  cancel-in-progress: false
-
-env:
-  IMAGE: ghcr.io/plblsfr/web
+      candidat: { required: true, type: string }
+      version: { type: string, default: '' }
 
 permissions:
   contents: read
 
-jobs:
-  beta:
-    if: ${{ inputs.beta }}
-    permissions:
-      contents: read
-      packages: write
-    uses: ./.github/workflows/estompe-beta.yml
-    with:
-      pr: ${{ inputs.pr }}
-    secrets: inherit
+env:
+  IMAGE: ghcr.io/plblsfr/web
+  CANDIDAT: ghcr.io/plblsfr/web:${{ inputs.candidat }}
 
-  front:
-    if: ${{ !inputs.beta }}
+jobs:
+  candidat:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: web/estompe
+    environment: packages
+    outputs:
+      existe: ${{ steps.candidat.outputs.existe }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-        working-directory: .
-      - run: npm run check
-      - run: npm test
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.PACKAGES_PAT }}
+      - id: candidat
+        name: Image web déjà construite et vérifiée pour ces sources
+        run: |
+          if docker buildx imagetools inspect "$CANDIDAT" >/dev/null 2>&1; then echo "existe=true" >> "$GITHUB_OUTPUT"; fi
 
   windows:
-    if: ${{ !inputs.beta }}
+    needs: candidat
+    if: needs.candidat.outputs.existe != 'true'
     runs-on: ubuntu-latest
     environment: livraison
     permissions:
@@ -71,15 +47,7 @@ jobs:
         with:
           fetch-depth: 1
           persist-credentials: false
-      - id: installer
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            web/estompe/plateforme/dist-updates
-            web/estompe/dist
-          key: installeur-${{ startsWith(github.ref, 'refs/tags/') && 'release' || 'ci' }}-${{ vars.NATIVE_ALPHA }}-${{ hashFiles('.version', 'plbls.env', 'api/estompe/core/updates.json', 'web/estompe/src/**', 'apps/estompe/windows/**', 'apps/estompe/crates/**', 'web/estompe/public/**', 'web/estompe/index.html', 'package-lock.json', 'web/estompe/vite.config.ts', 'scripts/estompe/**') }}
       - id: cargo-cache
-        if: steps.installer.outputs.cache-hit != 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -89,16 +57,14 @@ jobs:
           key: tauri-win-${{ vars.NATIVE_ALPHA == '1' && 'alpha' || 'std' }}-${{ hashFiles('apps/estompe/windows/src-tauri/Cargo.lock') }}
           restore-keys: tauri-win-${{ vars.NATIVE_ALPHA == '1' && 'alpha' || 'std' }}-
       - name: Installeur Windows signé
-        if: steps.installer.outputs.cache-hit != 'true'
         working-directory: apps/estompe/windows
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           NATIVE_ALPHA: ${{ vars.NATIVE_ALPHA }}
         run: |
           npm ci --prefix ../../..
-          if [ "$GITHUB_REF_TYPE" = tag ]; then export PROFILE=release; else export PROFILE=ci; fi
           scripts/release-windows.sh "Version $(printf %.7s "$GITHUB_SHA")"
-      - if: steps.installer.outputs.cache-hit != 'true' && steps.cargo-cache.outputs.cache-hit != 'true'
+      - if: steps.cargo-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -106,15 +72,8 @@ jobs:
             /opt/cargo/git
             apps/estompe/windows/src-tauri/target
           key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
-      - if: steps.installer.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            web/estompe/plateforme/dist-updates
-            web/estompe/dist
-          key: ${{ steps.installer.outputs.cache-primary-key }}
-      - name: Front web (le build Windows, neuf ou restauré du cache, a écrasé web/estompe/dist ; version de .version, même si l'installeur vient du cache)
-        run: npm ci && node scripts/estompe/bump-version.mjs --apply && npm --prefix web/estompe run build
+      - name: Front web, à la place de celui du build Windows
+        run: node scripts/estompe/bump-version.mjs --apply && npm --prefix web/estompe run build
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: front
@@ -123,7 +82,8 @@ jobs:
             web/estompe/dist
 
   android:
-    if: ${{ !inputs.beta && vars.ANDROID_APK == '1' }}
+    needs: candidat
+    if: needs.candidat.outputs.existe != 'true' && vars.ANDROID_APK == '1'
     runs-on: ubuntu-latest
     environment: livraison
     steps:
@@ -187,7 +147,8 @@ jobs:
             web/estompe/plateforme/dist-updates/android.json
 
   macos:
-    if: ${{ !inputs.beta }}
+    needs: candidat
+    if: needs.candidat.outputs.existe != 'true'
     runs-on: macos-latest
     timeout-minutes: 60
     environment: livraison
@@ -216,6 +177,8 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: apps/estompe/macos/scripts/release-macos.sh
+      - name: Installation depuis le dmg et démarrage
+        run: apps/estompe/macos/scripts/essai-demarrage.sh web/estompe/plateforme/dist-updates/Estompe.dmg "$RUNNER_TEMP/essai"
       - if: steps.cargo.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -234,8 +197,8 @@ jobs:
             web/estompe/plateforme/dist-updates/Plbls_*.app.tar.gz.sig
 
   image:
-    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/estompe-app-v') && needs.front.result == 'success' && needs.windows.result == 'success' && needs.android.result != 'failure' && needs.macos.result != 'failure' }}
-    needs: [front, windows, android, macos]
+    if: ${{ !cancelled() && needs.candidat.outputs.existe != 'true' && needs.windows.result == 'success' && needs.macos.result == 'success' && (needs.android.result == 'success' || needs.android.result == 'skipped') }}
+    needs: [candidat, windows, android, macos]
     runs-on: ubuntu-latest
     environment: packages
     permissions:
@@ -255,12 +218,10 @@ jobs:
           name: apk
           path: web/estompe/plateforme/dist-updates
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: needs.macos.result == 'success'
         with:
           name: mac
           path: web/estompe/plateforme/dist-updates
       - name: Mise à jour de l'app Mac dans latest.json
-        if: needs.macos.result == 'success'
         run: node apps/estompe/macos/scripts/ajouter-latest.mjs web/estompe/plateforme/dist-updates
       - name: Fichiers embarqués dans l'image
         run: |
@@ -273,39 +234,41 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.PACKAGES_PAT || secrets.GITHUB_TOKEN }}
-      - id: meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        with:
-          images: ${{ env.IMAGE }}
-          tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
-            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/estompe-app-v') }}
-            type=sha,prefix=sha-
-            type=match,pattern=estompe-app-v(.*),group=1
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: web/estompe
           file: web/estompe/plateforme/Dockerfile
           build-contexts: racine=.
-          push: true
+          load: true
           provenance: false
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          tags: ${{ env.CANDIDAT }}
+          labels: org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache
           cache-to: type=registry,ref=${{ env.IMAGE }}:buildcache,mode=max
-      - name: Installeur Windows et app Mac téléchargeables dans l'image publiée
+      - name: Installeur Windows, app Mac et APK téléchargeables dans l'image
         env:
-          MAC: ${{ needs.macos.result }}
+          ANDROID: ${{ needs.android.result }}
         run: |
-          docker run -d --name front-check-win -e API_URL=https://example.test ${{ env.IMAGE }}:latest
+          docker run -d --name front-check -e API_URL=https://example.test "$CANDIDAT"
           sleep 3
-          apps/estompe/windows/scripts/check-installer.sh front-check-win
-          if [ "$MAC" = success ]; then docker exec front-check-win wget -q -O /dev/null http://127.0.0.1:8080/updates/Estompe.dmg; fi
-          docker rm -f front-check-win
-      - name: APK téléchargeable dans l'image publiée
-        if: needs.android.result == 'success'
-        run: |
-          docker run -d --name front-check -e API_URL=https://example.test ${{ env.IMAGE }}:latest
-          sleep 3
-          apps/estompe/android/scripts/check-apk.sh front-check
+          apps/estompe/windows/scripts/check-installer.sh front-check
+          docker exec front-check wget -q -O /dev/null http://127.0.0.1:8080/updates/Estompe.dmg
+          if [ "$ANDROID" = success ]; then apps/estompe/android/scripts/check-apk.sh front-check; fi
           docker rm -f front-check
+      - run: docker push "$CANDIDAT"
+
+  version:
+    needs: [candidat, image]
+    if: ${{ !cancelled() && inputs.version != '' && (needs.candidat.outputs.existe == 'true' || needs.image.result == 'success') }}
+    runs-on: ubuntu-latest
+    environment: packages
+    steps:
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.PACKAGES_PAT }}
+      - name: Version et latest
+        env:
+          VERSION: ${{ inputs.version }}
+        run: docker buildx imagetools create --prefer-index=false -t "$IMAGE:$VERSION" -t "$IMAGE:latest" "$CANDIDAT"

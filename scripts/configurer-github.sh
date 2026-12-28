@@ -68,12 +68,12 @@ EOF
 
 environnement_main() {
   local nom="$1" existantes politique
-  etape "Environnement $nom : main et tags *-v* seulement"
+  etape "Environnement $nom : main, ci/version et tags *-v* seulement"
   api -X PUT "repos/$depot/environments/$nom" --silent --input - <<'EOF'
 { "deployment_branch_policy": { "protected_branches": false, "custom_branch_policies": true } }
 EOF
   existantes="$(api "repos/$depot/environments/$nom/deployment-branch-policies" --jq '.branch_policies[] | "\(.type):\(.name)"')"
-  for politique in branch:main tag:'*-v*'; do
+  for politique in branch:main branch:ci/version tag:'*-v*'; do
     grep -qxF "$politique" <<<"$existantes" && continue
     api -X POST "repos/$depot/environments/$nom/deployment-branch-policies" --silent \
       -f type="${politique%%:*}" -f name="${politique#*:}"

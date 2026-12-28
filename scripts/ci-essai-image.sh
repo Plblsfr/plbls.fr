@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+nom="${1:?usage : $0 <nom> <image>}"
+image="${2:?usage : $0 <nom> <image>}"
+pg="essai-$nom-pg-$$"
+api="essai-$nom-$$"
+trap 'docker rm -f "$api" "$pg" >/dev/null 2>&1 || true' EXIT
+
+attendre() {
+  local limite="$1" chemin="$2"
+  timeout "$limite" sh -c "until docker run --rm --network container:$api postgres:17-alpine wget -qO- http://127.0.0.1:8080$chemin; do sleep 1; done" \
+    || { docker logs "$api"; exit 1; }
+}
+
+case "$nom" in
+  security|aegis|plbls-ui)
+    echo "$nom : pas d'essai de démarrage"
+    exit 0
+    ;;
+  estompe-dictee)
+    docker run -d --name "$api" --read-only --cap-drop ALL --network none "$image"
+    attendre 90 /healthz
+    exit 0
+    ;;
+  regie)
+    docker run -d --name "$api" --env-file deploy/regie/.env.example "$image"
+    attendre 60 /healthz
+    exit 0
+    ;;
+esac
+
+options=()
+case "$nom" in
+  entracte) options=(-e ENTRACTE_STREAM_SECRET= -e ENTRACTE_TRANSCODE_MODE=vaapi) ;;
+  tirelire) options=(-e "TIRELIRE_CHIFFREMENT_CLE=$(openssl rand -base64 32)") ;;
+  griffon) options=(-e "GRIFFON_CHIFFREMENT_CLE=$(openssl rand -base64 32)") ;;
+  pellicule)
+    options=(-e "PELLICULE_CHIFFREMENT_CLE=$(openssl rand -base64 32)"
+      -e PELLICULE_S3_ENDPOINT=http://127.0.0.1:9000 -e PELLICULE_S3_REGION=us-east-1 -e PELLICULE_S3_BUCKET=pellicule)
+    ;;
+esac
+
+docker run -d --name "$pg" -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB="$nom" postgres:17-alpine
+timeout 60 sh -c "until docker exec $pg pg_isready -U postgres -h 127.0.0.1; do sleep 1; done"
+docker run -d --name "$api" --network "container:$pg" --env-file "deploy/$nom/.env.example" \
+  -e DATABASE_URL='postgres://127.0.0.1:5432?sslmode=disable' -e DATABASE_USER=postgres -e DATABASE_PASSWORD=postgres "${options[@]}" "$image"
+attendre 60 /readyz
+
+case "$nom" in
+  estompe) ;;
+  entracte)
+    docker exec "$api" ffprobe -version >/dev/null
+    timeout 60 sh -c "until docker logs $api 2>&1 | grep -q 'repli sur le CPU'; do sleep 1; done" || { docker logs "$api"; exit 1; }
+    ;;
+  *)
+    [ "$(docker exec "$pg" psql -U postgres -d "$nom" -Atc 'SELECT count(*) FROM _sqlx_migrations WHERE version = 1 AND success')" = 1 ] || { docker logs "$api"; exit 1; }
+    ;;
+esac
