@@ -157,7 +157,7 @@ mod tests {
 
     #[tokio::test]
     async fn roles_d_un_compte_a_jour_et_reserves_au_jeton() {
-        let Some((mut state, _kc)) = etat().await else {
+        let Some((mut state, kc)) = etat().await else {
             return;
         };
         let mut reglages = (*state.settings).clone();
@@ -177,7 +177,18 @@ mod tests {
         assert_eq!(lire(state.clone(), "admin-1", "autre").await.0, 401);
         assert_eq!(
             lire(state.clone(), "admin-1", "interne").await,
-            (200, r#"{"roles":["user","administrateur"]}"#.into())
+            (
+                200,
+                r#"{"roles":["user","administrateur"],"second_factor":false}"#.into()
+            )
+        );
+        kc.compte().otp = Some("123456".into());
+        assert_eq!(
+            lire(state.clone(), "admin-1", "interne").await,
+            (
+                200,
+                r#"{"roles":["user","administrateur"],"second_factor":true}"#.into()
+            )
         );
         assert_eq!(lire(state.clone(), "desactive", "interne").await.0, 404);
         assert_eq!(lire(state.clone(), "inconnu", "interne").await.0, 404);
