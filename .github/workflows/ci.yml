@@ -747,14 +747,14 @@ jobs:
           cache-from: type=gha,scope=sentinelle
       - name: L'image démarre, applique ses migrations et répond sur /readyz
         run: |
-          docker run -d --name sentinelle-pr-pg-${{ github.run_id }} -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=sentinelle postgres:17-alpine
-          timeout 60 sh -c 'until docker exec sentinelle-pr-pg-${{ github.run_id }} pg_isready -U postgres -h 127.0.0.1; do sleep 1; done'
+          docker run -d --name sentinelle-pr-pg-${{ github.run_id }} -e POSTGRES_USER=sentinelle -e POSTGRES_PASSWORD=postgres postgres:17-alpine
+          timeout 60 sh -c 'until docker exec sentinelle-pr-pg-${{ github.run_id }} pg_isready -U sentinelle -h 127.0.0.1; do sleep 1; done'
           docker run -d --name sentinelle-pr-api-${{ github.run_id }} --network container:sentinelle-pr-pg-${{ github.run_id }} --env-file deploy/sentinelle/.env.example \
-            -e DATABASE_URL='postgres://127.0.0.1:5432?sslmode=disable' -e DATABASE_USER=postgres -e DATABASE_PASSWORD=postgres \
+            -e DATABASE_URL='postgres://127.0.0.1:5432?sslmode=disable' -e SENTINELLE_DATABASE_PASSWORD=postgres \
             sentinelle:pr-${{ github.run_id }}
           timeout 60 sh -c 'until docker run --rm --network container:sentinelle-pr-pg-${{ github.run_id }} postgres:17-alpine wget -qO- http://127.0.0.1:8080/readyz; do sleep 1; done' \
             || { docker logs sentinelle-pr-api-${{ github.run_id }}; exit 1; }
-          docker exec sentinelle-pr-pg-${{ github.run_id }} psql -U postgres -d sentinelle -Atc 'SELECT version FROM _sqlx_migrations WHERE success' | grep -qx 1 \
+          docker exec sentinelle-pr-pg-${{ github.run_id }} psql -U sentinelle -d sentinelle -Atc 'SELECT version FROM _sqlx_migrations WHERE success' | grep -qx 1 \
             || { docker logs sentinelle-pr-api-${{ github.run_id }}; exit 1; }
       - if: always()
         run: docker rm -f sentinelle-pr-api-${{ github.run_id }} sentinelle-pr-pg-${{ github.run_id }}
