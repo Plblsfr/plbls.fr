@@ -159,6 +159,9 @@ une démo vivante dans [`docs/index.html`](./docs/index.html).
 ## Règle : toute pièce d'interface vit dans le kit
 
 Une application ne redessine pas ses commandes : elle utilise `@plbls/ui`.
+Avant d'ajouter une pièce, vérifier qu'elle n'existe pas (ici et dans
+[`COMPOSANTS.md`](../ui-svelte/COMPOSANTS.md)), puis si une pièce actuelle peut être
+adaptée par une variante. Un élément fait deux fois mérite d'être unifié dans le kit.
 Quand le kit ne couvre pas un besoin, on **ajoute le composant au kit** puis on
 s'en sert. Pour une nouvelle pièce :
 
@@ -166,7 +169,9 @@ s'en sert. Pour une nouvelle pièce :
    de référence en commentaire de tête, déclaré dans `src/scss/plbls-ui.scss`.
 2. Si elle a du comportement, un web component dans `src/js/components/`,
    exporté par `src/js/index.js`.
-3. Sa démo dans `docs/index.html`, sa version incrémentée dans `package.json`
+3. Sa fiche dans `packages/ui-svelte/doc/classes.ts` : un test échoue sans elle, et
+   c'est elle qu'affiche la page « Composants » de l'administration.
+4. Sa démo dans `docs/index.html`, sa version incrémentée dans `package.json`
    si l'API publique change, une ligne dans `CHANGELOG.md`.
 
 ## Accessibilité

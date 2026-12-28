@@ -48,10 +48,12 @@ point d'entrée de l'outillage (pas de Makefile par projet) : une commande de de
   qui contredisent le style du dépôt (`!`, `any`, `!important`…). `npm run lint` à la racine vérifie tout le dépôt. Exclus : copies de
   `@plbls/ui` (`vendor/plbls-ui`), fichiers générés ou tiers (`src-tauri/gen`, mediapipe). La même commande refuse une taille de texte sous 12 px
   (`scripts/check-tailles.mjs`) : écrire `var(--t-min)`.
-- **Interface** : avant d'écrire un bouton, un champ, un segment, une alerte, un état vide, une modale… chercher dans `@plbls/ui-svelte`
-  ([`COMPOSANTS.md`](packages/ui-svelte/COMPOSANTS.md)) et l'utiliser. S'il n'existe pas et qu'il est générique (aucun état ni appel d'API
-  d'une app), le créer dans la lib avec son test, sa fiche et sa démo (règles dans son [`README.md`](packages/ui-svelte/README.md)) ; un motif
-  répété sans composant va dans [`DOUBLONS.md`](packages/ui-svelte/DOUBLONS.md), retiré quand il est migré.
+- **Interface** : ne jamais recréer un élément (bouton, champ, segment, alerte, état vide, modale, carte…) sans avoir vérifié s'il existe dans
+  `@plbls/ui-svelte` ([`COMPOSANTS.md`](packages/ui-svelte/COMPOSANTS.md), composants puis classes CSS). S'il existe presque, regarder d'abord si une
+  variante, une prop ou un contenu l'adapte au besoin, et l'étendre. N'en créer un que si rien ne convient ; générique (aucun état ni appel
+  d'API d'une app), il va dans la lib avec son test, sa fiche et sa démo (règles dans son [`README.md`](packages/ui-svelte/README.md)).
+  Un élément fait deux fois mérite d'être unifié dans les composants : pas de deuxième copie ; à défaut, une ligne dans
+  [`DOUBLONS.md`](packages/ui-svelte/DOUBLONS.md), retirée quand il est migré.
 - **Svelte** : `svelte-check` (`npm run check` du projet). **Types** : chaque frontal étend `tsconfig.base.json` (strict, ES2022).
 - **Tests unitaires** : vitest dans chaque frontal et dans `packages/ui` (`src/**/*.test.ts` ou à côté du fichier testé) ;
   **e2e** : Playwright dans le projet testé (`<frontal>/e2e/*.spec.ts`, `playwright.config.ts`, `npm run e2e`).

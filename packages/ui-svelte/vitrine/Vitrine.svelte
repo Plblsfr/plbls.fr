@@ -2,10 +2,9 @@
   import type { Snippet } from 'svelte'
   import { Alerte, Annonce, Attente, Bouton, BoutonIcone, ChampDate, ChampRecherche, ChoixPersonne, ConfirmModal, ContextMenu, confirmer, Courbes, ctx, EntetePage, EtatVide, Etiquette, garder, Icon, Interrupteur, Loader, LogoChargement, menuFrom, MiniCourbe, Modal, NOMS_ICONES, Progression, Puce, pieger, saisir, Segments, Squelette, BarreActions, BoutonFichier, PanneauReglages } from '../src/index'
   import type { MenuItem } from '../src/index'
-  import { type Fiche, FICHES } from '../doc/fiches'
+  import { FAMILLES, FICHES } from '../doc/fiches'
 
   const HEURES = Array.from({ length: 24 }, (_, i) => new Date(2026, 0, 1, i).getTime())
-  const FAMILLES: Fiche['famille'][] = ['Actions', 'Saisie', 'Navigation', 'Retour', 'Affichage', 'Surcouches', 'Utilitaires']
   const THEMES = [{ valeur: 'light', label: 'Papier' }, { valeur: 'sepia', label: 'Sépia' }, { valeur: 'dark', label: 'Fusain' }, { valeur: 'nuit', label: 'Nuit' }, { valeur: 'oled', label: 'OLED' }]
 
   let { autonome = false }: { autonome?: boolean } = $props()
@@ -266,16 +265,17 @@
   </nav>
   <main>
     <header class="tete">
-      {#if autonome}<h1 class="v-titre">Composants</h1>{:else}<p class="v-note">Catalogue de @plbls/ui-svelte : chaque composant, ses props, un exemple et ses règles d’accessibilité.</p>{/if}
+      {#if autonome}<h1 class="v-titre">Composants</h1>{:else}<p class="v-note">Catalogue de @plbls/ui-svelte : chaque composant, ses props, un exemple et ses règles d’accessibilité, puis les classes CSS.</p>{/if}
       <Segments label="Thème" bind:valeur={theme} options={THEMES} />
     </header>
     {#each FICHES as f (f.nom)}
-      {@const demos: Record<string, Snippet> = { Bouton: demoBouton, BoutonIcone: demoBoutonIcone, BoutonFichier: demoBoutonFichier, BarreActions: demoBarreActions, Interrupteur: demoInterrupteur, ChampRecherche: demoChampRecherche, ChampDate: demoChampDate, Segments: demoSegments, PanneauReglages: demoPanneauReglages, Annonce: demoAnnonce, Alerte: demoAlerte, Attente: demoAttente, EtatVide: demoEtatVide, Loader: demoLoader, Squelette: demoSquelette, Progression: demoProgression, Courbes: demoCourbes, MiniCourbe: demoMiniCourbe, Etiquette: demoEtiquette, Puce: demoPuce, Icon: demoIcon, LogoChargement: demoLogoChargement, Modal: demoModal, ConfirmModal: demoConfirmModal, ContextMenu: demoContextMenu, 'confirmer · garder · saisir': confirmerSaisir, 'ctx · menuFrom': ctxMenuFrom, 'pieger · bouclerTab · surcoucheOuverte': focus }}
+      {@const demos: Record<string, Snippet> = { Bouton: demoBouton, BoutonIcone: demoBoutonIcone, BoutonFichier: demoBoutonFichier, ChoixPersonne: demoChoixPersonne, EntetePage: demoEntetePage, BarreActions: demoBarreActions, Interrupteur: demoInterrupteur, ChampRecherche: demoChampRecherche, ChampDate: demoChampDate, Segments: demoSegments, PanneauReglages: demoPanneauReglages, Annonce: demoAnnonce, Alerte: demoAlerte, Attente: demoAttente, EtatVide: demoEtatVide, Loader: demoLoader, Squelette: demoSquelette, Progression: demoProgression, Courbes: demoCourbes, MiniCourbe: demoMiniCourbe, Etiquette: demoEtiquette, Puce: demoPuce, Icon: demoIcon, LogoChargement: demoLogoChargement, Modal: demoModal, ConfirmModal: demoConfirmModal, ContextMenu: demoContextMenu, 'confirmer · garder · saisir': confirmerSaisir, 'ctx · menuFrom': ctxMenuFrom, 'pieger · bouclerTab · surcoucheOuverte': focus }}
       <section class="v-card fiche" id="vitrine-{f.nom}">
         <h2>{f.nom}</h2>
-        <p>{f.resume}</p>
+        <p>{f.resume.replaceAll('`', '')}</p>
         {#if f.remplace}<p class="v-note"><b>Remplace</b> : {f.remplace}</p>{/if}
-        {#if demos[f.nom]}<div class="demo">{@render demos[f.nom]()}</div>{/if}
+        {#if f.preferer}<p class="v-note"><b>À préférer</b> : {f.preferer}</p>{/if}
+        {#if f.html}<div class="demo ligne">{@html f.exemple}</div>{:else if demos[f.nom]}<div class="demo">{@render demos[f.nom]()}</div>{/if}
         {#if f.props.length}
           <table>
             <thead><tr><th>Prop</th><th>Type</th><th>Défaut</th><th>Rôle</th></tr></thead>

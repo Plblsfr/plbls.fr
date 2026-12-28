@@ -126,7 +126,7 @@ jobs:
           c npm "${npm[@]}" 'scripts/*' biome.json tsconfig.base.json
           c npm_lock package-lock.json .nvmrc
           c front_ui 'packages/ui/**' '!**/*.md'
-          c front_ui_svelte 'packages/ui-svelte/**' '!**/*.md'
+          c front_ui_svelte 'packages/ui-svelte/**' 'packages/ui/src/scss/**' '!**/*.md'
           c front_estompe 'web/estompe/**' 'packages/ui-svelte/**' 'apps/estompe/*/src/**' 'apps/estompe/*/src-tauri/tauri.conf.json' plbls.env 'apps/estompe/crates/core/ts/**' 'scripts/estompe/*.mjs' api/estompe/core/src/catalogue.rs '!**/*.md'
           c front_vigie 'web/vigie/**' 'packages/ui/**' 'packages/ui-svelte/**' '!**/*.md'
           c image_security "${cargo[@]}" .dockerignore 'api/security/**' 'api/commun/**' '!**/*.md' "${image[@]}" plbls.env
