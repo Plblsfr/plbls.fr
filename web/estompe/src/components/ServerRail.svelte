@@ -122,7 +122,7 @@
 
 {#snippet service(s: ServiceNav)}
   <a class="rail-item rail-app" class:active={s.actif} href={s.href} title={s.titre} aria-label={nomService(s)} aria-current={s.actif ? 'page' : undefined}>
-    <span class="rail-ico"><Icon name={s.icon} size={19} /></span><span class="rail-l grow v-ell">{s.label}{#if s.quoi}<span class="rail-quoi">{s.quoi}</span>{/if}</span>
+    <span class="rail-ico"><Icon name={s.icon} size={19} /></span><span class="rail-l grow v-ell">{s.label}{#if s.quoi}{' '}<span class="rail-quoi">{s.quoi}</span>{/if}</span>
     {#if s.nombre}<span class="pip rail-badge" aria-hidden="true">{badge(s.nombre)}</span>{:else if s.pastille}<span class="sab-pip rail-point"></span>{/if}
   </a>
 {/snippet}
@@ -240,7 +240,7 @@
   .rail-tuile > .v-ell { max-width: 100%; }
   .rail-tuile-quoi { color: var(--rail-doux); }
   .rail-tuile.active .rail-tuile-quoi { color: inherit; font-weight: 400; }
-  .rail-quoi { margin-left: 8px; font-size: 14px; font-weight: 400; color: var(--rail-doux); }
+  .rail-quoi { margin-left: 4px; font-size: 14px; font-weight: 400; color: var(--rail-doux); }
   .rail-item.active .rail-quoi { color: inherit; }
   .rail-tuile:hover { background: var(--rail-survol); color: var(--dock-texte); }
   .rail-tuile:focus-visible { outline: 2px solid var(--rose-fonce); outline-offset: -2px; }
