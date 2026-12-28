@@ -1172,6 +1172,19 @@ paths:
         "400": {description: bad_request}
         "401": {description: unauthorized}
         "404": {description: not_found}
+  /internal/sentinelle/alertes:
+    post:
+      tags: [interne]
+      summary: "Message de Plbls, avec notification, aux comptes `aegis:admin`. Chaque `sub` de `accounts` est remplacé par son pseudo dans `text`. Jeton `SENTINELLE_TOKEN`, réseau interne ; 404 sans ce jeton"
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [text], properties: {text: {type: string, maxLength: 3500}, accounts: {type: array, items: {type: string}}}}}}
+      responses:
+        "200": {description: "ok — {sent} : administrateurs prévenus", content: {application/json: {schema: {type: object, required: [sent], properties: {sent: {type: integer}}}}}}
+        "400": {description: bad_request}
+        "401": {description: unauthorized}
+        "404": {description: not_found}
+        "503": {description: "no_admin : aucun administrateur prévenu"}
   /internal/escale/partages/{message}:
     get:
       tags: [interne]

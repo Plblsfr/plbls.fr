@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export LC_ALL=C
+
+: "${SENTINELLE_TOKEN:?SENTINELLE_TOKEN manquant}"
+url="${SENTINELLE_URL:-http://127.0.0.1:8103}"
+etat="${STATE_DIRECTORY:-/var/lib/sentinelle-vps}"
+racine="${SENTINELLE_RACINE:-}"
+travail="$(mktemp -d)"
+trap 'rm -rf "$travail"' EXIT
+
+photo() {
+  local nom uid maison groupe membres fichier
+  while IFS=: read -r nom _ uid _ _ maison _; do
+    printf 'compte\t%s (uid %s)\t%s\n' "$nom" "$uid" "$(grep -h "^$nom:" "$racine/etc/"{passwd,shadow} | sha256sum)"
+    for fichier in "$racine$maison/.ssh/authorized_keys" "$racine$maison/.ssh/authorized_keys2"; do
+      [ ! -f "$fichier" ] || printf 'clés SSH autorisées\t%s\t%s\n' "${fichier#"$racine"}" "$(sha256sum <"$fichier")"
+    done
+  done <"$racine/etc/passwd"
+  while IFS=: read -r groupe _ _ membres; do
+    case "$groupe" in root | sudo | wheel | adm | docker) printf 'groupe\t%s\t%s\n' "$groupe" "$membres" ;; esac
+  done <"$racine/etc/group"
+  find "$racine"/etc/{ssh/sshd_config,ssh/sshd_config.d,sudoers,sudoers.d,pam.d,ld.so.preload,crontab,cron.d,cron.hourly,cron.daily,cron.weekly,cron.monthly,rc.local} \
+    "$racine"/var/spool/cron -type f 2>/dev/null | while read -r fichier; do
+    printf 'fichier sensible\t%s\t%s\n' "${fichier#"$racine"}" "$(sha256sum <"$fichier")"
+  done || true
+  find "$racine/etc/systemd/system" -type f \( -name '*.service' -o -name '*.timer' -o -name '*.conf' \) ! -name 'snap.*' 2>/dev/null | while read -r fichier; do
+    printf 'service système\t%s\t%s\n' "${fichier#"$racine"}" "$(sha256sum <"$fichier")"
+  done || true
+}
+
+ports() {
+  local ephemeres
+  ephemeres="$(cut -f1 /proc/sys/net/ipv4/ip_local_port_range)"
+  ss -Htulnp | awk -v max="$ephemeres" '
+    { n = split($5, a, ":"); port = a[n]; adresse = substr($5, 1, length($5) - length(port) - 1) }
+    adresse ~ /^(127\.|\[::1\]|\[::ffff:127\.)/ || $1 == "udp" && port + 0 >= max { next }
+    { programme = match($0, /"[^"]+"/) ? substr($0, RSTART + 1, RLENGTH - 2) : "?"; print adresse ":" port "/" $1 " (" programme ")" }'
+}
+
+ligne() {
+  jq -nc --arg niveau "$1" --arg message "$2" --arg objet "$3" \
+    '{source: "vps", target: "vps", level: $niveau, message: $message, objet: $objet}'
+}
+
+photo | sort -u >"$travail/photo"
+ports | sort -u >"$travail/ports"
+{
+  jq -nc '{source: "vps", target: "battement"}'
+  if [ -f "$etat/photo" ]; then
+    awk -F'\t' '
+      { cle = $1 FS $2 }
+      NR == FNR { avant[cle] = $3; next }
+      { vu[cle] = 1 }
+      !(cle in avant) { print "ajout : " cle; next }
+      avant[cle] != $3 { print "changement : " cle }
+      END { for (c in avant) if (!(c in vu)) print "retrait : " c }' "$etat/photo" "$travail/photo" |
+      while IFS=$'\t' read -r message objet; do ligne WARN "$message" "$objet"; done
+    comm -13 "$etat/ports" "$travail/ports" | while read -r objet; do ligne WARN "ajout : port ouvert" "$objet"; done
+    sort -u -o "$travail/ports" "$travail/ports" "$etat/ports"
+  else
+    ligne INFO "surveillance commencée" "$(wc -l <"$travail/photo") éléments, $(wc -l <"$travail/ports") ports"
+  fi
+} >"$travail/lignes"
+
+depuis=()
+if [ -f "$etat/curseur" ]; then cp "$etat/curseur" "$travail/curseur"; else depuis=(--since=-2min); fi
+journalctl --quiet --output=json --cursor-file="$travail/curseur" "${depuis[@]}" _UID=0 -t sshd -t sshd-session -t sudo |
+  jq -c -n -f "$(dirname "$0")/vps.jq" >>"$travail/lignes"
+
+split -l 1000 "$travail/lignes" "$travail/lot."
+for lot in "$travail"/lot.*; do
+  jq -s . "$lot" | curl --silent --show-error --fail --max-time 15 --output /dev/null \
+    --config <(printf 'header = "Authorization: Bearer %s"\n' "$SENTINELLE_TOKEN") \
+    --header 'Content-Type: application/json' --data-binary @- "$url/internal/logs"
+done
+
+for fichier in photo ports curseur; do
+  [ ! -f "$travail/$fichier" ] || install -m 600 "$travail/$fichier" "$etat/$fichier"
+done

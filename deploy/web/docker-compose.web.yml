@@ -19,6 +19,7 @@ services:
       ESCALE_PUBLIC_URL: ${ESCALE_PUBLIC_URL:-}
       VIGIE_PUBLIC_URL: ${VIGIE_PUBLIC_URL:-}
       GRENIER_PUBLIC_URL: ${GRENIER_PUBLIC_URL:-}
+      SENTINELLE_PUBLIC_URL: ${SENTINELLE_PUBLIC_URL:-}
     expose: ["8080"]
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]

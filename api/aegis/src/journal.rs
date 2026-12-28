@@ -10,6 +10,13 @@ pub struct Entree<'a> {
 }
 
 pub async fn ecrire(c: &mut PgConnection, actor: &str, e: Entree<'_>) -> sqlx::Result<()> {
+    tracing::info!(
+        target: commun::journal::ACTION,
+        user = actor,
+        cible = format!("{} {}", e.target_kind, e.target_id),
+        compte_vise = e.subject,
+        "{}", e.action
+    );
     sqlx::query(
         "INSERT INTO audit_log (actor, action, target_kind, target_id, subject, detail) VALUES ($1, $2, $3, $4, $5, $6)",
     )

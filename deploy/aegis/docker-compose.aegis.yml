@@ -9,6 +9,7 @@ services:
     tmpfs: [/tmp]
     environment:
       - RUST_LOG
+      - SENTINELLE_TOKEN
       - DATABASE_PASSWORD
       - REDIS_PASSWORD
       - GATEWAY_IDENTITE_SECRET
@@ -23,6 +24,7 @@ services:
       - AEGIS_TOKEN_TIRELIRE
       - AEGIS_TOKEN_VIGIE
       - AEGIS_TOKEN_GRENIER
+      - AEGIS_TOKEN_SENTINELLE
       - AEGIS_TOKEN_VIRAGE
     expose: ["8080"]
     networks: [plbls-net, postgres-net]

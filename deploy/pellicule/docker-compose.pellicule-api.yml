@@ -9,6 +9,7 @@ services:
     tmpfs: [/tmp]
     environment:
       - RUST_LOG
+      - SENTINELLE_TOKEN
       - DATABASE_PASSWORD
       - AEGIS_TOKEN_PELLICULE
       - PELLICULE_CHIFFREMENT_CLE

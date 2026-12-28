@@ -9,6 +9,7 @@ services:
     tmpfs: [/tmp]
     environment:
       - RUST_LOG
+      - SENTINELLE_TOKEN
       - DATABASE_PASSWORD
       - SABLIER_REDIS_PASSWORD
       - AEGIS_TOKEN_ESCALE

@@ -10,6 +10,7 @@ services:
     user: "65532:${REGIE_GID:-65532}"
     environment:
       - RUST_LOG
+      - SENTINELLE_TOKEN
       - AEGIS_TOKEN_REGIE
       - REGIE_RADARR_CLE
       - REGIE_SONARR_CLE

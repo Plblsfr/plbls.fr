@@ -9,6 +9,7 @@ services:
     tmpfs: [/tmp]
     environment:
       - RUST_LOG
+      - SENTINELLE_TOKEN
       - REDIS_PASSWORD
       - GATEWAY_IDENTITE_SECRET
       - GATEWAY_INTERNE_TOKEN

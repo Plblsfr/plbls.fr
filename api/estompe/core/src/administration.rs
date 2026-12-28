@@ -211,6 +211,7 @@ pub async fn journaliser(pool: &PgPool, sub: &str, action: &str, cible: &str) {
         .bind(cible)
         .execute(pool)
         .await;
+    tracing::info!(target: commun::journal::ACTION, user = sub, cible, "{action}");
     if let Err(e) = r {
         tracing::warn!("journal d'administration : {e}");
     }

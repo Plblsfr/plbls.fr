@@ -1,16 +1,22 @@
+import { CLASSES } from './classes'
+
 export type Prop = { nom: string; type: string; defaut?: string; role: string }
 
 export type Fiche = {
   nom: string
-  famille: 'Actions' | 'Saisie' | 'Retour' | 'Navigation' | 'Surcouches' | 'Affichage' | 'Utilitaires'
+  famille: 'Actions' | 'Saisie' | 'Retour' | 'Navigation' | 'Surcouches' | 'Affichage' | 'Utilitaires' | 'Classes plbls-*' | 'Classes v-*'
   resume: string
   remplace?: string
   props: Prop[]
   exemple: string
+  html?: boolean
+  preferer?: string
   accessibilite?: string
 }
 
-export const FICHES: Fiche[] = [
+export const FAMILLES: Fiche['famille'][] = ['Actions', 'Saisie', 'Navigation', 'Retour', 'Affichage', 'Surcouches', 'Utilitaires', 'Classes plbls-*', 'Classes v-*']
+
+const COMPOSANTS: Fiche[] = [
   {
     nom: 'Bouton',
     famille: 'Actions',
@@ -45,7 +51,7 @@ export const FICHES: Fiche[] = [
       { nom: 'actif', type: 'boolean', role: 'Bouton à bascule : pose `aria-pressed` (fond rose).' },
       { nom: 'nonLus', type: 'number', defaut: '0', role: 'Messages non lus : une pastille dans le coin, et « 3 messages non lus » ajouté au nom.' },
       { nom: 'element', type: 'HTMLButtonElement', role: 'Liable (`bind:element`).' },
-      { nom: '…', type: 'HTMLButtonAttributes', role: '`onclick`, `disabled`, `class`…' },
+      { nom: '…', type: 'HTMLButtonAttributes', role: '`onclick`, `type` (défaut `button`), `disabled`, `class`…' },
     ],
     exemple: `<BoutonIcone icone="x" label="Fermer" raccourci="Échap" onclick={onclose} />
 <BoutonIcone icone="gens" label="Membres" actif={ouvert} onclick={basculer} />`,
@@ -532,3 +538,5 @@ if (e.key === 'Escape' && !surcoucheOuverte()) fermer()`,
 <p>{pluriel(comptes.length, 'compte')}</p>`,
   },
 ]
+
+export const FICHES: Fiche[] = [...COMPOSANTS, ...CLASSES]

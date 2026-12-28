@@ -48,6 +48,7 @@ pub struct Config {
     pub entracte_token: String,
     pub sablier_token: String,
     pub escale_token: String,
+    pub sentinelle_token: String,
     pub livekit: Livekit,
 }
 
@@ -151,6 +152,7 @@ impl Config {
             entracte_token: get("ENTRACTE_SERVICE_TOKEN"),
             sablier_token: get("SABLIER_ESTOMPE_TOKEN"),
             escale_token: get("ESCALE_ESTOMPE_TOKEN"),
+            sentinelle_token: get("SENTINELLE_TOKEN"),
             livekit: Livekit {
                 url: get("LIVEKIT_URL"),
                 api_url: env("LIVEKIT_API_URL", "http://livekit:7880"),

@@ -4,6 +4,8 @@ Ce qui, dans `web/estompe/src` et `apps/estompe/*/src`, refait encore à la main
 d'écran en écran sans composant commun. Comptes relevés par recherche dans les fichiers `.svelte` et `.css` ; à tenir à jour quand une
 migration avance (retirer la ligne quand le compte tombe à zéro).
 
+Un élément fait deux fois mérite d'être un composant : règle et ordre à suivre dans [« Avant de créer »](README.md#avant-de-créer).
+
 ## Déjà dans la lib, cas restants
 
 Les cas simples sont migrés. Ceux qui restent ont une raison : contenu que le composant ne sait pas porter, style local qui vise le
