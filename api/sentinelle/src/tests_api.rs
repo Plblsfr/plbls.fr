@@ -268,6 +268,16 @@ async fn connexions_suspectes() {
         connexion("LOGIN", Some("bob"), "3.3.3.3", 5),
         connexion("UPDATE_TOTP", Some("bob"), "3.3.3.3", 5),
         connexion("REMOVE_TOTP", Some("admin"), "2.2.2.2", 3),
+        suivie("action", json!({"user": "chef"})),
+        suivie("action", json!({"user": "prudent"})),
+        suivie(
+            "requete",
+            json!({"user": "chef", "route": "/auth/account/otp/confirm", "status": 204}),
+        ),
+        suivie(
+            "requete",
+            json!({"user": "prudent", "route": "/auth/account/otp", "status": 200}),
+        ),
     ];
     lot.extend((0..10).map(|_| connexion("LOGIN_ERROR", Some("bob"), "4.4.4.4", 1)));
     lot.extend((0..15).map(|_| connexion("LOGIN_ERROR", None, "5.5.5.5", 1)));
@@ -275,6 +285,7 @@ async fn connexions_suspectes() {
     let vues = regles_vues(&e).await;
     let attendues = [
         ("credential", "admin", ""),
+        ("credential", "chef", ""),
         ("new_ip", "admin", "2.2.2.2"),
         ("password", "bob", ""),
         ("password_ip", "5.5.5.5", ""),

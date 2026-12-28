@@ -79,7 +79,7 @@ pub const REGLES: [Regle; 13] = [
         "SELECT compte, '', min(le), max(le), count(*) FROM lignes
          WHERE le > now() - interval '1 hour'
            AND (cible = 'connexion' AND details->>'genre' ~ '^(UPDATE|REMOVE|RESET)_'
-             OR source = 'security' AND cible = 'requete' AND route LIKE '/auth/account%' AND methode <> 'GET' AND statut < 300)
+             OR source = 'security' AND cible = 'requete' AND route ~ '^/auth/account/(password|recovery-codes|(email|otp|passkey)/(confirm|remove))$' AND statut < 300)
            AND compte IN (SELECT a.compte FROM lignes a WHERE a.cible IN ('action', 'consultation') AND a.compte NOT LIKE 'service:%')
          GROUP BY compte",
     ),

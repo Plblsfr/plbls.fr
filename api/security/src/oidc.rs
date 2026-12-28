@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, anyhow};
 use jsonwebtoken::{Algorithm, DecodingKey, Validation, decode, decode_header, jwk::JwkSet};
 use serde::Deserialize;
+use serde_json::{Value, json};
 use tokio::sync::{OnceCell, RwLock};
 
 use crate::identity::Identity;
@@ -76,6 +77,8 @@ pub struct KcEvenement {
     pub user_id: Option<String>,
     pub ip_address: Option<String>,
     pub error: Option<String>,
+    #[serde(default)]
+    pub details: Value,
 }
 
 #[derive(Debug, Deserialize)]
@@ -117,6 +120,18 @@ struct KcEtat {
 }
 
 #[derive(Deserialize)]
+struct KcSession {
+    id: String,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum ChangementEmail {
+    Fait,
+    DejaPrise,
+    Refuse,
+}
+
+#[derive(Deserialize)]
 struct KcRole {
     name: String,
 }
@@ -128,6 +143,8 @@ pub struct Claims {
     pub email: Option<String>,
     pub azp: Option<String>,
     pub nonce: Option<String>,
+    pub sid: Option<String>,
+    pub auth_time: Option<u64>,
     pub exp: u64,
     pub realm_access: Option<Roles>,
     pub resource_access: Option<HashMap<String, Roles>>,
@@ -487,22 +504,175 @@ impl Oidc {
         Ok(Some(roles.into_iter().map(|r| r.name).collect()))
     }
 
-    pub async fn evenements(&self, premier: usize, max: usize) -> anyhow::Result<Vec<KcEvenement>> {
+    async fn admin(
+        &self,
+        methode: reqwest::Method,
+        chemin: &str,
+        corps: Option<&Value>,
+    ) -> anyhow::Result<reqwest::Response> {
         let token = self
             .token_request(vec![("grant_type", "client_credentials".into())])
             .await?;
-        let mut requete = vec![("first", premier.to_string()), ("max", max.to_string())];
-        requete.extend(TYPES_SUIVIS.iter().map(|t| ("type", t.to_string())));
-        Ok(self
+        let mut req = self
             .http
-            .get(self.admin_url("events"))
-            .bearer_auth(token.access_token)
-            .query(&requete)
+            .request(methode, self.admin_url(chemin))
+            .bearer_auth(token.access_token);
+        if let Some(c) = corps {
+            req = req.json(c);
+        }
+        Ok(req.send().await?)
+    }
+
+    pub async fn evenements(&self, premier: usize, max: usize) -> anyhow::Result<Vec<KcEvenement>> {
+        let types: String = TYPES_SUIVIS.iter().map(|t| format!("&type={t}")).collect();
+        let r = self
+            .admin(
+                reqwest::Method::GET,
+                &format!("events?first={premier}&max={max}{types}"),
+                None,
+            )
+            .await?;
+        Ok(r.error_for_status()?.json().await?)
+    }
+
+    pub async fn compte(&self, id: &str) -> anyhow::Result<Value> {
+        let r = self
+            .admin(reqwest::Method::GET, &format!("users/{id}"), None)
+            .await?;
+        Ok(r.error_for_status()?.json().await?)
+    }
+
+    pub async fn moyens(&self, id: &str) -> anyhow::Result<Vec<Value>> {
+        let r = self
+            .admin(
+                reqwest::Method::GET,
+                &format!("users/{id}/credentials"),
+                None,
+            )
+            .await?;
+        Ok(r.error_for_status()?.json().await?)
+    }
+
+    pub async fn ajouter_moyen(&self, id: &str, moyen: Value) -> anyhow::Result<bool> {
+        let mut compte = self.compte(id).await?;
+        compte["credentials"] = json!([moyen]);
+        let r = self
+            .admin(reqwest::Method::PUT, &format!("users/{id}"), Some(&compte))
+            .await?;
+        if r.status() == reqwest::StatusCode::CONFLICT {
+            return Ok(false);
+        }
+        r.error_for_status()?;
+        Ok(true)
+    }
+
+    pub async fn retirer_moyen(&self, id: &str, moyen: &str) -> anyhow::Result<()> {
+        let r = self
+            .admin(
+                reqwest::Method::DELETE,
+                &format!("users/{id}/credentials/{moyen}"),
+                None,
+            )
+            .await?;
+        if r.status() != reqwest::StatusCode::NOT_FOUND {
+            r.error_for_status()?;
+        }
+        Ok(())
+    }
+
+    pub async fn mot_de_passe_juste(
+        &self,
+        identifiant: &str,
+        mot_de_passe: &str,
+        otp: Option<&str>,
+    ) -> anyhow::Result<bool> {
+        let meta = self.metadata().await?;
+        let mut form = vec![
+            ("grant_type", "password"),
+            ("client_id", self.cfg.client_id.as_str()),
+            ("client_secret", self.cfg.client_secret.as_str()),
+            ("username", identifiant),
+            ("password", mot_de_passe),
+        ];
+        if let Some(o) = otp {
+            form.push(("totp", o));
+        }
+        let resp = self
+            .http
+            .post(&meta.token_endpoint)
+            .form(&form)
             .send()
-            .await?
-            .error_for_status()?
-            .json()
-            .await?)
+            .await?;
+        let statut = resp.status();
+        let corps: Value = resp.json().await?;
+        if statut.is_success() {
+            if let Some(r) = corps["refresh_token"].as_str() {
+                self.revoke(r).await;
+            }
+            return Ok(true);
+        }
+        if corps["error"] == "invalid_grant"
+            && corps["error_description"] == "Invalid user credentials"
+        {
+            return Ok(false);
+        }
+        Err(anyhow!(
+            "vérification du mot de passe {statut}: {} {}",
+            corps["error"],
+            corps["error_description"]
+        ))
+    }
+
+    pub async fn changer_mot_de_passe(&self, id: &str, nouveau: &str) -> anyhow::Result<bool> {
+        let r = self
+            .admin(
+                reqwest::Method::PUT,
+                &format!("users/{id}/reset-password"),
+                Some(&json!({ "type": "password", "value": nouveau, "temporary": false })),
+            )
+            .await?;
+        if r.status() == reqwest::StatusCode::BAD_REQUEST {
+            return Ok(false);
+        }
+        r.error_for_status()?;
+        Ok(true)
+    }
+
+    pub async fn changer_email(&self, id: &str, email: &str) -> anyhow::Result<ChangementEmail> {
+        let mut compte = self.compte(id).await?;
+        compte["email"] = email.into();
+        compte["emailVerified"] = true.into();
+        let r = self
+            .admin(reqwest::Method::PUT, &format!("users/{id}"), Some(&compte))
+            .await?;
+        Ok(match r.status() {
+            reqwest::StatusCode::CONFLICT => ChangementEmail::DejaPrise,
+            reqwest::StatusCode::BAD_REQUEST => ChangementEmail::Refuse,
+            _ => {
+                r.error_for_status()?;
+                ChangementEmail::Fait
+            }
+        })
+    }
+
+    pub async fn fermer_autres_sessions(
+        &self,
+        id: &str,
+        gardee: Option<&str>,
+    ) -> anyhow::Result<()> {
+        let r = self
+            .admin(reqwest::Method::GET, &format!("users/{id}/sessions"), None)
+            .await?;
+        let sessions: Vec<KcSession> = r.error_for_status()?.json().await?;
+        for s in sessions.iter().filter(|s| Some(s.id.as_str()) != gardee) {
+            let r = self
+                .admin(reqwest::Method::DELETE, &format!("sessions/{}", s.id), None)
+                .await?;
+            if r.status() != reqwest::StatusCode::NOT_FOUND {
+                r.error_for_status()?;
+            }
+        }
+        Ok(())
     }
 
     /// Révoque le refresh token (ignoré si Keycloak n'expose pas d'endpoint de révocation).

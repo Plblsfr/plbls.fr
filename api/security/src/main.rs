@@ -1,5 +1,6 @@
 mod auth;
 mod connexions;
+mod courriel;
 mod identity;
 mod oidc;
 mod origin;
@@ -25,6 +26,7 @@ pub struct AppState {
     pub settings: Arc<Settings>,
     pub store: session::Store,
     pub oidc: Arc<oidc::Oidc>,
+    pub courriel: Option<courriel::Courriel>,
     /// Client du reverse proxy : pas de redirections suivies, pas de durée maximale (streaming).
     pub proxy_http: reqwest::Client,
 }
@@ -66,6 +68,7 @@ async fn main() -> anyhow::Result<()> {
     let state = AppState {
         store: session::Store::new(redis),
         oidc: Arc::new(oidc::Oidc::new(settings.oidc.clone())?),
+        courriel: courriel::Courriel::depuis(&settings.smtp),
         proxy_http,
         settings: settings.clone(),
     };
@@ -76,6 +79,7 @@ async fn main() -> anyhow::Result<()> {
         .merge(routes::health::router())
         .merge(routes::assets::router())
         .merge(routes::web::router())
+        .merge(routes::compte::router())
         .merge(routes::internal::router())
         .merge(routes::proxy::router())
         .layer(middleware::from_fn_with_state(

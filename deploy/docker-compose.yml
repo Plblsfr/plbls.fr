@@ -29,6 +29,8 @@ services:
       - GATEWAY_IDENTITE_SECRET
       - GATEWAY_INTERNE_TOKEN
       - GATEWAY__OIDC__CLIENT_SECRET
+      - GATEWAY__SMTP__URL
+      - GATEWAY__SMTP__FROM
     depends_on:
       redis: { condition: service_healthy }
     expose: ["8080"]

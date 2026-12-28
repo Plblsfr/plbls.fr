@@ -30,6 +30,28 @@ Le réglage vaut pour toutes les applis du realm. En échange, un refresh token 
 
 Realm : `registrationAllowed`, `registrationEmailAsUsername`, `verifyEmail`, `resetPasswordAllowed`, `bruteForceProtected`, et un `smtpServer` (en dev : Mailpit, boîte web sur http://localhost:8025). En production le SMTP est à configurer à la main dans le realm : sans lui, les nouveaux inscrits ne peuvent pas valider leur e-mail. Point d'entrée côté gateway : `GET /auth/register`.
 
+## Mot de passe, adresse e-mail, double authentification et clés d'accès
+
+Faits depuis plbls.fr (Paramètres › Compte) par les routes `/auth/account` du gateway. À régler une fois sur le client `plbls-gateway` :
+
+1. *Settings* › *Capability config* : cocher *Direct access grants* (vérification du mot de passe actuel).
+2. *Service accounts roles* › *Assign role* : `realm-management` › `manage-users`, en plus de `view-users` et `view-clients`.
+3. Keycloak 26.8.2 ou plus : *Client scopes* › *Add client scope* : `kc-admin-api` en *Default*. Sans lui, l'API d'administration répond 401 au gateway, et **toutes les connexions** échouent, pas seulement ces routes.
+
+L'envoi du code passe par le SMTP du gateway (`GATEWAY__SMTP__URL`, secret ; expéditeur `GATEWAY__SMTP__FROM`, `plbls.fr <no-reply@plbls.fr>` par défaut), séparé de celui du realm. Sans lui, l'adresse ne se change pas.
+
+La double authentification n'a rien d'autre à régler : le flux *browser* de Keycloak demande le code dès qu'un compte en a une.
+
+Les codes de secours sont refusés à la connexion tant que le flux ne les accepte pas : *Authentication* › *Flows* › le flux marqué *Browser flow* › *Recovery Authentication Code Form* à *Alternative*, comme *OTP Form* (dupliquer d'abord le flux s'il est intégré ; `configure-recovery-code-login.sh` de `plbls.fr-infra` le fait, mais remplace le flux navigateur en place). Keycloak les demande dans l'ordre, par leur numéro. Sans téléphone ni code de secours, un compte se débloque dans la console : *Users* › *Credentials* › supprimer la ligne *otp*.
+
+Pour les clés d'accès, *Authentication* › *Policies* › *Webauthn Passwordless Policy* : *Relying party ID* à `plbls.fr` et *Enable passkeys* coché. La valeur doit être celle de `GATEWAY__PASSKEYS__RP_ID` (`plbls.env`) : sinon une clé s'ajoute, mais la page de connexion la refuse. Variable vide : clés d'accès absentes de plbls.fr.
+
+Une clé est liée pour toujours à son *Relying party ID* : **les clés déjà créées sur `auth.plbls.fr` ne marchent plus** après ce changement et sont à recréer. Un navigateur n'accepte `plbls.fr` que sur `plbls.fr` et ses sous-domaines : les apps passent donc par le système.
+
+- **Windows** : `webauthn.dll` (Windows Hello, clé USB, téléphone).
+- **Android** : Credential Manager, donc aussi les gestionnaires de mots de passe à partir d'Android 14. Android vérifie que le site reconnaît l'app par `https://plbls.fr/.well-known/assetlinks.json` (`web/estompe/public/.well-known/`), et le gateway compare la même empreinte de certificat, `GATEWAY__PASSKEYS__ANDROID_CERT` (`plbls.env`). Les deux sont à changer ensemble si la clé de signature de l'APK change.
+- **Mac** : pas d'ajout (il faut un compte développeur Apple payant) ; les clés s'y voient et s'y retirent.
+
 ## Rôles
 
 Rôles realm **et** rôles par client (`resource_access`) : décision prise, à gérer dans le gateway.

@@ -45,6 +45,7 @@ http-body-util = "0.1"
 include_dir = "0.7"
 jsonschema = { version = "0.61", default-features = false }
 jsonwebtoken = { version = "12", features = ["aws_lc_rs"] }
+lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1-rustls", "aws-lc-rs", "webpki-roots"] }
 lopdf = { version = "0.48", default-features = false }
 percent-encoding = "2"
 quick-xml = "0.43"

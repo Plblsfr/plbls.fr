@@ -33,7 +33,7 @@ async fn relever(state: &AppState, jusqu_a: i64) -> anyhow::Result<Vec<KcEveneme
         state.store.noter_evenement(jusqu_a).await?;
         return Ok(Vec::new());
     };
-    let mut nouveaux = Vec::new();
+    let mut nouveaux: Vec<KcEvenement> = Vec::new();
     for page in 0..PAGES_MAX {
         let l = state.oidc.evenements(page * PAGE, PAGE).await?;
         let fini = l.len() < PAGE || l.iter().any(|e| e.time <= depuis);
@@ -47,11 +47,20 @@ async fn relever(state: &AppState, jusqu_a: i64) -> anyhow::Result<Vec<KcEveneme
     }
     state.store.noter_evenement(jusqu_a.max(depuis)).await?;
     nouveaux.sort_by_key(|e| e.time);
+    for e in nouveaux.iter_mut().filter(|e| verifie_ici(e)) {
+        e.ip_address = None;
+    }
     Ok(nouveaux)
 }
 
-fn libelle(genre: &str) -> &'static str {
-    match genre {
+fn verifie_ici(e: &KcEvenement) -> bool {
+    e.details["grant_type"] == "password" && e.details["client_auth_method"] == "client-secret"
+}
+
+fn libelle(e: &KcEvenement) -> &'static str {
+    match e.genre.as_str() {
+        "LOGIN" if verifie_ici(e) => "mot de passe vérifié avant un changement",
+        "LOGIN_ERROR" if verifie_ici(e) => "mot de passe faux avant un changement",
         "LOGIN" => "connexion réussie",
         "LOGIN_ERROR" => "connexion ratée",
         "REGISTER" => "inscription",
@@ -78,7 +87,7 @@ fn ecrire(e: &KcEvenement) {
                 erreur = e.error,
                 le,
                 "{}",
-                libelle(&e.genre)
+                libelle(e)
             )
         };
     }
@@ -101,7 +110,11 @@ mod tests {
         };
         state.store.noter_evenement(1_000).await.unwrap();
         let temps = |l: Vec<KcEvenement>| l.iter().map(|e| e.time).collect::<Vec<_>>();
-        assert_eq!(temps(relever(&state, 2_500).await.unwrap()), [1_500, 2_000]);
+        let l = relever(&state, 2_500).await.unwrap();
+        assert_eq!(l[0].ip_address, None, "l'adresse serait celle du gateway");
+        assert_eq!(libelle(&l[0]), "mot de passe faux avant un changement");
+        assert_eq!(l[1].ip_address.as_deref(), Some("1.2.3.4"));
+        assert_eq!(temps(l), [1_500, 2_000]);
         assert_eq!(temps(relever(&state, 2_500).await.unwrap()), [0i64; 0]);
         assert_eq!(temps(relever(&state, 9_000).await.unwrap()), [3_000]);
     }
