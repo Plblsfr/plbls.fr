@@ -4,6 +4,17 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
+## api 1.6.0 / applis 1.21.0 - 2026-12-28
+
+### Nouveautés
+
+- [x] Atelier : proposer une modification de Plbls. Un nouveau service ouvre une copie de Plbls avec des données inventées : on va sur n'importe quelle page, on touche ce qu'on veut changer (texte, style, blocs, dessin), puis on envoie l'idée avec une image avant et une image après. Les idées arrivent dans Administration > Signalements, et leur auteur les suit dans Paramètres > Signalements. Non fait : enregistrer un message ou un réglage dans la copie. Non vérifié : vrai téléphone, Safari, apps Windows, Mac et Android.
+- [x] Écoute à plusieurs : morceaux suggérés d'après les derniers écoutés. Sous la file d'attente, « Dans le même esprit » propose jusqu'à cinq morceaux proches du morceau en cours et des deux précédents, à ajouter d'un clic. Les suggestions viennent de ListenBrainz (artiste et titre seulement, demandés par le serveur) et rien ne s'affiche s'il ne répond pas ; YouTube Music n'est interrogé qu'au clic. « Lecture auto », coupée par défaut et réglée par qui pilote, ajoute un morceau proche quand la file est vide (une recherche YouTube par morceau). Page de confidentialité complétée. Non fait : suggestions d'après l'historique de plusieurs sessions. Non vérifié : ajout et lecture auto avec une vraie clé YouTube, vrai téléphone, apps Windows et Android.
+
+### Corrections
+
+- [x] Paramètres › Compte s’ouvre de nouveau. L'écran affichait « Connexion au serveur impossible » : le gateway refusait les en-têtes de version et de plateforme envoyés par l'app. Non vérifié : écran ouvert avec un vrai compte en production.
+
 ## api 1.5.1 / applis 1.20.1 - 2026-12-28
 
 ### Corrections
