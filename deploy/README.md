@@ -143,7 +143,7 @@ URL du front (Vite), adresses de `native_fetch` (`build.rs` de `apps/estompe/cra
 Relais TURN de LiveKit sur 443 pour les réseaux qui ne laissent passer que le web : un routeur TCP Traefik (étiquettes du service `livekit`, pas un domaine du reverse proxy)
 termine le TLS de `turn.plbls.fr` (`LIVEKIT_TURN_DOMAIN`, facultative, défaut dans le compose) et transmet à `livekit:5349` (`turn.external_tls`) ; il faut un enregistrement DNS de ce domaine vers le VPS, aucun port de plus.
 
-Durcissement : images tierces épinglées par `tag@sha256` (Dependabot met les digests à jour). `web` et `cdn` sont construits
+Durcissement : images tierces épinglées par `tag@sha256` (Renovate met les digests à jour). `web` et `cdn` sont construits
 sur `nginxinc/nginx-unprivileged` (utilisateur 101, port 8080) ; le volume `cdn-data` doit appartenir à cet utilisateur
 (`docker run --rm -v <projet>_cdn-data:/srv alpine chown -R 101:0 /srv`, une fois, pour un volume écrit par l'ancienne image).
 Redis a un healthcheck. Tous les services ont
@@ -169,8 +169,8 @@ Pour reprendre le contenu d'un autre volume : `docker run --rm -v <ancien>:/de -
 
 ### Retour arrière
 
-Chaque tag `<composant>-vX.Y.Z` publie l'image `:X.Y.Z` en plus de `:latest` ; les 10 dernières versions numérotées de chaque image
-restent sur `ghcr.io` (`packages-cleanup.yml`). En production, fixer chaque `*_TAG` des variables de la stack sur `X.Y.Z` plutôt que
+Chaque tag `<composant>-vX.Y.Z` publie l'image `:X.Y.Z` en plus de `:latest` ; les trois dernières versions de chaque image
+restent sur `ghcr.io`, la plus ancienne aussi en `:deprecated` (`scripts/ci-retention.mjs`). En production, fixer chaque `*_TAG` des variables de la stack sur `X.Y.Z` plutôt que
 `latest` : la version qui tournait avant une livraison reste connue.
 
 1. Remettre le `*_TAG` du service fautif sur la version précédente dans les variables de la stack, puis redéployer ce service.

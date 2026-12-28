@@ -1,6 +1,9 @@
 # Dépendances et builds
 node_modules/
 target/
+/sortie/
+/natifs/
+/release/
 dist/
 build/
 .gradle/

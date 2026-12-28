@@ -8,10 +8,9 @@ const formats = [
   new RegExp(`^release/api-${version}-app-${version}$`),
   new RegExp(`^release/[a-z0-9-]+-${version}$`),
 ];
-const dispensees = [/^dependabot\//];
 
-export function erreursBranche(branche) {
-  if (dispensees.some((re) => re.test(branche))) return [];
+export function erreursBranche(branche, base = 'develop') {
+  if (base === 'main') return branche === 'develop' ? [] : [`main n’accepte que des PR de develop : viser develop avec « ${branche} »`];
   if (!formats.some((re) => re.test(branche))) {
     return [
       `branche « ${branche} » hors convention : <type>/<slug-court>, type parmi ${types.join(', ')} ` +
@@ -35,7 +34,7 @@ export function erreursDescription(description) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const erreurs = [...erreursBranche(process.env.BRANCHE ?? ''), ...erreursDescription(process.env.DESCRIPTION)];
+  const erreurs = [...erreursBranche(process.env.BRANCHE ?? '', process.env.BASE), ...erreursDescription(process.env.DESCRIPTION)];
   for (const e of erreurs) console.log(`::error::${e}`);
   if (erreurs.length) process.exit(1);
   console.log(`Branche ${process.env.BRANCHE} et description conformes`);

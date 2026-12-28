@@ -1,0 +1,153 @@
+name: entretien
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_PROFILE_TEST_DEBUG: 0
+  CARGO_TERM_COLOR: always
+
+jobs:
+  estompe-ci-image:
+    runs-on: ubuntu-latest
+    environment: packages
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: modifiee
+        run: git diff --quiet HEAD^1 HEAD -- deploy/estompe/ci || echo "oui=true" >> "$GITHUB_OUTPUT"
+      - if: steps.modifiee.outputs.oui == 'true' || github.event_name == 'workflow_dispatch'
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - if: steps.modifiee.outputs.oui == 'true' || github.event_name == 'workflow_dispatch'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.PACKAGES_PAT || secrets.GITHUB_TOKEN }}
+      - if: steps.modifiee.outputs.oui == 'true' || github.event_name == 'workflow_dispatch'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: deploy/estompe/ci
+          push: true
+          provenance: false
+          tags: |
+            ghcr.io/plblsfr/estompe-ci:latest
+            ghcr.io/plblsfr/estompe-ci:4
+          cache-from: type=registry,ref=ghcr.io/plblsfr/estompe-ci:buildcache
+          cache-to: type=registry,ref=ghcr.io/plblsfr/estompe-ci:buildcache,mode=max
+
+  estompe-ffmpeg-miroir:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/estompe/ffmpeg-miroir.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+
+  cache-rust:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        cache: [rust-lint-v2, rust-test-v2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: existe
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ matrix.cache }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          lookup-only: true
+      - if: steps.existe.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ matrix.cache }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: ${{ matrix.cache }}-
+      - if: steps.existe.outputs.cache-hit != 'true'
+        env:
+          CACHE: ${{ matrix.cache }}
+        run: |
+          rustup toolchain install
+          if [ "$CACHE" = rust-lint-v2 ]; then
+            cargo clippy --workspace --all-targets --locked -- -D warnings
+          else
+            node scripts/ci-plan.mjs complet > "$RUNNER_TEMP/plan.json"
+            jq -r '.tests[].paquets' "$RUNNER_TEMP/plan.json" | while read -ra paquets; do cargo test --locked --no-run "${paquets[@]}"; done
+          fi
+      - if: steps.existe.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ matrix.cache }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+
+  cache-npm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      plan: ${{ steps.plan.outputs.plan }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - id: plan
+        run: node scripts/ci-plan.mjs complet
+
+  cache-natif:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.plan.outputs.plan).natif }}
+    name: cache ${{ matrix.app.plateforme }} (${{ matrix.app.projet }})
+    uses: ./.github/workflows/_natif.yml
+    with:
+      projet: ${{ matrix.app.projet }}
+      plateforme: ${{ matrix.app.plateforme }}
+      mode: ${{ matrix.app.mode }}
+      cle: ${{ matrix.app.cle }}
+      verrous: ${{ matrix.app.verrous }}
+      candidat: ${{ matrix.app.candidat }}
+      prechauffer: true

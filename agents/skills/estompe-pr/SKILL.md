@@ -20,17 +20,17 @@ allowed-tools: Bash(git *), Bash(gh *), Bash(*/scripts/estompe/check.sh*), Read,
 - `verify.md` existe et ne contient aucun critère « non vérifié » sans raison notée.
 - `<worktree>/scripts/estompe/check.sh` passe sur le `HEAD` actuel (c'est lui, pas le commit de `verify.md`, qui fait foi).
 - `plan.md` contient au moins une revue, la dernière a le verdict « prêt pour la PR », et les commits depuis son sha ne sont que les corrections qu'elle demandait (`git log <sha>..HEAD`). Sinon, renvoyer vers `/estompe-code-review <n>`.
-- `git fetch origin` : si `origin/main` a avancé, demander avec AskUserQuestion s'il faut rebaser (puis relancer `check.sh`) ou ouvrir la PR telle quelle.
+- `git fetch origin` : si `origin/develop` a avancé, demander avec AskUserQuestion s'il faut rebaser (puis relancer `check.sh`) ou ouvrir la PR telle quelle.
 
 ## 2. Changelog technique
 - Obligatoire sauf pour les branches `ci/`, `docs/` et `release/` (la CI échoue sinon).
 - Créer `changelog.d/<slug-court>.md` dans le worktree, au format décrit par `changelog.d/README.md` : `- [x] <Titre> (#<n>). Ce qui change. Non fait : … Non vérifié : …`.
-- Ne pas toucher à `CHANGELOG.md` : la PR de version y regroupe les entrées. Les notes de version des utilisateurs ne sont pas dans le dépôt (administration › Nouveautés).
+- Ne pas toucher à `CHANGELOG.md` : la PR de livraison y regroupe les entrées. Les notes de version des utilisateurs ne sont pas dans le dépôt (administration › Nouveautés).
 - Commit : `<type>(<portée>): changelog` (type de la branche).
 
 ## 3. Push et PR
 - `git -C <worktree> push -u origin <branche>` (ne jamais forcer).
-- `gh pr create --repo Plblsfr/plbls.fr --base main --head <branche> --title "<type>(<portée>): <résumé>" --body "<corps>"`.
+- `gh pr create --repo Plblsfr/plbls.fr --base develop --head <branche> --title "<type>(<portée>): <résumé>" --body "<corps>"`.
 - Corps de la PR, construit depuis `.ai/GH-<n>/` :
   - résumé des changements (depuis `plan.md`, section « Approche ») ;
   - tableau des critères (depuis `verify.md`) ;
@@ -52,7 +52,7 @@ allowed-tools: Bash(git *), Bash(gh *), Bash(*/scripts/estompe/check.sh*), Read,
 Résumer : branche, lien de la PR, fichier de changelog, critères non vérifiés, worktree supprimé. Rappeler de fusionner en « merge » classique.
 
 ## Règles
-- Ne jamais pousser sur `main` ni forcer un push.
+- Ne jamais pousser sur `main` ni `develop` ni forcer un push.
 - Ne jamais ouvrir de PR si `check.sh` échoue ou si le verdict de revue ne le permet pas.
 - Ne supprimer le worktree qu'après la création de la PR ; jamais s'il reste des modifications non commitées.
 - Ne jamais deviner sur un point ambigu : poser la question.

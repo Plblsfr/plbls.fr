@@ -4,6 +4,14 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
+## api 1.5.1 / applis 1.20.1 - 2026-12-28
+
+### Corrections
+
+- [x] Un Docker Compose par service. La production est décrite par deploy/<projet>/docker-compose.<service>.yml, durcissement écrit dans chaque service, réseau externe plbls-net. Non fait : ressources Coolify inchangées. Non vérifié : aucun déploiement réel, nom du réseau.
+- [x] Build Windows de l'app réparé. Les paquets de livekit reviennent aux versions compatibles avec livekit 0.9.5 ; la 1.20.0, taguée, n'avait pas été livrée. Non fait : passage à une version plus récente de livekit. Non vérifié : installeur signé et app lancée sous Windows.
+- [x] Partage d'écran sans écho. Quand quelqu'un partage son écran avec le son par le sélecteur du navigateur (site, ou « Choisir autrement » dans l'app Windows), les voix de l'appel ne repartent plus dans le partage : ceux qui regardent ne s'entendent plus. Non fait : le partage par la liste de l'app Windows, qui exclut déjà ces voix, est inchangé ; Linux et les navigateurs qui ignorent cette option gardent l'écho. Non vérifié : vrai partage à deux, Windows 10, Windows 11, Mac, app Windows.
+
 ## api 1.5.0 / applis 1.20.0 - 2026-12-28
 
 - [x] Entracte : « Passer l'intro » et « Épisode suivant » n'ouvrent plus l'interface du lecteur au toucher. Quand les commandes sont cachées, toucher un bouton resté à l'écran l'actionne et laisse les commandes cachées ; l'épisode suivant se charge avec l'indicateur d'attente, et les commandes reviennent s'il n'a pas démarré après 10 secondes. Vaut aussi pour le salon cinéma. Toucher l'image les rouvre comme avant. Non vérifié : téléphone réel.
