@@ -3831,6 +3831,62 @@ async fn intros_en_mode_manuel_file_et_administration() {
 }
 
 #[tokio::test]
+async fn generique_absent_estime_d_apres_la_saison() {
+    let Some(e) = env_intros().await else { return };
+    let dossier = medias().join("series/La Serie");
+    let sources = episodes_avec_intro();
+    for (n, source) in [0, 2, 3].into_iter().enumerate() {
+        std::fs::copy(
+            &sources[source],
+            dossier.join(format!("S06E0{}.mkv", n + 1)),
+        )
+        .unwrap();
+    }
+    generer(
+        &dossier.join("S06E04.mkv"),
+        &[
+            "-i",
+            sources[1].to_str().unwrap(),
+            "-af",
+            "volume=0:enable='gte(t,24)'",
+            "-c:v",
+            "copy",
+            "-c:a",
+            "aac",
+        ],
+    );
+    e.monde
+        .lock()
+        .unwrap()
+        .episodes
+        .extend((1..=4).map(|episode| (6, episode, true)));
+    synchro(&e).await;
+    let (serie, episodes) = serie_et_episodes(&e, 6).await;
+    crate::intros::mettre_en_file(e.state.pool(), None, None, true)
+        .await
+        .unwrap();
+    crate::intros::traiter_file(&e.state).await;
+    let d = get(&e, "admin", &format!("/admin/intros/titles/{serie}"))
+        .await
+        .json();
+    let detail = d["seasons"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["number"] == 6)
+        .unwrap()["episodes"]
+        .as_array()
+        .unwrap()
+        .clone();
+    let estimes: Vec<bool> = detail
+        .iter()
+        .map(|ep| ep["outro_estimated"].as_bool().unwrap())
+        .collect();
+    assert_eq!(estimes, [false, false, false, true], "{d}");
+    generique_plausible(&generique_lu(&e, &episodes[3]).await, 1);
+}
+
+#[tokio::test]
 async fn intros_en_erreur_sans_chemin_ni_boucle() {
     let Some(e) = env_avec(|c| {
         c.intro.min = 5.0;

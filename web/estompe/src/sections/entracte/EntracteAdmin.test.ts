@@ -99,6 +99,7 @@ describe('EntracteAdmin : intros', () => {
       seasons: [{ number: 1, episodes: [
         { id: 'e1', number: 1, title: 'Le Col', duration: 2700, intro: { debut: 62, fin: 121.5 }, outro: { debut: 2295, fin: 2700 } },
         { id: 'e2', number: 2, title: 'La Crue', duration: 2640, intro: null, outro: null },
+        { id: 'e3', number: 3, title: 'Le Gué', duration: 2700, intro: null, outro: { debut: 2660, fin: 2700 }, outro_estimated: true },
       ] }],
     })
     const bouton = vue.getByRole('button', { name: 'Épisodes de la saison 1 de La Combe' })
@@ -110,6 +111,7 @@ describe('EntracteAdmin : intros', () => {
       [],
       ['1', 'Le Col', '1:02 → 2:01', '38:15 (85 %)', '45:00'],
       ['2', 'La Crue', 'Non trouvée', 'Non trouvé', '44:00'],
+      ['3', 'Le Gué', 'Non trouvée', '44:20 (99 %) estimé', '45:00'],
     ])
     expect(bouton.getAttribute('aria-expanded')).toBe('true')
     await fireEvent.click(bouton)

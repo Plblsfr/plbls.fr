@@ -148,7 +148,7 @@
                             <td class="adm-num">{e.number}</td>
                             <td class="v-ell">{e.title}</td>
                             <td class:adm-manque={!e.intro}>{e.intro ? plage(e.intro.debut, e.intro.fin) : 'Non trouvée'}</td>
-                            <td class:adm-manque={!e.outro}>{#if e.outro}{clock(e.outro.debut)}{#if part != null}{' '}<span class="v-note">({part} %)</span>{/if}{:else}Non trouvé{/if}</td>
+                            <td class:adm-manque={!e.outro}>{#if e.outro}{clock(e.outro.debut)}{#if part != null}{' '}<span class="v-note">({part} %)</span>{/if}{#if e.outro_estimated}{' '}<span class="v-note">estimé</span>{/if}{:else}Non trouvé{/if}</td>
                             <td class="adm-num">{e.duration ? clock(e.duration) : '—'}</td>
                           </tr>
                         {/each}
