@@ -43,25 +43,25 @@ corrigée publiée) : comme elle porte le nom `deepmerge` en version 4.3.2, npm 
 Les réglages du dépôt public se posent avec `scripts/configurer-github.sh` (`gh` connecté avec un compte admin du dépôt), relançable sans effet de bord :
 
 - fusion en merge classique seulement, avec le message par défaut (`Merge pull request #N from <compte>/<branche>`, lu par le calcul de version d'Estompe) ;
-- ruleset `main` : PR obligatoire, ni suppression ni force-push, contrôles requis `ci` (job final de `ci.yml`) et `conventions`, branche à jour avant fusion ;
+- `develop`, branche par défaut : toutes les PR y arrivent ; `main` ne reçoit que la PR de livraison, de `develop` vers `main` (contrôle `conventions`) ;
+- rulesets `develop` et `main` : PR obligatoire, ni suppression ni force-push, contrôles requis `ci` (job final de `ci.yml`, ou de `livraison.yml` pour la PR de livraison) et `conventions` ; seule la CI, avec le jeton d'un admin, pousse le commit de version sur `develop` ;
 - ruleset `tags de livraison` (`*-v*`) : création, déplacement et suppression réservés aux admins, releases immuables ;
 - Actions : `GITHUB_TOKEN` en lecture par défaut, approbation des workflows de tout contributeur externe, actions épinglées par SHA ;
-  les tags de livraison sont créés par la CI à la fusion de la PR de version (`scripts/ci-tags.sh`) ; en secours sous Windows, `scripts/creer-tags.bat` crée les tags annotés `<composant>-vX.Y.Z` sur `origin/main` (menu au clavier `scripts/creer-tags-menu.ps1` pour choisir les services, version proposée depuis `.version`) et les pousse un par un ;
-- environnement `livraison` (branche `main` et tags `*-v*`) pour les secrets de signature ;
+  les tags de livraison sont créés par la CI à la fusion de la PR de livraison (`scripts/ci-tags.sh`) ; en secours sous Windows, `scripts/creer-tags.bat` crée les tags annotés `<composant>-vX.Y.Z` sur `origin/main` (menu au clavier `scripts/creer-tags-menu.ps1` pour choisir les services, version proposée depuis `.version`) et les pousse un par un ;
+- environnements `livraison` et `packages` (branches `main` et `develop`) pour les secrets de signature ;
 - signalement privé des failles, alertes Dependabot, secret scanning avec push protection, CodeQL ;
 - mises à jour des dépendances par [Renovate](https://github.com/apps/renovate) (`.github/renovate.json`) : le vendredi soir, au plus une PR pour les correctifs, une pour les mineures et une pour les majeures (branches `ci/renovate-*`) ; les correctifs de sécurité arrivent à part, sans attendre.
 
-Le contrôle `conventions` (`pr-conventions.yml`, `scripts/ci-conventions-pr.mjs`) refuse une PR dont la branche n'est pas
+Le contrôle `conventions` (`pr-conventions.yml`, `scripts/ci-conventions-pr.mjs`) refuse une PR vers `main` qui ne vient pas de `develop`, une PR dont la branche n'est pas
 `<type>/<slug-court>` (type parmi `feat`, `fix`, `chore`, `docs`, `ci` ; slug en minuscules séparé par des tirets, sans numéro de ticket)
-ou `release/api-vA.B.C-app-vX.Y.Z` / `release/<composant>-vX.Y.Z`, et une PR sans description. Les branches `dependabot/` sont dispensées ;
+ou `release/api-vA.B.C-app-vX.Y.Z` / `release/<composant>-vX.Y.Z`, et une PR sans description.
 modifier la description relance le contrôle.
 
-Ni historique linéaire (incompatible avec le merge classique) ni commits signés obligatoires (le commit de version d'Estompe, job `estompe-version` de `livraison.yml`, n'est pas signé).
+Ni historique linéaire (incompatible avec le merge classique) ni commits signés obligatoires (le commit de version, job `version` de `livraison.yml`, n'est pas signé).
 
-Toute PR lance un seul workflow, `ci.yml`, sans filtre `paths` (un contrôle obligatoire jamais créé bloquerait la PR) : `changements`
-(`_changements.yml`, qui appelle `scripts/ci-changements.sh` par groupe de chemins) dit ce que la PR touche, les jobs ne tournent que pour
-ce qui est touché, et le job final `ci` résume les autres. Après la fusion, `livraison.yml` publie seulement ce qui a changé, sans rejouer les
-tests. Un nouveau projet ajoute son groupe de chemins à `_changements.yml` et son job à `ci.yml` (dans les `needs` de `ci`) : le ruleset ne change pas.
+Toute PR lance un seul workflow, `ci.yml`, sans filtre `paths` (un contrôle obligatoire jamais créé bloquerait la PR) : `plan`
+(`scripts/ci-plan.mjs`) dit ce que la PR touche, les jobs ne tournent que pour ce qui est touché, et le job final `ci` résume les autres.
+La PR de livraison relance tous les contrôles et construit une seule fois les images et les apps ; sa fusion les publie sans les reconstruire, pose les tags et crée une seule release GitHub, dont le texte vient de `CHANGELOG.md` (`livraison.yml`).
 Détail : [`docs/estompe/ci.md`](docs/estompe/ci.md).
 
 ## Outillage

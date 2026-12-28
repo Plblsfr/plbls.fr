@@ -8,7 +8,7 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 | Où | Quoi |
 |---|---|
 | `apps/virage/android` | application Kotlin native : écran du téléphone et service Android Auto |
-| [`.github/workflows/virage-livraison.yml`](../../.github/workflows/virage-livraison.yml) | AAB et APK signés, sur un tag `virage-v*` ou à la main |
+| `apps/virage/android/ci` | scripts de CI : contrôles des PR, AAB et APK signés, essai sur émulateur ([CI](../estompe/ci.md)) |
 
 ## Fonctionnement
 
@@ -211,7 +211,7 @@ cd apps/virage/android
 
 La seconde commande demande un émulateur ou un téléphone, et le réseau. Elle rend l'écran de la voiture sur une surface simulée de 800 × 480 et
 vérifie que la carte y est dessinée. Sur un émulateur, placer d'abord son GPS à Brest (`adb emu geo fix -4.479738 48.407814`), sinon il déplace la carte pendant l'essai du cadrage.
-Le workflow `virage-livraison` la lance dans un émulateur Android 17 à chaque livraison ou lancement manuel. Un échec, ou un test unitaire rouge, retient l'AAB et l'APK : si l'émulateur seul est en cause, relancer les jobs en échec. Elle n'est pas lancée sur les PR, qui ne font que compiler ces tests. L'image obtenue est dans `Android/data/fr.plbls.virage/files/voiture.png`.
+`apps/virage/android/ci/essayer.sh` la lance dans un émulateur Android 17 sur la PR de livraison, quand Virage a changé. Un échec, ou un test unitaire rouge, bloque la livraison : si l'émulateur seul est en cause, relancer les jobs en échec. Elle n'est pas lancée sur les PR, qui ne font que compiler ces tests. L'image obtenue est dans `Android/data/fr.plbls.virage/files/voiture.png`.
 
 Les adresses de Keycloak, d'Escale et de Sablier viennent de [`plbls.env`](../../plbls.env) au moment de la compilation ; les variables `KEYCLOAK_ISSUER`, `SABLIER_PUBLIC_URL` et
 `ESCALE_PUBLIC_URL` les remplacent. La version de debug accepte le HTTP simple, pour un serveur local.
@@ -253,12 +253,12 @@ Dans GitHub, environnement `livraison`, deux secrets :
 
 Deux numéros, tous deux automatiques :
 
-- la version affichée (`versionName`) est `virage` dans [`.version`](../../.version). La PR de version la monte d'après les fusions en attente : `feat/` donne une mineure, le reste un correctif
+- la version affichée (`versionName`) est `virage` dans [`.version`](../../.version). La PR de livraison la monte d'après les fusions en attente : `feat/` donne une mineure, le reste un correctif
   ([règles](../estompe/AGENTS.md#version-montée-à-la-livraison)) ;
-- le numéro interne (`versionCode`), que Google Play exige toujours plus grand, est celui de l'exécution du workflow.
+- le numéro interne (`versionCode`), que Google Play exige toujours plus grand, est celui de l'exécution du workflow `livraison`.
 
-Pour livrer : fusionner la PR `chore(version)` : la CI crée le tag `virage-vX.Y.Z` à cette version (en secours, `scripts/creer-tags.bat`). Le workflow `virage-livraison` produit alors
-`app-release.aab` (Google Play) et `app-release.apk` (téléphone seul), à récupérer dans ses Artifacts. Un tag différent de `.version` est refusé. Le lancer à la main donne un build d'essai de la branche choisie.
+Pour livrer : fusionner la PR de livraison (`develop` vers `main`) : la CI crée le tag `virage-vX.Y.Z` à cette version (en secours, `scripts/creer-tags.bat`).
+`Virage.aab` (Google Play) et `Virage.apk` (téléphone seul), construits sur la PR de livraison, sont joints à la release GitHub.
 
 En local : `VIRAGE_KEYSTORE=/chemin/virage.jks VIRAGE_KEYSTORE_PASSWORD=… ./gradlew bundleRelease assembleRelease -PversionCode=2`.
 

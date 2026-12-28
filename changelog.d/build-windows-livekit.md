@@ -1,0 +1,1 @@
+- [x] Build Windows de l'app réparé. Les paquets de livekit reviennent aux versions compatibles avec livekit 0.9.5 ; la 1.20.0, taguée, n'avait pas été livrée. Non fait : passage à une version plus récente de livekit. Non vérifié : installeur signé et app lancée sous Windows.

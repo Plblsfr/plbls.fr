@@ -22,7 +22,7 @@ allowed-tools: Bash(git *), Bash(scripts/estompe/check.sh*), Bash(*/scripts/esto
 
 ## 2. Worktree
 - `git fetch origin` (avec le jeton, voir `docs/estompe/AGENTS.md`). `.git/info/exclude` du dépôt principal contient `.worktree/` et `.ai/`.
-- Absent et branche jamais créée : `git -C <racine> worktree add -b <branche> .worktree/<slug-court> origin/main`.
+- Absent et branche jamais créée : `git -C <racine> worktree add -b <branche> .worktree/<slug-court> origin/develop`.
 - Absent mais branche existante (worktree supprimé après la PR) : `git -C <racine> worktree add .worktree/<slug-court> <branche>`.
 - Présent : il doit être sur `<branche>`, arbre propre, sinon s'arrêter.
 - `npm --prefix <worktree> ci` (workspace npm à la racine du dépôt) si `node_modules` y est absent.
@@ -61,5 +61,5 @@ Commit : <sha, rempli après le commit>
 Résumer : worktree, branche, étapes ou corrections faites, résultat de `check.sh`, critères non vérifiés. Prochaine étape : `/estompe-code-review <n>` (première passe) ; après une revue 2, `/estompe-pr <n>`.
 
 ## Règles
-- Ne jamais commiter sur `main` ni pousser.
+- Ne jamais commiter sur `main` ni `develop` ni pousser.
 - Ne jamais deviner sur un point ambigu : poser la question.
