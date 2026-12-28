@@ -1,0 +1,240 @@
+{
+"GET http://localhost:18092/me": [
+200,
+"application/json",
+"{\"email\":\"hugo@exemple.fr\",\"name\":\"Hugo Perrin\",\"permissions\":{\"access\":false,\"admin\":false,\"download\":false,\"request\":false},\"push\":{\"fcm\":false,\"web\":false},\"sub\":\"kc-hugo\"}"
+],
+"GET http://localhost:18100/me": [
+200,
+"application/json",
+"{\"email\":\"hugo@exemple.fr\",\"name\":\"Hugo Perrin\",\"permissions\":{\"access\":false},\"sub\":\"kc-hugo\"}"
+],
+"GET http://localhost:18101/api/me": [
+200,
+"application/json",
+"{\"email\":\"hugo@exemple.fr\",\"name\":\"Hugo Perrin\",\"permissions\":{\"admin\":false},\"sub\":\"kc-hugo\"}"
+],
+"GET http://localhost:18099/me": [
+200,
+"application/json",
+"{\"email\":\"hugo@exemple.fr\",\"name\":\"Hugo Perrin\",\"permissions\":{\"access\":false},\"sub\":\"kc-hugo\"}"
+],
+"GET http://localhost:18096/me": [
+200,
+"application/json",
+"{\"email\":\"hugo@exemple.fr\",\"name\":\"Hugo Perrin\",\"permissions\":{\"access\":false,\"bank\":false},\"sub\":\"kc-hugo\"}"
+],
+"GET http://localhost:18098/me": [
+200,
+"application/json",
+"{\"email\":\"hugo@exemple.fr\",\"name\":\"Hugo Perrin\",\"permissions\":{\"access\":false},\"sub\":\"kc-hugo\"}"
+],
+"GET http://localhost:18094/me": [
+200,
+"application/json",
+"{\"email\":\"hugo@exemple.fr\",\"name\":\"Hugo Perrin\",\"permissions\":{\"admin\":false},\"sub\":\"kc-hugo\"}"
+],
+"GET http://localhost:18080/events": [
+200,
+"application/json",
+"{\"events\":[]}\n"
+],
+"GET http://localhost:18095/me": [
+200,
+"application/json",
+"{\"email\":\"hugo@exemple.fr\",\"heartbeat_seconds\":30,\"name\":\"Hugo Perrin\",\"permissions\":{\"access\":false,\"admin\":false,\"entracte\":false,\"virage\":false},\"sections\":[],\"sub\":\"kc-hugo\"}"
+],
+"GET http://localhost:18080/me": [
+200,
+"application/json",
+"{\"access_requests\":{},\"activated\":true,\"admin\":false,\"allowed\":true,\"blocks\":[\"gifs\",\"musique\",\"vocal\",\"regarder-ensemble\",\"draw2gether\",\"transcription\",\"videos\",\"apercu-liens\",\"notifications\",\"emojis\",\"soundboard\",\"avatars\",\"badges\",\"signalements\",\"activite-statut\",\"dictee\"],\"capabilities\":{\"estompe:access\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:audit.view\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:channels.manage\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:dms.use\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:draw2gether.use\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:emojis.manage\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:files.upload\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:gifs.use\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:link-preview.use\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:members.ban\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:members.kick\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:members.nickname\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:members.timeout\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:mention.everyone\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:messages.manage\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:messages.send\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:music.use\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:notifications.push\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:polls.create\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:polls.vote\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:profile.avatar\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:profile.banner\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:profile.camera-background\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:profile.status\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:reactions.add\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:reports.create\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:roles.manage\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:search.use\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:servers.create\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:servers.invite\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:servers.join\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:servers.manage\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:soundboard.manage\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:soundboard.use\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:transcription.use\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:videos.use\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:vocal.join\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:vocal.moderate\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:vocal.screen\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:vocal.video\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:watch.organize\":{\"allow\":[\"*\"],\"deny\":[]}},\"cinema\":true,\"id\":\"c287a540-2ef4-4444-8338-ede07e111373\",\"limits\":{\"avatar\":262144,\"camera_background\":1048576,\"emoji\":131072,\"file\":10485760,\"video\":104857600,\"voice\":5242880},\"max_video_size\":104857600,\"pseudo\":\"Hugo\",\"rights\":[\"access\"],\"sub\":\"kc-hugo\",\"suspended\":false,\"transcription\":\"\"}\n"
+],
+"GET http://localhost:18080/servers": [
+200,
+"application/json",
+"[{\"icon_version\":1,\"id\":\"4650aae6-918e-48c7-a003-5f79f7ce90bf\",\"name\":\"La Bande\",\"owner_id\":\"9e701ba6-3c6d-4a43-a17a-38d866e3c9b9\"},{\"icon_version\":1,\"id\":\"0b655866-13cb-462d-bdab-063224c0d5b0\",\"name\":\"Atelier bois\",\"owner_id\":\"d23417be-3441-41c4-af09-4b857d39fb94\"},{\"icon_version\":1,\"id\":\"9f00a537-e7d1-442f-a30f-d469fc445401\",\"name\":\"Jeux du mardi\",\"owner_id\":\"fd4f015e-ef81-444c-8d66-52ed024b6b6c\"}]\n"
+],
+"GET http://localhost:18080/dms": [
+200,
+"application/json",
+"[]\n"
+],
+"GET http://localhost:18080/notifications": [
+200,
+"application/json",
+"[]\n"
+],
+"GET http://localhost:18080/unread": [
+200,
+"application/json",
+"{\"channels\":[],\"counts\":{},\"dms\":[],\"last_read\":{}}\n"
+],
+"GET http://localhost:18080/avatars": [
+200,
+"application/json",
+"{\"7b493d73-1ab4-4988-a7cd-2f52fbcc4c00\":1,\"879dca5e-da30-4386-af5f-3f8b38db2145\":1,\"8eb55a6b-9c29-43ad-8911-ef2501f82c95\":1,\"9e701ba6-3c6d-4a43-a17a-38d866e3c9b9\":1,\"d43b62c0-df60-4202-9c37-c83beead69fe\":1,\"dcd221bc-7e40-4097-af1e-9bd093ef673c\":1,\"e2eb7a33-1876-4663-a3ed-dc34d17346d7\":1,\"e976ce1b-a066-49f1-9419-04e218f14974\":1,\"eac6f8a7-1631-47ec-a7b6-25878c55fabf\":1,\"fd4f015e-ef81-444c-8d66-52ed024b6b6c\":1}\n"
+],
+"GET http://localhost:18080/banners": [
+200,
+"application/json",
+"{\"879dca5e-da30-4386-af5f-3f8b38db2145\":\"#3f6f5e\",\"9e701ba6-3c6d-4a43-a17a-38d866e3c9b9\":\"#6b4fa0\"}\n"
+],
+"GET http://localhost:18080/statuses": [
+200,
+"application/json",
+"{\"8eb55a6b-9c29-43ad-8911-ef2501f82c95\":\"dnd\",\"e976ce1b-a066-49f1-9419-04e218f14974\":\"idle\"}\n"
+],
+"GET http://localhost:18080/sounds": [
+200,
+"application/json",
+"[]\n"
+],
+"GET http://localhost:18080/me/notify-settings": [
+200,
+"application/json",
+"{\"levels\":{},\"preview\":true,\"sound\":true,\"types\":{\"channel\":true,\"dm\":true,\"mention\":true,\"voice\":true}}\n"
+],
+"GET http://localhost:18080/emojis": [
+200,
+"application/json",
+"[]\n"
+],
+"GET http://localhost:18080/servers/0b655866-13cb-462d-bdab-063224c0d5b0": [
+200,
+"application/json",
+"{\"channels\":[{\"id\":\"da64164e-28ce-4378-a444-630433ef89fa\",\"kind\":\"voice\",\"locked\":false,\"name\":\"vocal\",\"permissions\":[\"view_channel\",\"send_messages\",\"attach_files\",\"add_reactions\",\"create_polls\",\"connect\",\"speak\",\"video\",\"share_screen\",\"organize_watch\"],\"position\":20,\"slowmode\":0,\"topic\":\"\",\"user_limit\":0},{\"id\":\"650248e2-f531-4fa9-81a9-18eda5fb067b\",\"kind\":\"text\",\"locked\":false,\"name\":\"général\",\"permissions\":[\"view_channel\",\"send_messages\",\"attach_files\",\"add_reactions\",\"create_polls\",\"connect\",\"speak\",\"video\",\"share_screen\",\"organize_watch\"],\"position\":19,\"slowmode\":0,\"topic\":\"\",\"user_limit\":0},{\"id\":\"3063101f-54ff-4699-bebb-038db4bf906e\",\"kind\":\"text\",\"locked\":false,\"name\":\"projets\",\"permissions\":[\"view_channel\",\"send_messages\",\"attach_files\",\"add_reactions\",\"create_polls\",\"connect\",\"speak\",\"video\",\"share_screen\",\"organize_watch\"],\"position\":21,\"slowmode\":0,\"topic\":\"\",\"user_limit\":0},{\"id\":\"688ea73c-b81c-4e41-bb1f-4a61d7924561\",\"kind\":\"text\",\"locked\":false,\"name\":\"outils\",\"permissions\":[\"view_channel\",\"send_messages\",\"attach_files\",\"add_reactions\",\"create_polls\",\"connect\",\"speak\",\"video\",\"share_screen\",\"organize_watch\"],\"position\":22,\"slowmode\":0,\"topic\":\"\",\"user_limit\":0}],\"members\":[{\"banner_color\":\"\",\"created_at\":\"2026-12-28T10:26:48.988759Z\",\"id\":\"d23417be-3441-41c4-af09-4b857d39fb94\",\"joined_at\":\"2026-12-28T10:26:49.588119Z\",\"nickname\":\"\",\"online\":false,\"pseudo\":\"Bastien\",\"roles\":[],\"sub\":\"kc-bastien\",\"timeout_until\":null},{\"banner_color\":\"#6b4fa0\",\"created_at\":\"2026-12-28T10:26:48.750992Z\",\"id\":\"9e701ba6-3c6d-4a43-a17a-38d866e3c9b9\",\"joined_at\":\"2026-12-28T10:26:49.632615Z\",\"nickname\":\"\",\"online\":true,\"pseudo\":\"Camille\",\"roles\":[],\"sub\":\"kc-camille\",\"timeout_until\":null},{\"banner_color\":\"\",\"created_at\":\"2026-12-28T10:26:49.002896Z\",\"id\":\"c287a540-2ef4-4444-8338-ede07e111373\",\"joined_at\":\"2026-12-28T10:26:49.645454Z\",\"nickname\":\"\",\"online\":false,\"pseudo\":\"Hugo\",\"roles\":[],\"sub\":\"kc-hugo\",\"timeout_until\":null},{\"banner_color\":\"\",\"created_at\":\"2026-12-28T10:26:48.958216Z\",\"id\":\"dcd221bc-7e40-4097-af1e-9bd093ef673c\",\"joined_at\":\"2026-12-28T10:26:49.638633Z\",\"nickname\":\"\",\"online\":false,\"pseudo\":\"jules-d\",\"roles\":[],\"sub\":\"kc-jules\",\"timeout_until\":null}],\"permissions\":[\"view_channel\",\"send_messages\",\"attach_files\",\"add_reactions\",\"create_polls\",\"connect\",\"speak\",\"video\",\"share_screen\",\"organize_watch\"],\"roles\":[{\"color\":\"\",\"hoist\":false,\"icon\":\"\",\"id\":\"04952953-8cc8-4098-8dea-7eb95405ad7e\",\"is_default\":true,\"name\":\"@tout le monde\",\"permissions\":[\"view_channel\",\"send_messages\",\"attach_files\",\"add_reactions\",\"create_polls\",\"connect\",\"speak\",\"video\",\"share_screen\",\"organize_watch\"],\"position\":0}],\"server\":{\"icon_version\":1,\"id\":\"0b655866-13cb-462d-bdab-063224c0d5b0\",\"name\":\"Atelier bois\",\"owner_id\":\"d23417be-3441-41c4-af09-4b857d39fb94\"}}\n"
+],
+"GET http://localhost:18080/servers/4650aae6-918e-48c7-a003-5f79f7ce90bf": [
+200,
+"application/json",
+"{\"channels\":[{\"id\":\"660790ca-80e6-49d8-88d6-4f59b406040d\",\"kind\":\"voice\",\"locked\":false,\"name\":\"vocal\",\"permissions\":[\"view_channel\",\"send_messages\",\"attach_files\",\"add_reactions\",\"create_polls\",\"connect\",\"speak\",\"video\",\"share_screen\",\"organize_watch\"],\"position\":2,\"slowmode\":0,\"topic\":\"\",\"user_limit\":0},{\"id\":\"319ef6f1-8cdc-4ee3-80f6-d2a3b5852c05\",\"kind\":\"voice\",\"locked\":false,\"name\":\"Salon\",\"permissions\":[\"view_channel\",\"send_messages\",\"attach_files\",\"add_reactions\",\"create_polls\",\"connect\",\"speak\",\"video\",\"share_screen\",\"organize_watch\"],\"position\":9,\"slowmode\":0,\"topic\":\"\",\"user_limit\":0},{\"id\":\"316862e2-a799-4b2d-88de-c592372deabe\",\"kind\":\"voice\",\"locked\":false,\"name\":\"Jeux\",\"permissions\":[\"view_channel\",\"send_messages\",\"attach_files\",\"add_reactions\",\"create_polls\",\"connect\",\"speak\",\"video\",\"share_screen\",\"organize_watch\"],\"position\":10,\"slowmode\":0,\"topic\":\"\",\"user_limit\":5},{\"id\":\"af3e9793-f556-43cc-b740-85571a3b643f\",\"kind\":\"voice\",\"locked\":false,\"name\":\"Concentration\",\"permissions\":[\"view_channel\",\"send_messages\",\"attach_files\",\"add_reactions\",\"create_polls\",\"connect\",\"speak\",\"video\",\"share_screen\",\"organize_watch\"],\"position\":11,\"slowmode\":0,\"topic\":\"\",\"user_limit\":0},{\"id\":\"81a02f14-ee71-4736-ac8d-c0739c0a1310\",\"kind\":\"videos\",\"locked\":false,\"name\":\"vidéos\",\"permissions\":[\"view_channel\",\"send_messages\",\"attach_files\",\"add_reactions\",\"create_polls\",\"connect\",\"speak\",\"video\",\"share_screen\",\"organize_watch\"],\"position\":8,\"slowmode\":0,\"topic\":\"\",\"user_limit\":0},{\"id\":\"f51b8fc4-d54d-4679-a229-cae605e835f8\",\"kind\":\"text\",\"locked\":false,\"name\":\"général\",\"permissions\":[\"view_channel\",\"send_messages\",\"attach_files\",\"add_reactions\",\"create_polls\",\"connect\",\"speak\",\"video\",\"share_screen\",\"organize_watch\"],\"position\":1,\"slowmode\":0,\"topic\":\"\",\"user_limit\":0},{\"id\":\"5e54ef92-38d4-41bd-919d-87640a2726b7\",\"kind\":\"text\",\"locked\":false,\"name\":\"photos\",\"permissions\":[\"view_channel\",\"send_messages\",\"attach_files\",\"add_reactions\",\"create_polls\",\"connect\",\"speak\",\"video\",\"share_screen\",\"organize_watch\"],\"position\":3,\"slowmode\":0,\"topic\":\"Vos plus belles (ou vos pires)\",\"user_limit\":0},{\"id\":\"73130466-7740-46ff-b8c3-2a0218bb0674\",\"kind\":\"text\",\"locked\":false,\"name\":\"sorties\",\"permissions\":[\"view_channel\",\"send_messages\",\"attach_files\",\"add_reactions\",\"create_polls\",\"connect\",\"speak\",\"video\",\"share_screen\",\"organize_watch\"],\"position\":4,\"slowmode\":0,\"topic\":\"Qui fait quoi ce week-end ?\",\"user_limit\":0},{\"id\":\"2e9f8ae8-fb83-4718-8dfd-850fb78ec01d\",\"kind\":\"text\",\"locked\":false,\"name\":\"bons-plans\",\"permissions\":[\"view_channel\",\"send_messages\",\"attach_files\",\"add_reactions\",\"create_polls\",\"connect\",\"speak\",\"video\",\"share_screen\",\"organize_watch\"],\"position\":5,\"slowmode\":0,\"topic\":\"\",\"user_limit\":0},{\"id\":\"9ee7ba74-4087-4ec1-93a7-295ac09785d4\",\"kind\":\"text\",\"locked\":false,\"name\":\"cuisine\",\"permissions\":[\"view_channel\",\"send_messages\",\"attach_files\",\"add_reactions\",\"create_polls\",\"connect\",\"speak\",\"video\",\"share_screen\",\"organize_watch\"],\"position\":6,\"slowmode\":0,\"topic\":\"\",\"user_limit\":0},{\"id\":\"aec287f7-3554-4983-9cc5-fd834c6afc0d\",\"kind\":\"text\",\"locked\":false,\"name\":\"nouvel-an-2027-chez-bastien\",\"permissions\":[\"view_channel\",\"send_messages\",\"attach_files\",\"add_reactions\",\"create_polls\",\"connect\",\"speak\",\"video\",\"share_screen\",\"organize_watch\"],\"position\":7,\"slowmode\":0,\"topic\":\"\",\"user_limit\":0},{\"id\":\"081b5055-d747-456a-a18c-408d4e8c95fb\",\"kind\":\"music\",\"locked\":false,\"name\":\"Platine\",\"permissions\":[\"view_channel\",\"send_messages\",\"attach_files\",\"add_reactions\",\"create_polls\",\"connect\",\"speak\",\"video\",\"share_screen\",\"organize_watch\"],\"position\":13,\"slowmode\":0,\"topic\":\"\",\"user_limit\":0},{\"id\":\"cb6f2db5-9b6d-4444-b9fd-2f0ba0af80e4\",\"kind\":\"cinema\",\"locked\":false,\"name\":\"Ciné\",\"permissions\":[\"view_channel\",\"send_messages\",\"attach_files\",\"add_reactions\",\"create_polls\",\"connect\",\"speak\",\"video\",\"share_screen\",\"organize_watch\"],\"position\":12,\"slowmode\":0,\"topic\":\"\",\"user_limit\":0}],\"members\":[{\"banner_color\":\"\",\"created_at\":\"2026-12-28T10:26:48.988759Z\",\"id\":\"d23417be-3441-41c4-af09-4b857d39fb94\",\"joined_at\":\"2026-12-28T10:26:49.448896Z\",\"nickname\":\"\",\"online\":false,\"pseudo\":\"Bastien\",\"roles\":[\"37d845af-c165-4e43-999c-d2ff82d261db\"],\"sub\":\"kc-bastien\",\"timeout_until\":null},{\"banner_color\":\"#6b4fa0\",\"created_at\":\"2026-12-28T10:26:48.750992Z\",\"id\":\"9e701ba6-3c6d-4a43-a17a-38d866e3c9b9\",\"joined_at\":\"2026-12-28T10:26:49.08755Z\",\"nickname\":\"\",\"online\":true,\"pseudo\":\"Camille\",\"roles\":[],\"sub\":\"kc-camille\",\"timeout_until\":null},{\"banner_color\":\"\",\"created_at\":\"2026-12-28T10:26:48.974234Z\",\"id\":\"eac6f8a7-1631-47ec-a7b6-25878c55fabf\",\"joined_at\":\"2026-12-28T10:26:49.441382Z\",\"nickname\":\"\",\"online\":false,\"pseudo\":\"elise_g\",\"roles\":[],\"sub\":\"kc-elise\",\"timeout_until\":null},{\"banner_color\":\"\",\"created_at\":\"2026-12-28T10:26:49.002896Z\",\"id\":\"c287a540-2ef4-4444-8338-ede07e111373\",\"joined_at\":\"2026-12-28T10:26:49.456009Z\",\"nickname\":\"\",\"online\":false,\"pseudo\":\"Hugo\",\"roles\":[],\"sub\":\"kc-hugo\",\"timeout_until\":null},{\"banner_color\":\"\",\"created_at\":\"2026-12-28T10:26:48.796156Z\",\"id\":\"e976ce1b-a066-49f1-9419-04e218f14974\",\"joined_at\":\"2026-12-28T10:26:49.372475Z\",\"nickname\":\"\",\"online\":false,\"pseudo\":\"ines_b\",\"roles\":[\"37d845af-c165-4e43-999c-d2ff82d261db\"],\"sub\":\"kc-ines\",\"timeout_until\":null},{\"banner_color\":\"\",\"created_at\":\"2026-12-28T10:26:48.958216Z\",\"id\":\"dcd221bc-7e40-4097-af1e-9bd093ef673c\",\"joined_at\":\"2026-12-28T10:26:49.43316Z\",\"nickname\":\"\",\"online\":false,\"pseudo\":\"jules-d\",\"roles\":[],\"sub\":\"kc-jules\",\"timeout_until\":null},{\"banner_color\":\"#3f6f5e\",\"created_at\":\"2026-12-28T10:26:48.929173Z\",\"id\":\"879dca5e-da30-4386-af5f-3f8b38db2145\",\"joined_at\":\"2026-12-28T10:26:49.417735Z\",\"nickname\":\"\",\"online\":false,\"pseudo\":\"lea-f\",\"roles\":[\"3d52d0af-1092-467d-a0eb-b7e32790b195\"],\"sub\":\"kc-lea\",\"timeout_until\":null},{\"banner_color\":\"\",\"created_at\":\"2026-12-28T10:26:48.878738Z\",\"id\":\"8eb55a6b-9c29-43ad-8911-ef2501f82c95\",\"joined_at\":\"2026-12-28T10:26:49.384139Z\",\"nickname\":\"\",\"online\":false,\"pseudo\":\"Max\",\"roles\":[],\"sub\":\"kc-maxime\",\"timeout_until\":null},{\"banner_color\":\"\",\"created_at\":\"2026-12-28T10:26:48.944043Z\",\"id\":\"7b493d73-1ab4-4988-a7cd-2f52fbcc4c00\",\"joined_at\":\"2026-12-28T10:26:49.42509Z\",\"nickname\":\"\",\"online\":false,\"pseudo\":\"Nora\",\"roles\":[],\"sub\":\"kc-nora\",\"timeout_until\":null},{\"banner_color\":\"\",\"created_at\":\"2026-12-28T10:26:48.896266Z\",\"id\":\"d43b62c0-df60-4202-9c37-c83beead69fe\",\"joined_at\":\"2026-12-28T10:26:49.393421Z\",\"nickname\":\"\",\"online\":false,\"pseudo\":\"Sarah.L\",\"roles\":[],\"sub\":\"kc-sarah\",\"timeout_until\":null},{\"banner_color\":\"\",\"created_at\":\"2026-12-28T10:26:48.778711Z\",\"id\":\"e2eb7a33-1876-4663-a3ed-dc34d17346d7\",\"joined_at\":\"2026-12-28T10:26:49.360252Z\",\"nickname\":\"\",\"online\":false,\"pseudo\":\"theo.m\",\"roles\":[\"3d52d0af-1092-467d-a0eb-b7e32790b195\",\"37d845af-c165-4e43-999c-d2ff82d261db\"],\"sub\":\"kc-theo\",\"timeout_until\":null},{\"banner_color\":\"\",\"created_at\":\"2026-12-28T10:26:48.914417Z\",\"id\":\"fd4f015e-ef81-444c-8d66-52ed024b6b6c\",\"joined_at\":\"2026-12-28T10:26:49.406241Z\",\"nickname\":\"Yanis (Rennes)\",\"online\":false,\"pseudo\":\"yaya\",\"roles\":[],\"sub\":\"kc-yanis\",\"timeout_until\":null}],\"permissions\":[\"view_channel\",\"send_messages\",\"attach_files\",\"add_reactions\",\"create_polls\",\"connect\",\"speak\",\"video\",\"share_screen\",\"organize_watch\"],\"roles\":[{\"color\":\"#c0563f\",\"hoist\":true,\"icon\":\"🛡️\",\"id\":\"3d52d0af-1092-467d-a0eb-b7e32790b195\",\"is_default\":false,\"name\":\"Modération\",\"permissions\":[\"kick_members\",\"ban_members\",\"manage_messages\",\"mute_members\",\"move_members\",\"timeout_members\"],\"position\":2},{\"color\":\"#3f7fa0\",\"hoist\":true,\"icon\":\"\",\"id\":\"37d845af-c165-4e43-999c-d2ff82d261db\",\"is_default\":false,\"name\":\"Organisation\",\"permissions\":[\"mention_everyone\",\"create_polls\",\"organize_watch\"],\"position\":1},{\"color\":\"\",\"hoist\":false,\"icon\":\"\",\"id\":\"2a55d7d2-7263-40e2-a6ea-93faecc8d09b\",\"is_default\":true,\"name\":\"@tout le monde\",\"permissions\":[\"view_channel\",\"send_messages\",\"attach_files\",\"add_reactions\",\"create_polls\",\"connect\",\"speak\",\"video\",\"share_screen\",\"organize_watch\"],\"position\":0}],\"server\":{\"icon_version\":1,\"id\":\"4650aae6-918e-48c7-a003-5f79f7ce90bf\",\"name\":\"La Bande\",\"owner_id\":\"9e701ba6-3c6d-4a43-a17a-38d866e3c9b9\"}}\n"
+],
+"GET http://localhost:18080/changelog": [
+200,
+"application/json",
+"{\"entries\":[{\"big_number\":\"\",\"fixes\":[\"Les photos partagées depuis Android arrivent dans le bon sens\"],\"highlights\":[\"Résultats pendant la frappe\",\"Filtre par personne et par salon\"],\"id\":\"4807b401-dcf7-4ae0-adcb-aaa0488c779b\",\"illustration\":\"\",\"improvements\":[\"Le lecteur vidéo garde ta position\"],\"intro\":\"La recherche a été refaite, et l’app démarre plus vite.\",\"new\":[\"Ouvre le menu en glissant vers la droite\"],\"published_at\":\"2026-12-28T10:26:52.451672Z\",\"style\":\"standard\",\"title\":\"La recherche va plus vite\",\"updated_at\":\"2026-12-28T10:26:52.451672Z\",\"version\":\"1.4\",\"warning\":\"\",\"welcome\":[]},{\"big_number\":\"\",\"fixes\":[\"Sous Windows, le plein écran (partage d'écran, film, Regarder ensemble) couvre bien tout l'écran depuis une fenêtre agrandie, et la fenêtre reste agrandie à la sortie.\"],\"highlights\":[],\"id\":\"ab9f449c-9041-4161-bf40-e2e5305b5485\",\"illustration\":\"\",\"improvements\":[],\"intro\":\"\",\"new\":[],\"published_at\":\"2026-12-02T12:00:00Z\",\"style\":\"standard\",\"title\":\"\",\"updated_at\":\"2026-12-28T10:26:48.513825Z\",\"version\":\"0.144.1\",\"warning\":\"\",\"welcome\":[]},{\"big_number\":\"\",\"fixes\":[\"Fenêtre Windows : la barre de fenêtre est intégrée aux en-têtes de l'app, sans bande au-dessus et sans recouvrir les onglets ni les commandes. Le plein écran couvre tout l'écran, sans ombre ni bordure.\"],\"highlights\":[],\"id\":\"8f469d50-1347-4463-b167-46218fdf995f\",\"illustration\":\"\",\"improvements\":[],\"intro\":\"\",\"new\":[],\"published_at\":\"2026-11-30T12:00:00Z\",\"style\":\"standard\",\"title\":\"\",\"updated_at\":\"2026-12-28T10:26:48.513825Z\",\"version\":\"0.128.2\",\"warning\":\"\",\"welcome\":[]},{\"big_number\":\"\",\"fixes\":[],\"highlights\":[],\"id\":\"e882d632-0d96-4c12-84ce-f2ce898c75cf\",\"illustration\":\"\",\"improvements\":[],\"intro\":\"\",\"new\":[\"Deux thèmes de plus dans Paramètres › Apparence : Sépia, un clair chaud façon liseuse, et Noir pur, un sombre à fond noir pour les écrans OLED.\"],\"published_at\":\"2026-11-29T12:00:00Z\",\"style\":\"standard\",\"title\":\"\",\"updated_at\":\"2026-12-28T10:26:48.513825Z\",\"version\":\"0.126.0\",\"warning\":\"\",\"welcome\":[]},{\"big_number\":\"\",\"fixes\":[\"Fenêtre Windows : la barre de titre blanche est remplacée par une barre fine aux couleurs de l'app.\",\"Régie s'affiche dans les apps Windows et Android pour les comptes administrateurs.\"],\"highlights\":[],\"id\":\"f1048d17-32b5-4526-b5ac-b7cc25703043\",\"illustration\":\"\",\"improvements\":[],\"intro\":\"\",\"new\":[\"Régie : nouvelle page Téléchargements. Un bandeau affiche la réception, l'envoi, les pairs et l'espace libre, et chaque torrent montre son avancement et son état. Un appui déplie son détail.\"],\"published_at\":\"2026-11-29T12:00:00Z\",\"style\":\"standard\",\"title\":\"\",\"updated_at\":\"2026-12-28T10:26:48.513825Z\",\"version\":\"0.128.0\",\"warning\":\"\",\"welcome\":[]},{\"big_number\":\"\",\"fixes\":[\"Le rail de navigation s'élargit et se resserre en fondu quand on le replie ou le déplie, au lieu de changer d'un coup.\"],\"highlights\":[],\"id\":\"915054df-4cee-4dea-9592-03914cd635c8\",\"illustration\":\"\",\"improvements\":[],\"intro\":\"\",\"new\":[],\"published_at\":\"2026-11-29T12:00:00Z\",\"style\":\"standard\",\"title\":\"\",\"updated_at\":\"2026-12-28T10:26:48.513825Z\",\"version\":\"0.126.1\",\"warning\":\"\",\"welcome\":[]},{\"big_number\":\"\",\"fixes\":[\"La demande d'autorisation des notifications ne recouvre plus le bouton sur lequel on vient de cliquer.\"],\"highlights\":[],\"id\":\"9603f9ae-3660-4c75-9250-3b1fbc6774a8\",\"illustration\":\"\",\"improvements\":[],\"intro\":\"\",\"new\":[\"Navigation repensée : la barre de gauche affiche le nom de chaque service. Dans un service, ses rubriques passent en bande d'onglets en haut. Le rail peut aussi se replier en icônes, au choix mémorisé selon l'endroit.\",\"Nouvelles icônes : Entracte devient un clap, Stats garde un sablier plus net, Tirelire devient une tirelire.\"],\"published_at\":\"2026-11-29T12:00:00Z\",\"style\":\"standard\",\"title\":\"\",\"updated_at\":\"2026-12-28T10:26:48.513825Z\",\"version\":\"0.125.1\",\"warning\":\"\",\"welcome\":[]},{\"big_number\":\"\",\"fixes\":[\"Salon cinéma : le mode cinéma est utilisable sur téléphone.\",\"Entracte : le réglage de sous-titres Forcés seulement est respecté dès l'ouverture d'un titre.\",\"Les photos de profil, statuts et bannières se mettent à jour sans recharger.\"],\"highlights\":[],\"id\":\"7f3a4607-6aac-485d-ab95-e7ee9cacf427\",\"illustration\":\"\",\"improvements\":[],\"intro\":\"\",\"new\":[\"Entracte : un bouton Épisode suivant apparaît à la fin d'un épisode, seul ou au salon cinéma.\"],\"published_at\":\"2026-11-25T12:00:00Z\",\"style\":\"standard\",\"title\":\"\",\"updated_at\":\"2026-12-28T10:26:48.513825Z\",\"version\":\"0.112.1\",\"warning\":\"\",\"welcome\":[]},{\"big_number\":\"\",\"fixes\":[],\"highlights\":[],\"id\":\"5a13707f-c4cf-4998-966f-c511676e8731\",\"illustration\":\"\",\"improvements\":[],\"intro\":\"\",\"new\":[\"Entracte : un bouton Passer l'intro saute le générique des séries (ou touche S).\"],\"published_at\":\"2026-11-18T12:00:00Z\",\"style\":\"standard\",\"title\":\"\",\"updated_at\":\"2026-12-28T10:26:48.513825Z\",\"version\":\"0.106.0\",\"warning\":\"\",\"welcome\":[]},{\"big_number\":\"\",\"fixes\":[\"Les films se lisent de nouveau dans le navigateur et dans l'application Windows.\",\"Le salon cinéma est de nouveau proposé à la création d'un salon.\"],\"highlights\":[],\"id\":\"c0d60c72-579e-4b4a-ad1e-8938b95c9322\",\"illustration\":\"\",\"improvements\":[],\"intro\":\"\",\"new\":[],\"published_at\":\"2026-11-11T12:00:00Z\",\"style\":\"standard\",\"title\":\"\",\"updated_at\":\"2026-12-28T10:26:48.513825Z\",\"version\":\"0.91.3\",\"warning\":\"\",\"welcome\":[]},{\"big_number\":\"\",\"fixes\":[\"Un film qui restait sur un écran noir se lance maintenant tout seul dans un format compatible.\",\"Sur téléphone et tablette, les boutons de connexion sont de nouveau visibles.\",\"Le site affiche toujours la dernière version après une mise à jour.\"],\"highlights\":[],\"id\":\"85677b27-7ee1-4df6-9209-703893fae4c3\",\"illustration\":\"\",\"improvements\":[],\"intro\":\"\",\"new\":[\"Windows et Android : la section Films et séries est disponible dans l'application.\"],\"published_at\":\"2026-11-11T12:00:00Z\",\"style\":\"standard\",\"title\":\"\",\"updated_at\":\"2026-12-28T10:26:48.513825Z\",\"version\":\"0.91.2\",\"warning\":\"\",\"welcome\":[]},{\"big_number\":\"\",\"fixes\":[\"Windows : la connexion est plus fiable.\",\"Sécurité renforcée : les lecteurs vidéo intégrés (YouTube, Twitch, Vimeo) sont isolés de l'application et la session Android est mieux protégée.\",\"Rôles : les réglages d'un salon ne permettent plus de passer outre la hiérarchie des rôles.\"],\"highlights\":[],\"id\":\"8e631fb0-e560-4ce6-ad06-fa162fdc0d6e\",\"illustration\":\"\",\"improvements\":[],\"intro\":\"\",\"new\":[\"Salon cinéma : les films proposés viennent désormais d'Entracte.\"],\"published_at\":\"2026-11-10T12:00:00Z\",\"style\":\"standard\",\"title\":\"\",\"updated_at\":\"2026-12-28T10:26:48.513825Z\",\"version\":\"0.90.9\",\"warning\":\"\",\"welcome\":[]},{\"big_number\":\"\",\"fixes\":[\"Windows : après une mise à jour, l'application affiche bien la nouvelle version, sans avoir à la désinstaller.\"],\"highlights\":[],\"id\":\"42eec298-6437-493f-8d24-3cac26fe9aaa\",\"illustration\":\"\",\"improvements\":[],\"intro\":\"\",\"new\":[],\"published_at\":\"2026-11-08T12:00:00Z\",\"style\":\"standard\",\"title\":\"\",\"updated_at\":\"2026-12-28T10:26:48.513825Z\",\"version\":\"0.87.3\",\"warning\":\"\",\"welcome\":[]},{\"big_number\":\"\",\"fixes\":[\"Le téléchargement de l'application Windows depuis le site et sa mise à jour automatique fonctionnent de nouveau après chaque nouvelle version.\"],\"highlights\":[],\"id\":\"5a01eca7-219e-486c-a63c-9267e6b126fa\",\"illustration\":\"\",\"improvements\":[],\"intro\":\"\",\"new\":[],\"published_at\":\"2026-11-08T12:00:00Z\",\"style\":\"standard\",\"title\":\"\",\"updated_at\":\"2026-12-28T10:26:48.513825Z\",\"version\":\"0.87.1\",\"warning\":\"\",\"welcome\":[]},{\"big_number\":\"\",\"fixes\":[\"Boutons : l'icône s'affiche maintenant à gauche du texte, sur une seule ligne, dans toute l'application.\",\"Écoute seul : ajouter un morceau à la file ne relance plus le morceau en cours.\",\"Écouter ensemble : lire un album ou une playlist ne provoque plus une avalanche d'erreurs « Trop de demandes ».\"],\"highlights\":[],\"id\":\"274660cb-36ed-45a2-8a28-6191ed8a8f1d\",\"illustration\":\"\",\"improvements\":[],\"intro\":\"\",\"new\":[\"Mini-lecteurs de musique (écoute seul et Écouter ensemble) : temps écoulé et durée affichés, barre de progression sur laquelle on clique ou glisse pour se déplacer, volume derrière une icône haut-parleur.\",\"Les cartes de playlist YouTube Music affichent le nom, l'auteur, le nombre de titres et la pochette, y compris pour les playlists non répertoriées.\",\"La fenêtre « Écouter ensemble dans… » liste les salons vocaux avec les personnes présentes et la session en cours.\"],\"published_at\":\"2026-10-29T12:00:00Z\",\"style\":\"standard\",\"title\":\"\",\"updated_at\":\"2026-12-28T10:26:48.513825Z\",\"version\":\"0.83.0\",\"warning\":\"\",\"welcome\":[]},{\"big_number\":\"\",\"fixes\":[\"Mobile : la navigation fonctionne de nouveau, on peut à nouveau changer de salon ou de serveur depuis le menu.\"],\"highlights\":[],\"id\":\"460f42cc-a05a-484c-b99d-a141a2b53d0b\",\"illustration\":\"\",\"improvements\":[],\"intro\":\"\",\"new\":[],\"published_at\":\"2026-10-28T12:00:00Z\",\"style\":\"standard\",\"title\":\"\",\"updated_at\":\"2026-12-28T10:26:48.513825Z\",\"version\":\"0.76.2\",\"warning\":\"\",\"welcome\":[]},{\"big_number\":\"\",\"fixes\":[\"Messages vocaux : le fichier n'est plus envoyé deux fois quand la transcription et l'envoi partent en même temps, et le bouton « Transcrire » ne reste plus affiché à tort.\"],\"highlights\":[],\"id\":\"8adc7924-2769-4f6a-ba61-fe770c6bcbf3\",\"illustration\":\"\",\"improvements\":[],\"intro\":\"\",\"new\":[],\"published_at\":\"2026-10-28T12:00:00Z\",\"style\":\"standard\",\"title\":\"\",\"updated_at\":\"2026-12-28T10:26:48.513825Z\",\"version\":\"0.76.1\",\"warning\":\"\",\"welcome\":[]},{\"big_number\":\"\",\"fixes\":[\"Regarder ensemble : la pause s'applique maintenant à chaque fois, pour tout le monde.\",\"Vocal : le bouton raccrocher n'est plus coupé et l'indicateur de connexion ne déborde plus du panneau.\"],\"highlights\":[],\"id\":\"dada6127-b95e-4521-b9e7-7adc53c796e2\",\"illustration\":\"\",\"improvements\":[],\"intro\":\"\",\"new\":[\"Salon « Vidéos » : partagez des liens de vidéos (YouTube, Twitch, Vimeo, Dailymotion, fichiers), organisez-les en listes et planifiez des séances « Regarder ensemble » avec rappel.\",\"Regarder ensemble : fonctionne maintenant avec plus de sources que YouTube.\",\"Vocal : panneau plus aéré, avec la qualité de connexion dans l'en-tête et le micro et le casque en boutons à flèche.\"],\"published_at\":\"2026-10-28T12:00:00Z\",\"style\":\"standard\",\"title\":\"\",\"updated_at\":\"2026-12-28T10:26:48.513825Z\",\"version\":\"0.73.2\",\"warning\":\"\",\"welcome\":[]},{\"big_number\":\"\",\"fixes\":[\"Android : les liens dans les messages sont de nouveau cliquables.\",\"Android : toucher une notification ouvre maintenant le bon salon.\"],\"highlights\":[],\"id\":\"a2b46fa5-a512-45cc-b036-50b88efd7898\",\"illustration\":\"\",\"improvements\":[],\"intro\":\"\",\"new\":[],\"published_at\":\"2026-10-27T12:00:00Z\",\"style\":\"standard\",\"title\":\"\",\"updated_at\":\"2026-12-28T10:26:48.513825Z\",\"version\":\"0.59.3\",\"warning\":\"\",\"welcome\":[]},{\"big_number\":\"\",\"fixes\":[\"Vocal : si ton micro ne peut pas s'ouvrir (refusé, absent ou non supporté), tu restes dans le salon en écoute seule avec un message qui explique pourquoi, au lieu d'être déconnecté et reconnecté en boucle.\"],\"highlights\":[],\"id\":\"df85cb61-b78c-40e3-9638-5540458d6782\",\"illustration\":\"\",\"improvements\":[],\"intro\":\"\",\"new\":[],\"published_at\":\"2026-10-25T12:00:00Z\",\"style\":\"standard\",\"title\":\"\",\"updated_at\":\"2026-12-28T10:26:48.513825Z\",\"version\":\"0.47.1\",\"warning\":\"\",\"welcome\":[]},{\"big_number\":\"\",\"fixes\":[\"Partage d'écran : les autres participants revoient de nouveau le partage, avec le bouton « Regarder », et peuvent l'arrêter puis le reprendre.\",\"Connexion : l'écran de reconnexion n'apparaît plus à tort quand la session est valide. Si ta session est vraiment perdue, tu quittes le vocal au lieu d'y rester sans le savoir.\"],\"highlights\":[],\"id\":\"598ccb9c-217c-44a7-bd76-14451bbbe8da\",\"illustration\":\"\",\"improvements\":[],\"intro\":\"\",\"new\":[],\"published_at\":\"2026-10-23T12:00:00Z\",\"style\":\"standard\",\"title\":\"\",\"updated_at\":\"2026-12-28T10:26:48.513825Z\",\"version\":\"0.45.2\",\"warning\":\"\",\"welcome\":[]},{\"big_number\":\"\",\"fixes\":[\"Application Android : correction d'un plantage au lancement.\"],\"highlights\":[],\"id\":\"52cfe30b-52e3-4680-b3a3-6de4b1097c57\",\"illustration\":\"\",\"improvements\":[],\"intro\":\"\",\"new\":[\"Paramètres › Notifications : un seul interrupteur « Notifications » remplace « bureau » et « push ». Il active les notifications sur ton appareil, application ouverte ou fermée quand c'est possible, et indique clairement quand l'application fermée n'est pas disponible.\"],\"published_at\":\"2026-10-22T12:00:00Z\",\"style\":\"standard\",\"title\":\"\",\"updated_at\":\"2026-12-28T10:26:48.513825Z\",\"version\":\"0.34.4\",\"warning\":\"\",\"welcome\":[]},{\"big_number\":\"\",\"fixes\":[\"Application Android : correction d'un problème de fabrication qui empêchait de publier la version 0.34.1.\"],\"highlights\":[],\"id\":\"b1b1bb69-3a53-433e-85d0-cfc59ab36301\",\"illustration\":\"\",\"improvements\":[],\"intro\":\"\",\"new\":[],\"published_at\":\"2026-10-22T12:00:00Z\",\"style\":\"standard\",\"title\":\"\",\"updated_at\":\"2026-12-28T10:26:48.513825Z\",\"version\":\"0.34.2\",\"warning\":\"\",\"welcome\":[]},{\"big_number\":\"\",\"fixes\":[\"Paramètres : fenêtre de taille fixe, sans débordement ni défilement horizontal.\",\"Réactions : la bulle « qui a réagi » n'est plus coupée au bord de l'écran.\",\"Notifications : la permission est demandée au premier clic ou à la première touche.\"],\"highlights\":[],\"id\":\"dd21c9e8-74d4-464e-94d8-543fe2e9a97e\",\"illustration\":\"\",\"improvements\":[],\"intro\":\"\",\"new\":[\"Accusés de lecture : une petite photo de profil sous le dernier message vu par chaque personne.\",\"Overlay des voix (PC) : affiché seulement sur les jeux, au centre gauche par défaut, avec le choix de l'emplacement dans les Paramètres.\",\"Paramètres : fenêtre plus large, notes de version envoyées en message privé, rangée de serveurs défilante.\"],\"published_at\":\"2026-10-21T12:00:00Z\",\"style\":\"standard\",\"title\":\"\",\"updated_at\":\"2026-12-28T10:26:48.513825Z\",\"version\":\"0.22.0\",\"warning\":\"\",\"welcome\":[]},{\"big_number\":\"\",\"fixes\":[],\"highlights\":[],\"id\":\"5bc12214-c8d2-455d-94a7-4bd74da57b67\",\"illustration\":\"\",\"improvements\":[],\"intro\":\"\",\"new\":[\"Une fenêtre « Quoi de neuf » s'ouvre après chaque mise à jour ; l'historique reste dans Paramètres > Application.\"],\"published_at\":\"2026-10-21T12:00:00Z\",\"style\":\"standard\",\"title\":\"\",\"updated_at\":\"2026-12-28T10:26:48.513825Z\",\"version\":\"0.17.0\",\"warning\":\"\",\"welcome\":[]}],\"seen_at\":null,\"unread\":1}\n"
+],
+"GET http://localhost:18080/servers/9f00a537-e7d1-442f-a30f-d469fc445401": [
+200,
+"application/json",
+"{\"channels\":[{\"id\":\"e62eb6be-819b-42f6-aeb1-04adbaacde89\",\"kind\":\"voice\",\"locked\":false,\"name\":\"vocal\",\"permissions\":[\"view_channel\",\"send_messages\",\"attach_files\",\"add_reactions\",\"create_polls\",\"connect\",\"speak\",\"video\",\"share_screen\",\"organize_watch\"],\"position\":28,\"slowmode\":0,\"topic\":\"\",\"user_limit\":0},{\"id\":\"96ce86fa-14f1-43d9-a8a8-dee9c521c55c\",\"kind\":\"voice\",\"locked\":false,\"name\":\"Table 1\",\"permissions\":[\"view_channel\",\"send_messages\",\"attach_files\",\"add_reactions\",\"create_polls\",\"connect\",\"speak\",\"video\",\"share_screen\",\"organize_watch\"],\"position\":29,\"slowmode\":0,\"topic\":\"\",\"user_limit\":0},{\"id\":\"f0a3f2c9-9a29-4b36-8561-41e9d1f683ec\",\"kind\":\"voice\",\"locked\":false,\"name\":\"Table 2\",\"permissions\":[\"view_channel\",\"send_messages\",\"attach_files\",\"add_reactions\",\"create_polls\",\"connect\",\"speak\",\"video\",\"share_screen\",\"organize_watch\"],\"position\":30,\"slowmode\":0,\"topic\":\"\",\"user_limit\":0},{\"id\":\"acd0d95f-410d-4241-89c1-42ddb9b9abca\",\"kind\":\"text\",\"locked\":false,\"name\":\"général\",\"permissions\":[\"view_channel\",\"send_messages\",\"attach_files\",\"add_reactions\",\"create_polls\",\"connect\",\"speak\",\"video\",\"share_screen\",\"organize_watch\"],\"position\":27,\"slowmode\":0,\"topic\":\"\",\"user_limit\":0}],\"members\":[{\"banner_color\":\"#6b4fa0\",\"created_at\":\"2026-12-28T10:26:48.750992Z\",\"id\":\"9e701ba6-3c6d-4a43-a17a-38d866e3c9b9\",\"joined_at\":\"2026-12-28T10:26:49.77074Z\",\"nickname\":\"\",\"online\":true,\"pseudo\":\"Camille\",\"roles\":[],\"sub\":\"kc-camille\",\"timeout_until\":null},{\"banner_color\":\"\",\"created_at\":\"2026-12-28T10:26:49.002896Z\",\"id\":\"c287a540-2ef4-4444-8338-ede07e111373\",\"joined_at\":\"2026-12-28T10:26:49.78973Z\",\"nickname\":\"\",\"online\":false,\"pseudo\":\"Hugo\",\"roles\":[],\"sub\":\"kc-hugo\",\"timeout_until\":null},{\"banner_color\":\"\",\"created_at\":\"2026-12-28T10:26:48.796156Z\",\"id\":\"e976ce1b-a066-49f1-9419-04e218f14974\",\"joined_at\":\"2026-12-28T10:26:49.783398Z\",\"nickname\":\"\",\"online\":false,\"pseudo\":\"ines_b\",\"roles\":[],\"sub\":\"kc-ines\",\"timeout_until\":null},{\"banner_color\":\"\",\"created_at\":\"2026-12-28T10:26:48.958216Z\",\"id\":\"dcd221bc-7e40-4097-af1e-9bd093ef673c\",\"joined_at\":\"2026-12-28T10:26:49.795111Z\",\"nickname\":\"\",\"online\":false,\"pseudo\":\"jules-d\",\"roles\":[],\"sub\":\"kc-jules\",\"timeout_until\":null},{\"banner_color\":\"\",\"created_at\":\"2026-12-28T10:26:48.878738Z\",\"id\":\"8eb55a6b-9c29-43ad-8911-ef2501f82c95\",\"joined_at\":\"2026-12-28T10:26:49.777733Z\",\"nickname\":\"\",\"online\":false,\"pseudo\":\"Max\",\"roles\":[],\"sub\":\"kc-maxime\",\"timeout_until\":null},{\"banner_color\":\"\",\"created_at\":\"2026-12-28T10:26:48.914417Z\",\"id\":\"fd4f015e-ef81-444c-8d66-52ed024b6b6c\",\"joined_at\":\"2026-12-28T10:26:49.727349Z\",\"nickname\":\"\",\"online\":false,\"pseudo\":\"yaya\",\"roles\":[],\"sub\":\"kc-yanis\",\"timeout_until\":null}],\"permissions\":[\"view_channel\",\"send_messages\",\"attach_files\",\"add_reactions\",\"create_polls\",\"connect\",\"speak\",\"video\",\"share_screen\",\"organize_watch\"],\"roles\":[{\"color\":\"\",\"hoist\":false,\"icon\":\"\",\"id\":\"872bc37d-d552-4b6d-8e4b-d898609f1b28\",\"is_default\":true,\"name\":\"@tout le monde\",\"permissions\":[\"view_channel\",\"send_messages\",\"attach_files\",\"add_reactions\",\"create_polls\",\"connect\",\"speak\",\"video\",\"share_screen\",\"organize_watch\"],\"position\":0}],\"server\":{\"icon_version\":1,\"id\":\"9f00a537-e7d1-442f-a30f-d469fc445401\",\"name\":\"Jeux du mardi\",\"owner_id\":\"fd4f015e-ef81-444c-8d66-52ed024b6b6c\"}}\n"
+],
+"GET http://localhost:18080/servers/0b655866-13cb-462d-bdab-063224c0d5b0/voice": [
+200,
+"application/json",
+"{\"da64164e-28ce-4378-a444-630433ef89fa\":[]}\n"
+],
+"GET http://localhost:18080/servers/4650aae6-918e-48c7-a003-5f79f7ce90bf/avatars": [
+200,
+"application/json",
+"{}\n"
+],
+"GET http://localhost:18080/servers/0b655866-13cb-462d-bdab-063224c0d5b0/avatars": [
+200,
+"application/json",
+"{}\n"
+],
+"GET http://localhost:18080/servers/4650aae6-918e-48c7-a003-5f79f7ce90bf/voice/stats": [
+200,
+"application/json",
+"{}\n"
+],
+"GET http://localhost:18080/servers/0b655866-13cb-462d-bdab-063224c0d5b0/voice/stats": [
+200,
+"application/json",
+"{}\n"
+],
+"GET http://localhost:18080/servers/4650aae6-918e-48c7-a003-5f79f7ce90bf/voice": [
+200,
+"application/json",
+"{\"316862e2-a799-4b2d-88de-c592372deabe\":[],\"319ef6f1-8cdc-4ee3-80f6-d2a3b5852c05\":[],\"660790ca-80e6-49d8-88d6-4f59b406040d\":[],\"af3e9793-f556-43cc-b740-85571a3b643f\":[],\"cb6f2db5-9b6d-4444-b9fd-2f0ba0af80e4\":[]}\n"
+],
+"GET http://localhost:18080/servers/9f00a537-e7d1-442f-a30f-d469fc445401/avatars": [
+200,
+"application/json",
+"{}\n"
+],
+"GET http://localhost:18080/servers/9f00a537-e7d1-442f-a30f-d469fc445401/voice/stats": [
+200,
+"application/json",
+"{}\n"
+],
+"GET http://localhost:18080/servers/9f00a537-e7d1-442f-a30f-d469fc445401/voice": [
+200,
+"application/json",
+"{\"96ce86fa-14f1-43d9-a8a8-dee9c521c55c\":[],\"e62eb6be-819b-42f6-aeb1-04adbaacde89\":[],\"f0a3f2c9-9a29-4b36-8561-41e9d1f683ec\":[]}\n"
+],
+"POST http://localhost:18080/ws-ticket": [
+200,
+"application/json",
+"{\"ticket\":\"f01e7c5155fbd3df223940709dbe2858c6fcfd4f8c4ccd6f\"}\n"
+],
+"POST http://localhost:18095/heartbeat": [
+204,
+"",
+""
+],
+"GET http://localhost:18080/servers/4650aae6-918e-48c7-a003-5f79f7ce90bf/icon?v=1": [
+200,
+"image/webp",
+null,
+"0c6f647e4a8a375d.webp"
+],
+"GET http://localhost:18080/servers/4650aae6-918e-48c7-a003-5f79f7ce90bf/watch": [
+200,
+"application/json",
+"{}\n"
+],
+"GET http://localhost:18080/servers/0b655866-13cb-462d-bdab-063224c0d5b0/watch": [
+200,
+"application/json",
+"{}\n"
+],
+"GET http://localhost:18080/servers/4650aae6-918e-48c7-a003-5f79f7ce90bf/cinema": [
+200,
+"application/json",
+"{}\n"
+],
+"GET http://localhost:18080/servers/0b655866-13cb-462d-bdab-063224c0d5b0/music": [
+200,
+"application/json",
+"{}\n"
+],
+"GET http://localhost:18080/servers/4650aae6-918e-48c7-a003-5f79f7ce90bf/music": [
+200,
+"application/json",
+"{}\n"
+],
+"GET http://localhost:18080/servers/0b655866-13cb-462d-bdab-063224c0d5b0/cinema": [
+200,
+"application/json",
+"{}\n"
+],
+"GET http://localhost:18080/servers/9f00a537-e7d1-442f-a30f-d469fc445401/cinema": [
+200,
+"application/json",
+"{}\n"
+],
+"GET http://localhost:18080/servers/0b655866-13cb-462d-bdab-063224c0d5b0/icon?v=1": [
+200,
+"image/webp",
+null,
+"25fe0c12ec96aae2.webp"
+],
+"GET http://localhost:18080/servers/9f00a537-e7d1-442f-a30f-d469fc445401/icon?v=1": [
+200,
+"image/webp",
+null,
+"3d0043bd6fb1f4e5.webp"
+],
+"GET http://localhost:18080/servers/9f00a537-e7d1-442f-a30f-d469fc445401/watch": [
+200,
+"application/json",
+"{}\n"
+],
+"GET http://localhost:18080/servers/9f00a537-e7d1-442f-a30f-d469fc445401/music": [
+200,
+"application/json",
+"{}\n"
+]
+}

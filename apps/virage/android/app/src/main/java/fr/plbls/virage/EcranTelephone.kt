@@ -67,6 +67,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 
 private const val COMPTE_MS = 500L
@@ -162,7 +163,7 @@ class EcranTelephone : Ecran() {
         launch { virage.vitesse.collect(::afficherLimite) }
         launch { virage.proche.collect { afficherAlerte() } }
         launch { virage.proposition.collectLatest(::proposer) }
-        launch { virage.bulletin.collect { afficherAlertes() } }
+        launch { merge(virage.bulletin, virage.contraires).collect { afficherAlertes() } }
         launch { virage.carnet.derniers.collect { afficherRecents() } }
         launch { virage.voix.muette.collect(::afficherSon) }
         launch { virage.voix.absente.collect { if (it) Toast.makeText(this@EcranTelephone, R.string.voix_absente, Toast.LENGTH_LONG).show() } }
@@ -849,7 +850,7 @@ class EcranTelephone : Ecran() {
   private fun afficherLimite(etat: Vitesse?) = cadrans.forEach { it.limiter(etat) }
 
   private fun afficherAlertes() {
-    carte.signaler(virage.bulletin.value?.alertes.orEmpty())
+    carte.signaler(virage.alertesVisibles())
     afficherLimite(virage.vitesse.value)
     afficherCadran()
   }

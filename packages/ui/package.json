@@ -1,6 +1,6 @@
 {
   "name": "@plbls/ui",
-  "version": "2.0.3",
+  "version": "2.0.5",
   "description": "Design system « surligneur » de plbls.fr — jetons CSS, feuille de styles et web components. Aucun framework.",
   "license": "MIT",
   "type": "module",
@@ -49,8 +49,8 @@
   "devDependencies": {
     "esbuild": "^0.28.2",
     "jsdom": "^30.1.3",
-    "sass": "^1.107.1",
+    "sass": "^2.3.0",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   }
 }

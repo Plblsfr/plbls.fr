@@ -42,7 +42,10 @@ impl FromRequestParts<AppState> for Caller {
                 .settings
                 .services
                 .trouver(jeton)
-                .map(|n| Caller::Service(n.to_string()))
+                .map(|n| {
+                    commun::journal::personne(&format!("service:{n}"));
+                    Caller::Service(n.to_string())
+                })
                 .ok_or(ApiError::Unauthorized);
         }
         let sub = entete(h, "x-user-id").ok_or(ApiError::Unauthorized)?;
@@ -68,6 +71,7 @@ impl FromRequestParts<AppState> for Caller {
         if !identity::verify(&state.settings.identity.secret, &champs, sig, now) {
             return Err(ApiError::Unauthorized);
         }
+        commun::journal::personne(sub);
         let texte = |v: &str| Some(identity::decoder(v)).filter(|s| !s.is_empty());
         Ok(Caller::User {
             sub: sub.to_string(),

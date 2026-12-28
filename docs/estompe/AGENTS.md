@@ -11,12 +11,12 @@ Langue : le code, les messages de commit et les PR sont **en français**. Aucun 
 Ce fichier est la référence : les skills (voir « Skills ») le citent au lieu de le recopier. Un changement de règle se fait ici
 puis dans les skills concernés, dans la même PR.
 
-## Règle n°1 : chaque demande repart de `main`
+## Règle n°1 : chaque demande repart de `develop`
 
-1. Une demande = une branche = un worktree = une PR, créés depuis `origin/main` à jour :
-   `git fetch origin && git worktree add -b <type>/<slug-court> .worktree/<slug-court> origin/main`.
+1. Une demande = une branche = un worktree = une PR, créés depuis `origin/develop` à jour, PR vers `develop` :
+   `git fetch origin && git worktree add -b <type>/<slug-court> .worktree/<slug-court> origin/develop`.
 2. Ne jamais empiler une demande sur la branche d'une autre, même en cours de relecture : les PR restent indépendantes.
-3. Ne jamais commiter sur `main`. Ne pas réécrire l'historique d'une branche déjà poussée sans demande explicite.
+3. Ne jamais commiter sur `develop` ni sur `main`, qui ne reçoit que la PR de livraison (`develop` vers `main`). Ne pas réécrire l'historique d'une branche déjà poussée sans demande explicite.
 4. `<slug-court>` : mots-clés en minuscules séparés par des tirets, sans numéro de ticket (ex. `sondages-multiples`).
 
 ## Dossiers locaux (jamais commités)
@@ -58,9 +58,9 @@ Règles du cycle :
 ## Version montée à la livraison
 
 La version de chaque élément (`api` et `app` pour Estompe ; `security`, `aegis`, `entracte`, `sablier`, `regie`, `tirelire`,
-`griffon`, `escale`, `pellicule`, `vigie`, `grenier`, `ui` pour les services ; `virage` pour l'appli GPS), stockée dans `.version`, monte **une seule fois par livraison**, quand on fusionne la PR de version
-(`ci/version`, tenue à jour par le job `estompe-version` de `livraison.yml` avec `scripts/estompe/bump-version.mjs`). Pour chaque élément touché
-par les fusions en attente depuis la précédente PR de version :
+`griffon`, `escale`, `pellicule`, `vigie`, `grenier`, `sentinelle`, `ui` pour les services ; `virage` pour l'appli GPS), stockée dans `.version`, monte **une seule fois par livraison**, quand on fusionne la PR de livraison
+(`develop` vers `main` ; versions écrites par le job `version` de `livraison.yml` avec `scripts/estompe/bump-version.mjs`). Pour chaque élément touché
+par les fusions en attente depuis la précédente PR de livraison :
 
 | Fusions en attente qui touchent l'élément | Effet à la livraison |
 |---|---|
@@ -74,27 +74,27 @@ Une journée de 20 correctifs et 3 fonctionnalités donne donc 1.0.0 → 1.1.0. 
 Détails :
 - Éléments concernés = dossiers modifiés par la fusion : `api/estompe/` → api ; `web/estompe/` (front web, PWA et image `plateforme/`),
   `apps/estompe/windows/`, `apps/estompe/android/` et `apps/estompe/crates/` → app, une seule version pour toutes les interfaces.
-  Un élément absent de `.version` part de 0.0.0 (un service, de la version de son manifeste).
+  Un élément absent de `.version` part de 0.0.0.
 - Services : `api/<service>/` → ce service (et `web/vigie/` → vigie) ; `api/commun/` → tous les services Rust ; `packages/ui/` → ui.
   Les fichiers `.md` de ces dossiers ne comptent pas pour un service.
   La CI recopie leur version dans `api/<service>/Cargo.toml`, `Cargo.lock`, `packages/ui/package.json` et `package-lock.json` : ne plus y modifier
-  la version à la main (pour une majeure, modifier `.version`). Le tag `<service>-vX.Y.Z`, créé par la CI, reprend la version fusionnée par la PR de version.
+  la version à la main (pour une majeure, modifier `.version`). Le tag `<service>-vX.Y.Z`, créé par la CI, reprend la version fusionnée par la PR de livraison.
 - Virage : `apps/virage/` → virage, lue dans `.version` par Gradle au build ([`docs/virage`](../virage/README.md#livrer-une-version)).
   Une fusion qui ne touche que `docs/`, `scripts/`, la CI… ne change rien.
-- À chaque fusion, la CI recalcule `.version` (toutes les fusions depuis la dernière modification de `.version` sur `main`) et met à jour une PR
-  unique `ci/version` (« chore(version) ») : `main` est protégée, la CI n'y pousse pas. Cette PR ne modifie que `.version` et les manifestes des services, et regroupe les entrées de `changelog.d/` dans une section de `CHANGELOG.md` à ses versions (une section par PR de version fusionnée ; les notes de version des utilisateurs se publient dans l'administration d'Estompe, voir `docs/estompe/release.md`) :
-  dans `ci.yml`, seul le job `version-seule` tourne et vérifie qu'aucun autre fichier ne change. Ne la fusionner (« merge ») qu'au moment de livrer, après l'éventuelle PR `release/…` : chaque fusion de cette PR est une montée de version, et la CI crée aussitôt le tag de chaque élément monté (job `tags` de `livraison.yml`).
+- Quand la PR de `develop` vers `main` est ouverte, et à chaque fusion tant qu'elle l'est, la CI écrit sur `develop` un commit « chore(version) » : `.version` (toutes les fusions depuis
+  la dernière modification de `.version` sur `main`), les manifestes des services, et les entrées de `changelog.d/` regroupées dans une section de `CHANGELOG.md`. Elle récrit aussi la description de la PR.
+  Elle relance alors tous les contrôles et construit les images et les apps à livrer. La fusionner (« merge ») au moment de livrer : la CI crée aussitôt les tags et la release.
   Ne pas modifier `.version` dans une autre PR, sauf pour une version majeure (les fusions pas encore comptées repartent alors de cette valeur).
   Au build, `bump-version.mjs --apply` recopie la version `app` dans `tauri.conf.json`, `Cargo.toml` et `Cargo.lock` de `windows` et `android`
   (l'espace de travail seulement) ; l'app ne propose la mise à jour que si la version publiée a augmenté.
-- Le nom de la branche est lu dans le message du commit de fusion de GitHub (« … from feat/x into main »). **Fusionner en
+- Le nom de la branche est lu dans le message du commit de fusion de GitHub (« … from <compte>/feat/x »). **Fusionner en
   « merge » classique** : en squash ou rebase, le nom est perdu et la fusion compte comme un patch.
 - Choisir le préfixe selon l'effet voulu : une fonctionnalité visible par les utilisateurs → `feat/`.
 
 ## Release et livraison
 
-Branche `release/…`, notes de version (administration › Nouveautés), forçage de mise à jour, tags `estompe-api-v*` et `estompe-app-v*` (paquets, jamais de release GitHub) : voir `docs/estompe/release.md` (lu par `/estompe-release`).
-Les tags sont créés par la CI à la fusion de la PR de version. Ne jamais écraser ni supprimer un tag existant ; en secours, pousser un tag seul (`push origin <tag>`), jamais `--tags`.
+Branche `release/…`, notes de version (administration › Nouveautés), forçage de mise à jour, tags `estompe-api-v*` et `estompe-app-v*` (paquets), release GitHub commune à toute la livraison : voir `docs/estompe/release.md` (lu par `/estompe-release`).
+Les tags sont créés par la CI à la fusion de la PR de livraison. Ne jamais écraser ni supprimer un tag existant ; en secours, pousser un tag seul (`push origin <tag>`), jamais `--tags`.
 
 ## Git et GitHub
 
@@ -163,16 +163,15 @@ Pendant le développement, du plus rapide au plus complet : `cargo check $(scrip
 - `.version` (racine du dépôt) : version de chaque élément (api, app).
 - `docs/estompe/` : `openapi.yaml` (REST) et `realtime.md` (évènements WebSocket). **Toute nouvelle route ou nouvel évènement est documenté ici.**
 - Permissions : toute nouvelle route est rattachée à une permission de `api/estompe/core/src/catalogue.rs` (ou, avec un motif, à `HORS_PERMISSION`), et tout nouveau droit de serveur est plafonné par une permission ; les tests `estompe-api` et `estompe-core` l'imposent. Après un changement du catalogue : `AEGIS_DOC=1 cargo test -p estompe-core catalogue::tests::documentation_a_jour` régénère `docs/aegis/fonctionnalites.md`.
-- Déploiement : services `estompe-api`, `web` et `livekit` de `deploy/docker-compose.yml` (voir `deploy/README.md`, « Variables ») : `estompe-api` charge tout le `.env`, `web` et `livekit` ne reçoivent que les variables de leur section `environment` (interpolées `${VAR}`) ; la base est `estompe` sur le PostgreSQL partagé (`postgres-main`), le Redis est le service `redis` commun. Nouvelle variable : valeur non secrète dans `plbls.env` (section Estompe), secret dans `deploy/estompe/.env.example` (valeur dans `secret/estompe` de Vault, référence `${{vault.plbls.estompe:CLE}}`), jamais en valeur dans le compose ; une variable lue par `web` ou `livekit` s'ajoute aussi à sa section `environment` ; aucun nom déjà utilisé par un autre projet de la stack, sauf les communes (`DATABASE_*`, `REDIS_*`, `VAPID_*`…).
+- Déploiement : services `estompe-api`, `web` et `livekit` (`deploy/estompe/docker-compose.*.yml` et `deploy/web/docker-compose.web.yml`, voir `deploy/README.md`, « Variables ») : chacun ne reçoit que les variables de sa section `environment` (listées par leur nom pour `estompe-api`, interpolées `${VAR}` pour `web` et `livekit`) ; la base est `estompe` sur le PostgreSQL partagé (`postgres-main`), le Redis est le service `redis` commun. Nouvelle variable : valeur non secrète dans `plbls.env` (section Estompe), secret dans `deploy/estompe/.env.example` (valeur dans `secret/estompe` de Vault, référence `${{vault.plbls.estompe:CLE}}`), jamais en valeur dans le compose ; une variable lue par `web` ou `livekit` s'ajoute aussi à sa section `environment` ; aucun nom déjà utilisé par un autre projet de la stack, sauf les communes (`DATABASE_*`, `REDIS_*`, `VAPID_*`…).
 - CI (détail : `docs/estompe/ci.md`) : en PR, `ci.yml` à la racine lance `rust-lint` et `rust-test` (API Rust : fmt, clippy, cargo-deny, tests avec PostgreSQL),
-  `estompe-api-image` (build et démarrage de l'image), `front` (audit, types, tests, build), `estompe-tauri` (tests Rust des apps) et `changelog`
-  (entrée `changelog.d/` exigée), chacun seulement si la PR touche ses chemins. Après fusion, `livraison.yml` calcule `.version` (`estompe-version`),
-  publie l'image `:edge` de l'API si `api/estompe/` a changé et l'image de job de `deploy/estompe/ci/` ; tag `estompe-api-v*` : image versionnée de l'API.
-  `estompe-livraison-app.yml` (tag `estompe-app-v*` ou lancement manuel) : web, installeur Windows, APK.
+  `front` (audit, types, tests, build), `front-e2e`, `e2e`, `natif` (tests Rust des apps, un job par plateforme) et `changelog`
+  (entrée `changelog.d/` exigée de toute PR, sauf `ci/`, `docs/` et `release/`), chacun des autres seulement si la PR touche ses chemins. La PR de livraison relance tout et construit l'image de l'API, le web, l'installeur Windows, l'app Mac et l'APK
+  (`livraison.yml`, `_image.yml`, `_natif.yml`) ; sa fusion les publie sans les reconstruire.
 
 ## Conventions
 
-- **Migrations** : ajouter `NNN_nom.sql` (numéro suivant) dans `api/estompe/core/migrations/`. Ne jamais modifier une migration déjà fusionnée dans `main` : en ajouter une nouvelle.
+- **Migrations** : ajouter `NNN_nom.sql` (numéro suivant) dans `api/estompe/core/migrations/`. Ne jamais modifier une migration déjà fusionnée dans `develop` : en ajouter une nouvelle.
   Migrations additives seulement, pour qu'une version précédente de l'API tourne encore sur la base (retour arrière, `deploy/README.md`) : retirer une colonne ou une table dans une version qui suit celle qui a cessé de l'utiliser.
 - **Temps réel** : une modification d'état visible par d'autres passe par un évènement WebSocket publié par l'API
   (`publishMessage`) et géré dans `store.svelte.ts` (`onEvent`) ; prévoir le test dans `store.test.ts`.
@@ -200,7 +199,7 @@ Quand un ticket révèle un piège, la PR l'ajoute ici.
   Un écran pose `use:garderPlace` sur son cadre qui défile et lit filtre, onglet, période et recherche dans l'adresse (`router.parametre` / `router.regler`) ; un lien de retour vers une liste porte `data-retour`. Détail : `web/estompe/README.md`, « Geste retour ».
 - **Empilement** : un menu ouvert dans un modal doit s'afficher au-dessus de lui sans être coupé par un `overflow` masqué ; réutiliser
   `ContextMenu` / `Modal` plutôt qu'un menu local, et ne pas régler un souci d'empilement par un `z-index` arbitraire.
-- **Composants partagés obligatoires** : les composants génériques sont dans `@plbls/ui-svelte` (`packages/ui-svelte`, catalogue dans [`COMPOSANTS.md`](../../packages/ui-svelte/COMPOSANTS.md)) : `Modal`, `ConfirmModal` et `confirmer()`, `ContextMenu`, `Icon`, `Bouton`, `BoutonIcone`, `Segments`, `Interrupteur`, `ChampRecherche`, `EtatVide`, `Alerte`, `Puce`, `Etiquette`, `Progression`… ; `Avatar` et les composants liés aux données restent dans l'app. Les utiliser avant d'en écrire un autre ; un composant générique nouveau va dans la lib (règles dans son [`README.md`](../../packages/ui-svelte/README.md)). Jamais `window.confirm`, `alert` ni `prompt`.
+- **Composants partagés obligatoires** : les composants génériques sont dans `@plbls/ui-svelte` (`packages/ui-svelte`, catalogue dans [`COMPOSANTS.md`](../../packages/ui-svelte/COMPOSANTS.md)) : `Modal`, `ConfirmModal` et `confirmer()`, `ContextMenu`, `Icon`, `Bouton`, `BoutonIcone`, `Segments`, `Interrupteur`, `ChampRecherche`, `EtatVide`, `Alerte`, `Puce`, `Etiquette`, `Progression`… ; `Avatar` et les composants liés aux données restent dans l'app. Avant d'en écrire un autre : vérifier qu'il n'existe pas, puis si un composant actuel peut être adapté (variante, prop, contenu) ; un élément fait deux fois entre dans la lib (ordre à suivre et règles dans son [`README.md`](../../packages/ui-svelte/README.md#avant-de-créer)). Jamais `window.confirm`, `alert` ni `prompt`.
 - **Dates et heures** : un champ de date, de date et heure ou d'heure est un `ChampDate` (`@plbls/ui-svelte`, même format de valeur que l'`<input>` natif), jamais un `<input type="date|datetime-local|time">` : le calendrier du système ne se stylise pas. Hors d'un composant Svelte (vue de nœud de l'éditeur de Griffon), il se monte avec `mount` (`GriffonEcheance.svelte`). Cases à cocher, boutons radio et interrupteurs (`role="switch"`) natifs prennent le dessin commun de `kit.css` (`@plbls/ui-svelte`) : ne pas leur redonner de taille ni d'`accent-color` par écran.
 - **Entrer dans un salon vocal** : seul un bouton « Rejoindre » appelle `voice.join` ; toucher un salon (liste, recherche) ouvre sa page. Un film ou une vidéo passe par `WatchPicker` et `seance.ts`, qui entrent micro coupé (`voice.join(id, { muet: true })`, le micro n'est ouvert qu'au premier « Réactiver le micro ») et affichent la séance en grand.
 - **Salon cinéma** : les titres sont ceux d'Entracte (`ENTRACTE_INTERNE_URL`, `ENTRACTE_SERVICE_TOKEN`) ; Estompe ne sert aucun flux ni fichier vidéo et ne garde aucune progression. Il vérifie le titre et le droit de l'hôte de serveur à serveur (`GET /internal/titles/{id}?sub=`) ; au départ de l'hôte, le suivant est un participant à qui Entracte ouvre le titre.

@@ -27,7 +27,7 @@ services:
       retries: 15
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.0
+    image: quay.io/keycloak/keycloak:26.8
     command: start-dev --import-realm
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
@@ -43,11 +43,11 @@ services:
       - ./security/keycloak/plbls-realm.json:/opt/keycloak/data/import/plbls-realm.json:ro
 
   mailpit:
-    image: axllent/mailpit:v1.21
+    image: axllent/mailpit:v1.35
     ports: ["127.0.0.1:8025:8025", "127.0.0.1:1025:1025"]
 
   livekit:
-    image: livekit/livekit-server:v1.13.11@sha256:25cd902de7cacbd5f1f779f6a6ac1eae20ba8f56b0935934ce6b0ab80d1e3d20
+    image: livekit/livekit-server:v1.14.1@sha256:d5156d09b1053fd51a11d4cb568031185813044ea6a93a19363705fa270b1b3c
     command: ["--dev", "--bind", "0.0.0.0", "--node-ip", "127.0.0.1"]
     ports: ["127.0.0.1:7880:7880", "127.0.0.1:7881:7881", "127.0.0.1:7882:7882/udp"]
 
@@ -87,3 +87,4 @@ configs:
       CREATE DATABASE pellicule;
       CREATE DATABASE vigie;
       CREATE DATABASE grenier;
+      CREATE DATABASE sentinelle;

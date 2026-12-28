@@ -3,35 +3,36 @@
 Monorepo plbls.fr (détail dans `README.md`) : `api/<projet>` (API Rust), `web/<projet>` (fronts servis dans les navigateurs), `apps/` (apps natives),
 `docs/<projet>`, `deploy/<projet>`, `scripts/<projet>` (outillage commun directement dans `scripts/`), `packages/` (libs partagées), `.github/workflows/` (CI).
 Un fichier va dans le dossier de son rôle, jamais dans celui d'un autre projet : par exemple un `.env.example` dans `deploy/<projet>/`, pas à côté du code.
-Déploiement : deux compose pour tout le dépôt, `deploy/docker-compose.dev.yml` (dépendances de dev, variables dans `deploy/dev.env`) et
-`deploy/docker-compose.yml` (production, une seule stack Compose : chaque service ne reçoit que ses variables, tirées du `.env` écrit au déploiement depuis les variables de la stack, secrets résolus depuis Vault : listées par leur nom dans `environment:` pour les backends Rust, interpolées `${VAR}` pour les autres, jamais de valeur écrite dans le compose ; un nom de variable n'appartient qu'à un projet, sauf les communes de `deploy/.env.example`) ; voir `deploy/README.md`.
+Déploiement : un compose de dev pour tout le dépôt, `deploy/docker-compose.dev.yml` (dépendances de dev, variables dans `deploy/dev.env`) et
+`deploy/<projet>/docker-compose.<service>.yml` (production, un compose autonome par service, sur le réseau externe `plbls-net` : chaque service ne reçoit que ses variables, tirées du `.env` écrit au déploiement depuis les variables de sa ressource, secrets résolus depuis Vault : listées par leur nom dans `environment:` pour les backends Rust, interpolées `${VAR}` pour les autres, jamais de valeur écrite dans le compose ; un nom de variable n'appartient qu'à un projet, sauf les communes de `deploy/.env.example`) ; voir `deploy/README.md`.
 L'infrastructure (Keycloak, PostgreSQL, stack média) est dans le dépôt privé `plbls.fr-infra`.
 
 ## Git
 - **Ne jamais ajouter de ligne `Co-Authored-By: Claude …` dans les messages de commit.**
 - Ne pas ajouter non plus de mention « Generated with Claude Code » dans les commits.
-- Ne jamais forcer un push ; ne pas pousser directement sur `main`, passer par une PR.
-- Tags de livraison : `<composant>-vX.Y.Z` (`security`, `aegis`, `entracte`, `sablier`, `regie`, `tirelire`, `griffon`, `escale`, `pellicule`, `vigie`, `grenier`, `ui`, `estompe-api`, `estompe-app`, `virage` ; `keycloak` dans `plbls.fr-infra`).
+- Ne jamais forcer un push ; ne pas pousser directement sur `develop` ni sur `main`, passer par une PR.
+- Toute branche part de `develop` et sa PR vise `develop`. `main` n'accepte que la PR de livraison, de `develop` vers `main`.
+- Tags de livraison : `<composant>-vX.Y.Z` (`security`, `aegis`, `entracte`, `sablier`, `regie`, `tirelire`, `griffon`, `escale`, `pellicule`, `vigie`, `grenier`, `sentinelle`, `ui`, `estompe-api`, `estompe-app`, `virage` ; `keycloak` dans `plbls.fr-infra`).
 
 ## CI
-- Un seul workflow de PR, `ci.yml`, sans filtre `paths` : `changements` (`_changements.yml`, une sortie par groupe de chemins passés à
-  `scripts/ci-changements.sh`), puis des jobs conditionnés à ces sorties (`front` générique pour les projets npm, `rust-lint` une fois pour tout
-  le workspace, `rust-test`, `estompe-tauri`, images), et le job final `ci`, contrôle obligatoire. Nouveau projet : un groupe de chemins dans
-  `_changements.yml`, un job (ou un espace npm pour `front`) dans `ci.yml`, ajouté aux `needs` de `ci` ; le ruleset ne change pas.
-- Pas de tests sur `main` : `livraison.yml` (push `main`, tags `<composant>-vX.Y.Z`) publie seulement ce que la fusion a changé (images `:edge`,
-  PR de version d'Estompe et des services, tags de livraison à la fusion de cette PR, caches partagés). Les apps natives d'Estompe (`estompe-livraison-app.yml`) partent de leur tag ou d'un lancement manuel.
+- Un seul workflow de PR, `ci.yml`, sans filtre `paths` : `plan` (`scripts/ci-plan.mjs`, un JSON de ce que la PR touche), puis des jobs conditionnés à ce plan
+  (`front`, `front-e2e`, `rust-lint` une fois pour tout le workspace, `rust-test`, `e2e`, `natif` : un job par app et par plateforme), et le job final `ci`, contrôle obligatoire.
+  Une PR ne construit une image que si son Dockerfile change. Nouveau service Rust : `SERVICES_RUST` de `scripts/estompe/version.mjs` (voir « Ajouter un projet » de `docs/estompe/ci.md`).
+- App native : `apps/<projet>/<android|windows|linux|macos>/ci/` avec `verifier.sh` (PR), `construire.sh` (livraison) et, au besoin, `essayer.sh`. Aucun nom de projet dans les workflows.
+- `livraison.yml` : sur `develop`, quand la PR de livraison est ouverte, monte les versions, lance tous les contrôles et construit une seule fois les images et les apps (`_image.yml`, `_natif.yml`) ;
+  sur `main`, leur donne leur numéro sans les reconstruire, pose les tags et crée une seule release GitHub `livraison-AAAA.MM.JJ`.
   `estompe-beta.yml` (lancement manuel) publie le front d'une PR en image `web:beta`, sans tag ni release.
-- Contrôles obligatoires du ruleset (`scripts/configurer-github.sh`) : `ci` et `conventions`.
+- Contrôles obligatoires des rulesets `develop` et `main` (`scripts/configurer-github.sh`) : `ci` et `conventions`.
 - Toute PR : branche `<type>/<slug-court>` (`feat`, `fix`, `chore`, `docs`, `ci`) ou `release/…`, et une description ; vérifié par `pr-conventions.yml`.
 - Actions épinglées par SHA complet (`uses: owner/action@<sha> # vX.Y.Z` ; `# stable` pour `dtolnay/rust-toolchain`, qui ne publie pas de tag `vX.Y.Z` : une branche par toolchain) ; `permissions: contents: read` en tête, droits d'écriture au seul job qui publie.
 - Détail (déclencheurs, caches, jobs) : `docs/estompe/ci.md`.
 
 ## Rust
-- Workspace Cargo unique à la racine (`Cargo.toml`) : membres `api/commun` (code partagé : en-têtes d'identité signés, jetons de service, client HTTP sans redirection, manifeste aegis, échappement `LIKE`, format et émission des évènements de statistiques), `api/security`, `api/aegis`, `api/entracte`, `api/sablier`, `api/regie`, `api/tirelire`, `api/griffon`, `api/escale`, `api/pellicule`, `api/vigie`, `api/grenier`, `api/estompe/*`.
+- Workspace Cargo unique à la racine (`Cargo.toml`) : membres `api/commun` (code partagé : en-têtes d'identité signés, jetons de service, client HTTP sans redirection, manifeste aegis, échappement `LIKE`, format et émission des évènements de statistiques), `api/security`, `api/aegis`, `api/entracte`, `api/sablier`, `api/regie`, `api/tirelire`, `api/griffon`, `api/escale`, `api/pellicule`, `api/vigie`, `api/grenier`, `api/sentinelle`, `api/estompe/*`.
   Un seul `Cargo.lock`, un seul `rust-toolchain.toml` (version aussi dans les `FROM rust:` des Dockerfiles, vérifiée par la CI), un seul `deny.toml`.
 - Versions et features communes dans `[workspace.dependencies]` ; un membre écrit `dep.workspace = true` (features en plus si besoin) et `[lints] workspace = true`.
-- Nouveau backend : `api/<nom>`, ajouté à `members`. `.dockerignore` racine et le `Dockerfile.dockerignore` d'aegis envoient déjà tout `api/` ; le groupe `rust` de `.github/workflows/_changements.yml`
-  couvre `api/**`, lui ajouter ses groupes d'image et de tests.
+- Nouveau backend : `api/<nom>`, ajouté à `members`. `.dockerignore` racine et le `Dockerfile.dockerignore` d'aegis envoient déjà tout `api/` ; ajouter son nom à
+  `SERVICES_RUST` de `scripts/estompe/version.mjs`, d'où viennent ses tests, son image et sa version.
 - Exception : les apps Tauri d'Estompe (`apps/estompe/{crates/core,windows,android}`) restent hors du workspace, avec leur `Cargo.lock` et la toolchain stable.
 - Contrôles : `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo deny check`.
 
@@ -48,10 +49,12 @@ point d'entrée de l'outillage (pas de Makefile par projet) : une commande de de
   qui contredisent le style du dépôt (`!`, `any`, `!important`…). `npm run lint` à la racine vérifie tout le dépôt. Exclus : copies de
   `@plbls/ui` (`vendor/plbls-ui`), fichiers générés ou tiers (`src-tauri/gen`, mediapipe). La même commande refuse une taille de texte sous 12 px
   (`scripts/check-tailles.mjs`) : écrire `var(--t-min)`.
-- **Interface** : avant d'écrire un bouton, un champ, un segment, une alerte, un état vide, une modale… chercher dans `@plbls/ui-svelte`
-  ([`COMPOSANTS.md`](packages/ui-svelte/COMPOSANTS.md)) et l'utiliser. S'il n'existe pas et qu'il est générique (aucun état ni appel d'API
-  d'une app), le créer dans la lib avec son test, sa fiche et sa démo (règles dans son [`README.md`](packages/ui-svelte/README.md)) ; un motif
-  répété sans composant va dans [`DOUBLONS.md`](packages/ui-svelte/DOUBLONS.md), retiré quand il est migré.
+- **Interface** : ne jamais recréer un élément (bouton, champ, segment, alerte, état vide, modale, carte…) sans avoir vérifié s'il existe dans
+  `@plbls/ui-svelte` ([`COMPOSANTS.md`](packages/ui-svelte/COMPOSANTS.md), composants puis classes CSS). S'il existe presque, regarder d'abord si une
+  variante, une prop ou un contenu l'adapte au besoin, et l'étendre. N'en créer un que si rien ne convient ; générique (aucun état ni appel
+  d'API d'une app), il va dans la lib avec son test, sa fiche et sa démo (règles dans son [`README.md`](packages/ui-svelte/README.md)).
+  Un élément fait deux fois mérite d'être unifié dans les composants : pas de deuxième copie ; à défaut, une ligne dans
+  [`DOUBLONS.md`](packages/ui-svelte/DOUBLONS.md), retirée quand il est migré.
 - **Svelte** : `svelte-check` (`npm run check` du projet). **Types** : chaque frontal étend `tsconfig.base.json` (strict, ES2022).
 - **Tests unitaires** : vitest dans chaque frontal et dans `packages/ui` (`src/**/*.test.ts` ou à côté du fichier testé) ;
   **e2e** : Playwright dans le projet testé (`<frontal>/e2e/*.spec.ts`, `playwright.config.ts`, `npm run e2e`).

@@ -1,0 +1,39 @@
+services:
+  redis:
+    image: redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
+    logging: { driver: json-file, options: { max-size: 20m, max-file: "5" } }
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --requirepass
+      - "${REDIS_PASSWORD:?REDIS_PASSWORD est obligatoire}"
+      - --user
+      - sablier
+      - "on"
+      - ">${SABLIER_REDIS_PASSWORD:?SABLIER_REDIS_PASSWORD est obligatoire}"
+      - "~sablier:*"
+      - resetchannels
+      - "-@all"
+      - "+@connection"
+      - "+xadd"
+      - "+xreadgroup"
+      - "+xack"
+      - "+xgroup|create"
+    volumes: [redis-data:/data]
+    expose: ["6379"]
+    networks: [plbls-net]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -Eq 'PONG|NOAUTH'"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+networks:
+  plbls-net:
+    external: true
+
+volumes:
+  redis-data:

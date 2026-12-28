@@ -1,11 +1,6 @@
-# Nettoyage hebdomadaire de ghcr.io/plblsfr/* : on garde par image
-#   - les versions taguées latest / edge / beta / buildcache,
-#   - les 10 dernières versions numérotées (X.Y.Z),
-# et on supprime le reste (anciens :sha de main, vieilles versions).
-# Les versions sans tag ne sont pas touchées : ce sont parfois des enfants (attestations) d'une image conservée.
-# Secret PACKAGES_PAT de l'environnement packages (main seulement, voir docs/estompe/ci.md) : write:packages + delete:packages, aussi utilisé pour publier les images (GITHUB_TOKEN ne gère pas les packages d'un compte personnel).
 name: packages-cleanup
 on:
+  workflow_call:
   schedule:
     - cron: "0 4 * * 0"
   workflow_dispatch:
@@ -15,36 +10,28 @@ on:
         type: boolean
         default: true
 
-permissions: {}
+permissions:
+  contents: read
 
 jobs:
   cleanup:
     runs-on: ubuntu-latest
     environment: packages
-    env:
-      GH_TOKEN: ${{ secrets.PACKAGES_PAT }}
-      KEEP: 10
-      # shortcut: liste fixe d'images, à compléter à chaque nouveau composant
-      PACKAGES: security aegis entracte sablier regie tirelire griffon escale pellicule vigie grenier plbls-ui keycloak estompe web estompe-ci
-      DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
     steps:
-      - run: |
-          for p in $PACKAGES; do
-            echo "== $p"
-            if ! out="$(gh api --paginate "/user/packages/container/$p/versions?per_page=100" 2>&1)"; then
-              case "$out" in *"Not Found"*) echo "absent, ignoré"; continue;; esac
-              echo "$out" >&2; exit 1   # échec d'auth ou autre : on ne veut pas un faux succès
-            fi
-            versions="$(echo "$out" | jq -s 'add // []')"
-            echo "$versions" | jq -r --argjson keep "$KEEP" '
-              sort_by(.created_at) | reverse
-              | map({id, created_at, tags: .metadata.container.tags})
-              | map(select(.tags|length>0)) as $t
-              | ([$t[] | select(any(.tags[]; test("^[0-9]+\\.[0-9]+")))] | .[:$keep] | map(.id)) as $releases
-              | $t[] | select((.id as $i | $releases | index($i) | not) and (any(.tags[]; . == "latest" or . == "edge" or . == "beta" or . == "buildcache") | not))
-              | "\(.id) \(.tags|join(","))"' |
-            while read -r id tags; do
-              if [ "$DRY" = true ]; then echo "[dry-run] supprimerait $p#$id ($tags)"
-              else echo "supprime $p#$id ($tags)"; gh api -X DELETE "/user/packages/container/$p/versions/$id"; fi
-            done
-          done
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.PACKAGES_PAT }}
+      - name: Trois versions par image, les autres supprimées
+        env:
+          GH_TOKEN: ${{ secrets.PACKAGES_PAT }}
+          SIMULER: ${{ inputs.dry_run && '--simuler' || '' }}
+        run: node scripts/ci-retention.mjs images $SIMULER

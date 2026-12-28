@@ -235,6 +235,8 @@
       <EspaceDiffere charger={ESPACES.pellicule} service="pellicule" section={route.section} id={route.id} />
     {:else if ouvert && route.name === 'voyages'}
       <EspaceDiffere charger={ESPACES.voyages} service="escale" section={route.section} id={route.id} detail={route.detail} requete={route.requete} />
+    {:else if route.name === 'atelier' && discussions}
+      <EspaceDiffere charger={ESPACES.atelier} />
     {:else if route.name === 'space' && space?.visible()}
       <space.page section={route.section} />
     {:else if messagerieEnPanne}
@@ -257,7 +259,7 @@
       <VoiceChannelView {channel} onmenu={() => (nav = true)} />
     {:else if channel?.kind === 'videos' || channel?.kind === 'music'}
       {#key channel.id}<VideosView {channel} {serverId} onmenu={() => (nav = true)} />{/key}
-    {:else if route.name === 'admin' && ((app.attentes.vigie && !app.pannes.vigie) || (app.attentes.grenier && !app.pannes.grenier))}
+    {:else if route.name === 'admin' && ((app.attentes.vigie && !app.pannes.vigie) || (app.attentes.grenier && !app.pannes.grenier) || (app.attentes.sentinelle && !app.pannes.sentinelle))}
       <Entete titre="Administration" />
       <Attente titre="Plbls ne répond pas" texte="Ouverture de la page…" reessayer={() => app.redemander()} />
     {:else if service || route.name === 'admin' || route.name === 'space'}

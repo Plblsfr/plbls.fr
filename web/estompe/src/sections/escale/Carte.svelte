@@ -161,9 +161,9 @@
   let fini = false
   async function demarrer() {
     try {
-      const [module, worker, style] = await Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl-csp-worker.js?url'), chargerBase(), import('maplibre-gl/dist/maplibre-gl.css')])
+      const [module, worker, style] = await Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'), chargerBase(), import('maplibre-gl/dist/maplibre-gl.css')])
       if (fini || !conteneur) return
-      const m = (('Map' in module && module.Map) ? module : (module as unknown as { default: typeof import('maplibre-gl') }).default)
+      const m = module
       m.setWorkerUrl(worker.default)
       ml = m
       styleBase = style

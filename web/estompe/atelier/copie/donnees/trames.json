@@ -1,0 +1,4 @@
+[
+"{\"type\":\"ready\",\"data\":{\"user_id\":\"9e701ba6-3c6d-4a43-a17a-38d866e3c9b9\"}}",
+"{\"type\": \"presence.snapshot\", \"data\": {\"online\": [\"d23417be-3441-41c4-af09-4b857d39fb94\", \"9e701ba6-3c6d-4a43-a17a-38d866e3c9b9\", \"eac6f8a7-1631-47ec-a7b6-25878c55fabf\", \"879dca5e-da30-4386-af5f-3f8b38db2145\", \"7b493d73-1ab4-4988-a7cd-2f52fbcc4c00\", \"e2eb7a33-1876-4663-a3ed-dc34d17346d7\", \"c287a540-2ef4-4444-8338-ede07e111373\", \"dcd221bc-7e40-4097-af1e-9bd093ef673c\"], \"activities\": {\"9e701ba6-3c6d-4a43-a17a-38d866e3c9b9\": \"Hollow Deep\", \"879dca5e-da30-4386-af5f-3f8b38db2145\": \"Rocket Arena\"}}}"
+]

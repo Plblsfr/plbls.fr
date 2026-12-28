@@ -7,7 +7,7 @@
   import { notify } from '../lib/ui'
   import { router } from '../lib/route.svelte'
   import { windowOf } from '../lib/virtual'
-  import { suitLeBas } from '../lib/defilement'
+  import { sousLeBas, suitLeBas } from '../lib/defilement'
   import { lectures } from '../lib/place.svelte'
   import { sonde } from '../lib/sonde'
   import type { Message } from '../lib/types'
@@ -150,12 +150,12 @@
     const n = ligne(r)
     if (n) el.scrollTop += n.getBoundingClientRect().top - el.getBoundingClientRect().top - r.y + el.scrollTop - r.st
   }
+  function collerAuBas() {
+    if (sousLeBas(el.scrollHeight - el.scrollTop - el.clientHeight)) el.scrollTop = el.scrollHeight
+  }
   function tenirAncre() {
     if (!el) return
-    if (stick) {
-      el.scrollTop = el.scrollHeight
-      return
-    }
+    if (stick) return collerAuBas()
     if (natif) return
     if (ancre && !ancre.n.isConnected) ancre.n = ligne(ancre) ?? ancre.n
     if (!ancre?.n.isConnected) return noterAncre()
@@ -244,7 +244,7 @@
     if (!stick) tenirAncre()
     const suivait = stick
     stick = !reprise && suitLeBas(stick, dernier, el.scrollTop, el.scrollHeight - el.scrollTop - el.clientHeight, barreTenue || performance.now() - geste < 600)
-    if (suivait && stick) el.scrollTop = el.scrollHeight
+    if (suivait && stick) collerAuBas()
     dernier = el.scrollTop
     scrollTop = el.scrollTop
     viewport = el.clientHeight

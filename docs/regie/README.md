@@ -7,7 +7,7 @@ qBittorrent, sans ouvrir leurs interfaces. Ce document décrit ce qui existe auj
 |---|---|
 | [`api/regie`](../../api/regie/README.md) | API Rust (axum), membre du workspace Cargo, sans base de données (l'état d'un dépôt est dans son dossier) |
 | [`openapi.yaml`](openapi.yaml) | routes, vérifiées par un test (chaque route du code y figure, et rien d'autre) |
-| [`deploy/regie/.env.example`](../../deploy/regie/.env.example) | secrets, service `regie-api` de [`deploy/docker-compose.yml`](../../deploy/docker-compose.yml) |
+| [`deploy/regie/.env.example`](../../deploy/regie/.env.example) | secrets, service `regie-api` de [`deploy/regie/docker-compose.regie-api.yml`](../../deploy/regie/docker-compose.regie-api.yml) |
 | `web/estompe/src/sections/regie/` | section Régie de l'app (web, PWA, Windows, Android) |
 
 ## Permission
@@ -129,5 +129,5 @@ titre et affiche sa fiche à copier.
 
 ## Version
 
-Composant `regie` : version montée à chaque livraison (`regie` dans `.version`, recopiée dans le `Cargo.toml` d'`api/regie` par la PR de version, voir `docs/estompe/AGENTS.md`), tag `regie-vX.Y.Z` (image `ghcr.io/plblsfr/regie`, `:edge` sur `main`).
+Composant `regie` : version montée à chaque livraison (`regie` dans `.version`, recopiée dans le `Cargo.toml` d'`api/regie` par la PR de livraison, voir `docs/estompe/AGENTS.md`), tag `regie-vX.Y.Z` (image `ghcr.io/plblsfr/regie`).
 La section de l'app suit les versions de l'app (`estompe-app-v*`).

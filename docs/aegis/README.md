@@ -1,6 +1,6 @@
 # aegis
 
-Permissions des comptes plbls.fr. aegis décide qui peut utiliser quelle fonctionnalité d'Estompe, d'Entracte, de Régie, de Sablier, de Tirelire, de Griffon, d'Escale, de Pellicule, de Vigie et de Grenier : les
+Permissions des comptes plbls.fr. aegis décide qui peut utiliser quelle fonctionnalité d'Estompe, d'Entracte, de Régie, de Sablier, de Tirelire, de Griffon, d'Escale, de Pellicule, de Vigie, de Grenier et de Sentinelle : les
 applications déclarent leurs permissions, un administrateur règle les droits de chaque compte depuis Estompe
 (Administration › accès), et les applications lisent les droits calculés, mis en cache et invalidés en direct.
 

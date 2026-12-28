@@ -16,8 +16,10 @@ interface RuntimeConfig {
   escaleUrl?: string
   vigieUrl?: string
   grenierUrl?: string
+  sentinelleUrl?: string
   /** Adresse publique du front web, pour les liens partagés depuis les apps natives ; vide = origine de la page. */
   webUrl?: string
+  copie?: boolean
 }
 
 const rc: RuntimeConfig = (typeof window !== 'undefined' && (window as unknown as { __ESTOMPE__?: RuntimeConfig }).__ESTOMPE__) || {}
@@ -36,7 +38,9 @@ export const config = {
   escaleUrl: strip(rc.escaleUrl || import.meta.env.VITE_ESCALE_URL || ''),
   vigieUrl: strip(rc.vigieUrl || import.meta.env.VITE_VIGIE_URL || ''),
   grenierUrl: strip(rc.grenierUrl || import.meta.env.VITE_GRENIER_URL || ''),
+  sentinelleUrl: strip(rc.sentinelleUrl || import.meta.env.VITE_SENTINELLE_URL || ''),
   webUrl: strip(rc.webUrl || import.meta.env.VITE_WEB_URL || ''),
+  copie: !!rc.copie,
 }
 
 export const adresseMisesAJour = (web = config.webUrl) => `${web || location.origin}/updates`

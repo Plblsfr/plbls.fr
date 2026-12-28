@@ -12,7 +12,7 @@ On regarde à plusieurs dans le salon cinéma d'Estompe, qui lit les titres d'En
 | [`transcodage.md`](transcodage.md) | lecture directe, HLS, paliers, accélération matérielle |
 | [`telechargements.md`](telechargements.md) | téléchargement du fichier original : liens signés, enregistrement sur l'appareil |
 | [`import-estompe.md`](import-estompe.md) | import unique des progressions et « déjà vus » de l'ancien bloc films d'Estompe (`entracte importer-estompe`), à lancer avant le déploiement du retrait de ce bloc |
-| [`deploy/entracte/.env.example`](../../deploy/entracte/.env.example) | variables, service `entracte-api` de [`deploy/docker-compose.yml`](../../deploy/docker-compose.yml) |
+| [`deploy/entracte/.env.example`](../../deploy/entracte/.env.example) | variables, service `entracte-api` de [`deploy/entracte/docker-compose.entracte-api.yml`](../../deploy/entracte/docker-compose.entracte-api.yml) |
 | `web/estompe/src/sections/entracte/` | section Entracte de l'app (web, PWA, Windows, Android) |
 
 ## Permissions
@@ -334,5 +334,5 @@ Code et tests : `api/entracte/src/activite.rs`, `web/estompe/src/sections/entrac
 
 ## Version
 
-Composant `entracte` : version montée à chaque livraison (`entracte` dans `.version`, recopiée dans le `Cargo.toml` d'`api/entracte` par la PR de version, voir `docs/estompe/AGENTS.md`), tag `entracte-vX.Y.Z` (image `ghcr.io/plblsfr/entracte`, `:edge` sur `main`).
+Composant `entracte` : version montée à chaque livraison (`entracte` dans `.version`, recopiée dans le `Cargo.toml` d'`api/entracte` par la PR de livraison, voir `docs/estompe/AGENTS.md`), tag `entracte-vX.Y.Z` (image `ghcr.io/plblsfr/entracte`).
 La section de l'app suit les versions de l'app (`estompe-app-v*`).

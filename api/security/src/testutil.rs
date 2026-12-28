@@ -11,13 +11,14 @@ use axum::{
     extract::{Path, State},
     http::{Request, StatusCode},
     response::{IntoResponse, Response},
-    routing::{get, post},
+    routing::{delete, get, post, put},
 };
 use base64::{Engine, engine::general_purpose::STANDARD, engine::general_purpose::URL_SAFE_NO_PAD};
 use http_body_util::BodyExt;
 use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
 use serde_json::{Value, json};
-use tokio::sync::Semaphore;
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::sync::{Semaphore, mpsc};
 use tower::ServiceExt;
 
 use crate::AppState;
@@ -37,6 +38,18 @@ struct Etat {
     demandes: Mutex<Vec<HashMap<String, String>>>,
     revocations: AtomicUsize,
     porte: Mutex<Option<Arc<Semaphore>>>,
+    compte: Mutex<CompteKc>,
+}
+
+#[derive(Clone)]
+pub struct CompteKc {
+    pub mot_de_passe: String,
+    pub email: String,
+    pub otp: Option<String>,
+    pub sessions: Vec<String>,
+    pub moyens: Vec<Value>,
+    pub connexion: u64,
+    pub suivant: usize,
 }
 
 pub struct FauxKeycloak {
@@ -88,6 +101,24 @@ async fn jeton(State(e): State<Arc<Etat>>, Form(f): Form<HashMap<String, String>
     if f.get("grant_type").map(String::as_str) == Some("client_credentials") {
         return Json(json!({ "access_token": "admin", "expires_in": 60 })).into_response();
     }
+    if f.get("grant_type").map(String::as_str) == Some("password") {
+        let c = e.compte.lock().unwrap();
+        let juste = f["username"] == "alice"
+            && f["password"] == c.mot_de_passe
+            && f.get("totp") == c.otp.as_ref();
+        return if juste {
+            Json(json!({ "access_token": "x", "refresh_token": "verif" })).into_response()
+        } else {
+            (
+                StatusCode::BAD_REQUEST,
+                Json(json!({
+                    "error": "invalid_grant",
+                    "error_description": "Invalid user credentials",
+                })),
+            )
+                .into_response()
+        };
+    }
     e.demandes.lock().unwrap().push(f);
     let porte = e.porte.lock().unwrap().clone();
     if let Some(p) = porte {
@@ -101,8 +132,84 @@ async fn clients() -> Json<Value> {
     Json(json!([{ "clientId": "web", "defaultClientScopes": [AUDIENCE] }]))
 }
 
-async fn compte(Path(id): Path<String>) -> Response {
+async fn evenements() -> Json<Value> {
+    Json(json!([
+        { "time": 3_000, "type": "UPDATE_PASSWORD", "userId": "u1", "ipAddress": "1.2.3.4", "clientId": "web" },
+        { "time": 2_000, "type": "LOGIN", "userId": "u1", "ipAddress": "1.2.3.4", "clientId": "web" },
+        { "time": 1_500, "type": "LOGIN_ERROR", "error": "invalid_user_credentials", "ipAddress": "10.0.0.2", "details": { "grant_type": "password", "client_auth_method": "client-secret" } },
+        { "time": 1_000, "type": "LOGIN", "userId": "u2" },
+    ]))
+}
+
+async fn moyens(State(e): State<Arc<Etat>>) -> Json<Value> {
+    let c = e.compte.lock().unwrap();
+    let mut m = vec![json!({ "type": "password" })];
+    if c.otp.is_some() && !c.moyens.iter().any(|m| m["type"] == "otp") {
+        m.push(json!({ "type": "otp" }));
+    }
+    m.extend(c.moyens.iter().cloned());
+    Json(m.into())
+}
+
+async fn retirer_moyen(
+    State(e): State<Arc<Etat>>,
+    Path((_, moyen)): Path<(String, String)>,
+) -> StatusCode {
+    e.compte
+        .lock()
+        .unwrap()
+        .moyens
+        .retain(|m| m["id"] != moyen.as_str());
+    StatusCode::NO_CONTENT
+}
+
+async fn sessions(State(e): State<Arc<Etat>>) -> Json<Value> {
+    let c = e.compte.lock().unwrap();
+    Json(c.sessions.iter().map(|s| json!({ "id": s })).collect())
+}
+
+async fn fermer(State(e): State<Arc<Etat>>, Path(id): Path<String>) -> StatusCode {
+    e.compte.lock().unwrap().sessions.retain(|s| *s != id);
+    StatusCode::NO_CONTENT
+}
+
+async fn reinitialiser(State(e): State<Arc<Etat>>, Json(v): Json<Value>) -> StatusCode {
+    if v["value"] == "refuse-moi" {
+        return StatusCode::BAD_REQUEST;
+    }
+    e.compte.lock().unwrap().mot_de_passe = v["value"].as_str().unwrap().into();
+    StatusCode::NO_CONTENT
+}
+
+async fn modifier(State(e): State<Arc<Etat>>, Json(v): Json<Value>) -> StatusCode {
+    assert_eq!(v["firstName"], "Alice", "le reste du compte est renvoyé");
+    if let Some(nouveaux) = v["credentials"].as_array() {
+        let mut c = e.compte.lock().unwrap();
+        for m in nouveaux {
+            let mut m = m.clone();
+            m["id"] = format!("moyen-{}", c.suivant).into();
+            c.moyens.push(m);
+            c.suivant += 1;
+        }
+        return StatusCode::NO_CONTENT;
+    }
+    assert_eq!(v["emailVerified"], true);
+    if v["email"] == "prise@example.org" {
+        return StatusCode::CONFLICT;
+    }
+    e.compte.lock().unwrap().email = v["email"].as_str().unwrap().into();
+    StatusCode::NO_CONTENT
+}
+
+async fn compte(State(e): State<Arc<Etat>>, Path(id): Path<String>) -> Response {
     match id.as_str() {
+        "u1" => {
+            let email = e.compte.lock().unwrap().email.clone();
+            Json(json!({
+                "id": id, "enabled": true, "username": "alice", "firstName": "Alice", "email": email,
+            }))
+            .into_response()
+        }
         "admin-1" => Json(json!({ "id": id, "enabled": true })).into_response(),
         "desactive" => Json(json!({ "id": id, "enabled": false })).into_response(),
         _ => StatusCode::NOT_FOUND.into_response(),
@@ -131,6 +238,15 @@ impl FauxKeycloak {
             demandes: Mutex::default(),
             revocations: AtomicUsize::new(0),
             porte: Mutex::default(),
+            compte: Mutex::new(CompteKc {
+                mot_de_passe: "ancien-mdp".into(),
+                email: "alice@example.org".into(),
+                otp: None,
+                sessions: vec!["s1".into(), "s2".into(), "s3".into()],
+                moyens: vec![],
+                connexion: 0,
+                suivant: 0,
+            }),
         });
         let app = Router::new()
             .route(
@@ -141,7 +257,19 @@ impl FauxKeycloak {
             .route("/realms/t/token", post(jeton))
             .route("/realms/t/revoke", post(revoquer))
             .route("/admin/realms/t/clients", get(clients))
-            .route("/admin/realms/t/users/{id}", get(compte))
+            .route("/admin/realms/t/events", get(evenements))
+            .route("/admin/realms/t/users/{id}", get(compte).put(modifier))
+            .route("/admin/realms/t/users/{id}/credentials", get(moyens))
+            .route(
+                "/admin/realms/t/users/{id}/credentials/{moyen}",
+                delete(retirer_moyen),
+            )
+            .route("/admin/realms/t/users/{id}/sessions", get(sessions))
+            .route(
+                "/admin/realms/t/users/{id}/reset-password",
+                put(reinitialiser),
+            )
+            .route("/admin/realms/t/sessions/{id}", delete(fermer))
             .route(
                 "/admin/realms/t/users/{id}/role-mappings/realm/composite",
                 get(roles_du_compte),
@@ -161,13 +289,17 @@ impl FauxKeycloak {
         let mut h = Header::new(Algorithm::RS256);
         h.kid = Some("k1".into());
         let mut c = json!({
-            "sub": "u1", "iss": self.etat.issuer, "aud": aud, "azp": "web", "exp": exp,
+            "sub": "u1", "auth_time": self.compte().connexion, "iss": self.etat.issuer, "aud": aud, "azp": "web", "exp": exp, "sid": "s1",
             "preferred_username": "alice", "email": "alice@example.org",
         });
         if let Some(n) = nonce {
             c["nonce"] = n.into();
         }
         encode(&h, &c, &self.etat.cle).unwrap()
+    }
+
+    pub fn compte(&self) -> std::sync::MutexGuard<'_, CompteKc> {
+        self.etat.compte.lock().unwrap()
     }
 
     pub fn repondre(&self, statut: u16, corps: Value) {
@@ -238,15 +370,57 @@ pub async fn etat() -> Option<(AppState, FauxKeycloak)> {
         },
         internal: Default::default(),
         rate_limit: Default::default(),
+        smtp: Default::default(),
+        passkeys: Default::default(),
         routes: vec![],
     };
     let state = AppState {
         oidc: Arc::new(crate::oidc::Oidc::new(settings.oidc.clone()).unwrap()),
         settings: Arc::new(settings),
         store: Store::new(redis),
+        courriel: None,
         proxy_http: reqwest::Client::new(),
     };
     Some((state, kc))
+}
+
+pub async fn boite_mail() -> (crate::courriel::Courriel, mpsc::UnboundedReceiver<String>) {
+    let ecoute = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let courriel = crate::courriel::Courriel::depuis(&settings::Smtp {
+        url: format!("smtp://{}", ecoute.local_addr().unwrap()),
+        from: "plbls.fr <no-reply@example.org>".into(),
+    })
+    .unwrap();
+    let (envoi, recus) = mpsc::unbounded_channel();
+    tokio::spawn(async move {
+        while let Ok((flux, _)) = ecoute.accept().await {
+            let mut flux = BufReader::new(flux);
+            flux.write_all(b"220 test\r\n").await.unwrap();
+            let (mut message, mut dans_le_corps) = (String::new(), false);
+            loop {
+                let mut ligne = String::new();
+                if flux.read_line(&mut ligne).await.unwrap_or(0) == 0 {
+                    break;
+                }
+                message.push_str(&ligne);
+                let reponse: &[u8] = match (dans_le_corps, ligne.trim_end()) {
+                    (true, ".") => {
+                        dans_le_corps = false;
+                        let _ = envoi.send(std::mem::take(&mut message));
+                        b"250 recu\r\n"
+                    }
+                    (true, _) => continue,
+                    (false, "DATA") => {
+                        dans_le_corps = true;
+                        b"354 vas-y\r\n"
+                    }
+                    (false, _) => b"250 ok\r\n",
+                };
+                flux.write_all(reponse).await.unwrap();
+            }
+        }
+    });
+    (courriel, recus)
 }
 
 pub fn session_de_test(access_exp: u64) -> Session {
@@ -290,6 +464,7 @@ impl Reponse {
 
 pub async fn appeler(state: &AppState, req: Request<Body>) -> Reponse {
     let r = crate::routes::web::router()
+        .merge(crate::routes::compte::router())
         .with_state(state.clone())
         .oneshot(req)
         .await

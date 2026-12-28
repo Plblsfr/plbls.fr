@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest'
 const cadrages: unknown[][] = []
 let montrer: (m: unknown) => void = () => {}
 
-vi.mock('maplibre-gl/dist/maplibre-gl-csp-worker.js?url', () => ({ default: '' }))
+vi.mock('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url', () => ({ default: '' }))
 vi.mock('maplibre-gl/dist/maplibre-gl.css', () => ({}))
 vi.mock('maplibre-gl', async () => {
   class Fausse {

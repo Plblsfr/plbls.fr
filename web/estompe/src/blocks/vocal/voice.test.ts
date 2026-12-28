@@ -40,6 +40,24 @@ describe('audioConstraints', () => {
   })
 })
 
+describe('pickScreen', () => {
+  afterEach(() => { voice.closePicker(); prefs.screenAudio = true; vi.unstubAllGlobals() })
+
+  it("demande le son du partage sans les voix de l'appel, ou pas de son du tout", async () => {
+    const video = { addEventListener: vi.fn(), stop: vi.fn() }
+    const audio = { getSettings: () => ({ restrictOwnAudio: true }), stop: vi.fn() }
+    const gdm = vi.fn(async (_: DisplayMediaStreamOptions) => ({ getVideoTracks: () => [video], getAudioTracks: () => [audio], getTracks: () => [video, audio] }))
+    vi.stubGlobal('navigator', { mediaDevices: { getDisplayMedia: gdm } })
+    prefs.screenAudio = true
+    await voice.pickScreen('system')
+    expect(gdm.mock.calls[0][0].audio).toEqual({ restrictOwnAudio: true })
+    expect(voice.step).toBe('preview')
+    prefs.screenAudio = false
+    await voice.pickScreen('system')
+    expect(gdm.mock.calls[1][0].audio).toBe(false)
+  })
+})
+
 describe('gateOpen', () => {
   it('suit push-to-talk, détection de voix ou reste ouverte', () => {
     expect(gateOpen(true, true, false, true)).toBe(false)

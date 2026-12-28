@@ -791,10 +791,12 @@ class VoiceController {
     try {
       const s = await navigator.mediaDevices.getDisplayMedia({
         video: { width: { ideal: q.width }, height: { ideal: q.height }, frameRate: { ideal: fps } },
-        audio: prefs.screenAudio,
+        audio: prefs.screenAudio && ({ restrictOwnAudio: true } as MediaTrackConstraints),
       })
       const v = s.getVideoTracks()[0]
       v.contentHint = screenMode(prefs.screenMotion).hint
+      const son = s.getAudioTracks()[0]?.getSettings() as { restrictOwnAudio?: boolean } | undefined
+      if (son) debug.log('info', 'partage', `son : voix de l'appel ${son.restrictOwnAudio ? 'exclues' : 'non exclues par ce navigateur'}`)
       this.setSource(v)
       v.addEventListener('ended', () => { if (this.preview === s) this.closePicker() }) // « Arrêter le partage » de la barre du navigateur
       this.preview = s

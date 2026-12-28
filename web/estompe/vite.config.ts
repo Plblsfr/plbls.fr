@@ -3,6 +3,7 @@ import { loadEnv, type Plugin } from 'vite'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { VitePWA } from 'vite-plugin-pwa'
 import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 // Version de l'app : celle de tauri.conf.json (la CI y écrit celle de .version avant le build).
@@ -15,7 +16,7 @@ const platformOf = (mode: string) => (native(mode) ? `../../apps/estompe/${mode}
 const dir = (p: string) => fileURLToPath(new URL(p, import.meta.url))
 
 const plblsEnv = Object.fromEntries(readFileSync('../../plbls.env', 'utf8').split('\n').map((l) => /^([A-Z0-9_]+)=(.*)$/.exec(l.trim())).filter((m) => m !== null).map((m) => [m[1], m[2]]))
-const VARIABLES_NATIVES = { VITE_API_URL: 'API_URL', VITE_GATEWAY_URL: 'GATEWAY_URL', VITE_KEYCLOAK_ISSUER: 'KEYCLOAK_ISSUER', VITE_ENTRACTE_URL: 'ENTRACTE_PUBLIC_URL', VITE_REGIE_URL: 'REGIE_PUBLIC_URL', VITE_SABLIER_URL: 'SABLIER_PUBLIC_URL', VITE_TIRELIRE_URL: 'TIRELIRE_PUBLIC_URL', VITE_GRIFFON_URL: 'GRIFFON_PUBLIC_URL', VITE_PELLICULE_URL: 'PELLICULE_PUBLIC_URL', VITE_ESCALE_URL: 'ESCALE_PUBLIC_URL', VITE_VIGIE_URL: 'VIGIE_PUBLIC_URL', VITE_GRENIER_URL: 'GRENIER_PUBLIC_URL', VITE_WEB_URL: 'WEB_PUBLIC_URL' }
+const VARIABLES_NATIVES = { VITE_API_URL: 'API_URL', VITE_GATEWAY_URL: 'GATEWAY_URL', VITE_KEYCLOAK_ISSUER: 'KEYCLOAK_ISSUER', VITE_ENTRACTE_URL: 'ENTRACTE_PUBLIC_URL', VITE_REGIE_URL: 'REGIE_PUBLIC_URL', VITE_SABLIER_URL: 'SABLIER_PUBLIC_URL', VITE_TIRELIRE_URL: 'TIRELIRE_PUBLIC_URL', VITE_GRIFFON_URL: 'GRIFFON_PUBLIC_URL', VITE_PELLICULE_URL: 'PELLICULE_PUBLIC_URL', VITE_ESCALE_URL: 'ESCALE_PUBLIC_URL', VITE_VIGIE_URL: 'VIGIE_PUBLIC_URL', VITE_GRENIER_URL: 'GRENIER_PUBLIC_URL', VITE_SENTINELLE_URL: 'SENTINELLE_PUBLIC_URL', VITE_WEB_URL: 'WEB_PUBLIC_URL' }
 const nativeEnv = (mode: string) => {
   if (!native(mode)) return {}
   const env = loadEnv(mode, process.cwd(), 'VITE_')
@@ -27,6 +28,24 @@ const guillemetsInsecables: Plugin = {
   apply: 'build',
   enforce: 'pre',
   transform: (code, id) => (/\.(svelte|ts)$/.test(id) ? { code: code.replaceAll('« ', '«\u00a0').replaceAll(' »', '\u00a0»'), map: null } : null),
+}
+
+const atelier = (mode: string): Plugin => {
+  let sortie = ''
+  return {
+    name: 'atelier',
+    apply: 'build',
+    configResolved: (c) => { sortie = resolve(c.root, c.build.outDir) },
+    closeBundle: {
+      order: 'post',
+      sequential: true,
+      async handler() {
+        if (native(mode) || /e2e-(?!atelier)/.test(sortie)) return
+        const { construireAtelier } = await import('./atelier/construire.mjs')
+        await construireAtelier(sortie)
+      },
+    },
+  }
 }
 
 export default defineConfig(({ mode }) => ({
@@ -55,7 +74,7 @@ export default defineConfig(({ mode }) => ({
       workbox: {
         importScripts: ['push-sw.js'],
         globPatterns: ['**/*.{js,css,svg,woff2}'],
-        globIgnores: ['config.js'],
+        globIgnores: ['config.js', 'atelier/**'],
         navigateFallback: null,
         runtimeCaching: [{
           urlPattern: ({ request, url }) => url.pathname === '/config.js' || (request.mode === 'navigate' && !/^\/(api|updates)\//.test(url.pathname)),
@@ -64,13 +83,14 @@ export default defineConfig(({ mode }) => ({
         }],
       },
     }),
+    atelier(mode),
   ],
   define: { __APP_VERSION__: JSON.stringify(appVersion), ...nativeEnv(mode) },
   build: { target: 'es2022', sourcemap: false, assetsInlineLimit: (fichier) => (fichier.endsWith('.woff2') ? false : undefined) },
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],
-    include: ['src/**/*.test.ts', 'plateforme/src/**/*.test.ts', '../../apps/estompe/windows/src/**/*.test.ts', '../../apps/estompe/macos/src/**/*.test.ts', '../../apps/estompe/android/src/**/*.test.ts', '../../apps/estompe/crates/core/ts/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'atelier/**/*.test.ts', 'plateforme/src/**/*.test.ts', '../../apps/estompe/windows/src/**/*.test.ts', '../../apps/estompe/macos/src/**/*.test.ts', '../../apps/estompe/android/src/**/*.test.ts', '../../apps/estompe/crates/core/ts/**/*.test.ts'],
     css: false,
     testTimeout: 20000, // runners CI lents : le 1er rendu à froid dépasse 5 s
   },

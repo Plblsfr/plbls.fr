@@ -3,6 +3,7 @@
   import { untrack } from 'svelte'
   import { api } from '../../lib/api'
   import { REPORT_CATEGORIES, REPORT_STATUS, label } from './report'
+  import { hrefs } from '../../lib/route.svelte'
   import { openReport, reportNav } from './report.svelte'
   import { Lecture } from '../../lib/lecture.svelte'
 
@@ -17,6 +18,7 @@
   <div class="p-carte p-carte-pleine">
     <p class="v-note">Un problème ? Décris-le, joins une capture : les administrateurs le verront. <span class="rep-raccourci">Raccourci : <kbd>Ctrl+Alt+B</kbd> (PC).</span></p>
     <button class="plbls-button rep-signaler" onclick={() => void openReport()}><Icon name="bug" size={16} />Signaler un bug</button>
+    <p class="v-note">Une idée pour changer une page ? <a href={hrefs.atelier()}>Ouvre l’Atelier</a>, modifie la page et envoie-la.</p>
   </div>
 </section>
 <section class="p-section">

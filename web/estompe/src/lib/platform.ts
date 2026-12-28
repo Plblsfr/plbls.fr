@@ -146,6 +146,9 @@ export interface IaDriver {
 
 export interface PhotosRecues { ouvrir: boolean; fichiers: File[]; refusees: number }
 
+export type OptionsCle = PublicKeyCredentialCreationOptionsJSON & { rp: { id: string } }
+export interface CleCreee { id: string; client_data: string; attestation_object: string }
+
 export interface Platform {
   /** Plateforme déclarée au serveur (tableau de bord d'administration). */
   id(): string
@@ -153,6 +156,7 @@ export interface Platform {
   /** Absent : connexion par le gateway (cookie de session). */
   auth?: AuthDriver
   notifications: NotificationDriver
+  creerCle?(options: OptionsCle): Promise<CleCreee>
   capture?: CaptureDriver
   globalPtt?: GlobalPttDriver
   debugStore?: DebugStore

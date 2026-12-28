@@ -1,0 +1,32 @@
+# Analyse quotidienne des failles connues (dépendances, images) et de ce qui est visible d'Internet, envoyée à Sentinelle (docs/sentinelle/README.md).
+# Le dépôt est public : rien de ce qui est trouvé n'est écrit dans les journaux du workflow.
+# Secrets de l'environnement packages (main et develop) : SENTINELLE_ANALYSE_TOKEN, et SENTINELLE_PACKAGES_TOKEN (read:packages seulement, jamais PACKAGES_PAT à un outil tiers).
+name: sentinelle-analyse
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sentinelle-analyse
+
+jobs:
+  analyse:
+    runs-on: ubuntu-latest
+    environment: packages
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - env:
+          SENTINELLE_ANALYSE_TOKEN: ${{ secrets.SENTINELLE_ANALYSE_TOKEN }}
+          TRIVY_USERNAME: ${{ github.repository_owner }}
+          TRIVY_PASSWORD: ${{ secrets.SENTINELLE_PACKAGES_TOKEN }}
+        run: node scripts/sentinelle/analyser.mjs

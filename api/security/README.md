@@ -23,11 +23,11 @@ just security-dev down     # arrête tout (reset supprime aussi les volumes)
 
 ## Production
 
-Service `auth-gateway` (sessions dans le Redis partagé `redis`) de la stack [`deploy/docker-compose.yml`](../../deploy/docker-compose.yml) ; variables dans `deploy/security/.env.example` (secrets dans `secret/security` de Vault, voir [`deploy/README.md`](../../deploy/README.md)).
+Service `auth-gateway` (sessions dans le Redis partagé `redis`) de [`deploy/security/docker-compose.auth-gateway.yml`](../../deploy/security/docker-compose.auth-gateway.yml) ; variables dans `deploy/security/.env.example` (secrets dans `secret/security` de Vault, voir [`deploy/README.md`](../../deploy/README.md)).
 
 Les routes des micro-services sont dans `config/routes.toml` (modèle : `config/routes.example.toml`), embarqué dans l'image : modifier une route = commit, CI, redéploiement.
 
-L'image est testée en PR (`.github/workflows/ci.yml`) et publiée par `.github/workflows/livraison.yml` : `edge` à chaque push sur `main`, puis `X.Y.Z`, `latest` et le SHA du commit sur un tag `security-vX.Y.Z` (la version du tag doit égaler celle de `Cargo.toml`). Pour figer une version : `GATEWAY_TAG=X.Y.Z` dans le `.env` du compose. Aucun secret à ajouter : la CI utilise `GITHUB_TOKEN`.
+Le code est testé en PR (`.github/workflows/ci.yml`), l'image construite sur la PR de livraison puis publiée (`X.Y.Z` et `latest`) par `.github/workflows/livraison.yml` à la fusion de cette PR, avec le tag `security-vX.Y.Z`. Pour figer une version : `GATEWAY_TAG=X.Y.Z` dans le `.env` du compose. Secrets : voir `docs/estompe/ci.md`.
 
 Le conteneur écoute sur le port `8080` (domaine `api.plbls.fr/security`) : le TLS est terminé par le reverse proxy, qui doit ajouter l'IP cliente en dernière entrée de `X-Forwarded-For` (le gateway limite `/auth/login|register|callback` par IP, `rate_limit.auth_per_minute`) et limiter aussi le débit de Keycloak (`auth.plbls.fr`).
 

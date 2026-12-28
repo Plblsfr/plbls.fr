@@ -44,7 +44,7 @@ impl AppState {
     pub fn routeur(&self) -> axum::Router {
         let (api, _) = routes::api().split_for_parts();
         api.merge(routes::openapi::router())
-            .layer(tower_http::trace::TraceLayer::new_for_http())
+            .layer(axum::middleware::from_fn(commun::journal::requetes))
             .with_state(self.clone())
     }
 }

@@ -28,7 +28,7 @@
   const change = $derived(status !== open.status)
   let prevenir = $state(false)
   let message = $state('')
-  const choisirStatut = (v: ReportStatus) => { prevenir = v === 'resolved'; message = annonceDe(v, open.title) }
+  const choisirStatut = (v: ReportStatus) => { prevenir = v === 'resolved'; message = annonceDe(v, open.title, open.category) }
 
   let shots = $state<{ id: string; url: string }[]>([])
   $effect(() => {
@@ -160,9 +160,9 @@
 {/if}
 {#if open.logs}
   <details class="rp-det">
-    <summary class="v-lbl">Journal technique</summary>
+    <summary class="v-lbl">{open.category === 'interface' ? 'Détail pour refaire l’écran' : 'Journal technique'}</summary>
     <pre class="logs">{open.logs}</pre>
-    <Bouton variante="contour" compact onclick={telechargerJournal}><Icon name="telecharge" size={16} />Télécharger le journal</Bouton>
+    <Bouton variante="contour" compact onclick={telechargerJournal}><Icon name="telecharge" size={16} />{open.category === 'interface' ? 'Télécharger le détail' : 'Télécharger le journal'}</Bouton>
   </details>
 {/if}
 

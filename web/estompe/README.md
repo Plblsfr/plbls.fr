@@ -35,7 +35,7 @@ système de Chromium doivent être présentes).
 - `src/lib/platform.ts` : interface `Platform` (connexion, mises à jour, notifications, partage natif, raccourci global, espaces, emplacements d'interface…) et objet `platform` que tout le frontend appelle. Le frontend ne teste jamais la plateforme (`isDesktop`, agent, `__TAURI_INTERNALS__`) : chaque plateforme fournit son code. Chaque plateforme (`plateforme/` pour le web, `apps/estompe/windows/` et `apps/estompe/android/` à la racine du dépôt) a un `src/platform.ts` qui exporte son `platform` ; le mode de build choisit lequel (`@platform`, alias Vite) : `vite build` (web), `--mode windows`, `--mode android` (URL de production lues dans `plbls.env` à la racine du dépôt). `src/platform-init.ts`, premier import de `main.ts`, l'installe. Le code partagé par les deux apps Tauri (OAuth PKCE, `native_fetch`, journal debug) est dans `apps/estompe/crates/core/ts/`.
 - Un nouveau comportement propre à une plateforme : ajouter une capacité optionnelle à `Platform` (absente = rien à faire), l'implémenter dans le dossier concerné, jamais un `if` dans `src/`. Une page de réglages entière propre à une plateforme passe par `slots.settingsPages` : chaque entrée (`id`, `label`, `icon`, `badge`, `index` pour la recherche, `visible()`, `page`) devient un onglet des paramètres après ceux du cœur, ouvert par `openSettings(id)`. Les tests de `plateforme/`, `apps/estompe/windows/`, `apps/estompe/android/` et `apps/estompe/crates/core/ts/` tournent avec ceux du frontend (`npm test`).
 - `src/blocks/<nom>` : un dossier par bloc optionnel (composants, état, tests), avec les noms et dépendances des blocs du backend (`registry.ts`). Le serveur annonce les blocs actifs dans `blocks` de `GET /me` ; `app.on('<nom>')` masque l'interface d'un bloc désactivé ou dont une dépendance l'est. Un nouveau bloc : l'ajouter à `BLOCKS` (le test échoue pour un dossier non déclaré).
-- `src/components`, `src/views` : interface du cœur.
+- `src/components`, `src/views` : interface du cœur. Avant d'y écrire un élément : chercher dans `@plbls/ui-svelte`, adapter ce qui existe, et passer dans la lib ce qui est fait deux fois ([« Avant de créer »](../../packages/ui-svelte/README.md#avant-de-créer)).
 - Micro du vocal (`src/lib/micprocessor.ts`) : en réduction de bruit « Renforcée » (par défaut), DeepFilterNet3 (paquet npm `@lofcz/deepfilternet-web`, MIT ou Apache-2.0, modèle intégré au WASM de 34 Mo, 12,8 Mo en gzip), chargé à la demande depuis le site lui-même, jamais depuis un CDN, et compilé une fois par session. Son worklet (`deepfilter.worklet.ts`) ajoute un `TextDecoder` minimal, absent du contexte d'un AudioWorklet. Il exige un `AudioContext` à 48 kHz : à une autre fréquence, ou si le WASM ne se charge pas, RNNoise (`@sapphi-red/web-noise-suppressor`) le remplace, ce que le journal de débogage indique (`vocal`). Le WASM n'est pas précaché par le service worker.
 - Écho du vocal : l'annulation d'écho du navigateur ne retire que le son joué sur la sortie qu'elle surveille. LiveKit n'applique pas à son `AudioContext` la sortie passée à la création de la salle, donc `join` la réapplique avec `switchActiveDevice` une fois connecté ; sans cela, le son sort par la sortie par défaut et l'écho n'est plus retiré.
 - `src/fonts/twemoji.woff2` : police couleur des emojis (famille `Estompe Emoji`, `src/styles/emoji.css`), placée après la police de texte et avant celle du système, pour que tous les appareils affichent les mêmes emojis, y compris ceux que la police du système n'a pas (drapeaux, emojis récents sous Windows). C'est Twemoji 15.0.3 au format COLR (paquet npm `twemoji-colr-font`, OFL-1.1 ; dessins de Twitter sous CC-BY 4.0), où chaque ligature qui contient `U+FE0F` a une copie sans ce caractère : Chromium retire `U+FE0F` avant de composer le texte, sans quoi les touches (1️⃣) et les séquences genrées ou de drapeaux s'affichent en morceaux. Pour une nouvelle version, refaire cette copie avec fontTools (`GSUB`, sous-tables de ligatures), puis vérifier dans Chromium que chaque emoji de `emoji-data.json` s'affiche en un seul glyphe.
@@ -223,12 +223,34 @@ système de Chromium doivent être présentes).
   - Styles : `src/styles/voyages.css` (classes `voy-*`).
 - `plateforme/` : plateforme web (son `src/` et l'image nginx). Hors de `web/estompe/` : `apps/estompe/windows/` et `apps/estompe/android/` (coques Tauri, chacune avec son `src-tauri`), `apps/estompe/crates/core` (commandes Rust communes aux deux), `.version` à la racine (version de chaque élément d’Estompe et des services : api, web, windows, android, security, aegis…).
 - `plateforme/docker` : image nginx. Une même image sert tous les environnements : `API_URL`, `GATEWAY_URL`, `VOICE_URL`
-  (et `KEYCLOAK_ISSUER` pour l'app Windows, `ENTRACTE_PUBLIC_URL` pour Entracte, `REGIE_PUBLIC_URL` pour Régie, `SABLIER_PUBLIC_URL` pour Sablier, `TIRELIRE_PUBLIC_URL` pour Tirelire, `GRIFFON_PUBLIC_URL` pour Griffon, `PELLICULE_PUBLIC_URL` pour Pellicule, `ESCALE_PUBLIC_URL` pour Escale, `VIGIE_PUBLIC_URL` pour les surveillances de Vigie, `GRENIER_PUBLIC_URL` pour le suivi du NAS par Grenier) sont lus au démarrage du conteneur et génèrent `config.js` et la CSP.
+  (et `KEYCLOAK_ISSUER` pour l'app Windows, `ENTRACTE_PUBLIC_URL` pour Entracte, `REGIE_PUBLIC_URL` pour Régie, `SABLIER_PUBLIC_URL` pour Sablier, `TIRELIRE_PUBLIC_URL` pour Tirelire, `GRIFFON_PUBLIC_URL` pour Griffon, `PELLICULE_PUBLIC_URL` pour Pellicule, `ESCALE_PUBLIC_URL` pour Escale, `VIGIE_PUBLIC_URL` pour les surveillances de Vigie, `GRENIER_PUBLIC_URL` pour le suivi du NAS par Grenier, `SENTINELLE_PUBLIC_URL` pour les journaux de Sentinelle) sont lus au démarrage du conteneur et génèrent `config.js` et la CSP.
   `connect-src` et `media-src` n'autorisent que ces hôtes (API, WebSocket, LiveKit, Entracte, Régie, Sablier, Tirelire, Griffon, Escale, gateway), plus `https://data.geopf.fr` dans `connect-src` et `img-src` pour la carte des voyages : un fichier vidéo ou un flux HLS
   hébergé ailleurs ne se lit pas dans « Regarder ensemble » ni dans le salon Vidéos. Les apps Windows et Android ont la même règle
   (`tauri.conf.json`) et n'ouvrent dans le navigateur système que les liens `https:`, `mailto:` et `tel:`. Elles partagent les liens (invitations, voyages, badges) vers `WEB_PUBLIC_URL` de `plbls.env`
   (`config.webUrl`, `lienPublic`) et non vers leur origine `tauri.localhost` ; le front web garde son origine. Les en-têtes de sécurité
   (`estompe-headers.inc`) s'appliquent aussi à `/updates/` et `/healthz` ; HSTS relève du proxy TLS, cette image ne le pose pas.
+
+## Atelier
+
+L'Atelier (`#/atelier`) laisse chacun proposer une modification de Plbls : choisir une page dans une copie, la modifier (textes, styles, blocs,
+dessin), puis envoyer l'idée. Rien n'est à redessiner quand l'interface change : la copie est le build lui-même.
+
+- **Construction** : à la fin de `npm run build` (web seulement), `atelier/construire.mjs` écrit `dist/atelier/`. `web.html` reprend `index.html` du build
+  et charge les mêmes fichiers de `/assets/` ; `windows/` est un second build, pour Clips et l'IA locale. Ignoré pour les e2e, sauf `e2e:atelier`.
+- **Données** : `atelier/copie/copie.js` remplace dans la copie le réseau (`fetch`, `WebSocket`, images) et le stockage du navigateur. Les réponses sont
+  enregistrées dans `atelier/copie/donnees/*.json`, inventées, sans rien de réel. `vivant.js` joue les vocaux, les films et le dessin ;
+  une importmap remplace LiveKit par `faux-livekit.js`. Une page qui appelle une nouvelle route de l'API a besoin d'une réponse dans `donnees/`.
+- **Pages et blocs** : la liste des pages est dans `atelier/pages.js`, celle des blocs dans `atelier/catalogue.js`. `atelier/atelier.test.ts` échoue si un espace
+  n'a aucune page, ou si un composant de `@plbls/ui-svelte` n'est pas proposé. On peut aussi atteindre une page absente de la liste en naviguant dans la copie.
+- **Gestes** : tout se fait sur la page (`atelier/atelier.js`, calculs dans `glisser.js`). Glisser un élément l'insère là où une barre rose s'affiche, sinon il reste où on le
+  lâche (Alt pour ne jamais l'insérer) ; les poignées l'étirent ; un double-clic, ou un second toucher, écrit dedans ; un bloc se glisse depuis le panneau.
+  Clavier : flèches, Suppr, Ctrl+D, Ctrl+Z.
+- **Envoi** : l'outil tourne dans une iframe et passe l'idée à `src/sections/atelier/AtelierSpace.svelte`, qui crée un signalement de catégorie `interface`
+  avec une image avant, une image après, et dans les logs le détail de chaque changement avec son fichier source. Il se lit dans Administration > Signalements ; son auteur
+  le suit dans Paramètres > Signalements. Même limite que les signalements : cinq par heure.
+- **Sécurité** : `/atelier/` a sa propre CSP (`plateforme/docker/40-estompe-config.sh`), sans accès à l'API. Les apps natives l'ouvrent depuis plbls.fr.
+
+`npm run e2e:atelier` envoie une idée, puis ouvre et modifie chaque page de la copie.
 
 ## Tests de bout en bout
 
@@ -300,10 +322,10 @@ L'app vérifie les mises à jour 15 s après le démarrage puis toutes les 6 h, 
 sans assistant). La clé publique et l'adresse (`https://plbls.fr/updates/latest.json`) sont dans `tauri.conf.json` ; la clé
 privée est dans `~/.tauri/estompe.key` (hors dépôt, **à sauvegarder** : perdue, plus aucune installation ne peut être mise à jour).
 
-Publier une version : fusionner dans `main`, puis lancer à la main le workflow `estompe-livraison-app` sur `main` (onglet Actions de GitHub, « Run workflow ») ou pousser un tag `estompe-app-vX.Y.Z` (l'API a le sien, `estompe-api-vX.Y.Z` : voir `docs/estompe/AGENTS.md`) ; la fusion seule ne construit plus rien. La CI
-(`.github/workflows/estompe-livraison-app.yml`) exécute `apps/estompe/windows/scripts/release-windows.sh`, embarque l'installeur signé et `latest.json` dans l'image
-`web` (servis sur `/updates/`) : le déploiement de l'image suffit. Secret du dépôt requis : `TAURI_SIGNING_PRIVATE_KEY`
-(contenu de `~/.tauri/estompe.key`). Les apps ne se mettent à jour que si `version` a augmenté : `.version` (racine) monte une fois par livraison, à la fusion de la PR de version tenue à jour par la CI (`scripts/estompe/bump-version.mjs`) : minor +1 si au moins une fusion `feat/…` a touché l'élément depuis la précédente, sinon patch +1 (`release/…` ne compte pas), et au build `bump-version.mjs --apply` recopie `windows` et `android` dans `tauri.conf.json`, `Cargo.toml` et `Cargo.lock`. Voir `docs/estompe/AGENTS.md`. Pour une version majeure, modifier `.version` à la main. L'utilisateur voit un bouton « Mettre à jour » (barre latérale et Paramètres) ; il n'est forcé que si `api/estompe/core/updates.json` le demande au moment de la release (voir « Mises à jour forcées »).
+Publier une version : fusionner la PR de livraison, qui pose le tag `estompe-app-vX.Y.Z` (l'API a le sien, `estompe-api-vX.Y.Z` : voir `docs/estompe/AGENTS.md`). Sur cette PR, la CI
+(`apps/estompe/windows/ci/construire.sh`) exécute `apps/estompe/windows/scripts/release-windows.sh`, embarque l'installeur signé et `latest.json` dans l'image
+`web` (servis sur `/updates/`) : le tag lui donne son numéro, et le déploiement de l'image suffit. Secret du dépôt requis : `TAURI_SIGNING_PRIVATE_KEY`
+(contenu de `~/.tauri/estompe.key`). Les apps ne se mettent à jour que si `version` a augmenté : `.version` (racine) monte une fois par livraison, sur la PR de livraison (`scripts/estompe/bump-version.mjs`) : minor +1 si au moins une fusion `feat/…` a touché l'élément depuis la précédente, sinon patch +1 (`release/…` ne compte pas), et au build `bump-version.mjs --apply` recopie `windows` et `android` dans `tauri.conf.json`, `Cargo.toml` et `Cargo.lock`. Voir `docs/estompe/AGENTS.md`. Pour une version majeure, modifier `.version` à la main. L'utilisateur voit un bouton « Mettre à jour » (barre latérale et Paramètres) ; il n'est forcé que si `api/estompe/core/updates.json` le demande au moment de la release (voir « Mises à jour forcées »).
 
 L'app n'installe que des paquets signés par la clé correspondant à la clé publique du build.
 
@@ -332,6 +354,9 @@ Au démarrage, avant toute webview, `apps/estompe/windows/src-tauri/src/webview2
 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` (même environnement pour la fenêtre principale et les overlays, sinon WebView2 refuse de les créer) :
 `--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,SpareRendererForSitePerProcess,BackForwardCache` (les trois premières sont celles de Tauri par défaut,
 réunies en une seule liste car seule la dernière `--disable-features` compte), `--renderer-process-limit=1`, `--disable-site-isolation-trials` et `--js-flags=--optimize-for-size`.
+Si un écran est branché sur une carte AMD, `--disable-direct-composition` et `--disable-skia-graphite` s'ajoutent, même options d'économie désactivées. Sans la première, l'image du
+curseur se fige en plein écran vidéo alors que le pointeur bouge. La seconde évite que le processus graphique redémarre quand on redimensionne la fenêtre avec la première
+(https://github.com/MicrosoftEdge/WebView2Feedback/issues/5865).
 Options de l'étude écartées :
 - `CalculateNativeWinOcclusion` : sous Windows, c'est elle qui arrête le rendu d'une fenêtre recouverte, par un jeu par exemple ;
 - `--disable-extensions` : sans effet, les extensions de WebView2 sont désactivées par défaut ;
@@ -339,7 +364,7 @@ Options de l'étude écartées :
 
 Fenêtre principale réduite ou masquée : niveau de mémoire cible bas (`ICoreWebView2_19::MemoryUsageTargetLevel`), rétabli quand elle reprend le focus.
 L'interrupteur « Options d'économie de mémoire de WebView2 » (Paramètres › Débogage) écrit `options-webview2` dans `%LOCALAPPDATA%\fr.plbls.estompe` pour
-les désactiver au prochain démarrage et comparer les mesures. Une variable `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` déjà définie est laissée telle quelle.
+désactiver les options d'économie au prochain démarrage et comparer les mesures. Une variable `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` déjà définie est laissée telle quelle.
 Les options actives figurent dans le journal de debug et dans l'export de mesures.
 
 ### Overlay natif (expérimental)
@@ -362,7 +387,7 @@ L'origine de sa fenêtre est `tauri://localhost`, à garder dans les variables `
 apps/estompe/macos/scripts/release-macos.sh   # sur un Mac → web/estompe/plateforme/dist-updates/Estompe.dmg
 ```
 
-En PR, le job `estompe-macos` compile l'app, l'installe depuis le dmg, vérifie qu'elle démarre et garde le dmg 7 jours (artefact `app-mac`). À la livraison, le job `macos` le publie sur `/updates/Estompe.dmg`.
+Sur la PR de livraison, `apps/estompe/macos/ci/construire.sh` compile l'app, l'installe depuis le dmg, vérifie qu'elle démarre et garde le dmg. La fusion le publie sur `/updates/Estompe.dmg`. Une PR ordinaire ne compile pas l'app Mac.
 
 ## Applications Android et iOS (hors stores)
 
