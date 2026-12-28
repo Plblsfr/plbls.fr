@@ -1,1 +1,0 @@
-- [x] Nouveau logo de Virage. La carte dépliée et son itinéraire remplacent le loup : écran du téléphone, icône de l'application (et sa version monochrome) et `docs/virage/logo`. Non vérifié : build Android et rendu sur un appareil.
