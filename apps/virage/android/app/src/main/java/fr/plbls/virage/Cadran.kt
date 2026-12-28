@@ -25,7 +25,7 @@ import kotlin.math.roundToInt
 
 private const val ECART_DP = 4
 private const val AIR_DP = 3
-private const val PIED_VITESSE = 0.1f
+private const val PIED_VITESSE = 0.04f
 private const val SERRE_UNITE = 0.22f
 private const val PART_MARGE = 0.7f
 
@@ -40,16 +40,16 @@ class Tailles(
 )
 
 val TELEPHONE = Tailles(
-  rond = 68, panneau = 46, debord = 24, hausse = 16, hausseRadar = 38, vitesse = 28f, vitesseLongue = 23f, unite = 13f, limite = 20f, limiteLongue = 16.5f,
-  etiquette = 15f, rue = 17f, lignesRue = 1, largeurRue = 120, cotesRue = 108, hausseRue = 28,
+  rond = 68, panneau = 46, debord = 28, hausse = 22, hausseRadar = 38, vitesse = 28f, vitesseLongue = 23f, unite = 13f, limite = 20f, limiteLongue = 16.5f,
+  etiquette = 15f, rue = 17f, lignesRue = 1, largeurRue = 120, cotesRue = 112, hausseRue = 28,
   habit = Habit(
     etiquette = R.drawable.etiquette, fond = R.color.encre, encre = R.color.encre_inverse, cadran = R.drawable.cadran, vitesse = R.color.encre, unite = R.color.gris,
     graisse = 400, relief = 0,
   ),
 )
 val VOITURE = Tailles(
-  rond = 84, panneau = 60, debord = 38, hausse = 17, hausseRadar = 51, vitesse = 32f, vitesseLongue = 28f, unite = 16f, limite = 24f, limiteLongue = 24f,
-  etiquette = 24f, rue = 24f, lignesRue = 2, largeurRue = 176, cotesRue = 138, hausseRue = 8,
+  rond = 84, panneau = 60, debord = 43, hausse = 23, hausseRadar = 51, vitesse = 32f, vitesseLongue = 28f, unite = 16f, limite = 24f, limiteLongue = 24f,
+  etiquette = 24f, rue = 24f, lignesRue = 2, largeurRue = 176, cotesRue = 143, hausseRue = 8,
   habit = Habit(
     etiquette = R.drawable.bandeau, fond = R.color.bandeau, encre = R.color.encre_bandeau, cadran = R.drawable.cadran_voiture, vitesse = R.color.encre_bandeau,
     unite = R.color.gris_bandeau, graisse = 600, relief = 6,
@@ -76,6 +76,7 @@ class Cadran @JvmOverloads constructor(contexte: Context, attributs: AttributeSe
   }
   private val rond = LinearLayout(contexte).apply {
     orientation = VERTICAL
+    gravity = Gravity.CENTER
     elevation = 6.dp.toFloat()
     isScreenReaderFocusable = true
     setPadding(0, 0, 0, (PIED_VITESSE * tailles.rond.dp).roundToInt())
@@ -166,7 +167,6 @@ class Cadran @JvmOverloads constructor(contexte: Context, attributs: AttributeSe
     val panneaux = listOf(limite, radar).filter { it.isVisible }
     if (panneaux == mordus) return
     mordus = panneaux
-    rond.gravity = Gravity.CENTER_HORIZONTAL or if (panneaux.isEmpty()) Gravity.CENTER_VERTICAL else Gravity.BOTTOM
     val morsure = Path()
     panneaux.map { it.layoutParams as FrameLayout.LayoutParams }.forEach {
       val rayon = it.width / 2f

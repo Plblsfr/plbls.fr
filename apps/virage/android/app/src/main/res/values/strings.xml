@@ -3,7 +3,7 @@
   <string name="nom" translatable="false">Virage</string>
   <string name="attribution" translatable="false">© IGN – Plan IGN · trajets © OpenStreetMap · météo Open-Meteo</string>
   <string name="sources">Sources et licences</string>
-  <string name="sources_detail">Fond de carte et recherche\u00a0: © IGN, Plan IGN et Géoplateforme (<a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence">Licence Ouverte 2.0</a>)\n\nTrajets, limitations et péages\u00a0: © les contributeurs d’<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL), calcul par Valhalla\n\nMagasins et services\u00a0: © les contributeurs d’OpenStreetMap (ODbL), recherche par <a href="https://github.com/komoot/photon">Photon</a>\n\nPluie\u00a0: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0)\n\nTrafic\u00a0: © TomTom\n\nZones de danger, carburants et bornes\u00a0: data.gouv.fr et data.economie.gouv.fr (Licence Ouverte)\n\nNoms et enseignes des stations\u00a0: <a href="https://www.data.gouv.fr/datasets/referentiel-des-noms-et-enseignes-de-stations-service-enrichi-par-openstreetmap">Chiffrex</a>, d’après OpenStreetMap, © les contributeurs d’OpenStreetMap (<a href="https://opendatacommons.org/licenses/odbl/">ODbL</a>)\n\nIncidents\u00a0: Bison Futé (Licence Ouverte)\n\nParkings\u00a0: transport.data.gouv.fr (ODbL)</string>
+  <string name="sources_detail">Fond de carte et recherche\u00a0: © IGN, Plan IGN et Géoplateforme (<a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence">Licence Ouverte 2.0</a>)\n\nTrajets, limitations et péages\u00a0: © les contributeurs d’<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL), calcul par Valhalla\n\nMagasins et services\u00a0: © les contributeurs d’OpenStreetMap (ODbL), recherche par <a href="https://github.com/komoot/photon">Photon</a>\n\nPluie\u00a0: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0)\n\nZones de danger, carburants et bornes\u00a0: data.gouv.fr et data.economie.gouv.fr (Licence Ouverte)\n\nNoms et enseignes des stations\u00a0: <a href="https://www.data.gouv.fr/datasets/referentiel-des-noms-et-enseignes-de-stations-service-enrichi-par-openstreetmap">Chiffrex</a>, d’après OpenStreetMap, © les contributeurs d’OpenStreetMap (<a href="https://opendatacommons.org/licenses/odbl/">ODbL</a>)\n\nIncidents et bouchons\u00a0: Bison Futé (Licence Ouverte)\n\nParkings\u00a0: transport.data.gouv.fr (ODbL)</string>
   <string name="fermer">Fermer</string>
   <string name="demarrer">Rouler sans destination</string>
   <string name="arreter">Arrêter le trajet</string>
@@ -135,7 +135,7 @@
   <string name="bouchons">%s de bouchons</string>
   <string name="bouchons_inconnus">Bouchons inconnus</string>
   <string name="bouchons_partiels">Bouchons inconnus par endroits</string>
-  <string name="bouchons_jusqua">Bouchons inconnus après %s</string>
+  <string name="bouchons_connus">Bouchons connus sur %s</string>
   <string name="radars_aucun">Aucune zone radar</string>
   <plurals name="radars">
     <item quantity="one">%d zone radar</item>

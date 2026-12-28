@@ -186,7 +186,7 @@ class EcranVoiture(contexte: CarContext, seance: Lifecycle? = null) : Screen(con
     carte.nommerRue(carContext.virage.rueVisible())
     cadran.montrer(position, carContext.virage.vitesse.value)
     cadran.isVisible = carContext.virage.cadranVisible()
-    carte.signaler(carContext.virage.bulletin.value?.alertes.orEmpty())
+    carte.signaler(carContext.virage.alertesVisibles())
     if (!localise) {
       localise = true
       invalidate()

@@ -271,7 +271,7 @@ private fun Context.etatTrajet(trajet: Trajet): List<String> = listOfNotNull(
   getString(R.string.route_fermee).takeIf { trajet.fermeture },
   texteDuree(trajet.retardS).takeIf { trajet.retardS >= 60 }?.let { getString(R.string.bouchons, it) },
   getString(if (trajet.retardS >= 60) R.string.bouchons_partiels else R.string.bouchons_inconnus).takeIf { trajet.bouchonsInconnus },
-  trajet.bouchonsJusquaM?.let { getString(R.string.bouchons_jusqua, texteDistance(it)) },
+  trajet.bouchonsConnusM?.let { if (it == 0) getString(R.string.bouchons_inconnus) else getString(R.string.bouchons_connus, texteDistance(it)) },
   trajet.radars?.let { if (it == 0) getString(R.string.radars_aucun) else resources.getQuantityString(R.plurals.radars, it, it) },
 )
 

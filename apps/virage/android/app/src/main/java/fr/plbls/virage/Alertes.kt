@@ -23,7 +23,7 @@ private const val SIGNAL_M = 1500
 const val ZONE = "zone_danger"
 private const val FERMETURE = "fermeture"
 private const val BOUCHON = "bouchon"
-private const val TOMTOM = "tomtom"
+private const val TRAFICOLOR = "traficolor"
 private const val ATTENTE_MIN_S = 120
 private val DISCRETS = setOf("travaux", "voie_fermee", "limitation")
 
@@ -52,7 +52,7 @@ data class Reperee(val alerte: Alerte, val debut: Double, val fin: Double, val e
   }
 
   fun discrete(parcouru: Double) =
-    alerte.genre in DISCRETS || alerte.genre == BOUCHON && alerte.source == TOMTOM && retardS(parcouru) < ATTENTE_MIN_S
+    alerte.genre in DISCRETS || alerte.genre == BOUCHON && alerte.source == TRAFICOLOR && retardS(parcouru) < ATTENTE_MIN_S
 }
 
 data class Proche(val alerte: Alerte, val distanceM: Int, val resteM: Int) {
@@ -116,6 +116,11 @@ fun reperer(alertes: List<Alerte>, route: Ligne): List<Reperee> {
     val premier = premierSegment(route, zone) ?: return@mapNotNull null
     placer(alerte, route, route.cumul[premier.first], route.cumul[premier.last])
   }.sortedBy(Reperee::debut)
+}
+
+fun zonesContraires(alertes: List<Alerte>, route: Ligne): Set<String> {
+  val zones = alertes.filter { it.genre == ZONE && it.cap != null }
+  return reperer(zones.map { it.copy(cap = null) }, route).mapTo(mutableSetOf()) { it.alerte.id } - reperer(zones, route).map { it.alerte.id }.toSet()
 }
 
 private fun premierSegment(route: Ligne, zone: Cadre): IntRange? {

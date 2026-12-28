@@ -1,5 +1,5 @@
 mod bison_fute;
-mod carburants;
+pub mod carburants;
 mod carte_radars;
 pub mod csv;
 mod datatourisme;
