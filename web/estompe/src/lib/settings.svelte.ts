@@ -20,7 +20,7 @@ export const SETTINGS_ICONS: Record<SettingsTab, IconName> = {
 }
 
 export const SETTINGS_INDEX: Record<SettingsTab, readonly string[]> = {
-  account: ['Photo', 'Pseudo', 'Mot de passe et adresse e-mail', 'Ta photo sur chaque serveur', 'Session', 'Se déconnecter'],
+  account: ['Photo', 'Pseudo', 'Adresse e-mail', 'Mot de passe', 'Clés d’accès et double authentification', 'Ta photo sur chaque serveur', 'Session', 'Se déconnecter'],
   notifications: ['Notifications sur cet appareil', 'Notification de test', 'Ne pas déranger', 'Couper toutes les notifications', 'Types de notifications', 'Messages privés', 'Mentions', 'Messages de salon',
     'Activité vocale', 'Contenu et son', "Afficher l'aperçu", "Son à la réception d'une notification", 'Par serveur et par salon', 'Régler un autre salon', 'Ne pas me prévenir quand on écrit à tout le monde'],
   voice: ['Micro et sortie', 'Micro', 'Sortie audio', 'Caméra', 'Volume du micro', 'Réduction de bruit', 'Activation du micro', 'Détection de voix', 'Parler en maintenant une touche', 'Tester mon micro',
@@ -40,7 +40,9 @@ const MOTS: Record<string, string> = {
   Photo: 'profil image avatar',
   'Journal technique': 'débogage debug logs',
   Pseudo: 'nom prénom surnom',
-  'Mot de passe et adresse e-mail': 'email mail courriel sécurité',
+  'Adresse e-mail': 'email mail courriel',
+  'Mot de passe': 'sécurité',
+  'Clés d’accès et double authentification': 'passkey 2fa otp sécurité',
   'Se déconnecter': 'déconnexion quitter',
   'Notifications sur cet appareil': 'push alertes',
   'Couper toutes les notifications': 'sourdine silence muet',

@@ -13,6 +13,8 @@ pub struct Settings {
     #[serde(default)]
     pub rate_limit: RateLimit,
     #[serde(default)]
+    pub smtp: Smtp,
+    #[serde(default)]
     pub routes: Vec<Route>,
 }
 
@@ -113,6 +115,22 @@ impl Default for RateLimit {
 
 fn default_auth_per_minute() -> u64 {
     30
+}
+
+#[derive(Clone, Default, Deserialize)]
+pub struct Smtp {
+    #[serde(default)]
+    pub url: String,
+    #[serde(default)]
+    pub from: String,
+}
+
+impl std::fmt::Debug for Smtp {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Smtp")
+            .field("from", &self.from)
+            .finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]

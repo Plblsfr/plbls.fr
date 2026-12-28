@@ -30,6 +30,16 @@ Le réglage vaut pour toutes les applis du realm. En échange, un refresh token 
 
 Realm : `registrationAllowed`, `registrationEmailAsUsername`, `verifyEmail`, `resetPasswordAllowed`, `bruteForceProtected`, et un `smtpServer` (en dev : Mailpit, boîte web sur http://localhost:8025). En production le SMTP est à configurer à la main dans le realm : sans lui, les nouveaux inscrits ne peuvent pas valider leur e-mail. Point d'entrée côté gateway : `GET /auth/register`.
 
+## Changement de mot de passe et d'adresse e-mail
+
+Faits depuis plbls.fr (Paramètres › Compte) par les routes `/auth/account` du gateway. À régler une fois sur le client `plbls-gateway` :
+
+1. *Settings* › *Capability config* : cocher *Direct access grants* (vérification du mot de passe actuel).
+2. *Service accounts roles* › *Assign role* : `realm-management` › `manage-users`, en plus de `view-users` et `view-clients`.
+3. Keycloak 26.8.2 ou plus : *Client scopes* › *Add client scope* : `kc-admin-api` en *Default*. Sans lui, l'API d'administration répond 401 au gateway, et **toutes les connexions** échouent, pas seulement ces routes.
+
+L'envoi du code passe par le SMTP du gateway (`GATEWAY__SMTP__URL`, secret ; expéditeur `GATEWAY__SMTP__FROM`, `plbls.fr <no-reply@plbls.fr>` par défaut), séparé de celui du realm. Sans lui, seul le mot de passe se change.
+
 ## Rôles
 
 Rôles realm **et** rôles par client (`resource_access`) : décision prise, à gérer dans le gateway.
