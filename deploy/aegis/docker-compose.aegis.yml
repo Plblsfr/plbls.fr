@@ -1,0 +1,33 @@
+services:
+  aegis:
+    image: ghcr.io/plblsfr/aegis:${AEGIS_TAG:-latest}
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      - RUST_LOG
+      - DATABASE_PASSWORD
+      - REDIS_PASSWORD
+      - GATEWAY_IDENTITE_SECRET
+      - GATEWAY_INTERNE_TOKEN
+      - AEGIS_TOKEN_ENTRACTE
+      - AEGIS_TOKEN_ESCALE
+      - AEGIS_TOKEN_ESTOMPE
+      - AEGIS_TOKEN_GRIFFON
+      - AEGIS_TOKEN_PELLICULE
+      - AEGIS_TOKEN_REGIE
+      - AEGIS_TOKEN_SABLIER
+      - AEGIS_TOKEN_TIRELIRE
+      - AEGIS_TOKEN_VIGIE
+      - AEGIS_TOKEN_GRENIER
+      - AEGIS_TOKEN_VIRAGE
+    expose: ["8080"]
+    networks: [plbls-net, postgres-net]
+
+networks:
+  plbls-net:
+    external: true
+  postgres-net:
+    external: true

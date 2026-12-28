@@ -1,0 +1,18 @@
+services:
+  dictee:
+    image: ghcr.io/plblsfr/estompe-dictee:${ESTOMPE_DICTEE_TAG:-latest}
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      - RUST_LOG
+    cpu_shares: 256
+    mem_limit: 2g
+    expose: ["8080"]
+    networks: [plbls-net]
+
+networks:
+  plbls-net:
+    external: true

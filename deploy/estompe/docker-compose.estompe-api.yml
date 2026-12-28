@@ -1,0 +1,36 @@
+services:
+  estompe-api:
+    image: ghcr.io/plblsfr/estompe:${ESTOMPE_TAG:-latest}
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      - RUST_LOG
+      - DATABASE_PASSWORD
+      - REDIS_PASSWORD
+      - SABLIER_REDIS_PASSWORD
+      - VAPID_PUBLIC_KEY
+      - VAPID_PRIVATE_KEY
+      - FCM_SERVICE_ACCOUNT
+      - AEGIS_TOKEN_ESTOMPE
+      - LIVEKIT_API_SECRET
+      - GIPHY_API_KEY
+      - YOUTUBE_API_KEY
+      - METRICS_TOKEN
+      - ENTRACTE_SERVICE_TOKEN
+      - SABLIER_ESTOMPE_TOKEN
+      - ESCALE_ESTOMPE_TOKEN
+    volumes: [estompe-data:/data]
+    expose: ["8080"]
+    networks: [plbls-net, postgres-net]
+
+networks:
+  plbls-net:
+    external: true
+  postgres-net:
+    external: true
+
+volumes:
+  estompe-data:

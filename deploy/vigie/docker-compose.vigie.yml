@@ -1,0 +1,20 @@
+services:
+  vigie:
+    image: ghcr.io/plblsfr/vigie:${VIGIE_TAG:-latest}
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      - RUST_LOG
+      - DATABASE_PASSWORD
+      - AEGIS_TOKEN_VIGIE
+    expose: ["8080"]
+    networks: [plbls-net, postgres-net]
+
+networks:
+  plbls-net:
+    external: true
+  postgres-net:
+    external: true

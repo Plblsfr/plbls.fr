@@ -1,0 +1,31 @@
+services:
+  pellicule-api:
+    image: ghcr.io/plblsfr/pellicule:${PELLICULE_TAG:-latest}
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      - RUST_LOG
+      - DATABASE_PASSWORD
+      - AEGIS_TOKEN_PELLICULE
+      - PELLICULE_CHIFFREMENT_CLE
+      - PELLICULE_S3_ENDPOINT
+      - PELLICULE_S3_REGION
+      - PELLICULE_S3_BUCKET
+      - PELLICULE_S3_ACCESS_KEY
+      - PELLICULE_S3_SECRET_KEY
+    volumes:
+      - pellicule-envois:/data/envois
+    expose: ["8080"]
+    networks: [plbls-net, postgres-net]
+
+networks:
+  plbls-net:
+    external: true
+  postgres-net:
+    external: true
+
+volumes:
+  pellicule-envois:

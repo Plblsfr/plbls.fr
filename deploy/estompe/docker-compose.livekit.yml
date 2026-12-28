@@ -1,0 +1,57 @@
+services:
+  livekit:
+    image: livekit/livekit-server:v1.14.1@sha256:d5156d09b1053fd51a11d4cb568031185813044ea6a93a19363705fa270b1b3c
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      LIVEKIT_KEYS: "estompe: ${LIVEKIT_API_SECRET:?LIVEKIT_API_SECRET est obligatoire}"
+    command: ["--config", "/etc/livekit.yaml"]
+    configs:
+      - source: livekit
+        target: /etc/livekit.yaml
+    expose: ["7880", "5349"]
+    ports:
+      - "7881:7881"
+      - "50000-50100:50000-50100/udp"
+    networks: [plbls-net, proxy]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${PROXY_NETWORK}
+      - traefik.tcp.routers.livekit-turn.rule=HostSNI(`${LIVEKIT_TURN_DOMAIN:-turn.plbls.fr}`)
+      - traefik.tcp.routers.livekit-turn.entrypoints=websecure
+      - traefik.tcp.routers.livekit-turn.tls=true
+      - traefik.tcp.routers.livekit-turn.tls.certresolver=letsencrypt
+      - traefik.tcp.routers.livekit-turn.service=livekit-turn
+      - traefik.tcp.services.livekit-turn.loadbalancer.server.port=5349
+
+configs:
+  livekit:
+    content: |
+      port: 7880
+      rtc:
+        tcp_port: 7881
+        port_range_start: 50000
+        port_range_end: 50100
+        use_external_ip: true
+      turn:
+        enabled: true
+        domain: ${LIVEKIT_TURN_DOMAIN:-turn.plbls.fr}
+        tls_port: 5349
+        external_tls: true
+      webhook:
+        api_key: estompe
+        urls:
+          - http://estompe-api:8080/voice/webhook
+      room:
+        max_participants: 10
+      audio:
+        update_interval: 150
+        smooth_intervals: 1
+
+networks:
+  plbls-net:
+    external: true
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:?PROXY_NETWORK est obligatoire (réseau du reverse proxy, où est aussi Keycloak)}

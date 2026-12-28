@@ -1,0 +1,23 @@
+services:
+  tirelire-api:
+    image: ghcr.io/plblsfr/tirelire:${TIRELIRE_TAG:-latest}
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      - RUST_LOG
+      - DATABASE_PASSWORD
+      - AEGIS_TOKEN_TIRELIRE
+      - TIRELIRE_ENABLEBANKING_APP_ID
+      - TIRELIRE_ENABLEBANKING_KEY
+      - TIRELIRE_CHIFFREMENT_CLE
+    expose: ["8080"]
+    networks: [plbls-net, postgres-net]
+
+networks:
+  plbls-net:
+    external: true
+  postgres-net:
+    external: true

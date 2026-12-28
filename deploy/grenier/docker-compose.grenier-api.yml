@@ -1,0 +1,21 @@
+services:
+  grenier-api:
+    image: ghcr.io/plblsfr/grenier:${GRENIER_TAG:-latest}
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      - RUST_LOG
+      - DATABASE_PASSWORD
+      - AEGIS_TOKEN_GRENIER
+      - GRENIER_NAS_TOKEN
+    expose: ["8080"]
+    networks: [plbls-net, postgres-net]
+
+networks:
+  plbls-net:
+    external: true
+  postgres-net:
+    external: true
