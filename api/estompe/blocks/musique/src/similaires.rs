@@ -237,7 +237,7 @@ fn compacter(s: &str) -> String {
         .collect()
 }
 
-fn cle(artiste: &str, titre: &str) -> String {
+pub fn cle(artiste: &str, titre: &str) -> String {
     format!("{}\n{}", compacter(artiste), compacter(titre))
 }
 

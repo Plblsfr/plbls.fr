@@ -2,7 +2,9 @@ import { fireEvent, render } from '@testing-library/svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../lib/api'
 import type { MusicMeta, WatchState } from '../../lib/types'
+import { app } from '../../lib/store.svelte'
 import { notify } from '../../lib/ui'
+import NowPlaying from '../../components/NowPlaying.svelte'
 import Suggestions from './Suggestions.svelte'
 import { cleMorceau, melanger, rechercheDe } from './suggestions'
 
@@ -63,5 +65,22 @@ describe('suggestions sous la file', () => {
     await fireEvent.click(await autre.findByRole('button', { name: /Lettre/ }))
     await vi.waitFor(() => expect(erreur).toHaveBeenCalled())
     expect(onchoisir).not.toHaveBeenCalled()
+  })
+})
+
+describe('lecture auto', () => {
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); delete app.music.c1 })
+
+  it('s’active par qui pilote et se montre seulement aux autres', async () => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+    vi.spyOn(api, 'musicSimilar').mockResolvedValue([])
+    const auto = vi.spyOn(api, 'musicAuto').mockResolvedValue(undefined as never)
+    app.music.c1 = { state: session(), offset: 0 }
+    const vue = render(NowPlaying, { channelId: 'c1', people: [] })
+    await fireEvent.click(vue.getByRole('checkbox', { name: 'Lecture auto' }))
+    expect(auto).toHaveBeenCalledWith('c1', true)
+    app.music.c1 = { state: session({ auto: true, host_only: true, host: 'autre' }), offset: 0 }
+    await vi.waitFor(() => expect(vue.queryByRole('checkbox', { name: 'Lecture auto' })).toBeNull())
+    expect(vue.getByText('Lecture auto')).toBeTruthy()
   })
 })

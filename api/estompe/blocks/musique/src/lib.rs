@@ -5,7 +5,7 @@ mod similaires;
 mod youtube;
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -22,6 +22,7 @@ use estompe_core::{
     openapi, sniff,
     state::AppState,
 };
+use rand::seq::SliceRandom;
 use serde_json::{Value, json};
 use utoipa::openapi::HttpMethod;
 use utoipa_axum::router::OpenApiRouter;
@@ -33,6 +34,9 @@ use youtube::sans_topic;
 
 const PAR_MINUTE: usize = 30;
 const POCHETTE_MAX: usize = 512 << 10;
+const ORIGINES: usize = 3;
+const CHOIX_SUITE: usize = 10;
+const ESSAIS_SUITE: usize = 2;
 const SUGGESTION_MAX: usize = 300;
 const MORCEAU_INVALIDE: &str = "morceau : artiste et titre, 300 caractères au plus";
 const TITRE_GENERIQUE: &str = "Morceau YouTube Music";
@@ -220,6 +224,51 @@ impl Musique {
             }
         }
         Ok((liste.titre, pistes))
+    }
+
+    pub async fn suite(&self, cle: &str, ecoutes: &[Piste]) -> Option<Piste> {
+        let client = self.client(cle)?;
+        let propres: Vec<(String, String)> = ecoutes
+            .iter()
+            .map(|p| similaires::nettoyer(&p.meta.artist, &p.meta.title))
+            .collect();
+        let passes: HashSet<String> = propres.iter().map(|(a, t)| similaires::cle(a, t)).collect();
+        let mut choix = Vec::new();
+        for (artiste, titre) in propres.iter().take(ORIGINES) {
+            if artiste.is_empty() || titre.is_empty() {
+                continue;
+            }
+            choix = self
+                .similaires
+                .chercher(artiste, titre)
+                .await
+                .unwrap_or_default();
+            choix.retain(|s| !passes.contains(&similaires::cle(&s.artist, &s.title)));
+            if !choix.is_empty() {
+                break;
+            }
+        }
+        choix.truncate(CHOIX_SUITE);
+        choix.shuffle(&mut rand::rng());
+        for s in choix.iter().take(ESSAIS_SUITE) {
+            let q: String = format!("{} {}", s.artist, s.title)
+                .chars()
+                .take(100)
+                .collect();
+            let trouves = client
+                .rechercher(&q)
+                .await
+                .inspect_err(|e| tracing::warn!("musique : suite : {e}"))
+                .ok()?;
+            if let Some(id) = trouves
+                .into_iter()
+                .next()
+                .filter(|id| ecoutes.iter().all(|p| p.id != *id))
+            {
+                return self.pistes(cle, &[id]).await.pop();
+            }
+        }
+        None
     }
 
     async fn pochette(&self, id: &str) -> Response {
@@ -531,7 +580,7 @@ async fn pochette(musique: Arc<Musique>, Path(id): Path<String>) -> Response {
 
 #[cfg(test)]
 mod tests {
-    use super::{Musique, PAR_MINUTE, routes};
+    use super::{MusicMeta, Musique, PAR_MINUTE, Piste, routes};
     use axum::{
         Router,
         body::{Body, to_bytes},
@@ -1041,6 +1090,55 @@ mod tests {
             assert_eq!(s, StatusCode::OK);
         }
         assert_eq!(e.listenbrainz.appels(), 2);
+    }
+
+    #[tokio::test]
+    async fn la_suite_evite_les_morceaux_deja_passes() {
+        let listenbrainz = faux(|r| {
+            let corps = match r.chemin.as_str() {
+                "/acr-lookup/json" => json!([{ "recording_mbid": "m", "artist_mbids": [] }]),
+                _ => json!([
+                    { "recording_name": "Déjà", "artist_credit_name": "PNL" },
+                    { "recording_name": "Neuf", "artist_credit_name": "Ninho" }
+                ]),
+            };
+            (200, corps.to_string().into_bytes())
+        })
+        .await;
+        let youtube = faux(|r| {
+            let corps = match r.chemin.as_str() {
+                "/search" => json!({ "items": [{ "id": { "videoId": "nnnnnnnnnnn" } }] }),
+                _ => json!({ "items": [{
+                    "id": "nnnnnnnnnnn",
+                    "snippet": { "title": "Neuf", "channelTitle": "Ninho - Topic" }
+                }] }),
+            };
+            (200, corps.to_string().into_bytes())
+        })
+        .await;
+        let m = Musique::avec_bases(&youtube.url, &youtube.url, &youtube.url)
+            .avec_listenbrainz(&listenbrainz.url, &listenbrainz.url);
+        let piste = |id: &str, artist: &str, title: &str| Piste {
+            id: id.into(),
+            meta: MusicMeta {
+                title: title.into(),
+                artist: artist.into(),
+                ..MusicMeta::default()
+            },
+        };
+        let passes = [
+            piste("a", "PNL", "Au DD"),
+            piste("b", "PNL", "Déjà (Clip officiel)"),
+        ];
+        assert_eq!(m.suite("", &passes).await, None);
+        let suite = m.suite("cle", &passes).await.unwrap();
+        assert_eq!(
+            (suite.id.as_str(), suite.meta.artist.as_str()),
+            ("nnnnnnnnnnn", "Ninho")
+        );
+        assert_eq!(parametre(&youtube.requetes()[0].query, "q"), "Ninho Neuf");
+        let avec_video = [passes[0].clone(), piste("nnnnnnnnnnn", "Autre", "Titre")];
+        assert_eq!(m.suite("cle", &avec_video).await, None);
     }
 
     #[tokio::test]

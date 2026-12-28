@@ -13,6 +13,7 @@ workspace = true
 axum.workspace = true
 estompe-core.workspace = true
 percent-encoding.workspace = true
+rand.workspace = true
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true

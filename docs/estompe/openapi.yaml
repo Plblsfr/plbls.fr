@@ -2320,8 +2320,8 @@ paths:
     put:
       tags: [vocal]
       summary: Options de la session — « seul l'hôte pilote » (hôte) et répétition (qui pilote)
-      description: "Corps `{host_only?, repeat?}` : `repeat` vaut \"\" (non), `one` (le morceau) ou `all` (la file). Champ absent : option inchangée."
-      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {host_only: {type: boolean}, repeat: {type: string, enum: ["", one, all]}}}}}}
+      description: "Corps `{host_only?, repeat?, auto?}` : `repeat` vaut \"\" (non), `one` (le morceau) ou `all` (la file) ; `auto` (qui pilote) : quand la file est vide et sans répétition, un morceau proche s'y ajoute seul (`by` « Lecture auto »). Champ absent : option inchangée."
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {host_only: {type: boolean}, repeat: {type: string, enum: ["", one, all]}, auto: {type: boolean}}}}}}
       responses: {"204": {description: ok}, "400": {description: mode de répétition inconnu}, "403": {description: forbidden}, "404": {description: no_music}}
   /voice/{cid}/music/queue:
     parameters: [{$ref: "#/components/parameters/ChannelId"}]

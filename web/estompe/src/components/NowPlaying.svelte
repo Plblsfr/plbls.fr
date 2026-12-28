@@ -74,12 +74,14 @@
   const etroit = $derived(largeur > 0 && largeur < 620)
   const REPETE = { '': 'Répéter : non', one: 'Répéter : le morceau', all: 'Répéter : toute la file' } as const
   const repeter = () => void api.watchRepeat(channelId, cycle[s!.repeat], 'music').catch(fail)
+  const enchainer = (v: boolean) => void api.musicAuto(channelId, v).catch(fail)
   const arreter = () => void api.watchStop(channelId, 'music').catch(fail)
   function options(e: MouseEvent) {
     if (!s) return
     const menu: MenuItem[] = [{ label: 'Volume, pour toi seul', curseur: { valeur: prefs.musicVolume, min: 0, max: 100, pas: 5, unite: ' %', onchange: volume } }]
     if (canDrive) menu.push({ label: REPETE[s.repeat], icone: 'repeat', run: repeter })
     if (canDrive && s.queue.length > 1) menu.push({ label: 'Mélanger la file', icone: 'shuffle', run: () => act('shuffle') })
+    if (canDrive) menu.push({ label: 'Lecture auto', icone: 'play', checked: !!s.auto, run: () => enchainer(!s!.auto) })
     if (isHost) menu.push({ label: "Seul l'hôte pilote", icone: 'couronne', checked: s.host_only, run: () => void api.watchHostOnly(channelId, !s.host_only, 'music').catch(fail) })
     if (canDrive) menu.push({ label: 'Arrêter la musique', icone: 'x', danger: true, sep: true, run: arreter })
     menuFrom(e.currentTarget as Element, menu, true)
@@ -155,6 +157,9 @@
         <label class="np-vol row small" title="Volume de la musique (propre à toi)"><Icon name="volume" size={16} />
           <input type="range" min="0" max="100" value={prefs.musicVolume} oninput={(e) => volume(Number(e.currentTarget.value))} aria-label="Volume de la musique (propre à toi)" />
         </label>
+        {#if canDrive}
+          <Interrupteur checked={!!s.auto} onchange={enchainer} title="Quand la file est vide, un morceau proche s’ajoute tout seul">Lecture auto</Interrupteur>
+        {:else if s.auto}<span class="small">Lecture auto</span>{/if}
         {#if isHost}
           <Interrupteur checked={s.host_only} onchange={(v) => void api.watchHostOnly(channelId, v, 'music').catch(fail)}>Seul l'hôte pilote</Interrupteur>
         {:else if s.host_only}<span class="small">Seul l'hôte pilote</span>{/if}
