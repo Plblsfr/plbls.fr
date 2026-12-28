@@ -82,18 +82,13 @@ fn depart(alerte: &Value) -> Option<Point> {
     Some(Point::new(p[1].as_f64()?, p[0].as_f64()?))
 }
 
-fn fusionner(
-    mut incidents: Vec<Value>,
-    trafic: &[Arc<Vec<Value>>],
-    so: Point,
-    ne: Point,
-) -> Vec<Value> {
+fn fusionner(mut incidents: Vec<Value>, trafic: &[Value], so: Point, ne: Point) -> Vec<Value> {
     let connus: Vec<(Point, Value)> = incidents
         .iter()
         .filter_map(|i| Some((depart(i)?, i["properties"]["genre"].clone())))
         .collect();
     let mut vus = std::collections::HashSet::new();
-    for t in trafic.iter().flat_map(|l| l.iter()) {
+    for t in trafic {
         if !touche(t, so, ne) || !vus.insert(t["properties"]["id"].to_string()) {
             continue;
         }
@@ -220,9 +215,9 @@ pub async fn lister(State(state): State<AppState>, p: Personne, Query(params): P
     let pool = state.pool();
     let avec_trafic = param(&params, "trafic") != Some("non");
     let (etat_trafic, trafic) = if avec_trafic {
-        state.trafic.dans(so, ne).await
+        state.trafic.dans().await
     } else {
-        (Etat::Absent, Vec::new())
+        (Etat::Absent, Arc::default())
     };
     let mut alertes = zones(pool, so, ne).await.map_err(bd)?;
     let routiers = incidents(pool, so, ne).await.map_err(bd)?;

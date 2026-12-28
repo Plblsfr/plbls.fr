@@ -87,16 +87,17 @@ class TrajetsTest {
 
   @Test
   fun signaleLesBouchonsVerifiesEnPartie() {
-    fun jusqua(trafic: String, distance: Int = 600_000) = ressource("trajets.json").let { reponse ->
+    fun connus(trafic: String, distance: Int = 600_000) = ressource("trajets.json").let { reponse ->
       reponse.getJSONArray("trajets").getJSONObject(0).put("distance_m", distance).put("trafic", JSONObject(trafic))
-      lireTrajets(reponse).first().bouchonsJusquaM
+      lireTrajets(reponse).first().bouchonsConnusM
     }
-    assertEquals(200_000, jusqua("""{"etat":"fraiche","active":true,"verifie_m":200000}"""))
-    assertEquals(200_000, jusqua("""{"etat":"ancienne","active":true,"verifie_m":200000}"""))
-    assertNull(jusqua("""{"etat":"fraiche","active":true,"verifie_m":149000}""", 150_000))
-    assertNull(jusqua("""{"etat":"fraiche","active":true}"""))
-    assertNull(jusqua("""{"etat":"absente","active":true,"verifie_m":0}"""))
-    assertNull(jusqua("""{"etat":"absente","active":false,"verifie_m":0}"""))
+    assertEquals(200_000, connus("""{"etat":"fraiche","active":true,"verifie_m":200000}"""))
+    assertEquals(200_000, connus("""{"etat":"ancienne","active":true,"verifie_m":200000}"""))
+    assertNull(connus("""{"etat":"fraiche","active":true,"verifie_m":149000}""", 150_000))
+    assertEquals(0, connus("""{"etat":"fraiche","active":true,"verifie_m":0}"""))
+    assertNull(connus("""{"etat":"fraiche","active":true}"""))
+    assertNull(connus("""{"etat":"absente","active":true,"verifie_m":0}"""))
+    assertNull(connus("""{"etat":"absente","active":false,"verifie_m":0}"""))
   }
 
   @Test

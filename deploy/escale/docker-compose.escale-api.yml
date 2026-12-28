@@ -13,7 +13,6 @@ services:
       - AEGIS_TOKEN_ESCALE
       - AEGIS_TOKEN_VIRAGE
       - ESCALE_ESTOMPE_TOKEN
-      - ESCALE_TOMTOM_CLE
     volumes: [valhalla-data:/valhalla:ro]
     expose: ["8080"]
     networks: [plbls-net, postgres-net]
