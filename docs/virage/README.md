@@ -163,6 +163,7 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   car ses conditions limitent sa conservation. La carte et les dernières alertes restent donc. Quand plus aucune alerte n'arrive depuis 6 min, l'étiquette au-dessus du compteur dit « Alertes d'il y a N min »,
   ou « Sans alertes » si aucune n'a été reçue ; au bout d'une minute, la voix le dit une fois, puis annonce le retour. « Alertes incomplètes » signale qu'une source manque.
 - **Étiquette au-dessus du compteur** : une seule à la fois, dans cet ordre : « GPS perdu » (sur le téléphone, quand la bande sous la consigne ne le dit pas), alertes en panne, raison d'une limitation abaissée, « Bouchons inconnus » ou « Alertes incomplètes ».
+  En conduite, les avis sur les alertes et les bouchons se cachent : ils ne s'affichent qu'avant de rouler ou après 2 min d'arrêt, donc pas à un feu rouge. La voix, elle, dit toujours la panne et le retour des alertes.
 - **Sources** : la mention des sources s'affiche 10 s à l'ouverture de la carte, puis disparaît, comme l'admettent les [règles d'OpenStreetMap](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines). La
   liste complète reste sur le téléphone, dans la recherche, sous « Sources et licences ».
 - **Recalcul sans réseau** (`Secours.kt`) : au départ, le téléphone garde les tuiles routières de Valhalla à 3 km autour du trajet, ou autour de la voiture sans destination. Si le serveur ne répond pas, le

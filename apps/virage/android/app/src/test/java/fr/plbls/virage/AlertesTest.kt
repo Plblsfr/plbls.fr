@@ -177,6 +177,13 @@ class AlertesTest {
   }
 
   @Test
+  fun unFeuRougeCompteEncoreCommeDeLaConduite() {
+    assertFalse(roule(0, 1_798_000_000_000))
+    assertTrue(roule(600_000, 719_999))
+    assertFalse(roule(600_000, 720_000))
+  }
+
+  @Test
   fun laPanneDesAlertesEstDiteUneSeuleFois() {
     val panne = Panne()
     assertEquals(listOf(null, null), listOf(panne.avancer(true, 0), panne.avancer(false, 30_000)))
