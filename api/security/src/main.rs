@@ -1,4 +1,5 @@
 mod auth;
+mod connexions;
 mod identity;
 mod oidc;
 mod origin;
@@ -68,6 +69,8 @@ async fn main() -> anyhow::Result<()> {
         proxy_http,
         settings: settings.clone(),
     };
+
+    tokio::spawn(connexions::suivre(state.clone()));
 
     let app = Router::new()
         .merge(routes::health::router())

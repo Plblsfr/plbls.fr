@@ -3,7 +3,7 @@ use chrono::{SecondsFormat, TimeDelta, Utc};
 use serde_json::{Value, json};
 
 use crate::{
-    anomalies,
+    alertes, anomalies,
     garde::Garde,
     journaux, routes,
     testutil::{Env, appel_sur, env, env_avec},
@@ -49,7 +49,7 @@ async fn chaque_route_protegee_refuse_sans_session_et_sans_permission() {
             assert_eq!(r.statut, attendu, "{} {qui:?}", route.chemin);
         }
     }
-    assert_eq!(protegees, 2);
+    assert_eq!(protegees, 3);
     let moi = e.get("alice", "/me").await;
     assert_eq!(moi.json()["permissions"]["admin"], true);
 }
@@ -136,6 +136,10 @@ async fn anomalies_reperees_une_seule_fois() {
     anomalies::detecter(e.state.pool()).await.unwrap();
     anomalies::detecter(e.state.pool()).await.unwrap();
     let v = e.get("alice", "/overview").await.json();
+    assert_eq!(
+        v["anomalies"][0]["once"],
+        v["anomalies"][0]["rule"] == "crash"
+    );
     let mut vues: Vec<(String, String, i64)> = v["anomalies"]
         .as_array()
         .unwrap()
@@ -195,4 +199,244 @@ async fn les_lignes_courantes_partent_avant_les_graves() {
             .unwrap();
         assert_eq!(journaux::purger(e.state.pool()).await.unwrap(), attendu);
     }
+}
+
+fn suivie(cible: &str, champs: Value) -> Value {
+    let mut l = json!({"timestamp": Utc::now(), "level": "INFO", "source": "security", "target": cible, "message": "m"});
+    for (k, v) in champs.as_object().unwrap() {
+        l[k] = v.clone();
+    }
+    l
+}
+
+async fn regles_vues(e: &Env) -> Vec<(String, String, String)> {
+    anomalies::detecter(e.state.pool()).await.unwrap();
+    sqlx::query_as("SELECT regle, sujet, precision FROM anomalies ORDER BY 1, 2, 3")
+        .fetch_all(e.state.pool())
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn reception_interne_refusee_a_travers_un_proxy() {
+    let Some(e) = env().await else { return };
+    for (entete, chemin, jeton, attendu) in [
+        (true, LOGS, JETON, StatusCode::NOT_FOUND),
+        (false, LOGS, JETON, StatusCode::NO_CONTENT),
+        (true, "/analyses", JETON, StatusCode::UNAUTHORIZED),
+        (true, "/analyses", "jeton-analyse", StatusCode::BAD_REQUEST),
+        (false, LOGS, "jeton-analyse", StatusCode::UNAUTHORIZED),
+    ] {
+        let mut r = axum::http::Request::post(chemin)
+            .header("authorization", format!("Bearer {jeton}"))
+            .header("content-type", "application/json");
+        if entete {
+            r = r.header("x-forwarded-for", "1.2.3.4");
+        }
+        let corps = if chemin == LOGS {
+            "[]"
+        } else {
+            r#"{"element":"","flaws":[]}"#
+        };
+        let rep = tower::ServiceExt::oneshot(
+            e.app.clone(),
+            r.body(axum::body::Body::from(corps)).unwrap(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(rep.status(), attendu, "{chemin} {jeton} {entete}");
+    }
+}
+
+#[tokio::test]
+async fn connexions_suspectes() {
+    let Some(e) = env().await else { return };
+    let connexion = |genre: &str, qui: Option<&str>, ip: &str, minutes: i64| {
+        suivie(
+            "connexion",
+            json!({"genre": genre, "user": qui, "ip": ip, "timestamp": Utc::now() - TimeDelta::minutes(minutes)}),
+        )
+    };
+    let mut lot = vec![
+        suivie("action", json!({"user": "admin"})),
+        suivie("action", json!({"user": "service:estompe"})),
+        connexion("LOGIN", Some("admin"), "1.1.1.1", 600),
+        connexion("LOGIN", Some("admin"), "1.1.1.1", 5),
+        connexion("LOGIN", Some("admin"), "2.2.2.2", 5),
+        connexion("LOGIN", Some("admin"), "2.2.2.2", 4),
+        connexion("LOGIN", Some("bob"), "1.1.1.1", 600),
+        connexion("LOGIN", Some("bob"), "3.3.3.3", 5),
+        connexion("UPDATE_TOTP", Some("bob"), "3.3.3.3", 5),
+        connexion("REMOVE_TOTP", Some("admin"), "2.2.2.2", 3),
+    ];
+    lot.extend((0..10).map(|_| connexion("LOGIN_ERROR", Some("bob"), "4.4.4.4", 1)));
+    lot.extend((0..15).map(|_| connexion("LOGIN_ERROR", None, "5.5.5.5", 1)));
+    verser(&e, lot).await;
+    let vues = regles_vues(&e).await;
+    let attendues = [
+        ("credential", "admin", ""),
+        ("new_ip", "admin", "2.2.2.2"),
+        ("password", "bob", ""),
+        ("password_ip", "5.5.5.5", ""),
+    ]
+    .map(|(r, s, p)| (r.to_string(), s.to_string(), p.to_string()));
+    assert_eq!(vues, attendues);
+    let v = e
+        .get("alice", "/logs?kind=connexion&user=admin")
+        .await
+        .json();
+    assert_eq!(v["logs"].as_array().unwrap().len(), 5);
+    let r = e.get("alice", "/logs?kind=x").await;
+    assert_eq!(r.statut, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn vps_silence_et_volume() {
+    let Some(e) = env().await else { return };
+    let ssh = |ip: &str, minutes: i64| {
+        suivie(
+            "vps",
+            json!({"source": "vps", "genre": "ssh", "ip": ip, "objet": "root", "timestamp": Utc::now() - TimeDelta::minutes(minutes)}),
+        )
+    };
+    let mut lot = vec![
+        ssh("1.1.1.1", 600),
+        ssh("1.1.1.1", 5),
+        ssh("2.2.2.2", 5),
+        suivie(
+            "vps",
+            json!({"source": "vps", "level": "WARN", "message": "nouveau port ouvert", "objet": "0.0.0.0:4444"}),
+        ),
+        json!({"source": "griffon", "target": "battement"}),
+    ];
+    lot.extend((0..1900).map(|_| requete("estompe", 200, "/x", "9.9.9.9")));
+    verser(&e, lot).await;
+    for _ in 0..2 {
+        verser(
+            &e,
+            (0..1900)
+                .map(|_| requete("estompe", 200, "/x", "9.9.9.9"))
+                .collect(),
+        )
+        .await;
+    }
+    sqlx::query("UPDATE services SET vu = now() - interval '12 minutes' WHERE source = 'griffon'")
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    let vues = regles_vues(&e).await;
+    let attendues = [
+        ("silence", "griffon", ""),
+        ("ssh", "2.2.2.2", "root"),
+        ("volume", "sub-1", ""),
+        ("vps", "nouveau port ouvert", "0.0.0.0:4444"),
+    ]
+    .map(|(r, s, p)| (r.to_string(), s.to_string(), p.to_string()));
+    assert_eq!(vues, attendues);
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM lignes WHERE source = 'griffon'")
+        .fetch_one(e.state.pool())
+        .await
+        .unwrap();
+    assert_eq!(n, 0, "un battement n'est pas une ligne");
+}
+
+#[tokio::test]
+async fn failles_remplacees_a_chaque_analyse() {
+    let Some(e) = env().await else { return };
+    let faille = |id: &str, severity: &str| json!({"id": id, "package": "openssl", "version": "3.0", "fixed": "3.1", "severity": severity, "title": "t"});
+    let analyse = |l: Vec<Value>| json!({"element": "image griffon", "flaws": l});
+    let r = e
+        .envoyer(
+            "jeton-analyse",
+            "POST",
+            "/analyses",
+            &analyse(vec![faille("CVE-1", "LOW")]),
+        )
+        .await;
+    assert_eq!(r.statut, StatusCode::BAD_REQUEST);
+    for l in [
+        vec![
+            faille("CVE-1", "HIGH"),
+            faille("CVE-1", "HIGH"),
+            faille("CVE-2", "CRITICAL"),
+        ],
+        vec![faille("CVE-2", "CRITICAL"), faille("CVE-3", "HIGH")],
+    ] {
+        let r = e
+            .envoyer("jeton-analyse", "POST", "/analyses", &analyse(l))
+            .await;
+        assert_eq!(r.statut, StatusCode::NO_CONTENT, "{}", r.texte());
+    }
+    let v = e.get("alice", "/flaws").await.json();
+    let ids: Vec<&str> = v["flaws"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids, ["CVE-2", "CVE-3"]);
+    assert_eq!(v["flaws"][0]["elements"], json!(["image griffon"]));
+    assert_eq!(v["elements"][0]["stale"], false);
+    assert_eq!(
+        regles_vues(&e).await,
+        [(
+            "flaw".to_string(),
+            "image griffon".to_string(),
+            String::new()
+        )]
+    );
+    let r = e
+        .envoyer("jeton-analyse", "POST", "/analyses", &analyse(vec![]))
+        .await;
+    assert_eq!(r.statut, StatusCode::NO_CONTENT);
+    assert_eq!(e.get("alice", "/flaws").await.json()["flaws"], json!([]));
+}
+
+#[tokio::test]
+async fn une_alerte_part_une_fois_et_attend_estompe() {
+    let ouvert = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let o = ouvert.clone();
+    let estompe = crate::testutil::faux(move |_| {
+        (
+            if o.load(std::sync::atomic::Ordering::SeqCst) {
+                200
+            } else {
+                503
+            },
+            b"{}".to_vec(),
+        )
+    })
+    .await;
+    let url = estompe.url.clone();
+    let Some(e) = env_avec(|c| c.estompe_url = url).await else {
+        return;
+    };
+    let mut lot: Vec<Value> = (0..20)
+        .map(|i| requete("regie", 404, &format!("/wp-{i}"), "7.7.7.7"))
+        .collect();
+    lot.push(suivie("action", json!({"user": "admin-1"})));
+    lot.push(suivie(
+        "connexion",
+        json!({"genre": "REMOVE_TOTP", "user": "admin-1"}),
+    ));
+    verser(&e, lot).await;
+    assert_eq!(regles_vues(&e).await.len(), 2);
+    assert!(alertes::envoyer(&e.state).await.is_err());
+    ouvert.store(true, std::sync::atomic::Ordering::SeqCst);
+    alertes::envoyer(&e.state).await.unwrap();
+    alertes::envoyer(&e.state).await.unwrap();
+    let r = estompe.requetes();
+    assert_eq!(r.len(), 2);
+    assert_eq!(r[1].entete("authorization"), "Bearer jeton-journaux");
+    let corps = r[1].json();
+    assert_eq!(corps["accounts"], json!(["admin-1"]));
+    let texte = corps["text"].as_str().unwrap();
+    assert!(
+        texte.contains("Moyen de connexion changé pour admin-1"),
+        "{texte}"
+    );
+    assert!(
+        !texte.contains("7.7.7.7"),
+        "une recherche de pages n'alerte pas : {texte}"
+    );
 }

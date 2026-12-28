@@ -10,6 +10,7 @@ use crate::{
     anomalies,
     droits::Droit,
     etat::AppState,
+    failles,
     garde::{self, Garde},
     interne, journaux,
 };
@@ -67,6 +68,15 @@ pub fn table() -> Vec<Entree> {
             Garde::Service("lots de journaux envoyés par les services avec SENTINELLE_TOKEN"),
             post(journaux::recevoir),
         ),
+        entree(
+            Method::POST,
+            "/analyses",
+            Garde::Analyse(
+                "résultats de l'analyse quotidienne, envoyés par GitHub avec SENTINELLE_ANALYSE_TOKEN",
+            ),
+            post(failles::recevoir),
+        ),
+        entree(Method::GET, "/flaws", admin(), get(failles::lister)),
         entree(Method::GET, "/overview", admin(), get(anomalies::apercu)),
         entree(Method::GET, "/logs", admin(), get(journaux::lister)),
     ]

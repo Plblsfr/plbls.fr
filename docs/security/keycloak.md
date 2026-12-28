@@ -44,3 +44,15 @@ Le gateway parle à Keycloak de deux façons :
 | Gateway → Keycloak (discovery, token, JWKS, révocation) | interne, ex. `http://keycloak:8080/realms/plbls` | `GATEWAY__OIDC__INTERNAL_ISSUER` |
 
 Côté Keycloak, `KC_HOSTNAME` doit valoir l'URL publique : l'`issuer` renvoyé par la discovery est alors identique, même quand on l'interroge par l'adresse interne (le gateway refuse de démarrer le login sinon, avec un message explicite). Derrière un reverse proxy ou Cloudflare, ajouter `KC_PROXY_HEADERS=xforwarded` et `KC_HTTP_ENABLED=true`. Le gateway et Keycloak doivent partager un réseau Docker. `INTERNAL_ISSUER` vide : tout passe par l'URL publique.
+
+## Évènements
+
+Le gateway relève chaque 30 secondes les évènements du realm (`api/security/src/connexions.rs`) et les écrit dans ses journaux, que lit [Sentinelle](../sentinelle/README.md).
+Il faut :
+
+- Realm settings › Events › User events settings : « Save events » actif, avec au moins `LOGIN`, `LOGIN_ERROR`, `REGISTER`, `UPDATE_PASSWORD`, `UPDATE_EMAIL`, `UPDATE_TOTP`,
+  `REMOVE_TOTP`, `UPDATE_CREDENTIAL`, `REMOVE_CREDENTIAL`, `RESET_PASSWORD`, `USER_DISABLED_BY_TEMPORARY_LOCKOUT` et `USER_DISABLED_BY_PERMANENT_LOCKOUT` ; une expiration d'un jour suffit ;
+- le rôle `view-events` de `realm-management` au compte de service du client du gateway (Clients › `plbls-gateway` › Service accounts roles).
+
+Sans l'un ou l'autre, rien n'est relevé et la connexion marche toujours ; un droit absent est signalé une fois dans les journaux de `security`. La position du dernier
+évènement lu est dans Redis (`connexions:dernier`) ; si Redis est vidé, le relevé repart de l'instant présent.

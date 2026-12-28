@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use axum::{
     body::Bytes,
@@ -21,6 +21,7 @@ const MESSAGE_MAX: usize = 2000;
 const CHAMP_MAX: usize = 300;
 const DETAILS_MAX: usize = 4000;
 const PAGE: i64 = 100;
+const SUIVIES: [&str; 4] = ["connexion", "action", "consultation", "vps"];
 const NIVEAUX: [&str; 5] = ["TRACE", "DEBUG", "INFO", "WARN", "ERROR"];
 const TEXTES: [&str; 7] = [
     "request_id",
@@ -85,6 +86,21 @@ pub async fn recevoir(State(state): State<AppState>, corps: Bytes) -> Result<Res
         .into_iter()
         .filter_map(|l| normaliser(l, maintenant))
         .collect();
+    let sources: BTreeSet<String> = lignes
+        .iter()
+        .filter_map(|l| l["source"].as_str().map(String::from))
+        .collect();
+    let lignes: Vec<Value> = lignes
+        .into_iter()
+        .filter(|l| l["target"] != commun::journal::BATTEMENT)
+        .collect();
+    sqlx::query(
+        "INSERT INTO services (source, vu) SELECT s, now() FROM unnest($1::text[]) s ON CONFLICT (source) DO UPDATE SET vu = now()",
+    )
+    .bind(sources.into_iter().collect::<Vec<_>>())
+    .execute(state.pool())
+    .await
+    .map_err(bd)?;
     sqlx::query(
         "INSERT INTO lignes (le, source, niveau, cible, message, requete, methode, chemin, route, statut, duree_ms, ip, agent, compte, details)
          SELECT (l->>'timestamp')::timestamptz, l->>'source', l->>'level', l->>'target', l->>'message', l->>'request_id', l->>'method',
@@ -116,6 +132,24 @@ pub async fn lister(
             r.push(" AND niveau IN ('WARN', 'ERROR') AND niveau = 'ERROR'");
         }
         Some(_) => return Err(invalide("level : WARN ou ERROR")),
+    }
+    if let Some(genre) = lu("kind") {
+        if !SUIVIES.contains(&genre) && genre != "requete" {
+            return Err(invalide(
+                "kind : requete, connexion, action, consultation ou vps",
+            ));
+        }
+        r.push(" AND cible = ").push_bind(genre.to_string());
+        if genre != "requete" {
+            r.push(" AND cible IN ('connexion', 'action', 'consultation', 'vps')");
+        }
+    }
+    if lu("before").is_none() {
+        let filtres: Vec<String> = ["source", "level", "kind", "q", "ip", "user", "request"]
+            .into_iter()
+            .filter_map(|k| lu(k).map(|v| format!("{k}={}", propre(v, CHAMP_MAX))))
+            .collect();
+        tracing::info!(target: "consultation", filtres = filtres.join(" "), "consultation du journal");
     }
     for (nom, colonne) in [
         ("source", "source"),
@@ -177,13 +211,20 @@ pub async fn lister(
 pub async fn purger(pool: &PgPool) -> Result<u64, sqlx::Error> {
     let lignes = sqlx::query(
         "DELETE FROM lignes WHERE le < now() - make_interval(days => $1)
-           AND (niveau NOT IN ('WARN', 'ERROR') OR le < now() - make_interval(days => $2))",
+           AND (niveau NOT IN ('WARN', 'ERROR') AND cible NOT IN ('connexion', 'action', 'consultation', 'vps') OR le < now() - make_interval(days => $2))",
     )
     .bind(CONSERVATION_COURANTE_JOURS)
     .bind(CONSERVATION_JOURS)
     .execute(pool)
     .await?
     .rows_affected();
+    sqlx::query("DELETE FROM services WHERE vu < now() - interval '7 days'")
+        .execute(pool)
+        .await?;
+    sqlx::query("DELETE FROM analyses WHERE le < now() - make_interval(days => $1)")
+        .bind(CONSERVATION_JOURS)
+        .execute(pool)
+        .await?;
     sqlx::query("DELETE FROM anomalies WHERE derniere < now() - make_interval(days => $1)")
         .bind(CONSERVATION_JOURS)
         .execute(pool)

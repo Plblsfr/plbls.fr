@@ -3,9 +3,11 @@
   import { untrack } from 'svelte'
   import { Lecture } from '../../lib/lecture.svelte'
   import { router } from '../../lib/route.svelte'
-  import { sentinelleApi, type Apercu, type Filtres, type Periode } from './api'
+  import { app } from '../../lib/store.svelte'
+  import { sentinelleApi, type Anomalie, type Apercu, type Filtres, type Periode } from './api'
   import Journal from './Journal.svelte'
-  import { nomService, phrase, quand, titre } from './phrases'
+  import Failles from './Failles.svelte'
+  import { filtresDe, moment, nomService, quand, titre } from './phrases'
 
   const RAFRAICHIR = 60_000
   const DUREES: Record<Periode, number> = { '24h': 86_400_000, '7d': 7 * 86_400_000 }
@@ -24,8 +26,10 @@
   const nombre = (n: number) => Math.round(n).toLocaleString('fr-FR')
   const axe = (t: number) => new Date(t).toLocaleString('fr-FR', vu?.period === '7d' ? { weekday: 'short', day: 'numeric' } : { hour: '2-digit', minute: '2-digit' })
 
+  const titreDe = (a: Anomalie) => (a.account ? a.title.replace(a.subject, app.nomDuCompte(a.subject, a.subject)) : a.title)
+
   function voir(f: Filtres) {
-    router.regler({ source: '', niveau: f.level ?? '', q: f.q ?? '', ip: f.ip ?? '', compte: '', requete: '', ...(f.source && { source: f.source }) })
+    router.regler({ source: '', niveau: f.level ?? '', q: f.q ?? '', ip: f.ip ?? '', type: f.kind ?? '', compte: f.user ?? '', requete: '', ...(f.source && { source: f.source }) })
     journal?.scrollIntoView?.({ block: 'start' })
     journal?.focus({ preventScroll: true })
   }
@@ -46,17 +50,17 @@
 {:else}
   <section class="film-section" aria-label="État des services">
     <div class="tete">
-      <h2 role="status" class="titre" class:danger={vu.anomalies.some((a) => a.active)}>{titre(vu.anomalies)}</h2>
+      <h2 role="status" class="titre" class:danger={vu.anomalies.some((a) => a.active && !a.once)}>{titre(vu.anomalies)}</h2>
       <Segments label="Période" valeur={periode} onchange={(v: Periode) => router.regler({ periode: v === '24h' ? '' : v })} options={[{ valeur: '24h', label: '24 heures' }, { valeur: '7d', label: '7 jours' }]} />
     </div>
     {#if apercu.erreur}<Alerte ton="attention">{apercu.erreur}</Alerte>{/if}
     {#if vu.anomalies.length}
       <ul class="lignes">
         {#each vu.anomalies as a (a.id)}
-          {@const p = phrase(a)}
-          <li class:active={a.active}>
-            <span class="texte"><strong>{p.titre}</strong><span class="v-note">{p.detail}. {a.active ? 'En cours depuis le' : 'Terminé, dernière fois le'} {quand(a.active ? a.since : a.last)}</span></span>
-            <Bouton variante="contour" compact aria-label="Voir les lignes : {p.titre}" onclick={() => voir(p.filtres)}>Voir</Bouton>
+          {@const t = titreDe(a)}
+          <li class:active={a.active && !a.once}>
+            <span class="texte"><strong>{t}</strong><span class="v-note">{a.detail}{a.detail && '. '}{moment(a)}</span></span>
+            {#if a.rule !== 'flaw'}<Bouton variante="contour" compact aria-label="Voir les lignes : {t}" onclick={() => voir(filtresDe(a))}>Voir</Bouton>{/if}
           </li>
         {/each}
       </ul>
@@ -90,6 +94,8 @@
       {/each}
     </ul>
   </section>
+
+  <Failles />
 
   <Journal bind:element={journal} services={vu.services.map((s) => s.source).sort()} />
 {/if}

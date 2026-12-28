@@ -1,14 +1,17 @@
 #![allow(clippy::result_large_err)]
 
+pub mod alertes;
 pub mod anomalies;
 pub mod config;
 pub mod droits;
 pub mod etat;
+pub mod failles;
 pub mod garde;
 pub mod http;
 pub mod identite;
 pub mod interne;
 pub mod journaux;
+pub mod regles;
 pub mod routes;
 
 #[cfg(test)]

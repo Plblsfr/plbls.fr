@@ -9,8 +9,10 @@ routes dans [`openapi.yaml`](../../docs/sentinelle/openapi.yaml).
 | `routes.rs` | table des routes, chacune avec une permission ou une exception motivée |
 | `garde.rs`, `identite.rs`, `droits.rs` | jeton d'envoi des services, gateway (`/auth/me`), aegis (manifeste, `/v1/effective`), CORS et CSRF |
 | `journaux.rs` | réception et validation des lignes, recherche, purge |
-| `anomalies.rs` | règles de détection, vue d'ensemble |
-| `etat.rs` | état partagé et tâches de fond : détection chaque minute, purge toutes les heures, manifeste toutes les 10 minutes |
+| `regles.rs`, `anomalies.rs` | règles de détection et leurs phrases ; détection, vue d'ensemble |
+| `alertes.rs` | message groupé aux administrateurs, par Estompe |
+| `failles.rs` | failles reçues du workflow `sentinelle-analyse` |
+| `etat.rs` | état partagé et tâches de fond : détection et alertes chaque minute, purge toutes les heures, manifeste toutes les 10 minutes |
 
 L'envoi, côté services, est dans `api/commun/src/journal.rs`.
 

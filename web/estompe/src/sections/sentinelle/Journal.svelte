@@ -11,7 +11,7 @@
   let { services, element = $bindable() }: { services: string[]; element?: HTMLElement } = $props()
 
   const lu = (cle: string) => router.parametre(cle)
-  const filtres = $derived<Filtres>({ source: lu('source'), level: lu('niveau'), q: lu('q'), ip: lu('ip'), user: lu('compte'), request: lu('requete') })
+  const filtres = $derived<Filtres>({ source: lu('source'), level: lu('niveau'), kind: lu('type'), q: lu('q'), ip: lu('ip'), user: lu('compte'), request: lu('requete') })
   const cle = $derived(JSON.stringify(filtres))
   const page = new Lecture<PageLignes>(() => sentinelleApi.journal(filtres), 'Impossible de lire le journal pour le moment.')
   let suite = $state(false)
@@ -24,6 +24,7 @@
     { cle: 'requete', nom: 'Une seule requête', vu: filtres.request },
   ].filter((p) => p.vu))
   const ton = (l: Ligne) => (l.level === 'ERROR' ? 'danger' : l.level === 'WARN' ? 'attention' : '')
+  const TYPES = { requete: 'Requêtes', connexion: 'Connexions', action: 'Actions d’administration', consultation: 'Lectures de ce journal', vps: 'VPS' }
   const NIVEAU: Record<string, string> = { ERROR: 'Erreur', WARN: 'À surveiller' }
   const texte = (v: unknown) => (typeof v === 'object' ? JSON.stringify(v) : String(v))
   const champs = (l: Ligne) => [
@@ -60,6 +61,10 @@
     <select class="plbls-select" aria-label="Service" value={filtres.source} onchange={(e) => router.regler({ source: e.currentTarget.value })}>
       <option value="">Tous les services</option>
       {#each services as s (s)}<option value={s}>{nomService(s)}</option>{/each}
+    </select>
+    <select class="plbls-select" aria-label="Type" value={filtres.kind} onchange={(e) => router.regler({ type: e.currentTarget.value })}>
+      <option value="">Tous les types</option>
+      {#each Object.entries(TYPES) as [valeur, nom] (valeur)}<option value={valeur}>{nom}</option>{/each}
     </select>
     <Segments label="Gravité" valeur={filtres.level ?? ''} onchange={(v: string) => router.regler({ niveau: v })} options={[{ valeur: '', label: 'Tout' }, { valeur: 'WARN', label: 'À surveiller' }, { valeur: 'ERROR', label: 'Erreurs' }]} />
   </div>
@@ -98,7 +103,7 @@
       {#if page.data.more}<div><Bouton variante="contour" occupe={suite} onclick={continuer}>Afficher la suite</Bouton></div>{/if}
     {/if}
   {/if}
-  <p class="v-note">Les lignes courantes sont gardées 7 jours, les refus et les erreurs 30 jours.</p>
+  <p class="v-note">Les lignes courantes sont gardées 7 jours, les refus, les erreurs, les connexions, les actions d’administration et le VPS 30 jours.</p>
 </section>
 
 <style>
@@ -106,7 +111,7 @@
   .tete, .filtres, .puces { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espace-2) var(--espace-3); }
   .tete { justify-content: space-between; }
   .filtres > :global(:first-child) { flex: 1 1 220px; }
-  .filtres > select { flex: 0 1 200px; width: auto; }
+  .filtres > select { flex: 1 1 140px; max-width: 220px; width: auto; min-width: 0; }
   .lignes { margin: 0; padding: 0; overflow: hidden; list-style: none; border-radius: var(--r-l); background: var(--surface); box-shadow: var(--o1); }
   .lignes > li + li { border-top: 1px solid var(--trait); }
   .lignes > li.attention { --teinte: var(--attention); background: var(--attention-fond); }

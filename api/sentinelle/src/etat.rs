@@ -3,7 +3,7 @@ use std::{sync::Arc, time::Duration};
 use sqlx::PgPool;
 
 use crate::{
-    anomalies,
+    alertes, anomalies,
     config::Config,
     droits::{Aegis, Droits, Injoignable},
     identite::{Identite, Resolveur},
@@ -11,11 +11,13 @@ use crate::{
 };
 
 pub const PERIODE_MANIFESTE: Duration = Duration::from_secs(600);
+pub const DELAI_DETECTION: Duration = Duration::from_secs(120);
 pub const PERIODE_DETECTION: Duration = Duration::from_secs(60);
 pub const PERIODE_MENAGE: Duration = Duration::from_secs(3600);
 
 pub struct Inner {
     cfg: Config,
+    http: reqwest::Client,
     pool: PgPool,
     identites: Resolveur,
     aegis: Option<Aegis>,
@@ -32,7 +34,8 @@ impl AppState {
             .as_ref()
             .map(|(url, jeton)| Aegis::new(url, jeton, http.clone()));
         Self(Arc::new(Inner {
-            identites: Resolveur::new(&cfg.gateway_url, http),
+            identites: Resolveur::new(&cfg.gateway_url, http.clone()),
+            http,
             cfg,
             pool,
             aegis,
@@ -41,6 +44,10 @@ impl AppState {
 
     pub fn config(&self) -> &Config {
         &self.0.cfg
+    }
+
+    pub fn http(&self) -> &reqwest::Client {
+        &self.0.http
     }
 
     pub fn pool(&self) -> &PgPool {
@@ -75,12 +82,18 @@ impl AppState {
         });
         let etat = self.clone();
         tokio::spawn(async move {
-            let mut t = tokio::time::interval(PERIODE_DETECTION);
+            let mut t = tokio::time::interval_at(
+                tokio::time::Instant::now() + DELAI_DETECTION,
+                PERIODE_DETECTION,
+            );
             t.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
             loop {
                 t.tick().await;
                 if let Err(e) = anomalies::detecter(etat.pool()).await {
                     tracing::warn!("détection des anomalies : {e}");
+                }
+                if let Err(e) = alertes::envoyer(&etat).await {
+                    tracing::warn!("alerte non envoyée à Estompe : {e}");
                 }
             }
         });

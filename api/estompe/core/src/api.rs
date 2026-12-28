@@ -38,6 +38,7 @@ pub fn router() -> OpenApiRouter<AppState> {
         .merge(crate::aegis::router())
         .merge(crate::sablier::router())
         .merge(crate::escale::router())
+        .merge(crate::sentinelle::router())
         .merge(crate::nouveautes::router())
         .merge(crate::evenements::router())
         .merge(crate::limites::router())

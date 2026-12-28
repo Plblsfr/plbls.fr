@@ -6,6 +6,22 @@
   "verifyEmail": true,
   "resetPasswordAllowed": true,
   "bruteForceProtected": true,
+  "eventsEnabled": true,
+  "eventsExpiration": 86400,
+  "enabledEventTypes": [
+    "LOGIN",
+    "LOGIN_ERROR",
+    "REGISTER",
+    "UPDATE_PASSWORD",
+    "UPDATE_EMAIL",
+    "UPDATE_TOTP",
+    "REMOVE_TOTP",
+    "UPDATE_CREDENTIAL",
+    "REMOVE_CREDENTIAL",
+    "RESET_PASSWORD",
+    "USER_DISABLED_BY_TEMPORARY_LOCKOUT",
+    "USER_DISABLED_BY_PERMANENT_LOCKOUT"
+  ],
   "smtpServer": {
     "host": "mailpit",
     "port": "1025",
@@ -205,7 +221,8 @@
       "serviceAccountClientId": "plbls-gateway",
       "clientRoles": {
         "realm-management": [
-          "view-users"
+          "view-users",
+          "view-events"
         ]
       }
     },

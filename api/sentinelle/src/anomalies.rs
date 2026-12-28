@@ -11,79 +11,25 @@ use sqlx::{PgPool, Row};
 use crate::{
     etat::AppState,
     http::{bd, invalide, ok},
+    regles::{REGLES, phrase, regle_de, sujet_est_un_compte},
 };
 
 const ACTIVE_MINUTES: i32 = 15;
 const REPRISE_MINUTES: i32 = 60;
 
-struct Regle {
-    cle: &'static str,
-    sujet: &'static str,
-    condition: &'static str,
-    compte: &'static str,
-    minutes: i32,
-    seuil: i64,
-}
-
-const REGLES: [Regle; 4] = [
-    Regle {
-        cle: "crash",
-        sujet: "source",
-        condition: "niveau = 'ERROR' AND cible = 'panique'",
-        compte: "count(*)",
-        minutes: 10,
-        seuil: 1,
-    },
-    Regle {
-        cle: "errors",
-        sujet: "source",
-        condition: "niveau = 'ERROR' AND cible = 'requete'",
-        compte: "count(*)",
-        minutes: 5,
-        seuil: 10,
-    },
-    Regle {
-        cle: "refused",
-        sujet: "ip",
-        condition: "niveau = 'WARN' AND cible = 'requete' AND statut IN (401, 403, 429) AND ip IS NOT NULL",
-        compte: "count(*)",
-        minutes: 10,
-        seuil: 30,
-    },
-    Regle {
-        cle: "scan",
-        sujet: "ip",
-        condition: "cible = 'requete' AND statut = 404 AND route IS NULL AND ip IS NOT NULL",
-        compte: "count(DISTINCT chemin)",
-        minutes: 10,
-        seuil: 20,
-    },
-];
-
 pub async fn detecter(pool: &PgPool) -> Result<(), sqlx::Error> {
     for r in &REGLES {
-        let trouvees = sqlx::query(sqlx::AssertSqlSafe(format!(
-            "SELECT {sujet}, min(le), max(le), {compte} FROM lignes
-             WHERE le > now() - make_interval(mins => $1) AND {condition}
-             GROUP BY 1 HAVING {compte} >= $2",
-            sujet = r.sujet,
-            compte = r.compte,
-            condition = r.condition,
-        )))
-        .bind(r.minutes)
-        .bind(r.seuil)
-        .fetch_all(pool)
-        .await?;
-        for l in trouvees {
-            let sujet: String = l.get(0);
-            let (debut, derniere): (DateTime<Utc>, DateTime<Utc>) = (l.get(1), l.get(2));
-            let nombre: i64 = l.get(3);
+        for l in sqlx::query(r.sql).fetch_all(pool).await? {
+            let (sujet, precision): (String, String) = (l.get(0), l.get(1));
+            let (debut, derniere): (DateTime<Utc>, DateTime<Utc>) = (l.get(2), l.get(3));
+            let nombre: i64 = l.get(4);
             let connue = sqlx::query(
-                "UPDATE anomalies SET derniere = GREATEST(derniere, $3), nombre = GREATEST(nombre, $4)
-                 WHERE regle = $1 AND sujet = $2 AND derniere > $5 - make_interval(mins => $6)",
+                "UPDATE anomalies SET derniere = GREATEST(derniere, $4), nombre = GREATEST(nombre, $5)
+                 WHERE regle = $1 AND sujet = $2 AND precision = $3 AND derniere > $6 - make_interval(mins => $7)",
             )
             .bind(r.cle)
             .bind(&sujet)
+            .bind(&precision)
             .bind(derniere)
             .bind(nombre)
             .bind(debut)
@@ -92,15 +38,17 @@ pub async fn detecter(pool: &PgPool) -> Result<(), sqlx::Error> {
             .await?
             .rows_affected();
             if connue == 0 {
-                tracing::warn!(regle = r.cle, sujet, nombre, "anomalie repérée");
+                tracing::info!(regle = r.cle, sujet, nombre, "anomalie repérée");
                 sqlx::query(
-                    "INSERT INTO anomalies (regle, sujet, debut, derniere, nombre) VALUES ($1, $2, $3, $4, $5)",
+                    "INSERT INTO anomalies (regle, sujet, precision, debut, derniere, nombre, prevenue) VALUES ($1, $2, $3, $4, $5, $6, $7)",
                 )
                 .bind(r.cle)
                 .bind(&sujet)
+                .bind(&precision)
                 .bind(debut)
                 .bind(derniere)
                 .bind(nombre)
+                .bind(!r.alerte)
                 .execute(pool)
                 .await?;
             }
@@ -121,7 +69,7 @@ pub async fn apercu(
     };
     let pool = state.pool();
     let anomalies = sqlx::query(
-        "SELECT id, regle, sujet, debut, derniere, nombre, derniere > now() - make_interval(mins => $2) FROM anomalies
+        "SELECT id, regle, sujet, debut, derniere, nombre, derniere > now() - make_interval(mins => $2), precision FROM anomalies
          WHERE derniere > now() - make_interval(hours => $1) ORDER BY derniere DESC LIMIT 50",
     )
     .bind(heures)
@@ -160,13 +108,20 @@ pub async fn apercu(
     let anomalies: Vec<Value> = anomalies
         .iter()
         .map(|l| {
+            let (regle, sujet, nombre): (String, String, i64) = (l.get(1), l.get(2), l.get(5));
+            let (titre, detail) = phrase(&regle, &sujet, &l.get::<String, _>(7), nombre);
+            let ponctuelle = regle_de(&regle).is_some_and(|r| r.ponctuelle);
             json!({
                 "id": l.get::<i64, _>(0),
-                "rule": l.get::<String, _>(1),
-                "subject": l.get::<String, _>(2),
+                "rule": regle,
+                "subject": sujet,
+                "account": sujet_est_un_compte(&regle),
+                "title": titre,
+                "detail": detail,
                 "since": date(l, 3),
                 "last": date(l, 4),
-                "count": l.get::<i64, _>(5),
+                "count": nombre,
+                "once": ponctuelle,
                 "active": l.get::<bool, _>(6),
             })
         })

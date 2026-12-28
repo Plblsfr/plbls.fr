@@ -35,12 +35,16 @@ const LOT_MAX: usize = 500;
 const ATTENTE_LOT: Duration = Duration::from_secs(5);
 const PAUSE_APRES_PANNE: Duration = Duration::from_secs(10);
 pub const RECEPTION: &str = "/internal/logs";
+pub const ACTION: &str = "action";
+pub const CONNEXION: &str = "connexion";
+pub const BATTEMENT: &str = "battement";
+const PERIODE_BATTEMENT: Duration = Duration::from_secs(60);
 
 pub fn initialiser(source: &'static str) {
     tracing_subscriber::fmt()
         .fmt_fields(JsonFields::new())
         .event_format(FormatJson { source })
-        .with_writer(Sortie(expediteur()))
+        .with_writer(Sortie(expediteur(source)))
         .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .init();
     std::panic::set_hook(Box::new(|p| tracing::error!(target: "panique", "{p}")));
@@ -71,7 +75,7 @@ impl<'a> MakeWriter<'a> for Sortie {
     }
 }
 
-fn expediteur() -> Option<mpsc::Sender<Vec<u8>>> {
+fn expediteur(source: &'static str) -> Option<mpsc::Sender<Vec<u8>>> {
     let env = crate::env::Env::charger();
     let lu = |k: &str| {
         env.get(k)
@@ -82,7 +86,7 @@ fn expediteur() -> Option<mpsc::Sender<Vec<u8>>> {
     let jeton = lu("SENTINELLE_TOKEN")?;
     let (envoi, reception) = mpsc::channel(FILE_MAX);
     let url = format!("{}{RECEPTION}", url.trim_end_matches('/'));
-    tokio::spawn(expedier(url, jeton, reception, PAUSE_APRES_PANNE));
+    tokio::spawn(expedier(source, url, jeton, reception, PAUSE_APRES_PANNE));
     Some(envoi)
 }
 
@@ -92,10 +96,21 @@ fn epurer(ligne: &[u8]) -> Option<Value> {
         .filter(|v: &Value| v.is_object() && v.get("request_type").is_none())
 }
 
-async fn expedier(url: String, jeton: String, mut file: mpsc::Receiver<Vec<u8>>, pause: Duration) {
+async fn expedier(
+    source: &'static str,
+    url: String,
+    jeton: String,
+    mut file: mpsc::Receiver<Vec<u8>>,
+    pause: Duration,
+) {
     let http = crate::http::client(Duration::from_secs(10));
-    while let Some(premiere) = file.recv().await {
-        let mut lot: Vec<Value> = epurer(&premiere).into_iter().collect();
+    let mut battement = Instant::now();
+    loop {
+        let mut lot: Vec<Value> = match tokio::time::timeout(PERIODE_BATTEMENT, file.recv()).await {
+            Ok(Some(premiere)) => epurer(&premiere).into_iter().collect(),
+            Ok(None) => return,
+            Err(_) => Vec::new(),
+        };
         let fin = tokio::time::Instant::now() + ATTENTE_LOT;
         while lot.len() < LOT_MAX
             && let Ok(Some(l)) = tokio::time::timeout_at(fin, file.recv()).await
@@ -103,8 +118,12 @@ async fn expedier(url: String, jeton: String, mut file: mpsc::Receiver<Vec<u8>>,
             lot.extend(epurer(&l));
         }
         if lot.is_empty() {
-            continue;
+            if battement.elapsed() < PERIODE_BATTEMENT {
+                continue;
+            }
+            lot.push(serde_json::json!({ "source": source, "target": BATTEMENT }));
         }
+        battement = Instant::now();
         let mut en_panne = false;
         loop {
             let echec = match http.post(&url).bearer_auth(&jeton).json(&lot).send().await {
@@ -453,7 +472,7 @@ mod tests {
             envoi.send(l.to_vec()).await.unwrap();
         }
         drop(envoi);
-        expedier(url, "jeton".into(), file, Duration::from_millis(1)).await;
+        expedier("essai", url, "jeton".into(), file, Duration::from_millis(1)).await;
         let recus = recus.lock().unwrap();
         assert_eq!(recus.len(), 2);
         assert_eq!(recus[0], recus[1]);

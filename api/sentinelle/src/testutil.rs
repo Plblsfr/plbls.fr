@@ -318,6 +318,7 @@ pub async fn monter_avec(
         Config::from_env(|k| (k == "DATABASE_URL").then(|| "postgres://test".into())).unwrap();
     cfg.database_url = url.to_string();
     cfg.jeton_journaux = "jeton-journaux".into();
+    cfg.jeton_analyse = "jeton-analyse".into();
     cfg.gateway_url = gateway.url.clone();
     cfg.aegis = Some((aegis.url.clone(), "jeton-aegis".into()));
     cfg.origines = vec!["https://plbls.fr".into()];

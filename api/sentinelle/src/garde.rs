@@ -19,6 +19,7 @@ pub enum Garde {
     Droit(Droit),
     Session(&'static str),
     Service(&'static str),
+    Analyse(&'static str),
     Public(&'static str),
 }
 
@@ -26,7 +27,7 @@ impl Garde {
     pub fn motif(self) -> Option<&'static str> {
         match self {
             Garde::Droit(_) => None,
-            Garde::Session(m) | Garde::Service(m) | Garde::Public(m) => Some(m),
+            Garde::Session(m) | Garde::Service(m) | Garde::Analyse(m) | Garde::Public(m) => Some(m),
         }
     }
 }
@@ -128,9 +129,17 @@ pub async fn garder(
             }
             Err(r) => return r,
         },
-        Garde::Service(_) => {
-            let attendu = &state.config().jeton_journaux;
-            if attendu.is_empty() {
+        Garde::Service(_) | Garde::Analyse(_) => {
+            let interne = matches!(garde, Garde::Service(_));
+            let attendu = if interne {
+                &state.config().jeton_journaux
+            } else {
+                &state.config().jeton_analyse
+            };
+            let relayee = ["x-forwarded-for", "cf-connecting-ip"]
+                .iter()
+                .any(|h| req.headers().contains_key(*h));
+            if attendu.is_empty() || (interne && relayee) {
                 return introuvable();
             }
             if !jeton_exact(attendu, req.headers()) {

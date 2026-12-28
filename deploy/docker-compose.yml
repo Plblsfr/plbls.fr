@@ -224,9 +224,11 @@ services:
     environment:
       - RUST_LOG
       - SENTINELLE_TOKEN
-      - DATABASE_PASSWORD
+      - SENTINELLE_DATABASE_PASSWORD
+      - SENTINELLE_ANALYSE_TOKEN
       - AEGIS_TOKEN_SENTINELLE
     expose: ["8080"]
+    ports: ["127.0.0.1:8103:8080"]
     networks: [default, postgres-net]
 
   escale-api:

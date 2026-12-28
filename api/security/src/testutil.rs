@@ -101,6 +101,15 @@ async fn clients() -> Json<Value> {
     Json(json!([{ "clientId": "web", "defaultClientScopes": [AUDIENCE] }]))
 }
 
+async fn evenements() -> Json<Value> {
+    Json(json!([
+        { "time": 3_000, "type": "UPDATE_PASSWORD", "userId": "u1", "ipAddress": "1.2.3.4", "clientId": "web" },
+        { "time": 2_000, "type": "LOGIN", "userId": "u1", "ipAddress": "1.2.3.4", "clientId": "web" },
+        { "time": 1_500, "type": "LOGIN_ERROR", "error": "user_not_found" },
+        { "time": 1_000, "type": "LOGIN", "userId": "u2" },
+    ]))
+}
+
 async fn compte(Path(id): Path<String>) -> Response {
     match id.as_str() {
         "admin-1" => Json(json!({ "id": id, "enabled": true })).into_response(),
@@ -141,6 +150,7 @@ impl FauxKeycloak {
             .route("/realms/t/token", post(jeton))
             .route("/realms/t/revoke", post(revoquer))
             .route("/admin/realms/t/clients", get(clients))
+            .route("/admin/realms/t/events", get(evenements))
             .route("/admin/realms/t/users/{id}", get(compte))
             .route(
                 "/admin/realms/t/users/{id}/role-mappings/realm/composite",

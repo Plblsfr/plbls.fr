@@ -51,6 +51,33 @@ pub struct TokenResponse {
     pub refresh_expires_in: Option<u64>,
 }
 
+pub const TYPES_SUIVIS: [&str; 12] = [
+    "LOGIN",
+    "LOGIN_ERROR",
+    "REGISTER",
+    "UPDATE_PASSWORD",
+    "UPDATE_EMAIL",
+    "UPDATE_TOTP",
+    "REMOVE_TOTP",
+    "UPDATE_CREDENTIAL",
+    "REMOVE_CREDENTIAL",
+    "RESET_PASSWORD",
+    "USER_DISABLED_BY_TEMPORARY_LOCKOUT",
+    "USER_DISABLED_BY_PERMANENT_LOCKOUT",
+];
+
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KcEvenement {
+    pub time: i64,
+    #[serde(rename = "type")]
+    pub genre: String,
+    pub client_id: Option<String>,
+    pub user_id: Option<String>,
+    pub ip_address: Option<String>,
+    pub error: Option<String>,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct KcUser {
     pub id: String,
@@ -458,6 +485,24 @@ impl Oidc {
             .json()
             .await?;
         Ok(Some(roles.into_iter().map(|r| r.name).collect()))
+    }
+
+    pub async fn evenements(&self, premier: usize, max: usize) -> anyhow::Result<Vec<KcEvenement>> {
+        let token = self
+            .token_request(vec![("grant_type", "client_credentials".into())])
+            .await?;
+        let mut requete = vec![("first", premier.to_string()), ("max", max.to_string())];
+        requete.extend(TYPES_SUIVIS.iter().map(|t| ("type", t.to_string())));
+        Ok(self
+            .http
+            .get(self.admin_url("events"))
+            .bearer_auth(token.access_token)
+            .query(&requete)
+            .send()
+            .await?
+            .error_for_status()?
+            .json()
+            .await?)
     }
 
     /// Révoque le refresh token (ignoré si Keycloak n'expose pas d'endpoint de révocation).
