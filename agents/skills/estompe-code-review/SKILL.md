@@ -31,7 +31,7 @@ Consignes communes :
 - Gravités : **bloquant** = bug, faille, perte de données, critère non tenu ; **important** = défaut réel mais contournable ; **mineur** = tout le reste.
 
 Revue 1 :
-- **Qualité** : erreurs et cas limites non gérés, duplication d'un helper existant, cohérence avec `docs/estompe/AGENTS.md`, tests absents pour une logique non triviale ou placés dans un nouveau fichier alors qu'un existe, commentaires ajoutés (interdits).
+- **Qualité** : erreurs et cas limites non gérés, duplication d'un helper ou d'un composant existant (`packages/ui-svelte/COMPOSANTS.md`), élément d'interface fait deux fois sans être unifié, cohérence avec `docs/estompe/AGENTS.md`, tests absents pour une logique non triviale ou placés dans un nouveau fichier alors qu'un existe, commentaires ajoutés (interdits).
 - **Sécurité** : contrôle d'accès côté serveur, validation des entrées, injections et XSS, fuites de secrets ou de données, migrations et anciens clients, dépendances ajoutées, déni de service évident.
 - **Conformité** : lire l'issue (`gh issue view <n> --repo Plblsfr/plbls.fr --comments`), `brief.md`, `plan.md`, `verify.md`. Chaque critère `C*` est-il tenu, le hors périmètre respecté, les étapes réellement faites ? Une preuve de `verify.md` qui ne tient pas est un bloquant.
 
