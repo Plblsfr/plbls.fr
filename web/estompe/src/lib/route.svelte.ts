@@ -1,4 +1,4 @@
-/** Routeur minimal sur le hash : #/ · #/s/<serveur>/<salon>[/<message>][?onglet=<onglet>] · #/s/<serveur>/parametres[/<section>] · #/dm/<id>[/<message>] · #/join/<code> · #/parametres[/<page>] · #/admin/<section>[/<id>] · #/films · #/regie/<section>[/<id>[/<détail>]] · #/stats[/<sous-section>[/<id>[/<détail>]]] · #/tirelire[/<onglet>[/<id>]] · #/griffon[/<vue>[/<id>]] · #/pellicule[/<vue>[/<id>]] · #/voyages[/v|partage|vehicules[/<id>[/feuille]]] · #/<espace de la plateforme>/<section> ; partout, `?<requête>` porte le filtre, l'onglet, la période et le mot cherché (`router.parametre`, `router.regler`) */
+/** Routeur minimal sur le hash : #/ · #/s/<serveur>/<salon>[/<message>][?onglet=<onglet>] · #/s/<serveur>/parametres[/<section>] · #/dm/<id>[/<message>] · #/join/<code> · #/parametres[/<page>] · #/admin/<section>[/<id>] · #/films · #/regie/<section>[/<id>[/<détail>]] · #/stats[/<sous-section>[/<id>[/<détail>]]] · #/tirelire[/<onglet>[/<id>]] · #/griffon[/<vue>[/<id>]] · #/pellicule[/<vue>[/<id>]] · #/voyages[/v|partage|vehicules[/<id>[/feuille]]] · #/atelier · #/<espace de la plateforme>/<section> ; partout, `?<requête>` porte le filtre, l'onglet, la période et le mot cherché (`router.parametre`, `router.regler`) */
 import { fermerOuvertes } from '@plbls/ui-svelte'
 import { tick, untrack } from 'svelte'
 import { cheminDe, Historique, normaliser } from './historique'
@@ -18,6 +18,7 @@ export type Route = { requete?: string } & (
   | { name: 'griffon'; section?: string; id?: string }
   | { name: 'pellicule'; section?: string; id?: string }
   | { name: 'voyages'; section?: string; id?: string; detail?: string }
+  | { name: 'atelier' }
   | { name: 'space'; space: string; section?: string }
 )
 
@@ -41,6 +42,7 @@ function lireChemin(parts: string[]): Route {
   if (parts[0] === 'griffon') return { name: 'griffon', section: parts[1], id: parts[2] }
   if (parts[0] === 'pellicule') return { name: 'pellicule', section: parts[1], id: parts[2] }
   if (parts[0] === 'voyages') return { name: 'voyages', section: parts[1], id: parts[2], detail: parts[3] }
+  if (parts[0] === 'atelier') return { name: 'atelier' }
   if (parts[0] && platformReady() && platform.spaces.some((s) => s.id === parts[0])) return { name: 'space', space: parts[0], section: parts[1] }
   return { name: 'home' }
 }
@@ -61,6 +63,7 @@ export const hrefs = {
   griffon: (section?: string, id?: string, requete = '') => `#/griffon${section ? '/' + section : ''}${id ? '/' + encodeURIComponent(id) : ''}${requete ? '?' + requete : ''}`,
   pellicule: (section?: string, id?: string) => `#/pellicule${section ? '/' + section : ''}${id ? '/' + encodeURIComponent(id) : ''}`,
   voyages: (section?: string, id?: string, detail?: string, requete = '') => `#/voyages${section ? '/' + section : ''}${id ? '/' + encodeURIComponent(id) : ''}${id && detail ? '/' + detail : ''}${requete ? '?' + requete : ''}`,
+  atelier: () => '#/atelier',
   space: (space: string, section?: string) => `#/${space}${section ? '/' + section : ''}`,
   join: (code: string) => `#/join/${encodeURIComponent(code)}`,
 }

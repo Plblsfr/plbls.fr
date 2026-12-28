@@ -6,5 +6,6 @@ export const ESPACES = {
   tirelire: () => import('../sections/tirelire/TirelireSpace.svelte'),
   griffon: () => import('../sections/griffon/GriffonSpace.svelte'),
   pellicule: () => import('../sections/pellicule/PelliculeSpace.svelte'),
+  atelier: () => import('../sections/atelier/AtelierSpace.svelte'),
   voyages: () => import('../sections/escale/VoyagesSpace.svelte'),
 }

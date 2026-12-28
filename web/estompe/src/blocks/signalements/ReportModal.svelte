@@ -3,7 +3,7 @@
   import { onMount } from 'svelte'
   import { api } from '../../lib/api'
   import { platform } from '../../lib/platform'
-  import { MAX_SHOTS, REPORT_CATEGORIES, loadDraft, recentLogs, reportPlatform, saveDraft, techInfo } from './report'
+  import { MAX_SHOTS, CATEGORIES_BUG, loadDraft, recentLogs, reportPlatform, saveDraft, techInfo } from './report'
   import { images, reportNav } from './report.svelte'
   import { messageOf, notify } from '../../lib/ui'
 
@@ -95,7 +95,7 @@
       </div>
       <div class="plbls-field">
         <span class="plbls-field__label">Catégorie (facultatif)</span>
-        <Segments apparence="puces" label="Catégorie (facultatif)" bind:valeur={category} options={REPORT_CATEGORIES.map((c) => ({ valeur: c.id, label: c.label }))} />
+        <Segments apparence="puces" label="Catégorie (facultatif)" bind:valeur={category} options={CATEGORIES_BUG.map((c) => ({ valeur: c.id, label: c.label }))} />
       </div>
 
       <fieldset class="rp-box">

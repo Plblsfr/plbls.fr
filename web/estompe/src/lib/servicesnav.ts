@@ -1,5 +1,6 @@
 import type { IconName } from '@plbls/ui-svelte'
 import { aTraiter } from './atraiter.svelte'
+import { config } from './config'
 import { app } from './store.svelte'
 import { platform } from './platform'
 import { hrefs, type Route } from './route.svelte'
@@ -20,6 +21,7 @@ export const servicesNav = (route: Route): ServiceNav[] => [
   ...(voyagesActifs() ? [{ id: 'voyages', href: hrefs.voyages(), label: 'Voyages', titre: 'Voyages · itinéraires en voiture', nom: 'Voyages, itinéraires en voiture', quoi: 'trajets', icon: 'voyages' as IconName, actif: route.name === 'voyages', mots: 'trajet itinéraire route gps voiture' }] : []),
   ...(app.regie ? [{ id: 'regie', href: hrefs.regie(), label: 'Régie', titre: 'Régie · administration des médias', nom: 'Régie, administration des médias', quoi: 'médias', icon: 'regie' as IconName, actif: route.name === 'regie', nombre: aTraiter.regie, mots: 'téléchargements médias torrent' }] : []),
   ...platform.spaces.filter((s) => s.visible()).map((s) => ({ id: `space-${s.id}`, href: hrefs.space(s.id), label: s.title, titre: s.title, nom: s.title, icon: s.icon, actif: route.name === 'space' && route.space === s.id, pastille: s.pastille?.() })),
+  ...(app.phase !== 'sections' && !config.copie ? [{ id: 'atelier', href: hrefs.atelier(), label: 'Atelier', titre: 'Atelier · proposer une modification', nom: 'Atelier, proposer une modification', quoi: 'idées', icon: 'pinceau' as IconName, actif: route.name === 'atelier', mots: 'proposer une modification idée redessiner changer interface maquette dessin' }] : []),
   ...(app.adminSections.length ? [{ id: 'admin', href: hrefs.admin(aTraiter.lignes.length ? 'atraiter' : app.adminVue), label: 'Administration', titre: 'Administration', nom: 'Administration', icon: 'administration' as IconName, actif: route.name === 'admin', nombre: aTraiter.administration, mots: 'gérer' }] : []),
 ]
 

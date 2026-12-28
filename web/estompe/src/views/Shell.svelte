@@ -235,6 +235,8 @@
       <EspaceDiffere charger={ESPACES.pellicule} service="pellicule" section={route.section} id={route.id} />
     {:else if ouvert && route.name === 'voyages'}
       <EspaceDiffere charger={ESPACES.voyages} service="escale" section={route.section} id={route.id} detail={route.detail} requete={route.requete} />
+    {:else if route.name === 'atelier' && discussions}
+      <EspaceDiffere charger={ESPACES.atelier} />
     {:else if route.name === 'space' && space?.visible()}
       <space.page section={route.section} />
     {:else if messagerieEnPanne}

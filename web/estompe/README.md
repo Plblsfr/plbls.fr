@@ -230,6 +230,25 @@ système de Chromium doivent être présentes).
   (`config.webUrl`, `lienPublic`) et non vers leur origine `tauri.localhost` ; le front web garde son origine. Les en-têtes de sécurité
   (`estompe-headers.inc`) s'appliquent aussi à `/updates/` et `/healthz` ; HSTS relève du proxy TLS, cette image ne le pose pas.
 
+## Atelier
+
+L'Atelier (`#/atelier`) laisse chacun proposer une modification de Plbls : choisir une page dans une copie, la modifier (textes, styles, blocs,
+dessin), puis envoyer l'idée. Rien n'est à redessiner quand l'interface change : la copie est le build lui-même.
+
+- **Construction** : à la fin de `npm run build` (web seulement), `atelier/construire.mjs` écrit `dist/atelier/`. `web.html` reprend `index.html` du build
+  et charge les mêmes fichiers de `/assets/` ; `windows/` est un second build, pour Clips et l'IA locale. Ignoré pour les e2e, sauf `e2e:atelier`.
+- **Données** : `atelier/copie/copie.js` remplace dans la copie le réseau (`fetch`, `WebSocket`, images) et le stockage du navigateur. Les réponses sont
+  enregistrées dans `atelier/copie/donnees/*.json`, inventées, sans rien de réel. `vivant.js` joue les vocaux, les films et le dessin ;
+  une importmap remplace LiveKit par `faux-livekit.js`. Une page qui appelle une nouvelle route de l'API a besoin d'une réponse dans `donnees/`.
+- **Pages et blocs** : la liste des pages est dans `atelier/pages.js`, celle des blocs dans `atelier/catalogue.js`. `atelier/atelier.test.ts` échoue si un espace
+  n'a aucune page, ou si un composant de `@plbls/ui-svelte` n'est pas proposé. On peut aussi atteindre une page absente de la liste en naviguant dans la copie.
+- **Envoi** : l'outil tourne dans une iframe et passe l'idée à `src/sections/atelier/AtelierSpace.svelte`, qui crée un signalement de catégorie `interface`
+  avec une image avant, une image après, et dans les logs le détail de chaque changement avec son fichier source. Il se lit dans Administration > Signalements ; son auteur
+  le suit dans Paramètres > Signalements. Même limite que les signalements : cinq par heure.
+- **Sécurité** : `/atelier/` a sa propre CSP (`plateforme/docker/40-estompe-config.sh`), sans accès à l'API. Les apps natives l'ouvrent depuis plbls.fr.
+
+`npm run e2e:atelier` envoie une idée, puis ouvre et modifie chaque page de la copie.
+
 ## Tests de bout en bout
 
 `npm run e2e` (Rust requis) démarre PostgreSQL, un vrai LiveKit, le vrai backend et le build du front, puis pilote Chromium
