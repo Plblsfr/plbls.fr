@@ -2260,6 +2260,15 @@ paths:
       description: "Paramètre `url` : morceau, album ou playlist de `music.youtube.com`. Renvoie `{title, tracks: [{id, title, artist, album, duration, cover}]}` ; seules des métadonnées, la lecture se fait par le lecteur officiel YouTube côté client. Les albums et playlists exigent `YOUTUBE_API_KEY` (503 `no_music_api` sinon) ; 30 requêtes par minute et par personne, partagées avec la recherche (429)."
       parameters: [{name: url, in: query, required: true, schema: {type: string}}]
       responses: {"200": {description: ok}, "400": {description: bad_request}, "404": {description: not_found}, "429": {description: too_many_requests}, "503": {description: no_music_api}}
+  /music/similar:
+    get:
+      tags: [vocal]
+      summary: Morceaux proches d'un morceau écouté (ListenBrainz)
+      description: "Paramètres `artist` et `title` (300 caractères au plus), nettoyés avant l'envoi (« (Clip officiel) », artiste répété). Renvoie jusqu'à 20 morceaux `[{title, artist}]`, proches du morceau puis, s'il y en a moins de 5, d'artistes proches ; liste vide si le morceau est inconnu. Aucun appel à YouTube : l'ajout passe par `GET /music/search`. Réponses gardées 24 h, pannes 5 minutes (502 `music_unavailable`) ; hors cache, 30 requêtes par minute et par personne, partagées avec la recherche (429)."
+      parameters:
+        - {name: artist, in: query, required: true, schema: {type: string, maxLength: 300}}
+        - {name: title, in: query, required: true, schema: {type: string, maxLength: 300}}
+      responses: {"200": {description: ok}, "400": {description: bad_request}, "429": {description: too_many_requests}, "502": {description: music_unavailable}}
   /music/cover/{id}:
     get:
       tags: [vocal]

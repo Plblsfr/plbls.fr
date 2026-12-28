@@ -10,6 +10,7 @@
   import { expectedPosition, lastAction } from '../blocks/regarder-ensemble/watch'
   import type { Cmd } from '../blocks/regarder-ensemble/watchsync'
   import RechercheMorceau from '../blocks/musique/RechercheMorceau.svelte'
+  import Suggestions from '../blocks/musique/Suggestions.svelte'
   import Avatar from './Avatar.svelte'
 
   let { channelId, serverId, people }: { channelId: string; serverId?: string; people: { user_id: string; pseudo: string }[] } = $props()
@@ -186,6 +187,7 @@
 
     <div class="np-add">
       <RechercheMorceau action="Ajouter" onchoisir={ajouter} />
+      <Suggestions session={s} onchoisir={ajouter} />
     </div>
   </section>
 {/if}

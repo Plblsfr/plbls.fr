@@ -16,6 +16,7 @@ percent-encoding.workspace = true
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+tokio.workspace = true
 tracing.workspace = true
 utoipa.workspace = true
 utoipa-axum.workspace = true
@@ -25,5 +26,4 @@ estompe-core = { workspace = true, features = ["testutil"] }
 sqlx.workspace = true
 testcontainers.workspace = true
 testcontainers-modules.workspace = true
-tokio.workspace = true
 tower.workspace = true

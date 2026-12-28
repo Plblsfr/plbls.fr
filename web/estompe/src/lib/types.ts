@@ -139,6 +139,7 @@ export interface VoiceParticipant { user_id: string; pseudo: string; screen?: bo
 export interface MusicMeta { title: string; artist: string; album: string; duration: number; cover: string }
 /** Résultat de `GET /music/search` : un morceau décrit comme ceux d'une session. */
 export interface MusicTrack extends MusicMeta { id: string }
+export type MusicSuggestion = Pick<MusicMeta, 'title' | 'artist'>
 export interface WatchItem { id: string; provider: string; video: string; by: string; by_id: string; meta?: MusicMeta }
 /** Session « Regarder ensemble » (EST-143) : position courante = pos + (heure − at) × rate si playing. */
 export interface WatchState {
