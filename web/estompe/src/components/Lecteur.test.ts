@@ -2,7 +2,7 @@ import { fireEvent, render } from '@testing-library/svelte'
 import { createRawSnippet } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import Lecteur from './Lecteur.svelte'
-import { IDLE_MS } from '../lib/lecteur'
+import { CHARGEMENT_MS, IDLE_MS } from '../lib/lecteur'
 
 const media = createRawSnippet(() => ({ render: () => '<div class="essai-media"></div>' }))
 
@@ -144,6 +144,56 @@ describe('Lecteur : premier toucher', () => {
     racine.querySelector('.essai-media')!.addEventListener('click', passer)
     await toucher(racine.querySelector('.essai-media')!, 'mouse')
     expect(passer).toHaveBeenCalledTimes(2)
+    vue.unmount()
+  })
+
+  const saut = { calques: createRawSnippet(() => ({ render: () => '<button class="lecteur-saut">Passer</button>' })) }
+  const endormir = async (props: Record<string, unknown> = {}) => {
+    vi.useFakeTimers()
+    const m = monter({ lecture: true, ...saut, ...props })
+    await vi.advanceTimersByTimeAsync(IDLE_MS + 10)
+    return { ...m, endormi: () => m.racine.classList.contains('idle') }
+  }
+
+  it('au doigt, un bouton resté visible agit sans rouvrir les commandes', async () => {
+    const { racine, vue, endormi } = await endormir()
+    const bouton = racine.querySelector('.lecteur-saut')!
+    await fireEvent(bouton, new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }))
+    await fireEvent(bouton, new PointerEvent('pointermove', { bubbles: true, pointerType: 'touch' }))
+    await fireEvent.focusIn(bouton)
+    await fireEvent.click(bouton)
+    expect(endormi()).toBe(true)
+    await vi.advanceTimersByTimeAsync(IDLE_MS + 10)
+    expect(endormi()).toBe(true)
+    await vue.rerender({ lecture: false })
+    expect(endormi()).toBe(false)
+    vue.unmount()
+  })
+
+  it('l’épisode suivant se charge commandes cachées, et elles reviennent s’il ne démarre pas', async () => {
+    const { racine, vue, endormi } = await endormir()
+    const suivant = async () => {
+      await toucher(racine.querySelector('.lecteur-saut')!, 'touch')
+      await vue.rerender({ lecture: false })
+      await vi.advanceTimersByTimeAsync(CHARGEMENT_MS - 100)
+    }
+    await suivant()
+    expect(endormi()).toBe(true)
+    expect(vue.getByRole('status', { name: 'Chargement' })).toBeTruthy()
+    await vue.rerender({ lecture: true })
+    expect(endormi()).toBe(true)
+    await suivant()
+    await vi.advanceTimersByTimeAsync(200)
+    expect(endormi()).toBe(false)
+    expect(vue.container.querySelector('.lecteur-grand')).toBeTruthy()
+    vue.unmount()
+  })
+
+  it('un toucher sur l’image pendant ce chargement rouvre les commandes', async () => {
+    const { racine, vue, endormi } = await endormir()
+    await toucher(racine.querySelector('.lecteur-saut')!, 'touch')
+    await toucher(racine.querySelector('.essai-media')!, 'touch')
+    expect(endormi()).toBe(false)
     vue.unmount()
   })
 })
