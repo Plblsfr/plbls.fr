@@ -973,7 +973,7 @@ mod tests {
             c.estompe = Some((es, "jeton-estompe".into()));
             c.reglages = Reglages::depuis(|k| match k {
                 "ESCALE_VALHALLA_URL" => Some(va.clone()),
-                "ESCALE_METEO_URL" => Some(String::new()),
+                "ESCALE_METEO_URL" | "ESCALE_TRAFIC_URL" => Some(String::new()),
                 _ => None,
             });
         });
@@ -1632,6 +1632,64 @@ mod tests {
         chrono::Utc::now() - chrono::Duration::days(2)
     }
 
+    fn lambert_nord(km: f64) -> f64 {
+        let (mut bas, mut haut) = (6_000_000.0, 7_200_000.0);
+        for _ in 0..60 {
+            let milieu = (bas + haut) / 2.0;
+            if crate::geo::depuis_lambert93(700_000.0, milieu).lat < nord(km) {
+                bas = milieu;
+            } else {
+                haut = milieu;
+            }
+        }
+        bas
+    }
+
+    async fn faux_trafic(bornes: &[(u16, f64)], etats: &[(&str, &str)]) -> Faux {
+        let bornes: String = bornes
+            .iter()
+            .flat_map(|(pr, km)| {
+                ['D', 'G'].map(|cote| {
+                    format!(
+                        "01/01/2026;N0009;3;N;{pr};0;0;700000,0;{};0;{cote}\n",
+                        lambert_nord(*km)
+                    )
+                })
+            })
+            .collect();
+        let quand = chrono::Utc::now().to_rfc3339();
+        let sites: String = etats
+            .iter()
+            .map(|(id, etat)| {
+                format!(
+                    r#"<m><measurementSiteReference id="{id}"/><measurementTimeDefault>{quand}</measurementTimeDefault><trafficStatusValue>{etat}</trafficStatusValue></m>"#
+                )
+            })
+            .collect();
+        faux(move |r| {
+            let corps = match r.chemin.as_str() {
+                "/bornes" => bornes.clone(),
+                "/QTV-DIR/refDir.csv" => String::new(),
+                "/TRAFICOLOR-DIR/" => r#"<a href="Centre/">Centre</a>"#.into(),
+                "/TRAFICOLOR-DIR/Centre/" => r#"<a href="etats.xml">etats</a>"#.into(),
+                "/TRAFICOLOR-DIR/Centre/etats.xml" => format!("<d>{sites}</d>"),
+                _ => return (404, vec![]),
+            };
+            (200, corps.into_bytes())
+        })
+        .await
+    }
+
+    fn avec_trafic(e: &Env, trafic: &Faux) -> axum::Router {
+        let (base, url) = (e.state.config().clone(), trafic.url.clone());
+        routes::routeur(etat(&e.url, e.pool.clone(), move |c| {
+            *c = base;
+            c.reglages.trafic_url = format!("{url}/");
+            c.reglages.reperes_url = format!("{url}/bornes");
+            c.reglages.prives = true;
+        }))
+    }
+
     async fn serveur_de_donnees() -> Faux {
         let carburants = json!([
             {"id": 1, "geom": {"lat": nord(111.0), "lon": 3.0}, "gazole_prix": 1.8, "gazole_maj": maj_recente().to_rfc3339()},
@@ -1842,32 +1900,23 @@ mod tests {
 
         let donnees = serveur_de_donnees().await;
         importer(&e, &donnees).await;
-        let tomtom = faux(|r| {
-            if !r.query.contains("key=secrete") {
-                return (403, vec![]);
-            }
-            let y = nord(200.5);
-            let bouchon = |id: &str, lon: f64, genre: u32| json!({"type": "Feature",
-                "geometry": {"type": "LineString", "coordinates": [[lon, y], [lon, y + 0.01]]},
-                "properties": {"id": id, "iconCategory": genre, "length": 1100.4, "delay": 240, "roadNumbers": ["A75"],
-                    "startTime": "2026-12-22T10:00:00Z", "endTime": null, "probabilityOfOccurrence": "certain"}});
-            let doublon = bouchon("deja-connu", 3.2, 1);
-            (200, json!({"incidents": [bouchon("jam", 3.0, 6), doublon, bouchon("flou", 3.0, 0)]}).to_string().into_bytes())
-        })
+        let trafic = faux_trafic(
+            &[
+                (1, 200.5),
+                (2, 201.6),
+                (3, 250.0),
+                (4, 250.5),
+                (50, 400.0),
+                (51, 401.0),
+            ],
+            &[
+                ("03N0009T001_02D", "congested"),
+                ("03N0009T002_00D", "unknown"),
+                ("03N0009T050_00D", "congested"),
+            ],
+        )
         .await;
-        let avec_trafic = |cle: &str| {
-            let (base, url, cle) = (
-                e.state.config().clone(),
-                tomtom.url.clone(),
-                cle.to_string(),
-            );
-            routes::routeur(etat(&e.url, e.pool.clone(), move |c| {
-                *c = base;
-                c.reglages.tomtom_url = url;
-                c.reglages.tomtom_cle = cle;
-            }))
-        };
-        let app = avec_trafic("secrete");
+        let app = avec_trafic(&e, &trafic);
         let (s, v) = appel_sur(&app, "alice", "GET", &bbox, Value::Null).await;
         assert_eq!(s, StatusCode::OK, "{v}");
         for source in ["zones", "incidents", "trafic"] {
@@ -1883,7 +1932,7 @@ mod tests {
         let bouchon = &v["features"][2]["properties"];
         assert_eq!(
             (bouchon["retard_s"].as_i64(), bouchon["cap"].as_i64()),
-            (Some(240), Some(0))
+            (Some(114), Some(0))
         );
         let zone = &v["features"][0];
         let sommets: Vec<Point> = zone["geometry"]["coordinates"]
@@ -1903,10 +1952,11 @@ mod tests {
             zone["properties"]["cap"], 0,
             "sens lu sur la carte officielle"
         );
-        let appels = tomtom.appels();
+        let appels = trafic.appels();
         appel_sur(&app, "alice", "GET", &bbox, Value::Null).await;
-        assert_eq!(tomtom.appels(), appels, "trafic gardé deux minutes");
-        let (_, v) = appel_sur(&avec_trafic("fausse"), "alice", "GET", &bbox, Value::Null).await;
+        assert_eq!(trafic.appels(), appels, "trafic gardé deux minutes");
+        let en_panne = avec_trafic(&e, &faux(|_| (500, vec![])).await);
+        let (_, v) = appel_sur(&en_panne, "alice", "GET", &bbox, Value::Null).await;
         assert_eq!(
             v["sources"]["trafic"],
             json!({"etat": "absente", "active": true})
@@ -2538,28 +2588,17 @@ mod tests {
     #[tokio::test]
     async fn trajet_sans_bouchon_et_limites() {
         let Some(e) = env(true).await else { return };
-        let ligne = |km: [f64; 3]| km.map(|k| [3.0, nord(k)]);
-        let incident = |id: &str, categorie: u32, retard: Value, l: [[f64; 2]; 3]| {
-            json!({"geometry": {"type": "LineString", "coordinates": l},
-                "properties": {"id": id, "iconCategory": categorie, "delay": retard}})
-        };
-        let incidents = json!({"incidents": [
-            incident("devant", 6, json!(900), ligne([100.0, 101.0, 103.0])),
-            incident("en-face", 6, json!(900), ligne([103.0, 101.0, 100.0])),
-            incident("ailleurs", 6, json!(900), ligne([100.0, 101.0, 103.0]).map(|[x, y]| [x + 0.01, y])),
-        ]});
-        let tomtom = faux(move |_| (200, incidents.to_string().into_bytes())).await;
-        let base = e.state.config().clone();
-        let (va, tt) = (e.valhalla.url.clone(), tomtom.url.clone());
-        let app = routes::routeur(etat(&e.url, e.pool.clone(), move |c| {
-            *c = base;
-            c.reglages = Reglages::depuis(|k| match k {
-                "ESCALE_VALHALLA_URL" => Some(va.clone()),
-                "ESCALE_TOMTOM_URL" => Some(tt.clone()),
-                "ESCALE_TOMTOM_CLE" => Some("cle".into()),
-                _ => None,
-            });
-        }));
+        let trafic = faux_trafic(
+            &[(1, 100.0), (2, 101.0), (3, 103.0), (4, 104.0)],
+            &[
+                ("03N0009T001_00D", "congested"),
+                ("03N0009T002_05D", "congested"),
+                ("03N0009T003_05D", "freeFlow"),
+                ("03N0009T001_00G", "congested"),
+            ],
+        )
+        .await;
+        let app = avec_trafic(&e, &trafic);
         let lieu = |km: f64| json!({"lat": nord(km), "lon": 3.0});
         let demande = json!({"depart": lieu(0.0), "arrivee": lieu(250.0)});
         let (s, r) = appel_sur(&app, "alice", "POST", "/trajets", demande.clone()).await;
@@ -2569,13 +2608,13 @@ mod tests {
             t.iter()
                 .map(|x| (x["type"].as_str().unwrap(), x["retard_s"].as_i64().unwrap()))
                 .collect::<Vec<_>>(),
-            [("rapide", 900), ("sans_bouchon", 0), ("sans_peage", 900)]
+            [("rapide", 312), ("sans_bouchon", 0), ("sans_peage", 312)]
         );
         assert_eq!(t[0]["fermeture"], false);
-        for x in t {
+        for (x, suivi_m) in t.iter().zip([4000, 0, 4000]) {
             assert_eq!(
                 x["trafic"],
-                json!({"etat": "fraiche", "active": true, "verifie_m": 200_000})
+                json!({"etat": "fraiche", "active": true, "verifie_m": suivi_m})
             );
         }
         assert_eq!(
@@ -2613,7 +2652,11 @@ mod tests {
             assert_eq!(envoye["locations"][1]["lat"], nord(50.0));
         }
         let r = ok(&e, "alice", "POST", "/trajets", demande.clone()).await;
-        assert_eq!(r["trajets"].as_array().unwrap().len(), 2, "sans clé TomTom");
+        assert_eq!(
+            r["trajets"].as_array().unwrap().len(),
+            2,
+            "sans source de trafic"
+        );
         assert_eq!(
             r["trajets"][0]["trafic"],
             json!({"etat": "absente", "active": false, "verifie_m": 0})
