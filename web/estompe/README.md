@@ -332,8 +332,9 @@ Au démarrage, avant toute webview, `apps/estompe/windows/src-tauri/src/webview2
 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` (même environnement pour la fenêtre principale et les overlays, sinon WebView2 refuse de les créer) :
 `--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,SpareRendererForSitePerProcess,BackForwardCache` (les trois premières sont celles de Tauri par défaut,
 réunies en une seule liste car seule la dernière `--disable-features` compte), `--renderer-process-limit=1`, `--disable-site-isolation-trials` et `--js-flags=--optimize-for-size`.
-`--disable_direct_composition_video_overlays` s'ajoute toujours, même options désactivées : la vidéo est composée avec la page au lieu d'aller dans un plan matériel de la carte graphique,
-soupçonné de figer l'image du curseur en plein écran (le pointeur réel, lui, continue de bouger).
+Si un écran est branché sur une carte AMD, `--disable-direct-composition` et `--disable-skia-graphite` s'ajoutent, même options d'économie désactivées. Sans la première, l'image du
+curseur se fige en plein écran vidéo alors que le pointeur bouge. La seconde évite que le processus graphique redémarre quand on redimensionne la fenêtre avec la première
+(https://github.com/MicrosoftEdge/WebView2Feedback/issues/5865).
 Options de l'étude écartées :
 - `CalculateNativeWinOcclusion` : sous Windows, c'est elle qui arrête le rendu d'une fenêtre recouverte, par un jeu par exemple ;
 - `--disable-extensions` : sans effet, les extensions de WebView2 sont désactivées par défaut ;
