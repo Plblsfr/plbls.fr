@@ -499,9 +499,9 @@ paths:
     parameters: [{ $ref: "#/components/parameters/id" }]
     get:
       summary: "Bornes détectées de chaque épisode d'une série"
-      description: "Épisodes qui ont un fichier, par saison. `duration` : durée du fichier (à défaut celle de TMDB), `null` si inconnue. `intro` et `outro` : `{debut, fin}` en secondes, `null` si rien n'a été retenu."
+      description: "Épisodes qui ont un fichier, par saison. `duration` : durée du fichier (à défaut celle de TMDB), `null` si inconnue. `intro` et `outro` : `{debut, fin}` en secondes, `null` si rien n'a été retenu. `outro_estimated` : générique placé d'après le reste de la saison, pas entendu dans l'épisode."
       responses:
-        "200": { description: "`{id, seasons: [{number, episodes: [{id, number, title, duration, intro, outro}]}]}`" }
+        "200": { description: "`{id, seasons: [{number, episodes: [{id, number, title, duration, intro, outro, outro_estimated}]}]}`" }
         "403": { $ref: "#/components/responses/403" }
         "404": { $ref: "#/components/responses/404" }
     delete:
