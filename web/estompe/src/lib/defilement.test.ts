@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { suitLeBas } from './defilement'
+import { sousLeBas, suitLeBas } from './defilement'
 
 describe('suivi du bas des messages', () => {
   it('se décroche dès que l’utilisateur remonte, même de quelques pixels près du bas', () => {
@@ -28,5 +28,17 @@ describe('recul de la position sans geste', () => {
   })
   it('ne se raccroche pas loin du bas sans geste', () => {
     expect(suitLeBas(false, 5249, 5207, 339, false)).toBe(false)
+  })
+})
+
+describe('recollage au bas', () => {
+  it('ne touche pas à la position au bas ni au-delà (rebond iOS), ni à une fraction de pixel', () => {
+    expect(sousLeBas(-40)).toBe(false)
+    expect(sousLeBas(0)).toBe(false)
+    expect(sousLeBas(0.5)).toBe(false)
+  })
+  it('recolle dès qu’il reste au moins un pixel sous la position', () => {
+    expect(sousLeBas(1)).toBe(true)
+    expect(sousLeBas(300)).toBe(true)
   })
 })

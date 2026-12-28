@@ -797,13 +797,17 @@ mod tests {
         let jeton = encode(
             &Header::new(Algorithm::HS256),
             &claims,
-            &EncodingKey::from_secret(cle.as_bytes()),
+            &EncodingKey::from_secret(cle.as_bytes()).unwrap(),
         )
         .unwrap();
         let mut v = Validation::new(Algorithm::HS256);
         v.validate_aud = false;
-        let lu = decode::<serde_json::Value>(&jeton, &DecodingKey::from_secret(cle.as_bytes()), &v)
-            .unwrap();
+        let lu = decode::<serde_json::Value>(
+            &jeton,
+            &DecodingKey::from_secret(cle.as_bytes()).unwrap(),
+            &v,
+        )
+        .unwrap();
         assert_eq!(lu.claims["sub"], "u1");
     }
 
