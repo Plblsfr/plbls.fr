@@ -24,6 +24,7 @@ services:
     <<: [*durci, *lecture-seule]
     environment:
       - RUST_LOG
+      - SENTINELLE_TOKEN
       - REDIS_PASSWORD
       - GATEWAY_IDENTITE_SECRET
       - GATEWAY_INTERNE_TOKEN
@@ -72,6 +73,7 @@ services:
     <<: [*durci, *lecture-seule]
     environment:
       - RUST_LOG
+      - SENTINELLE_TOKEN
       - DATABASE_PASSWORD
       - REDIS_PASSWORD
       - GATEWAY_IDENTITE_SECRET
@@ -86,6 +88,7 @@ services:
       - AEGIS_TOKEN_TIRELIRE
       - AEGIS_TOKEN_VIGIE
       - AEGIS_TOKEN_GRENIER
+      - AEGIS_TOKEN_SENTINELLE
       - AEGIS_TOKEN_VIRAGE
     depends_on:
       redis: { condition: service_healthy }
@@ -99,6 +102,7 @@ services:
     <<: *durci
     environment:
       - RUST_LOG
+      - SENTINELLE_TOKEN
       - DATABASE_PASSWORD
       - SABLIER_REDIS_PASSWORD
       - VAPID_PUBLIC_KEY
@@ -124,6 +128,7 @@ services:
     <<: [*durci, *lecture-seule]
     environment:
       - RUST_LOG
+      - SENTINELLE_TOKEN
       - DATABASE_PASSWORD
       - SABLIER_REDIS_PASSWORD
       - AEGIS_TOKEN_SABLIER
@@ -138,6 +143,7 @@ services:
     <<: [*durci, *lecture-seule]
     environment:
       - RUST_LOG
+      - SENTINELLE_TOKEN
       - DATABASE_PASSWORD
       - AEGIS_TOKEN_TIRELIRE
       - TIRELIRE_ENABLEBANKING_APP_ID
@@ -153,6 +159,7 @@ services:
     <<: [*durci, *lecture-seule]
     environment:
       - RUST_LOG
+      - SENTINELLE_TOKEN
       - DATABASE_PASSWORD
       - AEGIS_TOKEN_GRIFFON
       - GRIFFON_CHIFFREMENT_CLE
@@ -168,6 +175,7 @@ services:
     <<: [*durci, *lecture-seule]
     environment:
       - RUST_LOG
+      - SENTINELLE_TOKEN
       - DATABASE_PASSWORD
       - AEGIS_TOKEN_PELLICULE
       - PELLICULE_CHIFFREMENT_CLE
@@ -188,6 +196,7 @@ services:
     <<: [*durci, *lecture-seule]
     environment:
       - RUST_LOG
+      - SENTINELLE_TOKEN
       - DATABASE_PASSWORD
       - AEGIS_TOKEN_VIGIE
     expose: ["8080"]
@@ -200,9 +209,23 @@ services:
     <<: [*durci, *lecture-seule]
     environment:
       - RUST_LOG
+      - SENTINELLE_TOKEN
       - DATABASE_PASSWORD
       - AEGIS_TOKEN_GRENIER
       - GRENIER_NAS_TOKEN
+    expose: ["8080"]
+    networks: [default, postgres-net]
+
+  sentinelle-api:
+    image: ghcr.io/plblsfr/sentinelle:${SENTINELLE_TAG:-latest}
+    logging: *journaux
+    restart: unless-stopped
+    <<: [*durci, *lecture-seule]
+    environment:
+      - RUST_LOG
+      - SENTINELLE_TOKEN
+      - DATABASE_PASSWORD
+      - AEGIS_TOKEN_SENTINELLE
     expose: ["8080"]
     networks: [default, postgres-net]
 
@@ -213,6 +236,7 @@ services:
     <<: [*durci, *lecture-seule]
     environment:
       - RUST_LOG
+      - SENTINELLE_TOKEN
       - DATABASE_PASSWORD
       - SABLIER_REDIS_PASSWORD
       - AEGIS_TOKEN_ESCALE
@@ -231,6 +255,7 @@ services:
     user: "65532:${REGIE_GID:-65532}"
     environment:
       - RUST_LOG
+      - SENTINELLE_TOKEN
       - AEGIS_TOKEN_REGIE
       - REGIE_RADARR_CLE
       - REGIE_SONARR_CLE
@@ -262,6 +287,7 @@ services:
       ESCALE_PUBLIC_URL: ${ESCALE_PUBLIC_URL:-}
       VIGIE_PUBLIC_URL: ${VIGIE_PUBLIC_URL:-}
       GRENIER_PUBLIC_URL: ${GRENIER_PUBLIC_URL:-}
+      SENTINELLE_PUBLIC_URL: ${SENTINELLE_PUBLIC_URL:-}
     expose: ["8080"]
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
@@ -276,6 +302,7 @@ services:
     <<: [*durci, *lecture-seule]
     environment:
       - RUST_LOG
+      - SENTINELLE_TOKEN
       - DATABASE_PASSWORD
       - REDIS_PASSWORD
       - SABLIER_REDIS_PASSWORD

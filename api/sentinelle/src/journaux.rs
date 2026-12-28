@@ -1,0 +1,192 @@
+use std::collections::HashMap;
+
+use axum::{
+    body::Bytes,
+    extract::{Query, State},
+    response::Response,
+};
+use chrono::{DateTime, TimeDelta, Utc};
+use serde_json::{Map, Value, json};
+use sqlx::{PgPool, Postgres, QueryBuilder, Row};
+
+use crate::{
+    etat::AppState,
+    http::{bd, invalide, ok, sans_contenu},
+};
+
+pub const CONSERVATION_JOURS: i32 = 30;
+pub const CONSERVATION_COURANTE_JOURS: i32 = 7;
+const LIGNES_MAX: usize = 2000;
+const MESSAGE_MAX: usize = 2000;
+const CHAMP_MAX: usize = 300;
+const DETAILS_MAX: usize = 4000;
+const PAGE: i64 = 100;
+const NIVEAUX: [&str; 5] = ["TRACE", "DEBUG", "INFO", "WARN", "ERROR"];
+const TEXTES: [&str; 7] = [
+    "request_id",
+    "method",
+    "path",
+    "route",
+    "ip",
+    "agent",
+    "user",
+];
+
+fn propre(texte: &str, max: usize) -> String {
+    texte.chars().filter(|c| *c != '\0').take(max).collect()
+}
+
+fn normaliser(ligne: Value, maintenant: DateTime<Utc>) -> Option<Value> {
+    let Value::Object(mut champs) = ligne else {
+        return None;
+    };
+    let prendre = |champs: &mut Map<String, Value>, nom: &str, max: usize| {
+        champs
+            .remove(nom)
+            .and_then(|v| v.as_str().map(|t| propre(t, max)))
+            .filter(|t| !t.is_empty())
+    };
+    let source = prendre(&mut champs, "source", CHAMP_MAX)?;
+    let niveau = prendre(&mut champs, "level", CHAMP_MAX)
+        .filter(|n| NIVEAUX.contains(&n.as_str()))
+        .unwrap_or_else(|| "INFO".into());
+    let le = prendre(&mut champs, "timestamp", CHAMP_MAX)
+        .and_then(|t| DateTime::parse_from_rfc3339(&t).ok())
+        .map(|t| t.with_timezone(&Utc))
+        .filter(|t| *t > maintenant - TimeDelta::days(2) && *t < maintenant + TimeDelta::minutes(5))
+        .unwrap_or(maintenant);
+    let mut sortie = json!({
+        "source": source,
+        "level": niveau,
+        "timestamp": le,
+        "target": prendre(&mut champs, "target", CHAMP_MAX).unwrap_or_default(),
+        "message": prendre(&mut champs, "message", MESSAGE_MAX).unwrap_or_default(),
+        "status": champs.remove("status").and_then(|v| v.as_u64()).filter(|s| *s < 1000),
+        "duration_ms": champs.remove("duration_ms").and_then(|v| v.as_f64()),
+    });
+    for nom in TEXTES {
+        sortie[nom] = json!(prendre(&mut champs, nom, CHAMP_MAX));
+    }
+    let details = Value::Object(champs).to_string();
+    if details != "{}" && details.len() <= DETAILS_MAX && !details.contains("\\u0000") {
+        sortie["details"] = serde_json::from_str(&details).unwrap_or_default();
+    }
+    Some(sortie)
+}
+
+pub async fn recevoir(State(state): State<AppState>, corps: Bytes) -> Result<Response, Response> {
+    let lignes: Vec<Value> =
+        serde_json::from_slice(&corps).map_err(|_| invalide("liste de lignes JSON attendue"))?;
+    if lignes.len() > LIGNES_MAX {
+        return Err(invalide("trop de lignes dans un lot"));
+    }
+    let maintenant = Utc::now();
+    let lignes: Vec<Value> = lignes
+        .into_iter()
+        .filter_map(|l| normaliser(l, maintenant))
+        .collect();
+    sqlx::query(
+        "INSERT INTO lignes (le, source, niveau, cible, message, requete, methode, chemin, route, statut, duree_ms, ip, agent, compte, details)
+         SELECT (l->>'timestamp')::timestamptz, l->>'source', l->>'level', l->>'target', l->>'message', l->>'request_id', l->>'method',
+                l->>'path', l->>'route', (l->>'status')::smallint, (l->>'duration_ms')::real, l->>'ip', l->>'agent', l->>'user', l->'details'
+         FROM jsonb_array_elements($1) WITH ORDINALITY AS t(l, rang) ORDER BY rang",
+    )
+    .bind(Value::Array(lignes))
+    .execute(state.pool())
+    .await
+    .map_err(bd)?;
+    Ok(sans_contenu())
+}
+
+pub async fn lister(
+    State(state): State<AppState>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Response, Response> {
+    let lu = |k: &str| q.get(k).map(|v| v.trim()).filter(|v| !v.is_empty());
+    let mut r = QueryBuilder::<Postgres>::new(
+        "SELECT id, le, source, niveau, cible, message, requete, methode, chemin, route, statut, duree_ms, ip, agent, compte, details
+         FROM lignes WHERE true",
+    );
+    match lu("level") {
+        None => {}
+        Some("WARN") => {
+            r.push(" AND niveau IN ('WARN', 'ERROR')");
+        }
+        Some("ERROR") => {
+            r.push(" AND niveau IN ('WARN', 'ERROR') AND niveau = 'ERROR'");
+        }
+        Some(_) => return Err(invalide("level : WARN ou ERROR")),
+    }
+    for (nom, colonne) in [
+        ("source", "source"),
+        ("request", "requete"),
+        ("ip", "ip"),
+        ("user", "compte"),
+    ] {
+        if let Some(v) = lu(nom) {
+            r.push(format!(" AND {colonne} = "))
+                .push_bind(v.to_string());
+        }
+    }
+    if let Some(mot) = lu("q") {
+        let motif = format!("%{}%", commun::sql::echapper_like(&propre(mot, CHAMP_MAX)));
+        r.push(" AND (message ILIKE ")
+            .push_bind(motif.clone())
+            .push(" OR chemin ILIKE ")
+            .push_bind(motif)
+            .push(")");
+    }
+    if let Some(avant) = lu("before") {
+        let avant: i64 = avant
+            .parse()
+            .map_err(|_| invalide("before : identifiant de ligne"))?;
+        r.push(" AND (le, id) < (SELECT le, id FROM lignes WHERE id = ")
+            .push_bind(avant)
+            .push(")");
+    }
+    r.push(" ORDER BY le DESC, id DESC LIMIT ").push_bind(PAGE);
+    let lignes = r.build().fetch_all(state.pool()).await.map_err(bd)?;
+    let lignes: Vec<Value> = lignes
+        .iter()
+        .map(|l| {
+            json!({
+                "id": l.get::<i64, _>("id"),
+                "at": l.get::<DateTime<Utc>, _>("le"),
+                "source": l.get::<String, _>("source"),
+                "level": l.get::<String, _>("niveau"),
+                "target": l.get::<String, _>("cible"),
+                "message": l.get::<String, _>("message"),
+                "request": l.get::<Option<String>, _>("requete"),
+                "method": l.get::<Option<String>, _>("methode"),
+                "path": l.get::<Option<String>, _>("chemin"),
+                "route": l.get::<Option<String>, _>("route"),
+                "status": l.get::<Option<i16>, _>("statut"),
+                "duration_ms": l.get::<Option<f32>, _>("duree_ms"),
+                "ip": l.get::<Option<String>, _>("ip"),
+                "agent": l.get::<Option<String>, _>("agent"),
+                "user": l.get::<Option<String>, _>("compte"),
+                "details": l.get::<Option<Value>, _>("details"),
+            })
+        })
+        .collect();
+    Ok(ok(
+        &json!({ "more": lignes.len() as i64 == PAGE, "logs": lignes }),
+    ))
+}
+
+pub async fn purger(pool: &PgPool) -> Result<u64, sqlx::Error> {
+    let lignes = sqlx::query(
+        "DELETE FROM lignes WHERE le < now() - make_interval(days => $1)
+           AND (niveau NOT IN ('WARN', 'ERROR') OR le < now() - make_interval(days => $2))",
+    )
+    .bind(CONSERVATION_COURANTE_JOURS)
+    .bind(CONSERVATION_JOURS)
+    .execute(pool)
+    .await?
+    .rows_affected();
+    sqlx::query("DELETE FROM anomalies WHERE derniere < now() - make_interval(days => $1)")
+        .bind(CONSERVATION_JOURS)
+        .execute(pool)
+        .await?;
+    Ok(lignes)
+}

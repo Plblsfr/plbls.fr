@@ -23,7 +23,7 @@ updates:
         update-types: ["version-update:semver-major"]
 
   # --- cargo ---
-  # workspace racine (security, aegis, entracte, sablier, regie, tirelire, griffon, escale, pellicule, vigie, grenier, estompe-api) : un seul Cargo.lock, donc un seul groupe
+  # workspace racine (security, aegis, entracte, sablier, regie, tirelire, griffon, escale, pellicule, vigie, grenier, sentinelle, estompe-api) : un seul Cargo.lock, donc un seul groupe
   - package-ecosystem: cargo
     directories: [/]
     schedule: { interval: weekly }
@@ -46,7 +46,7 @@ updates:
 
   # --- images Docker : une PR pour tous les Dockerfile, une pour tous les compose ---
   - package-ecosystem: docker
-    directories: [/api/aegis, /api/entracte, /api/escale, /api/estompe, /api/estompe/dictee, /api/grenier, /api/griffon, /api/pellicule, /api/regie, /api/sablier, /api/security, /api/tirelire, /api/vigie, /web/estompe/plateforme, /deploy/estompe/ci, /packages/ui]
+    directories: [/api/aegis, /api/entracte, /api/escale, /api/estompe, /api/estompe/dictee, /api/grenier, /api/griffon, /api/pellicule, /api/regie, /api/sablier, /api/security, /api/sentinelle, /api/tirelire, /api/vigie, /web/estompe/plateforme, /deploy/estompe/ci, /packages/ui]
     schedule: { interval: weekly }
     groups:
       dockerfiles: { patterns: ["*"] }

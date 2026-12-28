@@ -1,0 +1,83 @@
+openapi: 3.1.0
+info:
+  title: Sentinelle
+  version: 1.0.0
+  description: |
+    Journaux et anomalies des services de plbls.fr. Ce document suit le code : chaque route de `api/sentinelle/src/routes.rs` y figure, et rien
+    d'autre (vérifié par un test).
+
+    Lecture : cookie de session du gateway (`__Secure-plbls_sid`) ou `Authorization: Bearer` (apps natives), permission aegis
+    `sentinelle:admin`, fermée par défaut. Envoi : jeton `SENTINELLE_TOKEN`. Erreurs : `{"error": "<code>", "message": "…"}`.
+servers:
+  - url: https://api.plbls.fr/sentinelle
+security:
+  - session: []
+  - bearer: []
+paths:
+  /healthz:
+    get:
+      summary: Santé du processus
+      security: []
+      responses:
+        "200": { description: En vie }
+  /readyz:
+    get:
+      summary: Disponibilité de la base
+      security: []
+      responses:
+        "200": { description: Prêt }
+        "503": { description: Base injoignable }
+  /me:
+    get:
+      summary: Identité et permissions du connecté
+      responses:
+        "200": { description: "`{sub, name, email, permissions: {admin}}`" }
+        "401": { description: Connexion requise }
+  /internal/logs:
+    post:
+      summary: Lot de journaux d'un service
+      description: "Tableau d'au plus 2000 lignes au format de `api/commun/src/journal.rs`. Une ligne sans `source` est ignorée ; une date à plus de 2 jours, ou dans le futur, est remplacée par l'heure de réception. Les champs inconnus vont dans `details`."
+      security: [{ service: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              - { timestamp: "2026-12-28T10:01:56.095834Z", level: WARN, source: vigie, target: requete, message: requête refusée, method: GET, path: /api/me, route: /api/me, status: 401, duration_ms: 0.28, ip: 1.2.3.4 }
+      responses:
+        "204": { description: Lignes enregistrées }
+        "400": { description: "`invalid` : corps illisible ou plus de 2000 lignes" }
+        "401": { description: Jeton absent ou faux }
+        "404": { description: Route coupée sans `SENTINELLE_TOKEN` }
+        "413": { description: Corps de plus de 8 Mio }
+  /overview:
+    get:
+      summary: Anomalies, services, erreurs (sentinelle:admin)
+      parameters: [{ name: period, in: query, schema: { type: string, enum: [24h, 7d], default: 24h } }]
+      responses:
+        "200": { description: "`{period, step, anomalies: [{id, rule, subject, since, last, count, active}], services: [{source, requests, errors, refused, p95_ms, last}], points: [{at, errors, refused}], errors: [{source, text, count, last}]}` ; `rule` : crash, errors, refused ou scan ; `step` en secondes" }
+        "400": { description: Période inconnue }
+        "401": { description: Connexion requise }
+        "403": { description: Permission sentinelle:admin requise }
+  /logs:
+    get:
+      summary: Lignes de journal, les plus récentes d'abord (sentinelle:admin)
+      description: 100 lignes au plus par appel.
+      parameters:
+        - { name: source, in: query, schema: { type: string }, description: Service }
+        - { name: level, in: query, schema: { type: string, enum: [WARN, ERROR] }, description: Niveau minimal }
+        - { name: q, in: query, schema: { type: string }, description: Texte cherché dans le message et le chemin }
+        - { name: ip, in: query, schema: { type: string } }
+        - { name: user, in: query, schema: { type: string }, description: Identifiant du compte }
+        - { name: request, in: query, schema: { type: string }, description: "Identifiant de requête : toutes ses lignes" }
+        - { name: before, in: query, schema: { type: integer }, description: "Suite : `id` de la dernière ligne reçue" }
+      responses:
+        "200": { description: "`{more, logs: [{id, at, source, level, target, message, request, method, path, route, status, duration_ms, ip, agent, user, details}]}`" }
+        "400": { description: Filtre invalide }
+        "401": { description: Connexion requise }
+        "403": { description: Permission sentinelle:admin requise }
+components:
+  securitySchemes:
+    session: { type: apiKey, in: cookie, name: __Secure-plbls_sid }
+    bearer: { type: http, scheme: bearer }
+    service: { type: http, scheme: bearer, description: "Jeton `SENTINELLE_TOKEN`" }

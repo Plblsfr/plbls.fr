@@ -7,6 +7,7 @@ describe("sections d'administration", () => {
     expect(adminSections(['access']).map((s) => s.id)).toEqual([])
     expect(adminSections(['vigie']).map((s) => s.id)).toEqual(['atraiter', 'vigie'])
     expect(adminSections(['grenier']).map((s) => s.id)).toEqual(['atraiter', 'grenier'])
+    expect(adminSections(['sentinelle']).map((s) => s.id)).toEqual(['atraiter', 'sentinelle'])
     const tout = adminSections(['admin', 'acces']).map((s) => s.id)
     expect(tout.slice(0, 4)).toEqual(['atraiter', 'reports', 'users', 'acces'])
     expect(tout.at(-1)).toBe('composants')

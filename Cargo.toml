@@ -13,6 +13,7 @@ members = [
   "api/pellicule",
   "api/vigie",
   "api/grenier",
+  "api/sentinelle",
   "api/estompe/estompe-api",
   "api/estompe/core",
   "api/estompe/block",

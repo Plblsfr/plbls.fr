@@ -1,5 +1,6 @@
 use std::{
     fmt,
+    io::Write,
     time::{Duration, Instant},
 };
 
@@ -10,6 +11,7 @@ use axum::{
     response::Response,
 };
 use serde_json::{Map, Value};
+use tokio::sync::mpsc;
 use tracing::{
     Event, Instrument, Subscriber,
     field::{Empty, Field, Visit},
@@ -17,7 +19,7 @@ use tracing::{
 use tracing_subscriber::{
     EnvFilter,
     fmt::{
-        FmtContext, FormatEvent, FormattedFields,
+        FmtContext, FormatEvent, FormattedFields, MakeWriter,
         format::{JsonFields, Writer},
         time::{FormatTime, SystemTime},
     },
@@ -28,14 +30,99 @@ use uuid::Uuid;
 const CIBLE: &str = "requete";
 const MASQUE: &str = "**MASKED**";
 const TEXTE_MAX: usize = 300;
+const FILE_MAX: usize = 10_000;
+const LOT_MAX: usize = 500;
+const ATTENTE_LOT: Duration = Duration::from_secs(5);
+const PAUSE_APRES_PANNE: Duration = Duration::from_secs(10);
+pub const RECEPTION: &str = "/internal/logs";
 
 pub fn initialiser(source: &'static str) {
     tracing_subscriber::fmt()
         .fmt_fields(JsonFields::new())
         .event_format(FormatJson { source })
+        .with_writer(Sortie(expediteur()))
         .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .init();
     std::panic::set_hook(Box::new(|p| tracing::error!(target: "panique", "{p}")));
+}
+
+#[derive(Clone)]
+struct Sortie(Option<mpsc::Sender<Vec<u8>>>);
+
+impl Write for Sortie {
+    fn write(&mut self, ligne: &[u8]) -> std::io::Result<usize> {
+        if let Some(file) = &self.0 {
+            let _ = file.try_send(ligne.to_vec());
+        }
+        std::io::stdout().write_all(ligne)?;
+        Ok(ligne.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        std::io::stdout().flush()
+    }
+}
+
+impl<'a> MakeWriter<'a> for Sortie {
+    type Writer = Sortie;
+
+    fn make_writer(&'a self) -> Self::Writer {
+        self.clone()
+    }
+}
+
+fn expediteur() -> Option<mpsc::Sender<Vec<u8>>> {
+    let env = crate::env::Env::charger();
+    let lu = |k: &str| {
+        env.get(k)
+            .map(|v| crate::config::nettoie(&v))
+            .filter(|v| !v.is_empty())
+    };
+    let url = lu("SENTINELLE_INTERNE_URL")?;
+    let jeton = lu("SENTINELLE_TOKEN")?;
+    let (envoi, reception) = mpsc::channel(FILE_MAX);
+    let url = format!("{}{RECEPTION}", url.trim_end_matches('/'));
+    tokio::spawn(expedier(url, jeton, reception, PAUSE_APRES_PANNE));
+    Some(envoi)
+}
+
+fn epurer(ligne: &[u8]) -> Option<Value> {
+    serde_json::from_slice(ligne)
+        .ok()
+        .filter(|v: &Value| v.is_object() && v.get("request_type").is_none())
+}
+
+async fn expedier(url: String, jeton: String, mut file: mpsc::Receiver<Vec<u8>>, pause: Duration) {
+    let http = crate::http::client(Duration::from_secs(10));
+    while let Some(premiere) = file.recv().await {
+        let mut lot: Vec<Value> = epurer(&premiere).into_iter().collect();
+        let fin = tokio::time::Instant::now() + ATTENTE_LOT;
+        while lot.len() < LOT_MAX
+            && let Ok(Some(l)) = tokio::time::timeout_at(fin, file.recv()).await
+        {
+            lot.extend(epurer(&l));
+        }
+        if lot.is_empty() {
+            continue;
+        }
+        let mut en_panne = false;
+        loop {
+            let echec = match http.post(&url).bearer_auth(&jeton).json(&lot).send().await {
+                Ok(r) if r.status().is_success() => break,
+                Ok(r) if matches!(r.status().as_u16(), 400 | 413 | 422) => {
+                    tracing::warn!("journaux refusés par Sentinelle : HTTP {}", r.status());
+                    break;
+                }
+                Ok(r) => format!("HTTP {}", r.status()),
+                Err(e) => e.without_url().to_string(),
+            };
+            if !en_panne {
+                tracing::warn!("journaux en attente, Sentinelle injoignable : {echec}");
+                en_panne = true;
+            }
+            tokio::time::sleep(pause).await;
+        }
+    }
 }
 
 pub struct FormatJson {
@@ -157,7 +244,10 @@ fn chemin(brut: &str, motif: Option<&str>) -> String {
 }
 
 fn sonde(chemin: &str) -> bool {
-    matches!(chemin, "/healthz" | "/readyz" | "/health" | "/metrics")
+    matches!(
+        chemin,
+        "/healthz" | "/readyz" | "/health" | "/metrics" | RECEPTION
+    )
 }
 
 fn millisecondes(d: Duration) -> f64 {
@@ -206,7 +296,6 @@ mod tests {
     use axum::{Router, body::Body, routing::get};
     use tower::ServiceExt;
     use tracing::instrument::WithSubscriber;
-    use tracing_subscriber::fmt::MakeWriter;
 
     use super::*;
 
@@ -323,6 +412,56 @@ mod tests {
         assert_eq!(chemin(&format!("/x/{long}"), None), "/x/**MASKED**");
         let uuid = "/x/6f1d3c52-8a4b-4e0f-9c11-2f7a5d1b9e00";
         assert_eq!(chemin(uuid, None), uuid);
+    }
+
+    #[test]
+    fn rien_de_prive_ne_part_vers_sentinelle() {
+        for ligne in [
+            &br#"{"request_type":"input","request_data":{"content":"secret"}}"#[..],
+            br#"{"request_type":"output","response_data":"secret"}"#,
+        ] {
+            assert!(epurer(ligne).is_none());
+        }
+        assert!(epurer(br#"{"message":"m"}"#).is_some());
+        assert!(epurer(b"pas du json").is_none());
+    }
+
+    #[tokio::test]
+    async fn un_lot_est_renvoye_apres_une_panne() {
+        let recus: Arc<Mutex<Vec<(String, Value)>>> = Arc::default();
+        let vus = recus.clone();
+        let app = Router::new().route(
+            RECEPTION,
+            axum::routing::post(move |h: HeaderMap, corps: axum::Json<Value>| {
+                let mut v = vus.lock().unwrap();
+                v.push((entete(&h, "authorization").unwrap_or_default(), corps.0));
+                let premier = v.len() == 1;
+                async move {
+                    if premier {
+                        StatusCode::SERVICE_UNAVAILABLE
+                    } else {
+                        StatusCode::NO_CONTENT
+                    }
+                }
+            }),
+        );
+        let ecoute = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}{RECEPTION}", ecoute.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(ecoute, app).await });
+        let (envoi, file) = mpsc::channel(10);
+        for l in [&br#"{"message":"a"}"#[..], br#"{"message":"b"}"#] {
+            envoi.send(l.to_vec()).await.unwrap();
+        }
+        drop(envoi);
+        expedier(url, "jeton".into(), file, Duration::from_millis(1)).await;
+        let recus = recus.lock().unwrap();
+        assert_eq!(recus.len(), 2);
+        assert_eq!(recus[0], recus[1]);
+        assert_eq!(recus[1].0, "Bearer jeton");
+        assert_eq!(
+            recus[1].1,
+            serde_json::json!([{"message": "a"}, {"message": "b"}])
+        );
     }
 
     #[test]
