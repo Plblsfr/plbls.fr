@@ -8,7 +8,11 @@ sdkmanager "platforms;android-37.0" "build-tools;36.0.0" "ndk;28.2.13676358" pla
 sudo chmod 666 /dev/kvm
 echo no | avdmanager create avd --name virage --package "system-images;android-37.0;google_apis;x86_64" --device pixel_6
 nohup "$ANDROID_HOME/emulator/emulator" -avd virage -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > "$journal/emulateur.log" 2>&1 &
-timeout 600 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 5; done' || { cat "$journal/emulateur.log"; exit 1; }
+limite=$((SECONDS + 600))
+until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do
+  [ "$SECONDS" -lt "$limite" ] || { cat "$journal/emulateur.log"; exit 1; }
+  sleep 5
+done
 adb emu geo fix -4.479738 48.407814
 
 cd "$racine/apps/virage/android"
