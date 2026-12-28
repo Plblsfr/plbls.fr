@@ -23,7 +23,7 @@ private const val SIGNAL_M = 1500
 const val ZONE = "zone_danger"
 private const val FERMETURE = "fermeture"
 private const val BOUCHON = "bouchon"
-private const val TOMTOM = "tomtom"
+private const val TRAFICOLOR = "traficolor"
 private const val ATTENTE_MIN_S = 120
 private val DISCRETS = setOf("travaux", "voie_fermee", "limitation")
 
@@ -52,7 +52,7 @@ data class Reperee(val alerte: Alerte, val debut: Double, val fin: Double, val e
   }
 
   fun discrete(parcouru: Double) =
-    alerte.genre in DISCRETS || alerte.genre == BOUCHON && alerte.source == TOMTOM && retardS(parcouru) < ATTENTE_MIN_S
+    alerte.genre in DISCRETS || alerte.genre == BOUCHON && alerte.source == TRAFICOLOR && retardS(parcouru) < ATTENTE_MIN_S
 }
 
 data class Proche(val alerte: Alerte, val distanceM: Int, val resteM: Int) {
