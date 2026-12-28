@@ -1,1 +1,0 @@
-- [x] Tremblement au bas de la conversation. En PWA, tirer au-delà du dernier message ne fait plus trembler la liste : la position n'est recollée au bas que s'il reste du contenu en dessous. Non fait : rien. Non vérifié : appareil réel (rebond iOS).

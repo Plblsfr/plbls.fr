@@ -1,1 +1,0 @@
-- [x] Entracte : le rond de chargement ne reste plus affiché pendant que le film continue. Il attendait les sous-titres choisis, dont la première préparation peut durer plusieurs minutes ; la vidéo démarre maintenant sans les attendre et ils s'affichent dès qu'ils sont prêts. Non fait : accélérer cette première préparation. Non vérifié : apps Windows et Android, iPhone, télé.
