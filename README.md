@@ -48,7 +48,8 @@ Les réglages du dépôt public se posent avec `scripts/configurer-github.sh` (`
 - Actions : `GITHUB_TOKEN` en lecture par défaut, approbation des workflows de tout contributeur externe, actions épinglées par SHA ;
   les tags de livraison sont créés par la CI à la fusion de la PR de version (`scripts/ci-tags.sh`) ; en secours sous Windows, `scripts/creer-tags.bat` crée les tags annotés `<composant>-vX.Y.Z` sur `origin/main` (menu au clavier `scripts/creer-tags-menu.ps1` pour choisir les services, version proposée depuis `.version`) et les pousse un par un ;
 - environnement `livraison` (branche `main` et tags `*-v*`) pour les secrets de signature ;
-- signalement privé des failles, alertes Dependabot, secret scanning avec push protection, CodeQL.
+- signalement privé des failles, alertes Dependabot, secret scanning avec push protection, CodeQL ;
+- mises à jour des dépendances par [Renovate](https://github.com/apps/renovate) (`.github/renovate.json`) : le vendredi soir, au plus une PR pour les correctifs, une pour les mineures et une pour les majeures (branches `ci/renovate-*`) ; les correctifs de sécurité arrivent à part, sans attendre.
 
 Le contrôle `conventions` (`pr-conventions.yml`, `scripts/ci-conventions-pr.mjs`) refuse une PR dont la branche n'est pas
 `<type>/<slug-court>` (type parmi `feat`, `fix`, `chore`, `docs`, `ci` ; slug en minuscules séparé par des tirets, sans numéro de ticket)

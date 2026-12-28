@@ -25,10 +25,10 @@ api -X PATCH "repos/$depot" --silent --input - <<'EOF'
 }
 EOF
 
-etape "Sécurité : signalement privé, alertes et correctifs Dependabot, secret scanning, push protection"
+etape "Sécurité : signalement privé, alertes Dependabot (les PR viennent de Renovate), secret scanning, push protection"
 api -X PUT "repos/$depot/private-vulnerability-reporting" --silent
 api -X PUT "repos/$depot/vulnerability-alerts" --silent
-api -X PUT "repos/$depot/automated-security-fixes" --silent
+api -X DELETE "repos/$depot/automated-security-fixes" --silent
 api -X PATCH "repos/$depot" --silent --input - <<'EOF'
 {
   "security_and_analysis": {
