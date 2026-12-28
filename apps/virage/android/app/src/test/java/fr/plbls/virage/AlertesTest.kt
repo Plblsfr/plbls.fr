@@ -202,6 +202,21 @@ class AlertesTest {
   }
 
   @Test
+  fun seulesLesZonesDuSensInverseQuittentLaCarte() {
+    fun zone(id: String, cap: Int?, vararg points: Point) = Alerte(id, ZONE, "Zone de danger", points.toList(), cap)
+    val alertes = listOf(
+      zone("sens", 0, nord(2000.0), nord(4000.0)),
+      zone("inverse", 180, nord(4000.0, -15.0), nord(2000.0, -15.0)),
+      zone("inconnu", null, nord(4000.0), nord(2000.0)),
+      zone("ailleurs", 180, nord(4000.0, 300.0), nord(2000.0, 300.0)),
+      Alerte("bouchon", "bouchon", "Bouchon", listOf(nord(3000.0), nord(2000.0)), 180),
+    )
+    assertEquals(setOf("inverse"), zonesContraires(alertes, route))
+    assertEquals(setOf("sens"), zonesContraires(alertes, Ligne(route.points.reversed())))
+    assertEquals(setOf("inverse"), zonesContraires(alertes, Ligne(listOf(nord(1500.0), nord(2300.0)))))
+  }
+
+  @Test
   fun chaqueGenreASonSigne() {
     assertEquals(Nature.ZONE_DANGER, nature(ZONE))
     assertEquals(Nature.VOIE_FERMEE, nature("voie_fermee"))
