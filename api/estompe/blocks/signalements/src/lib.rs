@@ -27,7 +27,15 @@ use utoipa_axum::router::OpenApiRouter;
 const PAR_HEURE: usize = 5;
 const LOGS_MAX: usize = 40000;
 const CAPTURES_MAX: usize = 5;
-const CATEGORIES: &[&str] = &["", "messages", "vocal", "ecran", "notifications", "autre"];
+const CATEGORIES: &[&str] = &[
+    "",
+    "messages",
+    "vocal",
+    "ecran",
+    "notifications",
+    "autre",
+    "interface",
+];
 const PLATEFORMES: &[&str] = &["", "web", "pwa", "desktop", "android"];
 const STATUTS: &[(&str, &str)] = &[
     ("new", "nouveau"),
@@ -676,6 +684,10 @@ mod tests {
     #[tokio::test]
     async fn creation_et_validation() {
         let Some(e) = env().await else { return };
+        let idee =
+            json!({ "title": "Accueil plus simple", "description": "x", "category": "interface" });
+        let (s, _) = appel(&e, "bob", "POST", "/reports", &idee.to_string()).await;
+        assert_eq!(s, StatusCode::CREATED);
         let image = capture(&e, "alice", "image/png").await;
         let texte = capture(&e, "alice", "text/plain").await;
         for (nom, c) in [("alice", corps(&[&texte])), ("bob", corps(&[&image]))] {

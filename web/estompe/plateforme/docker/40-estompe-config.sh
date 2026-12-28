@@ -70,7 +70,7 @@ SENTINELLE_PUBLIC_URL=$(origine "$SENTINELLE_PUBLIC_URL")
 API_WS=$(printf '%s' "$API_URL" | sed 's#^http#ws#')
 # LiveKit : signalisation en wss, repli de validation en https
 VOICE_HTTP=$(printf '%s' "$VOICE_URL" | sed 's#^ws#http#')
-CSP="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: $API_URL $ENTRACTE_PUBLIC_URL $PELLICULE_PUBLIC_URL https://*.giphy.com https://img.youtube.com https://data.geopf.fr; font-src 'self'; media-src 'self' blob: $API_URL $ENTRACTE_PUBLIC_URL $PELLICULE_PUBLIC_URL; connect-src 'self' $API_URL $API_WS $VOICE_URL $VOICE_HTTP $ENTRACTE_PUBLIC_URL $REGIE_PUBLIC_URL $SABLIER_PUBLIC_URL $TIRELIRE_PUBLIC_URL $GRIFFON_PUBLIC_URL $PELLICULE_PUBLIC_URL $ESCALE_PUBLIC_URL $VIGIE_PUBLIC_URL $GRENIER_PUBLIC_URL $SENTINELLE_PUBLIC_URL $GATEWAY_URL https://data.geopf.fr; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-src https://www.youtube-nocookie.com https://player.twitch.tv https://clips.twitch.tv https://player.vimeo.com https://www.dailymotion.com; base-uri 'none'; frame-ancestors 'none'; form-action 'self' $GATEWAY_URL"
+CSP="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: $API_URL $ENTRACTE_PUBLIC_URL $PELLICULE_PUBLIC_URL https://*.giphy.com https://img.youtube.com https://data.geopf.fr; font-src 'self'; media-src 'self' blob: $API_URL $ENTRACTE_PUBLIC_URL $PELLICULE_PUBLIC_URL; connect-src 'self' $API_URL $API_WS $VOICE_URL $VOICE_HTTP $ENTRACTE_PUBLIC_URL $REGIE_PUBLIC_URL $SABLIER_PUBLIC_URL $TIRELIRE_PUBLIC_URL $GRIFFON_PUBLIC_URL $PELLICULE_PUBLIC_URL $ESCALE_PUBLIC_URL $VIGIE_PUBLIC_URL $GRENIER_PUBLIC_URL $SENTINELLE_PUBLIC_URL $GATEWAY_URL https://data.geopf.fr; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'self' https://www.youtube-nocookie.com https://player.twitch.tv https://clips.twitch.tv https://player.vimeo.com https://www.dailymotion.com; base-uri 'none'; frame-ancestors 'none'; form-action 'self' $GATEWAY_URL"
 
 cat > /etc/nginx/estompe-headers.inc <<HDR
 add_header Content-Security-Policy "$CSP" always;
@@ -78,4 +78,15 @@ add_header X-Content-Type-Options "nosniff" always;
 add_header X-Frame-Options "DENY" always;
 add_header Referrer-Policy "strict-origin-when-cross-origin" always;
 add_header Permissions-Policy "camera=(self), display-capture=(self), geolocation=(), microphone=(self)" always;
+HDR
+
+# Atelier (/atelier/) : jamais de requête vers les services, scripts en ligne limités aux importmap du build (empreintes.csp), cadre permis à l'app web et aux apps natives.
+EMPREINTES=$(cat /usr/share/nginx/html/atelier/empreintes.csp 2>/dev/null || true)
+CSP_ATELIER="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' $EMPREINTES; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self' https://tauri.localhost http://tauri.localhost tauri://localhost"
+
+cat > /etc/nginx/estompe-atelier-headers.inc <<HDR
+add_header Content-Security-Policy "$CSP_ATELIER" always;
+add_header X-Content-Type-Options "nosniff" always;
+add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+add_header Permissions-Policy "camera=(), display-capture=(), geolocation=(), microphone=()" always;
 HDR
