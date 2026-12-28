@@ -307,7 +307,7 @@ mod tests {
         let t2 = t.clone();
         let c = Client::new(&f.url, "jeton", Arc::new(move || *t2.lock().unwrap()));
         let d = c.droits("alice").await.unwrap();
-        assert!(d.a("estompe:access") && !d.a("estompe:admin.view"));
+        assert!(d.a("estompe:access") && !d.a("estompe:gifs.use"));
         c.droits("alice").await.unwrap();
         assert_eq!(f.appels(), 1);
         assert!(!c.droits("bob").await.unwrap().a("estompe:access"));

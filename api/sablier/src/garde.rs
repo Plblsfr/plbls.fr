@@ -15,6 +15,7 @@ use crate::{
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Garde {
     Droit(Droit),
+    Taniere,
     Session(&'static str),
     Public(&'static str),
 }
@@ -22,7 +23,7 @@ pub enum Garde {
 impl Garde {
     pub fn motif(self) -> Option<&'static str> {
         match self {
-            Garde::Droit(_) => None,
+            Garde::Droit(_) | Garde::Taniere => None,
             Garde::Session(m) | Garde::Public(m) => Some(m),
         }
     }
@@ -118,6 +119,24 @@ pub async fn garder(
             Ok(_) => return interdit(d),
             Err(r) => return r,
         },
+        Garde::Taniere => {
+            let Some(a) = commun::taniere::admin(req.headers(), &state.config().jeton_taniere)
+            else {
+                return erreur(
+                    StatusCode::UNAUTHORIZED,
+                    "unauthorized",
+                    "réservé à Tanière",
+                );
+            };
+            req.extensions_mut().insert(Personne {
+                identite: Identite {
+                    sub: a.sub,
+                    nom: a.nom,
+                    email: String::new(),
+                },
+                droits: Droits::default(),
+            });
+        }
         Garde::Session(_) => match personne(&state, req.headers(), false).await {
             Ok(p) => {
                 req.extensions_mut().insert(p);

@@ -738,8 +738,7 @@ mod tests {
             )
         })
         .await;
-        let permission =
-            testutil::faux_aegis(|sub, p| !testutil::est_admin(p) || sub == "sub-root").await;
+        let permission = testutil::faux_aegis(|_, _| true).await;
         let (pg, url) = testutil::postgres().await?;
         let pool = PgPool::connect(&url).await.unwrap();
         migrate_embarquees(&pool).await.unwrap();
@@ -775,10 +774,9 @@ mod tests {
         type_: &str,
         corps: Vec<u8>,
     ) -> (StatusCode, HeaderMap, Vec<u8>) {
-        let mut r = Request::builder()
+        let mut r = testutil::connecter(Request::builder(), chemin, nom)
             .method(methode)
-            .uri(chemin)
-            .header(header::AUTHORIZATION, format!("Bearer {nom}"));
+            .uri(chemin);
         if !type_.is_empty() {
             r = r.header(header::CONTENT_TYPE, type_);
         }

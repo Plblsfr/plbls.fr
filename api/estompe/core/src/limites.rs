@@ -460,7 +460,7 @@ mod tests {
     };
 
     fn droits(r: &Requete) -> (u16, Vec<u8>) {
-        testutil::reponse_droits(r, |sub, p| !testutil::est_admin(p) || sub == "sub-root")
+        crate::testutil::reponse_droits(r, |_, _| true)
     }
 
     async fn env(blocs: &[&str]) -> Option<(Env, String)> {

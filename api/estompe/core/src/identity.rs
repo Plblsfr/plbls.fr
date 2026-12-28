@@ -9,7 +9,7 @@ use reqwest::StatusCode;
 use sha2::{Digest, Sha256};
 
 use crate::{
-    http::{champ, champ_texte, lire_corps, premier_objet},
+    http::{champ_texte, lire_corps, premier_objet},
     permission::{NOUVEL_ESSAI, SECOURS},
 };
 
@@ -22,8 +22,18 @@ pub struct Identity {
     pub sub: String,
     pub username: String,
     pub email: String,
-    pub roles: Vec<String>,
     pub via_cookie: bool,
+}
+
+impl Identity {
+    pub fn de_taniere(a: commun::taniere::Admin) -> Self {
+        Identity {
+            sub: a.sub,
+            username: a.nom,
+            email: String::new(),
+            via_cookie: false,
+        }
+    }
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -158,13 +168,6 @@ impl Resolver {
             sub: texte("id")?,
             username: texte("name")?,
             email: texte("email")?,
-            roles: match champ(&objet, "roles") {
-                Some(serde_json::Value::Array(r)) => r
-                    .iter()
-                    .filter_map(|v| v.as_str().map(str::to_string))
-                    .collect(),
-                _ => Vec::new(),
-            },
             via_cookie: cred.cookie,
         };
         if id.sub.is_empty() {
@@ -249,7 +252,6 @@ mod tests {
                 sub: "u1".into(),
                 username: "alice".into(),
                 email: "a@x.fr".into(),
-                roles: vec!["user".into(), "aegis-admin".into()],
                 via_cookie: false
             }
         );

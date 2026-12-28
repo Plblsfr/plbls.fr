@@ -32,12 +32,6 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Statut" }
-  /api/me:
-    get:
-      summary: Identité et permissions du connecté
-      responses:
-        "200": { description: "{sub, name, email, permissions: {admin}}" }
-        "401": { description: Connexion requise }
   /api/monitors:
     get:
       summary: Toutes les surveillances, avec leur cible et leur dernière erreur (vigie:admin)

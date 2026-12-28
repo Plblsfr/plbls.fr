@@ -170,97 +170,97 @@ pub fn table() -> Vec<Entree> {
         entree(
             Method::GET,
             "/admin/trophies",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             get(trophees::admin_lister),
         ),
         entree(
             Method::POST,
             "/admin/trophies",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             post(trophees::admin_creer),
         ),
         entree(
             Method::PATCH,
             "/admin/trophies/{id}",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             patch(trophees::admin_modifier),
         ),
         entree(
             Method::GET,
             "/admin/catalogue",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             get(trophees::admin_catalogue),
         ),
         entree(
             Method::GET,
             "/admin/people",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             get(admin::voir_personnes),
         ),
         entree(
             Method::GET,
             "/admin/people/{sub}/usage",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             get(admin::voir_utilisation),
         ),
         entree(
             Method::GET,
             "/admin/people/{sub}/entracte",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             get(admin::voir_entracte),
         ),
         entree(
             Method::GET,
             "/admin/people/{sub}/messaging",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             get(admin::voir_messagerie),
         ),
         entree(
             Method::GET,
             "/admin/people/{sub}/virage",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             get(admin::voir_virage),
         ),
         entree(
             Method::GET,
             "/admin/people/{sub}/trophies",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             get(admin::voir_trophees),
         ),
         entree(
             Method::GET,
             "/admin/people/{sub}/streaks",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             get(admin::voir_series),
         ),
         entree(
             Method::GET,
             "/admin/people/{sub}/recaps",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             get(admin::voir_recaps),
         ),
         entree(
             Method::GET,
             "/admin/people/{sub}/recaps/{id}",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             get(admin::voir_recap),
         ),
         entree(
             Method::DELETE,
             "/admin/people/{sub}/data",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             delete(admin::effacer),
         ),
         entree(
             Method::GET,
             "/admin/totals",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             get(admin::voir_totaux),
         ),
         entree(
             Method::GET,
             "/admin/audit",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             get(journal::voir_journal),
         ),
     ]
@@ -401,7 +401,7 @@ mod tests {
         let mut visant_une_personne = 0;
         let mut profil_public = false;
         for (route, _) in table() {
-            let admin = route.garde == Garde::Droit(Droit::Admin);
+            let admin = route.garde == Garde::Taniere;
             assert_eq!(
                 route.chemin.starts_with("/admin/"),
                 admin,
@@ -428,7 +428,7 @@ mod tests {
             }
             assert!(
                 admin && route.chemin.starts_with("/admin/people/{sub}/"),
-                "{} {} vise une personne sans sablier:admin",
+                "{} {} vise une personne sans passer par Tanière",
                 route.methode,
                 route.chemin
             );

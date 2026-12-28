@@ -9,3 +9,4 @@ pub mod identite;
 pub mod journal;
 pub mod services;
 pub mod sql;
+pub mod taniere;

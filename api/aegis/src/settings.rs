@@ -24,6 +24,8 @@ pub struct Settings {
 pub struct Server {
     pub bind: String,
     pub admin_role: String,
+    #[serde(default)]
+    pub taniere_token: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -164,7 +166,8 @@ impl Settings {
             .set_override_option("redis.prefix", present("AEGIS_REDIS_PREFIX"))?
             .set_override_option("gateway.url", present("GATEWAY_INTERNE_URL"))?
             .set_override_option("gateway.internal_token", present("GATEWAY_INTERNE_TOKEN"))?
-            .set_override_option("server.admin_role", present("AEGIS_ADMIN_ROLE"))?
+            .set_override_option("server.admin_role", present("TANIERE_ROLE"))?
+            .set_override_option("server.taniere_token", present("TANIERE_TOKEN"))?
             .set_override_option("services.tokens", Some(jetons).filter(|v| !v.is_empty()))?
             .build()?;
         Ok(cfg.try_deserialize()?)
@@ -228,6 +231,6 @@ mod tests {
         assert_eq!(s.gateway.internal_token, "int");
         assert_eq!(s.services.tokens, "entracte:b,estompe:a");
         assert_eq!(s.ressources.allowed_hosts, "estompe-api");
-        assert_eq!(s.server.admin_role, "aegis-admin");
+        assert_eq!(s.server.admin_role, "administrateur");
     }
 }

@@ -34,7 +34,7 @@ use crate::{
 };
 
 mod acces_fichier;
-pub use acces_fichier::*;
+use acces_fichier::*;
 mod envoi;
 pub use envoi::*;
 mod outils;

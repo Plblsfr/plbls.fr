@@ -9,9 +9,6 @@ pub const APP: &str = "estompe";
 pub const SERVEUR: &str = "server";
 
 pub const ACCES: &str = "estompe:access";
-pub const ADMIN_FICHIERS: &str = "estompe:admin.files";
-pub const ADMIN_SONDAGES: &str = "estompe:admin.polls";
-pub const ADMIN_AEGIS: &str = "aegis:admin";
 
 pub struct Entree {
     pub cle: &'static str,
@@ -28,10 +25,6 @@ pub struct Entree {
 impl Entree {
     pub fn nom(&self) -> String {
         format!("{APP}:{}", self.cle)
-    }
-
-    pub fn admin(&self) -> bool {
-        self.cle.starts_with("admin.")
     }
 }
 
@@ -247,56 +240,6 @@ pub static CATALOGUE: &[Entree] = &[
     e("reports.create", "Profil", "Signaler un bug", "Envoyer des signalements")
         .bloc("signalements")
         .routes(&["POST /reports"]),
-    e("admin.view", "Administration", "Vue d'ensemble", "Tableau de bord, statistiques, connexions en direct")
-        .ferme()
-        .routes(&["GET /admin/overview", "GET /admin/stats", "GET /admin/live"]),
-    e("admin.users", "Administration", "Utilisateurs", "Chercher, suspendre et rétablir des comptes")
-        .ferme()
-        .routes(&["* /admin/users/**"]),
-    e("admin.servers", "Administration", "Serveurs", "Supprimer n'importe quel serveur")
-        .ferme()
-        .routes(&["* /admin/servers/**"]),
-    e("admin.logs", "Administration", "Journaux", "Journal d'administration et erreurs de l'API")
-        .ferme()
-        .routes(&["GET /admin/log", "GET /admin/errors"]),
-    e("admin.bot", "Administration", "Écrire aux gens", "Envoyer un message à une personne ou à tout le monde")
-        .ferme()
-        .routes(&["* /admin/bot/**"]),
-    e("admin.changelog", "Administration", "Nouveautés", "Rédiger, publier et retirer les notes de version")
-        .ferme()
-        .routes(&["* /admin/changelog/**"]),
-    e("admin.events", "Administration", "Évènements", "Régler les décors d'évènements de l'interface (Noël…)")
-        .ferme()
-        .routes(&["* /admin/events/**"]),
-    e("admin.limits", "Administration", "Limites de stockage", "Modifier les limites de stockage et de taille des envois")
-        .ferme()
-        .routes(&["* /admin/limits/**"]),
-    e("admin.badges", "Administration", "Badges", "Créer et attribuer des badges")
-        .ferme()
-        .bloc("badges")
-        .routes(&["* /admin/badges/**"]),
-    e("admin.reports", "Administration", "Signalements", "Traiter les signalements")
-        .ferme()
-        .bloc("signalements")
-        .routes(&["* /admin/reports/**"]),
-    e("admin.files", "Administration", "Fichiers signalés", "Lire les fichiers joints aux signalements").ferme(),
-    e("admin.polls", "Administration", "Sondages", "Clore n'importe quel sondage").ferme(),
-    e("admin.components", "Administration", "Composants", "Voir le catalogue des composants de l'interface").ferme(),
-];
-
-pub static CONTROLES_CODE: &[(&str, &str)] = &[
-    (
-        "admin.files",
-        "fichiers::acces : ouvre un fichier hors conversation quand il est joint à un signalement",
-    ),
-    (
-        "admin.polls",
-        "sondages::peut_gerer : clore le sondage d'un autre",
-    ),
-    (
-        "admin.components",
-        "interface seule : section « Composants » de l'administration, masquée sans cette permission ; aucune route ni donnée côté API",
-    ),
 ];
 
 pub static HORS_PERMISSION: &[(&str, &str)] = &[
@@ -349,8 +292,8 @@ pub static HORS_PERMISSION: &[(&str, &str)] = &[
         "route interne appelée par Sentinelle avec son jeton",
     ),
     (
-        "* /admin/acces/**",
-        "administration des accès : jugée par aegis (aegis:admin ou rôle Keycloak)",
+        "* /admin/**",
+        "administration : seulement par Tanière, avec son jeton (rôle Keycloak « administrateur »)",
     ),
 ];
 
@@ -501,8 +444,8 @@ Chaque fonctionnalité d'Estompe a sa permission, envoyée à aegis par manifest
 - **chaque route** documentée dans l'OpenAPI relève d'exactement une permission ou d'une exception motivée (liste en fin de fichier) ;\n\
   une nouvelle route sans décision fait échouer `estompe-api` ;\n\
 - **chaque droit de serveur** est plafonné par une permission, sauf ceux listés en fin de fichier ;\n\
-- **chaque permission** protège au moins une route, plafonne un droit de serveur, ou est contrôlée dans le code (liste) ;\n\
-- les permissions utilisées par le front (`app.peut`, sections d'administration) existent dans le catalogue.\n\n\
+- **chaque permission** protège au moins une route ou plafonne un droit de serveur ;\n\
+- les permissions utilisées par le front (`app.peut`) existent dans le catalogue.\n\n\
 Mécanismes : la **garde** vérifie la permission sur les routes listées (403 `forbidden`, 503 si aegis est injoignable ; pour une\n\
 permission par serveur, il suffit qu'elle soit accordée sur au moins un serveur) ; le **plafond** retire le droit de serveur\n\
 correspondant quand la permission est refusée sur ce serveur, propriétaire compris ; l'interface masque ce qui est refusé\n\
@@ -523,12 +466,7 @@ Une permission dont le bloc est désactivé n'est pas déclarée.\n",
         ));
         for e in CATALOGUE.iter().filter(|e| e.categorie == c) {
             let routes = if e.routes.is_empty() {
-                CONTROLES_CODE
-                    .iter()
-                    .find(|(k, _)| *k == e.cle)
-                    .map_or("—".to_string(), |(_, r)| {
-                        format!("contrôle dans le code : {r}")
-                    })
+                "—".to_string()
             } else {
                 e.routes
                     .iter()
@@ -560,10 +498,6 @@ Une permission dont le bloc est désactivé n'est pas déclarée.\n",
     for (b, m) in BITS_HORS_PLAFOND {
         d.push_str(&format!("| `{}` | {m} |\n", noms_bits(*b)));
     }
-    d.push_str(
-        "\n## aegis\n\n| Permission | Libellé | Défaut | Contrôle |\n| --- | --- | --- | --- |\n\
-| `aegis:admin` | Administrer les accès | fermée | toute l'API d'administration ; rôle système « Administrateur des accès » |\n",
-    );
     d
 }
 
@@ -621,22 +555,15 @@ mod tests {
     #[test]
     fn chaque_permission_sert_a_quelque_chose() {
         for e in CATALOGUE {
-            let code = CONTROLES_CODE.iter().any(|(k, _)| *k == e.cle);
             assert!(
-                !e.routes.is_empty() || e.plafond != 0 || code,
-                "{} ne protège aucune route, ne plafonne rien et n'est pas déclarée dans CONTROLES_CODE",
+                !e.routes.is_empty() || e.plafond != 0,
+                "{} ne protège aucune route et ne plafonne rien",
                 e.cle
             );
             assert!(
                 !e.serveur || e.plafond != 0 || e.routes.is_empty(),
                 "{} : permission par serveur sans plafond",
                 e.cle
-            );
-        }
-        for (k, _) in CONTROLES_CODE {
-            assert!(
-                CATALOGUE.iter().any(|e| e.cle == *k),
-                "{k} absent du catalogue"
             );
         }
         for (r, _) in HORS_PERMISSION {
@@ -654,11 +581,6 @@ mod tests {
                     .chars()
                     .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || ".-_".contains(c)),
                 "{}",
-                e.cle
-            );
-            assert!(
-                !e.admin() || !e.ouvert,
-                "{} : l'administration est fermée",
                 e.cle
             );
             for r in e.routes {
@@ -681,14 +603,7 @@ mod tests {
             garde(&Method::GET, "/voice/{cid}/music").map(|e| e.cle),
             Some("access")
         );
-        assert_eq!(
-            garde(&Method::DELETE, "/admin/users/{id}/suspension").map(|e| e.cle),
-            Some("admin.users")
-        );
-        assert_eq!(
-            garde(&Method::GET, "/admin/users").map(|e| e.cle),
-            Some("admin.users")
-        );
+        assert_eq!(garde(&Method::GET, "/admin/users").map(|e| e.cle), None);
         assert_eq!(
             garde(&Method::GET, "/servers").map(|e| e.cle),
             Some("access")

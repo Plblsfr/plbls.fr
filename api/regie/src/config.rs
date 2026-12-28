@@ -27,9 +27,7 @@ pub struct Depots {
 #[derive(Clone, Debug)]
 pub struct Config {
     pub port: u16,
-    pub gateway_url: String,
-    pub aegis: Option<(String, String)>,
-    pub origines: Vec<String>,
+    pub jeton_taniere: String,
     pub radarr: Option<Arr>,
     pub sonarr: Option<Arr>,
     pub lidarr: Option<Arr>,
@@ -54,8 +52,6 @@ impl Config {
                     cle,
                 })
         };
-        let gateway_public =
-            env("GATEWAY_URL").unwrap_or_else(|| "https://api.plbls.fr/security".into());
         let port = match env("REGIE_PORT") {
             None => 8080,
             Some(v) => v
@@ -98,16 +94,7 @@ impl Config {
             port,
             depots,
             periode_suivi: Duration::from_millis(suivi_ms),
-            gateway_url: sans_slash(env("GATEWAY_INTERNE_URL").unwrap_or(gateway_public)),
-            aegis: env("AEGIS_URL")
-                .map(sans_slash)
-                .zip(env("AEGIS_TOKEN_REGIE")),
-            origines: env("REGIE_ALLOWED_ORIGINS")
-                .unwrap_or_default()
-                .split(',')
-                .map(|o| o.trim().trim_end_matches('/').to_string())
-                .filter(|o| !o.is_empty())
-                .collect(),
+            jeton_taniere: env("TANIERE_TOKEN").unwrap_or_default(),
             radarr: arr("RADARR"),
             sonarr: arr("SONARR"),
             lidarr: arr("LIDARR"),
@@ -139,8 +126,7 @@ mod tests {
     fn valeurs_par_defaut() {
         let c = charge(&[]).unwrap();
         assert_eq!(c.port, 8080);
-        assert_eq!(c.gateway_url, "https://api.plbls.fr/security");
-        assert!(c.aegis.is_none() && c.origines.is_empty());
+        assert!(c.jeton_taniere.is_empty());
         assert!(c.radarr.is_none() && c.sonarr.is_none() && c.lidarr.is_none());
         assert!(c.prowlarr.is_none() && c.qbittorrent.is_none());
         assert_eq!(c.periode_suivi, Duration::from_millis(1500));
@@ -150,16 +136,8 @@ mod tests {
     #[test]
     fn valeurs_lues() {
         let c = charge(&[
-            ("GATEWAY_URL", "https://g/"),
-            ("GATEWAY_INTERNE_URL", "http://auth-gateway:8080/"),
-            ("AEGIS_URL", "http://aegis:8080/"),
-            ("AEGIS_TOKEN_REGIE", "\"tok\""),
-            ("AEGIS_TOKEN_TIRELIRE", "autre"),
+            ("TANIERE_TOKEN", "\"tok\""),
             ("REGIE_PORT", "9000"),
-            (
-                "REGIE_ALLOWED_ORIGINS",
-                "https://a.fr/, https://tauri.localhost,",
-            ),
             ("REGIE_RADARR_URL", "http://radarr:7878/"),
             ("REGIE_RADARR_CLE", "r"),
             ("REGIE_SONARR_URL", "http://sonarr:8989"),
@@ -173,9 +151,7 @@ mod tests {
         ])
         .unwrap();
         assert_eq!(c.port, 9000);
-        assert_eq!(c.gateway_url, "http://auth-gateway:8080");
-        assert_eq!(c.aegis, Some(("http://aegis:8080".into(), "tok".into())));
-        assert_eq!(c.origines, vec!["https://a.fr", "https://tauri.localhost"]);
+        assert_eq!(c.jeton_taniere, "tok");
         assert_eq!(
             c.radarr,
             Some(Arr {

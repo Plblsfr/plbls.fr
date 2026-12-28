@@ -577,7 +577,7 @@ mod tests {
     use axum::{
         Router,
         body::{Body, to_bytes},
-        http::{Request, StatusCode, header},
+        http::{Request, StatusCode},
     };
     use estompe_core::{
         db::migrate_embarquees,
@@ -606,8 +606,7 @@ mod tests {
             )
         })
         .await;
-        let permission =
-            testutil::faux_aegis(|sub, p| !testutil::est_admin(p) || sub == "sub-root").await;
+        let permission = testutil::faux_aegis(|_, _| true).await;
         let (pg, url) = testutil::postgres().await?;
         let pool = sqlx::PgPool::connect(&url).await.unwrap();
         migrate_embarquees(&pool).await.unwrap();
@@ -647,10 +646,9 @@ mod tests {
             .app
             .clone()
             .oneshot(
-                Request::builder()
+                testutil::connecter(Request::builder(), chemin, nom)
                     .method(methode)
                     .uri(chemin)
-                    .header(header::AUTHORIZATION, format!("Bearer {nom}"))
                     .body(Body::from(corps.to_string()))
                     .unwrap(),
             )

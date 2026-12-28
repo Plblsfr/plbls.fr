@@ -40,14 +40,6 @@ paths:
       security: []
       responses:
         "200": { description: "`{status, version}`" }
-  /me:
-    get:
-      summary: "Identité et permissions (aucune permission exigée)"
-      description: "aegis injoignable : `admin` faux."
-      responses:
-        "200": { description: "`{sub, name, email, permissions: {admin}}`" }
-        "401": { $ref: "#/components/responses/401" }
-        "502": { $ref: "#/components/responses/502" }
   /admin/status:
     get:
       summary: "État des services, indexeurs, dossiers et téléchargements bloqués (`regie:admin`)"

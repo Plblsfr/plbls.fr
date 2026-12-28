@@ -2,8 +2,8 @@ use std::{collections::HashMap, sync::LazyLock, time::Duration};
 
 use axum::{
     body::to_bytes,
-    extract::{FromRequestParts, Query, Request, State},
-    http::{HeaderValue, Method, StatusCode, header, request::Parts},
+    extract::{Query, Request, State},
+    http::{HeaderMap, HeaderValue, Method, StatusCode, header},
     response::{IntoResponse, Response},
     routing::any,
 };
@@ -14,9 +14,8 @@ use utoipa::openapi::HttpMethod;
 use utoipa_axum::router::OpenApiRouter;
 
 use crate::{
-    api::Auth,
+    administration::Admin,
     http::{CORPS_MAX, champ, premier_objet, write_err},
-    identity::{COOKIE_NAME, Identity, cred_of},
     openapi,
     state::AppState,
 };
@@ -31,25 +30,6 @@ static CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| {
         .build()
         .expect("client HTTP")
 });
-
-pub struct AdminAcces(pub Identity);
-
-impl FromRequestParts<AppState> for AdminAcces {
-    type Rejection = Response;
-
-    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Response> {
-        let Auth(idn) = Auth::from_request_parts(parts, state).await?;
-        match state.gere_acces(&idn).await {
-            Ok(true) => Ok(AdminAcces(idn)),
-            Ok(false) => Err(write_err(
-                StatusCode::FORBIDDEN,
-                "forbidden",
-                "réservé aux administrateurs des accès",
-            )),
-            Err(_) => Err(indisponible()),
-        }
-    }
-}
 
 pub const ROUTES: &[(&str, &[HttpMethod], &str)] = &[
     (
@@ -160,7 +140,7 @@ pub fn router() -> OpenApiRouter<AppState> {
             let op = openapi::operation(
                 "administration",
                 &format!(
-                    "{resume}. Relayé vers `/v1/admin{chemin}` d'aegis avec le justificatif de l'appelant"
+                    "{resume}. Relayé vers `/v1/admin{chemin}` d'aegis au nom de l'administrateur"
                 ),
                 REPONSES,
                 &complet,
@@ -175,13 +155,10 @@ const REPONSES: &[(&str, &str)] = &[
     ("200", "Réponse d'aegis"),
     ("400", "Requête refusée par aegis"),
     ("401", "Non authentifié"),
-    ("403", "Réservé aux administrateurs des accès"),
+    ("403", "Réservé à Tanière"),
     ("404", "Introuvable"),
     ("409", "Conflit"),
-    (
-        "502",
-        "`permission_unavailable` : aegis injoignable depuis le gateway",
-    ),
+    ("502", "`permission_unavailable` : aegis injoignable"),
     ("503", "`permission_unavailable`"),
 ];
 
@@ -209,7 +186,7 @@ fn decrire(statut: StatusCode) -> &'static str {
         401 => "session absente ou expirée",
         403 => "accès refusé par aegis",
         404 => "route /api/aegis introuvable sur le gateway",
-        502 => "aegis injoignable depuis le gateway",
+        502 => "aegis injoignable",
         503 => "authentification indisponible",
         504 => "aegis ne répond pas",
         _ => "erreur d'aegis",
@@ -228,11 +205,7 @@ fn code(statut: StatusCode) -> &'static str {
     }
 }
 
-async fn relayer(
-    State(state): State<AppState>,
-    AdminAcces(_): AdminAcces,
-    req: Request,
-) -> Response {
+async fn relayer(State(state): State<AppState>, Admin(idn): Admin, req: Request) -> Response {
     let (parts, corps) = req.into_parts();
     let reste = parts
         .uri
@@ -244,19 +217,23 @@ async fn relayer(
     {
         return write_err(StatusCode::BAD_REQUEST, "bad_request", "chemin invalide");
     }
-    let mut url = format!(
-        "{}/api/aegis/v1/admin{reste}",
-        state.config().gateway_url.trim_end_matches('/')
+    let entetes = commun::taniere::entetes(
+        &state.config().taniere_token,
+        &commun::taniere::Admin {
+            sub: idn.sub,
+            nom: idn.username,
+        },
     );
+    let mut url = format!("{}/v1/admin{reste}", state.config().aegis.url);
     if let Some(q) = parts.uri.query() {
         url.push('?');
         url.push_str(q);
     }
     if parts.method != Method::GET || reste != "/accounts" {
-        return transmettre(parts, corps, url).await;
+        return transmettre(entetes, parts, corps, url).await;
     }
     let Ok(pool) = state.pool() else {
-        return transmettre(parts, corps, url).await;
+        return transmettre(entetes, parts, corps, url).await;
     };
     let q = Query::<HashMap<String, String>>::try_from_uri(&parts.uri)
         .ok()
@@ -269,7 +246,7 @@ async fn relayer(
             utf8_percent_encode(&subs.join(","), NON_ALPHANUMERIC)
         ));
     }
-    avec_pseudos(pool, transmettre(parts, corps, url).await).await
+    avec_pseudos(pool, transmettre(entetes, parts, corps, url).await).await
 }
 
 async fn subs_par_pseudo(pool: &PgPool, q: &str) -> Vec<String> {
@@ -322,13 +299,11 @@ async fn avec_pseudos(pool: &PgPool, reponse: Response) -> Response {
 }
 
 async fn transmettre(
+    entetes: HeaderMap,
     parts: axum::http::request::Parts,
     corps: axum::body::Body,
     url: String,
 ) -> Response {
-    let Some(cred) = cred_of(&parts.headers) else {
-        return write_err(StatusCode::UNAUTHORIZED, "unauthorized", "non authentifié");
-    };
     let Ok(corps) = to_bytes(corps, CORPS_MAX).await else {
         return write_err(
             StatusCode::PAYLOAD_TOO_LARGE,
@@ -336,15 +311,7 @@ async fn transmettre(
             "corps trop volumineux",
         );
     };
-    let mut requete = CLIENT.request(parts.method.clone(), &url);
-    requete = if cred.cookie {
-        requete.header(header::COOKIE, format!("{COOKIE_NAME}={}", cred.value))
-    } else {
-        requete.header(header::AUTHORIZATION, cred.value)
-    };
-    if let Some(o) = parts.headers.get(header::ORIGIN) {
-        requete = requete.header(header::ORIGIN, o.clone());
-    }
+    let mut requete = CLIENT.request(parts.method, &url).headers(entetes);
     if !corps.is_empty() {
         requete = requete
             .header(header::CONTENT_TYPE, "application/json")

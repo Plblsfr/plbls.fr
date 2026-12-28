@@ -9,10 +9,13 @@ use axum::{
     routing::get,
 };
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{Value, json};
 use subtle::ConstantTimeEq;
 
-use crate::AppState;
+use crate::{
+    AppState,
+    routes::{cles::CLE, compte::OTP},
+};
 
 const DEFAULT_MAX: u32 = 20;
 
@@ -53,6 +56,10 @@ fn id_valide(id: &str) -> bool {
     (1..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
 }
 
+fn protege(moyen: &Value) -> bool {
+    [OTP, CLE].iter().any(|t| moyen["type"] == *t)
+}
+
 async fn roles(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -64,10 +71,14 @@ async fn roles(
     if !id_valide(&id) {
         return (StatusCode::BAD_REQUEST, "id invalide").into_response();
     }
-    match state.oidc.realm_roles(&id).await {
+    let (roles, moyens) = tokio::join!(state.oidc.realm_roles(&id), state.oidc.moyens(&id));
+    match roles {
         Ok(Some(roles)) => (
             [(header::CACHE_CONTROL, "no-store")],
-            Json(json!({ "roles": roles })),
+            Json(json!({
+                "roles": roles,
+                "second_factor": moyens.is_ok_and(|m| m.iter().any(protege)),
+            })),
         )
             .into_response(),
         Ok(None) => StatusCode::NOT_FOUND.into_response(),

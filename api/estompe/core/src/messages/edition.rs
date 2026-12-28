@@ -165,9 +165,7 @@ pub(super) async fn supprimer(
     let (conv, auteur) = conv_du_message(&state, id, &u.id).await?;
     if auteur != u.id
         && !conv.peut(roles::MANAGE_MESSAGES)
-        && !sondages::peut_gerer(&state, pool, id, &u)
-            .await
-            .map_err(bd)?
+        && !sondages::peut_gerer(pool, id, &u).await.map_err(bd)?
     {
         return Ok(write_err(
             StatusCode::FORBIDDEN,
