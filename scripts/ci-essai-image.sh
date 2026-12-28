@@ -48,6 +48,7 @@ case "$nom" in
     options=(-e "PELLICULE_CHIFFREMENT_CLE=$(openssl rand -base64 32)"
       -e PELLICULE_S3_ENDPOINT=http://127.0.0.1:9000 -e PELLICULE_S3_REGION=us-east-1 -e PELLICULE_S3_BUCKET=pellicule)
     ;;
+  taniere) options=(-e "GATEWAY_INTERNE_TOKEN=$(openssl rand -hex 32)" -e "TANIERE_TOKEN=$(openssl rand -hex 32)") ;;
   sentinelle)
     utilisateur=sentinelle
     options=(-e SENTINELLE_DATABASE_PASSWORD=postgres)
