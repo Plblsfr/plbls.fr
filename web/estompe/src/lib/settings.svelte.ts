@@ -26,7 +26,7 @@ export const SETTINGS_INDEX: Record<SettingsTab, readonly string[]> = {
   voice: ['Micro et sortie', 'Micro', 'Sortie audio', 'Caméra', 'Volume du micro', 'Réduction de bruit', 'Activation du micro', 'Détection de voix', 'Parler en maintenant une touche', 'Tester mon micro',
     'Seuil de voix', "Caméra et partage d'écran", 'Ouvrir tout seul les partages d’écran', "Partager aussi le son de l'écran", 'Qualité de la caméra',
     'Arrière-plan de la caméra', 'Flou', "Incruster ma caméra dans mon partage d'écran", "Afficher ce que j'écoute", "Résolution du partage d'écran", 'Images par seconde du partage'],
-  sons: ['Général', 'Sons du vocal', 'Volume des sons', 'Mes actions', 'Le salon', 'Messages', 'Micro coupé', 'Micro réactivé', 'Casque coupé', 'Casque réactivé', 'Touche de parole enfoncée', 'Touche de parole relâchée', 'Je rejoins un salon', 'Je quitte le salon',
+  sons: ['Général', 'Sons du vocal', 'Soundboards des salons vocaux', 'Volume des sons', 'Mes actions', 'Le salon', 'Messages', 'Micro coupé', 'Micro réactivé', 'Casque coupé', 'Casque réactivé', 'Touche de parole enfoncée', 'Touche de parole relâchée', 'Je rejoins un salon', 'Je quitte le salon',
     "Quelqu'un arrive", "Quelqu'un part", "Un partage d'écran commence", 'Connexion perdue', 'Message ou mention reçus', 'Feutré', 'Classique', 'Mon fichier', 'Seulement mes actions', 'Aucun son quand mon statut est « Ne pas déranger »'],
   appearance: ['Thème', 'Système', 'Clair', 'Sépia', 'Sombre', 'Nuit', 'Noir pur', 'Navigation', 'Classique', 'Arbre', 'Espaces', 'Densité des messages', 'Confortable', 'Compacte', 'Aperçu des liens',
     'Transcrire automatiquement mes messages vocaux', 'Réduire les animations', 'Décor'],

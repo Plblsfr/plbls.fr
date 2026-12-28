@@ -42,7 +42,7 @@ interface Stored {
   camOverlay: CamOverlay
   soundVolume: number
   sons: Partial<Record<SonVocal, ChoixSon>>; sonsPerso: Partial<Record<SonVocal, string>>
-  sonsMiensSeuls: boolean; sonsNePasDeranger: boolean
+  sonsMiensSeuls: boolean; sonsNePasDeranger: boolean; soundboardsCoupes: boolean
   /** Volume d'écoute par utilisateur, de 0 à 300 % (100 par défaut). */
   volumes: Record<string, number>
   /** Volume de Music2gether (0 à 100), indépendant du vocal. */
@@ -85,7 +85,7 @@ const DEFAULTS: Stored = { desktopNotifications: true, density: 'confortable', s
   micId: '', speakerId: '', cameraId: '', noise: 'strong', micGain: 100, screenAudio: true, ptt: false, pttKey: 'KeyV', voiceSounds: true, screenRes: '1080p', screenFps: 30, screenAuto: true, screenMotion: true, watchAuto: true, watchAutoSet: false,
   vad: false, vadThreshold: -45, cameraQuality: '720p', videoCodec: 'auto', cameraFx: 'none', cameraBlur: 10, cameraBg: 'aube', customBg: '',
   camOverlay: { enabled: false, x: 1, y: 1, size: 0.22, shape: 'rect', margin: 24, border: false, shadow: true, mirror: false },
-  soundVolume: 60, sons: {}, sonsPerso: {}, sonsMiensSeuls: false, sonsNePasDeranger: false, volumes: {}, musicVolume: 80, screenVolumes: {}, mutedVoice: {}, mutedScreen: {}, apercuEcran: true, settingsTab: 'account', notifAsked: false, notifReportee: '',
+  soundVolume: 60, sons: {}, sonsPerso: {}, sonsMiensSeuls: false, sonsNePasDeranger: false, soundboardsCoupes: false, volumes: {}, musicVolume: 80, screenVolumes: {}, mutedVoice: {}, mutedScreen: {}, apercuEcran: true, settingsTab: 'account', notifAsked: false, notifReportee: '',
   overlayWhen: 'games', overlayKey: 'Control+Shift+KeyO', overlayCorner: 'ml', overlaySize: 'md', overlayMode: 'all', overlayNatif: false, msgOverlay: 'both', msgHide: false, msgSeconds: 8, msgReplyKey: 'Control+Shift+KeyR', msgOpenKey: 'Control+Shift+KeyE', shareActivity: false, shareListening: false, floatingPlayer: true, debug: false, alpha: false, serverOrder: [], menuReplie: false, navigation: 'classique', coinEcran: 'haut-droite',
   telechargementDemander: null, telechargementDossier: null, decorsEteints: [], iaVerrou: null, iaReglages: false,
 }
@@ -153,6 +153,7 @@ class Prefs {
   sonsPerso = $state<Partial<Record<SonVocal, string>>>({})
   sonsMiensSeuls = $state(DEFAULTS.sonsMiensSeuls)
   sonsNePasDeranger = $state(DEFAULTS.sonsNePasDeranger)
+  soundboardsCoupes = $state(DEFAULTS.soundboardsCoupes)
   volumes = $state<Record<string, number>>({})
   musicVolume = $state(DEFAULTS.musicVolume)
   screenVolumes = $state<Record<string, number>>({})
@@ -198,7 +199,7 @@ class Prefs {
       micId: this.micId, speakerId: this.speakerId, cameraId: this.cameraId, noise: this.noise, micGain: this.micGain, screenAudio: this.screenAudio,
       ptt: this.ptt, pttKey: this.pttKey, voiceSounds: this.voiceSounds, screenRes: this.screenRes, screenFps: this.screenFps, screenAuto: this.screenAuto, screenMotion: this.screenMotion, watchAuto: this.watchAuto, watchAutoSet: this.watchAutoSet,
       vad: this.vad, vadThreshold: this.vadThreshold, cameraQuality: this.cameraQuality, videoCodec: this.videoCodec, cameraFx: this.cameraFx, cameraBlur: this.cameraBlur, cameraBg: this.cameraBg, customBg: this.customBg, camOverlay: $state.snapshot(this.camOverlay),
-      soundVolume: this.soundVolume, sons: $state.snapshot(this.sons), sonsPerso: $state.snapshot(this.sonsPerso), sonsMiensSeuls: this.sonsMiensSeuls, sonsNePasDeranger: this.sonsNePasDeranger, volumes: $state.snapshot(this.volumes), musicVolume: this.musicVolume, screenVolumes: $state.snapshot(this.screenVolumes), mutedVoice: $state.snapshot(this.mutedVoice), mutedScreen: $state.snapshot(this.mutedScreen), apercuEcran: this.apercuEcran, settingsTab: this.settingsTab, notifAsked: this.notifAsked, notifReportee: this.notifReportee,
+      soundVolume: this.soundVolume, sons: $state.snapshot(this.sons), sonsPerso: $state.snapshot(this.sonsPerso), sonsMiensSeuls: this.sonsMiensSeuls, sonsNePasDeranger: this.sonsNePasDeranger, soundboardsCoupes: this.soundboardsCoupes, volumes: $state.snapshot(this.volumes), musicVolume: this.musicVolume, screenVolumes: $state.snapshot(this.screenVolumes), mutedVoice: $state.snapshot(this.mutedVoice), mutedScreen: $state.snapshot(this.mutedScreen), apercuEcran: this.apercuEcran, settingsTab: this.settingsTab, notifAsked: this.notifAsked, notifReportee: this.notifReportee,
       overlayWhen: this.overlayWhen, overlayKey: this.overlayKey, overlayCorner: this.overlayCorner, overlaySize: this.overlaySize, overlayMode: this.overlayMode, overlayNatif: this.overlayNatif, msgOverlay: this.msgOverlay, msgHide: this.msgHide, msgSeconds: this.msgSeconds, msgReplyKey: this.msgReplyKey, msgOpenKey: this.msgOpenKey, shareActivity: this.shareActivity, shareListening: this.shareListening, floatingPlayer: this.floatingPlayer, debug: this.debug, alpha: this.alpha, serverOrder: $state.snapshot(this.serverOrder), menuReplie: this.menuReplie, navigation: this.navigation, coinEcran: this.coinEcran,
       telechargementDemander: this.telechargementDemander, telechargementDossier: this.telechargementDossier, decorsEteints: $state.snapshot(this.decorsEteints), iaVerrou: this.iaVerrou, iaReglages: this.iaReglages,
     }
