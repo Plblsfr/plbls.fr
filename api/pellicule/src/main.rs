@@ -16,11 +16,7 @@ async fn arret() {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
-        )
-        .init();
+    commun::journal::initialiser("pellicule");
     let env = commun::env::Env::charger();
     let cfg = match pellicule::Config::from_env(|k| env.get(k)) {
         Ok(c) => c,

@@ -97,6 +97,7 @@ pub fn routeur(etat: Etat) -> Router {
     Router::new()
         .route("/healthz", get(sante))
         .route("/dictee", get(dictee))
+        .layer(axum::middleware::from_fn(commun::journal::requetes))
         .with_state(etat)
 }
 

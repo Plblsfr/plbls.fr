@@ -106,6 +106,22 @@ Variables communes, de même nom et de même sens partout :
 - **Noms** : une variable appartient à un seul projet, sauf les communes ci-dessus ; un jeton partagé par deux services n'a qu'un nom.
 - **Valeurs** : pas de `$` dans un secret (Compose l'interpréterait dans `.env`) ; `openssl rand -hex 32` convient.
 
+### Journaux
+
+Chaque backend Rust écrit sur sa sortie standard une ligne JSON par évènement (`api/commun/src/journal.rs`), réglée par `RUST_LOG` :
+
+| Champ | Sens |
+|---|---|
+| `timestamp`, `level`, `source`, `target`, `message` | date UTC, niveau, service, module et texte |
+| `request_id` | commun à toutes les lignes d'une même requête |
+| `method`, `path`, `route`, `status`, `duration_ms` | la requête et son résultat ; `route` est le motif (`/notes/{id}`), absent pour une adresse inconnue |
+| `ip`, `agent`, `user` | origine et identifiant du compte (`service:<nom>` pour un appel entre services, chez aegis) |
+
+Niveau d'une requête : `ERROR` pour un 5xx, `WARN` pour un 401, 403 ou 429, `INFO` sinon. Jamais écrits : les paramètres de requête (positions d'Escale), les corps, les cookies ;
+les jetons, codes d'invitation et tuiles de carte du chemin sont masqués. Les sondes réussies (`/healthz`, `/readyz`) sont ignorées. Un plantage (`target` `panique`) est écrit de la même façon.
+Estompe garde en plus le détail de ses échanges, corps courts compris (`api/estompe/README.md`).
+Docker garde au plus 5 fichiers de 20 Mo par service (`x-journaux` du compose).
+
 Domaines : deux hôtes, `plbls.fr` pour le web (`web` 8080, qui sert aussi `/updates/` des apps) et `api.plbls.fr` pour les API, un chemin
 par service retiré avant de transmettre (« strip path ») : `/security` (`auth-gateway`), `/estompe` (`estompe-api`), `/entracte`, `/regie`,
 `/sablier`, `/tirelire`, `/griffon`, `/escale`, `/pellicule`, `/grenier` (`<service>-api`), tous sur 8080. Restent sur leur propre domaine : `vigie` 8080 (`status.plbls.fr`, page d'état et son API), `livekit` 7880 (`voice.plbls.fr`) et `cdn` 8080 ;

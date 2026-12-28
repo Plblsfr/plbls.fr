@@ -54,8 +54,10 @@ pub async fn authenticate(state: &AppState, headers: &HeaderMap) -> Result<Authn
             tracing::debug!("bearer refusé: {e}");
             AuthError::Unauthenticated
         })?;
+        let identity = claims.identity();
+        commun::journal::personne(&identity.id);
         return Ok(Authn {
-            identity: claims.identity(),
+            identity,
             access_token: token.to_string(),
             sid: None,
         });
@@ -63,6 +65,7 @@ pub async fn authenticate(state: &AppState, headers: &HeaderMap) -> Result<Authn
     let sid = cookie_value(headers, &state.settings.session.cookie_name)
         .ok_or(AuthError::Unauthenticated)?;
     let session = load_fresh_session(state, &sid).await?;
+    commun::journal::personne(&session.identity.id);
     Ok(Authn {
         identity: session.identity,
         access_token: session.access_token,

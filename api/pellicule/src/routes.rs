@@ -233,6 +233,7 @@ pub fn construire(state: AppState, entrees: Vec<Entree>) -> Router {
     r.fallback(|| async { crate::http::introuvable() })
         .layer(from_fn_with_state(state.clone(), garde::politique_origine))
         .layer(map_response(securite))
+        .layer(axum::middleware::from_fn(commun::journal::requetes))
         .with_state(state)
 }
 

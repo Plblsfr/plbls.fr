@@ -12,9 +12,14 @@ x-lecture-seule: &lecture-seule
   read_only: true
   tmpfs: [/tmp]
 
+x-journaux: &journaux
+  driver: json-file
+  options: { max-size: 20m, max-file: "5" }
+
 services:
   auth-gateway:
     image: ghcr.io/plblsfr/security:${GATEWAY_TAG:-latest}
+    logging: *journaux
     restart: unless-stopped
     <<: [*durci, *lecture-seule]
     environment:
@@ -30,6 +35,7 @@ services:
 
   redis:
     image: redis:8-alpine@sha256:71885d8cc6e42f2bc0aa2eb853bfc4be200b5108a46ac50e117ae1df0531fb80
+    logging: *journaux
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
     command:
@@ -61,6 +67,7 @@ services:
 
   aegis:
     image: ghcr.io/plblsfr/aegis:${AEGIS_TAG:-latest}
+    logging: *journaux
     restart: unless-stopped
     <<: [*durci, *lecture-seule]
     environment:
@@ -87,6 +94,7 @@ services:
 
   entracte-api:
     image: ghcr.io/plblsfr/entracte:${ENTRACTE_TAG:-latest}
+    logging: *journaux
     restart: unless-stopped
     <<: *durci
     environment:
@@ -111,6 +119,7 @@ services:
 
   sablier-api:
     image: ghcr.io/plblsfr/sablier:${SABLIER_TAG:-latest}
+    logging: *journaux
     restart: unless-stopped
     <<: [*durci, *lecture-seule]
     environment:
@@ -124,6 +133,7 @@ services:
 
   tirelire-api:
     image: ghcr.io/plblsfr/tirelire:${TIRELIRE_TAG:-latest}
+    logging: *journaux
     restart: unless-stopped
     <<: [*durci, *lecture-seule]
     environment:
@@ -138,6 +148,7 @@ services:
 
   griffon-api:
     image: ghcr.io/plblsfr/griffon:${GRIFFON_TAG:-latest}
+    logging: *journaux
     restart: unless-stopped
     <<: [*durci, *lecture-seule]
     environment:
@@ -152,6 +163,7 @@ services:
 
   pellicule-api:
     image: ghcr.io/plblsfr/pellicule:${PELLICULE_TAG:-latest}
+    logging: *journaux
     restart: unless-stopped
     <<: [*durci, *lecture-seule]
     environment:
@@ -171,6 +183,7 @@ services:
 
   vigie:
     image: ghcr.io/plblsfr/vigie:${VIGIE_TAG:-latest}
+    logging: *journaux
     restart: unless-stopped
     <<: [*durci, *lecture-seule]
     environment:
@@ -182,6 +195,7 @@ services:
 
   grenier-api:
     image: ghcr.io/plblsfr/grenier:${GRENIER_TAG:-latest}
+    logging: *journaux
     restart: unless-stopped
     <<: [*durci, *lecture-seule]
     environment:
@@ -194,6 +208,7 @@ services:
 
   escale-api:
     image: ghcr.io/plblsfr/escale:${ESCALE_TAG:-latest}
+    logging: *journaux
     restart: unless-stopped
     <<: [*durci, *lecture-seule]
     environment:
@@ -210,6 +225,7 @@ services:
 
   regie-api:
     image: ghcr.io/plblsfr/regie:${REGIE_TAG:-latest}
+    logging: *journaux
     restart: unless-stopped
     <<: [*durci, *lecture-seule]
     user: "65532:${REGIE_GID:-65532}"
@@ -229,6 +245,7 @@ services:
 
   web:
     image: ghcr.io/plblsfr/web:${WEB_TAG:-latest}
+    logging: *journaux
     restart: unless-stopped
     <<: *durci
     environment:
@@ -254,6 +271,7 @@ services:
 
   estompe-api:
     image: ghcr.io/plblsfr/estompe:${ESTOMPE_TAG:-latest}
+    logging: *journaux
     restart: unless-stopped
     <<: [*durci, *lecture-seule]
     environment:
@@ -281,6 +299,7 @@ services:
 
   transcribe:
     image: ghcr.io/speaches-ai/speaches:0.8.3-cpu@sha256:21e3df06d842fb7802ab470dd77c25f0e8c0d22950e8d8c6ae886e851af53ef8
+    logging: *journaux
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
     volumes: [transcribe-models:/home/ubuntu/.cache/huggingface/hub]
@@ -288,6 +307,7 @@ services:
 
   dictee:
     image: ghcr.io/plblsfr/estompe-dictee:${ESTOMPE_DICTEE_TAG:-latest}
+    logging: *journaux
     restart: unless-stopped
     <<: [*durci, *lecture-seule]
     environment:
@@ -299,6 +319,7 @@ services:
 
   valhalla:
     image: ghcr.io/valhalla/valhalla-scripted:3.9.3@sha256:d438516425e785442562852d2f38d048478b6895bb15850491b81332f85bc4be
+    logging: *journaux
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
     environment:
@@ -346,6 +367,7 @@ services:
 
   photon:
     image: ghcr.io/rtuszik/photon-docker:2.5.0@sha256:c5babeb0ac396b485822036cf3c69e54fb6c79d699328a4e042e11bbd6f73f1a
+    logging: *journaux
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
     environment:
@@ -365,6 +387,7 @@ services:
 
   livekit:
     image: livekit/livekit-server:v1.13.11@sha256:25cd902de7cacbd5f1f779f6a6ac1eae20ba8f56b0935934ce6b0ab80d1e3d20
+    logging: *journaux
     restart: unless-stopped
     <<: *durci
     environment:
@@ -390,6 +413,7 @@ services:
 
   cdn:
     image: ghcr.io/plblsfr/plbls-ui:${CDN_TAG:-latest}
+    logging: *journaux
     restart: unless-stopped
     <<: *durci
     volumes: [cdn-data:/srv]

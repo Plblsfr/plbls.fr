@@ -19,7 +19,7 @@ required-features = ["serveur"]
 
 [features]
 default = ["serveur"]
-serveur = ["dep:anyhow", "dep:axum", "dep:commun", "dep:futures-util", "dep:tokio", "dep:tracing", "dep:tracing-subscriber"]
+serveur = ["dep:anyhow", "dep:axum", "dep:commun", "dep:futures-util", "dep:tokio", "dep:tracing"]
 
 [dependencies]
 libloading = "0.9"
@@ -30,7 +30,6 @@ commun = { workspace = true, optional = true }
 futures-util = { workspace = true, optional = true }
 tokio = { workspace = true, optional = true }
 tracing = { workspace = true, optional = true }
-tracing-subscriber = { workspace = true, optional = true }
 
 [dev-dependencies]
 tokio-tungstenite.workspace = true

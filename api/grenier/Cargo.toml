@@ -22,7 +22,6 @@ sqlx = { workspace = true, features = ["chrono", "json", "macros", "migrate"] }
 subtle.workspace = true
 tokio.workspace = true
 tracing.workspace = true
-tracing-subscriber.workspace = true
 
 [dev-dependencies]
 serde_norway.workspace = true

@@ -15,10 +15,7 @@ use axum::{
     http::{HeaderValue, Method, header},
     middleware,
 };
-use tower_http::{
-    cors::{AllowOrigin, CorsLayer},
-    trace::TraceLayer,
-};
+use tower_http::cors::{AllowOrigin, CorsLayer};
 
 use settings::Settings;
 
@@ -52,11 +49,7 @@ fn cors(settings: Arc<Settings>) -> CorsLayer {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
-        )
-        .init();
+    commun::journal::initialiser("security");
 
     let settings = Arc::new(Settings::load()?);
     let redis = redis::Client::open(settings.redis.url.as_str())?
@@ -87,7 +80,7 @@ async fn main() -> anyhow::Result<()> {
             routes::web::rate_limit,
         ))
         .layer(cors(settings.clone()))
-        .layer(TraceLayer::new_for_http())
+        .layer(middleware::from_fn(commun::journal::requetes))
         .with_state(state);
 
     let listener = tokio::net::TcpListener::bind(&settings.server.bind).await?;
