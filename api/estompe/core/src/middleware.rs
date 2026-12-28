@@ -200,6 +200,7 @@ pub fn envelopper(routes: Router<AppState>, state: AppState) -> Router {
         .layer(from_fn_with_state(state.clone(), journal_erreurs))
         .layer(from_fn_with_state(state.clone(), metriques))
         .layer(axum::middleware::from_fn(crate::journal::entrant))
+        .layer(axum::middleware::from_fn(commun::journal::requetes))
         .with_state(state)
 }
 

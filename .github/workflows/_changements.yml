@@ -22,6 +22,7 @@ on:
       pellicule_server: { value: "${{ jobs.changements.outputs.pellicule_server }}" }
       vigie_server: { value: "${{ jobs.changements.outputs.vigie_server }}" }
       grenier_server: { value: "${{ jobs.changements.outputs.grenier_server }}" }
+      sentinelle_server: { value: "${{ jobs.changements.outputs.sentinelle_server }}" }
       virage_android: { value: "${{ jobs.changements.outputs.virage_android }}" }
       lint: { value: "${{ jobs.changements.outputs.lint }}" }
       front: { value: "${{ jobs.changements.outputs.front }}" }
@@ -37,6 +38,7 @@ on:
       image_pellicule: { value: "${{ jobs.changements.outputs.image_pellicule }}" }
       image_vigie: { value: "${{ jobs.changements.outputs.image_vigie }}" }
       image_grenier: { value: "${{ jobs.changements.outputs.image_grenier }}" }
+      image_sentinelle: { value: "${{ jobs.changements.outputs.image_sentinelle }}" }
       image_dictee: { value: "${{ jobs.changements.outputs.image_dictee }}" }
       image_security: { value: "${{ jobs.changements.outputs.image_security }}" }
       image_ui: { value: "${{ jobs.changements.outputs.image_ui }}" }
@@ -65,6 +67,7 @@ jobs:
       pellicule_server: ${{ steps.c.outputs.pellicule_server }}
       vigie_server: ${{ steps.c.outputs.vigie_server }}
       grenier_server: ${{ steps.c.outputs.grenier_server }}
+      sentinelle_server: ${{ steps.c.outputs.sentinelle_server }}
       virage_android: ${{ steps.c.outputs.virage_android }}
       lint: ${{ steps.c.outputs.lint }}
       front: ${{ steps.e.outputs.front }}
@@ -80,6 +83,7 @@ jobs:
       image_pellicule: ${{ steps.c.outputs.image_pellicule }}
       image_vigie: ${{ steps.c.outputs.image_vigie }}
       image_grenier: ${{ steps.c.outputs.image_grenier }}
+      image_sentinelle: ${{ steps.c.outputs.image_sentinelle }}
       image_dictee: ${{ steps.c.outputs.image_dictee }}
       image_security: ${{ steps.c.outputs.image_security }}
       image_ui: ${{ steps.c.outputs.image_ui }}
@@ -120,13 +124,14 @@ jobs:
           c pellicule_server 'api/pellicule/**' 'api/commun/**' '!**/*.md' docs/pellicule/openapi.yaml "${cargo[@]}"
           c vigie_server 'api/vigie/**' 'api/commun/**' '!**/*.md' docs/vigie/openapi.yaml "${cargo[@]}"
           c grenier_server 'api/grenier/**' 'api/commun/**' '!**/*.md' docs/grenier/openapi.yaml "${cargo[@]}"
+          c sentinelle_server 'api/sentinelle/**' 'api/commun/**' '!**/*.md' docs/sentinelle/openapi.yaml "${cargo[@]}"
           c virage_android 'apps/virage/android/**' plbls.env
           c lint '**/*.scss' '**/*.html' '**/*.js' '**/*.mjs' '**/*.cjs' '**/*.ts' '**/*.svelte' '**/*.css' '**/*.json' '**/*.sh' '**/*.py' '**/*.md' \
             .nvmrc .shellcheckrc biome.json ruff.toml justfile 'scripts/**' deploy/docker-compose.yml 'deploy/**/.env.example'
-          c npm "${npm[@]}" 'scripts/*' biome.json tsconfig.base.json
+          c npm "${npm[@]}" 'scripts/*' 'scripts/sentinelle/**' biome.json tsconfig.base.json
           c npm_lock package-lock.json .nvmrc
           c front_ui 'packages/ui/**' '!**/*.md'
-          c front_ui_svelte 'packages/ui-svelte/**' '!**/*.md'
+          c front_ui_svelte 'packages/ui-svelte/**' 'packages/ui/src/scss/**' '!**/*.md'
           c front_estompe 'web/estompe/**' 'packages/ui-svelte/**' 'apps/estompe/*/src/**' 'apps/estompe/*/src-tauri/tauri.conf.json' plbls.env 'apps/estompe/crates/core/ts/**' 'scripts/estompe/*.mjs' api/estompe/core/src/catalogue.rs '!**/*.md'
           c front_vigie 'web/vigie/**' 'packages/ui/**' 'packages/ui-svelte/**' '!**/*.md'
           c image_security "${cargo[@]}" .dockerignore 'api/security/**' 'api/commun/**' '!**/*.md' "${image[@]}" plbls.env
@@ -140,6 +145,7 @@ jobs:
           c image_pellicule "${cargo[@]}" .dockerignore 'api/pellicule/**' 'api/commun/**' '!**/*.md' deploy/pellicule/.env.example plbls.env
           c image_vigie "${cargo[@]}" "${npm[@]}" 'api/vigie/**' 'api/commun/**' 'web/vigie/**' 'packages/ui/**' 'packages/ui-svelte/**' tsconfig.base.json '!**/*.md' deploy/vigie/.env.example plbls.env
           c image_grenier "${cargo[@]}" .dockerignore 'api/grenier/**' 'api/commun/**' '!**/*.md' deploy/grenier/.env.example plbls.env
+          c image_sentinelle "${cargo[@]}" .dockerignore 'api/sentinelle/**' 'api/commun/**' '!**/*.md' deploy/sentinelle/.env.example plbls.env
           c image_dictee "${cargo[@]}" .dockerignore 'api/estompe/dictee/**' 'api/commun/**' '!**/*.md' plbls.env
           c image_ui "${npm[@]}" 'packages/ui/**' '!**/*.md' "${image[@]}"
       - id: e

@@ -448,15 +448,15 @@ async fn demander(
     Ok(etat(if refusee { "refused" } else { "pending" }))
 }
 
-pub async fn prevenir(state: &AppState, texte: &str) {
-    let Ok(pool) = state.pool() else { return };
+pub async fn prevenir(state: &AppState, texte: &str) -> usize {
+    let Ok(pool) = state.pool() else { return 0 };
     let Ok(r) = state
         .permissions()
         .appeler(Method::GET, "/v1/administrators", None)
         .await
     else {
         tracing::warn!("administrateurs non prévenus : aegis injoignable");
-        return;
+        return 0;
     };
     let ids: Vec<String> = sqlx::query_scalar(
         "SELECT id::text FROM users WHERE keycloak_sub = ANY($1) AND suspended_at IS NULL",
@@ -465,11 +465,14 @@ pub async fn prevenir(state: &AppState, texte: &str) {
     .fetch_all(pool)
     .await
     .unwrap_or_default();
+    let mut prevenus = 0;
     for id in ids {
-        if let Err(e) = ecrire_bot(state, pool, &id, texte).await {
-            tracing::warn!("administrateur non prévenu : {e}");
+        match ecrire_bot(state, pool, &id, texte).await {
+            Ok(()) => prevenus += 1,
+            Err(e) => tracing::warn!("administrateur non prévenu : {e}"),
         }
     }
+    prevenus
 }
 
 pub fn textes(o: &Map<String, Value>, cle: &str) -> Vec<String> {
@@ -708,6 +711,45 @@ mod tests {
             .fetch_one(b.e.state.pool().ok().unwrap())
             .await
             .unwrap()
+    }
+
+    #[tokio::test]
+    async fn une_alerte_de_sentinelle_arrive_aux_administrateurs() {
+        let Some(b) = banc().await else { return };
+        let envoyer = |jeton: &'static str, corps: &'static str| {
+            let app = b.e.app.clone();
+            async move {
+                let r = Request::post("/internal/sentinelle/alertes")
+                    .header("authorization", format!("Bearer {jeton}"))
+                    .header("content-type", "application/json")
+                    .body(axum::body::Body::from(corps))
+                    .unwrap();
+                app.oneshot(r).await.unwrap().status()
+            }
+        };
+        let corps = r#"{"text":"Compte sub-bob attaqué","accounts":["sub-bob"]}"#;
+        assert_eq!(envoyer("faux", corps).await, StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            envoyer("jeton-sentinelle", r#"{"text":" "}"#).await,
+            StatusCode::BAD_REQUEST
+        );
+        assert_eq!(envoyer("jeton-sentinelle", corps).await, StatusCode::OK);
+        let recus: Vec<(String, String)> = sqlx::query_as(
+            "SELECT m.content, u.pseudo FROM messages m JOIN dm_conversations d ON d.id = m.dm_id
+             JOIN users u ON u.id IN (d.user_a, d.user_b) AND u.id <> m.author_id",
+        )
+        .fetch_all(b.e.state.pool().ok().unwrap())
+        .await
+        .unwrap();
+        assert_eq!(
+            recus,
+            [("Compte bob attaqué".to_string(), "root".to_string())]
+        );
+        b.admins.lock().unwrap().clear();
+        assert_eq!(
+            envoyer("jeton-sentinelle", corps).await,
+            StatusCode::SERVICE_UNAVAILABLE
+        );
     }
 
     #[tokio::test]
