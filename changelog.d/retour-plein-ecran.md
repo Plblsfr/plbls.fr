@@ -1,0 +1,1 @@
+- [x] Retour en plein écran sans aller-retour d'historique. Un « Retour » qui quitte le plein écran remettait parfois l’entrée d'historique pour la retirer aussitôt, et un second « Retour » rapproché pouvait être perdu. Non fait : rien d'autre. Non vérifié : appareil réel.

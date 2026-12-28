@@ -33,7 +33,12 @@ export function suivrePleinEcran() {
   let retirer: (() => void) | undefined
   document.addEventListener('fullscreenchange', () => {
     retirer?.()
-    retirer = document.fullscreenElement ? fermableParRetour(() => void document.exitFullscreen().catch(() => {})) : undefined
+    retirer = document.fullscreenElement
+      ? fermableParRetour(() => {
+          retirer?.()
+          void document.exitFullscreen().catch(() => {})
+        })
+      : undefined
   })
 }
 
