@@ -118,6 +118,11 @@ fun reperer(alertes: List<Alerte>, route: Ligne): List<Reperee> {
   }.sortedBy(Reperee::debut)
 }
 
+fun zonesContraires(alertes: List<Alerte>, route: Ligne): Set<String> {
+  val zones = alertes.filter { it.genre == ZONE && it.cap != null }
+  return reperer(zones.map { it.copy(cap = null) }, route).mapTo(mutableSetOf()) { it.alerte.id } - reperer(zones, route).map { it.alerte.id }.toSet()
+}
+
 private fun premierSegment(route: Ligne, zone: Cadre): IntRange? {
   fun touche(i: Int): Boolean {
     val (a, b) = route.points[i - 1] to route.points[i]

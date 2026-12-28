@@ -53,10 +53,13 @@ suspend fun Virage.surveiller(voix: Voix) = coroutineScope {
       if (position.speed >= ARRET_VITESSE) dernierRoulement = System.currentTimeMillis()
       val alertes = bulletin.value
       if (ligne == null) {
-        reperees = reperer(alertes?.alertes.orEmpty(), devant(position))
+        val devant = devant(position)
+        reperees = reperer(alertes?.alertes.orEmpty(), devant)
+        contraires.value = contraires.value + zonesContraires(alertes?.alertes.orEmpty(), devant) - reperees.map { it.alerte.id }.toSet()
       } else if (alertes != null && alertes.recu != lu?.recu) {
         lu = alertes
         reperees = withContext(Dispatchers.Default) { reperer(alertes.alertes, ligne) }
+        contraires.value = withContext(Dispatchers.Default) { zonesContraires(alertes.alertes, ligne) }
         circulation.lire(reperees, alertes)
       }
       val metres = if (ligne == null) 0.0 else parcouru
@@ -98,6 +101,8 @@ private fun alertesLointaines(session: Session, ligne: Ligne, debut: Double): Li
 
 private fun troncon(ligne: Ligne, de: Double, a: Double) =
   cadre(ligne.points.filterIndexed { i, _ -> ligne.cumul[i] in de..a } + ligne.point(de.coerceAtLeast(0.0)) + ligne.point(a))
+
+fun Virage.alertesVisibles() = bulletin.value?.alertes.orEmpty().filterNot { it.id in contraires.value }
 
 fun Bulletin.enPanne(maintenant: Long) = maintenant - recu > ANCIEN_MS
 

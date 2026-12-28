@@ -1,0 +1,19 @@
+meta {
+  name: POST /auth/account/email sans cookie
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{gw}}/auth/account/email
+  body: json
+  auth: none
+}
+
+body:json {
+  {"current_password":"x","email":"a@exemple.fr"}
+}
+
+tests {
+  test("401", function () { expect(res.status).to.equal(401); });
+}

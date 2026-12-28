@@ -160,7 +160,8 @@ chaque source (`fraiche`, `ancienne`, `absente`) : une source en panne ne bloque
   (`erreur` dans `voyage_imports`, avertissement dans les logs) : les zones en place restent, et un nouvel essai part 15 min plus tard. Chaque appareil est rattaché à une route par Valhalla
   (`/locate`, puis un `/route` qui y passe), et seul un tronçon de 4 km (autoroute), 2 km (hors agglomération) ou 300 m (agglomération : 50 km/h ou moins)
   est enregistré. L'appareil est entre 15 et 40 % ou entre 60 et 85 % du tronçon, à une place tirée d'un secret créé par la migration :
-  stable d'un import à l'autre, jamais au centre. Position, numéro et type ne sont ni enregistrés (le sens lu l'est sous une empreinte salée du numéro et de la place), ni renvoyés, ni écrits dans les logs ; un
+  stable d'un import à l'autre, jamais au centre. Si la route de l'appareil tourne, s'arrête ou est rejointe avant le bout du tronçon, il glisse le long de cette route pour ne pas
+  commencer ni finir sur une autre ; il ne déborde que si la route est plus courte que lui. Position, numéro et type ne sont ni enregistrés (le sens lu l'est sous une empreinte salée du numéro et de la place), ni renvoyés, ni écrits dans les logs ; un
   appareil déjà couvert par une zone n'en crée pas de seconde. La route est cherchée à 60 m, puis à 150 m : le fichier arrondit certaines positions à une centaine de mètres.
   Le fichier officiel ne donne pas le sens contrôlé. Il vient de la fiche de l'appareil sur la carte officielle de la Sécurité routière (« TOURS vers BLOIS »), traduite en cap avec les communes de la Géoplateforme.
   Une fiche est lue une seule fois, à une par seconde (environ une demi-heure au premier import, dans une boucle à part des autres sources) ; une fiche absente ou dont la place diffère de la liste est relue à l'import suivant.

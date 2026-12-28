@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Identifiants from './Identifiants.svelte'
   import LiensLegaux from './LiensLegaux.svelte'
   import { garderPlace } from '../lib/place.svelte'
   import { evenements } from '../lib/evenement.svelte'
@@ -23,7 +24,6 @@
   import { touchesLisibles } from '../lib/touches'
   import { notify } from '../lib/ui'
   import { platform } from '../lib/platform'
-  import { config } from '../lib/config'
   import { updater } from '../lib/updater.svelte'
   import { SANS_MESSAGERIE, searchSettings, SETTINGS_ICONS, SETTINGS_TABS, type SettingsTab } from '../lib/settings.svelte'
   import SettingsNotifications from '../blocks/notifications/SettingsNotifications.svelte'
@@ -198,17 +198,12 @@
             </div>{/if}
           </div>
         </section>
-        <section class="p-section" aria-label="Pseudo et mot de passe">
+        <section class="p-section" aria-label="Pseudo, adresse e-mail et mot de passe">
           <div class="p-carte">
             {#if discussions}<div class="p-ligne">
               <span class="p-grow"><span class="p-nom">Pseudo : {app.pseudo}</span><span class="v-note">Pour changer de pseudo, demande à l’administrateur.</span></span>
             </div>{/if}
-            {#if config.keycloakIssuer}
-              <div class="p-ligne">
-                <span class="p-grow"><span class="p-nom">Mot de passe et adresse e-mail</span><span class="v-note">Ils se changent sur la page de ton compte, dans un nouvel onglet.</span></span>
-                <a class="plbls-button plbls-button--compact plbls-button--contour" href="{config.keycloakIssuer}/account" target="_blank" rel="noopener noreferrer">Ouvrir mon compte plbls.fr</a>
-              </div>
-            {/if}
+            <Identifiants nom={moi} />
           </div>
         </section>
         {#if app.servers.length}

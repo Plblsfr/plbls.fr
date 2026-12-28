@@ -54,6 +54,7 @@ class Virage : Application() {
   val drapeau get() = enRoute.value?.arrivee ?: atteinte.value
   val guidage = MutableStateFlow<Guidage?>(null)
   val bulletin = MutableStateFlow<Bulletin?>(null)
+  val contraires = MutableStateFlow(emptySet<String>())
   val vitesse = MutableStateFlow<Vitesse?>(null)
   val rue = MutableStateFlow("")
   val gpsPerdu = MutableStateFlow(false)
