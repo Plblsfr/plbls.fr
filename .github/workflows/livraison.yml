@@ -177,3 +177,25 @@ jobs:
           FICHIERS: ${{ fromJSON(needs.plan.outputs.plan).fichiers }}
           ARCHIVES: ${{ fromJSON(needs.plan.outputs.plan).archives }}
         run: scripts/ci-release.sh
+
+  retention:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ secrets.CI_PAT }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Trois releases, puis trois tags par composant, les autres supprimés
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci-retention.mjs depot
+
+  retention-images:
+    needs: release
+    uses: ./.github/workflows/packages-cleanup.yml
+    secrets: inherit

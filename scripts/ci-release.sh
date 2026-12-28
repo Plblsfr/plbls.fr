@@ -13,8 +13,9 @@ done <<<"$existantes"
 
 jour="$(TZ=Europe/Paris git log -1 --date=format-local:%Y.%m.%d --format=%cd)"
 nom="livraison-$jour"
-n=1
-while git ls-remote --exit-code --tags origin "refs/tags/$nom" >/dev/null; do n=$((n + 1)); nom="livraison-$jour-$n"; done
+n="$(git ls-remote --tags --refs origin "refs/tags/$nom" "refs/tags/$nom-*" | sed -E 's/.*livraison-[0-9.]+-?//; s/^$/1/' | sort -n | tail -1)"
+n=$((${n:-0} + 1))
+[ "$n" = 1 ] || nom="$nom-$n"
 
 mkdir -p natifs release
 read -ra fichiers <<<"${FICHIERS:-}"

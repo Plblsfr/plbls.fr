@@ -169,8 +169,8 @@ Pour reprendre le contenu d'un autre volume : `docker run --rm -v <ancien>:/de -
 
 ### Retour arrière
 
-Chaque tag `<composant>-vX.Y.Z` publie l'image `:X.Y.Z` en plus de `:latest` ; les 10 dernières versions numérotées de chaque image
-restent sur `ghcr.io` (`packages-cleanup.yml`). En production, fixer chaque `*_TAG` des variables de la stack sur `X.Y.Z` plutôt que
+Chaque tag `<composant>-vX.Y.Z` publie l'image `:X.Y.Z` en plus de `:latest` ; les trois dernières versions de chaque image
+restent sur `ghcr.io`, la plus ancienne aussi en `:deprecated` (`scripts/ci-retention.mjs`). En production, fixer chaque `*_TAG` des variables de la stack sur `X.Y.Z` plutôt que
 `latest` : la version qui tournait avant une livraison reste connue.
 
 1. Remettre le `*_TAG` du service fautif sur la version précédente dans les variables de la stack, puis redéployer ce service.
