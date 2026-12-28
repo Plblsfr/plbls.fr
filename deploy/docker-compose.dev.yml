@@ -87,3 +87,4 @@ configs:
       CREATE DATABASE pellicule;
       CREATE DATABASE vigie;
       CREATE DATABASE grenier;
+      CREATE DATABASE sentinelle;

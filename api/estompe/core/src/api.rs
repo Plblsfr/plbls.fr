@@ -38,6 +38,7 @@ pub fn router() -> OpenApiRouter<AppState> {
         .merge(crate::aegis::router())
         .merge(crate::sablier::router())
         .merge(crate::escale::router())
+        .merge(crate::sentinelle::router())
         .merge(crate::nouveautes::router())
         .merge(crate::evenements::router())
         .merge(crate::limites::router())
@@ -64,7 +65,10 @@ impl FromRequestParts<AppState> for Auth {
             .resolve(cred_of(&parts.headers).as_ref())
             .await
         {
-            Ok(id) => Ok(Auth(id)),
+            Ok(id) => {
+                commun::journal::personne(&id.sub);
+                Ok(Auth(id))
+            }
             Err(Erreur::Unavailable) => Err(text_error(
                 StatusCode::SERVICE_UNAVAILABLE,
                 "authentication unavailable",

@@ -132,6 +132,7 @@ Une permission dont le bloc est désactivé n'est pas déclarée.
 | `GET /internal/aegis/resources/{type}` | route interne appelée par aegis avec son jeton |
 | `GET /internal/profile-visible` | route interne appelée par Sablier avec son jeton |
 | `GET /internal/escale/partages/{message}` | route interne appelée par Escale avec son jeton |
+| `POST /internal/sentinelle/alertes` | route interne appelée par Sentinelle avec son jeton |
 | `* /admin/acces/**` | administration des accès : jugée par aegis (aegis:admin ou rôle Keycloak) |
 
 ## Droits de serveur non plafonnés

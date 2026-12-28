@@ -1,7 +1,7 @@
-export type Service = 'movies' | 'stats' | 'tirelire' | 'griffon' | 'pellicule' | 'escale' | 'regie' | 'vigie' | 'grenier'
+export type Service = 'movies' | 'stats' | 'tirelire' | 'griffon' | 'pellicule' | 'escale' | 'regie' | 'vigie' | 'grenier' | 'sentinelle'
 
 export const NOMS_SERVICES: Record<Service, string> = {
-  movies: 'Entracte', stats: 'Stats', tirelire: 'Tirelire', griffon: 'Griffon', pellicule: 'Pellicule', escale: 'Voyages', regie: 'Régie', vigie: 'Surveillances', grenier: 'Grenier',
+  movies: 'Entracte', stats: 'Stats', tirelire: 'Tirelire', griffon: 'Griffon', pellicule: 'Pellicule', escale: 'Voyages', regie: 'Régie', vigie: 'Surveillances', grenier: 'Grenier', sentinelle: 'Sentinelle',
 }
 
 const CLE = 'estompe-services'
