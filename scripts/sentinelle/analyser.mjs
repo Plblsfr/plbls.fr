@@ -22,6 +22,8 @@ const PRIVEES = [
 const DOMAINES = ['plbls.fr', 'api.plbls.fr', 'auth.plbls.fr', 'status.plbls.fr', 'voice.plbls.fr', 'turn.plbls.fr']
 
 export const images = (compose) => [...new Set([...compose.matchAll(/^ {4}image: (\S+)$/gm)].map((m) => m[1].replace(/\$\{\w+:-(\w+)\}/, '$1')))]
+export const composes = () => execFileSync('git', ['ls-files', 'deploy/*/docker-compose.*.yml'], { cwd: racine, encoding: 'utf8' }).trim().split('\n')
+  .map((f) => readFileSync(`${racine}/${f}`, 'utf8')).join('\n')
 export const nomImage = (image) => `Image ${image.replace(/@.*/, '').replace(NOTRES, '')}`
 
 export const failles = (resultats) => resultats.flatMap((r) => r.Vulnerabilities ?? []).map((v) => ({
@@ -81,7 +83,7 @@ async function principal() {
     const resultats = await trivy('fs', '/depot')
     return Object.fromEntries(verrous.map((v) => [v, failles(resultats.filter((r) => r.Target === v))]))
   })
-  for (const image of images(readFileSync(`${racine}/deploy/docker-compose.yml`, 'utf8'))) {
+  for (const image of images(composes())) {
     const acces = image.startsWith(NOTRES) ? ['-e', 'TRIVY_USERNAME', '-e', 'TRIVY_PASSWORD'] : []
     await faire(nomImage(image), async () => ({ [nomImage(image)]: failles(await trivy('image', image, acces)) }))
   }

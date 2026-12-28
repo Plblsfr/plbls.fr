@@ -5,11 +5,20 @@ import { readFileSync } from 'node:fs'
 
 const racine = new URL('..', import.meta.url)
 const lire = (chemin) => readFileSync(new URL(chemin, racine), 'utf8')
-const compose = lire('deploy/docker-compose.yml')
+const fichiers = execFileSync('git', ['ls-files', 'deploy/*/docker-compose.*.yml'], { cwd: racine, encoding: 'utf8' }).trim().split('\n')
+const compose = fichiers.map(lire).join('\n')
 const exemples = execFileSync('git', ['ls-files', 'deploy/.env.example', 'deploy/*/.env.example'], { cwd: racine, encoding: 'utf8' }).trim().split('\n')
 const cles = (chemin) => [...lire(chemin).matchAll(/^(?:# )?([A-Z][A-Z0-9_]+)=/gm)].map((m) => m[1])
-const services = Object.fromEntries(compose.slice(compose.indexOf('\nservices:'), compose.indexOf('\nconfigs:')).split(/\n {2}(?=[a-z][a-z-]*:\n)/).slice(1)
-  .map((bloc) => [bloc.slice(0, bloc.indexOf(':')), [...bloc.matchAll(/^ {6}- ([A-Z][A-Z0-9_]+)$/gm)].map((m) => m[1])]))
+const services = Object.fromEntries(fichiers.map((f) => [f.match(/docker-compose\.(.+)\.yml$/)[1], [...lire(f).matchAll(/^ {6}- ([A-Z][A-Z0-9_]+)$/gm)].map((m) => m[1])]))
+
+test('un fichier par service, rejoignant le réseau commun', () => {
+  for (const f of fichiers) {
+    const bloc = lire(f).split(/^(?=[a-z])/m).find((b) => b.startsWith('services:'))
+    assert.deepEqual([...bloc.matchAll(/^ {2}([a-z-]+):$/gm)].map((m) => m[1]), [f.match(/docker-compose\.(.+)\.yml$/)[1]], f)
+    assert.match(bloc, /networks: \[plbls-net\b/, f)
+    assert.match(bloc, /security_opt: \[no-new-privileges:true\]/, f)
+  }
+})
 
 test('aucun service ne charge toutes les variables de la stack', () => {
   assert.doesNotMatch(compose, /env_file/)

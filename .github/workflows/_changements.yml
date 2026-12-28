@@ -127,7 +127,7 @@ jobs:
           c sentinelle_server 'api/sentinelle/**' 'api/commun/**' '!**/*.md' docs/sentinelle/openapi.yaml "${cargo[@]}"
           c virage_android 'apps/virage/android/**' plbls.env
           c lint '**/*.scss' '**/*.html' '**/*.js' '**/*.mjs' '**/*.cjs' '**/*.ts' '**/*.svelte' '**/*.css' '**/*.json' '**/*.sh' '**/*.py' '**/*.md' \
-            .nvmrc .shellcheckrc biome.json ruff.toml justfile 'scripts/**' deploy/docker-compose.yml 'deploy/**/.env.example'
+            .nvmrc .shellcheckrc biome.json ruff.toml justfile 'scripts/**' 'deploy/*/docker-compose.*.yml' 'deploy/**/.env.example'
           c npm "${npm[@]}" 'scripts/*' 'scripts/sentinelle/**' biome.json tsconfig.base.json
           c npm_lock package-lock.json .nvmrc
           c front_ui 'packages/ui/**' '!**/*.md'

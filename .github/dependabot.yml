@@ -58,7 +58,7 @@ updates:
       - dependency-name: rust
 
   - package-ecosystem: docker-compose
-    directories: [/deploy]
+    directories: [/deploy, /deploy/aegis, /deploy/cdn, /deploy/entracte, /deploy/escale, /deploy/estompe, /deploy/grenier, /deploy/griffon, /deploy/pellicule, /deploy/redis, /deploy/regie, /deploy/sablier, /deploy/security, /deploy/sentinelle, /deploy/tirelire, /deploy/vigie, /deploy/web]
     schedule: { interval: weekly }
     groups:
       compose: { patterns: ["*"] }

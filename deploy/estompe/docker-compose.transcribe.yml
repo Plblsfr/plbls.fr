@@ -1,0 +1,16 @@
+services:
+  transcribe:
+    image: ghcr.io/speaches-ai/speaches:0.8.3-cpu@sha256:21e3df06d842fb7802ab470dd77c25f0e8c0d22950e8d8c6ae886e851af53ef8
+    logging: { driver: json-file, options: { max-size: 20m, max-file: "5" } }
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    volumes: [transcribe-models:/home/ubuntu/.cache/huggingface/hub]
+    expose: ["8000"]
+    networks: [plbls-net]
+
+networks:
+  plbls-net:
+    external: true
+
+volumes:
+  transcribe-models:

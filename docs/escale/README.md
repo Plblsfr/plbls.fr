@@ -9,7 +9,7 @@ partage le relisent à l'ouverture.
 |---|---|
 | [`api/escale`](../../api/escale/README.md) | API Rust (axum, sqlx), membre du workspace Cargo, base `escale` de PostgreSQL : voyages, calcul, imports |
 | [`openapi.yaml`](openapi.yaml) | routes, vérifiées par un test : chaque route du code y figure, et rien d'autre |
-| [`deploy/escale/.env.example`](../../deploy/escale/.env.example) | secrets du service `escale-api` de [`deploy/docker-compose.yml`](../../deploy/docker-compose.yml) |
+| [`deploy/escale/.env.example`](../../deploy/escale/.env.example) | secrets du service `escale-api` de [`deploy/escale/docker-compose.escale-api.yml`](../../deploy/escale/docker-compose.escale-api.yml) |
 | `web/estompe/src/sections/escale` | section Voyages de l'app Estompe, décrite dans [`web/estompe/README.md`](../../web/estompe/README.md) |
 
 Le service `valhalla` du compose ([`deploy/README.md`](../../deploy/README.md)) calcule les itinéraires ; seul `escale-api` le joint.
