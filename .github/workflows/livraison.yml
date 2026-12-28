@@ -180,6 +180,7 @@ jobs:
 
   retention:
     needs: release
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -197,5 +198,6 @@ jobs:
 
   retention-images:
     needs: release
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
     uses: ./.github/workflows/packages-cleanup.yml
     secrets: inherit
