@@ -7,6 +7,17 @@ etape() { printf '\n== %s\n' "$1"; }
 
 gh auth status >/dev/null
 
+etape "Branche develop : autorisée par le ruleset NameBranch, créée depuis main, branche par défaut"
+noms="$(api "repos/$depot/rulesets" --jq '.[] | select(.name == "NameBranch") | .id')"
+if [ -n "$noms" ]; then
+  api "repos/$depot/rulesets/$noms" \
+    | jq '{name, target, enforcement, bypass_actors, rules, conditions} | .conditions.ref_name.exclude |= (. + ["refs/heads/develop"] | unique)' \
+    | api -X PUT "repos/$depot/rulesets/$noms" --silent --input -
+fi
+api "repos/$depot/git/ref/heads/develop" --silent 2>/dev/null \
+  || api -X POST "repos/$depot/git/refs" --silent -f ref=refs/heads/develop -f sha="$(api "repos/$depot/git/ref/heads/main" --jq .object.sha)"
+api -X PATCH "repos/$depot" --silent -f default_branch=develop
+
 etape "Fusion : merge classique seulement, message par défaut (le nom de la branche y figure)"
 api -X PATCH "repos/$depot" --silent --input - <<'EOF'
 {
@@ -66,21 +77,21 @@ api -X PUT "repos/$depot/actions/permissions/selected-actions" --silent --input 
 }
 EOF
 
-environnement_main() {
+environnement_livraison() {
   local nom="$1" existantes politique
-  etape "Environnement $nom : main, ci/version et tags *-v* seulement"
+  etape "Environnement $nom : main et develop seulement"
   api -X PUT "repos/$depot/environments/$nom" --silent --input - <<'EOF'
 { "deployment_branch_policy": { "protected_branches": false, "custom_branch_policies": true } }
 EOF
   existantes="$(api "repos/$depot/environments/$nom/deployment-branch-policies" --jq '.branch_policies[] | "\(.type):\(.name)"')"
-  for politique in branch:main branch:ci/version tag:'*-v*'; do
+  for politique in branch:main branch:develop; do
     grep -qxF "$politique" <<<"$existantes" && continue
     api -X POST "repos/$depot/environments/$nom/deployment-branch-policies" --silent \
       -f type="${politique%%:*}" -f name="${politique#*:}"
   done
 }
-environnement_main livraison
-environnement_main packages
+environnement_livraison livraison
+environnement_livraison packages
 
 etape "Environnement beta : toute branche, chaque lancement approuvé par le propriétaire du dépôt"
 proprietaire="$(api "users/${depot%%/*}" --jq .id)"
@@ -100,14 +111,16 @@ ruleset() {
   fi
 }
 
-etape "Ruleset main : PR obligatoire, merge seulement, contrôles requis, ni suppression ni force-push"
-ruleset main <<'EOF'
+ruleset_branche() {
+  local branche="$1" contournement="$2"
+  etape "Ruleset $branche : PR obligatoire, merge seulement, contrôles requis, ni suppression ni force-push"
+  ruleset "$branche" <<EOF
 {
-  "name": "main",
+  "name": "$branche",
   "target": "branch",
   "enforcement": "active",
-  "conditions": { "ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] } },
-  "bypass_actors": [{ "actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "pull_request" }],
+  "conditions": { "ref_name": { "include": ["refs/heads/$branche"], "exclude": [] } },
+  "bypass_actors": [{ "actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "$contournement" }],
   "rules": [
     { "type": "deletion" },
     { "type": "non_fast_forward" },
@@ -125,7 +138,7 @@ ruleset main <<'EOF'
     {
       "type": "required_status_checks",
       "parameters": {
-        "strict_required_status_checks_policy": true,
+        "strict_required_status_checks_policy": false,
         "do_not_enforce_on_create": false,
         "required_status_checks": [
           { "context": "ci", "integration_id": 15368 },
@@ -136,6 +149,9 @@ ruleset main <<'EOF'
   ]
 }
 EOF
+}
+ruleset_branche main pull_request
+ruleset_branche develop always
 
 etape "Ruleset des tags de livraison : création, déplacement et suppression réservés aux admins"
 ruleset "tags de livraison" <<'EOF'

@@ -20,7 +20,7 @@ env:
 
 jobs:
   plan:
-    if: github.head_ref != 'ci/version'
+    if: github.base_ref != 'main'
     runs-on: ubuntu-latest
     outputs:
       plan: ${{ steps.plan.outputs.plan }}
@@ -36,23 +36,19 @@ jobs:
         run: node scripts/ci-plan.mjs ${{ github.event_name == 'pull_request' && 'pr' || 'complet' }}
 
   changelog:
-    needs: plan
-    if: fromJSON(needs.plan.outputs.plan).changelog && !startsWith(github.head_ref, 'dependabot/')
+    if: github.event_name == 'pull_request' && github.base_ref != 'main' && !startsWith(github.head_ref, 'dependabot/')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          fetch-depth: 2
           persist-credentials: false
-      - name: Entrée de changelog d'Estompe
+      - name: Entrée de changelog
         env:
           HEAD_REF: ${{ github.head_ref }}
-          BASE_REF: ${{ github.base_ref }}
         run: |
           case "$HEAD_REF" in ci/*|docs/*|release/*) echo "Branche $HEAD_REF : entrée non exigée"; exit 0;; esac
-          git diff --quiet "origin/$BASE_REF...HEAD" -- api/estompe web/estompe packages/ui-svelte apps/estompe docs/estompe deploy/estompe scripts/estompe .version agents \
-            && { echo "Aucun changement dans Estompe : entrée non exigée"; exit 0; }
-          git diff --name-only --diff-filter=A "origin/$BASE_REF...HEAD" -- 'changelog.d/*.md' | grep -v '^changelog.d/README.md$' | grep . \
+          git diff --name-only --diff-filter=A HEAD^1 HEAD -- 'changelog.d/*.md' | grep . \
             || { echo "::error::la PR doit ajouter un fichier changelog.d/<sujet>.md (voir changelog.d/README.md)"; exit 1; }
 
   front:
@@ -231,7 +227,7 @@ jobs:
           read -ra paquets <<<"$PAQUETS"
           cargo test --locked --no-fail-fast "${paquets[@]}"
 
-  estompe-e2e:
+  e2e:
     needs: plan
     if: fromJSON(needs.plan.outputs.plan).e2e
     runs-on: ubuntu-latest
@@ -258,52 +254,22 @@ jobs:
       - name: Messagerie et vocal de bout en bout (PostgreSQL, LiveKit, vraie API, vrai navigateur)
         run: npm run e2e --workspace web/estompe
 
-  estompe-tauri:
+  natif:
     needs: plan
-    if: fromJSON(needs.plan.outputs.plan).tauri
-    runs-on: ubuntu-latest
-    env:
-      CARGO_TARGET_DIR: ${{ github.workspace }}/target
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends unzip ffmpeg libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libasound2-dev pkg-config gcc-mingw-w64-x86-64
-      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
-        with:
-          targets: x86_64-pc-windows-gnu
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: tauri-test-v2-${{ hashFiles('apps/estompe/**/Cargo.lock') }}
-          restore-keys: tauri-test-v2-
-      - name: Tests du serveur MCP de l'Atelier orchestré
-        run: node --test "apps/estompe/crates/core/src/ia/*.test.mjs"
-      - name: Tests des apps Windows et Android et du crate commun, compilation pour Windows
-        run: scripts/estompe/tests-tauri.sh
-
-  virage-android:
-    needs: plan
-    if: fromJSON(needs.plan.outputs.plan).virage
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 17
-          cache: gradle
-      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
-        with:
-          packages: platforms;android-37.0 build-tools;36.0.0 ndk;28.2.13676358
-      - name: Lint, tests et compilation des tests sur appareil
-        working-directory: apps/virage/android
-        run: ./gradlew lint testDebugUnitTest assembleDebugAndroidTest
+    if: fromJSON(needs.plan.outputs.plan).natif[0] != null
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.plan.outputs.plan).natif }}
+    name: ${{ matrix.app.plateforme }} (${{ matrix.app.projet }})
+    uses: ./.github/workflows/_natif.yml
+    with:
+      projet: ${{ matrix.app.projet }}
+      plateforme: ${{ matrix.app.plateforme }}
+      mode: ${{ matrix.app.mode }}
+      cle: ${{ matrix.app.cle }}
+      verrous: ${{ matrix.app.verrous }}
+      candidat: ${{ matrix.app.candidat }}
 
   images:
     needs: plan
@@ -320,9 +286,9 @@ jobs:
       candidat: ${{ matrix.image.candidat }}
 
   ci:
-    name: ${{ github.head_ref == 'ci/version' && 'ci (pull request)' || 'ci' }}
+    name: ${{ github.base_ref == 'main' && 'ci (pull request)' || 'ci' }}
     if: always()
-    needs: [plan, changelog, front, front-e2e, rust-lint, rust-test, estompe-e2e, estompe-tauri, virage-android, images]
+    needs: [plan, changelog, front, front-e2e, rust-lint, rust-test, e2e, natif, images]
     runs-on: ubuntu-latest
     steps:
       - name: Aucun job en échec ni annulé
@@ -330,4 +296,4 @@ jobs:
           RESULTATS: ${{ toJSON(needs.*.result) }}
         run: |
           echo "$RESULTATS"
-          if echo "$RESULTATS" | grep -qE '"(failure|cancelled)"'; then exit 1; fi
+          if grep -qE '"(failure|cancelled)"' <<<"$RESULTATS"; then exit 1; fi

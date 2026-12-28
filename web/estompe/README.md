@@ -300,10 +300,10 @@ L'app vérifie les mises à jour 15 s après le démarrage puis toutes les 6 h, 
 sans assistant). La clé publique et l'adresse (`https://plbls.fr/updates/latest.json`) sont dans `tauri.conf.json` ; la clé
 privée est dans `~/.tauri/estompe.key` (hors dépôt, **à sauvegarder** : perdue, plus aucune installation ne peut être mise à jour).
 
-Publier une version : fusionner la PR de version, qui pose le tag `estompe-app-vX.Y.Z` (l'API a le sien, `estompe-api-vX.Y.Z` : voir `docs/estompe/AGENTS.md`). Sur cette PR, la CI
-(`.github/workflows/_app.yml`) exécute `apps/estompe/windows/scripts/release-windows.sh`, embarque l'installeur signé et `latest.json` dans l'image
+Publier une version : fusionner la PR de livraison, qui pose le tag `estompe-app-vX.Y.Z` (l'API a le sien, `estompe-api-vX.Y.Z` : voir `docs/estompe/AGENTS.md`). Sur cette PR, la CI
+(`apps/estompe/windows/ci/construire.sh`) exécute `apps/estompe/windows/scripts/release-windows.sh`, embarque l'installeur signé et `latest.json` dans l'image
 `web` (servis sur `/updates/`) : le tag lui donne son numéro, et le déploiement de l'image suffit. Secret du dépôt requis : `TAURI_SIGNING_PRIVATE_KEY`
-(contenu de `~/.tauri/estompe.key`). Les apps ne se mettent à jour que si `version` a augmenté : `.version` (racine) monte une fois par livraison, à la fusion de la PR de version tenue à jour par la CI (`scripts/estompe/bump-version.mjs`) : minor +1 si au moins une fusion `feat/…` a touché l'élément depuis la précédente, sinon patch +1 (`release/…` ne compte pas), et au build `bump-version.mjs --apply` recopie `windows` et `android` dans `tauri.conf.json`, `Cargo.toml` et `Cargo.lock`. Voir `docs/estompe/AGENTS.md`. Pour une version majeure, modifier `.version` à la main. L'utilisateur voit un bouton « Mettre à jour » (barre latérale et Paramètres) ; il n'est forcé que si `api/estompe/core/updates.json` le demande au moment de la release (voir « Mises à jour forcées »).
+(contenu de `~/.tauri/estompe.key`). Les apps ne se mettent à jour que si `version` a augmenté : `.version` (racine) monte une fois par livraison, sur la PR de livraison (`scripts/estompe/bump-version.mjs`) : minor +1 si au moins une fusion `feat/…` a touché l'élément depuis la précédente, sinon patch +1 (`release/…` ne compte pas), et au build `bump-version.mjs --apply` recopie `windows` et `android` dans `tauri.conf.json`, `Cargo.toml` et `Cargo.lock`. Voir `docs/estompe/AGENTS.md`. Pour une version majeure, modifier `.version` à la main. L'utilisateur voit un bouton « Mettre à jour » (barre latérale et Paramètres) ; il n'est forcé que si `api/estompe/core/updates.json` le demande au moment de la release (voir « Mises à jour forcées »).
 
 L'app n'installe que des paquets signés par la clé correspondant à la clé publique du build.
 
@@ -362,7 +362,7 @@ L'origine de sa fenêtre est `tauri://localhost`, à garder dans les variables `
 apps/estompe/macos/scripts/release-macos.sh   # sur un Mac → web/estompe/plateforme/dist-updates/Estompe.dmg
 ```
 
-Sur la PR de version, le job `macos` de `_app.yml` compile l'app, l'installe depuis le dmg, vérifie qu'elle démarre et garde le dmg (artefact `mac`). Le tag le publie sur `/updates/Estompe.dmg`. Une PR ordinaire ne compile pas l'app Mac.
+Sur la PR de livraison, `apps/estompe/macos/ci/construire.sh` compile l'app, l'installe depuis le dmg, vérifie qu'elle démarre et garde le dmg. La fusion le publie sur `/updates/Estompe.dmg`. Une PR ordinaire ne compile pas l'app Mac.
 
 ## Applications Android et iOS (hors stores)
 

@@ -27,7 +27,7 @@ Service `auth-gateway` (sessions dans le Redis partagé `redis`) de la stack [`d
 
 Les routes des micro-services sont dans `config/routes.toml` (modèle : `config/routes.example.toml`), embarqué dans l'image : modifier une route = commit, CI, redéploiement.
 
-Le code est testé en PR (`.github/workflows/ci.yml`), l'image construite sur la PR de version puis publiée (`X.Y.Z` et `latest`) par `.github/workflows/livraison.yml` sur un tag `security-vX.Y.Z` (la version du tag doit égaler celle de `.version`). Pour figer une version : `GATEWAY_TAG=X.Y.Z` dans le `.env` du compose. Secrets : voir `docs/estompe/ci.md`.
+Le code est testé en PR (`.github/workflows/ci.yml`), l'image construite sur la PR de livraison puis publiée (`X.Y.Z` et `latest`) par `.github/workflows/livraison.yml` à la fusion de cette PR, avec le tag `security-vX.Y.Z`. Pour figer une version : `GATEWAY_TAG=X.Y.Z` dans le `.env` du compose. Secrets : voir `docs/estompe/ci.md`.
 
 Le conteneur écoute sur le port `8080` (domaine `api.plbls.fr/security`) : le TLS est terminé par le reverse proxy, qui doit ajouter l'IP cliente en dernière entrée de `X-Forwarded-For` (le gateway limite `/auth/login|register|callback` par IP, `rate_limit.auth_per_minute`) et limiter aussi le débit de Keycloak (`auth.plbls.fr`).
 

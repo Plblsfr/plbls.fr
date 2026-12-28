@@ -171,7 +171,7 @@ les blocs de texte et leurs intervalles se règlent aussi au clavier (flèches, 
 
 ## Vérification
 
-« Test » : test unitaire lancé en CI (`montage.test.ts` par vitest ; `cargo test --lib --features instant-replay replay`, job `estompe-tauri`). « ffmpeg réel » : test Rust qui
+« Test » : test unitaire lancé en CI (`montage.test.ts` par vitest ; `cargo test --lib --features instant-replay replay`, job `windows`). « ffmpeg réel » : test Rust qui
 fabrique des clips de synthèse (H.264 et HEVC, résolutions et cadences différentes, avec et sans son), les prépare et les exporte avec le ffmpeg de la machine, puis
 relit le fichier image par image et échantillon par échantillon ; ignoré avec un message s'il manque. Ce ffmpeg n'est pas le binaire Windows embarqué, et
 l'encodeur y est `libx264` ; les filtres employés (`fps`, `trim`, `setpts`, `tpad`, `scale`, `pad`, `crop`, `setsar`, `split`, `volume`, `amix`, `asplit`, `atrim`,

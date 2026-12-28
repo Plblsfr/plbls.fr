@@ -18,6 +18,14 @@ case "$nom" in
     echo "$nom : pas d'essai de démarrage"
     exit 0
     ;;
+  web)
+    docker run -d --name "$api" -e API_URL=https://example.test "$image"
+    attendre 30 /
+    apps/estompe/windows/scripts/check-installer.sh "$api"
+    apps/estompe/android/scripts/check-apk.sh "$api"
+    docker exec "$api" wget -q -O /dev/null http://127.0.0.1:8080/updates/Estompe.dmg
+    exit 0
+    ;;
   estompe-dictee)
     docker run -d --name "$api" --read-only --cap-drop ALL --network none "$image"
     attendre 90 /healthz

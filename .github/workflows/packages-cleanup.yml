@@ -4,7 +4,7 @@
 #   - les images candidates (candidat-…) de moins de 30 jours, en attente de leur tag de livraison,
 # et on supprime le reste (anciens :sha de main, vieilles versions).
 # Les versions sans tag ne sont pas touchées : ce sont parfois des enfants (attestations) d'une image conservée.
-# Secret PACKAGES_PAT de l'environnement packages (main seulement, voir docs/estompe/ci.md) : write:packages + delete:packages, aussi utilisé pour publier les images (GITHUB_TOKEN ne gère pas les packages d'un compte personnel).
+# Secret PACKAGES_PAT de l'environnement packages (main et develop, voir docs/estompe/ci.md) : write:packages + delete:packages, aussi utilisé pour publier les images (GITHUB_TOKEN ne gère pas les packages d'un compte personnel).
 name: packages-cleanup
 on:
   schedule:

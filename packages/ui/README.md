@@ -104,19 +104,9 @@ Lancer `npm run build` avant `npm run serve` ou d'ouvrir `docs/index.html` en lo
 
 ## Publier une release
 
-Les jobs `images` et `release` (archives) de `.github/workflows/livraison.yml`
-s'exécutent au push d'un tag `ui-vX.Y.Z` : ils vérifient que le tag égale la version de `.version`,
-construisent `dist/`, publient l'image construite sur la PR de version, `ghcr.io/plblsfr/plbls-ui` (`X.Y.Z` et `latest`) et créent la release GitHub
-(nom = tag, notes = section correspondante du `CHANGELOG.md`).
-
-```bash
-# 1. ajouter « ## x.y.z » au CHANGELOG.md
-# 2. fusionner la PR de version (ci/version, qui monte package.json) : la CI crée le tag ui-vX.Y.Z
-```
-
-Pièces jointes : `plbls-ui-vX.Y.Z.zip`, `plbls-ui-vX.Y.Z.tgz` (tout `dist/`)
-et chaque fichier de `dist/` seul (`plbls-ui.css`, `plbls-ui.min.css`,
-`tokens.css`, `tokens.min.css`, `plbls-ui.esm.js`, `plbls-ui.esm.min.js`, `plbls-ui.js`, `plbls-ui.esm.d.ts`, `plbls-ui.esm.min.d.ts`).
+La PR de livraison (`develop` vers `main`) monte la version de `package.json` et construit l'image. Sa fusion crée le tag `ui-vX.Y.Z`, publie
+`ghcr.io/plblsfr/plbls-ui` (`X.Y.Z` et `latest`) et joint à la release GitHub de la livraison `plbls-ui-vX.Y.Z.zip` et `plbls-ui-vX.Y.Z.tgz`
+(tout `dist/`, `scripts/archives.sh`). Voir [`docs/estompe/ci.md`](../../docs/estompe/ci.md).
 
 ## Projets du monorepo
 
@@ -128,14 +118,11 @@ Après un changement ici : `npm run ui:sync` à la racine et commiter les copies
 
 ## Consommer une release dans un projet externe
 
-Téléchargement direct d'un fichier de la release :
+Téléchargement de l'archive, dans la release de la livraison qui porte cette version :
 
 ```bash
-V=ui-v0.3.0
-BASE=https://github.com/Plblsfr/plbls.fr/releases/download/$V
-curl -fsSLO $BASE/plbls-ui.min.css
-curl -fsSLO $BASE/plbls-ui.esm.min.js
-# ou toute l'archive : curl -fsSL $BASE/plbls-ui-$V.tgz | tar xz
+LIVRAISON=livraison-2026.12.28
+curl -fsSL https://github.com/Plblsfr/plbls.fr/releases/download/$LIVRAISON/plbls-ui-v2.0.4.tgz | tar xz
 ```
 
 Épingler la version dans un script (ex. `scripts/fetch-ui.sh`) et committer ou
@@ -146,7 +133,7 @@ ignorer les fichiers récupérés (`public/vendor/plbls-ui/`), puis :
 <script type="module" src="/vendor/plbls-ui/plbls-ui.esm.min.js"></script>
 ```
 
-Avec `gh` : `gh release download $V -R Plblsfr/plbls.fr`.
+Un fichier seul : CDN ci-dessous.
 
 ## CDN (cdn.plbls.fr)
 
@@ -165,8 +152,8 @@ Le dépôt publie aussi une image nginx qui sert `dist/` :
 
 En production, préférer une version exacte ou la majeure (`/ui/2/`) à `latest`. CORS est ouvert (`*`).
 
-**Publier** : ajouter la section du `CHANGELOG.md`, puis fusionner la PR de version (`ci/version`, qui calcule la version de `package.json` d'après les fusions) : la CI crée le tag
-`ui-vX.Y.Z`. La CI (`.github/workflows/livraison.yml`) publie alors `ghcr.io/plblsfr/plbls-ui` (`X.Y.Z` et `latest`), construite sur la PR de version. Au
+**Publier** : ajouter la section du `CHANGELOG.md`, puis fusionner la PR de livraison : la CI crée le tag
+`ui-vX.Y.Z`. La CI (`.github/workflows/livraison.yml`) publie alors `ghcr.io/plblsfr/plbls-ui` (`X.Y.Z` et `latest`), construite sur la PR de livraison. Au
 démarrage, l'image copie `dist/` dans le volume `/srv` : une version déjà publiée n'est **jamais écrasée**
 (un avertissement s'affiche dans les logs si son contenu diffère), seuls `latest` et la majeure bougent.
 Une pré-version (`2.1.0-beta.1`) ne touche pas aux alias.

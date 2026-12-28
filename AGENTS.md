@@ -10,17 +10,19 @@ L'infrastructure (Keycloak, PostgreSQL, stack média) est dans le dépôt privé
 ## Git
 - **Ne jamais ajouter de ligne `Co-Authored-By: Claude …` dans les messages de commit.**
 - Ne pas ajouter non plus de mention « Generated with Claude Code » dans les commits.
-- Ne jamais forcer un push ; ne pas pousser directement sur `main`, passer par une PR.
+- Ne jamais forcer un push ; ne pas pousser directement sur `develop` ni sur `main`, passer par une PR.
+- Toute branche part de `develop` et sa PR vise `develop`. `main` n'accepte que la PR de livraison, de `develop` vers `main`.
 - Tags de livraison : `<composant>-vX.Y.Z` (`security`, `aegis`, `entracte`, `sablier`, `regie`, `tirelire`, `griffon`, `escale`, `pellicule`, `vigie`, `grenier`, `ui`, `estompe-api`, `estompe-app`, `virage` ; `keycloak` dans `plbls.fr-infra`).
 
 ## CI
 - Un seul workflow de PR, `ci.yml`, sans filtre `paths` : `plan` (`scripts/ci-plan.mjs`, un JSON de ce que la PR touche), puis des jobs conditionnés à ce plan
-  (`front`, `front-e2e`, `rust-lint` une fois pour tout le workspace, `rust-test`, `estompe-e2e`, `estompe-tauri`, `virage-android`), et le job final `ci`, contrôle obligatoire.
+  (`front`, `front-e2e`, `rust-lint` une fois pour tout le workspace, `rust-test`, `e2e`, `natif` : un job par app et par plateforme), et le job final `ci`, contrôle obligatoire.
   Une PR ne construit une image que si son Dockerfile change. Nouveau service Rust : `SERVICES_RUST` de `scripts/estompe/version.mjs` (voir « Ajouter un projet » de `docs/estompe/ci.md`).
-- `livraison.yml` : sur `main`, met à jour la PR de version, pose les tags et les caches, sans test ni image ; sur la PR de version (`ci/version`), lance tous les contrôles et
-  construit une seule fois les images et les apps (`_image.yml`, `_app.yml`, `_virage.yml`) ; sur un tag `<composant>-vX.Y.Z`, leur donne leur numéro sans les reconstruire.
+- App native : `apps/<projet>/<android|windows|linux|macos>/ci/` avec `verifier.sh` (PR), `construire.sh` (livraison) et, au besoin, `essayer.sh`. Aucun nom de projet dans les workflows.
+- `livraison.yml` : sur `develop`, quand la PR de livraison est ouverte, monte les versions, lance tous les contrôles et construit une seule fois les images et les apps (`_image.yml`, `_natif.yml`) ;
+  sur `main`, leur donne leur numéro sans les reconstruire, pose les tags et crée une seule release GitHub `livraison-AAAA.MM.JJ`.
   `estompe-beta.yml` (lancement manuel) publie le front d'une PR en image `web:beta`, sans tag ni release.
-- Contrôles obligatoires du ruleset (`scripts/configurer-github.sh`) : `ci` et `conventions`.
+- Contrôles obligatoires des rulesets `develop` et `main` (`scripts/configurer-github.sh`) : `ci` et `conventions`.
 - Toute PR : branche `<type>/<slug-court>` (`feat`, `fix`, `chore`, `docs`, `ci`) ou `release/…`, et une description ; vérifié par `pr-conventions.yml`.
 - Actions épinglées par SHA complet (`uses: owner/action@<sha> # vX.Y.Z` ; `# stable` pour `dtolnay/rust-toolchain`, qui ne publie pas de tag `vX.Y.Z` : une branche par toolchain) ; `permissions: contents: read` en tête, droits d'écriture au seul job qui publie.
 - Détail (déclencheurs, caches, jobs) : `docs/estompe/ci.md`.

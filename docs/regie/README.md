@@ -129,5 +129,5 @@ titre et affiche sa fiche à copier.
 
 ## Version
 
-Composant `regie` : version montée à chaque livraison (`regie` dans `.version`, recopiée dans le `Cargo.toml` d'`api/regie` par la PR de version, voir `docs/estompe/AGENTS.md`), tag `regie-vX.Y.Z` (image `ghcr.io/plblsfr/regie`).
+Composant `regie` : version montée à chaque livraison (`regie` dans `.version`, recopiée dans le `Cargo.toml` d'`api/regie` par la PR de livraison, voir `docs/estompe/AGENTS.md`), tag `regie-vX.Y.Z` (image `ghcr.io/plblsfr/regie`).
 La section de l'app suit les versions de l'app (`estompe-app-v*`).

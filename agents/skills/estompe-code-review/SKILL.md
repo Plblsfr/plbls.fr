@@ -15,8 +15,8 @@ Rôle : orchestrer les relecteurs et consolider. Aucune correction. **Au plus de
 - Dossier `.ai/GH-<n>/` à la racine du dépôt principal (parent de `git rev-parse --path-format=absolute --git-common-dir`). Worktree `<racine>/.worktree/<slug-court>` (branche de `plan.md`).
 
 ## 1. Prérequis et mode
-- `brief.md`, `plan.md`, `verify.md` et le worktree existent, arbre propre, au moins un commit au-dessus de `origin/main`. `verify.md` absent : s'arrêter, renvoyer vers `/estompe-implement`.
-- `git fetch origin` ; base = `git -C <worktree> merge-base origin/main HEAD`.
+- `brief.md`, `plan.md`, `verify.md` et le worktree existent, arbre propre, au moins un commit au-dessus de `origin/develop`. `verify.md` absent : s'arrêter, renvoyer vers `/estompe-implement`.
+- `git fetch origin` ; base = `git -C <worktree> merge-base origin/develop HEAD`.
 - Compter les sections « Revue » de `plan.md` :
   - **0 → revue 1** : diff complet `<base>...HEAD` ;
   - **1 → revue 2** : diff des seules corrections, `<sha de la revue 1>..HEAD` ;

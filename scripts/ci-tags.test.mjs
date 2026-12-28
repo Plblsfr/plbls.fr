@@ -39,14 +39,14 @@ async function depot(t) {
   };
 }
 
-test('fusion de la PR de version : un tag annoté par version nouvelle, sur le commit de fusion, sans toucher aux autres', async (t) => {
+test('fusion de develop : un tag annoté par version nouvelle, sur le commit de fusion, sans toucher aux autres', async (t) => {
   const d = await depot(t);
-  const ancienne = await d.fusionner('ci/version', { api: '1.0.0', app: '1.0.0', sablier: '1.0.0' });
+  const ancienne = await d.fusionner('develop', { api: '1.0.0', app: '1.0.0', sablier: '1.0.0' });
   d.lancer();
   assert.deepEqual(d.tags(), {
     'estompe-api-v1.0.0': `tag ${ancienne}`, 'estompe-app-v1.0.0': `tag ${ancienne}`, 'sablier-v1.0.0': `tag ${ancienne}`,
   });
-  const nouvelle = await d.fusionner('ci/version', { api: '1.0.0', app: '1.1.0', sablier: '1.0.0' });
+  const nouvelle = await d.fusionner('develop', { api: '1.0.0', app: '1.1.0', sablier: '1.0.0' });
   d.lancer();
   d.lancer();
   assert.deepEqual(d.tags(), {
@@ -61,9 +61,9 @@ test('autre fusion : aucun tag, même si elle change .version', async (t) => {
   assert.deepEqual(d.tags(), {});
 });
 
-test('run annulé par la file d’attente : la fusion suivante pose les tags sur la fusion de la PR de version', async (t) => {
+test('run annulé par la file d’attente : la fusion suivante pose les tags sur la fusion de develop', async (t) => {
   const d = await depot(t);
-  const fusion = await d.fusionner('ci/version', { virage: '0.5.0' });
+  const fusion = await d.fusionner('develop', { virage: '0.5.0' });
   await d.fusionner('feat/suite', { virage: '9.9.9' });
   d.lancer();
   assert.deepEqual(d.tags(), { 'virage-v0.5.0': `tag ${fusion}` });
@@ -71,7 +71,7 @@ test('run annulé par la file d’attente : la fusion suivante pose les tags sur
 
 test('tag refusé par le dépôt distant : le script échoue', async (t) => {
   const d = await depot(t);
-  await d.fusionner('ci/version', { virage: '0.5.0' });
+  await d.fusionner('develop', { virage: '0.5.0' });
   d.git('remote', 'set-url', 'origin', '/nulle/part');
   assert.throws(d.lancer);
 });
