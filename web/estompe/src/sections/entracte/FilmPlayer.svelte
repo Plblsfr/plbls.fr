@@ -77,7 +77,7 @@
     void requestAt<void>(filmsApi.base, 'POST', `/titles/${encodeURIComponent(id)}/intro-skipped`).catch(() => {})
   }
   const nextDue = $derived(!!next && !error && !reprise && (st === 'ended' || atCredits(position, duration, tracks?.outro)))
-  const ouvrirSuivant = () => { if (next) router.go(hrefs.films('watch', next.id)) }
+  const ouvrirSuivant = () => { if (next) router.go(hrefs.films('watch', next.id), { fermer: false }) }
   const playNext = () => {
     if (!next) return
     void filmsApi.outroSkipped(id).catch(() => {})
