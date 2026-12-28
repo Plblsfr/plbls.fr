@@ -60,6 +60,7 @@ impl Config {
             Self::from_env(|k| (k == "DATABASE_URL").then(|| "postgres://test".to_string()))
                 .expect("configuration de test");
         c.database_url = database_url.to_string();
+        c.reglages.trafic_url = String::new();
         c
     }
 }
