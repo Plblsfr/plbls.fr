@@ -25,6 +25,10 @@ auth_per_minute = 30
 # url : GATEWAY__SMTP__URL (secret) ; vide = changement d'adresse e-mail désactivé
 from = "plbls.fr <no-reply@plbls.fr>"
 
+[passkeys]
+# rp_id : GATEWAY__PASSKEYS__RP_ID (plbls.fr), le même que dans la politique WebAuthn Passwordless du realm ; vide = clés d'accès absentes de plbls.fr
+rp_id = ""
+
 # secret HMAC des en-têtes d'identité : GATEWAY_IDENTITE_SECRET ; redis.url : REDIS_URL et REDIS_PASSWORD ; internal.token : GATEWAY_INTERNE_TOKEN
 
 # Exemple de route :

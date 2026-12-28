@@ -47,6 +47,7 @@ pub struct CompteKc {
     pub email: String,
     pub otp: Option<String>,
     pub sessions: Vec<String>,
+    pub moyens: Vec<Value>,
 }
 
 pub struct FauxKeycloak {
@@ -130,11 +131,25 @@ async fn clients() -> Json<Value> {
 }
 
 async fn moyens(State(e): State<Arc<Etat>>) -> Json<Value> {
+    let c = e.compte.lock().unwrap();
     let mut m = vec![json!({ "type": "password" })];
-    if e.compte.lock().unwrap().otp.is_some() {
+    if c.otp.is_some() && !c.moyens.iter().any(|m| m["type"] == "otp") {
         m.push(json!({ "type": "otp" }));
     }
+    m.extend(c.moyens.iter().cloned());
     Json(m.into())
+}
+
+async fn retirer_moyen(
+    State(e): State<Arc<Etat>>,
+    Path((_, moyen)): Path<(String, String)>,
+) -> StatusCode {
+    e.compte
+        .lock()
+        .unwrap()
+        .moyens
+        .retain(|m| m["id"] != moyen.as_str());
+    StatusCode::NO_CONTENT
 }
 
 async fn sessions(State(e): State<Arc<Etat>>) -> Json<Value> {
@@ -157,6 +172,15 @@ async fn reinitialiser(State(e): State<Arc<Etat>>, Json(v): Json<Value>) -> Stat
 
 async fn modifier(State(e): State<Arc<Etat>>, Json(v): Json<Value>) -> StatusCode {
     assert_eq!(v["firstName"], "Alice", "le reste du compte est renvoyé");
+    if let Some(nouveaux) = v["credentials"].as_array() {
+        let mut c = e.compte.lock().unwrap();
+        for m in nouveaux {
+            let mut m = m.clone();
+            m["id"] = format!("moyen-{}", c.moyens.len()).into();
+            c.moyens.push(m);
+        }
+        return StatusCode::NO_CONTENT;
+    }
     assert_eq!(v["emailVerified"], true);
     if v["email"] == "prise@example.org" {
         return StatusCode::CONFLICT;
@@ -207,6 +231,7 @@ impl FauxKeycloak {
                 email: "alice@example.org".into(),
                 otp: None,
                 sessions: vec!["s1".into(), "s2".into(), "s3".into()],
+                moyens: vec![],
             }),
         });
         let app = Router::new()
@@ -220,6 +245,10 @@ impl FauxKeycloak {
             .route("/admin/realms/t/clients", get(clients))
             .route("/admin/realms/t/users/{id}", get(compte).put(modifier))
             .route("/admin/realms/t/users/{id}/credentials", get(moyens))
+            .route(
+                "/admin/realms/t/users/{id}/credentials/{moyen}",
+                delete(retirer_moyen),
+            )
             .route("/admin/realms/t/users/{id}/sessions", get(sessions))
             .route(
                 "/admin/realms/t/users/{id}/reset-password",
@@ -327,6 +356,7 @@ pub async fn etat() -> Option<(AppState, FauxKeycloak)> {
         internal: Default::default(),
         rate_limit: Default::default(),
         smtp: Default::default(),
+        passkeys: Default::default(),
         routes: vec![],
     };
     let state = AppState {

@@ -1,0 +1,19 @@
+meta {
+  name: POST /auth/account/passkey sans cookie
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{gw}}/auth/account/passkey
+  body: json
+  auth: none
+}
+
+body:json {
+  {"current_password":"x"}
+}
+
+tests {
+  test("401", function () { expect(res.status).to.equal(401); });
+}

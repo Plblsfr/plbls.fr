@@ -1,6 +1,6 @@
 # Endpoints
 
-Treize endpoints propres au service, plus le proxy `/api/*` défini par la config.
+Dix-neuf endpoints propres au service, plus le proxy `/api/*` défini par la config.
 
 | Méthode | Chemin | Auth | Rôle |
 | --- | --- | --- | --- |
@@ -10,10 +10,16 @@ Treize endpoints propres au service, plus le proxy `/api/*` défini par la confi
 | POST | `/auth/logout?redirect=` | Cookie + `Origin` autorisé | Révoque le refresh token, supprime la session, déconnexion Keycloak (RP-initiated) ; sans cookie (session déjà finie), redirige simplement vers `redirect` |
 | GET | `/auth/me` | Cookie ou Bearer | Identité courante en JSON (id, nom, email, rôles, client) |
 | GET | `/auth/session` | Cookie ou Bearer | `204` si connecté, `401` sinon (sondage léger pour les fronts) |
-| GET | `/auth/account` | Cookie ou Bearer | Compte lu dans Keycloak : `{email, email_editable, otp}` (`email_editable` : SMTP configuré ; `otp` : double authentification active) |
+| GET | `/auth/account` | Cookie ou Bearer | Compte lu dans Keycloak : `{email, email_editable, otp, passkeys}` (`email_editable` : SMTP configuré ; `otp` : double authentification active ; `passkeys` : `{rp_id, user_id, keys: [{id, credential_id, name, created_at}]}`, ou `null` sans `GATEWAY__PASSKEYS__RP_ID`) |
 | POST | `/auth/account/password` | Cookie + `Origin` autorisé, ou Bearer | `{current_password, new_password, otp?}` : change le mot de passe et ferme les autres sessions, `{other_sessions_closed}` |
 | POST | `/auth/account/email` | Cookie + `Origin` autorisé, ou Bearer | `{current_password, email, otp?}` : envoie un code à 6 chiffres à la nouvelle adresse (`204`) ; rien ne change encore |
 | POST | `/auth/account/email/confirm` | Cookie + `Origin` autorisé, ou Bearer | `{code}` : enregistre la nouvelle adresse, `{email}` |
+| POST | `/auth/account/otp` | Cookie + `Origin` autorisé, ou Bearer | `{current_password}` : prépare la double authentification, `{uri, secret}` (QR code et clé à saisir) ; rien n'est encore activé |
+| POST | `/auth/account/otp/confirm` | Cookie + `Origin` autorisé, ou Bearer | `{code}` : active la double authentification (`204`) |
+| POST | `/auth/account/otp/remove` | Cookie + `Origin` autorisé, ou Bearer | `{current_password, otp}` : la retire (`204`) |
+| POST | `/auth/account/passkey` | Cookie + `Origin` autorisé, ou Bearer | `{current_password, otp?}` : options de création WebAuthn (`PublicKeyCredentialCreationOptionsJSON`) |
+| POST | `/auth/account/passkey/confirm` | Cookie + `Origin` autorisé, ou Bearer | `{name, client_data, authenticator_data}` (base64url) : enregistre la clé d'accès (`204`) |
+| POST | `/auth/account/passkey/remove` | Cookie + `Origin` autorisé, ou Bearer | `{current_password, otp?, id}` : retire la clé d'accès (`204`) |
 | GET | `/healthz` | — | Liveness |
 | GET | `/readyz` | — | Readiness : Redis joignable |
 | GET | `/internal/users?email=&first=&max=` | Bearer statique (`GATEWAY_INTERNE_TOKEN`) | Interne : comptes dont l'e-mail commence par `email` (insensible à la casse ; vide = tous les comptes, seulement avec `GATEWAY__INTERNAL__LIST_ALL=true`), paginé (`max` 20 par défaut, plafonné par `GATEWAY__INTERNAL__MAX_PAGE_SIZE`, 100 par défaut). Réponse `{users:[{id,email,name}], first, max, next}`, `email` à `null` pour un compte sans e-mail (liste complète seulement) ; `next` = `first` de la page suivante, `null` si dernière. `404` si le token est vide |
@@ -22,7 +28,7 @@ Treize endpoints propres au service, plus le proxy `/api/*` défini par la confi
 
 ## Erreurs de `/auth/account`
 
-`{error, message}`, `message` étant affichable tel quel. `403 wrong_password` (jamais 401, réservé à une session finie), `400` `password_too_short`, `password_too_long`, `password_refused`, `email_invalid`, `email_unchanged`, `email_refused`, `code_wrong`, `409 email_taken`, `410 code_expired`, `429 too_many_attempts`, `502 email_not_sent`, `502` ou `503` `unavailable`, `503 email_disabled`.
+`{error, message}`, `message` étant affichable tel quel. `403 wrong_password` (jamais 401, réservé à une session finie), `400` `password_too_short`, `password_too_long`, `password_refused`, `email_invalid`, `email_unchanged`, `email_refused`, `code_wrong`, `name_invalid`, `passkey_refused`, `409` `email_taken`, `otp_active`, `name_taken`, `410` `code_expired`, `otp_expired`, `passkey_expired`, `429 too_many_attempts`, `502 email_not_sent`, `502` ou `503` `unavailable`, `503` `email_disabled`, `passkeys_disabled`.
 
 ## Réponse de `GET /auth/me`
 

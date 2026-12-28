@@ -500,7 +500,7 @@ impl Oidc {
         Ok(r.error_for_status()?.json().await?)
     }
 
-    pub async fn double_authentification(&self, id: &str) -> anyhow::Result<bool> {
+    pub async fn moyens(&self, id: &str) -> anyhow::Result<Vec<Value>> {
         let r = self
             .admin(
                 reqwest::Method::GET,
@@ -508,8 +508,34 @@ impl Oidc {
                 None,
             )
             .await?;
-        let moyens: Vec<Value> = r.error_for_status()?.json().await?;
-        Ok(moyens.iter().any(|m| m["type"] == "otp"))
+        Ok(r.error_for_status()?.json().await?)
+    }
+
+    pub async fn ajouter_moyen(&self, id: &str, moyen: Value) -> anyhow::Result<bool> {
+        let mut compte = self.compte(id).await?;
+        compte["credentials"] = json!([moyen]);
+        let r = self
+            .admin(reqwest::Method::PUT, &format!("users/{id}"), Some(&compte))
+            .await?;
+        if r.status() == reqwest::StatusCode::CONFLICT {
+            return Ok(false);
+        }
+        r.error_for_status()?;
+        Ok(true)
+    }
+
+    pub async fn retirer_moyen(&self, id: &str, moyen: &str) -> anyhow::Result<()> {
+        let r = self
+            .admin(
+                reqwest::Method::DELETE,
+                &format!("users/{id}/credentials/{moyen}"),
+                None,
+            )
+            .await?;
+        if r.status() != reqwest::StatusCode::NOT_FOUND {
+            r.error_for_status()?;
+        }
+        Ok(())
     }
 
     pub async fn mot_de_passe_juste(

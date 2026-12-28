@@ -1,7 +1,7 @@
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use rand::Rng;
 use redis::AsyncCommands;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use sha2::{Digest, Sha256};
 
 use crate::identity::Identity;
@@ -141,32 +141,24 @@ impl Store {
         c.del(session_key(sid)).await
     }
 
-    pub async fn put_demande_email(
-        &self,
-        compte: &str,
-        d: &DemandeEmail,
-    ) -> redis::RedisResult<()> {
+    pub async fn put_demande<T: Serialize>(&self, cle: &str, d: &T) -> redis::RedisResult<()> {
         let mut c = self.redis.clone();
-        c.set_ex(
-            format!("email:{compte}"),
-            serde_json::to_string(d).unwrap(),
-            CODE_TTL,
-        )
-        .await
+        c.set_ex(cle, serde_json::to_string(d).unwrap(), CODE_TTL)
+            .await
     }
 
-    pub async fn get_demande_email(
+    pub async fn get_demande<T: DeserializeOwned>(
         &self,
-        compte: &str,
-    ) -> redis::RedisResult<Option<DemandeEmail>> {
+        cle: &str,
+    ) -> redis::RedisResult<Option<T>> {
         let mut c = self.redis.clone();
-        let raw: Option<String> = c.get(format!("email:{compte}")).await?;
+        let raw: Option<String> = c.get(cle).await?;
         Ok(raw.and_then(|r| serde_json::from_str(&r).ok()))
     }
 
-    pub async fn delete_demande_email(&self, compte: &str) -> redis::RedisResult<()> {
+    pub async fn delete_demande(&self, cle: &str) -> redis::RedisResult<bool> {
         let mut c = self.redis.clone();
-        c.del(format!("email:{compte}")).await
+        c.del(cle).await
     }
 
     /// Compteur à fenêtre fixe : vrai tant que `key` a fait au plus `max` appels dans les `window` dernières secondes.

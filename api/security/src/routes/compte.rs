@@ -14,6 +14,7 @@ use crate::AppState;
 use crate::auth::{self, AuthError};
 use crate::courriel::adresse_valide;
 use crate::oidc::ChangementEmail;
+use crate::routes::{cles, otp};
 use crate::session::{self, CODE_TTL, DemandeEmail};
 
 const MOT_DE_PASSE_MIN: usize = 8;
@@ -30,9 +31,22 @@ pub fn router() -> Router<AppState> {
         .route("/auth/account/password", post(mot_de_passe))
         .route("/auth/account/email", post(demander_email))
         .route("/auth/account/email/confirm", post(confirmer_email))
+        .route("/auth/account/otp", post(otp::demander))
+        .route("/auth/account/otp/confirm", post(otp::confirmer))
+        .route("/auth/account/otp/remove", post(otp::retirer))
+        .route("/auth/account/passkey", post(cles::demander))
+        .route("/auth/account/passkey/confirm", post(cles::confirmer))
+        .route("/auth/account/passkey/remove", post(cles::retirer))
 }
 
-struct Refus(StatusCode, &'static str, &'static str);
+pub(super) const OTP: &str = "otp";
+const EXPIRE: Refus = Refus(
+    StatusCode::GONE,
+    "code_expired",
+    "Ce code a expiré. Demandes-en un nouveau.",
+);
+
+pub(super) struct Refus(pub StatusCode, pub &'static str, pub &'static str);
 
 impl IntoResponse for Refus {
     fn into_response(self) -> Response {
@@ -40,7 +54,7 @@ impl IntoResponse for Refus {
     }
 }
 
-fn panne(quoi: &str, e: impl std::fmt::Display) -> Refus {
+pub(super) fn panne(quoi: &str, e: impl std::fmt::Display) -> Refus {
     tracing::error!("{quoi}: {e:#}");
     Refus(
         StatusCode::BAD_GATEWAY,
@@ -49,12 +63,12 @@ fn panne(quoi: &str, e: impl std::fmt::Display) -> Refus {
     )
 }
 
-struct Connecte {
-    id: String,
+pub(super) struct Connecte {
+    pub id: String,
     session: Option<String>,
 }
 
-async fn connecte(
+pub(super) async fn connecte(
     state: &AppState,
     headers: &HeaderMap,
     methode: Method,
@@ -109,19 +123,31 @@ async fn limiter(
     }
 }
 
+pub(super) async fn moyens(state: &AppState, id: &str) -> Result<Vec<serde_json::Value>, Refus> {
+    state
+        .oidc
+        .moyens(id)
+        .await
+        .map_err(|e| panne("moyens de connexion", e))
+}
+
 #[derive(Deserialize)]
-struct Preuve {
+pub(super) struct Preuve {
     current_password: String,
     #[serde(default)]
     otp: Option<String>,
 }
 
-async fn prouver(
+pub(super) async fn prouver(
     state: &AppState,
     id: &str,
-    compte: &serde_json::Value,
     preuve: &Preuve,
-) -> Result<(), Refus> {
+) -> Result<serde_json::Value, Refus> {
+    let compte = state
+        .oidc
+        .compte(id)
+        .await
+        .map_err(|e| panne("lecture du compte", e))?;
     limiter(
         state,
         format!("mdp:{id}"),
@@ -141,7 +167,7 @@ async fn prouver(
         .mot_de_passe_juste(identifiant, &preuve.current_password, otp)
         .await
     {
-        Ok(true) => Ok(()),
+        Ok(true) => Ok(compte),
         Ok(false) if otp.is_some() => Err(Refus(
             StatusCode::FORBIDDEN,
             "wrong_password",
@@ -163,17 +189,15 @@ async fn lire(State(state): State<AppState>, headers: HeaderMap) -> Result<Respo
         .compte(&moi.id)
         .await
         .map_err(|e| panne("lecture du compte", e))?;
-    let otp = state
-        .oidc
-        .double_authentification(&moi.id)
-        .await
-        .map_err(|e| panne("moyens de connexion", e))?;
+    let moyens = moyens(&state, &moi.id).await?;
+    let otp = moyens.iter().any(|m| m["type"] == OTP);
     Ok((
         [(header::CACHE_CONTROL, "no-store")],
         Json(json!({
             "email": compte["email"].as_str().unwrap_or_default(),
             "email_editable": state.courriel.is_some(),
             "otp": otp,
+            "passkeys": cles::liste(&state, &moi.id, &moyens),
         })),
     )
         .into_response())
@@ -207,12 +231,7 @@ async fn mot_de_passe(
             "Le nouveau mot de passe ne peut pas dépasser 128 caractères.",
         ));
     }
-    let compte = state
-        .oidc
-        .compte(&moi.id)
-        .await
-        .map_err(|e| panne("lecture du compte", e))?;
-    prouver(&state, &moi.id, &compte, &corps.preuve).await?;
+    prouver(&state, &moi.id, &corps.preuve).await?;
     match state
         .oidc
         .changer_mot_de_passe(&moi.id, &corps.new_password)
@@ -280,7 +299,7 @@ async fn demander_email(
             "C’est déjà ton adresse e-mail.",
         ));
     }
-    prouver(&state, &moi.id, &compte, &corps.preuve).await?;
+    prouver(&state, &moi.id, &corps.preuve).await?;
     limiter(
         &state,
         format!("envoi:{}", moi.id),
@@ -296,7 +315,7 @@ async fn demander_email(
     };
     state
         .store
-        .put_demande_email(&moi.id, &demande)
+        .put_demande(&format!("email:{}", moi.id), &demande)
         .await
         .map_err(|e| panne("redis", e))?;
     if let Err(e) = courriel.envoyer_code(&demande.email, &demande.code).await {
@@ -323,14 +342,10 @@ async fn confirmer_email(
     let moi = connecte(&state, &headers, Method::POST).await?;
     let demande = state
         .store
-        .get_demande_email(&moi.id)
+        .get_demande::<DemandeEmail>(&format!("email:{}", moi.id))
         .await
         .map_err(|e| panne("redis", e))?
-        .ok_or(Refus(
-            StatusCode::GONE,
-            "code_expired",
-            "Ce code a expiré. Demandes-en un nouveau.",
-        ))?;
+        .ok_or(EXPIRE)?;
     limiter(
         &state,
         format!("code:{}", demande.id),
@@ -353,7 +368,7 @@ async fn confirmer_email(
         .map_err(|e| panne("changement d'adresse e-mail", e))?;
     state
         .store
-        .delete_demande_email(&moi.id)
+        .delete_demande(&format!("email:{}", moi.id))
         .await
         .map_err(|e| panne("redis", e))?;
     match resultat {
@@ -375,7 +390,7 @@ async fn confirmer_email(
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use axum::body::Body;
     use axum::http::{Request, StatusCode};
     use serde_json::{Value, json};
@@ -386,7 +401,7 @@ mod tests {
         AUDIENCE, COOKIE, FauxKeycloak, appeler, boite_mail, etat, session_de_test,
     };
 
-    async fn vider(state: &AppState) {
+    pub async fn vider(state: &AppState) {
         let url = &state.settings.redis.url;
         let mut c = redis::Client::open(url.as_str())
             .unwrap()
@@ -394,15 +409,15 @@ mod tests {
             .await
             .unwrap();
         let _: () = redis::cmd("DEL")
-            .arg(&["rl:mdp:u1", "rl:envoi:u1", "email:u1"])
+            .arg(&["rl:mdp:u1", "rl:envoi:u1", "email:u1", "otp:u1", "cle:u1"])
             .query_async(&mut c)
             .await
             .unwrap();
     }
 
-    static SEUL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    pub static SEUL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
-    async fn envoyer(
+    pub async fn envoyer(
         state: &AppState,
         kc: &FauxKeycloak,
         chemin: &str,
@@ -532,7 +547,7 @@ mod tests {
         assert_eq!(r.entete("cache-control"), "no-store");
         assert_eq!(
             serde_json::from_str::<Value>(&r.corps).unwrap(),
-            json!({ "email": "alice@example.org", "email_editable": false, "otp": false })
+            json!({ "email": "alice@example.org", "email_editable": false, "otp": false, "passkeys": null })
         );
         let anonyme = Request::get("/auth/account").body(Body::empty()).unwrap();
         assert_eq!(

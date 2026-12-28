@@ -15,6 +15,8 @@ pub struct Settings {
     #[serde(default)]
     pub smtp: Smtp,
     #[serde(default)]
+    pub passkeys: Passkeys,
+    #[serde(default)]
     pub routes: Vec<Route>,
 }
 
@@ -115,6 +117,12 @@ impl Default for RateLimit {
 
 fn default_auth_per_minute() -> u64 {
     30
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct Passkeys {
+    #[serde(default)]
+    pub rp_id: String,
 }
 
 #[derive(Clone, Default, Deserialize)]

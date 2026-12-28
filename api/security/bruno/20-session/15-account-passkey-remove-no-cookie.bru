@@ -1,0 +1,19 @@
+meta {
+  name: POST /auth/account/passkey/remove sans cookie
+  type: http
+  seq: 15
+}
+
+post {
+  url: {{gw}}/auth/account/passkey/remove
+  body: json
+  auth: none
+}
+
+body:json {
+  {"current_password":"x","id":"x"}
+}
+
+tests {
+  test("401", function () { expect(res.status).to.equal(401); });
+}
