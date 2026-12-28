@@ -1,0 +1,1 @@
+- [x] Sentinelle : l'agent du VPS marche avec systemd 259. `journalctl` y refuse `--since` avec `--cursor-file`, le premier envoi échouait. Au premier lancement, le script part de la dernière ligne du journal au lieu des deux dernières minutes. Non vérifié : systemd 259 en session, à confirmer sur le VPS.
