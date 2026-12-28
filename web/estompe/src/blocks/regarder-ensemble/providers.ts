@@ -275,6 +275,7 @@ const film: Factory = async (el, h) => {
   let ref = ''
   let audio = 0
   let sub: number | null = null
+  let pistesActivables = false
   let quality: Quality = 'original'
   let stream: FilmPlayback | null = null
   let offset = 0
@@ -315,7 +316,7 @@ const film: Factory = async (el, h) => {
   }
   const showSubtitle = () => {
     for (let i = 0; i < video.textTracks.length; i++) {
-      const mode = i === sub ? 'showing' : 'disabled'
+      const mode = pistesActivables && i === sub ? 'showing' : 'disabled'
       if (video.textTracks[i].mode !== mode) video.textTracks[i].mode = mode
     }
   }
@@ -366,6 +367,7 @@ const film: Factory = async (el, h) => {
       position = start
       if (subPending) sub = pickSubtitle(p.subtitles, playPrefs(store()).subtitles, p.audio[audio])
       subPending = false
+      pistesActivables = false
       video.querySelectorAll('track').forEach((t) => t.remove())
       for (const s of p.subtitles) {
         const t = video.appendChild(document.createElement('track'))
@@ -510,6 +512,7 @@ const film: Factory = async (el, h) => {
       if (e instanceof DOMException && e.name === 'NotSupportedError') throw e
     }).then(() => { if (!gone) h.onCast?.(remote.state) }, () => {})
   }
+  video.addEventListener('canplay', () => { pistesActivables = true; showSubtitle() })
   video.addEventListener('loadedmetadata', () => {
     if (stream?.mode === 'direct' && video.videoWidth === 0) {
       debug.log('warn', 'lecteur', 'lecture directe sans piste vidéo décodable')

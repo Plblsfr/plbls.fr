@@ -76,9 +76,9 @@ class Router {
     return this.current.name === 'parametres' ? this.fond : this.current
   }
 
-  go(href: string) {
+  go(href: string, { fermer = true } = {}) {
     const ici = untrack(() => normaliser(href) === this.adresse)
-    this.arriver(normaliser(href))
+    this.arriver(normaliser(href), fermer)
     if (!ici) this.historique.pousser(href)
   }
   remplacer(href: string) {
@@ -135,8 +135,8 @@ class Router {
     })
   }
 
-  private arriver(hash: string) {
-    const fermer = untrack(() => cheminDe(hash) !== cheminDe(this.adresse)) ? fermerOuvertes() : undefined
+  private arriver(hash: string, refermer = true) {
+    const fermer = refermer && untrack(() => cheminDe(hash) !== cheminDe(this.adresse)) ? fermerOuvertes() : undefined
     untrack(() => this.visite++)
     this.poser(hash)
     if (fermer) void tick().then(fermer)

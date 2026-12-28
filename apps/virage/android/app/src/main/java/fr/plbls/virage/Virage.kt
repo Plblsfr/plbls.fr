@@ -67,6 +67,7 @@ class Virage : Application() {
   var parcouru by circulation::parcouru
   val horizon = Horizon()
   var enVoiture = false
+  var dernierRoulement = 0L
   var etapeRestante: Lieu? = null
     set(etape) {
       field = etape
