@@ -1247,7 +1247,7 @@ dependencies = [
  "axum",
  "estompe-core",
  "percent-encoding",
- "rand 0.10.3",
+ "rand 0.10.5",
  "reqwest",
  "serde",
  "serde_json",
