@@ -43,7 +43,7 @@ hmac = "0.13"
 html5gum = { version = "0.9", default-features = false }
 http-body-util = "0.1"
 include_dir = "0.7"
-jsonschema = { version = "0.61", default-features = false }
+jsonschema = { version = "0.67", default-features = false }
 jsonwebtoken = { version = "12", features = ["aws_lc_rs"] }
 lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1-rustls", "aws-lc-rs", "webpki-roots"] }
 lopdf = { version = "0.48", default-features = false }
