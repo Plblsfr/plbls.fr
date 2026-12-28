@@ -1,0 +1,15 @@
+meta {
+  name: GET /auth/account sans cookie
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{gw}}/auth/account
+  body: none
+  auth: none
+}
+
+tests {
+  test("401", function () { expect(res.status).to.equal(401); });
+}

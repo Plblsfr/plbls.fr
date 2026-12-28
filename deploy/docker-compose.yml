@@ -23,13 +23,15 @@ services:
       - GATEWAY_IDENTITE_SECRET
       - GATEWAY_INTERNE_TOKEN
       - GATEWAY__OIDC__CLIENT_SECRET
+      - GATEWAY__SMTP__URL
+      - GATEWAY__SMTP__FROM
     depends_on:
       redis: { condition: service_healthy }
     expose: ["8080"]
     networks: [default, proxy, redis]
 
   redis:
-    image: redis:8-alpine@sha256:71885d8cc6e42f2bc0aa2eb853bfc4be200b5108a46ac50e117ae1df0531fb80
+    image: redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
     command:
@@ -203,7 +205,6 @@ services:
       - AEGIS_TOKEN_ESCALE
       - AEGIS_TOKEN_VIRAGE
       - ESCALE_ESTOMPE_TOKEN
-      - ESCALE_TOMTOM_CLE
     volumes: [valhalla-data:/valhalla:ro]
     expose: ["8080"]
     networks: [default, postgres-net, redis]
@@ -364,7 +365,7 @@ services:
       start_period: 3h
 
   livekit:
-    image: livekit/livekit-server:v1.13.11@sha256:25cd902de7cacbd5f1f779f6a6ac1eae20ba8f56b0935934ce6b0ab80d1e3d20
+    image: livekit/livekit-server:v1.14.1@sha256:d5156d09b1053fd51a11d4cb568031185813044ea6a93a19363705fa270b1b3c
     restart: unless-stopped
     <<: *durci
     environment:

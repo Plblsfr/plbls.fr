@@ -34,9 +34,9 @@
 
   async function demarrer() {
     try {
-      const [module, worker, base] = await Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl-csp-worker.js?url'), lireStyle(), import('maplibre-gl/dist/maplibre-gl.css')])
+      const [module, worker, base] = await Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'), lireStyle(), import('maplibre-gl/dist/maplibre-gl.css')])
       if (fini || !conteneur) return
-      const m = ('Map' in module && module.Map ? module : (module as unknown as { default: typeof import('maplibre-gl') }).default)
+      const m = module
       m.setWorkerUrl(worker.default)
       const sombre = varianteDeTheme(document.documentElement.dataset.theme, matchMedia('(prefers-color-scheme: dark)').matches)
       const cadre = bornes(lieux.map((l) => ({ lat: l.latitude, lon: l.longitude }))) ?? FRANCE

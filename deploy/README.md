@@ -91,6 +91,8 @@ Variables communes, de même nom et de même sens partout :
 | `SABLIER_REDIS_URL` / `SABLIER_REDIS_PASSWORD`, `SABLIER_FILE_MAX` | `plbls.env` / Vault `secret/commun` | file d'évènements des statistiques : `redis` (mot de passe de l'utilisateur ACL `sablier`), Sablier (lecture), Entracte, Estompe et Escale (émission) ; URL avec l'utilisateur, le mot de passe y est ajouté ; plafond de la file |
 | `GATEWAY_URL`, `GATEWAY_INTERNE_URL` | `plbls.env` | gateway public (navigateurs) ; le même par le réseau Docker pour aegis, entracte, estompe, regie, sablier, tirelire, griffon, escale, pellicule, vigie, grenier (aucun appel entre services ne sort du VPS) |
 | `GATEWAY_IDENTITE_SECRET`, `GATEWAY_INTERNE_TOKEN` | Vault `secret/commun` | en-têtes d'identité signés (gateway, aegis) ; Bearer des routes `/internal/*` du gateway (gateway, aegis) |
+| `GATEWAY__SMTP__URL`, `GATEWAY__SMTP__FROM` | Vault `secret/security` (l'expéditeur est facultatif) | envoi du code de changement d'adresse e-mail (gateway) |
+| `GATEWAY__PASSKEYS__RP_ID` | `plbls.env` | site des clés d'accès (gateway), le même que dans Keycloak ; vide : clés d'accès absentes de plbls.fr |
 | `AEGIS_URL`, `AEGIS_ADMIN_ROLE`, `AEGIS_REDIS_PREFIX` | `plbls.env` | aegis et ses clients |
 | `AEGIS_TOKEN_<APPLICATION>` | Vault `secret/<client>` | le client (son jeton) et aegis, qui accepte chaque variable du préfixe comme service `<nom>` en minuscules |
 | `ENTRACTE_INTERNE_URL`, `ENTRACTE_SERVICE_TOKEN` | `plbls.env` / Vault `secret/entracte` | Entracte et le salon cinéma d'Estompe |

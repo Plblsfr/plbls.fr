@@ -15,7 +15,10 @@ pub const ENSEIGNES_DEFAUT: &str =
 pub const METEO_DEFAUT: &str = "https://api.open-meteo.com";
 pub const PHOTON_DEFAUT: &str = "http://photon:2322";
 pub const VALHALLA_TUILES_DEFAUT: &str = "/valhalla/valhalla_tiles.tar";
-pub const TOMTOM_DEFAUT: &str = "https://api.tomtom.com";
+pub const TRAFIC_DEFAUT: &str =
+    "https://tipi.bison-fute.gouv.fr/bison-fute-ouvert/publicationsDIR/";
+pub const REPERES_DEFAUT: &str =
+    "https://www.data.gouv.fr/api/1/datasets/r/850d8a70-4607-4247-91ad-b24e6f315c8a";
 
 #[derive(Clone, Debug)]
 pub struct Reglages {
@@ -38,8 +41,8 @@ pub struct Reglages {
     pub enseignes_url: String,
     pub meteo_url: String,
     pub photon_url: String,
-    pub tomtom_url: String,
-    pub tomtom_cle: String,
+    pub trafic_url: String,
+    pub reperes_url: String,
     pub prives: bool,
 }
 
@@ -88,8 +91,8 @@ impl Reglages {
             enseignes_url: texte("ESCALE_ENSEIGNES_URL", ENSEIGNES_DEFAUT),
             meteo_url: texte("ESCALE_METEO_URL", METEO_DEFAUT),
             photon_url: texte("ESCALE_PHOTON_URL", PHOTON_DEFAUT),
-            tomtom_url: texte("ESCALE_TOMTOM_URL", TOMTOM_DEFAUT),
-            tomtom_cle: texte("ESCALE_TOMTOM_CLE", ""),
+            trafic_url: texte("ESCALE_TRAFIC_URL", TRAFIC_DEFAUT),
+            reperes_url: texte("ESCALE_REPERES_URL", REPERES_DEFAUT),
             prives: false,
         }
     }

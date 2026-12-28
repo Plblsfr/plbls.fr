@@ -58,7 +58,7 @@ dependencies {
   implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.1")
   implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.1")
   implementation("io.github.rallista:valhalla-mobile:0.6.6")
-  implementation("org.maplibre.gl:android-sdk:13.8.0")
+  implementation("org.maplibre.gl:android-sdk:13.8.1")
   testImplementation("junit:junit:4.13.2")
   testImplementation("org.json:json:20261213")
   androidTestImplementation("androidx.car.app:app-testing:1.8.0") {

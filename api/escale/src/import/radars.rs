@@ -6,14 +6,17 @@ use sqlx::PgPool;
 use super::{LOT, csv};
 use crate::{
     geo::{Point, Trace, cap, decaler, distance_m, en_france, encoder_polyline6, simplifier},
-    valhalla::{Arete, Client, ErreurRoutage},
+    valhalla::{Arete, Client, ErreurRoutage, Manoeuvre},
 };
 
 const RAYONS_M: [u32; 2] = [60, 150];
 const PLACE_SURE_M: f64 = 30.0;
 const DECIMALES_SURES: usize = 4;
 const DEVIATIONS: [f64; 5] = [0.0, 25.0, -25.0, 50.0, -50.0];
-const QUITTER: std::ops::RangeInclusive<u64> = 9..=21;
+const TOURNER: std::ops::RangeInclusive<u64> = 9..=21;
+const ENTRER: [u64; 3] = [25, 37, 38];
+const ROND_POINT: u64 = 26;
+const SORTIR_ROND_POINT: u64 = 27;
 const TOURELLES: [&str; 2] = ["ETT", "ETU"];
 const COUVERTURE_M: f64 = 30.0;
 const SENS: &str = include_str!("sens_radars.csv");
@@ -195,10 +198,45 @@ pub fn longueur(vitesse: Option<u32>, route: &Arete) -> f64 {
     }
 }
 
-pub fn segment(points: Vec<Point>, radar: Point, longueur_m: f64, part: f64) -> Vec<Point> {
+fn meme_route(trace: &Trace, manoeuvres: &[Manoeuvre], m: f64) -> (f64, f64) {
+    let routes: Vec<&Manoeuvre> = manoeuvres
+        .iter()
+        .filter(|x| x.consigne.genre != ROND_POINT && x.fin > x.debut)
+        .collect();
+    let Some(ici) = routes.iter().position(|x| trace.cumul_m[x.fin] >= m) else {
+        return (0.0, trace.longueur_m());
+    };
+    let nomme = |x: &Manoeuvre| x.rues.iter().any(|r| routes[ici].rues.contains(r));
+    let change = |x: &Manoeuvre| {
+        let genre = x.consigne.genre;
+        TOURNER.contains(&genre) || ENTRER.contains(&genre) || genre == SORTIR_ROND_POINT
+    };
+    let (mut debut, mut fin) = (ici, ici);
+    while debut > 0 && (nomme(routes[debut - 1]) || !change(routes[debut])) {
+        debut -= 1;
+    }
+    while fin + 1 < routes.len() && (nomme(routes[fin + 1]) || !change(routes[fin + 1])) {
+        fin += 1;
+    }
+    (
+        trace.cumul_m[routes[debut].debut].min(m),
+        trace.cumul_m[routes[fin].fin].max(m),
+    )
+}
+
+pub fn segment(
+    points: Vec<Point>,
+    radar: Point,
+    longueur_m: f64,
+    part: f64,
+    route: (f64, f64),
+) -> Vec<Point> {
     let trace = Trace::new(points);
     let (m, _) = trace.projeter(radar);
-    let debut = (m - part * longueur_m).max(0.0);
+    let (premier, dernier) = (route.0, route.1 - longueur_m);
+    let debut = (m - part * longueur_m)
+        .clamp(premier.min(dernier), premier.max(dernier))
+        .max(0.0);
     let morceau = trace.couper(debut, debut + longueur_m);
     let extremes = (morceau.first().copied(), morceau.last().copied());
     let sans_repere: Vec<Point> = morceau
@@ -223,9 +261,10 @@ async fn tracer(
     valhalla: &Client,
     route: &Arete,
     longueur_m: f64,
-) -> Result<Option<Vec<Point>>, ErreurRoutage> {
+) -> Result<Option<(Vec<Point>, (f64, f64))>, ErreurRoutage> {
     let portee = longueur_m * 1.2 + 100.0;
-    let mut meilleur: Option<(usize, Vec<Point>)> = None;
+    let utile = longueur_m * 0.85;
+    let mut meilleur: Option<(f64, Vec<Point>, (f64, f64))> = None;
     for d in DEVIATIONS {
         let avant = decaler(route.point, route.cap + 180.0 + d, portee);
         let apres = decaler(route.point, route.cap + d, portee);
@@ -237,23 +276,19 @@ async fn tracer(
         let trace = Trace::new(it.points);
         let (m, ecart) = trace.projeter(route.point);
         let marge = m.min(trace.longueur_m() - m);
-        if ecart > 20.0 || marge < longueur_m * 0.85 {
+        if ecart > 20.0 || marge < utile {
             continue;
         }
-        let sorties = it
-            .manoeuvres
-            .iter()
-            .filter(|x| QUITTER.contains(&x.consigne.genre))
-            .filter(|x| (trace.cumul_m[x.debut] - m).abs() < longueur_m * 0.85)
-            .count();
-        if meilleur.as_ref().is_none_or(|(n, _)| sorties < *n) {
-            meilleur = Some((sorties, trace.points));
+        let bornes = meme_route(&trace, &it.manoeuvres, m);
+        let suivie = bornes.1.min(m + utile) - bornes.0.max(m - utile);
+        if meilleur.as_ref().is_none_or(|(s, _, _)| suivie > *s) {
+            meilleur = Some((suivie, trace.points, bornes));
         }
-        if sorties == 0 {
+        if suivie >= 2.0 * utile {
             break;
         }
     }
-    Ok(meilleur.map(|(_, points)| points))
+    Ok(meilleur.map(|(_, points, bornes)| (points, bornes)))
 }
 
 fn deja_couvert(zones: &[(Trace, f64, Option<f64>)], p: Point, sens: Option<f64>) -> bool {
@@ -312,11 +347,17 @@ pub async fn zones(
         }
         let route = sens.unwrap_or(choisie);
         let l = longueur(r.vitesse, &route);
-        let Some(points) = tracer(valhalla, &route, l).await.map_err(injoignable)? else {
+        let Some((points, bornes)) = tracer(valhalla, &route, l).await.map_err(injoignable)? else {
             sans_route += 1;
             continue;
         };
-        let points = segment(points, route.point, l, part_avant(secret, &r.numero));
+        let points = segment(
+            points,
+            route.point,
+            l,
+            part_avant(secret, &r.numero),
+            bornes,
+        );
         if let (Some(debut), Some(fin)) = (points.first(), points.last()) {
             cap_zone = cap_zone.filter(|c| ecart_de_cap(cap(*debut, *fin), *c) <= MEME_SENS);
         }
@@ -541,9 +582,54 @@ mod tests {
             Point::new(46.01, 3.0),
             Point::new(46.05, 3.0),
         ];
-        let s = segment(points, radar, 2000.0, 0.2);
+        let s = segment(points, radar, 2000.0, 0.2, (0.0, f64::INFINITY));
         assert!(s.iter().all(|p| distance_m(*p, radar) > 100.0));
         let l = Trace::new(s).longueur_m();
         assert!((l - 2000.0).abs() < 5.0, "{l}");
+    }
+
+    #[test]
+    fn la_zone_reste_sur_la_route_du_radar() {
+        let axe = |m: f64| decaler(Point::new(46.0, 3.0), 0.0, m);
+        let points: Vec<Point> = (0..=50).map(|i| axe(f64::from(i) * 100.0)).collect();
+        let manoeuvre = |genre, debut, fin, rue: &str| Manoeuvre {
+            temps_s: 0.0,
+            longueur_m: 0.0,
+            debut,
+            fin,
+            peage: false,
+            rues: vec![rue.into()],
+            consigne: crate::valhalla::Consigne {
+                genre,
+                ..Default::default()
+            },
+        };
+        let trace = Trace::new(points.clone());
+        let bornes = |liste: &[Manoeuvre]| {
+            let (debut, fin) = meme_route(&trace, liste, 2500.0);
+            (debut.round(), fin.round())
+        };
+        let coupee = [
+            manoeuvre(1, 0, 20, "D 74"),
+            manoeuvre(26, 20, 21, ""),
+            manoeuvre(27, 21, 40, "N 12"),
+            manoeuvre(10, 40, 50, "D 791"),
+        ];
+        assert_eq!(bornes(&coupee), (2100.0, 4000.0));
+        let gardee = [
+            manoeuvre(1, 0, 20, "N 12"),
+            manoeuvre(26, 20, 21, ""),
+            manoeuvre(27, 21, 40, "N 12"),
+            manoeuvre(8, 40, 50, "D 791"),
+        ];
+        assert_eq!(bornes(&gardee), (0.0, 5000.0));
+        let extremes = |route| {
+            let s = segment(points.clone(), axe(2510.0), 1000.0, 0.8, route);
+            let m = |p: &Point| trace.projeter(*p).0.round();
+            (m(s.first().unwrap()), m(s.last().unwrap()))
+        };
+        assert_eq!(extremes((0.0, 5000.0)), (1710.0, 2710.0));
+        assert_eq!(extremes((2100.0, 4000.0)), (2100.0, 3100.0));
+        assert_eq!(extremes((2100.0, 2600.0)), (1710.0, 2710.0));
     }
 }

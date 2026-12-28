@@ -4,6 +4,7 @@ mod mesures;
 mod overlay_natif;
 mod replay;
 mod capture;
+mod cles;
 mod capture_fenetre;
 mod screen_native;
 mod telechargements;
@@ -113,7 +114,7 @@ pub fn run() {
             estompe_core::telechargements::telechargement_lancer, estompe_core::telechargements::telechargement_ecrire, estompe_core::telechargements::telechargement_annuler,
             telechargements::telechargement_destination, telechargements::telechargement_choisir_dossier,
             foreground::foreground_info, capture::capture_sources, capture::capture_thumb, capture::capture_self,
-            toast::toast_show, screen_native::screen_native_start, screen_native::screen_native_stop,
+            cles::cle_creer, toast::toast_show, screen_native::screen_native_start, screen_native::screen_native_stop,
             mesures::mesures_demarrer, mesures::mesures_arreter, mesures::mesures_systeme, webview2_options::webview2_options_get, webview2_options::webview2_options_set,
             replay::replay_disponible, replay::replay_options, replay::replay_configurer, replay::replay_etat, replay::replay_sauvegarder, replay::replay_partage,
             replay::replay_clips, replay::replay_renommer, replay::replay_supprimer, replay::replay_ouvrir_dossier, replay::replay_stockage, replay::replay_vers_h264,
