@@ -6,5 +6,6 @@ pub mod env;
 pub mod evenements;
 pub mod http;
 pub mod identite;
+pub mod journal;
 pub mod services;
 pub mod sql;
