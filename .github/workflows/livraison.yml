@@ -37,6 +37,7 @@ jobs:
           pr="$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&head=$GITHUB_REPOSITORY_OWNER:develop" --jq '.[0].number // empty')"
           [ -n "$pr" ] || { echo "aucune PR de develop vers main : rien à préparer"; exit 0; }
           node scripts/estompe/bump-version.mjs
+          git diff --quiet -- packages/ui/package.json || { npm ci --ignore-scripts --no-audit --no-fund; npm run ui:sync; }
           node scripts/estompe/changelog.mjs
           node scripts/ci-notes.mjs origin/main > "$RUNNER_TEMP/notes.md"
           jq -n --rawfile body "$RUNNER_TEMP/notes.md" '{title: "chore(release): livraison", body: $body}' | gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$pr" --input - --silent
