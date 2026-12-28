@@ -17,6 +17,7 @@ private const val AUTOUR = 0.2
 private const val DEVANT_M = 800.0
 private const val ANCIEN_MS = 6 * 60_000L
 private const val PANNE_MS = 60_000L
+private const val HALTE_MS = 2 * 60_000L
 
 class Panne {
   private var depuis: Long? = null
@@ -49,6 +50,7 @@ suspend fun Virage.surveiller(voix: Voix) = coroutineScope {
     var lu: Bulletin? = null
     var reperees = emptyList<Reperee>()
     positions.collect { position ->
+      if (position.speed >= ARRET_VITESSE) dernierRoulement = System.currentTimeMillis()
       val alertes = bulletin.value
       if (ligne == null) {
         reperees = reperer(alertes?.alertes.orEmpty(), devant(position))
@@ -99,11 +101,14 @@ private fun troncon(ligne: Ligne, de: Double, a: Double) =
 
 fun Bulletin.enPanne(maintenant: Long) = maintenant - recu > ANCIEN_MS
 
-fun Virage.alertesPerdues(maintenant: Long = System.currentTimeMillis()): String? = bulletin.value?.takeIf { it.enPanne(maintenant) }?.let {
+fun roule(dernierRoulement: Long, maintenant: Long) = maintenant - dernierRoulement < HALTE_MS
+
+fun Virage.alertesPerdues(maintenant: Long = System.currentTimeMillis()): String? = bulletin.value?.takeIf { it.enPanne(maintenant) && !roule(dernierRoulement, maintenant) }?.let {
   if (it.recu == 0L) getString(R.string.alertes_absentes) else getString(R.string.alertes_anciennes, ((maintenant - it.recu) / 60_000).toInt())
 }
 
 fun Virage.alertesReduites(): String? = when {
+  roule(dernierRoulement, System.currentTimeMillis()) -> null
   !circulation.confirmee -> getString(R.string.bouchons_inconnus)
   bulletin.value?.manquantes.orEmpty().isNotEmpty() -> getString(R.string.alertes_partielles)
   else -> null
