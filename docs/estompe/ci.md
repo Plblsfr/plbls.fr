@@ -14,7 +14,7 @@ La CI est commune au monorepo (`.github/workflows/` à la racine). Runners GitHu
 | `entretien.yml` | push sur `develop`, lancement manuel | caches lus par les PR, image de job, miroir de ffmpeg |
 | `estompe-beta.yml` | lancement manuel sur la branche d'une PR | check, tests et build du front de la PR, puis image `ghcr.io/plblsfr/web:beta` (et `beta-pr<n>`, `beta-<sha>`) ; ni `latest`, ni tag, ni release |
 | `sentinelle-analyse.yml` | chaque matin, ou à la main | failles connues des dépendances et des images, envoyées à Sentinelle ([`docs/sentinelle`](../sentinelle/README.md)) |
-| `packages-cleanup.yml` | chaque dimanche, ou à la main | nettoyage des images de `ghcr.io/plblsfr/*` |
+| `packages-cleanup.yml` | après chaque livraison, chaque dimanche, ou à la main | nettoyage des images de `ghcr.io/plblsfr/*` |
 | `_image.yml`, `_natif.yml` | appelés par les autres | une image Docker ; une app native sur sa plateforme |
 
 Contrôles obligatoires des rulesets `develop` et `main` (`scripts/configurer-github.sh`) : `ci` et `conventions`. Sur la PR de livraison, le contrôle `ci`
@@ -85,6 +85,9 @@ Les images candidates (`candidat-…`) sont gardées 30 jours par `packages-clea
   - `scripts/ci-tags.sh` pose sur la fusion le tag annoté de chaque version qui n'en a pas encore, un par un, avec `CI_PAT` (jeton d'un admin : le ruleset `tags de livraison` leur réserve la création). Aucun tag existant n'est touché ;
   - `scripts/ci-release.sh` crée une seule release `livraison-AAAA.MM.JJ` (`-2` le même jour) : notes de `scripts/ci-notes.mjs`, `sortie/release/` des apps livrées, archives de `@plbls/ui`. Elle est
     remplie en brouillon puis publiée, car une release publiée est immuable.
+- `retention`, `retention-images` (`scripts/ci-retention.mjs`) : gardent les trois dernières releases `livraison-…`, puis les trois derniers tags de chaque composant
+  (tous supprimés pour un projet retiré de `COMPOSANTS`) et les trois dernières versions de chaque image : N est `latest`, N-2 est `deprecated` (aussi indiquée dans la release). La release part avant
+  son tag, verrouillé tant qu'elle existe. `node scripts/ci-retention.mjs depot --simuler` liste sans supprimer ; pour les images, lancer `packages-cleanup.yml` à la main.
 
 Un run en échec se relance sur `main` (jobs en échec) : ce qui est déjà publié est laissé tel quel. Une livraison sans version montée ne crée ni tag ni release.
 
@@ -134,8 +137,8 @@ peut pas publier ; les autres jobs se rabattent sur `GITHUB_TOKEN`, qui n'écrit
 
 ## Ajouter un projet
 
-- Service Rust : son nom dans `SERVICES_RUST` de `scripts/estompe/version.mjs`, d'où viennent son image, ses tests et sa version. Compléter `PACKAGES` (`packages-cleanup.yml`)
-  et, si le démarrage demande une variable de plus, `scripts/ci-essai-image.sh`.
+- Service Rust : son nom dans `SERVICES_RUST` de `scripts/estompe/version.mjs`, d'où viennent son image, ses tests, sa version et son nettoyage.
+  Si le démarrage demande une variable de plus, compléter `scripts/ci-essai-image.sh`.
 - App native : ses scripts dans `apps/<projet>/<plateforme>/ci/`, une ligne dans `APPS` et `COMPOSANTS` de `scripts/ci-plan.mjs`, et son dossier dans `ELEMENTS` de `scripts/estompe/version.mjs`. Une plateforme de plus pour une app existante : ses scripts seulement.
 - Projet npm : une ligne dans `espaces` de `scripts/ci-plan.mjs`.
 - Autre : un booléen dans `ci-plan.mjs` et un job dans `ci.yml`, ajouté aux `needs` de `ci`. Les rulesets ne changent pas.

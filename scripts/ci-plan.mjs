@@ -39,7 +39,7 @@ const APPS = {
   virage: { composant: 'virage', cle: 'VIRAGE', verifie: ['apps/virage/**', 'plbls.env'], chemins: ['apps/virage/**', 'plbls.env'] },
 }
 
-const COMPOSANTS = {
+export const COMPOSANTS = {
   ...Object.fromEntries(SERVICES_RUST.map((s) => [s, { version: s, images: [s] }])),
   ui: { version: 'ui', images: ['plbls-ui'], archives: 'packages/ui/scripts/archives.sh' },
   'estompe-api': { version: 'api', images: ['estompe', 'estompe-dictee'] },
