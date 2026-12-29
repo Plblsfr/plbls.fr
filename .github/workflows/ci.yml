@@ -99,7 +99,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        sections: [defilement, entracte sablier cinema, tirelire pellicule composants, atelier]
+        sections: [defilement, entracte sablier cinema, tirelire pellicule pellicule-solo composants, atelier]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

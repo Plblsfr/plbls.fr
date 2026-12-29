@@ -1,5 +1,5 @@
 import { defineConfig } from 'vitest/config'
-import { loadEnv, type Plugin } from 'vite'
+import { build, loadEnv, type Plugin } from 'vite'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { VitePWA } from 'vite-plugin-pwa'
 import { readFileSync } from 'node:fs'
@@ -7,7 +7,7 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 // Version de l'app : celle de tauri.conf.json (la CI y écrit celle de .version avant le build).
-const appVersion: string = JSON.parse(readFileSync('../../apps/estompe/windows/src-tauri/tauri.conf.json', 'utf8')).version
+export const appVersion: string = JSON.parse(readFileSync('../../apps/estompe/windows/src-tauri/tauri.conf.json', 'utf8')).version
 
 // Chaque plateforme (web, windows, macos, android) a son dossier avec son `src/platform.ts` ; le mode de build la choisit (`--mode windows`).
 // web : plateforme/ (image nginx) ; windows, macos et android : apps/estompe/<plateforme> (coques Tauri).
@@ -23,7 +23,7 @@ const nativeEnv = (mode: string) => {
   return Object.fromEntries(Object.entries(VARIABLES_NATIVES).map(([vite, cle]) => [`import.meta.env.${vite}`, JSON.stringify(env[vite] || plblsEnv[cle] || '')]))
 }
 
-const guillemetsInsecables: Plugin = {
+export const guillemetsInsecables: Plugin = {
   name: 'guillemets-insecables',
   apply: 'build',
   enforce: 'pre',
@@ -43,6 +43,23 @@ const atelier = (mode: string): Plugin => {
         if (native(mode) || /e2e-(?!atelier)/.test(sortie)) return
         const { construireAtelier } = await import('./atelier/construire.mjs')
         await construireAtelier(sortie)
+      },
+    },
+  }
+}
+
+const solo = (mode: string): Plugin => {
+  let sortie = ''
+  return {
+    name: 'solo',
+    apply: 'build',
+    configResolved: (c) => { sortie = resolve(c.root, c.build.outDir) },
+    closeBundle: {
+      order: 'post',
+      sequential: true,
+      async handler() {
+        if (native(mode) || /e2e-/.test(sortie)) return
+        await build({ configFile: dir('vite.solo.config.ts'), build: { outDir: resolve(sortie, 'solo/pellicule') } })
       },
     },
   }
@@ -84,6 +101,7 @@ export default defineConfig(({ mode }) => ({
       },
     }),
     atelier(mode),
+    solo(mode),
   ],
   define: { __APP_VERSION__: JSON.stringify(appVersion), ...nativeEnv(mode) },
   build: { target: 'es2022', sourcemap: false, assetsInlineLimit: (fichier) => (fichier.endsWith('.woff2') ? false : undefined) },
