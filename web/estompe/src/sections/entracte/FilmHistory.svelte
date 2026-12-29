@@ -1,8 +1,8 @@
 <script lang="ts">
   import { Attente, EtatVide, Etiquette, Bouton, BoutonIcone, confirmer } from '@plbls/ui-svelte'
-  import { filmsApi } from '../../lib/api'
+  import { filmsApi } from './api'
   import { completerEntete } from '../../lib/entete.svelte'
-  import { hrefs } from '../../lib/route.svelte'
+  import { hrefFilms } from './adresses'
   import { messageOf, notify } from '../../lib/ui'
   import { garderPlace } from '../../lib/place.svelte'
   import FilmPoster from './FilmPoster.svelte'
@@ -18,7 +18,7 @@
   const days = $derived(historyDays(items, new Date()))
   const serie = (e: HistoryEntry) => e.item.kind === 'episode' && !!e.item.series_id
   const groupe = (e: HistoryEntry) => e.episodes.length > 1
-  const cible = (e: HistoryEntry) => hrefs.films('item', groupe(e) ? e.item.series_id! : e.item.id)
+  const cible = (e: HistoryEntry) => hrefFilms('item', groupe(e) ? e.item.series_id! : e.item.id)
   const titre = (e: HistoryEntry) => e.item.series_title ?? e.item.title
   const heure = (e: HistoryEntry) => new Date(e.seen_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
   function detail(e: HistoryEntry): string {
@@ -72,7 +72,7 @@
     <Attente {erreur} reessayer={() => load(0)} texte="Lecture de ton historique…" />
   {:else if !days.length}
     <EtatVide icone="film" texte="Ce que tu as vu s’inscrit ici, jour par jour, quand tu l’as regardé jusqu’au bout.">
-      {#snippet action()}<a class="plbls-button plbls-button--contour" href={hrefs.films()}>Voir les films</a>{/snippet}
+      {#snippet action()}<a class="plbls-button plbls-button--contour" href={hrefFilms()}>Voir les films</a>{/snippet}
     </EtatVide>
   {:else}
     {#each days as d (d.key)}

@@ -1,23 +1,14 @@
 import type { IconName } from '@plbls/ui-svelte'
-import { filmsApi } from './api'
 import { platform } from './platform'
-import { hrefs, router } from './route.svelte'
 import { classer, rang, trier } from './search'
 import { app } from './store.svelte'
-import { sablierApi } from '../sections/sablier/sablier'
-import { servicesInscrits, type Contenu, type Source } from '../socle/registre'
-
-export const CONTENUS_MAX = 5
+import { CONTENUS_MAX, servicesInscrits, type Contenu, type Source } from '../socle/registre'
 
 export interface Groupe { id: string; titre: string; icone: IconName; q: string; items: Contenu[] }
-
-const vers = (href: string) => () => router.go(href)
 
 export function sources(): Source[] {
   const liste: (Source | false)[] = [
     ...servicesInscrits().map((s) => app.ouvert(s.id) && !!s.contenus && s.contenus),
-    app.movies && { id: 'films', titre: 'Films et séries', icone: 'entracte', chercher: async (q) => (await filmsApi.library({ q, limit: String(CONTENUS_MAX) })).items.map((f) => ({ id: f.id, titre: f.series_title ?? f.title, detail: [f.kind === 'movie' ? 'Film' : 'Série', f.year].filter(Boolean).join(' · '), ouvrir: vers(hrefs.films('item', f.id)) })) },
-    app.stats && { id: 'trophees', titre: 'Trophées', icone: 'trophee', lire: async () => { const t = await sablierApi.trophees(); return [...new Map([...t.in_progress.map((x) => ({ x, detail: 'En cours' })), ...t.unlocked.map((x) => ({ x, detail: 'Gagné' }))].map((e) => [e.x.key, e])).values()].map(({ x, detail }) => ({ id: x.key, titre: x.name, detail, ouvrir: vers(`${hrefs.stats('trophees')}?q=${encodeURIComponent(x.name)}`) })) } },
     ...platform.spaces.map((e): Source | false => !!e.contenus && e.visible() && { id: e.id, titre: e.title, icone: e.icon, lire: e.contenus }),
   ]
   return liste.filter((s) => !!s)

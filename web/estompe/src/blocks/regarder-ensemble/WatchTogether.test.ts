@@ -1,9 +1,10 @@
 import { fireEvent, render } from '@testing-library/svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { api, filmsApi } from '../../lib/api'
+import { api } from '../../lib/api'
+import { lectureApi } from '../../socle/lecture/api'
 import { app } from '../../lib/store.svelte'
 import { tick } from 'svelte'
-import { providers, type Adapter, type Handlers } from './providers'
+import { providers, type Adapter, type Handlers } from '../../socle/lecture/providers'
 import WatchTogether from './WatchTogether.svelte'
 
 describe('salon cinéma : recharger le lecteur', () => {
@@ -86,7 +87,7 @@ describe('salon cinéma : recharger le lecteur', () => {
   it('à la fin d’un épisode, « Épisode suivant » passe la séance au titre suivant de la file', async () => {
     vi.spyOn(api, 'watchReady').mockResolvedValue(undefined as never)
     const action = vi.spyOn(api, 'watchAction').mockResolvedValue(undefined as never)
-    const fin = vi.spyOn(filmsApi, 'outroSkipped').mockResolvedValue()
+    const fin = vi.spyOn(lectureApi, 'outroSkipped').mockResolvedValue()
     const { load, pret, temps } = seance({ queue: suite })
     const vue = render(WatchTogether, { channelId: 'c1', people: [], kind: 'cinema' })
     await vi.waitFor(() => expect(load).toHaveBeenCalled())

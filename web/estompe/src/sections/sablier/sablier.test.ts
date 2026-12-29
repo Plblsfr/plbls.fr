@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { setUnauthorizedHandler } from '../../lib/api'
+import { setUnauthorizedHandler } from '../../socle/http'
 import { AUJOURDHUI, fauxClient, recaps, statsPleines, statsVides, trophees, usage } from './essais'
 import { adminApi, lecturesDe, lienSablierActif, liensSablier, sablierApi, type Periode } from './sablier'
 import { EtatSablier } from './sablier.svelte'

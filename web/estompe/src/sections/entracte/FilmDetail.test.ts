@@ -1,6 +1,6 @@
 import { render } from '@testing-library/svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { filmsApi } from '../../lib/api'
+import { filmsApi } from './api'
 import FilmDetail from './FilmDetail.svelte'
 
 const film = { id: 'f', kind: 'movie', title: 'Le Règne', original_title: null, year: 2023, overview: null, genres: [], season: null, episode: null, series_id: null, series_title: null, poster: false, backdrop: false, duration: 7200, available: true, progress: null, audio: [], subtitles: [] }

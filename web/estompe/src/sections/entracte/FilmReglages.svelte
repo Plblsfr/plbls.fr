@@ -1,7 +1,6 @@
 <script lang="ts">
   import { Interrupteur } from '@plbls/ui-svelte'
   import { platform } from '../../lib/platform'
-  import { app } from '../../lib/store.svelte'
   import { garderPlace } from '../../lib/place.svelte'
   import BoutonPrevenir from './BoutonPrevenir.svelte'
   import { entracte } from './entracte.svelte'
@@ -11,7 +10,7 @@
   const store = () => { try { return localStorage } catch { return null } }
   let prefs = $state(playPrefs(store()))
   const reseauConnu = (platform.network?.kind() ?? 'unknown') !== 'unknown'
-  const droits = $derived(app.entracteMe?.permissions)
+  const droits = $derived(entracte.moi?.permissions)
 
   function regler(change: Partial<PlayPrefs>) {
     prefs = { ...prefs, ...change }

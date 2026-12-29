@@ -2,8 +2,9 @@
   import { Attente, Icon } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { garderPlace } from '../../lib/place.svelte'
-  import { hrefs } from '../../lib/route.svelte'
-  import { app } from '../../lib/store.svelte'
+  import { offre } from '../../socle/registre'
+  import { hrefStats } from './adresses'
+  import { messagerie } from '../../socle/messagerie'
   import { pluriel } from './formats'
   import { titre } from './periodes'
   import SablierActivite from './SablierActivite.svelte'
@@ -19,7 +20,8 @@
   suivrePeriode(sablier)
   onMount(() => { void sablier.ouvrir() })
 
-  const nomSalon: NomSalon = (serveur, salon) => app.details[serveur]?.channels.find((c) => c.id === salon)?.name ?? null
+  const films = offre('badges')
+  const nomSalon: NomSalon = (serveur, salon) => messagerie()?.nomDuSalon(serveur, salon) ?? null
   const pret = $derived(sablier.charge && !!sablier.stats && !!sablier.trophees && !!sablier.series)
   const vide = $derived(aucuneActivite(sablier.stats, sablier.trophees))
   const t = $derived(titre(sablier.periode, sablier.date))
@@ -38,10 +40,8 @@
         <Icon name="sablier" size={44} />
         <h2 class="sab-h2">Rien à raconter pour l’instant</h2>
         <p>Tes stats se remplissent dès que tu regardes un titre, envoies un message ou passes en vocal. Elles restent privées tant que tu n’en décides pas autrement.</p>
-        {#if app.movies}
-          <div class="sab-ligne" style:justify-content="center">
-            {#if app.movies}<a class="plbls-button" href={hrefs.films()}>Ouvrir Entracte</a>{/if}
-          </div>
+        {#if films?.badges.ouvert()}
+          <div class="sab-ligne" style:justify-content="center"><a class="plbls-button" href={films.service.adresse}>Ouvrir {films.service.nom}</a></div>
         {/if}
       </div>
       {#if aDebloquer > 0}
@@ -71,7 +71,7 @@
       <section class="sab-sec" aria-label="Presque là">
         <div class="sab-tete">
           <h2 class="sab-h2">{proches.length ? 'Presque là' : 'Trophées'}</h2>
-          <a class="plbls-button plbls-button--contour" href={hrefs.stats('trophees')}>Voir tous mes trophées</a>
+          <a class="plbls-button plbls-button--contour" href={hrefStats('trophees')}>Voir tous mes trophées</a>
         </div>
         {#if proches.length}
           <ul class="sab-g sab-g-proches">

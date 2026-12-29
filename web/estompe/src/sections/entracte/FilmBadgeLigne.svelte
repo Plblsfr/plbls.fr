@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import { filmsApi } from '../../lib/api'
+  import { filmsApi } from './api'
   import type { FilmDetail } from './films'
 
   const fiches = new Map<string, Promise<FilmDetail | null>>()

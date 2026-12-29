@@ -1,4 +1,4 @@
-import { hrefs } from '../../lib/route.svelte'
+import { hrefFilms } from './adresses'
 import type { ArrTitle } from './arr'
 import type { FilmItem } from './films'
 
@@ -182,7 +182,7 @@ export function rubriques(droits: EntracteMe['permissions'] | undefined, n: { mo
 }
 
 /** « Reprendre » appartient à l'accueil ; pendant une recherche, aucune rubrique n'est en avant. */
-export const hrefRecherche = (q: string) => `${hrefs.films('search')}?${new URLSearchParams({ q })}`
+export const hrefRecherche = (q: string) => `${hrefFilms('search')}?${new URLSearchParams({ q })}`
 
 export function rubriqueActive(id: string | undefined, section: string | undefined): boolean {
   if (id === undefined) return !section || section === 'continue'

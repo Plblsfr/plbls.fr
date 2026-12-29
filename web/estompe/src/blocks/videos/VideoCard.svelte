@@ -3,7 +3,7 @@
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
-  import { PROVIDER_LABEL } from '../regarder-ensemble/providers'
+  import { PROVIDER_LABEL } from '../../socle/lecture/providers'
   import { lecteurIntegre, playable, playLink, videoTitle } from './videos'
   import { videos } from './videos.svelte'
   import { hrefs } from '../../lib/route.svelte'

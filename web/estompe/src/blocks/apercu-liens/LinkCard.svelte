@@ -1,7 +1,6 @@
 <script lang="ts" module>
   import { Icon } from '@plbls/ui-svelte'
   import { Lru } from '../../lib/lru'
-  import { hrefs } from '../../lib/route.svelte'
   import type { LinkPreview } from '../../lib/types'
 
   const cache = new Lru<string, Promise<LinkPreview | null>>(200)
@@ -9,13 +8,13 @@
 
 <script lang="ts">
   import { api } from '../../lib/api'
-  import { app } from '../../lib/store.svelte'
   import Lightbox from '../../components/Lightbox.svelte'
   import { youtubeVideo } from '../regarder-ensemble/youtube'
-  import FilmBadgeAnimee from '../../sections/entracte/FilmBadgeAnimee.svelte'
+  import { offre } from '../../socle/registre'
 
   let { url, message, onintegre }: { url: string; message?: string; onintegre?: (integre: boolean) => void } = $props()
 
+  const badges = offre('badges')?.badges
   const yt = $derived(youtubeVideo(url))
   // Le lecteur n'est chargé qu'au clic ; une miniature introuvable (vidéo indisponible) laisse le lien simple.
   let playing = $state(false)
@@ -29,7 +28,7 @@
 
   $effect(() => {
     let actif = true
-    void preview.then((p) => { if (actif) onintegre?.(!!p?.entracte_badge) })
+    void preview.then((p) => { if (actif) onintegre?.(!!badges && !!p?.entracte_badge) })
     return () => { actif = false }
   })
 </script>
@@ -63,11 +62,11 @@
   {/if}
 {:else}
 {#await preview then p}
-  {#if p?.entracte_badge}
+  {#if badges && p?.entracte_badge}
     {@const b = p.entracte_badge}
     <div class="lien-badge">
-      <FilmBadgeAnimee badge={b} />
-      {#if app.entracteMe}<a class="v-note lien-badge-fiche" href={hrefs.films('item', b.title_id)}>Voir la fiche dans Entracte</a>{/if}
+      <badges.Carte badge={b} />
+      {#if badges.ouvert()}<a class="v-note lien-badge-fiche" href={badges.fiche(b.title_id)}>Voir la fiche dans Entracte</a>{/if}
     </div>
   {:else if p}
     <a class="lien-apercu" class:avec-image={!!p.image} href={p.url} target="_blank" rel="noopener noreferrer nofollow">

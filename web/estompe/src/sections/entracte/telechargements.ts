@@ -1,4 +1,5 @@
-import { ENTRACTE_URL, requestAt } from '../../lib/api'
+import { requestAt } from '../../socle/http'
+import { ENTRACTE_URL } from '../../socle/lecture/api'
 
 export interface LienTelechargement { url: string; name: string; size: number; expires_in: number }
 

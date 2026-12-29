@@ -1,18 +1,18 @@
 <script lang="ts">
-  import ChoixDestinataire from '../../components/ChoixDestinataire.svelte'
-  import { envoyerA, personnesProposees, salonsProposes, type Destinataire } from '../../lib/destinataires'
+  import { messagerie, type Destinataire } from '../../socle/messagerie'
   import { notify } from '../../lib/ui'
   import { etiquetteBadge, lienBadge, type FilmBadge } from './badges'
 
   let { badge, onsent }: { badge: FilmBadge; onsent?: () => void } = $props()
 
+  const m = messagerie()
   let occupe = $state('')
-  const gens = $derived([...personnesProposees(), ...salonsProposes()])
+  const gens = $derived(m ? [...m.personnes(), ...m.salons()] : [])
 
   async function envoyer(d: Destinataire) {
     occupe = d.cle
     try {
-      await envoyerA(d, `${etiquetteBadge(badge)} : ${badge.title}\n${lienBadge(badge)}`)
+      await m!.envoyer(d, `${etiquetteBadge(badge)} : ${badge.title}\n${lienBadge(badge)}`)
       notify.ok(`Badge envoyé à ${d.nom}.`)
       onsent?.()
     } catch (e) {
@@ -23,4 +23,4 @@
   }
 </script>
 
-<ChoixDestinataire label="Envoyer à" placeholder="Une personne, un salon…" maxlength={60} {gens} {occupe} action="Envoyer" introuvable="Personne ni salon à ce nom." onchoix={(d) => void envoyer(d)} />
+{#if m}<m.ChoixDestinataire label="Envoyer à" placeholder="Une personne, un salon…" maxlength={60} {gens} {occupe} action="Envoyer" introuvable="Personne ni salon à ce nom." onchoix={(d) => void envoyer(d)} />{/if}

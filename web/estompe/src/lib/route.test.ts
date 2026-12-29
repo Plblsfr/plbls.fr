@@ -1,27 +1,29 @@
 import { describe, expect, it, vi } from 'vitest'
-import { sectionDe } from './battement'
+import { sectionDe } from '../sections/sablier/battement'
 import '../services'
+import { hrefStats } from '../sections/sablier/adresses'
+import { hrefFilms } from '../sections/entracte/adresses'
 import { hrefVoyages } from '../sections/escale/adresses'
 import { hrefTirelire } from '../sections/tirelire/vues'
 import { hrefs, nomDeRoute, parseHash, router } from './route.svelte'
 
 describe('route de la section Stats', () => {
   it('lit #/stats, sa sous-section et son identifiant', () => {
-    expect(parseHash('#/stats')).toEqual({ name: 'stats', section: undefined, id: undefined, detail: undefined })
-    expect(parseHash('#/stats/recaps')).toEqual({ name: 'stats', section: 'recaps', id: undefined, detail: undefined })
-    expect(parseHash('#/stats/recaps/12')).toEqual({ name: 'stats', section: 'recaps', id: '12', detail: undefined })
-    expect(parseHash('#/stats/admin/personnes/kc%2Fa')).toEqual({ name: 'stats', section: 'admin', id: 'personnes', detail: 'kc/a' })
+    expect(parseHash('#/stats')).toEqual({ name: 'service', service: 'stats', section: undefined, id: undefined, detail: undefined })
+    expect(parseHash('#/stats/recaps')).toEqual({ name: 'service', service: 'stats', section: 'recaps', id: undefined, detail: undefined })
+    expect(parseHash('#/stats/recaps/12')).toEqual({ name: 'service', service: 'stats', section: 'recaps', id: '12', detail: undefined })
+    expect(parseHash('#/stats/admin/personnes/kc%2Fa')).toEqual({ name: 'service', service: 'stats', section: 'admin', id: 'personnes', detail: 'kc/a' })
   })
 
   it('écrit les liens de la section', () => {
-    expect(hrefs.stats()).toBe('#/stats')
-    expect(hrefs.stats('partage')).toBe('#/stats/partage')
-    expect(hrefs.stats('recaps', 12)).toBe('#/stats/recaps/12')
-    expect(hrefs.stats('admin', 'personnes', 'kc/a')).toBe('#/stats/admin/personnes/kc%2Fa')
+    expect(hrefStats()).toBe('#/stats')
+    expect(hrefStats('partage')).toBe('#/stats/partage')
+    expect(hrefStats('recaps', 12)).toBe('#/stats/recaps/12')
+    expect(hrefStats('admin', 'personnes', 'kc/a')).toBe('#/stats/admin/personnes/kc%2Fa')
   })
 
   it('le battement range la route dans la section sablier', () => {
-    expect(sectionDe(parseHash('#/stats/recaps').name)).toBe('sablier')
+    expect(sectionDe(nomDeRoute(parseHash('#/stats/recaps')))).toBe('sablier')
   })
 })
 
@@ -67,7 +69,7 @@ describe('une adresse par page de réglages et par fiche', () => {
     expect(parseHash(hrefs.reglagesServeur('s1', 'roles'))).toEqual({ name: 'channel', serverId: 's1', reglages: 'roles' })
     expect(parseHash(hrefs.reglagesServeur('s1'))).toEqual({ name: 'channel', serverId: 's1', reglages: '' })
     expect(parseHash(hrefs.admin('logs'))).toEqual({ name: 'admin', section: 'logs', id: undefined })
-    expect(parseHash(hrefs.films('admin', 'fiche', 'radarr-12'))).toEqual({ name: 'films', section: 'admin', id: 'fiche', detail: 'radarr-12' })
+    expect(parseHash(hrefFilms('admin', 'fiche', 'radarr-12'))).toEqual({ name: 'service', service: 'films', section: 'admin', id: 'fiche', detail: 'radarr-12' })
   })
 
   it('garde le filtre dans l’adresse sans ajouter d’étape', () => {

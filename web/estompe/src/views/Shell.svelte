@@ -4,7 +4,7 @@
   import { tick, untrack } from 'svelte'
   import { app } from '../lib/store.svelte'
   import { badge } from '../lib/format'
-  import { router, hrefs, nomDeRoute, type Route } from '../lib/route.svelte'
+  import { router, hrefs, nomDeRoute } from '../lib/route.svelte'
   import type { Service } from '../lib/services'
   import { ongletsService } from '../lib/ongletsservice'
   import { channelKey, dmKey, isVoiceKind } from '../lib/types'
@@ -163,9 +163,8 @@
     if (demarrage) return
     if (route.name === 'home') untrack(() => void aTraiter.relire())
   })
-  const SERVICES: Partial<Record<Route['name'], Service>> = { films: 'movies', stats: 'stats' }
   const inscrit = $derived(route.name === 'service' ? serviceInscrit(route.service) : undefined)
-  const service = $derived(inscrit?.id ?? SERVICES[route.name])
+  const service = $derived(inscrit?.id)
   const ouvert = $derived(!!service && (app.ouvert(service) || !!app.attentes[service]))
   const space = $derived(route.name === 'space' ? platform.spaces.find((s) => s.id === route.space) : undefined)
   const introuvable = $derived(route.name === 'channel' && !!route.serverId && (app.details[route.serverId] ? !!route.channelId && !detail?.channels.some((c) => c.id === route.channelId) : !app.servers.some((s) => s.id === route.serverId)))
@@ -221,10 +220,6 @@
       {#key serverId}<ServerSettingsModal {detail} section={reglagesServeur} onclose={() => router.quitterAnnexe(hrefs.channel(serverId))} />{/key}
     {:else if route.name === 'admin' && app.isAdmin}
       <EspaceDiffere charger={ESPACES.admin} section={route.section} />
-    {:else if ouvert && route.name === 'films'}
-      <EspaceDiffere charger={ESPACES.films} service="movies" section={route.section} id={route.id} />
-    {:else if ouvert && route.name === 'stats'}
-      <EspaceDiffere charger={ESPACES.sablier} service="stats" section={route.section} id={route.id} detail={route.detail} />
     {:else if ouvert && inscrit && route.name === 'service'}
       {#key inscrit.id}<EspaceDiffere charger={inscrit.espace} service={inscrit.id} section={route.section} id={route.id} detail={route.detail} requete={route.requete} />{/key}
     {:else if route.name === 'atelier' && discussions}

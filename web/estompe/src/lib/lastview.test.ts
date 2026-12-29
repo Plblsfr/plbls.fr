@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import '../services'
 import { clearLastView, lastViewConv, lastViewHref, saveLastView } from './lastview'
 
 const servers = [{ id: 's1' }]

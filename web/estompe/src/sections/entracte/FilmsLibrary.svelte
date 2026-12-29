@@ -1,8 +1,9 @@
 <script lang="ts">
   import { Attente, Icon, EtatVide, Bouton, BoutonIcone, Squelette } from '@plbls/ui-svelte'
-  import { filmsApi } from '../../lib/api'
-  import { hrefs, router } from '../../lib/route.svelte'
-  import { app } from '../../lib/store.svelte'
+  import { filmsApi } from './api'
+  import { router } from '../../lib/route.svelte'
+  import { hrefFilms } from './adresses'
+  import { entracte } from './entracte.svelte'
   import { messageOf, notify } from '../../lib/ui'
   import { garderPlace } from '../../lib/place.svelte'
   import FilmPoster from './FilmPoster.svelte'
@@ -33,9 +34,9 @@
   const une = $derived(films.resume[0])
   const suite = $derived(films.resume.slice(1, 4))
   const meta = (i: FilmItem) => i.kind === 'series' ? 'Série' : [i.year, i.duration ? shortDuration(i.duration) : ''].filter(Boolean).join(' · ')
-  const target = (i: FilmItem) => hrefs.films('item', i.id)
+  const target = (i: FilmItem) => hrefFilms('item', i.id)
   const fromSeries = (i: FilmItem) => i.kind === 'episode' && !!i.series_id
-  const fiche = (i: FilmItem) => hrefs.films('item', fromSeries(i) ? i.series_id! : i.id)
+  const fiche = (i: FilmItem) => hrefFilms('item', fromSeries(i) ? i.series_id! : i.id)
   const sur = (i: FilmItem) => (i.kind === 'episode' ? ['Série', episodeLabel(i)].filter(Boolean).join(' · ') : 'Film')
   const reste = (i: FilmItem) => [i.series_title ? i.title : '', i.progress ? remaining(i.progress) : ''].filter(Boolean).join(' · ')
 
@@ -91,7 +92,7 @@
 
   $effect(() => { section; genre; year; sort; erreur = ''; void load(0) })
   const lireGenres = () => filmsApi.genres().then((g) => { genres = g.genres }).catch(() => {})
-  const relire = () => Promise.all([load(0), genres.length ? null : lireGenres(), accueil ? films.refresh(!!app.entracteMe?.permissions.admin).catch(() => {}) : null])
+  const relire = () => Promise.all([load(0), genres.length ? null : lireGenres(), accueil ? films.refresh(!!entracte.moi?.permissions.admin).catch(() => {}) : null])
   void lireGenres()
 </script>
 
@@ -112,7 +113,7 @@
 
   {#if showResume && une}
     <section class="film-section">
-      <div class="film-section-head"><h2 class="v-titre"><span class="film-surligne">Reprendre</span></h2>{#if films.resume.length > 1}<a class="v-note film-all" href={hrefs.films('continue')}>Tout voir · {films.resume.length}</a>{/if}</div>
+      <div class="film-section-head"><h2 class="v-titre"><span class="film-surligne">Reprendre</span></h2>{#if films.resume.length > 1}<a class="v-note film-all" href={hrefFilms('continue')}>Tout voir · {films.resume.length}</a>{/if}</div>
       <div class="film-une">
         <article class="film-une-grand">
           <span class="film-une-art"><FilmPoster id={une.id} title={une.series_title ?? une.title} image={une.backdrop} type="fond" width={1280} /></span>
@@ -122,7 +123,7 @@
             {#if reste(une)}<p class="film-une-reste">{reste(une)}</p>{/if}
             {#if une.progress}<span class="film-bar"><span style="width:{percent(une.progress)}"></span></span>{/if}
             <div class="film-une-actions">
-              <a class="plbls-button film-btn-rose" href={hrefs.films('watch', une.id)}><Icon name="lecture" size={18} /> Reprendre</a>
+              <a class="plbls-button film-btn-rose" href={hrefFilms('watch', une.id)}><Icon name="lecture" size={18} /> Reprendre</a>
               <a class="plbls-button film-btn-clair" href={fiche(une)}>Voir la fiche</a>
               <Bouton class="film-btn-clair" onclick={() => void retirer(une)}>Retirer de Reprendre</Bouton>
             </div>
@@ -132,7 +133,7 @@
           <div class="film-une-suite">
             {#each suite as r (r.id)}
               <div class="film-retirable">
-                <a class="film-reprise" href={hrefs.films('watch', r.id)}>
+                <a class="film-reprise" href={hrefFilms('watch', r.id)}>
                   <span class="film-reprise-art"><FilmPoster id={r.id} title={r.series_title ?? r.title} image={r.backdrop} type="fond" width={480} /><span class="film-reprise-play" aria-hidden="true"><Icon name="lecture" size={14} /></span></span>
                   <span class="film-reprise-meta">
                     <strong>{r.series_title ?? r.title}</strong>
@@ -153,7 +154,7 @@
     {#if gridHeading}
       <div class="film-section-head"><h2 class="v-titre">{gridHeading}</h2>
         {#if filtering}<Bouton variante="contour" compact onclick={() => router.regler({ genre: '', annee: '' })}>Effacer le filtre</Bouton>
-        {:else}<a class="v-note film-all" href={hrefs.films('movies')}>Tous les films</a><a class="v-note film-all" href={hrefs.films('series')}>Toutes les séries</a>{/if}
+        {:else}<a class="v-note film-all" href={hrefFilms('movies')}>Tous les films</a><a class="v-note film-all" href={hrefFilms('series')}>Toutes les séries</a>{/if}
       </div>
     {/if}
     {#if erreur || (loading && !affiches.length)}
@@ -164,7 +165,7 @@
       </Attente>
     {:else if !affiches.length}
       <EtatVide icone="film" texte={fromList ? 'Les films que tu commences t’attendent ici, à l’endroit où tu t’es arrêté.' : filtering ? 'Aucun titre ne correspond.' : 'Aucun titre disponible pour l’instant.'}>
-        {#snippet action()}{#if fromList}<a class="plbls-button plbls-button--contour" href={hrefs.films()}>Voir les films</a>{/if}{/snippet}
+        {#snippet action()}{#if fromList}<a class="plbls-button plbls-button--contour" href={hrefFilms()}>Voir les films</a>{/if}{/snippet}
       </EtatVide>
     {:else}
       <div class="film-grid">

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { filmsApi } from '../../lib/api'
+  import { filmsApi } from './api'
   import { tint } from './films'
   import { quandVisible } from '../../lib/visible'
 

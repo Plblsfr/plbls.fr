@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, filmsApi } from '../../lib/api'
+import { ApiError } from '../../socle/http'
+import { filmsApi } from './api'
 import { films, RELECTURE_MS, SUIVI_ADMIN_MS } from './films.svelte'
 import { imageSubtitles, absolute, atCredits, bufferedAhead, clock, inIntro, mergeRanges, seekTrack, isForced, pickAudio, pickSubtitle, playPrefs, savePlayPrefs, effectiveBuffer, refuseCodec, refusedCodecs, shortcut, needsReopen, shiftCues, savedQuality, saveQuality, support, episodeAfter, episodeLabel, episodesLabel, dayLabel, historyDays, fullTitle, nearEnd, seasonAfter, percent, pickEpisode, playError, retryMessage, transientFailure, reasonLabel, remaining, resumeAt, saveDue, shortDuration, tint, trackName, trackNames, spokenTracks, yearOptions, type FilmItem } from './films'
 

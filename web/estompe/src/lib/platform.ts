@@ -2,7 +2,7 @@
 import type { Component } from 'svelte'
 import type { IconName } from '@plbls/ui-svelte'
 import type { NetworkDriver } from './reseau'
-import type { CastDriver } from '../sections/entracte/films'
+import type { CastDriver } from '../socle/lecture/films'
 import type { Available, Remote } from './updater.svelte'
 import type { SettingsTab } from './settings.svelte'
 

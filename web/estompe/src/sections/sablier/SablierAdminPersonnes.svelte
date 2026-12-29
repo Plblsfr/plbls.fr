@@ -3,24 +3,26 @@
   import { onMount } from 'svelte'
   import PersonneCompte from '../../components/PersonneCompte.svelte'
   import { completerEntete } from '../../lib/entete.svelte'
-  import { hrefs, router } from '../../lib/route.svelte'
-  import { app } from '../../lib/store.svelte'
+  import { router } from '../../lib/route.svelte'
+  import { hrefStats } from './adresses'
+  import { nomDuCompte } from '../../socle/messagerie'
   import { notify } from '../../lib/ui'
   import { avecCompte, filtrerPersonnes, nomPersonne, sansCompte } from './admin'
   import { admin } from './admin.svelte'
   import { confirmerEffacementDe } from './effacement'
   import { duree, ilYA, jourLocal, jourLong } from './formats'
   import type { Personne } from './sablier'
+  import { sablier } from './sablier.svelte'
 
   const recherche = $derived(router.parametre('q'))
   let enCours = $state('')
   onMount(() => { void admin.charger() })
 
   const aujourdhui = jourLocal()
-  const tous = $derived(admin.personnes ? filtrerPersonnes(admin.personnes.people, recherche, (p) => app.nomDuCompte(p.sub, '')) : [])
+  const tous = $derived(admin.personnes ? filtrerPersonnes(admin.personnes.people, recherche, (p) => nomDuCompte(p.sub, '')) : [])
   const connus = $derived(avecCompte(tous))
   const orphelins = $derived(sansCompte(tous))
-  const moi = $derived(app.sablierMe?.sub)
+  const moi = $derived(sablier.moi?.sub)
 
   async function effacer(p: Personne) {
     if (enCours || !(await confirmerEffacementDe(nomPersonne(p)))) return
@@ -50,7 +52,7 @@
           <tbody>
             {#each connus as p (p.sub)}
               <tr>
-                <th scope="row"><a class="sab-lien" href={hrefs.stats('admin', 'personnes', p.sub)}><span class="v-sr">Voir ses stats,</span> <PersonneCompte sub={p.sub} nom={nomPersonne(p)} detail />{#if p.sub === moi}<span class="sab-etiquette">toi</span>{/if}</a></th>
+                <th scope="row"><a class="sab-lien" href={hrefStats('admin', 'personnes', p.sub)}><span class="v-sr">Voir ses stats,</span> <PersonneCompte sub={p.sub} nom={nomPersonne(p)} detail />{#if p.sub === moi}<span class="sab-etiquette">toi</span>{/if}</a></th>
                 <td>{ilYA(p.last_day, aujourdhui)}</td>
                 <td class:sab-table-rien={!(p.active_seconds_total > 0)}>{p.active_seconds_total > 0 ? duree(p.active_seconds_total) : '—'}</td>
                 <td class:sab-table-rien={!p.first_day}>{#if p.first_day}<span class="sab-seul">depuis le&nbsp;</span>{jourLong(p.first_day)}{:else}—{/if}</td>
@@ -75,7 +77,7 @@
           {#each orphelins as p (p.sub)}
             <li class="sab-reg sab-reg--fixe sab-reg--souple">
               <span class="sab-col sab-grow" style:gap="0"><b><PersonneCompte sub={p.sub} nom={nomPersonne(p)} detail /></b><span class="sab-note">{p.first_day && p.last_day ? `Stats du ${jourLong(p.first_day)} au ${jourLong(p.last_day)} · dernière activité ${ilYA(p.last_day, aujourdhui)}` : 'Aucune journée d’activité'}</span></span>
-              <a class="plbls-button plbls-button--contour plbls-button--compact" href={hrefs.stats('admin', 'personnes', p.sub)} aria-label="Voir ses stats, {nomPersonne(p)}">Voir ses stats</a>
+              <a class="plbls-button plbls-button--contour plbls-button--compact" href={hrefStats('admin', 'personnes', p.sub)} aria-label="Voir ses stats, {nomPersonne(p)}">Voir ses stats</a>
               <Bouton danger compact disabled={enCours === p.sub} onclick={() => void effacer(p)} aria-label="Effacer ses données…, {nomPersonne(p)}">Effacer ses données…</Bouton>
             </li>
           {/each}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Modal, Bouton } from '@plbls/ui-svelte'
-  import { router, hrefs } from '../../lib/route.svelte'
+  import { router } from '../../lib/route.svelte'
+  import { hrefStats } from './adresses'
   import { notify } from '../../lib/ui'
   import { deMois, jourLong, valeur } from './formats'
   import SablierMedaille from './SablierMedaille.svelte'
@@ -16,7 +17,7 @@
 
   function voirCollection() {
     toutVu()
-    router.go(hrefs.stats('trophees'))
+    router.go(hrefStats('trophees'))
   }
 
   async function afficher() {
@@ -38,7 +39,7 @@
     if (!recap) return
     const { id } = recap
     sablier.remettreRecap()
-    router.go(hrefs.stats('recaps', id))
+    router.go(hrefStats('recaps', id))
   }
 </script>
 

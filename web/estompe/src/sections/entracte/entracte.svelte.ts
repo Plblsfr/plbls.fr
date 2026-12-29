@@ -1,6 +1,6 @@
-import { entracteApi } from '../../lib/api'
+import { entracteApi } from './api'
 import { platform } from '../../lib/platform'
-import { freshNotifications } from './entracte'
+import { freshNotifications, type EntracteMe } from './entracte'
 import { oublierHorsLigne, racineNavigateur } from './telechargements'
 
 const POLL_MS = 60_000
@@ -24,9 +24,16 @@ function writeLast(n: number) {
 
 /** Notifications d'Entracte : Web Push et FCM propres à Entracte ; l'app Windows, sans push, relève `GET /notifications`. */
 class EntracteState {
+  moi = $state.raw<EntracteMe | null>(null)
+  demandes = $state(0)
   push = $state<'on' | 'off' | 'unsupported'>('off')
   private timer: ReturnType<typeof setInterval> | null = null
   private run = 0
+
+  async relireDemandes() {
+    if (!this.moi?.permissions.admin) { this.demandes = 0; return }
+    this.demandes = await entracteApi.adminRequests({ state: 'en_attente' }).then((r) => r.items.length, () => this.demandes)
+  }
 
   async start() {
     this.stop()

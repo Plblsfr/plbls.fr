@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Attente, Icon, EtatVide, Segments, ChampRecherche, Bouton } from '@plbls/ui-svelte'
-  import { entracteApi } from '../../lib/api'
+  import { entracteApi } from './api'
   import { DELAI_RECHERCHE, RechercheVive } from '../../lib/recherche.svelte'
   import { router } from '../../lib/route.svelte'
   import ArrAdd from './ArrAdd.svelte'

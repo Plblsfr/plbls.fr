@@ -1,8 +1,9 @@
 <script lang="ts">
   import { Attente, Bouton, EtatVide, Icon, Segments, Squelette } from '@plbls/ui-svelte'
-  import { entracteApi, filmsApi } from '../../lib/api'
+  import { entracteApi, filmsApi } from './api'
   import { garderPlace } from '../../lib/place.svelte'
-  import { hrefs, router } from '../../lib/route.svelte'
+  import { router } from '../../lib/route.svelte'
+  import { hrefFilms } from './adresses'
   import { messageOf, notify } from '../../lib/ui'
   import EntractePoster from './EntractePoster.svelte'
   import FilmApercu from './FilmApercu.svelte'
@@ -129,7 +130,7 @@
   {:else}
     <div class="film-grid">
       {#each items as i (cleCatalogue(i))}
-        {#if i.present && i.id}<a class="film-card" href={hrefs.films('item', i.id)} aria-haspopup="dialog" onclick={(e) => ouvrir(e, i)}>{@render carte(i)}</a>
+        {#if i.present && i.id}<a class="film-card" href={hrefFilms('item', i.id)} aria-haspopup="dialog" onclick={(e) => ouvrir(e, i)}>{@render carte(i)}</a>
         {:else}<button type="button" class="film-card cata-bouton" aria-haspopup="dialog" onclick={(e) => ouvrir(e, i)}>{@render carte(i)}</button>{/if}
       {/each}
     </div>

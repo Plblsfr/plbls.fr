@@ -2,8 +2,9 @@
   import { Attente, Icon, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { completerEntete } from '../../lib/entete.svelte'
-  import { router, hrefs } from '../../lib/route.svelte'
-  import { app } from '../../lib/store.svelte'
+  import { router } from '../../lib/route.svelte'
+  import { hrefStats } from './adresses'
+  import { messagerie, nomDuCompte } from '../../socle/messagerie'
   import { notify } from '../../lib/ui'
   import { nomPersonne } from './admin'
   import { admin } from './admin.svelte'
@@ -11,6 +12,7 @@
   import { dateHeure, jourLocal, jourMoyen } from './formats'
   import { intitule, libelleRecap } from './periodes'
   import { lecturesDe, sablierApi } from './sablier'
+  import { sablier } from './sablier.svelte'
   import SablierAttente from './SablierAttente.svelte'
   import SablierCarte from './SablierCarte.svelte'
   import SablierPeriode, { suivrePeriode } from './SablierPeriode.svelte'
@@ -37,11 +39,11 @@
     void ouvrir()
   })
 
-  const nomSalon: NomSalon = (serveur, salon) => app.details[serveur]?.channels.find((c) => c.id === salon)?.name ?? null
+  const nomSalon: NomSalon = (serveur, salon) => messagerie()?.nomDuSalon(serveur, salon) ?? null
   const personne = $derived(admin.trouver(sub))
   const nomCompte = $derived(personne ? nomPersonne(personne) : nomPersonne({ sub, name: null, known: true }))
-  const nom = $derived(app.nomDuCompte(sub, nomCompte))
-  const moi = $derived(sub === app.sablierMe?.sub)
+  const nom = $derived(nomDuCompte(sub, nomCompte))
+  const moi = $derived(sub === sablier.moi?.sub)
   const pret = $derived(etat.charge && !!etat.stats && !!etat.trophees && !!etat.series)
   const liste = $derived(etat.statsAJour ? cartes(etat.statsAJour, nomSalon, etat.aujourdhui, SALON_INACCESSIBLE) : [])
 
@@ -51,7 +53,7 @@
     try {
       await admin.effacer(sub)
       notify.ok(`Les données de ${nom} sont effacées.`)
-      router.remonter(hrefs.stats('admin', 'personnes'))
+      router.remonter(hrefStats('admin', 'personnes'))
     } catch (e) {
       notify.error(e, 'Les données n’ont pas pu être effacées')
     } finally {
@@ -59,7 +61,7 @@
     }
   }
 
-  completerEntete(() => ({ titre: nom, retour: { label: 'Personnes', href: hrefs.stats('admin', 'personnes') }, detail: etat.premierJour ? `Depuis le ${jourMoyen(etat.premierJour)}` : undefined }))
+  completerEntete(() => ({ titre: nom, retour: { label: 'Personnes', href: hrefStats('admin', 'personnes') }, detail: etat.premierJour ? `Depuis le ${jourMoyen(etat.premierJour)}` : undefined }))
 </script>
 
 <section class="sab-sec" aria-label="Stats de {nom}">

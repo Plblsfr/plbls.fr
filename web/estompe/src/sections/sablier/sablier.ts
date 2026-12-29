@@ -1,6 +1,6 @@
 import type { IconName } from '@plbls/ui-svelte'
-import { ApiError, fichierAt, requestAt } from '../../lib/api'
-import type { GenreBadge } from '../entracte/badges'
+import { ApiError, fichierAt, requestAt } from '../../socle/http'
+import type { BadgeRef } from '../../socle/registre'
 import { config } from '../../lib/config'
 import { telecharger } from '../../lib/telechargements.svelte'
 
@@ -161,7 +161,7 @@ export interface Recap {
 
 export interface StatPartagee { key: string; label: string; domain: Domaine; shared: boolean }
 export interface TropheePartage { id: number; name: string; icon: string; shared: boolean }
-export interface BadgePublic { key: string; kind: GenreBadge; title_id: string; season: number | null; obtained_at: string }
+export interface BadgePublic extends BadgeRef { key: string }
 export interface BadgePartage extends BadgePublic { shared: boolean }
 export interface Partage { stats: StatPartagee[]; trophies: TropheePartage[]; badges?: BadgePartage[] }
 export interface ChoixPartage { stats?: Record<string, boolean>; trophies?: Record<string, boolean>; badges?: Record<string, boolean> }

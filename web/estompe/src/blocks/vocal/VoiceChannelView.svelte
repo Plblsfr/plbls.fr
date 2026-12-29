@@ -8,7 +8,7 @@
   import Avatar from '../../components/Avatar.svelte'
   import { openProfile } from '../../lib/profile.svelte'
   import WatchTogether from '../regarder-ensemble/WatchTogether.svelte'
-  import FilmNoAccess from '../../sections/entracte/FilmNoAccess.svelte'
+  import FilmNoAccess from './FilmNoAccess.svelte'
   import Draw2Gether from '../draw2gether/Draw2Gether.svelte'
   import { draw, entrerDansLaPartie, quitterPartie } from '../draw2gether/draw.svelte'
   import RechercheMorceau from '../musique/RechercheMorceau.svelte'
@@ -18,7 +18,7 @@
   import { api } from '../../lib/api'
   import { notify } from '../../lib/ui'
   import StageTile from './StageTile.svelte'
-  import { hrefs } from '../../lib/route.svelte'
+  import { serviceInscrit } from '../../socle/registre'
   import VoiceControls from './VoiceControls.svelte'
   import VoiceAlerte from './VoiceAlerte.svelte'
   import { fermableParRetour } from '../../lib/retour'
@@ -26,6 +26,7 @@
   let { channel, onmenu }: { channel: Channel; onmenu: () => void } = $props()
 
   const serverId = $derived(app.channel(channel.id)?.server.id)
+  const films = $derived(app.ouvert('films') ? serviceInscrit('films')?.adresse : undefined)
   const here = $derived(voice.channelId === channel.id && voice.state !== 'idle')
   const parle = $derived(app.can(serverId, 'speak', channel.id))
   const recommencer = async () => { const muet = voice.muted; await voice.leave(); void voice.join(channel.id, { muet }) }
@@ -146,7 +147,7 @@
   {#if here && !connecting}
     <span class="vc-acts">
       {#if cinema}
-        {#if !watching && focus && app.movies}<a class="plbls-button plbls-button--compact plbls-button--contour" href={hrefs.films()}><Icon name="film" size={16} />Choisir un film</a>{/if}
+        {#if !watching && focus && films}<a class="plbls-button plbls-button--compact plbls-button--contour" href={films}><Icon name="film" size={16} />Choisir un film</a>{/if}
       {:else if large}
         {#if autreVue}<Bouton variante="contour" compact icone={autreVue.icone} onclick={() => montrer(autreVue.type)}>{autreVue.nom}</Bouton>{/if}
         {#each activites(ensemble) as a (a.cle)}<Bouton variante="contour" compact icone={a.icone} title={a.aide} onclick={a.run}>{a.nom}</Bouton>{/each}
@@ -170,7 +171,7 @@
 <div class="stage" class:focus={!!focus || watching || listening || playing} class:dessin={playing} class:activite={playing || watching || listening}>
   {#if here && !connecting}
     {#if playing || watching || listening}
-      <div class="stage-main">{#if playing}<Draw2Gether channelId={channel.id} serverId={serverId ?? ""} />{:else if view === 'music'}<NowPlaying channelId={channel.id} {serverId} {people} />{:else if cinema && !app.movies}<FilmNoAccess channelId={channel.id} roomName={channel.name} {people} />{:else}<WatchTogether channelId={channel.id} {people} kind={watchKind} {theater} ontheater={basculer} />{/if}</div>
+      <div class="stage-main">{#if playing}<Draw2Gether channelId={channel.id} serverId={serverId ?? ""} />{:else if view === 'music'}<NowPlaying channelId={channel.id} {serverId} {people} />{:else if cinema && !films}<FilmNoAccess channelId={channel.id} roomName={channel.name} {people} />{:else}<WatchTogether channelId={channel.id} {people} kind={watchKind} {theater} ontheater={basculer} />{/if}</div>
       <ul class="participants stage-strip">
         {#each items as it (it.key)}<StageTile item={it} {serverId} self={it.userId === app.meId} onpin={() => pin(it)} />{/each}
       </ul>
@@ -189,10 +190,10 @@
       </ul>
       {#if cinema || people.length === 1}
         <div class="stage-vide">
-          {#if cinema}<p><strong>Aucun film en cours.</strong>{#if app.movies}{' '}Celui que tu choisis se lance ici, pour tout le salon.{/if}</p>{/if}
+          {#if cinema}<p><strong>Aucun film en cours.</strong>{#if films}{' '}Celui que tu choisis se lance ici, pour tout le salon.{/if}</p>{/if}
           {#if people.length === 1}<p>Il n'y a que toi pour le moment.</p>{/if}
           <div class="stage-vide-actions">
-            {#if cinema && app.movies}<a class="plbls-button v-rose" href={hrefs.films()}><Icon name="film" size={16} />Choisir un film</a>{/if}
+            {#if cinema && films}<a class="plbls-button v-rose" href={films}><Icon name="film" size={16} />Choisir un film</a>{/if}
             {#if peutInviter && people.length === 1}<Bouton variante="contour" icone="plus" onclick={() => (invite.sid = serverId!)}>Inviter</Bouton>{/if}
           </div>
         </div>

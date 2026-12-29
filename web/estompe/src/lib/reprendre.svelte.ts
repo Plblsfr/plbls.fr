@@ -1,33 +1,23 @@
 import { untrack } from 'svelte'
-import { filmsApi } from './api'
-import { hrefs } from './route.svelte'
 import { app } from './store.svelte'
-import { episodeLabel, remaining, type FilmItem } from '../sections/entracte/films'
 import { servicesInscrits, type Reprise } from '../socle/registre'
 
 const PATIENCE = 1000
 
-export const repriseFilm = (f: FilmItem | undefined): Reprise | undefined =>
-  f && { id: 'film', icone: 'entracte', titre: f.series_title ?? f.title, detail: [episodeLabel(f), f.progress ? remaining(f.progress) : ''].filter(Boolean).join(' · ') || 'À reprendre', href: hrefs.films('watch', f.id) }
-
 class Reprendre {
-  private film = $state.raw<Reprise>()
   private inscrites = $state<Record<string, Reprise | undefined>>({})
   private maintenant = $state(Date.now())
   pret = $state(false)
-  elements = $derived([app.movies && this.film, ...servicesInscrits().map((s) => app.ouvert(s.id) && this.inscrites[s.id])].filter((r): r is Reprise => !!r))
+  elements = $derived(servicesInscrits().map((s) => app.ouvert(s.id) && this.inscrites[s.id]).filter((r): r is Reprise => !!r))
 
   private async lire() {
     const now = this.maintenant = Date.now()
-    await Promise.allSettled([
-      app.movies && filmsApi.resume().then((r) => (this.film = repriseFilm(r.items[0]))),
-      ...servicesInscrits().map((s) => app.ouvert(s.id) && s.reprise?.(now).then((r) => (this.inscrites[s.id] = r))),
-    ])
+    await Promise.allSettled(servicesInscrits().map((s) => app.ouvert(s.id) && s.reprise?.(now).then((r) => (this.inscrites[s.id] = r))))
   }
 
   suivre = () => {
     $effect(() => {
-      void [app.movies, ...servicesInscrits().map((s) => app.ouvert(s.id))]
+      void servicesInscrits().map((s) => app.ouvert(s.id))
       if (Object.keys(app.attentes).length > Object.keys(app.pannes).length) return
       untrack(() => void this.lire().then(() => (this.pret = true)))
     })

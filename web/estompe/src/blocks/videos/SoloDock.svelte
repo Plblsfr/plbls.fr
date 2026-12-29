@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { providers, type Adapter } from '../regarder-ensemble/providers'
+  import { providers, type Adapter } from '../../socle/lecture/providers'
   import { solo } from './solo.svelte'
   import { notify } from '../../lib/ui'
 

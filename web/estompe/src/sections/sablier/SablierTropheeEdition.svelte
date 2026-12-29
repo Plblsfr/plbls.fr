@@ -1,9 +1,10 @@
 <script lang="ts">
   import { Attente, BarreActions, confirmer, EtatVide, Icon, NOMS_ICONES, traceIcone, type IconName, Interrupteur, Alerte, Segments, Bouton } from '@plbls/ui-svelte'
   import { onMount, tick } from 'svelte'
-  import { ApiError } from '../../lib/api'
+  import { ApiError } from '../../socle/http'
   import { completerEntete } from '../../lib/entete.svelte'
-  import { router, hrefs } from '../../lib/route.svelte'
+  import { router } from '../../lib/route.svelte'
+  import { hrefStats } from './adresses'
   import { notify } from '../../lib/ui'
   import { choisirExploit, choisirStat, cleDepuisNom, decimale, estSerie, exploitDe, formulaireDe, formulaireVide, ICONES_SUGGEREES, MAX_PALIERS, NOM_DOMAINE_COURT, NOM_GRAIN, statDe, UNITE_SAISIE, uniteDe, versRequete, type Erreurs, type Formulaire } from './admin'
   import { messageDe } from './admin.svelte'
@@ -58,7 +59,7 @@
   }
   onMount(() => { void charger() })
 
-  const retour = hrefs.stats('admin', 'trophees')
+  const retour = hrefStats('admin', 'trophees')
   const unite = $derived(f ? uniteDe(catalogue, f) : 'count')
   const exploit = $derived(f ? exploitDe(catalogue, f.exploit) : undefined)
   const icones = $derived<IconName[]>(toutes ? NOMS_ICONES : [...new Set([...(f && traceIcone(f.icone as IconName) ? [f.icone as IconName] : []), ...ICONES_SUGGEREES])])

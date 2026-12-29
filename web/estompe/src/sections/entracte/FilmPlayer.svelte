@@ -1,17 +1,17 @@
 <script lang="ts">
   import { Icon, Bouton } from '@plbls/ui-svelte'
   import { onMount, tick, untrack } from 'svelte'
-  import { filmsApi, requestAt } from '../../lib/api'
-  import { hrefs, router } from '../../lib/route.svelte'
-  import { app } from '../../lib/store.svelte'
+  import { requestAt } from '../../socle/http'
+  import { filmsApi } from './api'
+  import { router } from '../../lib/route.svelte'
+  import { hrefFilms } from './adresses'
   import { platform } from '../../lib/platform'
   import { fermableParRetour } from '../../lib/retour'
   import { notify } from '../../lib/ui'
   import Lecteur from '../../components/Lecteur.svelte'
   import { RACCOURCIS } from '../../lib/lecteur'
-  import { seanceDuFilm } from '../../blocks/videos/seance'
-  import WatchPicker from '../../blocks/regarder-ensemble/WatchPicker.svelte'
-  import { providers, type Adapter, type PState } from '../../blocks/regarder-ensemble/providers'
+  import { messagerie } from '../../socle/messagerie'
+  import { providers, type Adapter, type PState } from '../../socle/lecture/providers'
   import { cleBadge, etiquetteBadge, type FilmBadge } from './badges'
   import { atCredits, episodeAfter, fullTitle, inIntro, NEXT_COUNTDOWN, playError, playPrefs, QUALITY_LABEL, resumeAt, RETRY_DELAYS, retryMessage, savePlayPrefs, seasonAfter, trackNames, transientFailure, type CastState, type FilmDetail, type FilmItem, type FilmTracks, type Range, type SubtitlePref } from './films'
 
@@ -48,7 +48,8 @@
   const nomsAudio = $derived(tracks ? trackNames(tracks.audio) : [])
   const nomsSousTitres = $derived(tracks ? trackNames(tracks.subtitles) : [])
   let picker = $state(false)
-  const seance = $derived(seanceDuFilm([id]))
+  const cinema = messagerie()?.cinema
+  const seance = $derived(cinema?.ouvert() ? cinema.seance([id]) : undefined)
   let error = $state('')
   let reprise = $state('')
   let rechargement = $state(0)
@@ -59,7 +60,7 @@
   let compte = $state<number | null>(null)
 
   const playing = $derived(st === 'playing' || st === 'buffering')
-  const back = $derived(item?.series_id ? hrefs.films('item', item.series_id) : hrefs.films('item', id))
+  const back = $derived(item?.series_id ? hrefFilms('item', item.series_id) : hrefFilms('item', id))
   const reessayer = () => {
     error = ''
     if (!player) location.reload()
@@ -77,7 +78,7 @@
     void requestAt<void>(filmsApi.base, 'POST', `/titles/${encodeURIComponent(id)}/intro-skipped`).catch(() => {})
   }
   const nextDue = $derived(!!next && !error && !reprise && (st === 'ended' || atCredits(position, duration, tracks?.outro)))
-  const ouvrirSuivant = () => { if (next) router.go(hrefs.films('watch', next.id), { fermer: false }) }
+  const ouvrirSuivant = () => { if (next) router.go(hrefFilms('watch', next.id), { fermer: false }) }
   const playNext = () => {
     if (!next) return
     void filmsApi.outroSkipped(id).catch(() => {})
@@ -188,7 +189,7 @@
 {#snippet haut()}
   <a class="lecteur-btn" href={back} aria-label="Fermer le lecteur"><Icon name="x" size={22} /></a>
   <div class="grow film-player-title"><strong class="v-ell">{item ? fullTitle(item) : ''}</strong><span class="film-player-sub">Regarder seul</span></div>
-  {#if item && app.phase === 'ready' && app.cinemaOn}<Bouton variante="contour" class="film-to-voice" onclick={() => (picker = true)}><Icon name="film" size={18} /> {seance.libelle}</Bouton>{/if}
+  {#if item && seance}<Bouton variante="contour" class="film-to-voice" onclick={() => (picker = true)}><Icon name="film" size={18} /> {seance.libelle}</Bouton>{/if}
 {/snippet}
 <svelte:window onkeydowncapture={echap} />
 
@@ -209,9 +210,9 @@
   {/if}
   {#if fini}
     <div class="lecteur-saut film-suite film-fin" role="group" aria-label="Fin">
-      <p role="status"><strong>Terminé.</strong>{#if badge}<a class="film-fin-badge" href={hrefs.films('badge', cleBadge(badge))}><Icon name="medaille" size={16} /> Nouveau badge : {etiquetteBadge(badge)}</a>{/if}</p>
+      <p role="status"><strong>Terminé.</strong>{#if badge}<a class="film-fin-badge" href={hrefFilms('badge', cleBadge(badge))}><Icon name="medaille" size={16} /> Nouveau badge : {etiquetteBadge(badge)}</a>{/if}</p>
       <div class="film-suite-actions">
-        <a class="plbls-button plbls-button--rose" href={hrefs.films()}>Retour aux films</a>
+        <a class="plbls-button plbls-button--rose" href={hrefFilms()}>Retour aux films</a>
         <button class="lecteur-pastille" onclick={revoir}>Revoir</button>
       </div>
     </div>
@@ -262,7 +263,7 @@
             </div>
           </div>
         {/if}
-        <a class="film-tracks-reglages" href={hrefs.films('reglages')}><Icon name="reglages" size={14} /> Choisir mes réglages par défaut</a>
+        <a class="film-tracks-reglages" href={hrefFilms('reglages')}><Icon name="reglages" size={14} /> Choisir mes réglages par défaut</a>
       </div>
     </section>
   {/if}
@@ -277,6 +278,6 @@
   {haut} {calques} {options}>
   <div class="watch-video" role="presentation" bind:this={host} onclick={cliquerImage}></div>
 </Lecteur>
-{#if picker}
-  <WatchPicker links={[`film:${id}`]} kind="cinema" position={position} onclose={() => (picker = false)} />
+{#if picker && cinema}
+  <cinema.Fenetre links={[`film:${id}`]} kind="cinema" position={position} onclose={() => (picker = false)} />
 {/if}

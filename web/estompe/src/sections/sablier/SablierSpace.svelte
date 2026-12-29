@@ -1,7 +1,8 @@
 <script lang="ts">
   import Entete from '../../components/Entete.svelte'
-  import { router, hrefs } from '../../lib/route.svelte'
-  import { app } from '../../lib/store.svelte'
+  import { router } from '../../lib/route.svelte'
+  import { hrefStats } from './adresses'
+  import { sablier } from './sablier.svelte'
   import SablierAdmin from './SablierAdmin.svelte'
   import SablierCollection from './SablierCollection.svelte'
   import SablierJeu from './SablierJeu.svelte'
@@ -13,15 +14,15 @@
   const recap = $derived(section === 'recaps' && id && /^\d+$/.test(id) ? Number(id) : null)
 </script>
 
-<Entete titre={section === 'admin' && app.sablierMe?.permissions.admin ? 'Administration des stats' : undefined} />
+<Entete titre={section === 'admin' && sablier.moi?.permissions.admin ? 'Administration des stats' : undefined} />
 {#if section === 'recaps'}
   <SablierRecaps />
-  {#if recap !== null}{#key recap}<SablierRecap id={recap} onclose={() => router.remonter(hrefs.stats('recaps'), hrefs.stats())} />{/key}{/if}
+  {#if recap !== null}{#key recap}<SablierRecap id={recap} onclose={() => router.remonter(hrefStats('recaps'), hrefStats())} />{/key}{/if}
 {:else if section === 'trophees'}
   <SablierCollection />
 {:else if section === 'partage'}
   <SablierPartage />
-{:else if section === 'admin' && app.sablierMe?.permissions.admin}
+{:else if section === 'admin' && sablier.moi?.permissions.admin}
   <SablierAdmin onglet={id} {detail} />
 {:else}
   <SablierJeu />

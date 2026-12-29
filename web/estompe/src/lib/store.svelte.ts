@@ -1,10 +1,6 @@
 import { flushSync } from 'svelte'
 import { relancer } from '@plbls/ui-svelte'
-import { api, ApiError, API_URL, entracteApi, entracteOn, setUnauthorizedHandler } from './api'
-import type { EntracteMe } from '../sections/entracte/entracte'
-import { entracte } from '../sections/entracte/entracte.svelte'
-import { sablierApi, sablierOn, type SablierMe } from '../sections/sablier/sablier'
-import { sablier } from '../sections/sablier/sablier.svelte'
+import { api, ApiError, API_URL, setUnauthorizedHandler } from './api'
 import { serviceInscrit, servicesInscrits, type ServiceInscrit } from '../socle/registre'
 import { Realtime, coupureDifferee, wsUrl, type RealtimeEvent } from './realtime'
 import { platform } from './platform'
@@ -31,11 +27,11 @@ import { Envois, type Envoi } from './envois.svelte'
 import { refusFichier, uploadAttachment } from '../blocks/videos/video'
 import { ENVOI, restoreFiles, type DraftFile } from './drafts.svelte'
 import { GROUPES, groupeDe, MOTS_DE_GROUPE } from './mention'
-import { estServiceADemander, pseudoDuCompte } from './arrivee'
+import { pseudoDuCompte } from './arrivee'
 import { autorise, rightsOf, type Right } from './admin'
 import { convKeyOf, channelKey, dmKey, defaultNotifySettings, isVoiceKind } from './types'
 import { sonde } from './sonde'
-import { accesConnu, retenirAcces, type Service, type ServiceIntegre } from './services'
+import { accesConnu, retenirAcces, type Service } from './services'
 import type { Capacites, Maximums, Me, Status, NotifySettings, PermKey, Person, Channel, Connu, ConvKey, DM, Mention, Message, MessagePage, NewPoll, Read, Server, ServerDetail, VoiceParticipant, WatchState, WatchView, SessionKind } from './types'
 
 /** `sections` : la personne a des services sans la messagerie ; ni WebSocket ni appel aux routes de la messagerie. `panne` : la messagerie ne répond pas, les autres services restent ouverts. */
@@ -50,10 +46,7 @@ export interface Conv {
 }
 
 const PATIENCE = 10_000
-const ACCUEILS = {
-  movies: () => hrefs.films(), stats: () => hrefs.stats(),
-} satisfies Record<ServiceIntegre, () => string>
-const servicesSeuls = (): Service[] => [...Object.keys(ACCUEILS), ...servicesInscrits().map((s) => s.id)]
+const servicesSeuls = (): Service[] => servicesInscrits().map((s) => s.id)
 const refus = (e: unknown) => e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429
 
 const PAGE = 50
@@ -83,17 +76,12 @@ export class AppStore {
   capacites = $state.raw<Capacites | null>(null)
   isAdmin = $derived(this.rights.includes('admin'))
   peut = (nom: string, ressource = '*') => autorise(this.capacites, `estompe:${nom}`, ressource)
-  movies = $state(false)
   attentes = $state<Partial<Record<Service, true>>>({})
   pannes = $state<Partial<Record<Service, true>>>({})
   /** Salon cinéma disponible (Entracte branché côté API) ; annoncé par `GET /me`. */
   cinemaOn = $state(false)
-  /** Identité et permissions annoncées par Entracte (`null` : Entracte absent, injoignable ou sans session). */
-  entracteMe = $state.raw<EntracteMe | null>(null)
-  sablierMe = $state.raw<SablierMe | null>(null)
-  stats = $state(false)
   inscrits = $state<Record<string, boolean>>({})
-  ouvert = (s: Service): boolean => !!(serviceInscrit(s) ? this.inscrits[s] : this[s as ServiceIntegre])
+  ouvert = (s: Service): boolean => !!this.inscrits[s]
   servers = $state<Server[]>([])
   details = $state<Record<string, ServerDetail>>({})
   dms = $state<DM[]>([])
@@ -175,8 +163,7 @@ export class AppStore {
   // --- démarrage ---
 
   private ouvrir(s: Service, oui: boolean) {
-    if (serviceInscrit(s)) this.inscrits[s] = oui
-    else this[s as ServiceIntegre] = oui
+    this.inscrits[s] = oui
   }
 
   private async demanderAcces<T extends { sub: string; name?: string }>(service: Service, actif: boolean, lire: () => Promise<T>, acces: (me: T) => boolean): Promise<T | null> {
@@ -210,29 +197,18 @@ export class AppStore {
     this.surveillerPannes()
   }
 
-  private async loadEntracte() {
-    this.entracteMe = await this.demanderAcces('movies', entracteOn(), () => entracteApi.me(), (me) => me.permissions.access)
-    if (this.entracteMe && this.movies && this.phase === 'ready') void entracte.start()
-  }
-
-  private async loadSablier() {
-    this.sablierMe = await this.demanderAcces('stats', sablierOn(), () => sablierApi.me(), (me) => me.permissions.access)
-    if (this.sablierMe && this.stats) void sablier.chargerNonVus()
-    else if (!this.stats) sablier.reinitialiser()
-  }
-
   private async loadInscrit(s: ServiceInscrit) {
     const moi = await this.demanderAcces(s.id, s.configure(), () => s.moi(), (me) => me.permissions.access)
     s.apresAcces?.(moi, this.ouvert(s.id))
+    this.veiller(s)
   }
 
-  private lectures: Record<ServiceIntegre, () => Promise<unknown>> = {
-    movies: () => this.loadEntracte(), stats: () => this.loadSablier(),
+  private veiller = (s: ServiceInscrit) => {
+    if ((this.phase === 'ready' || this.phase === 'sections') && this.ouvert(s.id) && !this.attentes[s.id] && !this.pannes[s.id]) s.veille?.demarrer()
   }
 
   private loadSections(enPanne = false) {
-    const demandes = servicesSeuls().filter((s) => !enPanne || this.pannes[s])
-    return { tous: Promise.all(demandes.map((s) => { const i = serviceInscrit(s); return i ? this.loadInscrit(i) : this.lectures[s as ServiceIntegre]() })) }
+    return { tous: Promise.all(servicesInscrits().filter((s) => !enPanne || this.pannes[s.id]).map((s) => this.loadInscrit(s))) }
   }
 
   private arreterRelance: (() => void) | null = null
@@ -251,7 +227,7 @@ export class AppStore {
     this.surveillerPannes()
   }
 
-  manque = (nom: string) => estServiceADemander(nom) && !({ films: this.movies, stats: this.stats, ...this.inscrits } as Record<string, boolean>)[nom]
+  manque = (nom: string) => !!serviceInscrit(nom) && !this.ouvert(nom)
   rechargerServices = () => this.loadSections().tous
 
   private unServiceOuvert(deconnecte = false) {
@@ -261,9 +237,9 @@ export class AppStore {
   private openSectionsOnly() {
     this.stopRealtime()
     const ouverts = servicesSeuls().filter(this.ouvert)
-    if (router.current.name === 'home' && ouverts.length === 1) router.remplacer(serviceInscrit(ouverts[0])?.adresse ?? ACCUEILS[ouverts[0] as ServiceIntegre]())
+    if (router.current.name === 'home' && ouverts.length === 1) router.remplacer(serviceInscrit(ouverts[0])!.adresse)
     this.phase = 'sections'
-    if (this.movies) void entracte.start()
+    servicesInscrits().forEach(this.veiller)
   }
 
   async reconnecter() {
@@ -323,7 +299,7 @@ export class AppStore {
       this.startRealtime()
       void platform.notifications.push?.refresh() // abonnement push à jour (jeton FCM, Web Push)
       void setupNotifications()
-      if (this.entracteMe && this.movies) void entracte.start()
+      servicesInscrits().forEach(this.veiller)
     } catch (e) {
       if (perime()) return
       if (e instanceof ApiError && e.status === 401) { this.phase = 'login'; return }
@@ -341,8 +317,7 @@ export class AppStore {
   }
 
   private unServiceRepond() {
-    return [entracteOn() && 'movies', sablierOn() && 'stats', ...servicesInscrits().map((s) => s.configure() && s.id)]
-      .some((s) => s && !this.attentes[s as Service] && !this.pannes[s as Service])
+    return servicesInscrits().some((s) => s.configure() && !this.attentes[s.id] && !this.pannes[s.id])
   }
 
   private ouvrirEnPanne() {
@@ -542,7 +517,7 @@ export class AppStore {
   private sessionLost() {
     this.sessionPerdue = true
     this.phase = 'login'
-    entracte.stop()
+    for (const s of servicesInscrits()) s.veille?.arreter()
     void voice.leave()
   }
 

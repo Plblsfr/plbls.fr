@@ -1,13 +1,14 @@
 <script lang="ts">
   import { Attente, Icon, saisir, EtatVide, Segments, type OptionSegment, Bouton, ChampRecherche, sansAccents } from '@plbls/ui-svelte'
-  import { entracteApi, filmsApi } from '../../lib/api'
+  import { entracteApi, filmsApi } from './api'
   import PersonneCompte from '../../components/PersonneCompte.svelte'
-  import { app } from '../../lib/store.svelte'
+  import { nomDuCompte } from '../../socle/messagerie'
   import { Lecture } from '../../lib/lecture.svelte'
   import { messageOf, notify } from '../../lib/ui'
   import { garderPlace } from '../../lib/place.svelte'
   import { fermableParRetour } from '../../lib/retour'
-  import { hrefs, router } from '../../lib/route.svelte'
+  import { router } from '../../lib/route.svelte'
+  import { hrefFilms } from './adresses'
   import AcceptModal from './AcceptModal.svelte'
   import ArrCatalog from './ArrCatalog.svelte'
   import ArrDownloads from './ArrDownloads.svelte'
@@ -27,11 +28,11 @@
 
   const RUBRIQUES = ['demandes', 'telechargements', 'manquants', 'catalogue', 'ecartes', 'intros', 'activite'] as const
   type Rubrique = (typeof RUBRIQUES)[number]
-  const adresse = $derived(router.page.name === 'films' ? router.page : { id: undefined, detail: undefined })
+  const adresse = $derived(router.page.name === 'service' ? router.page : { id: undefined, detail: undefined })
   let derniere: Rubrique = 'demandes'
   const tab = $derived<Rubrique>(adresse.id === 'fiche' ? derniere : (RUBRIQUES.find((r) => r === adresse.id) ?? 'demandes'))
   $effect(() => { derniere = tab })
-  const choisir = (r: Rubrique) => router.remplacer(hrefs.films('admin', r))
+  const choisir = (r: Rubrique) => router.remplacer(hrefFilms('admin', r))
   const etat = $derived(router.parametre('etat'))
   const filtre = $derived<'' | RequestState>(etat === 'toutes' ? '' : ((etat || 'en_attente') as RequestState))
   const requester = $derived(router.parametre('q'))
@@ -84,7 +85,7 @@
     return () => clearInterval(minuteur)
   })
 
-  const openSheet = (service: ArrService, id: number) => router.go(hrefs.films('admin', 'fiche', `${service}-${id}`))
+  const openSheet = (service: ArrService, id: number) => router.go(hrefFilms('admin', 'fiche', `${service}-${id}`))
   $effect(() => { if (releases) return fermableParRetour(() => (releases = null)) })
   const openReleases = (t: ReleaseTarget) => { releases = t }
 
@@ -131,7 +132,7 @@
     if (rangee && actif) rangee.scrollLeft += actif.getBoundingClientRect().left - rangee.getBoundingClientRect().left - (rangee.clientWidth - actif.offsetWidth) / 2
   })
   const FILTRES: ['' | RequestState, string][] = [['en_attente', 'En attente'], ['acceptee', 'Acceptées'], ['refusee', 'Refusées'], ['disponible', 'Disponibles'], ['', 'Toutes']]
-  const correspond = (r: EntracteRequest, q: string) => (r.requesters ?? []).some((x) => sansAccents(`${app.nomDuCompte(x.sub, x.name)} ${x.name}`).includes(q))
+  const correspond = (r: EntracteRequest, q: string) => (r.requesters ?? []).some((x) => sansAccents(`${nomDuCompte(x.sub, x.name)} ${x.name}`).includes(q))
   const visibles = $derived((requests ?? []).filter((r) => !failed.some((f) => f.id === r.id) && (!requester.trim() || correspond(r, sansAccents(requester)))))
   $effect(() => { if (tab === 'demandes') { filtre; void loadRequests() } })
   $effect(() => { if (tab === 'ecartes') void lectureEcartes.lire() })
@@ -167,7 +168,7 @@
 {#if releases}
   <ArrReleases target={releases} onclose={() => (releases = null)} ondone={() => void loadQueue()} />
 {:else if sheet}
-  <ArrSheet service={sheet.service} id={sheet.id} queue={queue ?? []} onclose={() => router.remonter(hrefs.films('admin', tab))} onreleases={openReleases} onchanged={reloadArr} />
+  <ArrSheet service={sheet.service} id={sheet.id} queue={queue ?? []} onclose={() => router.remonter(hrefFilms('admin', tab))} onreleases={openReleases} onchanged={reloadArr} />
 {:else}
 <div class="film-page" bind:this={page} use:garderPlace>
   {#if !status}
@@ -257,7 +258,7 @@
         <Attente erreur={panneDemandes} reessayer={loadRequests} texte="Lecture des demandes…" />
       {:else if !visibles.length}
         <EtatVide icone="ok" texte={requester ? 'Aucune demande de cette personne.' : filtre === 'en_attente' ? 'Aucune demande en attente. Les prochaines s’affichent ici.' : 'Aucune demande dans cette liste.'}>
-          {#snippet action()}<a class="plbls-button plbls-button--contour" href={hrefs.films()}>Voir les films</a>{/snippet}
+          {#snippet action()}<a class="plbls-button plbls-button--contour" href={hrefFilms()}>Voir les films</a>{/snippet}
         </EtatVide>
       {:else}
         <ul class="adm-list">
@@ -313,7 +314,7 @@
     {#if !rejected}
       <Attente erreur={lectureEcartes.erreur} reessayer={lectureEcartes.lire} />
     {:else if !rejected.length}
-      <EtatVide icone="ok" texte="Les fichiers refusés à l’ajout s’affichent ici. Aucun pour l’instant.">{#snippet action()}<a class="plbls-button plbls-button--contour" href={hrefs.films()}>Voir les films</a>{/snippet}</EtatVide>
+      <EtatVide icone="ok" texte="Les fichiers refusés à l’ajout s’affichent ici. Aucun pour l’instant.">{#snippet action()}<a class="plbls-button plbls-button--contour" href={hrefFilms()}>Voir les films</a>{/snippet}</EtatVide>
     {:else}
       <ul class="adm-list">
         {#each rejected as f, i (i)}

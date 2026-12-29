@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
-import { ApiError, filmsApi } from '../../lib/api'
+import { ApiError } from '../http'
+import { lectureApi } from './api'
 import { platform as installee } from '@platform'
-import { castRefusal, RETRY_DELAYS, refusedCodecs, type CastDriver, type CastState, type CastStatus, type FilmDetail, type FilmPlayback } from '../../sections/entracte/films'
+import { castRefusal, RETRY_DELAYS, refusedCodecs, type CastDriver, type CastState, type CastStatus, type FilmDetail, type FilmPlayback } from './films'
 import { providers, type PState } from './providers'
 
 const hlsjs = vi.hoisted(() => ({ loadSource: vi.fn(), attachMedia: vi.fn(), on: {} as Record<string, (e: string, d: unknown) => void> }))
@@ -30,14 +31,14 @@ describe('lecteur de films : repli sur le flux transcodé', () => {
     vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
     play = vi.fn().mockResolvedValue(undefined)
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(play as never)
-    vi.spyOn(filmsApi, 'close').mockResolvedValue(undefined as never)
-    vi.spyOn(filmsApi, 'progress').mockResolvedValue(undefined as never)
+    vi.spyOn(lectureApi, 'close').mockResolvedValue(undefined as never)
+    vi.spyOn(lectureApi, 'progress').mockResolvedValue(undefined as never)
   })
   afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
 
   it('rouvre en HLS une lecture directe dont la vidéo n’est pas décodée (image absente)', async () => {
     let n = 0
-    const playback = vi.spyOn(filmsApi, 'playback').mockImplementation(async () => flux(++n, n === 1 ? 'direct' : 'hls'))
+    const playback = vi.spyOn(lectureApi, 'playback').mockImplementation(async () => flux(++n, n === 1 ? 'direct' : 'hls'))
     const el = document.createElement('div')
     const a = await providers.film(el, { onState: () => {}, onError: () => {} })
     a.load('f', 0, true)
@@ -52,7 +53,7 @@ describe('lecteur de films : repli sur le flux transcodé', () => {
   })
 
   it('garde la lecture directe quand l’image est bien décodée', async () => {
-    const playback = vi.spyOn(filmsApi, 'playback').mockResolvedValue(flux(1))
+    const playback = vi.spyOn(lectureApi, 'playback').mockResolvedValue(flux(1))
     const el = document.createElement('div')
     const a = await providers.film(el, { onState: () => {}, onError: () => {} })
     a.load('f', 0, true)
@@ -68,7 +69,7 @@ describe('lecteur de films : repli sur le flux transcodé', () => {
   it('rouvre en HLS une lecture directe restée sans image après le délai d’attente', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     let n = 0
-    const playback = vi.spyOn(filmsApi, 'playback').mockImplementation(async () => flux(++n, n === 1 ? 'direct' : 'hls'))
+    const playback = vi.spyOn(lectureApi, 'playback').mockImplementation(async () => flux(++n, n === 1 ? 'direct' : 'hls'))
     const el = document.createElement('div')
     const a = await providers.film(el, { onState: () => {}, onError: () => {} })
     a.load('f', 0, true)
@@ -81,7 +82,7 @@ describe('lecteur de films : repli sur le flux transcodé', () => {
   })
 
   it.each(['AbortError', 'NotSupportedError'])('ne passe pas en pause quand la lecture lancée est rejetée par %s (autre flux chargé ou repli)', async (nom) => {
-    vi.spyOn(filmsApi, 'playback').mockResolvedValue(flux(1))
+    vi.spyOn(lectureApi, 'playback').mockResolvedValue(flux(1))
     play.mockRejectedValueOnce(new DOMException('rejet', nom))
     const etats: PState[] = []
     const el = document.createElement('div')
@@ -99,7 +100,7 @@ describe('lecteur de films : repli sur le flux transcodé', () => {
 
   it('lit un flux HLS avec hls.js même quand le navigateur annonce un lecteur HLS natif', async () => {
     vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockImplementation((t: string) => (t === 'application/vnd.apple.mpegurl' ? 'maybe' : ''))
-    vi.spyOn(filmsApi, 'playback').mockResolvedValue(flux(1, 'hls'))
+    vi.spyOn(lectureApi, 'playback').mockResolvedValue(flux(1, 'hls'))
     const el = document.createElement('div')
     const a = await providers.film(el, { onState: () => {}, onError: () => {} })
     a.load('f', 0, true)
@@ -116,7 +117,7 @@ describe('lecteur de films : repli sur le flux transcodé', () => {
   it('rouvre seul un flux réencodé quand la vidéo recopiée n’est pas décodée, et ne redemande plus ce codec', async () => {
     vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('probably')
     let n = 0
-    const playback = vi.spyOn(filmsApi, 'playback').mockImplementation(async () => copie(++n, n === 1))
+    const playback = vi.spyOn(lectureApi, 'playback').mockImplementation(async () => copie(++n, n === 1))
     const erreurs: string[] = []
     const el = document.createElement('div')
     const a = await providers.film(el, { onState: () => {}, onError: (m) => erreurs.push(m) })
@@ -141,7 +142,7 @@ describe('lecteur de films : repli sur le flux transcodé', () => {
 
   it('ne refuse pas le codec pour une erreur de réseau ni pour une vidéo réencodée', async () => {
     vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('probably')
-    const playback = vi.spyOn(filmsApi, 'playback')
+    const playback = vi.spyOn(lectureApi, 'playback')
     for (const [copy, type] of [[true, 'networkError'], [false, 'mediaError']] as const) {
       playback.mockReset()
       playback.mockResolvedValue(copie(1, copy))
@@ -162,7 +163,7 @@ describe('lecteur de films : repli sur le flux transcodé', () => {
   it('rouvre un flux réencodé quand la vidéo recopiée arrive sans image', async () => {
     vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('probably')
     let n = 0
-    const playback = vi.spyOn(filmsApi, 'playback').mockImplementation(async () => copie(++n, n === 1))
+    const playback = vi.spyOn(lectureApi, 'playback').mockImplementation(async () => copie(++n, n === 1))
     const el = document.createElement('div')
     const a = await providers.film(el, { onState: () => {}, onError: () => {} })
     a.load('f', 0, true)
@@ -187,9 +188,9 @@ describe('lecteur de films : reprise après une panne', () => {
     vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {})
     vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
-    vi.spyOn(filmsApi, 'close').mockResolvedValue(undefined as never)
-    vi.spyOn(filmsApi, 'progress').mockResolvedValue(undefined as never)
-    playback = vi.spyOn(filmsApi, 'playback')
+    vi.spyOn(lectureApi, 'close').mockResolvedValue(undefined as never)
+    vi.spyOn(lectureApi, 'progress').mockResolvedValue(undefined as never)
+    playback = vi.spyOn(lectureApi, 'playback')
   })
   afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
   const ouvrir = async (solo = true) => {
@@ -366,7 +367,7 @@ describe('lecteur de films : diffusion sur une télé', () => {
   }
   const ouvrir = async (mode: 'direct' | 'hls', onCast = vi.fn()) => {
     let n = 0
-    playback = vi.spyOn(filmsApi, 'playback').mockImplementation(async (_id, b) => ({ ...flux(++n, mode), offset: mode === 'hls' ? b.start ?? 0 : 0 }))
+    playback = vi.spyOn(lectureApi, 'playback').mockImplementation(async (_id, b) => ({ ...flux(++n, mode), offset: mode === 'hls' ? b.start ?? 0 : 0 }))
     const el = document.createElement('div')
     const a = await providers.film(el, { onState: () => {}, onError: () => {}, onCast })
     a.load('f', 0, false)
@@ -386,8 +387,8 @@ describe('lecteur de films : diffusion sur une télé', () => {
     prompt = vi.fn().mockResolvedValue(undefined)
     vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {})
     vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
-    vi.spyOn(filmsApi, 'close').mockResolvedValue(undefined as never)
-    vi.spyOn(filmsApi, 'progress').mockResolvedValue(undefined as never)
+    vi.spyOn(lectureApi, 'close').mockResolvedValue(undefined as never)
+    vi.spyOn(lectureApi, 'progress').mockResolvedValue(undefined as never)
   })
   afterEach(() => { Reflect.deleteProperty(HTMLMediaElement.prototype, 'remote'); vi.restoreAllMocks() })
 
@@ -503,7 +504,7 @@ describe('lecteur de films : diffusion native (app Android)', () => {
   const etat = (s: Partial<CastStatus>) => ecoute!({ etat: 'connected', position: 0, lecture: false, fini: false, ...s })
   const ouvrir = async (mode: 'direct' | 'hls', h: { onState?: (s: PState) => void } = {}) => {
     let n = 0
-    playback = vi.spyOn(filmsApi, 'playback').mockImplementation(async (_id, b) => ({ ...flux(++n, mode), offset: mode === 'hls' ? b.start ?? 0 : 0, subtitles: [{ n: 0, label: 'Français', language: 'fre', url: `/s/${n}` }] }))
+    playback = vi.spyOn(lectureApi, 'playback').mockImplementation(async (_id, b) => ({ ...flux(++n, mode), offset: mode === 'hls' ? b.start ?? 0 : 0, subtitles: [{ n: 0, label: 'Français', language: 'fre', url: `/s/${n}` }] }))
     const el = document.createElement('div')
     const onCast = vi.fn<(s: CastState) => void>()
     const a = await providers.film(el, { onState: h.onState ?? (() => {}), onError: () => {}, onCast })
@@ -525,9 +526,9 @@ describe('lecteur de films : diffusion native (app Android)', () => {
     Object.assign(installee, { cast: pilote })
     vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {})
     vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
-    vi.spyOn(filmsApi, 'close').mockResolvedValue(undefined as never)
-    vi.spyOn(filmsApi, 'progress').mockResolvedValue(undefined as never)
-    vi.spyOn(filmsApi, 'item').mockResolvedValue({ title: 'Le film' } as unknown as FilmDetail)
+    vi.spyOn(lectureApi, 'close').mockResolvedValue(undefined as never)
+    vi.spyOn(lectureApi, 'progress').mockResolvedValue(undefined as never)
+    vi.spyOn(lectureApi, 'item').mockResolvedValue({ title: 'Le film' } as unknown as FilmDetail)
   })
   afterEach(() => { Reflect.deleteProperty(installee, 'cast'); vi.restoreAllMocks() })
 

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import '../services'
 import { parseHash } from './route.svelte'
 import { servicesNav, titrePage } from './servicesnav'
 import { app } from './store.svelte'

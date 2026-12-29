@@ -1,12 +1,13 @@
 <script lang="ts">
   import { Attente, EtatVide, Icon, Etiquette, confirmer, Segments, Bouton, BoutonIcone, menuFrom } from '@plbls/ui-svelte'
-  import { ApiError, filmsApi } from '../../lib/api'
+  import { ApiError } from '../../socle/http'
+  import { filmsApi } from './api'
   import { completerEntete } from '../../lib/entete.svelte'
-  import { hrefs, router } from '../../lib/route.svelte'
-  import { app } from '../../lib/store.svelte'
+  import { router } from '../../lib/route.svelte'
+  import { hrefFilms } from './adresses'
+  import { entracte } from './entracte.svelte'
   import { messageOf, notify } from '../../lib/ui'
-  import { seanceDuFilm } from '../../blocks/videos/seance'
-  import WatchPicker from '../../blocks/regarder-ensemble/WatchPicker.svelte'
+  import { messagerie } from '../../socle/messagerie'
   import FilmPoster from './FilmPoster.svelte'
   import FilmDownload from './FilmDownload.svelte'
   import { garderPlace } from '../../lib/place.svelte'
@@ -29,9 +30,9 @@
   const tous = $derived(seasons.flatMap((s) => s.episodes))
   const next = $derived(pickEpisode(tous))
   const play = $derived(item?.kind === 'series' ? next : item && item.available !== false ? item : undefined)
-  const seance = $derived(seanceDuFilm([...(play ? [play.id] : []), ...tous.map((e) => e.id)]))
-  const cinema = $derived(app.phase === 'ready' && app.cinemaOn)
-  const telecharger = $derived(!!app.entracteMe?.permissions.download)
+  const cinema = messagerie()?.cinema
+  const seance = $derived(cinema?.ouvert() ? cinema.seance([...(play ? [play.id] : []), ...tous.map((e) => e.id)]) : undefined)
+  const telecharger = $derived(!!entracte.moi?.permissions.download)
   const started = $derived(!!play && resumeAt(play) > 0)
   const prog = $derived(play?.progress && !play.progress.seen ? play.progress : null)
   const dl: Record<string, FilmDownload | undefined> = {}
@@ -40,7 +41,7 @@
     { label: e.progress?.seen ? 'Marquer comme non vu' : 'Marquer comme vu', run: () => void marquer(e.id, [e], !e.progress?.seen, `« ${e.title} »`) },
   ])
   const vus = $derived(episodes.filter((e) => e.progress?.seen).length)
-  const retour = $derived(item?.kind === 'series' ? { href: hrefs.films('series'), label: 'Séries', vers: hrefs.films('catalogue') } : item?.kind === 'movie' ? { href: hrefs.films('movies'), label: 'Films', vers: hrefs.films('catalogue') } : { href: hrefs.films(), label: 'Bibliothèque' })
+  const retour = $derived(item?.kind === 'series' ? { href: hrefFilms('series'), label: 'Séries', vers: hrefFilms('catalogue') } : item?.kind === 'movie' ? { href: hrefFilms('movies'), label: 'Films', vers: hrefFilms('catalogue') } : { href: hrefFilms(), label: 'Bibliothèque' })
   completerEntete(() => (item ? { titre: item.title, retour } : { retour }))
   const serieVue = $derived(tous.length > 0 && tous.every((e) => e.progress?.seen))
   const saisonVue = $derived(episodes.length > 0 && vus === episodes.length)
@@ -128,8 +129,8 @@
             {@const verb = `${started ? 'Reprendre' : 'Regarder'} seul`}
             <div class="film-actions">
               {#if play}
-                <a class="plbls-button film-btn-rose" href={hrefs.films('watch', play.id)} aria-label={item.kind === 'series' && play.season != null && play.episode != null ? `${verb}, saison ${play.season} épisode ${play.episode}` : undefined}><Icon name="lecture" size={18} /> {verb}{item.kind === 'series' && episodeLabel(play) ? ` · ${episodeLabel(play)}` : ''}</a>
-                {#if cinema}<Bouton class="film-btn-clair" onclick={() => (picker = true)}><Icon name="film" size={18} /> {seance.libelle}</Bouton>{/if}
+                <a class="plbls-button film-btn-rose" href={hrefFilms('watch', play.id)} aria-label={item.kind === 'series' && play.season != null && play.episode != null ? `${verb}, saison ${play.season} épisode ${play.episode}` : undefined}><Icon name="lecture" size={18} /> {verb}{item.kind === 'series' && episodeLabel(play) ? ` · ${episodeLabel(play)}` : ''}</a>
+                {#if seance}<Bouton class="film-btn-clair" onclick={() => (picker = true)}><Icon name="film" size={18} /> {seance.libelle}</Bouton>{/if}
                 {#if telecharger && item.kind !== 'series'}<FilmDownload item={play} />{/if}
               {/if}
               {#if item.kind === 'series'}
@@ -166,13 +167,13 @@
           {/if}
           <span class="v-mono v-mute film-eps-vus">{vus} vu{vus > 1 ? 's' : ''} sur {episodes.length}</span>
           {#if episodes.length}<Bouton variante="contour" compact onclick={() => void marquer(seasons[shown].season.id, episodes, !saisonVue, `« ${seasons[shown].season.title} »`)}>Marquer la saison comme {saisonVue ? 'non vue' : 'vue'}</Bouton>{/if}
-          {#if app.entracteMe?.permissions.request}<button class="film-lien film-eps-demande" onclick={demander}>Il manque une saison ? La demander</button>{/if}
+          {#if entracte.moi?.permissions.request}<button class="film-lien film-eps-demande" onclick={demander}>Il manque une saison ? La demander</button>{/if}
         </div>
         <ol class="film-episodes">
           {#each episodes as e (e.id)}
             {@const cur = e.id === next?.id && !!e.progress && !e.progress.seen}
             <li class="film-episode-ligne" class:dl={telecharger && e.available !== false}>
-              <a class="film-episode" class:cur class:off={e.available === false} href={e.available === false ? undefined : hrefs.films('watch', e.id)} aria-disabled={e.available === false || undefined}>
+              <a class="film-episode" class:cur class:off={e.available === false} href={e.available === false ? undefined : hrefFilms('watch', e.id)} aria-disabled={e.available === false || undefined}>
                 <span class="film-episode-n v-mono">{e.episode ?? ''}</span>
                 {#if e.poster}
                   <span class="film-episode-art"><FilmPoster id={e.id} title={e.title} image={e.poster} width={240} /><span class="film-episode-play" aria-hidden="true"><Icon name="lecture" size={16} /></span></span>
@@ -199,11 +200,11 @@
       </section>
     {/if}
   </div>
-  {#if picker && play}
-    <WatchPicker links={[`film:${seance.film}`]} kind="cinema" position={resumeAt(play)} onclose={() => (picker = false)} />
+  {#if picker && play && cinema && seance}
+    <cinema.Fenetre links={[`film:${seance.film}`]} kind="cinema" position={resumeAt(play)} onclose={() => (picker = false)} />
   {/if}
 {:else if absent}
-  <div class="film-page"><EtatVide icone="film" titre="Ce titre n’est plus là" texte="Il n’est plus disponible, ou le lien est incomplet.">{#snippet action()}<a class="plbls-button" href={hrefs.films()}>Retour à la bibliothèque</a>{/snippet}</EtatVide></div>
+  <div class="film-page"><EtatVide icone="film" titre="Ce titre n’est plus là" texte="Il n’est plus disponible, ou le lien est incomplet.">{#snippet action()}<a class="plbls-button" href={hrefFilms()}>Retour à la bibliothèque</a>{/snippet}</EtatVide></div>
 {:else}
   <div class="film-page"><Attente titre="Ce titre ne s’affiche pas" {erreur} reessayer={lire} /></div>
 {/if}

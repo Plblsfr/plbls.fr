@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Icon, Loader, confirmer, EtatVide, Etiquette, Segments, Bouton } from '@plbls/ui-svelte'
-  import { entracteApi } from '../../lib/api'
+  import { entracteApi } from './api'
   import { garderPlace } from '../../lib/place.svelte'
   import { messageOf, notify } from '../../lib/ui'
   import ArrRaisons from './ArrRaisons.svelte'

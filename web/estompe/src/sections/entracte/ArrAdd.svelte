@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Attente, Icon, Modal, Alerte, Bouton, Interrupteur } from '@plbls/ui-svelte'
-  import { entracteApi } from '../../lib/api'
+  import { entracteApi } from './api'
   import { messageOf, notify } from '../../lib/ui'
   import { serviceName, serviceOf } from './arr'
   import { changedChoice, folderKept, freeSpace, initialChoice, type RequestKind, type SendChoice, type SendOptions } from './entracte'

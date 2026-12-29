@@ -14,7 +14,7 @@
   import { hrefs, router } from '../../lib/route.svelte'
   import { videos, type OngletVideos as Tab } from './videos.svelte'
   import { artistOf, filterPosts, NO_FILTER, playLink, sessionPhase, sourceOf, when } from './videos'
-  import { PROVIDER_LABEL } from '../regarder-ensemble/providers'
+  import { PROVIDER_LABEL } from '../../socle/lecture/providers'
 
   let { channel, serverId, onmenu }: { channel: Channel; serverId: string; onmenu: () => void } = $props()
 

@@ -2,17 +2,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from '../../vendor/plbls-ui/plbls-ui.esm.min.js'
 import { notify } from '../../lib/ui'
 import { averageColor, clock, coverCrop } from '../musique/music'
-import { clockOffset, correction, expectedPosition, lastAction, peutPiloter, playerError, presents, roomKind, salonDuFilm, situation, stale, titreVideo } from './watch'
+import { clockOffset, correction, expectedPosition, lastAction, peutPiloter, presents, roomKind, salonDuFilm, situation, stale, titreVideo } from './watch'
 import { SyncEngine, type Io } from './watchsync'
-import { providers, type Adapter, type PState } from './providers'
-import { ApiError, filmsApi } from '../../lib/api'
-import type { FilmPlayback } from '../../sections/entracte/films'
+import { playerError, providers, type Adapter, type PState } from '../../socle/lecture/providers'
+import { ApiError } from '../../lib/api'
+import { lectureApi } from '../../socle/lecture/api'
+import type { FilmPlayback } from '../../socle/lecture/films'
 import type { WatchState } from '../../lib/types'
 
 vi.mock('../../vendor/plbls-ui/plbls-ui.esm.min.js', () => ({ toast: { show: vi.fn(), remove: vi.fn() } }))
-vi.mock('../../lib/api', async (original) => ({
-  ...(await original<typeof import('../../lib/api')>()),
-  filmsApi: { playback: vi.fn(), close: vi.fn(async () => {}), progress: vi.fn(async () => {}), base: '' },
+vi.mock('../../socle/lecture/api', async (original) => ({
+  ...(await original<typeof import('../../socle/lecture/api')>()),
+  lectureApi: { playback: vi.fn(), close: vi.fn(async () => {}), progress: vi.fn(async () => {}), base: '' },
 }))
 
 const at = '2026-10-28T10:00:00.000Z'
@@ -415,12 +416,12 @@ describe('notify', () => {
 describe('lecteur de film', () => {
   const stream = { stream_id: 'f1', mode: 'direct', url: '/films/stream/t/direct', duration: 3000, audio: [{ n: 0, label: 'Français', language: 'fra' }, { n: 1, label: 'Anglais', language: 'eng' }], subtitles: [{ n: 0, label: 'Français', language: 'fra', url: '/films/stream/t/sub/0' }] }
   const handlers = () => ({ onState: vi.fn(), onError: vi.fn(), onTracks: vi.fn() })
-  const settled = () => vi.waitFor(() => expect(vi.mocked(filmsApi.playback)).toHaveBeenCalled())
-  const opened = async (n: number) => vi.waitFor(() => expect(vi.mocked(filmsApi.playback)).toHaveBeenCalledTimes(n))
+  const settled = () => vi.waitFor(() => expect(vi.mocked(lectureApi.playback)).toHaveBeenCalled())
+  const opened = async (n: number) => vi.waitFor(() => expect(vi.mocked(lectureApi.playback)).toHaveBeenCalledTimes(n))
 
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(filmsApi.playback).mockResolvedValue(stream as FilmPlayback)
+    vi.mocked(lectureApi.playback).mockResolvedValue(stream as FilmPlayback)
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue()
     vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
     vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {})
@@ -428,7 +429,7 @@ describe('lecteur de film', () => {
   })
 
   it('transmet l’intro du flux sans déplacer la lecture de lui-même', async () => {
-    vi.mocked(filmsApi.playback).mockResolvedValue({ ...stream, intro: { debut: 30, fin: 90 } } as FilmPlayback)
+    vi.mocked(lectureApi.playback).mockResolvedValue({ ...stream, intro: { debut: 30, fin: 90 } } as FilmPlayback)
     const h = handlers()
     const el = document.createElement('div')
     const a = await providers.film(el, h)
@@ -456,13 +457,13 @@ describe('lecteur de film', () => {
     const a = await providers.film(el, h)
     a.load('e1', 0, true)
     await settled()
-    expect(filmsApi.playback).toHaveBeenCalledWith('e1', expect.objectContaining({ direct: true, audio: 0 }))
+    expect(lectureApi.playback).toHaveBeenCalledWith('e1', expect.objectContaining({ direct: true, audio: 0 }))
     await vi.waitFor(() => expect(h.onTracks).toHaveBeenCalled())
     expect(el.querySelector('video')?.src).toContain('/films/stream/t/direct')
     expect(el.querySelector('video')?.crossOrigin).toBe('anonymous')
     expect(el.querySelector('track')?.getAttribute('src')).toContain('/films/stream/t/sub/0')
     a.destroy()
-    expect(filmsApi.close).toHaveBeenCalledWith('f1')
+    expect(lectureApi.close).toHaveBeenCalledWith('f1')
   })
 
   it('une piste audio choisie rouvre le flux, propre au spectateur', async () => {
@@ -472,8 +473,8 @@ describe('lecteur de film', () => {
     await vi.waitFor(() => expect(HTMLMediaElement.prototype.load).toHaveBeenCalled())
     a.setAudio?.(1)
     await opened(2)
-    expect(filmsApi.playback).toHaveBeenLastCalledWith('e1', expect.objectContaining({ direct: true, audio: 1 }))
-    expect(filmsApi.close).toHaveBeenCalledWith('f1')
+    expect(lectureApi.playback).toHaveBeenLastCalledWith('e1', expect.objectContaining({ direct: true, audio: 1 }))
+    expect(lectureApi.close).toHaveBeenCalledWith('f1')
     a.destroy()
   })
 
@@ -487,7 +488,7 @@ describe('lecteur de film', () => {
     const video = el.querySelector('video')!
     video.dispatchEvent(new Event('error'))
     await opened(2)
-    expect(filmsApi.playback).toHaveBeenLastCalledWith('e1', expect.objectContaining({ direct: false, audio: 0 }))
+    expect(lectureApi.playback).toHaveBeenLastCalledWith('e1', expect.objectContaining({ direct: false, audio: 0 }))
     expect(h.onError).not.toHaveBeenCalled()
     await vi.waitFor(() => expect(HTMLMediaElement.prototype.load).toHaveBeenCalledTimes(2))
     video.dispatchEvent(new Event('error'))
@@ -497,25 +498,25 @@ describe('lecteur de film', () => {
 
   it('Entracte : changer de palier rouvre le flux à la même position, palier mémorisé sur l’appareil', async () => {
     localStorage.removeItem('entracte.qualite')
-    vi.mocked(filmsApi.playback).mockResolvedValue({ ...stream, mode: 'hls', url: '/stream/t/hls.m3u8', offset: 0, quality: 'original', qualities: ['original', '720p'] } as FilmPlayback)
+    vi.mocked(lectureApi.playback).mockResolvedValue({ ...stream, mode: 'hls', url: '/stream/t/hls.m3u8', offset: 0, quality: 'original', qualities: ['original', '720p'] } as FilmPlayback)
     const h = handlers()
     const el = document.createElement('div')
     const a = await providers.film(el, h)
     a.load('e1', 0, true)
     await settled()
-    expect(filmsApi.playback).toHaveBeenCalledWith('e1', expect.objectContaining({ quality: 'original', start: 0 }))
+    expect(lectureApi.playback).toHaveBeenCalledWith('e1', expect.objectContaining({ quality: 'original', start: 0 }))
     await vi.waitFor(() => expect(h.onTracks).toHaveBeenCalledWith(expect.objectContaining({ qualities: ['original', '720p'], quality: 'original' })))
     const video = el.querySelector('video')!
     Object.defineProperty(video, 'currentTime', { value: 42, writable: true })
     a.setQuality?.('720p')
     await opened(2)
-    expect(filmsApi.playback).toHaveBeenLastCalledWith('e1', expect.objectContaining({ quality: '720p', start: 42 }))
+    expect(lectureApi.playback).toHaveBeenLastCalledWith('e1', expect.objectContaining({ quality: '720p', start: 42 }))
     expect(localStorage.getItem('entracte.qualite')).toBe('720p')
     a.destroy()
   })
 
   it('Entracte : un flux HLS qui commence à la reprise donne la position réelle, et un saut hors du flux le rouvre', async () => {
-    vi.mocked(filmsApi.playback).mockResolvedValue({ ...stream, mode: 'hls', url: '/stream/t/hls.m3u8', offset: 600 } as FilmPlayback)
+    vi.mocked(lectureApi.playback).mockResolvedValue({ ...stream, mode: 'hls', url: '/stream/t/hls.m3u8', offset: 600 } as FilmPlayback)
     const el = document.createElement('div')
     const a = await providers.film(el, handlers())
     a.load('e1', 600, true)
@@ -526,7 +527,7 @@ describe('lecteur de film', () => {
     expect(a.time()).toBe(610)
     a.seek(100)
     await opened(2)
-    expect(filmsApi.playback).toHaveBeenLastCalledWith('e1', expect.objectContaining({ start: 100 }))
+    expect(lectureApi.playback).toHaveBeenLastCalledWith('e1', expect.objectContaining({ start: 100 }))
     a.destroy()
   })
 
@@ -537,13 +538,13 @@ describe('lecteur de film', () => {
     await settled()
     await vi.waitFor(() => expect(HTMLMediaElement.prototype.load).toHaveBeenCalled())
     el.querySelector('video')!.dispatchEvent(new Event('pause'))
-    expect(filmsApi.progress).toHaveBeenLastCalledWith('e1', 120, 3000)
+    expect(lectureApi.progress).toHaveBeenLastCalledWith('e1', 120, 3000)
     a.destroy()
-    expect(filmsApi.progress).toHaveBeenCalledTimes(2)
+    expect(lectureApi.progress).toHaveBeenCalledTimes(2)
   })
 
   it('un refus du serveur est montré au spectateur', async () => {
-    vi.mocked(filmsApi.playback).mockRejectedValue(new ApiError(503, 'serveur_charge', 'le serveur est trop chargé'))
+    vi.mocked(lectureApi.playback).mockRejectedValue(new ApiError(503, 'serveur_charge', 'le serveur est trop chargé'))
     const h = handlers()
     const a = await providers.film(document.createElement('div'), h)
     a.load('e1', 0, true)
@@ -556,7 +557,7 @@ describe('lecteur de film', () => {
     const a = await providers.film(document.createElement('div'), handlers())
     a.load('e1', 0, true)
     await settled()
-    expect(filmsApi.playback).toHaveBeenCalledWith('e1', expect.objectContaining({ direct: true, audio: 0, support: { containers: [], video: [], audio: [] } }))
+    expect(lectureApi.playback).toHaveBeenCalledWith('e1', expect.objectContaining({ direct: true, audio: 0, support: { containers: [], video: [], audio: [] } }))
     a.destroy()
   })
 })

@@ -1,4 +1,4 @@
-import type { Adapter, PState } from './providers'
+import type { Adapter, PState } from '../../socle/lecture/providers'
 import type { WatchState } from '../../lib/types'
 import { correction, expectedPosition } from './watch'
 

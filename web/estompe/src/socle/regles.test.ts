@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-const DETACHES = ['escale', 'pellicule', 'tirelire']
-const A_DETACHER = ['atelier', 'entracte', 'ia', 'sablier', 'signalements']
+const DETACHES = ['entracte', 'escale', 'pellicule', 'sablier', 'tirelire']
+const A_DETACHER = ['atelier', 'ia', 'signalements']
 const INSCRIPTION = 'services.ts'
 const SOCLE = [
-  'components/CodeQr.svelte', 'components/Entete.svelte', 'components/LiensLegaux.svelte', 'components/Partager.svelte', 'components/PersonneCompte.svelte', 'components/ServiceNav.svelte',
-  'lib/auth.ts', 'lib/config.ts', 'lib/debuglog.svelte.ts', 'lib/enregistrement.ts', 'lib/entete.svelte.ts', 'lib/format.ts', 'lib/historique.ts', 'lib/infobulle.ts', 'lib/lastview.ts', 'lib/lecture.svelte.ts', 'lib/partage.ts', 'lib/place.svelte.ts',
-  'lib/platform.ts', 'lib/prefs.svelte.ts', 'lib/rail.ts', 'lib/recherche.svelte.ts', 'lib/retour.ts', 'lib/route.svelte.ts', 'lib/services.ts', 'lib/sons-catalogue.ts', 'lib/telechargements.svelte.ts', 'lib/tiroirtactile.ts', 'lib/ui.ts', 'lib/viewport.ts',
+  'components/CodeQr.svelte', 'components/Entete.svelte', 'components/Lecteur.svelte', 'components/LiensLegaux.svelte', 'components/Partager.svelte', 'components/PersonneCompte.svelte', 'components/ServiceNav.svelte',
+  'lib/auth.ts', 'lib/config.ts', 'lib/debuglog.svelte.ts', 'lib/enregistrement.ts', 'lib/entete.svelte.ts', 'lib/format.ts', 'lib/historique.ts', 'lib/infobulle.ts', 'lib/lastview.ts', 'lib/lecteur.ts', 'lib/lecture.svelte.ts', 'lib/partage.ts', 'lib/place.svelte.ts',
+  'lib/platform.ts', 'lib/prefs.svelte.ts', 'lib/rail.ts', 'lib/recherche.svelte.ts', 'lib/reseau.ts', 'lib/retour.ts', 'lib/route.svelte.ts', 'lib/services.ts', 'lib/sons-catalogue.ts', 'lib/telechargements.svelte.ts', 'lib/tiroirtactile.ts', 'lib/ui.ts', 'lib/viewport.ts', 'lib/visible.ts',
 ]
 
 const IMPORT = /\b(?:(?:import|export)\s+(type\s)?[^'"`;]*?\bfrom\s*|import\s*\(?\s*)['"](\.[^'"]+)['"]/g
@@ -58,7 +58,7 @@ describe('règle du socle', () => {
     const fautes = (f: string, t: string) => infractions({ [f]: t }).length
     expect(fautes('socle/registre.ts', "import { app } from '../lib/store.svelte'")).toBe(1)
     expect(fautes('lib/ui.ts', "import { tirelire } from '../sections/tirelire/tirelire.svelte'")).toBe(1)
-    expect(fautes('lib/platform.ts', "import type { FilmItem } from '../sections/entracte/films'")).toBe(0)
+    expect(fautes('lib/platform.ts', "import type { Shot } from '../sections/signalements/report'")).toBe(0)
     expect(fautes('sections/pellicule/api.ts', "import type { Voyage } from '../escale/api'")).toBe(1)
     expect(fautes('sections/pellicule/api.ts', "import { app } from '../../lib/store.svelte'\nimport { requestAt } from '../../socle/http'\nimport './vues'")).toBe(1)
     expect(fautes('views/Shell.svelte', "const p = () => import('../sections/pellicule/PelliculeSpace.svelte')")).toBe(1)

@@ -74,19 +74,6 @@ export function correction(drift: number, expected: number, rate: number, step =
   return { rate: target, ms: Math.round((d / step) * 1000) }
 }
 
-/** Message affiché pour un code d'erreur du lecteur YouTube (IFrame API). */
-export function playerError(code: number): string {
-  switch (code) {
-    case 2: return 'Lien de vidéo invalide.'
-    case 5: return 'Cette vidéo ne peut pas être lue ici.'
-    case 100: return 'Vidéo introuvable : supprimée ou privée.'
-    case 101:
-    case 150: return "Le propriétaire de la vidéo n'autorise pas sa lecture dans une autre application."
-    case 153: return 'YouTube refuse de lire cette vidéo ici.'
-    default: return 'Lecture impossible.'
-  }
-}
-
 /** Texte discret de la dernière action (« X a mis en pause »), vide pour les actions automatiques. */
 export function lastAction(s: Pick<WatchState, 'act' | 'by'>, musique = false): string {
   const who = s.by || 'Quelqu’un'

@@ -15,8 +15,7 @@
   import { notify } from '../lib/ui'
   import { couleurLisible, isTimedOut, nameColor, rankOf, rolesOf, shownName } from '../lib/roles'
   import { STATUS_LABEL, isBot, formatVoiceTotal, voiceTimes } from '../lib/format'
-  import SablierProfil from '../sections/sablier/SablierProfil.svelte'
-  import { sablierOn } from '../sections/sablier/sablier'
+  import { offre } from '../socle/registre'
 
   let { userId, serverId, at = null, onclose }: { userId: string; serverId: string; at?: { x: number; y: number } | null; onclose: () => void } = $props()
   let now = $state(Date.now())
@@ -65,7 +64,8 @@
   const times = $derived(voiceTimes(app.voiceStats[serverId]?.[userId], app.voiceStatsAt[serverId] ?? 0, app.voiceSinceOf(serverId, userId), now))
   const mine = $derived(userId === app.meId)
   const ici = $derived.by(() => { const p = router.page; return p.name === 'dm' && app.dms.find((d) => d.id === p.id)?.other.id === userId })
-  const statsPubliques = $derived(sablierOn() && app.stats && !isBot(userId))
+  const publies = offre('profil')
+  const statsPubliques = $derived(publies && app.ouvert(publies.service.id) && !isBot(userId) ? publies.profil : undefined)
   const memberRoles = $derived(rolesOf(detail, member))
   const savedBanner = $derived(app.banners[userId] ?? member?.banner_color ?? '')
   const banner = $derived((draft ?? savedBanner) || nameColor(detail, member))
@@ -193,7 +193,7 @@
           </div>
         </div>
       {/if}
-      {#if statsPubliques}<SablierProfil id={userId} mien={mine} onregler={() => { onclose(); router.go(hrefs.stats('partage')) }} />{/if}
+      {#if statsPubliques}<statsPubliques.Carte id={userId} mien={mine} onregler={() => { onclose(); router.go(statsPubliques.reglages) }} />{/if}
       {#if mine || (!ici && !isBot(userId))}<div class="pc-actions">
         {#if mine}
           <Bouton variante="contour" onclick={() => { onclose(); openSettings('account') }}><Icon name="crayon" size={16} />Modifier mon profil</Bouton>
