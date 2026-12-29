@@ -16,7 +16,7 @@
 set -eu
 
 if [ -r /etc/plbls.env ]; then
-  for cle in API_URL GATEWAY_URL VOICE_URL KEYCLOAK_ISSUER ENTRACTE_PUBLIC_URL SABLIER_PUBLIC_URL TIRELIRE_PUBLIC_URL GRIFFON_PUBLIC_URL PELLICULE_PUBLIC_URL ESCALE_PUBLIC_URL TANIERE_URL TANIERE_PUBLIC_URL WEB_PUBLIC_URL; do
+  for cle in API_URL GATEWAY_URL VOICE_URL KEYCLOAK_ISSUER ENTRACTE_PUBLIC_URL SABLIER_PUBLIC_URL TIRELIRE_PUBLIC_URL GRIFFON_PUBLIC_URL PELLICULE_PUBLIC_URL ESCALE_PUBLIC_URL TANIERE_URL TANIERE_PUBLIC_URL; do
     if [ -z "$(printenv "$cle" || true)" ]; then
       valeur=$(sed -n "s/^$cle=//p" /etc/plbls.env | tail -n 1)
       export "$cle=$valeur"
@@ -36,10 +36,9 @@ PELLICULE_PUBLIC_URL="${PELLICULE_PUBLIC_URL:-}"
 ESCALE_PUBLIC_URL="${ESCALE_PUBLIC_URL:-}"
 TANIERE_URL="${TANIERE_URL:-}"
 TANIERE_PUBLIC_URL="${TANIERE_PUBLIC_URL:-}"
-WEB_PUBLIC_URL="${WEB_PUBLIC_URL:-}"
 
 # Les valeurs finissent dans du JavaScript et dans un en-tête HTTP : on refuse tout caractère inattendu.
-for v in "$API_URL" "$GATEWAY_URL" "$VOICE_URL" "$KEYCLOAK_ISSUER" "$ENTRACTE_PUBLIC_URL" "$SABLIER_PUBLIC_URL" "$TIRELIRE_PUBLIC_URL" "$GRIFFON_PUBLIC_URL" "$PELLICULE_PUBLIC_URL" "$ESCALE_PUBLIC_URL" "$TANIERE_URL" "$TANIERE_PUBLIC_URL" "$WEB_PUBLIC_URL"; do
+for v in "$API_URL" "$GATEWAY_URL" "$VOICE_URL" "$KEYCLOAK_ISSUER" "$ENTRACTE_PUBLIC_URL" "$SABLIER_PUBLIC_URL" "$TIRELIRE_PUBLIC_URL" "$GRIFFON_PUBLIC_URL" "$PELLICULE_PUBLIC_URL" "$ESCALE_PUBLIC_URL" "$TANIERE_URL" "$TANIERE_PUBLIC_URL"; do
   case "$v" in
     *[!A-Za-z0-9:/._-]*) echo "valeur de configuration invalide : $v" >&2; exit 1 ;;
   esac
@@ -47,10 +46,6 @@ done
 
 cat > /usr/share/nginx/html/config.js <<JS
 globalThis.__ESTOMPE__ = { apiUrl: "$API_URL", gatewayUrl: "$GATEWAY_URL", keycloakIssuer: "$KEYCLOAK_ISSUER", entracteUrl: "$ENTRACTE_PUBLIC_URL", sablierUrl: "$SABLIER_PUBLIC_URL", tirelireUrl: "$TIRELIRE_PUBLIC_URL", griffonUrl: "$GRIFFON_PUBLIC_URL", pelliculeUrl: "$PELLICULE_PUBLIC_URL", escaleUrl: "$ESCALE_PUBLIC_URL", taniereUrl: "$TANIERE_URL", taniereApiUrl: "$TANIERE_PUBLIC_URL" }
-JS
-
-cat > /usr/share/nginx/html/solo/pellicule/config.js <<JS
-globalThis.__ESTOMPE__ = { gatewayUrl: "$GATEWAY_URL", pelliculeUrl: "$PELLICULE_PUBLIC_URL", webUrl: "$WEB_PUBLIC_URL" }
 JS
 
 # Une source CSP avec un chemin sans / final ne vaut que ce chemin exact : la CSP ne garde que l'origine de chaque URL.

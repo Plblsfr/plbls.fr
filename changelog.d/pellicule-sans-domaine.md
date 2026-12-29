@@ -1,0 +1,1 @@
+- [x] Pellicule seule passe de `pellicule.plbls.fr` à `plbls.fr/pellicule` : aucun domaine ni DNS à ajouter, même `config.js` et même session que Plbls. Non vérifié : installation sur un appareil réel.

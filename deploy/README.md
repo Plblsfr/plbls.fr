@@ -135,9 +135,9 @@ Estompe garde en plus le détail de ses échanges, corps courts compris (`api/es
 Docker garde au plus 5 fichiers de 20 Mo par service (`logging` de chaque compose). Chaque service envoie aussi ses lignes à Sentinelle, sans le détail des échanges d'Estompe
 ([`docs/sentinelle`](../docs/sentinelle/README.md)).
 
-Domaines : deux hôtes principaux, `plbls.fr` pour le web (`web` 8080, qui sert aussi `/updates/` des apps) et `api.plbls.fr` pour les API, un chemin
+Domaines : deux hôtes, `plbls.fr` pour le web (`web` 8080, qui sert aussi `/updates/` des apps et Pellicule seule sur `/pellicule/`) et `api.plbls.fr` pour les API, un chemin
 par service retiré avant de transmettre (« strip path ») : `/security` (`auth-gateway`), `/estompe` (`estompe-api`), `/entracte`, `/regie`,
-`/sablier`, `/tirelire`, `/griffon`, `/escale`, `/pellicule`, `/grenier`, `/sentinelle` (`<service>-api`), tous sur 8080, et `/taniere` (`taniere` 8081, signalements seulement). Restent sur leur propre domaine : `vigie` 8080 (`status.plbls.fr`, page d'état et son API), `taniere` 8080 (`taniere.plbls.fr`, administration, joignable par Tailscale seulement), `pellicule.plbls.fr` (Pellicule seule, second domaine de `web` 8080, à déclarer aussi dans `PELLICULE_ALLOWED_ORIGINS`), `livekit` 7880 (`voice.plbls.fr`) et `cdn` 8080 ;
+`/sablier`, `/tirelire`, `/griffon`, `/escale`, `/pellicule`, `/grenier`, `/sentinelle` (`<service>-api`), tous sur 8080, et `/taniere` (`taniere` 8081, signalements seulement). Restent sur leur propre domaine : `vigie` 8080 (`status.plbls.fr`, page d'état et son API), `taniere` 8080 (`taniere.plbls.fr`, administration, joignable par Tailscale seulement), `livekit` 7880 (`voice.plbls.fr`) et `cdn` 8080 ;
 aucun pour `aegis` (joint par le gateway) ni `valhalla` et `photon`, internes à la stack. Ports ouverts sur l'hôte : 7881/tcp et 50000-50100/udp (WebRTC de LiveKit), et 127.0.0.1:8103 (`sentinelle-api`, pour l'agent du VPS).
 Changer un domaine : les variables de `plbls.env` (ou des variables de la stack pour le web et les backends, sans rebuild). Les apps Windows et Android les lisent au build :
 URL du front (Vite), adresses de `native_fetch` (`build.rs` de `apps/estompe/crates/core`), CSP et adresse de mise à jour des `tauri.conf.json`, réécrites par

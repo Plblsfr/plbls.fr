@@ -62,7 +62,7 @@
         <p class="acces-texte">Demande l'accès depuis Plbls, puis reviens ici.</p>
         <a class="plbls-button plbls-button--block" href="{config.webUrl}/{service.adresse}">Demander l'accès dans Plbls</a>
         <Bouton variante="contour" bloc onclick={entrer}>J'ai reçu l'accès</Bouton>
-        <Bouton variante="discret" bloc onclick={() => logout()}>Changer de compte</Bouton>
+        <Bouton variante="discret" bloc onclick={() => logout(location.origin + location.pathname)}>Changer de compte</Bouton>
       {/if}
       <LiensLegaux />
     </div>

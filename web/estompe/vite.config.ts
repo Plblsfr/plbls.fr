@@ -59,7 +59,7 @@ const solo = (mode: string): Plugin => {
       sequential: true,
       async handler() {
         if (native(mode) || /e2e-/.test(sortie)) return
-        await build({ configFile: dir('vite.solo.config.ts'), build: { outDir: resolve(sortie, 'solo/pellicule') } })
+        await build({ configFile: dir('vite.solo.config.ts'), build: { outDir: resolve(sortie, 'pellicule') } })
       },
     },
   }
@@ -91,7 +91,8 @@ export default defineConfig(({ mode }) => ({
       workbox: {
         importScripts: ['push-sw.js'],
         globPatterns: ['**/*.{js,css,svg,woff2}'],
-        globIgnores: ['config.js', 'atelier/**'],
+        globIgnores: ['config.js', 'atelier/**', 'pellicule/**'],
+        cleanupOutdatedCaches: false,
         navigateFallback: null,
         runtimeCaching: [{
           urlPattern: ({ request, url }) => url.pathname === '/config.js' || (request.mode === 'navigate' && !/^\/(api|updates)\//.test(url.pathname)),
