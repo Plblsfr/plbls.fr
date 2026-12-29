@@ -4,7 +4,7 @@ use axum::{
     http::{HeaderValue, Method, header},
     middleware::map_response_with_state,
     response::Response,
-    routing::{MethodRouter, any, get, post},
+    routing::{MethodRouter, any, delete, get, patch, post},
 };
 use serde_json::json;
 use tower_http::services::{ServeDir, ServeFile};
@@ -13,7 +13,7 @@ use crate::{
     attente, deploiement,
     entree::{self, Entrant, Garde},
     etat::AppState,
-    interne, relais,
+    interne, relais, signalements,
 };
 
 pub struct Route {
@@ -60,7 +60,7 @@ pub fn table() -> Vec<Entree> {
         entree(
             Method::GET,
             "/api/attente/nombre",
-            admin(),
+            Garde::AdminDepuisPlbls,
             get(attente::nombre),
         ),
         entree(
@@ -98,6 +98,54 @@ pub fn table() -> Vec<Entree> {
             "/api/deploiement/arreter",
             admin(),
             post(deploiement::arreter),
+        ),
+        entree(
+            Method::POST,
+            "/api/signalements",
+            Garde::Connecte,
+            post(signalements::creer),
+        ),
+        entree(
+            Method::GET,
+            "/api/signalements",
+            Garde::Connecte,
+            get(signalements::les_miens),
+        ),
+        entree(
+            Method::POST,
+            "/api/signalements/{id}/captures",
+            Garde::Connecte,
+            post(signalements::joindre).layer(DefaultBodyLimit::max(signalements::CAPTURE_MAX)),
+        ),
+        entree(
+            Method::GET,
+            "/api/admin/signalements",
+            admin(),
+            get(signalements::lister),
+        ),
+        entree(
+            Method::GET,
+            "/api/admin/signalements/{id}",
+            admin(),
+            get(signalements::lire),
+        ),
+        entree(
+            Method::PATCH,
+            "/api/admin/signalements/{id}",
+            admin(),
+            patch(signalements::modifier),
+        ),
+        entree(
+            Method::DELETE,
+            "/api/admin/signalements/{id}",
+            admin(),
+            delete(signalements::supprimer),
+        ),
+        entree(
+            Method::GET,
+            "/api/admin/captures/{id}",
+            admin(),
+            get(signalements::capture),
         ),
     ]
 }
@@ -146,24 +194,50 @@ async fn securite(
     r
 }
 
+fn servies(state: &AppState, publiques: bool) -> Router<AppState> {
+    table()
+        .into_iter()
+        .filter(|(route, _)| match route.garde {
+            Garde::Public(_) => true,
+            Garde::Connecte | Garde::AdminDepuisPlbls => publiques,
+            Garde::Admin => !publiques,
+        })
+        .fold(Router::new(), |r, (route, mr)| {
+            let garde = (state.clone(), route.garde);
+            r.route(
+                route.chemin,
+                mr.route_layer(axum::middleware::from_fn_with_state(garde, entree::garder)),
+            )
+        })
+}
+
+pub fn routeur_public(state: AppState) -> Router {
+    servies(&state, true)
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            entree::cors,
+        ))
+        .layer(map_response_with_state(state.clone(), securite))
+        .layer(axum::middleware::from_fn(commun::journal::requetes))
+        .with_state(state)
+}
+
 pub fn routeur(state: AppState) -> Router {
-    let garder =
-        |g: Garde| axum::middleware::from_fn_with_state((state.clone(), g), entree::garder);
-    let mut r: Router<AppState> = Router::new();
-    for (route, mr) in table() {
-        r = r.route(route.chemin, mr.route_layer(garder(route.garde)));
-    }
     let web = &state.config().web;
-    r.route(
-        "/api/{*reste}",
-        any(relais::relayer)
-            .layer::<_, std::convert::Infallible>(garder(Garde::Admin))
-            .layer(DefaultBodyLimit::disable()),
-    )
-    .fallback_service(ServeDir::new(web).fallback(ServeFile::new(web.join("index.html"))))
-    .layer(map_response_with_state(state.clone(), securite))
-    .layer(axum::middleware::from_fn(commun::journal::requetes))
-    .with_state(state)
+    servies(&state, false)
+        .route(
+            "/api/{*reste}",
+            any(relais::relayer)
+                .layer::<_, std::convert::Infallible>(axum::middleware::from_fn_with_state(
+                    (state.clone(), Garde::Admin),
+                    entree::garder,
+                ))
+                .layer(DefaultBodyLimit::disable()),
+        )
+        .fallback_service(ServeDir::new(web).fallback(ServeFile::new(web.join("index.html"))))
+        .layer(map_response_with_state(state.clone(), securite))
+        .layer(axum::middleware::from_fn(commun::journal::requetes))
+        .with_state(state)
 }
 
 #[cfg(test)]

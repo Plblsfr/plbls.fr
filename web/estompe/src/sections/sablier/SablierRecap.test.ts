@@ -1,25 +1,26 @@
 import { fireEvent, render, waitFor } from '@testing-library/svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../lib/api'
+import { app } from '../../lib/store.svelte'
 import { recap } from './essais'
 import SablierRecap from './SablierRecap.svelte'
 import { sablierApi } from './sablier'
 import { sablier } from './sablier.svelte'
 
-const nomSalon = (_: string, salon: string) => (salon === 'c1' ? 'général' : null)
 const CLES = ['ouverture', 'usage', 'entracte', 'messaging', 'trophees']
 
 beforeEach(() => {
   sablier.reinitialiser()
   vi.spyOn(sablierApi, 'nonVus').mockResolvedValue({ trophies: 0, recaps: 0 })
+  app.details = { s1: { server: { id: 's1', name: 'Amis', owner_id: 'me', icon_version: 0 }, channels: [{ id: 'c1', name: 'général', kind: 'text', position: 0 }], members: [] } }
 })
-afterEach(() => { vi.restoreAllMocks(); sablier.reinitialiser() })
+afterEach(() => { vi.restoreAllMocks(); sablier.reinitialiser(); app.details = {} })
 
 async function ouvrir() {
   const lire = vi.spyOn(sablierApi, 'recap').mockResolvedValue(recap())
   const vu = vi.spyOn(sablierApi, 'marquerVus').mockResolvedValue(undefined)
   const onclose = vi.fn()
-  const vue = render(SablierRecap, { nomSalon, id: 12, onclose })
+  const vue = render(SablierRecap, { id: 12, onclose })
   const boite = vue.getByRole('dialog')
   await waitFor(() => expect(boite.querySelector('[data-ecran="ouverture"]')).not.toBeNull())
   const ecran = () => boite.querySelector('[data-ecran]')?.getAttribute('data-ecran')
@@ -98,7 +99,7 @@ describe('SablierRecap', () => {
     vi.spyOn(sablierApi, 'recap').mockRejectedValue(new ApiError(404, 'not_found', 'introuvable'))
     const vu = vi.spyOn(sablierApi, 'marquerVus').mockResolvedValue(undefined)
     const onclose = vi.fn()
-    const vue = render(SablierRecap, { nomSalon, id: 99, onclose })
+    const vue = render(SablierRecap, { id: 99, onclose })
     expect(await vue.findByRole('alert')).toHaveTextContent('Il n’existe pas, ou ce n’est pas le tien.')
     await fireEvent.click(vue.getByRole('button', { name: 'Retour aux récaps' }))
     expect(onclose).toHaveBeenCalled()

@@ -22,6 +22,9 @@ const MOTS: Record<string, string> = {
   [hrefs.tirelire('import')]: 'relevé banque pdf',
   [hrefs.griffon('corbeille')]: 'supprimées',
   [hrefs.voyages('vehicules')]: 'mes véhicules voiture consommation',
+  [hrefs.admin('stats')]: 'chiffres configuration versions',
+  [hrefs.admin('bot')]: 'message à tout le monde bot annonce',
+  [hrefs.admin('logs')]: 'logs erreurs actions',
 }
 const REGLAGES = [hrefs.films('reglages'), hrefs.stats('partage'), hrefs.voyages('vehicules')]
 

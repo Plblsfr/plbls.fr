@@ -48,8 +48,8 @@
   import CreateChannelModal from '../components/CreateChannelModal.svelte'
   import { channelCreate } from '../lib/channel-create.svelte'
   import ServerSettingsModal from '../components/ServerSettingsModal.svelte'
-  import ReportModal from '../blocks/signalements/ReportModal.svelte'
-  import { openReport, reportNav } from '../blocks/signalements/report.svelte'
+  import ReportModal from '../sections/signalements/ReportModal.svelte'
+  import { openReport, reportNav } from '../sections/signalements/report.svelte'
   import { platform } from '../lib/platform'
   import { searchNav, openSearch } from '../lib/search.svelte'
   import SearchModal from '../components/SearchModal.svelte'
@@ -220,10 +220,12 @@
       <SettingsModal section={router.current.name === 'parametres' ? router.current.section : undefined} onclose={() => router.quitterAnnexe(hrefs.home())} />
     {:else if reglagesServeur !== undefined && detail}
       {#key serverId}<ServerSettingsModal {detail} section={reglagesServeur} onclose={() => router.quitterAnnexe(hrefs.channel(serverId))} />{/key}
+    {:else if route.name === 'admin' && app.isAdmin}
+      <EspaceDiffere charger={ESPACES.admin} section={route.section} />
     {:else if ouvert && route.name === 'films'}
       <EspaceDiffere charger={ESPACES.films} service="movies" section={route.section} id={route.id} />
     {:else if ouvert && route.name === 'stats'}
-      <EspaceDiffere charger={ESPACES.sablier} service="stats" section={route.section} id={route.id} />
+      <EspaceDiffere charger={ESPACES.sablier} service="stats" section={route.section} id={route.id} detail={route.detail} />
     {:else if ouvert && route.name === 'tirelire'}
       <EspaceDiffere charger={ESPACES.tirelire} service="tirelire" section={route.section} id={route.id} requete={route.requete} />
     {:else if ouvert && route.name === 'griffon'}
@@ -256,7 +258,7 @@
       <VoiceChannelView {channel} onmenu={() => (nav = true)} />
     {:else if channel?.kind === 'videos' || channel?.kind === 'music'}
       {#key channel.id}<VideosView {channel} {serverId} onmenu={() => (nav = true)} />{/key}
-    {:else if service || route.name === 'space'}
+    {:else if service || route.name === 'admin' || route.name === 'space'}
       <SansAcces nom={nomDeRoute(route)} />
     {:else}
       <HomeView oncreate={() => { nav = false; modal = 'create' }} onecrire={() => (modal = 'dm')} />

@@ -24,7 +24,7 @@
   const nombre = (n: number) => Math.round(n).toLocaleString('fr-FR')
   const axe = (t: number) => new Date(t).toLocaleString('fr-FR', vu?.period === '7d' ? { weekday: 'short', day: 'numeric' } : { hour: '2-digit', minute: '2-digit' })
 
-  const titreDe = (a: Anomalie) => (a.account ? a.title.replace(a.subject, app.nomDuCompte(a.subject, a.subject)) : a.title)
+  const titreDe = (a: Anomalie) => (a.account ? a.title.replace(a.subject, app.nomDuCompte(a.subject)) : a.title)
 
   const lignes = (f: Filtres) => hrefs.journal('services', { niveau: f.level, q: f.q, ip: f.ip, type: f.kind, compte: f.user, source: f.source })
 

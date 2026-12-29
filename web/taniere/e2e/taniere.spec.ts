@@ -4,7 +4,7 @@ import { expect, type Page, type Route, test } from '@playwright/test'
 const AT = '2026-12-28T19:00:00Z'
 const MOI = { sub: 'kc-camille', name: 'Camille', plbls: 'https://plbls.fr', gateway: 'https://api.plbls.fr/security', version: '0.1.0' }
 const NOMS = ['security', 'aegis', 'estompe-api', 'web']
-const DEMANDE = { id: 'd1', sub: 'kc-mallory', name: 'Mallory', permission: 'estompe:access', service: 'estompe', created_at: AT }
+const DEMANDE = { id: 'd1', sub: 'kc-mallory', name: 'Mallory', permission: 'estompe:access', created_at: AT }
 const permission = (key: string, label: string) => ({ name: `griffon:${key}`, key, label, category: '', description: '', resource_type: null, open_default: false, obsolete_at: null, rules_count: 0 })
 const ROLE = { id: 'r1', name: 'Notes', description: '', system: null, accounts_count: 0, groups_count: 0, rules_count: 0 }
 
@@ -18,10 +18,10 @@ async function simuler(page: Page, moi: (r: Route) => Promise<void> = (r) => r.f
     if (q.method() !== 'GET') ecrits.push({ methode: q.method(), chemin, corps: q.postDataJSON() })
     if (chemin === '/api/moi') return moi(r)
     if (chemin === '/api/attente') return r.fulfill({ json: { total: demandes.length, missing: [], access: demandes, reports: [], monitors: [], alerts: [] } })
-    if (chemin === '/api/estompe/admin/acces/accounts/kc-mallory/access') { demandes = []; return r.fulfill({ json: { can_enter: true } }) }
-    if (chemin === '/api/estompe/admin/acces/catalog') return r.fulfill({ json: { apps: [{ key: 'griffon', name: 'Griffon', permissions: [permission('access', 'Ouvrir Griffon')], resource_types: [] }] } })
-    if (chemin === '/api/estompe/admin/acces/roles') return r.fulfill({ json: [ROLE] })
-    if (chemin === '/api/estompe/admin/acces/roles/r1') return r.fulfill({ json: { ...ROLE, rules: [], bindings: [] } })
+    if (chemin === '/api/aegis/v1/admin/accounts/kc-mallory/access') { demandes = []; return r.fulfill({ json: { can_enter: true } }) }
+    if (chemin === '/api/aegis/v1/admin/catalog') return r.fulfill({ json: { apps: [{ key: 'griffon', name: 'Griffon', permissions: [permission('access', 'Ouvrir Griffon')], resource_types: [] }] } })
+    if (chemin === '/api/aegis/v1/admin/roles') return r.fulfill({ json: [ROLE] })
+    if (chemin === '/api/aegis/v1/admin/roles/r1') return r.fulfill({ json: { ...ROLE, rules: [], bindings: [] } })
     if (chemin === '/api/deploiement/services') return r.fulfill({ json: { services: NOMS.map((name) => ({ uuid: name, name, running: true, status: 'running' })), order: [['security', 'aegis'], ['web']] } })
     if (chemin === '/api/deploiement/historique') return r.fulfill({ json: [] })
     if (chemin === '/api/deploiement/lancer') {
@@ -60,7 +60,7 @@ test('l’accueil donne l’accès à une personne qui attend', async ({ page })
   await page.goto('/')
   await page.getByRole('button', { name: /^Donner l'accès : Mallory/ }).click()
   await expect(page.getByText('Rien n\'attend')).toBeVisible()
-  expect(ecrits.map((e) => `${e.methode} ${e.chemin}`)).toContain('POST /api/estompe/admin/acces/accounts/kc-mallory/access')
+  expect(ecrits.map((e) => `${e.methode} ${e.chemin}`)).toContain('POST /api/aegis/v1/admin/accounts/kc-mallory/access')
 })
 
 test('un interrupteur donne un service à un rôle', async ({ page }) => {
@@ -68,7 +68,7 @@ test('un interrupteur donne un service à un rôle', async ({ page }) => {
   await page.goto('/#/droits')
   await page.getByRole('checkbox', { name: 'Griffon' }).click()
   await page.getByRole('button', { name: 'Enregistrer' }).click()
-  await expect.poll(() => ecrits.find((e) => e.methode === 'PUT')).toMatchObject({ chemin: '/api/estompe/admin/acces/roles/r1', corps: { name: 'Notes', rules: [{ permission: 'griffon:access', resource: '*', effect: 'allow' }] } })
+  await expect.poll(() => ecrits.find((e) => e.methode === 'PUT')).toMatchObject({ chemin: '/api/aegis/v1/admin/roles/r1', corps: { name: 'Notes', rules: [{ permission: 'griffon:access', resource: '*', effect: 'allow' }] } })
 })
 
 test('le plateau : glisser change les étapes, lancer les envoie dans cet ordre', async ({ page }) => {
@@ -95,29 +95,6 @@ test('axe : accueil, droits et déploiement', async ({ page }) => {
     const { violations } = await new AxeBuilder({ page }).analyze()
     expect(violations.map((v) => `${h} ${v.id} : ${v.nodes.map((n) => n.target).join(' | ')}`)).toEqual([])
   }
-})
-
-test('trophée : les paliers sont vérifiés, puis il est créé', async ({ page }) => {
-  const ecrits = await simuler(page)
-  const catalogue = { stats: [{ key: 'usage.active_seconds', label: 'temps actif', domain: 'usage', unit: 'seconds', shareable: true, tiers: true }], exploits: [], periods: ['month', 'all'] }
-  await page.route('**/api/sablier/admin/catalogue', (r) => r.fulfill({ json: catalogue }))
-  await page.route('**/api/sablier/admin/trophies', (r) => r.request().method() === 'POST' ? r.fallback() : r.fulfill({ json: [] }))
-  await page.goto('/#/contenu/trophees/nouveau')
-  const edition = page.getByRole('region', { name: 'Créer un trophée' })
-  await edition.getByLabel('Nom').fill('Mélomane')
-  await edition.getByLabel('Description').fill('Du temps actif, ce mois-ci.')
-  await edition.getByRole('button', { name: 'Icône casque' }).click()
-  await edition.getByLabel('Ce qui est compté').selectOption('usage.active_seconds')
-  await edition.getByLabel('Période').selectOption('month')
-  await edition.getByLabel('Palier 1').fill('10')
-  await edition.getByRole('button', { name: 'Ajouter un palier' }).click()
-  await edition.getByLabel('Palier 2').fill('5')
-  await edition.getByRole('button', { name: 'Enregistrer' }).click()
-  await expect(edition.getByText('Les paliers doivent être strictement croissants.')).toBeVisible()
-  expect(ecrits.filter((e) => e.chemin.startsWith('/api/sablier/'))).toEqual([])
-  await edition.getByLabel('Palier 2').fill('40,5')
-  await edition.getByRole('button', { name: 'Enregistrer' }).click()
-  await expect.poll(() => ecrits.at(-1)).toMatchObject({ methode: 'POST', chemin: '/api/sablier/admin/trophies', corps: { key: 'melomane', stat: 'usage.active_seconds', period: 'month', thresholds: [36_000, 145_800] } })
 })
 
 test('composants : le catalogue s’ouvre et tient dans la page', async ({ page }) => {

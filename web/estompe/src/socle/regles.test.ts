@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 const DETACHES = ['pellicule']
-const A_DETACHER = ['atelier', 'entracte', 'escale', 'griffon', 'ia', 'sablier', 'tirelire']
+const A_DETACHER = ['atelier', 'entracte', 'escale', 'griffon', 'ia', 'sablier', 'signalements', 'tirelire']
 const INSCRIPTION = 'services.ts'
 const SOCLE = [
   'components/Entete.svelte', 'components/LiensLegaux.svelte', 'components/Partager.svelte', 'components/PersonneCompte.svelte', 'components/ServiceNav.svelte',

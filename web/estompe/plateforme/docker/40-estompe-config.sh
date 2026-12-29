@@ -10,12 +10,13 @@
 #   TIRELIRE_PUBLIC_URL (facultatif) URL publique de l'API de Tirelire, ex. https://api.plbls.fr/tirelire ; vide = pas de section Tirelire
 #   GRIFFON_PUBLIC_URL (facultatif) URL publique de l'API de Griffon, ex. https://api.plbls.fr/griffon ; vide = pas de section Griffon
 #   PELLICULE_PUBLIC_URL (facultatif) URL publique de l'API de Pellicule, ex. https://api.plbls.fr/pellicule ; vide = pas de section Pellicule
-#   TANIERE_PUBLIC_URL (facultatif) adresse de Tanière, l'administration, ex. https://taniere.plbls.fr ; vide = pas de lien
+#   TANIERE_URL       (facultatif) adresse de Tanière, l'administration, ex. https://taniere.plbls.fr ; vide = pas de lien
+#   TANIERE_PUBLIC_URL (facultatif) sa porte publique, ex. https://api.plbls.fr/taniere ; vide = pas de signalements
 #   ESCALE_PUBLIC_URL (facultatif) URL publique de l'API d'Escale, ex. https://api.plbls.fr/escale ; vide = pas de section Voyages
 set -eu
 
 if [ -r /etc/plbls.env ]; then
-  for cle in API_URL GATEWAY_URL VOICE_URL KEYCLOAK_ISSUER ENTRACTE_PUBLIC_URL SABLIER_PUBLIC_URL TIRELIRE_PUBLIC_URL GRIFFON_PUBLIC_URL PELLICULE_PUBLIC_URL ESCALE_PUBLIC_URL TANIERE_PUBLIC_URL WEB_PUBLIC_URL; do
+  for cle in API_URL GATEWAY_URL VOICE_URL KEYCLOAK_ISSUER ENTRACTE_PUBLIC_URL SABLIER_PUBLIC_URL TIRELIRE_PUBLIC_URL GRIFFON_PUBLIC_URL PELLICULE_PUBLIC_URL ESCALE_PUBLIC_URL TANIERE_URL TANIERE_PUBLIC_URL WEB_PUBLIC_URL; do
     if [ -z "$(printenv "$cle" || true)" ]; then
       valeur=$(sed -n "s/^$cle=//p" /etc/plbls.env | tail -n 1)
       export "$cle=$valeur"
@@ -33,18 +34,19 @@ TIRELIRE_PUBLIC_URL="${TIRELIRE_PUBLIC_URL:-}"
 GRIFFON_PUBLIC_URL="${GRIFFON_PUBLIC_URL:-}"
 PELLICULE_PUBLIC_URL="${PELLICULE_PUBLIC_URL:-}"
 ESCALE_PUBLIC_URL="${ESCALE_PUBLIC_URL:-}"
+TANIERE_URL="${TANIERE_URL:-}"
 TANIERE_PUBLIC_URL="${TANIERE_PUBLIC_URL:-}"
 WEB_PUBLIC_URL="${WEB_PUBLIC_URL:-}"
 
 # Les valeurs finissent dans du JavaScript et dans un en-tête HTTP : on refuse tout caractère inattendu.
-for v in "$API_URL" "$GATEWAY_URL" "$VOICE_URL" "$KEYCLOAK_ISSUER" "$ENTRACTE_PUBLIC_URL" "$SABLIER_PUBLIC_URL" "$TIRELIRE_PUBLIC_URL" "$GRIFFON_PUBLIC_URL" "$PELLICULE_PUBLIC_URL" "$ESCALE_PUBLIC_URL" "$TANIERE_PUBLIC_URL" "$WEB_PUBLIC_URL"; do
+for v in "$API_URL" "$GATEWAY_URL" "$VOICE_URL" "$KEYCLOAK_ISSUER" "$ENTRACTE_PUBLIC_URL" "$SABLIER_PUBLIC_URL" "$TIRELIRE_PUBLIC_URL" "$GRIFFON_PUBLIC_URL" "$PELLICULE_PUBLIC_URL" "$ESCALE_PUBLIC_URL" "$TANIERE_URL" "$TANIERE_PUBLIC_URL" "$WEB_PUBLIC_URL"; do
   case "$v" in
     *[!A-Za-z0-9:/._-]*) echo "valeur de configuration invalide : $v" >&2; exit 1 ;;
   esac
 done
 
 cat > /usr/share/nginx/html/config.js <<JS
-globalThis.__ESTOMPE__ = { apiUrl: "$API_URL", gatewayUrl: "$GATEWAY_URL", keycloakIssuer: "$KEYCLOAK_ISSUER", entracteUrl: "$ENTRACTE_PUBLIC_URL", sablierUrl: "$SABLIER_PUBLIC_URL", tirelireUrl: "$TIRELIRE_PUBLIC_URL", griffonUrl: "$GRIFFON_PUBLIC_URL", pelliculeUrl: "$PELLICULE_PUBLIC_URL", escaleUrl: "$ESCALE_PUBLIC_URL", taniereUrl: "$TANIERE_PUBLIC_URL" }
+globalThis.__ESTOMPE__ = { apiUrl: "$API_URL", gatewayUrl: "$GATEWAY_URL", keycloakIssuer: "$KEYCLOAK_ISSUER", entracteUrl: "$ENTRACTE_PUBLIC_URL", sablierUrl: "$SABLIER_PUBLIC_URL", tirelireUrl: "$TIRELIRE_PUBLIC_URL", griffonUrl: "$GRIFFON_PUBLIC_URL", pelliculeUrl: "$PELLICULE_PUBLIC_URL", escaleUrl: "$ESCALE_PUBLIC_URL", taniereUrl: "$TANIERE_URL", taniereApiUrl: "$TANIERE_PUBLIC_URL" }
 JS
 
 cat > /usr/share/nginx/html/solo/pellicule/config.js <<JS

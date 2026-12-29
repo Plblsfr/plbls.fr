@@ -93,7 +93,7 @@ Détails :
 
 ## Release et livraison
 
-Branche `release/…`, notes de version (Tanière › Contenu › Nouveautés), forçage de mise à jour, tags `estompe-api-v*` et `estompe-app-v*` (paquets), release GitHub commune à toute la livraison : voir `docs/estompe/release.md` (lu par `/estompe-release`).
+Branche `release/…`, notes de version (Plbls › Administration › Nouveautés), forçage de mise à jour, tags `estompe-api-v*` et `estompe-app-v*` (paquets), release GitHub commune à toute la livraison : voir `docs/estompe/release.md` (lu par `/estompe-release`).
 Les tags sont créés par la CI à la fusion de la PR de livraison. Ne jamais écraser ni supprimer un tag existant ; en secours, pousser un tag seul (`push origin <tag>`), jamais `--tags`.
 
 ## Git et GitHub

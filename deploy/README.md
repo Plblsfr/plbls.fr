@@ -79,7 +79,7 @@ Trois sources, de la moins prioritaire à la plus prioritaire :
 2. **[`plbls.env`](../plbls.env)** (racine du dépôt) : toutes les valeurs non secrètes de production, copiées dans chaque image au build
    (`/etc/plbls.env`, autre chemin par `PLBLS_ENV`). Format `CLE=valeur`, sans guillemets ni interpolation. Changer une valeur = une PR,
    puis les images reconstruites par la CI. `web` en lit `API_URL`, `GATEWAY_URL`, `VOICE_URL`, `KEYCLOAK_ISSUER`,
-   `ENTRACTE_PUBLIC_URL`, `SABLIER_PUBLIC_URL`, `TIRELIRE_PUBLIC_URL`, `GRIFFON_PUBLIC_URL`, `PELLICULE_PUBLIC_URL`, `ESCALE_PUBLIC_URL` et `TANIERE_PUBLIC_URL` au démarrage.
+   `ENTRACTE_PUBLIC_URL`, `SABLIER_PUBLIC_URL`, `TIRELIRE_PUBLIC_URL`, `GRIFFON_PUBLIC_URL`, `PELLICULE_PUBLIC_URL`, `ESCALE_PUBLIC_URL`, `TANIERE_URL` et `TANIERE_PUBLIC_URL` au démarrage.
 3. **Environnement du conteneur** : les variables de la stack, qui reprennent [`.env.example`](.env.example) puis le `.env.example`
    de chaque projet, mis bout à bout. L'outil de déploiement les écrit dans `.env` à côté du compose à chaque déploiement. Les backends Rust
    (`auth-gateway`, `aegis`, `entracte-api`, `sablier-api`, `tirelire-api`, `griffon-api`, `escale-api`, `pellicule-api`, `vigie`, `grenier-api`, `sentinelle-api`, `regie-api`, `taniere`, `estompe-api`) reçoivent
@@ -102,7 +102,7 @@ Variables communes, de même nom et de même sens partout :
 | `GATEWAY__PASSKEYS__RP_ID` | `plbls.env` | site des clés d'accès (gateway), le même que dans Keycloak ; vide : clés d'accès absentes de plbls.fr |
 | `AEGIS_URL`, `AEGIS_REDIS_PREFIX` | `plbls.env` | aegis et ses clients |
 | `TANIERE_ROLE` | `plbls.env` | rôle Keycloak des administrateurs (Tanière, aegis) |
-| `TANIERE_TOKEN` | Vault `secret/commun` | Tanière (appel) et Estompe, Régie, Sablier, Vigie, Grenier, Sentinelle (administration) |
+| `TANIERE_TOKEN` | Vault `secret/commun` | Tanière (appel) et aegis, Régie, Vigie, Grenier, Sentinelle (administration) |
 | `AEGIS_TOKEN_<APPLICATION>` | Vault `secret/<client>` | le client (son jeton) et aegis, qui accepte chaque variable du préfixe comme service `<nom>` en minuscules |
 | `ENTRACTE_INTERNE_URL`, `ENTRACTE_SERVICE_TOKEN` | `plbls.env` / Vault `secret/entracte` | Entracte et le salon cinéma d'Estompe |
 | `SABLIER_ESTOMPE_URL`, `SABLIER_ESTOMPE_TOKEN` | `plbls.env` / Vault `secret/sablier` | Sablier (appel) et Estompe (jeton attendu par `GET /internal/profile-visible`) : visibilité d'un profil avant de servir des statistiques partagées |
@@ -137,7 +137,7 @@ Docker garde au plus 5 fichiers de 20 Mo par service (`logging` de chaque compos
 
 Domaines : deux hôtes principaux, `plbls.fr` pour le web (`web` 8080, qui sert aussi `/updates/` des apps) et `api.plbls.fr` pour les API, un chemin
 par service retiré avant de transmettre (« strip path ») : `/security` (`auth-gateway`), `/estompe` (`estompe-api`), `/entracte`, `/regie`,
-`/sablier`, `/tirelire`, `/griffon`, `/escale`, `/pellicule`, `/grenier`, `/sentinelle` (`<service>-api`), tous sur 8080. Restent sur leur propre domaine : `vigie` 8080 (`status.plbls.fr`, page d'état et son API), `taniere` 8080 (`taniere.plbls.fr`, administration), `pellicule.plbls.fr` (Pellicule seule, second domaine de `web` 8080, à déclarer aussi dans `PELLICULE_ALLOWED_ORIGINS`), `livekit` 7880 (`voice.plbls.fr`) et `cdn` 8080 ;
+`/sablier`, `/tirelire`, `/griffon`, `/escale`, `/pellicule`, `/grenier`, `/sentinelle` (`<service>-api`), tous sur 8080, et `/taniere` (`taniere` 8081, signalements seulement). Restent sur leur propre domaine : `vigie` 8080 (`status.plbls.fr`, page d'état et son API), `taniere` 8080 (`taniere.plbls.fr`, administration, joignable par Tailscale seulement), `pellicule.plbls.fr` (Pellicule seule, second domaine de `web` 8080, à déclarer aussi dans `PELLICULE_ALLOWED_ORIGINS`), `livekit` 7880 (`voice.plbls.fr`) et `cdn` 8080 ;
 aucun pour `aegis` (joint par le gateway) ni `valhalla` et `photon`, internes à la stack. Ports ouverts sur l'hôte : 7881/tcp et 50000-50100/udp (WebRTC de LiveKit), et 127.0.0.1:8103 (`sentinelle-api`, pour l'agent du VPS).
 Changer un domaine : les variables de `plbls.env` (ou des variables de la stack pour le web et les backends, sans rebuild). Les apps Windows et Android les lisent au build :
 URL du front (Vite), adresses de `native_fetch` (`build.rs` de `apps/estompe/crates/core`), CSP et adresse de mise à jour des `tauri.conf.json`, réécrites par

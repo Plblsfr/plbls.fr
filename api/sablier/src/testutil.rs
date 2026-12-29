@@ -264,6 +264,15 @@ pub async fn faux_aegis(droits: DroitsFaux, annuaire: AnnuaireFaux) -> Faux {
         if r.chemin == "/v1/manifest" {
             return (200, vec![], b"{}".to_vec());
         }
+        if let Some(sub) = r.chemin.strip_prefix("/v1/administrators/") {
+            return (
+                200,
+                vec![("content-type", "application/json".to_string())],
+                json!({"admin": sub == "sub-admin"})
+                    .to_string()
+                    .into_bytes(),
+            );
+        }
         if r.chemin == "/v1/accounts/lookup" {
             let Some(comptes) = annuaire.lock().unwrap().clone() else {
                 return (404, vec![], vec![]);
@@ -360,7 +369,6 @@ pub async fn env_avec(regler: impl FnOnce(&mut Config)) -> Option<Env> {
     let mut cfg = Config::pour_tests(&url);
     cfg.gateway_url = gateway.url.clone();
     cfg.aegis = Some((aegis.url.clone(), "jeton-aegis".into()));
-    cfg.jeton_taniere = "admin".into();
     cfg.origines = vec!["https://estompe.plbls.fr".into()];
     cfg.estompe = Some((estompe.url.clone(), "jeton-estompe".into()));
     regler(&mut cfg);
@@ -425,10 +433,7 @@ pub async fn appel_sur(
 ) -> Rep {
     let mut b = axum::http::Request::builder().method(methode).uri(chemin);
     if let Some(q) = qui {
-        b = b
-            .header("authorization", format!("Bearer {q}"))
-            .header(commun::taniere::SUB, "sub-admin")
-            .header(commun::taniere::NOM, "admin");
+        b = b.header("authorization", format!("Bearer {q}"));
     }
     for (k, v) in entetes {
         b = b.header(*k, *v);

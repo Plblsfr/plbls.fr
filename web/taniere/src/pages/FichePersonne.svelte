@@ -1,39 +1,33 @@
 <script lang="ts">
   import { Alerte, Attente, Bouton, BoutonIcone, ChampRecherche, confirmer, Etiquette, Icon, Interrupteur, menuFrom, pluriel, Puce } from '@plbls/ui-svelte'
   import { completerEntete } from '$plbls/lib/entete.svelte'
-  import { Lecture } from '$plbls/lib/lecture.svelte'
   import { notify } from '$plbls/lib/ui'
-  import type { AdminUser } from '$plbls/lib/types'
   import Avatar from '../components/Avatar.svelte'
   import ChoixCompte from '../components/acces/ChoixCompte.svelte'
   import FormLiaison from '../components/acces/FormLiaison.svelte'
   import FormRegle from '../components/acces/FormRegle.svelte'
   import LigneJournal from '../components/acces/LigneJournal.svelte'
   import NomRessource from '../components/acces/NomRessource.svelte'
-  import { charger, correspond, ecrire, enc, ETATS, executer, libellesPermissions, nomPersonne, quand, resumeEffectif, typeDe, venue, type Catalogue, type CompteDetail, type CompteResume, type EffectifsExpliques, type EntreeJournal, type LiaisonVue, type RegleVue } from '../lib/acces.svelte'
-  import { api } from '../lib/api'
+  import { charger, correspond, ecrire, enc, ETATS, executer, libellesPermissions, nomPersonne, quand, resumeEffectif, typeDe, venue, type Catalogue, type Compte, type CompteDetail, type CompteResume, type EffectifsExpliques, type EntreeJournal, type LiaisonVue, type RegleVue } from '../lib/acces.svelte'
   import { aTraiter, phraseDemande } from '../lib/atraiter.svelte'
   import { accepter, donnerEntree, refuser } from '../lib/demandes'
   import { basculer, ouvert, PLBLS, servicesDe, sourceDe } from '../lib/droits'
   import { hrefs } from '../lib/route.svelte'
-  import { app } from '../lib/store.svelte'
 
   let { sub }: { sub: string } = $props()
   const catalogue = charger<Catalogue>(() => '/catalog')
   const detail = charger<CompteDetail>(() => `/accounts/${enc(sub)}`)
   const effectifs = charger<EffectifsExpliques>(() => `/accounts/${enc(sub)}/effective`)
   const journal = charger<EntreeJournal[]>(() => `/audit?subject=${enc(sub)}&limit=30`)
-  const badges = new Lecture(() => api.adminBadges())
-  void badges.lire()
+  const administrent = charger<Compte[]>(() => '/administrators')
 
   let ajout = $state<'' | 'role' | 'exception' | 'copie'>('')
   let occupe = $state('')
   let cherche = $state('')
-  let trouve = $state.raw<AdminUser | undefined>()
-  const compte = $derived(app.duCompte(sub) ?? trouve)
+  const administre = $derived(!!administrent.data?.some((c) => c.sub === sub))
   const demandes = $derived(aTraiter.attentes.access.filter((d) => d.sub === sub))
   const entree = $derived(demandes.find((d) => d.permission === PLBLS))
-  const nom = $derived(app.nomDuCompte(sub, detail.data ? nomPersonne(detail.data.account) : (demandes[0]?.name ?? '')))
+  const nom = $derived(detail.data ? nomPersonne(detail.data.account) : (demandes[0]?.name ?? ''))
   const permissions = $derived(effectifs.data?.permissions ?? [])
   const noms = $derived(libellesPermissions(catalogue.data))
   const services = $derived(servicesDe(catalogue.data?.apps ?? []).map((s) => ({ ...s, effectif: permissions.find((e) => e.permission === s.entree.name) })))
@@ -41,14 +35,6 @@
   const ouvertures = $derived(new Set(services.map((s) => s.entree.name)))
   const exceptions = $derived((detail.data?.rules ?? []).filter((r) => r.resource !== '*' || !ouvertures.has(r.permission) || r.expires_at))
   const tous = $derived(cherche.trim() ? permissions.filter((e) => { const p = noms.get(e.permission); return correspond(cherche, p?.label, p?.description, p?.category, e.permission) }) : [])
-  const miens = $derived((badges.data ?? []).filter((b) => b.holders.some((h) => h.id === compte?.id)).map((b) => b.id))
-
-  $effect(() => {
-    if (app.duCompte(sub) || !detail.data) return
-    const q = detail.data.account.display_name ?? detail.data.account.email ?? ''
-    api.adminUsers(q).then((l) => { trouve = l.find((u) => u.sub === sub) }, () => {})
-  })
-
   const recharger = () => Promise.all([detail.reload(), effectifs.reload(), journal.reload()])
   async function agir(cle: string, f: () => Promise<unknown>) {
     occupe = cle
@@ -74,21 +60,9 @@
     if (!(await confirmer({ titre: 'Retirer du groupe', message: `Retirer ${nom} du groupe « ${groupe} » ? Tanière ne crée plus de groupes : ce retrait est définitif.`, action: 'Retirer', destructif: true }))) return
     await agir(id, () => executer(ecrire('DELETE', `/groups/${id}/members/${enc(sub)}`), 'Groupe retiré.'))
   }
-  async function suspendre(u: AdminUser) {
-    if (!u.suspended && !(await confirmer({ titre: 'Suspendre le compte', message: `Suspendre ${nom} ? Plbls lui sera fermé jusqu'à ce que tu rétablisses le compte.`, action: 'Suspendre', destructif: true }))) return
-    try {
-      await api.suspendUser(u.id, !u.suspended)
-      notify.ok(u.suspended ? `Le compte de ${nom} est rétabli.` : `Le compte de ${nom} est suspendu.`)
-      trouve = { ...u, suspended: !u.suspended }
-      await app.relireGens()
-    } catch (e) { notify.error(e, 'Le compte n’a pas changé') }
-  }
-  async function changerBadge(id: string, on: boolean) {
-    if (!compte) return
-    try {
-      await (on ? api.grantBadge(id, compte.pseudo) : api.revokeBadge(id, compte.pseudo))
-      await badges.lire()
-    } catch (e) { notify.error(e, 'Le badge n’a pas changé') }
+  async function suspendre(on: boolean) {
+    if (on && !(await confirmer({ titre: 'Suspendre le compte', message: `Suspendre ${nom} ? Son compte est coupé partout : Plbls, ses applications et tous les services. Ses droits sont gardés pour le jour où tu le rétablis.`, action: 'Suspendre', destructif: true }))) return
+    await agir('suspension', () => executer(ecrire(on ? 'PUT' : 'DELETE', `/accounts/${enc(sub)}/suspension`), on ? `Le compte de ${nom} est suspendu.` : `Le compte de ${nom} est rétabli.`))
   }
   async function copier(c: CompteResume) {
     const essai = await executer(ecrire<{ bindings: number; rules: number }>('POST', `/accounts/${enc(sub)}/copy`, { from: c.sub, mode: 'ajouter', dry_run: true }))
@@ -115,24 +89,21 @@
   {:else}
     {@const d = detail.data}
     <div class="ad-rang ad-identite">
-      <Avatar {nom} userId={compte?.id} taille="lg" />
+      <Avatar {nom} cle={sub} taille="lg" />
       <div class="ad-grow">
         <h2 class="ad-phrase">{nom}</h2>
-        <p class="ad-doux">{[d.account.email, compte && `inscription le ${new Date(compte.created_at).toLocaleDateString('fr-FR')}`, venue(d.account.last_seen_at)].filter(Boolean).join(' · ')}</p>
+        <p class="ad-doux">{[d.account.email, venue(d.account.last_seen_at)].filter(Boolean).join(' · ')}</p>
       </div>
       <div class="ad-rang">
-        {#if compte}
-          <a class="plbls-button plbls-button--contour" href="{hrefs.page('contenu', 'messages')}?a={compte.id}"><Icon name="mail" size={16} />Écrire</a>
-          {#if compte.suspended}<Bouton onclick={() => suspendre(compte)}>Rétablir le compte</Bouton>
-          {:else if !compte.admin}<Bouton variante="contour" danger onclick={() => suspendre(compte)}>Suspendre</Bouton>{/if}
-        {/if}
+        {#if d.account.suspended}<Bouton occupe={occupe === 'suspension'} onclick={() => suspendre(false)}>Rétablir le compte</Bouton>
+        {:else if administrent.data && !administre && d.account.in_keycloak}<Bouton variante="contour" danger occupe={occupe === 'suspension'} onclick={() => suspendre(true)}>Suspendre</Bouton>{/if}
         <BoutonIcone icone="more" label="Autres actions" aria-haspopup="menu" onclick={menu} />
       </div>
     </div>
 
     {#if !d.account.in_keycloak}<Alerte ton="attention">Ce compte n’existe plus dans Keycloak.</Alerte>{/if}
-    {#if compte?.suspended}<Alerte ton="danger" icone="interdit">Compte suspendu : plus rien ne s'ouvre pour {nom}.</Alerte>{/if}
-    {#if !dedans}
+    {#if d.account.suspended}<Alerte ton="danger" icone="interdit">Compte suspendu : plus rien ne s'ouvre pour {nom}.</Alerte>
+    {:else if !dedans}
       <Alerte ton="attention" icone="cadenas" titre="{nom} ne peut pas entrer dans Plbls.">
         {entree ? `Demande reçue le ${quand(entree.created_at)}.` : 'Aucun de ses rôles ne donne l’accès.'}
         {#snippet action()}
@@ -208,27 +179,13 @@
       </div>
 
       <div class="ad-pile">
-        <section class="ad-col" aria-labelledby="fp-stats">
-          <h2 class="ad-h" id="fp-stats">Ses statistiques</h2>
-          <div class="v-well ad-rang"><p class="v-note ad-grow">Si tu les ouvres, cette personne verra dans Plbls que tu les as consultées.</p><a class="plbls-button plbls-button--contour plbls-button--compact" href={hrefs.statistiques(sub)}>Les ouvrir</a></div>
-        </section>
-        {#if compte}
-          <section class="ad-col" aria-labelledby="fp-badges">
-            <h2 class="ad-h" id="fp-badges">Badges</h2>
-            {#if badges.data}
-              <div class="ad-rang" role="group" aria-label="Badges de cette personne">
-                {#each badges.data as b (b.id)}{@const on = miens.includes(b.id)}<button class="v-chip" aria-pressed={on} onclick={() => changerBadge(b.id, !on)}>{b.name}</button>{:else}<p class="v-note">Aucun badge n'existe encore.</p>{/each}
-              </div>
-            {:else}<Attente erreur={badges.erreur} reessayer={badges.lire} />{/if}
-          </section>
-        {/if}
         <section class="ad-col" aria-labelledby="fp-historique">
           <h2 class="ad-h" id="fp-historique">Historique</h2>
           {#if !journal.data}<Attente erreur={journal.error} reessayer={journal.reload} />
           {:else if journal.data.length}<ul class="acc-journal">{#each journal.data as l (l.id)}<LigneJournal ligne={l} {noms} />{/each}</ul>
           {:else}<p class="v-note">Aucun changement pour ce compte.</p>{/if}
         </section>
-        {#if compte?.admin}<Etiquette>Administre Plbls</Etiquette>{/if}
+        {#if administre}<Etiquette>Administre Plbls</Etiquette>{/if}
       </div>
     </div>
   {/if}

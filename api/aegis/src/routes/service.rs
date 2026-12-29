@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use axum::{
     Json,
-    extract::{Query, State},
+    extract::{Path, Query, State},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -31,8 +31,10 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(comptes))
         .routes(routes!(chercher))
         .routes(routes!(administrateurs))
+        .routes(routes!(administre))
         .routes(routes!(inviter))
         .routes(routes!(mes_droits))
+        .merge(super::admin::demandes::router_service())
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
@@ -500,17 +502,9 @@ async fn chercher(
     Ok(Json(ComptesTrouves { subs }))
 }
 
-fn service_estompe(caller: &Caller) -> Result<(), ApiError> {
-    if caller.service()? == "estompe" {
-        Ok(())
-    } else {
-        Err(ApiError::Forbidden)
-    }
-}
-
 #[utoipa::path(get, path = "/v1/administrators", tag = "service",
     summary = "Comptes qui administrent les accès à cet instant (Estompe seulement)",
-    description = "Rôle Keycloak d'administration relu à la passerelle, compte par compte (200 au plus). \
+    description = "Rôle Keycloak d'administration et double authentification, relus à la passerelle, compte par compte (200 au plus). \
 Sert à prévenir d'une demande d'accès.",
     security(("serviceToken" = [])),
     responses((status = 200, body = ComptesTrouves), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody)))]
@@ -518,9 +512,31 @@ async fn administrateurs(
     State(state): State<AppState>,
     caller: Caller,
 ) -> ApiResult<Json<ComptesTrouves>> {
-    service_estompe(&caller)?;
+    caller.service_estompe()?;
     Ok(Json(ComptesTrouves {
         subs: acces::administrateurs(&state).await?,
+    }))
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct Administre {
+    pub admin: bool,
+}
+
+#[utoipa::path(get, path = "/v1/administrators/{sub}", tag = "service", params(("sub" = String, Path)),
+    summary = "Ce compte administre-t-il Plbls à cet instant ?",
+    description = "Rôle Keycloak d'administration et double authentification, relus à la passerelle. Ouvert à tout service : \
+chacun s'en sert pour ouvrir sa propre administration.",
+    security(("serviceToken" = [])),
+    responses((status = 200, body = Administre), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody), (status = 502, body = ErrorBody)))]
+async fn administre(
+    State(state): State<AppState>,
+    caller: Caller,
+    Path(sub): Path<String>,
+) -> ApiResult<Json<Administre>> {
+    caller.service()?;
+    Ok(Json(Administre {
+        admin: acces::administre(&state, &sub).await?,
     }))
 }
 
@@ -550,7 +566,7 @@ async fn inviter(
     caller: Caller,
     Json(d): Json<AccesInvitation>,
 ) -> ApiResult<Json<AccesDonne>> {
-    service_estompe(&caller)?;
+    caller.service_estompe()?;
     if d.sub.trim().is_empty() || d.sub.len() > 200 || d.server.chars().count() > 100 {
         return Err(ApiError::BadRequest("demande invalide".into()));
     }

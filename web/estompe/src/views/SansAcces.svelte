@@ -8,8 +8,9 @@
 
   let { nom }: { nom: string } = $props()
   const service = $derived(estServiceADemander(nom) ? nom : undefined)
-  const page = $derived(service ? SERVICES_A_DEMANDER[service] : { channel: 'Messages', dm: 'Messages' }[nom] ?? 'Plbls')
+  const page = $derived(service ? SERVICES_A_DEMANDER[service] : { admin: 'Administration', channel: 'Messages', dm: 'Messages' }[nom] ?? 'Plbls')
   const titre = $derived(service ? `Tu n'as pas encore accès à ${SERVICES_A_DEMANDER[service]}`
+    : nom === 'admin' ? 'Cette page est réservée aux administrateurs'
     : nom === 'channel' ? 'Ce salon n\'existe plus, ou tu n\'y as pas accès' : nom === 'dm' ? 'Cette conversation n\'existe plus, ou tu n\'y as pas accès' : 'Cette page n\'est pas disponible ici')
 </script>
 

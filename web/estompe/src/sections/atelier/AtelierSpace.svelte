@@ -1,8 +1,8 @@
 <script lang="ts">
   import { EtatVide } from '@plbls/ui-svelte'
   import Entete from '../../components/Entete.svelte'
-  import { reportNav } from '../../blocks/signalements/report.svelte'
-  import { api } from '../../lib/api'
+  import { signaler } from '../../sections/signalements/report'
+  import { reportNav } from '../../sections/signalements/report.svelte'
   import { messageOf } from '../../lib/ui'
   import { hrefs, router } from '../../lib/route.svelte'
   import { config } from '../../lib/config'
@@ -22,9 +22,7 @@
     const idee = lireIdee(e.data.idee)
     if (!idee) return repondre({ ok: false, erreur: 'Cette idée est incomplète.' })
     try {
-      const fichiers: string[] = []
-      for (const [i, image] of idee.images.entries()) fichiers.push((await api.upload(image, i ? 'apres.jpg' : 'avant.jpg')).id)
-      await api.sendReport(signalementDe(idee, fichiers))
+      await signaler(signalementDe(idee), idee.images)
       reportNav.envois++
       repondre({ ok: true })
     } catch (err) { repondre({ ok: false, erreur: messageOf(err, 'Envoi impossible.') }) }

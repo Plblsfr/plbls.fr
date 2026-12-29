@@ -55,6 +55,7 @@ pub async fn authenticate(state: &AppState, headers: &HeaderMap) -> Result<Authn
             AuthError::Unauthenticated
         })?;
         let identity = claims.identity();
+        refuser_suspendu(state, &identity.id).await?;
         commun::journal::personne(&identity.id);
         return Ok(Authn {
             identity,
@@ -65,12 +66,21 @@ pub async fn authenticate(state: &AppState, headers: &HeaderMap) -> Result<Authn
     let sid = cookie_value(headers, &state.settings.session.cookie_name)
         .ok_or(AuthError::Unauthenticated)?;
     let session = load_fresh_session(state, &sid).await?;
+    refuser_suspendu(state, &session.identity.id).await?;
     commun::journal::personne(&session.identity.id);
     Ok(Authn {
         identity: session.identity,
         access_token: session.access_token,
         sid: Some(sid),
     })
+}
+
+async fn refuser_suspendu(state: &AppState, id: &str) -> Result<(), AuthError> {
+    match state.store.suspendu(id).await {
+        Ok(false) => Ok(()),
+        Ok(true) => Err(AuthError::Unauthenticated),
+        Err(_) => Err(AuthError::Unavailable),
+    }
 }
 
 fn fresh(s: &Session) -> bool {
@@ -260,6 +270,38 @@ mod tests {
             load_fresh_session(&state, "inconnue").await.unwrap_err(),
             AuthError::Unauthenticated
         );
+    }
+
+    #[tokio::test]
+    async fn compte_suspendu_refuse_par_cookie_et_par_bearer() {
+        let Some((state, kc)) = etat().await else {
+            return;
+        };
+        let id = session::random_token(8);
+        let mut s = session_de_test(session::now() + 300);
+        s.identity.id = id.clone();
+        let sid = session::random_token(32);
+        state.store.put_session(&sid, &s, 60).await.unwrap();
+        let mut par_cookie = HeaderMap::new();
+        let cookie = format!("{}={sid}", state.settings.session.cookie_name);
+        par_cookie.insert(header::COOKIE, HeaderValue::from_str(&cookie).unwrap());
+        let mut par_bearer = HeaderMap::new();
+        let jeton = kc.signer_pour(&id, AUDIENCE, None, session::now() + 300);
+        let jeton = format!("Bearer {jeton}");
+        par_bearer.insert(
+            header::AUTHORIZATION,
+            HeaderValue::from_str(&jeton).unwrap(),
+        );
+        for (suspendu, attendu) in [(false, true), (true, false), (false, true)] {
+            if suspendu {
+                state.store.suspendre(&id).await.unwrap();
+            } else {
+                state.store.retablir(&id).await.unwrap();
+            }
+            for h in [&par_cookie, &par_bearer] {
+                assert_eq!(authenticate(&state, h).await.is_ok(), attendu);
+            }
+        }
     }
 
     #[tokio::test]

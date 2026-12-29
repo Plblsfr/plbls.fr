@@ -7,14 +7,14 @@ describe('route de la section Stats', () => {
     expect(parseHash('#/stats')).toEqual({ name: 'stats', section: undefined, id: undefined, detail: undefined })
     expect(parseHash('#/stats/recaps')).toEqual({ name: 'stats', section: 'recaps', id: undefined, detail: undefined })
     expect(parseHash('#/stats/recaps/12')).toEqual({ name: 'stats', section: 'recaps', id: '12', detail: undefined })
-    expect(parseHash('#/stats/recaps/12/kc%2Fa')).toEqual({ name: 'stats', section: 'recaps', id: '12', detail: 'kc/a' })
+    expect(parseHash('#/stats/admin/personnes/kc%2Fa')).toEqual({ name: 'stats', section: 'admin', id: 'personnes', detail: 'kc/a' })
   })
 
   it('écrit les liens de la section', () => {
     expect(hrefs.stats()).toBe('#/stats')
     expect(hrefs.stats('partage')).toBe('#/stats/partage')
     expect(hrefs.stats('recaps', 12)).toBe('#/stats/recaps/12')
-    expect(hrefs.stats('recaps', '12', 'kc/a')).toBe('#/stats/recaps/12/kc%2Fa')
+    expect(hrefs.stats('admin', 'personnes', 'kc/a')).toBe('#/stats/admin/personnes/kc%2Fa')
   })
 
   it('le battement range la route dans la section sablier', () => {
@@ -61,11 +61,12 @@ describe('route du bloc Voyages', () => {
 })
 
 describe('une adresse par page de réglages et par fiche', () => {
-  it('lit et écrit les réglages, Entracte', () => {
+  it('lit et écrit les réglages, l’administration et Entracte', () => {
     expect(parseHash(hrefs.parametres())).toEqual({ name: 'parametres', section: undefined })
     expect(parseHash(hrefs.parametres('notifications'))).toEqual({ name: 'parametres', section: 'notifications' })
     expect(parseHash(hrefs.reglagesServeur('s1', 'roles'))).toEqual({ name: 'channel', serverId: 's1', reglages: 'roles' })
     expect(parseHash(hrefs.reglagesServeur('s1'))).toEqual({ name: 'channel', serverId: 's1', reglages: '' })
+    expect(parseHash(hrefs.admin('logs'))).toEqual({ name: 'admin', section: 'logs', id: undefined })
     expect(parseHash(hrefs.films('admin', 'fiche', 'radarr-12'))).toEqual({ name: 'films', section: 'admin', id: 'fiche', detail: 'radarr-12' })
   })
 
@@ -86,12 +87,12 @@ describe('une adresse par page de réglages et par fiche', () => {
   })
 
   it('ouvre puis referme une fiche', async () => {
-    router.go('#/films/admin')
+    router.go('#/admin/acces')
     router.ouvrirFiche('compte', 'a')
     router.ouvrirFiche('compte', 'b')
     expect(router.parametre('compte')).toBe('b')
     router.fermerFiche('compte')
-    await vi.waitFor(() => expect(location.hash).toBe('#/films/admin'))
+    await vi.waitFor(() => expect(location.hash).toBe('#/admin/acces'))
     expect(router.parametre('compte')).toBe('')
   })
 })

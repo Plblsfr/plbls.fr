@@ -17,7 +17,7 @@ npm run e2e          # bout en bout : vrai navigateur + vrai backend (Rust requi
 npm run e2e:entracte # sections selon les permissions (Entracte seul, Estompe seul, les deux) : API simulées, sans Docker
 npm run e2e:cinema   # mode cinéma du salon cinéma sur un écran de téléphone (portrait et paysage) : API simulées, serveur de dev
 npm run e2e:defilement # défilement rapide d'une longue conversation (historique, liste fenêtrée, avec et sans ancrage du navigateur) : API simulée, serveur de dev
-npm run e2e:sablier  # section Stats : permissions, périodes, récap, pastille, partage et profil, export, effacement, Sablier arrêté : API simulées
+npm run e2e:sablier  # section Stats : permissions, périodes, récap, pastille, partage et profil, export, effacement, administration, Sablier arrêté : API simulées
 npm run e2e:tirelire # section Tirelire : permission, import, liaison bancaire, accueil, questions, détail d'une catégorie, évolution, abonnements, périodes, écran de téléphone, axe, Tirelire arrêté : API simulées
 npm run e2e:pellicule # section Pellicule : permission, planche par jour, visionneuse, favoris, archive, albums et partage, corbeille, import par morceaux : API simulée
 npm run e2e:pellicule-solo # Pellicule seule : connexion, session expirée, accès refusé, panne, thème, installation, menu du téléphone : API simulée
@@ -48,10 +48,10 @@ système de Chromium doivent être présentes).
 - Écho du vocal : l'annulation d'écho du navigateur ne retire que le son joué sur la sortie qu'elle surveille. LiveKit n'applique pas à son `AudioContext` la sortie passée à la création de la salle, donc `join` la réapplique avec `switchActiveDevice` une fois connecté ; sans cela, le son sort par la sortie par défaut et l'écho n'est plus retiré.
 - `src/fonts/twemoji.woff2` : police couleur des emojis (famille `Estompe Emoji`, `src/styles/emoji.css`), placée après la police de texte et avant celle du système, pour que tous les appareils affichent les mêmes emojis, y compris ceux que la police du système n'a pas (drapeaux, emojis récents sous Windows). C'est Twemoji 15.0.3 au format COLR (paquet npm `twemoji-colr-font`, OFL-1.1 ; dessins de Twitter sous CC-BY 4.0), où chaque ligature qui contient `U+FE0F` a une copie sans ce caractère : Chromium retire `U+FE0F` avant de composer le texte, sans quoi les touches (1️⃣) et les séquences genrées ou de drapeaux s'affichent en morceaux. Pour une nouvelle version, refaire cette copie avec fontTools (`GSUB`, sous-tables de ligatures), puis vérifier dans Chromium que chaque emoji de `emoji-data.json` s'affiche en un seul glyphe.
 - Navigation (`views/Shell.svelte`) : le rail (`ServerRail`) liste, avec leurs noms, les services (messages privés, Entracte, Stats, Tirelire, Régie,
-  espaces de plateforme) puis les serveurs. À côté, le panneau (`SidePanel`) montre partout la navigation
+  espaces de plateforme, administration) puis les serveurs. À côté, le panneau (`SidePanel`) montre partout la navigation
   de ce qui est ouvert : salons d'un serveur, messages privés, onglets d'un service (`ServiceNav`, liens de `ongletsService` de `lib/ongletsservice.ts` :
   `rubriques`, `liensSablier`, `LIENS_REGIE`, `ONGLETS`) ou menu d'un espace de plateforme. La liste des services vient de `servicesNav` (`lib/servicesnav.ts`) ; `quoi` est le mot affiché à côté du nom.
-  Dans un service et sur l'accueil, chaque page commence par le même en-tête : `Entete`, posé une fois par le service, rend `EntetePage` de `@plbls/ui-svelte`
+  Dans un service, dans l'administration et sur l'accueil, chaque page commence par le même en-tête : `Entete`, posé une fois par le service, rend `EntetePage` de `@plbls/ui-svelte`
   avec le nom de la page (celui de son onglet par défaut), la recherche puis l'action principale ; sans recherche propre, le champ ouvre la recherche globale. Une page ouverte
   dans le service complète cet en-tête (titre, retour, détail, outils, recherche, action) avec `completerEntete(() => ({ … }))` de `lib/entete.svelte.ts` ; la coquille donne
   le bouton du menu et la recherche globale avec `poserEntete`. Sous 720 px, une loupe ouvre la recherche dans la bande et l'action passe en bas de l'écran.
@@ -66,7 +66,8 @@ système de Chromium doivent être présentes).
 - Accueil (`views/HomeView.svelte`) : messages à rattraper (mentions et messages privés d'abord, avec `last_message` de `GET /dms`), vocaux en cours, choses à traiter (`ATraiter`),
   reprise d'un film, d'une note, d'un voyage ou d'un album (`lib/reprendre.svelte.ts`), conversations.
 - Compte sans messagerie : la phase `sections` garde la même coquille (`Shell`), sans WebSocket ni route de la messagerie. Un seul service accordé s'ouvre directement ; sinon l'accueil les liste.
-- Administration : dans Tanière ([`docs/taniere`](../../docs/taniere/README.md)), à part. L'app n'en garde que le lien du panneau et son nombre (`src/lib/atraiter.svelte.ts`, `config.taniereUrl` : `TANIERE_PUBLIC_URL`), pour le droit `admin` de `GET /me`. [`web/taniere`](../taniere/README.md) réutilise des fichiers de `src` par l'alias `$plbls`.
+- Administration (`#/admin/<section>`, `components/AdminSpace.svelte`, sections de `lib/admin.ts`), pour le droit `admin` de `GET /me` (rôle `administrateur`) : statistiques, serveurs, badges, nouveautés, évènements, messages de Plbls, limites, journal et erreurs de la messagerie. Le reste (droits, suspension d'un compte, signalements, déploiement, surveillances, NAS, médias, journaux) est dans Tanière ([`docs/taniere`](../../docs/taniere/README.md)) : l'app n'en garde que le lien du panneau et son nombre (`src/lib/atraiter.svelte.ts`, `config.taniereUrl` : `TANIERE_URL`). [`web/taniere`](../taniere/README.md) réutilise des fichiers de `src` par l'alias `$plbls`.
+- Signalements (`src/sections/signalements`) : envoyés directement à la porte publique de Tanière (`TANIERE_PUBLIC_URL`, `POST /api/signalements`, puis une image par requête sur `/api/signalements/{id}/captures`), et relus dans les réglages, « Mes signalements ». Sans `config.taniereApiUrl`, le bouton n'ouvre rien.
 - `src/sections/entracte` : section Entracte (films et séries, API à part, [`docs/entracte`](../../docs/entracte/README.md)). L'app est
   celle de plbls.fr : la messagerie d'Estompe et Entracte en sont deux sections, chacune affichée selon les permissions. Au démarrage,
   `GET /me` d'Estompe et `GET /me` d'Entracte disent ce que la personne a : Entracte seul ouvre la phase `sections`, les deux affichent l'onglet Entracte dans la messagerie. `filmsApi` lit l'API
@@ -87,12 +88,12 @@ système de Chromium doivent être présentes).
   `POST /titles/{id}/outro-skipped`, comme « Passer l'intro » envoie `intro-skipped`.
 - `src/sections/sablier` et `src/lib/battement.ts` : temps d'utilisation (Sablier, service de stats à part, [`docs/sablier`](../../docs/sablier/README.md)).
   `sablier.ts` : client de l'API (`me`, `battre`) ; `sablierUrl` : `SABLIER_PUBLIC_URL` de l'image, `VITE_SABLIER_URL` au build des apps ; sans elle,
-  aucun battement. Dès qu'une session est ouverte (`sessionOuverte`, quelle que soit la phase : messagerie, sections seules,
+  aucun battement. Dès qu'une session est ouverte (`sessionOuverte`, quelle que soit la phase : messagerie, sections seules, administration,
   activation, accès refusé) et quelle que soit la section, `App.svelte` lance `suivreUtilisation` : `POST /heartbeat` aussitôt puis toutes les
   `heartbeat_seconds` de `GET /me` de Sablier (30 s par défaut), seulement tant que la page est visible (`visibilityState`) **et** a le focus
   (`document.hasFocus()`). Masquage, perte du focus, `pagehide` ou `freeze` retirent le minuteur aussitôt ; le retour envoie un battement puis
   reprend le cycle. Le battement porte la plateforme (`platform.id()` : `web`, `pwa`, `windows`, `android`) et la section déduite de la route
-  (`sectionDe` : `messagerie`, `entracte`, `sablier`, `autre`). Un échec (réseau, 401, 5xx) est ignoré : ces appels
+  (`sectionDe` : `messagerie`, `entracte`, `sablier`, `admin`, `autre`). Un échec (réseau, 401, 5xx) est ignoré : ces appels
   passent l'option `discret` de `requestAt`, sans seconde tentative ni perte de session, et le battement suivant part à son heure.
   **Section Stats** (`#/stats[/<sous-section>[/<id>[/<détail>]]]`, route `stats`) : affichée selon `GET /me` de Sablier (`permissions.access`, lu au démarrage
   par `app.loadSablier` : `app.sablierMe`, `app.stats`) ; `/me` en échec ou Sablier absent : pas de section, rien d'autre ne change. Entrée dans le
@@ -114,6 +115,13 @@ système de Chromium doivent être présentes).
     par un lien `download`, comme les autres exports de l'app), effacement (`DELETE /data`, après la confirmation partagée `ConfirmModal`
     où il faut écrire EFFACER ; l'état de la section est ensuite remis à zéro et la section rouverte), journal « qui a consulté mes
     stats » (`GET /views`, absent s'il est vide).
+  - `#/stats/admin[/<onglet>[/<id>]]` : `SablierAdmin`, seulement avec `permissions.admin` (sinon la route rend « Mes stats »).
+    Onglets `personnes` (`SablierAdminPersonnes` : liste, recherche locale, personnes sans compte, avertissement quand l'annuaire est
+    `local`), `personnes/<sub>` (`SablierPersonne` : les mêmes cartes, séries, trophées et récaps que la section, lus par les routes
+    `/admin/people/{sub}/…` ; bandeau « consultation notée au journal », absent pour ses propres stats ; salon que l'admin ne voit pas :
+    « salon supprimé ou inaccessible »), `totaux` (`SablierAdminTotaux`), `journal` (`SablierAdminJournal`, pages « Plus anciens »),
+    `trophees` (`SablierAdminTrophees` : liste, activation), `trophees/nouveau` et `trophees/<id>` (`SablierTropheeEdition`). L'effacement
+    des données d'une personne passe par la même confirmation EFFACER (`effacement.ts`).
   - Profil : `SablierProfil` dans `ProfileModal`, si Sablier est configuré et que le lecteur a `sablier:access` ; il rend ce que
     `GET /profiles/{user}` sert pour l'identifiant Estompe de la personne, badges d'Entracte compris (le sien aussi, donc depuis un message privé), et rien
     si c'est vide ou en échec. Le front ne connaît le `sub` d'aucune autre personne.
@@ -122,11 +130,14 @@ système de Chromium doivent être présentes).
     cadenas (aucune carte pour Virage), un domaine vide une carte qui renvoie vers une période plus large qui a des données ; noms des salons lus dans `app.details`,
     « salon supprimé » sinon ; séries ; trophées ; `collection` et `matiereDe` pour la vitrine ; `grilleActivite` et `quatreSemaines` pour
     les deux calendriers), `recap.ts` (écrans du récap rédigés depuis les totaux et `highlights`, écran sans rien à
-    dire sauté ; rangement de la liste). `essais.ts` : jeux d'essai des tests.
-  - `sablier.ts` : `sablierApi` (routes de la personne).
+    dire sauté ; rangement de la liste), `admin.ts` (noms et filtres des listes, lignes du tableau des trophées, formulaire d'un trophée :
+    `versRequete` valide comme le serveur et rend le corps du `POST`, ou les seuls champs changés pour le `PATCH` ; durées saisies en
+    heures et envoyées en secondes, distances en kilomètres et envoyées en mètres). `essais.ts` : jeux d'essai des tests.
+  - `sablier.ts` : `sablierApi` (routes de la personne), `adminApi` (routes `/admin/…`), `lecturesDe(sub)` (les lectures d'une
+    personne par les routes d'administration, de même forme que celles de `sablierApi`).
   - `sablier.svelte.ts` : `NavigationPeriode` (période, date, bornes ; sert aussi aux totaux) et l'état (`sablier`, classe `EtatSablier`,
     client et horloge injectables ; troisième argument `consultation` pour la vue d'administration : ni annonce, ni `/unseen`, ni
-    `POST /seen`). `ouvrir` charge trophées, séries, activité par jour
+    `POST /seen`). `admin.svelte.ts` : liste des personnes de l'administration (`admin`). `ouvrir` charge trophées, séries, activité par jour
     (`GET /usage?period=year` de l'année en cours, et de la précédente si le premier jour d'activité la précède ; pas en consultation ;
     un échec masque les calendriers sans bloquer la section), stats et non vus ; `choisir`, `reculer`, `avancer`, `aller` rechargent tous les domaines (la semaine lit aussi la précédente, pour l’écart) ; `tropheesVus` et `lireRecap` envoient `POST /seen`
     puis relisent `/unseen` (pastille du rail et de la navigation : `sablier.pastille`, `sablier.nonVus`) ; `chargerRecaps`,
@@ -216,7 +227,7 @@ système de Chromium doivent être présentes).
   - Styles : `src/styles/voyages.css` (classes `voy-*`).
 - `plateforme/` : plateforme web (son `src/` et l'image nginx). Hors de `web/estompe/` : `apps/estompe/windows/` et `apps/estompe/android/` (coques Tauri, chacune avec son `src-tauri`), `apps/estompe/crates/core` (commandes Rust communes aux deux), `.version` à la racine (version de chaque élément d’Estompe et des services : api, web, windows, android, security, aegis…).
 - `plateforme/docker` : image nginx. Une même image sert tous les environnements : `API_URL`, `GATEWAY_URL`, `VOICE_URL`
-  (et `KEYCLOAK_ISSUER` pour l'app Windows, `ENTRACTE_PUBLIC_URL` pour Entracte, `SABLIER_PUBLIC_URL` pour Sablier, `TIRELIRE_PUBLIC_URL` pour Tirelire, `GRIFFON_PUBLIC_URL` pour Griffon, `PELLICULE_PUBLIC_URL` pour Pellicule, `ESCALE_PUBLIC_URL` pour Escale, `TANIERE_PUBLIC_URL` pour le lien vers Tanière et son nombre) sont lus au démarrage du conteneur et génèrent `config.js` et la CSP.
+  (et `KEYCLOAK_ISSUER` pour l'app Windows, `ENTRACTE_PUBLIC_URL` pour Entracte, `SABLIER_PUBLIC_URL` pour Sablier, `TIRELIRE_PUBLIC_URL` pour Tirelire, `GRIFFON_PUBLIC_URL` pour Griffon, `PELLICULE_PUBLIC_URL` pour Pellicule, `ESCALE_PUBLIC_URL` pour Escale, `TANIERE_URL` pour le lien vers Tanière, `TANIERE_PUBLIC_URL` pour les signalements et le nombre en attente) sont lus au démarrage du conteneur et génèrent `config.js` et la CSP.
   `connect-src` et `media-src` n'autorisent que ces hôtes (API, WebSocket, LiveKit, Entracte, Régie, Sablier, Tirelire, Griffon, Escale, gateway), plus `https://data.geopf.fr` dans `connect-src` et `img-src` pour la carte des voyages : un fichier vidéo ou un flux HLS
   hébergé ailleurs ne se lit pas dans « Regarder ensemble » ni dans le salon Vidéos. Les apps Windows et Android ont la même règle
   (`tauri.conf.json`) et n'ouvrent dans le navigateur système que les liens `https:`, `mailto:` et `tel:`. Elles partagent les liens (invitations, voyages, badges) vers `WEB_PUBLIC_URL` de `plbls.env`
@@ -260,7 +271,7 @@ dans la page : il vérifie les trois profils (Entracte seul, Estompe seul, les d
 `npm run e2e:sablier`
 (`playwright.sablier.config.ts`, `e2e/sablier.spec.ts`, faux Sablier et fausse API d'Estompe dans `e2e/faux-sablier.ts`, horloge du navigateur
 fixée) vérifie la section Stats : permissions, périodes, récap au clavier et au toucher, pastille, partage et profil, export (fichier
-téléchargé comparé à celui du serveur), effacement, Sablier arrêté, axe. `npm run e2e:tirelire`
+téléchargé comparé à celui du serveur), effacement, parcours d'administration, Sablier arrêté, axe. `npm run e2e:tirelire`
 (`playwright.tirelire.config.ts`, `e2e/tirelire.spec.ts`, faux Tirelire dans `e2e/faux-tirelire.ts`) vérifie la section Tirelire : permission, Tirelire arrêté,
 premier lancement et import (les trois issues, refus au contrôle) qui mène aux questions, accueil (périodes, anneau, écarts), détail d'une catégorie et
 reclassement, questions (case « toujours me demander », autre catégorie, écran final), évolution, abonnements, réglage des périodes, suppression d'un relevé,

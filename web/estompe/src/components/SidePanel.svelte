@@ -6,7 +6,7 @@
   import { notify } from '../lib/ui'
   import { openProfile } from '../lib/profile.svelte'
   import { openSettings } from '../lib/settings.svelte'
-  import { openReport } from '../blocks/signalements/report.svelte'
+  import { openReport } from '../sections/signalements/report.svelte'
   import type { Status } from '../lib/types'
 
   const STATUSES: [Status, string][] = [['online', 'En ligne'], ['idle', 'Absent'], ['dnd', 'Ne pas déranger']]

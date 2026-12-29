@@ -378,7 +378,7 @@ fn sans_coolify() -> Response {
     erreur(
         StatusCode::SERVICE_UNAVAILABLE,
         "coolify_absent",
-        "COOLIFY_URL et COOLIFY_TOKEN ne sont pas réglés",
+        "TANIERE_COOLIFY_URL et COOLIFY_TOKEN ne sont pas réglés",
     )
 }
 

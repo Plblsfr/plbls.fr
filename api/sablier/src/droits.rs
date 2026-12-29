@@ -125,6 +125,7 @@ pub struct Aegis {
     jeton: String,
     http: reqwest::Client,
     cache: Mutex<HashMap<String, (Droits, Instant)>>,
+    admins: Mutex<HashMap<String, (bool, Instant)>>,
 }
 
 impl Aegis {
@@ -134,6 +135,7 @@ impl Aegis {
             jeton: jeton.to_string(),
             http,
             cache: Mutex::default(),
+            admins: Mutex::default(),
         }
     }
 
@@ -160,6 +162,38 @@ impl Aegis {
 
     async fn verifier(&self, sub: &str, permission: &str) -> bool {
         self.demander(sub, permission).await.unwrap_or(false)
+    }
+
+    pub async fn administre(&self, sub: &str) -> Result<bool, Injoignable> {
+        if let Some((admin, exp)) = self.admins.lock().unwrap().get(sub)
+            && Instant::now() < *exp
+        {
+            return Ok(*admin);
+        }
+        let mut url = reqwest::Url::parse(&self.url).map_err(|_| Injoignable)?;
+        url.path_segments_mut()
+            .map_err(|_| Injoignable)?
+            .pop_if_empty()
+            .extend(["v1", "administrators", sub]);
+        let r = self
+            .http
+            .get(url)
+            .bearer_auth(&self.jeton)
+            .send()
+            .await
+            .map_err(|_| Injoignable)?;
+        if !r.status().is_success() {
+            tracing::warn!("aegis : /v1/administrators → HTTP {}", r.status().as_u16());
+            return Err(Injoignable);
+        }
+        let v: Value = r.json().await.map_err(|_| Injoignable)?;
+        let admin = v["admin"] == json!(true);
+        let mut c = self.admins.lock().unwrap();
+        if c.len() >= CACHE_MAX {
+            c.clear();
+        }
+        c.insert(sub.to_string(), (admin, Instant::now() + TTL_MAX));
+        Ok(admin)
     }
 
     pub async fn acces_services(&self, sub: &str) -> Result<Droits, Injoignable> {

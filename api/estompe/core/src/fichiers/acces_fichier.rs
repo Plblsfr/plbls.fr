@@ -20,16 +20,6 @@ pub(super) fn lire_fichier(l: &sqlx::postgres::PgRow) -> Fichier {
 
 pub(super) const COLONNES: &str = "id::text, name, mime, key, purged_at IS NOT NULL";
 
-pub(super) async fn fichier_signalement(pool: &PgPool, id: &str) -> Result<Fichier, ErreurAcces> {
-    let l = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "SELECT {COLONNES} FROM files WHERE id=$1::uuid AND report_id IS NOT NULL"
-    )))
-    .bind(id)
-    .fetch_one(pool)
-    .await?;
-    Ok(lire_fichier(&l))
-}
-
 pub(super) async fn fichier_pour(
     pool: &PgPool,
     id: &str,
@@ -72,14 +62,6 @@ pub(super) async fn acces(
             ));
         };
         return fichier_pour(pool, id, &user)
-            .await
-            .map_err(IntoResponse::into_response);
-    }
-    if commun::taniere::admin(&parts.headers, &state.config().taniere_token).is_some() {
-        if !uuid_valide(id) {
-            return Err(non_trouve());
-        }
-        return fichier_signalement(pool, id)
             .await
             .map_err(IntoResponse::into_response);
     }
