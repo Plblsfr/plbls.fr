@@ -1,4 +1,4 @@
-import type { Position } from './api'
+export interface Position { lat: number; lon: number }
 
 const R = 6371008.8
 

@@ -1,7 +1,7 @@
 // Signalement de bugs (EST-105) : catégories, informations techniques et brouillon du formulaire.
 import { debug, formatEntry } from '../../lib/debuglog.svelte'
 import { app } from '../../lib/store.svelte'
-import { router } from '../../lib/route.svelte'
+import { nomDeRoute, router } from '../../lib/route.svelte'
 import { voice } from '../vocal/voice.svelte'
 import { platform } from '../../lib/platform'
 import { REPORT_CATEGORIES } from './libelles'
@@ -23,7 +23,7 @@ export function techInfo(): Record<string, string> {
   const r = router.current
   const server = r.name === 'channel' ? app.details[r.serverId] : undefined
   const channel = server?.channels.find((c) => c.id === (r.name === 'channel' ? r.channelId : ''))
-  const where = r.name === 'channel' ? `serveur « ${server?.server.name ?? '?'} », salon « ${channel?.name ?? '?'} »` : r.name === 'dm' ? 'message privé' : r.name
+  const where = r.name === 'channel' ? `serveur « ${server?.server.name ?? '?'} », salon « ${channel?.name ?? '?'} »` : r.name === 'dm' ? 'message privé' : nomDeRoute(r)
   const call = voice.channelId ? app.channel(voice.channelId) : null
   return {
     Plateforme: reportPlatform(),

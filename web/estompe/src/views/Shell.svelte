@@ -4,8 +4,9 @@
   import { tick, untrack } from 'svelte'
   import { app } from '../lib/store.svelte'
   import { badge } from '../lib/format'
-  import { router, hrefs, type Route } from '../lib/route.svelte'
+  import { router, hrefs, nomDeRoute, type Route } from '../lib/route.svelte'
   import type { Service } from '../lib/services'
+  import { ongletsService } from '../lib/ongletsservice'
   import { channelKey, dmKey, isVoiceKind } from '../lib/types'
   import ServerRail from '../components/ServerRail.svelte'
   import SidePanel from '../components/SidePanel.svelte'
@@ -57,13 +58,14 @@
   import { marge, ongletEffectif } from '../lib/marge.svelte'
   import { menuMoi } from '../components/SidePanel.svelte'
   import { poserEntete } from '../lib/entete.svelte'
+  import { serviceInscrit } from '../socle/registre'
   import { tiroirParRetour, tiroirOuvert } from '../lib/retour'
   import { tiroirTactile } from '../lib/tiroirtactile'
 
   const AILLEURS = 'Tes autres services marchent : ils sont dans le menu. Tes messages reviennent ici dès que ça répond.'
 
   let nav = $state(false)
-  poserEntete({ menu: () => (nav = true), chercher: openSearch })
+  poserEntete({ menu: () => (nav = true), chercher: openSearch, titre: () => ongletsService(router.page)?.liens.find((l) => l.actif)?.label, nonLus: () => app.totalNotifs })
   let modal = $state<'' | 'create' | 'dm'>('')
   $effect(() => tiroirParRetour({ ouvert: () => nav, ouvrir: () => (nav = true) }))
 
@@ -162,9 +164,10 @@
     if (demarrage) return
     if (route.name === 'home') untrack(() => void aTraiter.relire())
   })
-  const SERVICES: Partial<Record<Route['name'], Service>> = { films: 'movies', stats: 'stats', tirelire: 'tirelire', griffon: 'griffon', pellicule: 'pellicule', voyages: 'escale' }
-  const service = $derived(SERVICES[route.name])
-  const ouvert = $derived(!!service && (app[service] || !!app.attentes[service]))
+  const SERVICES: Partial<Record<Route['name'], Service>> = { films: 'movies', stats: 'stats', tirelire: 'tirelire', griffon: 'griffon', voyages: 'escale' }
+  const inscrit = $derived(route.name === 'service' ? serviceInscrit(route.service) : undefined)
+  const service = $derived(inscrit?.id ?? SERVICES[route.name])
+  const ouvert = $derived(!!service && (app.ouvert(service) || !!app.attentes[service]))
   const space = $derived(route.name === 'space' ? platform.spaces.find((s) => s.id === route.space) : undefined)
   const introuvable = $derived(route.name === 'channel' && !!route.serverId && (app.details[route.serverId] ? !!route.channelId && !detail?.channels.some((c) => c.id === route.channelId) : !app.servers.some((s) => s.id === route.serverId)))
   const dmPerdu = $derived(route.name === 'dm' && !app.dms.some((d) => d.id === route.id))
@@ -225,8 +228,8 @@
       <EspaceDiffere charger={ESPACES.tirelire} service="tirelire" section={route.section} id={route.id} requete={route.requete} />
     {:else if ouvert && route.name === 'griffon'}
       <EspaceDiffere charger={ESPACES.griffon} service="griffon" section={route.section} id={route.id} requete={route.requete} />
-    {:else if ouvert && route.name === 'pellicule'}
-      <EspaceDiffere charger={ESPACES.pellicule} service="pellicule" section={route.section} id={route.id} />
+    {:else if ouvert && inscrit && route.name === 'service'}
+      {#key inscrit.id}<EspaceDiffere charger={inscrit.espace} service={inscrit.id} section={route.section} id={route.id} />{/key}
     {:else if ouvert && route.name === 'voyages'}
       <EspaceDiffere charger={ESPACES.voyages} service="escale" section={route.section} id={route.id} detail={route.detail} requete={route.requete} />
     {:else if route.name === 'atelier' && discussions}
@@ -239,7 +242,7 @@
     {:else if route.name === 'join'}
       {#key route.code}<JoinView code={route.code} />{/key}
     {:else if introuvable || dmPerdu}
-      <SansAcces nom={route.name} />
+      <SansAcces nom={nomDeRoute(route)} />
     {:else if convKey}
       {#key convKey}
         <ChatView
@@ -254,7 +257,7 @@
     {:else if channel?.kind === 'videos' || channel?.kind === 'music'}
       {#key channel.id}<VideosView {channel} {serverId} onmenu={() => (nav = true)} />{/key}
     {:else if service || route.name === 'space'}
-      <SansAcces nom={route.name} />
+      <SansAcces nom={nomDeRoute(route)} />
     {:else}
       <HomeView oncreate={() => { nav = false; modal = 'create' }} onecrire={() => (modal = 'dm')} />
     {/if}

@@ -6,10 +6,9 @@ import { rubriqueActive, rubriques } from '../sections/entracte/entracte'
 import { sablier } from '../sections/sablier/sablier.svelte'
 import { lienSablierActif, liensSablier } from '../sections/sablier/sablier'
 import { ONGLETS, ongletActif, vueDe } from '../sections/tirelire/vues'
-import { LIENS as LIENS_PELLICULE, lienActif as lienPelliculeActif, vueDe as vuePellicule } from '../sections/pellicule/vues'
+import { serviceInscrit, type LienService } from '../socle/registre'
 import { LIENS as LIENS_GRIFFON, lienActif as lienGriffonActif, vueDe as vueGriffon } from '../sections/griffon/vues'
 
-export type LienService = { href: string; label: string; actif: boolean; compte?: number; alerte?: boolean; nouveau?: string }
 export type OngletsService = { titre: string; icon: IconName; liens: LienService[] }
 
 export function ongletsService(r: Route): OngletsService | undefined {
@@ -28,9 +27,9 @@ export function ongletsService(r: Route): OngletsService | undefined {
     const actif = lienGriffonActif(vueGriffon(r.section, r.id))
     return { titre: 'Griffon', icon: 'notes', liens: LIENS_GRIFFON.map((l) => ({ href: l.href, label: l.label, actif: actif === l.id })) }
   }
-  if (r.name === 'pellicule') {
-    const actif = lienPelliculeActif(vuePellicule(r.section, r.id))
-    return { titre: 'Pellicule', icon: 'pellicule', liens: LIENS_PELLICULE.map((l) => ({ href: l.href, label: l.label, actif: actif === l.id })) }
+  if (r.name === 'service') {
+    const s = serviceInscrit(r.service)
+    return s && { titre: s.nom, icon: s.icone, liens: s.onglets(r.section, r.id) }
   }
   if (r.name === 'voyages') {
     return { titre: 'Voyages', icon: 'voyages', liens: [{ href: hrefs.voyages(), label: 'Voyages', actif: r.section !== 'vehicules' }, { href: hrefs.voyages('vehicules'), label: 'Véhicules', actif: r.section === 'vehicules' }] }

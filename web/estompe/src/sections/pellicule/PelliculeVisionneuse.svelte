@@ -1,7 +1,6 @@
 <script lang="ts">
   import { Attente, Bouton, BoutonIcone, Icon, fermableParRetour, menuFrom, octets, pieger, type MenuItem } from '@plbls/ui-svelte'
   import { MediaQuery } from 'svelte/reactivity'
-  import { hrefs } from '../../lib/route.svelte'
   import { messageOf, notify } from '../../lib/ui'
   import { message, pelliculeApi, precharger, source, type AnalyseVue, type Media } from './api'
   import Editeur from './editeur/Editeur.svelte'
@@ -9,7 +8,7 @@
   import PelliculeImage from './PelliculeImage.svelte'
   import { pellicule } from './pellicule.svelte'
   import { nettoyer, tournerCadre } from './retouche'
-  import { quand } from './vues'
+  import { hrefPellicule, quand } from './vues'
 
   let { medias, id, onaller, onclose, onalbum, ondelete, onrestore }: {
     medias: Media[]
@@ -198,8 +197,8 @@
           {#if media.camera}<dt>Appareil</dt><dd>{media.camera}</dd>{/if}
           {#if media.place}<dt>Lieu</dt><dd>{media.place}</dd>{/if}
           <dt>Source</dt><dd>{media.device ? 'Sauvegarde du téléphone' : 'Import'}</dd>
-          {#if analyse?.labels.length}<dt>Contenu</dt><dd class="pel-vis-etiquettes">{#each analyse.labels as l (l)}<a href={hrefs.pellicule('recherche', l)} onclick={onclose}>{l}</a>{/each}</dd>{/if}
-          {#if analyse?.faces.some((f) => f.person_id)}<dt>Personnes</dt><dd class="pel-vis-gens">{#each analyse.faces.filter((f) => f.person_id) as f, k (k)}<a href={hrefs.pellicule('personnes', f.person_id!)} onclick={onclose}>{f.name ?? 'Sans nom'}</a>{/each}</dd>{/if}
+          {#if analyse?.labels.length}<dt>Contenu</dt><dd class="pel-vis-etiquettes">{#each analyse.labels as l (l)}<a href={hrefPellicule('recherche', l)} onclick={onclose}>{l}</a>{/each}</dd>{/if}
+          {#if analyse?.faces.some((f) => f.person_id)}<dt>Personnes</dt><dd class="pel-vis-gens">{#each analyse.faces.filter((f) => f.person_id) as f, k (k)}<a href={hrefPellicule('personnes', f.person_id!)} onclick={onclose}>{f.name ?? 'Sans nom'}</a>{/each}</dd>{/if}
         </dl>
       </aside>
     {/if}

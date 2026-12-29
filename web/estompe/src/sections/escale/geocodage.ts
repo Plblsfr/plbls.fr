@@ -1,5 +1,5 @@
 import type { Calcul, Position } from './api'
-import { enFrance } from './geo'
+import { enFrance } from '../../socle/carte/geo'
 
 export const GEOCODAGE = 'https://data.geopf.fr/geocodage'
 

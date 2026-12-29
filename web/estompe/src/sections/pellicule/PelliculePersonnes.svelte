@@ -3,7 +3,8 @@
   import { untrack } from 'svelte'
   import { MediaQuery, SvelteSet } from 'svelte/reactivity'
   import { platform } from '../../lib/platform'
-  import { hrefs, router } from '../../lib/route.svelte'
+  import { router } from '../../lib/route.svelte'
+  import { hrefPellicule } from './vues'
   import { notify } from '../../lib/ui'
   import { message, type PersonneVue } from './api'
   import { analyseur } from './analyseur.svelte'
@@ -30,7 +31,7 @@
     if (!selection.length) return []
     const r: Geste[] = selection.length > 1 ? [
       { icone: 'gens', nom: 'Réunir', texte: 'plein', off: occupe, run: () => void reunir() },
-      { icone: 'image', nom: 'Voir ensemble', texte: 'contour', run: () => router.go(hrefs.pellicule('personnes', selection.map((p) => p.id).join(','))) },
+      { icone: 'image', nom: 'Voir ensemble', texte: 'contour', run: () => router.go(hrefPellicule('personnes', selection.map((p) => p.id).join(','))) },
     ] : []
     r.push({ icone: 'interdit', nom: 'Ignorer', texte: 'contour', off: occupe, run: () => void ignorer() })
     return r
@@ -83,7 +84,7 @@
       {#each pellicule.personnes as p (p.id)}
         {@const on = choisis.has(p.id)}
         <li class="pel-personne-case" class:on>
-          <a class="pel-personne" href={hrefs.pellicule('personnes', p.id)} onclick={(e) => { if (selection.length) { e.preventDefault(); basculer(p) } }}>
+          <a class="pel-personne" href={hrefPellicule('personnes', p.id)} onclick={(e) => { if (selection.length) { e.preventDefault(); basculer(p) } }}>
             <PelliculeVisage id={p.cover_id} box={p.cover_box} />
             <strong class="v-ell">{nom(p)}</strong>
             <small>{pluriel(p.count, 'élément')}</small>
