@@ -25,7 +25,7 @@
 
 <div class="vr-champ">
   <input class="plbls-input {classe}" class:vr-cache={secret && !vu} aria-label="Valeur" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder={indice} value={valeur} oninput={(e) => ecrire(e.currentTarget.value.replace(/[\r\n]/g, ''))} onkeydown={touche} />
-  {#if secret}<BoutonIcone icone="oeil" label={vu ? 'Cacher la valeur' : 'Voir la valeur'} actif={vu} onclick={oeil} />{/if}
+  {#if secret}<BoutonIcone icone={vu ? 'oeil-barre' : 'oeil'} label={vu ? 'Cacher la valeur' : 'Voir la valeur'} actif={vu} onclick={oeil} />{/if}
 </div>
 {#if generable || children}
   <div class="ad-rang">
