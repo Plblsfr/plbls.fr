@@ -71,7 +71,7 @@ pub(super) async fn creer_invitation(
             "utilisations : 1 à 1000 ; durée : un an au plus",
         ));
     }
-    let ouvre = state.gere_acces(&idn).await.unwrap_or(false);
+    let ouvre = state.est_admin(&idn.sub);
     let code = nouveau_code();
     let max = (max_uses > 0).then_some(max_uses as i32);
     let (created_at, expires_at) = sqlx::query_as::<_, (String, Option<String>)>(sqlx::AssertSqlSafe(format!(

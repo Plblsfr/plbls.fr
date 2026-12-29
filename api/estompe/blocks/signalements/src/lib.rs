@@ -387,6 +387,17 @@ async fn modifier(
     if statut == "duplicate" && origine.as_deref().is_none_or(|o| o == id) {
         return Ok(doublon_invalide());
     }
+    if !reponse.trim().is_empty() {
+        let auteur = avant["author_id"].as_str().unwrap_or_default();
+        let titre = avant["title"].as_str().unwrap_or_default();
+        let texte = format!(
+            "Réponse à ton signalement « {titre} » :\n{}",
+            reponse.trim()
+        );
+        ecrire_bot(&state, pool, auteur, &texte)
+            .await
+            .map_err(base)?;
+    }
     let maj = sqlx::query(
         "UPDATE reports SET status=$2, duplicate_of=$3::uuid, notes=$4,
          replies = CASE WHEN $5::text = '' THEN replies ELSE replies || jsonb_build_object('text', $5::text, 'at', now()) END
@@ -577,7 +588,7 @@ mod tests {
     use axum::{
         Router,
         body::{Body, to_bytes},
-        http::{Request, StatusCode, header},
+        http::{Request, StatusCode},
     };
     use estompe_core::{
         db::migrate_embarquees,
@@ -606,8 +617,7 @@ mod tests {
             )
         })
         .await;
-        let permission =
-            testutil::faux_aegis(|sub, p| !testutil::est_admin(p) || sub == "sub-root").await;
+        let permission = testutil::faux_aegis(|_, _| true).await;
         let (pg, url) = testutil::postgres().await?;
         let pool = sqlx::PgPool::connect(&url).await.unwrap();
         migrate_embarquees(&pool).await.unwrap();
@@ -647,10 +657,9 @@ mod tests {
             .app
             .clone()
             .oneshot(
-                Request::builder()
+                testutil::connecter(Request::builder(), chemin, nom)
                     .method(methode)
                     .uri(chemin)
-                    .header(header::AUTHORIZATION, format!("Bearer {nom}"))
                     .body(Body::from(corps.to_string()))
                     .unwrap(),
             )
@@ -952,6 +961,10 @@ mod tests {
         assert_eq!(v["replies"][0]["text"], "Quels écouteurs ?");
         assert!(v["replies"][0]["at"].is_string());
         assert_eq!(ecrits("Je regarde.").await, 1);
+        assert_eq!(
+            ecrits("Réponse à ton signalement « Le vocal coupe » :\nQuels écouteurs ?").await,
+            1
+        );
         let (p, c) = patch(
             &id,
             json!({ "status": "in_progress", "message": "Je regarde." }).to_string(),

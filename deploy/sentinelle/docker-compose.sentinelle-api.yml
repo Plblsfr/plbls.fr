@@ -12,7 +12,7 @@ services:
       - SENTINELLE_TOKEN
       - SENTINELLE_DATABASE_PASSWORD
       - SENTINELLE_ANALYSE_TOKEN
-      - AEGIS_TOKEN_SENTINELLE
+      - TANIERE_TOKEN
     expose: ["8080"]
     ports: ["127.0.0.1:8103:8080"]
     networks: [plbls-net, postgres-net]

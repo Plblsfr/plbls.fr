@@ -11,12 +11,8 @@ import { tirelire } from '../sections/tirelire/tirelire.svelte'
 import { griffonApi, griffonOn, type GriffonMe } from '../sections/griffon/api'
 import { griffon } from '../sections/griffon/griffon.svelte'
 import { escaleOn, voyagesApi } from '../sections/escale/api'
-import { vigieApi, vigieOn } from '../sections/vigie/api'
-import { grenierApi, grenierOn } from '../sections/grenier/api'
-import { sentinelleApi, sentinelleOn } from '../sections/sentinelle/api'
 import { pelliculeApi, pelliculeOn } from '../sections/pellicule/api'
 import { pellicule } from '../sections/pellicule/pellicule.svelte'
-import { regieApi, regieOn } from '../sections/regie/regie'
 import { Realtime, coupureDifferee, wsUrl, type RealtimeEvent } from './realtime'
 import { platform } from './platform'
 import { prefs } from './prefs.svelte'
@@ -43,14 +39,14 @@ import { refusFichier, uploadAttachment } from '../blocks/videos/video'
 import { ENVOI, restoreFiles, type DraftFile } from './drafts.svelte'
 import { GROUPES, groupeDe, MOTS_DE_GROUPE } from './mention'
 import { estServiceADemander, pseudoDuCompte } from './arrivee'
-import { adminSections, autorise, rightsOf, type Right } from './admin'
+import { autorise, rightsOf, type Right } from './admin'
 import { convKeyOf, channelKey, dmKey, defaultNotifySettings, isVoiceKind } from './types'
 import { sonde } from './sonde'
 import { accesConnu, retenirAcces, type Service } from './services'
 import type { Capacites, Me, Status, NotifySettings, PermKey, Person, Channel, Connu, ConvKey, DM, Mention, Message, MessagePage, NewPoll, Read, Server, ServerDetail, VoiceParticipant, WatchState, WatchView, SessionKind } from './types'
 
 /** `sections` : la personne a des services sans la messagerie ; ni WebSocket ni appel aux routes de la messagerie. `panne` : la messagerie ne répond pas, les autres services restent ouverts. */
-export type Phase = 'loading' | 'login' | 'denied' | 'admin' | 'activate' | 'ready' | 'sections' | 'panne' | 'offline'
+export type Phase = 'loading' | 'login' | 'denied' | 'activate' | 'ready' | 'sections' | 'panne' | 'offline'
 
 export interface Conv {
   messages: Message[]
@@ -63,7 +59,7 @@ export interface Conv {
 const PATIENCE = 10_000
 const ACCUEILS = {
   movies: () => hrefs.films(), stats: () => hrefs.stats(), tirelire: () => hrefs.tirelire(), griffon: () => hrefs.griffon(),
-  pellicule: () => hrefs.pellicule(), escale: () => hrefs.voyages(), regie: () => hrefs.regie(),
+  pellicule: () => hrefs.pellicule(), escale: () => hrefs.voyages(),
 } satisfies Partial<Record<Service, () => string>>
 const SERVICES_SEULS = Object.keys(ACCUEILS) as (keyof typeof ACCUEILS)[]
 const refus = (e: unknown) => e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429
@@ -93,11 +89,6 @@ export class AppStore {
   rights = $state<Right[]>([])
   capacites = $state.raw<Capacites | null>(null)
   isAdmin = $derived(this.rights.includes('admin'))
-  vigie = $state(false)
-  grenier = $state(false)
-  sentinelle = $state(false)
-  adminSections = $derived(adminSections([...this.rights, ...(['vigie', 'grenier', 'sentinelle'] as const).filter((s) => this[s])], this.capacites))
-  adminVue = $state<string>()
   peut = (nom: string, ressource = '*') => autorise(this.capacites, `estompe:${nom}`, ressource)
   movies = $state(false)
   attentes = $state<Partial<Record<Service, true>>>({})
@@ -114,8 +105,6 @@ export class AppStore {
   griffon = $state(false)
   escale = $state(false)
   pellicule = $state(false)
-  /** Administration des médias ouverte (`regie:admin` annoncé par Régie). */
-  regie = $state(false)
   servers = $state<Server[]>([])
   details = $state<Record<string, ServerDetail>>({})
   dms = $state<DM[]>([])
@@ -223,7 +212,7 @@ export class AppStore {
 
   private signalerPanne(service: Service) {
     this.pannes[service] = true
-    this[service] = accesConnu(service) ?? (service === 'regie' || service === 'vigie' || service === 'grenier' || service === 'sentinelle' ? this.isAdmin : true)
+    this[service] = accesConnu(service) ?? true
     this.surveillerPannes()
   }
 
@@ -255,14 +244,10 @@ export class AppStore {
   }
 
   private loadEscale() { return this.demanderAcces('escale', escaleOn(), () => voyagesApi.me(), (me) => me.permissions.access) }
-  private loadVigie() { return this.demanderAcces('vigie', vigieOn(), () => vigieApi.me(), (me) => me.permissions.admin) }
-  private loadGrenier() { return this.demanderAcces('grenier', grenierOn(), () => grenierApi.me(), (me) => me.permissions.admin) }
-  private loadSentinelle() { return this.demanderAcces('sentinelle', sentinelleOn(), () => sentinelleApi.me(), (me) => me.permissions.admin) }
-  private loadRegie() { return this.demanderAcces('regie', regieOn(), () => regieApi.me(), (me) => me.permissions.admin) }
 
   private lectures: Record<Service, () => Promise<unknown>> = {
     movies: () => this.loadEntracte(), stats: () => this.loadSablier(), tirelire: () => this.loadTirelire(), griffon: () => this.loadGriffon(),
-    pellicule: () => this.loadPellicule(), escale: () => this.loadEscale(), vigie: () => this.loadVigie(), grenier: () => this.loadGrenier(), sentinelle: () => this.loadSentinelle(), regie: () => this.loadRegie(),
+    pellicule: () => this.loadPellicule(), escale: () => this.loadEscale(),
   }
 
   private loadSections(enPanne = false) {
@@ -336,8 +321,7 @@ export class AppStore {
       this.capacites = me.capabilities ?? null
       if (!me.allowed) {
         if (await sansMessagerie()) return
-        if (!this.adminSections.length) await services.tous
-        this.phase = this.adminSections.length ? 'admin' : 'denied'
+        this.phase = 'denied'
         return
       }
       if (!me.activated) {
@@ -377,7 +361,7 @@ export class AppStore {
   }
 
   private unServiceRepond() {
-    return [entracteOn() && 'movies', sablierOn() && 'stats', tirelireOn() && 'tirelire', griffonOn() && 'griffon', pelliculeOn() && 'pellicule', escaleOn() && 'escale', vigieOn() && 'vigie', grenierOn() && 'grenier', sentinelleOn() && 'sentinelle', regieOn() && 'regie']
+    return [entracteOn() && 'movies', sablierOn() && 'stats', tirelireOn() && 'tirelire', griffonOn() && 'griffon', pelliculeOn() && 'pellicule', escaleOn() && 'escale']
       .some((s) => s && !this.attentes[s as Service] && !this.pannes[s as Service])
   }
 
@@ -399,7 +383,6 @@ export class AppStore {
   private applyMe(me: Me) {
     this.rights = rightsOf(me)
     this.capacites = me.capabilities ?? null
-    for (const s of ['regie', 'vigie', 'grenier', 'sentinelle'] as const) if (this.pannes[s]) this.signalerPanne(s)
     if (!me.allowed || !me.activated) return
     this.limits = mergeLimits(DEFAULT_LIMITS, { ...(me.max_video_size ? { video: me.max_video_size } : {}), ...me.limits })
     this.transcription = me.transcription ?? ''

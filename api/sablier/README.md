@@ -27,7 +27,7 @@ routes dans [`openapi.yaml`](../../docs/sablier/openapi.yaml).
 | `export.rs` | `GET /export` : en-tête chargé d'un bloc (`tete`), évènements bruts envoyés par pages (`flux`), `sections()` : la section de chaque table personnelle |
 | `personnes.rs` | annuaire tenu par Sablier (`noter` : nom et dernier passage, une écriture par heure au plus), alimenté par `GET /me` et le battement ; `annuaire` : comptes d'aegis (`Aegis::comptes`, `POST /v1/accounts/lookup`) ou `None` pour le repli local |
 | `journal.rs` | table `consultations` : `inscrire` et `consulter` (regroupement de 10 minutes, horloge en paramètre), `GET /views`, `GET /admin/audit` |
-| `admin.rs` | routes `sablier:admin` hors trophées : vue d'une personne (`/admin/people/{sub}/…`), liste des personnes, totaux, effacement |
+| `admin.rs` | routes d'administration (Tanière) hors trophées : vue d'une personne (`/admin/people/{sub}/…`), liste des personnes, totaux, effacement |
 | `purge.rs` | purge des évènements bruts (`purger`) |
 | `migrations/` | schéma de la base `sablier` (`0001_sablier.sql` : `evenements`, `agregats_jour`, `battements` ; `0002_sessions_entracte.sql` : session Entracte en cours ; `0003_trophees_recaps_partage.sql` : trophées et jeu de départ, déblocages, récaps, partage ; `0004_personnes_consultations.sql` : annuaire et journal des consultations) |
 

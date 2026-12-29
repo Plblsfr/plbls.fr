@@ -18,7 +18,7 @@ use crate::AppState;
         description = "Permissions des comptes plbls.fr : rôles multi-applications, groupes, droits directs, refus explicites, \
 expiration et portée sur une ressource. Le refus l'emporte toujours. Les applications déclarent leurs permissions par manifeste \
 (`PUT /v1/manifest`) et lisent les droits calculés (`POST /v1/effective`), mis en cache dans Redis et invalidés par pub/sub \
-(`aegis:invalidation`). Les routes `admin` exigent le rôle Keycloak `server.admin_role` (défaut `aegis-admin`) ou la permission `aegis:admin`."
+(`aegis:invalidation`). Les routes `admin` n'acceptent que Tanière (`TANIERE_TOKEN`)."
     ),
     servers((url = "https://api.plbls.fr/security/api/aegis", description = "Via la passerelle (utilisateurs, administration)")),
     tags(

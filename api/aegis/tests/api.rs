@@ -94,7 +94,8 @@ async fn banc_avec(hotes: &str, gateway: Gateway) -> Option<Banc> {
     let settings = Settings {
         server: Server {
             bind: "127.0.0.1:0".into(),
-            admin_role: "aegis-admin".into(),
+            admin_role: "administrateur".into(),
+            taniere_token: "jeton-taniere".into(),
         },
         database: Database { url },
         identity: Identity {
@@ -127,6 +128,7 @@ async fn banc_avec(hotes: &str, gateway: Gateway) -> Option<Banc> {
 enum Qui<'a> {
     Service(&'a str),
     User(&'a str, &'a str, &'a str),
+    Admin(&'a str),
 }
 
 impl Banc {
@@ -140,6 +142,11 @@ impl Banc {
         let mut r = Request::builder().method(methode).uri(chemin);
         match qui {
             Qui::Service(j) => r = r.header("authorization", format!("Bearer {j}")),
+            Qui::Admin(sub) => {
+                r = r
+                    .header("authorization", "Bearer jeton-taniere")
+                    .header(commun::taniere::SUB, sub)
+            }
             Qui::User(sub, roles, email) => {
                 let ts = SystemTime::now()
                     .duration_since(UNIX_EPOCH)
@@ -189,14 +196,7 @@ impl Banc {
     }
 
     async fn admin(&self, methode: &str, chemin: &str, corps: Option<Value>) -> Value {
-        let (s, v) = self
-            .appel(
-                Qui::User("root", "user,aegis-admin", "root@plbls.fr"),
-                methode,
-                chemin,
-                corps,
-            )
-            .await;
+        let (s, v) = self.appel(Qui::Admin("root"), methode, chemin, corps).await;
         assert!(s.is_success(), "{methode} {chemin} → {s} {v}");
         v
     }
@@ -542,40 +542,21 @@ async fn administration_reservee() {
         )
         .await;
     assert_eq!(s, StatusCode::UNAUTHORIZED);
-    let roles = b.admin("GET", "/v1/admin/roles", None).await;
-    let admin = roles
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|r| r["system"] == "admin")
-        .unwrap()["id"]
-        .as_str()
-        .unwrap()
-        .to_string();
-    b.admin(
-        "POST",
-        "/v1/admin/bindings",
-        Some(json!({"role_id": admin, "subject_kind": "account", "subject_id": "alice"})),
-    )
-    .await;
-    let (s, _) = b
-        .appel(
-            Qui::User("alice", "user", ""),
-            "GET",
-            "/v1/admin/roles",
-            None,
+    b.admin("GET", "/v1/admin/roles", None).await;
+    let perimee = json!({"app": "estompe", "name": "Estompe", "permissions": [
+        {"key": "admin.view", "label": "Voir"}, {"key": "gifs.use", "label": "GIF"}]});
+    let declarer = |corps: Value| {
+        b.appel(
+            Qui::Service("jeton-estompe"),
+            "PUT",
+            "/v1/manifest",
+            Some(corps),
         )
-        .await;
-    assert_eq!(s, StatusCode::OK, "aegis:admin via le rôle système");
-    let (s, v) = b
-        .appel(
-            Qui::User("alice", "user", ""),
-            "DELETE",
-            &format!("/v1/admin/roles/{admin}"),
-            None,
-        )
-        .await;
-    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    };
+    let (_, v) = declarer(perimee).await;
+    assert_eq!(v["added"], json!(["estompe:gifs.use"]), "admin.* ignorée");
+    let (_, v) = declarer(json!({"app": "estompe", "name": "Estompe", "permissions": [{"key": "admin", "label": "Tout"}]})).await;
+    assert_eq!(v["changed"], false, "manifeste sans plus aucune permission");
 }
 
 #[tokio::test]
@@ -646,7 +627,7 @@ async fn refus_groupes_portee_et_expiration() {
 
     let (s, v) = b
         .appel(
-            Qui::User("root", "aegis-admin", ""),
+            Qui::Admin("root"),
             "POST",
             "/v1/admin/rules",
             Some(json!({"subject_kind": "account", "subject_id": "bob", "permission": "estompe:gifs.use",
@@ -833,7 +814,7 @@ async fn fiche_compte_explication_simulation_copie() {
 
     let journal = b.admin("GET", "/v1/admin/audit?subject=erin", None).await;
     assert_eq!(journal[0]["action"], "rule.deny");
-    assert_eq!(journal[0]["actor_account"]["email"], "root@plbls.fr");
+    assert_eq!(journal[0]["actor"], "root");
     assert_eq!(journal[0]["subject_account"]["email"], "erin@plbls.fr");
 
     let cat = b.admin("GET", "/v1/admin/catalog", None).await;
@@ -889,7 +870,7 @@ async fn edition_d_un_role_et_tout_le_monde() {
     );
     let (s, _) = b
         .appel(
-            Qui::User("root", "aegis-admin", ""),
+            Qui::Admin("root"),
             "POST",
             "/v1/admin/bindings",
             Some(json!({"role_id": tlm, "subject_kind": "account", "subject_id": "zoe"})),
@@ -898,7 +879,7 @@ async fn edition_d_un_role_et_tout_le_monde() {
     assert_eq!(s, StatusCode::BAD_REQUEST);
     let (s, _) = b
         .appel(
-            Qui::User("root", "aegis-admin", ""),
+            Qui::Admin("root"),
             "PUT",
             &format!("/v1/admin/roles/{tlm}"),
             Some(json!({"name": "Tout le monde", "rules": [{"permission": "estompe:inconnue", "effect": "allow"}]})),
@@ -974,7 +955,7 @@ async fn edition_d_un_role_qui_garde_une_permission_obsolete() {
     );
     let (s, _) = b
         .appel(
-            Qui::User("root", "aegis-admin", ""),
+            Qui::Admin("root"),
             "PUT",
             &format!("/v1/admin/roles/{id}"),
             Some(json!({"name": "Cinéphiles 2", "rules": [{"permission": "estompe:films.use", "resource": "srv", "effect": "deny"}]})),
@@ -987,7 +968,7 @@ async fn edition_d_un_role_qui_garde_une_permission_obsolete() {
     );
     let (s, _) = b
         .appel(
-            Qui::User("root", "aegis-admin", ""),
+            Qui::Admin("root"),
             "POST",
             "/v1/admin/roles",
             Some(json!({"name": "Autre", "rules": [{"permission": "estompe:films.use", "effect": "allow"}]})),
@@ -1107,7 +1088,7 @@ async fn liste_de_ressources_bornee() {
     assert_eq!(s, StatusCode::OK, "{v}");
     let liste = async |k: &str| {
         b.appel(
-            Qui::User("root", "user,aegis-admin", "root@plbls.fr"),
+            Qui::Admin("root"),
             "GET",
             &format!("/v1/admin/resources/estompe/{k}"),
             None,
@@ -1144,7 +1125,7 @@ async fn effectifs_limites_a_l_application_du_jeton() {
         )
         .await;
     assert_eq!(s, StatusCode::OK, "{v}");
-    for p in ["estompe:gifs.use", "entracte:request", "aegis:admin"] {
+    for p in ["estompe:gifs.use", "entracte:request"] {
         b.admin(
             "POST",
             "/v1/admin/rules",
@@ -1166,7 +1147,7 @@ async fn effectifs_limites_a_l_application_du_jeton() {
         .map(String::as_str)
         .collect();
     cles.sort();
-    assert_eq!(cles, ["aegis:admin", "entracte:request"]);
+    assert_eq!(cles, ["entracte:request"]);
     let (s, _) = lire("jeton-entracte", json!({"sub": "zoe", "app": "estompe"})).await;
     assert_eq!(s, StatusCode::FORBIDDEN);
     let (s, v) = lire("jeton-estompe", json!({"sub": "zoe", "app": "estompe"})).await;
@@ -1185,9 +1166,9 @@ async fn identite_signee_nom_et_email_encodes() {
     let (nom, email) = ("J%C3%A9r%C3%B4me", "j%C3%A9r%C3%B4me@plbls.fr");
     let requete = |email_envoye: &str| {
         Request::builder()
-            .uri("/v1/admin/roles")
+            .uri("/v1/me/effective")
             .header("x-user-id", "jerome")
-            .header("x-user-roles", "aegis-admin")
+            .header("x-user-roles", "administrateur")
             .header("x-user-name", nom)
             .header("x-user-email", email_envoye)
             .header("x-client-id", "plbls-gateway")
@@ -1198,7 +1179,7 @@ async fn identite_signee_nom_et_email_encodes() {
                     secret(),
                     &identity::Champs {
                         id: "jerome",
-                        roles: "aegis-admin",
+                        roles: "administrateur",
                         client: "plbls-gateway",
                         ts,
                         name: nom,
@@ -1222,9 +1203,6 @@ async fn identite_signee_nom_et_email_encodes() {
     );
     let r = b.app.clone().oneshot(requete(email)).await.unwrap();
     assert_eq!(r.status(), StatusCode::OK);
-    let page = b.admin("GET", "/v1/admin/accounts?q=jerome", None).await;
-    assert_eq!(page["accounts"][0]["email"], "jérôme@plbls.fr");
-    assert_eq!(page["accounts"][0]["display_name"], "Jérôme");
 }
 
 #[tokio::test]
@@ -1320,7 +1298,7 @@ async fn invite_entre(b: &Banc, sub: &str, qui: &str) -> bool {
 async fn une_invitation_n_ouvre_plbls_que_si_son_auteur_administre_encore() {
     let vus = Comptes::new(
         HashMap::from([
-            ("root", vec!["user", "aegis-admin"]),
+            ("root", vec!["user", "administrateur"]),
             ("alice", vec!["user"]),
             ("oscar", vec!["user"]),
         ])
@@ -1330,27 +1308,8 @@ async fn une_invitation_n_ouvre_plbls_que_si_son_auteur_administre_encore() {
         return;
     };
     roles_habituels(&b).await;
-    let admins = b
-        .role(
-            "Administration",
-            json!([{"permission": "aegis:admin", "effect": "allow"}]),
-        )
-        .await;
-    let liaison = b
-        .admin(
-            "POST",
-            "/v1/admin/bindings",
-            Some(json!({"role_id": admins, "subject_kind": "account", "subject_id": "alice"})),
-        )
-        .await;
-
     assert!(invite_entre(&b, "nina", "root").await, "rôle Keycloak");
     assert!(b.autorise("nina", "estompe:films.use", None).await);
-    assert!(!b.autorise("nina", "aegis:admin", None).await);
-    assert!(
-        invite_entre(&b, "oscar", "alice").await,
-        "permission aegis:admin"
-    );
     assert!(!invite_entre(&b, "paul", "oscar").await, "membre ordinaire");
     assert!(
         !invite_entre(&b, "paul", "paul").await,
@@ -1366,7 +1325,7 @@ async fn une_invitation_n_ouvre_plbls_que_si_son_auteur_administre_encore() {
             None,
         )
         .await;
-    assert_eq!(v["subs"], json!(["alice", "root"]));
+    assert_eq!(v["subs"], json!(["root"]));
 
     let journal = b.admin("GET", "/v1/admin/audit?subject=nina", None).await;
     let e = &journal[0];
@@ -1385,28 +1344,14 @@ async fn une_invitation_n_ouvre_plbls_que_si_son_auteur_administre_encore() {
         !invite_entre(&b, "paul", "root").await,
         "ancien administrateur"
     );
-    vus.lock().unwrap().remove("alice");
-    assert!(
-        !invite_entre(&b, "paul", "alice").await,
-        "administratrice au compte désactivé"
-    );
-    vus.lock().unwrap().insert("alice", vec!["user"]);
-    b.admin(
-        "DELETE",
-        &format!("/v1/admin/bindings/{}", liaison["id"].as_str().unwrap()),
-        None,
-    )
-    .await;
-    assert!(
-        !invite_entre(&b, "paul", "alice").await,
-        "ancienne administratrice"
-    );
+    vus.lock().unwrap().remove("root");
+    assert!(!invite_entre(&b, "paul", "root").await, "compte désactivé");
 
     let (s, _) = inviter(&b, "jeton-entracte", "paul", "root").await;
     assert_eq!(s, StatusCode::FORBIDDEN);
     let (s, _) = b
         .appel(
-            Qui::User("root", "user,aegis-admin", ""),
+            Qui::Admin("root"),
             "POST",
             "/v1/invited-access",
             Some(json!({"sub": "paul", "inviter": "root"})),
@@ -1417,7 +1362,7 @@ async fn une_invitation_n_ouvre_plbls_que_si_son_auteur_administre_encore() {
 
 #[tokio::test]
 async fn une_invitation_ne_rend_pas_un_acces_deja_retire_ou_refuse() {
-    let vus = Comptes::new(HashMap::from([("root", vec!["aegis-admin"])]).into());
+    let vus = Comptes::new(HashMap::from([("root", vec!["administrateur"])]).into());
     let Some(b) = banc_avec("", passerelle(vus).await).await else {
         return;
     };
@@ -1425,7 +1370,7 @@ async fn une_invitation_ne_rend_pas_un_acces_deja_retire_ou_refuse() {
         !invite_entre(&b, "mallory", "root").await,
         "aucun rôle habituel"
     );
-    let (messagerie, _) = roles_habituels(&b).await;
+    roles_habituels(&b).await;
     b.admin(
         "POST",
         "/v1/admin/rules",
@@ -1437,20 +1382,6 @@ async fn une_invitation_ne_rend_pas_un_acces_deja_retire_ou_refuse() {
     b.admin("DELETE", "/v1/admin/accounts/noe/grants", None)
         .await;
     assert!(!invite_entre(&b, "noe", "root").await, "accès retiré");
-
-    b.admin(
-        "PUT",
-        &format!("/v1/admin/roles/{messagerie}"),
-        Some(json!({"name": "Messagerie", "rules": [
-            {"permission": "estompe:access", "effect": "allow"},
-            {"permission": "aegis:admin", "effect": "allow"}]})),
-    )
-    .await;
-    assert!(
-        !invite_entre(&b, "zoe", "root").await,
-        "rôle habituel devenu administrateur"
-    );
-    assert!(!b.autorise("zoe", "aegis:admin", None).await);
 
     let muette = Gateway {
         url: "http://127.0.0.1:9".into(),
@@ -1470,7 +1401,7 @@ async fn donner_l_acces_d_un_coup_et_voir_qui_ne_peut_pas_entrer() {
     let Some(b) = banc().await else { return };
     let (s, _) = b
         .appel(
-            Qui::User("root", "aegis-admin", ""),
+            Qui::Admin("root"),
             "POST",
             "/v1/admin/accounts/mallory/access",
             None,

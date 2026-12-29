@@ -1,0 +1,18 @@
+# taniere
+
+Backend de Tanière, l'administration de Plbls : documentation fonctionnelle dans [`docs/taniere`](../../docs/taniere/README.md),
+routes dans [`openapi.yaml`](../../docs/taniere/openapi.yaml). L'image sert aussi le front, [`web/taniere`](../../web/taniere).
+
+| Module | Rôle |
+|---|---|
+| `config.rs` | variables `TANIERE_*`, `COOLIFY_*` et communes |
+| `routes.rs` | table des routes, chacune réservée à un administrateur ou avec une exception motivée ; front statique |
+| `entree.rs` | session, rôle Keycloak, double authentification, `Origin` des écritures |
+| `relais.rs` | chemins autorisés par service, transmission avec `TANIERE_TOKEN` |
+| `attente.rs` | ce qui attend une réponse, tous services confondus |
+| `coolify.rs`, `deploiement.rs` | API de Coolify, étapes d'un déploiement, historique |
+
+```sh
+just test-taniere      # une base jetable par test (TEST_DATABASE_URL, sinon testcontainers), voisins simulés
+just taniere-dev-run   # 127.0.0.1:8104, variables de deploy/dev.env
+```

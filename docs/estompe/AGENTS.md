@@ -58,7 +58,7 @@ Règles du cycle :
 ## Version montée à la livraison
 
 La version de chaque élément (`api` et `app` pour Estompe ; `security`, `aegis`, `entracte`, `sablier`, `regie`, `tirelire`,
-`griffon`, `escale`, `pellicule`, `vigie`, `grenier`, `sentinelle`, `ui` pour les services ; `virage` pour l'appli GPS), stockée dans `.version`, monte **une seule fois par livraison**, quand on fusionne la PR de livraison
+`griffon`, `escale`, `pellicule`, `vigie`, `grenier`, `sentinelle`, `taniere`, `ui` pour les services ; `virage` pour l'appli GPS), stockée dans `.version`, monte **une seule fois par livraison**, quand on fusionne la PR de livraison
 (`develop` vers `main` ; versions écrites par le job `version` de `livraison.yml` avec `scripts/estompe/bump-version.mjs`). Pour chaque élément touché
 par les fusions en attente depuis la précédente PR de livraison :
 
@@ -75,7 +75,7 @@ Détails :
 - Éléments concernés = dossiers modifiés par la fusion : `api/estompe/` → api ; `web/estompe/` (front web, PWA et image `plateforme/`),
   `apps/estompe/windows/`, `apps/estompe/android/` et `apps/estompe/crates/` → app, une seule version pour toutes les interfaces.
   Un élément absent de `.version` part de 0.0.0.
-- Services : `api/<service>/` → ce service (et `web/vigie/` → vigie) ; `api/commun/` → tous les services Rust ; `packages/ui/` → ui.
+- Services : `api/<service>/` → ce service (et `web/vigie/` → vigie, `web/taniere/` → taniere) ; `api/commun/` → tous les services Rust ; `packages/ui/` → ui.
   Les fichiers `.md` de ces dossiers ne comptent pas pour un service.
   La CI recopie leur version dans `api/<service>/Cargo.toml`, `Cargo.lock`, `packages/ui/package.json` et `package-lock.json` : ne plus y modifier
   la version à la main (pour une majeure, modifier `.version`). Le tag `<service>-vX.Y.Z`, créé par la CI, reprend la version fusionnée par la PR de livraison.
@@ -93,7 +93,7 @@ Détails :
 
 ## Release et livraison
 
-Branche `release/…`, notes de version (administration › Nouveautés), forçage de mise à jour, tags `estompe-api-v*` et `estompe-app-v*` (paquets), release GitHub commune à toute la livraison : voir `docs/estompe/release.md` (lu par `/estompe-release`).
+Branche `release/…`, notes de version (Tanière › Contenu › Nouveautés), forçage de mise à jour, tags `estompe-api-v*` et `estompe-app-v*` (paquets), release GitHub commune à toute la livraison : voir `docs/estompe/release.md` (lu par `/estompe-release`).
 Les tags sont créés par la CI à la fusion de la PR de livraison. Ne jamais écraser ni supprimer un tag existant ; en secours, pousser un tag seul (`push origin <tag>`), jamais `--tags`.
 
 ## Git et GitHub

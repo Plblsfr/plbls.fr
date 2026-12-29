@@ -221,7 +221,7 @@ pub fn droits_par_defaut() -> DroitsFaux {
         ("sub-alice".to_string(), vec!["access"]),
         ("sub-bruno".to_string(), vec!["access"]),
         ("sub-diane".to_string(), vec!["access", "entracte:access"]),
-        ("sub-admin".to_string(), vec!["access", "admin"]),
+        ("sub-admin".to_string(), vec!["access"]),
     ])))
 }
 
@@ -360,6 +360,7 @@ pub async fn env_avec(regler: impl FnOnce(&mut Config)) -> Option<Env> {
     let mut cfg = Config::pour_tests(&url);
     cfg.gateway_url = gateway.url.clone();
     cfg.aegis = Some((aegis.url.clone(), "jeton-aegis".into()));
+    cfg.jeton_taniere = "admin".into();
     cfg.origines = vec!["https://estompe.plbls.fr".into()];
     cfg.estompe = Some((estompe.url.clone(), "jeton-estompe".into()));
     regler(&mut cfg);
@@ -424,7 +425,10 @@ pub async fn appel_sur(
 ) -> Rep {
     let mut b = axum::http::Request::builder().method(methode).uri(chemin);
     if let Some(q) = qui {
-        b = b.header("authorization", format!("Bearer {q}"));
+        b = b
+            .header("authorization", format!("Bearer {q}"))
+            .header(commun::taniere::SUB, "sub-admin")
+            .header(commun::taniere::NOM, "admin");
     }
     for (k, v) in entetes {
         b = b.header(*k, *v);

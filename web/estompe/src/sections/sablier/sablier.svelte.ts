@@ -1,7 +1,6 @@
-import { messageDe } from './admin.svelte'
 import { ajouterJours, jourLocal } from './formats'
 import { borner, debutDe, precedente, suivante } from './periodes'
-import { sablierApi, type ChoixPartage, type ClientSablier, type Domaine, type JourDuree, type NonVus, type Partage, type Periode, type Recap, type RecapResume, type Series, type Stats, type TropheeDebloque, type Trophees } from './sablier'
+import { messageDe, sablierApi, type ChoixPartage, type ClientSablier, type Domaine, type JourDuree, type NonVus, type Partage, type Periode, type Recap, type RecapResume, type Series, type Stats, type TropheeDebloque, type Trophees } from './sablier'
 import { estVide, PLUS_LARGE } from './stats'
 
 export interface Ailleurs { periode: Periode; date: string }

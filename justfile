@@ -93,6 +93,9 @@ test-grenier:
 test-sentinelle:
     cargo test --locked -p sentinelle
 
+test-taniere:
+    cargo test --locked -p taniere
+
 # Reconstruit packages/ui/dist (non versionné)
 build-ui:
     npm ci && npm run build --workspace packages/ui
@@ -161,9 +164,9 @@ sablier-dev-run:
 sablier-image:
     docker build -f api/sablier/Dockerfile -t sablier:local .
 
-# Régie : backend sur 127.0.0.1:8094, demande le gateway et aegis (AEGIS_URL=http://127.0.0.1:8091)
+# Régie : backend sur 127.0.0.1:8094 ; l'administration passe par taniere-dev-run
 regie-dev-run:
-    set -a && . deploy/dev.env && set +a && AEGIS_URL="${AEGIS_URL:-http://127.0.0.1:8091}" cargo run -p regie
+    set -a && . deploy/dev.env && set +a && cargo run -p regie
 
 regie-image:
     docker build -f api/regie/Dockerfile -t regie:local .
@@ -190,26 +193,33 @@ pellicule-dev-run:
 pellicule-image:
     docker build -f api/pellicule/Dockerfile -t pellicule:local .
 
-# Vigie : backend sur 127.0.0.1:8101, demande dev-up, le gateway et aegis (AEGIS_URL=http://127.0.0.1:8091) ; front : npm run dev --workspace web/vigie
+# Vigie : backend sur 127.0.0.1:8101, demande dev-up ; l'administration passe par taniere-dev-run ; front : npm run dev --workspace web/vigie
 vigie-dev-run:
-    set -a && . deploy/dev.env && set +a && AEGIS_URL="${AEGIS_URL:-http://127.0.0.1:8091}" cargo run -p vigie
+    set -a && . deploy/dev.env && set +a && cargo run -p vigie
 
 vigie-image:
     docker build -f api/vigie/Dockerfile -t vigie:local .
 
-# Grenier : backend sur 127.0.0.1:8102, demande dev-up, le gateway et aegis (AEGIS_URL=http://127.0.0.1:8091)
+# Grenier : backend sur 127.0.0.1:8102, demande dev-up ; l'administration passe par taniere-dev-run
 grenier-dev-run:
-    set -a && . deploy/dev.env && set +a && AEGIS_URL="${AEGIS_URL:-http://127.0.0.1:8091}" cargo run -p grenier
+    set -a && . deploy/dev.env && set +a && cargo run -p grenier
 
 grenier-image:
     docker build -f api/grenier/Dockerfile -t grenier:local .
 
-# Sentinelle : backend sur 127.0.0.1:8103, demande dev-up, le gateway et aegis (AEGIS_URL=http://127.0.0.1:8091)
+# Sentinelle : backend sur 127.0.0.1:8103, demande dev-up ; l'administration passe par taniere-dev-run
 sentinelle-dev-run:
-    set -a && . deploy/dev.env && set +a && AEGIS_URL="${AEGIS_URL:-http://127.0.0.1:8091}" cargo run -p sentinelle
+    set -a && . deploy/dev.env && set +a && cargo run -p sentinelle
 
 sentinelle-image:
     docker build -f api/sentinelle/Dockerfile -t sentinelle:local .
+
+# Tanière : backend sur 127.0.0.1:8104, demande dev-up, le gateway et les services qu'elle administre ; front : npm run dev --workspace web/taniere
+taniere-dev-run:
+    set -a && . deploy/dev.env && set +a && cargo run -p taniere
+
+taniere-image:
+    docker build -f api/taniere/Dockerfile -t taniere:local .
 
 # Escale : backend sur 127.0.0.1:8099, demande dev-up, le gateway, aegis (AEGIS_URL=http://127.0.0.1:8091) et, pour calculer, just escale-valhalla-dev
 escale-dev-run:

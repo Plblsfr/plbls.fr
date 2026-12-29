@@ -9,10 +9,13 @@ use axum::{
     routing::get,
 };
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{Value, json};
 use subtle::ConstantTimeEq;
 
-use crate::AppState;
+use crate::{
+    AppState,
+    routes::{cles::CLE, compte::OTP},
+};
 
 const DEFAULT_MAX: u32 = 20;
 
@@ -53,6 +56,10 @@ fn id_valide(id: &str) -> bool {
     (1..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
 }
 
+fn protege(moyen: &Value) -> bool {
+    [OTP, CLE].iter().any(|t| moyen["type"] == *t)
+}
+
 async fn roles(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -64,10 +71,14 @@ async fn roles(
     if !id_valide(&id) {
         return (StatusCode::BAD_REQUEST, "id invalide").into_response();
     }
-    match state.oidc.realm_roles(&id).await {
+    let (roles, moyens) = tokio::join!(state.oidc.realm_roles(&id), state.oidc.moyens(&id));
+    match roles {
         Ok(Some(roles)) => (
             [(header::CACHE_CONTROL, "no-store")],
-            Json(json!({ "roles": roles })),
+            Json(json!({
+                "roles": roles,
+                "second_factor": moyens.is_ok_and(|m| m.iter().any(protege)),
+            })),
         )
             .into_response(),
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
@@ -146,7 +157,7 @@ mod tests {
 
     #[tokio::test]
     async fn roles_d_un_compte_a_jour_et_reserves_au_jeton() {
-        let Some((mut state, _kc)) = etat().await else {
+        let Some((mut state, kc)) = etat().await else {
             return;
         };
         let mut reglages = (*state.settings).clone();
@@ -166,7 +177,18 @@ mod tests {
         assert_eq!(lire(state.clone(), "admin-1", "autre").await.0, 401);
         assert_eq!(
             lire(state.clone(), "admin-1", "interne").await,
-            (200, r#"{"roles":["user","aegis-admin"]}"#.into())
+            (
+                200,
+                r#"{"roles":["user","administrateur"],"second_factor":false}"#.into()
+            )
+        );
+        kc.compte().otp = Some("123456".into());
+        assert_eq!(
+            lire(state.clone(), "admin-1", "interne").await,
+            (
+                200,
+                r#"{"roles":["user","administrateur"],"second_factor":true}"#.into()
+            )
         );
         assert_eq!(lire(state.clone(), "desactive", "interne").await.0, 404);
         assert_eq!(lire(state.clone(), "inconnu", "interne").await.0, 404);

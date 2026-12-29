@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setUnauthorizedHandler } from '../../lib/api'
 import { AUJOURDHUI, fauxClient, recaps, statsPleines, statsVides, trophees, usage } from './essais'
-import { adminApi, lecturesDe, lienSablierActif, liensSablier, sablierApi, type Periode } from './sablier'
+import { lienSablierActif, liensSablier, sablierApi, type Periode } from './sablier'
 import { EtatSablier } from './sablier.svelte'
 
 const json = (status: number, body?: unknown) =>
@@ -76,14 +76,13 @@ describe('routes lues par la section', () => {
   })
 })
 
-describe('données, journal et administration', () => {
+describe('données et journal', () => {
   const appels = () => fetchMock.mock.calls.map((c) => `${c[1].method} ${c[0]}${c[1].body ? ` ${c[1].body}` : ''}`)
 
-  it('C4 et C6 : les effacements envoient le mot EFFACER, pour soi et pour une personne', async () => {
+  it('C4 : l’effacement envoie le mot EFFACER', async () => {
     fetchMock.mockImplementation(async () => json(204))
     await sablierApi.effacer()
-    await adminApi.effacer('kc/camille')
-    expect(appels()).toEqual(['DELETE /data {"confirm":"EFFACER"}', 'DELETE /admin/people/kc%2Fcamille/data {"confirm":"EFFACER"}'])
+    expect(appels()).toEqual(['DELETE /data {"confirm":"EFFACER"}'])
   })
 
   it('lit le journal de ses consultations et rend l’export en fichier nommé', async () => {
@@ -94,27 +93,6 @@ describe('données, journal et administration', () => {
     expect(f.nom).toBe('mes-stats-2026-11-18.json')
     expect(await f.blob.text()).toBe('{"sub":"kc-moi"}')
     expect(appels()).toEqual(['GET /views', 'GET /export'])
-  })
-
-  it('vise les routes d’administration', async () => {
-    fetchMock.mockImplementation(async () => json(200, {}))
-    await adminApi.personnes()
-    await adminApi.totaux('month', '2026-11-18')
-    await adminApi.journal()
-    await adminApi.journal(42)
-    await adminApi.trophees()
-    await adminApi.catalogue()
-    await adminApi.creer({ key: 'k', name: 'N', description: 'D', icon: 'film', kind: 'exploit', exploit: 'long_appel' })
-    await adminApi.modifier(6, { active: false })
-    const admin = lecturesDe('kc camille')
-    await admin.usage('week', '2026-11-18')
-    await admin.trophees()
-    await admin.recap(12)
-    expect(appels()).toEqual([
-      'GET /admin/people', 'GET /admin/totals?period=month&date=2026-11-18', 'GET /admin/audit?limit=50', 'GET /admin/audit?limit=50&before=42', 'GET /admin/trophies', 'GET /admin/catalogue',
-      'POST /admin/trophies {"key":"k","name":"N","description":"D","icon":"film","kind":"exploit","exploit":"long_appel"}', 'PATCH /admin/trophies/6 {"active":false}',
-      'GET /admin/people/kc%20camille/usage?period=week&date=2026-11-18', 'GET /admin/people/kc%20camille/trophies', 'GET /admin/people/kc%20camille/recaps/12',
-    ])
   })
 })
 
@@ -292,13 +270,13 @@ describe('état de la section', () => {
 })
 
 describe('liensSablier', () => {
-  it('signale les trophées et récaps non vus et réserve l’administration', () => {
-    const liens = liensSablier({ trophies: 1, recaps: 0 }, false)
+  it('signale les trophées et récaps non vus', () => {
+    const liens = liensSablier({ trophies: 1, recaps: 0 })
     expect(liens.map((l) => l.nouveau)).toEqual(['', 'Nouveau trophée', '', ''])
-    expect(liensSablier({ trophies: 0, recaps: 2 }, true).map((l) => l.id)).toEqual([undefined, 'trophees', 'recaps', 'partage', 'admin'])
+    expect(liensSablier({ trophies: 0, recaps: 2 }).map((l) => l.id)).toEqual([undefined, 'trophees', 'recaps', 'partage'])
   })
   it('active l’accueil pour une rubrique inconnue', () => {
-    const liens = liensSablier({ trophies: 0, recaps: 0 }, false)
+    const liens = liensSablier({ trophies: 0, recaps: 0 })
     expect(lienSablierActif(undefined, 'trophee', liens)).toBe(true)
     expect(lienSablierActif(undefined, 'recaps', liens)).toBe(false)
     expect(lienSablierActif('recaps', 'recaps', liens)).toBe(true)

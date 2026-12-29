@@ -9,11 +9,6 @@
 "application/json",
 "{\"email\":\"hugo@exemple.fr\",\"name\":\"Hugo Perrin\",\"permissions\":{\"access\":false},\"sub\":\"kc-hugo\"}"
 ],
-"GET http://localhost:18101/api/me": [
-200,
-"application/json",
-"{\"email\":\"hugo@exemple.fr\",\"name\":\"Hugo Perrin\",\"permissions\":{\"admin\":false},\"sub\":\"kc-hugo\"}"
-],
 "GET http://localhost:18099/me": [
 200,
 "application/json",
@@ -28,11 +23,6 @@
 200,
 "application/json",
 "{\"email\":\"hugo@exemple.fr\",\"name\":\"Hugo Perrin\",\"permissions\":{\"access\":false},\"sub\":\"kc-hugo\"}"
-],
-"GET http://localhost:18094/me": [
-200,
-"application/json",
-"{\"email\":\"hugo@exemple.fr\",\"name\":\"Hugo Perrin\",\"permissions\":{\"admin\":false},\"sub\":\"kc-hugo\"}"
 ],
 "GET http://localhost:18080/events": [
 200,

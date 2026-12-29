@@ -9,8 +9,8 @@ Chaque fonctionnalité d'Estompe a sa permission, envoyée à aegis par manifest
 - **chaque route** documentée dans l'OpenAPI relève d'exactement une permission ou d'une exception motivée (liste en fin de fichier) ;
 une nouvelle route sans décision fait échouer `estompe-api` ;
 - **chaque droit de serveur** est plafonné par une permission, sauf ceux listés en fin de fichier ;
-- **chaque permission** protège au moins une route, plafonne un droit de serveur, ou est contrôlée dans le code (liste) ;
-- les permissions utilisées par le front (`app.peut`, sections d'administration) existent dans le catalogue.
+- **chaque permission** protège au moins une route ou plafonne un droit de serveur ;
+- les permissions utilisées par le front (`app.peut`) existent dans le catalogue.
 
 Mécanismes : la **garde** vérifie la permission sur les routes listées (403 `forbidden`, 503 si aegis est injoignable ; pour une
 permission par serveur, il suffit qu'elle soit accordée sur au moins un serveur) ; le **plafond** retire le droit de serveur
@@ -96,24 +96,6 @@ Une permission dont le bloc est désactivé n'est pas déclarée.
 | `estompe:notifications.push` | Notifications push | ouverte | — | notifications | `PUT /push/subscription`<br>`PUT /push/fcm`<br>`PUT /push/desktop`<br>`POST /push/test` | — |
 | `estompe:reports.create` | Signaler un bug | ouverte | — | signalements | `POST /reports` | — |
 
-## Administration
-
-| Permission | Libellé | Défaut | Ressource | Bloc | Routes protégées | Plafond |
-| --- | --- | --- | --- | --- | --- | --- |
-| `estompe:admin.view` | Vue d'ensemble | fermée | — | — | `GET /admin/overview`<br>`GET /admin/stats`<br>`GET /admin/live` | — |
-| `estompe:admin.users` | Utilisateurs | fermée | — | — | `* /admin/users/**` | — |
-| `estompe:admin.servers` | Serveurs | fermée | — | — | `* /admin/servers/**` | — |
-| `estompe:admin.logs` | Journaux | fermée | — | — | `GET /admin/log`<br>`GET /admin/errors` | — |
-| `estompe:admin.bot` | Écrire aux gens | fermée | — | — | `* /admin/bot/**` | — |
-| `estompe:admin.changelog` | Nouveautés | fermée | — | — | `* /admin/changelog/**` | — |
-| `estompe:admin.events` | Évènements | fermée | — | — | `* /admin/events/**` | — |
-| `estompe:admin.limits` | Limites de stockage | fermée | — | — | `* /admin/limits/**` | — |
-| `estompe:admin.badges` | Badges | fermée | — | badges | `* /admin/badges/**` | — |
-| `estompe:admin.reports` | Signalements | fermée | — | signalements | `* /admin/reports/**` | — |
-| `estompe:admin.files` | Fichiers signalés | fermée | — | — | contrôle dans le code : fichiers::acces : ouvre un fichier hors conversation quand il est joint à un signalement | — |
-| `estompe:admin.polls` | Sondages | fermée | — | — | contrôle dans le code : sondages::peut_gerer : clore le sondage d'un autre | — |
-| `estompe:admin.components` | Composants | fermée | — | — | contrôle dans le code : interface seule : section « Composants » de l'administration, masquée sans cette permission ; aucune route ni donnée côté API | — |
-
 ## Routes hors permission
 
 | Route | Motif |
@@ -133,16 +115,10 @@ Une permission dont le bloc est désactivé n'est pas déclarée.
 | `GET /internal/profile-visible` | route interne appelée par Sablier avec son jeton |
 | `GET /internal/escale/partages/{message}` | route interne appelée par Escale avec son jeton |
 | `POST /internal/sentinelle/alertes` | route interne appelée par Sentinelle avec son jeton |
-| `* /admin/acces/**` | administration des accès : jugée par aegis (aegis:admin ou rôle Keycloak) |
+| `* /admin/**` | administration : seulement par Tanière, avec son jeton (rôle Keycloak « administrateur ») |
 
 ## Droits de serveur non plafonnés
 
 | Droit | Motif |
 | --- | --- |
 | `view_channel` | visibilité des salons, réglée par chaque serveur |
-
-## aegis
-
-| Permission | Libellé | Défaut | Contrôle |
-| --- | --- | --- | --- |
-| `aegis:admin` | Administrer les accès | fermée | toute l'API d'administration ; rôle système « Administrateur des accès » |

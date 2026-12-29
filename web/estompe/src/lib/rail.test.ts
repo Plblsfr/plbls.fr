@@ -61,7 +61,7 @@ describe('modeNav', () => {
 describe('servicesNav', () => {
   it('place les discussions en premier, active dans la messagerie seulement', () => {
     for (const hash of ['', '#/dm/a', '#/s/b/c']) expect(servicesNav(parseHash(hash))[0]).toMatchObject({ id: 'estompe', label: 'Discussions', icon: 'estompe', href: '#/', actif: true })
-    expect(servicesNav(parseHash('#/admin'))[0].actif).toBe(false)
+    expect(servicesNav(parseHash('#/films'))[0].actif).toBe(false)
   })
 })
 

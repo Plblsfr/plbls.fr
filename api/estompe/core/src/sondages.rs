@@ -15,7 +15,6 @@ use utoipa_axum::router::OpenApiRouter;
 
 use crate::{
     api::ActiveUser,
-    fichiers::a_droit,
     http::{decode, write_err, write_json},
     messages::{self, Conv},
     moderation::corps_facultatif,
@@ -96,7 +95,7 @@ const DOC: &[Doc] = &[
     (
         HttpMethod::Post,
         "/messages/{id}/poll/close",
-        "Clore un sondage sans attendre l'échéance (lanceur, modérateur ou admin)",
+        "Clore un sondage sans attendre l'échéance (lanceur ou modérateur)",
         &[
             ("204", "ok"),
             ("403", "Refusé"),
@@ -266,21 +265,13 @@ pub async fn hydrater(
     Ok(())
 }
 
-pub async fn peut_gerer(
-    state: &AppState,
-    pool: &PgPool,
-    message: i64,
-    u: &User,
-) -> Result<bool, sqlx::Error> {
-    let admin = a_droit(state, &u.sub, crate::catalogue::ADMIN_SONDAGES).await;
-    let ok: Option<bool> = sqlx::query_scalar(
-        "SELECT $3 OR p.created_by = $2::uuid FROM polls p WHERE p.message_id = $1",
-    )
-    .bind(message)
-    .bind(&u.id)
-    .bind(admin)
-    .fetch_optional(pool)
-    .await?;
+pub async fn peut_gerer(pool: &PgPool, message: i64, u: &User) -> Result<bool, sqlx::Error> {
+    let ok: Option<bool> =
+        sqlx::query_scalar("SELECT p.created_by = $2::uuid FROM polls p WHERE p.message_id = $1")
+            .bind(message)
+            .bind(&u.id)
+            .fetch_optional(pool)
+            .await?;
     Ok(ok.unwrap_or(false))
 }
 
@@ -454,12 +445,12 @@ async fn cloturer(
     let pool = pool(&state)?;
     let id = messages::id_message(param(&p.0, "id"))?;
     let (conv, _): (Conv, String) = messages::conv_du_message(&state, id, &u.id).await?;
-    let peut = peut_gerer(&state, pool, id, &u).await.map_err(bd)?;
+    let peut = peut_gerer(pool, id, &u).await.map_err(bd)?;
     if !peut && !conv.peut(crate::roles::MANAGE_MESSAGES) {
         return Ok(write_err(
             StatusCode::FORBIDDEN,
             "forbidden",
-            "seuls le lanceur, les modérateurs et les admins peuvent clore le sondage",
+            "seuls le lanceur et les modérateurs peuvent clore le sondage",
         ));
     }
     let modifies = sqlx::query(
@@ -773,7 +764,7 @@ mod tests {
         let (s, v) = c.api("bob", "PUT", &vote, json!({ "option_id": a })).await;
         assert_eq!((s, v["error"].as_str()), (409, Some("poll_closed")));
         assert_eq!(c.api("bob", "DELETE", &vote, Value::Null).await.0, 409);
-        assert_eq!(c.api("admin", "POST", &cloture, Value::Null).await.0, 204);
+        assert_eq!(c.api("alice", "POST", &cloture, Value::Null).await.0, 204);
         assert_eq!(recus(&mut rx_bob).len(), 1);
 
         let cloture_multiple = format!("/messages/{mid}/poll/close");
@@ -819,6 +810,6 @@ mod tests {
             .map(|(_, d)| d["id"].as_str().unwrap().to_string())
             .collect();
         assert_eq!(supprimes, [resultat.to_string(), id.to_string()]);
-        assert_eq!(c.api("admin", "DELETE", &autre, Value::Null).await.0, 204);
+        assert_eq!(c.api("alice", "DELETE", &autre, Value::Null).await.0, 204);
     }
 }

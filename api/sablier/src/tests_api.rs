@@ -39,7 +39,7 @@ async fn chaque_route_protegee_refuse_sans_session_et_sans_permission() {
     e.droits
         .lock()
         .unwrap()
-        .insert("sub-sansacces".into(), vec!["admin"]);
+        .insert("sub-sansacces".into(), vec![]);
     let (app, routes) = avec_sondes(&e);
     let mut droits_vus = Vec::new();
     let mut sessions = 0;
@@ -69,10 +69,7 @@ async fn chaque_route_protegee_refuse_sans_session_et_sans_permission() {
                     "{m} {chemin} sans permission"
                 );
                 assert!(r.texte().contains(&d.nom()), "{m} {chemin} : {}", r.texte());
-                let sauf = match d {
-                    Droit::Acces => "sansacces",
-                    Droit::Admin => "bruno",
-                };
+                let sauf = "sansacces";
                 let r = appel(Some(sauf)).await;
                 assert_eq!(r.statut, StatusCode::FORBIDDEN, "{m} {chemin} pour {sauf}");
                 assert!(r.texte().contains(&d.nom()));
@@ -83,6 +80,20 @@ async fn chaque_route_protegee_refuse_sans_session_et_sans_permission() {
                     "{m} {chemin} pour admin"
                 );
                 assert_ne!(r.statut, StatusCode::FORBIDDEN, "{m} {chemin} pour admin");
+            }
+            Garde::Taniere => {
+                for qui in [None, Some("invalide"), Some("alice")] {
+                    assert_eq!(
+                        appel(qui).await.statut,
+                        StatusCode::UNAUTHORIZED,
+                        "{m} {chemin} pour {qui:?}"
+                    );
+                }
+                assert_ne!(
+                    appel(Some("admin")).await.statut,
+                    StatusCode::UNAUTHORIZED,
+                    "{m} {chemin}"
+                );
             }
             Garde::Session(_) => {
                 sessions += 1;
@@ -123,7 +134,7 @@ async fn me_sans_permission_sablier_dit_si_la_section_est_a_afficher() {
             "sub": "sub-personne",
             "name": "personne",
             "email": "personne@x.fr",
-            "permissions": {"access": false, "admin": false, "entracte": false, "virage": false},
+            "permissions": {"access": false, "entracte": false, "virage": false},
             "sections": [],
             "heartbeat_seconds": 30,
         })
@@ -131,13 +142,9 @@ async fn me_sans_permission_sablier_dit_si_la_section_est_a_afficher() {
     let r = e.get("alice", "/me").await.json();
     assert_eq!(
         r["permissions"],
-        json!({"access": true, "admin": false, "entracte": false, "virage": false})
+        json!({"access": true, "entracte": false, "virage": false})
     );
     assert_eq!(r["sections"], json!(["stats"]));
-    assert_eq!(
-        e.get("admin", "/me").await.json()["sections"],
-        json!(["stats", "admin"])
-    );
     let r = e
         .appel_avec(
             None,
@@ -220,7 +227,7 @@ async fn permissions_des_autres_applications_lues_dans_effective_ou_demandees() 
     let r = e.get("chloe", "/me").await.json();
     assert_eq!(
         r["permissions"],
-        json!({"access": false, "admin": false, "entracte": true, "virage": false})
+        json!({"access": false, "entracte": true, "virage": false})
     );
     let demandes: Vec<String> = e
         .aegis
@@ -249,7 +256,7 @@ async fn aegis_injoignable_me_repond_et_les_permissions_sont_refusees() {
     assert_eq!(r.statut, StatusCode::OK);
     assert_eq!(
         r.json()["permissions"],
-        json!({"access": false, "admin": false, "entracte": false, "virage": false})
+        json!({"access": false, "entracte": false, "virage": false})
     );
     assert_eq!(r.json()["sections"], json!([]));
     let (app, _) = avec_sondes(&e);
@@ -274,10 +281,10 @@ async fn sans_aegis_configure_tout_est_ferme() {
     };
     assert_eq!(
         e.get("admin", "/me").await.json()["permissions"],
-        json!({"access": false, "admin": false, "entracte": false, "virage": false})
+        json!({"access": false, "entracte": false, "virage": false})
     );
     let (app, _) = avec_sondes(&e);
-    let r = appel_sur(&app, Some("admin"), "GET", "/sondes/admin", None, &[]).await;
+    let r = appel_sur(&app, Some("admin"), "GET", "/sondes/access", None, &[]).await;
     assert_eq!(r.statut, StatusCode::FORBIDDEN);
 }
 
@@ -307,7 +314,7 @@ async fn manifeste_envoye_a_aegis_au_demarrage() {
     assert_eq!(m["app"], "sablier");
     let p = m["permissions"].as_array().unwrap();
     let cles: Vec<&str> = p.iter().map(|x| x["key"].as_str().unwrap()).collect();
-    assert_eq!(cles, ["access", "admin"]);
+    assert_eq!(cles, ["access"]);
     assert!(p.iter().all(|x| x["open_default"] == json!(false)), "{m}");
 }
 

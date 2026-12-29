@@ -12,7 +12,6 @@
   import ActivateView from './views/ActivateView.svelte'
   import JoinView from './views/JoinView.svelte'
   import DeniedView from './views/DeniedView.svelte'
-  import AdminView from './views/AdminView.svelte'
   import Shell from './views/Shell.svelte'
   import IaHorsSession from './sections/ia/IaHorsSession.svelte'
   import { ESPACE_IA } from './sections/ia/ia'
@@ -70,8 +69,6 @@
   {#key invitation}<JoinView code={invitation} />{/key}
 {:else if app.phase === 'denied'}
   <DeniedView />
-{:else if app.phase === 'admin'}
-  <AdminView />
 {:else if app.phase === 'activate'}
   <ActivateView />
 {:else if app.phase === 'offline'}

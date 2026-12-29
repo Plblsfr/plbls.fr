@@ -3,18 +3,8 @@ use serde_json::json;
 
 use crate::{
     etat::AppState,
-    garde::Personne,
     http::{erreur, ok},
 };
-
-pub async fn moi(p: Personne) -> Response {
-    ok(&json!({
-        "sub": p.identite.sub,
-        "name": p.identite.nom,
-        "email": p.identite.email,
-        "permissions": p.droits,
-    }))
-}
 
 pub async fn sante() -> Response {
     ok(&json!({ "status": "ok", "version": env!("CARGO_PKG_VERSION") }))

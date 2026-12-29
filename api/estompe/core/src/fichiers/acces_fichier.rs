@@ -53,18 +53,6 @@ pub(super) async fn fichier_pour(
     }
 }
 
-pub async fn est_admin(state: &AppState, sub: &str) -> bool {
-    state.droits(sub).await.is_ok_and(|d| {
-        crate::catalogue::CATALOGUE
-            .iter()
-            .any(|e| e.admin() && d.a(&e.nom()))
-    })
-}
-
-pub async fn a_droit(state: &AppState, sub: &str, nom: &str) -> bool {
-    state.droit(sub, nom).await.unwrap_or(false)
-}
-
 pub(super) async fn acces(
     state: &AppState,
     id: &str,
@@ -87,19 +75,21 @@ pub(super) async fn acces(
             .await
             .map_err(IntoResponse::into_response);
     }
+    if commun::taniere::admin(&parts.headers, &state.config().taniere_token).is_some() {
+        if !uuid_valide(id) {
+            return Err(non_trouve());
+        }
+        return fichier_signalement(pool, id)
+            .await
+            .map_err(IntoResponse::into_response);
+    }
     let ActiveUser(u) = ActiveUser::from_request_parts(parts, state).await?;
     if !uuid_valide(id) {
         return Err(non_trouve());
     }
-    match fichier_pour(pool, id, &u.id).await {
-        Err(ErreurAcces::NonTrouve)
-            if a_droit(state, &u.sub, crate::catalogue::ADMIN_FICHIERS).await =>
-        {
-            fichier_signalement(pool, id).await
-        }
-        r => r,
-    }
-    .map_err(IntoResponse::into_response)
+    fichier_pour(pool, id, &u.id)
+        .await
+        .map_err(IntoResponse::into_response)
 }
 
 pub(super) fn entetes_securite(h: &mut HeaderMap, parts: &Parts) {

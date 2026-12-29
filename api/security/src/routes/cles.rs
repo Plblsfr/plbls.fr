@@ -15,7 +15,7 @@ use super::compte::{Preuve, Refus, connecte, moyens, panne, prouver};
 use crate::AppState;
 use crate::session;
 
-const CLE: &str = "webauthn-passwordless";
+pub(super) const CLE: &str = "webauthn-passwordless";
 const NOM_MAX: usize = 60;
 const PRESENT_VERIFIE_ET_CLE: u8 = 0b0100_0101;
 const ES256: &[u8] = &[0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21, 0x58, 0x20];

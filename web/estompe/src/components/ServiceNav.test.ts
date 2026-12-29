@@ -37,12 +37,6 @@ describe('ServiceNav', () => {
     expect(onglets(vue, 'Griffon')).toEqual([['Mes notes', '#/griffon', 'page'], ['Partagées', '#/griffon/partages', null], ['Corbeille', '#/griffon/corbeille', null]])
   })
 
-  it('active la page Santé de Régie par défaut', () => {
-    aller('#/regie')
-    const vue = afficher()
-    expect(onglets(vue, 'Régie')[0]).toEqual(['Santé', '#/regie', 'page'])
-  })
-
   it('ne donne aucun onglet hors d’un service', () => {
     aller('#/')
     expect(ongletsService(router.current)).toBeUndefined()

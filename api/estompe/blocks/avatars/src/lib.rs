@@ -13,7 +13,6 @@ use axum::{
 };
 use estompe_core::{
     api::ActiveUser,
-    fichiers::est_admin,
     http::{write_err, write_json},
     limites::{self, Limite},
     openapi,
@@ -331,7 +330,7 @@ async fn gerant_icone(
     p: &HashMap<String, String>,
 ) -> Result<String, Response> {
     let (sv, acc) = acces(etat, u, param(p, "id"), 0).await?;
-    if !acc.can(MANAGE_SERVER) && !est_admin(etat, &u.sub).await {
+    if !acc.can(MANAGE_SERVER) {
         return Err(write_err(
             StatusCode::FORBIDDEN,
             "forbidden",
@@ -607,8 +606,7 @@ mod tests {
             )
         })
         .await;
-        let permission =
-            testutil::faux_aegis(|sub, p| !testutil::est_admin(p) || sub == "sub-root").await;
+        let permission = testutil::faux_aegis(|_, _| true).await;
         let (pg, url) = testutil::postgres().await?;
         let pool = sqlx::PgPool::connect(&url).await.unwrap();
         migrate_embarquees(&pool).await.unwrap();
@@ -1102,7 +1100,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             code(&e, "root", "PUT", &format!("{base}/icon"), &img).await,
-            StatusCode::NO_CONTENT
+            StatusCode::FORBIDDEN
         );
     }
 }

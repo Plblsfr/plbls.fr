@@ -3,10 +3,7 @@ use crate::{
     identity::Cred,
     testutil::{self, BasePostgres, Faux, faux},
 };
-use axum::{
-    Router,
-    http::{Request, header},
-};
+use axum::{Router, http::Request};
 use serde_json::json;
 use tower::ServiceExt;
 
@@ -61,6 +58,7 @@ pub(crate) async fn env_avec_blocs(
     let pool = sqlx::PgPool::connect(&url).await.unwrap();
     crate::db::migrate_embarquees(&pool).await.unwrap();
     state.set_pool(pool);
+    state.relire_administrateurs().await.ok();
     let app = Router::from(crate::api::router()).with_state(state.clone());
     Some(Env {
         app,
@@ -78,10 +76,9 @@ pub(crate) async fn appel(
     chemin: &str,
     corps: Option<&str>,
 ) -> (StatusCode, Value) {
-    let r = Request::builder()
+    let r = testutil::connecter(Request::builder(), chemin, qui)
         .method(methode)
         .uri(chemin)
-        .header(header::AUTHORIZATION, format!("Bearer {qui}"))
         .body(corps.map_or_else(Body::empty, |c| Body::from(c.to_string())))
         .unwrap();
     let rep = e.app.clone().oneshot(r).await.unwrap();
