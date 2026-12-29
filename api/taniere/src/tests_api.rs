@@ -435,11 +435,15 @@ async fn un_echec_arrete_la_suite() {
 struct Coffre {
     envs: std::collections::BTreeMap<String, std::collections::BTreeMap<String, String>>,
     relances: Vec<String>,
+    lus: Vec<String>,
     panne: bool,
 }
 
 fn coolify_et_depot(c: &Arc<Mutex<Coffre>>, r: &Requete) -> Reponse {
     let mut c = c.lock().unwrap();
+    if r.methode == "GET" {
+        c.lus.push(r.chemin.clone());
+    }
     match r.chemin.as_str() {
         "/contents/variables.toml" if r.entete("authorization") == "Bearer jeton-depot" => {
             assert_eq!(r.query, "ref=main");
@@ -597,6 +601,59 @@ async fn taniere_se_redemarre_et_montre_le_resultat_a_son_retour() {
     assert_eq!(fin["tasks"][0]["state"], "ok");
     let h = e.get("root", "/api/deploiement/historique").await.json();
     assert!(h[0]["finished_at"].is_string());
+}
+
+#[tokio::test]
+async fn les_variables_ne_se_relisent_que_si_besoin() {
+    let coffre = Arc::<Mutex<Coffre>>::default();
+    let poser = |s: &str, v: &str| {
+        let mut c = coffre.lock().unwrap();
+        c.envs
+            .entry(s.into())
+            .or_default()
+            .insert("A_TOKEN".into(), v.into());
+    };
+    let lus = || std::mem::take(&mut coffre.lock().unwrap().lus);
+    poser("aegis", "un");
+    let c = coffre.clone();
+    let Some(e) = env_avec(move |r| coolify_et_depot(&c, r)).await else {
+        return;
+    };
+    let v = e.get("root", "/api/variables").await.json();
+    assert_eq!(lus().len(), 7);
+    assert_eq!(
+        e.get("root", "/api/variables").await.json()["stored"],
+        v["stored"]
+    );
+    assert!(lus().is_empty());
+
+    poser("aegis", "deux");
+    let demande = json!({"name": "A_TOKEN", "service": "aegis"});
+    let r = e
+        .envoyer("root", "POST", "/api/variables/reveler", &demande)
+        .await;
+    assert_eq!(r.json()["value"], "deux");
+    assert_eq!(lus(), ["/api/v1/services/aegis/envs"]);
+
+    poser("aegis", "trois");
+    let copie = json!({"changes": [{"name": "A_TOKEN", "to": ["vigie"]}]});
+    let r = e
+        .envoyer("root", "POST", "/api/variables/appliquer", &copie)
+        .await;
+    assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+    assert_eq!(coffre.lock().unwrap().envs["vigie"]["A_TOKEN"], "trois");
+    assert!(
+        !lus()
+            .iter()
+            .any(|c| c.contains("taniere") || c.contains("contents"))
+    );
+    let v = e.get("root", "/api/variables").await.json();
+    assert_eq!(v["variables"][1]["places"][1]["in_coolify"], true);
+
+    lus();
+    e.get("root", "/api/variables?fresh=true").await;
+    assert!(lus().iter().any(|c| c == "/contents/variables.toml"));
+    attendre_la_fin_ou(&e, &coffre, 1).await;
 }
 
 async fn attendre_la_fin_ou(e: &Env, c: &Arc<Mutex<Coffre>>, relances: usize) {

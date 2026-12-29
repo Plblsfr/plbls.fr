@@ -1,65 +1,35 @@
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
-    sync::LazyLock,
+    sync::{Arc, LazyLock},
 };
 
 use axum::{
     body::Bytes,
-    extract::{Path, State},
-    http::StatusCode,
+    extract::{Path, Query, State},
     response::Response,
 };
-use futures_util::{StreamExt, TryStreamExt, stream};
 use regex::Regex;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
 use crate::{
-    coolify::{Coolify, Ressource, Variable},
-    deploiement::{self, indisponible, nom_court, sans_coolify},
-    depot::{Depot, Reference},
+    coolify::Ressource,
+    deploiement::{self, indisponible, nom_court},
+    depot::Reference,
     entree::Entrant,
     etat::AppState,
-    http::{bd, corps, erreur, introuvable, invalide, ok, sans_contenu},
+    http::{bd, corps, introuvable, invalide, ok, sans_contenu},
+    lecture::{self, Lecture, Pose, Poses, acces},
 };
 
 const VALEUR_MAX: usize = 64 * 1024;
-const ENSEMBLE: usize = 6;
 
 static NOM: LazyLock<Regex> =
     LazyLock::new(|| Regex::new("^[A-Z][A-Z0-9_]{0,99}$").expect("motif"));
 
 fn reservee(nom: &str) -> bool {
     ["COOLIFY_", "SERVICE_"].iter().any(|p| nom.starts_with(p))
-}
-
-struct Pose {
-    ressource: Ressource,
-    variables: HashMap<String, Variable>,
-}
-
-type Poses = BTreeMap<String, Pose>;
-
-async fn poses(coolify: &Coolify) -> Result<Poses, Response> {
-    let liste = coolify.lister().await.map_err(|e| indisponible(&e))?;
-    let lues: Vec<Pose> = stream::iter(liste)
-        .map(|ressource| async {
-            let variables = coolify.variables(&ressource).await?;
-            Ok::<_, String>(Pose {
-                ressource,
-                variables: variables.into_iter().map(|v| (v.nom.clone(), v)).collect(),
-            })
-        })
-        .buffered(ENSEMBLE)
-        .try_collect()
-        .await
-        .map_err(|e| indisponible(&e))?;
-    let mut poses = Poses::new();
-    for p in lues {
-        poses.entry(nom_court(&p.ressource.nom)).or_insert(p);
-    }
-    Ok(poses)
 }
 
 fn effective<'a>(
@@ -291,34 +261,22 @@ pub async fn oublier(State(state): State<AppState>) -> Result<Response, Response
     Ok(sans_contenu())
 }
 
-fn sans_depot() -> Response {
-    erreur(
-        StatusCode::SERVICE_UNAVAILABLE,
-        "depot_absent",
-        "TANIERE_DEPOT_TOKEN n'est pas réglé",
-    )
+#[derive(Deserialize)]
+pub struct Ouverture {
+    #[serde(default)]
+    fresh: bool,
 }
 
-fn acces(state: &AppState) -> Result<(&Coolify, &Depot), Response> {
-    Ok((
-        state.coolify().ok_or_else(sans_coolify)?,
-        state.depot().ok_or_else(sans_depot)?,
-    ))
-}
-
-async fn tout(state: &AppState) -> Result<(Poses, Reference), Response> {
-    let (coolify, depot) = acces(state)?;
-    let reference = async {
-        depot
-            .lire()
-            .await
-            .map_err(|e| erreur(StatusCode::BAD_GATEWAY, "depot", &e))
+pub async fn lister(
+    State(state): State<AppState>,
+    Query(q): Query<Ouverture>,
+) -> Result<Response, Response> {
+    let lecture = if q.fresh {
+        lecture::fraiche(&state).await?
+    } else {
+        lecture::connue(&state).await?
     };
-    tokio::try_join!(poses(coolify), reference)
-}
-
-pub async fn lister(State(state): State<AppState>) -> Result<Response, Response> {
-    let (poses, reference) = tout(&state).await?;
+    let (poses, reference) = (&lecture.poses, &*lecture.reference);
     let reglages: Vec<(String, Value)> =
         sqlx::query_as("SELECT cle, valeur FROM variables_reglages")
             .fetch_all(state.pool())
@@ -340,7 +298,7 @@ pub async fn lister(State(state): State<AppState>) -> Result<Response, Response>
     let mut rangs = HashMap::new();
     let variables: Vec<Value> = noms
         .iter()
-        .map(|n| vue(n, &poses, &reference, &mut rangs))
+        .map(|n| vue(n, poses, reference, &mut rangs))
         .collect();
     let services: BTreeSet<&str> = poses
         .keys()
@@ -348,12 +306,14 @@ pub async fn lister(State(state): State<AppState>) -> Result<Response, Response>
         .map(String::as_str)
         .collect();
     Ok(ok(&json!({
+        "stored": lecture.gardee.timestamp_micros(),
+        "age": lecture.finie.elapsed().as_secs(),
         "services": services.iter().map(|s| json!({
             "name": s,
             "deployed": poses.contains_key(*s),
         })).collect::<Vec<_>>(),
         "variables": variables,
-        "pending": en_attente(&state, &poses).await?,
+        "pending": en_attente(&state, poses).await?,
         "rotations": reglage("rotations", json!({})),
         "groups": reglage("groups", json!([])),
         "sites": reglage("sites", json!([])),
@@ -372,16 +332,23 @@ pub async fn reveler(
     octets: Bytes,
 ) -> Result<Response, Response> {
     let d: Demandee = corps(&octets, "variable attendue")?;
-    let (poses, reference) = tout(&state).await?;
-    let valeur = match &d.service {
-        Some(s) => effective(&d.name, poses.get(s), &reference).0,
-        None => poses
-            .values()
-            .find_map(|p| Some(effective(&d.name, Some(p), &reference)).filter(|(_, ici)| *ici))
-            .and_then(|(v, _)| v)
-            .or_else(|| effective(&d.name, None, &reference).0),
-    }
-    .ok_or_else(introuvable)?;
+    let connue = lecture::connue(&state).await?;
+    let service = match &d.service {
+        Some(s) => Some(s.as_str()),
+        None => connue
+            .poses
+            .iter()
+            .find(|(_, p)| effective(&d.name, Some(p), &connue.reference).1)
+            .map(|(s, _)| s.as_str()),
+    };
+    let lecture = match service {
+        Some(s) => lecture::relire(&state, &BTreeSet::from([s])).await?,
+        None => connue.clone(),
+    };
+    let pose = service.and_then(|s| lecture.poses.get(s));
+    let valeur = effective(&d.name, pose, &lecture.reference)
+        .0
+        .ok_or_else(introuvable)?;
     tracing::info!(par = %admin.sub, variable = %d.name, "valeur affichée");
     Ok(ok(&json!({ "value": valeur })))
 }
@@ -472,6 +439,25 @@ fn preparer(
     Ok(e)
 }
 
+async fn a_jour(state: &AppState, changements: &[Changement]) -> Result<Arc<Lecture>, Response> {
+    let connue = lecture::connue(state).await?;
+    let mut services: BTreeSet<&str> = BTreeSet::new();
+    for c in changements {
+        services.extend(c.to.iter().chain(&c.remove).map(String::as_str));
+        if c.value.is_none() && !c.to.is_empty() {
+            let sources = connue
+                .poses
+                .iter()
+                .filter(|(_, p)| p.variables.contains_key(&c.name));
+            services.extend(sources.map(|(s, _)| s.as_str()));
+        }
+    }
+    if services.iter().any(|s| !connue.poses.contains_key(*s)) {
+        return lecture::fraiche(state).await;
+    }
+    lecture::relire(state, &services).await
+}
+
 pub async fn appliquer(
     State(state): State<AppState>,
     Entrant(admin): Entrant,
@@ -482,8 +468,9 @@ pub async fn appliquer(
         return Err(deploiement::deja());
     }
     let (coolify, _) = acces(&state)?;
-    let (poses, reference) = tout(&state).await?;
-    let e = preparer(&d.changes, &poses, &reference).map_err(|m| invalide(&m))?;
+    let lecture = a_jour(&state, &d.changes).await?;
+    let poses = &lecture.poses;
+    let e = preparer(&d.changes, poses, &lecture.reference).map_err(|m| invalide(&m))?;
     let mut faits: BTreeSet<&str> = BTreeSet::new();
     let echec = |faits: &BTreeSet<&str>, s: &str, m: &str| {
         let deja = if faits.is_empty() {
@@ -511,7 +498,10 @@ pub async fn appliquer(
         retenir(&state, s).await?;
         faits.insert(s);
     }
-    let attendent = en_attente(&state, &poses).await?;
+    if lecture::relire(&state, &faits).await.is_err() {
+        tracing::warn!("variables enregistrées non relues, la prochaine ouverture les lira");
+    }
+    let attendent = en_attente(&state, poses).await?;
     if attendent.is_empty() {
         return Err(invalide("aucun changement"));
     }
@@ -530,7 +520,7 @@ pub async fn appliquer(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::coolify::Genre;
+    use crate::coolify::{Genre, Variable};
 
     fn reference() -> Reference {
         Reference {
@@ -569,6 +559,7 @@ mod tests {
                             (n.to_string(), v)
                         })
                         .collect(),
+                    lue: std::time::Instant::now(),
                 };
                 (s.to_string(), pose)
             })

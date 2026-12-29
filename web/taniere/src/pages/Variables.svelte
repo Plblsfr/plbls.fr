@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Alerte, Attente, Bouton, BoutonIcone, ChampRecherche, confirmer, EtatVide, Icon, type IconName, pluriel } from '@plbls/ui-svelte'
+  import { Alerte, Attente, Bouton, BoutonIcone, ChampRecherche, confirmer, EtatVide, Icon, type IconName, Loader, pluriel } from '@plbls/ui-svelte'
   import type { Snippet } from 'svelte'
   import { notify } from '$plbls/lib/ui'
   import { hrefs, router } from '../lib/route.svelte'
@@ -17,7 +17,7 @@
   let ajout = $state<string | null>(null)
   let siteOuvert = $state.raw<Site | 'neuf' | null>(null)
 
-  void etat.lire()
+  void etat.ouvrir()
 
   const mots = $derived(q.trim().toLowerCase().split(/\s+/).filter(Boolean))
   const d = $derived(etat.donnees)
@@ -72,14 +72,16 @@
 
 <div class="ad-page vr">
   {#if !d}
-    {#if etat.nonRegle}<EtatVide icone="cle" titre="Tanière n’a pas encore accès aux variables">{etat.erreur}{#snippet action()}<Bouton variante="contour" onclick={etat.lire}>Réessayer</Bouton>{/snippet}</EtatVide>
-    {:else}<Attente titre="Les variables ne sont pas disponibles" texte="Lecture des variables…" erreur={etat.erreur} reessayer={etat.lire} />{/if}
+    {#if etat.nonRegle}<EtatVide icone="cle" titre="Tanière n’a pas encore accès aux variables">{etat.erreur}{#snippet action()}<Bouton variante="contour" onclick={etat.ouvrir}>Réessayer</Bouton>{/snippet}</EtatVide>
+    {:else}<Attente titre="Les variables ne sont pas disponibles" texte="Lecture des variables…" erreur={etat.erreur} reessayer={etat.ouvrir} />{/if}
   {:else}
     <div class="vr-barre">
       <ChampRecherche label="Chercher une variable par nom, service ou rôle" placeholder="Un nom, un service, un rôle" class="vr-cherche" bind:valeur={q} />
+      {#if etat.actualise}<Loader size="sm" label="Mise à jour des valeurs" />{/if}
       {#if etat.touches.length}<Bouton variante="contour" occupe={etat.envoi === 'enregistrer'} disabled={!!etat.envoi} onclick={() => envoyer('enregistrer')}>Enregistrer</Bouton>{/if}
       {#if etat.aRelancer.length}<Bouton icone="envoie" occupe={etat.envoi === 'redeployer'} disabled={!!etat.envoi} onclick={() => envoyer('redeployer')}>Redéployer {etat.aRelancer.length}<span class="vr-mot">{etat.aRelancer.length > 1 ? 'services' : 'service'}</span></Bouton>{/if}
     </div>
+    {#if etat.erreur && !etat.actualise}<Alerte ton="attention" titre="Valeurs peut-être dépassées">{etat.erreur}{#snippet action()}<Bouton variante="lien" compact onclick={() => etat.lire(true)}>Réessayer</Bouton>{/snippet}</Alerte>{/if}
     {#if etat.echec}<Alerte ton="danger" titre="L’envoi n’est pas allé au bout">{etat.echec}</Alerte>{/if}
     {#if etat.attendent.length}<Alerte ton="attention" titre="Enregistré, pas encore pris">{liste.format(etat.attendent)} {etat.attendent.length > 1 ? 'gardent leurs' : 'garde ses'} anciennes valeurs jusqu’au redéploiement.{#snippet action()}<Bouton variante="lien" compact onclick={() => etat.oublierAttente()}>Déjà redéployé</Bouton>{/snippet}</Alerte>{/if}
 

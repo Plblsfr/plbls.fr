@@ -6,6 +6,8 @@ export interface Variable {
 export interface Groupe { names: string[]; shared: boolean; name: string }
 export interface Site { name: string; url: string; keys: string[] }
 export interface Donnees {
+  stored: number
+  age: number
   services: { name: string; deployed: boolean }[]
   variables: Variable[]
   pending: string[]

@@ -84,8 +84,9 @@ paths:
   /api/variables:
     get:
       summary: Toutes les variables du fichier variables.toml et de Coolify ; la valeur d'un secret n'y est jamais
+      parameters: [{ name: fresh, in: query, schema: { type: boolean, default: false }, description: 'Relire Coolify et le dépôt au lieu de rendre la dernière lecture gardée en mémoire' }]
       responses:
-        '200': { description: 'Services, variables, services en attente (`pending`), rotations, groupes et sites' }
+        '200': { description: 'Services, variables, services en attente (`pending`), rotations, groupes et sites ; `age` est en secondes, `stored` grandit à chaque lecture' }
         '502': { description: 'Coolify ou GitHub ne répond pas, ou refuse le jeton' }
         '503': { description: 'Coolify ou le dépôt non réglé' }
   /api/variables/reveler:

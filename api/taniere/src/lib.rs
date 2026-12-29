@@ -9,6 +9,7 @@ pub mod entree;
 pub mod etat;
 pub mod http;
 pub mod interne;
+pub mod lecture;
 pub mod relais;
 pub mod routes;
 pub mod signalements;

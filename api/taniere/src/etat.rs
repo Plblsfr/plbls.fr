@@ -9,6 +9,7 @@ use crate::{
     deploiement::{Delais, Livraison},
     depot::Depot,
     entree::Entrees,
+    lecture::Memoire,
 };
 
 pub struct Inner {
@@ -20,6 +21,7 @@ pub struct Inner {
     coolify: Option<Coolify>,
     depot: Option<Depot>,
     livraison: Mutex<Option<Livraison>>,
+    memoire: Memoire,
     delais: Delais,
 }
 
@@ -44,6 +46,7 @@ impl AppState {
             coolify: cfg.coolify.as_ref().map(Coolify::new),
             depot: cfg.depot.as_ref().map(Depot::new),
             livraison: Mutex::default(),
+            memoire: Memoire::default(),
             cfg,
             pool,
             http,
@@ -82,6 +85,10 @@ impl AppState {
 
     pub fn livraison(&self) -> &Mutex<Option<Livraison>> {
         &self.0.livraison
+    }
+
+    pub fn memoire(&self) -> &Memoire {
+        &self.0.memoire
     }
 
     pub fn delais(&self) -> &Delais {
