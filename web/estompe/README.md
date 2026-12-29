@@ -34,11 +34,13 @@ système de Chromium doivent être présentes).
   `markdown` (rendu + DOMPurify), `route.svelte.ts` (routeur sur le hash), `voice.svelte.ts` (LiveKit, chargé à la demande),
   `config.ts` (config d'exécution).
 - `src/socle` : le socle, ce que tout service peut utiliser sans connaître les autres. Un service utilise le socle, jamais l'inverse, et jamais un autre service.
-  - `registre.ts` : chaque service détaché s'y inscrit (`ServiceInscrit` : nom, icône, adresse, droit, onglets, recherche, reprise sur l'accueil, partages, réception de photos). Le menu, la recherche, l'accueil et le store lisent le registre.
-  - `messagerie.ts` : point d'échange avec la messagerie (nom et photo d'une personne, choix d'un destinataire, envoi), fourni par `src/messagerie.ts`. Sans messagerie, un partage se fait par adresse e-mail.
+  - `registre.ts` : chaque service détaché s'y inscrit (`ServiceInscrit` : nom, icône, adresse, droit, onglets, recherche, reprise sur l'accueil, nombre à traiter, partages, cartes de lien, réception de photos, lecture hors ligne, profil, badges, `veille` démarrée et arrêtée avec la session). Le menu, la recherche, l'accueil et le store lisent le registre.
+  - `messagerie.ts` : point d'échange avec la messagerie (nom et photo d'une personne, choix d'un destinataire, envoi, séance dans un salon cinéma), fourni par `src/messagerie.ts`. Sans messagerie, un partage se fait par adresse e-mail.
+  - `lecture/` : lecteur vidéo commun à Entracte, au salon cinéma et aux vidéos d'un salon (`providers.ts`, préchargement `avance.ts` et `depot.ts`), réglages de lecture (`films.ts`) et routes de lecture d'Entracte (`lectureApi`).
   - `http.ts` (appels aux API) et `carte/` (fond IGN et géographie). Les autres fichiers du socle sont encore dans `lib` et `components` : liste `SOCLE` de `regles.test.ts`.
   - `src/services.ts` est le seul fichier qui nomme les services détachés. `regles.test.ts` fait échouer la CI si la règle est cassée.
-  - Détacher un service : écrire `sections/<service>/service.ts`, l'inscrire dans `src/services.ts`, retirer son nom des fichiers communs, puis le passer de `A_DETACHER` à `DETACHES` dans `regles.test.ts`. Fait : Pellicule. Un nouveau service naît détaché.
+  - Détacher un service : écrire `sections/<service>/service.ts`, l'inscrire dans `src/services.ts`, retirer son nom des fichiers communs, puis l'ajouter à `DETACHES` dans `regles.test.ts`. Fait : tous les services (Entracte, Stats, Tirelire, Pellicule, Voyages). Un nouveau service naît détaché.
+  - `INTEGRES` : l'Atelier et les signalements parlent de Plbls lui-même et s'ouvrent de partout, l'IA locale n'existe que dans les apps et s'y branche par `platform.spaces`. Ils restent liés à la coquille.
   - `solo/` : cadre d'un service ouvert seul (connexion, demande d'accès, menu, thème, installation). L'entrée du service est dans `solo/<service>/` à la racine du frontend (page, icônes, `main.ts` qui appelle `demarrerSolo`), sans messagerie ni autre service. `npm run build` la construit après Plbls (`vite.solo.config.ts`) dans `dist/solo/pellicule`, avec des adresses toutes relatives : la même image la sert au chemin de la variable `PELLICULE_APP_CHEMIN` (vide = pas servie), lue au démarrage, avec le `config.js` et la session de Plbls. Changer le chemin ne demande ni code ni nouvelle image. Si la PWA de Plbls est déjà installée, Chrome ne propose pas l'installation : passer par le menu du navigateur. Fait : Pellicule.
 - `src/lib/platform.ts` : interface `Platform` (connexion, mises à jour, notifications, partage natif, raccourci global, espaces, emplacements d'interface…) et objet `platform` que tout le frontend appelle. Le frontend ne teste jamais la plateforme (`isDesktop`, agent, `__TAURI_INTERNALS__`) : chaque plateforme fournit son code. Chaque plateforme (`plateforme/` pour le web, `apps/estompe/windows/` et `apps/estompe/android/` à la racine du dépôt) a un `src/platform.ts` qui exporte son `platform` ; le mode de build choisit lequel (`@platform`, alias Vite) : `vite build` (web), `--mode windows`, `--mode android` (URL de production lues dans `plbls.env` à la racine du dépôt). `src/platform-init.ts`, premier import de `main.ts`, l'installe. Le code partagé par les deux apps Tauri (OAuth PKCE, `native_fetch`, journal debug) est dans `apps/estompe/crates/core/ts/`.
 - Un nouveau comportement propre à une plateforme : ajouter une capacité optionnelle à `Platform` (absente = rien à faire), l'implémenter dans le dossier concerné, jamais un `if` dans `src/`. Une page de réglages entière propre à une plateforme passe par `slots.settingsPages` : chaque entrée (`id`, `label`, `icon`, `badge`, `index` pour la recherche, `visible()`, `page`) devient un onglet des paramètres après ceux du cœur, ouvert par `openSettings(id)`. Les tests de `plateforme/`, `apps/estompe/windows/`, `apps/estompe/android/` et `apps/estompe/crates/core/ts/` tournent avec ceux du frontend (`npm test`).
@@ -50,7 +52,7 @@ système de Chromium doivent être présentes).
 - Navigation (`views/Shell.svelte`) : le rail (`ServerRail`) liste, avec leurs noms, les services (messages privés, Entracte, Stats, Tirelire, Régie,
   espaces de plateforme, administration) puis les serveurs. À côté, le panneau (`SidePanel`) montre partout la navigation
   de ce qui est ouvert : salons d'un serveur, messages privés, onglets d'un service (`ServiceNav`, liens de `ongletsService` de `lib/ongletsservice.ts` :
-  `rubriques`, `liensSablier`, `LIENS_REGIE`, `ONGLETS`) ou menu d'un espace de plateforme. La liste des services vient de `servicesNav` (`lib/servicesnav.ts`) ; `quoi` est le mot affiché à côté du nom.
+  `onglets` du service inscrit) ou menu d'un espace de plateforme. La liste des services vient de `servicesNav` (`lib/servicesnav.ts`), dans l'ordre d'inscription de `src/services.ts` ; `quoi` est le mot affiché à côté du nom.
   Dans un service, dans l'administration et sur l'accueil, chaque page commence par le même en-tête : `Entete`, posé une fois par le service, rend `EntetePage` de `@plbls/ui-svelte`
   avec le nom de la page (celui de son onglet par défaut), la recherche puis l'action principale ; sans recherche propre, le champ ouvre la recherche globale. Une page ouverte
   dans le service complète cet en-tête (titre, retour, détail, outils, recherche, action) avec `completerEntete(() => ({ … }))` de `lib/entete.svelte.ts` ; la coquille donne
@@ -72,7 +74,7 @@ système de Chromium doivent être présentes).
   celle de plbls.fr : la messagerie d'Estompe et Entracte en sont deux sections, chacune affichée selon les permissions. Au démarrage,
   `GET /me` d'Estompe et `GET /me` d'Entracte disent ce que la personne a : Entracte seul ouvre la phase `sections`, les deux affichent l'onglet Entracte dans la messagerie. `filmsApi` lit l'API
   d'Entracte (`entracteUrl` : `ENTRACTE_PUBLIC_URL` de l'image, `VITE_ENTRACTE_URL` au build des apps) ; sans elle, ni section Entracte ni
-  salon cinéma. La bibliothèque, la fiche et le lecteur (`Film*.svelte`, `films.ts`) servent aussi au salon cinéma.
+  salon cinéma. Le salon cinéma partage avec Entracte le lecteur de `src/socle/lecture`.
   Badges (`#/films/badges`, `FilmBadges`) : films, saisons et séries réellement regardés (`GET /badges`), filtrés par genre ; un badge ouvre
   `FilmBadgeCarte` : l'animation (`FilmBadgeAnimee`), l'envoi dans une conversation (`FilmBadgeEnvoi`, seulement en phase `ready` :
   messages privés et salons texte où l'on peut écrire ; le message porte l'étiquette, le titre et le lien `lienBadge`,
@@ -86,7 +88,7 @@ système de Chromium doivent être présentes).
   « Épisode suivant » (lecteur et salon cinéma) paraît dès le début du générique de fin détecté par Entracte (`outro`, `atCredits`),
   à défaut dans les deux dernières minutes (`NEXT_BEFORE_END` ; toujours ainsi pour les titres téléchargés) et envoie
   `POST /titles/{id}/outro-skipped`, comme « Passer l'intro » envoie `intro-skipped`.
-- `src/sections/sablier` et `src/lib/battement.ts` : temps d'utilisation (Sablier, service de stats à part, [`docs/sablier`](../../docs/sablier/README.md)).
+- `src/sections/sablier` (battements : `battement.ts`) : temps d'utilisation (Sablier, service de stats à part, [`docs/sablier`](../../docs/sablier/README.md)).
   `sablier.ts` : client de l'API (`me`, `battre`) ; `sablierUrl` : `SABLIER_PUBLIC_URL` de l'image, `VITE_SABLIER_URL` au build des apps ; sans elle,
   aucun battement. Dès qu'une session est ouverte (`sessionOuverte`, quelle que soit la phase : messagerie, sections seules, administration,
   activation, accès refusé) et quelle que soit la section, `App.svelte` lance `suivreUtilisation` : `POST /heartbeat` aussitôt puis toutes les
@@ -95,8 +97,8 @@ système de Chromium doivent être présentes).
   reprend le cycle. Le battement porte la plateforme (`platform.id()` : `web`, `pwa`, `windows`, `android`) et la section déduite de la route
   (`sectionDe` : `messagerie`, `entracte`, `sablier`, `admin`, `autre`). Un échec (réseau, 401, 5xx) est ignoré : ces appels
   passent l'option `discret` de `requestAt`, sans seconde tentative ni perte de session, et le battement suivant part à son heure.
-  **Section Stats** (`#/stats[/<sous-section>[/<id>[/<détail>]]]`, route `stats`) : affichée selon `GET /me` de Sablier (`permissions.access`, lu au démarrage
-  par `app.loadSablier` : `app.sablierMe`, `app.stats`) ; `/me` en échec ou Sablier absent : pas de section, rien d'autre ne change. Entrée dans le
+  **Section Stats** (`#/stats[/<sous-section>[/<id>[/<détail>]]]`, service inscrit `stats`) : affichée selon `GET /me` de Sablier (`permissions.access`, lu au démarrage
+  par le store : `sablier.moi`, `app.ouvert('stats')`) ; `/me` en échec ou Sablier absent : pas de section, rien d'autre ne change. Entrée dans le
   rail (`ServerRail`), onglets dans `ServiceNav`, coque `SablierSpace` :
   - `#/stats` : `SablierJeu`, « Mes stats », de haut en bas : les stats par domaine (`SablierPeriode` : semaine par défaut, mois, année,
     tout, périodes précédentes ; une `SablierCarte` par domaine, `SablierAttente` tant que les chiffres de la période choisie ne sont pas
@@ -127,7 +129,7 @@ système de Chromium doivent être présentes).
     si c'est vide ou en échec. Le front ne connaît le `sub` d'aucune autre personne.
   - Logique pure, testée à part : `formats.ts` (durées, nombres, jours), `periodes.ts` (bornes et navigation : ni avant `first_day`, ni après
     la période en cours), `stats.ts` (ce qu'une carte affiche : une stat nulle n'a pas de ligne, `{access: false}` donne la carte courte au
-    cadenas (aucune carte pour Virage), un domaine vide une carte qui renvoie vers une période plus large qui a des données ; noms des salons lus dans `app.details`,
+    cadenas (aucune carte pour Virage), un domaine vide une carte qui renvoie vers une période plus large qui a des données ; noms des salons donnés par la messagerie (`nomDuSalon`),
     « salon supprimé » sinon ; séries ; trophées ; `collection` et `matiereDe` pour la vitrine ; `grilleActivite` et `quatreSemaines` pour
     les deux calendriers), `recap.ts` (écrans du récap rédigés depuis les totaux et `highlights`, écran sans rien à
     dire sauté ; rangement de la liste), `admin.ts` (noms et filtres des listes, lignes du tableau des trophées, formulaire d'un trophée :
@@ -146,7 +148,7 @@ système de Chromium doivent être présentes).
     `trophee` en repli pour un nom inconnu (`SablierMedaille`).
 - `src/sections/tirelire` : section Tirelire (dépenses tirées des relevés de compte ou de la banque reliée, API à part : service `tirelire`, permission `tirelire:access`),
   `#/tirelire[/<écran>[/<id>]][?periode=<id>]`, route `tirelire`. Affichée selon `GET /me` de Tirelire (`permissions.access`, lu au démarrage
-  par `app.loadTirelire` : `app.tirelireMe`, `app.tirelire`) ; `/me` en échec ou Tirelire absent : pas de section, rien d'autre ne change.
+  par le store : `tirelire.moi`, `app.ouvert('tirelire')`) ; `/me` en échec ou Tirelire absent : pas de section, rien d'autre ne change.
   `tirelireUrl` : `TIRELIRE_PUBLIC_URL` de l'image, `VITE_TIRELIRE_URL` au build des apps ; sans elle, pas de section. Entrée dans le rail
   (`ServerRail`).
   - Navigation : quatre onglets (Mois, Évolution, Abonnements, Importer, `vues.ts`) dans `ServiceNav`. Cibles tactiles de 44 px au moins, thèmes clair et sombre.

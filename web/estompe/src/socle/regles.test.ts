@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 const DETACHES = ['entracte', 'escale', 'pellicule', 'sablier', 'tirelire']
-const A_DETACHER = ['atelier', 'ia', 'signalements']
+const INTEGRES = ['atelier', 'ia', 'signalements']
 const INSCRIPTION = 'services.ts'
 const SOCLE = [
   'components/CodeQr.svelte', 'components/Entete.svelte', 'components/Lecteur.svelte', 'components/LiensLegaux.svelte', 'components/Partager.svelte', 'components/PersonneCompte.svelte', 'components/ServiceNav.svelte',
@@ -51,7 +51,7 @@ describe('règle du socle', () => {
 
   it('un nouveau service naît détaché', () => {
     const dossiers = new Set(Object.keys(fichiers).map(serviceDe).filter((s) => !!s))
-    expect([...dossiers].sort()).toEqual([...DETACHES, ...A_DETACHER].sort())
+    expect([...dossiers].sort()).toEqual([...DETACHES, ...INTEGRES].sort())
   })
 
   it('repère chaque entorse', () => {
