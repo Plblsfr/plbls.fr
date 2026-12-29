@@ -7,12 +7,7 @@ services:
     security_opt: [no-new-privileges:true]
     read_only: true
     tmpfs: [/tmp]
-    environment:
-      - RUST_LOG
-      - SENTINELLE_TOKEN
-      - DATABASE_PASSWORD
-      - AEGIS_TOKEN_GRIFFON
-      - GRIFFON_CHIFFREMENT_CLE
+    env_file: .env
     volumes:
       - griffon-fichiers:/data/fichiers
     expose: ["8080"]

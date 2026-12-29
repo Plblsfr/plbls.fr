@@ -5,21 +5,7 @@ services:
     restart: unless-stopped
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    environment:
-      - RUST_LOG
-      - SENTINELLE_TOKEN
-      - DATABASE_PASSWORD
-      - SABLIER_REDIS_PASSWORD
-      - VAPID_PUBLIC_KEY
-      - VAPID_PRIVATE_KEY
-      - FCM_SERVICE_ACCOUNT
-      - AEGIS_TOKEN_ENTRACTE
-      - ENTRACTE_STREAM_SECRET
-      - ENTRACTE_SERVICE_TOKEN
-      - ENTRACTE_WEBHOOK_TOKEN
-      - ENTRACTE_RADARR_API_KEY
-      - ENTRACTE_SONARR_API_KEY
-      - ENTRACTE_TMDB_API_KEY
+    env_file: .env
     volumes:
       - ${ENTRACTE_MEDIAS:-/srv/medias}:${ENTRACTE_MEDIAS:-/srv/medias}:ro
       - entracte-transcodage:/tmp/entracte

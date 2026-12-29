@@ -80,14 +80,35 @@ Trois sources, de la moins prioritaire à la plus prioritaire :
    (`/etc/plbls.env`, autre chemin par `PLBLS_ENV`). Format `CLE=valeur`, sans guillemets ni interpolation. Changer une valeur = une PR,
    puis les images reconstruites par la CI. `web` en lit `API_URL`, `GATEWAY_URL`, `VOICE_URL`, `KEYCLOAK_ISSUER`,
    `ENTRACTE_PUBLIC_URL`, `SABLIER_PUBLIC_URL`, `TIRELIRE_PUBLIC_URL`, `GRIFFON_PUBLIC_URL`, `PELLICULE_PUBLIC_URL`, `ESCALE_PUBLIC_URL` et `TANIERE_PUBLIC_URL` au démarrage.
-3. **Environnement du conteneur** : les variables de la stack, qui reprennent [`.env.example`](.env.example) puis le `.env.example`
-   de chaque projet, mis bout à bout. L'outil de déploiement les écrit dans `.env` à côté du compose à chaque déploiement. Les backends Rust
-   (`auth-gateway`, `aegis`, `entracte-api`, `sablier-api`, `tirelire-api`, `griffon-api`, `escale-api`, `pellicule-api`, `vigie`, `grenier-api`, `sentinelle-api`, `regie-api`, `taniere`, `estompe-api`) reçoivent
-   seulement les variables dont le nom est dans leur section `environment` (une variable absente de l'onglet n'est pas transmise) ; les autres
-   services ne reçoivent que ce qu'ils lisent, par interpolation (`${VAR}` dans `environment:` ou `command:`, `${VAR:?}` si obligatoire) :
-   `redis` `REDIS_PASSWORD` et `SABLIER_REDIS_PASSWORD`, `livekit` `LIVEKIT_API_SECRET` et `LIVEKIT_TURN_DOMAIN` (facultative), `web` ses URL publiques si l'onglet les redéfinit,
+3. **Environnement du conteneur** : les variables de la ressource du service, que l'outil de déploiement écrit dans `.env` à côté du compose à chaque
+   déploiement. Les backends Rust et `web` chargent ce fichier en entier (`env_file: .env`) : une variable ajoutée à la ressource arrive au service sans
+   toucher au compose et l'emporte sur `plbls.env` (ex. `RUST_LOG=debug`, que tracing ne lit que là). Ne mettre dans une ressource que les
+   variables de son service (tableau ci-dessous) : tout ce qu'elle contient lui est donné. Une variable inutilisée se supprime au lieu de rester vide : vide, elle remplace la valeur
+   de `plbls.env` (sauf pour `web`). Les autres services demandent des noms ou des valeurs composés, et gardent l'interpolation (`${VAR}` dans `environment:` ou `command:`, `${VAR:?}` si obligatoire) :
+   `redis` `REDIS_PASSWORD` et `SABLIER_REDIS_PASSWORD`, `livekit` `LIVEKIT_API_SECRET` et `LIVEKIT_TURN_DOMAIN` (facultative),
    `valhalla` `VALHALLA_TILE_URLS`, `VALHALLA_FORCE_REBUILD`, `VALHALLA_THREADS` et `VALHALLA_RECONSTRUCTION_JOURS` (facultatives, défauts dans le compose), `photon` `PHOTON_REGION`, `PHOTON_MISE_A_JOUR` et `PHOTON_MEMOIRE` (de même) ; `transcribe` et
-   `cdn` n'en reçoivent aucune. Une valeur de l'onglet l'emporte sur `plbls.env` (ex. `RUST_LOG=debug`, que tracing ne lit que là), à condition d'être listée dans le service qui la lit.
+   `cdn` n'en reçoivent aucune.
+
+| Service | Variables à mettre dans sa ressource |
+|---|---|
+| `aegis` | `SENTINELLE_TOKEN`, `DATABASE_PASSWORD`, `REDIS_PASSWORD`, `GATEWAY_IDENTITE_SECRET`, `GATEWAY_INTERNE_TOKEN`, `AEGIS_TOKEN_ENTRACTE`, `AEGIS_TOKEN_ESCALE`, `AEGIS_TOKEN_ESTOMPE`, `AEGIS_TOKEN_GRIFFON`, `AEGIS_TOKEN_PELLICULE`, `AEGIS_TOKEN_SABLIER`, `AEGIS_TOKEN_TIRELIRE`, `AEGIS_TOKEN_VIRAGE` |
+| `entracte-api` | `SENTINELLE_TOKEN`, `DATABASE_PASSWORD`, `SABLIER_REDIS_PASSWORD`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `FCM_SERVICE_ACCOUNT`, `AEGIS_TOKEN_ENTRACTE`, `ENTRACTE_STREAM_SECRET`, `ENTRACTE_SERVICE_TOKEN`, `ENTRACTE_WEBHOOK_TOKEN`, `ENTRACTE_RADARR_API_KEY`, `ENTRACTE_SONARR_API_KEY`, `ENTRACTE_TMDB_API_KEY` |
+| `escale-api` | `SENTINELLE_TOKEN`, `DATABASE_PASSWORD`, `SABLIER_REDIS_PASSWORD`, `AEGIS_TOKEN_ESCALE`, `AEGIS_TOKEN_VIRAGE`, `ESCALE_ESTOMPE_TOKEN` |
+| `estompe-api` | `SENTINELLE_TOKEN`, `DATABASE_PASSWORD`, `REDIS_PASSWORD`, `SABLIER_REDIS_PASSWORD`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `FCM_SERVICE_ACCOUNT`, `AEGIS_TOKEN_ESTOMPE`, `TANIERE_TOKEN`, `LIVEKIT_API_SECRET`, `GIPHY_API_KEY`, `YOUTUBE_API_KEY`, `METRICS_TOKEN`, `ENTRACTE_SERVICE_TOKEN`, `SABLIER_ESTOMPE_TOKEN`, `ESCALE_ESTOMPE_TOKEN` |
+| `grenier-api` | `SENTINELLE_TOKEN`, `DATABASE_PASSWORD`, `TANIERE_TOKEN`, `GRENIER_NAS_TOKEN` |
+| `griffon-api` | `SENTINELLE_TOKEN`, `DATABASE_PASSWORD`, `AEGIS_TOKEN_GRIFFON`, `GRIFFON_CHIFFREMENT_CLE` |
+| `pellicule-api` | `SENTINELLE_TOKEN`, `DATABASE_PASSWORD`, `AEGIS_TOKEN_PELLICULE`, `PELLICULE_CHIFFREMENT_CLE`, `PELLICULE_S3_ENDPOINT`, `PELLICULE_S3_REGION`, `PELLICULE_S3_BUCKET`, `PELLICULE_S3_ACCESS_KEY`, `PELLICULE_S3_SECRET_KEY` |
+| `regie-api` | `SENTINELLE_TOKEN`, `TANIERE_TOKEN`, `REGIE_RADARR_CLE`, `REGIE_SONARR_CLE`, `REGIE_LIDARR_CLE`, `REGIE_PROWLARR_CLE`, `REGIE_QBITTORRENT_CLE`, `REGIE_QBITTORRENT_MOT_DE_PASSE` |
+| `sablier-api` | `SENTINELLE_TOKEN`, `DATABASE_PASSWORD`, `SABLIER_REDIS_PASSWORD`, `AEGIS_TOKEN_SABLIER`, `TANIERE_TOKEN`, `SABLIER_ESTOMPE_TOKEN` |
+| `auth-gateway` | `SENTINELLE_TOKEN`, `REDIS_PASSWORD`, `GATEWAY_IDENTITE_SECRET`, `GATEWAY_INTERNE_TOKEN`, `GATEWAY__OIDC__CLIENT_SECRET`, `GATEWAY__SMTP__URL`, `GATEWAY__SMTP__FROM` |
+| `sentinelle-api` | `SENTINELLE_TOKEN`, `SENTINELLE_DATABASE_PASSWORD`, `SENTINELLE_ANALYSE_TOKEN`, `TANIERE_TOKEN` |
+| `taniere` | `SENTINELLE_TOKEN`, `DATABASE_PASSWORD`, `GATEWAY_INTERNE_TOKEN`, `TANIERE_TOKEN`, `COOLIFY_TOKEN`, `COOLIFY_URL` |
+| `tirelire-api` | `SENTINELLE_TOKEN`, `DATABASE_PASSWORD`, `AEGIS_TOKEN_TIRELIRE`, `TIRELIRE_ENABLEBANKING_APP_ID`, `TIRELIRE_ENABLEBANKING_KEY`, `TIRELIRE_CHIFFREMENT_CLE` |
+| `vigie` | `SENTINELLE_TOKEN`, `DATABASE_PASSWORD`, `TANIERE_TOKEN` |
+
+Les variables lues par le compose lui-même s'y ajoutent (`<SERVICE>_TAG`, `PROXY_NETWORK`, `MEDIAS_NETWORK`, `ENTRACTE_MEDIAS`, `REGIE_DEPOTS`, `REGIE_GID`, `VALHALLA_VOLUME`).
+`COOLIFY_URL` (adresse de Coolify, pour Tanière) est à écrire dans la ressource : Coolify peut fournir sous ce nom l’adresse de la ressource elle-même.
+`web` et `dictee` n'ont besoin d'aucune variable. Exemples et références Vault : [`.env.example`](.env.example) et le `.env.example` de chaque projet.
 
 Variables communes, de même nom et de même sens partout :
 
@@ -159,8 +180,8 @@ pas pour ce qui écrit ailleurs au démarrage (nginx, `entracte-api` et ffmpeg, 
 La lire dans le code sous un nom qu'aucun autre projet n'utilise (ou un nom commun s'il en existe un). Valeur non secrète : l'écrire
 dans [`plbls.env`](../plbls.env), sous la section du projet ; l'image la porte au prochain build. Secret : une référence Vault dans
 `<projet>/.env.example` (valeur dans `secret/<projet>`, champ du nom de la variable), puis dans les variables de la stack.
-Pour un backend Rust, ajouter aussi son nom (`- NOM`) à la section `environment` des seuls services qui la lisent (`scripts/compose-variables.test.mjs` échoue sinon) ; pour un autre service, ajouter `NOM: ${NOM}` (ou `${NOM:-défaut}`, `${NOM:?message}`)
-à sa section `environment`.
+Un backend Rust ou `web` la reçoit par `env_file: .env`, sans changer son compose : ajouter un secret au tableau de « Variables »
+(`scripts/compose-variables.test.mjs` échoue sinon). Pour un autre service, ajouter `NOM: ${NOM}` (ou `${NOM:-défaut}`, `${NOM:?message}`) à sa section `environment`.
 
 ### Volumes
 

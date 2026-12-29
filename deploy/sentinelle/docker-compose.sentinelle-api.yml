@@ -7,12 +7,7 @@ services:
     security_opt: [no-new-privileges:true]
     read_only: true
     tmpfs: [/tmp]
-    environment:
-      - RUST_LOG
-      - SENTINELLE_TOKEN
-      - SENTINELLE_DATABASE_PASSWORD
-      - SENTINELLE_ANALYSE_TOKEN
-      - TANIERE_TOKEN
+    env_file: .env
     expose: ["8080"]
     ports: ["127.0.0.1:8103:8080"]
     networks: [plbls-net, postgres-net]
