@@ -758,6 +758,7 @@ mod tests {
             vec![],
         );
         state.set_pool(pool.clone());
+        state.relire_administrateurs().await.unwrap();
         Some(Env {
             app: Router::from(routes()).with_state(state),
             pool,

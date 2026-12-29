@@ -83,7 +83,6 @@ paths:
         "200": {description: ok, content: {application/json: {schema: {type: object, properties: {state: {type: string, enum: [pending, refused, granted]}}}}}}
         "400": {description: service inconnu}
         "401": {$ref: "#/components/responses/Unauthorized"}
-        "403": {description: "`suspended`"}
         "429": {description: "`rate_limited` : 10 / min"}
         "503": {description: permission_unavailable}
   /activate:
