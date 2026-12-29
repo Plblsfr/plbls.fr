@@ -6,6 +6,8 @@ le socle du service, la file d'évènements (format, émission, consommation, st
 d'Entracte, de la messagerie et de Virage, les trophées, les séries de jours, les récaps, le partage sur le profil, l'administration
 (vue par personne, totaux, journal des consultations), l'export et l'effacement.
 
+Logo : [`logo/sablier.svg`](logo/sablier.svg).
+
 | Où | Quoi |
 |---|---|
 | [`api/sablier`](../../api/sablier/README.md) | API Rust (axum, sqlx), membre du workspace Cargo |

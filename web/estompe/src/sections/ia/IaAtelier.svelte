@@ -182,7 +182,7 @@
 </script>
 
 {#snippet outils()}
-  {#if vive && vive.session.harnais !== 'pi'}<BoutonIcone icone="stats" label="Suivi de la session" actif={suivi && !reglages} onclick={() => { suivi = reglages || !suivi; reglages = false }} />{/if}
+  {#if vive && vive.session.harnais !== 'pi'}<BoutonIcone icone="courbe" label="Suivi de la session" actif={suivi && !reglages} onclick={() => { suivi = reglages || !suivi; reglages = false }} />{/if}
   <BoutonIcone icone="reglages" label="Réglages de l’Atelier" actif={reglages} onclick={() => (reglages = !reglages)} />
 {/snippet}
 
