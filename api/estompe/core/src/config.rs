@@ -107,17 +107,6 @@ impl Config {
                 .unwrap_or(def.to_string())
         };
         let entier = |k: &str| get(k).parse::<i64>().unwrap_or(0);
-        let octets = |k: &str, def: &str, facteur: i64| {
-            env(k, def)
-                .parse::<i64>()
-                .ok()
-                .filter(|n| *n >= 1)
-                .and_then(|n| n.checked_mul(facteur))
-                .ok_or_else(|| ConfigError(format!("{k} doit être un entier >= 1")))
-        };
-        let max_storage_bytes = octets("MAX_STORAGE_GB", "20", 1 << 30)?;
-        let max_user_storage_bytes = octets("MAX_USER_STORAGE_MB", "2048", 1 << 20)?;
-        let max_video_bytes = octets("MAX_VIDEO_SIZE_MB", "100", 1 << 20)?;
         let max_participants = commun::env::requise(&getenv, "VOICE_MAX_PARTICIPANTS")
             .map_err(ConfigError)?
             .parse()
@@ -130,6 +119,7 @@ impl Config {
             commun::env::url_base(&getenv, "estompe").map_err(ConfigError)?
         };
         let adresse = |k: &str| commun::env::url_requise(&getenv, k).map_err(ConfigError);
+        let texte = |k: &str| commun::env::requise(&getenv, k).map_err(ConfigError);
         let nombre = |k: &str| commun::env::entier_requis::<usize>(&getenv, k).map_err(ConfigError);
         let plafond = |k: &str| commun::env::entier_requis::<i64>(&getenv, k).map_err(ConfigError);
         let taille = |k: &str, facteur: i64| {
@@ -139,7 +129,7 @@ impl Config {
         };
         let redis_url = commun::env::url_redis(&getenv).map_err(ConfigError)?;
         let c = Config {
-            listen_addr: env("LISTEN_ADDR", ":8080"),
+            listen_addr: texte("LISTEN_ADDR")?,
             database_url,
             gateway_url: commun::env::url_gateway(&getenv).map_err(ConfigError)?,
             cookie: commun::env::requise(&getenv, "GATEWAY_COOKIE").map_err(ConfigError)?,
@@ -165,13 +155,13 @@ impl Config {
                 url: adresse("AEGIS_URL")?,
                 token: get("AEGIS_TOKEN_ESTOMPE"),
                 redis_url,
-                redis_prefix: env("AEGIS_REDIS_PREFIX", "aegis"),
+                redis_prefix: texte("AEGIS_REDIS_PREFIX")?,
                 resources_url: adresse("AEGIS_RESOURCES_URL")?,
             },
-            data_dir: env("DATA_DIR", "/data"),
-            max_storage_bytes,
-            max_user_storage_bytes,
-            max_video_bytes,
+            data_dir: texte("DATA_DIR")?,
+            max_storage_bytes: taille("MAX_STORAGE_GB", 1 << 30)?,
+            max_user_storage_bytes: taille("MAX_USER_STORAGE_MB", 1 << 20)?,
+            max_video_bytes: taille("MAX_VIDEO_SIZE_MB", 1 << 20)?,
             metrics_token: get("METRICS_TOKEN"),
             giphy_key: get("GIPHY_API_KEY"),
             youtube_key: get("YOUTUBE_API_KEY"),
@@ -180,7 +170,7 @@ impl Config {
             vapid_subject: get("VAPID_SUBJECT"),
             fcm_service_account: get("FCM_SERVICE_ACCOUNT"),
             transcribe_url: get("TRANSCRIBE_URL"),
-            transcribe_model: env("TRANSCRIBE_MODEL", "Systran/faster-whisper-small"),
+            transcribe_model: texte("TRANSCRIBE_MODEL")?,
             transcribe_alpha: get("TRANSCRIBE_ALPHA") != "false",
             transcribe_language: get("TRANSCRIBE_LANGUAGE"),
             transcribe_par_heure: nombre("TRANSCRIBE_PAR_HEURE")?,
@@ -274,8 +264,14 @@ mod tests {
                 (!sans.contains(&k)
                     && (k.starts_with("MAX_")
                         || k.starts_with("TRANSCRIBE_")
-                        || k == "ERRORS_RETENTION_DAYS"))
-                    .then(|| commun::env::reglage_du_depot(k))?
+                        || [
+                            "ERRORS_RETENTION_DAYS",
+                            "LISTEN_ADDR",
+                            "DATA_DIR",
+                            "AEGIS_REDIS_PREFIX",
+                        ]
+                        .contains(&k)))
+                .then(|| commun::env::reglage_du_depot(k))?
             })
         })
     }
@@ -395,7 +391,6 @@ mod tests {
             ("VOICE_MAX_SCREEN_HEIGHT", "+720"),
             ("LIVEKIT_ALLOW_VIDEO", "1"),
             ("TRANSCRIBE_ALPHA", "autre"),
-            ("MAX_STORAGE_GB", ""),
         ])
         .unwrap();
         assert_eq!(
@@ -404,48 +399,22 @@ mod tests {
         );
         assert!(!c.livekit.allow_video);
         assert!(c.transcribe_alpha);
-        assert_eq!(c.max_storage_bytes, 20 << 30);
     }
 
     #[test]
     fn plafonds_invalides() {
-        for (var, facteur) in [
-            ("MAX_STORAGE_GB", "doit être un entier >= 1"),
-            ("MAX_USER_STORAGE_MB", "doit être un entier >= 1"),
-            ("MAX_VIDEO_SIZE_MB", "doit être un entier >= 1"),
-        ] {
-            for v in ["abc", "0", "-1", "1.5", "99999999999999"] {
+        for var in ["MAX_STORAGE_GB", "MAX_USER_STORAGE_MB", "MAX_VIDEO_SIZE_MB"] {
+            for v in ["abc", "0", "-1", "1.5", "9999999999999999999"] {
                 assert_eq!(
                     erreur(charge(&[(var, v)])),
-                    format!("{var} {facteur}"),
-                    "{var}={v}"
+                    format!("{var} invalide : {v} (entier supérieur à 0 attendu)")
                 );
             }
+            assert_eq!(erreur(charge(&[(var, "")])), format!("{var} manquant"));
         }
-    }
-
-    #[test]
-    fn ordre_de_validation() {
         assert_eq!(
-            erreur(charge_sans(
-                &["DATABASE_URL"],
-                &[("MAX_STORAGE_GB", "0"), ("MAX_USER_STORAGE_MB", "0")]
-            )),
-            "MAX_STORAGE_GB doit être un entier >= 1"
-        );
-        assert_eq!(
-            erreur(charge_sans(
-                &["DATABASE_URL"],
-                &[("MAX_USER_STORAGE_MB", "0"), ("MAX_VIDEO_SIZE_MB", "0")]
-            )),
-            "MAX_USER_STORAGE_MB doit être un entier >= 1"
-        );
-        assert_eq!(
-            erreur(charge_sans(
-                &["DATABASE_URL"],
-                &[("MAX_VIDEO_SIZE_MB", "0")]
-            )),
-            "MAX_VIDEO_SIZE_MB doit être un entier >= 1"
+            erreur(charge(&[("MAX_STORAGE_GB", "99999999999999")])),
+            "MAX_STORAGE_GB trop grand"
         );
     }
 

@@ -75,7 +75,7 @@ coupe la recherche de magasins pendant ce temps. `PHOTON_MEMOIRE` (`1g`) limite 
 
 Trois sources, de la moins prioritaire à la plus prioritaire :
 
-1. **Défauts du code** (`config/default.toml` de security et aegis ; valeurs par défaut des autres), jamais une adresse : une adresse absente arrête le service, qui nomme la variable.
+1. **`config/default.toml`** de security et aegis, pour leurs réglages techniques. Ailleurs, le code n'a aucune valeur de secours : une variable absente ou invalide arrête le service, qui la nomme.
 2. **[`plbls.env`](../plbls.env)** (racine du dépôt) : toutes les valeurs non secrètes de production, copiées dans chaque image au build
    (`/etc/plbls.env`, autre chemin par `PLBLS_ENV`). Format `CLE=valeur`, sans guillemets ni interpolation. Changer une valeur = une PR,
    puis les images reconstruites par la CI. `web` en lit `API_URL`, `GATEWAY_URL`, `VOICE_URL`, `KEYCLOAK_ISSUER`,

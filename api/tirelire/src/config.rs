@@ -31,13 +31,6 @@ pub struct ConfigBanque {
 
 const CLE_DE_TEST: &str = "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=";
 
-fn nombre<T: std::str::FromStr>(nom: &str, valeur: Option<String>, defaut: T) -> Result<T, String> {
-    match valeur {
-        None => Ok(defaut),
-        Some(v) => v.parse().map_err(|_| format!("{nom} invalide : {v}")),
-    }
-}
-
 fn sans_slash(url: String) -> String {
     url.trim_end_matches('/').to_string()
 }
@@ -47,7 +40,7 @@ impl Config {
         let env = |k: &str| brut(k).map(|v| nettoie(&v)).filter(|v| !v.is_empty());
         let database_url = commun::env::url_base(&brut, "tirelire")?;
         Ok(Self {
-            port: nombre("TIRELIRE_PORT", env("TIRELIRE_PORT"), 8080)?,
+            port: commun::env::nombre(&brut, "TIRELIRE_PORT")?,
             database_url,
             gateway_url: commun::env::url_gateway(&brut)?,
             cookie: commun::env::requise(&brut, "GATEWAY_COOKIE")?,
@@ -62,19 +55,12 @@ impl Config {
                 .map(sans_slash)
                 .zip(env("AEGIS_TOKEN_TIRELIRE")),
             origines: commun::env::origines(&brut, "TIRELIRE_ALLOWED_ORIGINS"),
-            sirene_url: match brut("TIRELIRE_SIRENE_URL").map(|v| nettoie(&v)) {
-                None => Some(crate::sirene::URL_PUBLIQUE.to_string()),
-                Some(v) if v.is_empty() => None,
-                Some(v) => Some(v),
-            },
+            sirene_url: env("TIRELIRE_SIRENE_URL"),
             banque: env("TIRELIRE_ENABLEBANKING_APP_ID")
                 .zip(env("TIRELIRE_ENABLEBANKING_KEY"))
                 .map(|(app, cle)| -> Result<_, String> {
                     Ok(ConfigBanque {
-                        url: sans_slash(
-                            env("TIRELIRE_ENABLEBANKING_URL")
-                                .unwrap_or_else(|| crate::enablebanking::URL_PUBLIQUE.into()),
-                        ),
+                        url: sans_slash(commun::env::requise(&brut, "TIRELIRE_ENABLEBANKING_URL")?),
                         app,
                         cle,
                         retour: format!(
@@ -130,6 +116,7 @@ mod tests {
                     "TIRELIRE_FICHIER_MAX_MO" => Some("8".to_string()),
                     "TIRELIRE_ENVOI_MAX_MO" => Some("32".to_string()),
                     "TIRELIRE_FICHIERS_MAX" => Some("24".to_string()),
+                    "TIRELIRE_ENABLEBANKING_URL" => Some("https://banque.exemple.fr/".to_string()),
                     _ => commun::env::reglage_du_depot(k),
                 })
                 .or_else(|| (k == "TIRELIRE_CHIFFREMENT_CLE").then(|| CLE_DE_TEST.to_string()))
@@ -137,7 +124,7 @@ mod tests {
     }
 
     #[test]
-    fn valeurs_par_defaut() {
+    fn valeurs_minimales() {
         assert!(charge(&[]).unwrap_err().contains("DATABASE_URL"));
         let c = charge(&[("DATABASE_URL", "postgres://x")]).unwrap();
         assert_eq!(c.port, 8080);
@@ -147,10 +134,7 @@ mod tests {
         assert!(c.origines.is_empty());
         assert!(c.banque.is_none());
         assert!(c.contact.is_none());
-        assert_eq!(
-            c.sirene_url.as_deref(),
-            Some("https://recherche-entreprises.api.gouv.fr/search")
-        );
+        assert!(c.sirene_url.is_none());
     }
 
     #[test]
@@ -212,7 +196,7 @@ mod tests {
         assert_eq!(
             c.banque,
             Some(ConfigBanque {
-                url: "https://api.enablebanking.com".into(),
+                url: "https://banque.exemple.fr".into(),
                 app: "app".into(),
                 cle: "cle".into(),
                 retour: "https://api.exemple.fr/tirelire/bank/callback".into(),

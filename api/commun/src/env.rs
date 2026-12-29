@@ -131,6 +131,11 @@ pub fn requise(get: impl Fn(&str) -> Option<String>, cle: &str) -> Result<String
         .ok_or_else(|| format!("{cle} manquant"))
 }
 
+pub fn nombre<T: FromStr>(get: impl Fn(&str) -> Option<String>, cle: &str) -> Result<T, String> {
+    let v = requise(get, cle)?;
+    v.parse().map_err(|_| format!("{cle} invalide : {v}"))
+}
+
 pub fn entier_requis<T: FromStr + PartialOrd + From<u8>>(
     get: impl Fn(&str) -> Option<String>,
     cle: &str,

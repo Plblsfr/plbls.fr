@@ -25,13 +25,6 @@ pub struct Config {
     pub recap_jours_min_annee: u32,
 }
 
-fn nombre<T: std::str::FromStr>(nom: &str, valeur: Option<String>, defaut: T) -> Result<T, String> {
-    match valeur {
-        None => Ok(defaut),
-        Some(v) => v.parse().map_err(|_| format!("{nom} invalide : {v}")),
-    }
-}
-
 fn sans_slash(url: String) -> String {
     url.trim_end_matches('/').to_string()
 }
@@ -40,36 +33,24 @@ impl Config {
     pub fn from_env(brut: impl Fn(&str) -> Option<String>) -> Result<Self, String> {
         let env = |k: &str| brut(k).map(|v| nettoie(&v)).filter(|v| !v.is_empty());
         let database_url = commun::env::url_base(&brut, "sablier")?;
-        let conservation_mois: u32 = nombre(
-            "SABLIER_CONSERVATION_MOIS",
-            env("SABLIER_CONSERVATION_MOIS"),
-            13,
-        )?;
+        let conservation_mois: u32 = commun::env::nombre(&brut, "SABLIER_CONSERVATION_MOIS")?;
         if conservation_mois == 0 {
             return Err("SABLIER_CONSERVATION_MOIS : 1 au moins".into());
         }
-        let battement: u32 = nombre(
-            "SABLIER_BATTEMENT_SECONDES",
-            env("SABLIER_BATTEMENT_SECONDES"),
-            30,
-        )?;
+        let battement: u32 = commun::env::nombre(&brut, "SABLIER_BATTEMENT_SECONDES")?;
         if !(5..=3600).contains(&battement) {
             return Err("SABLIER_BATTEMENT_SECONDES : entre 5 et 3600".into());
         }
-        let recap_jours_min: u32 =
-            nombre("SABLIER_RECAP_JOURS_MIN", env("SABLIER_RECAP_JOURS_MIN"), 3)?;
-        let recap_jours_min_annee: u32 = nombre(
-            "SABLIER_RECAP_JOURS_MIN_ANNEE",
-            env("SABLIER_RECAP_JOURS_MIN_ANNEE"),
-            10,
-        )?;
+        let recap_jours_min: u32 = commun::env::nombre(&brut, "SABLIER_RECAP_JOURS_MIN")?;
+        let recap_jours_min_annee: u32 =
+            commun::env::nombre(&brut, "SABLIER_RECAP_JOURS_MIN_ANNEE")?;
         if recap_jours_min == 0 || recap_jours_min_annee == 0 {
             return Err(
                 "SABLIER_RECAP_JOURS_MIN, SABLIER_RECAP_JOURS_MIN_ANNEE : 1 au moins".into(),
             );
         }
         Ok(Self {
-            port: nombre("SABLIER_PORT", env("SABLIER_PORT"), 8080)?,
+            port: commun::env::nombre(&brut, "SABLIER_PORT")?,
             database_url,
             gateway_url: commun::env::url_gateway(&brut)?,
             cookie: commun::env::requise(&brut, "GATEWAY_COOKIE")?,

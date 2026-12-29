@@ -385,8 +385,14 @@ pub async fn etat() -> Option<(AppState, FauxKeycloak)> {
         identity: settings::Identity {
             secret: String::new(),
         },
-        internal: Default::default(),
-        rate_limit: Default::default(),
+        internal: settings::Internal {
+            token: String::new(),
+            max_page_size: 100,
+            list_all: false,
+        },
+        rate_limit: settings::RateLimit {
+            auth_per_minute: 30,
+        },
         smtp: Default::default(),
         passkeys: Default::default(),
         routes: vec![],

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { adressesEnDur, EXCEPTIONS, ignore, verifier } from './check-adresses.mjs'
+import { adressesEnDur, EXCEPTIONS, ignore, valeursDeSecours, verifier, verifierSecours } from './check-adresses.mjs'
 
 const refusees = (texte, rust) => adressesEnDur(texte, 'exemple.fr', rust).map((a) => a.ligne)
 
@@ -29,6 +29,14 @@ test('en Rust, les tests du fichier sont laissés de côté, pas le code qui les
   assert.deepEqual(refusees(code, true), [1])
   assert.deepEqual(refusees(code.replace('mod tests', 'pub(super) mod tests'), true), [1])
   assert.deepEqual(refusees('#[cfg(test)]\npub fn aide() {}\nconst A: &str = "https://exemple.fr";', true), [3])
+})
+
+test('refuse une valeur de secours pour une variable, pas une valeur vide', () => {
+  assert.deepEqual(verifierSecours(), [])
+  for (const code of ['env("LISTEN_ADDR", ":8080")', 'env("X_FFMPEG").unwrap_or_else(|| "ffmpeg".into())', 'get("X_JOURS")\n    .and_then(|v| v.parse().ok())\n    .unwrap_or(30)', 'std::env::var("X_DIR").unwrap_or_else(|_| "/data".into())'])
+    assert.deepEqual(valeursDeSecours(code).map((a) => a.ligne), [1], code)
+  for (const code of ['requise(&get, "LISTEN_ADDR")?', 'get("X_JETON").unwrap_or_default()', 'get("X_JOURS").unwrap_or(0)', '("X_NOM", "valeur")', 'let a = get("X_A")?; b.unwrap_or(3)', '#[cfg(test)]\nmod tests {\n    env("LISTEN_ADDR", ":8080")\n}'])
+    assert.deepEqual(valeursDeSecours(code), [], code)
 })
 
 test('les fichiers de code sont vérifiés, chaque exception a sa raison', () => {

@@ -305,7 +305,7 @@ et une coupure fait échouer l'import au lieu d'enregistrer une table partielle.
 
 Lues par `escale-api` dans son `.env`. **Absente** : valeur par défaut ; **vide** : la fonction est coupée.
 
-| Variable | Où | Défaut | Vide |
+| Variable | Où | Valeur | Vide |
 |---|---|---|---|
 | `ESCALE_PORT` | `deploy/dev.env` (`8099`) | `8080` | — |
 | `ESCALE_ALLOWED_ORIGINS` | `plbls.env`, `deploy/dev.env` | — | requêtes modifiantes par cookie refusées |
@@ -334,7 +334,7 @@ Lues par `escale-api` dans son `.env`. **Absente** : valeur par défaut ; **vide
 | `ESCALE_TRAFIC_URL` | — | dossier public de Bison Futé | pas de trafic (source `absente`) |
 | `ESCALE_REPERES_URL` | — | bornage du réseau national, lien stable data.gouv.fr | pas de trafic (source `absente`) |
 
-Les périodes vides ou invalides reprennent leur défaut. Le service `valhalla` lit `VALHALLA_TILE_URLS`, `VALHALLA_FORCE_REBUILD`,
+Une période vide ou invalide empêche le démarrage. Le service `valhalla` lit `VALHALLA_TILE_URLS`, `VALHALLA_FORCE_REBUILD`,
 `VALHALLA_THREADS` et `VALHALLA_RECONSTRUCTION_JOURS`, interpolées dans le compose avec leurs défauts ([`deploy/README.md`](../../deploy/README.md)).
 
 ## Valhalla

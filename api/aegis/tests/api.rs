@@ -105,12 +105,12 @@ async fn banc_avec(hotes: &str, gateway: Gateway) -> Option<Banc> {
             url: std::env::var("TEST_REDIS_URL").unwrap_or_default(),
             prefix: base.clone(),
         },
-        cache: Cache::default(),
+        cache: Cache { ttl_secs: 600 },
         services: Services {
             tokens: "estompe:jeton-estompe,entracte:jeton-entracte".into(),
         },
         gateway,
-        annuaire: Annuaire::default(),
+        annuaire: Annuaire { sync_minutes: 15 },
         ressources: Ressources {
             allowed_hosts: hotes.into(),
         },

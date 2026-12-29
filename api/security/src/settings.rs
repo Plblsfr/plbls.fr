@@ -9,9 +9,7 @@ pub struct Settings {
     pub session: Session,
     pub comptes: Comptes,
     pub identity: Identity,
-    #[serde(default)]
     pub internal: Internal,
-    #[serde(default)]
     pub rate_limit: RateLimit,
     #[serde(default)]
     pub smtp: Smtp,
@@ -31,12 +29,7 @@ pub struct Server {
     #[serde(default)]
     pub extra_origins: Vec<String>,
     /// Durée de vie maximale d'un WebSocket relayé : à l'échéance le client se reconnecte, donc se réauthentifie.
-    #[serde(default = "default_ws_lifetime")]
     pub ws_max_lifetime_secs: u64,
-}
-
-fn default_ws_lifetime() -> u64 {
-    900
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -62,7 +55,6 @@ pub struct Oidc {
 pub struct Session {
     pub cookie_name: String,
     pub cookie_domain: String,
-    #[serde(default = "default_true")]
     pub cookie_secure: bool,
 }
 
@@ -73,10 +65,6 @@ pub struct Comptes {
     pub essais_mot_de_passe: u64,
     pub envois_code: u64,
     pub essais_code: u64,
-}
-
-fn default_true() -> bool {
-    true
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -90,43 +78,15 @@ pub struct Internal {
     #[serde(default)]
     pub token: String,
     /// Plafond de `max` sur `/internal/users` (`GATEWAY__INTERNAL__MAX_PAGE_SIZE`).
-    #[serde(default = "default_max_page_size")]
     pub max_page_size: u32,
     #[serde(default)]
     pub list_all: bool,
 }
 
-impl Default for Internal {
-    fn default() -> Self {
-        Self {
-            token: String::new(),
-            max_page_size: default_max_page_size(),
-            list_all: false,
-        }
-    }
-}
-
-fn default_max_page_size() -> u32 {
-    100
-}
-
 /// Limite de débit par IP cliente sur `/auth/login`, `/auth/register` et `/auth/callback` (0 = désactivée).
 #[derive(Debug, Clone, Deserialize)]
 pub struct RateLimit {
-    #[serde(default = "default_auth_per_minute")]
     pub auth_per_minute: u64,
-}
-
-impl Default for RateLimit {
-    fn default() -> Self {
-        Self {
-            auth_per_minute: default_auth_per_minute(),
-        }
-    }
-}
-
-fn default_auth_per_minute() -> u64 {
-    30
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -260,6 +220,7 @@ mod tests {
             ("GATEWAY_ESSAIS_MOT_DE_PASSE", "10"),
             ("GATEWAY_ENVOIS_CODE", "5"),
             ("GATEWAY_ESSAIS_CODE", "5"),
+            ("GATEWAY__INTERNAL__MAX_PAGE_SIZE", "100"),
             ("GATEWAY__OIDC__CLIENT_SECRET", "cs"),
             ("GATEWAY__INTERNAL__LIST_ALL", "true"),
         ]))
@@ -296,6 +257,7 @@ mod tests {
                 ("GATEWAY_ESSAIS_MOT_DE_PASSE", "10"),
                 ("GATEWAY_ENVOIS_CODE", "5"),
                 ("GATEWAY_ESSAIS_CODE", "5"),
+                ("GATEWAY__INTERNAL__MAX_PAGE_SIZE", "100"),
             ];
             paires.extend(plus);
             Settings::depuis(&Env::depuis(paires))
@@ -328,6 +290,7 @@ mod tests {
             ("GATEWAY_ESSAIS_MOT_DE_PASSE", "10"),
             ("GATEWAY_ENVOIS_CODE", "5"),
             ("GATEWAY_ESSAIS_CODE", "5"),
+            ("GATEWAY__INTERNAL__MAX_PAGE_SIZE", "100"),
         ];
         let lire = |sans: &str| {
             let gardees = adresses.into_iter().filter(|(k, _)| *k != sans);

@@ -29,12 +29,7 @@ impl Config {
     pub fn from_env(brut: impl Fn(&str) -> Option<String>) -> Result<Self, String> {
         let env = |k: &str| brut(k).map(|v| nettoie(&v)).filter(|v| !v.is_empty());
         let database_url = commun::env::url_base(&brut, "escale")?;
-        let port = match env("ESCALE_PORT") {
-            None => 8080,
-            Some(v) => v
-                .parse()
-                .map_err(|_| format!("ESCALE_PORT invalide : {v}"))?,
-        };
+        let port = commun::env::nombre(&brut, "ESCALE_PORT")?;
         commun::env::url_requise(&brut, "GEOPF_URL")?;
         Ok(Self {
             port,
@@ -57,7 +52,7 @@ impl Config {
                 .map(sans_slash)
                 .zip(env("ESCALE_ESTOMPE_TOKEN")),
             origines: commun::env::origines(&brut, "ESCALE_ALLOWED_ORIGINS"),
-            reglages: Reglages::depuis(|k| brut(k).map(|v| nettoie(&v))),
+            reglages: Reglages::depuis(|k| brut(k).map(|v| nettoie(&v)))?,
         })
     }
 
@@ -67,7 +62,7 @@ impl Config {
             "GATEWAY_URL" => Some("http://gateway.test".to_string()),
             "GATEWAY_COOKIE" => Some("__Secure-plbls_sid".to_string()),
             "GEOPF_URL" => Some("http://geopf.test".to_string()),
-            _ => commun::env::reglage_du_depot(k),
+            _ => commun::env::reglage_du_depot(k).or(k.starts_with("ESCALE_").then(String::new)),
         })
         .expect("configuration de test");
         c.database_url = database_url.to_string();
@@ -90,7 +85,8 @@ mod tests {
                     "GATEWAY_URL" => Some("https://gw".to_string()),
                     "GATEWAY_COOKIE" => Some("sid".to_string()),
                     "GEOPF_URL" => Some("http://geopf.test".to_string()),
-                    _ => commun::env::reglage_du_depot(k),
+                    _ => commun::env::reglage_du_depot(k)
+                        .or(k.starts_with("ESCALE_").then(String::new)),
                 })
         })
     }

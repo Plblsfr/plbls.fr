@@ -42,22 +42,20 @@ pub struct Config {
 
 impl Config {
     pub fn from_env(env: impl Fn(&str) -> Option<String>) -> Result<Self, String> {
-        let nombre = |cle: &str, defaut: u32, max: u32| match env(cle) {
-            None => Ok(defaut),
-            Some(v) => v
-                .parse()
+        let nombre = |cle: &str, max: u32| {
+            commun::env::nombre(&env, cle)
                 .ok()
                 .filter(|n| (1..=max).contains(n))
-                .ok_or_else(|| format!("{cle} : entier de 1 à {max} attendu")),
+                .ok_or_else(|| format!("{cle} : entier de 1 à {max} attendu"))
         };
-        let chemin = |cle: &str, defaut: &str| PathBuf::from(env(cle).unwrap_or(defaut.into()));
+        let chemin = |cle: &str| commun::env::requise(&env, cle).map(PathBuf::from);
         Ok(Self {
-            port: nombre("DICTEE_PORT", 8080, 65_535)? as u16,
-            bibliotheques: chemin("DICTEE_BIBLIOTHEQUES", "/app/lib"),
-            modele: chemin("DICTEE_MODELE", "/app/modele"),
-            fils: nombre("DICTEE_FILS", 2, 64)? as i32,
-            simultanees: nombre("DICTEE_SIMULTANEES", 2, 64)? as usize,
-            duree_max: Duration::from_secs(nombre("DICTEE_DUREE_MAX", 300, 3600)?.into()),
+            port: nombre("DICTEE_PORT", 65_535)? as u16,
+            bibliotheques: chemin("DICTEE_BIBLIOTHEQUES")?,
+            modele: chemin("DICTEE_MODELE")?,
+            fils: nombre("DICTEE_FILS", 64)? as i32,
+            simultanees: nombre("DICTEE_SIMULTANEES", 64)? as usize,
+            duree_max: Duration::from_secs(nombre("DICTEE_DUREE_MAX", 3600)?.into()),
         })
     }
 }
@@ -251,8 +249,16 @@ mod tests {
 
     #[test]
     fn config_bornee() {
-        let c = Config::from_env(|_| None).unwrap();
+        let c = Config::from_env(commun::env::reglage_du_depot).unwrap();
         assert_eq!((c.port, c.fils, c.simultanees), (8080, 2, 2));
-        assert!(Config::from_env(|k| (k == "DICTEE_FILS").then(|| "0".into())).is_err());
+        assert!(Config::from_env(|_| None).is_err());
+        assert!(
+            Config::from_env(|k| if k == "DICTEE_FILS" {
+                Some("0".into())
+            } else {
+                commun::env::reglage_du_depot(k)
+            })
+            .is_err()
+        );
     }
 }

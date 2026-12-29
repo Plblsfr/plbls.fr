@@ -13,12 +13,7 @@ impl Config {
     pub fn from_env(brut: impl Fn(&str) -> Option<String>) -> Result<Self, String> {
         let env = |k: &str| brut(k).map(|v| nettoie(&v)).filter(|v| !v.is_empty());
         let database_url = commun::env::url_base(&brut, "grenier")?;
-        let port = match env("GRENIER_PORT") {
-            None => 8080,
-            Some(v) => v
-                .parse()
-                .map_err(|_| format!("GRENIER_PORT invalide : {v}"))?,
-        };
+        let port = commun::env::nombre(&brut, "GRENIER_PORT")?;
         Ok(Self {
             port,
             database_url,

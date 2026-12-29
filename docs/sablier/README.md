@@ -121,9 +121,9 @@ Toute table qui porte des données d'une personne a une colonne `sub` et figure 
 test sur le schéma) : effacer ou exporter une personne se fait table par table, par `WHERE sub = …`. `consultations` est la seule
 exception voulue : le journal survit à l'effacement, ses colonnes s'appellent donc `admin_sub` et `cible_sub`, pas `sub`.
 
-Le jour d'un instant est celui du fuseau `FUSEAU` (`Europe/Paris` par défaut, vérifié au démarrage auprès de PostgreSQL), y
+Le jour d'un instant est celui du fuseau `FUSEAU` (vérifié au démarrage auprès de PostgreSQL), y
 compris les jours de changement d'heure, qui durent 23 ou 25 heures. Les évènements bruts sont purgés une fois par jour (et au démarrage)
-quand leur date et leur réception ont toutes deux plus de `SABLIER_CONSERVATION_MOIS` mois (13 par défaut) : un historique importé reste
+quand leur date et leur réception ont toutes deux plus de `SABLIER_CONSERVATION_MOIS` mois : un historique importé reste
 donc reconnu, et non recompté, pendant cette durée après son import. Les agrégats ne sont jamais purgés.
 
 Statistiques (noms figés : les trophées et les récapitulatifs s'appuient dessus ; constantes dans `agregats.rs` et dans chaque module
@@ -160,7 +160,7 @@ L'app envoie `POST /heartbeat` (`platform` : `web`, `pwa`, `windows`, `android` 
 premier plan. La route n'exige que la session : le temps est collecté pour tout le monde, avec ou sans `sablier:access`.
 
 Le serveur ne crédite jamais une durée fixe : il ajoute le temps écoulé depuis le battement précédent de la même personne, plafonné à
-`SABLIER_BATTEMENT_SECONDES` (30 par défaut). Le premier battement ne compte rien ; un battement après une heure de silence compte un
+`SABLIER_BATTEMENT_SECONDES`. Le premier battement ne compte rien ; un battement après une heure de silence compte un
 intervalle au plus ; deux onglets ou deux appareils actifs en même temps se partagent le même temps écoulé (verrou sur la ligne de la
 personne) et ne comptent pas double. Le temps va au jour du battement, à sa plateforme et à sa section.
 
@@ -312,7 +312,7 @@ l'année le 1er janvier. Au premier lancement, seuls le mois précédent et l'an
 
 - **Figé.** Le contenu est calculé une fois et enregistré tel quel (`recaps.contenu`) : des évènements en retard, un import ou une
   modification des trophées ne le changent plus.
-- **Seuil.** Pas de récap sous `SABLIER_RECAP_JOURS_MIN` jours avec une action réelle sur le mois (3 par défaut), ou
+- **Seuil.** Pas de récap sous `SABLIER_RECAP_JOURS_MIN` jours avec une action réelle sur le mois, ou
   `SABLIER_RECAP_JOURS_MIN_ANNEE` sur l'année (10). Une seule requête par passe cherche les personnes à servir : une période sous le
   seuil ne coûte rien de plus. Tant que le mois suivant (ou l'année suivante) n'est pas fini, une personne qui passe le seuil grâce à
   des évènements arrivés en retard reçoit son récap à la passe suivante.

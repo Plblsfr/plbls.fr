@@ -32,7 +32,7 @@ la table des routes l'impose (`api/entracte/src/routes.rs`) et un test parcourt 
 
 ## Catalogue
 
-- Synchronisation périodique (`ENTRACTE_SYNC_MINUTES`, 15 par défaut), par les webhooks Radarr/Sonarr (`POST /webhooks/radarr`, jeton `ENTRACTE_WEBHOOK_TOKEN` en mot de passe
+- Synchronisation périodique (`ENTRACTE_SYNC_MINUTES`), par les webhooks Radarr/Sonarr (`POST /webhooks/radarr`, jeton `ENTRACTE_WEBHOOK_TOKEN` en mot de passe
   du Basic auth (champs Username/Password du webhook, nom libre), en `Authorization: Bearer` ou, à éviter car journalisé, en `?token=…` ;
   type « Webhook », évènements import, renommage et suppression) et par le bouton d'administration. Une seule à la fois ; une demande reçue pendant une synchronisation en relance une à la fin.
 - Seuls les fichiers connus de Radarr (films) et Sonarr (épisodes) entrent dans le catalogue ; un fichier présent sur le disque mais inconnu
@@ -225,7 +225,7 @@ besoin de chapitres. Seules les séries sont concernées (ni films, ni saisie ma
 - Recherche unique : titres présents et résultats TMDB absents, distingués, avec l'état d'une éventuelle demande.
   Les résultats TMDB dont le titre (ou le titre original) contient les mots cherchés passent devant, puis les plus populaires.
   TMDB ne tolère pas les fautes de frappe : quand aucun titre ne correspond (« dardevil »), Entracte demande à TVmaze
-  (recherche floue de séries, sans clé, `ENTRACTE_TVMAZE_URL`, `https://api.tvmaze.com` par défaut) les noms proches, relance TMDB
+  (recherche floue de séries, sans clé, `ENTRACTE_TVMAZE_URL`) les noms proches, relance TMDB
   avec les deux premiers et met ces résultats devant (« Daredevil », série et film). TVmaze ne reçoit que le texte cherché ;
   injoignable, il est ignoré et la recherche reste celle de TMDB.
 - Demande (`entracte:request`) : un film, une série entière ou des saisons précises (y compris une saison manquante d'une série présente).

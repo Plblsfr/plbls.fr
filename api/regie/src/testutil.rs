@@ -126,7 +126,9 @@ pub struct Env {
 }
 
 pub async fn env_avec(regler: impl FnOnce(&mut Config)) -> Env {
-    let mut cfg = Config::from_env(|_| None).expect("configuration de test");
+    let mut cfg =
+        Config::from_env(|k| (k != "REGIE_DEPOTS").then(|| commun::env::reglage_du_depot(k))?)
+            .expect("configuration de test");
     cfg.jeton_taniere = "admin".into();
     regler(&mut cfg);
     let state = AppState::new(cfg);

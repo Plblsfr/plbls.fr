@@ -975,8 +975,9 @@ mod tests {
             c.reglages = Reglages::depuis(|k| match k {
                 "ESCALE_VALHALLA_URL" => Some(va.clone()),
                 "ESCALE_METEO_URL" | "ESCALE_TRAFIC_URL" => Some(String::new()),
-                _ => None,
-            });
+                _ => commun::env::reglage_du_depot(k).or(Some(String::new())),
+            })
+            .unwrap();
         });
         Some(Env {
             app: routes::routeur(state.clone()),
@@ -999,8 +1000,9 @@ mod tests {
                 c.reglages = Reglages::depuis(|k| match k {
                     "ESCALE_VALHALLA_URL" => Some(va.clone()),
                     "ESCALE_METEO_URL" => Some(String::new()),
-                    _ => None,
-                });
+                    _ => commun::env::reglage_du_depot(k).or(Some(String::new())),
+                })
+                .unwrap();
             }))
         }
 
@@ -1790,9 +1792,10 @@ mod tests {
                 "ESCALE_BORNES_URL" => format!("{base}/bornes"),
                 "ESCALE_PARKINGS_URL" => format!("{base}/parkings"),
                 "ESCALE_ENSEIGNES_URL" => format!("{base}/enseignes"),
-                _ => return None,
+                _ => return commun::env::reglage_du_depot(k).or(Some(String::new())),
             })
-        });
+        })
+        .unwrap();
         r.prives = true;
         r
     }
