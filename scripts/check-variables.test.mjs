@@ -48,6 +48,7 @@ test('refuse une valeur, un doublon et une fiche incomplète', () => {
   assert.throws(() => lireVariables(fiche('A_B', [], 'valeur = "x"')), /champ inconnu/)
   assert.throws(() => lireVariables(fiche('A_B', []) + fiche('A_B', [])), /écrite deux fois/)
   assert.throws(() => lireVariables(fiche('A_B', [], 'rotation_jours = 30')), /rotation_jours/)
+  assert.equal(lireVariables(fiche('A_B', [], 'externe = true')).get('A_B').externe, true)
   assert.throws(() => lireVariables(fiche('A_B', [], 'secret = true\nrotation_jours = 30\nperte = "Tout"')), /rotation_jours/)
   assert.throws(() => lireVariables(fiche('A_B', [], 'secret = true\nrotation_jours = 0')), /champ inconnu/)
   assert.equal(lireVariables(fiche('A_B', [], 'secret = true\nrotation_jours = 30')).get('A_B').rotation_jours, 30)

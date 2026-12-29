@@ -434,3 +434,176 @@ async fn un_echec_arrete_la_suite() {
     );
     assert_eq!(fin["tasks"][1]["state"], "non-lance");
 }
+
+#[derive(Default)]
+struct Coffre {
+    envs: std::collections::BTreeMap<String, std::collections::BTreeMap<String, String>>,
+    relances: Vec<String>,
+    panne: bool,
+}
+
+fn coolify_et_depot(c: &Arc<Mutex<Coffre>>, r: &Requete) -> Reponse {
+    let mut c = c.lock().unwrap();
+    match r.chemin.as_str() {
+        "/contents/variables.toml" if r.entete("authorization") == "Bearer jeton-depot" => {
+            assert_eq!(r.query, "ref=main");
+            let t = "[A_TOKEN]\nrole = \"Jeton\"\nservices = [\"aegis\", \"vigie\"]\nsecret = true\n\
+                     [A_JOURS]\nrole = \"Durée\"\nservices = [\"aegis\"]\nperte = \"Tout\"\n";
+            return (200, vec![], t.into());
+        }
+        "/contents/plbls.env" => return (200, vec![], b"A_JOURS=30\n".to_vec()),
+        "/api/v1/applications" => return rend(&json!([])),
+        "/api/v1/services" => {
+            let s: Vec<Value> = ["aegis", "vigie", "taniere"]
+                .iter()
+                .map(|n| json!({"uuid": n, "name": format!("plbls-{n}"), "status": "restarting"}))
+                .collect();
+            return rend(&json!(s));
+        }
+        _ => {}
+    }
+    let Some(reste) = r.chemin.strip_prefix("/api/v1/services/") else {
+        return (404, vec![], vec![]);
+    };
+    let (uuid, action) = reste.split_once('/').unwrap();
+    if action == "restart" {
+        c.relances.push(format!("{uuid}?{}", r.query));
+        return rend(&json!({}));
+    }
+    if c.panne && uuid == "vigie" && r.methode != "GET" {
+        return (500, vec![], vec![]);
+    }
+    let envs = c.envs.entry(uuid.to_string()).or_default();
+    match r.methode.as_str() {
+        "PATCH" => {
+            for e in r.json()["data"].as_array().unwrap() {
+                let t = |k: &str| e[k].as_str().unwrap().to_string();
+                envs.insert(t("key"), t("value"));
+            }
+        }
+        "DELETE" => {
+            envs.remove(action.rsplit('/').next().unwrap());
+        }
+        _ => {}
+    }
+    let l: Vec<Value> = envs
+        .iter()
+        .map(|(k, v)| json!({"uuid": k, "key": k, "value": v, "updated_at": "2026-01-02T03:04:05.000000Z"}))
+        .collect();
+    rend(&json!(l))
+}
+
+#[tokio::test]
+async fn les_variables_se_lisent_s_ecrivent_et_relancent_leurs_services() {
+    let coffre = Arc::<Mutex<Coffre>>::default();
+    for s in ["aegis", "vigie"] {
+        let mut c = coffre.lock().unwrap();
+        let envs = c.envs.entry(s.into()).or_default();
+        envs.insert("A_TOKEN".into(), "tres-secret".into());
+        envs.insert("COOLIFY_URL".into(), "x".into());
+    }
+    let c = coffre.clone();
+    let Some(e) = env_avec(move |r| coolify_et_depot(&c, r)).await else {
+        return;
+    };
+    assert_eq!(
+        e.get("alice", "/api/variables").await.statut,
+        StatusCode::FORBIDDEN
+    );
+    let r = e.get("root", "/api/variables").await;
+    assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+    assert!(!r.texte().contains("tres-secret") && !r.texte().contains("COOLIFY_URL"));
+    let v = r.json();
+    let (jours, jeton) = (&v["variables"][0], &v["variables"][1]);
+    assert_eq!(
+        (&jours["value"], &jours["loss"]),
+        (&json!("30"), &json!("Tout"))
+    );
+    assert_eq!(jeton["filled"], true);
+    assert_eq!(jeton["changed_at"], "2026-01-02T03:04:05Z");
+    let poster = |chemin: &'static str, corps: Value| {
+        let e = &e;
+        async move { e.envoyer("root", "POST", chemin, &corps).await }
+    };
+    let lue = poster("/api/variables/reveler", json!({"name": "A_TOKEN"})).await;
+    assert_eq!(lue.json()["value"], "tres-secret");
+
+    coffre.lock().unwrap().panne = true;
+    let tout = json!({"changes": [{"name": "A_TOKEN", "value": "neuf", "to": ["aegis", "vigie"]}]});
+    let r = poster("/api/variables/appliquer", tout.clone()).await;
+    assert_eq!(r.statut, StatusCode::BAD_GATEWAY);
+    assert!(r.texte().contains("Déjà enregistré dans aegis"));
+    assert!(coffre.lock().unwrap().relances.is_empty());
+
+    coffre.lock().unwrap().panne = false;
+    let r = poster("/api/variables/appliquer", tout.clone()).await;
+    assert_eq!(
+        r.json()["restarting"],
+        json!(["aegis", "vigie"]),
+        "{}",
+        r.texte()
+    );
+    assert_eq!(
+        poster("/api/variables/appliquer", tout).await.statut,
+        StatusCode::CONFLICT
+    );
+    attendre_la_fin_ou(&e, &coffre, 2).await;
+    {
+        let c = coffre.lock().unwrap();
+        assert_eq!(c.envs["vigie"]["A_TOKEN"], "neuf");
+        assert!(c.relances.iter().all(|r| r.ends_with("?latest=false")));
+    }
+    let v = e.get("root", "/api/deploiement/services").await.json();
+    assert_eq!(v["order"], Value::Null);
+}
+
+async fn attendre_la_fin_ou(e: &Env, c: &Arc<Mutex<Coffre>>, relances: usize) {
+    for _ in 0..400 {
+        if c.lock().unwrap().relances.len() == relances {
+            e.envoyer("root", "POST", "/api/deploiement/arreter", &json!({}))
+                .await;
+            attendre_la_fin(e).await;
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("services non relancés");
+}
+
+#[tokio::test]
+async fn les_reglages_des_variables_sont_gardes() {
+    let Some(e) = env_avec(|r| coolify_et_depot(&Arc::default(), r)).await else {
+        return;
+    };
+    let regler = |cle: &'static str, v: Value| {
+        let e = &e;
+        async move {
+            e.envoyer("root", "PUT", &format!("/api/variables/reglages/{cle}"), &v)
+                .await
+                .statut
+        }
+    };
+    let sites = json!([{"name": "Giphy", "url": "https://exemple.fr/cles", "keys": ["A_TOKEN"]}]);
+    let groupes = json!([{"names": ["A", "B"], "shared": true, "name": "A"}]);
+    for (cle, v) in [
+        ("rotations", json!({"A_TOKEN": 30})),
+        ("sites", sites.clone()),
+        ("groups", groupes.clone()),
+    ] {
+        assert_eq!(regler(cle, v).await, StatusCode::NO_CONTENT);
+    }
+    for (cle, v) in [
+        ("rotations", json!({"A_TOKEN": -1})),
+        (
+            "sites",
+            json!([{"name": "X", "url": "javascript:alert(1)", "keys": []}]),
+        ),
+        ("groups", json!([{"names": ["A"], "shared": true}])),
+    ] {
+        assert_eq!(regler(cle, v).await, StatusCode::BAD_REQUEST, "{cle}");
+    }
+    assert_eq!(regler("autre", json!({})).await, StatusCode::NOT_FOUND);
+    let v = e.get("root", "/api/variables").await.json();
+    assert_eq!(v["rotations"], json!({"A_TOKEN": 30}));
+    assert_eq!((&v["sites"], &v["groups"]), (&sites, &groupes));
+}

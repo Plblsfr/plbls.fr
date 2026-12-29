@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { Alerte, Attente, BarreActions, Bouton, BoutonIcone, EtatVide, pluriel, Segments, type IconName } from '@plbls/ui-svelte'
+  import { Alerte, Attente, BarreActions, Bouton, BoutonIcone, EtatVide, pluriel, Segments } from '@plbls/ui-svelte'
   import { Lecture } from '$plbls/lib/lecture.svelte'
   import { notify } from '$plbls/lib/ui'
   import Plateau from '../components/Plateau.svelte'
   import { requestAt } from '../lib/api'
   import { deplacer, reprendre } from '../lib/plateau'
+  import { logo } from '../lib/services'
 
   type EtatTache = 'attente' | 'en-cours' | 'a-confirmer' | 'ok' | 'echec' | 'arrete' | 'non-lance'
   interface Tache { uuid: string; name: string; step: number; state: EtatTache; message: string | null; seconds: number | null }
@@ -12,8 +13,6 @@
   interface Services { services: { uuid: string; name: string; running: boolean; status: string }[]; order: string[][] | null }
   interface Passe { id: number; started_at: string; finished_at: string | null; by: string; tasks: { name: string; state: EtatTache }[] | null }
 
-  const LOGOS: Record<string, IconName> = { security: 'cle', aegis: 'cadenas', estompe: 'bulle', vigie: 'cible', grenier: 'boite', sentinelle: 'alerte', web: 'globe', escale: 'voyages', redis: 'boite', livekit: 'mic', photon: 'cherche', plbls: 'plbls', virage: 'voiture', taniere: 'bouclier', entracte: 'entracte', regie: 'regie', sablier: 'sablier', tirelire: 'tirelire', griffon: 'griffon', pellicule: 'pellicule', postgres: 'dossier', keycloak: 'cle' }
-  const logo = (nom: string) => Object.entries(LOGOS).find(([k]) => nom.toLowerCase().includes(k))?.[1] ?? 'boite'
   const appel = <T,>(methode: string, chemin = '', corps?: unknown) => requestAt<T>('', methode, `/api/deploiement${chemin}`, corps)
 
   const services = new Lecture(() => appel<Services>('GET', '/services'), 'Coolify ne répond pas pour le moment.')

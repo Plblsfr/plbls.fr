@@ -19,6 +19,7 @@ services:
       - TANIERE_TOKEN
       - TANIERE_COOLIFY_URL
       - COOLIFY_TOKEN
+      - TANIERE_DEPOT_TOKEN
     expose: ["8080", "8081"]
     networks: [plbls-net, postgres-net]
 

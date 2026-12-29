@@ -12,7 +12,7 @@ L'infrastructure (Keycloak, PostgreSQL, stack média) est dans le dépôt privé
   (ou l'environnement du conteneur, qui l'emporte ; `deploy/dev.env` en dev ; Vault pour un secret) et le code la lit par sa variable.
 - **Pas de valeur de secours, pour une adresse comme pour un réglage** (limite, durée, chemin, modèle…) : si la variable manque ou est invalide, le service refuse de démarrer et la nomme (`commun::env::requise`, `nombre`, `entier_requis`, `url_requise`, `url_gateway`, `origines`).
   Un nouveau réglage s'écrit dans `plbls.env` et dans `deploy/dev.env`. Restent dans le code les constantes qu'on ne règle pas : format, algorithme, affichage, protection technique.
-- Toute variable a sa fiche dans `variables.toml` (rôle, services qui la lisent, `secret`, `facultative`, `perte`, `si_changee`, `rotation_jours`), jamais sa valeur ; vérifié par `scripts/check-variables.mjs`.
+- Toute variable a sa fiche dans `variables.toml` (rôle, services qui la lisent, `secret`, `facultative`, `externe`, `perte`, `si_changee`, `rotation_jours`), jamais sa valeur ; vérifié par `scripts/check-variables.mjs`.
 - Une adresse a une seule variable, partagée par tous ceux qui la lisent (`GATEWAY_URL`, `WEB_PUBLIC_URL`, `<X>_PUBLIC_URL`, `DOMAINE`). Dans un exemple ou un test : `exemple.fr`.
 - Une app installée (Tauri, Android) lit `plbls.env` à la construction : jamais une adresse recopiée dans son code.
 - Contrôle : `scripts/check-adresses.mjs` (`npm run lint`, et le job `plan` de chaque PR, quels que soient les fichiers touchés) refuse le domaine de `plbls.env`, les adresses `http://<service>:<port>` et, dans `api/`, une valeur de secours à côté du nom d'une variable. Une exception s'ajoute dans ce script, avec sa raison.

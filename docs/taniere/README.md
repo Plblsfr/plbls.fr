@@ -52,6 +52,7 @@ Sur la fiche d'une personne. La suspension vaut pour tout Plbls : le compte est 
 | Médias | santé, téléchargements, dépôts, fiche technique (Régie) |
 | Machines | NAS (Grenier), surveillances (Vigie) |
 | Déploiement | plateau ci-dessous |
+| Variables | variables d'environnement de tous les services, ci-dessous |
 | Sécurité, Journal | anomalies, failles et journaux (Sentinelle), changements de droits |
 | Réglages | administrateurs, composants |
 
@@ -64,17 +65,34 @@ Tanière demande chaque déploiement à Coolify, attend sa réponse et ne lance 
 après cette étape » laisse finir l'étape en cours. Les vingt derniers déploiements sont gardés dans la base `taniere`. Tanière se redéploie depuis Coolify, qui reste
 le secours si elle ne répond plus. Aucun accès à Docker n'est demandé.
 
+## Variables
+
+Coolify garde les valeurs, Tanière sert de passerelle. La liste vient de [`variables.toml`](../../variables.toml), lu dans la branche `TANIERE_DEPOT_BRANCHE` du dépôt
+à chaque ouverture, complétée par les variables trouvées dans Coolify. Une variable que Coolify n'a pas prend sa valeur dans `plbls.env`, comme les services ;
+sans valeur ni là ni là, elle est « à remplir » si le service l'exige.
+
+- **Secrets** : jamais envoyés avec la liste. L'œil les demande un par un, et chaque lecture est journalisée. Une variable absente du fichier est traitée comme un secret.
+- **Changements** : gardés dans l'onglet jusqu'au bouton « Redéployer ». Tanière les enregistre dans Coolify, puis redémarre les services touchés dans l'ordre du dernier déploiement,
+  sans changer d'image. Si une écriture échoue, rien ne redémarre et le message dit ce qui est déjà enregistré. Tanière ne se redémarre pas elle-même : le faire depuis Coolify.
+- **En double** : deux variables de même valeur se partagent (chacune garde son nom, une seule valeur à changer) ou se gardent séparées.
+- **Rotation** : durée conseillée par `rotation_jours`, réglable par secret. Tanière rappelle, elle ne change rien seule.
+- **Perte de données** : une variable marquée `perte` le dit, et demande une confirmation avant l'envoi.
+- **Sites tiers** : liens des pages où se renouvellent les clés données par un autre site, saisis à la main.
+
+Rotations, doublons décidés et sites tiers sont dans la base `taniere`, sans aucune valeur de variable.
+
 ## Mise en service
 
 1. Keycloak : créer le rôle de realm `administrateur`, le donner aux administrateurs, qui activent leur double authentification dans Plbls.
 2. Base `taniere` sur le PostgreSQL partagé (les tables sont créées au démarrage).
 3. Vault, `secret/commun` : `TANIERE_TOKEN` (`openssl rand -hex 32`), puis dans les variables de la stack.
-4. Coolify : un jeton d'API aux droits `read` et `deploy` seulement, dans `COOLIFY_TOKEN`, et l'adresse de Coolify dans `TANIERE_COOLIFY_URL`,
+4. Coolify : un jeton d'API aux droits `read`, `read:sensitive`, `write`, `delete` et `deploy`, dans `COOLIFY_TOKEN`, et l'adresse de Coolify dans `TANIERE_COOLIFY_URL`,
    posés dans les variables de la ressource. Pas `COOLIFY_URL` : Coolify y écrit toujours l'adresse du service qu'il déploie, donc celle de Tanière.
-   Sans eux, tout marche sauf la page Déploiement.
-5. Domaines : `taniere.plbls.fr` vers `taniere` port 8080, joignable par Tailscale seulement ; `api.plbls.fr/taniere` vers le port 8081, public, chemin
+   Sans eux, tout marche sauf les pages Déploiement et Variables.
+5. GitHub : un jeton à accès précis, limité à ce dépôt, droit « Contents » en lecture seule, dans `TANIERE_DEPOT_TOKEN`. Sans lui, la page Variables est fermée.
+6. Domaines : `taniere.plbls.fr` vers `taniere` port 8080, joignable par Tailscale seulement ; `api.plbls.fr/taniere` vers le port 8081, public, chemin
    retiré comme pour les autres API.
-6. Déployer security, aegis, puis Estompe, Sablier, Régie, Vigie, Grenier, Sentinelle et Tanière, puis `web`.
+7. Déployer security, aegis, puis Estompe, Sablier, Régie, Vigie, Grenier, Sentinelle et Tanière, puis `web`.
 
 ## Version
 

@@ -172,7 +172,7 @@ Pour un backend Rust, ajouter aussi son nom (`- NOM`) à la section `environment
 
 Dans tous les cas, ajouter sa fiche dans [`variables.toml`](../variables.toml), la liste de référence de toutes les variables, sans aucune valeur : `role` (quelques mots),
 `services` (ceux qui la lisent, sous leur nom court : `estompe` pour `estompe-api`, `security` pour `auth-gateway`), `secret = true` si sa valeur ne doit pas se montrer,
-`facultative = true` si le service démarre sans elle. Au besoin, `perte` (ce qui est perdu si la valeur change, une clé de chiffrement par exemple), `si_changee` (ce qu'il faut
+`facultative = true` si le service démarre sans elle, `externe = true` si un autre site ou logiciel donne la valeur (Tanière ne la génère pas). Au besoin, `perte` (ce qui est perdu si la valeur change, une clé de chiffrement par exemple), `si_changee` (ce qu'il faut
 savoir ou faire aussi, comme changer le mot de passe dans PostgreSQL) et `rotation_jours` (âge à partir duquel renouveler un secret est conseillé, jamais automatique). `scripts/check-variables.mjs` (`npm run lint`, et le job `plan` de chaque PR) refuse une variable absente, en trop ou mal attribuée.
 
 ### Volumes
