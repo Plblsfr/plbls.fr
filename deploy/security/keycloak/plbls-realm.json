@@ -40,7 +40,7 @@
         "name": "admin"
       },
       {
-        "name": "aegis-admin"
+        "name": "administrateur"
       }
     ],
     "client": {
@@ -267,7 +267,7 @@
       "realmRoles": [
         "user",
         "admin",
-        "aegis-admin"
+        "administrateur"
       ]
     }
   ]

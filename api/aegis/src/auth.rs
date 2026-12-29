@@ -6,19 +6,13 @@ use axum::{
 };
 use commun::identite as identity;
 
-use crate::{AppState, error::ApiError, stockage};
-
-pub const PERMISSION_ADMIN: &str = "aegis:admin";
+use crate::{AppState, error::ApiError};
 
 #[derive(Debug, Clone)]
 pub enum Caller {
-    User {
-        sub: String,
-        roles: Vec<String>,
-        email: Option<String>,
-        name: Option<String>,
-    },
+    User(String),
     Service(String),
+    Admin(commun::taniere::Admin),
 }
 
 fn entete<'a>(h: &'a HeaderMap, nom: &str) -> Option<&'a str> {
@@ -37,6 +31,9 @@ impl FromRequestParts<AppState> for Caller {
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
         let h = &parts.headers;
+        if let Some(a) = commun::taniere::admin(h, &state.settings.server.taniere_token) {
+            return Ok(Caller::Admin(a));
+        }
         if let Some(jeton) = bearer(h) {
             return state
                 .settings
@@ -72,57 +69,40 @@ impl FromRequestParts<AppState> for Caller {
             return Err(ApiError::Unauthorized);
         }
         commun::journal::personne(sub);
-        let texte = |v: &str| Some(identity::decoder(v)).filter(|s| !s.is_empty());
-        Ok(Caller::User {
-            sub: sub.to_string(),
-            roles: roles
-                .split(',')
-                .filter(|r| !r.is_empty())
-                .map(str::to_string)
-                .collect(),
-            email: texte(email),
-            name: texte(name),
-        })
+        Ok(Caller::User(sub.to_string()))
     }
 }
 
 impl Caller {
     pub fn actor(&self) -> String {
         match self {
-            Caller::User { sub, .. } => sub.clone(),
+            Caller::User(sub) => sub.clone(),
             Caller::Service(n) => format!("service:{n}"),
+            Caller::Admin(a) => a.sub.clone(),
         }
     }
 
     pub fn service(&self) -> Result<&str, ApiError> {
         match self {
             Caller::Service(n) => Ok(n),
-            Caller::User { .. } => Err(ApiError::Forbidden),
+            Caller::User(_) | Caller::Admin(_) => Err(ApiError::Forbidden),
         }
     }
 
-    pub async fn est_admin(&self, state: &AppState) -> Result<bool, ApiError> {
-        let Caller::User { sub, roles, .. } = self else {
-            return Ok(false);
-        };
-        if roles.iter().any(|r| r == &state.settings.server.admin_role) {
-            return Ok(true);
+    pub fn service_estompe(&self) -> Result<(), ApiError> {
+        if self.service()? == "estompe" {
+            Ok(())
+        } else {
+            Err(ApiError::Forbidden)
         }
-        Ok(stockage::effectifs(state, sub)
-            .await?
-            .autorise(PERMISSION_ADMIN, None))
     }
 
     pub async fn exiger_admin(&self, state: &AppState) -> Result<String, ApiError> {
-        if !self.est_admin(state).await? {
+        let Caller::Admin(a) = self else {
             return Err(ApiError::Forbidden);
-        }
-        if let Caller::User {
-            sub, email, name, ..
-        } = self
-        {
-            let _ = crate::annuaire::vu(&state.db, sub, email.as_deref(), name.as_deref()).await;
-        }
-        Ok(self.actor())
+        };
+        let nom = Some(a.nom.as_str()).filter(|n| !n.is_empty());
+        let _ = crate::annuaire::vu(&state.db, &a.sub, None, nom).await;
+        Ok(a.sub.clone())
     }
 }

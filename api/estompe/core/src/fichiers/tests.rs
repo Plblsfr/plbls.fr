@@ -33,9 +33,8 @@ fn gateway(r: &testutil::Requete) -> (u16, Vec<u8>) {
 }
 
 fn permission(r: &testutil::Requete) -> (u16, Vec<u8>) {
-    testutil::reponse_droits(r, |sub, p| match p {
+    testutil::reponse_droits(r, |_, p| match p {
         "estompe:access" => true,
-        p if testutil::est_admin(p) => sub == "sub-admin",
         p => testutil::ouverte(p),
     })
 }
@@ -997,34 +996,6 @@ async fn fichier_supprime_ou_absent() {
     let (s, _, c) = e.lire(Some("alice"), &chemin).await;
     assert_eq!(s, StatusCode::GONE);
     assert!(texte(&c).contains("fichier supprimé du serveur"));
-}
-
-#[tokio::test]
-async fn capture_de_signalement_pour_les_admins() {
-    let Some(e) = env(&[], |_| {}).await else {
-        return;
-    };
-    let alice = e.user("alice").await;
-    e.user("admin").await;
-    let id = e.envoi_ok("alice", "a.txt", b"capture").await;
-    let chemin = format!("/files/{id}");
-    assert_eq!(
-        e.lire(Some("admin"), &chemin).await.0,
-        StatusCode::NOT_FOUND
-    );
-    let signalement = e
-            .sql("INSERT INTO reports (author_id, title, description) VALUES ($1::uuid, 't', 'd') RETURNING id::text", &[&alice])
-            .await;
-    sqlx::query("UPDATE files SET report_id=$1::uuid WHERE id=$2::uuid")
-        .bind(&signalement)
-        .bind(&id)
-        .execute(e.pool())
-        .await
-        .unwrap();
-    e.user("bob").await;
-    assert_eq!(e.lire(Some("bob"), &chemin).await.0, StatusCode::NOT_FOUND);
-    let (s, _, c) = e.lire(Some("admin"), &chemin).await;
-    assert_eq!((s, texte(&c).as_str()), (StatusCode::OK, "capture"));
 }
 
 #[test]

@@ -14,7 +14,7 @@
   let botNom = $state({ pseudo: '', nom: '' })
   let combien = $state<number | null>(null)
   let parti = $state('')
-  if (app.adminSections.some((s) => s.id === 'stats')) api.adminStats().then((s) => (combien = s.users), () => {})
+  api.adminStats().then((s) => (combien = s.users), () => {})
 
   const pret = $derived(!!saisie.valeur.content.trim() && (saisie.valeur.tous || botA.length > 0))
   const tousLesGens = $derived(combien === null ? 'Tout le monde' : `Tout le monde (${combien})`)
@@ -44,7 +44,7 @@
   <form class="adm-form" onsubmit={envoyer}>
     <div class="plbls-field">
       <label class="plbls-field__label" for="adm-msg">Message</label>
-      <textarea id="adm-msg" class="plbls-input plbls-textarea" rows="4" bind:value={saisie.valeur.content} required maxlength="4000" {@attach curseurAuDepart}></textarea>
+      <textarea id="adm-msg" class="plbls-input plbls-textarea" rows="4" bind:value={saisie.valeur.content} required maxlength={app.maximums.message_length || undefined} {@attach curseurAuDepart}></textarea>
     </div>
     <div class="plbls-field">
       <span class="plbls-field__label">Envoyer à</span>

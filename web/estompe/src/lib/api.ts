@@ -1,5 +1,5 @@
 import { config } from './config'
-import { debug } from './debuglog.svelte'
+import { ApiError, call, headers, requestAt, signalerSansSession, usesBearer } from '../socle/http'
 import type { DrawOp, DrawView } from '../blocks/draw2gether/draw'
 import type { Evenement, EvenementAdmin, EvenementSaisie } from './evenement'
 import type { FilmDetail, FilmItem, FilmPlayback, FilmReject, PlaybackRequest } from '../sections/entracte/films'
@@ -7,144 +7,20 @@ import type { FilmBadge } from '../sections/entracte/badges'
 import { releaseQuery, type ArrBlocked, type ArrError, type ArrHistory, type ArrImportFile, type ArrMissing, type ArrQueueItem, type ArrRelease, type ArrService, type ArrSheet, type ArrTitle, type ReleaseTarget } from '../sections/entracte/arr'
 import type { ActivityHistoryItem, ActivitySystem, ActivityTasks, ActivityUsers } from '../sections/entracte/activite'
 import type { EntracteMe, EntracteNotification, EntracteRequest, EntracteStatus, IntroAdmin, IntroDetail, IntroMode, RequestKind, RequestableSeries, SearchResult, SendChoice, SendOptions } from '../sections/entracte/entracte'
-import type { DemandeAcces, EtatDemande, LienInvitation,
-  AdminLimit, AdminLimits, AdminLive, AdminOverview, AdminBadge, Badge, BadgeInput, AdminUser, AdminStats, AdminLogEntry, AdminError, Changelog, ChangelogEntry, ChangelogInput,
+import type { EtatDemande, LienInvitation,
+  AdminBadge, AdminError, AdminLimit, AdminLimits, AdminLive, AdminLogEntry, AdminOverview, AdminStats, AdminUser, Badge, BadgeInput, Changelog, ChangelogEntry, ChangelogInput,
   Person,
   Attachment, Channel, DM, LinkPreview, Me, Mention, Message, MessagePage,
-  Server, ServerDetail, ServerInvite, Role, RoleInput, Override, Acces, AuditEntry, Ban, PermKey, VoiceParticipant, VoiceToken, WatchView, SessionKind, MusicTrack, CustomEmoji, SoundboardSound, GifResult, Status, NotifySettings,
+  Server, ServerDetail, ServerInvite, Role, RoleInput, Override, Acces, AuditEntry, Ban, PermKey, VoiceParticipant, VoiceToken, WatchView, SessionKind, MusicTrack, MusicSuggestion, CustomEmoji, SoundboardSound, GifResult, Status, NotifySettings,
   NewPoll, Read, Report, ReportInput, ReportStatus, ChannelKind, NewChannel, VideosBoard, VideoList, WatchSession, Rsvp,
 } from './types'
 
 export const API_URL = config.apiUrl
 export const ENTRACTE_URL = config.entracteUrl
 
-export class ApiError extends Error {
-  constructor(public status: number, public code: string, message: string, public data: Record<string, unknown> = {}) {
-    super(message)
-  }
-}
+export * from '../socle/http'
 
-type TokenProvider = () => Promise<string | null> | string | null
-let tokenProvider: TokenProvider | null = null
-let onUnauthorized: (() => void) | null = null
-let onUpgradeRequired: ((message: string) => void) | null = null
-let clientPlatform = ''
-
-/** Application Windows : jeton d'accès obtenu par PKCE, envoyé en Bearer. Sur le web, le cookie de session suffit. */
-export function setTokenProvider(p: TokenProvider | null) { tokenProvider = p }
-/** Vrai en mode Bearer (app Windows) : les <img> ne peuvent pas envoyer l'en-tête, il faut télécharger le fichier. */
-export const usesBearer = () => tokenProvider !== null
-export function setUnauthorizedHandler(h: (() => void) | null) { onUnauthorized = h }
-/** Appelé quand l'API refuse la version de l'app (426) : l'app affiche l'écran « Mise à jour requise ». */
-export function setUpgradeHandler(h: ((message: string) => void) | null) { onUpgradeRequired = h }
-/** Plateforme déclarée à l'API avec la version (en-têtes X-Estompe-Platform et X-Estompe-Version). */
-export function setClientPlatform(p: string) { clientPlatform = p }
-
-async function headers(json: boolean): Promise<Record<string, string>> {
-  const h: Record<string, string> = {}
-  if (clientPlatform) { h['X-Estompe-Platform'] = clientPlatform; h['X-Estompe-Version'] = __APP_VERSION__ }
-  if (json) h['Content-Type'] = 'application/json'
-  const t = tokenProvider ? await tokenProvider() : null
-  if (t) h.Authorization = `Bearer ${t}`
-  return h
-}
-
-const DELAI = 30_000
-const DELAI_ENVOI = 300_000
 const DELAI_RECHERCHE = 180_000
-const DELAI_SECOND_ESSAI = 10_000
-
-export interface OptionsAppel { discret?: boolean; delai?: number; signal?: AbortSignal; cache?: RequestCache; keepalive?: boolean }
-
-function premiereReponse(demander: (signal: AbortSignal) => Promise<Response>): Promise<Response> {
-  return new Promise((ok, ko) => {
-    const essais: AbortController[] = []
-    let minuterie: ReturnType<typeof setTimeout> | undefined
-    let fini = false
-    const partir = () => {
-      const essai = new AbortController()
-      essais.push(essai)
-      setTimeout(() => essai.abort(new DOMException('', 'TimeoutError')), DELAI)
-      const finir = (suite: () => void) => {
-        if (fini) return
-        fini = true
-        clearTimeout(minuterie)
-        suite()
-        for (const e of essais) if (e !== essai) e.abort()
-      }
-      demander(essai.signal).then((r) => finir(() => ok(r)), (e) => finir(() => ko(e)))
-      if (essais.length * DELAI_SECOND_ESSAI < DELAI) minuterie = setTimeout(partir, DELAI_SECOND_ESSAI)
-    }
-    partir()
-  })
-}
-
-async function call(base: string, method: string, path: string, body?: unknown, options: OptionsAppel = {}, insister = false): Promise<Response> {
-  const brut = body instanceof Blob
-  const attempt = () => insister ? premiereReponse(demander) : demander(options.signal ?? AbortSignal.timeout(options.delai ?? (brut || body instanceof FormData ? DELAI_ENVOI : DELAI)))
-  const demander = async (signal: AbortSignal) => {
-    const h = await headers(body !== undefined && !brut && !(body instanceof FormData))
-    const init: RequestInit = { method, credentials: 'include', headers: h, cache: options.cache, keepalive: options.keepalive, signal }
-    if (brut) { h['Content-Type'] = body.type; init.body = body }
-    else if (body instanceof FormData) init.body = body
-    else if (body !== undefined) init.body = JSON.stringify(body)
-    return fetch(base + path, init).catch((e) => {
-      if (e instanceof DOMException && e.name === 'AbortError') throw e
-      debug.log('error', 'réseau', `${method} ${path.split('?')[0]} ✗ ${e}`)
-      if (e instanceof DOMException && e.name === 'TimeoutError') throw new ApiError(0, 'timeout', 'Le serveur ne répond pas.')
-      throw e
-    })
-  }
-  let res = await attempt()
-  // Un 401 isolé peut venir d'un jeton expiré en route ou d'un cookie renouvelé : on réessaie une fois avant de conclure.
-  if (res.status === 401 && !options.discret) res = await attempt()
-  // 429 sur une lecture : une seule relance, après le délai du serveur (jamais pour une action de la personne, qui l'indique et la laisse réessayer)
-  if (res.status === 429 && method === 'GET') {
-    await new Promise((r) => setTimeout(r, Math.min(Math.max(Number(res.headers.get('Retry-After')) || 1, 1), 30) * 1000))
-    res = await attempt()
-  }
-  debug.log(res.ok ? 'info' : 'warn', 'réseau', `${method} ${path.split('?')[0]} → ${res.status}`)
-  if (!res.ok) {
-    let code = 'http_' + res.status
-    let msg = res.statusText
-    let data: Record<string, unknown> = {}
-    try {
-      const e = await res.json()
-      code = e.error ?? code
-      msg = e.message ?? msg
-      if (e && typeof e === 'object') data = e
-    } catch { /* corps non JSON */ }
-    debug.log('warn', 'réseau', `${method} ${path.split('?')[0]} ✗ ${code} : ${msg}`)
-    if (res.status === 401 && !options.discret) onUnauthorized?.()
-    if (res.status === 426 && base === API_URL) onUpgradeRequired?.(msg)
-    throw new ApiError(res.status, code, msg, data)
-  }
-  return res
-}
-
-export async function requestAt<T>(base: string, method: string, path: string, body?: unknown, options?: OptionsAppel): Promise<T> {
-  const res = await call(base, method, path, body, options, method === 'GET' && !options?.signal && !options?.delai)
-  if (res.status === 204) return undefined as T
-  const ct = res.headers.get('Content-Type') ?? ''
-  return (ct.includes('json') ? res.json() : undefined) as Promise<T>
-}
-
-export async function fluxAt(base: string, path: string, signal: AbortSignal): Promise<ReadableStream<Uint8Array>> {
-  const res = await call(base, 'GET', path, undefined, { signal })
-  if (!res.body) throw new ApiError(0, 'stream', 'Flux indisponible.')
-  return res.body
-}
-
-export function nomDeFichier(disposition: string | null, defaut: string): string {
-  const etendu = /filename\*=UTF-8''([^;]+)/i.exec(disposition ?? '')
-  if (etendu) { try { return decodeURIComponent(etendu[1]) } catch { return defaut } }
-  return /filename="?([^";]+)"?/i.exec(disposition ?? '')?.[1] ?? defaut
-}
-
-export async function fichierAt(base: string, path: string, defaut: string, options?: OptionsAppel): Promise<{ blob: Blob; nom: string }> {
-  const res = await call(base, 'GET', path, undefined, options)
-  return { blob: await res.blob(), nom: nomDeFichier(res.headers.get('Content-Disposition'), defaut) }
-}
 
 const request = <T>(method: string, path: string, body?: unknown) => requestAt<T>(API_URL, method, path, body)
 
@@ -166,7 +42,6 @@ const send = <T>(m: string, p: string, b?: unknown) => request<T>(m, p, b)
 
 export const api = {
   me: () => get<Me>('/me'),
-  acces: <T = void>(methode: string, chemin: string, corps?: unknown) => send<T>(methode, `/admin/acces${chemin}`, corps),
   adminLive: () => get<AdminLive>('/admin/live'),
   adminOverview: () => get<AdminOverview>('/admin/overview'),
   adminBadges: () => get<AdminBadge[]>('/admin/badges'),
@@ -175,7 +50,6 @@ export const api = {
   grantBadge: (id: string, pseudo: string) => send<void>('PUT', `/admin/badges/${id}/users/${enc(pseudo)}`),
   revokeBadge: (id: string, pseudo: string) => send<void>('DELETE', `/admin/badges/${id}/users/${enc(pseudo)}`),
   adminUsers: (q: string) => get<AdminUser[]>(`/admin/users?q=${enc(q)}`),
-  suspendUser: (id: string, on: boolean) => send<void>(on ? 'PUT' : 'DELETE', `/admin/users/${id}/suspension`),
   adminDeleteServer: (id: string) => send<void>('DELETE', `/admin/servers/${id}`),
   adminStats: () => get<AdminStats>('/admin/stats'),
   adminLimits: () => get<AdminLimits>('/admin/limits'),
@@ -183,26 +57,25 @@ export const api = {
   resetAdminLimit: (key: string) => send<AdminLimit>('DELETE', `/admin/limits/${key}`),
   adminLog: () => get<AdminLogEntry[]>('/admin/log'),
   adminErrors: () => get<AdminError[]>('/admin/errors'),
-  changelog: () => get<Changelog>('/changelog'),
-  changelogSeen: () => post<void>('/changelog/seen'),
   adminChangelog: () => get<ChangelogEntry[]>('/admin/changelog'),
   createChangelog: (c: ChangelogInput) => post<ChangelogEntry>('/admin/changelog', c),
   updateChangelog: (id: string, c: ChangelogInput) => send<ChangelogEntry>('PUT', `/admin/changelog/${id}`, c),
   deleteChangelog: (id: string) => send<void>('DELETE', `/admin/changelog/${id}`),
-  evenements: () => requestAt<{ events: Evenement[] }>(API_URL, 'GET', '/events', undefined, { discret: true }),
   adminEvenements: () => get<EvenementAdmin[]>('/admin/events'),
   createEvenement: (e: EvenementSaisie) => post<EvenementAdmin>('/admin/events', e),
   updateEvenement: (id: string, e: EvenementSaisie) => send<EvenementAdmin>('PUT', `/admin/events/${id}`, e),
   deleteEvenement: (id: string) => send<void>('DELETE', `/admin/events/${id}`),
   botMessage: (content: string, to: string) => post<{ sent: number }>('/admin/bot/messages', { content, to }),
-  adminReports: (f: Record<string, string>) => get<Report[]>(`/admin/reports?${new URLSearchParams(Object.entries(f).filter(([, v]) => v))}`),
-  accessRequests: () => get<DemandeAcces[]>('/admin/acces/requests'),
-  refuseAccess: (id: string) => send<void>('DELETE', `/admin/acces/requests/${enc(id)}`),
-  adminReport: (id: string) => get<Report>(`/admin/reports/${id}`),
-  updateReport: (id: string, r: { status: string; duplicate_of?: string; notes: string; reply?: string; message?: string }) => send<Report>('PATCH', `/admin/reports/${id}`, r),
-  deleteReport: (id: string) => send<void>('DELETE', `/admin/reports/${id}`),
-  sendReport: (r: ReportInput) => post<{ id: string; status: ReportStatus }>('/reports', r),
-  myReports: () => get<Report[]>('/reports'),
+  updateBadge: (id: string, b: BadgeInput) => send<Badge>('PUT', `/admin/badges/${id}`, b),
+  setBadgeIcon: (id: string, img: Blob) => putImage(`/admin/badges/${id}/icon`, img),
+  deleteBadgeIcon: (id: string) => send<void>('DELETE', `/admin/badges/${id}/icon`),
+  grantBadges: (id: string, pseudos: string[]) => post<{ granted: number; missing: string[] }>(`/admin/badges/${id}/users`, { pseudos }),
+  changelog: () => get<Changelog>('/changelog'),
+  changelogSeen: () => post<void>('/changelog/seen'),
+  evenements: () => requestAt<{ events: Evenement[] }>(API_URL, 'GET', '/events', undefined, { discret: true }),
+  sendReport: (r: ReportInput) => requestAt<{ id: string; status: ReportStatus }>(config.taniereApiUrl, 'POST', '/api/signalements', r),
+  sendReportImage: (id: string, image: Blob) => requestAt<void>(config.taniereApiUrl, 'POST', `/api/signalements/${enc(id)}/captures`, image),
+  myReports: () => requestAt<Report[]>(config.taniereApiUrl, 'GET', '/api/signalements'),
   userBadges: (id: string) => get<Badge[]>(`/users/${id}/badges`),
   activate: (pseudo: string) => post<{ id: string; pseudo: string }>('/activate', { pseudo }),
 
@@ -250,6 +123,7 @@ export const api = {
   joinServer: (code: string) => post<Server>(`/server-invites/${enc(code)}/join`),
   serverWatch: (sid: string, kind: SessionKind = 'watch') => get<Record<string, WatchView>>(`/servers/${sid}/${kind}`),
   musicSearch: (q: string) => get<MusicTrack[]>(`/music/search?q=${enc(q)}`),
+  musicSimilar: (artist: string, title: string) => get<MusicSuggestion[]>(`/music/similar?artist=${enc(artist)}&title=${enc(title)}`),
   musicResolve: (url: string) => get<{ title: string; tracks: MusicTrack[] }>(`/music/resolve?url=${enc(url)}`),
   watch: (cid: string, kind: SessionKind = 'watch') => get<WatchView>(`/voice/${cid}/${kind}`),
   watchStart: (cid: string, video: string, queue?: string[], kind: SessionKind = 'watch') => send<void>('PUT', `/voice/${cid}/${kind}`, { video, queue }),
@@ -266,6 +140,7 @@ export const api = {
   watchStop: (cid: string, kind: SessionKind = 'watch') => send<void>('DELETE', `/voice/${cid}/${kind}`),
   watchAction: (cid: string, action: string, b: { position?: number; rate?: number; rev?: number; video?: string } = {}, kind: SessionKind = 'watch') => post<void>(`/voice/${cid}/${kind}/action`, { action, ...b }),
   watchRepeat: (cid: string, repeat: '' | 'one' | 'all', kind: SessionKind = 'watch') => send<void>('PUT', `/voice/${cid}/${kind}/options`, { repeat }),
+  musicAuto: (cid: string, auto: boolean) => send<void>('PUT', `/voice/${cid}/music/options`, { auto }),
   watchReady: (cid: string, ready: boolean, kind: SessionKind = 'watch', wait = false) => post<void>(`/voice/${cid}/${kind}/ready`, wait ? { ready, wait } : { ready }),
   watchHostOnly: (cid: string, host_only: boolean, kind: SessionKind = 'watch') => send<void>('PUT', `/voice/${cid}/${kind}/options`, { host_only }),
   watchEnqueue: (cid: string, video: string, kind: SessionKind = 'watch') => post<void>(`/voice/${cid}/${kind}/queue`, { video }),
@@ -365,7 +240,7 @@ export const api = {
         try { body = JSON.parse(x.responseText) } catch { /* corps non JSON */ }
         if (x.status === 201) resolve(body as unknown as Attachment)
         else {
-          if (x.status === 401) onUnauthorized?.()
+          if (x.status === 401) signalerSansSession()
           reject(new ApiError(x.status, body.error ?? 'http_' + x.status, body.message ?? x.statusText))
         }
       }
@@ -406,11 +281,7 @@ export const api = {
   deleteServerIcon: (sid: string) => send<void>('DELETE', `/servers/${sid}/icon`),
   setServerIcon: (sid: string, img: Blob) => putImage(`/servers/${sid}/icon`, img),
   serverIconBlobUrl: (sid: string, version: number) => imageUrl(`/servers/${sid}/icon?v=${version}`),
-  updateBadge: (id: string, b: BadgeInput) => send<Badge>('PUT', `/admin/badges/${id}`, b),
-  setBadgeIcon: (id: string, img: Blob) => putImage(`/admin/badges/${id}/icon`, img),
-  deleteBadgeIcon: (id: string) => send<void>('DELETE', `/admin/badges/${id}/icon`),
   badgeIconBlobUrl: (id: string, version: number) => imageUrl(`/badges/${id}/icon?v=${version}`),
-  grantBadges: (id: string, pseudos: string[]) => post<{ granted: number; missing: string[] }>(`/admin/badges/${id}/users`, { pseudos }),
   voiceStats: (sid: string) => get<Record<string, number>>(`/servers/${sid}/voice/stats`),
   avatarBlob: (userId: string, version: number, serverId = '') => blobAt(API_URL, `${serverId ? `/servers/${serverId}` : ''}/users/${userId}/avatar?v=${version}`),
   pushKey: () => get<{ public_key: string }>('/push/key'),

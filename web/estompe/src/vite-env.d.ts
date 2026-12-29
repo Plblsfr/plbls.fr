@@ -10,17 +10,17 @@ interface ImportMetaEnv {
   readonly VITE_KEYCLOAK_ISSUER?: string
   /** URL de l'API d'Entracte (ex. https://api.plbls.fr/entracte) ; vide = pas de section Entracte. */
   readonly VITE_ENTRACTE_URL?: string
-  /** URL de l'API de Régie (ex. https://api.plbls.fr/regie) ; vide = pas de section Régie. */
-  readonly VITE_REGIE_URL?: string
   readonly VITE_SABLIER_URL?: string
   readonly VITE_TIRELIRE_URL?: string
   readonly VITE_GRIFFON_URL?: string
   readonly VITE_PELLICULE_URL?: string
   readonly VITE_ESCALE_URL?: string
-  readonly VITE_VIGIE_URL?: string
-  readonly VITE_GRENIER_URL?: string
-  readonly VITE_SENTINELLE_URL?: string
+  readonly VITE_TANIERE_URL?: string
+  readonly VITE_TANIERE_API_URL?: string
   readonly VITE_WEB_URL?: string
+  readonly VITE_GEOPF_URL?: string
+  readonly VITE_FUSEAU?: string
+  readonly VITE_CAPTURES_MAX?: string
 }
 
 declare module 'virtual:pwa-register' {

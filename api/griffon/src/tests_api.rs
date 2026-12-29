@@ -79,7 +79,7 @@ fn ids_de(v: &Value) -> Vec<String> {
 async fn chaque_route_protegee_refuse_sans_session_et_sans_permission() {
     let Some(e) = env().await else { return };
     let mut protegees = 0;
-    for (route, _) in routes::table() {
+    for (route, _) in routes::table(0) {
         let chemin = route.chemin.replace("{id}", N1);
         let m = route.methode.as_str();
         let appel = |qui: Option<&'static str>| appel_sur(&e.app, qui, m, &chemin);

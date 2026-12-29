@@ -25,16 +25,14 @@ pub struct Compte {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Droit {
     Acces,
-    Admin,
 }
 
 impl Droit {
-    pub const TOUS: [Droit; 2] = [Droit::Acces, Droit::Admin];
+    pub const TOUS: [Droit; 1] = [Droit::Acces];
 
     pub fn cle(self) -> &'static str {
         match self {
             Droit::Acces => "access",
-            Droit::Admin => "admin",
         }
     }
 
@@ -45,7 +43,6 @@ impl Droit {
     pub fn section(self) -> &'static str {
         match self {
             Droit::Acces => "stats",
-            Droit::Admin => "admin",
         }
     }
 
@@ -55,10 +52,6 @@ impl Droit {
                 "Accès à Stats",
                 "Voir ses statistiques, ses trophées, ses séries de jours et ses récaps, et choisir ce qui paraît sur son profil",
             ),
-            Droit::Admin => (
-                "Administrer Stats",
-                "Configurer les trophées, voir les statistiques de chaque personne et les totaux, lire le journal des consultations, effacer les données d'une personne",
-            ),
         }
     }
 }
@@ -66,7 +59,6 @@ impl Droit {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Droits {
     pub access: bool,
-    pub admin: bool,
     pub entracte: bool,
     pub virage: bool,
 }
@@ -75,7 +67,6 @@ impl Droits {
     pub fn a(&self, d: Droit) -> bool {
         match d {
             Droit::Acces => self.access,
-            Droit::Admin => self.admin,
         }
     }
 
@@ -121,7 +112,6 @@ pub fn lire_effectifs(v: &Value) -> Droits {
     let oui = |p: &str| accordee(v, p).unwrap_or(false);
     Droits {
         access: oui(&Droit::Acces.nom()),
-        admin: oui(&Droit::Admin.nom()),
         entracte: oui(ENTRACTE),
         virage: oui(VIRAGE),
     }
@@ -135,6 +125,7 @@ pub struct Aegis {
     jeton: String,
     http: reqwest::Client,
     cache: Mutex<HashMap<String, (Droits, Instant)>>,
+    admins: Mutex<HashMap<String, (bool, Instant)>>,
 }
 
 impl Aegis {
@@ -144,6 +135,7 @@ impl Aegis {
             jeton: jeton.to_string(),
             http,
             cache: Mutex::default(),
+            admins: Mutex::default(),
         }
     }
 
@@ -170,6 +162,38 @@ impl Aegis {
 
     async fn verifier(&self, sub: &str, permission: &str) -> bool {
         self.demander(sub, permission).await.unwrap_or(false)
+    }
+
+    pub async fn administre(&self, sub: &str) -> Result<bool, Injoignable> {
+        if let Some((admin, exp)) = self.admins.lock().unwrap().get(sub)
+            && Instant::now() < *exp
+        {
+            return Ok(*admin);
+        }
+        let mut url = reqwest::Url::parse(&self.url).map_err(|_| Injoignable)?;
+        url.path_segments_mut()
+            .map_err(|_| Injoignable)?
+            .pop_if_empty()
+            .extend(["v1", "administrators", sub]);
+        let r = self
+            .http
+            .get(url)
+            .bearer_auth(&self.jeton)
+            .send()
+            .await
+            .map_err(|_| Injoignable)?;
+        if !r.status().is_success() {
+            tracing::warn!("aegis : /v1/administrators → HTTP {}", r.status().as_u16());
+            return Err(Injoignable);
+        }
+        let v: Value = r.json().await.map_err(|_| Injoignable)?;
+        let admin = v["admin"] == json!(true);
+        let mut c = self.admins.lock().unwrap();
+        if c.len() >= CACHE_MAX {
+            c.clear();
+        }
+        c.insert(sub.to_string(), (admin, Instant::now() + TTL_MAX));
+        Ok(admin)
     }
 
     pub async fn acces_services(&self, sub: &str) -> Result<Droits, Injoignable> {
@@ -271,19 +295,18 @@ mod tests {
         assert_eq!(m["app"], "sablier");
         let p = m["permissions"].as_array().unwrap();
         let cles: Vec<&str> = p.iter().map(|x| x["key"].as_str().unwrap()).collect();
-        assert_eq!(cles, ["access", "admin"]);
+        assert_eq!(cles, ["access"]);
         assert!(p.iter().all(|x| x["open_default"] == false));
         assert!(p.iter().all(|x| !x["label"].as_str().unwrap().is_empty()
             && !x["description"].as_str().unwrap().is_empty()));
         let noms: Vec<String> = Droit::TOUS.iter().map(|d| d.nom()).collect();
-        assert_eq!(noms, ["sablier:access", "sablier:admin"]);
+        assert_eq!(noms, ["sablier:access"]);
     }
 
     #[test]
     fn effectifs() {
         let v = json!({"permissions": {
             "sablier:access": {"allow": ["*"], "deny": []},
-            "sablier:admin": {"allow": ["*"], "deny": ["*"]},
             "entracte:access": {"allow": ["*"], "deny": []},
             "entracte:admin": {"allow": ["*"], "deny": []},
             "regie:access": {"allow": [], "deny": []}
@@ -292,7 +315,6 @@ mod tests {
             lire_effectifs(&v),
             Droits {
                 access: true,
-                admin: false,
                 entracte: true,
                 virage: false,
             }
@@ -313,9 +335,8 @@ mod tests {
         assert_eq!(d.sections(), ["stats"]);
         let tout = Droits {
             access: true,
-            admin: true,
             ..Droits::default()
         };
-        assert_eq!(tout.sections(), ["stats", "admin"]);
+        assert_eq!(tout.sections(), ["stats"]);
     }
 }

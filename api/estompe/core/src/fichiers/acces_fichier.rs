@@ -20,16 +20,6 @@ pub(super) fn lire_fichier(l: &sqlx::postgres::PgRow) -> Fichier {
 
 pub(super) const COLONNES: &str = "id::text, name, mime, key, purged_at IS NOT NULL";
 
-pub(super) async fn fichier_signalement(pool: &PgPool, id: &str) -> Result<Fichier, ErreurAcces> {
-    let l = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "SELECT {COLONNES} FROM files WHERE id=$1::uuid AND report_id IS NOT NULL"
-    )))
-    .bind(id)
-    .fetch_one(pool)
-    .await?;
-    Ok(lire_fichier(&l))
-}
-
 pub(super) async fn fichier_pour(
     pool: &PgPool,
     id: &str,
@@ -51,18 +41,6 @@ pub(super) async fn fichier_pour(
     } else {
         Err(ErreurAcces::NonTrouve)
     }
-}
-
-pub async fn est_admin(state: &AppState, sub: &str) -> bool {
-    state.droits(sub).await.is_ok_and(|d| {
-        crate::catalogue::CATALOGUE
-            .iter()
-            .any(|e| e.admin() && d.a(&e.nom()))
-    })
-}
-
-pub async fn a_droit(state: &AppState, sub: &str, nom: &str) -> bool {
-    state.droit(sub, nom).await.unwrap_or(false)
 }
 
 pub(super) async fn acces(
@@ -91,15 +69,9 @@ pub(super) async fn acces(
     if !uuid_valide(id) {
         return Err(non_trouve());
     }
-    match fichier_pour(pool, id, &u.id).await {
-        Err(ErreurAcces::NonTrouve)
-            if a_droit(state, &u.sub, crate::catalogue::ADMIN_FICHIERS).await =>
-        {
-            fichier_signalement(pool, id).await
-        }
-        r => r,
-    }
-    .map_err(IntoResponse::into_response)
+    fichier_pour(pool, id, &u.id)
+        .await
+        .map_err(IntoResponse::into_response)
 }
 
 pub(super) fn entetes_securite(h: &mut HeaderMap, parts: &Parts) {

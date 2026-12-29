@@ -1,4 +1,5 @@
 use std::{
+    collections::HashSet,
     future::Future,
     pin::Pin,
     sync::{
@@ -161,6 +162,7 @@ struct Inner {
     cle_liens: [u8; 32],
     stockage: tokio::sync::Mutex<()>,
     envois_video: AtomicI64,
+    administrateurs: Mutex<HashSet<String>>,
 }
 
 #[derive(Clone)]
@@ -193,7 +195,7 @@ impl AppState {
         now: Horloge,
     ) -> Self {
         AppState(Arc::new(Inner {
-            identity: Resolver::with_now(&config.gateway_url, now.clone()),
+            identity: Resolver::with_now(&config.gateway_url, &config.cookie, now.clone()),
             permission: Client::new(&config.aegis.url, &config.aegis.token, now.clone()),
             pool: OnceLock::new(),
             blocs_actifs,
@@ -214,6 +216,7 @@ impl AppState {
             cle_liens: rand::random(),
             stockage: tokio::sync::Mutex::new(()),
             envois_video: AtomicI64::new(0),
+            administrateurs: Mutex::default(),
             config,
         }))
     }
@@ -255,15 +258,19 @@ impl AppState {
         self.droit(sub, catalogue::ACCES).await
     }
 
-    pub async fn gere_acces(&self, idn: &Identity) -> Result<bool, Indisponible> {
-        if idn
-            .roles
-            .iter()
-            .any(|r| *r == self.0.config.aegis.admin_role)
-        {
-            return Ok(true);
-        }
-        Ok(self.droits_de(idn).await?.a(catalogue::ADMIN_AEGIS))
+    pub async fn relire_administrateurs(&self) -> Result<Vec<String>, Indisponible> {
+        let r = self
+            .0
+            .permission
+            .appeler(reqwest::Method::GET, "/v1/administrators", None)
+            .await?;
+        let subs = crate::arrivee::textes(&r, "subs");
+        *self.0.administrateurs.lock().unwrap() = subs.iter().cloned().collect();
+        Ok(subs)
+    }
+
+    pub fn est_admin(&self, sub: &str) -> bool {
+        self.0.administrateurs.lock().unwrap().contains(sub)
     }
 
     pub async fn acces_serveur(

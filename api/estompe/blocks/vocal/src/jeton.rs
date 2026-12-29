@@ -50,7 +50,7 @@ pub(super) async fn jeton(
             }),
         ));
     }
-    let max = capacite(salon.limite);
+    let max = capacite(salon.limite, state.config().livekit.max_participants);
     match lk.admettre(&salon.id, &u.id, salon.limite).await {
         Ok(()) => {}
         Err(Erreur::Complet) => {

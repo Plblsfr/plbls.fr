@@ -204,7 +204,6 @@ describe('valeurs du battement', () => {
     expect(sectionDe('channel')).toBe('messagerie')
     expect(sectionDe('dm')).toBe('messagerie')
     expect(sectionDe('films')).toBe('entracte')
-    expect(sectionDe('regie')).toBe('regie')
     expect(sectionDe('admin')).toBe('admin')
     expect(sectionDe('stats')).toBe('sablier')
     expect(sectionDe('space')).toBe('autre')
@@ -213,15 +212,14 @@ describe('valeurs du battement', () => {
   })
 
   it('tient compte de l\'écran affiché hors de la messagerie', () => {
-    expect(sectionOuverte('ready', 'regie')).toBe('regie')
+    expect(sectionOuverte('ready', 'stats')).toBe('sablier')
     expect(sectionOuverte('sections', 'films')).toBe('entracte')
-    expect(sectionOuverte('admin', 'home')).toBe('admin')
     expect(sectionOuverte('activate', 'home')).toBe('autre')
     expect(sectionOuverte('denied', 'home')).toBe('autre')
   })
 
   it('ne compte une session que connectée', () => {
-    for (const p of ['ready', 'panne', 'sections', 'admin', 'activate', 'denied'] as const) expect(sessionOuverte(p)).toBe(true)
+    for (const p of ['ready', 'panne', 'sections', 'activate', 'denied'] as const) expect(sessionOuverte(p)).toBe(true)
     for (const p of ['loading', 'login'] as const) expect(sessionOuverte(p)).toBe(false)
   })
 })

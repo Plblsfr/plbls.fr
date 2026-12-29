@@ -56,6 +56,7 @@ pub struct Etat {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub meta: Option<Meta>,
     pub repeat: String,
+    pub auto: bool,
     pub history: Vec<Item>,
 }
 
@@ -145,6 +146,7 @@ impl Etat {
             waiting: BTreeSet::new(),
             meta: None,
             repeat: String::new(),
+            auto: false,
             history: Vec::new(),
         }
     }
@@ -381,7 +383,33 @@ pub fn pret(s: &Etat, u: &Utilisateur, pret: bool, attendre: bool, now: SystemTi
     Ok(Some(n))
 }
 
-pub fn options(s: &Etat, uid: &str, host_only: Option<bool>, repeat: Option<&str>) -> Resultat {
+pub fn attend_suite(s: &Etat) -> bool {
+    s.auto && s.queue.is_empty() && s.repeat.is_empty()
+}
+
+pub fn enchainer(s: &Etat, apres: &str, it: Item, now: SystemTime) -> Resultat {
+    if !attend_suite(s) || s.video != apres {
+        return Err(refus(StatusCode::CONFLICT, "la session a changé"));
+    }
+    let mut n = s.clone();
+    let par = it.by.clone();
+    n.queue.push(it);
+    if s.act == "ended" {
+        n.avancer();
+        n.at = now;
+        n.by = par;
+        n.by_id = String::new();
+    }
+    Ok(Some(n))
+}
+
+pub fn options(
+    s: &Etat,
+    uid: &str,
+    host_only: Option<bool>,
+    repeat: Option<&str>,
+    auto: Option<bool>,
+) -> Resultat {
     let mut n = s.clone();
     if let Some(h) = host_only {
         if s.host != uid {
@@ -403,6 +431,12 @@ pub fn options(s: &Etat, uid: &str, host_only: Option<bool>, repeat: Option<&str
             return Err(refus(StatusCode::BAD_REQUEST, "mode de répétition inconnu"));
         }
         n.repeat = r.to_string();
+    }
+    if let Some(a) = auto {
+        if !peut_piloter(s, uid) {
+            return Err(refus(StatusCode::FORBIDDEN, SEUL_HOTE));
+        }
+        n.auto = a;
     }
     Ok(Some(n))
 }
@@ -586,7 +620,9 @@ mod tests {
         assert!(e.host_only);
         assert_eq!(e.host, "a");
         assert_eq!(
-            options(&e, "a", Some(false), None).unwrap_err().statut,
+            options(&e, "a", Some(false), None, None)
+                .unwrap_err()
+                .statut,
             StatusCode::FORBIDDEN
         );
         for action in ["play", "pause", "seek"] {
@@ -858,10 +894,48 @@ mod tests {
     }
 
     #[test]
+    fn la_lecture_auto_remplit_la_file_ou_relance_apres_la_fin() {
+        let e = demarre(vec![it("1", "v", "a")]);
+        let auto = || Item {
+            by: "Lecture auto".into(),
+            by_id: String::new(),
+            ..it("s", "suite", "x")
+        };
+        assert!(!attend_suite(&e));
+        assert!(enchainer(&e, "v", auto(), t(200)).is_err());
+
+        let e = options(&e, "a", None, None, Some(true)).unwrap().unwrap();
+        assert!(attend_suite(&e));
+        assert!(enchainer(&e, "autre", auto(), t(200)).is_err());
+        let n = enchainer(&e, "v", auto(), t(200)).unwrap().unwrap();
+        assert_eq!(
+            (n.video.as_str(), n.queue.len(), n.at),
+            ("v", 1, e.at),
+            "le morceau en cours continue"
+        );
+        assert!(!attend_suite(&n));
+
+        let mut fin = act("ended", 0.0);
+        fin.rev = e.rev;
+        let finie = agir(&e, &u("a"), &fin, t(300)).unwrap().unwrap();
+        assert!(!finie.playing);
+        let n = enchainer(&finie, "v", auto(), t(310)).unwrap().unwrap();
+        assert_eq!(
+            (n.video.as_str(), n.playing, n.at, n.by.as_str()),
+            ("suite", true, t(310), "Lecture auto")
+        );
+        assert_eq!((n.queue.len(), n.history.len()), (0, 1));
+
+        let mut hote = e.clone();
+        hote.host_only = true;
+        assert!(options(&hote, "b", None, None, Some(false)).is_err());
+    }
+
+    #[test]
     fn repetition_d_un_morceau_et_de_la_file() {
         let mut e = demarre(vec![it("1", "v1", "a")]);
         e.queue = vec![it("2", "v2", "a")];
-        let mut un = options(&e, "a", None, Some("one")).unwrap().unwrap();
+        let mut un = options(&e, "a", None, Some("one"), None).unwrap().unwrap();
         un.rev = 3;
         let mut fin = act("ended", 0.0);
         fin.rev = 3;
@@ -870,7 +944,7 @@ mod tests {
         assert!(r.playing);
         assert_eq!(r.queue.len(), 1);
 
-        let mut tout = options(&e, "a", None, Some("all")).unwrap().unwrap();
+        let mut tout = options(&e, "a", None, Some("all"), None).unwrap().unwrap();
         for _ in 0..4 {
             fin.rev = tout.rev;
             tout = agir(&tout, &u("a"), &fin, t(9)).unwrap().unwrap();
@@ -1026,22 +1100,24 @@ mod tests {
     fn options_hote_et_repetition() {
         let e = demarre(vec![it("1", "v1", "a")]);
         assert_eq!(
-            options(&e, "b", Some(true), None).unwrap_err().statut,
+            options(&e, "b", Some(true), None, None).unwrap_err().statut,
             StatusCode::FORBIDDEN
         );
-        let h = options(&e, "a", Some(true), None).unwrap().unwrap();
+        let h = options(&e, "a", Some(true), None, None).unwrap().unwrap();
         assert!(h.host_only);
         assert_eq!(
-            options(&h, "b", None, Some("one")).unwrap_err().statut,
+            options(&h, "b", None, Some("one"), None)
+                .unwrap_err()
+                .statut,
             StatusCode::FORBIDDEN
         );
         assert_eq!(
-            options(&e, "a", None, Some("toujours"))
+            options(&e, "a", None, Some("toujours"), None)
                 .unwrap_err()
                 .message,
             "mode de répétition inconnu"
         );
-        let r = options(&e, "a", None, Some("all")).unwrap().unwrap();
+        let r = options(&e, "a", None, Some("all"), None).unwrap().unwrap();
         assert_eq!(r.repeat, "all");
         assert!(!r.host_only);
     }

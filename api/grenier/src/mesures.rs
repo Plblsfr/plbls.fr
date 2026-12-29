@@ -15,7 +15,6 @@ use crate::{
     http::{bd, invalide, ok, sans_contenu},
 };
 
-pub const CONSERVATION_JOURS: i32 = 30;
 const DISQUES_MAX: usize = 32;
 const TEXTE_MAX: usize = 64;
 
@@ -183,7 +182,7 @@ pub async fn historique(
     let periode = q.get("period").map_or("24h", String::as_str);
     let (heures, pas) = match periode {
         "24h" => (24, 300),
-        "30d" => (24 * CONSERVATION_JOURS, 7200),
+        "30d" => (24 * 30, 7200),
         _ => return Err(invalide("period : 24h ou 30d")),
     };
     let lignes = sqlx::query(
@@ -221,9 +220,9 @@ pub async fn historique(
     ))
 }
 
-pub async fn purger(pool: &PgPool) -> Result<u64, sqlx::Error> {
+pub async fn purger(pool: &PgPool, jours: i32) -> Result<u64, sqlx::Error> {
     sqlx::query("DELETE FROM mesures WHERE recue_le < now() - make_interval(days => $1)")
-        .bind(CONSERVATION_JOURS)
+        .bind(jours)
         .execute(pool)
         .await
         .map(|r| r.rows_affected())

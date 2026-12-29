@@ -46,15 +46,6 @@ describe('route de la section Tirelire', () => {
   })
 })
 
-describe('route de Pellicule', () => {
-  it('lit et écrit les adresses des photos', () => {
-    expect(parseHash('#/pellicule')).toEqual({ name: 'pellicule', section: undefined, id: undefined })
-    expect(parseHash('#/pellicule/album/a%201')).toEqual({ name: 'pellicule', section: 'album', id: 'a 1' })
-    expect(hrefs.pellicule()).toBe('#/pellicule')
-    expect(hrefs.pellicule('album', 'a 1')).toBe('#/pellicule/album/a%201')
-  })
-})
-
 describe('route du bloc Voyages', () => {
   it('lit et écrit les adresses des voyages', () => {
     expect(parseHash('#/voyages')).toEqual({ name: 'voyages', section: undefined, id: undefined, detail: undefined })
@@ -70,14 +61,13 @@ describe('route du bloc Voyages', () => {
 })
 
 describe('une adresse par page de réglages et par fiche', () => {
-  it('lit et écrit les réglages, l’administration, Entracte et Régie', () => {
+  it('lit et écrit les réglages, l’administration et Entracte', () => {
     expect(parseHash(hrefs.parametres())).toEqual({ name: 'parametres', section: undefined })
     expect(parseHash(hrefs.parametres('notifications'))).toEqual({ name: 'parametres', section: 'notifications' })
     expect(parseHash(hrefs.reglagesServeur('s1', 'roles'))).toEqual({ name: 'channel', serverId: 's1', reglages: 'roles' })
     expect(parseHash(hrefs.reglagesServeur('s1'))).toEqual({ name: 'channel', serverId: 's1', reglages: '' })
-    expect(parseHash('#/admin/acces/journal')).toEqual({ name: 'admin', section: 'acces', id: 'journal' })
+    expect(parseHash(hrefs.admin('logs'))).toEqual({ name: 'admin', section: 'logs', id: undefined })
     expect(parseHash(hrefs.films('admin', 'fiche', 'radarr-12'))).toEqual({ name: 'films', section: 'admin', id: 'fiche', detail: 'radarr-12' })
-    expect(parseHash(`${hrefs.regie('sheet', 'radarr', 12)}?q=orb`)).toEqual({ name: 'regie', section: 'sheet', id: 'radarr', detail: '12', requete: 'q=orb' })
   })
 
   it('garde le filtre dans l’adresse sans ajouter d’étape', () => {

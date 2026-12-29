@@ -5,7 +5,7 @@ use crate::{
     garde::Garde,
     routes,
     sondes::{Sonde, a_verifier, enregistrer, sonder, verifier},
-    testutil::{Env, appel_sur, env, faux, requete},
+    testutil::{Env, appel_sur, env, faux},
 };
 
 fn saisie(cible: &str) -> Value {
@@ -38,50 +38,26 @@ fn sonde(genre: &str, cible: &str) -> Sonde {
 }
 
 #[tokio::test]
-async fn chaque_route_protegee_refuse_sans_session_et_sans_permission() {
+async fn chaque_route_protegee_exige_taniere() {
     let Some(e) = env().await else { return };
     let mut protegees = 0;
     for (route, _) in routes::table() {
         let chemin = route.chemin.replace("{id}", "1");
         let m = route.methode.as_str();
-        if !matches!(route.garde, Garde::Droit(_)) {
+        if !matches!(route.garde, Garde::Taniere) {
             continue;
         }
         protegees += 1;
         for (qui, attendu) in [
             (None, StatusCode::UNAUTHORIZED),
             (Some("invalide"), StatusCode::UNAUTHORIZED),
-            (Some("personne"), StatusCode::FORBIDDEN),
+            (Some("personne"), StatusCode::UNAUTHORIZED),
         ] {
             let r = appel_sur(&e.app, qui, m, &chemin).await;
             assert_eq!(r.statut, attendu, "{m} {chemin} {qui:?}");
         }
     }
     assert_eq!(protegees, 4);
-    let moi = e.get("personne", "/api/me").await;
-    assert_eq!(moi.json()["permissions"]["admin"], false);
-    assert_eq!(
-        e.get("alice", "/api/me").await.json()["permissions"]["admin"],
-        true
-    );
-}
-
-#[tokio::test]
-async fn ecriture_par_cookie_seulement_depuis_le_site() {
-    let Some(e) = env().await else { return };
-    for (origine, attendu) in [
-        ("https://ailleurs.fr", StatusCode::FORBIDDEN),
-        ("https://status.plbls.fr", StatusCode::CREATED),
-    ] {
-        let req = axum::http::Request::builder()
-            .method("POST")
-            .uri("/api/monitors")
-            .header("cookie", "__Secure-plbls_sid=alice")
-            .header("origin", origine)
-            .body(saisie("https://plbls.fr").to_string().into())
-            .unwrap();
-        assert_eq!(requete(&e.app, req).await.statut, attendu, "{origine}");
-    }
 }
 
 #[tokio::test]
@@ -121,8 +97,12 @@ async fn page_publique_sans_cible_ni_erreur_ni_surveillance_privee() {
     creer(&e, &saisie("http://cible-cachee:1/")).await;
     for s in a_verifier(e.state.pool()).await.unwrap() {
         let r = Err("cause-cachee".to_string());
-        enregistrer(e.state.pool(), &s, &r).await.unwrap();
-        enregistrer(e.state.pool(), &s, &r).await.unwrap();
+        enregistrer(e.state.pool(), "Europe/Paris", 2, &s, &r)
+            .await
+            .unwrap();
+        enregistrer(e.state.pool(), "Europe/Paris", 2, &s, &r)
+            .await
+            .unwrap();
     }
     let r = e.appel(None, "GET", "/api/status").await;
     let v = r.json();
@@ -143,21 +123,31 @@ async fn panne_apres_deux_echecs_puis_retour() {
     assert!(a_verifier(pool).await.unwrap().is_empty(), "déjà réservée");
     let echec = || Err::<i32, _>("réponse HTTP 500".to_string());
 
-    enregistrer(pool, &s, &Ok(40)).await.unwrap();
-    enregistrer(pool, &s, &echec()).await.unwrap();
+    enregistrer(pool, "Europe/Paris", 2, &s, &Ok(40))
+        .await
+        .unwrap();
+    enregistrer(pool, "Europe/Paris", 2, &s, &echec())
+        .await
+        .unwrap();
     let v = statut(&e).await;
     assert_eq!(v["monitors"][0]["state"], "up");
     assert_eq!(v["incidents"], json!([]));
 
-    enregistrer(pool, &s, &echec()).await.unwrap();
-    enregistrer(pool, &s, &echec()).await.unwrap();
+    enregistrer(pool, "Europe/Paris", 2, &s, &echec())
+        .await
+        .unwrap();
+    enregistrer(pool, "Europe/Paris", 2, &s, &echec())
+        .await
+        .unwrap();
     let v = statut(&e).await;
     assert_eq!(v["monitors"][0]["state"], "down");
     assert_eq!(v["incidents"].as_array().unwrap().len(), 1);
     assert_eq!(v["incidents"][0]["ended_at"], Value::Null);
     assert_eq!(v["incidents"][0]["started_at"], v["monitors"][0]["since"]);
 
-    enregistrer(pool, &s, &Ok(60)).await.unwrap();
+    enregistrer(pool, "Europe/Paris", 2, &s, &Ok(60))
+        .await
+        .unwrap();
     let v = statut(&e).await;
     assert_eq!(v["monitors"][0]["state"], "up");
     assert!(v["incidents"][0]["ended_at"].is_string());
@@ -174,14 +164,20 @@ async fn changer_la_cible_ferme_l_incident_et_ignore_la_sonde_en_cours() {
     let pool = e.state.pool();
     let s = a_verifier(pool).await.unwrap().remove(0);
     let echec = Err("x".to_string());
-    enregistrer(pool, &s, &echec).await.unwrap();
-    enregistrer(pool, &s, &echec).await.unwrap();
+    enregistrer(pool, "Europe/Paris", 2, &s, &echec)
+        .await
+        .unwrap();
+    enregistrer(pool, "Europe/Paris", 2, &s, &echec)
+        .await
+        .unwrap();
     let chemin = format!("/api/monitors/{}", m["id"]);
     let r = e
         .envoyer("alice", "PUT", &chemin, &saisie("https://nouvelle.fr"))
         .await;
     assert_eq!(r.json()["state"], "pending");
-    enregistrer(pool, &s, &echec).await.unwrap();
+    enregistrer(pool, "Europe/Paris", 2, &s, &echec)
+        .await
+        .unwrap();
     let v = statut(&e).await;
     assert_eq!(v["monitors"][0]["state"], "pending");
     assert!(v["incidents"][0]["ended_at"].is_string());
@@ -203,7 +199,9 @@ async fn changer_le_code_attendu_ignore_la_sonde_en_cours() {
     let chemin = format!("/api/monitors/{}", m["id"]);
     e.envoyer("alice", "PUT", &chemin, &v).await;
     let echec = Err("réponse HTTP 401".to_string());
-    enregistrer(pool, &ancienne, &echec).await.unwrap();
+    enregistrer(pool, "Europe/Paris", 2, &ancienne, &echec)
+        .await
+        .unwrap();
     let l = e.get("alice", "/api/monitors").await.json();
     assert_eq!(l[0]["checked_at"], Value::Null, "{l}");
 }

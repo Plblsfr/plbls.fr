@@ -16,17 +16,15 @@ const SECTION_DE_ROUTE = new Map<string, Section>([
   ['channel', 'messagerie'],
   ['dm', 'messagerie'],
   ['films', 'entracte'],
-  ['regie', 'regie'],
   ['admin', 'admin'],
   ['stats', 'sablier'],
 ])
 
 export const sectionDe = (route: string): Section => SECTION_DE_ROUTE.get(route) ?? 'autre'
 
-export const sessionOuverte = (phase: Phase): boolean => phase === 'ready' || phase === 'panne' || phase === 'sections' || phase === 'admin' || phase === 'activate' || phase === 'denied'
+export const sessionOuverte = (phase: Phase): boolean => phase === 'ready' || phase === 'panne' || phase === 'sections' || phase === 'activate' || phase === 'denied'
 
 export const sectionOuverte = (phase: Phase, route: string): Section => {
-  if (phase === 'admin') return 'admin'
   if (phase === 'ready' || phase === 'panne' || phase === 'sections') return sectionDe(route)
   return 'autre'
 }

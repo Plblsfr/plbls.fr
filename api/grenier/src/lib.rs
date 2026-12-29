@@ -1,11 +1,9 @@
 #![allow(clippy::result_large_err)]
 
 pub mod config;
-pub mod droits;
 pub mod etat;
 pub mod garde;
 pub mod http;
-pub mod identite;
 pub mod interne;
 pub mod mesures;
 pub mod routes;

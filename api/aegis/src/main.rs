@@ -10,8 +10,9 @@ async fn main() -> anyhow::Result<()> {
     if settings.identity.secret.is_empty() {
         anyhow::bail!("GATEWAY_IDENTITE_SECRET est vide");
     }
+    let env = commun::env::Env::charger();
     let db = PgPoolOptions::new()
-        .max_connections(10)
+        .max_connections(commun::env::connexions_max(&env))
         .connect(&settings.database.url)
         .await?;
     MIGRATIONS.run(&db).await?;

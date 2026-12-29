@@ -13,7 +13,7 @@ pub async fn verifier_fuseau(pool: &PgPool, fuseau: &str) -> Result<(), String> 
     if connu {
         Ok(())
     } else {
-        Err(format!("SABLIER_FUSEAU inconnu de PostgreSQL : {fuseau}"))
+        Err(format!("FUSEAU inconnu de PostgreSQL : {fuseau}"))
     }
 }
 
@@ -297,6 +297,6 @@ mod tests {
         assert!(verifier_fuseau(pool, "Europe/Paris").await.is_ok());
         assert!(verifier_fuseau(pool, "UTC").await.is_ok());
         let erreur = verifier_fuseau(pool, "Europe/Lutece").await.unwrap_err();
-        assert!(erreur.contains("SABLIER_FUSEAU") && erreur.contains("Europe/Lutece"));
+        assert!(erreur.contains("FUSEAU") && erreur.contains("Europe/Lutece"));
     }
 }

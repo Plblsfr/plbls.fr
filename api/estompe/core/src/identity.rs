@@ -9,11 +9,10 @@ use reqwest::StatusCode;
 use sha2::{Digest, Sha256};
 
 use crate::{
-    http::{champ, champ_texte, lire_corps, premier_objet},
+    http::{champ_texte, lire_corps, premier_objet},
     permission::{NOUVEL_ESSAI, SECOURS},
 };
 
-pub const COOKIE_NAME: &str = "__Secure-plbls_sid";
 const CACHE_TTL: Duration = Duration::from_secs(30);
 const CACHE_MAX: usize = 1000;
 
@@ -22,7 +21,6 @@ pub struct Identity {
     pub sub: String,
     pub username: String,
     pub email: String,
-    pub roles: Vec<String>,
     pub via_cookie: bool,
 }
 
@@ -38,36 +36,6 @@ pub struct Cred {
     pub cookie: bool,
 }
 
-pub fn cred_of(headers: &HeaderMap) -> Option<Cred> {
-    if let Some(a) = headers
-        .get(header::AUTHORIZATION)
-        .and_then(|v| v.to_str().ok())
-        && a.starts_with("Bearer ")
-    {
-        return Some(Cred {
-            value: a.to_string(),
-            cookie: false,
-        });
-    }
-    headers
-        .get_all(header::COOKIE)
-        .iter()
-        .filter_map(|v| v.to_str().ok())
-        .flat_map(|ligne| ligne.split(';'))
-        .filter_map(|c| c.trim().split_once('='))
-        .find(|(nom, _)| *nom == COOKIE_NAME)
-        .map(|(_, v)| {
-            v.strip_prefix('"')
-                .and_then(|v| v.strip_suffix('"'))
-                .unwrap_or(v)
-        })
-        .filter(|v| !v.is_empty())
-        .map(|v| Cred {
-            value: v.to_string(),
-            cookie: true,
-        })
-}
-
 struct Entree {
     identite: Identity,
     fraiche: Instant,
@@ -78,6 +46,7 @@ type Horloge = Arc<dyn Fn() -> Instant + Send + Sync>;
 
 struct Inner {
     base_url: String,
+    cookie: String,
     client: reqwest::Client,
     now: Horloge,
     cache: Mutex<HashMap<[u8; 32], Entree>>,
@@ -87,13 +56,14 @@ struct Inner {
 pub struct Resolver(Arc<Inner>);
 
 impl Resolver {
-    pub fn new(gateway_url: &str) -> Self {
-        Self::with_now(gateway_url, Arc::new(Instant::now))
+    pub fn new(gateway_url: &str, cookie: &str) -> Self {
+        Self::with_now(gateway_url, cookie, Arc::new(Instant::now))
     }
 
-    pub fn with_now(gateway_url: &str, now: Horloge) -> Self {
+    pub fn with_now(gateway_url: &str, cookie: &str, now: Horloge) -> Self {
         Resolver(Arc::new(Inner {
             base_url: gateway_url.trim_end_matches('/').to_string(),
+            cookie: cookie.to_string(),
             client: reqwest::Client::builder()
                 .timeout(Duration::from_secs(5))
                 .redirect(reqwest::redirect::Policy::none())
@@ -102,6 +72,36 @@ impl Resolver {
             now,
             cache: Mutex::new(HashMap::new()),
         }))
+    }
+
+    pub fn cred_of(&self, headers: &HeaderMap) -> Option<Cred> {
+        if let Some(a) = headers
+            .get(header::AUTHORIZATION)
+            .and_then(|v| v.to_str().ok())
+            && a.starts_with("Bearer ")
+        {
+            return Some(Cred {
+                value: a.to_string(),
+                cookie: false,
+            });
+        }
+        headers
+            .get_all(header::COOKIE)
+            .iter()
+            .filter_map(|v| v.to_str().ok())
+            .flat_map(|ligne| ligne.split(';'))
+            .filter_map(|c| c.trim().split_once('='))
+            .find(|(nom, _)| *nom == self.0.cookie)
+            .map(|(_, v)| {
+                v.strip_prefix('"')
+                    .and_then(|v| v.strip_suffix('"'))
+                    .unwrap_or(v)
+            })
+            .filter(|v| !v.is_empty())
+            .map(|v| Cred {
+                value: v.to_string(),
+                cookie: true,
+            })
     }
 
     pub async fn resolve(&self, cred: Option<&Cred>) -> Result<Identity, Erreur> {
@@ -128,7 +128,7 @@ impl Resolver {
         }
         let requete = inner.client.get(format!("{}/auth/me", inner.base_url));
         let valeur = if cred.cookie {
-            format!("{COOKIE_NAME}={}", cred.value)
+            format!("{}={}", inner.cookie, cred.value)
         } else {
             cred.value.clone()
         };
@@ -158,13 +158,6 @@ impl Resolver {
             sub: texte("id")?,
             username: texte("name")?,
             email: texte("email")?,
-            roles: match champ(&objet, "roles") {
-                Some(serde_json::Value::Array(r)) => r
-                    .iter()
-                    .filter_map(|v| v.as_str().map(str::to_string))
-                    .collect(),
-                _ => Vec::new(),
-            },
             via_cookie: cred.cookie,
         };
         if id.sub.is_empty() {
@@ -205,6 +198,8 @@ mod tests {
     use super::*;
     use crate::testutil::{Requete, faux};
 
+    const COOKIE_NAME: &str = "sid";
+
     fn gateway(r: &Requete) -> (u16, Vec<u8>) {
         let bearer = r.entete("authorization") == "Bearer ok";
         let cookie = r.entete("cookie") == format!("{COOKIE_NAME}=good");
@@ -213,7 +208,7 @@ mod tests {
         }
         (
             200,
-            br#"{"id":"u1","name":"alice","email":"a@x.fr","roles":["user","aegis-admin",3]}"#
+            br#"{"id":"u1","name":"alice","email":"a@x.fr","roles":["user","administrateur",3]}"#
                 .to_vec(),
         )
     }
@@ -241,7 +236,7 @@ mod tests {
     #[tokio::test]
     async fn resolve_bearer_et_cookie() {
         let g = faux(gateway).await;
-        let v = Resolver::new(&g.url);
+        let v = Resolver::new(&g.url, COOKIE_NAME);
         let id = v.resolve(Some(&bearer("ok"))).await.unwrap();
         assert_eq!(
             id,
@@ -249,7 +244,6 @@ mod tests {
                 sub: "u1".into(),
                 username: "alice".into(),
                 email: "a@x.fr".into(),
-                roles: vec!["user".into(), "aegis-admin".into()],
                 via_cookie: false
             }
         );
@@ -282,7 +276,7 @@ mod tests {
             ),
         ] {
             let g = faux(move |_| (statut, corps.clone().into_bytes())).await;
-            let v = Resolver::new(&g.url);
+            let v = Resolver::new(&g.url, COOKIE_NAME);
             assert_eq!(
                 v.resolve(Some(&bearer("ok"))).await,
                 Err(Erreur::Unavailable),
@@ -292,7 +286,9 @@ mod tests {
         for statut in [401, 403] {
             let g = faux(move |_| (statut, vec![])).await;
             assert_eq!(
-                Resolver::new(&g.url).resolve(Some(&bearer("ok"))).await,
+                Resolver::new(&g.url, COOKIE_NAME)
+                    .resolve(Some(&bearer("ok")))
+                    .await,
                 Err(Erreur::Invalid)
             );
         }
@@ -301,7 +297,7 @@ mod tests {
     #[tokio::test]
     async fn json_lu() {
         let g = faux(|_| (200, br#"{"ID":"u1","Name":null} {"autre":1}"#.to_vec())).await;
-        let id = Resolver::new(&g.url)
+        let id = Resolver::new(&g.url, COOKIE_NAME)
             .resolve(Some(&bearer("ok")))
             .await
             .unwrap();
@@ -312,7 +308,7 @@ mod tests {
     async fn cache_trente_secondes() {
         let g = faux(gateway).await;
         let (now, t) = horloge();
-        let v = Resolver::with_now(&g.url, now);
+        let v = Resolver::with_now(&g.url, COOKIE_NAME, now);
         v.resolve(Some(&bearer("ok"))).await.unwrap();
         v.resolve(Some(&bearer("ok"))).await.unwrap();
         assert_eq!(g.appels(), 1);
@@ -339,7 +335,7 @@ mod tests {
         })
         .await;
         let (now, t) = horloge();
-        let v = Resolver::with_now(&g.url, now);
+        let v = Resolver::with_now(&g.url, COOKIE_NAME, now);
         let ok = bearer("ok");
         v.resolve(Some(&ok)).await.unwrap();
         *panne.lock().unwrap() = true;
@@ -360,7 +356,7 @@ mod tests {
     async fn plafond_du_cache() {
         let g = faux(|_| (200, br#"{"id":"u1"}"#.to_vec())).await;
         let (now, t) = horloge();
-        let v = Resolver::with_now(&g.url, now);
+        let v = Resolver::with_now(&g.url, COOKIE_NAME, now);
         for i in 0..CACHE_MAX {
             v.resolve(Some(&bearer(&i.to_string()))).await.unwrap();
         }
@@ -379,7 +375,7 @@ mod tests {
         let g = faux(gateway).await;
         let url = g.url.clone();
         drop(g);
-        let v = Resolver::new(&url);
+        let v = Resolver::new(&url, COOKIE_NAME);
         assert_eq!(
             v.resolve(Some(&bearer("ok"))).await,
             Err(Erreur::Unavailable)
@@ -388,17 +384,18 @@ mod tests {
 
     #[test]
     fn justificatif_du_client() {
+        let v = Resolver::new("http://gateway.test", COOKIE_NAME);
         let mut h = HeaderMap::new();
-        assert_eq!(cred_of(&h), None);
+        assert_eq!(v.cred_of(&h), None);
         h.insert(header::AUTHORIZATION, "Basic x".parse().unwrap());
-        assert_eq!(cred_of(&h), None);
+        assert_eq!(v.cred_of(&h), None);
         h.insert(
             header::COOKIE,
             format!("a=b; {COOKIE_NAME}=\"abc\"; c=d").parse().unwrap(),
         );
-        assert_eq!(cred_of(&h), Some(cookie("abc")));
+        assert_eq!(v.cred_of(&h), Some(cookie("abc")));
         h.insert(header::AUTHORIZATION, "Bearer tok".parse().unwrap());
-        assert_eq!(cred_of(&h), Some(bearer("tok")));
+        assert_eq!(v.cred_of(&h), Some(bearer("tok")));
         let mut h = HeaderMap::new();
         h.append(
             header::COOKIE,
@@ -408,13 +405,13 @@ mod tests {
             header::COOKIE,
             format!("{COOKIE_NAME}=second").parse().unwrap(),
         );
-        assert_eq!(cred_of(&h), Some(cookie("premier")));
+        assert_eq!(v.cred_of(&h), Some(cookie("premier")));
         let mut h = HeaderMap::new();
         h.append(header::COOKIE, format!("{COOKIE_NAME}=").parse().unwrap());
         h.append(
             header::COOKIE,
             format!("{COOKIE_NAME}=second").parse().unwrap(),
         );
-        assert_eq!(cred_of(&h), None);
+        assert_eq!(v.cred_of(&h), None);
     }
 }

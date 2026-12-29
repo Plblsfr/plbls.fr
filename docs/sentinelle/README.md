@@ -1,7 +1,7 @@
 # Sentinelle
 
 Rassemble les journaux de tous les backends Rust de plbls.fr et du VPS, y repère les erreurs, les accès anormaux et les signes d'intrusion, liste les
-failles connues, prévient les administrateurs, et montre le tout dans l'Administration d'Estompe. Routes : [`openapi.yaml`](openapi.yaml). Code : [`api/sentinelle`](../../api/sentinelle/README.md).
+failles connues, prévient les administrateurs, et montre le tout dans [Tanière](../taniere/README.md). Routes : [`openapi.yaml`](openapi.yaml). Code : [`api/sentinelle`](../../api/sentinelle/README.md).
 La disponibilité des sites est suivie par Vigie, le NAS par Grenier.
 
 ## Envoi
@@ -42,7 +42,8 @@ alors signalé au bout de 10 minutes. Ce qui se passe dans les conteneurs n'est 
 `.github/workflows/sentinelle-analyse.yml` (`scripts/sentinelle/analyser.mjs`) passe Trivy chaque matin sur tous les `Cargo.lock` et `package-lock.json` (services,
 fronts, apps) et sur chaque image du compose (`:latest`), puis vérifie de l'extérieur que les pages internes ne répondent pas et que les certificats ont plus
 de 14 jours devant eux. Seules les failles graves et critiques sont envoyées ; rien n'est écrit dans les journaux du workflow, publics.
-Les dépendances Gradle ne sont pas analysées. Page ou domaine à surveiller : `PRIVEES` et `DOMAINES` du script.
+Les dépendances Gradle ne sont pas analysées. Page ou domaine à surveiller : `PRIVEES` et `DOMAINES` du script ; Tanière n'y est pas,
+joignable par Tailscale seulement.
 
 ## Anomalies
 
@@ -67,15 +68,14 @@ ligne a moins de 15 minutes. Les règles sont dans `api/sentinelle/src/regles.rs
 
 « Administrateur » : un compte qui a fait une action d'administration ou lu le journal dans les 30 derniers jours.
 
-Une alerte est un message de Plbls, avec notification, aux comptes `aegis:admin`. Les alertes d'une même minute sont groupées ; si Estompe est arrêtée, elles
+Une alerte est un message de Plbls, avec notification, aux comptes qui ont le rôle Keycloak `administrateur`. Les alertes d'une même minute sont groupées ; si Estompe est arrêtée, elles
 partent à son retour. Sentinelle ne bloque personne : une adresse IP partagée (entreprise, opérateur mobile) peut dépasser un seuil sans malveillance.
 Si Sentinelle elle-même s'arrête, rien ne part : surveiller `https://api.plbls.fr/sentinelle/healthz` avec Vigie.
 
 ## Affichage et conservation
 
-La section « Sécurité » de l'Administration (`https://plbls.fr/#/admin/sentinelle`) apparaît avec la permission aegis `sentinelle:admin` (fermée par
-défaut), si l'image web a `SENTINELLE_PUBLIC_URL` : anomalies, erreurs fréquentes, activité de chaque service, failles connues, et journal filtrable par
-service, type, gravité, texte, adresse IP, compte ou requête. Code : `web/estompe/src/sections/sentinelle`.
+Dans Tanière, pages « Sécurité » et « Journal » (jeton `TANIERE_TOKEN`) : anomalies, erreurs fréquentes, activité de chaque service, failles connues, et journal filtrable par
+service, type, gravité, texte, adresse IP, compte ou requête. Code : `web/taniere/src/sections/sentinelle`.
 
 Les lignes courantes sont gardées 7 jours ; les refus, les erreurs, les types suivis ci-dessus et les anomalies 30 jours. Changer une durée : aussi dans
 `web/estompe/public/confidentialite.html`.
@@ -91,12 +91,11 @@ Les lignes courantes sont gardées 7 jours ; les refus, les erreurs, les types s
    ```
 
    Sans effet contre le compte `plbls` s'il est superutilisateur de PostgreSQL (`\du`) : lui retirer ce droit.
-2. Dans Vault et dans les variables de la stack : `AEGIS_TOKEN_SENTINELLE`, `SENTINELLE_DATABASE_PASSWORD` et `SENTINELLE_ANALYSE_TOKEN` (`secret/sentinelle`),
-   `SENTINELLE_TOKEN` (`secret/commun`), de longues valeurs aléatoires. Tous les backends Rust lisent `SENTINELLE_TOKEN` : redéployer toute la stack.
+2. Dans Vault et dans les variables de la stack : `SENTINELLE_DATABASE_PASSWORD` et `SENTINELLE_ANALYSE_TOKEN` (`secret/sentinelle`),
+   `SENTINELLE_TOKEN` et `TANIERE_TOKEN` (`secret/commun`), de longues valeurs aléatoires. Tous les backends Rust lisent `SENTINELLE_TOKEN` : redéployer toute la stack.
 3. Route `api.plbls.fr/sentinelle` vers `sentinelle-api` port 8080, chemin retiré avant de transmettre. La réception des journaux répond 404 à travers elle.
-4. Permission `sentinelle:admin` dans Administration › accès d'Estompe.
-5. Keycloak : enregistrement des évènements et rôle `view-events` ([`docs/security/keycloak.md`](../security/keycloak.md#évènements)).
-6. VPS, avec `jq` et `curl` installés, en `root`, depuis une copie du dépôt :
+4. Keycloak : enregistrement des évènements et rôle `view-events` ([`docs/security/keycloak.md`](../security/keycloak.md#évènements)).
+5. VPS, avec `jq` et `curl` installés, en `root`, depuis une copie du dépôt :
 
    ```bash
    install -D -m 755 scripts/sentinelle/vps.sh /opt/sentinelle-vps/vps.sh
@@ -108,5 +107,5 @@ Les lignes courantes sont gardées 7 jours ; les refus, les erreurs, les types s
    ```
 
    Il écrit à `127.0.0.1:8103`, publié par le compose sur la machine seulement.
-7. GitHub, environnement `packages` : secrets `SENTINELLE_ANALYSE_TOKEN` (la valeur de Vault) et `SENTINELLE_PACKAGES_TOKEN` (jeton classique `read:packages` seulement),
+6. GitHub, environnement `packages` : secrets `SENTINELLE_ANALYSE_TOKEN` (la valeur de Vault) et `SENTINELLE_PACKAGES_TOKEN` (jeton classique `read:packages` seulement),
    puis lancer `sentinelle-analyse` à la main une fois.

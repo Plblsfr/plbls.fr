@@ -1,8 +1,5 @@
 #![allow(dead_code)]
-use std::{
-    collections::HashMap,
-    sync::{Arc, Mutex},
-};
+use std::sync::{Arc, Mutex};
 
 use axum::{
     Router,
@@ -11,7 +8,7 @@ use axum::{
     http::{HeaderMap, StatusCode},
     response::IntoResponse,
 };
-use serde_json::{Value, json};
+use serde_json::Value;
 use tokio::{net::TcpListener, task::JoinHandle};
 use tower::ServiceExt;
 
@@ -123,97 +120,21 @@ pub async fn faux_json(reponse: impl Fn(&Requete) -> (u16, Value) + Send + Sync 
     .await
 }
 
-pub type DroitsFaux = Arc<Mutex<HashMap<String, Vec<&'static str>>>>;
-
-pub fn droits_par_defaut() -> DroitsFaux {
-    Arc::new(Mutex::new(HashMap::from([
-        ("sub-personne".to_string(), vec![]),
-        ("sub-admin".to_string(), vec!["admin"]),
-    ])))
-}
-
-pub async fn faux_gateway() -> Faux {
-    faux_avec_entetes(|r| {
-        let qui = r
-            .entete("authorization")
-            .strip_prefix("Bearer ")
-            .unwrap_or_default()
-            .to_string();
-        let qui = if qui.is_empty() {
-            r.entete("cookie")
-                .split("plbls_sid=")
-                .nth(1)
-                .unwrap_or_default()
-                .to_string()
-        } else {
-            qui
-        };
-        match qui.as_str() {
-            "" | "invalide" => return (401, vec![], vec![]),
-            "panne" => return (500, vec![], vec![]),
-            _ => {}
-        }
-        (
-            200,
-            vec![("content-type", "application/json".to_string())],
-            json!({"id": format!("sub-{qui}"), "name": qui, "email": format!("{qui}@x.fr")})
-                .to_string()
-                .into_bytes(),
-        )
-    })
-    .await
-}
-
-pub async fn faux_aegis(droits: DroitsFaux) -> Faux {
-    faux_avec_entetes(move |r| {
-        if r.chemin == "/v1/manifest" {
-            return (200, vec![], b"{}".to_vec());
-        }
-        let sub = r.json()["sub"].as_str().unwrap_or_default().to_string();
-        let perms: serde_json::Map<String, Value> = droits
-            .lock()
-            .unwrap()
-            .get(&sub)
-            .cloned()
-            .unwrap_or_default()
-            .iter()
-            .map(|p| (format!("regie:{p}"), json!({"allow": ["*"], "deny": []})))
-            .collect();
-        (
-            200,
-            vec![("content-type", "application/json".to_string())],
-            json!({"sub": sub, "permissions": perms})
-                .to_string()
-                .into_bytes(),
-        )
-    })
-    .await
-}
-
 pub struct Env {
     pub app: Router,
     pub state: AppState,
-    pub droits: DroitsFaux,
-    pub gateway: Faux,
-    pub aegis: Faux,
 }
 
 pub async fn env_avec(regler: impl FnOnce(&mut Config)) -> Env {
-    let droits = droits_par_defaut();
-    let gateway = faux_gateway().await;
-    let aegis = faux_aegis(droits.clone()).await;
-    let mut cfg = Config::from_env(|_| None).expect("configuration de test");
-    cfg.gateway_url = gateway.url.clone();
-    cfg.aegis = Some((aegis.url.clone(), "jeton-aegis".into()));
-    cfg.origines = vec!["https://estompe.plbls.fr".into()];
+    let mut cfg =
+        Config::from_env(|k| (k != "REGIE_DEPOTS").then(|| commun::env::reglage_du_depot(k))?)
+            .expect("configuration de test");
+    cfg.jeton_taniere = "admin".into();
     regler(&mut cfg);
     let state = AppState::new(cfg);
     Env {
         app: routes::routeur(state.clone()),
         state,
-        droits,
-        gateway,
-        aegis,
     }
 }
 
@@ -246,7 +167,9 @@ pub async fn appel_sur(
 ) -> Rep {
     let mut b = axum::http::Request::builder().method(methode).uri(chemin);
     if let Some(q) = qui {
-        b = b.header("authorization", format!("Bearer {q}"));
+        b = b
+            .header("authorization", format!("Bearer {q}"))
+            .header(commun::taniere::SUB, "sub-admin");
     }
     for (k, v) in entetes {
         b = b.header(*k, *v);

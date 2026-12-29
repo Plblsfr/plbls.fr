@@ -1,19 +1,10 @@
 use std::{sync::Arc, time::Duration};
 
-use crate::{
-    config::Config,
-    droits::{Aegis, Droits, Injoignable},
-    identite::{Identite, Resolveur},
-    qbittorrent::Session,
-};
-
-pub const PERIODE_MANIFESTE: Duration = Duration::from_secs(600);
+use crate::{config::Config, qbittorrent::Session};
 
 pub struct Inner {
     cfg: Config,
     http: reqwest::Client,
-    identites: Resolveur,
-    aegis: Option<Aegis>,
     qbittorrent: Session,
     suivi: crate::suivi::Suivi,
     depots: crate::depots::Etat,
@@ -29,15 +20,9 @@ pub fn client_http() -> reqwest::Client {
 impl AppState {
     pub fn new(cfg: Config) -> Self {
         let http = client_http();
-        let aegis = cfg
-            .aegis
-            .as_ref()
-            .map(|(url, jeton)| Aegis::new(url, jeton, http.clone()));
         Self(Arc::new(Inner {
-            identites: Resolveur::new(&cfg.gateway_url, http.clone()),
             cfg,
             http,
-            aegis,
             qbittorrent: Session::default(),
             suivi: crate::suivi::Suivi::default(),
             depots: crate::depots::Etat::default(),
@@ -52,14 +37,6 @@ impl AppState {
         &self.0.http
     }
 
-    pub fn identites(&self) -> &Resolveur {
-        &self.0.identites
-    }
-
-    pub fn aegis(&self) -> Option<&Aegis> {
-        self.0.aegis.as_ref()
-    }
-
     pub fn session_qbittorrent(&self) -> &Session {
         &self.0.qbittorrent
     }
@@ -70,30 +47,5 @@ impl AppState {
 
     pub fn depots(&self) -> &crate::depots::Etat {
         &self.0.depots
-    }
-
-    pub async fn droits_de(&self, id: &Identite) -> Result<Droits, Injoignable> {
-        match &self.0.aegis {
-            Some(a) => a.droits(id).await,
-            None => Ok(Droits::default()),
-        }
-    }
-
-    pub fn demarrer_taches(&self) {
-        if self.aegis().is_none() {
-            return;
-        }
-        let etat = self.clone();
-        tokio::spawn(async move {
-            let mut t = tokio::time::interval(PERIODE_MANIFESTE);
-            loop {
-                t.tick().await;
-                if let Some(a) = etat.aegis()
-                    && let Err(e) = a.envoyer_manifeste().await
-                {
-                    tracing::warn!("manifeste non envoyé à aegis : {e}");
-                }
-            }
-        });
     }
 }

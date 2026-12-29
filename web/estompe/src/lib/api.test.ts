@@ -166,15 +166,9 @@ describe('api', () => {
 
   it("construit les routes de l'espace d'administration", async () => {
     fetchMock.mockImplementation(async () => json(204))
-    await api.adminUsers('a b')
-    await api.suspendUser('u1', true)
-    await api.suspendUser('u1', false)
     await api.adminDeleteServer('s1')
     const calls = fetchMock.mock.calls.map((c) => [c[0], c[1].method])
     expect(calls).toEqual([
-      ['/admin/users?q=a%20b', 'GET'],
-      ['/admin/users/u1/suspension', 'PUT'],
-      ['/admin/users/u1/suspension', 'DELETE'],
       ['/admin/servers/s1', 'DELETE'],
     ])
   })

@@ -36,7 +36,6 @@
   const canInvites = $derived(app.can(sid, 'create_invites'))
   const canRoles = $derived(app.can(sid, 'manage_roles'))
   const canAudit = $derived(app.can(sid, 'view_audit_log'))
-  const canIcon = $derived(canServer || app.isAdmin)
   const canBan = $derived(app.can(sid, 'ban_members'))
   const manager = $derived(canServer || canChannels || canInvites || canRoles || canAudit || canBan || owner)
   type Tab = 'overview' | 'invitations' | 'notifications' | 'emojis' | 'sounds' | 'channels' | 'roles' | 'audit' | 'bans'
@@ -138,7 +137,6 @@
   }
 
   const mine = $derived(emojis.list.filter((e) => e.server_id === detail.server.id))
-  const MAX_EMOJIS = 50
   const author = (id: string) => app.nomDe(id, 'ancien membre', sid)
   const canEditEmoji = (e: { created_by: string }) => owner || e.created_by === app.meId
   let pending = $state<{ file: File; url: string; name: string } | null>(null)
@@ -320,7 +318,7 @@
       {:else}<Attente texte="Lecture de tes réglages…" erreur="Tes réglages n’ont pas pu être lus." reessayer={() => app.loadNotifySettings()} />{/if}
     {:else if tab === 'emojis'}
       <section class="v-card ssp-card">
-        <div class="ssp-sec-h"><h2 class="ssp-sec-t grow">Emojis du serveur</h2><span class="v-mono v-mute">{mine.length} / {MAX_EMOJIS} emojis</span></div>
+        <div class="ssp-sec-h"><h2 class="ssp-sec-t grow">Emojis du serveur</h2><span class="v-mono v-mute">{mine.length} / {app.maximums.emojis} emojis</span></div>
         <p class="v-note">Utilisables avec <code class="v-mono">:nom:</code> dans les messages. Une photo est réduite toute seule. Un GIF reste animé s’il fait 256 px et {sizeLabel(app.limits.emoji)} au plus.</p>
         {#if pending}
           <div class="v-well ssp-pending">
@@ -335,7 +333,7 @@
               <Bouton compact disabled={!/^[a-z0-9_]{2,32}$/.test(pending.name)} onclick={addEmoji}>Ajouter</Bouton>
             </div>
           </div>
-        {:else if mine.length < MAX_EMOJIS}
+        {:else if mine.length < app.maximums.emojis}
           <div class="ssp-drop" class:over role="group" aria-label="Ajouter un emoji" ondragover={(e) => { e.preventDefault(); over = true }} ondragleave={() => (over = false)} ondrop={(e) => { e.preventDefault(); over = false; void stageEmoji(e.dataTransfer?.files[0]) }}>
             <span class="ssp-drop-i"><Icon name="envoie" size={28} /></span>
             <b class="grow"><span class="a-la-souris">Glisse une image ici</span><span class="au-doigt">Choisis une image</span></b>
@@ -392,11 +390,11 @@
         {/each}
       </section>
     {:else}
-      {#if canServer || canIcon}
+      {#if canServer}
         <section class="ssp-sec">
           <h2 class="ssp-sec-t">Identité</h2>
           <div class="ssp-identity">
-            {#if canIcon}
+            {#if canServer}
               <div class="ssp-icon-btn">
                 <span class="ssp-icon">
                   {#if iconPreview}<span class="plbls-avatar sv-icon"><img class="av-img" src={iconPreview} alt="Nouvelle icône" /></span>
@@ -421,7 +419,7 @@
                 </span>
                 <b class="v-ell">{name.trim() || detail.server.name}</b>
                 <span class="grow"></span>
-                {#if canIcon && (iconPreview || (detail.server.icon_version && !iconRemoved))}
+                {#if canServer && (iconPreview || (detail.server.icon_version && !iconRemoved))}
                   <button class="plbls-button plbls-button--compact plbls-button--discret ssp-dgr" onclick={() => { iconFile = null; iconRemoved = !!detail.server.icon_version }}>Supprimer l'icône</button>
                 {/if}
               </div>

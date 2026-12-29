@@ -41,7 +41,7 @@ Guide pas à pas : `docs/estompe/ticket-claude-code.md`. Les skills sont version
 | `/estompe-implement <n>` | worktree, commits locaux, `.ai/GH-<n>/verify.md` | suit le plan (ou les corrections), lance `scripts/estompe/check.sh`, prouve chaque critère |
 | `/estompe-code-review <n>` | section « Revue N » de `plan.md` | revue 1 : trois relecteurs filtrés ; revue 2 : corrections seules ; rapport seul |
 | `/estompe-pr <n>` | `changelog.d/<slug-court>.md`, push, PR (`Closes #<n>`) | commentaire sur l'issue, puis suppression du worktree |
-| `/estompe-release` | release, tags (paquets seulement, aucune release GitHub), texte de la note de version | issues livrées commentées ; rouvertes s'il reste un critère non vérifié |
+| `/estompe-release` | PR de `develop` vers `main` : changelog, note de version en JSON, consignes de déploiement | issues livrées commentées ; rouvertes s'il reste un critère non vérifié |
 
 Règles du cycle :
 - Un ticket est une issue GitHub de `Plblsfr/plbls.fr`, désignée par `#<n>` ; on la lit avec `gh issue view <n> --repo Plblsfr/plbls.fr --comments` et on la commente avec `gh issue comment`.
@@ -58,7 +58,7 @@ Règles du cycle :
 ## Version montée à la livraison
 
 La version de chaque élément (`api` et `app` pour Estompe ; `security`, `aegis`, `entracte`, `sablier`, `regie`, `tirelire`,
-`griffon`, `escale`, `pellicule`, `vigie`, `grenier`, `sentinelle`, `ui` pour les services ; `virage` pour l'appli GPS), stockée dans `.version`, monte **une seule fois par livraison**, quand on fusionne la PR de livraison
+`griffon`, `escale`, `pellicule`, `vigie`, `grenier`, `sentinelle`, `taniere`, `ui` pour les services ; `virage` pour l'appli GPS), stockée dans `.version`, monte **une seule fois par livraison**, quand on fusionne la PR de livraison
 (`develop` vers `main` ; versions écrites par le job `version` de `livraison.yml` avec `scripts/estompe/bump-version.mjs`). Pour chaque élément touché
 par les fusions en attente depuis la précédente PR de livraison :
 
@@ -75,7 +75,7 @@ Détails :
 - Éléments concernés = dossiers modifiés par la fusion : `api/estompe/` → api ; `web/estompe/` (front web, PWA et image `plateforme/`),
   `apps/estompe/windows/`, `apps/estompe/android/` et `apps/estompe/crates/` → app, une seule version pour toutes les interfaces.
   Un élément absent de `.version` part de 0.0.0.
-- Services : `api/<service>/` → ce service (et `web/vigie/` → vigie) ; `api/commun/` → tous les services Rust ; `packages/ui/` → ui.
+- Services : `api/<service>/` → ce service (et `web/vigie/` → vigie, `web/taniere/` → taniere) ; `api/commun/` → tous les services Rust ; `packages/ui/` → ui.
   Les fichiers `.md` de ces dossiers ne comptent pas pour un service.
   La CI recopie leur version dans `api/<service>/Cargo.toml`, `Cargo.lock`, `packages/ui/package.json` et `package-lock.json` : ne plus y modifier
   la version à la main (pour une majeure, modifier `.version`). Le tag `<service>-vX.Y.Z`, créé par la CI, reprend la version fusionnée par la PR de livraison.
@@ -93,7 +93,7 @@ Détails :
 
 ## Release et livraison
 
-Branche `release/…`, notes de version (administration › Nouveautés), forçage de mise à jour, tags `estompe-api-v*` et `estompe-app-v*` (paquets), release GitHub commune à toute la livraison : voir `docs/estompe/release.md` (lu par `/estompe-release`).
+Branche `release/…`, notes de version (Plbls › Administration › Nouveautés), forçage de mise à jour, tags `estompe-api-v*` et `estompe-app-v*` (paquets), release GitHub commune à toute la livraison : voir `docs/estompe/release.md` (lu par `/estompe-release`).
 Les tags sont créés par la CI à la fusion de la PR de livraison. Ne jamais écraser ni supprimer un tag existant ; en secours, pousser un tag seul (`push origin <tag>`), jamais `--tags`.
 
 ## Git et GitHub
@@ -156,7 +156,7 @@ Pendant le développement, du plus rapide au plus complet : `cargo check $(scrip
   `deploy/estompe/.env.example`. **Procédure complète : `api/estompe/README.md`, section « Ajouter un bloc ».**
 - `web/estompe/` : code commun à toutes les applications. `src/components` et `src/views` : cœur (Svelte 5, runes) ; `src/lib` : état
   (`store.svelte.ts`, `voice.svelte.ts`, `prefs.svelte.ts`, `api.ts`) et interface `Platform` (`platform.ts`). UI : `plbls-ui` embarquée
-  dans `src/vendor/plbls-ui`.
+  dans `src/vendor/plbls-ui`. `src/socle` : ce que les services partagent ; un service l'utilise, jamais l'inverse, et jamais un autre service (vérifié par `src/socle/regles.test.ts`).
 - Une plateforme = un dossier : `web/estompe/plateforme/` (image nginx, `docker/`), `apps/estompe/windows/` et `apps/estompe/android/` (coques Tauri : `src/platform.ts`,
   `src-tauri/`, `scripts/`). `apps/estompe/macos/` : front de l'app Mac, compilé avec le `src-tauri` de Windows. `apps/estompe/crates/core/` : code Rust et TS commun aux deux apps Tauri. Le frontend ne teste jamais la plateforme
   (`isDesktop`, agent) : il appelle `platform` ; un comportement propre à une plateforme s'ajoute dans son dossier (voir `web/estompe/README.md`).
@@ -238,7 +238,7 @@ Quand un ticket révèle un piège, la PR l'ajoute ici.
 - **Plein écran dans l'app Android** : le `WebChromeClient` de wry (`RustWebChromeClient`) annule tout passage en plein écran (`onShowCustomView` rend la main aussitôt) et wry l'installe après `onWebViewCreate`. `FullscreenChrome` (`Fullscreen.kt`) l'enveloppe au tour suivant de la boucle principale : il affiche la vue plein écran, masque les barres système et délègue au client de wry les méthodes que celui-ci redéfinit. À chaque montée de wry, vérifier que cette liste de méthodes déléguées est toujours complète.
 - **Voyages** (section Escale, [`docs/escale`](../escale/README.md)) : MapLibre crée son worker en `blob:`, refusé par la CSP (`worker-src 'self'` sur le web, `default-src 'self'` dans Tauri) ; toujours
   le build CSP (`maplibre-gl/dist/maplibre-gl-csp-worker.js?url` passé à `maplibregl.setWorkerUrl`), et MapLibre seulement par `import()` dynamique (jsdom n'a pas de WebGL : la logique testée
-  vit dans des modules purs). `https://data.geopf.fr` doit figurer dans `connect-src` et `img-src` à trois endroits : `web/estompe/plateforme/docker/40-estompe-config.sh` et les deux
+  vit dans des modules purs). L’origine de `GEOPF_URL` doit figurer dans `connect-src` et `img-src` à trois endroits : `web/estompe/plateforme/docker/40-estompe-config.sh` et les deux
   `tauri.conf.json`. Les features sqlx du workspace n'ont ni `chrono`, ni `uuid`, ni `decimal` : pas de colonne `numeric` ni `time` (centimes et millièmes en `integer`, heures en minutes
   `smallint`), uuid lus en `id::text` et liés en `$1::uuid`.
 - **Téléchargements** ([`telechargements.md`](telechargements.md)) : un fichier enregistré sur l'appareil passe toujours par `telecharger()` (`lib/telechargements.svelte.ts`), jamais par un `<a download>` ni un `URL.createObjectURL` suivi d'un clic dans un composant : sinon ni la fenêtre « Enregistrer sous », ni le dossier par défaut, ni le temps de téléchargement ne s'appliquent.

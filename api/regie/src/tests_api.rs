@@ -33,7 +33,7 @@ fn arr(f: &Faux) -> Option<Arr> {
 }
 
 #[tokio::test]
-async fn chaque_route_protegee_refuse_sans_session_et_sans_permission() {
+async fn chaque_route_protegee_exige_taniere() {
     let e = env().await;
     let mut protegees = 0;
     for (route, _) in routes::table() {
@@ -41,7 +41,7 @@ async fn chaque_route_protegee_refuse_sans_session_et_sans_permission() {
         let m = route.methode.as_str();
         let appel = |qui: Option<&'static str>| appel_sur(&e.app, qui, m, &chemin, &[]);
         match route.garde {
-            Garde::Droit(d) => {
+            Garde::Taniere => {
                 protegees += 1;
                 for qui in [None, Some("invalide")] {
                     assert_eq!(
@@ -50,22 +50,8 @@ async fn chaque_route_protegee_refuse_sans_session_et_sans_permission() {
                         "{m} {chemin} pour {qui:?}"
                     );
                 }
-                let r = appel(Some("personne")).await;
-                assert_eq!(r.statut, StatusCode::FORBIDDEN, "{m} {chemin}");
-                assert!(r.texte().contains(&d.nom()), "{m} {chemin} : {}", r.texte());
                 let r = appel(Some("admin")).await;
                 assert_ne!(r.statut, StatusCode::UNAUTHORIZED, "{m} {chemin}");
-                assert_ne!(r.statut, StatusCode::FORBIDDEN, "{m} {chemin}");
-            }
-            Garde::Session(_) => {
-                for qui in [None, Some("invalide")] {
-                    assert_eq!(
-                        appel(qui).await.statut,
-                        StatusCode::UNAUTHORIZED,
-                        "{m} {chemin} pour {qui:?}"
-                    );
-                }
-                assert_eq!(appel(Some("personne")).await.statut, StatusCode::OK);
             }
             Garde::Public(_) => {
                 assert_eq!(appel(None).await.statut, StatusCode::OK, "{m} {chemin}");
@@ -73,60 +59,6 @@ async fn chaque_route_protegee_refuse_sans_session_et_sans_permission() {
         }
     }
     assert_eq!(protegees, 24);
-}
-
-#[tokio::test]
-async fn moi_annonce_la_permission() {
-    let e = env().await;
-    let r = e.get("admin", "/me").await;
-    assert_eq!(
-        r.json(),
-        json!({"sub": "sub-admin", "name": "admin", "email": "admin@x.fr", "permissions": {"admin": true}})
-    );
-    assert_eq!(
-        e.get("personne", "/me").await.json()["permissions"]["admin"],
-        false
-    );
-    assert_eq!(
-        e.get("panne", "/me").await.statut,
-        StatusCode::BAD_GATEWAY,
-        "gateway en panne"
-    );
-}
-
-#[tokio::test]
-async fn droits_injoignables_refuses_sur_une_route_protegee() {
-    let e = env_avec(|c| c.aegis = Some(("http://127.0.0.1:1".into(), "j".into()))).await;
-    let r = e.get("admin", "/admin/status").await;
-    assert_eq!(r.statut, StatusCode::SERVICE_UNAVAILABLE);
-    let r = e.get("admin", "/me").await;
-    assert_eq!(r.json()["permissions"]["admin"], false);
-}
-
-#[tokio::test]
-async fn origine_inconnue_refusee_avec_un_cookie() {
-    let e = env().await;
-    let supprimer = |entetes: &'static [(&'static str, &'static str)]| {
-        appel_sur(&e.app, None, "DELETE", "/admin/queue/radarr/1", entetes)
-    };
-    let r = supprimer(&[
-        ("cookie", "__Secure-plbls_sid=admin"),
-        ("origin", "https://ailleurs.fr"),
-    ])
-    .await;
-    assert_eq!(r.statut, StatusCode::FORBIDDEN);
-    assert_eq!(r.json()["error"], "bad_origin");
-    let r = supprimer(&[
-        ("cookie", "__Secure-plbls_sid=admin"),
-        ("origin", "https://estompe.plbls.fr"),
-    ])
-    .await;
-    assert_eq!(r.statut, StatusCode::BAD_GATEWAY, "{}", r.texte());
-    assert_eq!(r.json()["error"], "not_configured");
-    assert_eq!(
-        r.entetes.get("access-control-allow-origin").unwrap(),
-        "https://estompe.plbls.fr"
-    );
 }
 
 fn radarr(r: &Requete) -> (u16, Value) {
@@ -636,6 +568,7 @@ async fn actions_sur_les_telechargements() {
                 .method(methode)
                 .uri(chemin)
                 .header("authorization", "Bearer admin")
+                .header(commun::taniere::SUB, "sub-admin")
                 .body(axum::body::Body::from(corps.to_string()))
                 .unwrap();
             tower::ServiceExt::oneshot(app, req).await.unwrap().status()
@@ -827,6 +760,7 @@ async fn detail_et_priorites_des_fichiers() {
                 .method("POST")
                 .uri(format!("/admin/downloads/{hash}/files"))
                 .header("authorization", "Bearer admin")
+                .header(commun::taniere::SUB, "sub-admin")
                 .body(axum::body::Body::from(corps.to_string()))
                 .unwrap();
             tower::ServiceExt::oneshot(app, req).await.unwrap().status()
@@ -904,6 +838,7 @@ async fn brut(
         .method(methode)
         .uri(chemin)
         .header("authorization", "Bearer admin")
+        .header(commun::taniere::SUB, "sub-admin")
         .body(axum::body::Body::from(corps.to_vec()))
         .unwrap();
     let r = tower::ServiceExt::oneshot(app.clone(), req).await.unwrap();

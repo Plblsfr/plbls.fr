@@ -16,7 +16,6 @@ use crate::{
     http::{bd, cree, erreur, interne, introuvable, invalide, sans_contenu},
 };
 
-pub const FICHIER_MAX: usize = 10 * 1024 * 1024;
 pub const NOM_MAX: usize = 200;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

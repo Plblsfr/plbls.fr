@@ -24,8 +24,6 @@ use serde_json::{Value, json};
 use utoipa::openapi::HttpMethod;
 use utoipa_axum::router::OpenApiRouter;
 
-pub const TAILLE_MAX: usize = 1 << 20;
-pub const PAR_SERVEUR: i64 = 30;
 const LECTURES_MAX: usize = 5;
 const FENETRE: Duration = Duration::from_secs(10);
 
@@ -219,11 +217,14 @@ async fn creer(
     if !nom_valide(nom) {
         return Ok(nom_invalide());
     }
-    let Ok(octets) = to_bytes(body, TAILLE_MAX).await else {
+    let Ok(octets) = to_bytes(body, state.config().max_son_octets).await else {
         return Ok(write_err(
             StatusCode::PAYLOAD_TOO_LARGE,
             "too_large",
-            "son trop lourd (1 Mo maximum)",
+            &format!(
+                "son trop lourd ({} Ko maximum)",
+                state.config().max_son_octets >> 10
+            ),
         ));
     };
     let Some(mime) = format_audio(&octets) else {
@@ -238,11 +239,12 @@ async fn creer(
         .fetch_one(pool)
         .await
         .map_err(bd)?;
-    if n >= PAR_SERVEUR {
+    let max = state.config().max_sons;
+    if n >= max {
         return Ok(write_err(
             StatusCode::CONFLICT,
             "too_many_sounds",
-            "30 sons au maximum par serveur",
+            &format!("{max} sons au maximum par serveur"),
         ));
     }
     let id = match sqlx::query_scalar::<_, String>(

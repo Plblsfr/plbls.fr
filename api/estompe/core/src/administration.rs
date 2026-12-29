@@ -15,15 +15,14 @@ use crate::{
     api::Auth,
     arrivee::textes,
     db,
-    fichiers::est_admin,
     http::{champ_texte, decode, write_err, write_json},
     identity::Identity,
     limites::{self, Limite},
     messages::{self, SYSTEME},
     openapi,
     servers::{
-        MAX_PARTICIPANTS_VOCAL, Params, bd, horodatage, mauvais, membres_ids, non_trouve, param,
-        pool, rfc3339, sans_contenu, uuid_valide,
+        Params, bd, horodatage, mauvais, membres_ids, non_trouve, param, pool, rfc3339,
+        sans_contenu, uuid_valide,
     },
     state::AppState,
 };
@@ -38,7 +37,7 @@ impl FromRequestParts<AppState> for Admin {
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Response> {
         let Auth(idn) = Auth::from_request_parts(parts, state).await?;
-        if !est_admin(state, &idn.sub).await {
+        if !state.est_admin(&idn.sub) {
             return Err(write_err(
                 StatusCode::FORBIDDEN,
                 "forbidden",
@@ -54,10 +53,6 @@ pub fn router() -> OpenApiRouter<AppState> {
         .route("/admin/live", get(live))
         .route("/admin/overview", get(apercu))
         .route("/admin/users", get(utilisateurs))
-        .route(
-            "/admin/users/{id}/suspension",
-            axum::routing::put(suspendre).delete(retablir),
-        )
         .route("/admin/servers/{id}", delete(supprimer_serveur))
         .route("/admin/stats", get(statistiques))
         .route("/admin/log", get(journal))
@@ -107,29 +102,6 @@ const DOC: &[Doc] = &[
             ("200", "ok"),
             ("401", "Non authentifié"),
             ("403", "Réservé aux administrateurs"),
-        ],
-    ),
-    (
-        HttpMethod::Put,
-        "/admin/users/{id}/suspension",
-        "Suspendre un compte ; sa connexion temps réel est coupée. Un administrateur ne peut pas être suspendu (409 `admin_account`)",
-        &[
-            ("204", "ok"),
-            ("401", "Non authentifié"),
-            ("403", "Réservé aux administrateurs"),
-            ("404", "Compte introuvable"),
-            ("409", "`admin_account`"),
-        ],
-    ),
-    (
-        HttpMethod::Delete,
-        "/admin/users/{id}/suspension",
-        "Rétablir un compte suspendu",
-        &[
-            ("204", "ok"),
-            ("401", "Non authentifié"),
-            ("403", "Réservé aux administrateurs"),
-            ("404", "Compte introuvable"),
         ],
     ),
     (
@@ -325,7 +297,7 @@ async fn apercu(State(state): State<AppState>, _: Admin) -> Result<Response, Res
                     "origins": origines,
                 },
                 "max_file_size": limites.de(Limite::Fichier),
-                "max_participants": MAX_PARTICIPANTS_VOCAL,
+                "max_participants": c.livekit.max_participants,
                 "screen_max_fps": positif(c.livekit.max_screen_fps, MAX_ECRAN_FPS),
                 "screen_max_height": positif(c.livekit.max_screen_height, MAX_ECRAN_HAUTEUR),
             },
@@ -353,14 +325,14 @@ async fn utilisateurs(
         textes(&aegis("/v1/accounts/search", json!({"q": q})).await, "subs")
     };
     let requete = format!(
-        "SELECT u.id::text, u.pseudo, {}, u.suspended_at IS NOT NULL, u.keycloak_sub,
+        "SELECT u.id::text, u.pseudo, {}, u.keycloak_sub,
            (SELECT count(*) FROM server_members m WHERE m.user_id = u.id),
            (SELECT count(*) FROM messages x WHERE x.author_id = u.id)
          FROM users u WHERE u.id <> $1::uuid AND (position(lower($2) in lower(u.pseudo)) > 0 OR u.keycloak_sub = ANY($3))
          ORDER BY u.pseudo LIMIT 50",
         horodatage("u.created_at")
     );
-    let lignes = sqlx::query_as::<_, (String, String, String, bool, String, i64, i64)>(
+    let lignes = sqlx::query_as::<_, (String, String, String, String, i64, i64)>(
         sqlx::AssertSqlSafe(requete),
     )
     .bind(SYSTEME)
@@ -372,7 +344,7 @@ async fn utilisateurs(
     let connus = if lignes.is_empty() {
         Map::new()
     } else {
-        let subs: Vec<&str> = lignes.iter().map(|l| l.4.as_str()).collect();
+        let subs: Vec<&str> = lignes.iter().map(|l| l.3.as_str()).collect();
         aegis("/v1/accounts/lookup", json!({"subs": subs})).await
     };
     let nom = |sub: &str| {
@@ -383,91 +355,26 @@ async fn utilisateurs(
             .find(|c| c["sub"] == sub)?["display_name"]
             .as_str()
     };
-    let administrateurs =
-        futures_util::future::join_all(lignes.iter().map(|l| est_admin(&state, &l.4))).await;
     let l: Vec<Value> = lignes
         .iter()
-        .zip(administrateurs)
-        .map(
-            |((id, pseudo, cree, suspendu, sub, serveurs, messages), admin)| {
-                json!({
-                    "id": id,
-                    "pseudo": pseudo,
-                    "created_at": rfc3339(cree),
-                    "suspended": suspendu,
-                    "admin": admin,
-                    "sub": sub,
-                    "name": nom(sub),
-                    "servers": serveurs,
-                    "messages": messages,
-                })
-            },
-        )
+        .map(|(id, pseudo, cree, sub, serveurs, messages)| {
+            json!({
+                "id": id,
+                "pseudo": pseudo,
+                "created_at": rfc3339(cree),
+                "admin": state.est_admin(sub),
+                "sub": sub,
+                "name": nom(sub),
+                "servers": serveurs,
+                "messages": messages,
+            })
+        })
         .collect();
     Ok(write_json(StatusCode::OK, &Value::Array(l)))
 }
 
-async fn suspendre(state: State<AppState>, admin: Admin, p: Params) -> Result<Response, Response> {
-    suspension(state.0, admin, p, true).await
-}
-
-async fn retablir(state: State<AppState>, admin: Admin, p: Params) -> Result<Response, Response> {
-    suspension(state.0, admin, p, false).await
-}
-
 fn introuvable() -> Response {
     non_trouve("introuvable")
-}
-
-async fn suspension(
-    state: AppState,
-    Admin(idn): Admin,
-    p: Params,
-    suspendre: bool,
-) -> Result<Response, Response> {
-    let pool = pool(&state)?;
-    let id = param(&p.0, "id");
-    if !uuid_valide(id) {
-        return Ok(introuvable());
-    }
-    if suspendre {
-        let sub: Option<String> =
-            sqlx::query_scalar("SELECT keycloak_sub FROM users WHERE id=$1::uuid")
-                .bind(id)
-                .fetch_optional(pool)
-                .await
-                .map_err(bd)?;
-        if let Some(sub) = sub
-            && est_admin(&state, &sub).await
-        {
-            return Ok(write_err(
-                StatusCode::CONFLICT,
-                "admin_account",
-                "un administrateur ne peut pas être suspendu",
-            ));
-        }
-    }
-    let pseudo: Option<String> = sqlx::query_scalar(
-        "UPDATE users SET suspended_at = CASE WHEN $2 THEN coalesce(suspended_at, now()) END
-         WHERE id=$1::uuid AND id <> $3::uuid RETURNING pseudo",
-    )
-    .bind(id)
-    .bind(suspendre)
-    .bind(SYSTEME)
-    .fetch_optional(pool)
-    .await
-    .map_err(bd)?;
-    let Some(pseudo) = pseudo else {
-        return Ok(introuvable());
-    };
-    let action = if suspendre {
-        state.hub().kick(id);
-        "utilisateur suspendu"
-    } else {
-        "utilisateur rétabli"
-    };
-    journaliser(pool, &idn.sub, action, &pseudo).await;
-    Ok(sans_contenu())
 }
 
 async fn supprimer_serveur(
@@ -503,11 +410,10 @@ async fn supprimer_serveur(
 
 async fn statistiques(State(state): State<AppState>, _: Admin) -> Result<Response, Response> {
     let pool = pool(&state)?;
-    let s: (i64, i64, i64, i64, i64, i64, i64, i64) = sqlx::query_as(
+    let s: (i64, i64, i64, i64, i64, i64, i64) = sqlx::query_as(
         "SELECT
            (SELECT count(*) FROM users WHERE id <> $1::uuid),
            (SELECT count(*) FROM users WHERE id <> $1::uuid AND created_at > now() - interval '7 days'),
-           (SELECT count(*) FROM users WHERE suspended_at IS NOT NULL),
            (SELECT count(*) FROM servers),
            (SELECT count(*) FROM messages),
            (SELECT count(*) FROM messages WHERE created_at > now() - interval '24 hours'),
@@ -524,13 +430,12 @@ async fn statistiques(State(state): State<AppState>, _: Admin) -> Result<Respons
         &json!({
             "users": s.0,
             "new_users_7d": s.1,
-            "suspended": s.2,
-            "servers": s.3,
-            "messages": s.4,
-            "messages_24h": s.5,
-            "files": s.6,
+            "servers": s.2,
+            "messages": s.3,
+            "messages_24h": s.4,
+            "files": s.5,
             "storage_bytes": octets,
-            "errors_24h": s.7,
+            "errors_24h": s.6,
         }),
     ))
 }
@@ -602,11 +507,12 @@ async fn message_du_bot(
     let e = decode(body).await?;
     let contenu = champ_texte(&e, "content").ok_or_else(mauvais)?;
     let a = champ_texte(&e, "to").ok_or_else(mauvais)?;
-    let Some(contenu) = messages::contenu_valide(&contenu, false) else {
+    let Some(contenu) = messages::contenu_valide(&contenu, false, state.config().max_message)
+    else {
         return Ok(write_err(
             StatusCode::BAD_REQUEST,
             "invalid_message",
-            "message : 1 à 4000 caractères",
+            &format!("message : 1 à {} caractères", state.config().max_message),
         ));
     };
     let ids: Vec<String> = if a.is_empty() {
@@ -657,13 +563,7 @@ mod tests {
     };
 
     fn droits(r: &Requete) -> (u16, Vec<u8>) {
-        crate::testutil::reponse_droits(r, |sub, p| {
-            !crate::testutil::est_admin(p) || sub == "sub-root"
-        })
-    }
-
-    fn refus(_: &Requete) -> (u16, Vec<u8>) {
-        (500, Vec::new())
+        crate::testutil::reponse_droits(r, |_, _| true)
     }
 
     async fn env() -> Option<Env> {
@@ -717,18 +617,10 @@ mod tests {
         out
     }
 
-    const ROUTES: [(&str, &str); 11] = [
+    const ROUTES: [(&str, &str); 9] = [
         ("GET", "/admin/live"),
         ("GET", "/admin/overview"),
         ("GET", "/admin/users"),
-        (
-            "PUT",
-            "/admin/users/00000000-0000-0000-0000-0000000000aa/suspension",
-        ),
-        (
-            "DELETE",
-            "/admin/users/00000000-0000-0000-0000-0000000000aa/suspension",
-        ),
         (
             "DELETE",
             "/admin/servers/00000000-0000-0000-0000-0000000000aa",
@@ -785,18 +677,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn ferme_quand_le_verificateur_refuse() {
-        let Some(e) = env_avec(refus).await else {
-            return;
-        };
-        for (m, c) in ROUTES {
-            let (s, v) = appel(&e, "root", m, c, None).await;
-            assert_eq!(s, StatusCode::FORBIDDEN, "{m} {c}");
-            assert_eq!(v["error"], "forbidden");
-        }
-    }
-
-    #[tokio::test]
     async fn statistiques_sur_des_donnees_connues() {
         let Some(e) = env().await else { return };
         let (_, avant) = admin(&e, "GET", "/admin/stats", None).await;
@@ -810,7 +690,6 @@ mod tests {
             [
                 "users",
                 "new_users_7d",
-                "suspended",
                 "servers",
                 "messages",
                 "messages_24h",
@@ -826,7 +705,9 @@ mod tests {
         let vieux = membre(&e, "vieux").await;
         sql(
             &e,
-            &format!("UPDATE users SET created_at = now() - interval '10 days', suspended_at = now() WHERE id = '{vieux}'"),
+            &format!(
+                "UPDATE users SET created_at = now() - interval '10 days' WHERE id = '{vieux}'"
+            ),
         )
         .await;
         let sid = serveur(&e, "S", "alice").await;
@@ -854,7 +735,6 @@ mod tests {
         let delta = |k: &str| apres[k].as_i64().unwrap() - avant[k].as_i64().unwrap();
         assert_eq!(delta("users"), 2);
         assert_eq!(delta("new_users_7d"), 1);
-        assert_eq!(delta("suspended"), 1);
         assert_eq!(delta("servers"), 1);
         assert_eq!(delta("messages") - delta("messages_24h"), 1);
         assert_eq!(delta("files"), 1);
@@ -886,7 +766,6 @@ mod tests {
             .collect();
         assert_eq!(noms, ["zz50", "zz51"]);
         let u = &l[0];
-        assert_eq!(u["suspended"], false);
         assert_eq!(u["servers"], 0);
         assert_eq!(u["messages"], 0);
         assert_eq!(u["admin"], false);
@@ -915,66 +794,6 @@ mod tests {
         assert_eq!(l[0]["status"], 503);
         assert_eq!(l[0]["method"], "GET");
         assert!(l[0]["at"].as_str().unwrap().ends_with('Z'));
-    }
-
-    #[tokio::test]
-    async fn suspension_et_retablissement() {
-        let Some(e) = env().await else { return };
-        let victime = membre(&e, "victime").await;
-        let lien = |id: &str| format!("/admin/users/{id}/suspension");
-        let (conn, _rx) = ecouter(&e, &victime);
-
-        let (s, me) = appel(&e, "victime", "GET", "/me", None).await;
-        assert_eq!((s, &me["suspended"]), (StatusCode::OK, &json!(false)));
-
-        let (s, _) = admin(&e, "PUT", &lien(&victime), None).await;
-        assert_eq!(s, StatusCode::NO_CONTENT);
-        assert!(conn.is_closed());
-        let (_, me) = appel(&e, "victime", "GET", "/me", None).await;
-        assert_eq!(me["suspended"], true);
-        let (s, v) = appel(&e, "victime", "GET", "/servers", None).await;
-        assert_eq!(
-            (s, &v["error"]),
-            (StatusCode::FORBIDDEN, &json!("suspended"))
-        );
-
-        let (s, _) = admin(&e, "DELETE", &lien(&victime), None).await;
-        assert_eq!(s, StatusCode::NO_CONTENT);
-        let (_, me) = appel(&e, "victime", "GET", "/me", None).await;
-        assert_eq!(me["suspended"], false);
-
-        let (_, journal) = admin(&e, "GET", "/admin/log", None).await;
-        assert_eq!(journal[0]["action"], "utilisateur rétabli");
-        assert_eq!(journal[0]["target"], "victime");
-        assert_eq!(journal[0]["actor"], "root");
-        assert_eq!(journal[1]["action"], "utilisateur suspendu");
-        assert_eq!(journal[1]["target"], "victime");
-    }
-
-    #[tokio::test]
-    async fn suspension_refusee_ou_introuvable() {
-        let Some(e) = env().await else { return };
-        let racine: String = sqlx::query_scalar("SELECT id::text FROM users WHERE pseudo='root'")
-            .fetch_one(e.state.pool().ok().unwrap())
-            .await
-            .unwrap();
-        let lien = |id: &str| format!("/admin/users/{id}/suspension");
-        let (s, v) = admin(&e, "PUT", &lien(&racine), None).await;
-        assert_eq!(s, StatusCode::CONFLICT);
-        assert_eq!(v["error"], "admin_account");
-        for id in [
-            "pas-un-uuid",
-            "00000000-0000-0000-0000-0000000000aa",
-            SYSTEME,
-        ] {
-            for m in ["PUT", "DELETE"] {
-                let (s, v) = admin(&e, m, &lien(id), None).await;
-                assert_eq!(s, StatusCode::NOT_FOUND, "{m} {id}");
-                assert_eq!(v["error"], "not_found");
-            }
-        }
-        let (_, l) = admin(&e, "GET", "/admin/log", None).await;
-        assert!(l.as_array().unwrap().is_empty());
     }
 
     #[tokio::test]

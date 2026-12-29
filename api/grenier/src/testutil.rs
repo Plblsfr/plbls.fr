@@ -1,10 +1,7 @@
 #![allow(dead_code)]
-use std::{
-    collections::HashMap,
-    sync::{
-        Arc, Mutex,
-        atomic::{AtomicUsize, Ordering},
-    },
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicUsize, Ordering},
 };
 
 use axum::{
@@ -14,7 +11,7 @@ use axum::{
     http::{HeaderMap, StatusCode},
     response::IntoResponse,
 };
-use serde_json::{Value, json};
+use serde_json::Value;
 use sqlx::postgres::PgPoolOptions;
 use testcontainers::{ContainerAsync, ImageExt, runners::AsyncRunner};
 use testcontainers_modules::postgres::Postgres;
@@ -205,80 +202,10 @@ pub async fn postgres() -> Option<(BasePostgres, String)> {
     ))
 }
 
-pub type DroitsFaux = Arc<Mutex<HashMap<String, Vec<&'static str>>>>;
-
-pub fn droits_par_defaut() -> DroitsFaux {
-    Arc::new(Mutex::new(HashMap::from([
-        ("sub-personne".to_string(), vec![]),
-        ("sub-alice".to_string(), vec!["admin"]),
-    ])))
-}
-
-pub async fn faux_gateway() -> Faux {
-    faux_avec_entetes(|r| {
-        let qui = r
-            .entete("authorization")
-            .strip_prefix("Bearer ")
-            .unwrap_or_default()
-            .to_string();
-        let qui = if qui.is_empty() {
-            r.entete("cookie")
-                .split("plbls_sid=")
-                .nth(1)
-                .unwrap_or_default()
-                .to_string()
-        } else {
-            qui
-        };
-        match qui.as_str() {
-            "" | "invalide" => return (401, vec![], vec![]),
-            "panne" => return (500, vec![], vec![]),
-            _ => {}
-        }
-        (
-            200,
-            vec![("content-type", "application/json".to_string())],
-            json!({"id": format!("sub-{qui}"), "name": qui, "email": format!("{qui}@x.fr")})
-                .to_string()
-                .into_bytes(),
-        )
-    })
-    .await
-}
-
-pub async fn faux_aegis(droits: DroitsFaux) -> Faux {
-    faux_avec_entetes(move |r| {
-        if r.chemin == "/v1/manifest" {
-            return (200, vec![], b"{}".to_vec());
-        }
-        let sub = r.json()["sub"].as_str().unwrap_or_default().to_string();
-        let perms: serde_json::Map<String, Value> = droits
-            .lock()
-            .unwrap()
-            .get(&sub)
-            .cloned()
-            .unwrap_or_default()
-            .iter()
-            .map(|p| (format!("grenier:{p}"), json!({"allow": ["*"], "deny": []})))
-            .collect();
-        (
-            200,
-            vec![("content-type", "application/json".to_string())],
-            json!({"sub": sub, "permissions": perms})
-                .to_string()
-                .into_bytes(),
-        )
-    })
-    .await
-}
-
 pub struct Env {
     pub _base: BasePostgres,
     pub app: Router,
     pub state: AppState,
-    pub droits: DroitsFaux,
-    pub gateway: Faux,
-    pub aegis: Faux,
 }
 
 pub async fn env() -> Option<Env> {
@@ -306,25 +233,20 @@ pub async fn monter_avec(
     pool: sqlx::PgPool,
     regler: impl FnOnce(&mut Config),
 ) -> Env {
-    let droits = droits_par_defaut();
-    let gateway = faux_gateway().await;
-    let aegis = faux_aegis(droits.clone()).await;
-    let mut cfg =
-        Config::from_env(|k| (k == "DATABASE_URL").then(|| "postgres://test".into())).unwrap();
+    let mut cfg = Config::from_env(|k| match k {
+        "DATABASE_URL" => Some("postgres://test".into()),
+        _ => commun::env::reglage_du_depot(k),
+    })
+    .unwrap();
     cfg.database_url = url.to_string();
     cfg.jeton_nas = "jeton-nas".into();
-    cfg.gateway_url = gateway.url.clone();
-    cfg.aegis = Some((aegis.url.clone(), "jeton-aegis".into()));
-    cfg.origines = vec!["https://plbls.fr".into()];
+    cfg.jeton_taniere = "alice".into();
     regler(&mut cfg);
     let state = AppState::new(cfg, pool);
     Env {
         _base: base,
         app: routes::routeur(state.clone()),
         state,
-        droits,
-        gateway,
-        aegis,
     }
 }
 
@@ -359,7 +281,9 @@ pub async fn requete(app: &Router, req: axum::http::Request<Body>) -> Rep {
 pub async fn appel_sur(app: &Router, qui: Option<&str>, methode: &str, chemin: &str) -> Rep {
     let mut b = axum::http::Request::builder().method(methode).uri(chemin);
     if let Some(q) = qui {
-        b = b.header("authorization", format!("Bearer {q}"));
+        b = b
+            .header("authorization", format!("Bearer {q}"))
+            .header(commun::taniere::SUB, "sub-admin");
     }
     requete(app, b.body(Body::empty()).unwrap()).await
 }
@@ -378,6 +302,7 @@ impl Env {
             .method(methode)
             .uri(chemin)
             .header("authorization", format!("Bearer {qui}"))
+            .header(commun::taniere::SUB, "sub-admin")
             .header("content-type", "application/json")
             .body(Body::from(corps.to_string()))
             .unwrap();

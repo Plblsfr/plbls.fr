@@ -17,11 +17,11 @@ const uniques = (l) => [...new Set(l.filter(Boolean))].join(' ')
 export function adresses(env) {
   const api = origine(env.API_URL)
   const voix = origine(env.VOICE_URL)
-  const services = ['ENTRACTE', 'REGIE', 'SABLIER', 'TIRELIRE', 'GRIFFON', 'PELLICULE', 'ESCALE', 'VIGIE', 'GRENIER', 'SENTINELLE'].map((s) => origine(env[`${s}_PUBLIC_URL`]))
+  const services = ['ENTRACTE', 'SABLIER', 'TIRELIRE', 'GRIFFON', 'PELLICULE', 'ESCALE', 'TANIERE'].map((s) => origine(env[`${s}_PUBLIC_URL`]))
   const web = origine(env.WEB_PUBLIC_URL)
   const medias = uniques([api, origine(env.ENTRACTE_PUBLIC_URL)])
   const requetes = uniques([api, ws(api), origine(env.GATEWAY_URL), http(voix), voix, ...services, web])
-  const csp = `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: asset: http://asset.localhost https://*.${new URL(web).host} https://*.giphy.com https://img.youtube.com https://data.geopf.fr; font-src 'self'; media-src 'self' blob: asset: http://asset.localhost ${medias}; connect-src 'self' ipc: http://ipc.localhost asset: http://asset.localhost ${requetes} https://data.geopf.fr; object-src 'none'; base-uri 'none'; frame-src https://www.youtube-nocookie.com https://player.twitch.tv https://clips.twitch.tv https://player.vimeo.com https://www.dailymotion.com`
+  const csp = `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: asset: http://asset.localhost https://*.${new URL(web).host} https://*.giphy.com https://img.youtube.com ${origine(env.GEOPF_URL)}; font-src 'self'; media-src 'self' blob: asset: http://asset.localhost ${medias}; connect-src 'self' ipc: http://ipc.localhost asset: http://asset.localhost ${requetes} ${origine(env.GEOPF_URL)}; object-src 'none'; base-uri 'none'; frame-src ${web} https://www.youtube-nocookie.com https://player.twitch.tv https://clips.twitch.tv https://player.vimeo.com https://www.dailymotion.com`
   return { csp, misesAJour: `${env.WEB_PUBLIC_URL.replace(/\/$/, '')}/updates/latest.json` }
 }
 

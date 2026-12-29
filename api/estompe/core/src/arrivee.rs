@@ -1,27 +1,25 @@
-use std::{collections::HashMap, time::Duration};
+use std::time::Duration;
 
 use axum::{
     body::Body,
     extract::{Path, State},
     http::{HeaderMap, HeaderValue, StatusCode, header},
     response::Response,
-    routing::{delete, get, post},
+    routing::{get, post},
 };
+use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 use reqwest::Method;
 use serde_json::{Map, Value, json};
-use sqlx::PgPool;
 use utoipa::openapi::HttpMethod;
 use utoipa_axum::router::OpenApiRouter;
 
 use crate::{
-    administration::{ecrire_bot, journaliser},
+    administration::ecrire_bot,
     api::Auth,
     catalogue,
     http::{champ_texte, decode, write_err, write_json},
     openapi,
-    permission::Indisponible,
-    relais_aegis::{AdminAcces, indisponible},
-    servers::{bd, horodatage, non_trouve, pool, rfc3339, sans_contenu, uuid_valide},
+    servers::{bd, pool},
     state::AppState,
     users,
 };
@@ -99,33 +97,8 @@ const DOC: &[Doc] = &[
             ("200", "`state` : `pending`, `refused` ou `granted`"),
             ("400", "Service inconnu"),
             ("401", "Non authentifié"),
-            ("403", "`suspended`"),
             ("429", "`rate_limited` : 10 / min"),
             ("503", "`permission_unavailable`"),
-        ],
-    ),
-    (
-        HttpMethod::Get,
-        "/admin/acces/requests",
-        "administration",
-        "Demandes d'accès sans réponse, les plus anciennes d'abord",
-        &[
-            ("200", "ok"),
-            ("401", "Non authentifié"),
-            ("403", "Réservé aux administrateurs des accès"),
-            ("503", "`permission_unavailable`"),
-        ],
-    ),
-    (
-        HttpMethod::Delete,
-        "/admin/acces/requests/{id}",
-        "administration",
-        "Refuser une demande d'accès : la personne le lit sur sa page",
-        &[
-            ("204", "ok"),
-            ("401", "Non authentifié"),
-            ("403", "Réservé aux administrateurs des accès"),
-            ("404", "Demande introuvable ou déjà traitée"),
         ],
     ),
 ];
@@ -147,9 +120,7 @@ pub fn router() -> OpenApiRouter<AppState> {
         .route("/server-invites/{code}", get(lire))
         .route("/server-invites/{code}/icon", get(image))
         .route("/server-invites/{code}/access", post(entrer))
-        .route("/me/access-requests", post(demander))
-        .route("/admin/acces/requests", get(demandes))
-        .route("/admin/acces/requests/{id}", delete(refuser));
+        .route("/me/access-requests", post(demander));
     for (methode, chemin, tag, resume, reponses) in DOC {
         let mut op = openapi::operation(tag, resume, reponses, chemin);
         if reponses.as_ptr() == LECTURE.as_ptr() {
@@ -210,7 +181,7 @@ async fn lire(
         sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "SELECT s.id::text, s.name, s.icon_version,
                 (SELECT count(*) FROM server_members m WHERE m.server_id = s.id), u.pseudo,
-                i.opens_access AND u.suspended_at IS NULL AND NOT EXISTS (SELECT 1 FROM users x WHERE x.keycloak_sub = $2),
+                i.opens_access AND NOT EXISTS (SELECT 1 FROM users x WHERE x.keycloak_sub = $2),
                 EXISTS (SELECT 1 FROM server_members m JOIN users x ON x.id = m.user_id WHERE m.server_id = s.id AND x.keycloak_sub = $2)
              FROM server_invites i JOIN servers s ON s.id = i.server_id JOIN users u ON u.id = i.created_by
              WHERE i.code = $1 AND {VIVANT}"
@@ -298,7 +269,7 @@ async fn entrer(
     let code = propre(&code);
     let mut tx = pool.begin().await.map_err(bd)?;
     let ligne: Option<(bool, String, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT i.opens_access AND u.suspended_at IS NULL, u.keycloak_sub, s.name
+        "SELECT i.opens_access, u.keycloak_sub, s.name
          FROM server_invites i JOIN servers s ON s.id = i.server_id JOIN users u ON u.id = i.created_by
          WHERE i.code = $1 AND {VIVANT} FOR UPDATE OF i"
     )))
@@ -310,14 +281,12 @@ async fn entrer(
     let Some((ouvre, auteur, serveur)) = ligne else {
         return Ok(lien_mort());
     };
-    let connu: bool = sqlx::query_scalar(
-        "SELECT EXISTS (SELECT 1 FROM users WHERE keycloak_sub = $1)
-             OR EXISTS (SELECT 1 FROM access_requests WHERE sub = $1 AND service = 'estompe' AND refused_at IS NOT NULL)",
-    )
-    .bind(&idn.sub)
-    .fetch_one(&mut *tx)
-    .await
-    .map_err(bd)?;
+    let connu: bool =
+        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM users WHERE keycloak_sub = $1)")
+            .bind(&idn.sub)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(bd)?;
     if !ouvre || connu {
         return Ok(demande());
     }
@@ -353,18 +322,31 @@ async fn entrer(
     Ok(donne())
 }
 
-pub async fn demandes_de(pool: &PgPool, sub: &str) -> Result<Value, sqlx::Error> {
-    let l: Vec<(String, bool)> = sqlx::query_as(
-        "SELECT service, refused_at IS NOT NULL FROM access_requests WHERE sub = $1",
+fn indisponible() -> Response {
+    write_err(
+        StatusCode::SERVICE_UNAVAILABLE,
+        "permission_unavailable",
+        "aegis injoignable",
     )
-    .bind(sub)
-    .fetch_all(pool)
-    .await?;
-    Ok(Value::Object(
-        l.into_iter()
-            .map(|(s, refusee)| (s, json!(if refusee { "refused" } else { "pending" })))
-            .collect(),
-    ))
+}
+
+pub async fn demandes_de(state: &AppState, sub: &str) -> Value {
+    let sub = utf8_percent_encode(sub, NON_ALPHANUMERIC);
+    let r = state
+        .permissions()
+        .appeler(Method::GET, &format!("/v1/access-requests?sub={sub}"), None)
+        .await
+        .unwrap_or_default();
+    SERVICES
+        .iter()
+        .filter_map(|(cle, _, permission)| {
+            Some((
+                cle.to_string(),
+                r.get("requests")?.get(*permission)?.clone(),
+            ))
+        })
+        .collect::<Map<_, _>>()
+        .into()
 }
 
 fn nom_lisible(nom: &str) -> String {
@@ -386,8 +368,7 @@ async fn demander(
 ) -> Result<Response, Response> {
     let e = decode(body).await?;
     let service = champ_texte(&e, "service").unwrap_or_default();
-    let Some((cle, libelle, permission)) = SERVICES.into_iter().find(|(c, ..)| *c == service)
-    else {
+    let Some((_, libelle, permission)) = SERVICES.into_iter().find(|(c, ..)| *c == service) else {
         return Ok(write_err(
             StatusCode::BAD_REQUEST,
             "bad_request",
@@ -401,70 +382,48 @@ async fn demander(
     {
         return Ok(trop());
     }
-    let etat = |e: &str| write_json(StatusCode::OK, &json!({"state": e}));
-    let droits = state.droits_de(&idn).await.map_err(|_| indisponible())?;
-    if droits.a(permission) {
-        return Ok(etat("granted"));
-    }
-    let pool = pool(&state)?;
-    let compte = users::user_by_sub(pool, &idn.sub).await.map_err(bd)?;
-    if compte.as_ref().is_some_and(|u| u.suspended) {
-        return Ok(write_err(
-            StatusCode::FORBIDDEN,
-            "suspended",
-            "compte suspendu",
-        ));
-    }
+    let compte = users::user_by_sub(pool(&state)?, &idn.sub)
+        .await
+        .map_err(bd)?;
     let nom = compte.map_or_else(|| nom_lisible(&idn.username), |u| u.pseudo);
-    let nouvelle = sqlx::query(
-        "INSERT INTO access_requests (sub, service, name) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
-    )
-    .bind(&idn.sub)
-    .bind(cle)
-    .bind(&nom)
-    .execute(pool)
-    .await
-    .map_err(bd)?
-    .rows_affected()
-        > 0;
-    if nouvelle {
+    let r = state
+        .permissions()
+        .appeler(
+            Method::POST,
+            "/v1/access-requests",
+            Some(&json!({"sub": idn.sub, "permission": permission, "name": nom})),
+        )
+        .await
+        .map_err(|_| indisponible())?;
+    if r.get("created") == Some(&Value::Bool(true)) {
         tokio::spawn(async move {
             prevenir(
                 &state,
-                &format!("{nom} demande l'accès à {libelle}. Tu peux répondre dans Administration, Accès."),
+                &format!(
+                    "{nom} demande l'accès à {libelle}. Tu peux répondre dans Tanière, Personnes."
+                ),
             )
             .await;
         });
-        return Ok(etat("pending"));
     }
-    let refusee: bool = sqlx::query_scalar(
-        "SELECT refused_at IS NOT NULL FROM access_requests WHERE sub = $1 AND service = $2",
-    )
-    .bind(&idn.sub)
-    .bind(cle)
-    .fetch_one(pool)
-    .await
-    .map_err(bd)?;
-    Ok(etat(if refusee { "refused" } else { "pending" }))
+    Ok(write_json(
+        StatusCode::OK,
+        &json!({"state": r.get("state")}),
+    ))
 }
 
 pub async fn prevenir(state: &AppState, texte: &str) -> usize {
     let Ok(pool) = state.pool() else { return 0 };
-    let Ok(r) = state
-        .permissions()
-        .appeler(Method::GET, "/v1/administrators", None)
-        .await
-    else {
+    let Ok(subs) = state.relire_administrateurs().await else {
         tracing::warn!("administrateurs non prévenus : aegis injoignable");
         return 0;
     };
-    let ids: Vec<String> = sqlx::query_scalar(
-        "SELECT id::text FROM users WHERE keycloak_sub = ANY($1) AND suspended_at IS NULL",
-    )
-    .bind(textes(&r, "subs"))
-    .fetch_all(pool)
-    .await
-    .unwrap_or_default();
+    let ids: Vec<String> =
+        sqlx::query_scalar("SELECT id::text FROM users WHERE keycloak_sub = ANY($1)")
+            .bind(subs)
+            .fetch_all(pool)
+            .await
+            .unwrap_or_default();
     let mut prevenus = 0;
     for id in ids {
         match ecrire_bot(state, pool, &id, texte).await {
@@ -482,106 +441,6 @@ pub fn textes(o: &Map<String, Value>, cle: &str) -> Vec<String> {
         .flatten()
         .filter_map(|v| v.as_str().map(str::to_string))
         .collect()
-}
-
-async fn autorises(
-    state: &AppState,
-    subs: &[&str],
-    permission: &str,
-) -> Result<Vec<String>, Indisponible> {
-    let mut l = Vec::new();
-    for lot in subs.chunks(500) {
-        let r = state
-            .permissions()
-            .appeler(
-                Method::POST,
-                "/v1/check/batch",
-                Some(&json!({"subs": lot, "permission": permission})),
-            )
-            .await?;
-        l.extend(textes(&r, "allowed"));
-    }
-    Ok(l)
-}
-
-async fn demandes(State(state): State<AppState>, _: AdminAcces) -> Result<Response, Response> {
-    let pool = pool(&state)?;
-    let l: Vec<(String, String, String, String, String, Option<String>)> =
-        sqlx::query_as(sqlx::AssertSqlSafe(format!(
-            "SELECT d.id::text, d.sub, d.service, coalesce(u.pseudo, d.name), {}, u.id::text
-             FROM access_requests d LEFT JOIN users u ON u.keycloak_sub = d.sub
-             WHERE d.refused_at IS NULL AND u.suspended_at IS NULL ORDER BY d.created_at LIMIT 200",
-            horodatage("d.created_at")
-        )))
-        .fetch_all(pool)
-        .await
-        .map_err(bd)?;
-    let mut faites: HashMap<&str, Vec<String>> = HashMap::new();
-    for (cle, _, permission) in SERVICES {
-        let subs: Vec<&str> = l
-            .iter()
-            .filter(|d| d.2 == cle)
-            .map(|d| d.1.as_str())
-            .collect();
-        if !subs.is_empty() {
-            let ok = autorises(&state, &subs, permission)
-                .await
-                .map_err(|_| indisponible())?;
-            faites.insert(cle, ok);
-        }
-    }
-    let (reglees, ouvertes): (Vec<_>, Vec<_>) = l
-        .iter()
-        .partition(|d| faites.get(d.2.as_str()).is_some_and(|f| f.contains(&d.1)));
-    if !reglees.is_empty() {
-        sqlx::query("DELETE FROM access_requests WHERE id::text = ANY($1)")
-            .bind(reglees.iter().map(|d| d.0.clone()).collect::<Vec<_>>())
-            .execute(pool)
-            .await
-            .map_err(bd)?;
-    }
-    let v: Vec<Value> = ouvertes
-        .into_iter()
-        .map(|(id, sub, service, nom, le, user)| {
-            let permission = SERVICES.iter().find(|(c, ..)| c == service).map(|s| s.2);
-            json!({"id": id, "sub": sub, "service": service, "permission": permission, "name": nom, "created_at": rfc3339(le), "user_id": user})
-        })
-        .collect();
-    Ok(write_json(StatusCode::OK, &Value::Array(v)))
-}
-
-async fn refuser(
-    State(state): State<AppState>,
-    AdminAcces(idn): AdminAcces,
-    Path(id): Path<String>,
-) -> Result<Response, Response> {
-    let absente = || non_trouve("demande introuvable");
-    if !uuid_valide(&id) {
-        return Ok(absente());
-    }
-    let pool = pool(&state)?;
-    let ligne: Option<(String, String)> = sqlx::query_as(
-        "UPDATE access_requests SET refused_at = now() WHERE id = $1::uuid AND refused_at IS NULL RETURNING name, service",
-    )
-    .bind(&id)
-    .fetch_optional(pool)
-    .await
-    .map_err(bd)?;
-    let Some((nom, service)) = ligne else {
-        return Ok(absente());
-    };
-    let libelle = SERVICES
-        .iter()
-        .find(|(c, ..)| *c == service)
-        .map_or("", |s| s.1);
-    journaliser(
-        pool,
-        &idn.sub,
-        "demande d'accès refusée",
-        &format!("{nom}, {libelle}"),
-    )
-    .await;
-    Ok(sans_contenu())
 }
 
 #[cfg(test)]
@@ -611,6 +470,7 @@ mod tests {
         dedans: Comptes,
         admins: Comptes,
         demandes: Arc<Mutex<Vec<Value>>>,
+        refusees: Comptes,
     }
 
     fn comptes(l: &[&str]) -> Comptes {
@@ -621,7 +481,14 @@ mod tests {
         let dedans = comptes(&["root", "bob"]);
         let admins = comptes(&["root"]);
         let demandes: Arc<Mutex<Vec<Value>>> = Arc::default();
-        let (d, a, l) = (dedans.clone(), admins.clone(), demandes.clone());
+        let refusees = comptes(&[]);
+        let recues = comptes(&[]);
+        let (d, a, l, non) = (
+            dedans.clone(),
+            admins.clone(),
+            demandes.clone(),
+            refusees.clone(),
+        );
         let e = env_avec(move |r| {
             let corps: Value = serde_json::from_slice(&r.corps).unwrap_or_default();
             let ok = |v: Value| (200, v.to_string().into_bytes());
@@ -640,24 +507,23 @@ mod tests {
                     ok(json!({"granted": donne}))
                 }
                 "/v1/administrators" => ok(json!({"subs": *a.lock().unwrap()})),
-                "/v1/check/batch" => {
-                    let subs = d.lock().unwrap();
-                    let vus: Vec<&Value> = corps["subs"]
-                        .as_array()
-                        .unwrap()
-                        .iter()
-                        .filter(|s| {
-                            corps["permission"] == "estompe:access"
-                                && subs.contains(s.as_str().unwrap())
-                        })
-                        .collect();
-                    ok(json!({"allowed": vus}))
+                "/v1/access-requests" if r.methode == "GET" => ok(
+                    json!({"requests": {"estompe:access": "pending", "autre:access": "pending"}}),
+                ),
+                "/v1/access-requests" => {
+                    assert_eq!(corps["permission"], "estompe:access");
+                    let sub = corps["sub"].as_str().unwrap();
+                    let etat = if d.lock().unwrap().contains(sub) {
+                        "granted"
+                    } else if non.lock().unwrap().contains(sub) {
+                        "refused"
+                    } else {
+                        "pending"
+                    };
+                    let neuve = etat == "pending" && recues.lock().unwrap().insert(sub.into());
+                    ok(json!({"state": etat, "created": neuve}))
                 }
-                _ => testutil::reponse_droits(r, |sub, p| match p {
-                    "aegis:admin" => a.lock().unwrap().contains(sub),
-                    _ if p.contains("admin") => false,
-                    _ => d.lock().unwrap().contains(sub),
-                }),
+                _ => testutil::reponse_droits(r, |sub, _| d.lock().unwrap().contains(sub)),
             }
         })
         .await?;
@@ -668,6 +534,7 @@ mod tests {
             dedans,
             admins,
             demandes,
+            refusees,
         })
     }
 
@@ -863,39 +730,6 @@ mod tests {
             demande,
             "compte déjà actif"
         );
-        sql(
-            &b,
-            "UPDATE users SET suspended_at = now() WHERE pseudo = 'mallory'",
-        )
-        .await;
-        assert_eq!(
-            refus(entrer(&b, "mallory", &code).await),
-            demande,
-            "compte suspendu"
-        );
-        sql(
-            &b,
-            "UPDATE users SET suspended_at = now() WHERE pseudo = 'root'",
-        )
-        .await;
-        assert_eq!(
-            refus(entrer(&b, "nina", &code).await),
-            demande,
-            "auteur suspendu"
-        );
-        sql(
-            &b,
-            "UPDATE users SET suspended_at = NULL WHERE pseudo = 'root'",
-        )
-        .await;
-
-        sql(&b, "INSERT INTO access_requests (sub, service, name, refused_at) VALUES ('sub-omar', 'estompe', 'omar', now())").await;
-        assert_eq!(
-            refus(entrer(&b, "omar", &code).await),
-            demande,
-            "demande refusée"
-        );
-
         for etat in [
             "expires_at = now() - interval '1 second'",
             "expires_at = NULL, max_uses = 1, uses = 1",
@@ -985,51 +819,11 @@ mod tests {
         }
         assert_eq!(
             messages,
-            ["nina demande l'accès à Plbls. Tu peux répondre dans Administration, Accès."]
+            ["nina demande l'accès à Plbls. Tu peux répondre dans Tanière, Personnes."]
         );
 
-        assert_eq!(
-            appel(&b.e, "bob", "GET", "/admin/acces/requests", None)
-                .await
-                .0,
-            StatusCode::FORBIDDEN
-        );
-        let (s, l) = appel(&b.e, "root", "GET", "/admin/acces/requests", None).await;
-        assert_eq!((s, l.as_array().unwrap().len()), (StatusCode::OK, 1), "{l}");
-        assert_eq!(
-            (&l[0]["name"], &l[0]["service"], &l[0]["sub"]),
-            (&json!("nina"), &json!("estompe"), &json!("sub-nina"))
-        );
-        let lien = format!("/admin/acces/requests/{}", l[0]["id"].as_str().unwrap());
-        assert_eq!(
-            appel(&b.e, "bob", "DELETE", &lien, None).await.0,
-            StatusCode::FORBIDDEN
-        );
-        assert_eq!(
-            appel(&b.e, "root", "DELETE", &lien, None).await.0,
-            StatusCode::NO_CONTENT
-        );
-        assert_eq!(
-            appel(&b.e, "root", "DELETE", &lien, None).await.0,
-            StatusCode::NOT_FOUND
-        );
+        b.refusees.lock().unwrap().insert("sub-nina".into());
         assert_eq!(demander("nina", "estompe").await.1["state"], "refused");
-
-        demander("omar", "estompe").await;
-        b.dedans.lock().unwrap().insert("sub-omar".into());
-        let (_, l) = appel(&b.e, "root", "GET", "/admin/acces/requests", None).await;
-        assert_eq!(l, json!([]), "accès donné : la demande est réglée");
-
-        membre(&b.e, "mallory").await;
-        sql(
-            &b,
-            "UPDATE users SET suspended_at = now() WHERE pseudo = 'mallory'",
-        )
-        .await;
-        assert_eq!(
-            demander("mallory", "estompe").await.0,
-            StatusCode::FORBIDDEN
-        );
         for _ in 0..super::DEMANDES {
             demander("nina", "estompe").await;
         }
@@ -1037,6 +831,28 @@ mod tests {
             demander("nina", "estompe").await.0,
             StatusCode::TOO_MANY_REQUESTS
         );
+    }
+
+    #[tokio::test]
+    async fn perdre_l_acces_coupe_la_connexion_en_cours() {
+        let Some(b) = banc().await else { return };
+        let id: String = sqlx::query_scalar("SELECT id::text FROM users WHERE pseudo='bob'")
+            .fetch_one(b.e.state.pool().ok().unwrap())
+            .await
+            .unwrap();
+        let (conn, _rx, _) = b.e.state.hub().register(
+            &id,
+            crate::identity::Cred {
+                value: "x".into(),
+                cookie: false,
+            },
+        );
+        let change = r#"{"type":"compte","sub":"sub-bob"}"#;
+        crate::aegis::appliquer(&b.e.state, change).await;
+        assert!(!conn.is_closed());
+        b.dedans.lock().unwrap().remove("sub-bob");
+        crate::aegis::appliquer(&b.e.state, change).await;
+        assert!(conn.is_closed());
     }
 
     #[test]

@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest'
-import { calendrier, disponibilite, dureeTexte, JOURS, parGroupe } from './lib'
+import { calendrier, disponibilite, dureeTexte, parGroupe } from './lib'
 
 test('le calendrier couvre 90 jours et garde les jours sans mesure vides', () => {
-  const c = calendrier('2026-03-30', [{ date: '2026-03-29', total: 10, ok: 9, latency_ms: 50 }])
-  expect(c).toHaveLength(JOURS)
+  const c = calendrier('2026-03-30', [{ date: '2026-03-29', total: 10, ok: 9, latency_ms: 50 }], 90)
+  expect(c).toHaveLength(90)
   expect(c[0].date).toBe('2025-12-31')
   expect(c.at(-1)).toEqual({ date: '2026-03-30', total: 0, ok: 0, latency_ms: null })
   expect(c.at(-2)?.ok).toBe(9)

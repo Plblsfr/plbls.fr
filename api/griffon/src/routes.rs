@@ -42,7 +42,7 @@ pub fn entree(
     )
 }
 
-pub fn table() -> Vec<Entree> {
+pub fn table(fichier_max: usize) -> Vec<Entree> {
     let a = || Garde::Droit(Droit::Acces);
     vec![
         entree(
@@ -109,7 +109,7 @@ pub fn table() -> Vec<Entree> {
             Method::POST,
             "/notes/{id}/files",
             a(),
-            post(fichiers::envoyer).layer(DefaultBodyLimit::max(fichiers::FICHIER_MAX)),
+            post(fichiers::envoyer).layer(DefaultBodyLimit::max(fichier_max)),
         ),
         entree(Method::GET, "/files/{id}", a(), get(fichiers::lire)),
         entree(
@@ -155,7 +155,10 @@ pub fn construire(state: AppState, entrees: Vec<Entree>) -> Router {
 }
 
 pub fn routeur(state: AppState) -> Router {
-    construire(state, table())
+    {
+        let t = table(state.config().fichier_max);
+        construire(state, t)
+    }
 }
 
 #[cfg(test)]
@@ -169,7 +172,7 @@ mod tests {
     type Paires = BTreeSet<(String, String)>;
 
     fn du_code() -> Paires {
-        table()
+        table(0)
             .iter()
             .map(|(r, _)| {
                 (
@@ -210,7 +213,7 @@ mod tests {
     #[test]
     fn chaque_route_a_une_permission_ou_une_exception_motivee() {
         let mut vues = std::collections::HashSet::new();
-        for (route, _) in table() {
+        for (route, _) in table(0) {
             assert!(
                 vues.insert((route.methode.clone(), route.chemin)),
                 "{} {} en double",

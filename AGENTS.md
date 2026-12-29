@@ -7,12 +7,35 @@ Déploiement : un compose de dev pour tout le dépôt, `deploy/docker-compose.de
 `deploy/<projet>/docker-compose.<service>.yml` (production, un compose autonome par service, sur le réseau externe `plbls-net` : chaque service ne reçoit que ses variables, tirées du `.env` écrit au déploiement depuis les variables de sa ressource, secrets résolus depuis Vault : listées par leur nom dans `environment:` pour les backends Rust, interpolées `${VAR}` pour les autres, jamais de valeur écrite dans le compose ; un nom de variable n'appartient qu'à un projet, sauf les communes de `deploy/.env.example`) ; voir `deploy/README.md`.
 L'infrastructure (Keycloak, PostgreSQL, stack média) est dans le dépôt privé `plbls.fr-infra`.
 
+## Adresses et réglages
+- **Rien de propre au déploiement en dur dans le code** : ni domaine, ni URL, ni adresse d'un service interne, ni e-mail de Plbls. La valeur est dans `plbls.env`
+  (ou l'environnement du conteneur, qui l'emporte ; `deploy/dev.env` en dev ; Vault pour un secret) et le code la lit par sa variable.
+- **Pas de valeur de secours, pour une adresse comme pour un réglage** (limite, durée, chemin, modèle…) : si la variable manque ou est invalide, le service refuse de démarrer et la nomme (`commun::env::requise`, `nombre`, `entier_requis`, `url_requise`, `url_gateway`, `origines`).
+  Un nouveau réglage s'écrit dans `plbls.env` et dans `deploy/dev.env`. Restent dans le code les constantes qu'on ne règle pas : format, algorithme, affichage, protection technique.
+- Toute variable a sa fiche dans `variables.toml` (rôle, services qui la lisent, `secret`, `facultative`, `externe`, `perte`, `si_changee`, `rotation_jours`), jamais sa valeur ; vérifié par `scripts/check-variables.mjs`.
+- Une adresse a une seule variable, partagée par tous ceux qui la lisent (`GATEWAY_URL`, `WEB_PUBLIC_URL`, `<X>_PUBLIC_URL`, `DOMAINE`). Dans un exemple ou un test : `exemple.fr`.
+- Une app installée (Tauri, Android) lit `plbls.env` à la construction : jamais une adresse recopiée dans son code.
+- Contrôle : `scripts/check-adresses.mjs` (`npm run lint`, et le job `plan` de chaque PR, quels que soient les fichiers touchés) refuse le domaine de `plbls.env`, les adresses `http://<service>:<port>` et, dans `api/`, une valeur de secours à côté du nom d'une variable. Une exception s'ajoute dans ce script, avec sa raison.
+
+## Appels entre services
+- **Appel direct** : une appli ou un service appelle directement le service propriétaire de la donnée ou de l'action, jamais un autre service qui ne ferait que transmettre.
+  Pour changer des droits, Tanière appelle aegis, pas Estompe.
+- Besoin d'une information d'un autre service en plus : la lui demander, puis faire soi-même l'appel au propriétaire (Tanière lit un pseudo chez Estompe, puis appelle aegis).
+- Une route qui n'a qu'un seul service appelant et n'utilise aucune donnée du service qui la porte va chez cet appelant. Une route relais sans appelant se supprime.
+- Ne sont pas des détours : la passerelle `security`, qui authentifie et route le trafic public ; un backend qui relaie pour sa propre interface vers le propriétaire ;
+  un service qui en appelle un autre pour son propre travail (vérifier un droit chez aegis avant d'agir).
+- Avant d'ajouter un appel ou une route : chercher qui possède la donnée, et qui appelle déjà la route.
+
 ## Git
 - **Ne jamais ajouter de ligne `Co-Authored-By: Claude …` dans les messages de commit.**
 - Ne pas ajouter non plus de mention « Generated with Claude Code » dans les commits.
 - Ne jamais forcer un push ; ne pas pousser directement sur `develop` ni sur `main`, passer par une PR.
 - Toute branche part de `develop` et sa PR vise `develop`. `main` n'accepte que la PR de livraison, de `develop` vers `main`.
-- Tags de livraison : `<composant>-vX.Y.Z` (`security`, `aegis`, `entracte`, `sablier`, `regie`, `tirelire`, `griffon`, `escale`, `pellicule`, `vigie`, `grenier`, `sentinelle`, `ui`, `estompe-api`, `estompe-app`, `virage` ; `keycloak` dans `plbls.fr-infra`).
+- Tags de livraison : `<composant>-vX.Y.Z` (`security`, `aegis`, `entracte`, `sablier`, `regie`, `tirelire`, `griffon`, `escale`, `pellicule`, `vigie`, `grenier`, `sentinelle`, `taniere`, `ui`, `estompe-api`, `estompe-app`, `virage` ; `keycloak` dans `plbls.fr-infra`).
+
+## Release
+- « Fais une release » : suivre `agents/skills/estompe-release/SKILL.md` (PR de `develop` vers `main`, description écrite et vérifiée par la CI : changelog, note de version en JSON, consignes de déploiement).
+- Toute PR qui demande une action au déploiement la déclare dans `## Déploiement` de son fichier `changelog.d/` ([format](changelog.d/README.md)), jamais seulement dans la conversation.
 
 ## CI
 - Un seul workflow de PR, `ci.yml`, sans filtre `paths` : `plan` (`scripts/ci-plan.mjs`, un JSON de ce que la PR touche), puis des jobs conditionnés à ce plan
@@ -28,7 +51,7 @@ L'infrastructure (Keycloak, PostgreSQL, stack média) est dans le dépôt privé
 - Détail (déclencheurs, caches, jobs) : `docs/estompe/ci.md`.
 
 ## Rust
-- Workspace Cargo unique à la racine (`Cargo.toml`) : membres `api/commun` (code partagé : en-têtes d'identité signés, jetons de service, client HTTP sans redirection, manifeste aegis, échappement `LIKE`, format et émission des évènements de statistiques), `api/security`, `api/aegis`, `api/entracte`, `api/sablier`, `api/regie`, `api/tirelire`, `api/griffon`, `api/escale`, `api/pellicule`, `api/vigie`, `api/grenier`, `api/sentinelle`, `api/estompe/*`.
+- Workspace Cargo unique à la racine (`Cargo.toml`) : membres `api/commun` (code partagé : en-têtes d'identité signés, jetons de service, client HTTP sans redirection, manifeste aegis, échappement `LIKE`, format et émission des évènements de statistiques), `api/security`, `api/aegis`, `api/entracte`, `api/sablier`, `api/regie`, `api/tirelire`, `api/griffon`, `api/escale`, `api/pellicule`, `api/vigie`, `api/grenier`, `api/sentinelle`, `api/taniere`, `api/estompe/*`.
   Un seul `Cargo.lock`, un seul `rust-toolchain.toml` (version aussi dans les `FROM rust:` des Dockerfiles, vérifiée par la CI), un seul `deny.toml`.
 - Versions et features communes dans `[workspace.dependencies]` ; un membre écrit `dep.workspace = true` (features en plus si besoin) et `[lints] workspace = true`.
 - Nouveau backend : `api/<nom>`, ajouté à `members`. `.dockerignore` racine et le `Dockerfile.dockerignore` d'aegis envoient déjà tout `api/` ; ajouter son nom à

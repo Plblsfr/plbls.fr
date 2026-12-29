@@ -26,9 +26,17 @@ async fn main() -> anyhow::Result<()> {
         }
     };
     let pool = PgPoolOptions::new()
-        .max_connections(10)
+        .max_connections(commun::env::connexions_max(&env))
         .connect_lazy(&cfg.database_url)?;
     pellicule::MIGRATIONS.run(&pool).await?;
+    if let Err(e) = sqlx::query("SELECT now() AT TIME ZONE $1")
+        .bind(&cfg.fuseau)
+        .execute(&pool)
+        .await
+    {
+        eprintln!("FUSEAU invalide : {} ({e})", cfg.fuseau);
+        std::process::exit(1);
+    }
     let port = cfg.port;
     let listener =
         tokio::net::TcpListener::bind(SocketAddr::from((Ipv4Addr::UNSPECIFIED, port))).await?;

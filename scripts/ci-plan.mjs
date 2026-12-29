@@ -10,7 +10,7 @@ const NPM = ['package.json', 'package-lock.json', '.nvmrc', 'packages/deepmerge/
 const SANS_MD = '!**/*.md'
 const CI = ['.github/workflows/ci.yml', 'scripts/ci-plan.mjs']
 const CI_NATIF = ['.github/workflows/_natif.yml']
-const CI_IMAGE = ['.github/workflows/_image.yml', 'scripts/ci-essai-image.sh']
+const CI_IMAGE = ['.github/workflows/_image.yml', 'scripts/ci-essai-image.sh', 'scripts/ci-essai-page.mjs']
 
 const imageRust = (dossier, plus = []) => ({
   dockerfile: `${dossier}/Dockerfile`,
@@ -20,6 +20,7 @@ const imageRust = (dossier, plus = []) => ({
 export const IMAGES = {
   ...Object.fromEntries(SERVICES_RUST.map((s) => [s, imageRust(`api/${s}`)])),
   vigie: imageRust('api/vigie', [...NPM, 'tsconfig.base.json', 'packages/**', 'web/vigie/**']),
+  taniere: imageRust('api/taniere', [...NPM, 'tsconfig.base.json', 'packages/**', 'web/taniere/**', 'web/estompe/src/**', '.version']),
   estompe: imageRust('api/estompe'),
   'estompe-dictee': imageRust('api/estompe/dictee'),
   'plbls-ui': { dockerfile: 'packages/ui/Dockerfile', chemins: [...NPM, 'packages/ui/**', 'web/estompe/package.json'] },
@@ -114,6 +115,7 @@ export function planPr(complet) {
     [false, 'packages/deepmerge'],
     [estompe, 'web/estompe'],
     [touche('web/vigie/**', 'packages/ui/**', 'packages/ui-svelte/**', SANS_MD), 'web/vigie'],
+    [estompe || touche('web/taniere/**', 'packages/ui/**', SANS_MD), 'web/taniere'],
   ].filter(([oui]) => npm || oui).map(([, espace]) => espace)
   const lint = touche('**/*.scss', '**/*.html', '**/*.js', '**/*.mjs', '**/*.cjs', '**/*.ts', '**/*.svelte', '**/*.css', '**/*.json', '**/*.sh', '**/*.py', '**/*.md',
     '.nvmrc', '.shellcheckrc', 'biome.json', 'ruff.toml', 'justfile', 'scripts/**', 'deploy/*/docker-compose.*.yml', 'deploy/**/.env.example')
@@ -130,6 +132,7 @@ export function planPr(complet) {
     e2e: api || estompe,
     e2e_sections: estompe,
     e2e_vigie: espaces.includes('web/vigie'),
+    e2e_taniere: espaces.includes('web/taniere'),
     natif: natifs('verifier', Object.keys(APPS).filter((p) => touche(...APPS[p].verifie, SANS_MD, ...CI_NATIF))),
   }
 }

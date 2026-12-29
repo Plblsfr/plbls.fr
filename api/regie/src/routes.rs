@@ -9,7 +9,6 @@ use axum::{
 
 use crate::{
     depots,
-    droits::Droit,
     etat::AppState,
     fiche,
     garde::{self, Garde},
@@ -50,154 +49,146 @@ pub fn table() -> Vec<Entree> {
         ),
         entree(
             Method::GET,
-            "/me",
-            Garde::Session(
-                "annonce à l'app l'identité et les permissions, y compris sans regie:admin",
-            ),
-            get(interne::moi),
-        ),
-        entree(
-            Method::GET,
             "/admin/status",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             get(sante::etat),
         ),
         entree(
             Method::POST,
             "/admin/indexers/{id}/test",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             post(sante::tester_indexeur),
         ),
         entree(
             Method::DELETE,
             "/admin/queue/{service}/{id}",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             delete(sante::retirer),
         ),
         entree(
             Method::GET,
             "/admin/downloads",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             get(telechargements::lister),
         ),
         entree(
             Method::POST,
             "/admin/downloads/pause",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             post(telechargements::suspendre),
         ),
         entree(
             Method::POST,
             "/admin/downloads/resume",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             post(telechargements::reprendre),
         ),
         entree(
             Method::POST,
             "/admin/downloads/recheck",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             post(telechargements::reverifier),
         ),
         entree(
             Method::POST,
             "/admin/downloads/delete",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             post(telechargements::supprimer),
         ),
         entree(
             Method::POST,
             "/admin/downloads/category",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             post(telechargements::categoriser),
         ),
         entree(
             Method::POST,
             "/admin/downloads/tags",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             post(telechargements::etiqueter),
         ),
         entree(
             Method::POST,
             "/admin/downloads/limits",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             post(telechargements::limiter),
         ),
         entree(
             Method::PUT,
             "/admin/transfer",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             put(telechargements::limiter_tout),
         ),
         entree(
             Method::GET,
             "/admin/downloads/{hash}",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             get(telechargements::detail),
         ),
         entree(
             Method::POST,
             "/admin/downloads/{hash}/files",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             post(telechargements::prioriser),
         ),
         entree(
             Method::GET,
             "/admin/deposits",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             get(depots::lister),
         ),
         entree(
             Method::POST,
             "/admin/deposits",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             post(depots::creer).layer(DefaultBodyLimit::max(depots::TORRENT_MAX)),
         ),
         entree(
             Method::GET,
             "/admin/deposits/{id}",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             get(depots::lire),
         ),
         entree(
             Method::DELETE,
             "/admin/deposits/{id}",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             delete(depots::supprimer),
         ),
         entree(
             Method::PUT,
             "/admin/deposits/{id}/files/{index}",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             put(depots::recevoir).layer(DefaultBodyLimit::max(depots::MORCEAU_MAX)),
         ),
         entree(
             Method::POST,
             "/admin/deposits/{id}/seed",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             post(depots::partager),
         ),
         entree(
             Method::GET,
             "/admin/deposits/{id}/import",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             get(depots::proposer_import),
         ),
         entree(
             Method::POST,
             "/admin/deposits/{id}/import",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             post(depots::importer),
         ),
         entree(
             Method::GET,
             "/admin/library/{service}",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             get(depots::bibliotheque),
         ),
         entree(
             Method::GET,
             "/admin/library/{service}/{id}/sheet",
-            Garde::Droit(Droit::Admin),
+            Garde::Taniere,
             get(fiche::lire),
         ),
     ]
@@ -220,7 +211,6 @@ pub fn construire(state: AppState, entrees: Vec<Entree>) -> Router {
         r = r.route(route.chemin, mr.route_layer(couche));
     }
     r.fallback(|| async { crate::http::introuvable() })
-        .layer(from_fn_with_state(state.clone(), garde::politique_origine))
         .layer(map_response(securite))
         .layer(axum::middleware::from_fn(commun::journal::requetes))
         .with_state(state)
@@ -315,9 +305,9 @@ mod tests {
 
     #[test]
     fn ecart_detecte_dans_les_deux_sens() {
-        let sans_me = OPENAPI.replace("\n  /me:\n", "\n  /moi:\n");
-        let (manquantes, en_trop) = ecarts(&du_code(), &documentees(&sans_me));
-        assert_eq!(manquantes, ["GET /me"]);
-        assert_eq!(en_trop, ["GET /moi"]);
+        let renommee = OPENAPI.replace("\n  /admin/status:\n", "\n  /autre:\n");
+        let (manquantes, en_trop) = ecarts(&du_code(), &documentees(&renommee));
+        assert_eq!(manquantes, ["GET /admin/status"]);
+        assert_eq!(en_trop, ["GET /autre"]);
     }
 }

@@ -74,11 +74,6 @@ fn block_list() -> Vec<Block<AppState>> {
             mount: estompe_block_badges::mount,
         },
         Block {
-            name: "signalements",
-            needs: &[],
-            mount: estompe_block_signalements::mount,
-        },
-        Block {
             name: "activite-statut",
             needs: &[],
             mount: estompe_block_activite_statut::mount,
@@ -131,14 +126,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let env = commun::env::Env::charger();
     if std::env::args().nth(1).as_deref() == Some("--manifeste-aegis") {
         let blocs = estompe_block::actifs(&block_list(), &Set::all());
-        let url = env
-            .get("AEGIS_RESOURCES_URL")
-            .filter(|v| !v.is_empty())
-            .unwrap_or_else(|| "http://estompe-api:8080".into());
-        println!(
-            "{:#}",
-            estompe_core::catalogue::manifeste(&blocs, url.trim_end_matches('/'))
-        );
+        let url = commun::env::url_requise(|k| env.get(k), "AEGIS_RESOURCES_URL")?;
+        println!("{:#}", estompe_core::catalogue::manifeste(&blocs, &url));
         return Ok(());
     }
     if std::env::args().nth(1).as_deref() == Some(estompe_core::sablier::COMMANDE) {
@@ -450,7 +439,6 @@ mod tests {
                 "soundboard",
                 "avatars",
                 "badges",
-                "signalements",
                 "activite-statut",
                 "dictee"
             ]
@@ -748,46 +736,6 @@ mod tests {
             ("GET", "/gifs/search"),
             ("GET", "/gifs/trending"),
             ("POST", "/gifs/import"),
-        ] {
-            assert_eq!(
-                appeler(sans(), methode, chemin).await,
-                StatusCode::NOT_FOUND,
-                "{chemin}"
-            );
-            assert_eq!(
-                appeler(Set::all(), methode, chemin).await,
-                StatusCode::UNAUTHORIZED,
-                "{chemin}"
-            );
-        }
-    }
-
-    #[tokio::test]
-    async fn signalements_absents_quand_le_bloc_est_desactive() {
-        let appeler = |set: Set, methode: &'static str, chemin: &'static str| async move {
-            app(AppState::new(testutil::config(), vec![]), &set)
-                .oneshot(
-                    Request::builder()
-                        .method(methode)
-                        .uri(chemin)
-                        .body(Body::empty())
-                        .unwrap(),
-                )
-                .await
-                .unwrap()
-                .status()
-        };
-        let sans = || {
-            select(&block_list(), |k| {
-                (k == "BLOCK_SIGNALEMENTS").then(|| "false".to_string())
-            })
-            .unwrap()
-        };
-        for (methode, chemin) in [
-            ("POST", "/reports"),
-            ("GET", "/reports"),
-            ("GET", "/admin/reports"),
-            ("PATCH", "/admin/reports/x"),
         ] {
             assert_eq!(
                 appeler(sans(), methode, chemin).await,

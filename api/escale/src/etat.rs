@@ -64,7 +64,7 @@ impl AppState {
         })
         .collect();
         Self(Arc::new(Inner {
-            identites: Resolveur::new(&cfg.gateway_url, http.clone()),
+            identites: Resolveur::new(&cfg.gateway_url, &cfg.cookie, http.clone()),
             valhalla: valhalla::Client::new(&cfg.reglages.valhalla_url),
             trafic: Trafic::new(
                 &cfg.reglages.trafic_url,

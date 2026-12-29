@@ -45,7 +45,7 @@ async fn id_par_libelle(e: &Env, sub: &str, libelle: &str) -> i64 {
 async fn chaque_route_protegee_refuse_sans_session_et_sans_permission() {
     let Some(e) = env().await else { return };
     let mut protegees = 0;
-    for (route, _) in routes::table() {
+    for (route, _) in routes::table(0) {
         let chemin = route.chemin.replace("{id}", "1");
         let m = route.methode.as_str();
         let appel = |qui: Option<&'static str>| appel_sur(&e.app, qui, m, &chemin);
@@ -91,7 +91,7 @@ async fn moi_annonce_la_permission() {
     let Some(e) = env().await else { return };
     assert_eq!(
         e.get("alice", "/me").await.json(),
-        json!({"sub": "sub-alice", "name": "alice", "email": "alice@x.fr", "permissions": {"access": true, "bank": true}})
+        json!({"sub": "sub-alice", "name": "alice", "email": "alice@x.fr", "permissions": {"access": true, "bank": true}, "limits": {"file_bytes": 8 << 20, "upload_bytes": 32 << 20, "files": 24}})
     );
     assert_eq!(
         e.get("personne", "/me").await.json()["permissions"]["access"],
@@ -682,17 +682,17 @@ async fn limites_de_l_envoi() {
     );
     let vide = e.appel(Some("alice"), "POST", "/statements/import").await;
     assert_eq!(vide.statut, StatusCode::BAD_REQUEST);
-    let trop: Vec<(&str, &[u8])> = vec![("x.txt", b"x".as_slice()); import::FICHIERS_MAX + 1];
+    let trop: Vec<(&str, &[u8])> = vec![("x.txt", b"x".as_slice()); 24 + 1];
     let r = e.importer("alice", &trop).await;
     assert_eq!(r.statut, StatusCode::BAD_REQUEST, "{}", r.texte());
-    let gros = vec![b'%'; import::FICHIER_MAX + 1];
+    let gros = vec![b'%'; (8 << 20) + 1];
     let r = e
         .importer("alice", &[("gros.pdf", &gros), ("a.pdf", &trois_pages())])
         .await
         .json();
     assert_eq!(r["results"][0]["error"]["code"], "too_large");
     assert_eq!(r["results"][1]["status"], "imported");
-    let enorme = vec![b'%'; import::REQUETE_MAX + 1];
+    let enorme = vec![b'%'; (32 << 20) + 1];
     let r = e.importer("alice", &[("enorme.pdf", &enorme)]).await;
     assert_eq!(r.statut, StatusCode::PAYLOAD_TOO_LARGE, "{}", r.texte());
     assert_eq!(

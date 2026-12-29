@@ -6,6 +6,7 @@ pub struct Livekit {
     pub api_url: String,
     pub key: String,
     pub secret: String,
+    pub max_participants: i32,
     pub max_screen_fps: i64,
     pub max_screen_height: i64,
     pub allow_video: bool,
@@ -17,7 +18,6 @@ pub struct Aegis {
     pub token: String,
     pub redis_url: String,
     pub redis_prefix: String,
-    pub admin_role: String,
     pub resources_url: String,
 }
 
@@ -26,6 +26,23 @@ pub struct Config {
     pub listen_addr: String,
     pub database_url: String,
     pub gateway_url: String,
+    pub cookie: String,
+    pub max_emojis: i64,
+    pub max_salons: i64,
+    pub max_roles: i64,
+    pub max_message: usize,
+    pub max_pieces_jointes: usize,
+    pub max_vocal_minutes: i64,
+    pub max_envoi_heure_octets: i64,
+    pub max_envoi_jour_octets: i64,
+    pub max_fichier_octets: i64,
+    pub max_vocal_octets: i64,
+    pub max_avatar_octets: i64,
+    pub max_fond_octets: i64,
+    pub max_emoji_octets: i64,
+    pub erreurs_jours: i32,
+    pub max_sons: i64,
+    pub max_son_octets: usize,
     pub allowed_origins: Vec<String>,
     pub aegis: Aegis,
     pub data_dir: String,
@@ -43,6 +60,10 @@ pub struct Config {
     pub transcribe_model: String,
     pub transcribe_alpha: bool,
     pub transcribe_language: String,
+    pub transcribe_par_heure: usize,
+    pub transcribe_simultanees: usize,
+    pub listenbrainz_url: String,
+    pub listenbrainz_labs_url: String,
     pub dictee_url: String,
     pub entracte_url: String,
     pub entracte_token: String,
@@ -86,65 +107,76 @@ impl Config {
                 .unwrap_or(def.to_string())
         };
         let entier = |k: &str| get(k).parse::<i64>().unwrap_or(0);
-        let octets = |k: &str, def: &str, facteur: i64| {
-            env(k, def)
-                .parse::<i64>()
-                .ok()
-                .filter(|n| *n >= 1)
-                .and_then(|n| n.checked_mul(facteur))
-                .ok_or_else(|| ConfigError(format!("{k} doit être un entier >= 1")))
-        };
-        let max_storage_bytes = octets("MAX_STORAGE_GB", "20", 1 << 30)?;
-        let max_user_storage_bytes = octets("MAX_USER_STORAGE_MB", "2048", 1 << 20)?;
-        let max_video_bytes = octets("MAX_VIDEO_SIZE_MB", "100", 1 << 20)?;
+        let max_participants = commun::env::requise(&getenv, "VOICE_MAX_PARTICIPANTS")
+            .map_err(ConfigError)?
+            .parse()
+            .ok()
+            .filter(|n| *n >= 2)
+            .ok_or_else(|| ConfigError("VOICE_MAX_PARTICIPANTS doit être un entier >= 2".into()))?;
         let database_url = if get("DATABASE_URL").is_empty() {
             String::new()
         } else {
             commun::env::url_base(&getenv, "estompe").map_err(ConfigError)?
         };
+        let adresse = |k: &str| commun::env::url_requise(&getenv, k).map_err(ConfigError);
+        let texte = |k: &str| commun::env::requise(&getenv, k).map_err(ConfigError);
+        let nombre = |k: &str| commun::env::entier_requis::<usize>(&getenv, k).map_err(ConfigError);
+        let plafond = |k: &str| commun::env::entier_requis::<i64>(&getenv, k).map_err(ConfigError);
+        let taille = |k: &str, facteur: i64| {
+            plafond(k)?
+                .checked_mul(facteur)
+                .ok_or_else(|| ConfigError(format!("{k} trop grand")))
+        };
         let redis_url = commun::env::url_redis(&getenv).map_err(ConfigError)?;
         let c = Config {
-            listen_addr: env("LISTEN_ADDR", ":8080"),
+            listen_addr: texte("LISTEN_ADDR")?,
             database_url,
-            gateway_url: match get("GATEWAY_INTERNE_URL") {
-                interne if interne.is_empty() => {
-                    env("GATEWAY_URL", "https://api.plbls.fr/security")
-                }
-                interne => interne,
-            },
-            allowed_origins: get("ALLOWED_ORIGINS")
-                .split(',')
-                .map(str::trim)
-                .filter(|p| !p.is_empty())
-                .map(String::from)
-                .collect(),
+            gateway_url: commun::env::url_gateway(&getenv).map_err(ConfigError)?,
+            cookie: commun::env::requise(&getenv, "GATEWAY_COOKIE").map_err(ConfigError)?,
+            max_emojis: plafond("MAX_EMOJIS")?,
+            max_salons: plafond("MAX_CHANNELS")?,
+            max_roles: plafond("MAX_ROLES")?,
+            max_message: nombre("MAX_MESSAGE_LENGTH")?,
+            max_pieces_jointes: nombre("MAX_ATTACHMENTS")?,
+            max_vocal_minutes: plafond("MAX_VOICE_MINUTES")?,
+            max_envoi_heure_octets: taille("MAX_UPLOAD_HOUR_MB", 1 << 20)?,
+            max_envoi_jour_octets: taille("MAX_UPLOAD_DAY_MB", 1 << 20)?,
+            max_fichier_octets: taille("MAX_FILE_SIZE_MB", 1 << 20)?,
+            max_vocal_octets: taille("MAX_VOICE_SIZE_MB", 1 << 20)?,
+            max_avatar_octets: taille("MAX_AVATAR_KB", 1 << 10)?,
+            max_fond_octets: taille("MAX_BACKGROUND_KB", 1 << 10)?,
+            max_emoji_octets: taille("MAX_EMOJI_KB", 1 << 10)?,
+            erreurs_jours: commun::env::entier_requis(&getenv, "ERRORS_RETENTION_DAYS")
+                .map_err(ConfigError)?,
+            max_sons: plafond("MAX_SOUNDS")?,
+            max_son_octets: nombre("MAX_SOUND_KB")? << 10,
+            allowed_origins: commun::env::origines(&getenv, "ALLOWED_ORIGINS"),
             aegis: Aegis {
-                url: env("AEGIS_URL", "http://aegis:8080")
-                    .trim_end_matches('/')
-                    .to_string(),
+                url: adresse("AEGIS_URL")?,
                 token: get("AEGIS_TOKEN_ESTOMPE"),
                 redis_url,
-                redis_prefix: env("AEGIS_REDIS_PREFIX", "aegis"),
-                admin_role: env("AEGIS_ADMIN_ROLE", "aegis-admin"),
-                resources_url: env("AEGIS_RESOURCES_URL", "http://estompe-api:8080")
-                    .trim_end_matches('/')
-                    .to_string(),
+                redis_prefix: texte("AEGIS_REDIS_PREFIX")?,
+                resources_url: adresse("AEGIS_RESOURCES_URL")?,
             },
-            data_dir: env("DATA_DIR", "/data"),
-            max_storage_bytes,
-            max_user_storage_bytes,
-            max_video_bytes,
+            data_dir: texte("DATA_DIR")?,
+            max_storage_bytes: taille("MAX_STORAGE_GB", 1 << 30)?,
+            max_user_storage_bytes: taille("MAX_USER_STORAGE_MB", 1 << 20)?,
+            max_video_bytes: taille("MAX_VIDEO_SIZE_MB", 1 << 20)?,
             metrics_token: get("METRICS_TOKEN"),
             giphy_key: get("GIPHY_API_KEY"),
             youtube_key: get("YOUTUBE_API_KEY"),
             vapid_public: get("VAPID_PUBLIC_KEY"),
             vapid_private: get("VAPID_PRIVATE_KEY"),
-            vapid_subject: env("VAPID_SUBJECT", "mailto:admin@plbls.fr"),
+            vapid_subject: get("VAPID_SUBJECT"),
             fcm_service_account: get("FCM_SERVICE_ACCOUNT"),
             transcribe_url: get("TRANSCRIBE_URL"),
-            transcribe_model: env("TRANSCRIBE_MODEL", "Systran/faster-whisper-small"),
+            transcribe_model: texte("TRANSCRIBE_MODEL")?,
             transcribe_alpha: get("TRANSCRIBE_ALPHA") != "false",
             transcribe_language: get("TRANSCRIBE_LANGUAGE"),
+            transcribe_par_heure: nombre("TRANSCRIBE_PAR_HEURE")?,
+            transcribe_simultanees: nombre("TRANSCRIBE_SIMULTANEES")?,
+            listenbrainz_url: adresse("LISTENBRAINZ_URL")?,
+            listenbrainz_labs_url: adresse("LISTENBRAINZ_LABS_URL")?,
             dictee_url: get("DICTEE_URL"),
             entracte_url: get("ENTRACTE_INTERNE_URL")
                 .trim_end_matches('/')
@@ -154,10 +186,11 @@ impl Config {
             escale_token: get("ESCALE_ESTOMPE_TOKEN"),
             sentinelle_token: get("SENTINELLE_TOKEN"),
             livekit: Livekit {
-                url: get("LIVEKIT_URL"),
-                api_url: env("LIVEKIT_API_URL", "http://livekit:7880"),
+                url: env("LIVEKIT_URL", &get("VOICE_URL")),
+                api_url: adresse("LIVEKIT_API_URL")?,
                 key: get("LIVEKIT_API_KEY"),
                 secret: get("LIVEKIT_API_SECRET"),
+                max_participants,
                 max_screen_fps: entier("VOICE_MAX_SCREEN_FPS"),
                 max_screen_height: entier("VOICE_MAX_SCREEN_HEIGHT"),
                 allow_video: get("LIVEKIT_ALLOW_VIDEO") == "true",
@@ -171,7 +204,7 @@ impl Config {
             ("LIVEKIT_API_SECRET", &c.livekit.secret),
         ] {
             if valeur.is_empty() {
-                return Err(ConfigError(format!("variable manquante : {nom}")));
+                return Err(ConfigError(format!("{nom} manquant")));
             }
         }
         Ok(c)
@@ -187,10 +220,21 @@ mod tests {
     use super::*;
     use std::collections::HashMap;
 
-    const OBLIGATOIRES: [(&str, &str); 5] = [
+    const OBLIGATOIRES: [(&str, &str); 16] = [
+        ("LISTENBRAINZ_URL", "http://listenbrainz"),
+        ("LISTENBRAINZ_LABS_URL", "http://labs"),
+        ("MAX_EMOJIS", "50"),
+        ("MAX_SOUNDS", "30"),
+        ("MAX_SOUND_KB", "1024"),
+        ("VOICE_MAX_PARTICIPANTS", "10"),
+        ("GATEWAY_COOKIE", "sid"),
         ("DATABASE_URL", "postgres://x"),
+        ("GATEWAY_URL", "https://gw"),
         ("AEGIS_TOKEN_ESTOMPE", "tok"),
         ("LIVEKIT_URL", "wss://lk"),
+        ("AEGIS_URL", "http://aegis:8080"),
+        ("AEGIS_RESOURCES_URL", "http://estompe-api:8080"),
+        ("LIVEKIT_API_URL", "http://livekit:7880"),
         ("LIVEKIT_API_KEY", "k"),
         ("LIVEKIT_API_SECRET", "s"),
     ];
@@ -215,7 +259,21 @@ mod tests {
             .map(|(k, v)| (k.to_string(), v.to_string()))
             .collect();
         m.extend(extra.iter().map(|(k, v)| (k.to_string(), v.to_string())));
-        Config::load(|k| m.get(k).cloned())
+        Config::load(|k| {
+            m.get(k).cloned().or_else(|| {
+                (!sans.contains(&k)
+                    && (k.starts_with("MAX_")
+                        || k.starts_with("TRANSCRIBE_")
+                        || [
+                            "ERRORS_RETENTION_DAYS",
+                            "LISTEN_ADDR",
+                            "DATA_DIR",
+                            "AEGIS_REDIS_PREFIX",
+                        ]
+                        .contains(&k)))
+                .then(|| commun::env::reglage_du_depot(k))?
+            })
+        })
     }
 
     fn erreur(r: Result<Config, ConfigError>) -> String {
@@ -227,7 +285,7 @@ mod tests {
         let c = charge(&[]).unwrap();
         assert_eq!(c.listen_addr, ":8080");
         assert_eq!(c.database_url, "postgres://x/estompe");
-        assert_eq!(c.gateway_url, "https://api.plbls.fr/security");
+        assert_eq!(c.gateway_url, "https://gw");
         assert!(c.allowed_origins.is_empty());
         assert_eq!(c.aegis.url, "http://aegis:8080");
         assert_eq!(c.aegis.token, "tok");
@@ -240,7 +298,7 @@ mod tests {
         assert_eq!(c.youtube_key, "");
         assert_eq!(c.vapid_public, "");
         assert_eq!(c.vapid_private, "");
-        assert_eq!(c.vapid_subject, "mailto:admin@plbls.fr");
+        assert_eq!(c.vapid_subject, "");
         assert_eq!(c.fcm_service_account, "");
         assert_eq!(c.transcribe_url, "");
         assert_eq!(c.transcribe_model, "Systran/faster-whisper-small");
@@ -333,7 +391,6 @@ mod tests {
             ("VOICE_MAX_SCREEN_HEIGHT", "+720"),
             ("LIVEKIT_ALLOW_VIDEO", "1"),
             ("TRANSCRIBE_ALPHA", "autre"),
-            ("MAX_STORAGE_GB", ""),
         ])
         .unwrap();
         assert_eq!(
@@ -342,80 +399,50 @@ mod tests {
         );
         assert!(!c.livekit.allow_video);
         assert!(c.transcribe_alpha);
-        assert_eq!(c.max_storage_bytes, 20 << 30);
     }
 
     #[test]
     fn plafonds_invalides() {
-        for (var, facteur) in [
-            ("MAX_STORAGE_GB", "doit être un entier >= 1"),
-            ("MAX_USER_STORAGE_MB", "doit être un entier >= 1"),
-            ("MAX_VIDEO_SIZE_MB", "doit être un entier >= 1"),
-        ] {
-            for v in ["abc", "0", "-1", "1.5", "99999999999999"] {
+        for var in ["MAX_STORAGE_GB", "MAX_USER_STORAGE_MB", "MAX_VIDEO_SIZE_MB"] {
+            for v in ["abc", "0", "-1", "1.5", "9999999999999999999"] {
                 assert_eq!(
                     erreur(charge(&[(var, v)])),
-                    format!("{var} {facteur}"),
-                    "{var}={v}"
+                    format!("{var} invalide : {v} (entier supérieur à 0 attendu)")
                 );
             }
+            assert_eq!(erreur(charge(&[(var, "")])), format!("{var} manquant"));
         }
-    }
-
-    #[test]
-    fn ordre_de_validation() {
         assert_eq!(
-            erreur(charge_sans(
-                &["DATABASE_URL"],
-                &[("MAX_STORAGE_GB", "0"), ("MAX_USER_STORAGE_MB", "0")]
-            )),
-            "MAX_STORAGE_GB doit être un entier >= 1"
-        );
-        assert_eq!(
-            erreur(charge_sans(
-                &["DATABASE_URL"],
-                &[("MAX_USER_STORAGE_MB", "0"), ("MAX_VIDEO_SIZE_MB", "0")]
-            )),
-            "MAX_USER_STORAGE_MB doit être un entier >= 1"
-        );
-        assert_eq!(
-            erreur(charge_sans(
-                &["DATABASE_URL"],
-                &[("MAX_VIDEO_SIZE_MB", "0")]
-            )),
-            "MAX_VIDEO_SIZE_MB doit être un entier >= 1"
+            erreur(charge(&[("MAX_STORAGE_GB", "99999999999999")])),
+            "MAX_STORAGE_GB trop grand"
         );
     }
 
     #[test]
     fn variable_manquante() {
         for (nom, _) in OBLIGATOIRES {
-            assert_eq!(
-                erreur(charge_sans(&[nom], &[])),
-                format!("variable manquante : {nom}")
-            );
+            assert_eq!(erreur(charge_sans(&[nom], &[])), format!("{nom} manquant"));
         }
         assert_eq!(
             erreur(charge_sans(
                 &["LIVEKIT_API_SECRET", "LIVEKIT_URL", "DATABASE_URL"],
                 &[]
             )),
-            "variable manquante : DATABASE_URL"
+            "DATABASE_URL manquant"
         );
         assert_eq!(
             erreur(charge_sans(&["LIVEKIT_API_SECRET", "LIVEKIT_API_KEY"], &[])),
-            "variable manquante : LIVEKIT_API_KEY"
+            "LIVEKIT_API_KEY manquant"
         );
         assert_eq!(
             erreur(charge_sans(&["DATABASE_URL"], &[("DATABASE_URL", "")])),
-            "variable manquante : DATABASE_URL"
+            "DATABASE_URL manquant"
         );
     }
 
     #[test]
     fn aegis() {
         let c = charge(&[]).unwrap();
-        assert_eq!(c.aegis.admin_role, "aegis-admin");
         assert_eq!(c.aegis.redis_prefix, "aegis");
         let c = charge(&[
             ("AEGIS_URL", "http://aegis:9000/"),

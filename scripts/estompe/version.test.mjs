@@ -2,6 +2,10 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { concerned, nextVersions } from './version.mjs'
 
+test('tanière monte avec son API et son front', () => {
+  assert.deepEqual(concerned(['api/taniere/src/main.rs', 'web/taniere/src/App.svelte']), ['taniere'])
+})
+
 test('vigie monte avec son API et son front', () => {
   assert.deepEqual(concerned(['api/vigie/src/sondes.rs', 'web/vigie/src/App.svelte']), ['vigie'])
 })

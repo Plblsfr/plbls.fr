@@ -2,6 +2,7 @@ import { config } from './config'
 import { clearLastView } from './lastview'
 import { oublierServices } from './services'
 import { platform } from './platform'
+import { router } from './route.svelte'
 
 const GATEWAY = config.gatewayUrl
 
@@ -22,6 +23,6 @@ export async function logout(back = location.origin) {
   f.method = 'POST'
   f.action = `${GATEWAY}/auth/logout?redirect=${encodeURIComponent(back)}`
   document.body.append(f)
-  f.submit()
+  router.historique.partir(() => f.submit())
 }
 

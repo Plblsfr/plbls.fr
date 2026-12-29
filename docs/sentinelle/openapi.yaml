@@ -6,13 +6,11 @@ info:
     Journaux et anomalies des services de plbls.fr. Ce document suit le code : chaque route de `api/sentinelle/src/routes.rs` y figure, et rien
     d'autre (vérifié par un test).
 
-    Lecture : cookie de session du gateway (`__Secure-plbls_sid`) ou `Authorization: Bearer` (apps natives), permission aegis
-    `sentinelle:admin`, fermée par défaut. Envoi : jeton `SENTINELLE_TOKEN` (journaux) ou `SENTINELLE_ANALYSE_TOKEN` (analyses). Erreurs : `{"error": "<code>", "message": "…"}`.
+    Lecture : par Tanière seulement, avec le jeton `TANIERE_TOKEN`. Envoi : jeton `SENTINELLE_TOKEN` (journaux) ou `SENTINELLE_ANALYSE_TOKEN` (analyses). Erreurs : `{"error": "<code>", "message": "…"}`.
 servers:
   - url: https://api.plbls.fr/sentinelle
 security:
-  - session: []
-  - bearer: []
+  - taniere: []
 paths:
   /healthz:
     get:
@@ -27,12 +25,6 @@ paths:
       responses:
         "200": { description: Prêt }
         "503": { description: Base injoignable }
-  /me:
-    get:
-      summary: Identité et permissions du connecté
-      responses:
-        "200": { description: "`{sub, name, email, permissions: {admin}}`" }
-        "401": { description: Connexion requise }
   /internal/logs:
     post:
       summary: Lot de journaux d'un service
@@ -67,23 +59,23 @@ paths:
         "404": { description: Route coupée sans `SENTINELLE_ANALYSE_TOKEN` }
   /flaws:
     get:
-      summary: Failles connues, les plus graves et corrigeables d'abord (sentinelle:admin)
+      summary: Failles connues, les plus graves et corrigeables d'abord (Tanière)
       responses:
         "200": { description: "`{elements: [{name, at, stale}], flaws: [{id, package, version, fixed, severity, title, since, elements}]}` : 300 failles au plus ; `stale` : pas analysé depuis 3 jours ; `fixed` vide : pas encore de correction" }
         "401": { description: Connexion requise }
-        "403": { description: Permission sentinelle:admin requise }
+        "403": { description: Réservé à Tanière }
   /overview:
     get:
-      summary: Anomalies, services, erreurs (sentinelle:admin)
+      summary: Anomalies, services, erreurs (Tanière)
       parameters: [{ name: period, in: query, schema: { type: string, enum: [24h, 7d], default: 24h } }]
       responses:
         "200": { description: "`{period, step, anomalies: [{id, rule, subject, account, title, detail, since, last, count, once, active}], services: [{source, requests, errors, refused, p95_ms, last}], points: [{at, errors, refused}], errors: [{source, text, count, last}]}` ; `rule` : voir `docs/sentinelle/README.md` ; `account` : `subject` est un compte ; `once` : évènement ponctuel, jamais « en cours » ; `step` en secondes" }
         "400": { description: Période inconnue }
         "401": { description: Connexion requise }
-        "403": { description: Permission sentinelle:admin requise }
+        "403": { description: Réservé à Tanière }
   /logs:
     get:
-      summary: Lignes de journal, les plus récentes d'abord (sentinelle:admin)
+      summary: Lignes de journal, les plus récentes d'abord (Tanière)
       description: 100 lignes au plus par appel.
       parameters:
         - { name: source, in: query, schema: { type: string }, description: Service }
@@ -95,13 +87,12 @@ paths:
         - { name: request, in: query, schema: { type: string }, description: "Identifiant de requête : toutes ses lignes" }
         - { name: before, in: query, schema: { type: integer }, description: "Suite : `id` de la dernière ligne reçue" }
       responses:
-        "200": { description: "`{more, logs: [{id, at, source, level, target, message, request, method, path, route, status, duration_ms, ip, agent, user, details}]}`" }
+        "200": { description: "`{more, logs: [{id, at, source, level, target, message, request, method, path, route, status, duration_ms, ip, agent, user, details}], retention: {routine_days, days}}` ; `retention` : `SENTINELLE_CONSERVATION_COURANTE_JOURS` et `SENTINELLE_CONSERVATION_JOURS`" }
         "400": { description: Filtre invalide }
         "401": { description: Connexion requise }
-        "403": { description: Permission sentinelle:admin requise }
+        "403": { description: Réservé à Tanière }
 components:
   securitySchemes:
-    session: { type: apiKey, in: cookie, name: __Secure-plbls_sid }
-    bearer: { type: http, scheme: bearer }
+    taniere: { type: http, scheme: bearer, description: "Jeton `TANIERE_TOKEN`" }
     service: { type: http, scheme: bearer, description: "Jeton `SENTINELLE_TOKEN`" }
     analyse: { type: http, scheme: bearer, description: "Jeton `SENTINELLE_ANALYSE_TOKEN`" }

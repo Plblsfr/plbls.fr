@@ -87,8 +87,10 @@ pub async fn journaliser_erreur(
     methode: &str,
     chemin: &str,
     statut: u16,
+    jours: i32,
 ) -> Result<(), sqlx::Error> {
-    sqlx::query("DELETE FROM server_errors WHERE at < now() - interval '30 days'")
+    sqlx::query("DELETE FROM server_errors WHERE at < now() - make_interval(days => $1)")
+        .bind(jours)
         .execute(pool)
         .await?;
     let chemin: String = chemin.chars().take(512).collect();

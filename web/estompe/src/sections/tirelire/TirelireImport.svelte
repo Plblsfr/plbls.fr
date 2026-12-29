@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { app } from '../../lib/store.svelte'
   import { Attente, BoutonFichier, BoutonIcone, Icon, Loader, confirmer } from '@plbls/ui-svelte'
   import { hrefs } from '../../lib/route.svelte'
   import type { Releve } from './api'
@@ -23,7 +24,8 @@
   const nomReleve = (r: Pick<Releve, 'number' | 'year'>) => `Relevé n° ${r.number} de ${r.year}`
 
   function envoyer(fichiers: File[]) {
-    if (fichiers.length && !tirelire.envoi) void tirelire.importer(fichiers)
+    const max = app.tirelireMe?.limits
+    if (max && fichiers.length && !tirelire.envoi) void tirelire.importer(fichiers, max)
   }
 
   function deposer(e: DragEvent) {

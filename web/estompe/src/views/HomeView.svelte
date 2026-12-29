@@ -2,10 +2,8 @@
   import { Icon, EtatVide, Bouton } from '@plbls/ui-svelte'
   import { garderPlace } from '../lib/place.svelte'
   import Avatar from '../components/Avatar.svelte'
-  import ATraiter from '../components/ATraiter.svelte'
   import DemandeNotifs from '../components/DemandeNotifs.svelte'
   import Entete from '../components/Entete.svelte'
-  import { aTraiter } from '../lib/atraiter.svelte'
   import { lastViewConv, lastViewHref } from '../lib/lastview'
   import { app } from '../lib/store.svelte'
   import { voice } from '../blocks/vocal/voice.svelte'
@@ -213,11 +211,9 @@
       </div>
     {/if}
 
-    <ATraiter />
-
     {#if discussions}<DemandeNotifs />{/if}
 
-    {#if app.servers.length > 0 && !aRattraper.length && !aTraiter.lignes.length}
+    {#if app.servers.length > 0 && !aRattraper.length}
       <EtatVide icone="ok" titre="Tu as tout lu">
         {#snippet action()}{#if reprise}<a class="reprise" href={reprise.href}>Reprendre {reprise.nom}</a>{/if}{/snippet}
       </EtatVide>
@@ -245,7 +241,7 @@
         <ul class="gens">
           {#each services as s (s.id)}
             <li>
-              <a class="personne" href={s.href}>
+              <a class="personne" href={s.href} target={s.externe ? '_blank' : undefined}>
                 <span class="pastille" aria-hidden="true"><Icon name={s.icon} size={26} /></span>
                 <span class="ligne-corps"><b class="v-ell">{s.label}</b>{#if s.quoi}<span class="v-note v-ell">{s.quoi}</span>{/if}</span>
               </a>

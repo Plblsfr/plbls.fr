@@ -21,7 +21,6 @@ use crate::{
 const COTE_MAX: f64 = 1.5;
 const ALERTES_MAX: usize = 3000;
 const LIEUX_MAX: i64 = 60;
-pub const REQUETES_PAR_MINUTE: usize = 60;
 const MARGE_LIGNES: f64 = 0.2;
 const DOUBLON_M: f64 = 500.0;
 
@@ -211,7 +210,11 @@ pub async fn lister(State(state): State<AppState>, p: Personne, Query(params): P
             "bbox attendue : ouest,sud,est,nord, 1,5° de côté au plus",
         ));
     };
-    limiter(&state.limiteur_recherche, &p, REQUETES_PAR_MINUTE)?;
+    limiter(
+        &state.limiteur_recherche,
+        &p,
+        state.config().requetes_minute,
+    )?;
     let pool = state.pool();
     let avec_trafic = param(&params, "trafic") != Some("non");
     let (etat_trafic, trafic) = if avec_trafic {
@@ -266,7 +269,11 @@ pub async fn lieux(State(state): State<AppState>, p: Personne, Query(params): Pa
             ));
         }
     };
-    limiter(&state.limiteur_recherche, &p, REQUETES_PAR_MINUTE)?;
+    limiter(
+        &state.limiteur_recherche,
+        &p,
+        state.config().requetes_minute,
+    )?;
     let pool = state.pool();
     let table = if genre == "carburant" {
         let prix: Vec<String> = CARBURANTS.iter().map(|c| format!("'{c}', {c}")).collect();

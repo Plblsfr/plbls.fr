@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
-use crate::{AppState, annuaire, auth::PERMISSION_ADMIN, error::ApiError, journal, stockage};
+use crate::{AppState, annuaire, error::ApiError, journal, stockage};
 
 pub const ENTRER: &str = "estompe:access";
 pub const ROLES_HABITUELS: [&str; 2] = ["Messagerie", "Membre complet"];
@@ -17,25 +17,16 @@ pub async fn administre(state: &AppState, sub: &str) -> Result<bool, ApiError> {
     if !annuaire::un(&state.db, sub).await?.in_keycloak {
         return Ok(false);
     }
-    let Some(roles) = annuaire::roles_keycloak(state, sub).await? else {
-        return Ok(false);
-    };
-    Ok(roles.contains(&state.settings.server.admin_role)
-        || stockage::effectifs(state, sub)
-            .await?
-            .autorise(PERMISSION_ADMIN, None))
+    Ok(annuaire::administration(state, sub)
+        .await?
+        .is_some_and(|a| a.role && a.second_facteur))
 }
 
 pub async fn administrateurs(state: &AppState) -> Result<Vec<String>, ApiError> {
     let candidats: Vec<String> = sqlx::query_scalar(
-        "SELECT DISTINCT a.sub FROM accounts a WHERE a.in_keycloak AND (
-             EXISTS (SELECT 1 FROM audit_log l WHERE l.actor = a.sub)
-             OR EXISTS (SELECT 1 FROM role_bindings b JOIN rules r ON r.subject_kind = 'role' AND r.subject_id = b.role_id::text
-                        WHERE b.subject_kind = 'account' AND b.subject_id = a.sub AND r.permission = $1)
-             OR EXISTS (SELECT 1 FROM rules r WHERE r.subject_kind = 'account' AND r.subject_id = a.sub AND r.permission = $1))
-         ORDER BY a.sub LIMIT 50",
+        "SELECT a.sub FROM accounts a WHERE a.in_keycloak
+         ORDER BY EXISTS (SELECT 1 FROM audit_log l WHERE l.actor = a.sub) DESC, a.sub LIMIT 200",
     )
-    .bind(PERMISSION_ADMIN)
     .fetch_all(&state.db)
     .await?;
     let mut subs = Vec::new();
@@ -113,13 +104,15 @@ pub async fn accorder(
 
 pub async fn jamais_traite(db: &PgPool, sub: &str) -> sqlx::Result<bool> {
     sqlx::query_scalar(
-        "SELECT NOT EXISTS (SELECT 1 FROM audit_log WHERE subject = $1)
+        "SELECT NOT EXISTS (SELECT 1 FROM audit_log WHERE subject = $1 AND action <> 'access.refuse')
             AND NOT EXISTS (SELECT 1 FROM role_bindings WHERE subject_kind = 'account' AND subject_id = $1)
             AND NOT EXISTS (SELECT 1 FROM rules WHERE subject_kind = 'account' AND subject_id = $1)
             AND NOT EXISTS (SELECT 1 FROM group_members WHERE sub = $1)
-            AND NOT EXISTS (SELECT 1 FROM accounts WHERE sub = $1 AND NOT in_keycloak)",
+            AND NOT EXISTS (SELECT 1 FROM access_requests WHERE sub = $1 AND permission = $2 AND refused_at IS NOT NULL)
+            AND NOT EXISTS (SELECT 1 FROM accounts WHERE sub = $1 AND (suspended OR NOT in_keycloak))",
     )
     .bind(sub)
+    .bind(ENTRER)
     .fetch_one(db)
     .await
 }

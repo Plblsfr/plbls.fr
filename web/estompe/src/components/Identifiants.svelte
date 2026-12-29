@@ -10,7 +10,7 @@
   import CodeQr from './CodeQr.svelte'
 
   interface Cle { id: string; credential_id: string | null; name: string; created_at: number | null }
-  interface Compte { email: string; email_editable: boolean; otp: boolean; recent_login: boolean; recovery_codes: number | null; passkeys: { rp_id: string; keys: Cle[] } | null }
+  interface Compte { email: string; email_editable: boolean; password_length?: { min: number; max: number }; otp: boolean; recent_login: boolean; recovery_codes: number | null; passkeys: { rp_id: string; keys: Cle[] } | null }
 
   let { nom }: { nom: string } = $props()
 
@@ -220,8 +220,8 @@
       {@render preuve()}
       <div class="plbls-field">
         <label class="plbls-field__label" for="id-nouveau">Nouveau mot de passe</label>
-        <input id="id-nouveau" class="plbls-input" {type} bind:value={nouveau} autocomplete="new-password" autocapitalize="none" spellcheck="false" minlength="8" maxlength="128" aria-describedby="id-nouveau-aide" required />
-        <span class="plbls-field__aide" id="id-nouveau-aide">Au moins 8 caractères. Tes autres appareils seront déconnectés.</span>
+        <input id="id-nouveau" class="plbls-input" {type} bind:value={nouveau} autocomplete="new-password" autocapitalize="none" spellcheck="false" minlength={compte.data?.password_length?.min} maxlength={compte.data?.password_length?.max} aria-describedby="id-nouveau-aide" required />
+        <span class="plbls-field__aide" id="id-nouveau-aide">{#if compte.data?.password_length}Au moins {compte.data.password_length.min} caractères. {/if}Tes autres appareils seront déconnectés.</span>
       </div>
       <Interrupteur bind:checked={montrer}>Afficher les mots de passe</Interrupteur>
       <div class="v-actions">

@@ -8,7 +8,6 @@ use axum::{
 use tower_http::services::ServeDir;
 
 use crate::{
-    droits::Droit,
     etat::AppState,
     garde::{self, Garde},
     interne, statut, surveillances,
@@ -39,7 +38,7 @@ fn entree(
 }
 
 pub fn table() -> Vec<Entree> {
-    let admin = || Garde::Droit(Droit::Admin);
+    let admin = || Garde::Taniere;
     vec![
         entree(
             Method::GET,
@@ -58,12 +57,6 @@ pub fn table() -> Vec<Entree> {
             "/api/status",
             Garde::Public("page d'état : surveillances publiques, sans cible ni erreur"),
             get(statut::lire),
-        ),
-        entree(
-            Method::GET,
-            "/api/me",
-            Garde::Session("annonce l'identité et les permissions, y compris sans vigie:admin"),
-            get(interne::moi),
         ),
         entree(
             Method::GET,
@@ -126,7 +119,6 @@ pub fn routeur(state: AppState) -> Router {
         axum::routing::any(|| async { crate::http::introuvable() }),
     )
     .fallback_service(ServeDir::new(web))
-    .layer(from_fn_with_state(state.clone(), garde::politique_origine))
     .layer(map_response(securite))
     .layer(axum::middleware::from_fn(commun::journal::requetes))
     .with_state(state)
@@ -217,9 +209,9 @@ mod tests {
 
     #[test]
     fn ecart_detecte_dans_les_deux_sens() {
-        let sans_me = OPENAPI.replace("\n  /api/me:\n", "\n  /api/moi:\n");
-        let (manquantes, en_trop) = ecarts(&du_code(), &documentees(&sans_me));
-        assert_eq!(manquantes, ["GET /api/me"]);
-        assert_eq!(en_trop, ["GET /api/moi"]);
+        let renommee = OPENAPI.replace("\n  /api/status:\n", "\n  /autre:\n");
+        let (manquantes, en_trop) = ecarts(&du_code(), &documentees(&renommee));
+        assert_eq!(manquantes, ["GET /api/status"]);
+        assert_eq!(en_trop, ["GET /autre"]);
     }
 }

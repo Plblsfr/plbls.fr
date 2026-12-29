@@ -37,11 +37,12 @@ pub(super) async fn modifier(
         }
     };
     let nombre = fichiers.as_ref().map_or(0, Vec::len);
-    let Some(contenu) = contenu_valide(&contenu_brut, avec_fichiers) else {
-        return Ok(message_invalide());
+    let Some(contenu) = contenu_valide(&contenu_brut, avec_fichiers, state.config().max_message)
+    else {
+        return Ok(message_invalide(&state));
     };
-    if nombre > PIECES_JOINTES_MAX {
-        return Ok(message_invalide());
+    if nombre > state.config().max_pieces_jointes {
+        return Ok(message_invalide(&state));
     }
     if nombre > 0 && !conv.peut(roles::ATTACH_FILES) {
         return Ok(write_err(
@@ -165,9 +166,7 @@ pub(super) async fn supprimer(
     let (conv, auteur) = conv_du_message(&state, id, &u.id).await?;
     if auteur != u.id
         && !conv.peut(roles::MANAGE_MESSAGES)
-        && !sondages::peut_gerer(&state, pool, id, &u)
-            .await
-            .map_err(bd)?
+        && !sondages::peut_gerer(pool, id, &u).await.map_err(bd)?
     {
         return Ok(write_err(
             StatusCode::FORBIDDEN,

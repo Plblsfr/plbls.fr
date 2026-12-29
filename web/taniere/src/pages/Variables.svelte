@@ -1,0 +1,127 @@
+<script lang="ts">
+  import { Alerte, Attente, Bouton, BoutonIcone, ChampRecherche, confirmer, EtatVide, Icon, type IconName, pluriel } from '@plbls/ui-svelte'
+  import type { Snippet } from 'svelte'
+  import { notify } from '$plbls/lib/ui'
+  import { hrefs, router } from '../lib/route.svelte'
+  import { logo } from '../lib/services'
+  import Ajout from '../sections/variables/Ajout.svelte'
+  import Case from '../sections/variables/Case.svelte'
+  import { etat } from '../sections/variables/etat.svelte'
+  import SiteTiers from '../sections/variables/SiteTiers.svelte'
+  import { age, aRemplir, cleGroupe, correspond, doublons, duree, enRetard, type Entree, faitPerdre, garderSeparees, lisible, partager, prefixe, type Site } from '../sections/variables/variables'
+  import '../sections/variables/variables.css'
+
+  let q = $state('')
+  let ajout = $state<string | null>(null)
+  let siteOuvert = $state.raw<Site | 'neuf' | null>(null)
+
+  void etat.lire()
+
+  const mots = $derived(q.trim().toLowerCase().split(/\s+/).filter(Boolean))
+  const d = $derived(etat.donnees)
+  const toutes = $derived(etat.entrees)
+  const ouverteDans = (bloc: string, e: Entree) => etat.ouverte === `${bloc} ${e.nom}`
+  const vues = $derived(toutes.filter((e) => correspond(e, mots)))
+  const base = (e: Entree) => (e.origine.length ? e.origine : e.services)
+  const rang = (e: Entree) => (e.vars.some((v) => !v.filled && !v.optional) ? 0 : !e.vars.some((v) => v.filled) ? 4 : e.secret ? 3 : /_URL$/.test(e.nom) ? 2 : 1)
+  const ranger = (l: Entree[]) => l.toSorted((a, b) => rang(a) - rang(b) || a.nom.localeCompare(b.nom))
+  const remplir = $derived(ranger(toutes.filter((e) => ouverteDans('remplir', e) || (aRemplir(e) && correspond(e, mots)))))
+  const renouveler = $derived(d ? toutes.filter((e) => ouverteDans('renouveler', e) || (enRetard(e, d.rotations, Date.now()) && correspond(e, mots))).toSorted((a, b) => (age(b, Date.now()) ?? 0) / (duree(b, d.rotations) || 1) - (age(a, Date.now()) ?? 0) / (duree(a, d.rotations) || 1)) : [])
+  const doubles = $derived(d ? doublons(toutes, d.groups).filter((g) => g.entrees.some((e) => correspond(e, mots))) : [])
+  const refuses = $derived(d?.groups.filter((g) => !g.shared) ?? [])
+  const partagees = $derived(ranger(vues.filter((e) => base(e).length > 1)))
+  const sites = $derived(d?.sites.filter((s) => s === siteOuvert || mots.every((m) => `${s.name} ${s.url} ${s.keys.join(' ')}`.toLowerCase().includes(m))) ?? [])
+  const services = $derived((d?.services ?? []).map((s) => {
+    const siennes = toutes.filter((e) => base(e).includes(s.name) || e.services.includes(s.name))
+    const seules = siennes.filter((e) => base(e).length < 2)
+    const visibles = siennes.filter((e) => ouverteDans(s.name, e) || (correspond(e, mots, s.name) && (!mots.length || base(e).length < 2 || mots.some((m) => s.name.includes(m)))))
+    return { ...s, prefixe: prefixe(s.name, seules.map((e) => e.nom)), seules: ranger(visibles.filter((e) => base(e).length < 2)), communes: ranger(visibles.filter((e) => base(e).length > 1)) }
+  }).filter((s) => !mots.length || s.seules.length + s.communes.length || ajout === s.name))
+  const rien = $derived(mots.length > 0 && !remplir.length && !renouveler.length && !doubles.length && !partagees.length && !sites.length && !services.length)
+  const perdantes = $derived(toutes.filter(faitPerdre))
+
+  function ouvrirAjout(bloc: string) { ajout = bloc; siteOuvert = null; etat.ouverte = '' }
+  const reunir = (l: Entree[]) => {
+    const pris = new Set(toutes.flatMap((e) => [e.nom, ...e.vars.map((v) => v.name)]))
+    const groupes = partager(d!.groups, l, pris)
+    void etat.grouper(groupes, l).then((ok) => { if (ok) notify.ok(`${groupes.at(-1)!.name} est partagée`) })
+  }
+  async function envoyer() {
+    if (perdantes.length && !(await confirmer({ titre: 'Perdre des données ?', message: perdantes.map((e) => `${e.nom} : ${e.perte}`).join('\n\n'), action: 'Perdre et redéployer', annuler: 'Revenir', destructif: true }))) return
+    ajout = null
+    if (await etat.appliquer()) notify.ok('Enregistré, les services redémarrent', { label: 'Suivre', run: () => router.go(hrefs.page('deploiement')) })
+  }
+</script>
+
+<svelte:window onbeforeunload={(e) => { if (etat.touches.length) e.preventDefault() }} />
+
+{#snippet tete(titre: string, icone: IconName, dit = '', plus?: { label: string; run: () => void })}
+  <div class="vr-tete"><Icon name={icone} size={24} /><div><h2 class="ad-h">{titre}</h2>{#if dit}<span class="ad-doux">{dit}</span>{/if}</div>{#if plus}<BoutonIcone icone="plus" label={plus.label} onclick={plus.run} />{/if}</div>
+{/snippet}
+{#snippet cases(l: Entree[], bloc: string, p = '', avant?: Snippet)}
+  <div class="vr-cases">{@render avant?.()}{#each l as e (e.nom)}<Case {e} {bloc} prefixe={p} />{/each}</div>
+{/snippet}
+
+<div class="ad-page vr">
+  {#if !d}
+    {#if etat.nonRegle}<EtatVide icone="cle" titre="Tanière n’a pas encore accès aux variables">{etat.erreur}{#snippet action()}<Bouton variante="contour" onclick={etat.lire}>Réessayer</Bouton>{/snippet}</EtatVide>
+    {:else}<Attente titre="Les variables ne sont pas disponibles" texte="Lecture des variables…" erreur={etat.erreur} reessayer={etat.lire} />{/if}
+  {:else}
+    <div class="vr-barre">
+      <ChampRecherche label="Chercher une variable par nom, service ou rôle" placeholder="Un nom, un service, un rôle" class="vr-cherche" bind:valeur={q} />
+      {#if etat.touches.length}<Bouton icone="envoie" occupe={etat.envoi} onclick={envoyer}>Redéployer {etat.touches.length}<span class="vr-mot">{etat.touches.length > 1 ? 'services' : 'service'}</span></Bouton>{/if}
+    </div>
+    {#if etat.echec}<Alerte ton="danger" titre="L’envoi n’est pas allé au bout">{etat.echec}</Alerte>{/if}
+    {#if etat.elleMeme}<Alerte ton="attention" titre="Tanière doit aussi redémarrer">Ses variables sont enregistrées. Redéploie-la depuis Coolify pour qu’elle les prenne.{#snippet action()}<Bouton variante="lien" compact onclick={() => (etat.elleMeme = false)}>Compris</Bouton>{/snippet}</Alerte>{/if}
+
+    {#if remplir.length}<section class="vr-bloc-page" aria-label="À remplir">{@render tete('À remplir', 'alerte')}{@render cases(remplir, 'remplir')}</section>{/if}
+    {#if renouveler.length}<section class="vr-bloc-page" aria-label="À renouveler">{@render tete('À renouveler', 'actualise', 'date conseillée passée')}{@render cases(renouveler, 'renouveler')}</section>{/if}
+    {#if doubles.length || (refuses.length && !mots.length)}
+      <section class="vr-bloc-page" aria-label="En double">
+        {@render tete('En double', 'copie', doubles.length ? 'même valeur' : '')}
+        <div class="vr-doubles">
+          {#each doubles as g (g.cle)}
+            {@const secret = g.entrees.some((e) => e.secret)}
+            {@const bloc = `double:${g.cle}`}
+            <div class="vr-double" class:ouvert={g.entrees.some((e) => ouverteDans(bloc, e))}>
+              <b class="vr-val">{secret ? 'Même secret' : lisible(g.entrees[0].valeur ?? '')}</b>
+              {#each g.entrees as e (e.nom)}<Case {e} {bloc} ligne />{/each}
+              <div class="ad-rang"><Bouton variante="contour" onclick={() => reunir(g.entrees)}>Partager</Bouton><Bouton variante="discret" onclick={() => etat.grouper(garderSeparees(d.groups, g.entrees.flatMap((e) => e.vars.map((v) => v.name))), g.entrees)}>Garder séparées</Bouton></div>
+            </div>
+          {/each}
+          {#if refuses.length && !mots.length}<div class="vr-revoir"><Bouton variante="lien" onclick={() => etat.grouper(d.groups.filter((g) => g.shared), [])}>{pluriel(refuses.length, 'groupe gardé séparé, le revoir', 'groupes gardés séparés, les revoir')}</Bouton></div>{/if}
+        </div>
+      </section>
+    {/if}
+    {#if partagees.length || !mots.length}
+      <section class="vr-bloc-page" aria-label="Partagées">
+        {@render tete('Partagées', 'lien', '', { label: 'Ajouter une variable partagée', run: () => ouvrirAjout('') })}
+        {#snippet neuve()}{#if ajout === ''}<Ajout service="" prefixe="" fermer={() => (ajout = null)} />{/if}{/snippet}
+        {@render cases(partagees, 'partagees', '', neuve)}
+      </section>
+    {/if}
+    {#if sites.length || !mots.length}
+      <section class="vr-bloc-page" aria-label="Sites tiers">
+        {@render tete('Sites tiers', 'external', 'pour renouveler les clés', { label: 'Ajouter un site tiers', run: () => { siteOuvert = 'neuf'; ajout = null; etat.ouverte = '' } })}
+        <div class="vr-cases">
+          {#if siteOuvert === 'neuf'}<SiteTiers site={null} fermer={() => (siteOuvert = null)} />{/if}
+          {#each sites as s (s.name)}
+            {#if s === siteOuvert}<SiteTiers site={s} fermer={() => (siteOuvert = null)} />
+            {:else}<div class="vr-case"><a class="vr-ouvrir" href={s.url} target="_blank" rel="noopener noreferrer"><b class="vr-val">{s.name}</b><span class="vr-nom">{new URL(s.url).hostname.replace(/^www\./, '')}</span><span class="vr-sous">{s.keys.length ? pluriel(s.keys.length, 'clé') : 'aucune clé'}</span></a><BoutonIcone icone="crayon" label="Modifier {s.name}" titre="Modifier" onclick={() => { siteOuvert = s; ajout = null; etat.ouverte = '' }} /></div>{/if}
+          {/each}
+        </div>
+      </section>
+    {/if}
+    {#each services as s (s.name)}
+      <section class="vr-bloc-page" aria-label={s.name}>
+        {@render tete(s.name, logo(s.name), s.deployed ? '' : 'pas dans Coolify', s.deployed ? { label: `Ajouter une variable à ${s.name}`, run: () => ouvrirAjout(s.name) } : undefined)}
+        <div class="vr-colonne">
+          {#snippet neuve()}{#if ajout === s.name}<Ajout service={s.name} prefixe={s.prefixe} fermer={() => (ajout = null)} />{/if}{/snippet}
+          {@render cases(s.seules, s.name, s.prefixe, neuve)}
+          {#if s.communes.length}<div class="vr-communes"><p class="ad-doux">{pluriel(s.communes.length, 'partagée avec d’autres', 'partagées avec d’autres')}</p>{@render cases(s.communes, s.name, s.prefixe)}</div>{/if}
+        </div>
+      </section>
+    {/each}
+    {#if rien}<EtatVide icone="cherche">Rien ne correspond.</EtatVide>{/if}
+  {/if}
+</div>

@@ -5,8 +5,7 @@
   import { conversationAvec, personnesProposees, salonsProposes, type Destinataire } from '../lib/destinataires'
   import { router } from '../lib/route.svelte'
   import { notify } from '../lib/ui'
-  import { pellicule } from '../sections/pellicule/pellicule.svelte'
-  import PelliculeImport from '../sections/pellicule/PelliculeImport.svelte'
+  import { servicesInscrits, type ServiceInscrit } from '../socle/registre'
   import ChoixDestinataire from './ChoixDestinataire.svelte'
   import Lightbox from './Lightbox.svelte'
 
@@ -14,6 +13,10 @@
   let vue = $state<'photo' | 'choix' | 'import' | null>(null)
   let sansApercu = $state<string[]>([])
   let occupe = $state('')
+
+  type Rangement = NonNullable<ServiceInscrit['photos']>
+  let Fenetre = $state.raw<Awaited<ReturnType<Rangement['fenetre']>>['default']>()
+  const rangement = $derived(servicesInscrits().find((s) => s.photos && app.ouvert(s.id))?.photos)
 
   function vider() {
     for (const p of photos) URL.revokeObjectURL(p.url)
@@ -51,10 +54,10 @@
     }
   }
 
-  function garder() {
-    pellicule.importer(photos.map((p) => p.fichier))
+  function garder(r: Rangement) {
+    r.recevoir(photos.map((p) => p.fichier))
     vider()
-    vue = 'import'
+    r.fenetre().then((f) => { if (!vue) { Fenetre = f.default; vue = 'import' } }, () => notify.fail('Tes photos s’ajoutent, mais leur avancement ne peut pas s’afficher.'))
   }
 </script>
 
@@ -68,12 +71,12 @@
       <ul class="recues-photos" aria-label="Photos reçues">
         {#each photos as p (p.url)}<li>{#if sansApercu.includes(p.url)}<span class="recues-nom-seul">{p.fichier.name}</span>{:else}<img src={p.url} alt={p.fichier.name} onerror={() => sansApercu.push(p.url)} />{/if}</li>{/each}
       </ul>
-      {#if app.pellicule}<Bouton variante="contour" bloc icone="image" onclick={garder}>Ajouter à Pellicule</Bouton>{/if}
+      {#if rangement}<Bouton variante="contour" bloc icone="image" onclick={() => garder(rangement)}>{rangement.action}</Bouton>{/if}
       <ChoixDestinataire label="Envoyer à" placeholder="Une personne, un salon…" {gens} {occupe} introuvable="Personne ni salon à ce nom." onchoix={(d) => void joindre(d)} />
     </div>
   </Modal>
-{:else if vue === 'import'}
-  <PelliculeImport depot={false} onclose={() => (vue = null)} />
+{:else if vue === 'import' && Fenetre}
+  <Fenetre depot={false} onclose={() => (vue = null)} />
 {/if}
 
 <style>

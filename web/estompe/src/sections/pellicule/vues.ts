@@ -1,5 +1,6 @@
-import { hrefs } from '../../lib/route.svelte'
 import type { Album, Filtre, Media, Mois } from './api'
+
+export const hrefPellicule = (section?: string, id?: string) => `#/pellicule${section ? '/' + section : ''}${id ? '/' + encodeURIComponent(id) : ''}`
 
 export const couverture = (a: Album) => (a.cover_id ? ({ id: a.cover_id, rotation: 0, thumbnail: true, preview: true } as Media) : null)
 
@@ -15,13 +16,13 @@ export function vueDe(section?: string, id?: string): Vue {
 export const FILTRE: Record<'photos' | 'favoris' | 'archive' | 'corbeille', Filtre> = { photos: 'all', favoris: 'favorites', archive: 'archive', corbeille: 'trash' }
 
 export const LIENS: { id: IdLien; label: string; href: string }[] = [
-  { id: 'photos', label: 'Photos', href: hrefs.pellicule() },
-  { id: 'albums', label: 'Albums', href: hrefs.pellicule('albums') },
-  { id: 'personnes', label: 'Personnes', href: hrefs.pellicule('personnes') },
-  { id: 'carte', label: 'Carte', href: hrefs.pellicule('carte') },
-  { id: 'favoris', label: 'Favoris', href: hrefs.pellicule('favoris') },
-  { id: 'archive', label: 'Archive', href: hrefs.pellicule('archive') },
-  { id: 'corbeille', label: 'Corbeille', href: hrefs.pellicule('corbeille') },
+  { id: 'photos', label: 'Photos', href: hrefPellicule() },
+  { id: 'albums', label: 'Albums', href: hrefPellicule('albums') },
+  { id: 'personnes', label: 'Personnes', href: hrefPellicule('personnes') },
+  { id: 'carte', label: 'Carte', href: hrefPellicule('carte') },
+  { id: 'favoris', label: 'Favoris', href: hrefPellicule('favoris') },
+  { id: 'archive', label: 'Archive', href: hrefPellicule('archive') },
+  { id: 'corbeille', label: 'Corbeille', href: hrefPellicule('corbeille') },
 ]
 
 export const lienActif = (v: Vue): IdLien => (v === 'album' ? 'albums' : v === 'personne' ? 'personnes' : v === 'recherche' ? 'photos' : v)

@@ -15,7 +15,6 @@ export const BLOCKS: BlockDef[] = [
   { name: 'soundboard', needs: ['vocal'] },
   { name: 'avatars' },
   { name: 'badges' },
-  { name: 'signalements' },
   { name: 'activite-statut' },
   { name: 'dictee' },
 ]

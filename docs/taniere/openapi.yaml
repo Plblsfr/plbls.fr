@@ -1,0 +1,189 @@
+openapi: 3.1.0
+info:
+  title: Tanière
+  version: 0.1.0
+  description: |
+    Interface d'administration de Plbls. Toutes les routes `/api` demandent la session de Plbls (cookie `__Secure-plbls_sid`), le rôle
+    Keycloak `administrateur` et une double authentification active ; une écriture exige en plus l'en-tête `Origin` de Tanière.
+
+    Exceptions, servies seulement sur le port public (8081) : `/api/attente/nombre`, réservé aux administrateurs, et `/api/signalements`, ouvert à tout compte connecté, par le cookie ou par `Authorization: Bearer` (apps natives), avec CORS
+    pour les origines de `TANIERE_ALLOWED_ORIGINS`.
+
+    `/api/<service>/<chemin>` relaie vers les routes d'administration de `aegis`, `regie`, `vigie`, `grenier` et `sentinelle`,
+    documentées dans l'OpenAPI de chacun : le service reçoit `Authorization: Bearer <TANIERE_TOKEN>`, `X-Taniere-Sub` et `X-Taniere-Nom`.
+servers:
+  - url: https://taniere.plbls.fr
+  - url: https://api.plbls.fr/taniere
+    description: Porte publique (signalements et nombre en attente)
+paths:
+  /healthz:
+    get:
+      summary: Santé du processus
+      responses: { '200': { description: En marche } }
+  /readyz:
+    get:
+      summary: Disponibilité de la base
+      responses: { '200': { description: Prêt }, '503': { description: Base injoignable } }
+  /api/moi:
+    get:
+      summary: Compte connecté et adresses de Plbls et du gateway
+      responses: &admin
+        '200': { description: Réussi }
+        '401': { description: Non connecté }
+        '403': { description: '`not_admin` ou `second_factor`' }
+        '502': { description: 'Gateway injoignable' }
+  /api/attente:
+    get:
+      summary: Ce qui attend une réponse (demandes d'accès, signalements, surveillances en panne, alertes de sécurité)
+      responses: *admin
+  /api/attente/nombre:
+    get:
+      summary: Le nombre seul, lisible par Plbls (CORS sur son origine)
+      responses: *admin
+  /api/deploiement:
+    get:
+      summary: Déploiement en cours, ou dernier depuis le démarrage
+      responses: *admin
+  /api/deploiement/services:
+    get:
+      summary: Services de Coolify (sauf Tanière) et ordre du dernier déploiement
+      responses: *admin
+  /api/deploiement/historique:
+    get:
+      summary: Les vingt derniers déploiements
+      responses: *admin
+  /api/deploiement/lancer:
+    post:
+      summary: Lancer un déploiement, étape par étape
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [steps]
+              properties:
+                steps: { type: array, items: { type: array, items: { type: string } }, description: 'Identifiants Coolify, une liste par étape' }
+      responses:
+        '204': { description: Lancé }
+        '400': { description: Étapes invalides }
+        '403': { description: '`not_admin`, `second_factor` ou `bad_origin`' }
+        '409': { description: 'Un déploiement est déjà en cours' }
+        '503': { description: 'Coolify non réglé' }
+  /api/deploiement/confirmer:
+    post:
+      summary: Dire qu'un service dont le redémarrage n'a pas été vu est bien reparti
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [uuid], properties: { uuid: { type: string } } } } }
+      responses: { '204': { description: Fait } }
+  /api/deploiement/arreter:
+    post:
+      summary: Ne pas lancer les étapes suivantes
+      responses: { '204': { description: Fait } }
+  /api/variables:
+    get:
+      summary: Toutes les variables du fichier variables.toml et de Coolify ; la valeur d'un secret n'y est jamais
+      responses:
+        '200': { description: 'Services, variables, rotations, groupes et sites' }
+        '502': { description: 'Coolify ou GitHub ne répond pas, ou refuse le jeton' }
+        '503': { description: 'Coolify ou le dépôt non réglé' }
+  /api/variables/reveler:
+    post:
+      summary: Lire la valeur d'un secret (l'affichage est écrit dans les journaux)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string }, service: { type: string } } } } }
+      responses:
+        '200': { description: La valeur }
+        '404': { description: Variable sans valeur lisible }
+  /api/variables/appliquer:
+    post:
+      summary: Écrire les changements dans Coolify, puis redémarrer les services touchés sans changer leur image
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [changes]
+              properties:
+                changes:
+                  type: array
+                  items:
+                    type: object
+                    required: [name]
+                    properties:
+                      name: { type: string }
+                      value: { type: string, description: 'Absente : la valeur actuelle est recopiée' }
+                      to: { type: array, items: { type: string }, description: 'Services où l’écrire' }
+                      remove: { type: array, items: { type: string }, description: 'Services où l’effacer' }
+      responses:
+        '200': { description: 'Services redémarrés ; `itself` si Tanière est touchée, elle se redéploie depuis Coolify' }
+        '400': { description: Changement refusé, rien n'est écrit }
+        '409': { description: Un déploiement est déjà en cours }
+        '502': { description: 'Écriture interrompue ; le message dit ce qui est enregistré, rien ne redémarre' }
+  /api/variables/reglages/{cle}:
+    put:
+      summary: Remplacer un réglage de la page
+      parameters: [{ name: cle, in: path, required: true, schema: { enum: [rotations, groups, sites] } }]
+      responses:
+        '204': { description: Enregistré }
+        '400': { description: Réglage invalide }
+  /api/signalements:
+    post:
+      summary: Signaler un problème, depuis n'importe quel service (5 par heure et par compte)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, description]
+              properties:
+                service: { type: string, description: 'Service concerné (`estompe`, `entracte`…), 30 lettres minuscules ou tirets au plus' }
+                title: { type: string, maxLength: 120 }
+                description: { type: string, maxLength: 4000 }
+                category: { enum: ['', messages, vocal, ecran, notifications, autre, interface] }
+                platform: { enum: ['', web, pwa, desktop, android] }
+                tech: { type: object, additionalProperties: { type: string, maxLength: 300 }, description: 'Vingt informations au plus' }
+                logs: { type: string, maxLength: 40000, description: 'Jetons et mots de passe masqués à la réception' }
+      responses:
+        '201': { description: '`{id, status}`' }
+        '400': { description: '`invalid_report`' }
+        '401': { description: Non connecté }
+        '403': { description: '`bad_origin`' }
+        '429': { description: '`too_many_reports`' }
+    get:
+      summary: Mes signalements, leur statut et les réponses (sans logs ni notes internes)
+      responses: { '200': { description: Réussi }, '401': { description: Non connecté } }
+  /api/signalements/{id}/captures:
+    post:
+      summary: Joindre une image à un signalement à soi, envoyé il y a moins d'une heure ; corps = l'image
+      responses:
+        '204': { description: Jointe }
+        '400': { description: '`invalid_files` : ni PNG, ni JPEG, ni GIF, ni WebP, ou plus de cinq captures' }
+        '401': { description: Non connecté }
+        '404': { description: Signalement introuvable }
+        '413': { description: Plus de 10 Mio }
+  /api/admin/signalements:
+    get:
+      summary: Signalements (200 au plus), filtrés par `status`, `category`, `platform`, `service`, `author_sub` et `q`
+      responses: *admin
+  /api/admin/signalements/{id}:
+    get:
+      summary: Détail d'un signalement ; le marque comme consulté
+      responses: *admin
+    patch:
+      summary: Changer le statut (`new`, `in_progress`, `resolved`, `rejected`, `duplicate` avec `duplicate_of`) et les notes internes, répondre (`reply`)
+      responses:
+        '200': { description: Le signalement à jour }
+        '400': { description: '`invalid_report` ou `invalid_duplicate`' }
+        '404': { description: Introuvable }
+    delete:
+      summary: Supprimer un signalement et ses captures
+      responses: { '204': { description: Fait }, '404': { description: Introuvable } }
+  /api/admin/captures/{id}:
+    get:
+      summary: Une capture jointe à un signalement
+      responses: *admin

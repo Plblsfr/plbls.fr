@@ -21,11 +21,8 @@ use crate::{
     flux::maintenant_unix,
     garde::Personne,
     http::{self, erreur, introuvable, ok},
-    identite::justificatif,
     lecture::{self, entetes_de_flux},
 };
-
-pub const DUREE_LIEN: u64 = 48 * 3600;
 
 fn mac(secret: &str, sub: &str, titre: Uuid, exp: u64) -> Hmac<Sha256> {
     let mut m = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).expect("clé HMAC");
@@ -140,7 +137,8 @@ pub async fn demander(
         .ok_or_else(introuvable)?;
     let taille = lecture::media(tokio::fs::metadata(&chemin)).await?.len();
     let nom = nom_de_fichier(&libelle(&l), &chemin);
-    let exp = maintenant_unix() + DUREE_LIEN;
+    let duree = state.config().lien_heures.saturating_mul(3600);
+    let exp = maintenant_unix().saturating_add(duree);
     let jeton = signer(&state.config().secret_flux, p.sub(), id, exp);
     if let Err(e) =
         sqlx::query("INSERT INTO telechargements (sub, titre_id, taille) VALUES ($1, $2, $3)")
@@ -158,7 +156,7 @@ pub async fn demander(
         "url": format!("/download/{jeton}"),
         "name": nom,
         "size": taille,
-        "expires_in": DUREE_LIEN,
+        "expires_in": duree,
     })))
 }
 
@@ -177,7 +175,7 @@ async fn acces(
 ) -> Result<(Uuid, String), Response> {
     let (id, sub) =
         verifier(&state.config().secret_flux, jeton, maintenant_unix()).ok_or_else(lien_refuse)?;
-    if let Some(j) = justificatif(entetes)
+    if let Some(j) = state.identites().justificatif(entetes)
         && let Ok(qui) = state.identites().resoudre(Some(&j)).await
         && qui.sub != sub
     {

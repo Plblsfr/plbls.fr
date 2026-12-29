@@ -6,43 +6,26 @@ use commun::config::nettoie;
 pub struct Config {
     pub port: u16,
     pub database_url: String,
-    pub gateway_url: String,
-    pub aegis: Option<(String, String)>,
-    pub origines: Vec<String>,
+    pub fuseau: String,
+    pub echecs_max: i32,
+    pub jours: i32,
+    pub jeton_taniere: String,
     pub web: PathBuf,
-}
-
-fn sans_slash(url: String) -> String {
-    url.trim_end_matches('/').to_string()
 }
 
 impl Config {
     pub fn from_env(brut: impl Fn(&str) -> Option<String>) -> Result<Self, String> {
         let env = |k: &str| brut(k).map(|v| nettoie(&v)).filter(|v| !v.is_empty());
         let database_url = commun::env::url_base(&brut, "vigie")?;
-        let gateway_public = sans_slash(
-            env("GATEWAY_URL").unwrap_or_else(|| "https://api.plbls.fr/security".into()),
-        );
-        let port = match env("VIGIE_PORT") {
-            None => 8080,
-            Some(v) => v
-                .parse()
-                .map_err(|_| format!("VIGIE_PORT invalide : {v}"))?,
-        };
+        let port = commun::env::nombre(&brut, "VIGIE_PORT")?;
         Ok(Self {
             port,
             database_url,
-            gateway_url: env("GATEWAY_INTERNE_URL").map_or(gateway_public, sans_slash),
-            aegis: env("AEGIS_URL")
-                .map(sans_slash)
-                .zip(env("AEGIS_TOKEN_VIGIE")),
-            origines: env("VIGIE_ALLOWED_ORIGINS")
-                .unwrap_or_default()
-                .split(',')
-                .map(|o| o.trim().trim_end_matches('/').to_string())
-                .filter(|o| !o.is_empty())
-                .collect(),
-            web: PathBuf::from(env("VIGIE_WEB_DIR").unwrap_or_else(|| "/app/web".into())),
+            fuseau: commun::env::requise(&brut, "FUSEAU")?,
+            echecs_max: commun::env::entier_requis(&brut, "VIGIE_ECHECS_MAX")?,
+            jours: commun::env::entier_requis(&brut, "VIGIE_JOURS")?,
+            jeton_taniere: env("TANIERE_TOKEN").unwrap_or_default(),
+            web: PathBuf::from(commun::env::requise(&brut, "VIGIE_WEB_DIR")?),
         })
     }
 }
@@ -57,18 +40,22 @@ mod tests {
                 .iter()
                 .find(|(c, _)| *c == k)
                 .map(|(_, v)| v.to_string())
+                .or_else(|| (k != "FUSEAU").then(|| commun::env::reglage_du_depot(k))?)
         })
     }
 
     #[test]
     fn valeurs_par_defaut() {
         assert!(charge(&[]).unwrap_err().contains("DATABASE_URL"));
-        let c = charge(&[("DATABASE_URL", "postgres://x")]).unwrap();
+        assert_eq!(
+            charge(&[("DATABASE_URL", "postgres://x")]).unwrap_err(),
+            "FUSEAU manquant"
+        );
+        let c = charge(&[("DATABASE_URL", "postgres://x"), ("FUSEAU", "Europe/Paris")]).unwrap();
+        assert_eq!(c.fuseau, "Europe/Paris");
         assert_eq!(c.port, 8080);
         assert_eq!(c.database_url, "postgres://x/vigie");
-        assert_eq!(c.gateway_url, "https://api.plbls.fr/security");
-        assert!(c.aegis.is_none());
-        assert!(c.origines.is_empty());
+        assert!(c.jeton_taniere.is_empty());
         assert_eq!(c.web, PathBuf::from("/app/web"));
     }
 
@@ -76,19 +63,14 @@ mod tests {
     fn valeurs_lues() {
         let c = charge(&[
             ("DATABASE_URL", "postgres://x"),
-            ("GATEWAY_URL", "https://g.fr/security/"),
-            ("GATEWAY_INTERNE_URL", "http://auth-gateway:8080/"),
-            ("AEGIS_URL", "http://aegis:8080/"),
-            ("AEGIS_TOKEN_VIGIE", "\"tok\""),
+            ("FUSEAU", "Europe/Paris"),
+            ("TANIERE_TOKEN", "\"tok\""),
             ("VIGIE_PORT", "9000"),
-            ("VIGIE_ALLOWED_ORIGINS", "https://a.fr/, https://b.fr,"),
             ("VIGIE_WEB_DIR", "/srv/web"),
         ])
         .unwrap();
         assert_eq!(c.port, 9000);
-        assert_eq!(c.gateway_url, "http://auth-gateway:8080");
-        assert_eq!(c.aegis, Some(("http://aegis:8080".into(), "tok".into())));
-        assert_eq!(c.origines, ["https://a.fr", "https://b.fr"]);
+        assert_eq!(c.jeton_taniere, "tok");
         assert_eq!(c.web, PathBuf::from("/srv/web"));
         assert!(
             charge(&[("DATABASE_URL", "postgres://x"), ("VIGIE_PORT", "x")])

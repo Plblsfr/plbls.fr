@@ -1,0 +1,30 @@
+services:
+  taniere:
+    image: ghcr.io/plblsfr/taniere:${TANIERE_TAG:-latest}
+    logging: { driver: json-file, options: { max-size: 20m, max-file: "5" } }
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      - RUST_LOG
+      - GATEWAY_URL
+      - WEB_PUBLIC_URL
+      - TANIERE_URL
+      - TANIERE_API_URL
+      - SENTINELLE_TOKEN
+      - DATABASE_PASSWORD
+      - GATEWAY_INTERNE_TOKEN
+      - TANIERE_TOKEN
+      - TANIERE_COOLIFY_URL
+      - COOLIFY_TOKEN
+      - TANIERE_DEPOT_TOKEN
+    expose: ["8080", "8081"]
+    networks: [plbls-net, postgres-net]
+
+networks:
+  plbls-net:
+    external: true
+  postgres-net:
+    external: true

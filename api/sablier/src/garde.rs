@@ -9,12 +9,13 @@ use crate::{
     droits::{Droit, Droits},
     etat::AppState,
     http::erreur,
-    identite::{Identite, Refus, justificatif},
+    identite::{Identite, Refus},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Garde {
     Droit(Droit),
+    Admin,
     Session(&'static str),
     Public(&'static str),
 }
@@ -22,7 +23,7 @@ pub enum Garde {
 impl Garde {
     pub fn motif(self) -> Option<&'static str> {
         match self {
-            Garde::Droit(_) => None,
+            Garde::Droit(_) | Garde::Admin => None,
             Garde::Session(m) | Garde::Public(m) => Some(m),
         }
     }
@@ -69,7 +70,7 @@ pub fn interdit(d: Droit) -> Response {
 }
 
 pub async fn identifier(state: &AppState, entetes: &HeaderMap) -> Result<Identite, Response> {
-    let j = justificatif(entetes);
+    let j = state.identites().justificatif(entetes);
     state
         .identites()
         .resoudre(j.as_ref())
@@ -94,15 +95,34 @@ pub async fn personne(
     let droits = match state.droits_de(&identite).await {
         Ok(d) => d,
         Err(_) if !strict => Droits::default(),
-        Err(_) => {
-            return Err(erreur(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "aegis_unavailable",
-                "service de droits injoignable",
-            ));
-        }
+        Err(_) => return Err(aegis_injoignable()),
     };
     Ok(Personne { identite, droits })
+}
+
+fn aegis_injoignable() -> Response {
+    erreur(
+        StatusCode::SERVICE_UNAVAILABLE,
+        "aegis_unavailable",
+        "service de droits injoignable",
+    )
+}
+
+async fn administrateur(state: &AppState, entetes: &HeaderMap) -> Result<Personne, Response> {
+    let identite = identifier(state, entetes).await?;
+    commun::journal::personne(&identite.sub);
+    match state.administre(&identite.sub).await {
+        Ok(true) => Ok(Personne {
+            identite,
+            droits: Droits::default(),
+        }),
+        Ok(false) => Err(erreur(
+            StatusCode::FORBIDDEN,
+            "forbidden",
+            "réservé aux administrateurs",
+        )),
+        Err(_) => Err(aegis_injoignable()),
+    }
 }
 
 pub async fn garder(
@@ -116,6 +136,12 @@ pub async fn garder(
                 req.extensions_mut().insert(p);
             }
             Ok(_) => return interdit(d),
+            Err(r) => return r,
+        },
+        Garde::Admin => match administrateur(&state, req.headers()).await {
+            Ok(p) => {
+                req.extensions_mut().insert(p);
+            }
             Err(r) => return r,
         },
         Garde::Session(_) => match personne(&state, req.headers(), false).await {

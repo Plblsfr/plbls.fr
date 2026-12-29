@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use axum::{
     Json,
-    extract::{Query, State},
+    extract::{Path, Query, State},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -31,8 +31,10 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(comptes))
         .routes(routes!(chercher))
         .routes(routes!(administrateurs))
+        .routes(routes!(administre))
         .routes(routes!(inviter))
         .routes(routes!(mes_droits))
+        .merge(super::admin::demandes::router_service())
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
@@ -140,19 +142,32 @@ fn valider(m: &Manifeste, ressources: &Ressources) -> Result<(), ApiError> {
     description = "Appelé par chaque application à son démarrage puis régulièrement. Idempotent : un manifeste inchangé n'écrit rien. \
 Une permission absente devient obsolète (ses règles sont gardées mais ignorées). À la première apparition d'une permission \
 `open_default`, une règle `allow *` est ajoutée au rôle « Tout le monde ». Un `list_url` dont l'hôte n'est pas dans \
-`AEGIS__RESSOURCES__ALLOWED_HOSTS` (vide = aucun) est refusé.",
+`AEGIS__RESSOURCES__ALLOWED_HOSTS` (vide = aucun) est refusé. Les permissions `admin` et `admin.*` sont ignorées, sauf pour Entracte : \
+l'administration passe par Tanière.",
     security(("serviceToken" = [])),
     responses((status = 200, body = ResultatManifeste), (status = 400, body = ErrorBody), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody)))]
 async fn manifeste(
     State(state): State<AppState>,
     caller: Caller,
-    Json(m): Json<Manifeste>,
+    Json(mut m): Json<Manifeste>,
 ) -> ApiResult<Json<ResultatManifeste>> {
     let service = caller.service()?;
     if service != m.app || m.app == "aegis" {
         return Err(ApiError::Forbidden);
     }
     valider(&m, &state.settings.ressources)?;
+    if m.app != "entracte" {
+        m.permissions
+            .retain(|p| p.key != "admin" && !p.key.starts_with("admin."));
+    }
+    if m.permissions.is_empty() {
+        return Ok(Json(ResultatManifeste {
+            changed: false,
+            added: vec![],
+            obsolete: vec![],
+            opened_to_everyone: vec![],
+        }));
+    }
     let canon = serde_json::to_vec(&m).map_err(|e| ApiError::Internal(e.to_string()))?;
     let sha: String = Sha256::digest(&canon)
         .iter()
@@ -284,21 +299,11 @@ pub struct DemandeEffectifs {
     pub app: Option<String>,
 }
 
-const APP_AEGIS: &str = "aegis";
-
-fn apps_lisibles<'a>(service: &'a str, app: Option<&'a str>) -> Result<Vec<&'a str>, ApiError> {
-    match app {
-        None => Ok(vec![service, APP_AEGIS]),
-        Some(a) if a == service || a == APP_AEGIS => Ok(vec![a]),
-        Some(_) => Err(ApiError::Forbidden),
-    }
-}
-
 #[utoipa::path(post, path = "/v1/effective", tag = "service", request_body = DemandeEffectifs,
     summary = "Droits effectifs d'un compte",
     description = "Forme calculée : pour chaque permission accordée, les ressources autorisées (`*` = toutes) et refusées. \
-Le refus l'emporte. `valid_until` borne la durée de mise en cache. Seules les permissions de l'application du jeton et celles \
-d'aegis (`aegis:admin`) sont rendues ; `app` restreint à l'une des deux, toute autre valeur est refusée (403). \
+Le refus l'emporte. `valid_until` borne la durée de mise en cache. Seules les permissions de l'application du jeton \
+sont rendues ; `app`, facultatif, ne peut nommer qu'elle (403 sinon). \
 L'appel note la dernière activité du compte ; l'e-mail et le nom de l'annuaire ne viennent que de la synchronisation Keycloak.",
     security(("serviceToken" = [])),
     responses((status = 200, body = Effectifs), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody)))]
@@ -311,7 +316,10 @@ async fn effectifs(
     if d.sub.trim().is_empty() {
         return Err(ApiError::BadRequest("sub vide".into()));
     }
-    let apps = apps_lisibles(service, d.app.as_deref())?;
+    if d.app.as_deref().is_some_and(|a| a != service) {
+        return Err(ApiError::Forbidden);
+    }
+    let service = service.to_string();
     let (db, sub) = (state.db.clone(), d.sub.clone());
     tokio::spawn(async move {
         if let Err(e) = annuaire::vu(&db, &sub, None, None).await {
@@ -319,7 +327,7 @@ async fn effectifs(
         }
     });
     let e = stockage::effectifs(&state, &d.sub).await?;
-    Ok(Json(e.garder_apps(&apps)))
+    Ok(Json(e.filtrer(Some(&service))))
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -494,27 +502,41 @@ async fn chercher(
     Ok(Json(ComptesTrouves { subs }))
 }
 
-fn service_estompe(caller: &Caller) -> Result<(), ApiError> {
-    if caller.service()? == "estompe" {
-        Ok(())
-    } else {
-        Err(ApiError::Forbidden)
-    }
-}
-
 #[utoipa::path(get, path = "/v1/administrators", tag = "service",
     summary = "Comptes qui administrent les accès à cet instant (Estompe seulement)",
-    description = "Permission `aegis:admin`, ou rôle Keycloak d'administration relu à la passerelle parmi les comptes qui ont déjà \
-administré. Sert à prévenir d'une demande d'accès.",
+    description = "Rôle Keycloak d'administration et double authentification, relus à la passerelle, compte par compte (200 au plus). \
+Sert à prévenir d'une demande d'accès.",
     security(("serviceToken" = [])),
     responses((status = 200, body = ComptesTrouves), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody)))]
 async fn administrateurs(
     State(state): State<AppState>,
     caller: Caller,
 ) -> ApiResult<Json<ComptesTrouves>> {
-    service_estompe(&caller)?;
+    caller.service_estompe()?;
     Ok(Json(ComptesTrouves {
         subs: acces::administrateurs(&state).await?,
+    }))
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct Administre {
+    pub admin: bool,
+}
+
+#[utoipa::path(get, path = "/v1/administrators/{sub}", tag = "service", params(("sub" = String, Path)),
+    summary = "Ce compte administre-t-il Plbls à cet instant ?",
+    description = "Rôle Keycloak d'administration et double authentification, relus à la passerelle. Ouvert à tout service : \
+chacun s'en sert pour ouvrir sa propre administration.",
+    security(("serviceToken" = [])),
+    responses((status = 200, body = Administre), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody), (status = 502, body = ErrorBody)))]
+async fn administre(
+    State(state): State<AppState>,
+    caller: Caller,
+    Path(sub): Path<String>,
+) -> ApiResult<Json<Administre>> {
+    caller.service()?;
+    Ok(Json(Administre {
+        admin: acces::administre(&state, &sub).await?,
     }))
 }
 
@@ -544,7 +566,7 @@ async fn inviter(
     caller: Caller,
     Json(d): Json<AccesInvitation>,
 ) -> ApiResult<Json<AccesDonne>> {
-    service_estompe(&caller)?;
+    caller.service_estompe()?;
     if d.sub.trim().is_empty() || d.sub.len() > 200 || d.server.chars().count() > 100 {
         return Err(ApiError::BadRequest("demande invalide".into()));
     }
@@ -588,7 +610,7 @@ async fn mes_droits(
     caller: Caller,
     Query(f): Query<FiltreApp>,
 ) -> ApiResult<Json<Effectifs>> {
-    let Caller::User { sub, .. } = &caller else {
+    let Caller::User(sub) = &caller else {
         return Err(ApiError::Forbidden);
     };
     let e = stockage::effectifs(&state, sub).await?;
@@ -635,23 +657,6 @@ mod tests {
             valider(&m(), &Ressources::default()).is_ok(),
             "sans list_url"
         );
-    }
-
-    #[test]
-    fn un_service_ne_lit_que_ses_droits_et_ceux_d_aegis() {
-        assert_eq!(
-            apps_lisibles("estompe", None).unwrap(),
-            ["estompe", "aegis"]
-        );
-        assert_eq!(
-            apps_lisibles("entracte", Some("entracte")).unwrap(),
-            ["entracte"]
-        );
-        assert_eq!(apps_lisibles("entracte", Some("aegis")).unwrap(), ["aegis"]);
-        assert!(matches!(
-            apps_lisibles("entracte", Some("estompe")),
-            Err(ApiError::Forbidden)
-        ));
     }
 
     #[test]

@@ -20,6 +20,7 @@ npm run e2e:defilement # défilement rapide d'une longue conversation (historiqu
 npm run e2e:sablier  # section Stats : permissions, périodes, récap, pastille, partage et profil, export, effacement, administration, Sablier arrêté : API simulées
 npm run e2e:tirelire # section Tirelire : permission, import, liaison bancaire, accueil, questions, détail d'une catégorie, évolution, abonnements, périodes, écran de téléphone, axe, Tirelire arrêté : API simulées
 npm run e2e:pellicule # section Pellicule : permission, planche par jour, visionneuse, favoris, archive, albums et partage, corbeille, import par morceaux : API simulée
+npm run e2e:pellicule-solo # Pellicule seule : connexion, session expirée, accès refusé, panne, thème, installation, menu du téléphone : API simulée
 ```
 
 `npm run e2e` compile le backend, lance PostgreSQL et LiveKit, un faux auth-gateway qui sert aussi de faux aegis
@@ -32,6 +33,13 @@ système de Chromium doivent être présentes).
 - `src/lib` : `api` (REST), `realtime` (WebSocket : ticket, reconnexion, ping, renouvellement de session, bandeau de coupure différé), `store.svelte.ts` (état et évènements),
   `markdown` (rendu + DOMPurify), `route.svelte.ts` (routeur sur le hash), `voice.svelte.ts` (LiveKit, chargé à la demande),
   `config.ts` (config d'exécution).
+- `src/socle` : le socle, ce que tout service peut utiliser sans connaître les autres. Un service utilise le socle, jamais l'inverse, et jamais un autre service.
+  - `registre.ts` : chaque service détaché s'y inscrit (`ServiceInscrit` : nom, icône, adresse, droit, onglets, recherche, reprise sur l'accueil, partages, réception de photos). Le menu, la recherche, l'accueil et le store lisent le registre.
+  - `messagerie.ts` : point d'échange avec la messagerie (nom et photo d'une personne, choix d'un destinataire, envoi), fourni par `src/messagerie.ts`. Sans messagerie, un partage se fait par adresse e-mail.
+  - `http.ts` (appels aux API) et `carte/` (fond IGN et géographie). Les autres fichiers du socle sont encore dans `lib` et `components` : liste `SOCLE` de `regles.test.ts`.
+  - `src/services.ts` est le seul fichier qui nomme les services détachés. `regles.test.ts` fait échouer la CI si la règle est cassée.
+  - Détacher un service : écrire `sections/<service>/service.ts`, l'inscrire dans `src/services.ts`, retirer son nom des fichiers communs, puis le passer de `A_DETACHER` à `DETACHES` dans `regles.test.ts`. Fait : Pellicule. Un nouveau service naît détaché.
+  - `solo/` : cadre d'un service ouvert seul (connexion, demande d'accès, menu, thème, installation). L'entrée du service est dans `solo/<service>/` à la racine du frontend (page, icônes, `main.ts` qui appelle `demarrerSolo`), sans messagerie ni autre service. `npm run build` la construit après Plbls (`vite.solo.config.ts`) dans `dist/solo/pellicule`, avec des adresses toutes relatives : la même image la sert au chemin de la variable `PELLICULE_APP_CHEMIN` (vide = pas servie), lue au démarrage, avec le `config.js` et la session de Plbls. Changer le chemin ne demande ni code ni nouvelle image. Si la PWA de Plbls est déjà installée, Chrome ne propose pas l'installation : passer par le menu du navigateur. Fait : Pellicule.
 - `src/lib/platform.ts` : interface `Platform` (connexion, mises à jour, notifications, partage natif, raccourci global, espaces, emplacements d'interface…) et objet `platform` que tout le frontend appelle. Le frontend ne teste jamais la plateforme (`isDesktop`, agent, `__TAURI_INTERNALS__`) : chaque plateforme fournit son code. Chaque plateforme (`plateforme/` pour le web, `apps/estompe/windows/` et `apps/estompe/android/` à la racine du dépôt) a un `src/platform.ts` qui exporte son `platform` ; le mode de build choisit lequel (`@platform`, alias Vite) : `vite build` (web), `--mode windows`, `--mode android` (URL de production lues dans `plbls.env` à la racine du dépôt). `src/platform-init.ts`, premier import de `main.ts`, l'installe. Le code partagé par les deux apps Tauri (OAuth PKCE, `native_fetch`, journal debug) est dans `apps/estompe/crates/core/ts/`.
 - Un nouveau comportement propre à une plateforme : ajouter une capacité optionnelle à `Platform` (absente = rien à faire), l'implémenter dans le dossier concerné, jamais un `if` dans `src/`. Une page de réglages entière propre à une plateforme passe par `slots.settingsPages` : chaque entrée (`id`, `label`, `icon`, `badge`, `index` pour la recherche, `visible()`, `page`) devient un onglet des paramètres après ceux du cœur, ouvert par `openSettings(id)`. Les tests de `plateforme/`, `apps/estompe/windows/`, `apps/estompe/android/` et `apps/estompe/crates/core/ts/` tournent avec ceux du frontend (`npm test`).
 - `src/blocks/<nom>` : un dossier par bloc optionnel (composants, état, tests), avec les noms et dépendances des blocs du backend (`registry.ts`). Le serveur annonce les blocs actifs dans `blocks` de `GET /me` ; `app.on('<nom>')` masque l'interface d'un bloc désactivé ou dont une dépendance l'est. Un nouveau bloc : l'ajouter à `BLOCKS` (le test échoue pour un dossier non déclaré).
@@ -58,7 +66,8 @@ système de Chromium doivent être présentes).
 - Accueil (`views/HomeView.svelte`) : messages à rattraper (mentions et messages privés d'abord, avec `last_message` de `GET /dms`), vocaux en cours, choses à traiter (`ATraiter`),
   reprise d'un film, d'une note, d'un voyage ou d'un album (`lib/reprendre.svelte.ts`), conversations.
 - Compte sans messagerie : la phase `sections` garde la même coquille (`Shell`), sans WebSocket ni route de la messagerie. Un seul service accordé s'ouvre directement ; sinon l'accueil les liste.
-- `src/components/acces` (avec `src/lib/acces.svelte.ts`) : administration d'aegis, section « accès » de l'espace d'administration, ouverte au droit `acces` de `GET /me` ; les appels passent par le relais `/admin/acces` du backend.
+- Administration (`#/admin/<section>`, `components/AdminSpace.svelte`, sections de `lib/admin.ts`), pour le droit `admin` de `GET /me` (rôle `administrateur`) : statistiques, serveurs, badges, nouveautés, évènements, messages de Plbls, limites, journal et erreurs de la messagerie. Le reste (droits, suspension d'un compte, signalements, déploiement, surveillances, NAS, médias, journaux) est dans Tanière ([`docs/taniere`](../../docs/taniere/README.md)) : l'app n'en garde que le lien du panneau et son nombre (`src/lib/atraiter.svelte.ts`, `config.taniereUrl` : `TANIERE_URL`). [`web/taniere`](../taniere/README.md) réutilise des fichiers de `src` par l'alias `$plbls`.
+- Signalements (`src/sections/signalements`) : envoyés directement à la porte publique de Tanière (`TANIERE_PUBLIC_URL`, `POST /api/signalements`, puis une image par requête sur `/api/signalements/{id}/captures`), et relus dans les réglages, « Mes signalements ». Sans `config.taniereApiUrl`, le bouton n'ouvre rien.
 - `src/sections/entracte` : section Entracte (films et séries, API à part, [`docs/entracte`](../../docs/entracte/README.md)). L'app est
   celle de plbls.fr : la messagerie d'Estompe et Entracte en sont deux sections, chacune affichée selon les permissions. Au démarrage,
   `GET /me` d'Estompe et `GET /me` d'Entracte disent ce que la personne a : Entracte seul ouvre la phase `sections`, les deux affichent l'onglet Entracte dans la messagerie. `filmsApi` lit l'API
@@ -77,11 +86,6 @@ système de Chromium doivent être présentes).
   « Épisode suivant » (lecteur et salon cinéma) paraît dès le début du générique de fin détecté par Entracte (`outro`, `atCredits`),
   à défaut dans les deux dernières minutes (`NEXT_BEFORE_END` ; toujours ainsi pour les titres téléchargés) et envoie
   `POST /titles/{id}/outro-skipped`, comme « Passer l'intro » envoie `intro-skipped`.
-- `src/sections/regie` : section Régie (administration des médias, API à part, [`docs/regie`](../../docs/regie/README.md)), affichée dans la
-  messagerie seulement, selon `GET /me` de Régie (`regie:admin`) ; `regieUrl` : `REGIE_PUBLIC_URL` de l'image, `VITE_REGIE_URL` au build des
-  apps ; sans elle, pas de section. `regie.ts` : client de l'API et calculs purs (état d'un service, tri des indexeurs, tailles et débits, états et filtre des torrents) ;
-  `regie.svelte.ts` : `Suivi`, qui enchaîne les lectures de `GET /admin/downloads?since=` tant que la page des téléchargements est affichée, et `envoyerFichier`, l'envoi d'un fichier de dépôt par morceaux avec reprise ;
-  `matchFiles` (`regie.ts`) associe les fichiers choisis sur l'appareil à ceux du torrent, `sheetText` rédige la fiche technique à copier.
 - `src/sections/sablier` et `src/lib/battement.ts` : temps d'utilisation (Sablier, service de stats à part, [`docs/sablier`](../../docs/sablier/README.md)).
   `sablier.ts` : client de l'API (`me`, `battre`) ; `sablierUrl` : `SABLIER_PUBLIC_URL` de l'image, `VITE_SABLIER_URL` au build des apps ; sans elle,
   aucun battement. Dès qu'une session est ouverte (`sessionOuverte`, quelle que soit la phase : messagerie, sections seules, administration,
@@ -89,7 +93,7 @@ système de Chromium doivent être présentes).
   `heartbeat_seconds` de `GET /me` de Sablier (30 s par défaut), seulement tant que la page est visible (`visibilityState`) **et** a le focus
   (`document.hasFocus()`). Masquage, perte du focus, `pagehide` ou `freeze` retirent le minuteur aussitôt ; le retour envoie un battement puis
   reprend le cycle. Le battement porte la plateforme (`platform.id()` : `web`, `pwa`, `windows`, `android`) et la section déduite de la route
-  (`sectionDe` : `messagerie`, `entracte`, `regie`, `sablier`, `admin`, `autre`). Un échec (réseau, 401, 5xx) est ignoré : ces appels
+  (`sectionDe` : `messagerie`, `entracte`, `sablier`, `admin`, `autre`). Un échec (réseau, 401, 5xx) est ignoré : ces appels
   passent l'option `discret` de `requestAt`, sans seconde tentative ni perte de session, et le battement suivant part à son heure.
   **Section Stats** (`#/stats[/<sous-section>[/<id>[/<détail>]]]`, route `stats`) : affichée selon `GET /me` de Sablier (`permissions.access`, lu au démarrage
   par `app.loadSablier` : `app.sablierMe`, `app.stats`) ; `/me` en échec ou Sablier absent : pas de section, rien d'autre ne change. Entrée dans le
@@ -129,7 +133,7 @@ système de Chromium doivent être présentes).
     dire sauté ; rangement de la liste), `admin.ts` (noms et filtres des listes, lignes du tableau des trophées, formulaire d'un trophée :
     `versRequete` valide comme le serveur et rend le corps du `POST`, ou les seuls champs changés pour le `PATCH` ; durées saisies en
     heures et envoyées en secondes, distances en kilomètres et envoyées en mètres). `essais.ts` : jeux d'essai des tests.
-  - `sablier.ts` : `sablierApi` (routes de la personne), `adminApi` (routes `sablier:admin`), `lecturesDe(sub)` (les lectures d'une
+  - `sablier.ts` : `sablierApi` (routes de la personne), `adminApi` (routes `/admin/…`), `lecturesDe(sub)` (les lectures d'une
     personne par les routes d'administration, de même forme que celles de `sablierApi`).
   - `sablier.svelte.ts` : `NavigationPeriode` (période, date, bornes ; sert aussi aux totaux) et l'état (`sablier`, classe `EtatSablier`,
     client et horloge injectables ; troisième argument `consultation` pour la vue d'administration : ni annonce, ni `/unseen`, ni
@@ -197,7 +201,7 @@ système de Chromium doivent être présentes).
     (état, synchronisation `GET /sync`, copies de conflit signalées).
   - Styles : `src/styles/griffon.css` (classes `grf-*`).
 - `src/sections/pellicule` : section Pellicule (photos et vidéos, API à part : service `pellicule`, permission `pellicule:access`).
-  Affichée selon `GET /me` de Pellicule (`app.pellicule`, `loadPellicule`) ; `pelliculeUrl` : `PELLICULE_PUBLIC_URL` de l'image, `VITE_PELLICULE_URL`
+  Affichée selon `GET /me` de Pellicule (service inscrit au socle par `service.ts`) ; `pelliculeUrl` : `PELLICULE_PUBLIC_URL` de l'image, `VITE_PELLICULE_URL`
   au build des apps ; sans elle, pas de section. Routes `#/pellicule[/favoris|archive|corbeille|albums|album/<id>]`, entrée du rail et onglets dans `ServiceNav`.
   - `PelliculeSpace` : barre (ou barre de sélection), planche par jour (`PelliculeGrille`, pages suivantes au défilement), visionneuse
     (`PelliculeVisionneuse` : favori, rotation, album, archive, original, corbeille, informations, flèches et Échap), albums (`PelliculeAlbums`,
@@ -213,7 +217,7 @@ système de Chromium doivent être présentes).
   `#/voyages/v/<id>/feuille` (feuille de route), `#/voyages/vehicules` et `#/voyages/partage/<id>?m=<message>` (lecture seule) ; entrée « Voyages » du rail
   et onglets dans `ServiceNav`. `api.ts` : types du contrat et client sur l'API d'Escale.
   - Carte : MapLibre GL JS chargé par `import()` (jsdom n'a pas de WebGL), worker du build CSP (`setWorkerUrl`). Fond Plan IGN servi par la Géoplateforme
-    (`https://data.geopf.fr/`), style hébergé dans `public/voyages/plan-ign.json` ; `style-ign.ts` en tire la variante sombre selon le thème (changement suivi sur `data-theme`
+    (`GEOPF_URL`), style hébergé dans `public/voyages/plan-ign.json` ; `style-ign.ts` en tire la variante sombre selon le thème (changement suivi sur `data-theme`
     et `prefers-color-scheme`). Recherche d'adresse : géocodage de la Géoplateforme (`geocodage.ts`). La logique testée vit dans des modules purs (polyline, géométrie,
     formats, style, liens GPS, feuille de route).
   - Partage : un message texte contenant le lien `#/voyages/partage/<id>` (`lien.ts`) s'affiche en `VoyageCard` (aperçu SVG du tracé, sans tuile, étapes, jours,
@@ -223,12 +227,34 @@ système de Chromium doivent être présentes).
   - Styles : `src/styles/voyages.css` (classes `voy-*`).
 - `plateforme/` : plateforme web (son `src/` et l'image nginx). Hors de `web/estompe/` : `apps/estompe/windows/` et `apps/estompe/android/` (coques Tauri, chacune avec son `src-tauri`), `apps/estompe/crates/core` (commandes Rust communes aux deux), `.version` à la racine (version de chaque élément d’Estompe et des services : api, web, windows, android, security, aegis…).
 - `plateforme/docker` : image nginx. Une même image sert tous les environnements : `API_URL`, `GATEWAY_URL`, `VOICE_URL`
-  (et `KEYCLOAK_ISSUER` pour l'app Windows, `ENTRACTE_PUBLIC_URL` pour Entracte, `REGIE_PUBLIC_URL` pour Régie, `SABLIER_PUBLIC_URL` pour Sablier, `TIRELIRE_PUBLIC_URL` pour Tirelire, `GRIFFON_PUBLIC_URL` pour Griffon, `PELLICULE_PUBLIC_URL` pour Pellicule, `ESCALE_PUBLIC_URL` pour Escale, `VIGIE_PUBLIC_URL` pour les surveillances de Vigie, `GRENIER_PUBLIC_URL` pour le suivi du NAS par Grenier, `SENTINELLE_PUBLIC_URL` pour les journaux de Sentinelle) sont lus au démarrage du conteneur et génèrent `config.js` et la CSP.
-  `connect-src` et `media-src` n'autorisent que ces hôtes (API, WebSocket, LiveKit, Entracte, Régie, Sablier, Tirelire, Griffon, Escale, gateway), plus `https://data.geopf.fr` dans `connect-src` et `img-src` pour la carte des voyages : un fichier vidéo ou un flux HLS
+  (et `KEYCLOAK_ISSUER` pour l'app Windows, `ENTRACTE_PUBLIC_URL` pour Entracte, `SABLIER_PUBLIC_URL` pour Sablier, `TIRELIRE_PUBLIC_URL` pour Tirelire, `GRIFFON_PUBLIC_URL` pour Griffon, `PELLICULE_PUBLIC_URL` pour Pellicule, `ESCALE_PUBLIC_URL` pour Escale, `TANIERE_URL` pour le lien vers Tanière, `TANIERE_PUBLIC_URL` pour les signalements et le nombre en attente) sont lus au démarrage du conteneur et génèrent `config.js` et la CSP.
+  `connect-src` et `media-src` n'autorisent que ces hôtes (API, WebSocket, LiveKit, Entracte, Régie, Sablier, Tirelire, Griffon, Escale, gateway), plus l’adresse `GEOPF_URL` dans `connect-src` et `img-src` pour la carte des voyages : un fichier vidéo ou un flux HLS
   hébergé ailleurs ne se lit pas dans « Regarder ensemble » ni dans le salon Vidéos. Les apps Windows et Android ont la même règle
   (`tauri.conf.json`) et n'ouvrent dans le navigateur système que les liens `https:`, `mailto:` et `tel:`. Elles partagent les liens (invitations, voyages, badges) vers `WEB_PUBLIC_URL` de `plbls.env`
   (`config.webUrl`, `lienPublic`) et non vers leur origine `tauri.localhost` ; le front web garde son origine. Les en-têtes de sécurité
   (`estompe-headers.inc`) s'appliquent aussi à `/updates/` et `/healthz` ; HSTS relève du proxy TLS, cette image ne le pose pas.
+
+## Atelier
+
+L'Atelier (`#/atelier`) laisse chacun proposer une modification de Plbls : choisir une page dans une copie, la modifier (textes, styles, blocs,
+dessin), puis envoyer l'idée. Rien n'est à redessiner quand l'interface change : la copie est le build lui-même.
+
+- **Construction** : à la fin de `npm run build` (web seulement), `atelier/construire.mjs` écrit `dist/atelier/`. `web.html` reprend `index.html` du build
+  et charge les mêmes fichiers de `/assets/` ; `windows/` est un second build, pour Clips et l'IA locale. Ignoré pour les e2e, sauf `e2e:atelier`.
+- **Données** : `atelier/copie/copie.js` remplace dans la copie le réseau (`fetch`, `WebSocket`, images) et le stockage du navigateur. Les réponses sont
+  enregistrées dans `atelier/copie/donnees/*.json`, inventées, sans rien de réel. `vivant.js` joue les vocaux, les films et le dessin ;
+  une importmap remplace LiveKit par `faux-livekit.js`. Une page qui appelle une nouvelle route de l'API a besoin d'une réponse dans `donnees/`.
+- **Pages et blocs** : la liste des pages est dans `atelier/pages.js`, celle des blocs dans `atelier/catalogue.js`. `atelier/atelier.test.ts` échoue si un espace
+  n'a aucune page, ou si un composant de `@plbls/ui-svelte` n'est pas proposé. On peut aussi atteindre une page absente de la liste en naviguant dans la copie.
+- **Gestes** : tout se fait sur la page (`atelier/atelier.js`, calculs dans `glisser.js`). Glisser un élément l'insère là où une barre rose s'affiche, sinon il reste où on le
+  lâche (Alt pour ne jamais l'insérer) ; les poignées l'étirent ; un double-clic, ou un second toucher, écrit dedans ; un bloc se glisse depuis le panneau.
+  Clavier : flèches, Suppr, Ctrl+D, Ctrl+Z.
+- **Envoi** : l'outil tourne dans une iframe et passe l'idée à `src/sections/atelier/AtelierSpace.svelte`, qui crée un signalement de catégorie `interface`
+  avec une image avant, une image après, et dans les logs le détail de chaque changement avec son fichier source. Il se lit dans Administration > Signalements ; son auteur
+  le suit dans Paramètres > Signalements. Même limite que les signalements : cinq par heure.
+- **Sécurité** : `/atelier/` a sa propre CSP (`plateforme/docker/40-estompe-config.sh`), sans accès à l'API. Les apps natives l'ouvrent depuis plbls.fr.
+
+`npm run e2e:atelier` envoie une idée, puis ouvre et modifie chaque page de la copie.
 
 ## Tests de bout en bout
 
@@ -242,7 +268,7 @@ puis `PW_TEST_CONNECT_WS_ENDPOINT=ws://127.0.0.1:3111/ npm run e2e`.
 
 `npm run e2e:entracte` (`playwright.entracte.config.ts`, `e2e/entracte.spec.ts`) construit le front avec des API fictives et les simule
 dans la page : il vérifie les trois profils (Entracte seul, Estompe seul, les deux).
-`npm run e2e:regie` (`playwright.regie.config.ts`, `e2e/regie.spec.ts`) vérifie la section Régie avec et sans `regie:admin`. `npm run e2e:sablier`
+`npm run e2e:sablier`
 (`playwright.sablier.config.ts`, `e2e/sablier.spec.ts`, faux Sablier et fausse API d'Estompe dans `e2e/faux-sablier.ts`, horloge du navigateur
 fixée) vérifie la section Stats : permissions, périodes, récap au clavier et au toucher, pastille, partage et profil, export (fichier
 téléchargé comparé à celui du serveur), effacement, parcours d'administration, Sablier arrêté, axe. `npm run e2e:tirelire`
@@ -261,8 +287,8 @@ marque le salon comme rejoint en important le module `voice.svelte.ts` dans la p
 ## Application Windows
 
 Nécessite Rust et, sous Windows, WebView2 (présent sur Windows 11). Configuration figée à la compilation
-(modes `windows` et `android`), lue dans `plbls.env` à la racine du dépôt : `API_URL`, `GATEWAY_URL`, **`KEYCLOAK_ISSUER`**, `ENTRACTE_PUBLIC_URL`, `REGIE_PUBLIC_URL`, `SABLIER_PUBLIC_URL`, `TIRELIRE_PUBLIC_URL`, `GRIFFON_PUBLIC_URL` et `PELLICULE_PUBLIC_URL`
-(vide = pas de section Entracte, Régie, Tirelire, Griffon ou Pellicule, pas de battement vers Sablier). Une variable `VITE_API_URL`, `VITE_GATEWAY_URL`, `VITE_KEYCLOAK_ISSUER`, `VITE_ENTRACTE_URL`, `VITE_REGIE_URL`, `VITE_SABLIER_URL`, `VITE_TIRELIRE_URL`, `VITE_GRIFFON_URL` ou `VITE_PELLICULE_URL` de l'environnement l'emporte.
+(modes `windows` et `android`), lue dans `plbls.env` à la racine du dépôt : `API_URL`, `GATEWAY_URL`, **`KEYCLOAK_ISSUER`**, `ENTRACTE_PUBLIC_URL`, `SABLIER_PUBLIC_URL`, `TIRELIRE_PUBLIC_URL`, `GRIFFON_PUBLIC_URL` et `PELLICULE_PUBLIC_URL`
+(vide = pas de section Entracte, Tirelire, Griffon ou Pellicule, pas de battement vers Sablier). Une variable `VITE_API_URL`, `VITE_GATEWAY_URL`, `VITE_KEYCLOAK_ISSUER`, `VITE_ENTRACTE_URL`, `VITE_SABLIER_URL`, `VITE_TIRELIRE_URL`, `VITE_GRIFFON_URL` ou `VITE_PELLICULE_URL` de l'environnement l'emporte.
 
 ```sh
 cd ../../apps/estompe/windows && PATH=../../../node_modules/.bin:$PATH tauri build   # installeur NSIS dans apps/estompe/windows/src-tauri/target/release/bundle/nsis (le CLI Tauri est installé par `npm ci` à la racine du dépôt)

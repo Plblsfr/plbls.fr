@@ -14,6 +14,8 @@ use utoipa_axum::router::OpenApiRouter;
 use crate::{catalogue, http::write_err, state::AppState};
 
 const MANIFESTE_PERIODE: Duration = Duration::from_secs(600);
+const ADMINISTRATEURS_PERIODE: Duration = Duration::from_secs(300);
+const ADMINISTRATEURS_REESSAI: Duration = Duration::from_secs(30);
 const RECONNEXION: Duration = Duration::from_secs(5);
 const TTL_SANS_ABONNEMENT: Duration = Duration::from_secs(5);
 const TTL_ABONNE: Duration = Duration::from_secs(30);
@@ -25,6 +27,16 @@ pub fn demarrer(state: AppState) {
         loop {
             t.tick().await;
             envoyer_manifeste(&s).await;
+        }
+    });
+    let s = state.clone();
+    tokio::spawn(async move {
+        loop {
+            let attente = match s.relire_administrateurs().await {
+                Ok(_) => ADMINISTRATEURS_PERIODE,
+                Err(_) => ADMINISTRATEURS_REESSAI,
+            };
+            tokio::time::sleep(attente).await;
         }
     });
     if state.config().aegis.redis_url.is_empty() {
@@ -91,6 +103,9 @@ pub async fn appliquer(state: &AppState, message: &str) {
             else {
                 return;
             };
+            if state.acces(sub).await.is_ok_and(|ouvert| !ouvert) {
+                state.hub().kick(&uid);
+            }
             let serveurs: Vec<String> = sqlx::query_scalar(
                 "SELECT server_id::text FROM server_members WHERE user_id = $1::uuid",
             )

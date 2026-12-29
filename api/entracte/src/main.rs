@@ -62,7 +62,7 @@ async fn main() -> anyhow::Result<()> {
         }
     };
     let pool = PgPoolOptions::new()
-        .max_connections(10)
+        .max_connections(commun::env::connexions_max(&env))
         .connect_lazy(&cfg.database_url)?;
     entracte::MIGRATIONS.run(&pool).await?;
     let port = cfg.port;

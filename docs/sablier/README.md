@@ -15,14 +15,16 @@ d'Entracte, de la messagerie et de Virage, les trophées, les séries de jours, 
 
 ## Permissions
 
-Déclarées à aegis par manifeste (application `sablier`, renvoyé toutes les 10 minutes), toutes fermées par défaut :
+Déclarée à aegis par manifeste (application `sablier`, renvoyé toutes les 10 minutes), fermée par défaut :
 
 | Permission | Ouvre |
 |---|---|
 | `sablier:access` | ses statistiques (temps d'utilisation, Entracte, messagerie, Virage), ses trophées, ses badges d'Entracte, ses séries, ses récaps, ses réglages de partage, la liste des admins qui ont consulté ses stats (`GET /views`), l'export (`GET /export`) et l'effacement (`DELETE /data`) de ses données, et les stats et trophées publics d'une autre personne (`GET /profiles/{user}`) |
-| `sablier:admin` | configuration des trophées (`/admin/trophies`, `/admin/catalogue`), statistiques, trophées et récaps de n'importe qui (`/admin/people/{sub}/…`), totaux globaux (`/admin/totals`), journal des consultations (`/admin/audit`), effacement des données d'une personne |
 
-La personne visée n'est un paramètre que sur les routes `sablier:admin` (`/admin/people/{sub}/…`) : les routes `sablier:access` lisent
+Les routes `/admin/*` (trophées, stats de n'importe qui, totaux, journal des consultations, effacement des données d'une personne) ne répondent
+qu'aux administrateurs : rôle Keycloak `administrateur`, lu par aegis (`GET /v1/administrators/{sub}`, gardé 30 secondes).
+
+La personne visée n'est un paramètre que sur les routes d'administration (`/admin/people/{sub}/…`) : les routes `sablier:access` lisent
 toujours la personne de la session. Seule exception, `GET /profiles/{user}` (identifiant Estompe de la personne, pas son `sub`), qui
 ne sert que ce que la cible a rendu public. Un test sur la table des routes le vérifie (`routes::tests::c1_…`).
 
@@ -32,7 +34,7 @@ sans la permission). aegis injoignable : 503 `aegis_unavailable` sur les routes 
 tout est refusé.
 
 `GET /me` répond à toute personne connectée, sans permission Sablier : identité, permissions, `sections` (ce qu'elle peut ouvrir :
-`stats` avec `sablier:access`, `admin` avec `sablier:admin` ; vide = section à ne pas afficher) et `heartbeat_seconds`, l'intervalle des
+`stats` avec `sablier:access` ; vide = section à ne pas afficher) et `heartbeat_seconds`, l'intervalle des
 battements. `permissions.entracte` et `permissions.virage` disent si la personne a `entracte:access` et `virage:access` : aegis ne rend
 à Sablier, dans `POST /v1/effective`, que les permissions de l'application `sablier` ; Sablier les demande donc par
 `POST /v1/check` (même cache, 30 s au plus). aegis injoignable : `GET /me` répond quand même, permissions toutes fausses.
@@ -119,9 +121,9 @@ Toute table qui porte des données d'une personne a une colonne `sub` et figure 
 test sur le schéma) : effacer ou exporter une personne se fait table par table, par `WHERE sub = …`. `consultations` est la seule
 exception voulue : le journal survit à l'effacement, ses colonnes s'appellent donc `admin_sub` et `cible_sub`, pas `sub`.
 
-Le jour d'un instant est celui du fuseau `SABLIER_FUSEAU` (`Europe/Paris` par défaut, vérifié au démarrage auprès de PostgreSQL), y
+Le jour d'un instant est celui du fuseau `FUSEAU` (vérifié au démarrage auprès de PostgreSQL), y
 compris les jours de changement d'heure, qui durent 23 ou 25 heures. Les évènements bruts sont purgés une fois par jour (et au démarrage)
-quand leur date et leur réception ont toutes deux plus de `SABLIER_CONSERVATION_MOIS` mois (13 par défaut) : un historique importé reste
+quand leur date et leur réception ont toutes deux plus de `SABLIER_CONSERVATION_MOIS` mois : un historique importé reste
 donc reconnu, et non recompté, pendant cette durée après son import. Les agrégats ne sont jamais purgés.
 
 Statistiques (noms figés : les trophées et les récapitulatifs s'appuient dessus ; constantes dans `agregats.rs` et dans chaque module
@@ -158,7 +160,7 @@ L'app envoie `POST /heartbeat` (`platform` : `web`, `pwa`, `windows`, `android` 
 premier plan. La route n'exige que la session : le temps est collecté pour tout le monde, avec ou sans `sablier:access`.
 
 Le serveur ne crédite jamais une durée fixe : il ajoute le temps écoulé depuis le battement précédent de la même personne, plafonné à
-`SABLIER_BATTEMENT_SECONDES` (30 par défaut). Le premier battement ne compte rien ; un battement après une heure de silence compte un
+`SABLIER_BATTEMENT_SECONDES`. Le premier battement ne compte rien ; un battement après une heure de silence compte un
 intervalle au plus ; deux onglets ou deux appareils actifs en même temps se partagent le même temps écoulé (verrou sur la ligne de la
 personne) et ne comptent pas double. Le temps va au jour du battement, à sa plateforme et à sa section.
 
@@ -226,7 +228,7 @@ Une conduite compte au jour où elle finit. La vitesse moyenne est la distance d
 
 ## Trophées
 
-Le catalogue des trophées est en base (`trophees`), configurable par les routes `sablier:admin`. Le jeu de départ (32 trophées) est
+Le catalogue des trophées est en base (`trophees`), configurable par les routes d'administration. Le jeu de départ (32 trophées) est
 inséré par la migration `0003`. Un trophée est de l'un de deux genres :
 
 - **paliers** (`kind: tiers`) : une stat du catalogue, une période (`day`, `week`, `month`, `all`) et 1 à 6 seuils strictement
@@ -295,7 +297,7 @@ forme (`[a-z0-9-]{1,40}`).
 
 ## Séries de jours
 
-Une journée (fuseau `SABLIER_FUSEAU`) compte s'il y a au moins une action réelle : `entracte.secondes` pour Entracte, `messagerie.messages` ou `messagerie.vocal_secondes` pour la messagerie ; la série globale compte une
+Une journée (fuseau `FUSEAU`) compte s'il y a au moins une action réelle : `entracte.secondes` pour Entracte, `messagerie.messages` ou `messagerie.vocal_secondes` pour la messagerie ; la série globale compte une
 journée dès qu'un des deux domaines la compte. Le temps d'utilisation seul ne compte jamais.
 
 `GET /streaks` rend pour la série globale et pour chaque domaine la série en cours et le record. La série en cours est le nombre de
@@ -310,7 +312,7 @@ l'année le 1er janvier. Au premier lancement, seuls le mois précédent et l'an
 
 - **Figé.** Le contenu est calculé une fois et enregistré tel quel (`recaps.contenu`) : des évènements en retard, un import ou une
   modification des trophées ne le changent plus.
-- **Seuil.** Pas de récap sous `SABLIER_RECAP_JOURS_MIN` jours avec une action réelle sur le mois (3 par défaut), ou
+- **Seuil.** Pas de récap sous `SABLIER_RECAP_JOURS_MIN` jours avec une action réelle sur le mois, ou
   `SABLIER_RECAP_JOURS_MIN_ANNEE` sur l'année (10). Une seule requête par passe cherche les personnes à servir : une période sous le
   seuil ne coûte rien de plus. Tant que le mois suivant (ou l'année suivante) n'est pas fini, une personne qui passe le seuil grâce à
   des évènements arrivés en retard reçoit son récap à la passe suivante.
@@ -349,7 +351,7 @@ Lire son propre profil passe par le même appel et rend ce que les autres verrai
 
 ## Administration
 
-Routes `sablier:admin`. La configuration des trophées est décrite plus haut ; le reste :
+Routes réservées aux administrateurs. La configuration des trophées est décrite plus haut ; le reste :
 
 **Vue d'une personne.** `GET /admin/people/{sub}/usage`, `/entracte`, `/messaging`, `/virage` (même période), `/trophies`,
 `/streaks`, `/recaps` et `/recaps/{id}` rendent pour n'importe quel `sub` ce que la personne lit elle-même par les routes du même nom,
@@ -401,7 +403,7 @@ moment de la consultation), la personne consultée, la date. La ligne est écrit
   personne à cette heure », pas quelle statistique.
 - Un admin qui consulte ses propres stats, par ses routes ou par `/admin/people/<son sub>/…`, n'est pas journalisé.
 - Un effacement fait par un admin ajoute toujours une ligne, d'action `effacement`, dans la transaction de l'effacement.
-- `GET /admin/audit?before=<id>&limit=` (`sablier:admin`) rend le journal complet, du plus récent au plus ancien, par pages (50 par
+- `GET /admin/audit?before=<id>&limit=` rend le journal complet, du plus récent au plus ancien, par pages (50 par
   défaut, 200 au plus ; `next_before` donne la suite), avec le nom connu de chaque personne consultée (annuaire d'aegis, ou local en
   repli : champ `directory`).
 - `GET /views` (`sablier:access`) rend à chacun « qui a consulté mes stats » : date, nom de l'admin et action, 500 lignes au plus,
@@ -429,7 +431,7 @@ refuser (JSON incomplet).
 (`effacement::effacer`), toutes les lignes de la personne dans les tables de `tables_personnelles()` : évènements bruts, agrégats,
 trophées débloqués, récaps, réglages de partage, badges, session Entracte en cours, dernier battement, ligne d'annuaire. Entracte garde
 ses propres badges : seuls ceux obtenus ensuite reviennent dans Sablier (ou tous, en relançant `entracte importer-sablier`). Toute autre valeur de
-`confirm` : 400, rien n'est effacé. `DELETE /admin/people/{sub}/data` (`sablier:admin`, même corps) fait la même chose pour une autre
+`confirm` : 400, rien n'est effacé. `DELETE /admin/people/{sub}/data` (administrateurs, même corps) fait la même chose pour une autre
 personne.
 
 - Après l'effacement, toutes les routes de lecture répondent comme pour une personne sans activité, et le profil ne montre plus rien.
@@ -450,7 +452,7 @@ Valeurs non secrètes dans [`plbls.env`](../../plbls.env), secrets dans Vault ([
 |---|---|
 | `SABLIER_PORT` | port d'écoute (8080) |
 | `SABLIER_ALLOWED_ORIGINS` | origines des fronts (CORS, CSRF) |
-| `SABLIER_FUSEAU` | fuseau des journées (`Europe/Paris`) |
+| `FUSEAU` | fuseau des journées (`Europe/Paris`) |
 | `SABLIER_CONSERVATION_MOIS` | conservation des évènements bruts (13) |
 | `SABLIER_BATTEMENT_SECONDES` | intervalle et plafond d'un battement (30, entre 5 et 3600) |
 | `SABLIER_RECAP_JOURS_MIN`, `SABLIER_RECAP_JOURS_MIN_ANNEE` | jours avec une action réelle en dessous desquels il n'y a pas de récap du mois (3) ou de l'année (10) |
@@ -484,13 +486,13 @@ Valeurs non secrètes dans [`plbls.env`](../../plbls.env), secrets dans Vault ([
 ## Section web
 
 La section « Stats » de l'app d'Estompe (`web/estompe/src/sections/sablier`, route `#/stats`) lit ces routes : elle s'affiche avec
-`sablier:access` d'après `GET /me`, et l'entrée « Administration » avec `sablier:admin`. Chiffres par période, page des trophées, récap en histoire,
+`sablier:access` d'après `GET /me`. Chiffres par période, page des trophées, récap en histoire,
 pastille (`GET /unseen`, `POST /seen`), partage (`GET`/`PUT /sharing`) et bloc du profil (`GET /profiles/{user}`) : voir
 [`web/estompe/README.md`](../../web/estompe/README.md), « Section Stats ». Le front rédige tous les textes à partir des totaux et des
 `highlights`, et lit le nom des salons dans ce que la personne peut voir.
 
 « Partage et données » porte aussi l'export (`GET /export`, enregistré en fichier), l'effacement (`DELETE /data`, après avoir écrit
-EFFACER) et le journal « qui a consulté mes stats » (`GET /views`). L'administration (`#/stats/admin`) lit `/admin/people`, les stats
+EFFACER) et le journal « qui a consulté mes stats » (`GET /views`). L'administration (`#/stats/admin`, montrée si `permissions.admin` de `GET /me`) lit `/admin/people`, les stats
 d'une personne par `/admin/people/{sub}/…` avec un bandeau qui rappelle que la consultation est journalisée, `/admin/totals`,
 `/admin/audit` et la configuration des trophées (`/admin/trophies`, `/admin/catalogue`) ; l'effacement des données d'une personne
 demande la même confirmation.

@@ -1,4 +1,4 @@
-use super::{PAR_SERVEUR, TAILLE_MAX, format_audio, mount};
+use super::{format_audio, mount};
 use axum::{
     Router,
     body::{Body, to_bytes},
@@ -366,7 +366,7 @@ async fn validation_du_son() {
     assert_eq!((s, v["error"].as_str()), (400, Some("invalid_sound")));
     assert_eq!(e.json("bob", "POST", &chemin, vec![]).await.0, 400);
     let mut gros = mp3();
-    gros.resize(TAILLE_MAX, 0);
+    gros.resize(1 << 20, 0);
     assert_eq!(e.json("bob", "POST", &chemin, gros.clone()).await.0, 201);
     gros.push(0);
     let (s, v) = e
@@ -378,7 +378,7 @@ async fn validation_du_son() {
 #[tokio::test]
 async fn plafond_par_serveur() {
     let Some(e) = env(true).await else { return };
-    for i in 0..PAR_SERVEUR {
+    for i in 0..30 {
         e.son(&e.serveur, &format!("s{i}")).await;
     }
     let chemin = format!("/servers/{}/sounds?name=de_trop", e.serveur);

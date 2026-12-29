@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, str::FromStr, sync::LazyLock};
 
 use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 
@@ -18,7 +18,9 @@ impl Env {
 
     pub fn fusion(fichier: &str, processus: impl IntoIterator<Item = (String, String)>) -> Self {
         let mut valeurs = lire_fichier(fichier);
-        valeurs.extend(processus);
+        valeurs.extend(processus.into_iter().filter(|(k, v)| {
+            !v.is_empty() || lire_fichier(fichier).get(k).is_none_or(String::is_empty)
+        }));
         Env { valeurs }
     }
 
@@ -122,6 +124,68 @@ pub fn url_base(get: impl Fn(&str) -> Option<String>, base: &str) -> Result<Stri
     ))
 }
 
+pub fn requise(get: impl Fn(&str) -> Option<String>, cle: &str) -> Result<String, String> {
+    get(cle)
+        .map(|v| crate::config::nettoie(&v))
+        .filter(|v| !v.is_empty())
+        .ok_or_else(|| format!("{cle} manquant"))
+}
+
+pub fn nombre<T: FromStr>(get: impl Fn(&str) -> Option<String>, cle: &str) -> Result<T, String> {
+    let v = requise(get, cle)?;
+    v.parse().map_err(|_| format!("{cle} invalide : {v}"))
+}
+
+pub fn entier_requis<T: FromStr + PartialOrd + From<u8>>(
+    get: impl Fn(&str) -> Option<String>,
+    cle: &str,
+) -> Result<T, String> {
+    let v = requise(get, cle)?;
+    v.parse()
+        .ok()
+        .filter(|n| *n > T::from(0))
+        .ok_or_else(|| format!("{cle} invalide : {v} (entier supérieur à 0 attendu)"))
+}
+
+pub fn connexions_max(env: &Env) -> u32 {
+    entier_requis(|k| env.get(k), "DATABASE_CONNEXIONS_MAX").unwrap_or_else(|e| {
+        eprintln!("{e}");
+        std::process::exit(1)
+    })
+}
+
+pub fn reglage_du_depot(cle: &str) -> Option<String> {
+    static VALEURS: LazyLock<HashMap<String, String>> = LazyLock::new(|| {
+        let chemin = concat!(env!("CARGO_MANIFEST_DIR"), "/../../plbls.env");
+        let mut valeurs = lire_fichier(&std::fs::read_to_string(chemin).unwrap_or_default());
+        valeurs.retain(|k, v| !v.contains("://") && !k.contains("DATABASE_"));
+        valeurs
+    });
+    VALEURS.get(cle).cloned()
+}
+
+pub fn url_requise(get: impl Fn(&str) -> Option<String>, cle: &str) -> Result<String, String> {
+    requise(get, cle).map(|v| v.trim_end_matches('/').to_string())
+}
+
+pub fn url_gateway(get: impl Fn(&str) -> Option<String>) -> Result<String, String> {
+    url_requise(&get, "GATEWAY_INTERNE_URL").or_else(|_| url_requise(&get, "GATEWAY_URL"))
+}
+
+pub fn origines(get: impl Fn(&str) -> Option<String>, cle: &str) -> Vec<String> {
+    ["WEB_PUBLIC_URL", cle]
+        .into_iter()
+        .filter_map(get)
+        .flat_map(|v| {
+            crate::config::nettoie(&v)
+                .split(',')
+                .map(|o| o.trim().trim_end_matches('/').to_string())
+                .collect::<Vec<_>>()
+        })
+        .filter(|o| !o.is_empty())
+        .collect()
+}
+
 pub fn url_redis(get: impl Fn(&str) -> Option<String>) -> Result<String, String> {
     let lu = |k: &str| {
         get(k)
@@ -193,6 +257,43 @@ mod tests {
         assert_eq!(env.get("B").as_deref(), Some("deux"));
         assert_eq!(env.get("C").as_deref(), Some("3"));
         assert_eq!(env.get("sans-egal"), None);
+    }
+
+    #[test]
+    fn une_variable_vide_du_conteneur_garde_le_fichier() {
+        let vide = |k: &str| (k.to_string(), String::new());
+        let env = Env::fusion("A=1\nB=\n", [vide("A"), vide("B"), vide("C")]);
+        assert_eq!(env.get("A").as_deref(), Some("1"));
+        assert_eq!(env.get("B").as_deref(), Some(""));
+        assert_eq!(env.get("C").as_deref(), Some(""));
+    }
+
+    #[test]
+    fn adresses_lues_sans_repli() {
+        let get = lecteur(&[
+            ("GATEWAY_URL", "https://api.exemple.fr/security/"),
+            ("WEB_PUBLIC_URL", "https://exemple.fr/"),
+            ("X_ALLOWED_ORIGINS", " tauri://localhost , ,"),
+        ]);
+        assert_eq!(
+            url_gateway(&get).unwrap(),
+            "https://api.exemple.fr/security"
+        );
+        assert_eq!(
+            origines(&get, "X_ALLOWED_ORIGINS"),
+            ["https://exemple.fr", "tauri://localhost"]
+        );
+        let interne = lecteur(&[
+            ("GATEWAY_URL", "https://g"),
+            ("GATEWAY_INTERNE_URL", "http://auth-gateway:8080"),
+        ]);
+        assert_eq!(url_gateway(interne).unwrap(), "http://auth-gateway:8080");
+        assert!(
+            url_gateway(lecteur(&[("GATEWAY_URL", "")]))
+                .unwrap_err()
+                .contains("GATEWAY_URL")
+        );
+        assert!(origines(lecteur(&[]), "X_ALLOWED_ORIGINS").is_empty());
     }
 
     #[test]

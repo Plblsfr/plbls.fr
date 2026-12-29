@@ -221,7 +221,7 @@ pub fn droits_par_defaut() -> DroitsFaux {
         ("sub-alice".to_string(), vec!["access"]),
         ("sub-bruno".to_string(), vec!["access"]),
         ("sub-diane".to_string(), vec!["access", "entracte:access"]),
-        ("sub-admin".to_string(), vec!["access", "admin"]),
+        ("sub-admin".to_string(), vec!["access"]),
     ])))
 }
 
@@ -263,6 +263,15 @@ pub async fn faux_aegis(droits: DroitsFaux, annuaire: AnnuaireFaux) -> Faux {
     faux_avec_entetes(move |r| {
         if r.chemin == "/v1/manifest" {
             return (200, vec![], b"{}".to_vec());
+        }
+        if let Some(sub) = r.chemin.strip_prefix("/v1/administrators/") {
+            return (
+                200,
+                vec![("content-type", "application/json".to_string())],
+                json!({"admin": sub == "sub-admin"})
+                    .to_string()
+                    .into_bytes(),
+            );
         }
         if r.chemin == "/v1/accounts/lookup" {
             let Some(comptes) = annuaire.lock().unwrap().clone() else {

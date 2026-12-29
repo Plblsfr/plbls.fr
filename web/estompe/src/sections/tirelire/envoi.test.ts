@@ -4,14 +4,16 @@ import { releve } from './essais'
 
 const fichier = (nom: string, taille: number) => new File([new Uint8Array(taille)], nom, { type: 'application/pdf' })
 
+const MAX = { file_bytes: 8 << 20, upload_bytes: 32 << 20, files: 24 }
+
 describe('envoi des relevés', () => {
   it('découpe en lots de 24 fichiers et 31 Mo au plus, écarte ce qui dépasse 8 Mo', () => {
     const petits = Array.from({ length: 30 }, (_, i) => fichier(`r${i}.pdf`, 10))
-    const plan = lots([...petits, fichier('gros.pdf', 9 * 1024 * 1024)])
+    const plan = lots([...petits, fichier('gros.pdf', 9 * 1024 * 1024)], MAX)
     expect(plan.lots.map((l) => l.length)).toEqual([24, 6])
     expect(plan.tropGros.map((f) => f.name)).toEqual(['gros.pdf'])
     const lourds = Array.from({ length: 5 }, (_, i) => fichier(`l${i}.pdf`, 7 * 1024 * 1024))
-    expect(lots(lourds).lots.map((l) => l.length)).toEqual([4, 1])
+    expect(lots(lourds, MAX).lots.map((l) => l.length)).toEqual([4, 1])
   })
 
   it('fait le bilan et met les refus en tête', () => {

@@ -71,28 +71,28 @@ const DOC: &[Doc] = &[
         HttpMethod::Get,
         "/admin/events",
         "administration",
-        "Tous les évènements, actifs ou non, du plus récent au plus ancien. Permission `estompe:admin.events`",
+        "Tous les évènements, actifs ou non, du plus récent au plus ancien. Réservé aux administrateurs",
         &[("200", "ok"), NON_AUTH, INTERDIT],
     ),
     (
         HttpMethod::Post,
         "/admin/events",
         "administration",
-        "Crée un évènement (décor, nom, dates de début et de fin incluses, actif, surtitre et message facultatifs). Journalisé. Permission `estompe:admin.events`",
+        "Crée un évènement (décor, nom, dates de début et de fin incluses, actif, surtitre et message facultatifs). Journalisé. Réservé aux administrateurs",
         &[("201", "ok"), INVALIDE, NON_AUTH, INTERDIT],
     ),
     (
         HttpMethod::Put,
         "/admin/events/{id}",
         "administration",
-        "Modifie un évènement. Journalisé. Permission `estompe:admin.events`",
+        "Modifie un évènement. Journalisé. Réservé aux administrateurs",
         &[("200", "ok"), INVALIDE, NON_AUTH, INTERDIT, INTROUVABLE],
     ),
     (
         HttpMethod::Delete,
         "/admin/events/{id}",
         "administration",
-        "Supprime un évènement. Journalisé. Permission `estompe:admin.events`",
+        "Supprime un évènement. Journalisé. Réservé aux administrateurs",
         &[("204", "ok"), NON_AUTH, INTERDIT, INTROUVABLE],
     ),
 ];
@@ -410,9 +410,7 @@ mod tests {
     use tower::ServiceExt;
 
     fn droits(r: &Requete) -> (u16, Vec<u8>) {
-        crate::testutil::reponse_droits(r, |sub, p| {
-            !crate::testutil::est_admin(p) || sub == "sub-root"
-        })
+        crate::testutil::reponse_droits(r, |_, _| true)
     }
 
     async fn env() -> Option<(Env, String)> {

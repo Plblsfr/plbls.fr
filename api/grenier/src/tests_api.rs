@@ -18,29 +18,24 @@ fn mesure(pi: Value, sdb: Value, libre: i64) -> Value {
 }
 
 #[tokio::test]
-async fn chaque_route_protegee_refuse_sans_session_et_sans_permission() {
+async fn chaque_route_protegee_exige_taniere() {
     let Some(e) = env().await else { return };
     let mut protegees = 0;
     for (route, _) in routes::table() {
-        if !matches!(route.garde, Garde::Droit(_)) {
+        if !matches!(route.garde, Garde::Taniere) {
             continue;
         }
         protegees += 1;
         for (qui, attendu) in [
             (None, StatusCode::UNAUTHORIZED),
             (Some("invalide"), StatusCode::UNAUTHORIZED),
-            (Some("jeton-nas"), StatusCode::FORBIDDEN),
-            (Some("personne"), StatusCode::FORBIDDEN),
+            (Some("jeton-nas"), StatusCode::UNAUTHORIZED),
         ] {
             let r = appel_sur(&e.app, qui, route.methode.as_str(), route.chemin).await;
             assert_eq!(r.statut, attendu, "{} {qui:?}", route.chemin);
         }
     }
     assert_eq!(protegees, 2);
-    let moi = e.get("personne", "/me").await;
-    assert_eq!(moi.json()["permissions"]["admin"], false);
-    let moi = e.get("alice", "/me").await;
-    assert_eq!(moi.json()["permissions"]["admin"], true);
 }
 
 #[tokio::test]
@@ -110,7 +105,7 @@ async fn derniere_mesure_historique_et_purge() {
     let r = e.get("alice", "/history?period=1y").await;
     assert_eq!(r.statut, StatusCode::BAD_REQUEST);
 
-    assert_eq!(mesures::purger(e.state.pool()).await.unwrap(), 0);
+    assert_eq!(mesures::purger(e.state.pool(), 30).await.unwrap(), 0);
     vieillir("UPDATE mesures SET recue_le = now() - interval '31 days'").await;
-    assert_eq!(mesures::purger(e.state.pool()).await.unwrap(), 2);
+    assert_eq!(mesures::purger(e.state.pool(), 30).await.unwrap(), 2);
 }

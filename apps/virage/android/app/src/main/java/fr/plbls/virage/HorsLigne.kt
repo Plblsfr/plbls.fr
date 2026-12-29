@@ -86,7 +86,7 @@ private class Creation(private val region: MutableStateFlow<OfflineRegion?>) : O
 }
 
 private fun styleDuCouloir(assets: AssetManager): String {
-  val sources = JSONObject(assets.open("virage-jour.json").bufferedReader().use { it.readText() }).getJSONObject("sources")
+  val sources = JSONObject(lireStyle(assets, sombre = false)).getJSONObject("sources")
   val source = sources.keys().next()
   val couche = JSONObject().put("id", "couloir").put("type", "line").put("source", source).put("source-layer", "routier_route")
   return JSONObject().put("version", 8).put("sources", sources).put("layers", JSONArray(listOf(couche))).toString()

@@ -147,7 +147,7 @@
 
   async function saveEdit() {
     const text = draft.trim()
-    if (uploading || items.some((i) => i.failed) || tropLong(text)) return
+    if (uploading || items.some((i) => i.failed) || tropLong(text, app.maximums.message_length)) return
     if (!text && items.length === 0) return void (proposeDelete = true)
     const ids = items.map((i) => i.att!.id)
     const same = ids.length === m.attachments.length && ids.every((id, i) => id === m.attachments[i].id)
@@ -295,7 +295,7 @@
         ondrop={(e) => { glisse = false; if (!e.dataTransfer?.files.length) return; e.preventDefault(); void attach?.add(e.dataTransfer.files) }}>
         <EditAttachments bind:this={attach} bind:items {glisse} canAttach={app.canConv(convKey, 'attach_files')} />
         <textarea class="plbls-textarea" rows="1" bind:this={champ} enterkeyhint={auDoigt() ? 'enter' : 'done'} bind:value={draft} onkeydown={editKey} onpaste={editPaste} aria-label="Modifier le message"></textarea>
-        {#if tropLong(draft)}<p class="edit-empty" role="alert">Message trop long : 4 000 signes au plus.</p>{/if}
+        {#if tropLong(draft, app.maximums.message_length)}<p class="edit-empty" role="alert">Message trop long : {app.maximums.message_length.toLocaleString('fr-FR')} signes au plus.</p>{/if}
         {#if proposeDelete}
           <p class="edit-empty">Un message ne peut pas être vide. <button class="v-btn sm sec" onclick={() => { finirCorrection(); proposeDelete = false; void remove() }}>Supprimer le message</button></p>
         {/if}

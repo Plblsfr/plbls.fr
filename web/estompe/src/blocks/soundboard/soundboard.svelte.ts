@@ -10,6 +10,7 @@ class Soundboard {
   lue = $state(false)
   erreur = $state('')
   private urls = new Map<string, Promise<string>>()
+  private enCours = new Set<HTMLAudioElement>()
 
   async load() {
     try {
@@ -43,13 +44,24 @@ class Soundboard {
     return u
   }
 
+  couper(coupes: boolean) {
+    prefs.soundboardsCoupes = coupes
+    prefs.save()
+    if (!coupes) return
+    this.enCours.forEach((a) => a.pause())
+    this.enCours.clear()
+  }
+
   async onPlayed(d: Joue & { sound_id: string }) {
-    if (!doitJouer(d, { channelId: voice.channelId, connecte: voice.state === 'connected', sourd: voice.deafened })) return
+    if (prefs.soundboardsCoupes || !doitJouer(d, { channelId: voice.channelId, connecte: voice.state === 'connected', sourd: voice.deafened })) return
     const audio = new Audio(await this.url(d.sound_id).catch(() => ''))
     if (!audio.src) return
     audio.volume = 0.6
     if (prefs.speakerId && 'setSinkId' in audio) await (audio as HTMLAudioElement & { setSinkId(id: string): Promise<void> }).setSinkId(prefs.speakerId).catch(() => {})
-    await audio.play().catch(() => {})
+    if (prefs.soundboardsCoupes) return
+    this.enCours.add(audio)
+    audio.onended = () => this.enCours.delete(audio)
+    await audio.play().catch(() => this.enCours.delete(audio))
   }
 }
 

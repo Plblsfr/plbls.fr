@@ -1,7 +1,8 @@
 import type { Calcul, Position } from './api'
-import { enFrance } from './geo'
+import { config } from '../../lib/config'
+import { enFrance } from '../../socle/carte/geo'
 
-export const GEOCODAGE = 'https://data.geopf.fr/geocodage'
+export const GEOCODAGE = `${config.geopfUrl}/geocodage`
 
 export interface Lieu extends Position { nom: string; detail: string; ville: string }
 

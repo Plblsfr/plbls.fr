@@ -1,0 +1,609 @@
+use std::{
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+
+use axum::http::StatusCode;
+use serde_json::{Value, json};
+
+use crate::testutil::{EntetesFaux, Env, PLBLS, Rep, Requete, URL, env_avec, requete};
+
+type Reponse = (u16, EntetesFaux, Vec<u8>);
+
+fn rend(v: &Value) -> Reponse {
+    let h = vec![("content-type", "application/json".to_string())];
+    (200, h, v.to_string().into_bytes())
+}
+
+async fn env() -> Option<Env> {
+    env_avec(|r| rend(&json!({"chemin": r.chemin, "sub": r.entete("x-taniere-sub")}))).await
+}
+
+#[tokio::test]
+async fn seul_un_administrateur_avec_double_authentification_entre() {
+    let Some(e) = env().await else { return };
+    for chemin in [
+        "/api/moi",
+        "/api/attente",
+        "/api/aegis/v1/admin/roles",
+        "/api/admin/signalements",
+    ] {
+        for (qui, statut, code) in [
+            ("", StatusCode::UNAUTHORIZED, "unauthorized"),
+            ("inconnu", StatusCode::UNAUTHORIZED, "unauthorized"),
+            ("alice", StatusCode::FORBIDDEN, "not_admin"),
+            ("sansotp", StatusCode::FORBIDDEN, "second_factor"),
+        ] {
+            let r = e.get(qui, chemin).await;
+            assert_eq!(
+                (r.statut, r.json()["error"].as_str()),
+                (statut, Some(code)),
+                "{qui}"
+            );
+        }
+        assert_eq!(
+            e.get("root", chemin).await.statut,
+            StatusCode::OK,
+            "{chemin}"
+        );
+    }
+    assert_eq!(e.get("root", "/api/moi").await.json()["name"], "root");
+    assert_eq!(e.get("", "/personnes/x").await.texte(), "<p>taniere</p>");
+}
+
+#[tokio::test]
+async fn le_relais_porte_le_jeton_et_rien_du_navigateur() {
+    let Some(e) = env().await else { return };
+    let v = json!({"a": 1});
+    let r = e
+        .envoyer("root", "POST", "/api/regie/admin/deposits?x=1", &v)
+        .await;
+    assert_eq!(r.statut, StatusCode::OK);
+    assert_eq!(
+        r.json(),
+        json!({"chemin": "/admin/deposits", "sub": "sub%2Droot"})
+    );
+    assert!(
+        r.entetes["content-security-policy"]
+            .to_str()
+            .unwrap()
+            .contains("sandbox")
+    );
+    let recue = e.service.requetes().pop().unwrap();
+    assert_eq!(recue.entete("authorization"), "Bearer jeton-taniere");
+    assert_eq!((recue.query.as_str(), recue.json()), ("x=1", v));
+    assert_eq!(recue.entete("cookie") + &recue.entete("origin"), "");
+    for chemin in [
+        "/api/regie/me",
+        "/api/aegis/v1/admin/../check",
+        "/api/aegis/v1/administrators",
+        "/api/estompe/admin/users",
+    ] {
+        let s = e.get("root", chemin).await.statut;
+        assert!(
+            s == StatusCode::NOT_FOUND || s == StatusCode::BAD_REQUEST,
+            "{chemin}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn une_ecriture_vient_forcement_de_taniere() {
+    let Some(e) = env().await else { return };
+    for origine in [None, Some("https://plbls.fr"), Some("null")] {
+        for chemin in ["/api/deploiement/arreter", "/api/regie/admin/deposits"] {
+            let r = e.appel("root", "POST", chemin, origine, None).await;
+            assert_eq!(r.json()["error"], "bad_origin", "{origine:?} {chemin}");
+        }
+    }
+    let r = e
+        .appel("root", "POST", "/api/deploiement/arreter", Some(URL), None)
+        .await;
+    assert_eq!(r.statut, StatusCode::NO_CONTENT);
+}
+
+#[tokio::test]
+async fn ce_qui_attend_est_compte_meme_si_un_service_manque() {
+    let Some(e) = env_avec(|r| match r.chemin.as_str() {
+        "/v1/admin/access-requests" => rend(&json!([{"id": "1"}])),
+        "/api/monitors" => rend(&json!([{"state": "up"}, {"state": "down"}])),
+        _ => (500, vec![], vec![]),
+    })
+    .await
+    else {
+        return;
+    };
+    for titre in ["a", "b"] {
+        signaler(&e, "alice", titre).await;
+    }
+    let v = e.get("root", "/api/attente").await.json();
+    assert_eq!(
+        (v["total"].as_u64(), &v["missing"]),
+        (Some(4), &json!(["alerts"]))
+    );
+    assert_eq!(v["monitors"].as_array().unwrap().len(), 1);
+    let r = e
+        .appel("root", "GET", "/api/attente/nombre", Some(PLBLS), None)
+        .await;
+    assert_eq!(r.json(), json!({"total": 4}));
+    assert_eq!(r.entetes["access-control-allow-credentials"], "true");
+}
+
+async fn signaler(e: &Env, qui: &str, titre: &str) -> Rep {
+    let corps = json!({"title": titre, "description": "Ça coupe", "service": "entracte", "platform": "web",
+        "tech": {"navigateur": "Firefox"}, "logs": "token=abc Bearer xyz fin"});
+    e.appel(qui, "POST", "/api/signalements", Some(PLBLS), Some(&corps))
+        .await
+}
+
+const PNG: &[u8] = b"\x89PNG\r\n\x1a\nimage";
+
+async fn joindre(e: &Env, qui: &str, id: &str, image: &[u8]) -> StatusCode {
+    let r = axum::http::Request::post(format!("/api/signalements/{id}/captures"))
+        .header("authorization", format!("Bearer {qui}"))
+        .body(axum::body::Body::from(image.to_vec()))
+        .unwrap();
+    requete(&e.public, r).await.statut
+}
+
+#[tokio::test]
+async fn tout_compte_connecte_signale_et_lit_la_reponse() {
+    let Some(e) = env().await else { return };
+    assert_eq!(signaler(&e, "", "x").await.statut, StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        signaler(&e, "alice", " ").await.statut,
+        StatusCode::BAD_REQUEST
+    );
+    let r = signaler(&e, "alice", "La vidéo coupe").await;
+    assert_eq!(r.statut, StatusCode::CREATED);
+    assert_eq!(r.entetes["access-control-allow-origin"], PLBLS);
+    let id = r.json()["id"].as_str().unwrap().to_string();
+    let r = axum::http::Request::post("/api/signalements")
+        .header("cookie", "__Secure-plbls_sid=alice")
+        .header("origin", "https://ailleurs.test")
+        .body(axum::body::Body::empty())
+        .unwrap();
+    let r = requete(&e.public, r).await;
+    assert_eq!(r.json()["error"], "bad_origin");
+    assert!(!r.entetes.contains_key("access-control-allow-origin"));
+
+    assert_eq!(joindre(&e, "bruno", &id, PNG).await, StatusCode::NOT_FOUND);
+    assert_eq!(
+        joindre(&e, "alice", &id, b"<svg>").await,
+        StatusCode::BAD_REQUEST
+    );
+    let trop = vec![0; (10 << 20) + 1];
+    assert_eq!(
+        joindre(&e, "alice", &id, &trop).await,
+        StatusCode::PAYLOAD_TOO_LARGE
+    );
+    for _ in 0..5 {
+        assert_eq!(joindre(&e, "alice", &id, PNG).await, StatusCode::NO_CONTENT);
+    }
+    assert_eq!(
+        joindre(&e, "alice", &id, PNG).await,
+        StatusCode::BAD_REQUEST
+    );
+
+    let lien = format!("/api/admin/signalements/{id}");
+    assert_eq!(e.get("alice", &lien).await.statut, StatusCode::FORBIDDEN);
+    let l = e
+        .get("root", "/api/admin/signalements?q=VIDÉO&service=entracte")
+        .await
+        .json();
+    assert_eq!(
+        (&l[0]["author"], &l[0]["seen"]),
+        (&json!("alice"), &json!(false))
+    );
+    let v = e.get("root", &lien).await.json();
+    assert_eq!(v["logs"], "[masqué] [masqué] fin");
+    assert_eq!(
+        (&v["seen"], &v["tech"]["navigateur"]),
+        (&json!(true), &json!("Firefox"))
+    );
+    let image = format!(
+        "/api/admin/captures/{}",
+        v["attachments"][0]["id"].as_str().unwrap()
+    );
+    let r = e.get("root", &image).await;
+    assert_eq!(
+        (
+            r.entetes["content-type"].to_str().unwrap(),
+            r.corps.as_slice()
+        ),
+        ("image/png", PNG)
+    );
+    assert_eq!(e.get("alice", &image).await.statut, StatusCode::FORBIDDEN);
+
+    let suite = |corps: Value| {
+        let (e, lien) = (&e, &lien);
+        async move { e.envoyer("root", "PATCH", lien, &corps).await }
+    };
+    for faux in [
+        json!({"status": "x"}),
+        json!({"status": "duplicate"}),
+        json!({"status": "duplicate", "duplicate_of": id}),
+    ] {
+        assert_eq!(suite(faux).await.statut, StatusCode::BAD_REQUEST);
+    }
+    let v = suite(json!({"status": "resolved", "notes": "interne", "reply": "C'est réparé"}))
+        .await
+        .json();
+    assert_eq!(v["replies"][0]["text"], "C'est réparé");
+    let l = e.lus("alice").await;
+    assert!(!l.texte().contains("interne"));
+    assert_eq!(
+        (&l.json()[0]["status"], &l.json()[0]["replies"][0]["text"]),
+        (&json!("resolved"), &json!("C'est réparé"))
+    );
+    assert_eq!(e.lus("bruno").await.json(), json!([]));
+
+    assert_eq!(
+        e.envoyer("root", "DELETE", &lien, &json!({})).await.statut,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(e.get("root", &image).await.statut, StatusCode::NOT_FOUND);
+    assert_eq!(e.get("root", &lien).await.statut, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn cinq_signalements_par_heure_et_preflight_reserve_a_plbls() {
+    let Some(e) = env().await else { return };
+    for i in 0..5 {
+        assert_eq!(
+            signaler(&e, "alice", &i.to_string()).await.statut,
+            StatusCode::CREATED
+        );
+    }
+    assert_eq!(
+        signaler(&e, "alice", "6").await.statut,
+        StatusCode::TOO_MANY_REQUESTS
+    );
+    assert_eq!(signaler(&e, "bruno", "1").await.statut, StatusCode::CREATED);
+    let options = |chemin: &'static str, origine: &'static str| {
+        let e = &e;
+        async move { e.appel("", "OPTIONS", chemin, Some(origine), None).await }
+    };
+    assert_eq!(
+        options("/api/signalements", PLBLS).await.statut,
+        StatusCode::NO_CONTENT
+    );
+    let r = axum::http::Request::options("/api/signalements")
+        .header("origin", "https://ailleurs.test")
+        .body(axum::body::Body::empty())
+        .unwrap();
+    let r = requete(&e.public, r).await;
+    assert!(!r.entetes.contains_key("access-control-allow-origin"));
+}
+
+#[tokio::test]
+async fn la_porte_publique_ne_connait_que_les_signalements_et_le_nombre() {
+    let Some(e) = env().await else { return };
+    for chemin in [
+        "/",
+        "/index.html",
+        "/api/moi",
+        "/api/attente",
+        "/api/deploiement",
+        "/api/admin/signalements",
+        "/api/aegis/v1/admin/roles",
+        "/api/regie/admin/deposits",
+    ] {
+        let r = e.appel("root", "GET", chemin, Some(PLBLS), None).await;
+        assert_eq!(r.statut, StatusCode::NOT_FOUND, "{chemin}");
+    }
+    let nombre = |qui: &'static str| {
+        let r = axum::http::Request::get("/api/attente/nombre")
+            .header("authorization", format!("Bearer {qui}"))
+            .body(axum::body::Body::empty())
+            .unwrap();
+        requete(&e.public, r)
+    };
+    for (qui, code) in [
+        ("inconnu", "unauthorized"),
+        ("alice", "not_admin"),
+        ("sansotp", "second_factor"),
+    ] {
+        assert_eq!(nombre(qui).await.json()["error"], code);
+    }
+    assert_eq!(nombre("root").await.statut, StatusCode::OK);
+}
+
+#[derive(Default)]
+struct Machine {
+    lances: Vec<String>,
+    releves: usize,
+}
+
+fn coolify(m: &Arc<Mutex<Machine>>, r: &Requete) -> Reponse {
+    let mut m = m.lock().unwrap();
+    let service = |u: &str, n: &str, s: &str| json!({"uuid": u, "name": n, "status": s});
+    if let Some(u) = r.chemin.strip_prefix("/api/v1/services/") {
+        m.lances.push(u.replace("/restart", ""));
+        m.releves = 0;
+        return rend(&json!({}));
+    }
+    match r.chemin.as_str() {
+        "/api/v1/services" => {
+            m.releves += 1;
+            let s = if m.releves == 1 {
+                "restarting"
+            } else {
+                "running:healthy"
+            };
+            rend(&json!([
+                service("u1", "plbls-auth-gateway", s),
+                service("u2", "aegis", s),
+                service("u3", "taniere", s)
+            ]))
+        }
+        "/api/v1/applications" => rend(&json!([])),
+        _ => (404, vec![], vec![]),
+    }
+}
+
+async fn attendre_la_fin(e: &Env) -> Value {
+    for _ in 0..400 {
+        let v = e.get("root", "/api/deploiement").await.json()["current"].clone();
+        if v["finished"] == true {
+            return v;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("déploiement sans fin");
+}
+
+#[tokio::test]
+async fn les_etapes_se_suivent_et_l_ordre_est_garde() {
+    let machine = Arc::<Mutex<Machine>>::default();
+    let m = machine.clone();
+    let Some(e) = env_avec(move |r| coolify(&m, r)).await else {
+        return;
+    };
+    let v = e.get("root", "/api/deploiement/services").await.json();
+    let noms: Vec<&str> = v["services"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        noms,
+        ["aegis", "security"],
+        "Tanière ne se redéploie pas elle-même"
+    );
+    assert_eq!(v["order"], Value::Null);
+    let lancer = |steps: Value| {
+        let e = &e;
+        async move {
+            e.envoyer(
+                "root",
+                "POST",
+                "/api/deploiement/lancer",
+                &json!({"steps": steps}),
+            )
+            .await
+            .statut
+        }
+    };
+    for faux in [json!([]), json!([["u3"]]), json!([["u1", "u1"]])] {
+        assert_eq!(lancer(faux).await, StatusCode::BAD_REQUEST);
+    }
+    assert_eq!(
+        lancer(json!([["u1"], ["u2"]])).await,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(lancer(json!([["u2"]])).await, StatusCode::CONFLICT);
+    let fin = attendre_la_fin(&e).await;
+    let etats: Vec<&str> = fin["tasks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["state"].as_str().unwrap())
+        .collect();
+    assert_eq!(etats, ["ok", "ok"], "{fin}");
+    assert_eq!(machine.lock().unwrap().lances, ["u1", "u2"]);
+    let v = e.get("root", "/api/deploiement/services").await.json();
+    assert_eq!(v["order"], json!([["u1"], ["u2"]]));
+}
+
+#[tokio::test]
+async fn un_echec_arrete_la_suite() {
+    let Some(e) = env_avec(|r| match r.chemin.as_str() {
+        "/api/v1/services" => rend(&json!([
+            {"uuid": "u1", "name": "aegis", "status": "running"},
+            {"uuid": "u2", "name": "vigie", "status": "running"}
+        ])),
+        "/api/v1/applications" => rend(&json!([])),
+        _ => (401, vec![], vec![]),
+    })
+    .await
+    else {
+        return;
+    };
+    let steps = json!({"steps": [["u1"], ["u2"]]});
+    e.envoyer("root", "POST", "/api/deploiement/lancer", &steps)
+        .await;
+    let fin = attendre_la_fin(&e).await;
+    assert_eq!(fin["tasks"][0]["state"], "echec");
+    assert!(
+        fin["tasks"][0]["message"]
+            .as_str()
+            .unwrap()
+            .contains("jeton")
+    );
+    assert_eq!(fin["tasks"][1]["state"], "non-lance");
+}
+
+#[derive(Default)]
+struct Coffre {
+    envs: std::collections::BTreeMap<String, std::collections::BTreeMap<String, String>>,
+    relances: Vec<String>,
+    panne: bool,
+}
+
+fn coolify_et_depot(c: &Arc<Mutex<Coffre>>, r: &Requete) -> Reponse {
+    let mut c = c.lock().unwrap();
+    match r.chemin.as_str() {
+        "/contents/variables.toml" if r.entete("authorization") == "Bearer jeton-depot" => {
+            assert_eq!(r.query, "ref=main");
+            let t = "[A_TOKEN]\nrole = \"Jeton\"\nservices = [\"aegis\", \"vigie\"]\nsecret = true\n\
+                     [A_JOURS]\nrole = \"Durée\"\nservices = [\"aegis\"]\nperte = \"Tout\"\n";
+            return (200, vec![], t.into());
+        }
+        "/contents/plbls.env" => return (200, vec![], b"A_JOURS=30\n".to_vec()),
+        "/api/v1/applications" => return rend(&json!([])),
+        "/api/v1/services" => {
+            let s: Vec<Value> = ["aegis", "vigie", "taniere"]
+                .iter()
+                .map(|n| json!({"uuid": n, "name": format!("plbls-{n}"), "status": "restarting"}))
+                .collect();
+            return rend(&json!(s));
+        }
+        _ => {}
+    }
+    let Some(reste) = r.chemin.strip_prefix("/api/v1/services/") else {
+        return (404, vec![], vec![]);
+    };
+    let (uuid, action) = reste.split_once('/').unwrap();
+    if action == "restart" {
+        c.relances.push(format!("{uuid}?{}", r.query));
+        return rend(&json!({}));
+    }
+    if c.panne && uuid == "vigie" && r.methode != "GET" {
+        return (500, vec![], vec![]);
+    }
+    let envs = c.envs.entry(uuid.to_string()).or_default();
+    match r.methode.as_str() {
+        "PATCH" => {
+            for e in r.json()["data"].as_array().unwrap() {
+                let t = |k: &str| e[k].as_str().unwrap().to_string();
+                envs.insert(t("key"), t("value"));
+            }
+        }
+        "DELETE" => {
+            envs.remove(action.rsplit('/').next().unwrap());
+        }
+        _ => {}
+    }
+    let l: Vec<Value> = envs
+        .iter()
+        .map(|(k, v)| json!({"uuid": k, "key": k, "value": v, "updated_at": "2026-01-02T03:04:05.000000Z"}))
+        .collect();
+    rend(&json!(l))
+}
+
+#[tokio::test]
+async fn les_variables_se_lisent_s_ecrivent_et_relancent_leurs_services() {
+    let coffre = Arc::<Mutex<Coffre>>::default();
+    for s in ["aegis", "vigie"] {
+        let mut c = coffre.lock().unwrap();
+        let envs = c.envs.entry(s.into()).or_default();
+        envs.insert("A_TOKEN".into(), "tres-secret".into());
+        envs.insert("COOLIFY_URL".into(), "x".into());
+    }
+    let c = coffre.clone();
+    let Some(e) = env_avec(move |r| coolify_et_depot(&c, r)).await else {
+        return;
+    };
+    assert_eq!(
+        e.get("alice", "/api/variables").await.statut,
+        StatusCode::FORBIDDEN
+    );
+    let r = e.get("root", "/api/variables").await;
+    assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+    assert!(!r.texte().contains("tres-secret") && !r.texte().contains("COOLIFY_URL"));
+    let v = r.json();
+    let (jours, jeton) = (&v["variables"][0], &v["variables"][1]);
+    assert_eq!(
+        (&jours["value"], &jours["loss"]),
+        (&json!("30"), &json!("Tout"))
+    );
+    assert_eq!(jeton["filled"], true);
+    assert_eq!(jeton["changed_at"], "2026-01-02T03:04:05Z");
+    let poster = |chemin: &'static str, corps: Value| {
+        let e = &e;
+        async move { e.envoyer("root", "POST", chemin, &corps).await }
+    };
+    let lue = poster("/api/variables/reveler", json!({"name": "A_TOKEN"})).await;
+    assert_eq!(lue.json()["value"], "tres-secret");
+
+    coffre.lock().unwrap().panne = true;
+    let tout = json!({"changes": [{"name": "A_TOKEN", "value": "neuf", "to": ["aegis", "vigie"]}]});
+    let r = poster("/api/variables/appliquer", tout.clone()).await;
+    assert_eq!(r.statut, StatusCode::BAD_GATEWAY);
+    assert!(r.texte().contains("Déjà enregistré dans aegis"));
+    assert!(coffre.lock().unwrap().relances.is_empty());
+
+    coffre.lock().unwrap().panne = false;
+    let r = poster("/api/variables/appliquer", tout.clone()).await;
+    assert_eq!(
+        r.json()["restarting"],
+        json!(["aegis", "vigie"]),
+        "{}",
+        r.texte()
+    );
+    assert_eq!(
+        poster("/api/variables/appliquer", tout).await.statut,
+        StatusCode::CONFLICT
+    );
+    attendre_la_fin_ou(&e, &coffre, 2).await;
+    {
+        let c = coffre.lock().unwrap();
+        assert_eq!(c.envs["vigie"]["A_TOKEN"], "neuf");
+        assert!(c.relances.iter().all(|r| r.ends_with("?latest=false")));
+    }
+    let v = e.get("root", "/api/deploiement/services").await.json();
+    assert_eq!(v["order"], Value::Null);
+}
+
+async fn attendre_la_fin_ou(e: &Env, c: &Arc<Mutex<Coffre>>, relances: usize) {
+    for _ in 0..400 {
+        if c.lock().unwrap().relances.len() == relances {
+            e.envoyer("root", "POST", "/api/deploiement/arreter", &json!({}))
+                .await;
+            attendre_la_fin(e).await;
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("services non relancés");
+}
+
+#[tokio::test]
+async fn les_reglages_des_variables_sont_gardes() {
+    let Some(e) = env_avec(|r| coolify_et_depot(&Arc::default(), r)).await else {
+        return;
+    };
+    let regler = |cle: &'static str, v: Value| {
+        let e = &e;
+        async move {
+            e.envoyer("root", "PUT", &format!("/api/variables/reglages/{cle}"), &v)
+                .await
+                .statut
+        }
+    };
+    let sites = json!([{"name": "Giphy", "url": "https://exemple.fr/cles", "keys": ["A_TOKEN"]}]);
+    let groupes = json!([{"names": ["A", "B"], "shared": true, "name": "A"}]);
+    for (cle, v) in [
+        ("rotations", json!({"A_TOKEN": 30})),
+        ("sites", sites.clone()),
+        ("groups", groupes.clone()),
+    ] {
+        assert_eq!(regler(cle, v).await, StatusCode::NO_CONTENT);
+    }
+    for (cle, v) in [
+        ("rotations", json!({"A_TOKEN": -1})),
+        (
+            "sites",
+            json!([{"name": "X", "url": "javascript:alert(1)", "keys": []}]),
+        ),
+        ("groups", json!([{"names": ["A"], "shared": true}])),
+    ] {
+        assert_eq!(regler(cle, v).await, StatusCode::BAD_REQUEST, "{cle}");
+    }
+    assert_eq!(regler("autre", json!({})).await, StatusCode::NOT_FOUND);
+    let v = e.get("root", "/api/variables").await.json();
+    assert_eq!(v["rotations"], json!({"A_TOKEN": 30}));
+    assert_eq!((&v["sites"], &v["groups"]), (&sites, &groupes));
+}

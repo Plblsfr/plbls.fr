@@ -4,8 +4,9 @@
   import { tick, untrack } from 'svelte'
   import { app } from '../lib/store.svelte'
   import { badge } from '../lib/format'
-  import { router, hrefs, type Route } from '../lib/route.svelte'
+  import { router, hrefs, nomDeRoute, type Route } from '../lib/route.svelte'
   import type { Service } from '../lib/services'
+  import { ongletsService } from '../lib/ongletsservice'
   import { channelKey, dmKey, isVoiceKind } from '../lib/types'
   import ServerRail from '../components/ServerRail.svelte'
   import SidePanel from '../components/SidePanel.svelte'
@@ -47,8 +48,8 @@
   import CreateChannelModal from '../components/CreateChannelModal.svelte'
   import { channelCreate } from '../lib/channel-create.svelte'
   import ServerSettingsModal from '../components/ServerSettingsModal.svelte'
-  import ReportModal from '../blocks/signalements/ReportModal.svelte'
-  import { openReport, reportNav } from '../blocks/signalements/report.svelte'
+  import ReportModal from '../sections/signalements/ReportModal.svelte'
+  import { openReport, reportNav } from '../sections/signalements/report.svelte'
   import { platform } from '../lib/platform'
   import { searchNav, openSearch } from '../lib/search.svelte'
   import SearchModal from '../components/SearchModal.svelte'
@@ -57,13 +58,14 @@
   import { marge, ongletEffectif } from '../lib/marge.svelte'
   import { menuMoi } from '../components/SidePanel.svelte'
   import { poserEntete } from '../lib/entete.svelte'
+  import { serviceInscrit } from '../socle/registre'
   import { tiroirParRetour, tiroirOuvert } from '../lib/retour'
   import { tiroirTactile } from '../lib/tiroirtactile'
 
   const AILLEURS = 'Tes autres services marchent : ils sont dans le menu. Tes messages reviennent ici dès que ça répond.'
 
   let nav = $state(false)
-  poserEntete({ menu: () => (nav = true), chercher: openSearch })
+  poserEntete({ menu: () => (nav = true), chercher: openSearch, titre: () => ongletsService(router.page)?.liens.find((l) => l.actif)?.label, nonLus: () => app.totalNotifs })
   let modal = $state<'' | 'create' | 'dm'>('')
   $effect(() => tiroirParRetour({ ouvert: () => nav, ouvrir: () => (nav = true) }))
 
@@ -113,13 +115,11 @@
   })
 
   $effect(() => marge.demarrer())
-  let versAdmin = false
-  $effect(() => { void router.current; nav = versAdmin; versAdmin = false })
+  $effect(() => { void router.current; nav = false })
   const suivreLien = (cible: HTMLElement) => {
     const lien = cible.closest('a')
     if (!lien) return
-    versAdmin = etroit && router.current.name !== 'admin' && !!lien.getAttribute('href')?.startsWith('#/admin')
-    nav = versAdmin
+    nav = false
   }
   const page = $derived(reglages || (reglagesServeur !== undefined && !!detail))
   let etroit = $state(false)
@@ -162,11 +162,12 @@
   const demarrage = $derived((Object.keys(app.attentes) as Service[]).some((s) => !app.pannes[s]))
   $effect(() => {
     if (demarrage) return
-    if (route.name === 'home' || route.name === 'admin') untrack(() => void aTraiter.relire())
+    if (route.name === 'home') untrack(() => void aTraiter.relire())
   })
-  const SERVICES: Partial<Record<Route['name'], Service>> = { films: 'movies', regie: 'regie', stats: 'stats', tirelire: 'tirelire', griffon: 'griffon', pellicule: 'pellicule', voyages: 'escale' }
-  const service = $derived(SERVICES[route.name])
-  const ouvert = $derived(!!service && (app[service] || !!app.attentes[service]))
+  const SERVICES: Partial<Record<Route['name'], Service>> = { films: 'movies', stats: 'stats', tirelire: 'tirelire', griffon: 'griffon', voyages: 'escale' }
+  const inscrit = $derived(route.name === 'service' ? serviceInscrit(route.service) : undefined)
+  const service = $derived(inscrit?.id ?? SERVICES[route.name])
+  const ouvert = $derived(!!service && (app.ouvert(service) || !!app.attentes[service]))
   const space = $derived(route.name === 'space' ? platform.spaces.find((s) => s.id === route.space) : undefined)
   const introuvable = $derived(route.name === 'channel' && !!route.serverId && (app.details[route.serverId] ? !!route.channelId && !detail?.channels.some((c) => c.id === route.channelId) : !app.servers.some((s) => s.id === route.serverId)))
   const dmPerdu = $derived(route.name === 'dm' && !app.dms.some((d) => d.id === route.id))
@@ -219,22 +220,22 @@
       <SettingsModal section={router.current.name === 'parametres' ? router.current.section : undefined} onclose={() => router.quitterAnnexe(hrefs.home())} />
     {:else if reglagesServeur !== undefined && detail}
       {#key serverId}<ServerSettingsModal {detail} section={reglagesServeur} onclose={() => router.quitterAnnexe(hrefs.channel(serverId))} />{/key}
-    {:else if route.name === 'admin' && app.adminSections.length}
+    {:else if route.name === 'admin' && app.isAdmin}
       <EspaceDiffere charger={ESPACES.admin} section={route.section} />
     {:else if ouvert && route.name === 'films'}
       <EspaceDiffere charger={ESPACES.films} service="movies" section={route.section} id={route.id} />
-    {:else if ouvert && route.name === 'regie'}
-      <EspaceDiffere charger={ESPACES.regie} service="regie" section={route.section} />
     {:else if ouvert && route.name === 'stats'}
       <EspaceDiffere charger={ESPACES.sablier} service="stats" section={route.section} id={route.id} detail={route.detail} />
     {:else if ouvert && route.name === 'tirelire'}
       <EspaceDiffere charger={ESPACES.tirelire} service="tirelire" section={route.section} id={route.id} requete={route.requete} />
     {:else if ouvert && route.name === 'griffon'}
       <EspaceDiffere charger={ESPACES.griffon} service="griffon" section={route.section} id={route.id} requete={route.requete} />
-    {:else if ouvert && route.name === 'pellicule'}
-      <EspaceDiffere charger={ESPACES.pellicule} service="pellicule" section={route.section} id={route.id} />
+    {:else if ouvert && inscrit && route.name === 'service'}
+      {#key inscrit.id}<EspaceDiffere charger={inscrit.espace} service={inscrit.id} section={route.section} id={route.id} />{/key}
     {:else if ouvert && route.name === 'voyages'}
       <EspaceDiffere charger={ESPACES.voyages} service="escale" section={route.section} id={route.id} detail={route.detail} requete={route.requete} />
+    {:else if route.name === 'atelier' && discussions}
+      <EspaceDiffere charger={ESPACES.atelier} />
     {:else if route.name === 'space' && space?.visible()}
       <space.page section={route.section} />
     {:else if messagerieEnPanne}
@@ -243,7 +244,7 @@
     {:else if route.name === 'join'}
       {#key route.code}<JoinView code={route.code} />{/key}
     {:else if introuvable || dmPerdu}
-      <SansAcces nom={route.name} />
+      <SansAcces nom={nomDeRoute(route)} />
     {:else if convKey}
       {#key convKey}
         <ChatView
@@ -257,11 +258,8 @@
       <VoiceChannelView {channel} onmenu={() => (nav = true)} />
     {:else if channel?.kind === 'videos' || channel?.kind === 'music'}
       {#key channel.id}<VideosView {channel} {serverId} onmenu={() => (nav = true)} />{/key}
-    {:else if route.name === 'admin' && ((app.attentes.vigie && !app.pannes.vigie) || (app.attentes.grenier && !app.pannes.grenier) || (app.attentes.sentinelle && !app.pannes.sentinelle))}
-      <Entete titre="Administration" />
-      <Attente titre="Plbls ne répond pas" texte="Ouverture de la page…" reessayer={() => app.redemander()} />
     {:else if service || route.name === 'admin' || route.name === 'space'}
-      <SansAcces nom={route.name} />
+      <SansAcces nom={nomDeRoute(route)} />
     {:else}
       <HomeView oncreate={() => { nav = false; modal = 'create' }} onecrire={() => (modal = 'dm')} />
     {/if}

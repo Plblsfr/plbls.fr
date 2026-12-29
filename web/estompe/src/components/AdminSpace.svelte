@@ -1,38 +1,25 @@
 <script lang="ts">
   import { Icon, confirmer, Progression, Etiquette, Attente, pluriel } from '@plbls/ui-svelte'
   import BadgeAdmin from '../blocks/badges/BadgeAdmin.svelte'
-  import AdminReports from '../blocks/signalements/AdminReports.svelte'
   import NouveautesAdmin from './nouveautes/NouveautesAdmin.svelte'
   import LimitesAdmin from './limites/LimitesAdmin.svelte'
   import EvenementsAdmin from './evenements/EvenementsAdmin.svelte'
-  import ATraiter from './ATraiter.svelte'
   import EcrireAuxGens from './EcrireAuxGens.svelte'
   import Entete from './Entete.svelte'
   import ServerIcon from './ServerIcon.svelte'
   import { api } from '../lib/api'
   import { adresseMisesAJour } from '../lib/config'
-  import { adminSection, titreSection } from '../lib/admin'
-  import { aTraiter } from '../lib/atraiter.svelte'
-  import { app } from '../lib/store.svelte'
-  import EspaceDiffere from './EspaceDiffere.svelte'
-  import AccesAdmin from './acces/AccesAdmin.svelte'
-  import VigieAdmin from '../sections/vigie/VigieAdmin.svelte'
-  import GrenierAdmin from '../sections/grenier/GrenierAdmin.svelte'
-  import SentinelleAdmin from '../sections/sentinelle/SentinelleAdmin.svelte'
+  import { adminSection } from '../lib/admin'
   import { hrefs, router } from '../lib/route.svelte'
   import { Lecture } from '../lib/lecture.svelte'
   import { notify } from '../lib/ui'
-  import type { AdminUser, AdminBadge, AdminOverview } from '../lib/types'
   import { garderPlace } from '../lib/place.svelte'
 
   let { section }: { section?: string } = $props()
-  const current = $derived(adminSection(section, app.adminSections, aTraiter.lignes.length > 0))
-  const label = $derived(app.adminSections.find((s) => s.id === current)?.label ?? '')
-  const title = $derived(titreSection(label))
+  const page = $derived(adminSection(section))
+  const current = $derived(page.id)
 
   const UPDATES = adresseMisesAJour()
-  let query = $state(router.parametre('q'))
-  const users = new Lecture(() => api.adminUsers(query.trim()))
   const resume = new Lecture(() => api.adminOverview())
   const badges = new Lecture(() => api.adminBadges())
   const chiffres = new Lecture(() => api.adminStats(), 'Impossible de lire les chiffres pour le moment.')
@@ -54,8 +41,6 @@
   const version = (file: string) =>
     fetch(`${UPDATES}/${file}`).then((r) => r.json()).then((j) => String(j.version ?? '—')).catch(() => '—')
 
-  const suspend = async (u: AdminUser) =>
-    (u.suspended || (await confirmer({ titre: 'Suspendre le compte', message: `Suspendre ${u.pseudo} ? Il ne pourra plus utiliser Plbls.`, action: 'Suspendre', destructif: true }))) && act(() => api.suspendUser(u.id, !u.suspended), users.lire)
   const dropServer = async (id: string, name: string) =>
     (await confirmer({ titre: 'Supprimer le serveur', message: `Supprimer définitivement le serveur « ${name} » et tous ses messages ?`, action: 'Supprimer le serveur', destructif: true, saisie: { label: 'Saisis le nom du serveur pour confirmer', exiger: name } })) && act(() => api.adminDeleteServer(id), resume.lire)
 
@@ -64,21 +49,16 @@
   const serveursTrouves = $derived((ov?.servers ?? []).filter((s) => contient(s.name)))
   const actions = $derived((journal.data ?? []).filter((l) => contient(l.actor, l.action, l.target)))
   const enErreur = $derived((erreurs.data ?? []).filter((e) => contient(e.status, e.method, e.path)))
-  const PAGE = 50
-  const inscrits = $derived(stats?.users ?? null)
 
   const filtre = (label: string, placeholder: string) => ({ label, placeholder, valeur: router.parametre('q'), oninput: (v: string) => router.regler({ q: v }) })
   const recherche = $derived(
-    current === 'users' ? { label: 'Rechercher par nom, pseudo ou adresse', placeholder: 'Nom, pseudo ou adresse', valeur: query, delai: 300, oninput: (v: string) => (query = v), onrecherche: (v: string) => { router.regler({ q: v.trim() }); void users.recommencer() } }
-      : current === 'servers' ? filtre('Rechercher un serveur', 'Nom du serveur')
-        : current === 'logs' ? filtre('Rechercher dans le journal', 'Personne, action ou cible')
-          : undefined,
+    current === 'servers' ? filtre('Rechercher un serveur', 'Nom du serveur')
+      : current === 'logs' ? filtre('Rechercher dans le journal', 'Personne, action ou cible')
+        : undefined,
   )
 
-  $effect(() => { if (current && current !== 'atraiter') app.adminVue = current })
   $effect(() => {
-    if (current === 'users') { void users.lire(); if (app.adminSections.some((s) => s.id === 'stats')) void chiffres.lire() }
-    else if (current === 'servers') void resume.lire()
+    if (current === 'servers') void resume.lire()
     else if (current === 'badges') void badges.lire()
     else if (current === 'logs') { void journal.lire(); void erreurs.lire() }
     else if (current === 'stats') {
@@ -95,37 +75,10 @@
 
 {#snippet suivi()}<span class="adm-pt" aria-hidden="true"></span>Actualisé toutes les 5 s{/snippet}
 
-<Entete titre={title} detail={current === 'stats' ? suivi : undefined} {recherche} />
+<Entete titre={page.label} detail={current === 'stats' ? suivi : undefined} {recherche} />
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div class="adm-page" tabindex="0" use:garderPlace>
-  {#if current === 'atraiter'}
-    <ATraiter page />
-
-  {:else if current === 'users'}
-    <section class="v-card adm-card">
-      {#if users.data}
-      <div class="adm-scroll">
-        <table class="adm-tb">
-          <thead><tr><th scope="col">Pseudo</th><th scope="col">Inscrit</th><th scope="col">Activité</th><th scope="col"><span class="adm-sr">Actions</span></th></tr></thead>
-          <tbody>
-            {#each users.data as u (u.id)}
-              <tr class:off={u.suspended}>
-                <td class="adm-nom"><b>{u.pseudo}</b>{#if u.name}<br /><span class="adm-doux">{u.name}</span>{/if}{#if u.admin}{' '}<Etiquette>administrateur</Etiquette>{/if}{#if u.suspended}{' '}<span class="v-tag dgr"><Icon name="interdit" size={12} />suspendu</span>{/if}</td>
-                <td class="adm-doux"><span class="adm-seul">Inscrit le&nbsp;</span>{new Date(u.created_at).toLocaleDateString('fr-FR')}</td>
-                <td class="adm-doux">{pluriel(u.servers, 'serveur')} · {pluriel(u.messages, 'message')}</td>
-                <td class="adm-act">{#if u.sub && app.adminSections.some((s) => s.id === 'acces')}<a class="plbls-button plbls-button--compact plbls-button--discret" href={hrefs.admin('acces', '', `compte=${encodeURIComponent(u.sub)}`)}>Voir ses droits</a>{/if}{#if u.suspended || !u.admin}<button class="plbls-button plbls-button--compact" class:plbls-button--contour={!u.suspended} onclick={() => suspend(u)}>{u.suspended ? 'Rétablir' : 'Suspendre'}</button>{/if}</td>
-              </tr>
-            {:else}<tr><td colspan="4" class="adm-doux">Aucun résultat</td></tr>{/each}
-          </tbody>
-        </table>
-      </div>
-      {#if users.data.length >= PAGE}
-        <p class="v-note">{#if !router.parametre('q') && inscrits !== null && inscrits > users.data.length}{users.data.length} affichés sur {inscrits}, tape un nom pour trouver les autres.{:else}{users.data.length} affichés, tape un nom pour trouver les autres.{/if}</p>
-      {/if}
-      {:else}<Attente erreur={users.erreur} reessayer={users.lire} />{/if}
-    </section>
-
-  {:else if current === 'servers'}
+  {#if current === 'servers'}
     <section class="v-card adm-card">
       {#if ov}
       <div class="adm-scroll">
@@ -150,9 +103,6 @@
   {:else if current === 'badges'}
     {#if badges.data}<BadgeAdmin badges={badges.data} reload={badges.lire} {fail} />{:else}<Attente texte="Lecture des badges…" erreur={badges.erreur} reessayer={badges.lire} />{/if}
 
-  {:else if current === 'reports'}
-    <AdminReports {fail} />
-
   {:else if current === 'nouveautes'}
     <NouveautesAdmin />
 
@@ -168,12 +118,12 @@
   {:else if current === 'stats'}
     {#if stats}
       <div class="adm-stats">
-        <div class="adm-st"><span class="v-eyebrow">Utilisateurs</span><b>{num(stats.users)}</b><span class="v-note">{stats.new_users_7d} cette semaine · {pluriel(stats.suspended, 'suspendu')}</span></div>
+        <div class="adm-st"><span class="v-eyebrow">Utilisateurs</span><b>{num(stats.users)}</b><span class="v-note">{stats.new_users_7d} cette semaine</span></div>
         <div class="adm-st"><span class="v-eyebrow">Serveurs · messages</span><b>{num(stats.servers)} · {num(stats.messages)}</b><span class="v-note">+{num(stats.messages_24h)} ces dernières 24 h</span></div>
         <div class="adm-st"><span class="v-eyebrow">Stockage</span><b>{mb(stats.storage_bytes)}</b>
           {#if usage !== null}<Progression valeur={usage} label="Stockage utilisé" />{/if}
           <span class="v-note">{#if ov}sur {Math.round(ov.config.settings.max_storage / (1 << 30))} Go · {/if}{pluriel(stats.files, 'fichier')}</span></div>
-        <div class="adm-st" class:dgr={stats.errors_24h > 0}><span class="v-eyebrow">Erreurs 24 h</span><b>{stats.errors_24h}</b>{#if app.adminSections.some((s) => s.id === 'logs')}<a class="adm-voir" href={hrefs.admin('logs')}>Voir les erreurs</a>{/if}</div>
+        <div class="adm-st" class:dgr={stats.errors_24h > 0}><span class="v-eyebrow">Erreurs 24 h</span><b>{stats.errors_24h}</b><a class="adm-voir" href={hrefs.admin('logs')}>Voir les erreurs</a></div>
       </div>
     {:else}<Attente texte="Lecture des chiffres…" erreur={chiffres.erreur} reessayer={chiffres.lire} />{/if}
     <div class="adm-grid">
@@ -224,7 +174,7 @@
 
   {:else if current === 'logs'}
     <section class="v-card adm-card">
-      <h2 class="adm-t">Erreurs du serveur (30 jours)</h2>
+      <h2 class="adm-t">Erreurs du serveur</h2>
       {#if !erreurs.data}<Attente erreur={erreurs.erreur} reessayer={erreurs.lire} />
       {:else if enErreur.length}
         <p class="v-note">La dernière date du {when(enErreur[0].at).replace(' ', ' à ')}.</p>
@@ -249,20 +199,6 @@
       {:else}<Attente erreur={journal.erreur} reessayer={journal.lire} />{/if}
     </section>
 
-  {:else if current === 'vigie'}
-    <VigieAdmin />
-
-  {:else if current === 'grenier'}
-    <GrenierAdmin />
-
-  {:else if current === 'sentinelle'}
-    <SentinelleAdmin />
-
-  {:else if current === 'acces'}
-    <AccesAdmin />
-
-  {:else if current === 'composants'}
-    <EspaceDiffere dedans charger={() => import('@plbls/ui-svelte/vitrine')} />
   {/if}
 </div>
 
@@ -279,7 +215,6 @@
   .adm-tb th { padding: 8px 10px; border-bottom: 1px solid var(--trait); color: var(--gris); font-family: var(--f-mono); font-size: var(--t-min); font-weight: 600; letter-spacing: 0.08em; text-align: left; text-transform: uppercase; white-space: nowrap; }
   .adm-tb td { padding: 10px; border-bottom: 1px solid var(--trait); vertical-align: middle; }
   .adm-tb tbody tr:last-child td { border-bottom: 0; }
-  .adm-tb tr.off td { background: var(--danger-fond); }
   .adm-act { text-align: right; white-space: nowrap; }
   .adm-act .plbls-button, .adm-tb td :global(.v-tag), .adm-kv .v-mono, :global(.entete-detail:has(.adm-pt)) { font-size: 14px; }
   .adm-doux { color: var(--gris); text-wrap: balance; }
@@ -326,8 +261,6 @@
     .adm-tb tr { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; padding: 12px 0; border-bottom: 1px solid var(--trait); }
     .adm-tb tbody tr:last-child { border-bottom: 0; }
     .adm-tb td { padding: 0; border: 0; overflow-wrap: anywhere; }
-    .adm-tb tr.off { margin-inline: -8px; padding-inline: 8px; border-radius: var(--r); background: var(--danger-fond); }
-    .adm-tb tr.off td { background: none; }
     .adm-tb td.adm-nom, .adm-tb td.adm-act { flex-basis: 100%; }
     .adm-act { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 4px; }
     .adm-seul { display: inline; }

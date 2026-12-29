@@ -7,7 +7,7 @@ export const griffonOn = () => !!GRIFFON_URL
 
 export type Role = 'owner' | 'write' | 'read'
 
-export interface GriffonMe { sub: string; name: string; email: string; permissions: { access: boolean } }
+export interface GriffonMe { sub: string; name: string; email: string; permissions: { access: boolean }; max_file_size: number }
 
 export interface Note {
   id: string
@@ -47,7 +47,6 @@ export interface Partages { given: PartageDonne[]; received: PartageRecu[] }
 
 export interface EcritureNote { title: string; content: string; folder_id: string | null; version: number; device?: string; merge?: boolean }
 
-export const FICHIER_MAX = 10 * 1024 * 1024
 export const TYPES_FICHIER = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'application/pdf']
 
 const enc = encodeURIComponent

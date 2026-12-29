@@ -1,9 +1,11 @@
 <script lang="ts">
   import { Icon, Interrupteur, Bouton, Segments, BoutonFichier } from '@plbls/ui-svelte'
   import { prefs } from '../lib/prefs.svelte'
+  import { app } from '../lib/store.svelte'
   import { notify } from '../lib/ui'
   import { choixSon, essayerSon } from '../lib/sons'
   import { EVENEMENTS_SONS, FAMILLES, MAX_SON_PERSO, type ChoixSon, type Famille, type SonVocal } from '../lib/sons-catalogue'
+  import { soundboard } from '../blocks/soundboard/soundboard.svelte'
 
   const GROUPES = [
     { id: 'moi', titre: 'Mes actions', note: '' },
@@ -50,6 +52,7 @@
       <h3 class="p-sec">Général</h3>
       <div class="p-carte">
         <Interrupteur bind:checked={prefs.voiceSounds} onchange={() => prefs.save()}>Sons du vocal</Interrupteur>
+        {#if app.on('soundboard')}<Interrupteur bind:checked={() => !prefs.soundboardsCoupes, (v) => soundboard.couper(!v)}>Soundboards des salons vocaux</Interrupteur>{/if}
         <div class="p-ligne">
           <label class="p-grow" for="son-volume">Volume des sons : <span class="v-mono">{prefs.soundVolume} %</span></label>
           <input id="son-volume" type="range" min="0" max="100" step="5" bind:value={prefs.soundVolume} onchange={() => { prefs.save(); essayerSon('micActive') }} />

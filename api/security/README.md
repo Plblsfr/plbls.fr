@@ -33,7 +33,7 @@ Le conteneur écoute sur le port `8080` (domaine `api.plbls.fr/security`) : le T
 
 ## Configuration
 
-`config/default.toml`, puis le fichier `GATEWAY_CONFIG`, puis les variables `GATEWAY__SECTION__CLE` (ex. `GATEWAY__OIDC__ISSUER`). Les secrets ne sont que dans l'environnement.
+Les adresses communes de `plbls.env` (`DOMAINE`, `GATEWAY_URL`, `WEB_PUBLIC_URL`, `KEYCLOAK_ISSUER`), `config/default.toml`, puis le fichier `GATEWAY_CONFIG`, puis les variables `GATEWAY__SECTION__CLE` (ex. `GATEWAY__OIDC__ISSUER`). Les secrets ne sont que dans l'environnement.
 
 ## Contrat avec les micro-services
 

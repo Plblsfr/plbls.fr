@@ -119,7 +119,7 @@ describe('état de Tirelire', () => {
   it('l’import donne le nombre de questions et recharge relevés et périodes', async () => {
     const api = client({ importer: vi.fn(async () => ({ results: [{ file: 'x', status: 'imported', statement: releve(2) }, { file: 'y', status: 'rejected', error: { code: 'not_a_pdf', message: '' } }], questions: 4 })) })
     const etat = new EtatTirelire(api)
-    await etat.importer([new File(['%PDF'], 'a.pdf'), new File(['x'], 'b.pdf')])
+    await etat.importer([new File(['%PDF'], 'a.pdf'), new File(['x'], 'b.pdf')], { file_bytes: 8 << 20, upload_bytes: 32 << 20, files: 24 })
     expect(etat.issues.map((i) => [i.file, i.status])).toEqual([['a.pdf', 'imported'], ['b.pdf', 'rejected']])
     expect(etat.questionsImport).toBe(4)
     expect(etat.peutReessayer(etat.issues[1])).toBe(true)

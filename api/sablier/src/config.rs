@@ -10,6 +10,7 @@ pub struct Config {
     pub port: u16,
     pub database_url: String,
     pub gateway_url: String,
+    pub cookie: String,
     pub aegis: Option<(String, String)>,
     pub origines: Vec<String>,
     pub redis_url: Option<String>,
@@ -24,13 +25,6 @@ pub struct Config {
     pub recap_jours_min_annee: u32,
 }
 
-fn nombre<T: std::str::FromStr>(nom: &str, valeur: Option<String>, defaut: T) -> Result<T, String> {
-    match valeur {
-        None => Ok(defaut),
-        Some(v) => v.parse().map_err(|_| format!("{nom} invalide : {v}")),
-    }
-}
-
 fn sans_slash(url: String) -> String {
     url.trim_end_matches('/').to_string()
 }
@@ -39,54 +33,36 @@ impl Config {
     pub fn from_env(brut: impl Fn(&str) -> Option<String>) -> Result<Self, String> {
         let env = |k: &str| brut(k).map(|v| nettoie(&v)).filter(|v| !v.is_empty());
         let database_url = commun::env::url_base(&brut, "sablier")?;
-        let gateway_public =
-            env("GATEWAY_URL").unwrap_or_else(|| "https://api.plbls.fr/security".into());
-        let conservation_mois: u32 = nombre(
-            "SABLIER_CONSERVATION_MOIS",
-            env("SABLIER_CONSERVATION_MOIS"),
-            13,
-        )?;
+        let conservation_mois: u32 = commun::env::nombre(&brut, "SABLIER_CONSERVATION_MOIS")?;
         if conservation_mois == 0 {
             return Err("SABLIER_CONSERVATION_MOIS : 1 au moins".into());
         }
-        let battement: u32 = nombre(
-            "SABLIER_BATTEMENT_SECONDES",
-            env("SABLIER_BATTEMENT_SECONDES"),
-            30,
-        )?;
+        let battement: u32 = commun::env::nombre(&brut, "SABLIER_BATTEMENT_SECONDES")?;
         if !(5..=3600).contains(&battement) {
             return Err("SABLIER_BATTEMENT_SECONDES : entre 5 et 3600".into());
         }
-        let recap_jours_min: u32 =
-            nombre("SABLIER_RECAP_JOURS_MIN", env("SABLIER_RECAP_JOURS_MIN"), 3)?;
-        let recap_jours_min_annee: u32 = nombre(
-            "SABLIER_RECAP_JOURS_MIN_ANNEE",
-            env("SABLIER_RECAP_JOURS_MIN_ANNEE"),
-            10,
-        )?;
+        let recap_jours_min: u32 = commun::env::nombre(&brut, "SABLIER_RECAP_JOURS_MIN")?;
+        let recap_jours_min_annee: u32 =
+            commun::env::nombre(&brut, "SABLIER_RECAP_JOURS_MIN_ANNEE")?;
         if recap_jours_min == 0 || recap_jours_min_annee == 0 {
             return Err(
                 "SABLIER_RECAP_JOURS_MIN, SABLIER_RECAP_JOURS_MIN_ANNEE : 1 au moins".into(),
             );
         }
         Ok(Self {
-            port: nombre("SABLIER_PORT", env("SABLIER_PORT"), 8080)?,
+            port: commun::env::nombre(&brut, "SABLIER_PORT")?,
             database_url,
-            gateway_url: sans_slash(env("GATEWAY_INTERNE_URL").unwrap_or(gateway_public)),
+            gateway_url: commun::env::url_gateway(&brut)?,
+            cookie: commun::env::requise(&brut, "GATEWAY_COOKIE")?,
             aegis: env("AEGIS_URL")
                 .map(sans_slash)
                 .zip(env("AEGIS_TOKEN_SABLIER")),
-            origines: env("SABLIER_ALLOWED_ORIGINS")
-                .unwrap_or_default()
-                .split(',')
-                .map(|o| o.trim().trim_end_matches('/').to_string())
-                .filter(|o| !o.is_empty())
-                .collect(),
+            origines: commun::env::origines(&brut, "SABLIER_ALLOWED_ORIGINS"),
             redis_url: Some(commun::env::url_file(&brut)).filter(|u| !u.is_empty()),
             flux: commun::emission::FLUX.to_string(),
             groupe: GROUPE.to_string(),
             consommateur: CONSOMMATEUR.to_string(),
-            fuseau: env("SABLIER_FUSEAU").unwrap_or_else(|| "Europe/Paris".into()),
+            fuseau: commun::env::requise(&brut, "FUSEAU")?,
             conservation_mois,
             battement: Duration::from_secs(u64::from(battement)),
             estompe: env("SABLIER_ESTOMPE_URL")
@@ -98,9 +74,14 @@ impl Config {
     }
 
     pub fn pour_tests(database_url: &str) -> Self {
-        let mut c =
-            Self::from_env(|k| (k == "DATABASE_URL").then(|| "postgres://test".to_string()))
-                .expect("configuration de test");
+        let mut c = Self::from_env(|k| match k {
+            "DATABASE_URL" => Some("postgres://test".to_string()),
+            "GATEWAY_URL" => Some("http://gateway.test".to_string()),
+            "GATEWAY_COOKIE" => Some("__Secure-plbls_sid".to_string()),
+            "FUSEAU" => Some("Europe/Paris".to_string()),
+            _ => commun::env::reglage_du_depot(k),
+        })
+        .expect("configuration de test");
         c.database_url = database_url.to_string();
         c
     }
@@ -116,6 +97,12 @@ mod tests {
                 .iter()
                 .find(|(c, _)| *c == k)
                 .map(|(_, v)| v.to_string())
+                .or_else(|| match k {
+                    "GATEWAY_URL" => Some("https://gw".to_string()),
+                    "GATEWAY_COOKIE" => Some("sid".to_string()),
+                    "FUSEAU" => Some("Europe/Paris".to_string()),
+                    _ => commun::env::reglage_du_depot(k),
+                })
         })
     }
 
@@ -125,7 +112,7 @@ mod tests {
         let c = charge(&[("DATABASE_URL", "postgres://x")]).unwrap();
         assert_eq!(c.port, 8080);
         assert_eq!(c.database_url, "postgres://x/sablier");
-        assert_eq!(c.gateway_url, "https://api.plbls.fr/security");
+        assert_eq!(c.gateway_url, "https://gw");
         assert!(c.aegis.is_none());
         assert!(c.origines.is_empty());
         assert!(c.redis_url.is_none());
@@ -158,7 +145,7 @@ mod tests {
             ),
             ("SABLIER_REDIS_URL", "redis://sablier@redis:6379"),
             ("SABLIER_REDIS_PASSWORD", "secret"),
-            ("SABLIER_FUSEAU", "Europe/Lisbon"),
+            ("FUSEAU", "Europe/Lisbon"),
             ("SABLIER_CONSERVATION_MOIS", "6"),
             ("SABLIER_BATTEMENT_SECONDES", "60"),
             ("SABLIER_ESTOMPE_URL", "http://estompe-api:8080/"),

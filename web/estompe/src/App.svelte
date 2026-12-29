@@ -4,7 +4,7 @@
   import { app } from './lib/store.svelte'
   import { prefs } from './lib/prefs.svelte'
   import { appliquerDecor, evenements } from './lib/evenement.svelte'
-  import { router } from './lib/route.svelte'
+  import { nomDeRoute, router } from './lib/route.svelte'
   import { sectionOuverte, sessionOuverte, suivreUtilisation } from './lib/battement'
   import { platform } from './lib/platform'
   import { titrePage } from './lib/servicesnav'
@@ -12,7 +12,6 @@
   import ActivateView from './views/ActivateView.svelte'
   import JoinView from './views/JoinView.svelte'
   import DeniedView from './views/DeniedView.svelte'
-  import AdminView from './views/AdminView.svelte'
   import Shell from './views/Shell.svelte'
   import IaHorsSession from './sections/ia/IaHorsSession.svelte'
   import { ESPACE_IA } from './sections/ia/ia'
@@ -31,7 +30,7 @@
   const invitation = $derived((app.phase === 'denied' || app.phase === 'activate' || app.phase === 'sections') && router.current.name === 'join' ? router.current.code : '')
   const dansIa = $derived(!!platform.ia && router.current.name === 'space' && router.current.space === ESPACE_IA)
   $effect(() => {
-    if (connecte && !dansIa) return suivreUtilisation(() => sectionOuverte(app.phase, router.page.name))
+    if (connecte && !dansIa) return suivreUtilisation(() => sectionOuverte(app.phase, nomDeRoute(router.page)))
   })
   $effect(() => {
     document.documentElement.dataset.density = prefs.density
@@ -70,8 +69,6 @@
   {#key invitation}<JoinView code={invitation} />{/key}
 {:else if app.phase === 'denied'}
   <DeniedView />
-{:else if app.phase === 'admin'}
-  <AdminView />
 {:else if app.phase === 'activate'}
   <ActivateView />
 {:else if app.phase === 'offline'}
