@@ -1,4 +1,4 @@
 import type { IconName } from '@plbls/ui-svelte'
 
-const LOGOS: Record<string, IconName> = { security: 'security', aegis: 'cadenas', estompe: 'bulle', vigie: 'cible', grenier: 'boite', sentinelle: 'alerte', web: 'globe', escale: 'voyages', redis: 'boite', livekit: 'mic', photon: 'cherche', plbls: 'plbls', virage: 'voiture', taniere: 'bouclier', entracte: 'entracte', regie: 'regie', sablier: 'sablier', tirelire: 'tirelire', griffon: 'griffon', pellicule: 'pellicule', postgres: 'dossier', keycloak: 'cle' }
+const LOGOS: Record<string, IconName> = { security: 'security', aegis: 'cadenas', estompe: 'estompe', vigie: 'cible', grenier: 'boite', sentinelle: 'alerte', web: 'plbls', escale: 'voyages', redis: 'boite', livekit: 'mic', dictee: 'dictee', photon: 'cherche', plbls: 'plbls', virage: 'voiture', taniere: 'taniere', entracte: 'entracte', regie: 'regie', sablier: 'stats', tirelire: 'comptes', griffon: 'notes', pellicule: 'pellicule', postgres: 'dossier', keycloak: 'cle' }
 export const logo = (nom: string) => Object.entries(LOGOS).find(([k]) => nom.toLowerCase().includes(k))?.[1] ?? 'boite'

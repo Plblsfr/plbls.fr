@@ -398,6 +398,8 @@ async fn les_etapes_se_suivent_et_l_ordre_est_garde() {
         .map(|t| t["state"].as_str().unwrap())
         .collect();
     assert_eq!(etats, ["ok", "ok"], "{fin}");
+    assert!(fin["seconds"].is_u64(), "{fin}");
+    assert!(fin["tasks"][1]["seconds"].is_u64(), "{fin}");
     assert_eq!(machine.lock().unwrap().lances, ["u1", "u2"]);
     let v = e.get("root", "/api/deploiement/services").await.json();
     assert_eq!(v["order"], json!([["u1"], ["u2"]]));
@@ -595,10 +597,22 @@ async fn taniere_se_redemarre_et_montre_le_resultat_a_son_retour() {
     }
     assert_eq!(coffre.lock().unwrap().relances, ["taniere?latest=true"]);
     *e.state.livraison().lock().unwrap() = None;
+    let avant = json!([
+        {"uuid": "vigie", "name": "vigie", "step": 1, "state": "ok", "message": null, "seconds": 40},
+        {"uuid": "taniere", "name": "taniere", "step": 2, "state": "en-cours", "message": null, "seconds": null, "left_at": 45}
+    ]);
+    sqlx::query("UPDATE deploiements SET resultat = $1, lance_a = now() - interval '60 s'")
+        .bind(avant)
+        .execute(e.state.pool())
+        .await
+        .unwrap();
     crate::deploiement::reprendre(&e.state).await.unwrap();
     let fin = lu().await;
     assert_eq!(fin["finished"], true);
-    assert_eq!(fin["tasks"][0]["state"], "ok");
+    assert_eq!(fin["tasks"][1]["state"], "ok");
+    assert_eq!(fin["seconds"], 60);
+    assert_eq!(fin["tasks"][0]["seconds"], 40);
+    assert_eq!(fin["tasks"][1]["seconds"], 15);
     let h = e.get("root", "/api/deploiement/historique").await.json();
     assert!(h[0]["finished_at"].is_string());
 }

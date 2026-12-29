@@ -1,19 +1,18 @@
 <script lang="ts">
-  import { Alerte, Attente, BarreActions, Bouton, BoutonIcone, EtatVide, pluriel, Segments } from '@plbls/ui-svelte'
+  import { Alerte, Attente, BarreActions, Bouton, BoutonIcone, duree, EtatVide, pluriel, Segments } from '@plbls/ui-svelte'
   import { Lecture } from '$plbls/lib/lecture.svelte'
   import { notify } from '$plbls/lib/ui'
   import Plateau from '../components/Plateau.svelte'
   import { requestAt } from '../lib/api'
   import { deplacer, reprendre } from '../lib/plateau'
-  import { logo } from '../lib/services'
 
   type EtatTache = 'attente' | 'en-cours' | 'a-confirmer' | 'ok' | 'echec' | 'arrete' | 'non-lance'
   interface Tache { uuid: string; name: string; step: number; state: EtatTache; message: string | null; seconds: number | null }
-  interface Livraison { finished: boolean; stopping: boolean; warning: string | null; tasks: Tache[] }
+  interface Livraison { finished: boolean; stopping: boolean; warning: string | null; seconds: number; tasks: Tache[] }
   interface Services { services: { uuid: string; name: string; running: boolean; status: string }[]; order: string[][] | null }
   interface Passe { id: number; started_at: string; finished_at: string | null; by: string; tasks: { name: string; state: EtatTache }[] | null }
 
-  const ABSENCE = 60
+  const ABSENCE = 120
   const appel = <T,>(methode: string, chemin = '', corps?: unknown) => requestAt<T>('', methode, `/api/deploiement${chemin}`, corps)
 
   const services = new Lecture(() => appel<Services>('GET', '/services'), 'Coolify ne répond pas pour le moment.')
@@ -52,6 +51,10 @@
     const s = taches.get(uuid)?.state
     return s === 'ok' ? 'fait' : s === 'echec' ? 'rate' : s === 'en-cours' || s === 'a-confirmer' ? 'cours' : ''
   }
+  const temps = (uuid: string) => {
+    const t = taches.get(uuid)
+    return t?.seconds == null ? null : t.seconds + (t.state === 'en-cours' ? coupee : 0)
+  }
   const etatEtape = (i: number) => {
     const l = (run?.tasks ?? []).filter((t) => t.step === i)
     return !l.length ? '' : l.every((t) => t.state === 'ok') ? 'fait' : l.some((t) => t.state === 'echec') ? 'rate' : l.some((t) => t.state === 'en-cours' || t.state === 'a-confirmer') ? 'cours' : ''
@@ -72,7 +75,7 @@
   void historique.lire()
   $effect(() => {
     if (!enCours) return
-    const t = setInterval(() => void suivre(), 2000)
+    const t = setInterval(() => void suivre(), 1000)
     return () => clearInterval(t)
   })
 
@@ -97,6 +100,7 @@
   {:else}
     <div class="ad-rang">
       <div class="ad-grow ad-entete-plateau" role="status"><h2 class="ad-phrase">{phrase}</h2><p class="ad-doux">{aide}</p></div>
+      {#if run}<p class="ad-chrono"><b>{duree(run.seconds + (enCours ? coupee : 0))}</b><small>{enCours ? 'depuis le départ' : 'au total'}</small></p>{/if}
       <div class="ad-rang">
         {#if revient}{:else if enCours}<Bouton variante="contour" danger disabled={run?.stopping || !!occupe} onclick={() => agir('arreter', () => appel('POST', '/arreter'))}>{run?.stopping ? 'Arrêt après cette étape' : 'Arrêter après cette étape'}</Bouton>
         {:else if run}<Bouton variante="contour" onclick={() => { suivie = false; etapes = dernier }}>Préparer un autre déploiement</Bouton>
@@ -112,7 +116,7 @@
       <Alerte ton="attention" titre="{t.name} : à toi de vérifier">{t.message ?? 'Ce service ne dit pas s’il va bien.'}{#snippet action()}<Bouton compact occupe={occupe === t.uuid} onclick={() => agir(t.uuid, () => appel('POST', '/confirmer', { uuid: t.uuid }))}>Il marche, continuer</Bouton>{/snippet}</Alerte>
     {/each}
     {#each ratees as t (t.uuid)}{#if t.message}<Alerte ton="danger" titre={t.name}>{t.message}</Alerte>{/if}{/each}
-    <Plateau services={liste} bind:etapes bind:pris fige={!!run} {etat} {etatEtape} {logo} />
+    <Plateau services={liste} bind:etapes bind:pris fige={!!run} {etat} {etatEtape} {temps} />
     {#if pris && !run}
       {@const i = etapes.findIndex((e) => e.includes(pris))}
       <BarreActions message="{nomDe(pris)}, {i < 0 ? 'pas cette fois' : `étape ${i + 1}`}">
@@ -126,7 +130,7 @@
     <h2 class="ad-h" id="dep-histo">Derniers déploiements</h2>
     {#if !historique.data}<Attente erreur={historique.erreur} reessayer={historique.lire} />
     {:else if historique.data.length}
-      <ul class="ad-carte">{#each historique.data as p (p.id)}<li class="ad-l"><span class="ad-pt" class:dgr={p.tasks?.some((t) => t.state === 'echec')} class:off={!p.finished_at}></span><span class="t"><b>{quand(p.started_at)}</b><small>{bilan(p)}</small></span><small>par {p.by}</small></li>{/each}</ul>
+      <ul class="ad-carte">{#each historique.data as p (p.id)}<li class="ad-l"><span class="ad-pt" class:dgr={p.tasks?.some((t) => t.state === 'echec')} class:off={!p.finished_at}></span><span class="t"><b>{quand(p.started_at)}</b><small>{bilan(p)}</small></span><small>{p.finished_at ? `en ${duree((Date.parse(p.finished_at) - Date.parse(p.started_at)) / 1000)}, ` : ''}par {p.by}</small></li>{/each}</ul>
     {:else}<EtatVide icone="envoie">Aucun déploiement lancé d'ici pour le moment.</EtatVide>{/if}
   </section>
 </div>
