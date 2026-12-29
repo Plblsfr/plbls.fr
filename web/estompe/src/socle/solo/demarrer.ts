@@ -9,6 +9,7 @@ import '../../styles/acces.css'
 import '../../app.css'
 import '../../styles/gabarit.css'
 import { mount } from 'svelte'
+import { config } from '../../lib/config'
 import { installerInfobulles } from '../../lib/infobulle'
 import { platform } from '../../lib/platform'
 import { suivrePleinEcran, suivrePopovers } from '../../lib/retour'
@@ -19,6 +20,7 @@ import { installation } from './installation.svelte'
 import Solo from './Solo.svelte'
 
 export function demarrerSolo(service: ServiceInscrit) {
+  config.webUrl ||= location.origin
   inscrire(service)
   router.relire()
   installation.suivre()

@@ -18,6 +18,7 @@ services:
       ESCALE_PUBLIC_URL: ${ESCALE_PUBLIC_URL:-}
       TANIERE_URL: ${TANIERE_URL:-}
       TANIERE_PUBLIC_URL: ${TANIERE_PUBLIC_URL:-}
+      PELLICULE_APP_CHEMIN: ${PELLICULE_APP_CHEMIN:-}
     expose: ["8080"]
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]

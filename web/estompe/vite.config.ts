@@ -91,7 +91,8 @@ export default defineConfig(({ mode }) => ({
       workbox: {
         importScripts: ['push-sw.js'],
         globPatterns: ['**/*.{js,css,svg,woff2}'],
-        globIgnores: ['config.js', 'atelier/**'],
+        globIgnores: ['config.js', 'atelier/**', 'solo/**'],
+        cleanupOutdatedCaches: false,
         navigateFallback: null,
         runtimeCaching: [{
           urlPattern: ({ request, url }) => url.pathname === '/config.js' || (request.mode === 'navigate' && !/^\/(api|updates)\//.test(url.pathname)),

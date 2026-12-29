@@ -8,6 +8,7 @@ const dir = (p: string) => fileURLToPath(new URL(p, import.meta.url))
 
 export default defineConfig({
   root: dir('solo/pellicule'),
+  base: './',
   envDir: dir('.'),
   plugins: [
     guillemetsInsecables,
@@ -15,12 +16,12 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        id: '/',
         name: 'Pellicule',
         short_name: 'Pellicule',
         description: 'Tes photos et tes vidéos',
         lang: 'fr',
-        start_url: '/',
+        start_url: './',
+        scope: './',
         display: 'standalone',
         background_color: '#f7f3ee',
         theme_color: '#f7f3ee',
@@ -31,10 +32,9 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,svg,woff2}'],
-        globIgnores: ['config.js'],
         navigateFallback: null,
         runtimeCaching: [{
-          urlPattern: ({ request, url }) => url.pathname === '/config.js' || request.mode === 'navigate',
+          urlPattern: ({ request, url }) => url.pathname.endsWith('/config.js') || request.mode === 'navigate',
           handler: 'NetworkFirst',
           options: { cacheName: 'pellicule-pages', networkTimeoutSeconds: 5 },
         }],
