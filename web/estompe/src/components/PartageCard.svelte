@@ -1,21 +1,17 @@
 <script lang="ts">
   import { Icon, pluriel } from '@plbls/ui-svelte'
-  import { hrefPartage, type GenrePartage } from '../lib/partage'
+  import { hrefPartage, partageInscrit, type GenrePartage } from '../lib/partage'
   import { griffonApi, griffonOn } from '../sections/griffon/api'
   import { apercu } from '../sections/griffon/format'
-  import { pelliculeApi, pelliculeOn } from '../sections/pellicule/api'
 
   let { genre, id, onintegre }: { genre: GenrePartage; id: string; onintegre?: (integre: boolean) => void } = $props()
 
   let carte = $state.raw<{ titre: string; detail: string } | null>(null)
 
   async function lire(genre: GenrePartage, id: string) {
-    if (genre === 'album') {
-      if (!pelliculeOn()) return null
-      const { album } = await pelliculeApi.album(id)
-      return { titre: album.name, detail: pluriel(album.count, 'photo') }
-    }
-    if (!griffonOn()) return null
+    const inscrit = partageInscrit(genre)
+    if (inscrit) return inscrit.lire(id)
+    if (!griffonOn() || (genre !== 'note' && genre !== 'dossier')) return null
     if (genre === 'note') {
       const n = await griffonApi.lireNote(id)
       return n.deleted_at ? null : { titre: n.title || 'Sans titre', detail: apercu(n.content, 120) || 'Note vide' }
@@ -35,7 +31,7 @@
 
 {#if carte}
   <a class="carte-partage" href={hrefPartage(genre, id)}>
-    <span class="carte-partage-ico" aria-hidden="true"><Icon name={genre === 'album' ? 'image' : genre === 'note' ? 'file' : 'dossier'} size={20} /></span>
+    <span class="carte-partage-ico" aria-hidden="true"><Icon name={partageInscrit(genre)?.icone ?? (genre === 'note' ? 'file' : 'dossier')} size={20} /></span>
     <span class="carte-partage-texte"><b class="v-ell">{carte.titre}</b><span class="carte-partage-detail">{carte.detail}</span></span>
     <span class="carte-partage-ouvrir">Ouvrir</span>
   </a>

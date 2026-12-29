@@ -1,7 +1,7 @@
 <script lang="ts">
   import Partager, { type Cible, type Resultat } from '../../components/Partager.svelte'
   import { contenuPartage } from '../../lib/partage'
-  import { ApiError } from '../../lib/api'
+  import { ApiError } from '../../socle/http'
   import { message, pelliculeApi, type Album, type Partage } from './api'
 
   let { album, partages, onchange, onclose }: { album: Album; partages: Partage[]; onchange: (p: Partage[]) => void; onclose: () => void } = $props()

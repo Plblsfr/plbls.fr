@@ -12,7 +12,8 @@ export type RaisonNuit = 'heure_limite' | 'duree_conduite' | 'distance' | 'point
 export type StatutPeage = 'exact' | 'estime' | 'aucun' | 'manuel'
 export type SourcePrix = 'trajet' | 'national' | 'manuel' | 'aucune'
 
-export interface Position { lat: number; lon: number }
+import type { Position } from '../../socle/carte/geo'
+export type { Position }
 
 export interface VehiculeEntree { nom: string; carburant: Carburant; conso_l_100: number; autonomie_km: number; classe_peage: number }
 export interface Vehicule extends VehiculeEntree { id: string }

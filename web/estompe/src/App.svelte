@@ -4,7 +4,7 @@
   import { app } from './lib/store.svelte'
   import { prefs } from './lib/prefs.svelte'
   import { appliquerDecor, evenements } from './lib/evenement.svelte'
-  import { router } from './lib/route.svelte'
+  import { nomDeRoute, router } from './lib/route.svelte'
   import { sectionOuverte, sessionOuverte, suivreUtilisation } from './lib/battement'
   import { platform } from './lib/platform'
   import { titrePage } from './lib/servicesnav'
@@ -30,7 +30,7 @@
   const invitation = $derived((app.phase === 'denied' || app.phase === 'activate' || app.phase === 'sections') && router.current.name === 'join' ? router.current.code : '')
   const dansIa = $derived(!!platform.ia && router.current.name === 'space' && router.current.space === ESPACE_IA)
   $effect(() => {
-    if (connecte && !dansIa) return suivreUtilisation(() => sectionOuverte(app.phase, router.page.name))
+    if (connecte && !dansIa) return suivreUtilisation(() => sectionOuverte(app.phase, nomDeRoute(router.page)))
   })
   $effect(() => {
     document.documentElement.dataset.density = prefs.density

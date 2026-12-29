@@ -1,8 +1,9 @@
-/** Routeur minimal sur le hash : #/ · #/s/<serveur>/<salon>[/<message>][?onglet=<onglet>] · #/s/<serveur>/parametres[/<section>] · #/dm/<id>[/<message>] · #/join/<code> · #/parametres[/<page>] · #/films · #/stats[/<sous-section>[/<id>[/<détail>]]] · #/tirelire[/<onglet>[/<id>]] · #/griffon[/<vue>[/<id>]] · #/pellicule[/<vue>[/<id>]] · #/voyages[/v|partage|vehicules[/<id>[/feuille]]] · #/atelier · #/<espace de la plateforme>/<section> ; partout, `?<requête>` porte le filtre, l'onglet, la période et le mot cherché (`router.parametre`, `router.regler`) */
+/** Routeur minimal sur le hash : #/ · #/s/<serveur>/<salon>[/<message>][?onglet=<onglet>] · #/s/<serveur>/parametres[/<section>] · #/dm/<id>[/<message>] · #/join/<code> · #/parametres[/<page>] · #/films · #/stats[/<sous-section>[/<id>[/<détail>]]] · #/tirelire[/<onglet>[/<id>]] · #/griffon[/<vue>[/<id>]] · #/voyages[/v|partage|vehicules[/<id>[/feuille]]] · #/atelier · #/<service inscrit au socle>[/<section>[/<id>]] · #/<espace de la plateforme>/<section> ; partout, `?<requête>` porte le filtre, l'onglet, la période et le mot cherché (`router.parametre`, `router.regler`) */
 import { fermerOuvertes } from '@plbls/ui-svelte'
 import { tick, untrack } from 'svelte'
 import { cheminDe, Historique, normaliser } from './historique'
 import { platform, platformReady } from './platform'
+import { serviceInscrit } from '../socle/registre'
 
 export type Route = { requete?: string } & (
   | { name: 'home' }
@@ -14,11 +15,13 @@ export type Route = { requete?: string } & (
   | { name: 'stats'; section?: string; id?: string; detail?: string }
   | { name: 'tirelire'; section?: string; id?: string }
   | { name: 'griffon'; section?: string; id?: string }
-  | { name: 'pellicule'; section?: string; id?: string }
   | { name: 'voyages'; section?: string; id?: string; detail?: string }
   | { name: 'atelier' }
+  | { name: 'service'; service: string; section?: string; id?: string }
   | { name: 'space'; space: string; section?: string }
 )
+
+export const nomDeRoute = (r: Route): string => (r.name === 'service' ? r.service : r.name)
 
 export function parseHash(hash: string): Route {
   const [chemin, ...suite] = hash.replace(/^#\/?/, '').split('?')
@@ -36,9 +39,9 @@ function lireChemin(parts: string[]): Route {
   if (parts[0] === 'stats') return { name: 'stats', section: parts[1], id: parts[2], detail: parts[3] }
   if (parts[0] === 'tirelire') return { name: 'tirelire', section: parts[1], id: parts[2] }
   if (parts[0] === 'griffon') return { name: 'griffon', section: parts[1], id: parts[2] }
-  if (parts[0] === 'pellicule') return { name: 'pellicule', section: parts[1], id: parts[2] }
   if (parts[0] === 'voyages') return { name: 'voyages', section: parts[1], id: parts[2], detail: parts[3] }
   if (parts[0] === 'atelier') return { name: 'atelier' }
+  if (parts[0] && serviceInscrit(parts[0])) return { name: 'service', service: parts[0], section: parts[1], id: parts[2] }
   if (parts[0] && platformReady() && platform.spaces.some((s) => s.id === parts[0])) return { name: 'space', space: parts[0], section: parts[1] }
   return { name: 'home' }
 }
@@ -55,7 +58,6 @@ export const hrefs = {
   stats: (section?: string, id?: string | number, detail?: string | number) => `#/stats${section ? '/' + section : ''}${id !== undefined && id !== '' ? '/' + encodeURIComponent(id) : ''}${detail !== undefined && detail !== '' ? '/' + encodeURIComponent(detail) : ''}`,
   tirelire: (section?: string, id?: string | number, requete = '') => `#/tirelire${section ? '/' + section : ''}${id !== undefined && id !== '' ? '/' + encodeURIComponent(id) : ''}${requete ? '?' + requete : ''}`,
   griffon: (section?: string, id?: string, requete = '') => `#/griffon${section ? '/' + section : ''}${id ? '/' + encodeURIComponent(id) : ''}${requete ? '?' + requete : ''}`,
-  pellicule: (section?: string, id?: string) => `#/pellicule${section ? '/' + section : ''}${id ? '/' + encodeURIComponent(id) : ''}`,
   voyages: (section?: string, id?: string, detail?: string, requete = '') => `#/voyages${section ? '/' + section : ''}${id ? '/' + encodeURIComponent(id) : ''}${id && detail ? '/' + detail : ''}${requete ? '?' + requete : ''}`,
   atelier: () => '#/atelier',
   space: (space: string, section?: string) => `#/${space}${section ? '/' + section : ''}`,
