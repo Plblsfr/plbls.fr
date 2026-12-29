@@ -45,10 +45,10 @@ it('dit que le partage est fait même quand le message ne part pas', async () =>
 
 it('affiche le refus du serveur et n’écrit à personne', async () => {
   const envoi = vi.spyOn(api, 'sendDMMessage')
-  const v = render(Partager, props({ partager: vi.fn(async () => ({ erreur: 'Cette personne n’a pas accès à Griffon.' })) }))
+  const v = render(Partager, props({ partager: vi.fn(async () => ({ erreur: 'Cette personne n’a pas accès à Pellicule.' })) }))
   await fireEvent.click(v.getByRole('option', { name: /Léa/ }))
   await fireEvent.click(v.getByRole('button', { name: 'Partager avec Léa' }))
-  expect(await v.findByText('Cette personne n’a pas accès à Griffon.')).toBeInTheDocument()
+  expect(await v.findByText('Cette personne n’a pas accès à Pellicule.')).toBeInTheDocument()
   expect(envoi).not.toHaveBeenCalled()
 })
 

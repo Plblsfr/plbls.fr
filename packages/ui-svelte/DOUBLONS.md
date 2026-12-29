@@ -16,7 +16,7 @@ bouton lui-même, ou rendu à vérifier à l'écran avant de changer.
 | `<button class="plbls-button">` | 57 | `Bouton` | directives `class:` (`class:is-busy` → `occupe`), boutons dont le `<style>` local vise `button`, boutons qui contiennent un autre bouton |
 | `<button class="v-ib">` | 40 | `BoutonIcone` | contenu autre qu'une icône (pastille, compteur, avatar), directives `use:`/`class:`, classes visées par le style local (`.vn-dgr`, `.pc-menu`, `.lect-ib`…) |
 | `v-tag` | 56 | `Etiquette` | ton calculé avec les codes du kit (`{queueTone(q.state)}` → `ok`, `att`, `dgr`) : passer ces fonctions aux tons d'`Etiquette` |
-| `<input type="search">` dans un habillage propre | 16 | `ChampRecherche` | habillages à icône voisine (`.gifp-search`, `.members-filtre`, `.grf-recherche`, `.p-cherche`) à aligner sur le dessin commun ; combobox (`RechercheLieu`, ajout de détenteurs de `BadgeAdmin`) |
+| `<input type="search">` dans un habillage propre | 16 | `ChampRecherche` | habillages à icône voisine (`.gifp-search`, `.members-filtre`, `.p-cherche`) à aligner sur le dessin commun ; combobox (`RechercheLieu`, ajout de détenteurs de `BadgeAdmin`) |
 | `v-chip` | 21 | `Puce`, `Segments apparence="puces"` | choix multiples (`CreateChannelModal`), état `line` lié au choix (`ModerationModal`, `PollModal`) |
 | `v-alert` / `plbls-alert` | 10 | `Alerte` | superposées à la vidéo (`lecteur-msg` de `FilmPlayer` et `WatchTogether`), alertes qui portent une barre de progression (replay Windows) |
 | `v-seg` / `v-tabs` | 7 | `Segments` | libellés courts avec libellé accessible long (`SearchModal`), réactions emoji (`MessageItem`), segments d'icônes (`VideosView`), épaisseurs (`DrawPlay`) |

@@ -14,11 +14,6 @@
 "application/json",
 "{\"email\":\"nino@exemple.fr\",\"name\":\"Nino Ferrand\",\"permissions\":{\"access\":false,\"bank\":false},\"sub\":\"kc-nino\"}"
 ],
-"GET http://localhost:18098/me": [
-200,
-"application/json",
-"{\"email\":\"nino@exemple.fr\",\"name\":\"Nino Ferrand\",\"permissions\":{\"access\":false},\"sub\":\"kc-nino\"}"
-],
 "GET http://localhost:18080/events": [
 200,
 "application/json",

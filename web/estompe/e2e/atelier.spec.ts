@@ -64,7 +64,7 @@ test('La croix quitte l’Atelier en une fois après s’être promené dans la 
   const outil = page.frameLocator('iframe[title^="Atelier"]')
   await pret(outil)
   const copie = outil.frameLocator('#vrai')
-  for (const hash of ['#/films', '#/stats', '#/griffon']) await copie.locator('body').evaluate((_, h) => { const a = document.createElement('a'); a.href = h; document.body.append(a); a.click(); a.remove() }, hash)
+  for (const hash of ['#/films', '#/stats', '#/tirelire']) await copie.locator('body').evaluate((_, h) => { const a = document.createElement('a'); a.href = h; document.body.append(a); a.click(); a.remove() }, hash)
   await outil.getByRole('button', { name: 'Quitter l’Atelier' }).dblclick()
   await expect(page.locator('iframe[title^="Atelier"]')).toHaveCount(0)
   await expect(page).toHaveURL(/#\/parametres(\/account)?$/)

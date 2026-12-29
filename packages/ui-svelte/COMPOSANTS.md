@@ -355,7 +355,7 @@ Tout ce qui se passe entre « je lis » et « voilà » : j’attends, c’est l
 | `reessayer` | `() => unknown` |  | Relit la donnée. **Rendre la promesse** : tant qu’elle court, la panne reste affichée et aucun autre essai ne part. |
 | `erreur` | `string \| boolean \| null` |  | Pourquoi la lecture a raté. Vide : la lecture est en cours. `true` : phrase par défaut. |
 | `texte` | `string` | `'Chargement…'` | Ce qu’on attend, sous le logo animé. |
-| `titre` | `string` |  | Ce qui est en panne (« Griffon ne répond pas »). Avec un titre, l’attente prend toute la page ; sans titre, elle tient dans une liste. |
+| `titre` | `string` |  | Ce qui est en panne (« Tirelire ne répond pas »). Avec un titre, l’attente prend toute la page ; sans titre, elle tient dans une liste. |
 | `children` | `Snippet` |  | Dessin d’attente à la place du logo, par exemple un `Squelette`. |
 | `action` | `Snippet` |  | Autre bouton à côté de « Réessayer », en panne seulement. |
 
@@ -379,7 +379,7 @@ Tout ce qui se passe entre « je lis » et « voilà » : j’attends, c’est l
   …
 {/if}
 
-<Attente titre="Griffon ne répond pas" texte="Ouverture de Griffon…" {erreur} reessayer={lire} />
+<Attente titre="Tirelire ne répond pas" texte="Ouverture de Tirelire…" {erreur} reessayer={lire} />
 ```
 
 **Accessibilité** : La panne est annoncée tout de suite (`role="alert"`), l’attente et « C’est plus long que d’habitude. » poliment (`role="status"`).
@@ -539,7 +539,7 @@ Pastille arrondie (`v-chip`) : simple, à bascule (avec `onclick`) ou retirable 
 
 ### Icon
 
-Icône du jeu v3 (SVG en ligne, `currentColor`). Les anciens noms (`search`, `pin`…) renvoient vers le jeu v3. Exceptions : `entracte`, `stats`, `comptes`, `notes`, `voyages`, `regie`, `clips`, `administration`, `estompe`, `ia`, `pellicule`, `security`, `aegis`, `grenier`, `vigie`, `sentinelle` et `plbls` sont les logos des services Entracte, Sablier, Tirelire, Griffon, Escale, Régie, de Clips (app Windows), de l’administration d’Estompe, d’Estompe lui-même, de l’IA locale, de Pellicule, de security, d’aegis, de Grenier, de Vigie, de Sentinelle et de plbls, dans leurs propres couleurs ; leur corps bleu nuit suit `--logo-corps` (sinon `--logo-encre`, lavande dans les thèmes sombres), sauf ceux de Pellicule, de security, d’Entracte, d’aegis, de Vigie et de Sentinelle, posés sur leur propre fond clair.
+Icône du jeu v3 (SVG en ligne, `currentColor`). Les anciens noms (`search`, `pin`…) renvoient vers le jeu v3. Exceptions : `entracte`, `stats`, `comptes`, `notes`, `voyages`, `regie`, `clips`, `administration`, `estompe`, `ia`, `pellicule`, `security`, `aegis`, `grenier`, `vigie`, `sentinelle` et `plbls` sont les logos des services Entracte, Sablier, Tirelire, Griffon (retiré, icône gardée pour les anciennes notes de version), Escale, Régie, de Clips (app Windows), de l’administration d’Estompe, d’Estompe lui-même, de l’IA locale, de Pellicule, de security, d’aegis, de Grenier, de Vigie, de Sentinelle et de plbls, dans leurs propres couleurs ; leur corps bleu nuit suit `--logo-corps` (sinon `--logo-encre`, lavande dans les thèmes sombres), sauf ceux de Pellicule, de security, d’Entracte, d’aegis, de Vigie et de Sentinelle, posés sur leur propre fond clair.
 
 | Prop | Type | Défaut | Rôle |
 |---|---|---|---|

@@ -19,11 +19,6 @@
 "application/json",
 "{\"email\":\"hugo@exemple.fr\",\"name\":\"Hugo Perrin\",\"permissions\":{\"access\":false,\"bank\":false},\"sub\":\"kc-hugo\"}"
 ],
-"GET http://localhost:18098/me": [
-200,
-"application/json",
-"{\"email\":\"hugo@exemple.fr\",\"name\":\"Hugo Perrin\",\"permissions\":{\"access\":false},\"sub\":\"kc-hugo\"}"
-],
 "GET http://localhost:18080/events": [
 200,
 "application/json",

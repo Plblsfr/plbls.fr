@@ -25,7 +25,7 @@ describe('suggestions', () => {
 describe('classement', () => {
   it('trouve sans accents, par morceau de mot et par mots proches', () => {
     expect(rang('theme', 'Thème')).toBe(0)
-    expect(rang('griffon', 'Notes (Griffon)')).toBe(1)
+    expect(rang('tirelire', 'Comptes (Tirelire)')).toBe(1)
     expect(rang('sbo', 'Lisbonne')).toBe(2)
     expect(rang('sourdine', 'Micro coupé', 'sourdine muet')).toBe(3)
     expect(rang('avis', 'Travis')).toBe(2)

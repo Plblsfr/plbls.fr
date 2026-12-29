@@ -18,7 +18,7 @@
 
   const avecEntete = $derived(!dedans && !!ongletsService(router.page))
   const nom = $derived(service ? nomDuService(service) : '')
-  const lisibleSansService = $derived(service === 'griffon' || service === 'escale')
+  const lisibleSansService = $derived(service === 'escale')
   const enPanne = $derived(!!service && !!app.pannes[service] && !lisibleSansService)
   const attendu = $derived(!!service && service !== 'escale' && !!app.attentes[service] && !app.pannes[service])
 </script>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 const DETACHES = ['pellicule']
-const A_DETACHER = ['atelier', 'entracte', 'escale', 'griffon', 'ia', 'sablier', 'signalements', 'tirelire']
+const A_DETACHER = ['atelier', 'entracte', 'escale', 'ia', 'sablier', 'signalements', 'tirelire']
 const INSCRIPTION = 'services.ts'
 const SOCLE = [
   'components/Entete.svelte', 'components/LiensLegaux.svelte', 'components/Partager.svelte', 'components/PersonneCompte.svelte', 'components/ServiceNav.svelte',
@@ -57,7 +57,7 @@ describe('règle du socle', () => {
   it('repère chaque entorse', () => {
     const fautes = (f: string, t: string) => infractions({ [f]: t }).length
     expect(fautes('socle/registre.ts', "import { app } from '../lib/store.svelte'")).toBe(1)
-    expect(fautes('lib/ui.ts', "import { griffon } from '../sections/griffon/griffon.svelte'")).toBe(1)
+    expect(fautes('lib/ui.ts', "import { tirelire } from '../sections/tirelire/tirelire.svelte'")).toBe(1)
     expect(fautes('lib/platform.ts', "import type { FilmItem } from '../sections/entracte/films'")).toBe(0)
     expect(fautes('sections/pellicule/api.ts', "import type { Voyage } from '../escale/api'")).toBe(1)
     expect(fautes('sections/pellicule/api.ts', "import { app } from '../../lib/store.svelte'\nimport { requestAt } from '../../socle/http'\nimport './vues'")).toBe(1)

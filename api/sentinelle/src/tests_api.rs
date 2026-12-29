@@ -74,8 +74,8 @@ async fn reception_fermee_sans_le_bon_jeton() {
 async fn lignes_recherchees_et_paginees() {
     let Some(e) = env().await else { return };
     let mut lot = vec![
-        requete("griffon", 200, "/notes/1", "1.1.1.1"),
-        requete("griffon", 500, "/notes/100%", "2.2.2.2"),
+        requete("sablier", 200, "/notes/1", "1.1.1.1"),
+        requete("sablier", 500, "/notes/100%", "2.2.2.2"),
         json!({"source": "aegis", "level": "WARN", "target": "aegis", "message": "nul\u{0} caché", "timestamp": "1999-01-01T00:00:00Z", "regle": 3}),
         json!({"message": "sans source"}),
         json!("pas un objet"),
@@ -86,12 +86,12 @@ async fn lignes_recherchees_et_paginees() {
     assert_eq!(tout["logs"].as_array().unwrap().len(), 4);
     assert_eq!(tout["more"], false);
     for (filtre, attendu) in [
-        ("source=griffon", 2),
+        ("source=sablier", 2),
         ("level=ERROR", 1),
         ("level=WARN", 2),
         ("ip=1.1.1.1", 1),
         ("user=sub-1", 2),
-        ("request=r1&source=griffon", 2),
+        ("request=r1&source=sablier", 2),
         ("q=100%25", 1),
         ("q=NUL%20cach", 1),
     ] {
@@ -122,7 +122,7 @@ async fn lignes_recherchees_et_paginees() {
 async fn anomalies_reperees_une_seule_fois() {
     let Some(e) = env().await else { return };
     let mut lot: Vec<Value> = Vec::new();
-    lot.extend((0..9).map(|_| requete("griffon", 502, "/notes", "9.9.9.9")));
+    lot.extend((0..9).map(|_| requete("sablier", 502, "/notes", "9.9.9.9")));
     lot.extend((0..10).map(|_| requete("escale", 500, "/calcul", "9.9.9.9")));
     lot.extend((0..30).map(|_| requete("security", 401, "/auth/me", "6.6.6.6")));
     lot.extend((0..29).map(|_| requete("security", 401, "/auth/me", "5.5.5.5")));
@@ -162,12 +162,12 @@ async fn anomalies_reperees_une_seule_fois() {
         attendues.map(|(r, s, n)| (r.to_string(), s.to_string(), n))
     );
     let services = v["services"].as_array().unwrap();
-    let griffon = services.iter().find(|s| s["source"] == "griffon").unwrap();
+    let sablier = services.iter().find(|s| s["source"] == "sablier").unwrap();
     assert_eq!(
-        (&griffon["requests"], &griffon["errors"]),
+        (&sablier["requests"], &sablier["errors"]),
         (&json!(9), &json!(9))
     );
-    assert_eq!(griffon["p95_ms"], 12.5);
+    assert_eq!(sablier["p95_ms"], 12.5);
     assert_eq!(v["errors"][0]["text"], "GET /calcul 500");
     let total: i64 = v["points"]
         .as_array()
@@ -185,7 +185,7 @@ async fn anomalies_reperees_une_seule_fois() {
 #[tokio::test]
 async fn les_lignes_courantes_partent_avant_les_graves() {
     let Some(e) = env().await else { return };
-    let lot = [200, 500].map(|s| requete("griffon", s, "/notes", "1.1.1.1"));
+    let lot = [200, 500].map(|s| requete("sablier", s, "/notes", "1.1.1.1"));
     verser(&e, lot.to_vec()).await;
     assert_eq!(journaux::purger(e.state.pool(), 30, 7).await.unwrap(), 0);
     for (jours, attendu) in [(8, 1), (31, 1)] {
@@ -318,7 +318,7 @@ async fn vps_silence_et_volume() {
             "vps",
             json!({"source": "vps", "level": "WARN", "message": "nouveau port ouvert", "objet": "0.0.0.0:4444"}),
         ),
-        json!({"source": "griffon", "target": "battement"}),
+        json!({"source": "sablier", "target": "battement"}),
     ];
     lot.extend((0..1900).map(|_| requete("estompe", 200, "/x", "9.9.9.9")));
     verser(&e, lot).await;
@@ -331,20 +331,20 @@ async fn vps_silence_et_volume() {
         )
         .await;
     }
-    sqlx::query("UPDATE services SET vu = now() - interval '12 minutes' WHERE source = 'griffon'")
+    sqlx::query("UPDATE services SET vu = now() - interval '12 minutes' WHERE source = 'sablier'")
         .execute(e.state.pool())
         .await
         .unwrap();
     let vues = regles_vues(&e).await;
     let attendues = [
-        ("silence", "griffon", ""),
+        ("silence", "sablier", ""),
         ("ssh", "2.2.2.2", "root"),
         ("volume", "sub-1", ""),
         ("vps", "nouveau port ouvert", "0.0.0.0:4444"),
     ]
     .map(|(r, s, p)| (r.to_string(), s.to_string(), p.to_string()));
     assert_eq!(vues, attendues);
-    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM lignes WHERE source = 'griffon'")
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM lignes WHERE source = 'sablier'")
         .fetch_one(e.state.pool())
         .await
         .unwrap();
@@ -355,7 +355,7 @@ async fn vps_silence_et_volume() {
 async fn failles_remplacees_a_chaque_analyse() {
     let Some(e) = env().await else { return };
     let faille = |id: &str, severity: &str| json!({"id": id, "package": "openssl", "version": "3.0", "fixed": "3.1", "severity": severity, "title": "t"});
-    let analyse = |l: Vec<Value>| json!({"element": "image griffon", "flaws": l});
+    let analyse = |l: Vec<Value>| json!({"element": "image sablier", "flaws": l});
     let r = e
         .envoyer(
             "jeton-analyse",
@@ -386,13 +386,13 @@ async fn failles_remplacees_a_chaque_analyse() {
         .map(|f| f["id"].as_str().unwrap())
         .collect();
     assert_eq!(ids, ["CVE-2", "CVE-3"]);
-    assert_eq!(v["flaws"][0]["elements"], json!(["image griffon"]));
+    assert_eq!(v["flaws"][0]["elements"], json!(["image sablier"]));
     assert_eq!(v["elements"][0]["stale"], false);
     assert_eq!(
         regles_vues(&e).await,
         [(
             "flaw".to_string(),
-            "image griffon".to_string(),
+            "image sablier".to_string(),
             String::new()
         )]
     );

@@ -51,7 +51,7 @@ paths:
         required: true
         content:
           application/json:
-            example: { element: "Image griffon:latest", flaws: [{ id: CVE-2026-1234, package: openssl, version: "3.0.1", fixed: "3.0.2", severity: CRITICAL, title: Débordement }] }
+            example: { element: "Image tirelire:latest", flaws: [{ id: CVE-2026-1234, package: openssl, version: "3.0.1", fixed: "3.0.2", severity: CRITICAL, title: Débordement }] }
       responses:
         "204": { description: Analyse enregistrée }
         "400": { description: "`invalid` : élément vide, `severity` autre que HIGH ou CRITICAL, plus de 5000 failles" }

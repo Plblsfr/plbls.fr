@@ -39,7 +39,6 @@
   import Dock from './Dock.svelte'
   import ServiceNav from './ServiceNav.svelte'
   import { ongletsService } from '../lib/ongletsservice'
-  import GriffonNav from '../sections/griffon/GriffonNav.svelte'
   import Avatar from './Avatar.svelte'
   import { platform } from '../lib/platform'
   import { outranks } from '../lib/roles'
@@ -155,9 +154,7 @@
 {/snippet}
 
 <svelte:element this={integre ? 'div' : 'aside'} class="side" class:side--integre={!!integre}>
-  {#if service && route.name === 'griffon'}
-    <GriffonNav integre={!!integre} />
-  {:else if service}
+  {#if service}
     <ServiceNav {service} integre={!!integre} />
   {:else if space?.visible()}
     <space.nav />

@@ -285,7 +285,7 @@ const COMPOSANTS: Fiche[] = [
       { nom: 'reessayer', type: '() => unknown', role: 'Relit la donnée. **Rendre la promesse** : tant qu’elle court, la panne reste affichée et aucun autre essai ne part.' },
       { nom: 'erreur', type: 'string \\| boolean \\| null', role: 'Pourquoi la lecture a raté. Vide : la lecture est en cours. `true` : phrase par défaut.' },
       { nom: 'texte', type: 'string', defaut: `'Chargement…'`, role: 'Ce qu’on attend, sous le logo animé.' },
-      { nom: 'titre', type: 'string', role: 'Ce qui est en panne (« Griffon ne répond pas »). Avec un titre, l’attente prend toute la page ; sans titre, elle tient dans une liste.' },
+      { nom: 'titre', type: 'string', role: 'Ce qui est en panne (« Tirelire ne répond pas »). Avec un titre, l’attente prend toute la page ; sans titre, elle tient dans une liste.' },
       { nom: 'children', type: 'Snippet', role: 'Dessin d’attente à la place du logo, par exemple un `Squelette`.' },
       { nom: 'action', type: 'Snippet', role: 'Autre bouton à côté de « Réessayer », en panne seulement.' },
     ],
@@ -308,7 +308,7 @@ const COMPOSANTS: Fiche[] = [
   …
 {/if}
 
-<Attente titre="Griffon ne répond pas" texte="Ouverture de Griffon…" {erreur} reessayer={lire} />`,
+<Attente titre="Tirelire ne répond pas" texte="Ouverture de Tirelire…" {erreur} reessayer={lire} />`,
     accessibilite: 'La panne est annoncée tout de suite (`role="alert"`), l’attente et « C’est plus long que d’habitude. » poliment (`role="status"`).',
   },
   {
@@ -435,7 +435,7 @@ const COMPOSANTS: Fiche[] = [
   {
     nom: 'Icon',
     famille: 'Affichage',
-    resume: 'Icône du jeu v3 (SVG en ligne, `currentColor`). Les anciens noms (`search`, `pin`…) renvoient vers le jeu v3. Exceptions : `entracte`, `stats`, `comptes`, `notes`, `voyages`, `regie`, `clips`, `administration`, `estompe`, `ia`, `pellicule`, `security`, `aegis`, `grenier`, `vigie`, `sentinelle` et `plbls` sont les logos des services Entracte, Sablier, Tirelire, Griffon, Escale, Régie, de Clips (app Windows), de l’administration d’Estompe, d’Estompe lui-même, de l’IA locale, de Pellicule, de security, d’aegis, de Grenier, de Vigie, de Sentinelle et de plbls, dans leurs propres couleurs ; leur corps bleu nuit suit `--logo-corps` (sinon `--logo-encre`, lavande dans les thèmes sombres), sauf ceux de Pellicule, de security, d’Entracte, d’aegis, de Vigie et de Sentinelle, posés sur leur propre fond clair.',
+    resume: 'Icône du jeu v3 (SVG en ligne, `currentColor`). Les anciens noms (`search`, `pin`…) renvoient vers le jeu v3. Exceptions : `entracte`, `stats`, `comptes`, `notes`, `voyages`, `regie`, `clips`, `administration`, `estompe`, `ia`, `pellicule`, `security`, `aegis`, `grenier`, `vigie`, `sentinelle` et `plbls` sont les logos des services Entracte, Sablier, Tirelire, Griffon (retiré, icône gardée pour les anciennes notes de version), Escale, Régie, de Clips (app Windows), de l’administration d’Estompe, d’Estompe lui-même, de l’IA locale, de Pellicule, de security, d’aegis, de Grenier, de Vigie, de Sentinelle et de plbls, dans leurs propres couleurs ; leur corps bleu nuit suit `--logo-corps` (sinon `--logo-encre`, lavande dans les thèmes sombres), sauf ceux de Pellicule, de security, d’Entracte, d’aegis, de Vigie et de Sentinelle, posés sur leur propre fond clair.',
     props: [
       { nom: 'name', type: 'IconName', role: 'Nom de l’icône (`NOMS_ICONES` les liste).' },
       { nom: 'size', type: 'number', defaut: '18', role: 'Côté en px.' },

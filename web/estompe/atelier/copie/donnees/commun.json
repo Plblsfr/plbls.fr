@@ -24,11 +24,6 @@
 "application/json",
 "{\"email\":\"camille@exemple.fr\",\"name\":\"Camille Le Goff\",\"permissions\":{\"access\":true},\"sub\":\"kc-camille\"}"
 ],
-"GET http://localhost:18098/me": [
-200,
-"application/json",
-"{\"email\":\"camille@exemple.fr\",\"name\":\"Camille Le Goff\",\"permissions\":{\"access\":true},\"sub\":\"kc-camille\"}"
-],
 "GET http://localhost:18080/events": [
 200,
 "application/json",
@@ -476,11 +471,6 @@ null,
 "application/json",
 "{\"items\":[{\"available\":true,\"backdrop\":true,\"duration\":600.021,\"episode\":null,\"genres\":[\"Action\",\"Thriller\"],\"id\":\"1ffd55ea-55ae-40c1-91c2-21dddc7722e0\",\"kind\":\"movie\",\"original_title\":\"Cendres\",\"overview\":\"Une pompière de forêt remonte la piste d’un incendiaire qui la connaît trop bien.\",\"poster\":true,\"progress\":null,\"season\":null,\"seen_at\":null,\"series_id\":null,\"series_title\":null,\"title\":\"Cendres\",\"year\":2023}],\"total\":22}"
 ],
-"GET http://localhost:18098/sync?since=0": [
-200,
-"application/json",
-"{\"cursor\":19,\"folders\":[{\"id\":\"812963f1-01f6-4303-9375-6a1c4e20dcdb\",\"parent_id\":null,\"name\":\"Maison\",\"revision\":1,\"created_at\":\"2026-12-28T10:26:52.745832Z\",\"updated_at\":\"2026-12-28T10:26:52.745832Z\",\"deleted_at\":null,\"role\":\"owner\"},{\"id\":\"27f43165-8dce-4f5e-b8c1-cef729a38ffb\",\"parent_id\":\"812963f1-01f6-4303-9375-6a1c4e20dcdb\",\"name\":\"Travaux cuisine\",\"revision\":2,\"created_at\":\"2026-12-28T10:26:52.770281Z\",\"updated_at\":\"2026-12-28T10:26:52.770281Z\",\"deleted_at\":null,\"role\":\"owner\"},{\"id\":\"efa4d41a-aa19-4121-a80a-c502990400d9\",\"parent_id\":null,\"name\":\"Voyages\",\"revision\":3,\"created_at\":\"2026-12-28T10:26:52.780890Z\",\"updated_at\":\"2026-12-28T10:26:52.780890Z\",\"deleted_at\":null,\"role\":\"owner\"},{\"id\":\"7d3546f8-0b58-4794-a843-6dcfeceb35b9\",\"parent_id\":null,\"name\":\"Recettes\",\"revision\":4,\"created_at\":\"2026-12-28T10:26:52.788762Z\",\"updated_at\":\"2026-12-28T10:26:52.788762Z\",\"deleted_at\":null,\"role\":\"owner\"},{\"id\":\"72299596-4d36-47ef-a1fc-fdf043602e61\",\"parent_id\":null,\"name\":\"Lectures\",\"revision\":5,\"created_at\":\"2026-12-28T10:26:52.796681Z\",\"updated_at\":\"2026-12-28T10:26:52.796681Z\",\"deleted_at\":null,\"role\":\"owner\"}],\"notes\":[{\"id\":\"1dd607c9-68c5-4050-bafe-6946215c9c3d\",\"folder_id\":\"812963f1-01f6-4303-9375-6a1c4e20dcdb\",\"title\":\"Courses de la semaine\",\"content\":\"- [x] Farine de blé noir\\n- [x] Œufs\\n- [ ] Beurre demi-sel\\n- [ ] Pommes\\n- [ ] Lessive\\n\\nPenser aux **piles** pour la lampe frontale.\",\"tags\":[],\"links\":[],\"version\":1,\"revision\":6,\"updated_by\":\"kc-camille\",\"created_at\":\"2026-12-28T10:26:52.802326Z\",\"updated_at\":\"2026-12-28T10:26:52.802326Z\",\"deleted_at\":null,\"role\":\"owner\"},{\"id\":\"9657c0fb-7f7e-493c-8d4d-846d67ab5826\",\"folder_id\":\"27f43165-8dce-4f5e-b8c1-cef729a38ffb\",\"title\":\"Devis cuisine\",\"content\":\"# Devis cuisine\\n\\n| Poste | Atelier du Port | Kerbois |\\n| --- | ---: | ---: |\\n| Meubles | 3 200 € | 2 850 € |\\n| Plan de travail | 780 € | 940 € |\\n| Pose | 1 100 € | 1 250 € |\\n\\nÀ relancer avant le 10 janvier. #travaux #maison\",\"tags\":[\"maison\",\"travaux\"],\"links\":[],\"version\":1,\"revision\":7,\"updated_by\":\"kc-camille\",\"created_at\":\"2026-12-28T10:26:52.816577Z\",\"updated_at\":\"2026-12-28T10:26:52.816577Z\",\"deleted_at\":null,\"role\":\"owner\"},{\"id\":\"6a670cc4-f1ba-4c70-b0a1-dd88188bdd92\",\"folder_id\":\"27f43165-8dce-4f5e-b8c1-cef729a38ffb\",\"title\":\"Mesures\",\"content\":\"Mur nord : 312 cm\\nHauteur sous plafond : 248 cm\\nFenêtre : 94 × 110\\n\\n> Attention, le mur n’est pas d’équerre.\",\"tags\":[],\"links\":[],\"version\":1,\"revision\":8,\"updated_by\":\"kc-camille\",\"created_at\":\"2026-12-28T10:26:52.829712Z\",\"updated_at\":\"2026-12-28T10:26:52.829712Z\",\"deleted_at\":null,\"role\":\"owner\"},{\"id\":\"3d3c412f-e6d0-4f97-be15-93b16b3a3057\",\"folder_id\":\"efa4d41a-aa19-4121-a80a-c502990400d9\",\"title\":\"Boucle du Cap de la Chèvre\",\"content\":\"# Boucle du Cap de la Chèvre\\n\\n16 km, 5 h, 380 m de dénivelé.\\n\\n1. Parking de Rostudel\\n2. Pointe du Dolmen\\n3. Plage de la Palue\\n\\n## À emporter\\n\\n- [ ] Coupe-vent\\n- [ ] 2 litres d’eau\\n- [ ] Carte 0418 ET\\n\\nVoir aussi [[Courses de la semaine]]. #rando\",\"tags\":[\"rando\"],\"links\":[\"courses de la semaine\"],\"version\":1,\"revision\":9,\"updated_by\":\"kc-camille\",\"created_at\":\"2026-12-28T10:26:52.840895Z\",\"updated_at\":\"2026-12-28T10:26:52.840895Z\",\"deleted_at\":null,\"role\":\"owner\"},{\"id\":\"6a486b0c-065a-4acd-b1ab-f216680ee63b\",\"folder_id\":\"efa4d41a-aa19-4121-a80a-c502990400d9\",\"title\":\"Lisbonne, mai\",\"content\":\"## Où manger\\n\\n- Taberna da Rua das Flores (réserver)\\n- Zé da Mouraria, le midi\\n\\n## À refaire\\n\\nLe tram 28 très tôt le matin. #voyage\",\"tags\":[\"voyage\"],\"links\":[],\"version\":1,\"revision\":10,\"updated_by\":\"kc-camille\",\"created_at\":\"2026-12-28T10:26:52.846064Z\",\"updated_at\":\"2026-12-28T10:26:52.846064Z\",\"deleted_at\":null,\"role\":\"owner\"},{\"id\":\"32ec427c-d985-4062-91bb-caaf78053571\",\"folder_id\":\"7d3546f8-0b58-4794-a843-6dcfeceb35b9\",\"title\":\"Far breton\",\"content\":\"250 g de farine, 150 g de sucre, 5 œufs, 1 L de lait, 200 g de pruneaux.\\n\\n45 min à 180 °C. #recette\",\"tags\":[\"recette\"],\"links\":[],\"version\":1,\"revision\":11,\"updated_by\":\"kc-camille\",\"created_at\":\"2026-12-28T10:26:52.854345Z\",\"updated_at\":\"2026-12-28T10:26:52.854345Z\",\"deleted_at\":null,\"role\":\"owner\"},{\"id\":\"c7e7fcba-ca63-41dc-9306-cb0b084e23ad\",\"folder_id\":\"7d3546f8-0b58-4794-a843-6dcfeceb35b9\",\"title\":\"Pâte à crêpes\",\"content\":\"500 g de farine de blé noir, 1 L d’eau, 1 œuf, 10 g de gros sel. Repos : une nuit. #recette\",\"tags\":[\"recette\"],\"links\":[],\"version\":1,\"revision\":12,\"updated_by\":\"kc-camille\",\"created_at\":\"2026-12-28T10:26:52.867100Z\",\"updated_at\":\"2026-12-28T10:26:52.867100Z\",\"deleted_at\":null,\"role\":\"owner\"},{\"id\":\"8cfb6a24-b93c-4855-aca2-9a6910e134ec\",\"folder_id\":null,\"title\":\"Idées cadeaux\",\"content\":\"Élise : le livre sur les phares\\nJules : des gants\\nThéo : une lampe frontale\",\"tags\":[],\"links\":[],\"version\":1,\"revision\":13,\"updated_by\":\"kc-camille\",\"created_at\":\"2026-12-28T10:26:52.870430Z\",\"updated_at\":\"2026-12-28T10:26:52.870430Z\",\"deleted_at\":null,\"role\":\"owner\"},{\"id\":\"7693ac26-5a0f-47fc-9883-df418afb63ba\",\"folder_id\":null,\"title\":\"Réunion du 17 décembre\",\"content\":\"# Réunion du 17 décembre\\n\\nPrésents : Inès, Théo, moi.\\n\\n- Budget validé\\n- Prochaine date : **14 janvier, 18 h 30**\\n- Inès envoie le compte rendu\",\"tags\":[],\"links\":[],\"version\":1,\"revision\":14,\"updated_by\":\"kc-camille\",\"created_at\":\"2026-12-28T10:26:52.873304Z\",\"updated_at\":\"2026-12-28T10:26:52.873304Z\",\"deleted_at\":null,\"role\":\"owner\"},{\"id\":\"12d444b2-7e5d-403c-8bd9-ef2cfb585cd8\",\"folder_id\":null,\"title\":\"\",\"content\":\"numéro du dossier : 48 2210 557\",\"tags\":[],\"links\":[],\"version\":1,\"revision\":15,\"updated_by\":\"kc-camille\",\"created_at\":\"2026-12-28T10:26:52.887039Z\",\"updated_at\":\"2026-12-28T10:26:52.887039Z\",\"deleted_at\":null,\"role\":\"owner\"},{\"id\":\"1de174e8-d343-4ff5-879f-4e7cdcf253e6\",\"folder_id\":null,\"title\":\"Un titre de note beaucoup trop long pour tenir sur une seule ligne dans la liste de gauche\",\"content\":\"Texte court.\",\"tags\":[],\"links\":[],\"version\":1,\"revision\":16,\"updated_by\":\"kc-camille\",\"created_at\":\"2026-12-28T10:26:52.892074Z\",\"updated_at\":\"2026-12-28T10:26:52.892074Z\",\"deleted_at\":null,\"role\":\"owner\"},{\"id\":\"e112fe5d-a893-4490-abec-82daad2285f2\",\"folder_id\":null,\"title\":\"Vieux brouillon\",\"content\":\"À jeter\",\"tags\":[],\"links\":[],\"version\":1,\"revision\":18,\"updated_by\":\"kc-camille\",\"created_at\":\"2026-12-28T10:26:52.896319Z\",\"updated_at\":\"2026-12-28T10:26:52.896319Z\",\"deleted_at\":\"2026-12-28T10:26:52.908093Z\",\"role\":\"owner\"},{\"id\":\"88e65c4a-8d47-46ed-9a3f-e22333fd1eaf\",\"folder_id\":null,\"title\":\"Liste des invités\",\"content\":\"Camille, Inès, Maxime, Léa\",\"tags\":[],\"links\":[],\"version\":1,\"revision\":19,\"updated_by\":\"kc-theo\",\"created_at\":\"2026-12-28T10:26:53.010288Z\",\"updated_at\":\"2026-12-28T10:26:53.010288Z\",\"deleted_at\":null,\"role\":\"write\"}],\"visible\":{\"folders\":[\"27f43165-8dce-4f5e-b8c1-cef729a38ffb\",\"72299596-4d36-47ef-a1fc-fdf043602e61\",\"7d3546f8-0b58-4794-a843-6dcfeceb35b9\",\"812963f1-01f6-4303-9375-6a1c4e20dcdb\",\"efa4d41a-aa19-4121-a80a-c502990400d9\"],\"notes\":[\"12d444b2-7e5d-403c-8bd9-ef2cfb585cd8\",\"1dd607c9-68c5-4050-bafe-6946215c9c3d\",\"1de174e8-d343-4ff5-879f-4e7cdcf253e6\",\"32ec427c-d985-4062-91bb-caaf78053571\",\"3d3c412f-e6d0-4f97-be15-93b16b3a3057\",\"6a486b0c-065a-4acd-b1ab-f216680ee63b\",\"6a670cc4-f1ba-4c70-b0a1-dd88188bdd92\",\"7693ac26-5a0f-47fc-9883-df418afb63ba\",\"88e65c4a-8d47-46ed-9a3f-e22333fd1eaf\",\"8cfb6a24-b93c-4855-aca2-9a6910e134ec\",\"9657c0fb-7f7e-493c-8d4d-846d67ab5826\",\"c7e7fcba-ca63-41dc-9306-cb0b084e23ad\",\"e112fe5d-a893-4490-abec-82daad2285f2\"]}}"
-],
 "GET http://localhost:18096/settings": [
 200,
 "application/json",
@@ -542,11 +532,6 @@ null,
 200,
 "application/json",
 "{\"active_days\":18,\"by_day\":[{\"day\":\"2025-12-13\",\"seconds\":1482},{\"day\":\"2025-12-14\",\"seconds\":2138},{\"day\":\"2025-12-15\",\"seconds\":2775},{\"day\":\"2025-12-16\",\"seconds\":4188},{\"day\":\"2025-12-17\",\"seconds\":1965},{\"day\":\"2025-12-18\",\"seconds\":1062},{\"day\":\"2025-12-19\",\"seconds\":2036},{\"day\":\"2025-12-20\",\"seconds\":3251},{\"day\":\"2025-12-21\",\"seconds\":4912},{\"day\":\"2025-12-22\",\"seconds\":492},{\"day\":\"2025-12-23\",\"seconds\":24},{\"day\":\"2025-12-24\",\"seconds\":3194},{\"day\":\"2025-12-25\",\"seconds\":3509},{\"day\":\"2025-12-26\",\"seconds\":2047},{\"day\":\"2025-12-27\",\"seconds\":5174},{\"day\":\"2025-12-28\",\"seconds\":1097},{\"day\":\"2025-12-30\",\"seconds\":2813},{\"day\":\"2025-12-31\",\"seconds\":1216}],\"by_platform\":[{\"platform\":\"web\",\"seconds\":18139},{\"platform\":\"android\",\"seconds\":14571},{\"platform\":\"windows\",\"seconds\":10665}],\"by_section\":[{\"seconds\":20661,\"section\":\"messagerie\"},{\"seconds\":18139,\"section\":\"entracte\"},{\"seconds\":4575,\"section\":\"autre\"}],\"first_day\":\"2025-12-13\",\"from\":\"2025-01-01\",\"longest_day\":{\"day\":\"2025-12-27\",\"seconds\":5174},\"period\":\"year\",\"seconds\":43375,\"to\":\"2025-12-31\"}"
-],
-"GET http://localhost:18098/shares": [
-200,
-"application/json",
-"{\"given\":[{\"account\":\"kc-theo\",\"created_at\":\"2026-12-28T10:26:52.984081Z\",\"email\":\"theo@exemple.fr\",\"id\":\"86577db1-ae0f-454e-ba32-255b8ec5b564\",\"kind\":\"folder\",\"name\":\"theo@exemple.fr\",\"role\":\"write\",\"target_id\":\"efa4d41a-aa19-4121-a80a-c502990400d9\"},{\"account\":\"kc-elise\",\"created_at\":\"2026-12-28T10:26:53.002433Z\",\"email\":\"elise@exemple.fr\",\"id\":\"d46a37f9-c064-4489-a10d-b4ffb709ccfa\",\"kind\":\"note\",\"name\":\"elise@exemple.fr\",\"role\":\"read\",\"target_id\":\"1dd607c9-68c5-4050-bafe-6946215c9c3d\"}],\"received\":[{\"created_at\":\"2026-12-28T10:26:53.018149Z\",\"id\":\"508298de-ada7-4ad7-b28e-ea237ad557f0\",\"kind\":\"note\",\"owner\":\"kc-theo\",\"owner_name\":\"Théo Marchand\",\"role\":\"write\",\"target_id\":\"88e65c4a-8d47-46ed-9a3f-e22333fd1eaf\"}]}"
 ],
 "GET http://localhost:18092/titles/2489afea-b197-40de-93cd-32ae9241e1cd/image?type=poster&w=342": [
 200,
@@ -959,11 +944,6 @@ null,
 "image/webp",
 null,
 "a93147cd1330eda2.webp"
-],
-"GET http://localhost:18098/sync?since=19": [
-200,
-"application/json",
-"{\"cursor\":19,\"folders\":[],\"notes\":[],\"visible\":{\"folders\":[\"27f43165-8dce-4f5e-b8c1-cef729a38ffb\",\"72299596-4d36-47ef-a1fc-fdf043602e61\",\"7d3546f8-0b58-4794-a843-6dcfeceb35b9\",\"812963f1-01f6-4303-9375-6a1c4e20dcdb\",\"efa4d41a-aa19-4121-a80a-c502990400d9\"],\"notes\":[\"12d444b2-7e5d-403c-8bd9-ef2cfb585cd8\",\"1dd607c9-68c5-4050-bafe-6946215c9c3d\",\"1de174e8-d343-4ff5-879f-4e7cdcf253e6\",\"32ec427c-d985-4062-91bb-caaf78053571\",\"3d3c412f-e6d0-4f97-be15-93b16b3a3057\",\"6a486b0c-065a-4acd-b1ab-f216680ee63b\",\"6a670cc4-f1ba-4c70-b0a1-dd88188bdd92\",\"7693ac26-5a0f-47fc-9883-df418afb63ba\",\"88e65c4a-8d47-46ed-9a3f-e22333fd1eaf\",\"8cfb6a24-b93c-4855-aca2-9a6910e134ec\",\"9657c0fb-7f7e-493c-8d4d-846d67ab5826\",\"c7e7fcba-ca63-41dc-9306-cb0b084e23ad\",\"e112fe5d-a893-4490-abec-82daad2285f2\"]}}"
 ],
 "GET http://localhost:18092/library?genre=Action&limit=40&sort=recent&start=0": [
 200,
@@ -2889,11 +2869,6 @@ null,
 "application/json",
 "{\"month\":[],\"total\":[],\"trophies\":[],\"badges\":[]}"
 ],
-"POST http://localhost:18098/notes/e112fe5d-a893-4490-abec-82daad2285f2/restore": [
-200,
-"application/json",
-"{\"id\":\"e112fe5d-a893-4490-abec-82daad2285f2\",\"folder_id\":null,\"title\":\"Vieux brouillon\",\"content\":\"À jeter\",\"tags\":[],\"links\":[],\"version\":1,\"revision\":20,\"updated_by\":\"kc-camille\",\"created_at\":\"2026-12-28T10:26:52.896319Z\",\"updated_at\":\"2026-12-28T10:26:52.896319Z\",\"deleted_at\":null,\"role\":\"owner\"}"
-],
 "GET http://localhost:18080/servers/4650aae6-918e-48c7-a003-5f79f7ce90bf/members/7b493d73-1ab4-4988-a7cd-2f52fbcc4c00/history": [
 200,
 "application/json",
@@ -2969,11 +2944,6 @@ null,
 204,
 "",
 ""
-],
-"GET http://localhost:18098/sync?since=20": [
-200,
-"application/json",
-"{\"cursor\":20,\"folders\":[],\"notes\":[],\"visible\":{\"folders\":[\"27f43165-8dce-4f5e-b8c1-cef729a38ffb\",\"72299596-4d36-47ef-a1fc-fdf043602e61\",\"7d3546f8-0b58-4794-a843-6dcfeceb35b9\",\"812963f1-01f6-4303-9375-6a1c4e20dcdb\",\"efa4d41a-aa19-4121-a80a-c502990400d9\"],\"notes\":[\"12d444b2-7e5d-403c-8bd9-ef2cfb585cd8\",\"1dd607c9-68c5-4050-bafe-6946215c9c3d\",\"1de174e8-d343-4ff5-879f-4e7cdcf253e6\",\"32ec427c-d985-4062-91bb-caaf78053571\",\"3d3c412f-e6d0-4f97-be15-93b16b3a3057\",\"6a486b0c-065a-4acd-b1ab-f216680ee63b\",\"6a670cc4-f1ba-4c70-b0a1-dd88188bdd92\",\"7693ac26-5a0f-47fc-9883-df418afb63ba\",\"88e65c4a-8d47-46ed-9a3f-e22333fd1eaf\",\"8cfb6a24-b93c-4855-aca2-9a6910e134ec\",\"9657c0fb-7f7e-493c-8d4d-846d67ab5826\",\"c7e7fcba-ca63-41dc-9306-cb0b084e23ad\",\"e112fe5d-a893-4490-abec-82daad2285f2\"]}}"
 ],
 "GET http://localhost:18080/dms/5a0c2191-4772-4225-8982-daf5045331f6/messages?limit=50": [
 200,
@@ -7327,11 +7297,6 @@ null,
 null,
 "d762d942a6f8d6cd.bin"
 ],
-"GET http://localhost:18098/search?q=soir": [
-200,
-"application/json",
-"{\"results\":[]}"
-],
 "GET http://localhost:18092/library?limit=5&q=soir": [
 200,
 "application/json",
@@ -7376,11 +7341,6 @@ null,
 "application/json",
 "{\"items\":[{\"available\":true,\"backdrop\":true,\"duration\":600.021,\"episode\":null,\"genres\":[\"Familial\",\"Comédie\"],\"id\":\"6bdac49b-7898-49ef-b593-ad5004670a16\",\"kind\":\"movie\",\"original_title\":\"Le Chant des tuiles\",\"overview\":\"Un couvreur apprend le métier à sa petite-fille, et le chant à tout le quartier.\",\"poster\":true,\"present\":true,\"progress\":null,\"requestable\":false,\"season\":null,\"seen_at\":null,\"series_id\":null,\"series_title\":null,\"title\":\"Le Chant des tuiles\",\"tmdb_id\":1011,\"year\":2017},{\"available\":true,\"backdrop\":true,\"duration\":2520.0,\"episode\":null,\"genres\":[\"Familial\",\"Comédie\"],\"id\":\"b4078fad-d211-40ed-a70c-43c3c15b0fd4\",\"kind\":\"series\",\"original_title\":\"Les Cousins\",\"overview\":\"Une famille, un camping, un été par saison.\",\"poster\":true,\"present\":true,\"progress\":null,\"requestable\":true,\"season\":null,\"seen_at\":null,\"series_id\":null,\"series_title\":null,\"title\":\"Les Cousins\",\"tmdb_id\":2007,\"year\":2012},{\"available\":true,\"backdrop\":true,\"duration\":3120.0,\"episode\":null,\"genres\":[\"Drame\",\"Policier\"],\"id\":\"2489afea-b197-40de-93cd-32ae9241e1cd\",\"kind\":\"series\",\"original_title\":\"Les Falaises\",\"overview\":\"Une gendarme revient dans le village côtier qu’elle avait juré de quitter.\",\"poster\":true,\"present\":true,\"progress\":null,\"requestable\":true,\"season\":null,\"seen_at\":null,\"series_id\":null,\"series_title\":null,\"title\":\"Les Falaises\",\"tmdb_id\":2001,\"year\":2021},{\"available\":true,\"backdrop\":true,\"duration\":600.021,\"episode\":null,\"genres\":[\"Drame\"],\"id\":\"091eedfa-3e44-49bf-a8f1-e40c04742e62\",\"kind\":\"movie\",\"original_title\":\"Les Marées hautes\",\"overview\":\"Deux sœurs reprennent la criée de leur père sur une île que la mer grignote un peu plus chaque hiver.\",\"poster\":true,\"present\":true,\"progress\":null,\"requestable\":false,\"season\":null,\"seen_at\":null,\"series_id\":null,\"series_title\":null,\"title\":\"Les Marées hautes\",\"tmdb_id\":1001,\"year\":2024},{\"available\":true,\"backdrop\":true,\"duration\":600.021,\"episode\":null,\"genres\":[\"Thriller\"],\"id\":\"712780d2-a897-4a8c-a1d9-3ec4cd507c56\",\"kind\":\"movie\",\"original_title\":\"Les Oubliés du col\",\"overview\":\"Trente ans après, le glacier rend ce que le village avait décidé de taire.\",\"poster\":true,\"present\":true,\"progress\":null,\"requestable\":false,\"season\":null,\"seen_at\":null,\"series_id\":null,\"series_title\":null,\"title\":\"Les Oubliés du col\",\"tmdb_id\":1007,\"year\":2020},{\"available\":true,\"backdrop\":true,\"duration\":600.021,\"episode\":null,\"genres\":[\"Fantastique\"],\"id\":\"404a2317-7885-4ccf-bec9-61e8c0e57bd9\",\"kind\":\"movie\",\"original_title\":\"Les Vivants et les autres\",\"overview\":\"Une médium sans don commence à entendre des voix le jour où elle prend sa retraite.\",\"poster\":true,\"present\":true,\"progress\":null,\"requestable\":false,\"season\":null,\"seen_at\":null,\"series_id\":null,\"series_title\":null,\"title\":\"Les Vivants et les autres\",\"tmdb_id\":1019,\"year\":2019},{\"available\":false,\"backdrop_url\":\"/images/tmdb/f3001.jpg\",\"genres\":[],\"id\":null,\"kind\":\"movie\",\"overview\":\"Un ingénieur des routes hiverne avec l’équipe qu’il venait licencier.\",\"poster\":false,\"poster_url\":\"/images/tmdb/a3001.jpg\",\"present\":false,\"request\":{\"created_at\":\"2026-12-28T10:27:27.555Z\",\"id\":\"2db0bb73-0fb5-4b42-bb25-852800a79b13\",\"kind\":\"movie\",\"poster_url\":\"/images/tmdb/a3001.jpg\",\"reason\":null,\"seasons\":null,\"state\":\"en_attente\",\"title\":\"Les Neiges de Kars\",\"tmdb_id\":3001,\"updated_at\":\"2026-12-28T10:27:27.555Z\",\"year\":2025},\"requestable\":true,\"title\":\"Les Neiges de Kars\",\"tmdb_id\":3001,\"year\":2025},{\"available\":false,\"backdrop_url\":\"/images/tmdb/f3003.jpg\",\"genres\":[],\"id\":null,\"kind\":\"series\",\"overview\":\"Chronique d’un port, sur trois générations.\",\"poster\":false,\"poster_url\":\"/images/tmdb/a3003.jpg\",\"present\":false,\"request\":{\"created_at\":\"2026-12-28T10:26:57.977Z\",\"id\":\"bda59738-f895-4657-8894-567c65548649\",\"kind\":\"series\",\"poster_url\":\"/images/tmdb/a3003.jpg\",\"reason\":null,\"seasons\":[1],\"state\":\"en_attente\",\"title\":\"Les Marins de Groix\",\"tmdb_id\":3003,\"updated_at\":\"2026-12-28T10:26:57.977Z\",\"year\":2023},\"requestable\":true,\"title\":\"Les Marins de Groix\",\"tmdb_id\":3003,\"year\":2023}],\"tmdb_error\":false}"
 ],
-"GET http://localhost:18098/search?q=cuisine": [
-200,
-"application/json",
-"{\"results\":[{\"folder_id\":\"27f43165-8dce-4f5e-b8c1-cef729a38ffb\",\"id\":\"9657c0fb-7f7e-493c-8d4d-846d67ab5826\",\"snippet\":\"Devis cuisine\\n\\n| Poste | Atelier du Port | Kerbois |\\n| --- | ---: | ---: |\\n| Meubles | 3 200 € | 2 850 € |\\n| Plan de travail | 780 € | 940 € |\\n| Pose | 1 100 € | 1 250 € |\\n\\nÀ relancer avant le 10 janvier. #travaux #maison\",\"tags\":[\"maison\",\"travaux\"],\"title\":\"Devis cuisine\",\"updated_at\":\"2026-12-28T10:26:52.816577Z\"}]}"
-],
 "GET http://localhost:18100/media?filter=all&limit=200&q=plage": [
 200,
 "application/json",
@@ -7395,11 +7355,6 @@ null,
 200,
 "application/json",
 "[{\"admin\":false,\"created_at\":\"2026-12-28T10:26:48.878738Z\",\"id\":\"8eb55a6b-9c29-43ad-8911-ef2501f82c95\",\"messages\":4,\"name\":\"Maxime Roussel\",\"pseudo\":\"Max\",\"servers\":2,\"sub\":\"kc-maxime\"},{\"admin\":false,\"created_at\":\"2026-12-28T10:26:48.778711Z\",\"id\":\"e2eb7a33-1876-4663-a3ed-dc34d17346d7\",\"messages\":10,\"name\":\"Théo Marchand\",\"pseudo\":\"theo.m\",\"servers\":2,\"sub\":\"kc-theo\"}]\n"
-],
-"GET http://localhost:18098/search?q=pont": [
-200,
-"application/json",
-"{\"results\":[]}"
 ],
 "GET http://localhost:18092/library?limit=5&q=pont": [
 200,

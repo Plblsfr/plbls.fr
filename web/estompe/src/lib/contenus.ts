@@ -5,8 +5,6 @@ import { hrefs, router } from './route.svelte'
 import { classer, rang, trier } from './search'
 import { app } from './store.svelte'
 import { voyagesApi } from '../sections/escale/api'
-import { griffon } from '../sections/griffon/griffon.svelte'
-import { hrefNote } from '../sections/griffon/vues'
 import { sablierApi } from '../sections/sablier/sablier'
 import { tirelireApi, type Operation } from '../sections/tirelire/api'
 import { servicesInscrits, type Contenu, type Source } from '../socle/registre'
@@ -17,13 +15,11 @@ export const CONTENUS_MAX = 5
 
 export interface Groupe { id: string; titre: string; icone: IconName; q: string; items: Contenu[] }
 
-const autour = (extrait: string) => extrait.slice(extrait.lastIndexOf(' ', extrait.indexOf('\ue000') - 12) + 1).replace(/[\ue000\ue001]/g, '').trim()
 const vers = (href: string) => () => router.go(href)
 const depense = (o: Operation) => (o.category || o.direction === 'debit' ? hrefCategorie(o.category ?? 'a_confirmer', o.counted_date) : hrefMois(o.counted_date))
 
 export function sources(): Source[] {
   const liste: (Source | false)[] = [
-    app.griffon && { id: 'notes', titre: 'Notes', icone: 'notes', chercher: async (q) => (await griffon.chercher(q)).resultats.map((n) => ({ id: n.id, titre: n.title || 'Sans titre', detail: rang(q, n.title) < 0 ? autour(n.snippet) : undefined, ouvrir: vers(hrefNote(n.id)) })) },
     ...servicesInscrits().map((s) => app.ouvert(s.id) && !!s.contenus && s.contenus),
     app.escale && { id: 'voyages', titre: 'Voyages', icone: 'voyages', lire: async () => (await voyagesApi.liste()).map((v) => ({ id: v.id, titre: v.titre, detail: v.lieux?.join(', '), mots: v.lieux?.join(' '), ouvrir: vers(hrefs.voyages('v', v.id)) })) },
     app.movies && { id: 'films', titre: 'Films et séries', icone: 'entracte', chercher: async (q) => (await filmsApi.library({ q, limit: String(CONTENUS_MAX) })).items.map((f) => ({ id: f.id, titre: f.series_title ?? f.title, detail: [f.kind === 'movie' ? 'Film' : 'Série', f.year].filter(Boolean).join(' · '), ouvrir: vers(hrefs.films('item', f.id)) })) },

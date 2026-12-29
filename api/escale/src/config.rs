@@ -111,7 +111,7 @@ mod tests {
             ("GATEWAY_INTERNE_URL", "http://auth-gateway:8080/"),
             ("AEGIS_URL", "http://aegis:8080/"),
             ("AEGIS_TOKEN_ESCALE", "\"tok\""),
-            ("AEGIS_TOKEN_GRIFFON", "autre"),
+            ("AEGIS_TOKEN_TIRELIRE", "autre"),
             ("AEGIS_TOKEN_VIRAGE", "gps"),
             ("VIRAGE_INVITATION_URL", "https://play.google.com/x"),
             ("ESCALE_ESTOMPE_URL", "http://estompe-api:8080/"),

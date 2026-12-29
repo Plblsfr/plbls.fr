@@ -8,7 +8,6 @@
 #   ENTRACTE_PUBLIC_URL (facultatif) URL publique de l'API d'Entracte, ex. https://api.plbls.fr/entracte ; vide = pas de section Entracte
 #   SABLIER_PUBLIC_URL (facultatif) URL publique de l'API de Sablier, ex. https://api.plbls.fr/sablier ; vide = pas de battement de temps d'utilisation
 #   TIRELIRE_PUBLIC_URL (facultatif) URL publique de l'API de Tirelire, ex. https://api.plbls.fr/tirelire ; vide = pas de section Tirelire
-#   GRIFFON_PUBLIC_URL (facultatif) URL publique de l'API de Griffon, ex. https://api.plbls.fr/griffon ; vide = pas de section Griffon
 #   PELLICULE_PUBLIC_URL (facultatif) URL publique de l'API de Pellicule, ex. https://api.plbls.fr/pellicule ; vide = pas de section Pellicule
 #   TANIERE_URL       (facultatif) adresse de Tanière, l'administration, ex. https://taniere.plbls.fr ; vide = pas de lien
 #   TANIERE_PUBLIC_URL (facultatif) sa porte publique, ex. https://api.plbls.fr/taniere ; vide = pas de signalements
@@ -20,7 +19,7 @@
 set -eu
 
 if [ -r /etc/plbls.env ]; then
-  for cle in API_URL GATEWAY_URL VOICE_URL KEYCLOAK_ISSUER ENTRACTE_PUBLIC_URL SABLIER_PUBLIC_URL TIRELIRE_PUBLIC_URL GRIFFON_PUBLIC_URL PELLICULE_PUBLIC_URL ESCALE_PUBLIC_URL TANIERE_URL TANIERE_PUBLIC_URL PELLICULE_APP_CHEMIN GEOPF_URL FUSEAU TANIERE_CAPTURES_MAX GATEWAY__PASSKEYS__ANDROID_CERT; do
+  for cle in API_URL GATEWAY_URL VOICE_URL KEYCLOAK_ISSUER ENTRACTE_PUBLIC_URL SABLIER_PUBLIC_URL TIRELIRE_PUBLIC_URL PELLICULE_PUBLIC_URL ESCALE_PUBLIC_URL TANIERE_URL TANIERE_PUBLIC_URL PELLICULE_APP_CHEMIN GEOPF_URL FUSEAU TANIERE_CAPTURES_MAX GATEWAY__PASSKEYS__ANDROID_CERT; do
     if [ -z "$(printenv "$cle" || true)" ]; then
       valeur=$(sed -n "s/^$cle=//p" /etc/plbls.env | tail -n 1)
       export "$cle=$valeur"
@@ -39,7 +38,6 @@ KEYCLOAK_ISSUER="${KEYCLOAK_ISSUER:-}"
 ENTRACTE_PUBLIC_URL="${ENTRACTE_PUBLIC_URL:-}"
 SABLIER_PUBLIC_URL="${SABLIER_PUBLIC_URL:-}"
 TIRELIRE_PUBLIC_URL="${TIRELIRE_PUBLIC_URL:-}"
-GRIFFON_PUBLIC_URL="${GRIFFON_PUBLIC_URL:-}"
 PELLICULE_PUBLIC_URL="${PELLICULE_PUBLIC_URL:-}"
 ESCALE_PUBLIC_URL="${ESCALE_PUBLIC_URL:-}"
 TANIERE_URL="${TANIERE_URL:-}"
@@ -47,7 +45,7 @@ TANIERE_PUBLIC_URL="${TANIERE_PUBLIC_URL:-}"
 PELLICULE_APP_CHEMIN="${PELLICULE_APP_CHEMIN:-}"
 
 # Les valeurs finissent dans du JavaScript et dans un en-tête HTTP : on refuse tout caractère inattendu.
-for v in "$API_URL" "$GATEWAY_URL" "$VOICE_URL" "$KEYCLOAK_ISSUER" "$ENTRACTE_PUBLIC_URL" "$SABLIER_PUBLIC_URL" "$TIRELIRE_PUBLIC_URL" "$GRIFFON_PUBLIC_URL" "$PELLICULE_PUBLIC_URL" "$ESCALE_PUBLIC_URL" "$TANIERE_URL" "$TANIERE_PUBLIC_URL" "$GEOPF_URL" "$FUSEAU" "$ANDROID_CERT"; do
+for v in "$API_URL" "$GATEWAY_URL" "$VOICE_URL" "$KEYCLOAK_ISSUER" "$ENTRACTE_PUBLIC_URL" "$SABLIER_PUBLIC_URL" "$TIRELIRE_PUBLIC_URL" "$PELLICULE_PUBLIC_URL" "$ESCALE_PUBLIC_URL" "$TANIERE_URL" "$TANIERE_PUBLIC_URL" "$GEOPF_URL" "$FUSEAU" "$ANDROID_CERT"; do
   case "$v" in
     *[!A-Za-z0-9:/._-]*) echo "valeur de configuration invalide : $v" >&2; exit 1 ;;
   esac
@@ -75,7 +73,7 @@ case "$TANIERE_CAPTURES_MAX" in
 esac
 
 cat > /usr/share/nginx/html/config.js <<JS
-globalThis.__ESTOMPE__ = { apiUrl: "$API_URL", gatewayUrl: "$GATEWAY_URL", keycloakIssuer: "$KEYCLOAK_ISSUER", entracteUrl: "$ENTRACTE_PUBLIC_URL", sablierUrl: "$SABLIER_PUBLIC_URL", tirelireUrl: "$TIRELIRE_PUBLIC_URL", griffonUrl: "$GRIFFON_PUBLIC_URL", pelliculeUrl: "$PELLICULE_PUBLIC_URL", escaleUrl: "$ESCALE_PUBLIC_URL", taniereUrl: "$TANIERE_URL", taniereApiUrl: "$TANIERE_PUBLIC_URL", geopfUrl: "$GEOPF_URL", fuseau: "$FUSEAU", capturesMax: $TANIERE_CAPTURES_MAX }
+globalThis.__ESTOMPE__ = { apiUrl: "$API_URL", gatewayUrl: "$GATEWAY_URL", keycloakIssuer: "$KEYCLOAK_ISSUER", entracteUrl: "$ENTRACTE_PUBLIC_URL", sablierUrl: "$SABLIER_PUBLIC_URL", tirelireUrl: "$TIRELIRE_PUBLIC_URL", pelliculeUrl: "$PELLICULE_PUBLIC_URL", escaleUrl: "$ESCALE_PUBLIC_URL", taniereUrl: "$TANIERE_URL", taniereApiUrl: "$TANIERE_PUBLIC_URL", geopfUrl: "$GEOPF_URL", fuseau: "$FUSEAU", capturesMax: $TANIERE_CAPTURES_MAX }
 JS
 
 cat > /usr/share/nginx/html/.well-known/assetlinks.json <<JSON
@@ -90,7 +88,6 @@ VOICE_URL=$(origine "$VOICE_URL")
 ENTRACTE_PUBLIC_URL=$(origine "$ENTRACTE_PUBLIC_URL")
 SABLIER_PUBLIC_URL=$(origine "$SABLIER_PUBLIC_URL")
 TIRELIRE_PUBLIC_URL=$(origine "$TIRELIRE_PUBLIC_URL")
-GRIFFON_PUBLIC_URL=$(origine "$GRIFFON_PUBLIC_URL")
 PELLICULE_PUBLIC_URL=$(origine "$PELLICULE_PUBLIC_URL")
 ESCALE_PUBLIC_URL=$(origine "$ESCALE_PUBLIC_URL")
 TANIERE_PUBLIC_URL=$(origine "$TANIERE_PUBLIC_URL")
@@ -98,7 +95,7 @@ GEOPF_URL=$(origine "$GEOPF_URL")
 API_WS=$(printf '%s' "$API_URL" | sed 's#^http#ws#')
 # LiveKit : signalisation en wss, repli de validation en https
 VOICE_HTTP=$(printf '%s' "$VOICE_URL" | sed 's#^ws#http#')
-CSP="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: $API_URL $ENTRACTE_PUBLIC_URL $PELLICULE_PUBLIC_URL https://*.giphy.com https://img.youtube.com $GEOPF_URL; font-src 'self'; media-src 'self' blob: $API_URL $ENTRACTE_PUBLIC_URL $PELLICULE_PUBLIC_URL; connect-src 'self' $API_URL $API_WS $VOICE_URL $VOICE_HTTP $ENTRACTE_PUBLIC_URL $SABLIER_PUBLIC_URL $TIRELIRE_PUBLIC_URL $GRIFFON_PUBLIC_URL $PELLICULE_PUBLIC_URL $ESCALE_PUBLIC_URL $TANIERE_PUBLIC_URL $GATEWAY_URL $GEOPF_URL; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'self' https://www.youtube-nocookie.com https://player.twitch.tv https://clips.twitch.tv https://player.vimeo.com https://www.dailymotion.com; base-uri 'none'; frame-ancestors 'none'; form-action 'self' $GATEWAY_URL"
+CSP="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: $API_URL $ENTRACTE_PUBLIC_URL $PELLICULE_PUBLIC_URL https://*.giphy.com https://img.youtube.com $GEOPF_URL; font-src 'self'; media-src 'self' blob: $API_URL $ENTRACTE_PUBLIC_URL $PELLICULE_PUBLIC_URL; connect-src 'self' $API_URL $API_WS $VOICE_URL $VOICE_HTTP $ENTRACTE_PUBLIC_URL $SABLIER_PUBLIC_URL $TIRELIRE_PUBLIC_URL $PELLICULE_PUBLIC_URL $ESCALE_PUBLIC_URL $TANIERE_PUBLIC_URL $GATEWAY_URL $GEOPF_URL; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'self' https://www.youtube-nocookie.com https://player.twitch.tv https://clips.twitch.tv https://player.vimeo.com https://www.dailymotion.com; base-uri 'none'; frame-ancestors 'none'; form-action 'self' $GATEWAY_URL"
 
 cat > /etc/nginx/estompe-headers.inc <<HDR
 add_header Content-Security-Policy "$CSP" always;

@@ -152,7 +152,7 @@
 {#snippet demoAttente()}
   <Attente texte="Chargement des notes…" reessayer={() => {}} />
   <Attente erreur="Impossible de lire tes notes." reessayer={() => {}} />
-  <Attente titre="Griffon ne répond pas" erreur reessayer={() => {}} />
+  <Attente titre="Tirelire ne répond pas" erreur reessayer={() => {}} />
 {/snippet}
 
 {#snippet demoEtatVide()}

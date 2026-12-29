@@ -79,7 +79,7 @@ paths:
       summary: Demander l'accès à Plbls ou à un service, même sans compte Estompe. Une demande par service ; les administrateurs des accès reçoivent un message privé
       requestBody:
         required: true
-        content: {application/json: {schema: {type: object, required: [service], properties: {service: {type: string, enum: [estompe, films, stats, tirelire, griffon, pellicule, voyages]}}}}}
+        content: {application/json: {schema: {type: object, required: [service], properties: {service: {type: string, enum: [estompe, films, stats, tirelire, pellicule, voyages]}}}}}
       responses:
         "200": {description: ok, content: {application/json: {schema: {type: object, properties: {state: {type: string, enum: [pending, refused, granted]}}}}}}
         "400": {description: service inconnu}

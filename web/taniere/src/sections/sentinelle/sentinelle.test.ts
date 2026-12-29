@@ -9,12 +9,12 @@ import SentinelleAdmin from './SentinelleAdmin.svelte'
 const AT = '2026-12-28T10:00:00Z'
 const anomalie = (plus: Partial<Anomalie> = {}): Anomalie => ({ id: 1, rule: 'refused', subject: '203.0.113.7', account: false, title: '203.0.113.7 insiste malgré les refus', detail: 'Jusqu’à 45 refus en 10 minutes', since: AT, last: AT, count: 45, once: false, active: true, ...plus })
 const ligne = (plus: Partial<Ligne> = {}): Ligne => ({
-  id: 9, at: AT, source: 'griffon', level: 'ERROR', target: 'requete', message: 'requête en échec', request: 'r1', method: 'GET', path: '/notes/1', route: '/notes/{id}',
+  id: 9, at: AT, source: 'tirelire', level: 'ERROR', target: 'requete', message: 'requête en échec', request: 'r1', method: 'GET', path: '/notes/1', route: '/notes/{id}',
   status: 500, duration_ms: 12.5, ip: '203.0.113.7', agent: 'Firefox', user: 'sub-1', details: null, ...plus,
 })
 const apercu = (plus: Partial<Apercu> = {}): Apercu => ({
-  period: '24h', step: 900, anomalies: [anomalie()], points: [{ at: AT, errors: 1, refused: 45 }], errors: [{ source: 'griffon', text: 'GET /notes/{id} 500', count: 1, last: AT }],
-  services: [{ source: 'griffon', requests: 120, errors: 1, refused: 45, p95_ms: 30.2, last: AT }], ...plus,
+  period: '24h', step: 900, anomalies: [anomalie()], points: [{ at: AT, errors: 1, refused: 45 }], errors: [{ source: 'tirelire', text: 'GET /notes/{id} 500', count: 1, last: AT }],
+  services: [{ source: 'tirelire', requests: 120, errors: 1, refused: 45, p95_ms: 30.2, last: AT }], ...plus,
 })
 
 describe('sentinelle', () => {

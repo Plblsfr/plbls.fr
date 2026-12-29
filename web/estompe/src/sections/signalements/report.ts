@@ -20,7 +20,7 @@ const DRAFT_KEY = 'estompe.report-draft'
 /** Plateforme au vocabulaire du serveur (les apps d'ordinateur s'annoncent « windows » ou « macos » au temps réel). */
 export const reportPlatform = () => { const p = platform.id(); return p === 'windows' || p === 'macos' ? 'desktop' : p }
 
-const SERVICES: Record<string, string> = { films: 'entracte', stats: 'sablier', tirelire: 'tirelire', griffon: 'griffon', pellicule: 'pellicule', voyages: 'escale' }
+const SERVICES: Record<string, string> = { films: 'entracte', stats: 'sablier', tirelire: 'tirelire', pellicule: 'pellicule', voyages: 'escale' }
 export const reportService = () => SERVICES[nomDeRoute(router.current)] ?? 'estompe'
 
 export async function signaler(r: ReportInput, images: Blob[]) {

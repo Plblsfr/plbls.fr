@@ -54,7 +54,6 @@ utilisateur=postgres
 case "$nom" in
   entracte) options=(-e ENTRACTE_STREAM_SECRET= -e ENTRACTE_TRANSCODE_MODE=vaapi) ;;
   tirelire) options=(-e "TIRELIRE_CHIFFREMENT_CLE=$(openssl rand -base64 32)") ;;
-  griffon) options=(-e "GRIFFON_CHIFFREMENT_CLE=$(openssl rand -base64 32)") ;;
   pellicule)
     options=(-e "PELLICULE_CHIFFREMENT_CLE=$(openssl rand -base64 32)"
       -e PELLICULE_S3_ENDPOINT=http://127.0.0.1:9000 -e PELLICULE_S3_REGION=us-east-1 -e PELLICULE_S3_BUCKET=pellicule)

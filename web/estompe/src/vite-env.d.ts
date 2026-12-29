@@ -12,7 +12,6 @@ interface ImportMetaEnv {
   readonly VITE_ENTRACTE_URL?: string
   readonly VITE_SABLIER_URL?: string
   readonly VITE_TIRELIRE_URL?: string
-  readonly VITE_GRIFFON_URL?: string
   readonly VITE_PELLICULE_URL?: string
   readonly VITE_ESCALE_URL?: string
   readonly VITE_TANIERE_URL?: string

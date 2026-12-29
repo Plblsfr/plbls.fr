@@ -1,6 +1,6 @@
 # Dictée vocale
 
-Un micro dans la zone de message, dans l'IA locale et dans les notes de Griffon écrit ce que la personne dit, au fil de la voix.
+Un micro dans la zone de message et dans l'IA locale écrit ce que la personne dit, au fil de la voix.
 Modèle : Nemotron 3.5 ASR Streaming (export ONNX int8, tranches de 560 ms) avec sherpa-onnx 2.0.4, en français, le même sur le serveur et sur l'appareil.
 
 ## Où le texte est calculé

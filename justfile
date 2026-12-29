@@ -71,10 +71,6 @@ test-regie:
 test-tirelire:
     cargo test --locked -p tirelire
 
-# Griffon : une base jetable par test (TEST_DATABASE_URL, sinon testcontainers)
-test-griffon:
-    cargo test --locked -p griffon
-
 # Escale : une base jetable par test (TEST_DATABASE_URL, sinon testcontainers), services voisins simulés
 test-escale:
     cargo test --locked -p escale
@@ -177,13 +173,6 @@ tirelire-dev-run:
 
 tirelire-image:
     docker build -f api/tirelire/Dockerfile -t tirelire:local .
-
-# Griffon : backend sur 127.0.0.1:8098 (fichiers dans /tmp/griffon-fichiers), demande dev-up, le gateway et aegis
-griffon-dev-run:
-    set -a && . deploy/dev.env && set +a && cargo run -p griffon
-
-griffon-image:
-    docker build -f api/griffon/Dockerfile -t griffon:local .
 
 # Pellicule : backend sur 127.0.0.1:8100 (envois dans /tmp/pellicule-envois), demande dev-up, le gateway, aegis,
 # un S3 local (PELLICULE_S3_* de deploy/dev.env), ffmpeg, exiftool et heif-convert
