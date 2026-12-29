@@ -25,9 +25,10 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 - [x] Réglages sortis du code vers `plbls.env`, aux mêmes valeurs. Quotas, tailles, durées de conservation, débits et essais de mot de passe se changent sans toucher au code. Le web lit ces limites dans les réponses des API. Non vérifié : Coolify, images Docker, apps installées.
 - [x] Plus de valeur de secours dans le code. Un réglage absent ou invalide arrête le service au démarrage, avec le nom de la variable, au lieu d’être remplacé en silence. La CI refuse d’en remettre. Non vérifié : Coolify, images Docker.
 - [x] Liste de référence des variables. `variables.toml` donne le nom, le rôle et les services de chaque variable, ce qu’on perd en la changeant et la rotation conseillée, sans aucune valeur. La CI refuse une variable oubliée, en trop ou mal attribuée. Non fait : la page Variables de Tanière, qui lira ce fichier.
-- [x] Analyse quotidienne de Sentinelle plus claire quand elle échoue. Elle nomme les secrets GitHub absents, dit si un refus vient de Sentinelle ou de Cloudflare, et ne vérifie plus le certificat de Tanière, joignable par Tailscale seulement. Non vérifié : lancement réel dans GitHub.
 - [x] Sentinelle : agent du VPS avec systemd 259. `journalctl` y refuse `--since` avec `--cursor-file` : le premier envoi échouait. Au premier lancement, le script part de la dernière ligne du journal. Non vérifié : un vrai systemd 259.
 - [x] Compose en env_file: .env. Les backends Rust et `web` reçoivent toutes les variables de leur ressource Coolify. La liste par service est `variables.toml`, d'où la PR de livraison tire les variables à renseigner. Non fait : `redis`, `livekit`, `valhalla` et `photon`, qui composent leurs valeurs. Non vérifié : déploiement réel dans Coolify.
+- [x] Analyse quotidienne de Sentinelle plus claire quand elle échoue. Elle nomme les secrets GitHub absents, dit si un refus vient de Sentinelle ou de Cloudflare, et ne vérifie plus le certificat de Tanière, joignable par Tailscale seulement. Non vérifié : lancement réel dans GitHub.
+- [x] Consignes de déploiement plus claires. Tanière se déploie en premier, puis sert à lancer la suite. Chaque variable à renseigner donne son rôle et, si elle n'est pas secrète, sa valeur d'exemple. Non vérifié : un vrai déploiement mené depuis Tanière.
 
 ## api 1.6.0 / applis 1.21.0 - 2026-12-29
 
