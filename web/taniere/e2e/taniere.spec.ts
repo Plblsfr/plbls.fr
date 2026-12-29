@@ -20,13 +20,14 @@ const VARIABLES = {
     variable('WEB_TOKEN', ['web'], { same: 2 }),
     variable('WEB_URL', ['web'], { secret: false, filled: false }, { filled: false, in_coolify: false }),
   ],
-  rotations: {}, groups: [], sites: [],
+  pending: [] as string[], rotations: {}, groups: [], sites: [],
 }
 
 async function simuler(page: Page, moi: (r: Route) => Promise<void> = (r) => r.fulfill({ json: MOI }), refus = '') {
   const ecrits: { methode: string; chemin: string; corps: unknown }[] = []
   let demandes = [DEMANDE]
   let livraison: unknown = null
+  let enAttente: string[] = []
   await page.route('**/api/**', (r) => {
     const q = r.request()
     const chemin = new URL(q.url()).pathname
@@ -44,9 +45,15 @@ async function simuler(page: Page, moi: (r: Route) => Promise<void> = (r) => r.f
       livraison = { finished: false, stopping: false, warning: null, tasks: steps.flatMap((e, i) => e.map((uuid) => ({ uuid, name: uuid, step: i + 1, state: i ? 'attente' : 'en-cours', message: null, seconds: null }))) }
       return r.fulfill({ status: 204 })
     }
-    if (chemin === '/api/variables') return r.fulfill({ json: VARIABLES })
+    if (chemin === '/api/variables') return r.fulfill({ json: { ...VARIABLES, pending: enAttente } })
     if (chemin === '/api/variables/reveler') return r.fulfill({ json: { value: 'valeur-lue' } })
-    if (chemin === '/api/variables/appliquer') return refus ? r.fulfill({ status: 502, json: { error: 'coolify', message: refus } }) : r.fulfill({ json: { restarting: ['web'], itself: false } })
+    if (chemin === '/api/variables/appliquer') {
+      if (refus) return r.fulfill({ status: 502, json: { error: 'coolify', message: refus } })
+      const { save_only, changes } = q.postDataJSON() as { save_only: boolean; changes: { to: string[] }[] }
+      const touches = [...enAttente, ...changes.flatMap((c) => c.to)]
+      enAttente = save_only ? touches : []
+      return r.fulfill({ json: { restarting: save_only ? [] : touches } })
+    }
     if (chemin.startsWith('/api/variables/reglages/')) return r.fulfill({ status: 204 })
     if (chemin === '/api/deploiement') return r.fulfill({ json: { current: livraison } })
     return r.fulfill({ status: 404, json: { error: 'not_found', message: 'Rien ici' } })
@@ -125,7 +132,7 @@ test('variables : remplir, renouveler, ajouter et redéployer en un envoi', asyn
   expect(envoye(ecrits)).toBeUndefined()
   await page.getByRole('button', { name: 'Redéployer 3 services' }).click()
   await expect(page.getByRole('button', { name: /^Redéployer/ })).toHaveCount(0)
-  expect(envoye(ecrits)).toEqual({ changes: [
+  expect(envoye(ecrits)).toEqual({ save_only: false, changes: [
     { name: 'SECURITY_VIEUX_TOKEN', value: expect.stringMatching(/^[A-Za-z0-9]{48}$/), to: ['security'], remove: [] },
     { name: 'WEB_URL', value: 'https://exemple.fr', to: ['web'], remove: [] },
     { name: 'AEGIS_LIMITE', value: '12', to: ['aegis'], remove: [] },
@@ -157,7 +164,35 @@ test('variables : un doublon se partage, une variable partagée se donne à un a
   await page.getByRole('region', { name: 'Partagées' }).getByRole('button', { name: /^AEGIS_TOKEN/ }).click()
   await page.getByRole('checkbox', { name: 'web', exact: true }).press('Space')
   await page.getByRole('button', { name: 'Redéployer 1 service' }).click()
-  await expect.poll(() => envoye(ecrits)).toEqual({ changes: [{ name: 'AEGIS_TOKEN', to: ['web'], remove: [] }] })
+  await expect.poll(() => envoye(ecrits)).toEqual({ save_only: false, changes: [{ name: 'AEGIS_TOKEN', to: ['web'], remove: [] }] })
+})
+
+test('variables : enregistrer ne redémarre rien, le redéploiement se fait plus tard', async ({ page }) => {
+  const ecrits = await simuler(page)
+  await page.goto('/#/variables')
+  await page.getByRole('region', { name: 'web', exact: true }).getByRole('button', { name: /URL/ }).click()
+  await page.getByLabel('Valeur', { exact: true }).fill('https://exemple.fr')
+  await page.getByRole('button', { name: 'Enregistrer', exact: true }).click()
+  await expect(page.getByText('Enregistré dans Coolify, rien n’a redémarré')).toBeVisible()
+  await expect(page.getByText('web garde ses anciennes valeurs jusqu’au redéploiement.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Enregistrer', exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Redéployer 1 service' }).click()
+  await expect(page.getByText('Enregistré, pas encore pris')).toHaveCount(0)
+  expect(ecrits.at(-1)?.corps).toEqual({ save_only: false, changes: [] })
+})
+
+test('déploiement : la page attend le retour de Tanière', async ({ page }) => {
+  await simuler(page)
+  const elle = (finished: boolean, state: string) => ({ json: { current: { finished, stopping: false, warning: null, tasks: [{ uuid: 'taniere', name: 'taniere', step: 1, state, message: null, seconds: null }] } } })
+  let reponse: Parameters<Route['fulfill']>[0] = elle(false, 'en-cours')
+  await page.route('**/api/deploiement', (r) => r.fulfill(reponse))
+  await page.goto('/#/deploiement')
+  await expect(page.getByRole('heading', { name: 'Tanière redémarre' })).toBeVisible()
+  reponse = { status: 502, body: '' }
+  await page.waitForResponse((r) => r.url().endsWith('/api/deploiement') && r.status() === 502)
+  await expect(page.getByRole('heading', { name: 'Tanière redémarre' })).toBeVisible()
+  reponse = elle(true, 'ok')
+  await expect(page.getByText('Tanière est revenue')).toBeVisible()
 })
 
 test('axe : accueil, droits, déploiement et variables', async ({ page }) => {

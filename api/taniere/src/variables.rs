@@ -13,6 +13,7 @@ use futures_util::{StreamExt, TryStreamExt, stream};
 use regex::Regex;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
+use sqlx::PgPool;
 
 use crate::{
     coolify::{Coolify, Ressource, Variable},
@@ -255,6 +256,41 @@ pub async fn regler(
     Ok(sans_contenu())
 }
 
+pub async fn prises(pool: &PgPool, service: &str) -> sqlx::Result<()> {
+    sqlx::query("DELETE FROM variables_en_attente WHERE service = $1")
+        .bind(service)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+async fn retenir(state: &AppState, service: &str) -> Result<(), Response> {
+    sqlx::query("INSERT INTO variables_en_attente (service) VALUES ($1) ON CONFLICT DO NOTHING")
+        .bind(service)
+        .execute(state.pool())
+        .await
+        .map_err(bd)?;
+    Ok(())
+}
+
+async fn en_attente(state: &AppState, poses: &Poses) -> Result<Vec<String>, Response> {
+    let mut l: Vec<String> =
+        sqlx::query_scalar("SELECT service FROM variables_en_attente ORDER BY service")
+            .fetch_all(state.pool())
+            .await
+            .map_err(bd)?;
+    l.retain(|s| poses.contains_key(s));
+    Ok(l)
+}
+
+pub async fn oublier(State(state): State<AppState>) -> Result<Response, Response> {
+    sqlx::query("DELETE FROM variables_en_attente")
+        .execute(state.pool())
+        .await
+        .map_err(bd)?;
+    Ok(sans_contenu())
+}
+
 fn sans_depot() -> Response {
     erreur(
         StatusCode::SERVICE_UNAVAILABLE,
@@ -317,6 +353,7 @@ pub async fn lister(State(state): State<AppState>) -> Result<Response, Response>
             "deployed": poses.contains_key(*s),
         })).collect::<Vec<_>>(),
         "variables": variables,
+        "pending": en_attente(&state, &poses).await?,
         "rotations": reglage("rotations", json!({})),
         "groups": reglage("groups", json!([])),
         "sites": reglage("sites", json!([])),
@@ -362,6 +399,8 @@ struct Changement {
 #[derive(Deserialize)]
 struct Demande {
     changes: Vec<Changement>,
+    #[serde(default)]
+    save_only: bool,
 }
 
 struct Ecritures {
@@ -439,20 +478,12 @@ pub async fn appliquer(
     octets: Bytes,
 ) -> Result<Response, Response> {
     let d: Demande = corps(&octets, "changements attendus")?;
-    if deploiement::en_cours(&state) {
+    if !d.save_only && deploiement::en_cours(&state) {
         return Err(deploiement::deja());
     }
     let (coolify, _) = acces(&state)?;
     let (poses, reference) = tout(&state).await?;
     let e = preparer(&d.changes, &poses, &reference).map_err(|m| invalide(&m))?;
-    let touches: BTreeSet<&String> = e
-        .poser
-        .keys()
-        .chain(e.retirer.iter().map(|(s, _, _)| s))
-        .collect();
-    if touches.is_empty() {
-        return Err(invalide("aucun changement"));
-    }
     let mut faits: BTreeSet<&str> = BTreeSet::new();
     let echec = |faits: &BTreeSet<&str>, s: &str, m: &str| {
         let deja = if faits.is_empty() {
@@ -470,27 +501,30 @@ pub async fn appliquer(
         r.map_err(|m| echec(&faits, s, &m))?;
         let noms: Vec<&String> = valeurs.keys().collect();
         tracing::info!(par = %admin.sub, service = %s, variables = ?noms, "variables enregistrées");
+        retenir(&state, s).await?;
         faits.insert(s);
     }
     for (s, nom, uuid) in &e.retirer {
         let r = coolify.retirer(&poses[s].ressource, uuid).await;
         r.map_err(|m| echec(&faits, s, &m))?;
         tracing::info!(par = %admin.sub, service = %s, variable = %nom, "variable retirée");
+        retenir(&state, s).await?;
         faits.insert(s);
     }
-    let relances: Vec<Ressource> = touches
+    let attendent = en_attente(&state, &poses).await?;
+    if attendent.is_empty() {
+        return Err(invalide("aucun changement"));
+    }
+    let relances: Vec<Ressource> = attendent
         .iter()
-        .filter(|s| **s != "taniere")
-        .map(|s| poses[*s].ressource.clone())
+        .filter(|_| !d.save_only)
+        .map(|s| poses[s].ressource.clone())
         .collect();
     let noms: Vec<String> = relances.iter().map(|r| nom_court(&r.nom)).collect();
     if !relances.is_empty() {
         deploiement::relancer(&state, &admin, relances).await?;
     }
-    Ok(ok(&json!({
-        "restarting": noms,
-        "itself": touches.iter().any(|s| *s == "taniere"),
-    })))
+    Ok(ok(&json!({ "restarting": noms })))
 }
 
 #[cfg(test)]

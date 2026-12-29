@@ -72,7 +72,11 @@
 .vr-case.ligne .vr-ouvrir{flex-flow:row wrap;justify-content:space-between;align-items:center;gap:0 10px;min-height:36px;padding:4px 6px}
 .vr-case.ligne .vr-nom{color:var(--encre)}
 @media(max-width:820px){
-.vr-barre{margin:-16px -16px 0;padding:10px 16px;gap:8px}
+.vr-barre{margin:-16px -16px 0;padding:10px 16px;gap:8px;flex-wrap:wrap}
+.vr-barre .vr-cherche{flex:1 1 180px}
+.vr-barre:has(.plbls-button+.plbls-button) .vr-cherche{flex-basis:100%}
+.vr-barre .plbls-button+.plbls-button{flex:1}
+.vr :is(a,button,input,label),.vr-panneau{scroll-margin-top:140px}
 .vr-mot{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .vr-bloc-page{grid-template-columns:minmax(0,1fr);gap:8px}
 .vr-cases{grid-template-columns:repeat(2,minmax(0,1fr))}
