@@ -19,6 +19,7 @@ test('Pellicule seule : photos, onglets, thème et aucun appel à un autre servi
   await page.getByRole('button', { name: /Camille/ }).click()
   await page.getByText('Thème sombre').click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await expect.poll(() => page.evaluate(() => history.state.etape.couche)).toBe(0)
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   expect([...autres]).toEqual([])
@@ -83,3 +84,18 @@ test('au téléphone : le menu s’ouvre, se ferme après un choix et rien ne d�
   await page.getByRole('link', { name: 'Corbeille' }).click()
   await expect(page.locator('.app')).toHaveAttribute('data-nav', 'closed')
 })
+
+for (const [largeur, hauteur] of [[1280, 800], [390, 844]]) for (const [choix, arrivee] of [['Ouvrir Plbls', 'plbls.test'], ['Se déconnecter', 'gateway.test']]) {
+  test(`« ${choix} » quitte bien l’application (${largeur} px)`, async ({ page }) => {
+    await page.setViewportSize({ width: largeur, height: hauteur })
+    await simulerPellicule(page)
+    await page.route((u) => u.host === arrivee, (r) => r.fulfill({ contentType: 'text/html', body: '<h1>Ailleurs</h1>' }))
+    await page.goto('/')
+    await expect(page.getByRole('button', { name: 'Photo IMG_1001.jpg' })).toBeVisible()
+    if (largeur < 900) await page.getByRole('button', { name: /menu/i }).first().click()
+    await page.getByRole('button', { name: /Camille/ }).click()
+    await page.getByText(choix).click()
+    await expect(page.getByRole('heading', { name: 'Ailleurs' })).toBeVisible()
+    expect(new URL(page.url()).host).toBe(arrivee)
+  })
+}

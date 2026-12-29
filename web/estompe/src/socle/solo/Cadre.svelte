@@ -35,7 +35,7 @@
   const ouvrirMenu = () => menuFrom(compte!, [
     ...THEMES.map(([valeur, label]) => ({ label, checked: prefs.theme === valeur, run: () => { prefs.theme = valeur; prefs.save() } })),
     ...(installation.possible ? [{ label: `Installer ${service.nom}`, icone: 'telecharge' as const, sep: true, run: () => void installation.proposer() }] : []),
-    { label: 'Ouvrir Plbls', icone: 'plbls', sep: !installation.possible, run: () => { location.href = config.webUrl } },
+    { label: 'Ouvrir Plbls', icone: 'plbls', sep: !installation.possible, run: () => router.historique.partir(() => { location.href = config.webUrl }) },
     { label: 'Se déconnecter', icone: 'sortie', run: () => void logout() },
   ], true)
 </script>
