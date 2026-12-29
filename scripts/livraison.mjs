@@ -8,7 +8,8 @@ import { CHANGELOG, entreesEnAttente, LIGNE_MAX, RUBRIQUES, sectionEnAttente } f
 
 const UNE_MAX = 3
 const LIGNES_MAX = 30
-const PREMIERS = ['redis', 'auth-gateway', 'aegis']
+const PILOTE = 'taniere'
+const PREMIERS = [PILOTE, 'redis', 'auth-gateway', 'aegis']
 const DERNIER = 'web'
 const RIEN = 'Rien à faire.'
 const SANS_CHANGEMENT = 'Aucun changement visible.'
@@ -35,14 +36,14 @@ export function variables(service, compose, { env, fiches }) {
   return [...new Set([...parNom, ...interpolees])]
 }
 
-export function role(variable, exemples) {
-  const lignes = exemples.split('\n')
-  const commentaire = lignes[lignes.findIndex((l) => l.replace(/^# /, '').startsWith(`${variable}=`)) - 1] ?? ''
-  return commentaire.startsWith('# ') ? commentaire.slice(2).split(/\. | ; /)[0].replace(/\.$/, '') : ''
+export function detail(variable, fiches, exemples) {
+  const exemple = exemples.match(new RegExp(`^${variable}=(.+)$`, 'm'))?.[1] ?? ''
+  return [fiches.get(variable)?.role, exemple && !exemple.includes('{{') ? `\`${exemple}\`` : ''].filter(Boolean).join(', ')
 }
 
 export function preparation(avant, apres, exemples, lien = '') {
   const services = [...new Set([...Object.keys(avant.composes), ...Object.keys(apres.composes)])].sort()
+  const fiches = lireVariables(apres.fiches)
   const demande = (etat, s) => (etat.composes[s] ? variables(s, etat.composes[s].texte, etat) : [])
   return services.flatMap((s) => {
     const [ancien, nouveau] = [avant.composes[s], apres.composes[s]]
@@ -53,8 +54,8 @@ export function preparation(avant, apres, exemples, lien = '') {
     const geste = !ancien ? `créer la ressource avec son ${compose}` : ancien.texte === nouveau.texte ? '' : `recopier son ${compose}`
     const suite = ajoutees.map((v) => {
       const modele = services.find((a) => a !== s && demande(avant, a).includes(v) && demande(apres, a).includes(v))
-      const detail = modele ? `même valeur que dans \`${modele}\`` : role(v, exemples)
-      return `\n  - \`${v}\`${detail ? ` : ${detail}` : ''}`
+      const precision = modele ? `même valeur que dans \`${modele}\`` : detail(v, fiches, exemples)
+      return `\n  - \`${v}\`${precision ? ` : ${precision}` : ''}`
     })
     const ajout = suite.length ? 'renseigner :' : ''
     return [`- [ ] \`${s}\` : ${[geste, ajout].filter(Boolean).join(', puis ')}${suite.join('')}`]
@@ -65,7 +66,7 @@ export function ordre(avant, apres, composants) {
   const versions = Object.fromEntries(composants.flatMap((c) => c.images.map((i) => [i, c.version])))
   const livres = Object.entries(apres.composes).flatMap(([s, { texte }]) => {
     const version = versions[texte.match(/^ {4}image: \S+?\/([a-z0-9-]+):\$\{/m)?.[1]]
-    return version || avant.composes[s]?.texte !== texte ? [{ s, texte: `\`${s}\`${version ? ` ${version}` : ''}` }] : []
+    return version || avant.composes[s]?.texte !== texte ? [{ s, texte: `\`${s}\`${version ? ` ${version}` : ''}${s === PILOTE ? ', depuis Coolify ; la suite peut se faire dans Tanière › Déploiement' : ''}` }] : []
   }).sort((a, b) => a.s.localeCompare(b.s))
   const milieu = livres.filter(({ s }) => !PREMIERS.includes(s) && s !== DERNIER)
   return [

@@ -11,7 +11,7 @@
 - Script : `scripts/livraison.mjs`. Format des fichiers : [`changelog.d/README.md`](../../changelog.d/README.md).
 - Contrôles : le job `changelog` refuse une PR vers `develop` dont un fichier est mal écrit ; `conventions` refuse la PR de release si une partie manque, si le JSON est faux ou si une étape n'a pas de cases.
 - Une correction se fait dans `changelog.d/`, par une PR vers `develop` : la description est récrite à chaque fusion. Cocher les cases après la fusion dans `main`.
-- Ordre du déploiement : Redis, `auth-gateway`, `aegis`, les autres ensemble, `web` en dernier.
+- Ordre du déploiement : `taniere` depuis Coolify (elle ne se redéploie pas elle-même, puis elle peut remplir les variables et lancer la suite ; un compose se recopie toujours dans Coolify), Redis, `auth-gateway`, `aegis`, les autres ensemble, `web` en dernier.
 - Une variable est demandée si elle est nouvelle pour un service, d'après son compose ou, s'il charge `env_file: .env`, d'après `variables.toml`, et absente de `plbls.env`. Une variable retirée n'est pas signalée.
 
 ## Détails
