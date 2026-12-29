@@ -46,7 +46,8 @@ export function ecarter(groupes: Groupe[], z: Zone): Groupe[] {
       }
     }
     groupes.forEach((g, i) => {
-      g.x = Math.min(z.W - rayons[i], Math.max(rayons[i], g.x))
+      const bord = Math.min(rayons[i], z.W / 2)
+      g.x = Math.min(z.W - bord, Math.max(bord, g.x))
       g.y = Math.min(z.H - rayons[i] - 6, Math.max(rayons[i] + 6, g.y))
     })
   }

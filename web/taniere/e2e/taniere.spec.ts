@@ -43,7 +43,7 @@ async function simuler(page: Page, moi: (r: Route) => Promise<void> = (r) => r.f
     if (chemin === '/api/deploiement/historique') return r.fulfill({ json: [] })
     if (chemin === '/api/deploiement/lancer') {
       const { steps } = q.postDataJSON() as { steps: string[][] }
-      livraison = { finished: false, stopping: false, warning: null, tasks: steps.flatMap((e, i) => e.map((uuid) => ({ uuid, name: uuid, step: i + 1, state: i ? 'attente' : 'en-cours', message: null, seconds: null }))) }
+      livraison = { finished: false, stopping: false, warning: null, seconds: 75, tasks: steps.flatMap((e, i) => e.map((uuid) => ({ uuid, name: uuid, step: i + 1, state: i ? 'attente' : 'en-cours', message: null, seconds: i ? null : 62 }))) }
       return r.fulfill({ status: 204 })
     }
     if (chemin === '/api/variables') return r.fulfill({ json: { ...VARIABLES, pending: enAttente } })
@@ -110,6 +110,9 @@ test('le plateau : glisser change les étapes, lancer les envoie dans cet ordre'
   await expect(plateau).toHaveAttribute('aria-label', /Étape 1 : security\. Étape 2 : web\. Étape 3 : estompe-api/)
   await page.getByRole('button', { name: 'Déployer 3 services' }).click()
   await expect(page.getByRole('heading', { name: 'Étape 1 sur 3' })).toBeVisible()
+  await expect(page.locator('.ad-chrono')).toHaveText(/1:15\s*depuis le départ/)
+  await expect(page.getByRole('button', { name: 'security, 1:02' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'web', exact: true })).toBeVisible()
   expect(ecrits.at(-1)).toEqual({ methode: 'POST', chemin: '/api/deploiement/lancer', corps: { steps: [['security'], ['web'], ['estompe-api']] } })
 })
 
@@ -184,7 +187,7 @@ test('variables : enregistrer ne redémarre rien, le redéploiement se fait plus
 
 test('déploiement : la page attend le retour de Tanière', async ({ page }) => {
   await simuler(page)
-  const elle = (finished: boolean, state: string) => ({ json: { current: { finished, stopping: false, warning: null, tasks: [{ uuid: 'taniere', name: 'taniere', step: 1, state, message: null, seconds: null }] } } })
+  const elle = (finished: boolean, state: string) => ({ json: { current: { finished, stopping: false, warning: null, seconds: 60, tasks: [{ uuid: 'taniere', name: 'taniere', step: 1, state, message: null, seconds: null }] } } })
   let reponse: Parameters<Route['fulfill']>[0] = elle(false, 'en-cours')
   await page.route('**/api/deploiement', (r) => r.fulfill(reponse))
   await page.goto('/#/deploiement')
@@ -192,6 +195,7 @@ test('déploiement : la page attend le retour de Tanière', async ({ page }) => 
   reponse = { status: 502, body: '' }
   await page.waitForResponse((r) => r.url().endsWith('/api/deploiement') && r.status() === 502)
   await expect(page.getByRole('heading', { name: 'Tanière redémarre' })).toBeVisible()
+  await expect(page.locator('.ad-chrono')).toHaveText(/1:0[1-9]/)
   reponse = elle(true, 'ok')
   await expect(page.getByText('Tanière est revenue')).toBeVisible()
 })

@@ -2,8 +2,8 @@
   import { Alerte, Attente, Bouton, BoutonIcone, ChampRecherche, confirmer, EtatVide, Icon, type IconName, Loader, pluriel } from '@plbls/ui-svelte'
   import type { Snippet } from 'svelte'
   import { notify } from '$plbls/lib/ui'
+  import LogoService from '../components/LogoService.svelte'
   import { hrefs, router } from '../lib/route.svelte'
-  import { logo } from '../lib/services'
   import Ajout from '../sections/variables/Ajout.svelte'
   import Case from '../sections/variables/Case.svelte'
   import { etat } from '../sections/variables/etat.svelte'
@@ -63,8 +63,8 @@
 
 <svelte:window onbeforeunload={(e) => { if (etat.touches.length) e.preventDefault() }} />
 
-{#snippet tete(titre: string, icone: IconName, dit = '', plus?: { label: string; run: () => void })}
-  <div class="vr-tete"><Icon name={icone} size={24} /><div><h2 class="ad-h">{titre}</h2>{#if dit}<span class="ad-doux">{dit}</span>{/if}</div>{#if plus}<BoutonIcone icone="plus" label={plus.label} onclick={plus.run} />{/if}</div>
+{#snippet tete(titre: string, icone: IconName | '', dit = '', plus?: { label: string; run: () => void })}
+  <div class="vr-tete">{#if icone}<Icon name={icone} size={24} />{:else}<LogoService nom={titre} size={24} />{/if}<div><h2 class="ad-h">{titre}</h2>{#if dit}<span class="ad-doux">{dit}</span>{/if}</div>{#if plus}<BoutonIcone icone="plus" label={plus.label} onclick={plus.run} />{/if}</div>
 {/snippet}
 {#snippet cases(l: Entree[], bloc: string, p = '', avant?: Snippet)}
   <div class="vr-cases">{@render avant?.()}{#each l as e (e.nom)}<Case {e} {bloc} prefixe={p} />{/each}</div>
@@ -125,7 +125,7 @@
     {/if}
     {#each services as s (s.name)}
       <section class="vr-bloc-page" aria-label={s.name}>
-        {@render tete(s.name, logo(s.name), !s.deployed ? 'pas dans Coolify' : etat.attendent.includes(s.name) ? 'à redéployer' : '', s.deployed ? { label: `Ajouter une variable à ${s.name}`, run: () => ouvrirAjout(s.name) } : undefined)}
+        {@render tete(s.name, '', !s.deployed ? 'pas dans Coolify' : etat.attendent.includes(s.name) ? 'à redéployer' : '', s.deployed ? { label: `Ajouter une variable à ${s.name}`, run: () => ouvrirAjout(s.name) } : undefined)}
         <div class="vr-colonne">
           {#snippet neuve()}{#if ajout === s.name}<Ajout service={s.name} prefixe={s.prefixe} fermer={() => (ajout = null)} />{/if}{/snippet}
           {@render cases(s.seules, s.name, s.prefixe, neuve)}
