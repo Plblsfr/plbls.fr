@@ -11,6 +11,7 @@ const ROLE = { id: 'r1', name: 'Notes', description: '', system: null, accounts_
 const place = (service: string, p = {}) => ({ service, in_coolify: true, deployed: true, filled: true, locked: false, value: null, ...p })
 const variable = (name: string, services: string[], v = {}, p = {}) => ({ name, role: `Rôle de ${name}`, known: true, secret: true, optional: false, external: false, loss: null, note: null, advised_days: null, filled: true, differs: false, locked: false, vault: false, in_coolify: true, changed_at: AT, value: null, same: null, places: services.map((s) => place(s, p)), ...v })
 const VARIABLES = {
+  stored: 1, age: 0,
   services: [...NOMS, 'vigie'].map((name) => ({ name, deployed: name !== 'vigie' })),
   variables: [
     variable('AEGIS_TOKEN', ['aegis', 'security'], { same: 1 }),
@@ -158,6 +159,28 @@ test('variables : un doublon se partage, une variable partagée se donne à un a
   await page.getByRole('checkbox', { name: 'web', exact: true }).press('Space')
   await page.getByRole('button', { name: 'Redéployer 1 service' }).click()
   await expect.poll(() => envoye(ecrits)).toEqual({ changes: [{ name: 'AEGIS_TOKEN', to: ['web'], remove: [] }] })
+})
+
+test('variables : la dernière liste s’affiche tout de suite, les valeurs fraîches la remplacent', async ({ page }) => {
+  await simuler(page)
+  let finir = () => {}
+  let panne = false
+  const attente = new Promise<void>((ok) => { finir = ok })
+  await page.route('**/api/variables?fresh=true', async (r) => {
+    await attente
+    return panne ? r.fulfill({ status: 502, json: { error: 'coolify', message: 'Coolify ne répond pas.' } }) : r.fulfill({ json: { ...VARIABLES, stored: 2, variables: [variable('WEB_NOUVELLE', ['web'])] } })
+  })
+  await page.route('**/api/variables', (r) => r.fulfill({ json: { ...VARIABLES, age: 3600 } }))
+  await page.goto('/#/variables')
+  await expect(page.getByRole('region', { name: 'security', exact: true })).toBeVisible()
+  await expect(page.getByRole('status', { name: 'Mise à jour des valeurs' })).toBeVisible()
+  finir()
+  await expect(page.getByRole('button', { name: /^NOUVELLE/ })).toBeVisible()
+  await expect(page.getByRole('status', { name: 'Mise à jour des valeurs' })).toHaveCount(0)
+  panne = true
+  await page.reload()
+  await expect(page.getByText('Valeurs peut-être dépassées')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'security', exact: true })).toBeVisible()
 })
 
 test('axe : accueil, droits, déploiement et variables', async ({ page }) => {

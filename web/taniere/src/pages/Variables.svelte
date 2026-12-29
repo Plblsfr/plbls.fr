@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Alerte, Attente, Bouton, BoutonIcone, ChampRecherche, confirmer, EtatVide, Icon, type IconName, pluriel } from '@plbls/ui-svelte'
+  import { Alerte, Attente, Bouton, BoutonIcone, ChampRecherche, confirmer, EtatVide, Icon, type IconName, Loader, pluriel } from '@plbls/ui-svelte'
   import type { Snippet } from 'svelte'
   import { notify } from '$plbls/lib/ui'
   import { hrefs, router } from '../lib/route.svelte'
@@ -15,7 +15,7 @@
   let ajout = $state<string | null>(null)
   let siteOuvert = $state.raw<Site | 'neuf' | null>(null)
 
-  void etat.lire()
+  void etat.ouvrir()
 
   const mots = $derived(q.trim().toLowerCase().split(/\s+/).filter(Boolean))
   const d = $derived(etat.donnees)
@@ -64,13 +64,15 @@
 
 <div class="ad-page vr">
   {#if !d}
-    {#if etat.nonRegle}<EtatVide icone="cle" titre="Tanière n’a pas encore accès aux variables">{etat.erreur}{#snippet action()}<Bouton variante="contour" onclick={etat.lire}>Réessayer</Bouton>{/snippet}</EtatVide>
-    {:else}<Attente titre="Les variables ne sont pas disponibles" texte="Lecture des variables…" erreur={etat.erreur} reessayer={etat.lire} />{/if}
+    {#if etat.nonRegle}<EtatVide icone="cle" titre="Tanière n’a pas encore accès aux variables">{etat.erreur}{#snippet action()}<Bouton variante="contour" onclick={etat.ouvrir}>Réessayer</Bouton>{/snippet}</EtatVide>
+    {:else}<Attente titre="Les variables ne sont pas disponibles" texte="Lecture des variables…" erreur={etat.erreur} reessayer={etat.ouvrir} />{/if}
   {:else}
     <div class="vr-barre">
       <ChampRecherche label="Chercher une variable par nom, service ou rôle" placeholder="Un nom, un service, un rôle" class="vr-cherche" bind:valeur={q} />
+      {#if etat.actualise}<Loader size="sm" label="Mise à jour des valeurs" />{/if}
       {#if etat.touches.length}<Bouton icone="envoie" occupe={etat.envoi} onclick={envoyer}>Redéployer {etat.touches.length}<span class="vr-mot">{etat.touches.length > 1 ? 'services' : 'service'}</span></Bouton>{/if}
     </div>
+    {#if etat.erreur && !etat.actualise}<Alerte ton="attention" titre="Valeurs peut-être dépassées">{etat.erreur}{#snippet action()}<Bouton variante="lien" compact onclick={() => etat.lire(true)}>Réessayer</Bouton>{/snippet}</Alerte>{/if}
     {#if etat.echec}<Alerte ton="danger" titre="L’envoi n’est pas allé au bout">{etat.echec}</Alerte>{/if}
     {#if etat.elleMeme}<Alerte ton="attention" titre="Tanière doit aussi redémarrer">Ses variables sont enregistrées. Redéploie-la depuis Coolify pour qu’elle les prenne.{#snippet action()}<Bouton variante="lien" compact onclick={() => (etat.elleMeme = false)}>Compris</Bouton>{/snippet}</Alerte>{/if}
 
