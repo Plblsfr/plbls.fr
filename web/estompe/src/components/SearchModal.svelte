@@ -19,7 +19,7 @@
   import { platform } from '../lib/platform'
   import { openSettings, SANS_MESSAGERIE, searchSettings } from '../lib/settings.svelte'
   import { openProfile } from '../lib/profile.svelte'
-  import { openReport } from '../blocks/signalements/report.svelte'
+  import { openReport } from '../sections/signalements/report.svelte'
   import { voice } from '../blocks/vocal/voice.svelte'
   import { isVoiceKind, type ChannelKind, type Message, type Person, type Status } from '../lib/types'
 

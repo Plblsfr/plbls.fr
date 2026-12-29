@@ -25,7 +25,6 @@ use crate::{
 
 pub const ACTIF: Duration = Duration::from_secs(300);
 pub const ECRITURE: Duration = Duration::from_secs(60);
-pub const CONSERVATION_JOURS: i32 = 90;
 pub const PERIODE_MENAGE: Duration = Duration::from_secs(3600);
 const ECHANTILLON: Duration = Duration::from_millis(250);
 const TOPS_PAR_SECONDE: f64 = 100.0;
@@ -118,7 +117,7 @@ pub async fn menage(state: &AppState) {
     state.suivi().purger(Instant::now());
     if let Err(e) =
         sqlx::query("DELETE FROM activite WHERE derniere_le < now() - make_interval(days => $1)")
-            .bind(CONSERVATION_JOURS)
+            .bind(state.config().activite_jours)
             .execute(state.pool())
             .await
     {
@@ -127,13 +126,13 @@ pub async fn menage(state: &AppState) {
     if let Err(e) = sqlx::query(
         "DELETE FROM telechargements WHERE demande_le < now() - make_interval(days => $1)",
     )
-    .bind(CONSERVATION_JOURS)
+    .bind(state.config().activite_jours)
     .execute(state.pool())
     .await
     {
         tracing::warn!("ménage de l'historique des téléchargements : {e}");
     }
-    if let Err(e) = crate::images::nettoyer(state.pool()).await {
+    if let Err(e) = crate::images::nettoyer(state.pool(), state.config().images_jours).await {
         tracing::warn!("ménage des images : {e}");
     }
 }
@@ -481,7 +480,7 @@ pub async fn utilisateurs(State(state): State<AppState>) -> Result<Response, Res
     }
     Ok(ok(&json!({
         "active_minutes": ACTIF.as_secs() / 60,
-        "retention_days": CONSERVATION_JOURS,
+        "retention_days": state.config().activite_jours,
         "items": lignes.iter().map(|l| {
             let sub: String = l.get(0);
             json!({

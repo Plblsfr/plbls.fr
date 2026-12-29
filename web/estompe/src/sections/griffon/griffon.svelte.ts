@@ -2,7 +2,7 @@ import { DELAI_RELANCE } from '@plbls/ui-svelte'
 import { ApiError } from '../../lib/api'
 import type { Cible } from '../../components/Partager.svelte'
 import { platform } from '../../lib/platform'
-import { conflit, FICHIER_MAX, griffonApi, horsLigne, message, type ClientGriffon, type Dossier, type Genre, type Note, type PartageDonne, type PartageRecu, type Partages, type Resultat, type Role, type Synchro, TYPES_FICHIER } from './api'
+import { conflit, griffonApi, horsLigne, message, type ClientGriffon, type Dossier, type Genre, type Note, type PartageDonne, type PartageRecu, type Partages, type Resultat, type Role, type Synchro, TYPES_FICHIER } from './api'
 import { depotPour, type Depot, type Refus, type RefusFichier } from './depot'
 import { ajouter, apresEcriture, creationEnAttente, enAttente, fusionner, reorienter, type Base, type Operation } from './file'
 import { epurer, FICHIER, LOCAL, liens, nouvelId, tags } from './format'
@@ -53,12 +53,12 @@ function raisonDe(e: unknown): string {
 }
 
 const MO = 1024 * 1024
-export const refusAvantEnvoi = (f: File): string =>
-  !TYPES_FICHIER.includes(f.type) ? 'Seuls les images PNG, JPEG, GIF, WebP et les PDF peuvent être joints.' : f.size > FICHIER_MAX ? `Il dépasse ${FICHIER_MAX / MO} Mo.` : ''
+export const refusAvantEnvoi = (f: File, max: number): string =>
+  !TYPES_FICHIER.includes(f.type) ? 'Seuls les images PNG, JPEG, GIF, WebP et les PDF peuvent être joints.' : f.size > max ? `Il dépasse ${max / MO} Mo.` : ''
 
 function raisonFichier(e: unknown): string {
   const statut = e instanceof ApiError ? e.status : 0
-  if (statut === 413) return `Il dépasse ${FICHIER_MAX / MO} Mo.`
+  if (statut === 413) return 'Il est trop lourd.'
   if (statut === 400 || statut === 415) return 'Il est vide ou abîmé, ou ce n’est ni une image ni un PDF.'
   if (conflit(e) || statut === 409) return 'Cette note est dans la corbeille.'
   if (statut === 403) return 'Tu ne peux plus modifier cette note.'

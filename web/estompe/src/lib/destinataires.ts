@@ -1,11 +1,11 @@
-import type { PersonneProposee } from '@plbls/ui-svelte'
+import type { Destinataire } from '../socle/messagerie'
 import { api } from './api'
 import { hrefs } from './route.svelte'
 import { shownName } from './roles'
 import { app } from './store.svelte'
 import type { ConvKey, Member, PermKey } from './types'
 
-export interface Destinataire extends PersonneProposee { personne?: string; compte?: string; serveur?: string }
+export type { Destinataire }
 
 export const personnesProposees = (exclus: string[] = []): Destinataire[] => app.gens
   .filter((p) => !exclus.includes(p.id))

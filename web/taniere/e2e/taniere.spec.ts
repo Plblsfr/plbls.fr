@@ -4,11 +4,26 @@ import { expect, type Page, type Route, test } from '@playwright/test'
 const AT = '2026-12-28T19:00:00Z'
 const MOI = { sub: 'kc-camille', name: 'Camille', plbls: 'https://plbls.fr', gateway: 'https://api.plbls.fr/security', version: '0.1.0' }
 const NOMS = ['security', 'aegis', 'estompe-api', 'web']
-const DEMANDE = { id: 'd1', sub: 'kc-mallory', name: 'Mallory', permission: 'estompe:access', service: 'estompe', created_at: AT }
+const DEMANDE = { id: 'd1', sub: 'kc-mallory', name: 'Mallory', permission: 'estompe:access', created_at: AT }
 const permission = (key: string, label: string) => ({ name: `griffon:${key}`, key, label, category: '', description: '', resource_type: null, open_default: false, obsolete_at: null, rules_count: 0 })
 const ROLE = { id: 'r1', name: 'Notes', description: '', system: null, accounts_count: 0, groups_count: 0, rules_count: 0 }
 
-async function simuler(page: Page, moi: (r: Route) => Promise<void> = (r) => r.fulfill({ json: MOI })) {
+const place = (service: string, p = {}) => ({ service, in_coolify: true, deployed: true, filled: true, locked: false, value: null, ...p })
+const variable = (name: string, services: string[], v = {}, p = {}) => ({ name, role: `Rôle de ${name}`, known: true, secret: true, optional: false, external: false, loss: null, note: null, advised_days: null, filled: true, differs: false, locked: false, vault: false, in_coolify: true, changed_at: AT, value: null, same: null, places: services.map((s) => place(s, p)), ...v })
+const VARIABLES = {
+  services: [...NOMS, 'vigie'].map((name) => ({ name, deployed: name !== 'vigie' })),
+  variables: [
+    variable('AEGIS_TOKEN', ['aegis', 'security'], { same: 1 }),
+    variable('AEGIS_PORT', ['aegis'], { secret: false, value: '8080', in_coolify: false }, { value: '8080', in_coolify: false }),
+    variable('SECURITY_CLE', ['security'], { same: 2, loss: 'Les fichiers chiffrés deviennent illisibles.' }),
+    variable('SECURITY_VIEUX_TOKEN', ['security'], { advised_days: 30, changed_at: '2020-01-01T00:00:00Z' }),
+    variable('WEB_TOKEN', ['web'], { same: 2 }),
+    variable('WEB_URL', ['web'], { secret: false, filled: false }, { filled: false, in_coolify: false }),
+  ],
+  rotations: {}, groups: [], sites: [],
+}
+
+async function simuler(page: Page, moi: (r: Route) => Promise<void> = (r) => r.fulfill({ json: MOI }), refus = '') {
   const ecrits: { methode: string; chemin: string; corps: unknown }[] = []
   let demandes = [DEMANDE]
   let livraison: unknown = null
@@ -18,10 +33,10 @@ async function simuler(page: Page, moi: (r: Route) => Promise<void> = (r) => r.f
     if (q.method() !== 'GET') ecrits.push({ methode: q.method(), chemin, corps: q.postDataJSON() })
     if (chemin === '/api/moi') return moi(r)
     if (chemin === '/api/attente') return r.fulfill({ json: { total: demandes.length, missing: [], access: demandes, reports: [], monitors: [], alerts: [] } })
-    if (chemin === '/api/estompe/admin/acces/accounts/kc-mallory/access') { demandes = []; return r.fulfill({ json: { can_enter: true } }) }
-    if (chemin === '/api/estompe/admin/acces/catalog') return r.fulfill({ json: { apps: [{ key: 'griffon', name: 'Griffon', permissions: [permission('access', 'Ouvrir Griffon')], resource_types: [] }] } })
-    if (chemin === '/api/estompe/admin/acces/roles') return r.fulfill({ json: [ROLE] })
-    if (chemin === '/api/estompe/admin/acces/roles/r1') return r.fulfill({ json: { ...ROLE, rules: [], bindings: [] } })
+    if (chemin === '/api/aegis/v1/admin/accounts/kc-mallory/access') { demandes = []; return r.fulfill({ json: { can_enter: true } }) }
+    if (chemin === '/api/aegis/v1/admin/catalog') return r.fulfill({ json: { apps: [{ key: 'griffon', name: 'Griffon', permissions: [permission('access', 'Ouvrir Griffon')], resource_types: [] }] } })
+    if (chemin === '/api/aegis/v1/admin/roles') return r.fulfill({ json: [ROLE] })
+    if (chemin === '/api/aegis/v1/admin/roles/r1') return r.fulfill({ json: { ...ROLE, rules: [], bindings: [] } })
     if (chemin === '/api/deploiement/services') return r.fulfill({ json: { services: NOMS.map((name) => ({ uuid: name, name, running: true, status: 'running' })), order: [['security', 'aegis'], ['web']] } })
     if (chemin === '/api/deploiement/historique') return r.fulfill({ json: [] })
     if (chemin === '/api/deploiement/lancer') {
@@ -29,6 +44,10 @@ async function simuler(page: Page, moi: (r: Route) => Promise<void> = (r) => r.f
       livraison = { finished: false, stopping: false, warning: null, tasks: steps.flatMap((e, i) => e.map((uuid) => ({ uuid, name: uuid, step: i + 1, state: i ? 'attente' : 'en-cours', message: null, seconds: null }))) }
       return r.fulfill({ status: 204 })
     }
+    if (chemin === '/api/variables') return r.fulfill({ json: VARIABLES })
+    if (chemin === '/api/variables/reveler') return r.fulfill({ json: { value: 'valeur-lue' } })
+    if (chemin === '/api/variables/appliquer') return refus ? r.fulfill({ status: 502, json: { error: 'coolify', message: refus } }) : r.fulfill({ json: { restarting: ['web'], itself: false } })
+    if (chemin.startsWith('/api/variables/reglages/')) return r.fulfill({ status: 204 })
     if (chemin === '/api/deploiement') return r.fulfill({ json: { current: livraison } })
     return r.fulfill({ status: 404, json: { error: 'not_found', message: 'Rien ici' } })
   })
@@ -60,7 +79,7 @@ test('l’accueil donne l’accès à une personne qui attend', async ({ page })
   await page.goto('/')
   await page.getByRole('button', { name: /^Donner l'accès : Mallory/ }).click()
   await expect(page.getByText('Rien n\'attend')).toBeVisible()
-  expect(ecrits.map((e) => `${e.methode} ${e.chemin}`)).toContain('POST /api/estompe/admin/acces/accounts/kc-mallory/access')
+  expect(ecrits.map((e) => `${e.methode} ${e.chemin}`)).toContain('POST /api/aegis/v1/admin/accounts/kc-mallory/access')
 })
 
 test('un interrupteur donne un service à un rôle', async ({ page }) => {
@@ -68,7 +87,7 @@ test('un interrupteur donne un service à un rôle', async ({ page }) => {
   await page.goto('/#/droits')
   await page.getByRole('checkbox', { name: 'Griffon' }).click()
   await page.getByRole('button', { name: 'Enregistrer' }).click()
-  await expect.poll(() => ecrits.find((e) => e.methode === 'PUT')).toMatchObject({ chemin: '/api/estompe/admin/acces/roles/r1', corps: { name: 'Notes', rules: [{ permission: 'griffon:access', resource: '*', effect: 'allow' }] } })
+  await expect.poll(() => ecrits.find((e) => e.methode === 'PUT')).toMatchObject({ chemin: '/api/aegis/v1/admin/roles/r1', corps: { name: 'Notes', rules: [{ permission: 'griffon:access', resource: '*', effect: 'allow' }] } })
 })
 
 test('le plateau : glisser change les étapes, lancer les envoie dans cet ordre', async ({ page }) => {
@@ -86,38 +105,70 @@ test('le plateau : glisser change les étapes, lancer les envoie dans cet ordre'
   expect(ecrits.at(-1)).toEqual({ methode: 'POST', chemin: '/api/deploiement/lancer', corps: { steps: [['security'], ['web'], ['estompe-api']] } })
 })
 
-test('axe : accueil, droits et déploiement', async ({ page }) => {
+const envoye = (ecrits: { chemin: string; corps: unknown }[]) => ecrits.find((e) => e.chemin === '/api/variables/appliquer')?.corps
+
+test('variables : remplir, renouveler, ajouter et redéployer en un envoi', async ({ page }) => {
+  const ecrits = await simuler(page)
+  await page.goto('/#/variables')
+  await page.getByRole('region', { name: 'À remplir' }).getByRole('button', { name: /WEB_URL/ }).click()
+  await page.getByLabel('Valeur', { exact: true }).fill('https://exemple.fr')
+  await page.getByLabel('Valeur', { exact: true }).press('Enter')
+  await expect(page.getByRole('region', { name: 'À remplir' })).toHaveCount(0)
+  await page.getByRole('region', { name: 'À renouveler' }).getByRole('button', { name: 'Renouveler SECURITY_VIEUX_TOKEN' }).click()
+  await expect(page.getByRole('region', { name: 'À renouveler' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Ajouter une variable à aegis' }).click()
+  await page.getByLabel('Nom', { exact: true }).fill('limite=12')
+  await expect(page.getByText('Sera enregistrée sous AEGIS_LIMITE')).toBeVisible()
+  await expect(page.getByLabel('Valeur', { exact: true })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByLabel('Nom', { exact: true })).toBeFocused()
+  expect(envoye(ecrits)).toBeUndefined()
+  await page.getByRole('button', { name: 'Redéployer 3 services' }).click()
+  await expect(page.getByRole('button', { name: /^Redéployer/ })).toHaveCount(0)
+  expect(envoye(ecrits)).toEqual({ changes: [
+    { name: 'SECURITY_VIEUX_TOKEN', value: expect.stringMatching(/^[A-Za-z0-9]{48}$/), to: ['security'], remove: [] },
+    { name: 'WEB_URL', value: 'https://exemple.fr', to: ['web'], remove: [] },
+    { name: 'AEGIS_LIMITE', value: '12', to: ['aegis'], remove: [] },
+  ] })
+})
+
+test('variables : l’œil lit un secret, une perte se confirme, un échec garde les changements', async ({ page }) => {
+  const ecrits = await simuler(page, undefined, 'security n\'a pas été enregistré.')
+  await page.goto('/#/variables')
+  const security = page.getByRole('region', { name: 'security', exact: true })
+  await security.getByRole('button', { name: /CLE.*Perte de données/ }).click()
+  await security.getByRole('button', { name: 'Voir la valeur' }).click()
+  await expect(security.getByLabel('Valeur', { exact: true })).toHaveValue('valeur-lue')
+  await security.getByLabel('Valeur', { exact: true }).fill('neuve')
+  await page.getByRole('button', { name: 'Redéployer 1 service' }).click()
+  await expect(page.getByText('Les fichiers chiffrés deviennent illisibles.').last()).toBeVisible()
+  expect(envoye(ecrits)).toBeUndefined()
+  await page.getByRole('button', { name: 'Perdre et redéployer' }).click()
+  await expect(page.getByText('security n\'a pas été enregistré.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Redéployer 1 service' })).toBeVisible()
+})
+
+test('variables : un doublon se partage, une variable partagée se donne à un autre service', async ({ page }) => {
+  const ecrits = await simuler(page)
+  await page.goto('/#/variables')
+  await page.getByRole('region', { name: 'En double' }).getByRole('button', { name: 'Partager' }).click()
+  await expect(page.getByRole('region', { name: 'En double' })).toHaveCount(0)
+  expect(ecrits.at(-1)).toEqual({ methode: 'PUT', chemin: '/api/variables/reglages/groups', corps: [{ names: ['SECURITY_CLE', 'WEB_TOKEN'], shared: true, name: 'SECURITY_CLE' }] })
+  await page.getByRole('region', { name: 'Partagées' }).getByRole('button', { name: /^AEGIS_TOKEN/ }).click()
+  await page.getByRole('checkbox', { name: 'web', exact: true }).press('Space')
+  await page.getByRole('button', { name: 'Redéployer 1 service' }).click()
+  await expect.poll(() => envoye(ecrits)).toEqual({ changes: [{ name: 'AEGIS_TOKEN', to: ['web'], remove: [] }] })
+})
+
+test('axe : accueil, droits, déploiement et variables', async ({ page }) => {
   await simuler(page)
-  for (const h of ['/', '/#/droits', '/#/deploiement']) {
+  for (const h of ['/', '/#/droits', '/#/deploiement', '/#/variables']) {
     await page.goto(h)
     await expect(page.locator('.ad-page')).toBeVisible()
     await page.waitForTimeout(400)
     const { violations } = await new AxeBuilder({ page }).analyze()
     expect(violations.map((v) => `${h} ${v.id} : ${v.nodes.map((n) => n.target).join(' | ')}`)).toEqual([])
   }
-})
-
-test('trophée : les paliers sont vérifiés, puis il est créé', async ({ page }) => {
-  const ecrits = await simuler(page)
-  const catalogue = { stats: [{ key: 'usage.active_seconds', label: 'temps actif', domain: 'usage', unit: 'seconds', shareable: true, tiers: true }], exploits: [], periods: ['month', 'all'] }
-  await page.route('**/api/sablier/admin/catalogue', (r) => r.fulfill({ json: catalogue }))
-  await page.route('**/api/sablier/admin/trophies', (r) => r.request().method() === 'POST' ? r.fallback() : r.fulfill({ json: [] }))
-  await page.goto('/#/contenu/trophees/nouveau')
-  const edition = page.getByRole('region', { name: 'Créer un trophée' })
-  await edition.getByLabel('Nom').fill('Mélomane')
-  await edition.getByLabel('Description').fill('Du temps actif, ce mois-ci.')
-  await edition.getByRole('button', { name: 'Icône casque' }).click()
-  await edition.getByLabel('Ce qui est compté').selectOption('usage.active_seconds')
-  await edition.getByLabel('Période').selectOption('month')
-  await edition.getByLabel('Palier 1').fill('10')
-  await edition.getByRole('button', { name: 'Ajouter un palier' }).click()
-  await edition.getByLabel('Palier 2').fill('5')
-  await edition.getByRole('button', { name: 'Enregistrer' }).click()
-  await expect(edition.getByText('Les paliers doivent être strictement croissants.')).toBeVisible()
-  expect(ecrits.filter((e) => e.chemin.startsWith('/api/sablier/'))).toEqual([])
-  await edition.getByLabel('Palier 2').fill('40,5')
-  await edition.getByRole('button', { name: 'Enregistrer' }).click()
-  await expect.poll(() => ecrits.at(-1)).toMatchObject({ methode: 'POST', chemin: '/api/sablier/admin/trophies', corps: { key: 'melomane', stat: 'usage.active_seconds', period: 'month', thresholds: [36_000, 145_800] } })
 })
 
 test('composants : le catalogue s’ouvre et tient dans la page', async ({ page }) => {

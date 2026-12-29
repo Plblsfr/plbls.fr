@@ -24,7 +24,7 @@ Une permission dont le bloc est désactivé n'est pas déclarée.
 
 | Permission | Libellé | Défaut | Ressource | Bloc | Routes protégées | Plafond |
 | --- | --- | --- | --- | --- | --- | --- |
-| `estompe:access` | Utiliser la messagerie | fermée | — | — | `GET /servers`<br>`GET /servers/{id}`<br>`POST /servers/{id}/leave`<br>`GET /servers/{id}/icon`<br>`GET /channels/{cid}/messages`<br>`GET /channels/{cid}/pins`<br>`POST /channels/{cid}/read`<br>`GET /channels/{cid}/reads`<br>`POST /channels/{cid}/typing`<br>`GET /dms`<br>`GET /dms/{id}/messages`<br>`GET /dms/{id}/pins`<br>`POST /dms/{id}/read`<br>`GET /dms/{id}/reads`<br>`POST /dms/{id}/typing`<br>`PATCH /messages/{id}`<br>`DELETE /messages/{id}`<br>`PUT /messages/{id}/pin`<br>`DELETE /messages/{id}/pin`<br>`DELETE /messages/{id}/reactions/{emoji}`<br>`GET /messages/{id}/poll/votes`<br>`GET /files/{id}`<br>`POST /files/{id}/link`<br>`GET /files/{id}/thumb`<br>`GET /emojis`<br>`GET /emojis/{eid}/image`<br>`GET /sounds`<br>`GET /sounds/{sid}/audio`<br>`GET /unread`<br>`GET /notifications`<br>`POST /notifications/read`<br>`GET /me/notify-settings`<br>`PUT /me/notify-settings`<br>`GET /me/camera-background`<br>`DELETE /me/camera-background`<br>`GET /avatars`<br>`GET /users/{id}/avatar`<br>`GET /servers/{id}/avatars`<br>`GET /servers/{id}/users/{uid}/avatar`<br>`GET /statuses`<br>`GET /banners`<br>`GET /users/{id}/badges`<br>`GET /badges/{id}/icon`<br>`GET /reports`<br>`GET /push/key`<br>`DELETE /push/subscription`<br>`DELETE /push/fcm`<br>`DELETE /push/desktop`<br>`GET /servers/{id}/voice`<br>`GET /servers/{id}/voice/stats`<br>`GET /servers/{id}/music`<br>`GET /servers/{id}/watch`<br>`GET /voice/{cid}/music`<br>`GET /voice/{cid}/watch`<br>`GET /servers/{id}/cinema`<br>`GET /voice/{cid}/cinema`<br>`GET /voice/{cid}/draw`<br>`GET /voice/{cid}/screen-preview/{uid}`<br>`GET /channels/{cid}/videos`<br>`GET /channels/{cid}/videos/posts/{mid}/thumb`<br>`GET /ws`<br>`GET /ws/dictee`<br>`POST /ws-ticket`<br>`GET /changelog`<br>`POST /changelog/seen` | — |
+| `estompe:access` | Utiliser la messagerie | fermée | — | — | `GET /servers`<br>`GET /servers/{id}`<br>`POST /servers/{id}/leave`<br>`GET /servers/{id}/icon`<br>`GET /channels/{cid}/messages`<br>`GET /channels/{cid}/pins`<br>`POST /channels/{cid}/read`<br>`GET /channels/{cid}/reads`<br>`POST /channels/{cid}/typing`<br>`GET /dms`<br>`GET /dms/{id}/messages`<br>`GET /dms/{id}/pins`<br>`POST /dms/{id}/read`<br>`GET /dms/{id}/reads`<br>`POST /dms/{id}/typing`<br>`PATCH /messages/{id}`<br>`DELETE /messages/{id}`<br>`PUT /messages/{id}/pin`<br>`DELETE /messages/{id}/pin`<br>`DELETE /messages/{id}/reactions/{emoji}`<br>`GET /messages/{id}/poll/votes`<br>`GET /files/{id}`<br>`POST /files/{id}/link`<br>`GET /files/{id}/thumb`<br>`GET /emojis`<br>`GET /emojis/{eid}/image`<br>`GET /sounds`<br>`GET /sounds/{sid}/audio`<br>`GET /unread`<br>`GET /notifications`<br>`POST /notifications/read`<br>`GET /me/notify-settings`<br>`PUT /me/notify-settings`<br>`GET /me/camera-background`<br>`DELETE /me/camera-background`<br>`GET /avatars`<br>`GET /users/{id}/avatar`<br>`GET /servers/{id}/avatars`<br>`GET /servers/{id}/users/{uid}/avatar`<br>`GET /statuses`<br>`GET /banners`<br>`GET /users/{id}/badges`<br>`GET /badges/{id}/icon`<br>`GET /push/key`<br>`DELETE /push/subscription`<br>`DELETE /push/fcm`<br>`DELETE /push/desktop`<br>`GET /servers/{id}/voice`<br>`GET /servers/{id}/voice/stats`<br>`GET /servers/{id}/music`<br>`GET /servers/{id}/watch`<br>`GET /voice/{cid}/music`<br>`GET /voice/{cid}/watch`<br>`GET /servers/{id}/cinema`<br>`GET /voice/{cid}/cinema`<br>`GET /voice/{cid}/draw`<br>`GET /voice/{cid}/screen-preview/{uid}`<br>`GET /channels/{cid}/videos`<br>`GET /channels/{cid}/videos/posts/{mid}/thumb`<br>`GET /ws`<br>`GET /ws/dictee`<br>`POST /ws-ticket`<br>`GET /changelog`<br>`POST /changelog/seen` | — |
 
 ## Serveurs
 
@@ -94,7 +94,6 @@ Une permission dont le bloc est désactivé n'est pas déclarée.
 | `estompe:profile.banner` | Bannière | ouverte | — | activite-statut | `PUT /me/banner` | — |
 | `estompe:profile.camera-background` | Fond de caméra | ouverte | — | — | `PUT /me/camera-background` | — |
 | `estompe:notifications.push` | Notifications push | ouverte | — | notifications | `PUT /push/subscription`<br>`PUT /push/fcm`<br>`PUT /push/desktop`<br>`POST /push/test` | — |
-| `estompe:reports.create` | Signaler un bug | ouverte | — | signalements | `POST /reports` | — |
 
 ## Routes hors permission
 
@@ -115,7 +114,7 @@ Une permission dont le bloc est désactivé n'est pas déclarée.
 | `GET /internal/profile-visible` | route interne appelée par Sablier avec son jeton |
 | `GET /internal/escale/partages/{message}` | route interne appelée par Escale avec son jeton |
 | `POST /internal/sentinelle/alertes` | route interne appelée par Sentinelle avec son jeton |
-| `* /admin/**` | administration : seulement par Tanière, avec son jeton (rôle Keycloak « administrateur ») |
+| `* /admin/**` | administration : rôle Keycloak « administrateur », lu par aegis |
 
 ## Droits de serveur non plafonnés
 

@@ -11,5 +11,5 @@
       "vitest": ["./node_modules/vitest", "../../node_modules/vitest"], "@tauri-apps/*": ["./node_modules/@tauri-apps/*", "../../node_modules/@tauri-apps/*"]
     }
   },
-  "include": ["src/**/*.ts", "src/**/*.svelte", "plateforme/src/**/*", "../../apps/estompe/windows/src/**/*", "../../apps/estompe/macos/src/**/*", "../../apps/estompe/android/src/**/*", "../../apps/estompe/crates/core/ts/**/*"]
+  "include": ["src/**/*.ts", "src/**/*.svelte", "plateforme/src/**/*", "solo/**/*.ts", "../../apps/estompe/windows/src/**/*", "../../apps/estompe/macos/src/**/*", "../../apps/estompe/android/src/**/*", "../../apps/estompe/crates/core/ts/**/*"]
 }

@@ -52,26 +52,14 @@ impl Config {
                     cle,
                 })
         };
-        let port = match env("REGIE_PORT") {
-            None => 8080,
-            Some(v) => v
-                .parse()
-                .map_err(|_| format!("REGIE_PORT invalide : {v}"))?,
-        };
-        let suivi_ms: u64 = match env("REGIE_SUIVI_MS") {
-            None => 1500,
-            Some(v) => v
-                .parse()
-                .ok()
-                .filter(|n| *n >= 500)
-                .ok_or_else(|| format!("REGIE_SUIVI_MS invalide (500 au moins) : {v}"))?,
-        };
-        let plafond_go: u64 = match env("REGIE_DEPOTS_GO") {
-            None => 200,
-            Some(v) => v
-                .parse()
-                .map_err(|_| format!("REGIE_DEPOTS_GO invalide : {v}"))?,
-        };
+        let port = commun::env::nombre(&brut, "REGIE_PORT")?;
+        let suivi_ms: u64 = commun::env::nombre(&brut, "REGIE_SUIVI_MS")?;
+        if suivi_ms < 500 {
+            return Err(format!(
+                "REGIE_SUIVI_MS invalide (500 au moins) : {suivi_ms}"
+            ));
+        }
+        let plafond_go: u64 = commun::env::nombre(&brut, "REGIE_DEPOTS_GO")?;
         let depots = match env("REGIE_DEPOTS") {
             None => None,
             Some(d) if !d.starts_with('/') || d.contains("..") => {
@@ -119,6 +107,7 @@ mod tests {
                 .iter()
                 .find(|(c, _)| *c == k)
                 .map(|(_, v)| v.to_string())
+                .or_else(|| (k != "REGIE_DEPOTS").then(|| commun::env::reglage_du_depot(k))?)
         })
     }
 

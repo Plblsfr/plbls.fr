@@ -6,13 +6,14 @@ type PageCopie = { n: string; h: string; profil?: string; app?: string; scene?: 
 async function simuler(page: Page, baseURL: string, envois: { corps: Record<string, any> | null; images: number }) {
   const cors = { 'access-control-allow-origin': baseURL, 'access-control-allow-credentials': 'true' }
   const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body), headers: cors })
-  await page.route(/^http:\/\/(gateway|estompe)\.test\//, (route) => {
+  await page.route(/^http:\/\/(gateway|estompe|taniere)\.test\//, (route) => {
     const requete = route.request(), chemin = new URL(requete.url()).pathname
     if (requete.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { ...cors, 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } })
-    if (requete.method() === 'POST' && chemin === '/files') return json(route, { id: `0000000${++envois.images}-0000-4000-8000-000000000000`, name: 'x.jpg', mime: 'image/jpeg', size: 1 }, 201)
-    if (requete.method() === 'POST' && chemin === '/reports') { envois.corps = requete.postDataJSON(); return json(route, { id: 'r', status: 'new' }, 201) }
+    if (requete.method() === 'POST' && chemin === '/api/signalements/r/captures') { envois.images++; return route.fulfill({ status: 204, headers: cors }) }
+    if (requete.method() === 'POST' && chemin === '/api/signalements') { envois.corps = requete.postDataJSON(); return json(route, { id: 'r', status: 'new' }, 201) }
     switch (chemin) {
       case '/me': return json(route, { activated: true, allowed: true, admin: false, rights: ['access'], capabilities: {}, id: 'me', pseudo: 'moi', sub: 'kc-moi', blocks: [] })
+      case '/api/attente/nombre': return json(route, { total: 0 })
       case '/unread': return json(route, { channels: [], dms: [], counts: {} })
       case '/me/notify-settings': return json(route, { levels: {}, types: { dm: true, mention: true, channel: true, voice: true }, preview: true, sound: true })
       case '/avatars': case '/statuses': return json(route, {})
@@ -45,8 +46,7 @@ test('Proposer une modification : l’idée part en signalement, avec l’image 
   await outil.getByRole('button', { name: 'Envoyer', exact: true }).click()
   await expect(outil.getByRole('heading', { name: 'Merci, c’est envoyé' })).toBeVisible({ timeout: 40_000 })
   expect(envois.images).toBe(2)
-  expect(envois.corps).toMatchObject({ title: 'Un accueil plus simple', category: 'interface', tech: { Page: 'Accueil', Adresse: '#/' } })
-  expect(envois.corps!.file_ids).toHaveLength(2)
+  expect(envois.corps).toMatchObject({ title: 'Un accueil plus simple', category: 'interface', service: 'estompe', tech: { Page: 'Accueil', Adresse: '#/' } })
   expect(envois.corps!.description).toContain('Quoi de neuf ?')
   expect(envois.corps!.logs).toContain('.svelte')
   expect(await cles()).toEqual(avant)

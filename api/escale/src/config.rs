@@ -7,6 +7,12 @@ pub struct Config {
     pub port: u16,
     pub database_url: String,
     pub gateway_url: String,
+    pub cookie: String,
+    pub calculs_minute: usize,
+    pub recherches_minute: usize,
+    pub requetes_minute: usize,
+    pub tuiles_minute: usize,
+    pub voyages_max: i64,
     pub aegis: Option<(String, String)>,
     pub aegis_virage: Option<(String, String)>,
     pub invitation_virage: Option<String>,
@@ -23,18 +29,18 @@ impl Config {
     pub fn from_env(brut: impl Fn(&str) -> Option<String>) -> Result<Self, String> {
         let env = |k: &str| brut(k).map(|v| nettoie(&v)).filter(|v| !v.is_empty());
         let database_url = commun::env::url_base(&brut, "escale")?;
-        let gateway_public =
-            env("GATEWAY_URL").unwrap_or_else(|| "https://api.plbls.fr/security".into());
-        let port = match env("ESCALE_PORT") {
-            None => 8080,
-            Some(v) => v
-                .parse()
-                .map_err(|_| format!("ESCALE_PORT invalide : {v}"))?,
-        };
+        let port = commun::env::nombre(&brut, "ESCALE_PORT")?;
+        commun::env::url_requise(&brut, "GEOPF_URL")?;
         Ok(Self {
             port,
             database_url,
-            gateway_url: sans_slash(env("GATEWAY_INTERNE_URL").unwrap_or(gateway_public)),
+            gateway_url: commun::env::url_gateway(&brut)?,
+            cookie: commun::env::requise(&brut, "GATEWAY_COOKIE")?,
+            calculs_minute: commun::env::entier_requis(&brut, "ESCALE_CALCULS_MINUTE")?,
+            recherches_minute: commun::env::entier_requis(&brut, "ESCALE_RECHERCHES_MINUTE")?,
+            requetes_minute: commun::env::entier_requis(&brut, "ESCALE_REQUETES_MINUTE")?,
+            tuiles_minute: commun::env::entier_requis(&brut, "ESCALE_TUILES_MINUTE")?,
+            voyages_max: commun::env::entier_requis(&brut, "ESCALE_VOYAGES_MAX")?,
             aegis: env("AEGIS_URL")
                 .map(sans_slash)
                 .zip(env("AEGIS_TOKEN_ESCALE")),
@@ -45,20 +51,20 @@ impl Config {
             estompe: env("ESCALE_ESTOMPE_URL")
                 .map(sans_slash)
                 .zip(env("ESCALE_ESTOMPE_TOKEN")),
-            origines: env("ESCALE_ALLOWED_ORIGINS")
-                .unwrap_or_default()
-                .split(',')
-                .map(|o| o.trim().trim_end_matches('/').to_string())
-                .filter(|o| !o.is_empty())
-                .collect(),
-            reglages: Reglages::depuis(|k| brut(k).map(|v| nettoie(&v))),
+            origines: commun::env::origines(&brut, "ESCALE_ALLOWED_ORIGINS"),
+            reglages: Reglages::depuis(|k| brut(k).map(|v| nettoie(&v)))?,
         })
     }
 
     pub fn pour_tests(database_url: &str) -> Self {
-        let mut c =
-            Self::from_env(|k| (k == "DATABASE_URL").then(|| "postgres://test".to_string()))
-                .expect("configuration de test");
+        let mut c = Self::from_env(|k| match k {
+            "DATABASE_URL" => Some("postgres://test".to_string()),
+            "GATEWAY_URL" => Some("http://gateway.test".to_string()),
+            "GATEWAY_COOKIE" => Some("__Secure-plbls_sid".to_string()),
+            "GEOPF_URL" => Some("http://geopf.test".to_string()),
+            _ => commun::env::reglage_du_depot(k).or(k.starts_with("ESCALE_").then(String::new)),
+        })
+        .expect("configuration de test");
         c.database_url = database_url.to_string();
         c.reglages.trafic_url = String::new();
         c
@@ -75,6 +81,13 @@ mod tests {
                 .iter()
                 .find(|(c, _)| *c == k)
                 .map(|(_, v)| v.to_string())
+                .or_else(|| match k {
+                    "GATEWAY_URL" => Some("https://gw".to_string()),
+                    "GATEWAY_COOKIE" => Some("sid".to_string()),
+                    "GEOPF_URL" => Some("http://geopf.test".to_string()),
+                    _ => commun::env::reglage_du_depot(k)
+                        .or(k.starts_with("ESCALE_").then(String::new)),
+                })
         })
     }
 
@@ -84,10 +97,10 @@ mod tests {
         let c = charge(&[("DATABASE_URL", "postgres://x")]).unwrap();
         assert_eq!(c.port, 8080);
         assert_eq!(c.database_url, "postgres://x/escale");
-        assert_eq!(c.gateway_url, "https://api.plbls.fr/security");
+        assert_eq!(c.gateway_url, "https://gw");
         assert!(c.aegis.is_none() && c.aegis_virage.is_none() && c.estompe.is_none());
         assert!(c.origines.is_empty());
-        assert_eq!(c.reglages.valhalla_url, crate::reglages::VALHALLA_DEFAUT);
+        assert_eq!(c.reglages.valhalla_url, "");
     }
 
     #[test]

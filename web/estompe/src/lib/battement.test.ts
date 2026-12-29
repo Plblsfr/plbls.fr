@@ -204,6 +204,7 @@ describe('valeurs du battement', () => {
     expect(sectionDe('channel')).toBe('messagerie')
     expect(sectionDe('dm')).toBe('messagerie')
     expect(sectionDe('films')).toBe('entracte')
+    expect(sectionDe('admin')).toBe('admin')
     expect(sectionDe('stats')).toBe('sablier')
     expect(sectionDe('space')).toBe('autre')
     expect(sectionDe('join')).toBe('autre')

@@ -1,7 +1,8 @@
-use std::time::Duration;
+use std::{collections::BTreeMap, time::Duration};
 
+use chrono::{DateTime, Utc};
 use reqwest::{Method, StatusCode};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::config;
 
@@ -17,6 +18,26 @@ pub struct Ressource {
     pub nom: String,
     pub genre: Genre,
     pub statut: String,
+    pub compose: Option<String>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Variable {
+    pub uuid: String,
+    pub nom: String,
+    pub valeur: Option<String>,
+    pub verrouillee: bool,
+    pub changee: Option<DateTime<Utc>>,
+}
+
+impl Ressource {
+    fn chemin(&self) -> String {
+        let genre = match self.genre {
+            Genre::Service => "services",
+            Genre::Application => "applications",
+        };
+        format!("/{genre}/{}/envs", self.uuid)
+    }
 }
 
 pub struct Coolify {
@@ -49,11 +70,19 @@ impl Coolify {
     }
 
     async fn appeler(&self, methode: Method, chemin: &str) -> Result<Value, String> {
-        let r = self
+        self.envoyer(methode, chemin, &Value::Null).await
+    }
+
+    async fn envoyer(&self, methode: Method, chemin: &str, corps: &Value) -> Result<Value, String> {
+        let mut requete = self
             .http
             .request(methode, format!("{}/api/v1{chemin}", self.url))
             .bearer_auth(&self.jeton)
-            .header("accept", "application/json")
+            .header("accept", "application/json");
+        if !corps.is_null() {
+            requete = requete.json(corps);
+        }
+        let r = requete
             .send()
             .await
             .map_err(|_| "Coolify ne répond pas.".to_string())?;
@@ -85,6 +114,7 @@ impl Coolify {
                     nom: texte(r, "name"),
                     genre,
                     statut: texte(r, "status"),
+                    compose: r["docker_compose_raw"].as_str().map(str::to_string),
                 })
                 .filter(|r| {
                     !r.uuid.is_empty()
@@ -100,11 +130,72 @@ impl Coolify {
         Ok(tout)
     }
 
-    pub async fn lancer(&self, uuid: &str, genre: Genre) -> Result<Option<String>, String> {
+    pub async fn variables(&self, r: &Ressource) -> Result<Vec<Variable>, String> {
+        let lues = self.appeler(Method::GET, &r.chemin()).await?;
+        lues.as_array()
+            .into_iter()
+            .flatten()
+            .filter(|v| v["is_preview"] != json!(true))
+            .map(|v| {
+                let verrouillee = v["is_shown_once"] == json!(true);
+                if !verrouillee && v.get("value").is_none() {
+                    return Err("Le jeton de Coolify ne peut pas lire les valeurs : il lui faut le droit « read:sensitive ».".to_string());
+                }
+                let texte = |k: &str| v[k].as_str().unwrap_or_default().to_string();
+                Ok(Variable {
+                    uuid: texte("uuid"),
+                    nom: texte("key"),
+                    valeur: (!verrouillee).then(|| texte("value")),
+                    verrouillee,
+                    changee: v["updated_at"].as_str().and_then(|d| d.parse().ok()),
+                })
+            })
+            .collect()
+    }
+
+    pub async fn ecrire(
+        &self,
+        r: &Ressource,
+        valeurs: &BTreeMap<String, String>,
+    ) -> Result<(), String> {
+        let data: Vec<Value> = valeurs
+            .iter()
+            .map(|(k, v)| {
+                let mut e = json!({ "key": k, "value": v });
+                if v.contains('$') && !v.contains("{{") {
+                    e["is_literal"] = json!(true);
+                }
+                if v.contains('\n') {
+                    e["is_multiline"] = json!(true);
+                }
+                e
+            })
+            .collect();
+        self.envoyer(
+            Method::PATCH,
+            &format!("{}/bulk", r.chemin()),
+            &json!({ "data": data }),
+        )
+        .await?;
+        Ok(())
+    }
+
+    pub async fn retirer(&self, r: &Ressource, uuid: &str) -> Result<(), String> {
+        self.appeler(Method::DELETE, &format!("{}/{uuid}", r.chemin()))
+            .await?;
+        Ok(())
+    }
+
+    pub async fn lancer(
+        &self,
+        uuid: &str,
+        genre: Genre,
+        derniere_image: bool,
+    ) -> Result<Option<String>, String> {
         if genre == Genre::Service {
             self.appeler(
                 Method::POST,
-                &format!("/services/{uuid}/restart?latest=true"),
+                &format!("/services/{uuid}/restart?latest={derniere_image}"),
             )
             .await?;
             return Ok(None);

@@ -149,7 +149,7 @@ répond `enabled: false`, les autres routes de la banque 503 `bank_unavailable`,
 4. Chaque compte de la session identifié par un IBAN et tenu en euros est lié ; un compte de même IBAN déjà importé par relevé est le
    même compte (`comptes` est unique par personne et IBAN). Les liaisons précédentes restées sans compte (accès renouvelé) sont
    supprimées et leur session fermée. Une première synchronisation part en tâche de fond, puis le navigateur revient sur
-   `TIRELIRE_APP_URL` avec `banque=liee` (ou `annulee`, `expiree`, `refus`, `sans_compte`, `erreur`).
+   la page d'import de l'app (`WEB_PUBLIC_URL` suivi de `/#/tirelire/import`) avec `banque=liee` (ou `annulee`, `expiree`, `refus`, `sans_compte`, `erreur`).
 
 L'app web ouvre le lien dans l'onglet ; les apps Windows et Android l'ouvrent dans le navigateur du système, qui revient sur l'app web.
 
@@ -451,8 +451,8 @@ son dernier relevé ; les commerçants restent (`operations.commercant_id` : `ON
 | `TIRELIRE_CHIFFREMENT_CLE` | clé de 32 octets en base64 qui chiffre les IBAN (secret, obligatoire) ; la perdre rend les IBAN illisibles |
 | `TIRELIRE_ENABLEBANKING_APP_ID`, `TIRELIRE_ENABLEBANKING_KEY` | identifiant de l'application Enable Banking et sa clé privée RSA, en PEM (retours à la ligne écrits `\n`) ou en PEM encodé en base64 (secrets) ; sans les deux, pas de liaison bancaire |
 | `TIRELIRE_ENABLEBANKING_URL` | API d'Enable Banking (`https://api.enablebanking.com` si absente) |
-| `TIRELIRE_ENABLEBANKING_REDIRECT_URL` | adresse de retour de la banque, déclarée à l'identique dans l'application Enable Banking (`https://api.plbls.fr/tirelire/bank/callback` si absente) |
-| `TIRELIRE_APP_URL` | page de l'app où revient le navigateur après la banque (`https://plbls.fr/#/tirelire/import` si absente) |
+| `TIRELIRE_PUBLIC_URL` | adresse publique de l'API ; suivie de `/bank/callback`, c'est l'adresse de retour de la banque, déclarée à l'identique dans l'application Enable Banking |
+| `WEB_PUBLIC_URL` | commune : adresse de l'app, où revient le navigateur après la banque |
 | `TIRELIRE_CONTACT` | adresse de contact des pages `/privacy` et `/terms` (vide : « l'administrateur de plbls.fr ») |
 | `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD`, `GATEWAY_URL`, `GATEWAY_INTERNE_URL`, `AEGIS_URL` | communes, voir [`deploy/README.md`](../../deploy/README.md) |
 

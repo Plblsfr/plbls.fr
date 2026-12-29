@@ -22,10 +22,7 @@ use crate::{
     valhalla::{ErreurRoutage, Options},
 };
 
-const VOYAGES_MAX: i64 = 100;
 const LISTE_MAX: i64 = 200;
-const CALCULS_PAR_MINUTE: usize = 10;
-const RECHERCHES_PAR_MINUTE: usize = 60;
 
 type Reponse = Result<Response, Response>;
 type LigneResume = (
@@ -304,11 +301,11 @@ pub async fn creer_voyage(State(state): State<AppState>, p: Personne, corps: Bod
         .fetch_one(pool)
         .await
         .map_err(bd)?;
-    if n >= VOYAGES_MAX {
+    if n >= state.config().voyages_max {
         return Err(write_err(
             StatusCode::CONFLICT,
             "too_many_trips",
-            "100 voyages au plus",
+            &format!("{} voyages au plus", state.config().voyages_max),
         ));
     }
     let mut tx = pool.begin().await.map_err(bd)?;
@@ -612,10 +609,11 @@ pub async fn calculer_trajets(State(state): State<AppState>, p: Personne, corps:
         Some(id) => modele::vehicule(pool, &id, p.sub()).await.map_err(bd)?,
         None => None,
     };
-    if !state
-        .limiteur_calcul
-        .allow(p.sub(), CALCULS_PAR_MINUTE, Duration::from_secs(60))
-    {
+    if !state.limiteur_calcul.allow(
+        p.sub(),
+        state.config().calculs_minute,
+        Duration::from_secs(60),
+    ) {
         return Err(trop_de_requetes());
     }
     let demande = calcul::Demande {
@@ -646,10 +644,11 @@ pub async fn carburant_du_trajet(
         .and_then(Value::as_str)
         .filter(|c| CARBURANTS.contains(c))
         .ok_or_else(|| refus("invalid_fuel", "carburant inconnu"))?;
-    if !state
-        .limiteur_calcul
-        .allow(p.sub(), CALCULS_PAR_MINUTE, Duration::from_secs(60))
-    {
+    if !state.limiteur_calcul.allow(
+        p.sub(),
+        state.config().calculs_minute,
+        Duration::from_secs(60),
+    ) {
         return Err(trop_de_requetes());
     }
     let lieux = calcul::stations_du_trajet(&state, carburant, points, &preferences(&o))
@@ -665,10 +664,11 @@ pub async fn calculer(
 ) -> Reponse {
     let pool = state.pool();
     let v = proprio(pool, &id, p.sub()).await?;
-    if !state
-        .limiteur_calcul
-        .allow(p.sub(), CALCULS_PAR_MINUTE, Duration::from_secs(60))
-    {
+    if !state.limiteur_calcul.allow(
+        p.sub(),
+        state.config().calculs_minute,
+        Duration::from_secs(60),
+    ) {
         return Err(trop_de_requetes());
     }
     let etapes = modele::charger_etapes(pool, &v.id).await.map_err(bd)?;
@@ -710,10 +710,11 @@ pub async fn rechercher_hebergements(
             .filter(|r| (1.0..=50.0).contains(r))
             .ok_or_else(|| refus("invalid_position", "rayon_km : de 1 à 50"))?,
     };
-    if !state
-        .limiteur_recherche
-        .allow(p.sub(), RECHERCHES_PAR_MINUTE, Duration::from_secs(60))
-    {
+    if !state.limiteur_recherche.allow(
+        p.sub(),
+        state.config().requetes_minute,
+        Duration::from_secs(60),
+    ) {
         return Err(trop_de_requetes());
     }
     let pool = state.pool();
@@ -974,8 +975,9 @@ mod tests {
             c.reglages = Reglages::depuis(|k| match k {
                 "ESCALE_VALHALLA_URL" => Some(va.clone()),
                 "ESCALE_METEO_URL" | "ESCALE_TRAFIC_URL" => Some(String::new()),
-                _ => None,
-            });
+                _ => commun::env::reglage_du_depot(k).or(Some(String::new())),
+            })
+            .unwrap();
         });
         Some(Env {
             app: routes::routeur(state.clone()),
@@ -998,8 +1000,9 @@ mod tests {
                 c.reglages = Reglages::depuis(|k| match k {
                     "ESCALE_VALHALLA_URL" => Some(va.clone()),
                     "ESCALE_METEO_URL" => Some(String::new()),
-                    _ => None,
-                });
+                    _ => commun::env::reglage_du_depot(k).or(Some(String::new())),
+                })
+                .unwrap();
             }))
         }
 
@@ -1611,7 +1614,7 @@ mod tests {
             (StatusCode::BAD_GATEWAY, Some("routing_unavailable"))
         );
         let app = e.app_avec(&e.valhalla.url);
-        for _ in 0..CALCULS_PAR_MINUTE {
+        for _ in 0..10 {
             assert_eq!(
                 appel_sur(&app, "bob", "POST", &vide, Value::Null).await.0,
                 StatusCode::NOT_FOUND
@@ -1785,13 +1788,14 @@ mod tests {
                 "ESCALE_BISON_FUTE_URL" => format!("{base}/bison"),
                 "ESCALE_RADARS_URL" => format!("{base}/radars"),
                 "ESCALE_RADARS_FICHES_URL" => format!("{base}/fiches"),
-                "ESCALE_GEOCODAGE_URL" => format!("{base}/geocodage"),
+                "GEOPF_URL" => base.to_string(),
                 "ESCALE_BORNES_URL" => format!("{base}/bornes"),
                 "ESCALE_PARKINGS_URL" => format!("{base}/parkings"),
                 "ESCALE_ENSEIGNES_URL" => format!("{base}/enseignes"),
-                _ => return None,
+                _ => return commun::env::reglage_du_depot(k).or(Some(String::new())),
             })
-        });
+        })
+        .unwrap();
         r.prives = true;
         r
     }

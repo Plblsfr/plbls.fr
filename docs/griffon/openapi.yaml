@@ -91,7 +91,7 @@ paths:
     get:
       summary: Identité et permissions, y compris sans `griffon:access`
       responses:
-        "200": {description: "`{sub, name, email, permissions: {access}}`"}
+        "200": {description: "`{sub, name, email, permissions: {access}, max_file_size}` ; `max_file_size` : octets par fichier joint (`GRIFFON_FICHIER_MAX_MO`)"}
         "401": {$ref: "#/components/responses/401"}
   /sync:
     get:
@@ -196,7 +196,7 @@ paths:
         "403": {$ref: "#/components/responses/403"}
         "404": {$ref: "#/components/responses/404"}
         "409": {description: "`deleted` : note à la corbeille"}
-        "413": {description: "plus de 10 Mo"}
+        "413": {description: "plus de `max_file_size`"}
         "415": {description: "`unsupported_type`"}
   /files/{id}:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]

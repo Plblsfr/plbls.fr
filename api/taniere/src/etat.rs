@@ -7,6 +7,7 @@ use crate::{
     config::Config,
     coolify::Coolify,
     deploiement::{Delais, Livraison},
+    depot::Depot,
     entree::Entrees,
 };
 
@@ -17,6 +18,7 @@ pub struct Inner {
     relais: reqwest::Client,
     entrees: Entrees,
     coolify: Option<Coolify>,
+    depot: Option<Depot>,
     livraison: Mutex<Option<Livraison>>,
     delais: Delais,
 }
@@ -40,6 +42,7 @@ impl AppState {
         Self(Arc::new(Inner {
             entrees: Entrees::default(),
             coolify: cfg.coolify.as_ref().map(Coolify::new),
+            depot: cfg.depot.as_ref().map(Depot::new),
             livraison: Mutex::default(),
             cfg,
             pool,
@@ -71,6 +74,10 @@ impl AppState {
 
     pub fn coolify(&self) -> Option<&Coolify> {
         self.0.coolify.as_ref()
+    }
+
+    pub fn depot(&self) -> Option<&Depot> {
+        self.0.depot.as_ref()
     }
 
     pub fn livraison(&self) -> &Mutex<Option<Livraison>> {

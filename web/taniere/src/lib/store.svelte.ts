@@ -1,26 +1,15 @@
-import { api } from './api'
-import type { AdminUser } from '$plbls/lib/types'
+import { lire, nomPersonne, type PageComptes } from './acces.svelte'
 
 export interface Moi { sub: string; name: string; plbls: string; gateway: string; version: string }
 
 class Appli {
   moi = $state.raw<Moi | null>(null)
-  gens = $state.raw<AdminUser[]>([])
+  private noms = $state.raw(new Map<string, string>())
 
-  async relireGens() {
-    this.gens = await api.adminUsers('')
+  async lireNoms() {
+    this.noms = new Map((await lire<PageComptes>('/accounts?limit=200')).accounts.map((c) => [c.sub, nomPersonne(c)]))
   }
-  duCompte(sub: string | null | undefined): AdminUser | undefined {
-    return sub ? this.gens.find((g) => g.sub === sub) : undefined
-  }
-  nomDe(id: string, secours: string): string {
-    const g = this.gens.find((x) => x.id === id)
-    return g?.name || g?.pseudo || secours
-  }
-  nomDuCompte(sub: string | null | undefined, secours: string): string {
-    const g = this.duCompte(sub)
-    return g?.name || g?.pseudo || secours
-  }
+  nomDuCompte = (sub: string) => this.noms.get(sub) ?? sub
 }
 
 export const app = new Appli()

@@ -5,7 +5,7 @@
   import Entete from '../../components/Entete.svelte'
   import { garderPlace } from '../../lib/place.svelte'
   import { fermableParRetour } from '../../lib/retour'
-  import { hrefs, router } from '../../lib/route.svelte'
+  import { router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import { message, pelliculeApi, type Album, type Media, type Recherche } from './api'
   import { analyseur } from './analyseur.svelte'
@@ -23,7 +23,7 @@
   import PelliculeVersAlbum from './PelliculeVersAlbum.svelte'
   import PelliculeVisionneuse from './PelliculeVisionneuse.svelte'
   import { pellicule } from './pellicule.svelte'
-  import { FILTRE, aPreparer, albumsNommes, dansZone, joursRestants, vueDe } from './vues'
+  import { FILTRE, aPreparer, albumsNommes, dansZone, hrefPellicule, joursRestants, vueDe } from './vues'
 
   let { section, id }: { section?: string; id?: string } = $props()
 
@@ -77,7 +77,7 @@
 
   function chercher(v: string) {
     demande = v.trim()
-    const href = hrefs.pellicule('recherche', v.trim() || undefined)
+    const href = hrefPellicule('recherche', v.trim() || undefined)
     if (vue === 'recherche') router.remplacer(href)
     else if (v.trim()) router.go(href)
   }
@@ -108,7 +108,7 @@
 
   const ajouter = (liste: Media[], a: Album) => agir(async () => {
     const n = await pellicule.ajouterAuAlbum(a, liste)
-    notify.ok(`${pluriel(n, 'élément ajouté', 'éléments ajoutés')} à « ${a.name} »`, { label: 'Ouvrir', run: () => router.go(hrefs.pellicule('album', a.id)) })
+    notify.ok(`${pluriel(n, 'élément ajouté', 'éléments ajoutés')} à « ${a.name} »`, { label: 'Ouvrir', run: () => router.go(hrefPellicule('album', a.id)) })
   })
 
   async function dansUnNouvelAlbum(liste: Media[]) {
@@ -119,7 +119,7 @@
   const rangeables = $derived((pellicule.albums ?? []).filter((a) => a.role !== 'read'))
 
   function choisirPour(a: Album) {
-    router.go(hrefs.pellicule())
+    router.go(hrefPellicule())
     pourAlbum = a
   }
 
@@ -127,7 +127,7 @@
     await agir(async () => {
       const n = await pellicule.ajouterAuAlbum(a, selection)
       notify.ok(`${pluriel(n, 'élément ajouté', 'éléments ajoutés')} à « ${a.name} »`)
-      router.go(hrefs.pellicule('album', a.id))
+      router.go(hrefPellicule('album', a.id))
     })
   }
 
@@ -180,10 +180,10 @@
       } },
       ...autres.slice(0, 12).map((a, k) => ({ label: `C’est ${a.name}`, sep: k === 0, run: async () => {
         if (!(await confirmer({ titre: `Fusionner avec ${a.name} ?`, message: 'Les photos de cette personne rejoignent celles de l’autre.', action: 'Fusionner' }))) return
-        await agir(async () => { await pellicule.fusionnerPersonne(p, a); router.go(hrefs.pellicule('personnes', a.id)) }, false)
+        await agir(async () => { await pellicule.fusionnerPersonne(p, a); router.go(hrefPellicule('personnes', a.id)) }, false)
       } })),
       { label: 'Ignorer cette personne', sep: true, run: async () => {
-        await agir(async () => { await pellicule.masquer(p, true); router.remonter(hrefs.pellicule('personnes')); notify.annulable(`« ${p.name ?? 'Sans nom'} » ignorée. Ses photos restent.`, () => pellicule.masquer(p, false)) }, false)
+        await agir(async () => { await pellicule.masquer(p, true); router.remonter(hrefPellicule('personnes')); notify.annulable(`« ${p.name ?? 'Sans nom'} » ignorée. Ses photos restent.`, () => pellicule.masquer(p, false)) }, false)
       } },
     ]
   }
@@ -200,7 +200,7 @@
       ...(selection.length === 1 ? [{ label: 'Utiliser comme couverture', run: () => void agir(async () => { d.album = await pelliculeApi.modifierAlbum(d.album.id, { cover_id: selection[0].id }); void pellicule.chargerAlbums() }) }] : []),
       { label: 'Supprimer l’album', danger: true, sep: true, run: async () => {
         if (!(await confirmer({ titre: `Supprimer « ${d.album.name} » ?`, message: 'Les photos restent dans ta photothèque.', action: 'Supprimer', destructif: true }))) return
-        await agir(async () => { await pelliculeApi.supprimerAlbum(d.album.id); pellicule.albums = (pellicule.albums ?? []).filter((a) => a.id !== d.album.id); router.remonter(hrefs.pellicule('albums')) })
+        await agir(async () => { await pelliculeApi.supprimerAlbum(d.album.id); pellicule.albums = (pellicule.albums ?? []).filter((a) => a.id !== d.album.id); router.remonter(hrefPellicule('albums')) })
       } },
     ]
   }
@@ -209,7 +209,7 @@
   let boutonPersonne = $state<HTMLButtonElement>()
   const ici = $derived(!zone ? 0 : liste?.charge && !liste.next ? medias.length : (pellicule.lieux?.filter((l) => dansZone(l, zone)).length ?? medias.length))
   const titre = $derived(zone ? `${pluriel(ici, 'photo')} ici` : vue === 'album' ? (detail?.album.name ?? 'Album') : vue === 'personne' ? (ensemble ? nomsEnsemble.join(' et ') : (personne?.name ?? 'Sans nom')) : TITRES[vue])
-  const retour = $derived(zone ? { label: 'Carte', href: hrefs.pellicule('carte') } : vue === 'album' ? { label: 'Albums', href: hrefs.pellicule('albums') } : vue === 'personne' ? { label: 'Personnes', href: hrefs.pellicule('personnes') } : undefined)
+  const retour = $derived(zone ? { label: 'Carte', href: hrefPellicule('carte') } : vue === 'album' ? { label: 'Albums', href: hrefPellicule('albums') } : vue === 'personne' ? { label: 'Personnes', href: hrefPellicule('personnes') } : undefined)
   const importable = $derived((vue === 'photos' && !(liste?.charge && !medias.length)) || (vue === 'album' && peutAjouter && !!medias.length))
   const selectionAMoi = $derived(selection.every((m) => pellicule.aMoi(m)))
   const enRoute = $derived(pellicule.imports.filter((i) => i.suivi.etat !== 'fini' && i.suivi.etat !== 'present').length)
@@ -265,7 +265,7 @@
     </header>
   {:else}
     <Entete {titre} {retour} {outils} detail={vue === 'album' && detail ? pluriel(detail.album.count, 'élément') : undefined} action={importable ? importation : undefined}
-      recherche={vue === 'album' ? undefined : { label: 'Rechercher dans tes photos', valeur: q, delai: 400, oninput: (v) => (q = v), onrecherche: chercher, onfermer: () => { if (vue === 'recherche') router.remonter(hrefs.pellicule()) } }} />
+      recherche={vue === 'album' ? undefined : { label: 'Rechercher dans tes photos', valeur: q, delai: 400, oninput: (v) => (q = v), onrecherche: chercher, onfermer: () => { if (vue === 'recherche') router.remonter(hrefPellicule()) } }} />
   {/if}
   {#if pellicule.imports.length && !importer}
     {@const total = pellicule.imports.length}
@@ -325,7 +325,7 @@
         {/if}
         {#if vue === 'album' && pellicule.albumAbsent}
           <EtatVide icone="image" titre="Album introuvable" texte="Il a été supprimé, ou n’est plus partagé avec toi.">
-            {#snippet action()}<Bouton variante="contour" onclick={() => router.go(hrefs.pellicule('albums'))}>Voir mes albums</Bouton>{/snippet}
+            {#snippet action()}<Bouton variante="contour" onclick={() => router.go(hrefPellicule('albums'))}>Voir mes albums</Bouton>{/snippet}
           </EtatVide>
         {:else if liste ? !liste.charge : !detail}
           <Attente titre={vue === 'album' ? 'Cet album ne s’affiche pas' : 'Les photos ne s’affichent pas'} erreur={liste ? liste.erreur : pellicule.erreurAlbum} reessayer={() => relireListe()}>

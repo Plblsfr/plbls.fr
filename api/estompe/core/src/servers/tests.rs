@@ -76,7 +76,8 @@ pub(crate) async fn appel(
     chemin: &str,
     corps: Option<&str>,
 ) -> (StatusCode, Value) {
-    let r = testutil::connecter(Request::builder(), chemin, qui)
+    let r = Request::builder()
+        .header("authorization", format!("Bearer {qui}"))
         .method(methode)
         .uri(chemin)
         .body(corps.map_or_else(Body::empty, |c| Body::from(c.to_string())))

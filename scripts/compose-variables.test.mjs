@@ -2,17 +2,17 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { lireVariables } from './check-variables.mjs'
 
 const racine = new URL('..', import.meta.url)
 const lire = (chemin) => readFileSync(new URL(chemin, racine), 'utf8')
 const fichiers = execFileSync('git', ['ls-files', 'deploy/*/docker-compose.*.yml'], { cwd: racine, encoding: 'utf8' }).trim().split('\n')
-const compose = fichiers.map(lire).join('\n')
 const exemples = execFileSync('git', ['ls-files', 'deploy/.env.example', 'deploy/*/.env.example'], { cwd: racine, encoding: 'utf8' }).trim().split('\n')
 const cles = (chemin) => [...lire(chemin).matchAll(/^(?:# )?([A-Z][A-Z0-9_]+)=/gm)].map((m) => m[1])
 const nom = (f) => f.match(/docker-compose\.(.+)\.yml$/)[1]
 const INTERPOLES = ['redis', 'livekit', 'valhalla', 'photon']
 const SANS_VARIABLE = ['transcribe', 'cdn']
-const documentees = Object.fromEntries([...lire('deploy/README.md').matchAll(/^\| `([a-z-]+)` \| ((?:`[A-Z][A-Z0-9_]+`(?:, )?)+) \|$/gm)].map((m) => [m[1], [...m[2].matchAll(/`(\w+)`/g)].map((v) => v[1])]))
+const variables = lireVariables(lire('variables.toml'))
 
 test('un fichier par service, rejoignant le réseau commun', () => {
   for (const f of fichiers) {
@@ -31,16 +31,12 @@ test('les variables viennent de env_file: .env, jamais recopiées une à une', (
   }
 })
 
-test('chaque variable des .env.example est documentée pour un service ou lue par un compose', () => {
-  const connues = new Set([...Object.values(documentees).flat(), ...[...compose.matchAll(/\$\{([A-Z][A-Z0-9_]+)/g)].map((m) => m[1])])
-  assert.deepEqual(exemples.flatMap(cles).filter((c) => !connues.has(c)), [])
+test('chaque variable des .env.example est attribuée à un service', () => {
+  assert.deepEqual(exemples.flatMap(cles).filter((c) => !variables.get(c)?.services.length), [])
 })
 
-test('un jeton aegis n\'est documenté que pour aegis et son client', () => {
-  const jetons = [...new Set(Object.values(documentees).flat().filter((c) => c.startsWith('AEGIS_TOKEN_')))]
+test('un jeton aegis n\'est attribué qu\'à aegis et son client', () => {
+  const jetons = [...variables].filter(([c]) => c.startsWith('AEGIS_TOKEN_'))
   assert.ok(jetons.length > 0)
-  for (const j of jetons) {
-    const lecteurs = Object.keys(documentees).filter((s) => documentees[s].includes(j))
-    assert.ok(lecteurs.includes('aegis') && lecteurs.length <= 2, `${j} : ${lecteurs}`)
-  }
+  for (const [j, { services }] of jetons) assert.ok(services.includes('aegis') && services.length <= 2, `${j} : ${services}`)
 })

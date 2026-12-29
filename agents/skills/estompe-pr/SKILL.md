@@ -24,8 +24,8 @@ allowed-tools: Bash(git *), Bash(gh *), Bash(*/scripts/estompe/check.sh*), Read,
 
 ## 2. Changelog technique
 - Obligatoire sauf pour les branches `ci/`, `docs/` et `release/` (la CI échoue sinon).
-- Créer `changelog.d/<slug-court>.md` dans le worktree, au format décrit par `changelog.d/README.md` : `- [x] <Titre> (#<n>). Ce qui change. Non fait : … Non vérifié : …`.
-- Ne pas toucher à `CHANGELOG.md` : la PR de livraison y regroupe les entrées. Les notes de version des utilisateurs ne sont pas dans le dépôt (administration › Nouveautés).
+- Créer `changelog.d/<slug-court>.md` dans le worktree, au format décrit par `changelog.d/README.md` : ligne `- [x]`, `## Note` et `## Déploiement` (`Rien` si vide). Contrôle : `node scripts/estompe/changelog.mjs --verifier`.
+- Ne pas toucher à `CHANGELOG.md` : la PR de livraison y regroupe les entrées.
 - Commit : `<type>(<portée>): changelog` (type de la branche).
 
 ## 3. Push et PR

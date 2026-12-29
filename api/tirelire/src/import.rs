@@ -22,9 +22,6 @@ use crate::{
     normalisation, personnes, releves,
 };
 
-pub const REQUETE_MAX: usize = 32 * 1024 * 1024;
-pub const FICHIER_MAX: usize = 8 * 1024 * 1024;
-pub const FICHIERS_MAX: usize = 24;
 const NOM_MAX: usize = 200;
 
 type Parseur = fn(&[Page]) -> Result<Releve, Refus>;
@@ -297,8 +294,9 @@ pub async fn traiter(
     coffre: &Coffre,
     sub: &str,
     octets: Vec<u8>,
+    fichier_max: usize,
 ) -> Result<Value, sqlx::Error> {
-    if octets.len() > FICHIER_MAX {
+    if octets.len() > fichier_max {
         return Ok(refus("too_large", "fichier trop volumineux"));
     }
     let empreinte = empreinte(&octets);
@@ -365,14 +363,20 @@ pub async fn importer(
         if champ.name() != Some("file") {
             continue;
         }
-        if resultats.len() >= FICHIERS_MAX {
+        if resultats.len() >= state.config().fichiers_max {
             return Err(invalide("trop de fichiers dans un même envoi"));
         }
         let nom = nom_de(&champ);
         let octets = champ.bytes().await.map_err(illisible)?.to_vec();
-        let mut resultat = traiter(state.pool(), state.coffre(), p.sub(), octets)
-            .await
-            .map_err(bd)?;
+        let mut resultat = traiter(
+            state.pool(),
+            state.coffre(),
+            p.sub(),
+            octets,
+            state.config().fichier_max,
+        )
+        .await
+        .map_err(bd)?;
         resultat["file"] = Value::String(nom);
         resultats.push(resultat);
     }

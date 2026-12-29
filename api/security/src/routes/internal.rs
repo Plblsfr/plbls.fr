@@ -6,7 +6,7 @@ use axum::{
     extract::{Path, Query, State},
     http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Response},
-    routing::get,
+    routing::{get, put},
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -23,6 +23,10 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/internal/users", get(users))
         .route("/internal/users/{id}/roles", get(roles))
+        .route(
+            "/internal/users/{id}/suspension",
+            put(suspendre).delete(retablir),
+        )
 }
 
 /// Compare le Bearer reçu au token statique, à temps constant.
@@ -89,6 +93,51 @@ async fn roles(
     }
 }
 
+async fn suspendre(state: State<AppState>, headers: HeaderMap, id: Path<String>) -> Response {
+    activer(state, headers, id, false).await
+}
+
+async fn retablir(state: State<AppState>, headers: HeaderMap, id: Path<String>) -> Response {
+    activer(state, headers, id, true).await
+}
+
+async fn activer(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    actif: bool,
+) -> Response {
+    if let Some(r) = refus(&state, &headers) {
+        return r;
+    }
+    if !id_valide(&id) {
+        return (StatusCode::BAD_REQUEST, "id invalide").into_response();
+    }
+    match changer_etat(&state, &id, actif).await {
+        Ok(true) => StatusCode::NO_CONTENT.into_response(),
+        Ok(false) => StatusCode::NOT_FOUND.into_response(),
+        Err(e) => {
+            tracing::warn!("suspension d'un compte: {e:#}");
+            StatusCode::BAD_GATEWAY.into_response()
+        }
+    }
+}
+
+async fn changer_etat(state: &AppState, id: &str, actif: bool) -> anyhow::Result<bool> {
+    if !state.oidc.activer(id, actif).await? {
+        return Ok(false);
+    }
+    if actif {
+        state.store.retablir(id).await?;
+    } else {
+        state.store.suspendre(id).await?;
+        if let Err(e) = state.oidc.fermer_autres_sessions(id, None).await {
+            tracing::warn!("sessions d'un compte suspendu: {e:#}");
+        }
+    }
+    Ok(true)
+}
+
 fn page_suivante(trouves: usize, first: u32, max: u32) -> Option<u32> {
     (trouves == max as usize)
         .then(|| first.checked_add(max))
@@ -109,7 +158,7 @@ struct Params {
     max: Option<u32>,
 }
 
-/// `GET /internal/users?email=jean&first=0&max=20` → `{users: [{id, email, name}], first, max, next}`.
+/// `GET /internal/users?email=jean&first=0&max=20` → `{users: [{id, email, name, enabled}], first, max, next}`.
 /// `next` = valeur de `first` de la page suivante, `null` en dernière page. Une page peut contenir moins de
 /// `max` comptes (ceux dont seul le nom correspond sont écartés) : on s'arrête quand `next` est `null`.
 async fn users(
@@ -139,7 +188,7 @@ async fn users(
     let users: Vec<_> = found
         .into_iter()
         .filter(|u| commence_par(u.email.as_deref(), &prefix))
-        .map(|u| json!({"id": u.id, "email": u.email, "name": u.nom()}))
+        .map(|u| json!({"id": u.id, "email": u.email, "name": u.nom(), "enabled": u.enabled.unwrap_or(true)}))
         .collect();
     (
         [(header::CACHE_CONTROL, "no-store")],
@@ -193,6 +242,36 @@ mod tests {
         assert_eq!(lire(state.clone(), "desactive", "interne").await.0, 404);
         assert_eq!(lire(state.clone(), "inconnu", "interne").await.0, 404);
         assert_eq!(lire(state, "a%2Fb", "interne").await.0, 400);
+    }
+
+    #[tokio::test]
+    async fn suspension_coupe_keycloak_les_sessions_et_redis() {
+        let Some((mut state, kc)) = etat().await else {
+            return;
+        };
+        let mut reglages = (*state.settings).clone();
+        reglages.internal.token = "interne".into();
+        state.settings = std::sync::Arc::new(reglages);
+        let appeler = |methode: &'static str, id: &'static str, jeton: &'static str| {
+            let r = Request::builder()
+                .method(methode)
+                .uri(format!("/internal/users/{id}/suspension"))
+                .header("authorization", format!("Bearer {jeton}"))
+                .body(axum::body::Body::empty())
+                .unwrap();
+            let app = router().with_state(state.clone());
+            async move { app.oneshot(r).await.unwrap().status().as_u16() }
+        };
+        assert_eq!(appeler("PUT", "a-suspendre", "autre").await, 401);
+        assert_eq!(appeler("PUT", "inconnu", "interne").await, 404);
+        assert_eq!(appeler("PUT", "a-suspendre", "interne").await, 204);
+        assert!(kc.compte().desactive);
+        assert!(kc.compte().sessions.is_empty());
+        let suspendu = state.store.suspendu("a-suspendre").await.unwrap();
+        assert_eq!(appeler("DELETE", "a-suspendre", "interne").await, 204);
+        assert!(suspendu);
+        assert!(!kc.compte().desactive);
+        assert!(!state.store.suspendu("a-suspendre").await.unwrap());
     }
 
     #[test]

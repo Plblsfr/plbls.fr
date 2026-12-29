@@ -26,14 +26,15 @@ async fn main() -> anyhow::Result<()> {
         }
     };
     let pool = PgPoolOptions::new()
-        .max_connections(10)
+        .max_connections(commun::env::connexions_max(&env))
         .connect_lazy(&cfg.database_url)?;
     taniere::MIGRATIONS.run(&pool).await?;
-    let port = cfg.port;
-    let listener =
-        tokio::net::TcpListener::bind(SocketAddr::from((Ipv4Addr::UNSPECIFIED, port))).await?;
-    tracing::info!("taniere sur :{port}");
+    let (port, public) = (cfg.port, cfg.port_public);
+    let ecouter =
+        |port| tokio::net::TcpListener::bind(SocketAddr::from((Ipv4Addr::UNSPECIFIED, port)));
+    let (prive, ouvert) = (ecouter(port).await?, ecouter(public).await?);
+    tracing::info!("taniere sur :{port}, signalements de Plbls sur :{public}");
     let etat = taniere::AppState::new(cfg, pool);
-    taniere::serve(listener, etat, arret()).await?;
+    taniere::serve(prive, ouvert, etat, arret()).await?;
     Ok(())
 }

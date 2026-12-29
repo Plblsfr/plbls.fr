@@ -121,7 +121,7 @@ it('CSP : lecteurs en iframe seulement, médias et requêtes sans joker (web, Wi
   for (const csp of [tauri, android]) expect(dir(csp, 'connect-src')).toContain('https://api.plbls.fr')
   for (const d of ['img-src', 'media-src', 'connect-src']) expect(dir(web, d)).toContain('$PELLICULE_PUBLIC_URL')
   expect(dir(web, 'connect-src')).toContain('$ESCALE_PUBLIC_URL')
-  for (const csp of [tauri, android]) expect(dir(csp, 'connect-src')).toContain('https://taniere.plbls.fr')
+  for (const csp of [tauri, android]) expect(dir(csp, 'connect-src')).not.toContain('taniere')
 })
 
 it('apps : le navigateur système n’ouvre que des liens https, mailto et tel', () => {

@@ -10,6 +10,7 @@
   import GriffonPersonnes from './GriffonPersonnes.svelte'
   import { apresJet, jeter, recuperer } from './gestes.svelte'
   import { griffon, refusAvantEnvoi } from './griffon.svelte'
+  import { app } from '../../lib/store.svelte'
   import { telecharger } from '../../lib/telechargements.svelte'
   import { router } from '../../lib/route.svelte'
   import { hrefNote, hrefTag, quand } from './vues'
@@ -40,7 +41,7 @@
   })
 
   function joindre(f: File): Promise<string> {
-    return griffon.joindre(id, f, f.name, refusAvantEnvoi(f))
+    return griffon.joindre(id, f, f.name, refusAvantEnvoi(f, app.griffonMe?.max_file_size ?? Infinity))
   }
 
   const inclusion = (titre: string) => {

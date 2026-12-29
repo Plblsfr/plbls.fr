@@ -16,15 +16,15 @@ use sha2::{Digest, Sha256};
 
 type Hmac256 = Hmac<Sha256>;
 
-pub const MAX_PARTICIPANTS: usize = 10;
 const VALIDITE_JETON: i64 = 3600;
 const VALIDITE_API: i64 = 60;
 const DELAI: Duration = Duration::from_secs(5);
 
-pub fn capacite(limite: i32) -> usize {
-    match usize::try_from(limite) {
-        Ok(n) if (1..=MAX_PARTICIPANTS).contains(&n) => n,
-        _ => MAX_PARTICIPANTS,
+pub fn capacite(limite: i32, max: i32) -> usize {
+    if (1..=max).contains(&limite) {
+        limite as usize
+    } else {
+        max as usize
     }
 }
 
@@ -342,7 +342,7 @@ impl Lk {
         self.rpc(
             "CreateRoom",
             &salle(salon),
-            json!({ "name": salle(salon), "max_participants": MAX_PARTICIPANTS + 1, "empty_timeout": 300 }),
+            json!({ "name": salle(salon), "max_participants": self.cfg.max_participants + 1, "empty_timeout": 300 }),
         )
         .await?;
         let mut personnes = 0;
@@ -354,7 +354,7 @@ impl Lk {
                 personnes += 1;
             }
         }
-        if personnes >= capacite(limite) {
+        if personnes >= capacite(limite, self.cfg.max_participants) {
             return Err(Erreur::Complet);
         }
         Ok(())
@@ -446,6 +446,7 @@ mod tests {
             api_url: "http://127.0.0.1:1".into(),
             key: "k".into(),
             secret: SECRET.clone(),
+            max_participants: 10,
             max_screen_fps: 0,
             max_screen_height: 0,
             allow_video: false,
@@ -468,6 +469,7 @@ mod tests {
             api_url: "http://127.0.0.1:1".into(),
             key: "k".into(),
             secret: SECRET.clone(),
+            max_participants: 10,
             max_screen_fps: 0,
             max_screen_height: 0,
             allow_video: video,
@@ -624,11 +626,11 @@ mod tests {
     fn utilitaires() {
         assert_eq!(
             (
-                capacite(0),
-                capacite(-1),
-                capacite(4),
-                capacite(10),
-                capacite(99)
+                capacite(0, 10),
+                capacite(-1, 10),
+                capacite(4, 10),
+                capacite(10, 10),
+                capacite(99, 10)
             ),
             (10, 10, 4, 10, 10)
         );

@@ -1106,6 +1106,7 @@ mod tests {
         let Some(e) = env(&[
             ("VAPID_PUBLIC_KEY", "pub"),
             ("VAPID_PRIVATE_KEY", "priv"),
+            ("VAPID_SUBJECT", "admin@exemple.fr"),
             ("FCM_SERVICE_ACCOUNT", "x"),
         ])
         .await
@@ -1270,6 +1271,7 @@ mod tests {
         let Some(e) = env(&[
             ("VAPID_PUBLIC_KEY", publique.as_str()),
             ("VAPID_PRIVATE_KEY", privee.as_str()),
+            ("VAPID_SUBJECT", "admin@exemple.fr"),
         ])
         .await
         else {

@@ -118,13 +118,23 @@ mod tests {
         let settings = Settings::depuis(&Env::depuis([
             ("REDIS_URL", "redis://redis:6379"),
             ("GATEWAY_IDENTITE_SECRET", "id"),
-            ("GATEWAY__OIDC__ISSUER", "https://auth/realms/x"),
+            ("DOMAINE", "exemple.fr"),
+            ("GATEWAY_URL", "https://api.exemple.fr/security"),
+            ("WEB_PUBLIC_URL", "https://exemple.fr"),
+            ("KEYCLOAK_ISSUER", "https://auth.exemple.fr/realms/x"),
+            ("GATEWAY_COOKIE", "sid"),
+            ("GATEWAY_MOT_DE_PASSE_MIN", "8"),
+            ("GATEWAY_MOT_DE_PASSE_MAX", "128"),
+            ("GATEWAY_ESSAIS_MOT_DE_PASSE", "10"),
+            ("GATEWAY_ENVOIS_CODE", "5"),
+            ("GATEWAY_ESSAIS_CODE", "5"),
+            ("GATEWAY__INTERNAL__MAX_PAGE_SIZE", "100"),
             ("GATEWAY__OIDC__CLIENT_SECRET", "cs"),
         ]))
         .unwrap();
         let app: Router = Router::new().layer(cors(Arc::new(settings)));
         let demande = Request::options("/auth/account")
-            .header(header::ORIGIN, "https://plbls.fr")
+            .header(header::ORIGIN, "https://exemple.fr")
             .header(header::ACCESS_CONTROL_REQUEST_METHOD, "GET")
             .body(Body::empty())
             .unwrap();

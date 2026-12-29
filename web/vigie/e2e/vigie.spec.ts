@@ -8,7 +8,7 @@ async function simuler(page: Page) {
       { id: 1, name: 'Site', group: 'Web', state: 'up', since: null, latency_ms: 42, days: jours },
       { id: 2, name: 'Vocal', group: 'Estompe', state: 'down', since: new Date(Date.now() - 600_000).toISOString(), latency_ms: null, days: [] },
     ]
-    return route.fulfill({ json: { today: '2026-12-22', updated_at: new Date().toISOString(), monitors, incidents: [{ id: 1, monitor_id: 2, name: 'Vocal', started_at: new Date(Date.now() - 600_000).toISOString(), ended_at: null }] } })
+    return route.fulfill({ json: { today: '2026-12-22', history_days: 90, updated_at: new Date().toISOString(), monitors, incidents: [{ id: 1, monitor_id: 2, name: 'Vocal', started_at: new Date(Date.now() - 600_000).toISOString(), ended_at: null }] } })
   })
 }
 

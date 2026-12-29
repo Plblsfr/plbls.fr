@@ -1,6 +1,6 @@
 import type { ReportInput } from '../../lib/types'
 import { config } from '../../lib/config'
-import { reportPlatform } from '../../blocks/signalements/report'
+import { reportPlatform } from '../../sections/signalements/report'
 
 export interface Idee { titre: string; pourquoi: string; page: string; adresse: string; vue: string; changements: string[]; rapport: string; images: Blob[] }
 
@@ -24,11 +24,11 @@ export function lireIdee(d: unknown): Idee | null {
 const octets = (t: string) => new TextEncoder().encode(t)
 const couper = (t: string) => (octets(t).length <= RAPPORT_MAX ? t : new TextDecoder().decode(octets(t).slice(0, RAPPORT_MAX)).replace(/\uFFFD+$/, '') + COUPE)
 
-export function signalementDe(i: Idee, fichiers: string[]): ReportInput {
+export function signalementDe(i: Idee): ReportInput {
   const liste = i.changements.map((c) => `- ${c}`).join('\n')
   const description = [i.pourquoi, `Page : ${i.page} (${i.vue})`, `Ce qui change :\n${liste}`].filter(Boolean).join('\n\n')
   return {
-    title: i.titre, category: 'interface', platform: reportPlatform(), file_ids: fichiers,
+    service: 'estompe', title: i.titre, category: 'interface', platform: reportPlatform(),
     description: description.length > 3900 ? `${description.slice(0, 3900)}…` : description,
     tech: { Page: i.page, Adresse: i.adresse, Vue: i.vue, Version: __APP_VERSION__ }, logs: couper(i.rapport),
   }

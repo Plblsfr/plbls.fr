@@ -18,13 +18,15 @@ export interface AdminOverview {
 export interface Badge { id: string; name: string; icon: string; color: string; description: string; icon_version: number; sort_order: number; created_at: string }
 export type BadgeInput = Pick<Badge, 'name' | 'color' | 'description' | 'sort_order'>
 export interface AdminBadge extends Badge { holders: { id: string; pseudo: string }[] }
-export interface AdminUser { id: string; pseudo: string; sub?: string; name?: string | null; created_at: string; suspended: boolean; admin?: boolean; servers: number; messages: number }
+export interface AdminUser { id: string; pseudo: string; sub?: string; name?: string | null; created_at: string; admin?: boolean; servers: number; messages: number }
 /** Tailles maximales en octets (`limits` de `GET /me`, évènement `limits.updated`), réglées dans l'administration. */
 export interface Limites { file: number; video: number; voice: number; avatar: number; camera_background: number; emoji: number }
+/** Plafonds réglés sur le serveur (`maximums` de `GET /me`). */
+export interface Maximums { participants: number; message_length: number; voice_minutes: number; emojis: number; sounds: number; sound_bytes: number }
 export interface AdminLimit { key: string; label: string; description: string; bytes: number; default: number; min: number; max: number; custom: boolean; updated_at: string | null }
 export interface AdminLimits { limits: AdminLimit[]; storage_bytes: number }
 export interface AdminStats {
-  users: number; new_users_7d: number; suspended: number; servers: number; messages: number; messages_24h: number
+  users: number; new_users_7d: number; servers: number; messages: number; messages_24h: number
   files: number; storage_bytes: number; errors_24h: number
 }
 export interface EtapeBienvenue { title: string; text: string }
@@ -37,17 +39,17 @@ export interface Changelog { entries: ChangelogEntry[]; unread: number; seen_at:
 export interface AdminLogEntry { at: string; actor: string; action: string; target: string }
 export type ReportStatus = 'new' | 'in_progress' | 'resolved' | 'rejected' | 'duplicate'
 export interface Report {
-  id: string; created_at: string; title: string; category: string; platform: string; status: ReportStatus; duplicate_of: string | null
-  author?: string; author_id?: string; author_sub?: string; replies?: { text: string; at: string }[]; notified?: boolean; seen?: boolean; description?: string; tech?: Record<string, string>; logs?: string; notes?: string; attachments?: Attachment[]
+  id: string; created_at: string; service: string; title: string; category: string; platform: string; status: ReportStatus; duplicate_of: string | null
+  author?: string; author_sub?: string; replies?: { text: string; at: string }[]; seen?: boolean; description?: string; tech?: Record<string, string>; logs?: string; notes?: string; attachments?: { id: string; mime: string }[]
 }
-export interface ReportInput { title: string; description: string; category: string; platform: string; tech: Record<string, string>; logs: string; file_ids: string[] }
+export interface ReportInput { service: string; title: string; description: string; category: string; platform: string; tech: Record<string, string>; logs: string }
 export interface AdminError { at: string; method: string; path: string; status: number }
 export interface Capacite { allow: string[]; deny: string[] }
 export type Capacites = Record<string, Capacite>
-export interface Me { activated: boolean; allowed: boolean; admin?: boolean; rights?: ('access' | 'admin')[]; capabilities?: Capacites; id?: string; pseudo?: string; sub?: string; cinema?: boolean; max_video_size?: number; limits?: Partial<Limites>; transcription?: '' | 'alpha' | 'on'; blocks?: string[]; account_name?: string; access_requests?: Record<string, EtatDemande> }
+export interface Me { activated: boolean; allowed: boolean; admin?: boolean; rights?: ('access' | 'admin')[]; capabilities?: Capacites; id?: string; pseudo?: string; sub?: string; cinema?: boolean; max_video_size?: number; limits?: Partial<Limites>; maximums?: Maximums; transcription?: '' | 'alpha' | 'on'; blocks?: string[]; account_name?: string; access_requests?: Record<string, EtatDemande> }
 export type EtatDemande = 'pending' | 'refused' | 'granted'
 export interface LienInvitation { name: string; icon_version: number; members: number; invited_by: string; server_id?: string | null; opens_access?: boolean }
-export interface DemandeAcces { id: string; sub: string; service: string; permission: string; name: string; created_at: string; user_id: string | null }
+export interface DemandeAcces { id: string; sub: string; permission: string; name: string; created_at: string }
 /** `icon_version` : 0 sans icône ; change à chaque modification. */
 export interface Server { id: string; name: string; owner_id: string; icon_version: number }
 /** Clés de permission, dans l'ordre de l'API (voir docs/openapi.yaml, schéma Permissions). */

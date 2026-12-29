@@ -5,7 +5,7 @@
   import { router } from '../lib/route.svelte'
   import Entete from './Entete.svelte'
   import { app } from '../lib/store.svelte'
-  import { NOMS_SERVICES, type Service } from '../lib/services'
+  import { nomDuService, type Service } from '../lib/services'
 
   let { charger, service, dedans = false, ...props }: { charger: () => Promise<{ default: Component<P> }>; service?: Service; dedans?: boolean } & P = $props()
   // svelte-ignore state_referenced_locally
@@ -17,7 +17,7 @@
   }
 
   const avecEntete = $derived(!dedans && !!ongletsService(router.page))
-  const nom = $derived(service ? NOMS_SERVICES[service] : '')
+  const nom = $derived(service ? nomDuService(service) : '')
   const lisibleSansService = $derived(service === 'griffon' || service === 'escale')
   const enPanne = $derived(!!service && !!app.pannes[service] && !lisibleSansService)
   const attendu = $derived(!!service && service !== 'escale' && !!app.attentes[service] && !app.pannes[service])

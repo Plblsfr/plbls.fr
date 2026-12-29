@@ -153,6 +153,7 @@ impl Contexte {
         }
         let (ctx, state, salon) = (self.clone(), state.clone(), salon.clone());
         tokio::spawn(async move {
+            ctx.musique.relier(state.config());
             let suite = ctx
                 .musique
                 .suite(&state.config().youtube_key, &ecoutes(&e))

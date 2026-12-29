@@ -13,8 +13,6 @@ use crate::{chiffrement, etat::AppState, objets};
 const DELAI_IMAGE: Duration = Duration::from_secs(120);
 const DELAI_VIDEO: Duration = Duration::from_secs(4 * 3600);
 const MINIATURE: u32 = 256;
-const APERCU: u32 = 2048;
-const VIDEO: u32 = 1080;
 
 #[derive(Debug, Default, PartialEq)]
 pub struct Infos {
@@ -290,9 +288,9 @@ async fn sonder(fichier: &Path, mime: &str) -> Video {
     }
 }
 
-async fn transcoder(fichier: &Path, sortie: &Path) -> Result<(), String> {
+async fn transcoder(fichier: &Path, sortie: &Path, hauteur: u32) -> Result<(), String> {
     let filtre = format!(
-        "scale='trunc(min(1,{VIDEO}/min(iw,ih))*iw/2)*2':'trunc(min(1,{VIDEO}/min(iw,ih))*ih/2)*2'"
+        "scale='trunc(min(1,{hauteur}/min(iw,ih))*iw/2)*2':'trunc(min(1,{hauteur}/min(iw,ih))*ih/2)*2'"
     );
     lancer(
         "ffmpeg",
@@ -332,9 +330,13 @@ async fn transcoder(fichier: &Path, sortie: &Path) -> Result<(), String> {
     .map(|_| ())
 }
 
-pub async fn deriver_rendu(source: &Path, dossier: &Path) -> Result<(PathBuf, PathBuf), String> {
+pub async fn deriver_rendu(
+    source: &Path,
+    dossier: &Path,
+    pixels: u32,
+) -> Result<(PathBuf, PathBuf), String> {
     let (apercu, miniature) = (dossier.join("p.webp"), dossier.join("t.webp"));
-    webp(source, &apercu, APERCU, false, None).await?;
+    webp(source, &apercu, pixels, false, None).await?;
     webp(source, &miniature, MINIATURE, true, None).await?;
     Ok((apercu, miniature))
 }
@@ -347,7 +349,13 @@ pub struct Derives {
     pub directe: bool,
 }
 
-pub async fn deriver(fichier: &Path, dossier: &Path, mime: &str, infos: &Infos) -> Derives {
+pub async fn deriver(
+    fichier: &Path,
+    dossier: &Path,
+    mime: &str,
+    infos: &Infos,
+    (pixels, hauteur): (u32, u32),
+) -> Derives {
     let mut d = Derives::default();
     let miniature = dossier.join("t.webp");
     let apercu = dossier.join("p.webp");
@@ -356,7 +364,7 @@ pub async fn deriver(fichier: &Path, dossier: &Path, mime: &str, infos: &Infos) 
         d.directe = v.directe;
         if !v.directe {
             let sortie = dossier.join("v.mp4");
-            match transcoder(fichier, &sortie).await {
+            match transcoder(fichier, &sortie, hauteur).await {
                 Ok(()) => d.video = Some(sortie),
                 Err(e) => tracing::warn!("transcodage impossible : {e}"),
             }
@@ -376,7 +384,7 @@ pub async fn deriver(fichier: &Path, dossier: &Path, mime: &str, infos: &Infos) 
         Ok(()) => d.miniature = Some(miniature),
         Err(e) => tracing::warn!("miniature impossible : {e}"),
     }
-    match webp(&source, &apercu, APERCU, false, debut).await {
+    match webp(&source, &apercu, pixels, false, debut).await {
         Ok(()) => d.apercu = Some(apercu),
         Err(e) => tracing::warn!("aperçu impossible : {e}"),
     }
@@ -445,7 +453,14 @@ async fn traiter(
         .clone()
         .filter(|m| m.split('/').next() == mime_declare.split('/').next())
         .unwrap_or_else(|| mime_declare.to_string());
-    let derives = deriver(fichier, dossier, &mime, &infos).await;
+    let derives = deriver(
+        fichier,
+        dossier,
+        &mime,
+        &infos,
+        (state.config().apercu_pixels, state.config().video_hauteur),
+    )
+    .await;
     if heif(&mime) {
         let jpeg = dossier.join("source.jpg");
         let autre = lire_infos(&exif(&jpeg).await, false);
@@ -660,7 +675,7 @@ mod tests {
         assert_eq!(infos.longitude, Some(-2.35));
         let sortie = d.path().join("photo");
         std::fs::create_dir(&sortie).unwrap();
-        let r = deriver(&photo, &sortie, "image/jpeg", &infos).await;
+        let r = deriver(&photo, &sortie, "image/jpeg", &infos, (2048, 1080)).await;
         let t = lire_infos(&exif(r.miniature.as_ref().unwrap()).await, false);
         assert_eq!((t.largeur, t.hauteur), (Some(256), Some(341)));
         assert!(r.apercu.is_some() && r.video.is_none());
@@ -695,7 +710,7 @@ mod tests {
         assert!(infos.duree_ms.unwrap() > 1500);
         let sortie = d.path().join("video");
         std::fs::create_dir(&sortie).unwrap();
-        let r = deriver(&video, &sortie, "video/mp4", &infos).await;
+        let r = deriver(&video, &sortie, "video/mp4", &infos, (2048, 1080)).await;
         assert!(!r.directe);
         assert!(r.miniature.is_some() && r.apercu.is_some());
         let v = sonder(r.video.as_ref().unwrap(), "video/mp4").await;

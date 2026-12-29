@@ -105,12 +105,12 @@ async fn banc_avec(hotes: &str, gateway: Gateway) -> Option<Banc> {
             url: std::env::var("TEST_REDIS_URL").unwrap_or_default(),
             prefix: base.clone(),
         },
-        cache: Cache::default(),
+        cache: Cache { ttl_secs: 600 },
         services: Services {
             tokens: "estompe:jeton-estompe,entracte:jeton-entracte".into(),
         },
         gateway,
-        annuaire: Annuaire::default(),
+        annuaire: Annuaire { sync_minutes: 15 },
         ressources: Ressources {
             allowed_hosts: hotes.into(),
         },
@@ -1235,21 +1235,45 @@ async fn calcul_concurrent_d_une_invalidation_non_servi() {
 type Comptes = std::sync::Arc<std::sync::Mutex<HashMap<&'static str, Vec<&'static str>>>>;
 
 async fn passerelle(comptes: Comptes) -> Gateway {
-    let app = axum::Router::new().route(
-        "/internal/users/{sub}/roles",
-        axum::routing::get(
-            move |axum::extract::Path(sub): axum::extract::Path<String>,
-                  h: axum::http::HeaderMap| {
-                let roles = comptes.lock().unwrap().get(sub.as_str()).cloned();
-                async move {
-                    assert_eq!(h["authorization"], "Bearer interne");
-                    roles
-                        .map(|r| axum::Json(json!({"roles": r})))
-                        .ok_or(StatusCode::NOT_FOUND)
-                }
-            },
-        ),
-    );
+    let suspension = |existe: bool| {
+        let comptes = comptes.clone();
+        move |axum::extract::Path(sub): axum::extract::Path<String>| async move {
+            let mut c = comptes.lock().unwrap();
+            if sub == "fantome" {
+                return StatusCode::NOT_FOUND;
+            }
+            if existe {
+                c.insert("mallory", vec!["user"]);
+            } else {
+                c.remove(sub.as_str());
+            }
+            StatusCode::NO_CONTENT
+        }
+    };
+    let app = axum::Router::new()
+        .route(
+            "/internal/users/{sub}/suspension",
+            axum::routing::put(suspension(false)).delete(suspension(true)),
+        )
+        .route(
+            "/internal/users/{sub}/roles",
+            axum::routing::get(
+                move |axum::extract::Path(sub): axum::extract::Path<String>,
+                      h: axum::http::HeaderMap| {
+                    let roles = comptes.lock().unwrap().get(sub.as_str()).cloned();
+                    async move {
+                        assert_eq!(h["authorization"], "Bearer interne");
+                        roles
+                            .map(|mut r| {
+                                let otp = r.iter().all(|x| *x != "sans-otp");
+                                r.retain(|x| *x != "sans-otp");
+                                axum::Json(json!({"roles": r, "second_factor": otp}))
+                            })
+                            .ok_or(StatusCode::NOT_FOUND)
+                    }
+                },
+            ),
+        );
     let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", l.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(l, app).await.unwrap() });
@@ -1299,7 +1323,7 @@ async fn une_invitation_n_ouvre_plbls_que_si_son_auteur_administre_encore() {
     let vus = Comptes::new(
         HashMap::from([
             ("root", vec!["user", "administrateur"]),
-            ("alice", vec!["user"]),
+            ("alice", vec!["user", "administrateur", "sans-otp"]),
             ("oscar", vec!["user"]),
         ])
         .into(),
@@ -1326,6 +1350,13 @@ async fn une_invitation_n_ouvre_plbls_que_si_son_auteur_administre_encore() {
         )
         .await;
     assert_eq!(v["subs"], json!(["root"]));
+    for (sub, admin) in [("root", true), ("alice", false), ("oscar", false)] {
+        let chemin = format!("/v1/administrators/{sub}");
+        let (_, v) = b
+            .appel(Qui::Service("jeton-entracte"), "GET", &chemin, None)
+            .await;
+        assert_eq!(v["admin"], admin, "{sub}");
+    }
 
     let journal = b.admin("GET", "/v1/admin/audit?subject=nina", None).await;
     let e = &journal[0];
@@ -1525,4 +1556,101 @@ async fn donner_l_acces_d_un_coup_et_voir_qui_ne_peut_pas_entrer() {
         )
         .await;
     assert_eq!(s, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn suspendre_un_compte_lui_ferme_tout_et_garde_ses_roles() {
+    let vus = Comptes::new(
+        HashMap::from([
+            ("root", vec!["administrateur"]),
+            ("alice", vec!["administrateur", "sans-otp"]),
+            ("mallory", vec!["user"]),
+        ])
+        .into(),
+    );
+    let Some(b) = banc_avec("", passerelle(vus).await).await else {
+        return;
+    };
+    roles_habituels(&b).await;
+    b.admin("POST", "/v1/admin/accounts/mallory/access", None)
+        .await;
+    assert!(b.autorise("mallory", "estompe:access", None).await);
+    let suspension = |qui: &'static str, methode: &'static str, sub: &'static str| {
+        let (b, chemin) = (&b, format!("/v1/admin/accounts/{sub}/suspension"));
+        async move { b.appel(Qui::Admin(qui), methode, &chemin, None).await.0 }
+    };
+    for (sub, attendu) in [
+        ("root", StatusCode::BAD_REQUEST),
+        ("alice", StatusCode::CONFLICT),
+        ("fantome", StatusCode::NOT_FOUND),
+        ("mallory", StatusCode::NO_CONTENT),
+    ] {
+        assert_eq!(suspension("root", "PUT", sub).await, attendu, "{sub}");
+    }
+    assert_eq!(b.effectifs("mallory").await, json!({}));
+    let v = b.admin("GET", "/v1/admin/accounts?q=mallory", None).await;
+    let c = &v["accounts"][0];
+    assert_eq!(
+        (&c["suspended"], &c["can_enter"]),
+        (&json!(true), &json!(false))
+    );
+    assert_eq!(
+        suspension("root", "DELETE", "mallory").await,
+        StatusCode::NO_CONTENT
+    );
+    assert!(b.autorise("mallory", "estompe:access", None).await);
+    let journal = b
+        .admin("GET", "/v1/admin/audit?subject=mallory", None)
+        .await;
+    assert_eq!(journal[0]["action"], "account.restore");
+    assert_eq!(journal[1]["action"], "account.suspend");
+}
+
+#[tokio::test]
+async fn une_demande_d_acces_attend_puis_est_refusee_ou_reglee() {
+    let vus = Comptes::new(HashMap::from([("root", vec!["administrateur"])]).into());
+    let Some(b) = banc_avec("", passerelle(vus).await).await else {
+        return;
+    };
+    roles_habituels(&b).await;
+    let demander = |sub: &'static str| {
+        let b = &b;
+        async move {
+            let corps = json!({"sub": sub, "permission": "estompe:access", "name": sub});
+            let qui = Qui::Service("jeton-estompe");
+            let (s, v) = b
+                .appel(qui, "POST", "/v1/access-requests", Some(corps))
+                .await;
+            assert_eq!(s, StatusCode::OK, "{v}");
+            (
+                v["state"].as_str().unwrap().to_string(),
+                v["created"] == true,
+            )
+        }
+    };
+    assert_eq!(demander("nina").await, ("pending".into(), true));
+    assert_eq!(demander("nina").await, ("pending".into(), false));
+    assert_eq!(demander("omar").await, ("pending".into(), true));
+    b.admin("POST", "/v1/admin/accounts/omar/access", None)
+        .await;
+    let l = b.admin("GET", "/v1/admin/access-requests", None).await;
+    assert_eq!(l.as_array().unwrap().len(), 1, "accès donné : réglée");
+    assert_eq!(l[0]["sub"], "nina");
+    assert_eq!(demander("omar").await, ("granted".into(), false));
+
+    let chemin = format!("/v1/admin/access-requests/{}", l[0]["id"].as_str().unwrap());
+    b.admin("DELETE", &chemin, None).await;
+    let (s, _) = b.appel(Qui::Admin("root"), "DELETE", &chemin, None).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    assert_eq!(demander("nina").await, ("refused".into(), false));
+    let siennes = "/v1/access-requests?sub=nina";
+    let (_, v) = b
+        .appel(Qui::Service("jeton-estompe"), "GET", siennes, None)
+        .await;
+    assert_eq!(v["requests"], json!({"estompe:access": "refused"}));
+    let (s, _) = b
+        .appel(Qui::Service("jeton-entracte"), "GET", siennes, None)
+        .await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+    assert!(!invite_entre(&b, "nina", "root").await, "demande refusée");
 }

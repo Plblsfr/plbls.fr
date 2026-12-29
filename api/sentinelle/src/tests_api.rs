@@ -187,14 +187,17 @@ async fn les_lignes_courantes_partent_avant_les_graves() {
     let Some(e) = env().await else { return };
     let lot = [200, 500].map(|s| requete("griffon", s, "/notes", "1.1.1.1"));
     verser(&e, lot.to_vec()).await;
-    assert_eq!(journaux::purger(e.state.pool()).await.unwrap(), 0);
+    assert_eq!(journaux::purger(e.state.pool(), 30, 7).await.unwrap(), 0);
     for (jours, attendu) in [(8, 1), (31, 1)] {
         sqlx::query("UPDATE lignes SET le = $1")
             .bind(Utc::now() - TimeDelta::days(jours))
             .execute(e.state.pool())
             .await
             .unwrap();
-        assert_eq!(journaux::purger(e.state.pool()).await.unwrap(), attendu);
+        assert_eq!(
+            journaux::purger(e.state.pool(), 30, 7).await.unwrap(),
+            attendu
+        );
     }
 }
 

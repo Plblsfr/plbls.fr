@@ -1,26 +1,15 @@
 use std::time::Duration;
 
-use axum::{
-    extract::State,
-    http::{HeaderValue, header},
-    response::Response,
-};
+use axum::{extract::State, response::Response};
 use commun::taniere::Admin;
 use serde_json::{Value, json};
 
-use crate::{entree::Entrant, etat::AppState, http::ok};
+use crate::{entree::Entrant, etat::AppState, http::ok, signalements};
 
 type Garder = fn(&Value) -> bool;
 
-const SOURCES: [(&str, &str, &str, &str, Garder); 4] = [
-    ("access", "estompe", "/admin/acces/requests", "", |_| true),
-    (
-        "reports",
-        "estompe",
-        "/admin/reports?status=new",
-        "",
-        |_| true,
-    ),
+const SOURCES: [(&str, &str, &str, &str, Garder); 3] = [
+    ("access", "aegis", "/v1/admin/access-requests", "", |_| true),
     ("monitors", "vigie", "/api/monitors", "", |m| {
         m["state"] == "down"
     }),
@@ -55,7 +44,7 @@ async fn lire_source(
 }
 
 async fn rassembler(state: &AppState, admin: &Admin) -> Value {
-    let lues = futures_util::future::join_all(SOURCES.iter().map(
+    let mut lues = futures_util::future::join_all(SOURCES.iter().map(
         |(cle, service, chemin, dans, garder)| async move {
             let v = lire_source(state, admin, service, chemin).await;
             let liste = v.and_then(|v| v.pointer(dans)?.as_array().cloned());
@@ -66,6 +55,8 @@ async fn rassembler(state: &AppState, admin: &Admin) -> Value {
         },
     ))
     .await;
+    let signalements = signalements::nouveaux(state).await;
+    lues.push(("reports", signalements.and_then(|v| v.as_array().cloned())));
     let mut sortie = json!({
         "total": lues.iter().filter_map(|(_, l)| l.as_ref()).map(Vec::len).sum::<usize>(),
         "missing": lues.iter().filter(|(_, l)| l.is_none()).map(|(c, _)| c).collect::<Vec<_>>(),
@@ -82,14 +73,5 @@ pub async fn lire(State(state): State<AppState>, Entrant(admin): Entrant) -> Res
 
 pub async fn nombre(State(state): State<AppState>, Entrant(admin): Entrant) -> Response {
     let v = rassembler(&state, &admin).await;
-    let mut r = ok(&json!({ "total": v["total"] }));
-    if let Ok(o) = HeaderValue::from_str(&state.config().plbls_url) {
-        let h = r.headers_mut();
-        h.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, o);
-        h.insert(
-            header::ACCESS_CONTROL_ALLOW_CREDENTIALS,
-            HeaderValue::from_static("true"),
-        );
-    }
-    r
+    ok(&json!({ "total": v["total"] }))
 }

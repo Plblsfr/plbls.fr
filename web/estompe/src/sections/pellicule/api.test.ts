@@ -4,14 +4,14 @@ const ordre: string[] = []
 const liberer: (() => void)[] = []
 const options: unknown[] = []
 let jeton = true
-vi.mock('../../lib/api', async (orig) => ({
-  ...(await orig<typeof import('../../lib/api')>()),
+vi.mock('../../socle/http', async (orig) => ({
+  ...(await orig<typeof import('../../socle/http')>()),
   usesBearer: () => jeton,
   fichierAt: (_b: string, chemin: string, _d: string, o?: unknown) => { ordre.push(chemin); options.push(o); return new Promise((r) => liberer.push(() => r({ blob: new Blob(), nom: '' }))) },
 }))
 URL.createObjectURL = () => 'blob:x'
 const { message, pelliculeApi, source } = await import('./api')
-const { ApiError } = await import('../../lib/api')
+const { ApiError } = await import('../../socle/http')
 
 it('fait passer les images urgentes de la visionneuse avant les miniatures en attente', async () => {
   for (let k = 0; k < 8; k++) void source(`g${k}`, 'thumbnail')

@@ -34,6 +34,10 @@ jobs:
           node-version-file: .nvmrc
       - id: plan
         run: node scripts/ci-plan.mjs ${{ github.event_name == 'pull_request' && 'pr' || 'complet' }}
+      - name: Aucune adresse en dur
+        run: node scripts/check-adresses.mjs
+      - name: Liste de référence des variables à jour
+        run: node scripts/check-variables.mjs
 
   changelog:
     if: github.event_name == 'pull_request' && github.base_ref != 'main'
@@ -47,6 +51,7 @@ jobs:
         env:
           HEAD_REF: ${{ github.head_ref }}
         run: |
+          node scripts/estompe/changelog.mjs --verifier
           case "$HEAD_REF" in ci/*|docs/*|release/*) echo "Branche $HEAD_REF : entrée non exigée"; exit 0;; esac
           git diff --name-only --diff-filter=A HEAD^1 HEAD -- 'changelog.d/*.md' | grep . \
             || { echo "::error::la PR doit ajouter un fichier changelog.d/<sujet>.md (voir changelog.d/README.md)"; exit 1; }
@@ -68,7 +73,7 @@ jobs:
         run: |
           node scripts/check-node.mjs
           npm run ui:check
-          node --test "scripts/*.test.mjs" "scripts/sentinelle/*.test.mjs"
+          node --test "scripts/*.test.mjs" "scripts/sentinelle/*.test.mjs" "scripts/estompe/*.test.mjs"
           node scripts/check-links.mjs
       - name: Lint (Biome, shellcheck, ruff)
         if: fromJSON(needs.plan.outputs.plan).lint
@@ -99,7 +104,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        sections: [defilement, entracte sablier cinema, tirelire pellicule composants, atelier]
+        sections: [defilement, entracte sablier cinema, tirelire pellicule pellicule-solo composants, atelier]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -13,7 +13,7 @@ mod geo;
 mod hebergements;
 mod heure;
 pub mod http;
-pub mod identite;
+pub use commun::session as identite;
 mod import;
 pub mod interne;
 mod meteo;

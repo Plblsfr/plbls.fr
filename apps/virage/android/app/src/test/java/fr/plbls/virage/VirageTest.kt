@@ -18,8 +18,8 @@ class VirageTest {
 
   @Test
   fun choisitLeStyleSelonLeTheme() {
-    assertEquals("asset://virage-nuit.json", adresseStyle(true))
-    assertEquals("asset://virage-jour.json", adresseStyle(false))
+    assertEquals("virage-nuit.json", fichierStyle(true))
+    assertEquals("virage-jour.json", fichierStyle(false))
   }
 
   @Test

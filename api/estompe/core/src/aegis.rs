@@ -103,6 +103,9 @@ pub async fn appliquer(state: &AppState, message: &str) {
             else {
                 return;
             };
+            if state.acces(sub).await.is_ok_and(|ouvert| !ouvert) {
+                state.hub().kick(&uid);
+            }
             let serveurs: Vec<String> = sqlx::query_scalar(
                 "SELECT server_id::text FROM server_members WHERE user_id = $1::uuid",
             )

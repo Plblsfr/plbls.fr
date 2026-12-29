@@ -10,7 +10,7 @@ pub mod envois;
 pub mod etat;
 pub mod garde;
 pub mod http;
-pub mod identite;
+pub use commun::session as identite;
 pub mod interne;
 pub mod lecture;
 pub mod lieux;

@@ -213,6 +213,7 @@ pub async fn lister(
     .bind(q.faces.as_deref())
     .bind(&requete.jours)
     .bind(zone)
+    .bind(&state.config().fuseau)
     .fetch_all(state.pool())
     .await;
     let mut lignes = match lignes {

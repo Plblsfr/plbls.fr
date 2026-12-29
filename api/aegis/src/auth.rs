@@ -89,6 +89,14 @@ impl Caller {
         }
     }
 
+    pub fn service_estompe(&self) -> Result<(), ApiError> {
+        if self.service()? == "estompe" {
+            Ok(())
+        } else {
+            Err(ApiError::Forbidden)
+        }
+    }
+
     pub async fn exiger_admin(&self, state: &AppState) -> Result<String, ApiError> {
         let Caller::Admin(a) = self else {
             return Err(ApiError::Forbidden);

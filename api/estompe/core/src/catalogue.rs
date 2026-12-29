@@ -87,7 +87,7 @@ pub static CATALOGUE: &[Entree] = &[
             "GET /emojis", "GET /emojis/{eid}/image", "GET /sounds", "GET /sounds/{sid}/audio", "GET /unread", "GET /notifications", "POST /notifications/read",
             "GET /me/notify-settings", "PUT /me/notify-settings", "GET /me/camera-background", "DELETE /me/camera-background",
             "GET /avatars", "GET /users/{id}/avatar", "GET /servers/{id}/avatars", "GET /servers/{id}/users/{uid}/avatar",
-            "GET /statuses", "GET /banners", "GET /users/{id}/badges", "GET /badges/{id}/icon", "GET /reports", "GET /push/key",
+            "GET /statuses", "GET /banners", "GET /users/{id}/badges", "GET /badges/{id}/icon", "GET /push/key",
             "DELETE /push/subscription", "DELETE /push/fcm", "DELETE /push/desktop", "GET /servers/{id}/voice",
             "GET /servers/{id}/voice/stats", "GET /servers/{id}/music", "GET /servers/{id}/watch", "GET /voice/{cid}/music",
             "GET /voice/{cid}/watch", "GET /servers/{id}/cinema", "GET /voice/{cid}/cinema", "GET /voice/{cid}/draw", "GET /voice/{cid}/screen-preview/{uid}",
@@ -237,9 +237,6 @@ pub static CATALOGUE: &[Entree] = &[
     e("notifications.push", "Profil", "Notifications push", "Recevoir les notifications sur ses appareils")
         .bloc("notifications")
         .routes(&["PUT /push/subscription", "PUT /push/fcm", "PUT /push/desktop", "POST /push/test"]),
-    e("reports.create", "Profil", "Signaler un bug", "Envoyer des signalements")
-        .bloc("signalements")
-        .routes(&["POST /reports"]),
 ];
 
 pub static HORS_PERMISSION: &[(&str, &str)] = &[
@@ -293,7 +290,7 @@ pub static HORS_PERMISSION: &[(&str, &str)] = &[
     ),
     (
         "* /admin/**",
-        "administration : seulement par Tanière, avec son jeton (rôle Keycloak « administrateur »)",
+        "administration : rôle Keycloak « administrateur », lu par aegis",
     ),
 ];
 

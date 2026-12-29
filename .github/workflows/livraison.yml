@@ -39,8 +39,8 @@ jobs:
           node scripts/estompe/bump-version.mjs
           git diff --quiet -- packages/ui/package.json || { npm ci --ignore-scripts --no-audit --no-fund; npm run ui:sync; }
           node scripts/estompe/changelog.mjs
-          node scripts/ci-notes.mjs origin/main > "$RUNNER_TEMP/notes.md"
-          jq -n --rawfile body "$RUNNER_TEMP/notes.md" '{title: "chore(release): livraison", body: $body}' | gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$pr" --input - --silent
+          node scripts/livraison.mjs origin/main > "$RUNNER_TEMP/description.md"
+          jq -n --rawfile body "$RUNNER_TEMP/description.md" '{title: "chore(release): livraison", body: $body}' | gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$pr" --input - --silent
           git add -A
           git diff --cached --quiet && { echo "suite=preparer" >> "$GITHUB_OUTPUT"; exit 0; }
           git config user.name "estompe-ci" && git config user.email "ci@plbls.fr"

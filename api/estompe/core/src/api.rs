@@ -2,7 +2,7 @@ use axum::{
     Router,
     body::Body,
     extract::{FromRequestParts, State},
-    http::{HeaderMap, HeaderValue, Method, StatusCode, header, request::Parts},
+    http::{HeaderMap, HeaderValue, StatusCode, header, request::Parts},
     response::{IntoResponse, Response},
 };
 use serde::{Deserialize, Serialize};
@@ -14,7 +14,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 use crate::{
     catalogue, db,
     http::{champ_texte, decode, internal, text_error, write_err, write_json},
-    identity::{Erreur, Identity, cred_of},
+    identity::{Erreur, Identity},
     limites::Limite,
     metrics::{Instantane, Stockage, Totaux},
     openapi::{self, Base},
@@ -34,7 +34,6 @@ pub fn router() -> OpenApiRouter<AppState> {
         .merge(crate::servers::router())
         .merge(crate::administration::router())
         .merge(crate::arrivee::router())
-        .merge(crate::relais_aegis::router())
         .merge(crate::aegis::router())
         .merge(crate::sablier::router())
         .merge(crate::escale::router())
@@ -60,14 +59,9 @@ impl FromRequestParts<AppState> for Auth {
     type Rejection = Response;
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Response> {
-        if (parts.method == Method::GET || parts.uri.path().starts_with("/admin/"))
-            && let Some(a) = commun::taniere::admin(&parts.headers, &state.config().taniere_token)
-        {
-            return Ok(Auth(Identity::de_taniere(a)));
-        }
         match state
             .identity()
-            .resolve(cred_of(&parts.headers).as_ref())
+            .resolve(state.identity().cred_of(&parts.headers).as_ref())
             .await
         {
             Ok(id) => {
@@ -102,13 +96,6 @@ impl FromRequestParts<AppState> for ActiveUser {
             }
             Err(_) => return Err(internal()),
         };
-        if user.suspended {
-            return Err(write_err(
-                StatusCode::FORBIDDEN,
-                "suspended",
-                "compte suspendu",
-            ));
-        }
         verifier(state, &idn.sub).await?;
         Ok(ActiveUser(user))
     }
@@ -227,7 +214,6 @@ struct MeReponse {
     admin: bool,
     rights: Vec<String>,
     activated: bool,
-    suspended: Option<bool>,
     cinema: Option<bool>,
     max_video_size: Option<u64>,
     #[schema(value_type = Option<std::collections::HashMap<String, u64>>)]
@@ -258,7 +244,7 @@ enum Transcription {
 #[utoipa::path(get, path = "/me", tag = "compte",
     summary = "État du compte Estompe de l'utilisateur connecté",
     responses(
-        (status = 200, description = "`allowed: false` sans la permission d'utiliser Estompe ; `activated: false` tant que le pseudo n'est pas choisi ; `rights` : droits du compte (`access`, `admin` = peut ouvrir Tanière) ; `access_requests` : demandes d'accès par service (`pending` ou `refused`) ; `account_name` : nom du compte, tant que le pseudo n'est pas choisi", body = MeReponse),
+        (status = 200, description = "`allowed: false` sans la permission d'utiliser Estompe ; `activated: false` tant que le pseudo n'est pas choisi ; `rights` : droits du compte (`access`, `admin` = administre Plbls) ; `access_requests` : demandes d'accès par service (`pending` ou `refused`) ; `account_name` : nom du compte, tant que le pseudo n'est pas choisi", body = MeReponse),
         (status = 401, description = "Identité absente ou invalide", body = openapi::Error),
         (status = 503, description = "`permission_unavailable` : service de permission injoignable", body = openapi::Error),
     ))]
@@ -278,9 +264,7 @@ async fn me(State(state): State<AppState>, Auth(idn): Auth) -> Response {
         Ok(pool) => pool,
         Err(e) => return e.into_response(),
     };
-    let Ok(demandes) = crate::arrivee::demandes_de(pool, &idn.sub).await else {
-        return internal();
-    };
+    let demandes = crate::arrivee::demandes_de(&state, &idn.sub).await;
     match users::user_by_sub(pool, &idn.sub).await {
         Ok(None) => write_json(
             StatusCode::OK,
@@ -303,13 +287,20 @@ async fn me(State(state): State<AppState>, Auth(idn): Auth) -> Response {
                     "rights": rights,
                     "capabilities": capacites,
                     "access_requests": demandes,
-                    "suspended": u.suspended,
                     "id": u.id,
                     "pseudo": u.pseudo,
                     "sub": idn.sub,
                     "cinema": crate::servers::cinema_disponible(&state),
                     "max_video_size": limites.de(Limite::Video),
                     "limits": limites.publiques(),
+                    "maximums": {
+                        "participants": state.config().livekit.max_participants,
+                        "message_length": state.config().max_message,
+                        "voice_minutes": state.config().max_vocal_minutes,
+                        "emojis": state.config().max_emojis,
+                        "sounds": state.config().max_sons,
+                        "sound_bytes": state.config().max_son_octets,
+                    },
                     "transcription": transcription,
                     "blocks": state.blocs_actifs(),
                 }),
@@ -631,7 +622,6 @@ mod tests {
         assert_eq!(v["activated"], true);
         assert_eq!(v["allowed"], true);
         assert_eq!(v["admin"], false);
-        assert_eq!(v["suspended"], false);
         assert_eq!(v["pseudo"], "Alice_1");
         assert_eq!(v["sub"], "sub-alice");
         let mut cles: Vec<&str> = v.as_object().unwrap().keys().map(String::as_str).collect();
@@ -649,10 +639,10 @@ mod tests {
                 "id",
                 "limits",
                 "max_video_size",
+                "maximums",
                 "pseudo",
                 "rights",
                 "sub",
-                "suspended",
                 "transcription"
             ]
         );
@@ -661,16 +651,13 @@ mod tests {
             v["limits"],
             json!({ "file": 10 << 20, "video": 100 << 20, "voice": 5 << 20, "avatar": 256 << 10, "camera_background": 1 << 20, "emoji": 128 << 10 })
         );
+        assert_eq!(
+            v["maximums"],
+            json!({ "participants": 10,   "message_length": 4000,  "voice_minutes": 5, "emojis": 50, "sounds": 30, "sound_bytes": 1 << 20 })
+        );
         assert_eq!(v["transcription"], "");
         assert_eq!(v["blocks"], json!(["gifs", "vocal"]));
         assert_eq!(v["id"].as_str().unwrap().len(), 36);
-
-        sqlx::query("UPDATE users SET suspended_at = now() WHERE keycloak_sub = 'sub-alice'")
-            .execute(e.state.pool().ok().unwrap())
-            .await
-            .unwrap();
-        let (_, v) = json_de(&e.app, "GET", "/me", "alice", None).await;
-        assert_eq!(v["suspended"], true);
 
         assert_eq!(
             activer(&e.app, "admin", "Admin").await.0,
@@ -847,13 +834,6 @@ mod tests {
         let (s, _, c) = appel(&e.app, "GET", "/actif", Some("boom"), None).await;
         assert_eq!(s, StatusCode::SERVICE_UNAVAILABLE);
         assert!(c.contains("\"permission_unavailable\""), "{c}");
-        sqlx::query("UPDATE users SET suspended_at = now() WHERE keycloak_sub = 'sub-alice'")
-            .execute(e.state.pool().ok().unwrap())
-            .await
-            .unwrap();
-        let (s, _, c) = appel(&e.app, "GET", "/actif", Some("alice"), None).await;
-        assert_eq!(s, StatusCode::FORBIDDEN);
-        assert!(c.contains("\"suspended\""), "{c}");
         let (s, _, _) = appel(&e.app, "GET", "/actif", None, None).await;
         assert_eq!(s, StatusCode::UNAUTHORIZED);
     }

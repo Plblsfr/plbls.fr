@@ -97,8 +97,12 @@ async fn page_publique_sans_cible_ni_erreur_ni_surveillance_privee() {
     creer(&e, &saisie("http://cible-cachee:1/")).await;
     for s in a_verifier(e.state.pool()).await.unwrap() {
         let r = Err("cause-cachee".to_string());
-        enregistrer(e.state.pool(), &s, &r).await.unwrap();
-        enregistrer(e.state.pool(), &s, &r).await.unwrap();
+        enregistrer(e.state.pool(), "Europe/Paris", 2, &s, &r)
+            .await
+            .unwrap();
+        enregistrer(e.state.pool(), "Europe/Paris", 2, &s, &r)
+            .await
+            .unwrap();
     }
     let r = e.appel(None, "GET", "/api/status").await;
     let v = r.json();
@@ -119,21 +123,31 @@ async fn panne_apres_deux_echecs_puis_retour() {
     assert!(a_verifier(pool).await.unwrap().is_empty(), "déjà réservée");
     let echec = || Err::<i32, _>("réponse HTTP 500".to_string());
 
-    enregistrer(pool, &s, &Ok(40)).await.unwrap();
-    enregistrer(pool, &s, &echec()).await.unwrap();
+    enregistrer(pool, "Europe/Paris", 2, &s, &Ok(40))
+        .await
+        .unwrap();
+    enregistrer(pool, "Europe/Paris", 2, &s, &echec())
+        .await
+        .unwrap();
     let v = statut(&e).await;
     assert_eq!(v["monitors"][0]["state"], "up");
     assert_eq!(v["incidents"], json!([]));
 
-    enregistrer(pool, &s, &echec()).await.unwrap();
-    enregistrer(pool, &s, &echec()).await.unwrap();
+    enregistrer(pool, "Europe/Paris", 2, &s, &echec())
+        .await
+        .unwrap();
+    enregistrer(pool, "Europe/Paris", 2, &s, &echec())
+        .await
+        .unwrap();
     let v = statut(&e).await;
     assert_eq!(v["monitors"][0]["state"], "down");
     assert_eq!(v["incidents"].as_array().unwrap().len(), 1);
     assert_eq!(v["incidents"][0]["ended_at"], Value::Null);
     assert_eq!(v["incidents"][0]["started_at"], v["monitors"][0]["since"]);
 
-    enregistrer(pool, &s, &Ok(60)).await.unwrap();
+    enregistrer(pool, "Europe/Paris", 2, &s, &Ok(60))
+        .await
+        .unwrap();
     let v = statut(&e).await;
     assert_eq!(v["monitors"][0]["state"], "up");
     assert!(v["incidents"][0]["ended_at"].is_string());
@@ -150,14 +164,20 @@ async fn changer_la_cible_ferme_l_incident_et_ignore_la_sonde_en_cours() {
     let pool = e.state.pool();
     let s = a_verifier(pool).await.unwrap().remove(0);
     let echec = Err("x".to_string());
-    enregistrer(pool, &s, &echec).await.unwrap();
-    enregistrer(pool, &s, &echec).await.unwrap();
+    enregistrer(pool, "Europe/Paris", 2, &s, &echec)
+        .await
+        .unwrap();
+    enregistrer(pool, "Europe/Paris", 2, &s, &echec)
+        .await
+        .unwrap();
     let chemin = format!("/api/monitors/{}", m["id"]);
     let r = e
         .envoyer("alice", "PUT", &chemin, &saisie("https://nouvelle.fr"))
         .await;
     assert_eq!(r.json()["state"], "pending");
-    enregistrer(pool, &s, &echec).await.unwrap();
+    enregistrer(pool, "Europe/Paris", 2, &s, &echec)
+        .await
+        .unwrap();
     let v = statut(&e).await;
     assert_eq!(v["monitors"][0]["state"], "pending");
     assert!(v["incidents"][0]["ended_at"].is_string());
@@ -179,7 +199,9 @@ async fn changer_le_code_attendu_ignore_la_sonde_en_cours() {
     let chemin = format!("/api/monitors/{}", m["id"]);
     e.envoyer("alice", "PUT", &chemin, &v).await;
     let echec = Err("réponse HTTP 401".to_string());
-    enregistrer(pool, &ancienne, &echec).await.unwrap();
+    enregistrer(pool, "Europe/Paris", 2, &ancienne, &echec)
+        .await
+        .unwrap();
     let l = e.get("alice", "/api/monitors").await.json();
     assert_eq!(l[0]["checked_at"], Value::Null, "{l}");
 }
