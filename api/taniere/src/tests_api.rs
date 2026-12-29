@@ -367,11 +367,7 @@ async fn les_etapes_se_suivent_et_l_ordre_est_garde() {
         .iter()
         .map(|s| s["name"].as_str().unwrap())
         .collect();
-    assert_eq!(
-        noms,
-        ["aegis", "security"],
-        "Tanière ne se redéploie pas elle-même"
-    );
+    assert_eq!(noms, ["aegis", "security", "taniere"]);
     assert_eq!(v["order"], Value::Null);
     let lancer = |steps: Value| {
         let e = &e;
@@ -386,7 +382,7 @@ async fn les_etapes_se_suivent_et_l_ordre_est_garde() {
             .statut
         }
     };
-    for faux in [json!([]), json!([["u3"]]), json!([["u1", "u1"]])] {
+    for faux in [json!([]), json!([["inconnu"]]), json!([["u1", "u1"]])] {
         assert_eq!(lancer(faux).await, StatusCode::BAD_REQUEST);
     }
     assert_eq!(
@@ -538,12 +534,19 @@ async fn les_variables_se_lisent_s_ecrivent_et_relancent_leurs_services() {
     assert_eq!(r.statut, StatusCode::BAD_GATEWAY);
     assert!(r.texte().contains("Déjà enregistré dans aegis"));
     assert!(coffre.lock().unwrap().relances.is_empty());
+    let attendent = || async { e.get("root", "/api/variables").await.json()["pending"].clone() };
+    assert_eq!(attendent().await, json!(["aegis"]));
 
     coffre.lock().unwrap().panne = false;
+    let seul = json!({"save_only": true, "changes": [{"name": "A_TOKEN", "value": "neuf", "to": ["taniere"]}]});
+    let r = poster("/api/variables/appliquer", seul).await;
+    assert_eq!(r.json()["restarting"], json!([]), "{}", r.texte());
+    assert!(coffre.lock().unwrap().relances.is_empty());
+    assert_eq!(attendent().await, json!(["aegis", "taniere"]));
     let r = poster("/api/variables/appliquer", tout.clone()).await;
     assert_eq!(
         r.json()["restarting"],
-        json!(["aegis", "vigie"]),
+        json!(["aegis", "taniere", "vigie"]),
         "{}",
         r.texte()
     );
@@ -559,6 +562,45 @@ async fn les_variables_se_lisent_s_ecrivent_et_relancent_leurs_services() {
     }
     let v = e.get("root", "/api/deploiement/services").await.json();
     assert_eq!(v["order"], Value::Null);
+    assert_eq!(attendent().await, json!(["taniere"]));
+    let r = e
+        .envoyer("root", "DELETE", "/api/variables/attente", &json!({}))
+        .await;
+    assert_eq!(r.statut, StatusCode::NO_CONTENT);
+    assert_eq!(attendent().await, json!([]));
+    let r = poster("/api/variables/appliquer", json!({"changes": []})).await;
+    assert_eq!(r.statut, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn taniere_se_redemarre_et_montre_le_resultat_a_son_retour() {
+    let coffre = Arc::<Mutex<Coffre>>::default();
+    let c = coffre.clone();
+    let Some(e) = env_avec(move |r| coolify_et_depot(&c, r)).await else {
+        return;
+    };
+    crate::deploiement::reprendre(&e.state).await.unwrap();
+    let lu = || async { e.get("root", "/api/deploiement").await.json()["current"].clone() };
+    assert_eq!(lu().await, Value::Null);
+    let steps = json!({"steps": [["taniere"]]});
+    let r = e
+        .envoyer("root", "POST", "/api/deploiement/lancer", &steps)
+        .await;
+    assert_eq!(r.statut, StatusCode::NO_CONTENT);
+    for _ in 0..400 {
+        if !coffre.lock().unwrap().relances.is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(coffre.lock().unwrap().relances, ["taniere?latest=true"]);
+    *e.state.livraison().lock().unwrap() = None;
+    crate::deploiement::reprendre(&e.state).await.unwrap();
+    let fin = lu().await;
+    assert_eq!(fin["finished"], true);
+    assert_eq!(fin["tasks"][0]["state"], "ok");
+    let h = e.get("root", "/api/deploiement/historique").await.json();
+    assert!(h[0]["finished_at"].is_string());
 }
 
 #[tokio::test]

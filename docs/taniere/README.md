@@ -58,12 +58,12 @@ Sur la fiche d'une personne. La suspension vaut pour tout Plbls : le compte est 
 
 ## Déploiement
 
-Le plateau montre les services de Coolify, sauf Tanière. Deux services rapprochés partent ensemble, éloignés ils partent l'un après l'autre ; le bac du
+Le plateau montre les services de Coolify. Deux services rapprochés partent ensemble, éloignés ils partent l'un après l'autre ; le bac du
 bas garde ceux qui ne partent pas. L'ordre est repris du dernier déploiement. Au clavier : choisir un service, puis une étape dans la barre.
 
 Tanière demande chaque déploiement à Coolify, attend sa réponse et ne lance l'étape suivante que si tout est passé. Un échec arrête la suite. « Arrêter
-après cette étape » laisse finir l'étape en cours. Les vingt derniers déploiements sont gardés dans la base `taniere`. Tanière se redéploie depuis Coolify, qui reste
-le secours si elle ne répond plus. Aucun accès à Docker n'est demandé.
+après cette étape » laisse finir l'étape en cours. Les vingt derniers déploiements sont gardés dans la base `taniere`. Tanière se redéploie aussi elle-même, toujours
+seule et en dernier : elle note son départ dans sa base, la page attend son retour, et la nouvelle version termine le bilan. Si elle ne revient pas, Coolify reste le secours. Aucun accès à Docker n'est demandé.
 
 ## Variables
 
@@ -75,8 +75,10 @@ sans valeur ni là ni là, elle est « à remplir » si le service l'exige.
   à son démarrage. La page s'affiche avec elle, puis se met à jour. Voir un secret ou écrire relit d'abord dans Coolify les services concernés. Le journal `variables lues` donne les durées
   depuis le début de la lecture (`liste_ms`, `coolify_ms`, `depot_ms`).
 - **Secrets** : jamais envoyés avec la liste. L'œil les demande un par un, et chaque lecture est journalisée. Une variable absente du fichier est traitée comme un secret.
-- **Changements** : gardés dans l'onglet jusqu'au bouton « Redéployer ». Tanière les enregistre dans Coolify, puis redémarre les services touchés dans l'ordre du dernier déploiement,
-  sans changer d'image. Si une écriture échoue, rien ne redémarre et le message dit ce qui est déjà enregistré. Tanière ne se redémarre pas elle-même : le faire depuis Coolify.
+- **Changements** : gardés dans l'onglet jusqu'à « Enregistrer », qui les écrit dans Coolify sans rien redémarrer, ou « Redéployer », qui les écrit puis redémarre sans changer d'image
+  tous les services dont les valeurs attendent, dans l'ordre du dernier déploiement. Si une écriture échoue, rien ne redémarre et le message dit ce qui est déjà enregistré.
+- **En attente** : un service enregistré mais pas redémarré est signalé jusqu'à son redéploiement depuis Tanière. Tanière ne voit pas un redéploiement fait dans Coolify :
+  « Déjà redéployé » efface alors le rappel. Le sien s'efface à son démarrage.
 - **En double** : deux variables de même valeur se partagent (chacune garde son nom, une seule valeur à changer) ou se gardent séparées.
 - **Rotation** : durée conseillée par `rotation_jours`, réglable par secret. Tanière rappelle, elle ne change rien seule.
 - **Perte de données** : une variable marquée `perte` le dit, et demande une confirmation avant l'envoi.

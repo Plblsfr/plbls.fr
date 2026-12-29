@@ -10,6 +10,7 @@ export interface Donnees {
   age: number
   services: { name: string; deployed: boolean }[]
   variables: Variable[]
+  pending: string[]
   rotations: Record<string, number>
   groups: Groupe[]
   sites: Site[]

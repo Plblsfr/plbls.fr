@@ -118,6 +118,12 @@ pub fn table(capture_max: usize) -> Vec<Entree> {
             post(variables::appliquer),
         ),
         entree(
+            Method::DELETE,
+            "/api/variables/attente",
+            admin(),
+            delete(variables::oublier),
+        ),
+        entree(
             Method::PUT,
             "/api/variables/reglages/{cle}",
             admin(),

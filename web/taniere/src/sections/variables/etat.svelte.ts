@@ -16,12 +16,13 @@ class Etat {
   tirages = $state.raw<Record<string, Tirage>>({})
   revelees = $state.raw<Record<string, string>>({})
   ouverte = $state('')
-  envoi = $state(false)
+  envoi = $state<'' | 'enregistrer' | 'redeployer'>('')
   echec = $state('')
-  elleMeme = $state(false)
 
   entrees = $derived(this.donnees ? entrees(this.donnees, this.modifs) : [])
   touches = $derived([...new Set(this.entrees.flatMap((e) => e.touches))])
+  attendent = $derived(this.donnees?.pending ?? [])
+  aRelancer = $derived([...new Set([...this.touches, ...this.attendent])])
 
   lire = async (fraiche = false): Promise<void> => {
     if (fraiche) this.actualise++
@@ -106,24 +107,32 @@ class Etat {
     return true
   }
 
-  async appliquer(): Promise<boolean> {
-    this.envoi = true
+  async oublierAttente() {
+    try {
+      await appel('DELETE', '/attente')
+      if (this.donnees) this.donnees = { ...this.donnees, pending: [] }
+    } catch (e) {
+      notify.fail(dire(e, 'Rien n’a changé. Réessaie.'))
+    }
+  }
+
+  async appliquer(geste: 'enregistrer' | 'redeployer'): Promise<string[] | null> {
+    this.envoi = geste
     this.echec = ''
     try {
       const partis = this.modifs
-      const { restarting, itself } = await appel<{ restarting: string[]; itself: boolean }>('POST', '/appliquer', { changes: this.entrees.flatMap(changements) })
-      this.elleMeme = itself
+      const { restarting } = await appel<{ restarting: string[] }>('POST', '/appliquer', { save_only: geste === 'enregistrer', changes: this.entrees.flatMap(changements) })
       this.revelees = {}
       this.ouverte = ''
       await this.lire()
       this.modifs = nouveaux(this.modifs, partis)
-      return restarting.length > 0
+      return restarting
     } catch (e) {
       this.echec = dire(e, 'Rien n’a été confirmé. Vérifie la connexion, puis réessaie.')
       void this.lire(true)
-      return false
+      return null
     } finally {
-      this.envoi = false
+      this.envoi = ''
     }
   }
 }

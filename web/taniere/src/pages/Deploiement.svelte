@@ -13,6 +13,7 @@
   interface Services { services: { uuid: string; name: string; running: boolean; status: string }[]; order: string[][] | null }
   interface Passe { id: number; started_at: string; finished_at: string | null; by: string; tasks: { name: string; state: EtatTache }[] | null }
 
+  const ABSENCE = 60
   const appel = <T,>(methode: string, chemin = '', corps?: unknown) => requestAt<T>('', methode, `/api/deploiement${chemin}`, corps)
 
   const services = new Lecture(() => appel<Services>('GET', '/services'), 'Coolify ne répond pas pour le moment.')
@@ -22,6 +23,7 @@
   let etapes = $state.raw<string[][]>([])
   let pris = $state('')
   let occupe = $state('')
+  let coupee = $state(0)
 
   const liste = $derived(services.data?.services ?? [])
   const dernier = $derived(reprendre(services.data?.order ?? null, liste.map((s) => s.uuid)))
@@ -34,14 +36,17 @@
   const intactes = $derived((run?.tasks ?? []).filter((t) => t.state === 'non-lance' || t.state === 'arrete'))
   const aConfirmer = $derived((run?.tasks ?? []).filter((t) => t.state === 'a-confirmer'))
   const nomDe = (uuid: string) => liste.find((s) => s.uuid === uuid)?.name ?? uuid
+  const elle = $derived(run?.tasks.find((t) => t.name === 'taniere'))
+  const revient = $derived(enCours && elle?.state === 'en-cours')
   const phrase = $derived(run
-    ? enCours ? `Étape ${etape + 1} sur ${etapes.length}` : ratees.length ? 'Tout n’est pas passé' : intactes.length ? 'Arrêté en route' : 'Tout est à jour'
+    ? revient ? 'Tanière redémarre' : enCours ? `Étape ${etape + 1} sur ${etapes.length}` : ratees.length ? 'Tout n’est pas passé' : intactes.length ? 'Arrêté en route' : 'Tout est à jour'
     : nombre ? `${pluriel(nombre, 'service')} à déployer` : 'Rien à déployer')
   const aide = $derived(run
-    ? enCours ? 'Les services de cette étape redémarrent. La suite attend leur réponse.'
+    ? revient ? coupee > ABSENCE ? 'Elle ne répond toujours pas. Ouvre Coolify pour voir ce qui la bloque.' : 'Cette page attend son retour et montre le résultat toute seule. Garde-la ouverte.'
+      : enCours ? 'Les services de cette étape redémarrent. La suite attend leur réponse.'
       : ratees.length ? `${ratees.map((t) => t.name).join(', ')} ${ratees.length > 1 ? 'ne répondent' : 'ne répond'} pas.${intactes.length ? ` ${pluriel(intactes.length, 'service')} pas ${intactes.length > 1 ? 'touchés' : 'touché'}.` : ''}`
         : intactes.length ? `${pluriel(intactes.length, 'service')} pas ${intactes.length > 1 ? 'touchés' : 'touché'}.` : 'Tous les services répondent.'
-    : 'Rapproche deux services pour qu’ils partent ensemble. Éloigne-les pour qu’ils partent l’un après l’autre. L’ordre est gardé pour la prochaine fois.')
+    : 'Rapproche deux services pour qu’ils partent ensemble. Éloigne-les pour qu’ils partent l’un après l’autre. L’ordre est gardé pour la prochaine fois. Tanière part toujours en dernier.')
 
   const etat = (uuid: string) => {
     const s = taches.get(uuid)?.state
@@ -60,7 +65,8 @@
       if (current && !current.finished && !suivie) { suivie = true; etapes = etapesDe(current) }
       if (current?.finished && livraison && !livraison.finished) { void historique.lire(); void services.lire() }
       livraison = current
-    } catch (e) { if (!livraison) notify.error(e, 'Le déploiement en cours n’a pas pu être lu.') }
+      coupee = 0
+    } catch (e) { coupee++; if (!livraison) notify.error(e, 'Le déploiement en cours n’a pas pu être lu.') }
   }
   void Promise.all([services.lire(), suivre()]).then(() => { if (!suivie) etapes = dernier })
   void historique.lire()
@@ -74,11 +80,12 @@
     occupe = cle
     try { await f(); await suivre() } catch (e) { notify.error(e, 'L’action n’a pas abouti. Réessaie.') } finally { occupe = '' }
   }
-  const lancer = () => agir('lancer', async () => { pris = ''; livraison = null; await appel('POST', '/lancer', { steps: etapes }); suivie = true })
+  const lancer = () => agir('lancer', async () => { pris = ''; livraison = null; await appel('POST', '/lancer', { steps: etapes }) })
   const poser = (ou: number | 'hors', nouvelle = false) => { etapes = deplacer(etapes, pris, ou, nouvelle) }
   const quand = (d: string) => new Date(d).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })
   const bilan = (p: Passe) => {
-    if (!p.tasks) return p.finished_at ? 'Bilan inconnu' : 'En cours'
+    if (!p.finished_at) return 'En cours'
+    if (!p.tasks) return 'Bilan inconnu'
     const ok = p.tasks.filter((t) => t.state === 'ok').length
     const rate = p.tasks.filter((t) => t.state === 'echec').map((t) => t.name)
     return `${pluriel(ok, 'service passé', 'services passés')}${rate.length ? `, en échec : ${rate.join(', ')}` : ''}${ok + rate.length < p.tasks.length ? `, ${pluriel(p.tasks.length - ok - rate.length, 'pas touché', 'pas touchés')}` : ''}`
@@ -91,7 +98,7 @@
     <div class="ad-rang">
       <div class="ad-grow ad-entete-plateau" role="status"><h2 class="ad-phrase">{phrase}</h2><p class="ad-doux">{aide}</p></div>
       <div class="ad-rang">
-        {#if enCours}<Bouton variante="contour" danger disabled={run?.stopping || !!occupe} onclick={() => agir('arreter', () => appel('POST', '/arreter'))}>{run?.stopping ? 'Arrêt après cette étape' : 'Arrêter après cette étape'}</Bouton>
+        {#if revient}{:else if enCours}<Bouton variante="contour" danger disabled={run?.stopping || !!occupe} onclick={() => agir('arreter', () => appel('POST', '/arreter'))}>{run?.stopping ? 'Arrêt après cette étape' : 'Arrêter après cette étape'}</Bouton>
         {:else if run}<Bouton variante="contour" onclick={() => { suivie = false; etapes = dernier }}>Préparer un autre déploiement</Bouton>
         {:else}
           {#if JSON.stringify(etapes) !== JSON.stringify(dernier) && dernier.length}<Bouton variante="discret" onclick={() => { etapes = dernier; pris = '' }}>Reprendre le dernier ordre</Bouton>{/if}
@@ -99,6 +106,7 @@
         {/if}
       </div>
     </div>
+    {#if run?.finished && elle?.state === 'ok'}<Alerte ton="ok" titre="Tanière est revenue">Recharge la page pour avoir sa nouvelle version.{#snippet action()}<Bouton compact onclick={() => location.reload()}>Recharger</Bouton>{/snippet}</Alerte>{/if}
     {#if run?.warning}<Alerte ton="attention">{run.warning}</Alerte>{/if}
     {#each aConfirmer as t (t.uuid)}
       <Alerte ton="attention" titre="{t.name} : à toi de vérifier">{t.message ?? 'Ce service ne dit pas s’il va bien.'}{#snippet action()}<Bouton compact occupe={occupe === t.uuid} onclick={() => agir(t.uuid, () => appel('POST', '/confirmer', { uuid: t.uuid }))}>Il marche, continuer</Bouton>{/snippet}</Alerte>

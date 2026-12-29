@@ -29,12 +29,14 @@ async fn main() -> anyhow::Result<()> {
         .max_connections(commun::env::connexions_max(&env))
         .connect_lazy(&cfg.database_url)?;
     taniere::MIGRATIONS.run(&pool).await?;
+    taniere::variables::prises(&pool, "taniere").await?;
     let (port, public) = (cfg.port, cfg.port_public);
     let ecouter =
         |port| tokio::net::TcpListener::bind(SocketAddr::from((Ipv4Addr::UNSPECIFIED, port)));
     let (prive, ouvert) = (ecouter(port).await?, ecouter(public).await?);
     tracing::info!("taniere sur :{port}, signalements de Plbls sur :{public}");
     let etat = taniere::AppState::new(cfg, pool);
+    taniere::deploiement::reprendre(&etat).await?;
     tokio::spawn(taniere::lecture::preparer(etat.clone()));
     taniere::serve(prive, ouvert, etat, arret()).await?;
     Ok(())
