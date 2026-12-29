@@ -4,7 +4,7 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
-## api 1.6.0 / applis 1.21.0 - 2026-12-28
+## api 1.6.0 / applis 1.21.0 - 2026-12-29
 
 ### Nouveautés
 
@@ -12,6 +12,7 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 - [x] Écoute à plusieurs : morceaux suggérés d'après les derniers écoutés. Sous la file d'attente, « Dans le même esprit » propose jusqu'à cinq morceaux proches du morceau en cours et des deux précédents, à ajouter d'un clic. Les suggestions viennent de ListenBrainz (artiste et titre seulement, demandés par le serveur) et rien ne s'affiche s'il ne répond pas ; YouTube Music n'est interrogé qu'au clic. « Lecture auto », coupée par défaut et réglée par qui pilote, ajoute un morceau proche quand la file est vide (une recherche YouTube par morceau). Page de confidentialité complétée. Non fait : suggestions d'après l'historique de plusieurs sessions. Non vérifié : ajout et lecture auto avec une vraie clé YouTube, vrai téléphone, apps Windows et Android.
 - [x] Nouveau logo de Virage. La carte dépliée et son itinéraire remplacent le loup : écran du téléphone, icône de l'application (et sa version monochrome) et `docs/virage/logo`. Non vérifié : build Android et rendu sur un appareil.
 - [x] Couper les soundboards. Dans un salon vocal, le menu « Sons » permet de couper les soundboards pour soi, sans couper les voix ni gêner les autres : le son en cours s'arrête et les suivants ne sont plus joués. Le bouton « Sons » reste marqué tant que c'est coupé. Le même réglage est dans Paramètres › Sons et reste enregistré sur l'appareil. Non fait : volume réglable, sourdine par personne. Non vérifié : applis Windows et Android.
+- [x] Tanière, l'administration à part. Toute l'administration de Plbls (comptes, droits, retours, nouveautés, évènements, badges, médias, NAS, surveillances, sécurité, journal, limites) est dans une interface et un service séparés, sur taniere.plbls.fr, avec des écrans repensés ; Entracte garde la sienne. On y entre avec le rôle Keycloak `administrateur` et la double authentification ; les permissions d'administration d'aegis sont retirées. Nouveau plateau de déploiement : on glisse les services, rapprochés ils partent ensemble, éloignés l'un après l'autre. Plbls garde un lien avec le nombre de choses en attente. Non fait : sauvegardes, retour à la version d'avant, mesures du VPS. Non vérifié : vrai Coolify, vrai Keycloak, vrai téléphone, apps natives.
 
 ### Corrections
 
