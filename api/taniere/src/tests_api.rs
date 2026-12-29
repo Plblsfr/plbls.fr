@@ -6,7 +6,7 @@ use std::{
 use axum::http::StatusCode;
 use serde_json::{Value, json};
 
-use crate::testutil::{EntetesFaux, Env, Requete, URL, env_avec};
+use crate::testutil::{EntetesFaux, Env, PLBLS, Rep, Requete, URL, env_avec, requete};
 
 type Reponse = (u16, EntetesFaux, Vec<u8>);
 
@@ -22,7 +22,12 @@ async fn env() -> Option<Env> {
 #[tokio::test]
 async fn seul_un_administrateur_avec_double_authentification_entre() {
     let Some(e) = env().await else { return };
-    for chemin in ["/api/moi", "/api/attente", "/api/estompe/admin/users"] {
+    for chemin in [
+        "/api/moi",
+        "/api/attente",
+        "/api/aegis/v1/admin/roles",
+        "/api/admin/signalements",
+    ] {
         for (qui, statut, code) in [
             ("", StatusCode::UNAUTHORIZED, "unauthorized"),
             ("inconnu", StatusCode::UNAUTHORIZED, "unauthorized"),
@@ -70,8 +75,9 @@ async fn le_relais_porte_le_jeton_et_rien_du_navigateur() {
     assert_eq!(recue.entete("cookie") + &recue.entete("origin"), "");
     for chemin in [
         "/api/regie/me",
-        "/api/estompe/admin/../me",
-        "/api/aegis/v1/admin/roles",
+        "/api/aegis/v1/admin/../check",
+        "/api/aegis/v1/administrators",
+        "/api/estompe/admin/users",
     ] {
         let s = e.get("root", chemin).await.statut;
         assert!(
@@ -99,8 +105,7 @@ async fn une_ecriture_vient_forcement_de_taniere() {
 #[tokio::test]
 async fn ce_qui_attend_est_compte_meme_si_un_service_manque() {
     let Some(e) = env_avec(|r| match r.chemin.as_str() {
-        "/admin/acces/requests" => rend(&json!([{"id": "1"}])),
-        "/admin/reports" => rend(&json!([{"id": "a"}, {"id": "b"}])),
+        "/v1/admin/access-requests" => rend(&json!([{"id": "1"}])),
         "/api/monitors" => rend(&json!([{"state": "up"}, {"state": "down"}])),
         _ => (500, vec![], vec![]),
     })
@@ -108,15 +113,175 @@ async fn ce_qui_attend_est_compte_meme_si_un_service_manque() {
     else {
         return;
     };
+    for titre in ["a", "b"] {
+        signaler(&e, "alice", titre).await;
+    }
     let v = e.get("root", "/api/attente").await.json();
     assert_eq!(
         (v["total"].as_u64(), &v["missing"]),
         (Some(4), &json!(["alerts"]))
     );
     assert_eq!(v["monitors"].as_array().unwrap().len(), 1);
-    let r = e.get("root", "/api/attente/nombre").await;
+    let r = e
+        .appel("root", "GET", "/api/attente/nombre", Some(PLBLS), None)
+        .await;
     assert_eq!(r.json(), json!({"total": 4}));
     assert_eq!(r.entetes["access-control-allow-credentials"], "true");
+}
+
+async fn signaler(e: &Env, qui: &str, titre: &str) -> Rep {
+    let corps = json!({"title": titre, "description": "Ça coupe", "service": "entracte", "platform": "web",
+        "tech": {"navigateur": "Firefox"}, "logs": "token=abc Bearer xyz fin"});
+    e.appel(qui, "POST", "/api/signalements", Some(PLBLS), Some(&corps))
+        .await
+}
+
+const PNG: &[u8] = b"\x89PNG\r\n\x1a\nimage";
+
+async fn joindre(e: &Env, qui: &str, id: &str, image: &[u8]) -> StatusCode {
+    let r = axum::http::Request::post(format!("/api/signalements/{id}/captures"))
+        .header("authorization", format!("Bearer {qui}"))
+        .body(axum::body::Body::from(image.to_vec()))
+        .unwrap();
+    requete(&e.app, r).await.statut
+}
+
+#[tokio::test]
+async fn tout_compte_connecte_signale_et_lit_la_reponse() {
+    let Some(e) = env().await else { return };
+    assert_eq!(signaler(&e, "", "x").await.statut, StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        signaler(&e, "alice", " ").await.statut,
+        StatusCode::BAD_REQUEST
+    );
+    let r = signaler(&e, "alice", "La vidéo coupe").await;
+    assert_eq!(r.statut, StatusCode::CREATED);
+    assert_eq!(r.entetes["access-control-allow-origin"], PLBLS);
+    let id = r.json()["id"].as_str().unwrap().to_string();
+    let r = e
+        .appel(
+            "alice",
+            "POST",
+            "/api/signalements",
+            Some("https://ailleurs.test"),
+            None,
+        )
+        .await;
+    assert_eq!(r.json()["error"], "bad_origin");
+    assert!(!r.entetes.contains_key("access-control-allow-origin"));
+
+    assert_eq!(joindre(&e, "bruno", &id, PNG).await, StatusCode::NOT_FOUND);
+    assert_eq!(
+        joindre(&e, "alice", &id, b"<svg>").await,
+        StatusCode::BAD_REQUEST
+    );
+    let trop = vec![0; crate::signalements::CAPTURE_MAX + 1];
+    assert_eq!(
+        joindre(&e, "alice", &id, &trop).await,
+        StatusCode::PAYLOAD_TOO_LARGE
+    );
+    for _ in 0..5 {
+        assert_eq!(joindre(&e, "alice", &id, PNG).await, StatusCode::NO_CONTENT);
+    }
+    assert_eq!(
+        joindre(&e, "alice", &id, PNG).await,
+        StatusCode::BAD_REQUEST
+    );
+
+    let lien = format!("/api/admin/signalements/{id}");
+    assert_eq!(e.get("alice", &lien).await.statut, StatusCode::FORBIDDEN);
+    let l = e
+        .get("root", "/api/admin/signalements?q=VIDÉO&service=entracte")
+        .await
+        .json();
+    assert_eq!(
+        (&l[0]["author"], &l[0]["seen"]),
+        (&json!("alice"), &json!(false))
+    );
+    let v = e.get("root", &lien).await.json();
+    assert_eq!(v["logs"], "[masqué] [masqué] fin");
+    assert_eq!(
+        (&v["seen"], &v["tech"]["navigateur"]),
+        (&json!(true), &json!("Firefox"))
+    );
+    let image = format!(
+        "/api/admin/captures/{}",
+        v["attachments"][0]["id"].as_str().unwrap()
+    );
+    let r = e.get("root", &image).await;
+    assert_eq!(
+        (
+            r.entetes["content-type"].to_str().unwrap(),
+            r.corps.as_slice()
+        ),
+        ("image/png", PNG)
+    );
+    assert_eq!(e.get("alice", &image).await.statut, StatusCode::FORBIDDEN);
+
+    let suite = |corps: Value| {
+        let (e, lien) = (&e, &lien);
+        async move { e.envoyer("root", "PATCH", lien, &corps).await }
+    };
+    for faux in [
+        json!({"status": "x"}),
+        json!({"status": "duplicate"}),
+        json!({"status": "duplicate", "duplicate_of": id}),
+    ] {
+        assert_eq!(suite(faux).await.statut, StatusCode::BAD_REQUEST);
+    }
+    let v = suite(json!({"status": "resolved", "notes": "interne", "reply": "C'est réparé"}))
+        .await
+        .json();
+    assert_eq!(v["replies"][0]["text"], "C'est réparé");
+    let l = e.get("alice", "/api/signalements").await;
+    assert!(!l.texte().contains("interne"));
+    assert_eq!(
+        (&l.json()[0]["status"], &l.json()[0]["replies"][0]["text"]),
+        (&json!("resolved"), &json!("C'est réparé"))
+    );
+    assert_eq!(e.get("bruno", "/api/signalements").await.json(), json!([]));
+
+    assert_eq!(
+        e.envoyer("root", "DELETE", &lien, &json!({})).await.statut,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(e.get("root", &image).await.statut, StatusCode::NOT_FOUND);
+    assert_eq!(e.get("root", &lien).await.statut, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn cinq_signalements_par_heure_et_preflight_reserve_a_plbls() {
+    let Some(e) = env().await else { return };
+    for i in 0..5 {
+        assert_eq!(
+            signaler(&e, "alice", &i.to_string()).await.statut,
+            StatusCode::CREATED
+        );
+    }
+    assert_eq!(
+        signaler(&e, "alice", "6").await.statut,
+        StatusCode::TOO_MANY_REQUESTS
+    );
+    assert_eq!(signaler(&e, "bruno", "1").await.statut, StatusCode::CREATED);
+    let options = |chemin: &'static str, origine: &'static str| {
+        let e = &e;
+        async move { e.appel("", "OPTIONS", chemin, Some(origine), None).await }
+    };
+    assert_eq!(
+        options("/api/signalements", PLBLS).await.statut,
+        StatusCode::NO_CONTENT
+    );
+    for (chemin, origine) in [
+        ("/api/signalements", "https://ailleurs.test"),
+        ("/api/admin/signalements", PLBLS),
+        ("/api/moi", PLBLS),
+    ] {
+        let r = options(chemin, origine).await;
+        assert!(
+            !r.entetes.contains_key("access-control-allow-origin"),
+            "{chemin}"
+        );
+    }
 }
 
 #[derive(Default)]

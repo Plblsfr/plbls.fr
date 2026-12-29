@@ -74,11 +74,6 @@ fn block_list() -> Vec<Block<AppState>> {
             mount: estompe_block_badges::mount,
         },
         Block {
-            name: "signalements",
-            needs: &[],
-            mount: estompe_block_signalements::mount,
-        },
-        Block {
             name: "activite-statut",
             needs: &[],
             mount: estompe_block_activite_statut::mount,
@@ -450,7 +445,6 @@ mod tests {
                 "soundboard",
                 "avatars",
                 "badges",
-                "signalements",
                 "activite-statut",
                 "dictee"
             ]
@@ -748,46 +742,6 @@ mod tests {
             ("GET", "/gifs/search"),
             ("GET", "/gifs/trending"),
             ("POST", "/gifs/import"),
-        ] {
-            assert_eq!(
-                appeler(sans(), methode, chemin).await,
-                StatusCode::NOT_FOUND,
-                "{chemin}"
-            );
-            assert_eq!(
-                appeler(Set::all(), methode, chemin).await,
-                StatusCode::UNAUTHORIZED,
-                "{chemin}"
-            );
-        }
-    }
-
-    #[tokio::test]
-    async fn signalements_absents_quand_le_bloc_est_desactive() {
-        let appeler = |set: Set, methode: &'static str, chemin: &'static str| async move {
-            app(AppState::new(testutil::config(), vec![]), &set)
-                .oneshot(
-                    Request::builder()
-                        .method(methode)
-                        .uri(chemin)
-                        .body(Body::empty())
-                        .unwrap(),
-                )
-                .await
-                .unwrap()
-                .status()
-        };
-        let sans = || {
-            select(&block_list(), |k| {
-                (k == "BLOCK_SIGNALEMENTS").then(|| "false".to_string())
-            })
-            .unwrap()
-        };
-        for (methode, chemin) in [
-            ("POST", "/reports"),
-            ("GET", "/reports"),
-            ("GET", "/admin/reports"),
-            ("PATCH", "/admin/reports/x"),
         ] {
             assert_eq!(
                 appeler(sans(), methode, chemin).await,

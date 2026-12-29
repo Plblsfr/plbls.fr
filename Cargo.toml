@@ -94,7 +94,6 @@ estompe-block-emojis = { path = "api/estompe/blocks/emojis" }
 estompe-block-soundboard = { path = "api/estompe/blocks/soundboard" }
 estompe-block-avatars = { path = "api/estompe/blocks/avatars" }
 estompe-block-badges = { path = "api/estompe/blocks/badges" }
-estompe-block-signalements = { path = "api/estompe/blocks/signalements" }
 estompe-block-activite-statut = { path = "api/estompe/blocks/activite-statut" }
 estompe-block-dictee = { path = "api/estompe/blocks/dictee" }
 estompe-dictee = { path = "api/estompe/dictee" }

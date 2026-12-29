@@ -10,6 +10,7 @@ pub mod http;
 pub mod interne;
 pub mod relais;
 pub mod routes;
+pub mod signalements;
 
 #[cfg(test)]
 mod tests_api;

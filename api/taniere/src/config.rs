@@ -2,10 +2,9 @@ use std::{collections::HashMap, path::PathBuf};
 
 use commun::config::nettoie;
 
-pub const SERVICES: [(&str, &str); 6] = [
-    ("estompe", "http://estompe-api:8080"),
+pub const SERVICES: [(&str, &str); 5] = [
+    ("aegis", "http://aegis:8080"),
     ("regie", "http://regie-api:8080"),
-    ("sablier", "http://sablier-api:8080"),
     ("vigie", "http://vigie:8080"),
     ("grenier", "http://grenier-api:8080"),
     ("sentinelle", "http://sentinelle-api:8080"),
@@ -23,6 +22,7 @@ pub struct Config {
     pub database_url: String,
     pub url: String,
     pub plbls_url: String,
+    pub origines: Vec<String>,
     pub api_url: String,
     pub gateway_url: String,
     pub gateway_publique: String,
@@ -50,12 +50,19 @@ impl Config {
                 .parse()
                 .map_err(|_| format!("TANIERE_PORT invalide : {v}"))?,
         };
+        let plbls_url = url("TANIERE_PLBLS_URL", "https://plbls.fr");
         let gateway_publique = url("GATEWAY_URL", "https://api.plbls.fr/security");
         Ok(Self {
             port,
             database_url: commun::env::url_base(&brut, "taniere")?,
             url: url("TANIERE_URL", "https://taniere.plbls.fr"),
-            plbls_url: url("TANIERE_PLBLS_URL", "https://plbls.fr"),
+            origines: env("TANIERE_ALLOWED_ORIGINS")
+                .unwrap_or_else(|| plbls_url.clone())
+                .split(',')
+                .map(|o| o.trim().trim_end_matches('/').to_string())
+                .filter(|o| !o.is_empty())
+                .collect(),
+            plbls_url,
             api_url: url("TANIERE_API_URL", "https://api.plbls.fr"),
             gateway_url: url("GATEWAY_INTERNE_URL", &gateway_publique),
             gateway_publique,
@@ -115,9 +122,14 @@ mod tests {
         assert_eq!(c.gateway_url, "https://api.plbls.fr/security");
         assert_eq!(c.services["vigie"], "http://vigie:8080");
         assert!(c.coolify.is_none());
+        assert_eq!(c.origines, ["https://plbls.fr"]);
         let mut v = REQUIS.to_vec();
         v.extend([
             ("GATEWAY_INTERNE_URL", "http://auth-gateway:8080/"),
+            (
+                "TANIERE_ALLOWED_ORIGINS",
+                "https://plbls.fr/, tauri://localhost",
+            ),
             ("TANIERE_VIGIE_URL", "http://ici:1/"),
             ("COOLIFY_URL", "https://coolify.test/"),
             ("COOLIFY_TOKEN", "c"),
@@ -126,6 +138,7 @@ mod tests {
         assert_eq!(c.gateway_url, "http://auth-gateway:8080");
         assert_eq!(c.gateway_publique, "https://api.plbls.fr/security");
         assert_eq!(c.services["vigie"], "http://ici:1");
+        assert_eq!(c.origines, ["https://plbls.fr", "tauri://localhost"]);
         assert_eq!(c.coolify.unwrap().url, "https://coolify.test");
     }
 }

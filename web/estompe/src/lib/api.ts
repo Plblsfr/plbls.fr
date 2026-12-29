@@ -1,14 +1,14 @@
 import { config } from './config'
 import { debug } from './debuglog.svelte'
 import type { DrawOp, DrawView } from '../blocks/draw2gether/draw'
-import type { Evenement } from './evenement'
+import type { Evenement, EvenementAdmin, EvenementSaisie } from './evenement'
 import type { FilmDetail, FilmItem, FilmPlayback, FilmReject, PlaybackRequest } from '../sections/entracte/films'
 import type { FilmBadge } from '../sections/entracte/badges'
 import { releaseQuery, type ArrBlocked, type ArrError, type ArrHistory, type ArrImportFile, type ArrMissing, type ArrQueueItem, type ArrRelease, type ArrService, type ArrSheet, type ArrTitle, type ReleaseTarget } from '../sections/entracte/arr'
 import type { ActivityHistoryItem, ActivitySystem, ActivityTasks, ActivityUsers } from '../sections/entracte/activite'
 import type { EntracteMe, EntracteNotification, EntracteRequest, EntracteStatus, IntroAdmin, IntroDetail, IntroMode, RequestKind, RequestableSeries, SearchResult, SendChoice, SendOptions } from '../sections/entracte/entracte'
 import type { EtatDemande, LienInvitation,
-  Badge, Changelog, 
+  AdminBadge, AdminError, AdminLimit, AdminLimits, AdminLive, AdminLogEntry, AdminOverview, AdminStats, AdminUser, Badge, BadgeInput, Changelog, ChangelogEntry, ChangelogInput,
   Person,
   Attachment, Channel, DM, LinkPreview, Me, Mention, Message, MessagePage,
   Server, ServerDetail, ServerInvite, Role, RoleInput, Override, Acces, AuditEntry, Ban, PermKey, VoiceParticipant, VoiceToken, WatchView, SessionKind, MusicTrack, MusicSuggestion, CustomEmoji, SoundboardSound, GifResult, Status, NotifySettings,
@@ -166,11 +166,40 @@ const send = <T>(m: string, p: string, b?: unknown) => request<T>(m, p, b)
 
 export const api = {
   me: () => get<Me>('/me'),
+  adminLive: () => get<AdminLive>('/admin/live'),
+  adminOverview: () => get<AdminOverview>('/admin/overview'),
+  adminBadges: () => get<AdminBadge[]>('/admin/badges'),
+  createBadge: (b: BadgeInput) => post<Badge>('/admin/badges', b),
+  deleteBadge: (id: string) => send<void>('DELETE', `/admin/badges/${id}`),
+  grantBadge: (id: string, pseudo: string) => send<void>('PUT', `/admin/badges/${id}/users/${enc(pseudo)}`),
+  revokeBadge: (id: string, pseudo: string) => send<void>('DELETE', `/admin/badges/${id}/users/${enc(pseudo)}`),
+  adminUsers: (q: string) => get<AdminUser[]>(`/admin/users?q=${enc(q)}`),
+  adminDeleteServer: (id: string) => send<void>('DELETE', `/admin/servers/${id}`),
+  adminStats: () => get<AdminStats>('/admin/stats'),
+  adminLimits: () => get<AdminLimits>('/admin/limits'),
+  setAdminLimit: (key: string, bytes: number) => send<AdminLimit>('PUT', `/admin/limits/${key}`, { bytes }),
+  resetAdminLimit: (key: string) => send<AdminLimit>('DELETE', `/admin/limits/${key}`),
+  adminLog: () => get<AdminLogEntry[]>('/admin/log'),
+  adminErrors: () => get<AdminError[]>('/admin/errors'),
+  adminChangelog: () => get<ChangelogEntry[]>('/admin/changelog'),
+  createChangelog: (c: ChangelogInput) => post<ChangelogEntry>('/admin/changelog', c),
+  updateChangelog: (id: string, c: ChangelogInput) => send<ChangelogEntry>('PUT', `/admin/changelog/${id}`, c),
+  deleteChangelog: (id: string) => send<void>('DELETE', `/admin/changelog/${id}`),
+  adminEvenements: () => get<EvenementAdmin[]>('/admin/events'),
+  createEvenement: (e: EvenementSaisie) => post<EvenementAdmin>('/admin/events', e),
+  updateEvenement: (id: string, e: EvenementSaisie) => send<EvenementAdmin>('PUT', `/admin/events/${id}`, e),
+  deleteEvenement: (id: string) => send<void>('DELETE', `/admin/events/${id}`),
+  botMessage: (content: string, to: string) => post<{ sent: number }>('/admin/bot/messages', { content, to }),
+  updateBadge: (id: string, b: BadgeInput) => send<Badge>('PUT', `/admin/badges/${id}`, b),
+  setBadgeIcon: (id: string, img: Blob) => putImage(`/admin/badges/${id}/icon`, img),
+  deleteBadgeIcon: (id: string) => send<void>('DELETE', `/admin/badges/${id}/icon`),
+  grantBadges: (id: string, pseudos: string[]) => post<{ granted: number; missing: string[] }>(`/admin/badges/${id}/users`, { pseudos }),
   changelog: () => get<Changelog>('/changelog'),
   changelogSeen: () => post<void>('/changelog/seen'),
   evenements: () => requestAt<{ events: Evenement[] }>(API_URL, 'GET', '/events', undefined, { discret: true }),
-  sendReport: (r: ReportInput) => post<{ id: string; status: ReportStatus }>('/reports', r),
-  myReports: () => get<Report[]>('/reports'),
+  sendReport: (r: ReportInput) => requestAt<{ id: string; status: ReportStatus }>(config.taniereUrl, 'POST', '/api/signalements', r),
+  sendReportImage: (id: string, image: Blob) => requestAt<void>(config.taniereUrl, 'POST', `/api/signalements/${enc(id)}/captures`, image),
+  myReports: () => requestAt<Report[]>(config.taniereUrl, 'GET', '/api/signalements'),
   userBadges: (id: string) => get<Badge[]>(`/users/${id}/badges`),
   activate: (pseudo: string) => post<{ id: string; pseudo: string }>('/activate', { pseudo }),
 

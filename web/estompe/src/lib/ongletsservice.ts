@@ -1,6 +1,7 @@
 import type { IconName } from '@plbls/ui-svelte'
 import { hrefs, type Route } from './route.svelte'
 import { app } from './store.svelte'
+import { ADMIN_SECTIONS, adminSection } from './admin'
 import { films } from '../sections/entracte/films.svelte'
 import { rubriqueActive, rubriques } from '../sections/entracte/entracte'
 import { sablier } from '../sections/sablier/sablier.svelte'
@@ -9,7 +10,7 @@ import { ONGLETS, ongletActif, vueDe } from '../sections/tirelire/vues'
 import { LIENS as LIENS_PELLICULE, lienActif as lienPelliculeActif, vueDe as vuePellicule } from '../sections/pellicule/vues'
 import { LIENS as LIENS_GRIFFON, lienActif as lienGriffonActif, vueDe as vueGriffon } from '../sections/griffon/vues'
 
-export type LienService = { href: string; label: string; actif: boolean; compte?: number; alerte?: boolean; nouveau?: string }
+export type LienService = { href: string; label: string; actif: boolean; compte?: number; alerte?: boolean; nouveau?: string; groupe?: string }
 export type OngletsService = { titre: string; icon: IconName; liens: LienService[] }
 
 export function ongletsService(r: Route): OngletsService | undefined {
@@ -17,7 +18,7 @@ export function ongletsService(r: Route): OngletsService | undefined {
     return { titre: 'Entracte', icon: 'entracte', liens: rubriques(app.entracteMe?.permissions, films).map((l) => ({ href: hrefs.films(l.id), label: l.label, actif: rubriqueActive(l.id, r.section), compte: l.count, alerte: l.alerte })) }
   }
   if (r.name === 'stats') {
-    const liens = liensSablier(sablier.nonVus)
+    const liens = liensSablier(sablier.nonVus, !!app.sablierMe?.permissions.admin)
     return { titre: 'Stats', icon: 'stats', liens: liens.map((l) => ({ href: hrefs.stats(l.id), label: l.label, actif: lienSablierActif(l.id, r.section, liens), nouveau: l.nouveau })) }
   }
   if (r.name === 'tirelire') {
@@ -34,6 +35,10 @@ export function ongletsService(r: Route): OngletsService | undefined {
   }
   if (r.name === 'voyages') {
     return { titre: 'Voyages', icon: 'voyages', liens: [{ href: hrefs.voyages(), label: 'Voyages', actif: r.section !== 'vehicules' }, { href: hrefs.voyages('vehicules'), label: 'Véhicules', actif: r.section === 'vehicules' }] }
+  }
+  if (r.name === 'admin') {
+    const ici = adminSection(r.section).id
+    return { titre: 'Administration', icon: 'cle', liens: ADMIN_SECTIONS.map((s) => ({ href: hrefs.admin(s.id), label: s.label, actif: ici === s.id, groupe: s.groupe })) }
   }
   return undefined
 }

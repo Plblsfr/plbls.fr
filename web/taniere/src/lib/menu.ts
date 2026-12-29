@@ -9,18 +9,17 @@ export const MENU: { groupe: string; pages: Page[] }[] = [
     { id: 'droits', nom: 'Droits', icone: 'cadenas' },
     { id: 'retours', nom: 'Retours', icone: 'drapeau' },
   ] },
-  { groupe: 'Plbls', pages: [
-    { id: 'contenu', nom: 'Contenu', icone: 'etincelle', onglets: [['nouveautes', 'Nouveautés'], ['evenements', 'Évènements'], ['messages', 'Écrire aux gens'], ['serveurs', 'Serveurs'], ['badges', 'Badges'], ['trophees', 'Trophées'], ['statistiques', 'Statistiques']] },
+  { groupe: 'Les médias', pages: [
     { id: 'medias', nom: 'Médias', icone: 'film', onglets: [['sante', 'Santé'], ['telechargements', 'Téléchargements'], ['depots', 'Dépôts'], ['fiche', 'Fiche technique']] },
   ] },
   { groupe: 'Les serveurs', pages: [
     { id: 'machines', nom: 'Machines', icone: 'boite', onglets: [['nas', 'NAS'], ['surveillances', 'Surveillances']] },
     { id: 'deploiement', nom: 'Déploiement', icone: 'envoie' },
     { id: 'securite', nom: 'Sécurité', icone: 'bouclier' },
-    { id: 'journal', nom: 'Journal', icone: 'list', onglets: [['services', 'Services'], ['administration', 'Administration'], ['erreurs', 'Erreurs de Plbls']] },
+    { id: 'journal', nom: 'Journal', icone: 'list', onglets: [['services', 'Services'], ['administration', 'Administration']] },
   ] },
   { groupe: 'Tanière', pages: [
-    { id: 'reglages', nom: 'Réglages', icone: 'reglages', onglets: [['limites', 'Limites'], ['administrateurs', 'Administrateurs'], ['configuration', 'Configuration'], ['composants', 'Composants']] },
+    { id: 'reglages', nom: 'Réglages', icone: 'reglages', onglets: [['administrateurs', 'Administrateurs'], ['composants', 'Composants']] },
   ] },
 ]
 

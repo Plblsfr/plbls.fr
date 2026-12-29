@@ -1,7 +1,6 @@
 import { confirmer } from '@plbls/ui-svelte'
 import { notify } from '$plbls/lib/ui'
 import type { DemandeAcces } from '$plbls/lib/types'
-import { api } from './api'
 import { ecrire, enc, executer } from './acces.svelte'
 import { aTraiter } from './atraiter.svelte'
 import { PLBLS } from './droits'
@@ -22,6 +21,6 @@ export async function accepter(d: DemandeAcces): Promise<void> {
 
 export async function refuser(d: DemandeAcces): Promise<void> {
   if (!(await confirmer({ titre: 'Refuser la demande', message: `Refuser la demande de ${d.name} ?`, action: 'Refuser', destructif: true }))) return
-  await executer(api.refuseAccess(d.id), `La demande de ${d.name} est refusée.`)
+  await executer(ecrire('DELETE', `/access-requests/${enc(d.id)}`), `La demande de ${d.name} est refusée.`)
   await aTraiter.relire()
 }

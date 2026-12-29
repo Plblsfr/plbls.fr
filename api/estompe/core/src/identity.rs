@@ -25,17 +25,6 @@ pub struct Identity {
     pub via_cookie: bool,
 }
 
-impl Identity {
-    pub fn de_taniere(a: commun::taniere::Admin) -> Self {
-        Identity {
-            sub: a.sub,
-            username: a.nom,
-            email: String::new(),
-            via_cookie: false,
-        }
-    }
-}
-
 #[derive(Debug, PartialEq, Eq)]
 pub enum Erreur {
     Invalid,

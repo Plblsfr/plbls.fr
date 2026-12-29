@@ -17,11 +17,7 @@
   async function ask() {
     busy = true
     try {
-      await api.sendReport({
-        title: 'Accès aux films et séries demandé',
-        description: `${app.pseudo} demande la permission entracte:access pour rejoindre une séance dans le salon cinéma « ${roomName} ».`,
-        category: 'autre', platform: '', tech: {}, logs: '', file_ids: [],
-      })
+      await api.requestAccess('films')
       sent = true
     } catch (e) { notify.error(e, 'La demande n’a pas pu être envoyée') } finally { busy = false }
   }
@@ -36,7 +32,7 @@
     <p>{watching}, mais tu n'as pas encore accès aux films et séries d’Entracte.</p>
     {#if sent}
       <p class="film-noaccess-sent v-alert ok" role="status"><Icon name="ok" size={16} /> Demande envoyée aux administrateurs de Plbls.</p>
-    {:else if app.on('signalements')}
+    {:else}
       <Bouton variante="rose" disabled={busy} onclick={() => void ask()}>Demander l'accès</Bouton>
     {/if}
   </div>

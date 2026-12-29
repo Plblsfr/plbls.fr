@@ -9,8 +9,8 @@ export type Effet = 'allow' | 'deny'
 export type Sujet = 'role' | 'group' | 'account'
 export type Etat = 'autorise' | 'partiel' | 'refuse' | 'non_defini'
 
-export interface Compte { sub: string; email: string | null; display_name: string | null; last_seen_at: string | null; in_keycloak: boolean }
-export interface CompteResume extends Compte { roles_count: number; groups_count: number; allows_count: number; denies_count: number; can_enter?: boolean; pseudo?: string; user_id?: string }
+export interface Compte { sub: string; email: string | null; display_name: string | null; last_seen_at: string | null; in_keycloak: boolean; suspended: boolean }
+export interface CompteResume extends Compte { roles_count: number; groups_count: number; allows_count: number; denies_count: number; can_enter?: boolean }
 export interface PageComptes { accounts: CompteResume[]; total: number; from_keycloak: number }
 export interface RegleVue { id: string; subject_kind: Sujet; subject_id: string; permission: string; resource: string; effect: Effet; expires_at: string | null; note: string; granted_by: string; created_at: string; obsolete: boolean }
 export interface LiaisonVue { id: string; role_id: string; role: string; subject_kind: Sujet; subject_id: string; subject_label: string | null; scope_type: string | null; scope_id: string | null; expires_at: string | null; granted_by: string; created_at: string }
@@ -76,7 +76,7 @@ export function charger<T>(chemin: () => string | null): Charge<T> {
 export const nomCompte = (c: Pick<Compte, 'email' | 'display_name' | 'sub'> | null | undefined, sub = '') =>
   c?.email ?? c?.display_name ?? (c?.sub || sub)
 
-export const nomPersonne = (c: Compte & { pseudo?: string }) => c.display_name || c.pseudo || c.email || c.sub
+export const nomPersonne = (c: Compte) => c.display_name || c.email || c.sub
 
 export const quand = (d: string | null | undefined) => (d ? new Date(d).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—')
 export const venue = (d: string | null | undefined) => (d ? `dernière visite le ${quand(d)}` : 'aucune visite')
@@ -111,12 +111,12 @@ export const ACTIONS: Record<string, string> = {
   'group.create': 'groupe créé', 'group.update': 'groupe modifié', 'group.delete': 'groupe supprimé',
   'group.member.add': 'ajouté au groupe', 'group.member.remove': 'retiré du groupe',
   'binding.create': 'rôle donné', 'binding.delete': 'rôle retiré', 'rule.allow': 'droit donné', 'rule.deny': 'droit refusé',
-  'rule.update': 'droit à part modifié', 'rule.delete': 'droit à part retiré', 'access.grant': 'accès donné', 'access.invite': 'entré par une invitation', 'account.copy': 'droits copiés', 'account.purge': 'droits retirés',
+  'rule.update': 'droit à part modifié', 'rule.delete': 'droit à part retiré', 'access.grant': 'accès donné', 'access.invite': 'entré par une invitation', 'access.refuse': 'demande refusée', 'account.suspend': 'compte suspendu', 'account.restore': 'compte rétabli', 'account.copy': 'droits copiés', 'account.purge': 'droits retirés',
   'permissions.purge': 'droits disparus effacés', expire: 'expiré',
 }
 
 export const tonAction = (a: string) =>
-  a.endsWith('.deny') || a.endsWith('.delete') || a.endsWith('.remove') || a.endsWith('.purge') || a === 'expire' ? 'dgr' : a.endsWith('.update') ? 'info' : 'ok'
+  a.endsWith('.deny') || a.endsWith('.delete') || a.endsWith('.remove') || a.endsWith('.purge') || a.endsWith('.suspend') || a.endsWith('.refuse') || a === 'expire' ? 'dgr' : a.endsWith('.update') ? 'info' : 'ok'
 
 export type FiltreEffectifs = 'distingue' | 'autorise' | 'refuse' | 'tout'
 

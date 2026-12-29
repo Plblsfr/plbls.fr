@@ -6,9 +6,9 @@ use std::{
 
 use axum::{
     extract::{FromRequestParts, Request, State},
-    http::{HeaderMap, Method, StatusCode, header, request::Parts},
+    http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header, request::Parts},
     middleware::Next,
-    response::Response,
+    response::{IntoResponse, Response},
 };
 use commun::taniere::Admin;
 use serde::Deserialize;
@@ -27,13 +27,14 @@ const SECOURS: Duration = Duration::from_secs(600);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Garde {
     Admin,
+    Connecte,
     Public(&'static str),
 }
 
 impl Garde {
     pub fn motif(self) -> Option<&'static str> {
         match self {
-            Garde::Admin => None,
+            Garde::Admin | Garde::Connecte => None,
             Garde::Public(m) => Some(m),
         }
     }
@@ -79,16 +80,16 @@ fn session(entetes: &HeaderMap) -> Option<&str> {
         .filter(|v| !v.is_empty())
 }
 
-async fn verifier(state: &AppState, session: &str) -> Result<Admin, Refus> {
-    let cfg = state.config();
-    let indisponible = |e: reqwest::Error| {
-        tracing::warn!("gateway injoignable : {e}");
-        Refus::Indisponible
-    };
+fn indisponible(e: reqwest::Error) -> Refus {
+    tracing::warn!("gateway injoignable : {e}");
+    Refus::Indisponible
+}
+
+async fn personne(state: &AppState, nom: HeaderName, valeur: &str) -> Result<Moi, Refus> {
     let r = state
         .http()
-        .get(format!("{}/auth/me", cfg.gateway_url))
-        .header(header::COOKIE, format!("{COOKIE}={session}"))
+        .get(format!("{}/auth/me", state.config().gateway_url))
+        .header(nom, valeur)
         .send()
         .await
         .map_err(indisponible)?;
@@ -105,6 +106,12 @@ async fn verifier(state: &AppState, session: &str) -> Result<Admin, Refus> {
     {
         return Err(Refus::Indisponible);
     }
+    Ok(moi)
+}
+
+async fn verifier(state: &AppState, session: &str) -> Result<Admin, Refus> {
+    let cfg = state.config();
+    let moi = personne(state, header::COOKIE, &format!("{COOKIE}={session}")).await?;
     let r = state
         .http()
         .get(format!(
@@ -196,26 +203,126 @@ fn refuser(state: &AppState, r: Refus) -> Response {
     }
 }
 
+async fn auteur(state: &AppState, entetes: &HeaderMap) -> Result<Auteur, Refus> {
+    let porteur = entetes
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .filter(|v| v.starts_with("Bearer "));
+    let moi = match (porteur, session(entetes)) {
+        (Some(p), _) => personne(state, header::AUTHORIZATION, p).await?,
+        (None, Some(s)) => personne(state, header::COOKIE, &format!("{COOKIE}={s}")).await?,
+        (None, None) => return Err(Refus::NonConnecte),
+    };
+    Ok(Auteur {
+        sub: moi.id,
+        nom: moi.name,
+    })
+}
+
 pub async fn garder(
     State((state, garde)): State<(AppState, Garde)>,
     mut req: Request,
     next: Next,
 ) -> Response {
-    if !matches!(garde, Garde::Public(_)) {
-        let lecture = matches!(*req.method(), Method::GET | Method::HEAD);
-        let origine = req.headers().get(header::ORIGIN);
-        if !lecture && origine.is_none_or(|o| o != state.config().url.as_str()) {
-            return erreur(StatusCode::FORBIDDEN, "bad_origin", "origine non autorisée");
-        }
-        match entrer(&state, req.headers()).await {
+    let origine = req.headers().get(header::ORIGIN);
+    let lecture = matches!(*req.method(), Method::GET | Method::HEAD);
+    let refusee = !lecture
+        && match garde {
+            Garde::Public(_) => false,
+            Garde::Connecte => {
+                !req.headers().contains_key(header::AUTHORIZATION)
+                    && origine.is_none_or(|o| !autorisee(&state, o))
+            }
+            Garde::Admin => origine.is_none_or(|o| o != state.config().url.as_str()),
+        };
+    if refusee {
+        return erreur(StatusCode::FORBIDDEN, "bad_origin", "origine non autorisée");
+    }
+    match garde {
+        Garde::Public(_) => {}
+        Garde::Connecte => match auteur(&state, req.headers()).await {
+            Ok(a) => {
+                commun::journal::personne(&a.sub);
+                req.extensions_mut().insert(a);
+            }
+            Err(r) => return refuser(&state, r),
+        },
+        Garde::Admin => match entrer(&state, req.headers()).await {
             Ok(a) => {
                 commun::journal::personne(&a.sub);
                 req.extensions_mut().insert(Entrant(a));
             }
             Err(r) => return refuser(&state, r),
-        }
+        },
     }
     next.run(req).await
+}
+
+fn autorisee(state: &AppState, origine: &HeaderValue) -> bool {
+    state
+        .config()
+        .origines
+        .iter()
+        .any(|o| origine == o.as_str())
+}
+
+const DEPUIS_PLBLS: [&str; 2] = ["/api/attente/nombre", "/api/signalements"];
+
+pub async fn cors(State(state): State<AppState>, req: Request, next: Next) -> Response {
+    let origine = req
+        .headers()
+        .get(header::ORIGIN)
+        .filter(|o| autorisee(&state, o))
+        .cloned();
+    let ouverte = DEPUIS_PLBLS.iter().any(|c| req.uri().path().starts_with(c));
+    let Some(origine) = origine.filter(|_| ouverte) else {
+        return next.run(req).await;
+    };
+    let mut r = if req.method() == Method::OPTIONS {
+        let mut r = StatusCode::NO_CONTENT.into_response();
+        let h = r.headers_mut();
+        h.insert(
+            header::ACCESS_CONTROL_ALLOW_METHODS,
+            HeaderValue::from_static("GET, POST"),
+        );
+        h.insert(
+            header::ACCESS_CONTROL_ALLOW_HEADERS,
+            HeaderValue::from_static("Authorization, Content-Type"),
+        );
+        h.insert(
+            header::ACCESS_CONTROL_MAX_AGE,
+            HeaderValue::from_static("600"),
+        );
+        r
+    } else {
+        next.run(req).await
+    };
+    let h = r.headers_mut();
+    h.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origine);
+    h.insert(
+        header::ACCESS_CONTROL_ALLOW_CREDENTIALS,
+        HeaderValue::from_static("true"),
+    );
+    h.append(header::VARY, HeaderValue::from_static("Origin"));
+    r
+}
+
+#[derive(Clone)]
+pub struct Auteur {
+    pub sub: String,
+    pub nom: String,
+}
+
+impl<S: Send + Sync> FromRequestParts<S> for Auteur {
+    type Rejection = Response;
+
+    async fn from_request_parts(parts: &mut Parts, _: &S) -> Result<Self, Response> {
+        parts
+            .extensions
+            .get::<Auteur>()
+            .cloned()
+            .ok_or_else(crate::http::interne)
+    }
 }
 
 #[derive(Clone)]

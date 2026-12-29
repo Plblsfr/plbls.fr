@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { autorise, rightsOf } from './admin'
+import { adminSection, autorise, rightsOf } from './admin'
 
-describe('droits du compte', () => {
-  it('se déduisent des anciens champs de /me', () => {
+describe('administration', () => {
+  it('retombe sur la première section', () => {
+    expect(adminSection('badges').label).toBe('Badges')
+    expect(adminSection(undefined).id).toBe('stats')
+    expect(adminSection('acces').id).toBe('stats')
+  })
+
+  it('se déduit des anciens champs de /me', () => {
     expect(rightsOf({ activated: true, allowed: true, admin: true })).toEqual(['access', 'admin'])
     expect(rightsOf({ activated: false, allowed: false, rights: ['admin'] })).toEqual(['admin'])
   })

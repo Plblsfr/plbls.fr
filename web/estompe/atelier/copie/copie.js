@@ -37,7 +37,7 @@
   if (!page) return
 
   const service = (port) => `http://localhost:${port}`
-  g.__ESTOMPE__ = { copie: true, apiUrl: service(18080), gatewayUrl: service(19000), keycloakIssuer: `${service(19000)}/realms/plbls`, entracteUrl: service(18092), sablierUrl: service(18095), tirelireUrl: service(18096), griffonUrl: service(18098), escaleUrl: service(18099), pelliculeUrl: service(18100), webUrl: service(4173) }
+  g.__ESTOMPE__ = { copie: true, apiUrl: service(18080), gatewayUrl: service(19000), keycloakIssuer: `${service(19000)}/realms/plbls`, entracteUrl: service(18092), sablierUrl: service(18095), tirelireUrl: service(18096), griffonUrl: service(18098), escaleUrl: service(18099), pelliculeUrl: service(18100), taniereUrl: service(18103), webUrl: service(4173) }
   const magasin = () => {
     const m = new Map()
     const outils = { getItem: (k) => m.get(String(k)) ?? null, setItem: (k, v) => void m.set(String(k), String(v)), removeItem: (k) => void m.delete(String(k)), clear: () => m.clear(), key: (i) => [...m.keys()][i] ?? null }

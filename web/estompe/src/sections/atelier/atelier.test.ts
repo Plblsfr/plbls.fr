@@ -17,8 +17,8 @@ describe('idée venue de l’Atelier', () => {
   })
 
   it('devient un signalement dans les limites du serveur', () => {
-    const s = signalementDe(lireIdee({ ...idee, pourquoi: 'p'.repeat(9000), changements: Array(80).fill('é'.repeat(300)), rapport: '€'.repeat(90000) })!, ['f1'])
-    expect(s).toMatchObject({ category: 'interface', file_ids: ['f1'], tech: { Page: 'Accueil' } })
+    const s = signalementDe(lireIdee({ ...idee, pourquoi: 'p'.repeat(9000), changements: Array(80).fill('é'.repeat(300)), rapport: '€'.repeat(90000) })!)
+    expect(s).toMatchObject({ category: 'interface', service: 'estompe', tech: { Page: 'Accueil' } })
     expect(s.description.length).toBeLessThanOrEqual(4000)
     expect(new TextEncoder().encode(s.logs!).length).toBeLessThanOrEqual(40000)
     expect(s.logs).not.toContain('\uFFFD')

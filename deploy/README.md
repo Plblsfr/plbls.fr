@@ -102,7 +102,7 @@ Variables communes, de même nom et de même sens partout :
 | `GATEWAY__PASSKEYS__RP_ID` | `plbls.env` | site des clés d'accès (gateway), le même que dans Keycloak ; vide : clés d'accès absentes de plbls.fr |
 | `AEGIS_URL`, `AEGIS_REDIS_PREFIX` | `plbls.env` | aegis et ses clients |
 | `TANIERE_ROLE` | `plbls.env` | rôle Keycloak des administrateurs (Tanière, aegis) |
-| `TANIERE_TOKEN` | Vault `secret/commun` | Tanière (appel) et Estompe, Régie, Sablier, Vigie, Grenier, Sentinelle (administration) |
+| `TANIERE_TOKEN` | Vault `secret/commun` | Tanière (appel) et aegis, Régie, Vigie, Grenier, Sentinelle (administration) |
 | `AEGIS_TOKEN_<APPLICATION>` | Vault `secret/<client>` | le client (son jeton) et aegis, qui accepte chaque variable du préfixe comme service `<nom>` en minuscules |
 | `ENTRACTE_INTERNE_URL`, `ENTRACTE_SERVICE_TOKEN` | `plbls.env` / Vault `secret/entracte` | Entracte et le salon cinéma d'Estompe |
 | `SABLIER_ESTOMPE_URL`, `SABLIER_ESTOMPE_TOKEN` | `plbls.env` / Vault `secret/sablier` | Sablier (appel) et Estompe (jeton attendu par `GET /internal/profile-visible`) : visibilité d'un profil avant de servir des statistiques partagées |

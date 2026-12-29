@@ -10,7 +10,6 @@
     personnes: () => import('./pages/Personnes.svelte'),
     droits: () => import('./pages/Droits.svelte'),
     retours: () => import('./pages/Retours.svelte'),
-    contenu: () => import('./pages/Contenu.svelte'),
     medias: () => import('./pages/Medias.svelte'),
     machines: () => import('./pages/Machines.svelte'),
     deploiement: () => import('./pages/Deploiement.svelte'),

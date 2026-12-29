@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Icon, Alerte, Bouton } from '@plbls/ui-svelte'
-  import { openReport } from '../blocks/signalements/report.svelte'
+  import { openReport } from '../sections/signalements/report.svelte'
   import { updater } from '../lib/updater.svelte'
 
   const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`

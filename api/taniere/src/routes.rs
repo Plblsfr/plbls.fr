@@ -4,7 +4,7 @@ use axum::{
     http::{HeaderValue, Method, header},
     middleware::map_response_with_state,
     response::Response,
-    routing::{MethodRouter, any, get, post},
+    routing::{MethodRouter, any, delete, get, patch, post},
 };
 use serde_json::json;
 use tower_http::services::{ServeDir, ServeFile};
@@ -13,7 +13,7 @@ use crate::{
     attente, deploiement,
     entree::{self, Entrant, Garde},
     etat::AppState,
-    interne, relais,
+    interne, relais, signalements,
 };
 
 pub struct Route {
@@ -99,6 +99,54 @@ pub fn table() -> Vec<Entree> {
             admin(),
             post(deploiement::arreter),
         ),
+        entree(
+            Method::POST,
+            "/api/signalements",
+            Garde::Connecte,
+            post(signalements::creer),
+        ),
+        entree(
+            Method::GET,
+            "/api/signalements",
+            Garde::Connecte,
+            get(signalements::les_miens),
+        ),
+        entree(
+            Method::POST,
+            "/api/signalements/{id}/captures",
+            Garde::Connecte,
+            post(signalements::joindre).layer(DefaultBodyLimit::max(signalements::CAPTURE_MAX)),
+        ),
+        entree(
+            Method::GET,
+            "/api/admin/signalements",
+            admin(),
+            get(signalements::lister),
+        ),
+        entree(
+            Method::GET,
+            "/api/admin/signalements/{id}",
+            admin(),
+            get(signalements::lire),
+        ),
+        entree(
+            Method::PATCH,
+            "/api/admin/signalements/{id}",
+            admin(),
+            patch(signalements::modifier),
+        ),
+        entree(
+            Method::DELETE,
+            "/api/admin/signalements/{id}",
+            admin(),
+            delete(signalements::supprimer),
+        ),
+        entree(
+            Method::GET,
+            "/api/admin/captures/{id}",
+            admin(),
+            get(signalements::capture),
+        ),
     ]
 }
 
@@ -161,6 +209,10 @@ pub fn routeur(state: AppState) -> Router {
             .layer(DefaultBodyLimit::disable()),
     )
     .fallback_service(ServeDir::new(web).fallback(ServeFile::new(web.join("index.html"))))
+    .layer(axum::middleware::from_fn_with_state(
+        state.clone(),
+        entree::cors,
+    ))
     .layer(map_response_with_state(state.clone(), securite))
     .layer(axum::middleware::from_fn(commun::journal::requetes))
     .with_state(state)

@@ -6,7 +6,7 @@ const sources = import.meta.glob<string>(['../**/*.svelte', '../**/*.ts', '!../*
 
 describe('permissions utilisées par le front', () => {
   it('lit le catalogue de l’API', () => {
-    expect(cles.size).toBeGreaterThan(40)
+    expect(cles.size).toBeGreaterThan(30)
     expect(cles.has('access')).toBe(true)
     expect(Object.keys(sources).length).toBeGreaterThan(100)
   })

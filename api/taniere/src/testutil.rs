@@ -203,6 +203,7 @@ pub async fn postgres() -> Option<(BasePostgres, String)> {
 }
 
 pub const URL: &str = "https://taniere.test";
+pub const PLBLS: &str = "https://plbls.test";
 
 pub struct Env {
     pub _base: BasePostgres,
@@ -215,7 +216,8 @@ pub struct Env {
 
 pub async fn faux_gateway() -> Faux {
     faux(|r| {
-        let qui = r.entete("cookie").replace("__Secure-plbls_sid=", "");
+        let qui = r.entete("cookie").replace("__Secure-plbls_sid=", "")
+            + &r.entete("authorization").replace("Bearer ", "");
         if r.chemin == "/auth/me" {
             return match qui.as_str() {
                 "" | "inconnu" => (401, vec![]),
@@ -267,6 +269,7 @@ pub async fn env_avec(
             "GATEWAY_INTERNE_TOKEN" => "jeton-gateway",
             "TANIERE_TOKEN" => "jeton-taniere",
             "TANIERE_URL" => URL,
+            "TANIERE_ALLOWED_ORIGINS" => PLBLS,
             "TANIERE_PLBLS_URL" | "TANIERE_API_URL" | "COOLIFY_URL" => &service.url,
             "COOLIFY_TOKEN" => "jeton-coolify",
             "TANIERE_WEB_DIR" => &web,

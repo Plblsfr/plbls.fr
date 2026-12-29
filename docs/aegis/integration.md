@@ -38,7 +38,8 @@ Authorization: Bearer <jeton>
    comptes connus seulement, sans e-mail. Lecture seule : un `sub` inconnu n'est pas inscrit. `{"emails": [...]}` à la place de `subs`
    cherche des adresses exactes et ajoute `email` à chaque compte trouvé ; ne jamais rendre cette réponse telle quelle à un membre.
    `POST /v1/accounts/search {"q"}` → `{"subs": [...]}` : comptes dont le nom ou l'adresse contient ce texte (500 au plus), sans rendre l'adresse.
-   Estompe seulement : `GET /v1/administrators` → `{"subs": [...]}` et `POST /v1/invited-access {"sub", "inviter", "server"}` → `{"granted"}`
+   Administrateurs : `GET /v1/administrators/{sub}` → `{"admin": bool}` (rôle Keycloak et second facteur), pour une application qui a sa propre administration (Estompe, Sablier).
+   Estompe seulement : `GET /v1/administrators` → `{"subs": [...]}`, `POST` et `GET /v1/access-requests` ([Demandes d'accès](fonctionnement.md#demandes-daccès)) et `POST /v1/invited-access {"sub", "inviter", "server"}` → `{"granted"}`
    ([Accès par invitation](fonctionnement.md#accès-par-invitation)).
 
 4. **Invalidation** : s'abonner à `<prefix>:invalidation` sur le Redis partagé (`<prefix>` = `AEGIS_REDIS_PREFIX`, `aegis` par défaut) et vider son cache à chaque
@@ -58,7 +59,8 @@ Authorization: Bearer <jeton>
 | `GATEWAY_IDENTITE_SECRET` | Commune : secret HMAC partagé avec la passerelle ; vide = refus de démarrer |
 | `REDIS_URL`, `REDIS_PASSWORD`, `AEGIS_REDIS_PREFIX` | Communes : cache et pub/sub sur le Redis partagé (`REDIS_URL` vide = sans cache ni invalidation, les applications retombent sur leur TTL) |
 | `AEGIS_TOKEN_<APPLICATION>` | Jeton de chaque application cliente (ci-dessus) |
-| `TANIERE_ROLE` | Commune : rôle Keycloak des administrateurs, relu à chaque appel de `/v1/admin/*` (défaut `administrateur`) |
+| `TANIERE_ROLE` | Commune : rôle Keycloak des administrateurs (défaut `administrateur`) |
+| `TANIERE_TOKEN` | Commune : jeton avec lequel Tanière appelle `/v1/admin/*` ; vide = refusé |
 | `GATEWAY_INTERNE_URL`, `GATEWAY_INTERNE_TOKEN` | Communes : annuaire : `/internal/users` de la passerelle (avec `GATEWAY__INTERNAL__LIST_ALL=true`) |
 | `AEGIS__ANNUAIRE__SYNC_MINUTES` | Période de synchronisation Keycloak (15 ; 0 = désactivée) |
 | `AEGIS__RESSOURCES__ALLOWED_HOSTS` | Hôtes autorisés pour les `list_url`, séparés par des virgules (vide = aucun : tout manifeste avec un `list_url` est refusé) |
@@ -73,12 +75,11 @@ Passerelle : route `/api/aegis` vers `http://aegis:8080` (`api/security/config/r
 | `AEGIS_URL` | URL interne d'aegis (défaut `http://aegis:8080`) |
 | `AEGIS_TOKEN_ESTOMPE` | Obligatoire. Jeton d'Estompe (application `estompe` chez aegis) ; vérifie aussi les appels d'aegis vers `/internal/aegis/resources/*` |
 | `REDIS_URL`, `REDIS_PASSWORD`, `AEGIS_REDIS_PREFIX` | Communes : abonnement aux invalidations |
-| `TANIERE_ROLE` | Commune : rôle Keycloak des administrateurs, relu à chaque appel de `/v1/admin/*` (défaut `administrateur`) |
 | `AEGIS_RESOURCES_URL` | URL par laquelle aegis joint Estompe (défaut `http://estompe-api:8080`) |
 
 Estompe envoie son manifeste (permissions des blocs actifs), applique la garde du catalogue sur ses routes, plafonne les rôles
-de serveur, renvoie `capabilities` dans `GET /me` (confort d'affichage) et relaie `/admin/acces/*` vers `/v1/admin/*` d'aegis
-avec le justificatif de l'appelant : aegis reste seul juge. Détail : [fonctionnalites.md](fonctionnalites.md).
+de serveur, renvoie `capabilities` dans `GET /me` (confort d'affichage) et réserve `/admin/*` aux administrateurs
+que lui donne aegis. Détail : [fonctionnalites.md](fonctionnalites.md).
 
 ## Entracte
 
