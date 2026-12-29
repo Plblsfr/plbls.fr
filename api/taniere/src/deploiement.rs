@@ -118,7 +118,8 @@ pub struct Livraison {
     id: i64,
     taches: Vec<Tache>,
     arret: bool,
-    finie: bool,
+    debut: Instant,
+    fin: Option<Instant>,
     derniere_image: bool,
     alerte: Option<String>,
 }
@@ -353,6 +354,7 @@ async fn annoncer_son_depart(state: &AppState, etape: usize) {
                     let mut v = t.json();
                     if elle(t) {
                         v["state"] = json!(Etat::EnCours);
+                        v["left_at"] = json!(l.debut.elapsed().as_secs());
                     }
                     v
                 })
@@ -379,17 +381,22 @@ struct Gardee {
     step: usize,
     state: Etat,
     message: Option<String>,
+    seconds: Option<u64>,
+    left_at: Option<u64>,
 }
 
 pub async fn reprendre(state: &AppState) -> sqlx::Result<()> {
-    let ligne: Option<(i64, Option<Value>, bool)> = sqlx::query_as(
-        "SELECT id, resultat, fini_a IS NOT NULL FROM deploiements ORDER BY id DESC LIMIT 1",
+    let ligne: Option<(i64, Option<Value>, bool, i64)> = sqlx::query_as(
+        "SELECT id, resultat, fini_a IS NOT NULL, extract(epoch FROM now() - lance_a)::bigint FROM deploiements ORDER BY id DESC LIMIT 1",
     )
     .fetch_optional(state.pool())
     .await?;
-    let Some((id, Some(resultat), false)) = ligne else {
+    let Some((id, Some(resultat), false, total)) = ligne else {
         return Ok(());
     };
+    let total = total.max(0).cast_unsigned();
+    let fin = Instant::now();
+    let il_y_a = |s: u64| fin.checked_sub(Duration::from_secs(s));
     let gardees: Vec<Gardee> = serde_json::from_value(resultat).unwrap_or_default();
     let taches: Vec<Tache> = gardees
         .into_iter()
@@ -409,6 +416,9 @@ pub async fn reprendre(state: &AppState) -> sqlx::Result<()> {
             let mut t = Tache::new(ressource, g.step);
             t.etat = etat;
             t.message = g.message;
+            let secondes = g.left_at.map(|d| total.saturating_sub(d)).or(g.seconds);
+            t.lancee = secondes.and_then(il_y_a);
+            t.finie = Some(fin);
             t
         })
         .collect();
@@ -422,7 +432,8 @@ pub async fn reprendre(state: &AppState) -> sqlx::Result<()> {
         id,
         taches,
         arret: false,
-        finie: true,
+        debut: il_y_a(total).unwrap_or(fin),
+        fin: Some(fin),
         derniere_image: false,
         alerte: None,
     });
@@ -476,7 +487,7 @@ async fn jouer(state: AppState) {
                 t.finir(Etat::NonLance, None);
             }
         }
-        l.finie = true;
+        l.fin = Some(Instant::now());
         l.alerte = None;
         let taches: Vec<Value> = l.taches.iter().map(Tache::json).collect();
         (l.id, json!(taches))
@@ -534,7 +545,8 @@ pub async fn lire(State(state): State<AppState>) -> Response {
     ok(&match l.as_ref() {
         None => json!({ "current": null }),
         Some(l) => json!({ "current": {
-            "finished": l.finie,
+            "finished": l.fin.is_some(),
+            "seconds": l.fin.unwrap_or_else(Instant::now).duration_since(l.debut).as_secs(),
             "stopping": l.arret,
             "warning": l.alerte,
             "tasks": l.taches.iter().map(Tache::json).collect::<Vec<_>>(),
@@ -617,7 +629,7 @@ pub fn deja() -> Response {
 }
 
 pub fn en_cours(state: &AppState) -> bool {
-    modifier(state, |l| !l.finie).unwrap_or(false)
+    modifier(state, |l| l.fin.is_none()).unwrap_or(false)
 }
 
 pub async fn relancer(
@@ -670,14 +682,15 @@ async fn partir(
     }
     {
         let mut l = state.livraison().lock().unwrap();
-        if l.as_ref().is_some_and(|l| !l.finie) {
+        if l.as_ref().is_some_and(|l| l.fin.is_none()) {
             return Err(deja());
         }
         *l = Some(Livraison {
             id: 0,
             taches,
             arret: false,
-            finie: false,
+            debut: Instant::now(),
+            fin: None,
             derniere_image: !partiel,
             alerte: None,
         });
