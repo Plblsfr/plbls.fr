@@ -56,6 +56,20 @@ test('Proposer une modification : l’idée part en signalement, avec l’image 
   await expect(page.locator('iframe[title^="Atelier"]')).toHaveCount(0)
 })
 
+test('La croix quitte l’Atelier en une fois après s’être promené dans la copie', async ({ page, baseURL }) => {
+  await simuler(page, baseURL!, { corps: null, images: 0 })
+  await page.goto('/#/')
+  await page.evaluate(() => { location.hash = '#/parametres' })
+  await page.evaluate(() => { location.hash = '#/atelier' })
+  const outil = page.frameLocator('iframe[title^="Atelier"]')
+  await pret(outil)
+  const copie = outil.frameLocator('#vrai')
+  for (const hash of ['#/films', '#/stats', '#/griffon']) await copie.locator('body').evaluate((_, h) => { const a = document.createElement('a'); a.href = h; document.body.append(a); a.click(); a.remove() }, hash)
+  await outil.getByRole('button', { name: 'Quitter l’Atelier' }).dblclick()
+  await expect(page.locator('iframe[title^="Atelier"]')).toHaveCount(0)
+  await expect(page).toHaveURL(/#\/parametres(\/account)?$/)
+})
+
 test('Modifier à la souris : glisser une ligne, poser un titre ailleurs, étirer, déposer un bloc, tout annuler', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('atelier.vu', '1'))
   await page.setViewportSize({ width: 1440, height: 900 })
