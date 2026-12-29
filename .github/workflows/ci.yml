@@ -49,6 +49,7 @@ jobs:
         env:
           HEAD_REF: ${{ github.head_ref }}
         run: |
+          node scripts/estompe/changelog.mjs --verifier
           case "$HEAD_REF" in ci/*|docs/*|release/*) echo "Branche $HEAD_REF : entrée non exigée"; exit 0;; esac
           git diff --name-only --diff-filter=A HEAD^1 HEAD -- 'changelog.d/*.md' | grep . \
             || { echo "::error::la PR doit ajouter un fichier changelog.d/<sujet>.md (voir changelog.d/README.md)"; exit 1; }
@@ -70,7 +71,7 @@ jobs:
         run: |
           node scripts/check-node.mjs
           npm run ui:check
-          node --test "scripts/*.test.mjs" "scripts/sentinelle/*.test.mjs"
+          node --test "scripts/*.test.mjs" "scripts/sentinelle/*.test.mjs" "scripts/estompe/*.test.mjs"
           node scripts/check-links.mjs
       - name: Lint (Biome, shellcheck, ruff)
         if: fromJSON(needs.plan.outputs.plan).lint

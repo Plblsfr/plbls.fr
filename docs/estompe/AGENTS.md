@@ -41,7 +41,7 @@ Guide pas à pas : `docs/estompe/ticket-claude-code.md`. Les skills sont version
 | `/estompe-implement <n>` | worktree, commits locaux, `.ai/GH-<n>/verify.md` | suit le plan (ou les corrections), lance `scripts/estompe/check.sh`, prouve chaque critère |
 | `/estompe-code-review <n>` | section « Revue N » de `plan.md` | revue 1 : trois relecteurs filtrés ; revue 2 : corrections seules ; rapport seul |
 | `/estompe-pr <n>` | `changelog.d/<slug-court>.md`, push, PR (`Closes #<n>`) | commentaire sur l'issue, puis suppression du worktree |
-| `/estompe-release` | release, tags (paquets seulement, aucune release GitHub), texte de la note de version | issues livrées commentées ; rouvertes s'il reste un critère non vérifié |
+| `/estompe-release` | PR de `develop` vers `main` : changelog, note de version en JSON, consignes de déploiement | issues livrées commentées ; rouvertes s'il reste un critère non vérifié |
 
 Règles du cycle :
 - Un ticket est une issue GitHub de `Plblsfr/plbls.fr`, désignée par `#<n>` ; on la lit avec `gh issue view <n> --repo Plblsfr/plbls.fr --comments` et on la commente avec `gh issue comment`.

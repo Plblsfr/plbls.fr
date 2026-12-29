@@ -1,1 +1,7 @@
-- [x] Page Déploiement de Tanière réparée. Coolify remplace toujours `COOLIFY_URL` par l'adresse du service déployé : Tanière s'appelait elle-même et répondait 502. L'adresse de Coolify se règle maintenant dans `TANIERE_COOLIFY_URL` ; `COOLIFY_TOKEN` ne change pas. Non fait : rien. Non vérifié : un vrai Coolify.
+- [x] La page Déploiement de Tanière marche de nouveau. Coolify remplaçait `COOLIFY_URL` par l'adresse du service déployé : Tanière s'appelait elle-même et répondait 502. L'adresse se règle maintenant dans `TANIERE_COOLIFY_URL`. Non vérifié : un vrai Coolify.
+
+## Note
+Rien
+
+## Déploiement
+Rien

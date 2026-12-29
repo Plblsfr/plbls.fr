@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { erreursLivraison } from './livraison.mjs';
 
 const types = ['feat', 'fix', 'chore', 'docs', 'ci'];
 const slug = '[a-z0-9]+(?:-[a-z0-9]+)*';
@@ -34,8 +35,9 @@ export function erreursDescription(description) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const erreurs = [...erreursBranche(process.env.BRANCHE ?? '', process.env.BASE), ...erreursDescription(process.env.DESCRIPTION)];
+  const { BRANCHE = '', BASE, DESCRIPTION } = process.env;
+  const erreurs = [...erreursBranche(BRANCHE, BASE), ...(BASE === 'main' ? erreursLivraison(DESCRIPTION) : erreursDescription(DESCRIPTION))];
   for (const e of erreurs) console.log(`::error::${e}`);
   if (erreurs.length) process.exit(1);
-  console.log(`Branche ${process.env.BRANCHE} et description conformes`);
+  console.log(`Branche ${BRANCHE} et description conformes`);
 }
