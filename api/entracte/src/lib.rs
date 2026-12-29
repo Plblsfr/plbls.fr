@@ -16,7 +16,7 @@ pub mod flux;
 pub mod garde;
 pub mod gestion;
 pub mod http;
-pub mod identite;
+pub use commun::session as identite;
 pub mod images;
 pub mod import_estompe;
 pub mod interne;

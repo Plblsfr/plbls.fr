@@ -54,12 +54,13 @@ pub fn etat(active: bool, en_ligne: Option<bool>) -> &'static str {
     }
 }
 
-pub async fn journees(pool: &PgPool) -> sqlx::Result<HashMap<i64, Vec<Jour>>> {
+pub async fn journees(pool: &PgPool, fuseau: &str) -> sqlx::Result<HashMap<i64, Vec<Jour>>> {
     let lignes: Vec<(i64, NaiveDate, i32, i32, i64)> = sqlx::query_as(
         "SELECT surveillance_id, jour, total, reussies, latence_somme FROM journees
-         WHERE jour > (now() AT TIME ZONE 'Europe/Paris')::date - $1 ORDER BY jour",
+         WHERE jour > (now() AT TIME ZONE $2)::date - $1 ORDER BY jour",
     )
     .bind(JOURS)
+    .bind(fuseau)
     .fetch_all(pool)
     .await?;
     let mut par_id: HashMap<i64, Vec<Jour>> = HashMap::new();
@@ -74,8 +75,8 @@ pub async fn journees(pool: &PgPool) -> sqlx::Result<HashMap<i64, Vec<Jour>>> {
     Ok(par_id)
 }
 
-async fn calculer(pool: &PgPool) -> sqlx::Result<Value> {
-    let mut jours = journees(pool).await?;
+async fn calculer(pool: &PgPool, fuseau: &str) -> sqlx::Result<Value> {
+    let mut jours = journees(pool, fuseau).await?;
     let liste: Vec<Publique> = sqlx::query_as(
         "SELECT id, nom, groupe, active, en_ligne, depuis, latence FROM surveillances
          WHERE publique ORDER BY groupe, nom, id",
@@ -89,10 +90,10 @@ async fn calculer(pool: &PgPool) -> sqlx::Result<Value> {
     )
     .fetch_all(pool)
     .await?;
-    let aujourdhui: NaiveDate =
-        sqlx::query_scalar("SELECT (now() AT TIME ZONE 'Europe/Paris')::date")
-            .fetch_one(pool)
-            .await?;
+    let aujourdhui: NaiveDate = sqlx::query_scalar("SELECT (now() AT TIME ZONE $1)::date")
+        .bind(fuseau)
+        .fetch_one(pool)
+        .await?;
     let surveillances: Vec<Value> = liste
         .into_iter()
         .map(|s| {
@@ -122,7 +123,7 @@ pub async fn lire(State(state): State<AppState>) -> Response {
     {
         return ok(v);
     }
-    match calculer(state.pool()).await {
+    match calculer(state.pool(), &state.config().fuseau).await {
         Ok(v) => {
             let r = ok(&v);
             *cache = Some((Instant::now(), v));

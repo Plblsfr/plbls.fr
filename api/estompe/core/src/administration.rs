@@ -21,8 +21,8 @@ use crate::{
     messages::{self, SYSTEME},
     openapi,
     servers::{
-        MAX_PARTICIPANTS_VOCAL, Params, bd, horodatage, mauvais, membres_ids, non_trouve, param,
-        pool, rfc3339, sans_contenu, uuid_valide,
+        Params, bd, horodatage, mauvais, membres_ids, non_trouve, param, pool, rfc3339,
+        sans_contenu, uuid_valide,
     },
     state::AppState,
 };
@@ -297,7 +297,7 @@ async fn apercu(State(state): State<AppState>, _: Admin) -> Result<Response, Res
                     "origins": origines,
                 },
                 "max_file_size": limites.de(Limite::Fichier),
-                "max_participants": MAX_PARTICIPANTS_VOCAL,
+                "max_participants": c.livekit.max_participants,
                 "screen_max_fps": positif(c.livekit.max_screen_fps, MAX_ECRAN_FPS),
                 "screen_max_height": positif(c.livekit.max_screen_height, MAX_ECRAN_HAUTEUR),
             },

@@ -32,7 +32,7 @@ components:
     date:
       name: date
       in: query
-      description: "Un jour quelconque de la période ; par défaut aujourd'hui dans le fuseau `SABLIER_FUSEAU` ; ignoré avec `custom`"
+      description: "Un jour quelconque de la période ; par défaut aujourd'hui dans le fuseau `FUSEAU` ; ignoré avec `custom`"
       schema: { type: string, format: date }
     from:
       name: from
@@ -118,7 +118,7 @@ paths:
     get:
       summary: "Son temps d'utilisation sur une période (`sablier:access`)"
       description: |
-        Durées en secondes, jours au format `AAAA-MM-JJ` dans le fuseau `SABLIER_FUSEAU`. `by_day` ne liste que les jours actifs, dans
+        Durées en secondes, jours au format `AAAA-MM-JJ` dans le fuseau `FUSEAU`. `by_day` ne liste que les jours actifs, dans
         l'ordre ; `by_section` et `by_platform` sont triées par durée décroissante. `longest_day` et `active_days` portent sur la période
         demandée ; `first_day` est le premier jour d'activité connu, toutes périodes confondues. Pour `all`, `from` vaut `first_day`
         (ou `date` sans activité) et `to` vaut `date`.
@@ -225,7 +225,7 @@ paths:
     get:
       summary: "Ses séries de jours, en cours et record, globale et par domaine (`sablier:access`)"
       description: |
-        Une journée (fuseau `SABLIER_FUSEAU`) compte s'il y a une action réelle : lecture Entracte, message ou
+        Une journée (fuseau `FUSEAU`) compte s'il y a une action réelle : lecture Entracte, message ou
         vocal ; le temps d'utilisation seul ne compte pas. `current` : jours d'affilée jusqu'à aujourd'hui ou hier (la série n'est pas
         cassée tant que la journée en cours n'est pas finie) ; `best` : record. `entracte` vaut `null` sans
         `entracte:access`.

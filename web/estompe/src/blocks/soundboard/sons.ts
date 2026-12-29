@@ -1,5 +1,3 @@
-export const SON_TAILLE_MAX = 1 << 20
-export const SONS_PAR_SERVEUR = 30
 export const FORMATS_SON = ['audio/mpeg', 'audio/mp3', 'audio/ogg', 'audio/wav', 'audio/wave', 'audio/x-wav']
 
 export interface Joue { channel_id: string }

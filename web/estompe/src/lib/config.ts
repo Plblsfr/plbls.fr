@@ -16,6 +16,11 @@ interface RuntimeConfig {
   taniereApiUrl?: string
   /** Adresse publique du front web, pour les liens partagés depuis les apps natives ; vide = origine de la page. */
   webUrl?: string
+  /** Géoplateforme de l'IGN : fonds de carte et géocodage. */
+  geopfUrl?: string
+  fuseau?: string
+  /** Images au plus par signalement. */
+  capturesMax?: number
   copie?: boolean
 }
 
@@ -35,6 +40,9 @@ export const config = {
   taniereUrl: strip(rc.taniereUrl || import.meta.env.VITE_TANIERE_URL || ''),
   taniereApiUrl: strip(rc.taniereApiUrl || import.meta.env.VITE_TANIERE_API_URL || ''),
   webUrl: strip(rc.webUrl || import.meta.env.VITE_WEB_URL || ''),
+  geopfUrl: strip(rc.geopfUrl || import.meta.env.VITE_GEOPF_URL || ''),
+  fuseau: rc.fuseau || import.meta.env.VITE_FUSEAU || undefined,
+  capturesMax: Number(rc.capturesMax || import.meta.env.VITE_CAPTURES_MAX || 0),
   copie: !!rc.copie,
 }
 

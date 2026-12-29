@@ -6,6 +6,7 @@ use commun::config::nettoie;
 pub struct Config {
     pub port: u16,
     pub database_url: String,
+    pub fuseau: String,
     pub jeton_taniere: String,
     pub web: PathBuf,
 }
@@ -23,6 +24,7 @@ impl Config {
         Ok(Self {
             port,
             database_url,
+            fuseau: commun::env::requise(&brut, "FUSEAU")?,
             jeton_taniere: env("TANIERE_TOKEN").unwrap_or_default(),
             web: PathBuf::from(env("VIGIE_WEB_DIR").unwrap_or_else(|| "/app/web".into())),
         })
@@ -45,7 +47,12 @@ mod tests {
     #[test]
     fn valeurs_par_defaut() {
         assert!(charge(&[]).unwrap_err().contains("DATABASE_URL"));
-        let c = charge(&[("DATABASE_URL", "postgres://x")]).unwrap();
+        assert_eq!(
+            charge(&[("DATABASE_URL", "postgres://x")]).unwrap_err(),
+            "FUSEAU manquant"
+        );
+        let c = charge(&[("DATABASE_URL", "postgres://x"), ("FUSEAU", "Europe/Paris")]).unwrap();
+        assert_eq!(c.fuseau, "Europe/Paris");
         assert_eq!(c.port, 8080);
         assert_eq!(c.database_url, "postgres://x/vigie");
         assert!(c.jeton_taniere.is_empty());
@@ -56,6 +63,7 @@ mod tests {
     fn valeurs_lues() {
         let c = charge(&[
             ("DATABASE_URL", "postgres://x"),
+            ("FUSEAU", "Europe/Paris"),
             ("TANIERE_TOKEN", "\"tok\""),
             ("VIGIE_PORT", "9000"),
             ("VIGIE_WEB_DIR", "/srv/web"),

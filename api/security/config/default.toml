@@ -11,7 +11,7 @@ client_id = "plbls-gateway"
 audience = "plbls-api"
 
 [session]
-cookie_name = "__Secure-plbls_sid"
+# cookie_name : GATEWAY_COOKIE, lue aussi par les services
 # cookie_domain : DOMAINE précédé d'un point (plbls.env)
 cookie_secure = true
 
@@ -26,7 +26,7 @@ auth_per_minute = 30
 [passkeys]
 # rp_id : GATEWAY__PASSKEYS__RP_ID, le même que dans la politique WebAuthn Passwordless du realm ; vide = clés d'accès absentes de plbls.fr
 rp_id = ""
-# android_cert : GATEWAY__PASSKEYS__ANDROID_CERT, empreinte SHA-256 du certificat de l'APK (AA:BB:…), la même que dans web/estompe/public/.well-known/assetlinks.json
+# android_cert : GATEWAY__PASSKEYS__ANDROID_CERT, empreinte SHA-256 du certificat de l'APK (AA:BB:…); web en écrit .well-known/assetlinks.json
 android_cert = ""
 
 # secret HMAC des en-têtes d'identité : GATEWAY_IDENTITE_SECRET ; redis.url : REDIS_URL et REDIS_PASSWORD ; internal.token : GATEWAY_INTERNE_TOKEN

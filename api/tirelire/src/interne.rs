@@ -7,12 +7,17 @@ use crate::{
     http::{erreur, ok},
 };
 
-pub async fn moi(p: Personne) -> Response {
+pub async fn moi(State(state): State<AppState>, p: Personne) -> Response {
     ok(&json!({
         "sub": p.identite.sub,
         "name": p.identite.nom,
         "email": p.identite.email,
         "permissions": p.droits,
+        "limits": {
+            "file_bytes": state.config().fichier_max,
+            "upload_bytes": state.config().envoi_max,
+            "files": state.config().fichiers_max,
+        },
     }))
 }
 

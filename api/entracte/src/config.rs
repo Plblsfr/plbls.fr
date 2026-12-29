@@ -177,6 +177,7 @@ pub struct Config {
     pub port: u16,
     pub database_url: String,
     pub gateway_url: String,
+    pub cookie: String,
     pub aegis: Option<(String, String)>,
     pub origines: Vec<String>,
     pub secret_flux: String,
@@ -326,6 +327,7 @@ impl Config {
             port: nombre("ENTRACTE_PORT", env("ENTRACTE_PORT"), 8080)?,
             database_url,
             gateway_url,
+            cookie: commun::env::requise(&brut, "GATEWAY_COOKIE")?,
             aegis: env("AEGIS_URL")
                 .map(sans_slash)
                 .zip(env("AEGIS_TOKEN_ENTRACTE")),
@@ -387,6 +389,7 @@ impl Config {
         let mut c = Self::from_env(|k| match k {
             "DATABASE_URL" => Some("postgres://test".to_string()),
             "GATEWAY_URL" => Some("http://gateway.test".to_string()),
+            "GATEWAY_COOKIE" => Some("__Secure-plbls_sid".to_string()),
             _ => None,
         })
         .expect("configuration de test");
@@ -406,7 +409,11 @@ mod tests {
                 .iter()
                 .find(|(c, _)| *c == k)
                 .map(|(_, v)| v.to_string())
-                .or_else(|| (k == "GATEWAY_URL").then(|| "https://gw".to_string()))
+                .or_else(|| match k {
+                    "GATEWAY_URL" => Some("https://gw".to_string()),
+                    "GATEWAY_COOKIE" => Some("sid".to_string()),
+                    _ => None,
+                })
         })
     }
 

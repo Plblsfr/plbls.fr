@@ -21,6 +21,8 @@ export interface AdminBadge extends Badge { holders: { id: string; pseudo: strin
 export interface AdminUser { id: string; pseudo: string; sub?: string; name?: string | null; created_at: string; admin?: boolean; servers: number; messages: number }
 /** Tailles maximales en octets (`limits` de `GET /me`, évènement `limits.updated`), réglées dans l'administration. */
 export interface Limites { file: number; video: number; voice: number; avatar: number; camera_background: number; emoji: number }
+/** Plafonds réglés sur le serveur (`maximums` de `GET /me`). */
+export interface Maximums { participants: number; emojis: number; sounds: number; sound_bytes: number }
 export interface AdminLimit { key: string; label: string; description: string; bytes: number; default: number; min: number; max: number; custom: boolean; updated_at: string | null }
 export interface AdminLimits { limits: AdminLimit[]; storage_bytes: number }
 export interface AdminStats {
@@ -44,7 +46,7 @@ export interface ReportInput { service: string; title: string; description: stri
 export interface AdminError { at: string; method: string; path: string; status: number }
 export interface Capacite { allow: string[]; deny: string[] }
 export type Capacites = Record<string, Capacite>
-export interface Me { activated: boolean; allowed: boolean; admin?: boolean; rights?: ('access' | 'admin')[]; capabilities?: Capacites; id?: string; pseudo?: string; sub?: string; cinema?: boolean; max_video_size?: number; limits?: Partial<Limites>; transcription?: '' | 'alpha' | 'on'; blocks?: string[]; account_name?: string; access_requests?: Record<string, EtatDemande> }
+export interface Me { activated: boolean; allowed: boolean; admin?: boolean; rights?: ('access' | 'admin')[]; capabilities?: Capacites; id?: string; pseudo?: string; sub?: string; cinema?: boolean; max_video_size?: number; limits?: Partial<Limites>; maximums?: Maximums; transcription?: '' | 'alpha' | 'on'; blocks?: string[]; account_name?: string; access_requests?: Record<string, EtatDemande> }
 export type EtatDemande = 'pending' | 'refused' | 'granted'
 export interface LienInvitation { name: string; icon_version: number; members: number; invited_by: string; server_id?: string | null; opens_access?: boolean }
 export interface DemandeAcces { id: string; sub: string; permission: string; name: string; created_at: string }

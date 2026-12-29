@@ -1,4 +1,4 @@
-import { ENVOI_MAX, FICHIER_MAX, FICHIERS_MAX, type CodeRefus, type Controle, type Refus, type ResultatImport } from './api'
+import { type CodeRefus, type Controle, type LimitesEnvoi, type Refus, type ResultatImport } from './api'
 
 const MARGE_ENVOI = 1024 * 1024
 
@@ -6,14 +6,14 @@ export type Issue = ResultatImport | { file: string; status: 'failed'; message: 
 
 export interface Lots { lots: File[][]; tropGros: File[] }
 
-export function lots(fichiers: File[]): Lots {
+export function lots(fichiers: File[], max: LimitesEnvoi): Lots {
   const tropGros: File[] = []
   const res: File[][] = []
   let courant: File[] = []
   let taille = 0
   for (const f of fichiers) {
-    if (f.size > FICHIER_MAX) { tropGros.push(f); continue }
-    if (courant.length && (courant.length >= FICHIERS_MAX || taille + f.size > ENVOI_MAX - MARGE_ENVOI)) { res.push(courant); courant = []; taille = 0 }
+    if (f.size > max.file_bytes) { tropGros.push(f); continue }
+    if (courant.length && (courant.length >= max.files || taille + f.size > max.upload_bytes - MARGE_ENVOI)) { res.push(courant); courant = []; taille = 0 }
     courant.push(f)
     taille += f.size
   }

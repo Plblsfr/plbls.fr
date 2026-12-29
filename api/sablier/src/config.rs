@@ -10,6 +10,7 @@ pub struct Config {
     pub port: u16,
     pub database_url: String,
     pub gateway_url: String,
+    pub cookie: String,
     pub aegis: Option<(String, String)>,
     pub origines: Vec<String>,
     pub redis_url: Option<String>,
@@ -71,6 +72,7 @@ impl Config {
             port: nombre("SABLIER_PORT", env("SABLIER_PORT"), 8080)?,
             database_url,
             gateway_url: commun::env::url_gateway(&brut)?,
+            cookie: commun::env::requise(&brut, "GATEWAY_COOKIE")?,
             aegis: env("AEGIS_URL")
                 .map(sans_slash)
                 .zip(env("AEGIS_TOKEN_SABLIER")),
@@ -79,7 +81,7 @@ impl Config {
             flux: commun::emission::FLUX.to_string(),
             groupe: GROUPE.to_string(),
             consommateur: CONSOMMATEUR.to_string(),
-            fuseau: env("SABLIER_FUSEAU").unwrap_or_else(|| "Europe/Paris".into()),
+            fuseau: commun::env::requise(&brut, "FUSEAU")?,
             conservation_mois,
             battement: Duration::from_secs(u64::from(battement)),
             estompe: env("SABLIER_ESTOMPE_URL")
@@ -94,6 +96,8 @@ impl Config {
         let mut c = Self::from_env(|k| match k {
             "DATABASE_URL" => Some("postgres://test".to_string()),
             "GATEWAY_URL" => Some("http://gateway.test".to_string()),
+            "GATEWAY_COOKIE" => Some("__Secure-plbls_sid".to_string()),
+            "FUSEAU" => Some("Europe/Paris".to_string()),
             _ => None,
         })
         .expect("configuration de test");
@@ -112,7 +116,12 @@ mod tests {
                 .iter()
                 .find(|(c, _)| *c == k)
                 .map(|(_, v)| v.to_string())
-                .or_else(|| (k == "GATEWAY_URL").then(|| "https://gw".to_string()))
+                .or_else(|| match k {
+                    "GATEWAY_URL" => Some("https://gw".to_string()),
+                    "GATEWAY_COOKIE" => Some("sid".to_string()),
+                    "FUSEAU" => Some("Europe/Paris".to_string()),
+                    _ => None,
+                })
         })
     }
 
@@ -155,7 +164,7 @@ mod tests {
             ),
             ("SABLIER_REDIS_URL", "redis://sablier@redis:6379"),
             ("SABLIER_REDIS_PASSWORD", "secret"),
-            ("SABLIER_FUSEAU", "Europe/Lisbon"),
+            ("FUSEAU", "Europe/Lisbon"),
             ("SABLIER_CONSERVATION_MOIS", "6"),
             ("SABLIER_BATTEMENT_SECONDES", "60"),
             ("SABLIER_ESTOMPE_URL", "http://estompe-api:8080/"),

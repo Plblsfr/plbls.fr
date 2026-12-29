@@ -23,7 +23,6 @@ use crate::{
 
 pub const CAPTURE_MAX: usize = 10 << 20;
 const PAR_HEURE: i64 = 5;
-const CAPTURES_MAX: i64 = 5;
 const LOGS_MAX: usize = 40_000;
 const CATEGORIES: [&str; 7] = [
     "",
@@ -194,13 +193,14 @@ pub async fn joindre(
     .fetch_optional(&mut *tx)
     .await
     .map_err(bd)?;
+    let max = state.config().captures_max;
     match ouvert {
         None => return Err(introuvable()),
-        Some(n) if n >= CAPTURES_MAX => {
+        Some(n) if n >= max as i64 => {
             return Err(erreur(
                 StatusCode::BAD_REQUEST,
                 "invalid_files",
-                "5 captures au plus par signalement",
+                &format!("{max} captures au plus par signalement"),
             ));
         }
         Some(_) => {}

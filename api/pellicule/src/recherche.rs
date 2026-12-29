@@ -11,8 +11,6 @@ use crate::{
     medias::{COLONNES, Media},
 };
 
-pub const FUSEAU: &str = "Europe/Paris";
-
 const MOIS: [&str; 12] = [
     "janvier",
     "fevrier",
@@ -93,9 +91,9 @@ pub fn analyser(texte: &str) -> Requete {
 }
 
 pub const FILTRE_RECHERCHE: &str = "
-           AND (cardinality($8::int[]) = 0 OR extract(year FROM m.pris_le AT TIME ZONE 'Europe/Paris')::int = ANY($8))
-           AND (cardinality($9::int[]) = 0 OR extract(month FROM m.pris_le AT TIME ZONE 'Europe/Paris')::int = ANY($9))
-           AND (cardinality($13::int[]) = 0 OR extract(day FROM m.pris_le AT TIME ZONE 'Europe/Paris')::int = ANY($13))
+           AND (cardinality($8::int[]) = 0 OR extract(year FROM m.pris_le AT TIME ZONE $15)::int = ANY($8))
+           AND (cardinality($9::int[]) = 0 OR extract(month FROM m.pris_le AT TIME ZONE $15)::int = ANY($9))
+           AND (cardinality($13::int[]) = 0 OR extract(day FROM m.pris_le AT TIME ZONE $15)::int = ANY($13))
            AND NOT EXISTS (SELECT 1 FROM unnest($10::text[]) AS t(mot) WHERE NOT (
                 (cardinality($13::int[]) = 0 AND m.nom ILIKE '%' || t.mot || '%' ESCAPE '\\')
                 OR (' ' || coalesce(m.lieu_cle, '')) LIKE '% ' || t.mot || '%' ESCAPE '\\'
@@ -120,11 +118,12 @@ struct Mois {
 
 pub async fn frise(State(state): State<AppState>, p: Personne) -> Response {
     let lignes = sqlx::query_as::<_, Mois>(
-        "SELECT to_char(pris_le AT TIME ZONE 'Europe/Paris', 'YYYY-MM') AS month, count(*) AS count
+        "SELECT to_char(pris_le AT TIME ZONE $2, 'YYYY-MM') AS month, count(*) AS count
          FROM medias WHERE proprietaire = $1 AND supprime_le IS NULL AND NOT archive
          GROUP BY 1 ORDER BY 1 DESC",
     )
     .bind(p.sub())
+    .bind(&state.config().fuseau)
     .fetch_all(state.pool())
     .await;
     match lignes {
@@ -163,11 +162,12 @@ pub async fn souvenirs(State(state): State<AppState>, p: Personne) -> Response {
     let lignes = sqlx::query_as::<_, Media>(sqlx::AssertSqlSafe(format!(
         "SELECT {COLONNES} FROM medias m
          WHERE m.proprietaire = $1 AND m.supprime_le IS NULL AND NOT m.archive AND m.etat = 'pret'
-           AND to_char(m.pris_le AT TIME ZONE '{FUSEAU}', 'MM-DD') = to_char(now() AT TIME ZONE '{FUSEAU}', 'MM-DD')
-           AND extract(year FROM m.pris_le AT TIME ZONE '{FUSEAU}') < extract(year FROM now() AT TIME ZONE '{FUSEAU}')
+           AND to_char(m.pris_le AT TIME ZONE $2, 'MM-DD') = to_char(now() AT TIME ZONE $2, 'MM-DD')
+           AND extract(year FROM m.pris_le AT TIME ZONE $2) < extract(year FROM now() AT TIME ZONE $2)
          ORDER BY m.pris_le DESC, m.id DESC LIMIT 200"
     )))
     .bind(p.sub())
+    .bind(&state.config().fuseau)
     .fetch_all(state.pool())
     .await;
     match lignes {

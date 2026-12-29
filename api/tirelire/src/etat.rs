@@ -60,7 +60,7 @@ impl AppState {
         let coffre = Arc::new(Coffre::new(&cfg.chiffrement));
         Self(Arc::new(Inner {
             banque,
-            identites: Resolveur::new(&cfg.gateway_url, http),
+            identites: Resolveur::new(&cfg.gateway_url, &cfg.cookie, http),
             cfg,
             pool,
             coffre,

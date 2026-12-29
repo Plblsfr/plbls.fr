@@ -4,7 +4,6 @@ pub const CARBURANTS_DEFAUT: &str = "https://data.economie.gouv.fr/api/explore/v
 pub const BISON_FUTE_DEFAUT: &str = "https://tipi.bison-fute.gouv.fr/bison-fute-ouvert/publicationsDIR/Evenementiel-DIR/grt/RRN/content.xml";
 pub const RADARS_DEFAUT: &str = "https://www.data.gouv.fr/api/1/datasets/6712583387af110196942793/";
 pub const FICHES_DEFAUT: &str = "https://radars.securite-routiere.gouv.fr/radars";
-pub const GEOCODAGE_DEFAUT: &str = "https://data.geopf.fr/geocodage";
 pub const BORNES_DEFAUT: &str =
     "https://www.data.gouv.fr/api/1/datasets/r/eb76d20a-8501-400e-b336-d85724de5435";
 pub const PARKINGS_DEFAUT: &str =
@@ -83,7 +82,7 @@ impl Reglages {
             bison_fute_url: texte("ESCALE_BISON_FUTE_URL", BISON_FUTE_DEFAUT),
             radars_url: texte("ESCALE_RADARS_URL", RADARS_DEFAUT),
             fiches_url: texte("ESCALE_RADARS_FICHES_URL", FICHES_DEFAUT),
-            geocodage_url: texte("ESCALE_GEOCODAGE_URL", GEOCODAGE_DEFAUT),
+            geocodage_url: format!("{}/geocodage", texte("GEOPF_URL", "").trim_end_matches('/')),
             bornes_url: texte("ESCALE_BORNES_URL", BORNES_DEFAUT),
             parkings_url: texte("ESCALE_PARKINGS_URL", PARKINGS_DEFAUT),
             enseignes_url: texte("ESCALE_ENSEIGNES_URL", ENSEIGNES_DEFAUT),

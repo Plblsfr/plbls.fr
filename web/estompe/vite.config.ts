@@ -16,7 +16,7 @@ const platformOf = (mode: string) => (native(mode) ? `../../apps/estompe/${mode}
 const dir = (p: string) => fileURLToPath(new URL(p, import.meta.url))
 
 const plblsEnv = Object.fromEntries(readFileSync('../../plbls.env', 'utf8').split('\n').map((l) => /^([A-Z0-9_]+)=(.*)$/.exec(l.trim())).filter((m) => m !== null).map((m) => [m[1], m[2]]))
-const VARIABLES_NATIVES = { VITE_API_URL: 'API_URL', VITE_GATEWAY_URL: 'GATEWAY_URL', VITE_KEYCLOAK_ISSUER: 'KEYCLOAK_ISSUER', VITE_ENTRACTE_URL: 'ENTRACTE_PUBLIC_URL', VITE_SABLIER_URL: 'SABLIER_PUBLIC_URL', VITE_TIRELIRE_URL: 'TIRELIRE_PUBLIC_URL', VITE_GRIFFON_URL: 'GRIFFON_PUBLIC_URL', VITE_PELLICULE_URL: 'PELLICULE_PUBLIC_URL', VITE_ESCALE_URL: 'ESCALE_PUBLIC_URL', VITE_TANIERE_URL: 'TANIERE_URL', VITE_TANIERE_API_URL: 'TANIERE_PUBLIC_URL', VITE_WEB_URL: 'WEB_PUBLIC_URL' }
+const VARIABLES_NATIVES = { VITE_API_URL: 'API_URL', VITE_GATEWAY_URL: 'GATEWAY_URL', VITE_KEYCLOAK_ISSUER: 'KEYCLOAK_ISSUER', VITE_ENTRACTE_URL: 'ENTRACTE_PUBLIC_URL', VITE_SABLIER_URL: 'SABLIER_PUBLIC_URL', VITE_TIRELIRE_URL: 'TIRELIRE_PUBLIC_URL', VITE_GRIFFON_URL: 'GRIFFON_PUBLIC_URL', VITE_PELLICULE_URL: 'PELLICULE_PUBLIC_URL', VITE_ESCALE_URL: 'ESCALE_PUBLIC_URL', VITE_TANIERE_URL: 'TANIERE_URL', VITE_TANIERE_API_URL: 'TANIERE_PUBLIC_URL', VITE_WEB_URL: 'WEB_PUBLIC_URL', VITE_GEOPF_URL: 'GEOPF_URL', VITE_FUSEAU: 'FUSEAU', VITE_CAPTURES_MAX: 'TANIERE_CAPTURES_MAX' }
 const nativeEnv = (mode: string) => {
   if (!native(mode)) return {}
   const env = loadEnv(mode, process.cwd(), 'VITE_')
@@ -110,7 +110,7 @@ export default defineConfig(({ mode }) => ({
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],
     include: ['src/**/*.test.ts', 'atelier/**/*.test.ts', 'plateforme/src/**/*.test.ts', '../../apps/estompe/windows/src/**/*.test.ts', '../../apps/estompe/macos/src/**/*.test.ts', '../../apps/estompe/android/src/**/*.test.ts', '../../apps/estompe/crates/core/ts/**/*.test.ts'],
-    env: { VITE_GATEWAY_URL: 'https://api.exemple.fr/security' },
+    env: { VITE_GATEWAY_URL: 'https://api.exemple.fr/security', VITE_GEOPF_URL: 'https://cartes.exemple.fr', VITE_FUSEAU: 'Europe/Paris', VITE_CAPTURES_MAX: '5' },
     css: false,
     testTimeout: 20000, // runners CI lents : le 1er rendu à froid dépasse 5 s
   },

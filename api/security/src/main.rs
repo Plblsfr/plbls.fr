@@ -122,6 +122,7 @@ mod tests {
             ("GATEWAY_URL", "https://api.exemple.fr/security"),
             ("WEB_PUBLIC_URL", "https://exemple.fr"),
             ("KEYCLOAK_ISSUER", "https://auth.exemple.fr/realms/x"),
+            ("GATEWAY_COOKIE", "sid"),
             ("GATEWAY__OIDC__CLIENT_SECRET", "cs"),
         ]))
         .unwrap();

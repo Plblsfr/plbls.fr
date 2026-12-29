@@ -1785,7 +1785,7 @@ mod tests {
                 "ESCALE_BISON_FUTE_URL" => format!("{base}/bison"),
                 "ESCALE_RADARS_URL" => format!("{base}/radars"),
                 "ESCALE_RADARS_FICHES_URL" => format!("{base}/fiches"),
-                "ESCALE_GEOCODAGE_URL" => format!("{base}/geocodage"),
+                "GEOPF_URL" => base.to_string(),
                 "ESCALE_BORNES_URL" => format!("{base}/bornes"),
                 "ESCALE_PARKINGS_URL" => format!("{base}/parkings"),
                 "ESCALE_ENSEIGNES_URL" => format!("{base}/enseignes"),

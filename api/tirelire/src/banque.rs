@@ -25,7 +25,6 @@ use crate::{
     etat::AppState,
     garde::{Personne, interdit},
     http::{bd, corps, erreur, identifiant, introuvable, ok, sans_contenu},
-    identite::justificatif,
     import, personnes,
 };
 
@@ -548,7 +547,7 @@ pub async fn retour(
     };
     if let Ok(id) = state
         .identites()
-        .resoudre(justificatif(&entetes).as_ref())
+        .resoudre(state.identites().justificatif(&entetes).as_ref())
         .await
         && id.sub != sub
     {

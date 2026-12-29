@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 const racine = new URL('../../', import.meta.url)
 const lire = (chemin) => readFileSync(new URL(chemin, racine), 'utf8')
 
-const module = stripTypeScriptTypes(lire('web/estompe/src/socle/carte/style-ign.ts')).replace('import.meta.env.BASE_URL', 'undefined')
+const module = stripTypeScriptTypes(lire('web/estompe/src/socle/carte/style-ign.ts')).replace('import.meta.env.BASE_URL', 'undefined').replace(/^import \{ config \}.*$/m, "const config = { geopfUrl: 'geopf:/' }")
 const { styleIgn } = await import(`data:text/javascript,${encodeURIComponent(module)}`)
 
 const INUTILES_EN_VOITURE = /^(oro_|toponyme_oro|parcellaire|toponyme_parcellaire|bati_(lin|ponc|zai)|toponyme_(bati|limite|ocs|hydro)_ponc|toponyme_ocs|toponyme_routier_borne|hydro_ponc|routier_(ponc|chemin))/

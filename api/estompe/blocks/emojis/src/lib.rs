@@ -21,7 +21,6 @@ use utoipa::openapi::HttpMethod;
 use utoipa_axum::router::OpenApiRouter;
 
 const COTE_MAX: u32 = 256;
-const PAR_SERVEUR: i64 = 50;
 
 type Doc<'a> = (HttpMethod, &'a str, &'a str, &'a [(&'a str, &'a str)]);
 type Requete = Query<Vec<(String, String)>>;
@@ -50,7 +49,10 @@ pub fn mount(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
                 ("201", "ok (évènement `emoji.updated`)"),
                 ("400", "invalid_name ou invalid_image"),
                 ("404", "serveur introuvable"),
-                ("409", "emoji_taken ou too_many_emojis (50 par serveur)"),
+                (
+                    "409",
+                    "emoji_taken ou too_many_emojis (plafond par serveur)",
+                ),
                 ("413", "too_large"),
             ],
         ),
@@ -235,11 +237,12 @@ async fn creer(
         .fetch_one(pool)
         .await
         .map_err(bd)?;
-    if n >= PAR_SERVEUR {
+    let max = state.config().max_emojis;
+    if n >= max {
         return Ok(write_err(
             StatusCode::CONFLICT,
             "too_many_emojis",
-            "50 emojis au maximum par serveur",
+            &format!("{max} emojis au maximum par serveur"),
         ));
     }
     let id = match sqlx::query_scalar::<_, String>(
@@ -392,7 +395,7 @@ async fn image(
 
 #[cfg(test)]
 mod tests {
-    use super::{PAR_SERVEUR, dimensions, mount};
+    use super::{dimensions, mount};
     use axum::{
         Router,
         body::{Body, to_bytes},
@@ -742,7 +745,7 @@ mod tests {
     #[tokio::test]
     async fn plafond_par_serveur() {
         let Some(e) = env().await else { return };
-        for i in 0..PAR_SERVEUR {
+        for i in 0..50 {
             sqlx::query(
                 "INSERT INTO custom_emojis (server_id, name, mime, data, created_by)
                  SELECT $1::uuid, $2, 'image/png', ''::bytea, id FROM users WHERE pseudo='bob'",

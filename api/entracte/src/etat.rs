@@ -60,7 +60,7 @@ impl AppState {
         let materiel = Materiel::nouveau(cfg.mode_materiel);
         let push = Push::nouveau(&cfg, http.clone());
         Self(Arc::new(Inner {
-            identites: Resolveur::new(&cfg.gateway_url, http.clone()),
+            identites: Resolveur::new(&cfg.gateway_url, &cfg.cookie, http.clone()),
             flux: Arc::new(Flux::default()),
             transcodeur: Arc::new(Transcodeur::nouveau(cfg.dossier_transcodage.clone())),
             cfg,

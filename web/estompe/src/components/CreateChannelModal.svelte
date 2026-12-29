@@ -117,7 +117,7 @@
         {:else if isVoiceKind(kind)}
           <div class="plbls-field">
             <span class="plbls-field__label">Limite de participants</span>
-            <Segments apparence="puces" label="Limite de participants" bind:valeur={userLimit} options={[{ valeur: 0, label: 'Aucune (10 au plus)' }, ...[2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ valeur: n, label: `${n} participants` }))]} />
+            <Segments apparence="puces" label="Limite de participants" bind:valeur={userLimit} options={[{ valeur: 0, label: `Aucune (${app.maximums.participants} au plus)` }, ...[2, 3, 4, 5, 6, 7, 8, 9].filter((n) => n < app.maximums.participants).map((n) => ({ valeur: n, label: `${n} participants` }))]} />
           </div>
         {/if}
       </div>

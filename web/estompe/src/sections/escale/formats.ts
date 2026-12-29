@@ -1,4 +1,6 @@
-const FUSEAU = 'Europe/Paris'
+import { config } from '../../lib/config'
+
+const FUSEAU = config.fuseau
 const nombre = (n: number, decimales = 0) => n.toLocaleString('fr-FR', { minimumFractionDigits: decimales, maximumFractionDigits: decimales }).replace(/ | /g, ' ')
 
 export const km = (metres: number) => `${nombre(Math.round(metres / 1000))} km`

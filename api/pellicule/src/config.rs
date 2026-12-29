@@ -18,6 +18,8 @@ pub struct Config {
     pub port: u16,
     pub database_url: String,
     pub gateway_url: String,
+    pub cookie: String,
+    pub fuseau: String,
     pub aegis: Option<(String, String)>,
     pub origines: Vec<String>,
     pub envois: PathBuf,
@@ -71,6 +73,8 @@ impl Config {
             port: nombre("PELLICULE_PORT", env("PELLICULE_PORT"), 8080)?,
             database_url,
             gateway_url: commun::env::url_gateway(&brut)?,
+            cookie: commun::env::requise(&brut, "GATEWAY_COOKIE")?,
+            fuseau: commun::env::requise(&brut, "FUSEAU")?,
             aegis: env("AEGIS_URL")
                 .map(sans_slash)
                 .zip(env("AEGIS_TOKEN_PELLICULE")),
@@ -90,6 +94,8 @@ impl Config {
                 match k {
                     "DATABASE_URL" => "postgres://test",
                     "GATEWAY_URL" => "http://gateway.test",
+                    "GATEWAY_COOKIE" => "__Secure-plbls_sid",
+                    "FUSEAU" => "Europe/Paris",
                     "PELLICULE_CHIFFREMENT_CLE" => "CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=",
                     "PELLICULE_S3_ENDPOINT" => s3,
                     "PELLICULE_S3_REGION" => "gra",
@@ -128,7 +134,12 @@ mod tests {
                 .rev()
                 .find(|(c, _)| *c == k)
                 .map(|(_, v)| v.to_string())
-                .or_else(|| (k == "GATEWAY_URL").then(|| "https://gw".to_string()))
+                .or_else(|| match k {
+                    "GATEWAY_URL" => Some("https://gw".to_string()),
+                    "GATEWAY_COOKIE" => Some("sid".to_string()),
+                    "FUSEAU" => Some("Europe/Paris".to_string()),
+                    _ => None,
+                })
         })
     }
 

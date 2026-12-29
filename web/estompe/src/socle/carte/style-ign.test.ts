@@ -1,9 +1,9 @@
 import type { StyleSpecification } from 'maplibre-gl'
 import { describe, expect, it } from 'vitest'
 import brut from '../../../public/voyages/plan-ign.json?raw'
-import { assombrirCouleur, COULEURS, routier, styleIgn, urlsDuStyle, varianteDeTheme } from './style-ign'
+import { adresser, assombrirCouleur, COULEURS, routier, styleIgn, urlsDuStyle, varianteDeTheme } from './style-ign'
 
-const base = JSON.parse(brut) as StyleSpecification
+const base = adresser(brut)
 type Couche = { id: string; type: string; minzoom?: number; paint?: Record<string, unknown>; layout?: Record<string, unknown> }
 const couches = (s: StyleSpecification) => s.layers as unknown as Couche[]
 const couche = (s: StyleSpecification, id: string) => couches(s).find((c) => c.id === id)
@@ -13,12 +13,12 @@ const EXTERIEUR_A = 'Routier a niveau - filet extérieur - autoroute'
 const INTERIEUR_N = 'Routier a niveau - filet interieur - route principale'
 
 describe('carte Plan IGN (C2)', () => {
-  it('ne charge que data.geopf.fr, sans OSM ni Google, dans tous les fonds et thèmes', () => {
+  it('ne charge que l’adresse réglée, sans OSM ni Google, dans tous les fonds et thèmes', () => {
     for (const variante of ['clair', 'sombre'] as const) for (const fond of ['plan', 'topo', 'photo'] as const) {
       const urls = urlsDuStyle(styleIgn(base, variante, fond))
       expect(urls.length).toBeGreaterThan(2)
       for (const u of urls) {
-        expect(new URL(u.replace(/[{}]/g, '')).host).toBe('data.geopf.fr')
+        expect(new URL(u.replace(/[{}]/g, '')).host).toBe('cartes.exemple.fr')
         expect(u).not.toMatch(/openstreetmap|osm\.org|tile\.osm|google/i)
       }
     }

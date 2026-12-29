@@ -7,7 +7,6 @@ use std::{
 use axum::http::{HeaderMap, HeaderValue, header};
 use sha2::{Digest, Sha256};
 
-pub const COOKIE: &str = "__Secure-plbls_sid";
 const TTL: Duration = Duration::from_secs(30);
 const CACHE_MAX: usize = 2000;
 
@@ -31,45 +30,47 @@ pub struct Justificatif {
     pub cookie: bool,
 }
 
-pub fn justificatif(entetes: &HeaderMap) -> Option<Justificatif> {
-    if let Some(a) = entetes
-        .get(header::AUTHORIZATION)
-        .and_then(|v| v.to_str().ok())
-        .filter(|a| a.starts_with("Bearer ") && a.len() > 7)
-    {
-        return Some(Justificatif {
-            valeur: a.to_string(),
-            cookie: false,
-        });
-    }
-    entetes
-        .get_all(header::COOKIE)
-        .iter()
-        .filter_map(|v| v.to_str().ok())
-        .flat_map(|l| l.split(';'))
-        .filter_map(|c| c.trim().split_once('='))
-        .find(|(nom, _)| *nom == COOKIE)
-        .map(|(_, v)| v.trim_matches('"'))
-        .filter(|v| !v.is_empty())
-        .map(|v| Justificatif {
-            valeur: v.to_string(),
-            cookie: true,
-        })
-}
-
 pub struct Resolveur {
     url: String,
+    cookie: String,
     http: reqwest::Client,
     cache: Mutex<HashMap<[u8; 32], (Identite, Instant)>>,
 }
 
 impl Resolveur {
-    pub fn new(url: &str, http: reqwest::Client) -> Self {
+    pub fn new(url: &str, cookie: &str, http: reqwest::Client) -> Self {
         Self {
             url: url.trim_end_matches('/').to_string(),
+            cookie: cookie.to_string(),
             http,
             cache: Mutex::default(),
         }
+    }
+
+    pub fn justificatif(&self, entetes: &HeaderMap) -> Option<Justificatif> {
+        if let Some(a) = entetes
+            .get(header::AUTHORIZATION)
+            .and_then(|v| v.to_str().ok())
+            .filter(|a| a.starts_with("Bearer ") && a.len() > 7)
+        {
+            return Some(Justificatif {
+                valeur: a.to_string(),
+                cookie: false,
+            });
+        }
+        entetes
+            .get_all(header::COOKIE)
+            .iter()
+            .filter_map(|v| v.to_str().ok())
+            .flat_map(|l| l.split(';'))
+            .filter_map(|c| c.trim().split_once('='))
+            .find(|(nom, _)| *nom == self.cookie)
+            .map(|(_, v)| v.trim_matches('"'))
+            .filter(|v| !v.is_empty())
+            .map(|v| Justificatif {
+                valeur: v.to_string(),
+                cookie: true,
+            })
     }
 
     pub async fn resoudre(&self, j: Option<&Justificatif>) -> Result<Identite, Refus> {
@@ -81,7 +82,7 @@ impl Resolveur {
             return Ok(id.clone());
         }
         let (nom, valeur) = if j.cookie {
-            (header::COOKIE, format!("{COOKIE}={}", j.valeur))
+            (header::COOKIE, format!("{}={}", self.cookie, j.valeur))
         } else {
             (header::AUTHORIZATION, j.valeur.clone())
         };
@@ -132,14 +133,12 @@ mod tests {
 
     #[test]
     fn justificatif_bearer_puis_cookie() {
+        let r = Resolveur::new("http://gateway.test", "sid", reqwest::Client::new());
         let mut h = HeaderMap::new();
-        assert_eq!(justificatif(&h), None);
-        h.insert(
-            header::COOKIE,
-            format!("a=b; {COOKIE}=\"abc\"").parse().unwrap(),
-        );
+        assert_eq!(r.justificatif(&h), None);
+        h.insert(header::COOKIE, "a=b; sid=\"abc\"".parse().unwrap());
         assert_eq!(
-            justificatif(&h),
+            r.justificatif(&h),
             Some(Justificatif {
                 valeur: "abc".into(),
                 cookie: true
@@ -147,13 +146,13 @@ mod tests {
         );
         h.insert(header::AUTHORIZATION, "Bearer t".parse().unwrap());
         assert_eq!(
-            justificatif(&h),
+            r.justificatif(&h),
             Some(Justificatif {
                 valeur: "Bearer t".into(),
                 cookie: false
             })
         );
         h.insert(header::AUTHORIZATION, "Basic x".parse().unwrap());
-        assert!(justificatif(&h).unwrap().cookie);
+        assert!(r.justificatif(&h).unwrap().cookie);
     }
 }

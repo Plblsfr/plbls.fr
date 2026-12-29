@@ -5,6 +5,10 @@ pub struct Config {
     pub port: u16,
     pub database_url: String,
     pub gateway_url: String,
+    pub cookie: String,
+    pub fichier_max: usize,
+    pub envoi_max: usize,
+    pub fichiers_max: usize,
     pub aegis: Option<(String, String)>,
     pub origines: Vec<String>,
     pub sirene_url: Option<String>,
@@ -43,6 +47,10 @@ impl Config {
             port: nombre("TIRELIRE_PORT", env("TIRELIRE_PORT"), 8080)?,
             database_url,
             gateway_url: commun::env::url_gateway(&brut)?,
+            cookie: commun::env::requise(&brut, "GATEWAY_COOKIE")?,
+            fichier_max: commun::env::entier_requis(&brut, "TIRELIRE_FICHIER_MAX_MO")? << 20,
+            envoi_max: commun::env::entier_requis(&brut, "TIRELIRE_ENVOI_MAX_MO")? << 20,
+            fichiers_max: commun::env::entier_requis(&brut, "TIRELIRE_FICHIERS_MAX")?,
             aegis: env("AEGIS_URL")
                 .map(sans_slash)
                 .zip(env("AEGIS_TOKEN_TIRELIRE")),
@@ -85,6 +93,10 @@ impl Config {
         let mut c = Self::from_env(|k| match k {
             "DATABASE_URL" => Some("postgres://test".to_string()),
             "GATEWAY_URL" => Some("http://gateway.test".to_string()),
+            "GATEWAY_COOKIE" => Some("__Secure-plbls_sid".to_string()),
+            "TIRELIRE_FICHIER_MAX_MO" => Some("8".to_string()),
+            "TIRELIRE_ENVOI_MAX_MO" => Some("32".to_string()),
+            "TIRELIRE_FICHIERS_MAX" => Some("24".to_string()),
             "TIRELIRE_CHIFFREMENT_CLE" => Some(CLE_DE_TEST.to_string()),
             _ => None,
         })
@@ -105,7 +117,14 @@ mod tests {
                 .iter()
                 .find(|(c, _)| *c == k)
                 .map(|(_, v)| v.to_string())
-                .or_else(|| (k == "GATEWAY_URL").then(|| "https://gw".to_string()))
+                .or_else(|| match k {
+                    "GATEWAY_URL" => Some("https://gw".to_string()),
+                    "GATEWAY_COOKIE" => Some("sid".to_string()),
+                    "TIRELIRE_FICHIER_MAX_MO" => Some("8".to_string()),
+                    "TIRELIRE_ENVOI_MAX_MO" => Some("32".to_string()),
+                    "TIRELIRE_FICHIERS_MAX" => Some("24".to_string()),
+                    _ => None,
+                })
                 .or_else(|| (k == "TIRELIRE_CHIFFREMENT_CLE").then(|| CLE_DE_TEST.to_string()))
         })
     }

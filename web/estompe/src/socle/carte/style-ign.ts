@@ -1,15 +1,17 @@
 import type { LayerSpecification, SourceSpecification, StyleSpecification } from 'maplibre-gl'
+import { config } from '../../lib/config'
 
 export type Variante = 'clair' | 'sombre'
 export type Fond = 'plan' | 'topo' | 'photo'
 
+export const GEOPF = `${config.geopfUrl}/`
 export const STYLE_URL = `${import.meta.env.BASE_URL ?? '/'}voyages/plan-ign.json`
+export const adresser = (style: string): StyleSpecification => JSON.parse(style.replaceAll('geopf://', GEOPF))
 export const lireStyle = async (): Promise<StyleSpecification> => {
   const r = await fetch(STYLE_URL, { signal: AbortSignal.timeout(15_000) })
   if (!r.ok) throw new Error(`style ${r.status}`)
-  return r.json()
+  return adresser(await r.text())
 }
-export const GEOPF = 'https://data.geopf.fr/'
 export const ATTRIBUTION = '© IGN – Plan IGN · itinéraire Valhalla, données © contributeurs OpenStreetMap'
 
 export const FONDS: { id: Fond; label: string }[] = [{ id: 'plan', label: 'Plan IGN' }, { id: 'topo', label: 'Topo' }, { id: 'photo', label: 'Photo' }]

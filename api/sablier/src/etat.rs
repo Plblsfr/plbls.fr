@@ -36,7 +36,7 @@ impl AppState {
             .as_ref()
             .map(|(url, jeton)| Aegis::new(url, jeton, http.clone()));
         Self(Arc::new(Inner {
-            identites: Resolveur::new(&cfg.gateway_url, http.clone()),
+            identites: Resolveur::new(&cfg.gateway_url, &cfg.cookie, http.clone()),
             cfg,
             pool,
             http,

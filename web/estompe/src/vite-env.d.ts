@@ -18,6 +18,9 @@ interface ImportMetaEnv {
   readonly VITE_TANIERE_URL?: string
   readonly VITE_TANIERE_API_URL?: string
   readonly VITE_WEB_URL?: string
+  readonly VITE_GEOPF_URL?: string
+  readonly VITE_FUSEAU?: string
+  readonly VITE_CAPTURES_MAX?: string
 }
 
 declare module 'virtual:pwa-register' {

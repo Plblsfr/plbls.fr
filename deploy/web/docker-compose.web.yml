@@ -19,6 +19,9 @@ services:
       TANIERE_URL: ${TANIERE_URL:-}
       TANIERE_PUBLIC_URL: ${TANIERE_PUBLIC_URL:-}
       PELLICULE_APP_CHEMIN: ${PELLICULE_APP_CHEMIN:-}
+      TANIERE_CAPTURES_MAX: ${TANIERE_CAPTURES_MAX:-}
+      GEOPF_URL: ${GEOPF_URL:-}
+      FUSEAU: ${FUSEAU:-}
     expose: ["8080"]
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]

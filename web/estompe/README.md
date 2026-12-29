@@ -217,7 +217,7 @@ système de Chromium doivent être présentes).
   `#/voyages/v/<id>/feuille` (feuille de route), `#/voyages/vehicules` et `#/voyages/partage/<id>?m=<message>` (lecture seule) ; entrée « Voyages » du rail
   et onglets dans `ServiceNav`. `api.ts` : types du contrat et client sur l'API d'Escale.
   - Carte : MapLibre GL JS chargé par `import()` (jsdom n'a pas de WebGL), worker du build CSP (`setWorkerUrl`). Fond Plan IGN servi par la Géoplateforme
-    (`https://data.geopf.fr/`), style hébergé dans `public/voyages/plan-ign.json` ; `style-ign.ts` en tire la variante sombre selon le thème (changement suivi sur `data-theme`
+    (`GEOPF_URL`), style hébergé dans `public/voyages/plan-ign.json` ; `style-ign.ts` en tire la variante sombre selon le thème (changement suivi sur `data-theme`
     et `prefers-color-scheme`). Recherche d'adresse : géocodage de la Géoplateforme (`geocodage.ts`). La logique testée vit dans des modules purs (polyline, géométrie,
     formats, style, liens GPS, feuille de route).
   - Partage : un message texte contenant le lien `#/voyages/partage/<id>` (`lien.ts`) s'affiche en `VoyageCard` (aperçu SVG du tracé, sans tuile, étapes, jours,
@@ -228,7 +228,7 @@ système de Chromium doivent être présentes).
 - `plateforme/` : plateforme web (son `src/` et l'image nginx). Hors de `web/estompe/` : `apps/estompe/windows/` et `apps/estompe/android/` (coques Tauri, chacune avec son `src-tauri`), `apps/estompe/crates/core` (commandes Rust communes aux deux), `.version` à la racine (version de chaque élément d’Estompe et des services : api, web, windows, android, security, aegis…).
 - `plateforme/docker` : image nginx. Une même image sert tous les environnements : `API_URL`, `GATEWAY_URL`, `VOICE_URL`
   (et `KEYCLOAK_ISSUER` pour l'app Windows, `ENTRACTE_PUBLIC_URL` pour Entracte, `SABLIER_PUBLIC_URL` pour Sablier, `TIRELIRE_PUBLIC_URL` pour Tirelire, `GRIFFON_PUBLIC_URL` pour Griffon, `PELLICULE_PUBLIC_URL` pour Pellicule, `ESCALE_PUBLIC_URL` pour Escale, `TANIERE_URL` pour le lien vers Tanière, `TANIERE_PUBLIC_URL` pour les signalements et le nombre en attente) sont lus au démarrage du conteneur et génèrent `config.js` et la CSP.
-  `connect-src` et `media-src` n'autorisent que ces hôtes (API, WebSocket, LiveKit, Entracte, Régie, Sablier, Tirelire, Griffon, Escale, gateway), plus `https://data.geopf.fr` dans `connect-src` et `img-src` pour la carte des voyages : un fichier vidéo ou un flux HLS
+  `connect-src` et `media-src` n'autorisent que ces hôtes (API, WebSocket, LiveKit, Entracte, Régie, Sablier, Tirelire, Griffon, Escale, gateway), plus l’adresse `GEOPF_URL` dans `connect-src` et `img-src` pour la carte des voyages : un fichier vidéo ou un flux HLS
   hébergé ailleurs ne se lit pas dans « Regarder ensemble » ni dans le salon Vidéos. Les apps Windows et Android ont la même règle
   (`tauri.conf.json`) et n'ouvrent dans le navigateur système que les liens `https:`, `mailto:` et `tel:`. Elles partagent les liens (invitations, voyages, badges) vers `WEB_PUBLIC_URL` de `plbls.env`
   (`config.webUrl`, `lienPublic`) et non vers leur origine `tauri.localhost` ; le front web garde son origine. Les en-têtes de sécurité
