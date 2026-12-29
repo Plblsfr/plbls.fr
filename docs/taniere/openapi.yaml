@@ -6,13 +6,15 @@ info:
     Interface d'administration de Plbls. Toutes les routes `/api` demandent la session de Plbls (cookie `__Secure-plbls_sid`), le rôle
     Keycloak `administrateur` et une double authentification active ; une écriture exige en plus l'en-tête `Origin` de Tanière.
 
-    Exception : `/api/signalements`, ouvert à tout compte connecté, par le cookie ou par `Authorization: Bearer` (apps natives), avec CORS
+    Exceptions, servies seulement sur le port public (8081) : `/api/attente/nombre`, réservé aux administrateurs, et `/api/signalements`, ouvert à tout compte connecté, par le cookie ou par `Authorization: Bearer` (apps natives), avec CORS
     pour les origines de `TANIERE_ALLOWED_ORIGINS`.
 
     `/api/<service>/<chemin>` relaie vers les routes d'administration de `aegis`, `regie`, `vigie`, `grenier` et `sentinelle`,
     documentées dans l'OpenAPI de chacun : le service reçoit `Authorization: Bearer <TANIERE_TOKEN>`, `X-Taniere-Sub` et `X-Taniere-Nom`.
 servers:
   - url: https://taniere.plbls.fr
+  - url: https://api.plbls.fr/taniere
+    description: Porte publique (signalements et nombre en attente)
 paths:
   /healthz:
     get:

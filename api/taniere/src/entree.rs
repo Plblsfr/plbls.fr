@@ -28,13 +28,14 @@ const SECOURS: Duration = Duration::from_secs(600);
 pub enum Garde {
     Admin,
     Connecte,
+    AdminDepuisPlbls,
     Public(&'static str),
 }
 
 impl Garde {
     pub fn motif(self) -> Option<&'static str> {
         match self {
-            Garde::Admin | Garde::Connecte => None,
+            Garde::Admin | Garde::Connecte | Garde::AdminDepuisPlbls => None,
             Garde::Public(m) => Some(m),
         }
     }
@@ -110,14 +111,15 @@ async fn personne(state: &AppState, nom: HeaderName, valeur: &str) -> Result<Moi
 }
 
 async fn verifier(state: &AppState, session: &str) -> Result<Admin, Refus> {
-    let cfg = state.config();
     let moi = personne(state, header::COOKIE, &format!("{COOKIE}={session}")).await?;
+    habiliter(state, moi.id, moi.name).await
+}
+
+async fn habiliter(state: &AppState, sub: String, nom: String) -> Result<Admin, Refus> {
+    let cfg = state.config();
     let r = state
         .http()
-        .get(format!(
-            "{}/internal/users/{}/roles",
-            cfg.gateway_url, moi.id
-        ))
+        .get(format!("{}/internal/users/{sub}/roles", cfg.gateway_url))
         .bearer_auth(&cfg.jeton_gateway)
         .send()
         .await
@@ -128,15 +130,12 @@ async fn verifier(state: &AppState, session: &str) -> Result<Admin, Refus> {
     }
     let roles: Roles = r.json().await.map_err(indisponible)?;
     if !roles.roles.contains(&cfg.role) {
-        return Err(Refus::PasAdministrateur(moi.name));
+        return Err(Refus::PasAdministrateur(nom));
     }
     if !roles.second_factor {
-        return Err(Refus::SansDoubleAuthentification(moi.name));
+        return Err(Refus::SansDoubleAuthentification(nom));
     }
-    Ok(Admin {
-        sub: moi.id,
-        nom: moi.name,
-    })
+    Ok(Admin { sub, nom })
 }
 
 async fn entrer(state: &AppState, entetes: &HeaderMap) -> Result<Admin, Refus> {
@@ -229,7 +228,7 @@ pub async fn garder(
     let refusee = !lecture
         && match garde {
             Garde::Public(_) => false,
-            Garde::Connecte => {
+            Garde::Connecte | Garde::AdminDepuisPlbls => {
                 !req.headers().contains_key(header::AUTHORIZATION)
                     && origine.is_none_or(|o| !autorisee(&state, o))
             }
@@ -238,24 +237,30 @@ pub async fn garder(
     if refusee {
         return erreur(StatusCode::FORBIDDEN, "bad_origin", "origine non autorisée");
     }
-    match garde {
-        Garde::Public(_) => {}
+    let entrant = match garde {
+        Garde::Public(_) => return next.run(req).await,
         Garde::Connecte => match auteur(&state, req.headers()).await {
             Ok(a) => {
                 commun::journal::personne(&a.sub);
                 req.extensions_mut().insert(a);
+                return next.run(req).await;
             }
-            Err(r) => return refuser(&state, r),
+            Err(r) => Err(r),
         },
-        Garde::Admin => match entrer(&state, req.headers()).await {
-            Ok(a) => {
-                commun::journal::personne(&a.sub);
-                req.extensions_mut().insert(Entrant(a));
-            }
-            Err(r) => return refuser(&state, r),
+        Garde::AdminDepuisPlbls => match auteur(&state, req.headers()).await {
+            Ok(a) => habiliter(&state, a.sub, a.nom).await,
+            Err(r) => Err(r),
         },
+        Garde::Admin => entrer(&state, req.headers()).await,
+    };
+    match entrant {
+        Ok(a) => {
+            commun::journal::personne(&a.sub);
+            req.extensions_mut().insert(Entrant(a));
+            next.run(req).await
+        }
+        Err(r) => refuser(&state, r),
     }
-    next.run(req).await
 }
 
 fn autorisee(state: &AppState, origine: &HeaderValue) -> bool {
@@ -266,16 +271,13 @@ fn autorisee(state: &AppState, origine: &HeaderValue) -> bool {
         .any(|o| origine == o.as_str())
 }
 
-const DEPUIS_PLBLS: [&str; 2] = ["/api/attente/nombre", "/api/signalements"];
-
 pub async fn cors(State(state): State<AppState>, req: Request, next: Next) -> Response {
     let origine = req
         .headers()
         .get(header::ORIGIN)
         .filter(|o| autorisee(&state, o))
         .cloned();
-    let ouverte = DEPUIS_PLBLS.iter().any(|c| req.uri().path().starts_with(c));
-    let Some(origine) = origine.filter(|_| ouverte) else {
+    let Some(origine) = origine else {
         return next.run(req).await;
     };
     let mut r = if req.method() == Method::OPTIONS {
@@ -287,7 +289,9 @@ pub async fn cors(State(state): State<AppState>, req: Request, next: Next) -> Re
         );
         h.insert(
             header::ACCESS_CONTROL_ALLOW_HEADERS,
-            HeaderValue::from_static("Authorization, Content-Type"),
+            HeaderValue::from_static(
+                "Authorization, Content-Type, X-Estompe-Platform, X-Estompe-Version",
+            ),
         );
         h.insert(
             header::ACCESS_CONTROL_MAX_AGE,

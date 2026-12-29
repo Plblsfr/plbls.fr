@@ -32,5 +32,5 @@ COPY --from=build /src/target/release/taniere /app/taniere
 COPY --from=web /repo/web/taniere/dist /app/web
 COPY plbls.env /etc/plbls.env
 USER 65532
-EXPOSE 8080
+EXPOSE 8080 8081
 ENTRYPOINT ["/app/taniere"]

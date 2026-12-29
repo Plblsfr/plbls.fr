@@ -11,7 +11,7 @@ export default defineConfig({
     launchOptions: process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {},
   },
   webServer: {
-    command: 'VITE_API_URL=http://estompe.test VITE_GATEWAY_URL=http://gateway.test VITE_TANIERE_URL=http://taniere.test npm run build -- --outDir dist/e2e-atelier && npx vite preview --outDir dist/e2e-atelier --port 4181 --strictPort',
+    command: 'VITE_API_URL=http://estompe.test VITE_GATEWAY_URL=http://gateway.test VITE_TANIERE_API_URL=http://taniere.test npm run build -- --outDir dist/e2e-atelier && npx vite preview --outDir dist/e2e-atelier --port 4181 --strictPort',
     url: 'http://localhost:4181',
     reuseExistingServer: false,
     timeout: 180_000,

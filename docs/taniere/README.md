@@ -28,6 +28,9 @@ autre appelant. Tanière n'appelle ni Estompe ni Sablier.
 
 ## Signalements
 
+Tanière n'est joignable que par Tailscale. Elle ouvre à part une porte publique, `https://api.plbls.fr/taniere` (port 8081), qui ne connaît que l'envoi et la
+lecture de ses propres signalements, et le nombre en attente pour les administrateurs. L'administration n'existe pas sur cette porte.
+
 N'importe quel service peut en envoyer un : `POST /api/signalements` avec la session de la personne (cookie, ou `Authorization: Bearer` pour les apps) et le nom du
 `service`, puis une image par requête sur `/api/signalements/{id}/captures`. Cinq par heure et par personne, cinq images de 10 Mo au plus. Ils sont gardés dans la base
 `taniere`. La personne relit les siens, leur état et la réponse par `GET /api/signalements` (dans Plbls : Réglages › Mes signalements). Un site ou une app d'une autre
@@ -69,7 +72,8 @@ le secours si elle ne répond plus. Aucun accès à Docker n'est demandé.
 4. Coolify : un jeton d'API aux droits `read` et `deploy` seulement, dans `COOLIFY_TOKEN`, et l'adresse de Coolify dans `TANIERE_COOLIFY_URL`,
    posés dans les variables de la ressource. Pas `COOLIFY_URL` : Coolify y écrit toujours l'adresse du service qu'il déploie, donc celle de Tanière.
    Sans eux, tout marche sauf la page Déploiement.
-5. Domaine `taniere.plbls.fr` vers `taniere` port 8080 (DNS et reverse proxy).
+5. Domaines : `taniere.plbls.fr` vers `taniere` port 8080, joignable par Tailscale seulement ; `api.plbls.fr/taniere` vers le port 8081, public, chemin
+   retiré comme pour les autres API.
 6. Déployer security, aegis, puis Estompe, Sablier, Régie, Vigie, Grenier, Sentinelle et Tanière, puis `web`.
 
 ## Version

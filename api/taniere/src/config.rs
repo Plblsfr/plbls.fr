@@ -19,6 +19,7 @@ pub struct Coolify {
 #[derive(Clone)]
 pub struct Config {
     pub port: u16,
+    pub port_public: u16,
     pub database_url: String,
     pub url: String,
     pub plbls_url: String,
@@ -44,16 +45,16 @@ impl Config {
                 .to_string()
         };
         let requis = |k: &str| env(k).ok_or_else(|| format!("{k} manquant"));
-        let port = match env("TANIERE_PORT") {
-            None => 8080,
-            Some(v) => v
-                .parse()
-                .map_err(|_| format!("TANIERE_PORT invalide : {v}"))?,
+        let port = |k: &str, defaut: u16| {
+            env(k).map_or(Ok(defaut), |v| {
+                v.parse().map_err(|_| format!("{k} invalide : {v}"))
+            })
         };
         let plbls_url = url("TANIERE_PLBLS_URL", "https://plbls.fr");
         let gateway_publique = url("GATEWAY_URL", "https://api.plbls.fr/security");
         Ok(Self {
-            port,
+            port: port("TANIERE_PORT", 8080)?,
+            port_public: port("TANIERE_PUBLIC_PORT", 8081)?,
             database_url: commun::env::url_base(&brut, "taniere")?,
             url: url("TANIERE_URL", "https://taniere.plbls.fr"),
             origines: env("TANIERE_ALLOWED_ORIGINS")
@@ -119,6 +120,7 @@ mod tests {
         let c = charge(&REQUIS).ok().unwrap();
         assert_eq!(c.database_url, "postgres://x/taniere");
         assert_eq!(c.role, "administrateur");
+        assert_eq!((c.port, c.port_public), (8080, 8081));
         assert_eq!(c.gateway_url, "https://api.plbls.fr/security");
         assert_eq!(c.services["vigie"], "http://vigie:8080");
         assert!(c.coolify.is_none());

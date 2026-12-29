@@ -7265,7 +7265,7 @@ null,
 "application/json",
 "{\"url\":\"https://play.google.com/apps/internaltest/exemple\"}"
 ],
-"GET http://localhost:18103/api/signalements": [
+"GET http://localhost:18104/api/signalements": [
 200,
 "application/json",
 "[{\"category\":\"notifications\",\"created_at\":\"2026-12-28T10:26:58.132616Z\",\"duplicate_of\":null,\"id\":\"112380b1-d31f-4c13-84cb-485fdad71873\",\"platform\":\"web\",\"seen\":false,\"status\":\"new\",\"title\":\"La notification reste après lecture\",\"service\":\"estompe\"}]\n"
@@ -7422,7 +7422,7 @@ null,
 null,
 "0ed0b716c9dd4f61.webp"
 ],
-"GET http://localhost:18103/api/attente/nombre": [
+"GET http://localhost:18104/api/attente/nombre": [
 200,
 "application/json",
 "{\"total\":2}\n"

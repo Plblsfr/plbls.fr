@@ -143,7 +143,7 @@ async fn joindre(e: &Env, qui: &str, id: &str, image: &[u8]) -> StatusCode {
         .header("authorization", format!("Bearer {qui}"))
         .body(axum::body::Body::from(image.to_vec()))
         .unwrap();
-    requete(&e.app, r).await.statut
+    requete(&e.public, r).await.statut
 }
 
 #[tokio::test]
@@ -158,15 +158,12 @@ async fn tout_compte_connecte_signale_et_lit_la_reponse() {
     assert_eq!(r.statut, StatusCode::CREATED);
     assert_eq!(r.entetes["access-control-allow-origin"], PLBLS);
     let id = r.json()["id"].as_str().unwrap().to_string();
-    let r = e
-        .appel(
-            "alice",
-            "POST",
-            "/api/signalements",
-            Some("https://ailleurs.test"),
-            None,
-        )
-        .await;
+    let r = axum::http::Request::post("/api/signalements")
+        .header("cookie", "__Secure-plbls_sid=alice")
+        .header("origin", "https://ailleurs.test")
+        .body(axum::body::Body::empty())
+        .unwrap();
+    let r = requete(&e.public, r).await;
     assert_eq!(r.json()["error"], "bad_origin");
     assert!(!r.entetes.contains_key("access-control-allow-origin"));
 
@@ -233,13 +230,13 @@ async fn tout_compte_connecte_signale_et_lit_la_reponse() {
         .await
         .json();
     assert_eq!(v["replies"][0]["text"], "C'est réparé");
-    let l = e.get("alice", "/api/signalements").await;
+    let l = e.lus("alice").await;
     assert!(!l.texte().contains("interne"));
     assert_eq!(
         (&l.json()[0]["status"], &l.json()[0]["replies"][0]["text"]),
         (&json!("resolved"), &json!("C'est réparé"))
     );
-    assert_eq!(e.get("bruno", "/api/signalements").await.json(), json!([]));
+    assert_eq!(e.lus("bruno").await.json(), json!([]));
 
     assert_eq!(
         e.envoyer("root", "DELETE", &lien, &json!({})).await.statut,
@@ -271,17 +268,45 @@ async fn cinq_signalements_par_heure_et_preflight_reserve_a_plbls() {
         options("/api/signalements", PLBLS).await.statut,
         StatusCode::NO_CONTENT
     );
-    for (chemin, origine) in [
-        ("/api/signalements", "https://ailleurs.test"),
-        ("/api/admin/signalements", PLBLS),
-        ("/api/moi", PLBLS),
+    let r = axum::http::Request::options("/api/signalements")
+        .header("origin", "https://ailleurs.test")
+        .body(axum::body::Body::empty())
+        .unwrap();
+    let r = requete(&e.public, r).await;
+    assert!(!r.entetes.contains_key("access-control-allow-origin"));
+}
+
+#[tokio::test]
+async fn la_porte_publique_ne_connait_que_les_signalements_et_le_nombre() {
+    let Some(e) = env().await else { return };
+    for chemin in [
+        "/",
+        "/index.html",
+        "/api/moi",
+        "/api/attente",
+        "/api/deploiement",
+        "/api/admin/signalements",
+        "/api/aegis/v1/admin/roles",
+        "/api/regie/admin/deposits",
     ] {
-        let r = options(chemin, origine).await;
-        assert!(
-            !r.entetes.contains_key("access-control-allow-origin"),
-            "{chemin}"
-        );
+        let r = e.appel("root", "GET", chemin, Some(PLBLS), None).await;
+        assert_eq!(r.statut, StatusCode::NOT_FOUND, "{chemin}");
     }
+    let nombre = |qui: &'static str| {
+        let r = axum::http::Request::get("/api/attente/nombre")
+            .header("authorization", format!("Bearer {qui}"))
+            .body(axum::body::Body::empty())
+            .unwrap();
+        requete(&e.public, r)
+    };
+    for (qui, code) in [
+        ("inconnu", "unauthorized"),
+        ("alice", "not_admin"),
+        ("sansotp", "second_factor"),
+    ] {
+        assert_eq!(nombre(qui).await.json()["error"], code);
+    }
+    assert_eq!(nombre("root").await.statut, StatusCode::OK);
 }
 
 #[derive(Default)]

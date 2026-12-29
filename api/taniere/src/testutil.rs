@@ -209,6 +209,7 @@ pub struct Env {
     pub _base: BasePostgres,
     pub dossier: tempfile::TempDir,
     pub app: Router,
+    pub public: Router,
     pub state: AppState,
     pub gateway: Faux,
     pub service: Faux,
@@ -296,6 +297,7 @@ pub async fn env_avec(
         _base: base,
         dossier,
         app: routes::routeur(state.clone()),
+        public: routes::routeur_public(state.clone()),
         state,
         gateway,
         service,
@@ -331,6 +333,11 @@ pub async fn requete(app: &Router, req: axum::http::Request<Body>) -> Rep {
 }
 
 impl Env {
+    pub async fn lus(&self, qui: &str) -> Rep {
+        self.appel(qui, "GET", "/api/signalements", Some(PLBLS), None)
+            .await
+    }
+
     pub async fn get(&self, qui: &str, chemin: &str) -> Rep {
         self.appel(qui, "GET", chemin, None, None).await
     }
@@ -356,6 +363,11 @@ impl Env {
             b = b.header("origin", o);
         }
         let corps = corps.map_or_else(Body::empty, |c| Body::from(c.to_string()));
-        requete(&self.app, b.body(corps).unwrap()).await
+        let app = if origine == Some(PLBLS) {
+            &self.public
+        } else {
+            &self.app
+        };
+        requete(app, b.body(corps).unwrap()).await
     }
 }

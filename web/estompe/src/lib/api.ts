@@ -73,9 +73,9 @@ export const api = {
   changelog: () => get<Changelog>('/changelog'),
   changelogSeen: () => post<void>('/changelog/seen'),
   evenements: () => requestAt<{ events: Evenement[] }>(API_URL, 'GET', '/events', undefined, { discret: true }),
-  sendReport: (r: ReportInput) => requestAt<{ id: string; status: ReportStatus }>(config.taniereUrl, 'POST', '/api/signalements', r),
-  sendReportImage: (id: string, image: Blob) => requestAt<void>(config.taniereUrl, 'POST', `/api/signalements/${enc(id)}/captures`, image),
-  myReports: () => requestAt<Report[]>(config.taniereUrl, 'GET', '/api/signalements'),
+  sendReport: (r: ReportInput) => requestAt<{ id: string; status: ReportStatus }>(config.taniereApiUrl, 'POST', '/api/signalements', r),
+  sendReportImage: (id: string, image: Blob) => requestAt<void>(config.taniereApiUrl, 'POST', `/api/signalements/${enc(id)}/captures`, image),
+  myReports: () => requestAt<Report[]>(config.taniereApiUrl, 'GET', '/api/signalements'),
   userBadges: (id: string) => get<Badge[]>(`/users/${id}/badges`),
   activate: (pseudo: string) => post<{ id: string; pseudo: string }>('/activate', { pseudo }),
 

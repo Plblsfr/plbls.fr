@@ -9,7 +9,7 @@ export interface Shot { blob: Blob; name: string; url: string }
 export const images = $state<{ liste: Shot[] }>({ liste: [] })
 
 export async function openReport() {
-  if (!config.taniereUrl) return notify.fail('Les signalements ne sont pas ouverts ici.')
+  if (!config.taniereApiUrl) return notify.fail('Les signalements ne sont pas ouverts ici.')
   reportNav.shot = platform.screenshot?.auto ? await platform.screenshot.capture().catch(() => null) : null
   reportNav.open = true
 }

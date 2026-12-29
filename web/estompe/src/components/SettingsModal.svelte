@@ -240,7 +240,7 @@
         <SettingsNouveautes />
 
       {:else if tab === 'reports'}
-        {#if config.taniereUrl}<SettingsReports />{/if}
+        {#if config.taniereApiUrl}<SettingsReports />{/if}
 
       {:else if tab === 'appearance'}
         <fieldset class="p-section">
