@@ -7,6 +7,15 @@ Déploiement : un compose de dev pour tout le dépôt, `deploy/docker-compose.de
 `deploy/<projet>/docker-compose.<service>.yml` (production, un compose autonome par service, sur le réseau externe `plbls-net` : chaque service ne reçoit que ses variables, tirées du `.env` écrit au déploiement depuis les variables de sa ressource, secrets résolus depuis Vault : listées par leur nom dans `environment:` pour les backends Rust, interpolées `${VAR}` pour les autres, jamais de valeur écrite dans le compose ; un nom de variable n'appartient qu'à un projet, sauf les communes de `deploy/.env.example`) ; voir `deploy/README.md`.
 L'infrastructure (Keycloak, PostgreSQL, stack média) est dans le dépôt privé `plbls.fr-infra`.
 
+## Appels entre services
+- **Appel direct** : une appli ou un service appelle directement le service propriétaire de la donnée ou de l'action, jamais un autre service qui ne ferait que transmettre.
+  Pour changer des droits, Tanière appelle aegis, pas Estompe.
+- Besoin d'une information d'un autre service en plus : la lui demander, puis faire soi-même l'appel au propriétaire (Tanière lit un pseudo chez Estompe, puis appelle aegis).
+- Une route qui n'a qu'un seul service appelant et n'utilise aucune donnée du service qui la porte va chez cet appelant. Une route relais sans appelant se supprime.
+- Ne sont pas des détours : la passerelle `security`, qui authentifie et route le trafic public ; un backend qui relaie pour sa propre interface vers le propriétaire ;
+  un service qui en appelle un autre pour son propre travail (vérifier un droit chez aegis avant d'agir).
+- Avant d'ajouter un appel ou une route : chercher qui possède la donnée, et qui appelle déjà la route.
+
 ## Git
 - **Ne jamais ajouter de ligne `Co-Authored-By: Claude …` dans les messages de commit.**
 - Ne pas ajouter non plus de mention « Generated with Claude Code » dans les commits.
