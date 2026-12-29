@@ -4,6 +4,31 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
+## api 1.7.0 / applis 1.22.0 - 2026-12-29
+
+### Nouveautés
+
+- [x] Un socle commun pour les services de Plbls. Rien ne change à l'écran. Pellicule ne dépend plus de la messagerie ni des autres services, et la CI refuse qu'un service en utilise un autre. Non fait : les autres services (Entracte, Griffon, Stats, Tirelire, Voyages, IA, Atelier). Non vérifié : apps Windows, Mac et Android sur un appareil, tests de bout en bout de la messagerie avec un vrai serveur.
+- [x] Nouveau logo de Pellicule, « Diaphragme ». Les lames d'un objectif photo s'ouvrent sur la tête du loup de Plbls. Il remplace le paysage dans l'icône du service, le raccourci du site et celui d'Android. Non vérifié : raccourci Android sur un appareil.
+- [x] Tanière ne dépend plus d'Estompe ni de Sablier. Leur administration revient dans Plbls et dans Stats. Tanière garde les droits, les demandes d'accès et les signalements. Suspendre un compte y vaut maintenant pour tout Plbls. Non fait : reprise automatique des anciens signalements, demandes d'accès et suspensions ; les anciennes tables d'Estompe restent ; une app pas à jour ne peut plus envoyer de signalement. Non vérifié : vrai Keycloak, apps natives, production.
+- [x] Pellicule s'installe aussi en application à part. Même compte et mêmes photos que dans Plbls, avec son propre menu, depuis le navigateur. Corrigé au passage : « Se déconnecter » depuis la recherche (Ctrl K) ou un menu ne faisait rien. Non fait : applications Windows, Mac et Android, sauvegarde automatique du téléphone, notifications, partage à un contact de la messagerie (par adresse e-mail seulement) ; bouton d'installation absent si Plbls est déjà installé depuis Chrome (passer par le menu du navigateur). Non vérifié : installation sur un appareil réel, connexion avec le vrai Keycloak.
+- [x] Nouveau logo d'Entracte, « Salle de cinéma ». La tête du loup de Plbls à l'écran, vue depuis les sièges. Il remplace le pot de pop-corn dans `docs/entracte/logo` et dans l'icône du service (dessin simplifié pour les petites tailles, mêmes couleurs dans tous les thèmes).
+- [x] Page Variables dans Tanière. Voir, ajouter, partager et renouveler les variables de tous les services depuis un écran, avec générateur, doublons, rotation conseillée et alerte de perte de données. Coolify garde les valeurs ; rien ne part avant « Redéployer ». Non fait : copie de plbls.env dans Coolify. Non vérifié : vraie API de Coolify, vrai jeton GitHub.
+
+### Corrections
+
+- [x] Le site web démarre de nouveau avec ses adresses. Le retrait de Régie laissait un champ vide dans `config.js` : le navigateur refusait le fichier entier et le site perdait l'adresse de tous les services. Un test relit maintenant ce fichier. Non vérifié : image Docker construite.
+- [x] La page Déploiement de Tanière marche de nouveau. Coolify remplaçait `COOLIFY_URL` par l'adresse du service déployé : Tanière s'appelait elle-même et répondait 502. L'adresse se règle maintenant dans `TANIERE_COOLIFY_URL`. Non vérifié : un vrai Coolify.
+- [x] L'adresse de Pellicule seule se règle par une variable. Son chemin sur le site vient de `PELLICULE_APP_CHEMIN`, lue au démarrage de `web` (vide = pas servie). Ni domaine ni DNS à ajouter. Non vérifié : installation sur un appareil réel.
+- [x] Plus aucune adresse de Plbls en dur dans le code. Domaine et adresses viennent de `plbls.env`. Une adresse manquante arrête le service avec le nom de la variable, au lieu de prendre une valeur cachée. La CI refuse une adresse écrite dans le code. Non fait : autres réglages en dur (limites, durées), textes légaux. Non vérifié : images construites, Coolify, apps Windows, Mac et Android.
+- [x] Une seule variable par valeur écrite à plusieurs endroits. Cookie de connexion, fuseau, personnes par salon vocal, clé LiveKit, certificat Android, cartes IGN et limites d’envoi viennent de `plbls.env`. Le web reçoit les limites des API. Non vérifié : Coolify, images Docker, apps installées, Virage sur un appareil.
+- [x] Réglages sortis du code vers `plbls.env`, aux mêmes valeurs. Quotas, tailles, durées de conservation, débits et essais de mot de passe se changent sans toucher au code. Le web lit ces limites dans les réponses des API. Non vérifié : Coolify, images Docker, apps installées.
+- [x] Plus de valeur de secours dans le code. Un réglage absent ou invalide arrête le service au démarrage, avec le nom de la variable, au lieu d’être remplacé en silence. La CI refuse d’en remettre. Non vérifié : Coolify, images Docker.
+- [x] Liste de référence des variables. `variables.toml` donne le nom, le rôle et les services de chaque variable, ce qu’on perd en la changeant et la rotation conseillée, sans aucune valeur. La CI refuse une variable oubliée, en trop ou mal attribuée. Non fait : la page Variables de Tanière, qui lira ce fichier.
+- [x] Analyse quotidienne de Sentinelle plus claire quand elle échoue. Elle nomme les secrets GitHub absents, dit si un refus vient de Sentinelle ou de Cloudflare, et ne vérifie plus le certificat de Tanière, joignable par Tailscale seulement. Non vérifié : lancement réel dans GitHub.
+- [x] Sentinelle : agent du VPS avec systemd 259. `journalctl` y refuse `--since` avec `--cursor-file` : le premier envoi échouait. Au premier lancement, le script part de la dernière ligne du journal. Non vérifié : un vrai systemd 259.
+- [x] Compose en env_file: .env. Les backends Rust et `web` reçoivent toutes les variables de leur ressource Coolify. La liste par service est `variables.toml`, d'où la PR de livraison tire les variables à renseigner. Non fait : `redis`, `livekit`, `valhalla` et `photon`, qui composent leurs valeurs. Non vérifié : déploiement réel dans Coolify.
+
 ## api 1.6.0 / applis 1.21.0 - 2026-12-29
 
 ### Nouveautés
