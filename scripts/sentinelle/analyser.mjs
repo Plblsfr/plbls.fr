@@ -23,7 +23,7 @@ const PRIVEES = [
   `${web.origin}/.env`,
   `${web.origin}/.git/HEAD`,
 ]
-export const domaines = (e) => [...new Set(Object.values(e).filter((v) => /^(https|wss):\/\/[^,]+$/.test(v)).map((v) => new URL(v).host).filter((h) => h === e.DOMAINE || h.endsWith(`.${e.DOMAINE}`)))]
+export const domaines = (e) => [...new Set(Object.entries(e).filter(([k, v]) => k !== 'TANIERE_URL' && /^(https|wss):\/\/[^,]+$/.test(v)).map(([, v]) => new URL(v).host).filter((h) => h === e.DOMAINE || h.endsWith(`.${e.DOMAINE}`)))]
 const DOMAINES = [...domaines(env), lireEnv(readFileSync(`${racine}/deploy/estompe/.env.example`, 'utf8')).LIVEKIT_TURN_DOMAIN]
 
 export const images = (compose) => [...new Set([...compose.matchAll(/^ {4}image: (\S+)$/gm)].map((m) => m[1].replace(/\$\{\w+:-(\w+)\}/, '$1')))]
@@ -52,8 +52,12 @@ export function certificat(domaine, expire, maintenant = Date.now()) {
 
 const expiration = (domaine) => new Promise((ok, non) => {
   const s = connect({ host: domaine, port: 443, servername: domaine, rejectUnauthorized: false, timeout: 15_000 }, () => { ok(Date.parse(s.getPeerCertificate().valid_to)); s.end() })
-  s.on('error', non).on('timeout', () => s.destroy(new Error('délai dépassé')))
+  s.on('error', (e) => non(new Error(`${domaine} : ${e.message}`))).on('timeout', () => s.destroy(new Error('délai dépassé')))
 })
+
+export const refus = async (r) => (r.headers.get('content-type') ?? '').startsWith('application/json')
+  ? `Sentinelle répond ${r.status} : ${(await r.json()).message}`
+  : `${r.status} avant d’atteindre Sentinelle, par ${r.headers.get('server') ?? 'un intermédiaire'} (cf-ray ${r.headers.get('cf-ray') ?? 'absent'})`
 
 async function trivy(genre, cible, acces = []) {
   const { stdout } = await executer('docker', ['run', '--rm', '-v', 'trivy-cache:/root/.cache', '-v', `${racine}:/depot:ro`, ...acces, TRIVY,
@@ -64,7 +68,8 @@ async function trivy(genre, cible, acces = []) {
 async function principal() {
   const base = env.SENTINELLE_PUBLIC_URL
   const jeton = process.env.SENTINELLE_ANALYSE_TOKEN
-  if (!jeton) throw new Error('SENTINELLE_ANALYSE_TOKEN manquant')
+  const absents = Object.entries({ SENTINELLE_ANALYSE_TOKEN: jeton, SENTINELLE_PACKAGES_TOKEN: process.env.TRIVY_PASSWORD }).filter(([, v]) => !v).map(([k]) => k)
+  if (absents.length) throw new Error(`Secret absent de l’environnement GitHub packages : ${absents.join(', ')}`)
   let rates = 0
   const faire = async (nom, lire) => {
     try {
@@ -74,7 +79,7 @@ async function principal() {
           method: 'POST', redirect: 'error', signal: AbortSignal.timeout(30_000),
           headers: { authorization: `Bearer ${jeton}`, 'content-type': 'application/json' }, body: JSON.stringify({ element, flaws }),
         })
-        if (!r.ok) throw new Error(`Sentinelle répond ${r.status}`)
+        if (!r.ok) throw new Error(await refus(r))
       }
       console.log(`${nom} : analysé`)
     } catch (e) {
