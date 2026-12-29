@@ -77,7 +77,7 @@ impl Config {
                 })
                 .collect(),
             coolify: env("COOLIFY_TOKEN")
-                .zip(env("COOLIFY_URL"))
+                .zip(env("TANIERE_COOLIFY_URL"))
                 .map(|(jeton, u)| Coolify {
                     url: u.trim_end_matches('/').to_string(),
                     jeton,
@@ -131,7 +131,8 @@ mod tests {
                 "https://plbls.fr/, tauri://localhost",
             ),
             ("TANIERE_VIGIE_URL", "http://ici:1/"),
-            ("COOLIFY_URL", "https://coolify.test/"),
+            ("COOLIFY_URL", "https://taniere.test"),
+            ("TANIERE_COOLIFY_URL", "https://coolify.test/"),
             ("COOLIFY_TOKEN", "c"),
         ]);
         let c = charge(&v).ok().unwrap();

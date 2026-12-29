@@ -66,7 +66,8 @@ le secours si elle ne répond plus. Aucun accès à Docker n'est demandé.
 1. Keycloak : créer le rôle de realm `administrateur`, le donner aux administrateurs, qui activent leur double authentification dans Plbls.
 2. Base `taniere` sur le PostgreSQL partagé (les tables sont créées au démarrage).
 3. Vault, `secret/commun` : `TANIERE_TOKEN` (`openssl rand -hex 32`), puis dans les variables de la stack.
-4. Coolify : un jeton d'API aux droits `read` et `deploy` seulement, dans `COOLIFY_TOKEN`, et l'adresse de Coolify dans `COOLIFY_URL` (`plbls.env`).
+4. Coolify : un jeton d'API aux droits `read` et `deploy` seulement, dans `COOLIFY_TOKEN`, et l'adresse de Coolify dans `TANIERE_COOLIFY_URL`,
+   posés dans les variables de la ressource. Pas `COOLIFY_URL` : Coolify y écrit toujours l'adresse du service qu'il déploie, donc celle de Tanière.
    Sans eux, tout marche sauf la page Déploiement.
 5. Domaine `taniere.plbls.fr` vers `taniere` port 8080 (DNS et reverse proxy).
 6. Déployer security, aegis, puis Estompe, Sablier, Régie, Vigie, Grenier, Sentinelle et Tanière, puis `web`.
