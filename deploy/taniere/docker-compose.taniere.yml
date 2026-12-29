@@ -13,6 +13,7 @@ services:
       - DATABASE_PASSWORD
       - GATEWAY_INTERNE_TOKEN
       - TANIERE_TOKEN
+      - TANIERE_COOLIFY_URL
       - COOLIFY_TOKEN
     expose: ["8080"]
     networks: [plbls-net, postgres-net]
