@@ -86,7 +86,7 @@ paths:
       summary: Toutes les variables du fichier variables.toml et de Coolify ; la valeur d'un secret n'y est jamais
       parameters: [{ name: fresh, in: query, schema: { type: boolean, default: false }, description: 'Relire Coolify et le dépôt au lieu de rendre la dernière lecture gardée en mémoire' }]
       responses:
-        '200': { description: 'Services, variables, rotations, groupes et sites ; `age` est en secondes, `stored` grandit à chaque lecture' }
+        '200': { description: 'Services, variables, services en attente (`pending`), rotations, groupes et sites ; `age` est en secondes, `stored` grandit à chaque lecture' }
         '502': { description: 'Coolify ou GitHub ne répond pas, ou refuse le jeton' }
         '503': { description: 'Coolify ou le dépôt non réglé' }
   /api/variables/reveler:
@@ -100,7 +100,7 @@ paths:
         '404': { description: Variable sans valeur lisible }
   /api/variables/appliquer:
     post:
-      summary: Écrire les changements dans Coolify, puis redémarrer les services touchés sans changer leur image
+      summary: Écrire les changements dans Coolify, puis redémarrer sans changer leur image tous les services dont les valeurs attendent
       requestBody:
         required: true
         content:
@@ -109,8 +109,10 @@ paths:
               type: object
               required: [changes]
               properties:
+                save_only: { type: boolean, description: 'Enregistrer sans redémarrer' }
                 changes:
                   type: array
+                  description: 'Peut être vide pour redémarrer les services en attente'
                   items:
                     type: object
                     required: [name]
@@ -120,10 +122,14 @@ paths:
                       to: { type: array, items: { type: string }, description: 'Services où l’écrire' }
                       remove: { type: array, items: { type: string }, description: 'Services où l’effacer' }
       responses:
-        '200': { description: 'Services redémarrés ; `itself` si Tanière est touchée, elle se redéploie depuis Coolify' }
+        '200': { description: Services redémarrés }
         '400': { description: Changement refusé, rien n'est écrit }
         '409': { description: Un déploiement est déjà en cours }
         '502': { description: 'Écriture interrompue ; le message dit ce qui est enregistré, rien ne redémarre' }
+  /api/variables/attente:
+    delete:
+      summary: Ne plus signaler les services qui attendent un redéploiement, s'il a été fait depuis Coolify
+      responses: { '204': { description: Fait } }
   /api/variables/reglages/{cle}:
     put:
       summary: Remplacer un réglage de la page
