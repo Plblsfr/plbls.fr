@@ -3,6 +3,8 @@
 Page d'état des services de plbls.fr, sur `https://status.plbls.fr` : ce qui fonctionne, ce qui est en panne, la disponibilité jour par
 jour sur 90 jours et les derniers incidents. Les surveillances se gèrent dans [Tanière](../taniere/README.md).
 
+Logo : [`logo/vigie.svg`](logo/vigie.svg).
+
 ## Page publique
 
 Ouverte à tous, sans compte. Elle ne montre que les surveillances marquées visibles, avec leur nom, leur groupe et leur temps de réponse,
