@@ -57,7 +57,7 @@ L'app Windows d'Estompe est compilée depuis Linux, dans l'image `ghcr.io/plblsf
   PostgreSQL 17 (sans écriture synchrone sur le disque : la base est jetable) et Redis à côté du runner, une base par test ; ffmpeg et exiftool installés par apt.
 - `e2e` : messagerie et vocal de bout en bout avec la vraie API, PostgreSQL, LiveKit et Chromium.
 - `natif` : `verifier.sh` de chaque app touchée, un job par plateforme.
-- `images` : seulement les images dont le Dockerfile a changé (toutes si `_image.yml` ou `ci-essai-image.sh` change, sauf `web`, qui embarque les apps), construites et essayées sans être publiées.
+- `images` : seulement les images dont le Dockerfile a changé (toutes si `_image.yml`, `ci-essai-image.sh` ou `ci-essai-page.mjs` change, sauf `web`, qui embarque les apps), construites et essayées sans être publiées.
 - `ci` : toujours créé ; échoue si un job a échoué ou a été annulé (un job ignoré compte comme réussi).
 
 Une PR ne construit donc ni les images, ni les apps signées : une erreur propre à ces builds apparaît sur la PR de livraison.
@@ -73,6 +73,9 @@ L'ouvrir quand on veut livrer ; description libre, la CI la remplace. Chaque fus
 - `images`, `natif`, puis `images-natives` (l'image `web`, qui embarque les apps) : construisent un **candidat** par élément à livrer. Son nom contient une empreinte calculée d'après le
   contenu des fichiers dont il dépend : s'il existe déjà, rien n'est reconstruit. Une image n'est publiée qu'après son essai : démarrage avec `deploy/<projet>/.env.example` et un
   PostgreSQL, migrations, `/readyz` ; installeur, dmg et APK servis par l'image `web` (`scripts/ci-essai-image.sh`).
+  Les images qui servent un site (`web`, `vigie`, `taniere`) sont aussi ouvertes dans Chromium (`scripts/ci-essai-page.mjs`) : la livraison est bloquée si la page reste vide, si un script
+  échoue ou si un fichier manque. Pour `web`, chaque adresse de `deploy/web/docker-compose.web.yml` doit arriver au site avec sa valeur de `plbls.env`, et le site doit appeler l'API ;
+  les services extérieurs sont simulés, comme pour une personne non connectée.
 - `ci` : le contrôle obligatoire de cette PR.
 
 Les images candidates (`candidat-…`) sont gardées 30 jours par `packages-cleanup.yml`, les apps 90 jours en artefacts GitHub. Un artefact n'est repris que s'il vient d'un run de
