@@ -178,6 +178,16 @@ describe("Retour ferme la dernière chose ouverte", () => {
     expect(location.hash).toBe(p)
   })
 
+  it('quitter le site attend que l’étape de la fenêtre soit retirée', async () => {
+    nouvelle()
+    const fermer = ouvrir('menu', [])
+    await pose()
+    fermer()
+    const couche = await new Promise((r) => router.historique.partir(() => r(etape().couche)))
+    expect(couche).toBe(0)
+    expect(etape().i).toBe(depart)
+  })
+
   it('quitter les réglages ramène à la page d’avant, quelles que soient les pages vues', async () => {
     const p = nouvelle()
     router.go(hrefs.parametres())

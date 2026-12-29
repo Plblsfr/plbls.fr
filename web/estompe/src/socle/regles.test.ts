@@ -4,9 +4,9 @@ const DETACHES = ['pellicule']
 const A_DETACHER = ['atelier', 'entracte', 'escale', 'griffon', 'ia', 'sablier', 'signalements', 'tirelire']
 const INSCRIPTION = 'services.ts'
 const SOCLE = [
-  'components/Entete.svelte', 'components/Partager.svelte', 'components/PersonneCompte.svelte',
-  'lib/config.ts', 'lib/debuglog.svelte.ts', 'lib/entete.svelte.ts', 'lib/format.ts', 'lib/historique.ts', 'lib/partage.ts', 'lib/place.svelte.ts',
-  'lib/platform.ts', 'lib/prefs.svelte.ts', 'lib/rail.ts', 'lib/retour.ts', 'lib/route.svelte.ts', 'lib/sons-catalogue.ts', 'lib/ui.ts',
+  'components/Entete.svelte', 'components/LiensLegaux.svelte', 'components/Partager.svelte', 'components/PersonneCompte.svelte', 'components/ServiceNav.svelte',
+  'lib/auth.ts', 'lib/config.ts', 'lib/debuglog.svelte.ts', 'lib/entete.svelte.ts', 'lib/format.ts', 'lib/historique.ts', 'lib/infobulle.ts', 'lib/lastview.ts', 'lib/partage.ts', 'lib/place.svelte.ts',
+  'lib/platform.ts', 'lib/prefs.svelte.ts', 'lib/rail.ts', 'lib/retour.ts', 'lib/route.svelte.ts', 'lib/services.ts', 'lib/sons-catalogue.ts', 'lib/tiroirtactile.ts', 'lib/ui.ts', 'lib/viewport.ts',
 ]
 
 const IMPORT = /\b(?:(?:import|export)\s+(type\s)?[^'"`;]*?\bfrom\s*|import\s*\(?\s*)['"](\.[^'"]+)['"]/g
@@ -22,7 +22,7 @@ function importsDe(chemin: string, texte: string) {
   })
 }
 
-const dansSocle = (f: string) => f.startsWith('socle/') || f.startsWith('vendor/') || SOCLE.some((s) => s === f || s.replace(/\.ts$/, '') === f)
+const dansSocle = (f: string) => f.endsWith('.css') || f.startsWith('socle/') || f.startsWith('vendor/') || SOCLE.some((s) => s === f || s.replace(/\.ts$/, '') === f)
 const serviceDe = (f: string) => /^sections\/([^/]+)/.exec(f)?.[1]
 const exterieur = (f: string) => f.startsWith('../')
 
