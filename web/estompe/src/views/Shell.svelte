@@ -30,7 +30,6 @@
   import EspaceDiffere from '../components/EspaceDiffere.svelte'
   import Entete from '../components/Entete.svelte'
   import { ESPACES } from '../lib/espaces'
-  import { voyages } from '../sections/escale/voyages.svelte'
   import CreateJoinModal from '../components/CreateJoinModal.svelte'
   import InviterModal from '../components/InviterModal.svelte'
   import { invitation } from '../lib/invitation.svelte'
@@ -58,7 +57,7 @@
   import { marge, ongletEffectif } from '../lib/marge.svelte'
   import { menuMoi } from '../components/SidePanel.svelte'
   import { poserEntete } from '../lib/entete.svelte'
-  import { serviceInscrit } from '../socle/registre'
+  import { serviceInscrit, servicesInscrits } from '../socle/registre'
   import { tiroirParRetour, tiroirOuvert } from '../lib/retour'
   import { tiroirTactile } from '../lib/tiroirtactile'
 
@@ -156,7 +155,7 @@
 
   $effect(() => saveLastView(app.meId, router.adresse))
 
-  $effect(() => { const moi = app.meId || app.compte.sub; if (moi) void voyages.demarrer(moi) })
+  $effect(() => { const moi = app.meId || app.compte.sub; if (moi) for (const s of servicesInscrits()) s.pourCompte?.(moi) })
   $effect(() => aTraiter.suivre())
   $effect(() => { if (app.meId && app.servers.length && app.servers.every((s) => app.details[s.id])) untrack(() => voice.rappeler((id) => app.channel(id)?.channel.name)) })
   const demarrage = $derived((Object.keys(app.attentes) as Service[]).some((s) => !app.pannes[s]))
@@ -164,7 +163,7 @@
     if (demarrage) return
     if (route.name === 'home') untrack(() => void aTraiter.relire())
   })
-  const SERVICES: Partial<Record<Route['name'], Service>> = { films: 'movies', stats: 'stats', voyages: 'escale' }
+  const SERVICES: Partial<Record<Route['name'], Service>> = { films: 'movies', stats: 'stats' }
   const inscrit = $derived(route.name === 'service' ? serviceInscrit(route.service) : undefined)
   const service = $derived(inscrit?.id ?? SERVICES[route.name])
   const ouvert = $derived(!!service && (app.ouvert(service) || !!app.attentes[service]))
@@ -228,8 +227,6 @@
       <EspaceDiffere charger={ESPACES.sablier} service="stats" section={route.section} id={route.id} detail={route.detail} />
     {:else if ouvert && inscrit && route.name === 'service'}
       {#key inscrit.id}<EspaceDiffere charger={inscrit.espace} service={inscrit.id} section={route.section} id={route.id} detail={route.detail} requete={route.requete} />{/key}
-    {:else if ouvert && route.name === 'voyages'}
-      <EspaceDiffere charger={ESPACES.voyages} service="escale" section={route.section} id={route.id} detail={route.detail} requete={route.requete} />
     {:else if route.name === 'atelier' && discussions}
       <EspaceDiffere charger={ESPACES.atelier} />
     {:else if route.name === 'space' && space?.visible()}

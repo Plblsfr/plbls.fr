@@ -1,10 +1,10 @@
 <script lang="ts">
   import { Alerte, Attente, Bouton, Modal } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
-  import ChoixDestinataire from '../../components/ChoixDestinataire.svelte'
-  import { envoyerA, personnesProposees, salonsProposes } from '../../lib/destinataires'
-  import { hrefs, router } from '../../lib/route.svelte'
+  import { router } from '../../lib/route.svelte'
+  import { hrefVoyages } from './adresses'
   import { notify } from '../../lib/ui'
+  import { messagerie } from '../../socle/messagerie'
   import type { Voyage } from './api'
   import CarteVoyage from './CarteVoyage.svelte'
   import { manques, versEntree } from './etapes'
@@ -13,6 +13,7 @@
 
   let { voyage, onclose }: { voyage: Voyage; onclose: () => void } = $props()
 
+  const m = messagerie()
   const brouillon = voyages.brouillons[untrack(() => voyage.id)] ?? { choix: [], message: '' }
   let choix = $state<string[]>([...brouillon.choix])
   let message = $state(brouillon.message)
@@ -20,13 +21,13 @@
   let envoi = $state(false)
   let envoye = $state.raw<{ nom: string; href: string } | null>(null)
 
-  const gens = $derived([...personnesProposees(), ...salonsProposes()])
+  const gens = $derived([...(m?.personnes() ?? []), ...(m?.salons() ?? [])])
   const calcul = $derived(voyage.calcul ?? (voyages.ouvert?.id === voyage.id ? voyages.ouvert.calcul : null))
   const aFaire = $derived(manques(voyage.etapes.map(versEntree)))
   let demande = $state(false)
 
   function completer() {
-    const adresse = hrefs.voyages('v', voyage.id)
+    const adresse = hrefVoyages('v', voyage.id)
     onclose()
     router.go(adresse)
   }
@@ -46,11 +47,11 @@
   async function envoyer(e: SubmitEvent) {
     e.preventDefault()
     const c = gens.find((x) => x.cle === choix[0])
-    if (!c || !calcul || envoi) return
+    if (!m || !c || !calcul || envoi) return
     envoi = true
     envoye = null
     try {
-      envoye = { nom: c.nom, href: await envoyerA(c, contenuPartage({ id: voyage.id, titre: voyage.titre, jours: calcul.jours.length, distance_m: calcul.totaux.distance_m }, message)) }
+      envoye = { nom: c.nom, href: await m.envoyer(c, contenuPartage({ id: voyage.id, titre: voyage.titre, jours: calcul.jours.length, distance_m: calcul.totaux.distance_m }, message)) }
       choix = []
       message = ''
     } catch (err) {
@@ -68,7 +69,7 @@
     {:else if aFaire.length}
       <div class="voy-envoi-form">
         <p class="v-note">Il manque quelque chose à ce voyage avant de le partager.</p>
-        <ul class="voy-manques">{#each aFaire as m (m)}<li>{m}</li>{/each}</ul>
+        <ul class="voy-manques">{#each aFaire as manque (manque)}<li>{manque}</li>{/each}</ul>
         <div class="v-actions"><Bouton onclick={completer}>Compléter le voyage</Bouton></div>
       </div>
     {:else}
@@ -85,7 +86,7 @@
           <Alerte ton="ok">Voyage envoyé à {envoye.nom}.{#snippet action()}<Bouton variante="lien" compact onclick={() => router.go(envoye!.href)}>Voir la conversation</Bouton>{/snippet}</Alerte>
         {/if}
         <p class="v-note">La personne voit le voyage sans pouvoir le changer, tel qu’il est au moment où elle l’ouvre.</p>
-        <ChoixDestinataire label="Envoyer à" placeholder="Une personne, un salon…" maxlength={60} {gens} bind:choix introuvable="Personne ni salon à ce nom." />
+        {#if m}<m.ChoixDestinataire label="Envoyer à" placeholder="Une personne, un salon…" maxlength={60} {gens} bind:choix introuvable="Personne ni salon à ce nom." />{/if}
         <label class="voy-champ">Message<input class="plbls-input" maxlength="500" placeholder="Voilà le plan pour samedi" bind:value={message} /></label>
         <div class="v-actions"><Bouton type="submit" disabled={!choix.length || envoi}>{envoi ? 'Envoi…' : 'Envoyer'}</Bouton></div>
       </form>

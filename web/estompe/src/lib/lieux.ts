@@ -17,12 +17,11 @@ const MOTS: Record<string, string> = {
   [hrefs.stats('trophees')]: 'médailles collection',
   [hrefs.stats('recaps')]: 'bilan mois année',
   [hrefs.stats('partage')]: 'ce que je montre de mes stats confidentialité',
-  [hrefs.voyages('vehicules')]: 'mes véhicules voiture consommation',
   [hrefs.admin('stats')]: 'chiffres configuration versions',
   [hrefs.admin('bot')]: 'message à tout le monde bot annonce',
   [hrefs.admin('logs')]: 'logs erreurs actions',
 }
-const REGLAGES = [hrefs.films('reglages'), hrefs.stats('partage'), hrefs.voyages('vehicules')]
+const REGLAGES = [hrefs.films('reglages'), hrefs.stats('partage')]
 
 export function lieux(): Lieu[] {
   const ici: Route = { name: 'home' }

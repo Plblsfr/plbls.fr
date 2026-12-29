@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import CodeQr from './CodeQr.svelte'
-  import { escaleOn, voyagesApi } from '../sections/escale/api'
+  import CodeQr from '../../components/CodeQr.svelte'
+  import { escaleOn, voyagesApi } from './api'
 
   const android = /Android/.test(navigator.userAgent)
   let url = $state('')

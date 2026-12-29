@@ -21,11 +21,8 @@
   import EditAttachments, { type EditItem } from './EditAttachments.svelte'
   import VoiceMessage from './VoiceMessage.svelte'
   import LinkCard from '../blocks/apercu-liens/LinkCard.svelte'
-  import VoyageCard from '../sections/escale/VoyageCard.svelte'
-  import { lienVoyage, sansLienVoyage } from '../sections/escale/lien'
-  import { lienPartage, sansLienPartage } from '../lib/partage'
+  import { carteInscrite, lienPartage, sansLienPartage } from '../lib/partage'
   import PartageCard from './PartageCard.svelte'
-  import { voyagesActifs } from '../sections/escale/voyages.svelte'
   import { fermeDehors, placePopup, popupAt } from '../lib/popup'
   import { tick, untrack } from 'svelte'
   import { ajusterHauteur } from '../lib/champ'
@@ -95,11 +92,11 @@
   }
   const link = $derived(prefs.showPreviews ? firstLink(m.content) : null)
   let lienIntegre = $state(false)
-  const voyage = $derived(voyagesActifs() ? lienVoyage(m.content) : null)
-  let voyageIntegre = $state(false)
-  const partage = $derived(voyage ? null : lienPartage(m.content))
+  const lie = $derived(lienPartage(m.content))
+  const carte = $derived(lie ? carteInscrite(lie.genre) : undefined)
+  const partage = $derived(carte && !app.ouvert(carte.service) ? null : lie)
   let partageIntegre = $state(false)
-  const texte = $derived(voyage && voyageIntegre ? sansLienVoyage(m.content) : partage && partageIntegre ? sansLienPartage(m.content) : lienIntegre && link ? m.content.replace(link, '').trim() : m.content)
+  const texte = $derived(partage && partageIntegre ? sansLienPartage(m.content) : lienIntegre && link ? m.content.replace(link, '').trim() : m.content)
   const html = $derived(renderMarkdown(texte, pseudos, emojis.names(), (p) => app.nomDuPseudo(convKey, p)))
 
   type Correction = { texte: string; fichiers: Message['attachments'] }
@@ -320,7 +317,7 @@
           {#each m.attachments as a (a.id)}{#if a.kind === 'voice'}<VoiceMessage attachment={a} {mine} />{:else}<AttachmentView attachment={a} />{/if}{/each}
         </div>
       {/if}
-      {#if voyage}<VoyageCard id={voyage} message={m.id} onintegre={(v) => (voyageIntegre = v)} />{:else if partage}<PartageCard genre={partage.genre} id={partage.id} onintegre={(v) => (partageIntegre = v)} />{:else if link}<LinkCard url={link} message={m.id} onintegre={(v) => (lienIntegre = v)} />{/if}
+      {#if partage && carte}<carte.Carte id={partage.id} message={m.id} onintegre={(v) => (partageIntegre = v)} />{:else if partage}<PartageCard genre={partage.genre} id={partage.id} onintegre={(v) => (partageIntegre = v)} />{:else if link}<LinkCard url={link} message={m.id} onintegre={(v) => (lienIntegre = v)} />{/if}
     {/if}
 
     {#if m.reactions.length || readers.length}

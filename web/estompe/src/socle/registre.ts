@@ -8,6 +8,17 @@ export interface Reprise { id: string; icone: IconName; titre: string; detail: s
 export interface MoiService { sub: string; name?: string; permissions: { access: boolean } }
 export interface GenrePartageable { phrase: string; icone: IconName; lire(id: string): Promise<{ titre: string; detail: string } | null> }
 
+export type CartePartage = Component<{ id: string; message: string; onintegre?: (integre: boolean) => void }>
+export interface HorsLigne {
+  nombre(): number
+  rien: string
+  absent: string
+  demande(section?: string, id?: string): string | undefined
+  contient(id: string): Promise<boolean>
+  Page: Component<{ id: string }>
+  Liste: Component
+}
+
 export interface ServiceInscrit {
   id: string
   nom: string
@@ -20,6 +31,7 @@ export interface ServiceInscrit {
   configure(): boolean
   moi(): Promise<MoiService>
   apresAcces?(moi: MoiService | null, ouvert: boolean): void
+  pourCompte?(id: string): void
   espace(): Promise<{ default: Component<{ section?: string; id?: string; detail?: string; requete?: string }> }>
   onglets(section?: string, id?: string): LienService[]
   reglages?: string[]
@@ -27,6 +39,9 @@ export interface ServiceInscrit {
   contenus?: Source
   reprise?(maintenant: number): Promise<Reprise | undefined>
   partages?: Record<string, GenrePartageable>
+  cartes?: Record<string, CartePartage>
+  carteApplication?: Component
+  horsLigne?: HorsLigne
   photos?: { action: string; recevoir(fichiers: File[]): void; fenetre(): Promise<{ default: Component<{ depot?: boolean; onclose: () => void }> }> }
 }
 

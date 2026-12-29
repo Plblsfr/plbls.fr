@@ -22,9 +22,6 @@ export function ongletsService(r: Route): OngletsService | undefined {
     const s = serviceInscrit(r.service)
     return s && { titre: s.nom, icon: s.icone, liens: s.onglets(r.section, r.id) }
   }
-  if (r.name === 'voyages') {
-    return { titre: 'Voyages', icon: 'voyages', liens: [{ href: hrefs.voyages(), label: 'Voyages', actif: r.section !== 'vehicules' }, { href: hrefs.voyages('vehicules'), label: 'Véhicules', actif: r.section === 'vehicules' }] }
-  }
   if (r.name === 'admin') {
     const ici = adminSection(r.section).id
     return { titre: 'Administration', icon: 'cle', liens: ADMIN_SECTIONS.map((s) => ({ href: hrefs.admin(s.id), label: s.label, actif: ici === s.id, groupe: s.groupe })) }

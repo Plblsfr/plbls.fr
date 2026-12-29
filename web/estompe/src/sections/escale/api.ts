@@ -1,4 +1,4 @@
-import { requestAt } from '../../lib/api'
+import { requestAt } from '../../socle/http'
 import { config } from '../../lib/config'
 
 export const ESCALE_URL = config.escaleUrl

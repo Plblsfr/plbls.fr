@@ -1,10 +1,10 @@
 import { serviceInscrit } from '../socle/registre'
 
-export type ServiceIntegre = 'movies' | 'stats' | 'escale'
+export type ServiceIntegre = 'movies' | 'stats'
 export type Service = ServiceIntegre | (string & {})
 
 const NOMS: Record<ServiceIntegre, string> = {
-  movies: 'Entracte', stats: 'Stats', escale: 'Voyages',
+  movies: 'Entracte', stats: 'Stats',
 }
 export const nomDuService = (s: Service): string => serviceInscrit(s)?.nom ?? NOMS[s as ServiceIntegre]
 

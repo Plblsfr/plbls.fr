@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { hrefs } from '../../lib/route.svelte'
+  import { hrefVoyages } from './adresses'
   import { voyagesApi, type VoyagePartage } from './api'
   import CarteVoyage from './CarteVoyage.svelte'
   import { resumeCarte } from './feuille'
@@ -16,4 +16,4 @@
   })
 </script>
 
-{#if voyage}<CarteVoyage {voyage} href={hrefs.voyages('partage', id, undefined, `m=${encodeURIComponent(message)}`)} />{/if}
+{#if voyage}<CarteVoyage {voyage} href={hrefVoyages('partage', id, undefined, `m=${encodeURIComponent(message)}`)} />{/if}

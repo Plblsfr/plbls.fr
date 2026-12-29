@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-const DETACHES = ['pellicule', 'tirelire']
-const A_DETACHER = ['atelier', 'entracte', 'escale', 'ia', 'sablier', 'signalements']
+const DETACHES = ['escale', 'pellicule', 'tirelire']
+const A_DETACHER = ['atelier', 'entracte', 'ia', 'sablier', 'signalements']
 const INSCRIPTION = 'services.ts'
 const SOCLE = [
-  'components/Entete.svelte', 'components/LiensLegaux.svelte', 'components/Partager.svelte', 'components/PersonneCompte.svelte', 'components/ServiceNav.svelte',
-  'lib/auth.ts', 'lib/config.ts', 'lib/debuglog.svelte.ts', 'lib/entete.svelte.ts', 'lib/format.ts', 'lib/historique.ts', 'lib/infobulle.ts', 'lib/lastview.ts', 'lib/partage.ts', 'lib/place.svelte.ts',
-  'lib/platform.ts', 'lib/prefs.svelte.ts', 'lib/rail.ts', 'lib/recherche.svelte.ts', 'lib/retour.ts', 'lib/route.svelte.ts', 'lib/services.ts', 'lib/sons-catalogue.ts', 'lib/tiroirtactile.ts', 'lib/ui.ts', 'lib/viewport.ts',
+  'components/CodeQr.svelte', 'components/Entete.svelte', 'components/LiensLegaux.svelte', 'components/Partager.svelte', 'components/PersonneCompte.svelte', 'components/ServiceNav.svelte',
+  'lib/auth.ts', 'lib/config.ts', 'lib/debuglog.svelte.ts', 'lib/enregistrement.ts', 'lib/entete.svelte.ts', 'lib/format.ts', 'lib/historique.ts', 'lib/infobulle.ts', 'lib/lastview.ts', 'lib/lecture.svelte.ts', 'lib/partage.ts', 'lib/place.svelte.ts',
+  'lib/platform.ts', 'lib/prefs.svelte.ts', 'lib/rail.ts', 'lib/recherche.svelte.ts', 'lib/retour.ts', 'lib/route.svelte.ts', 'lib/services.ts', 'lib/sons-catalogue.ts', 'lib/telechargements.svelte.ts', 'lib/tiroirtactile.ts', 'lib/ui.ts', 'lib/viewport.ts',
 ]
 
 const IMPORT = /\b(?:(?:import|export)\s+(type\s)?[^'"`;]*?\bfrom\s*|import\s*\(?\s*)['"](\.[^'"]+)['"]/g

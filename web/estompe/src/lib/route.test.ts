@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { sectionDe } from './battement'
 import '../services'
+import { hrefVoyages } from '../sections/escale/adresses'
 import { hrefTirelire } from '../sections/tirelire/vues'
 import { hrefs, nomDeRoute, parseHash, router } from './route.svelte'
 
@@ -47,15 +48,15 @@ describe('route de la section Tirelire', () => {
 
 describe('route du bloc Voyages', () => {
   it('lit et écrit les adresses des voyages', () => {
-    expect(parseHash('#/voyages')).toEqual({ name: 'voyages', section: undefined, id: undefined, detail: undefined })
-    expect(parseHash('#/voyages/v/abc')).toEqual({ name: 'voyages', section: 'v', id: 'abc', detail: undefined })
-    expect(parseHash('#/voyages/v/abc/feuille')).toEqual({ name: 'voyages', section: 'v', id: 'abc', detail: 'feuille' })
-    expect(parseHash('#/voyages/vehicules')).toEqual({ name: 'voyages', section: 'vehicules', id: undefined, detail: undefined })
-    expect(parseHash('#/voyages/partage/abc?m=42')).toEqual({ name: 'voyages', section: 'partage', id: 'abc', detail: undefined, requete: 'm=42' })
-    expect(hrefs.voyages()).toBe('#/voyages')
-    expect(hrefs.voyages('v', 'abc', 'feuille')).toBe('#/voyages/v/abc/feuille')
-    expect(hrefs.voyages('vehicules')).toBe('#/voyages/vehicules')
-    expect(hrefs.voyages('partage', 'abc', undefined, 'm=42')).toBe('#/voyages/partage/abc?m=42')
+    expect(parseHash('#/voyages')).toEqual({ name: 'service', service: 'voyages', section: undefined, id: undefined, detail: undefined })
+    expect(parseHash('#/voyages/v/abc')).toEqual({ name: 'service', service: 'voyages', section: 'v', id: 'abc', detail: undefined })
+    expect(parseHash('#/voyages/v/abc/feuille')).toEqual({ name: 'service', service: 'voyages', section: 'v', id: 'abc', detail: 'feuille' })
+    expect(parseHash('#/voyages/vehicules')).toEqual({ name: 'service', service: 'voyages', section: 'vehicules', id: undefined, detail: undefined })
+    expect(parseHash('#/voyages/partage/abc?m=42')).toEqual({ name: 'service', service: 'voyages', section: 'partage', id: 'abc', detail: undefined, requete: 'm=42' })
+    expect(hrefVoyages()).toBe('#/voyages')
+    expect(hrefVoyages('v', 'abc', 'feuille')).toBe('#/voyages/v/abc/feuille')
+    expect(hrefVoyages('vehicules')).toBe('#/voyages/vehicules')
+    expect(hrefVoyages('partage', 'abc', undefined, 'm=42')).toBe('#/voyages/partage/abc?m=42')
   })
 })
 

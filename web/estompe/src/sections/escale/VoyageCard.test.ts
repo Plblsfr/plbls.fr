@@ -1,6 +1,6 @@
 import { render, waitFor } from '@testing-library/svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError } from '../../lib/api'
+import { ApiError } from '../../socle/http'
 import { voyagesApi } from './api'
 import { ID_MESSAGE, ID_VOYAGE, partageEssai } from './essais'
 import VoyageCard from './VoyageCard.svelte'

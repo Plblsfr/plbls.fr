@@ -3,10 +3,8 @@ import { relancer } from '@plbls/ui-svelte'
 import { api, ApiError, API_URL, entracteApi, entracteOn, setUnauthorizedHandler } from './api'
 import type { EntracteMe } from '../sections/entracte/entracte'
 import { entracte } from '../sections/entracte/entracte.svelte'
-import { feuillesHorsLigne } from '../sections/escale/depot'
 import { sablierApi, sablierOn, type SablierMe } from '../sections/sablier/sablier'
 import { sablier } from '../sections/sablier/sablier.svelte'
-import { escaleOn, voyagesApi } from '../sections/escale/api'
 import { serviceInscrit, servicesInscrits, type ServiceInscrit } from '../socle/registre'
 import { Realtime, coupureDifferee, wsUrl, type RealtimeEvent } from './realtime'
 import { platform } from './platform'
@@ -54,7 +52,6 @@ export interface Conv {
 const PATIENCE = 10_000
 const ACCUEILS = {
   movies: () => hrefs.films(), stats: () => hrefs.stats(),
-  escale: () => hrefs.voyages(),
 } satisfies Record<ServiceIntegre, () => string>
 const servicesSeuls = (): Service[] => [...Object.keys(ACCUEILS), ...servicesInscrits().map((s) => s.id)]
 const refus = (e: unknown) => e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429
@@ -95,7 +92,6 @@ export class AppStore {
   entracteMe = $state.raw<EntracteMe | null>(null)
   sablierMe = $state.raw<SablierMe | null>(null)
   stats = $state(false)
-  escale = $state(false)
   inscrits = $state<Record<string, boolean>>({})
   ouvert = (s: Service): boolean => !!(serviceInscrit(s) ? this.inscrits[s] : this[s as ServiceIntegre])
   servers = $state<Server[]>([])
@@ -230,11 +226,8 @@ export class AppStore {
     s.apresAcces?.(moi, this.ouvert(s.id))
   }
 
-  private loadEscale() { return this.demanderAcces('escale', escaleOn(), () => voyagesApi.me(), (me) => me.permissions.access) }
-
   private lectures: Record<ServiceIntegre, () => Promise<unknown>> = {
     movies: () => this.loadEntracte(), stats: () => this.loadSablier(),
-    escale: () => this.loadEscale(),
   }
 
   private loadSections(enPanne = false) {
@@ -258,7 +251,7 @@ export class AppStore {
     this.surveillerPannes()
   }
 
-  manque = (nom: string) => estServiceADemander(nom) && !({ films: this.movies, stats: this.stats, voyages: this.escale, ...this.inscrits } as Record<string, boolean>)[nom]
+  manque = (nom: string) => estServiceADemander(nom) && !({ films: this.movies, stats: this.stats, ...this.inscrits } as Record<string, boolean>)[nom]
   rechargerServices = () => this.loadSections().tous
 
   private unServiceOuvert(deconnecte = false) {
@@ -348,7 +341,7 @@ export class AppStore {
   }
 
   private unServiceRepond() {
-    return [entracteOn() && 'movies', sablierOn() && 'stats', escaleOn() && 'escale', ...servicesInscrits().map((s) => s.configure() && s.id)]
+    return [entracteOn() && 'movies', sablierOn() && 'stats', ...servicesInscrits().map((s) => s.configure() && s.id)]
       .some((s) => s && !this.attentes[s as Service] && !this.pannes[s as Service])
   }
 
@@ -361,10 +354,8 @@ export class AppStore {
   private openOffline() {
     if (this.phase === 'offline') return
     this.phase = 'offline'
-    if (feuillesHorsLigne().length && !location.hash.startsWith('#/voyages/')) {
-      const cible = hrefs.voyages()
-      router.remplacer(cible)
-    }
+    const garni = servicesInscrits().find((s) => s.horsLigne?.nombre())
+    if (garni && !location.hash.startsWith(`${garni.adresse}/`)) router.remplacer(garni.adresse)
   }
 
   private applyMe(me: Me) {
