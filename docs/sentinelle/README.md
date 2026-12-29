@@ -4,6 +4,8 @@ Rassemble les journaux de tous les backends Rust de plbls.fr et du VPS, y repèr
 failles connues, prévient les administrateurs, et montre le tout dans [Tanière](../taniere/README.md). Routes : [`openapi.yaml`](openapi.yaml). Code : [`api/sentinelle`](../../api/sentinelle/README.md).
 La disponibilité des sites est suivie par Vigie, le NAS par Grenier.
 
+Logo : [`logo/sentinelle.svg`](logo/sentinelle.svg).
+
 ## Envoi
 
 Chaque service envoie lui-même ses lignes (« Journaux » de [`deploy/README.md`](../../deploy/README.md)) à `POST /internal/logs`, par le réseau interne,
