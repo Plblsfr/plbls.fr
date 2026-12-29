@@ -402,6 +402,8 @@ async fn les_etapes_se_suivent_et_l_ordre_est_garde() {
         .map(|t| t["state"].as_str().unwrap())
         .collect();
     assert_eq!(etats, ["ok", "ok"], "{fin}");
+    assert!(fin["seconds"].is_u64(), "{fin}");
+    assert!(fin["tasks"][1]["seconds"].is_u64(), "{fin}");
     assert_eq!(machine.lock().unwrap().lances, ["u1", "u2"]);
     let v = e.get("root", "/api/deploiement/services").await.json();
     assert_eq!(v["order"], json!([["u1"], ["u2"]]));

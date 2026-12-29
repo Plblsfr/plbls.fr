@@ -117,7 +117,8 @@ pub struct Livraison {
     id: i64,
     taches: Vec<Tache>,
     arret: bool,
-    finie: bool,
+    debut: Instant,
+    fin: Option<Instant>,
     derniere_image: bool,
     alerte: Option<String>,
 }
@@ -357,7 +358,7 @@ async fn jouer(state: AppState) {
                 t.finir(Etat::NonLance, None);
             }
         }
-        l.finie = true;
+        l.fin = Some(Instant::now());
         l.alerte = None;
         let taches: Vec<Value> = l.taches.iter().map(Tache::json).collect();
         (l.id, json!(taches))
@@ -419,7 +420,8 @@ pub async fn lire(State(state): State<AppState>) -> Response {
     ok(&match l.as_ref() {
         None => json!({ "current": null }),
         Some(l) => json!({ "current": {
-            "finished": l.finie,
+            "finished": l.fin.is_some(),
+            "seconds": l.fin.unwrap_or_else(Instant::now).duration_since(l.debut).as_secs(),
             "stopping": l.arret,
             "warning": l.alerte,
             "tasks": l.taches.iter().map(Tache::json).collect::<Vec<_>>(),
@@ -500,7 +502,7 @@ pub fn deja() -> Response {
 }
 
 pub fn en_cours(state: &AppState) -> bool {
-    modifier(state, |l| !l.finie).unwrap_or(false)
+    modifier(state, |l| l.fin.is_none()).unwrap_or(false)
 }
 
 pub async fn relancer(
@@ -552,14 +554,15 @@ async fn partir(
     }
     {
         let mut l = state.livraison().lock().unwrap();
-        if l.as_ref().is_some_and(|l| !l.finie) {
+        if l.as_ref().is_some_and(|l| l.fin.is_none()) {
             return Err(deja());
         }
         *l = Some(Livraison {
             id: 0,
             taches,
             arret: false,
-            finie: false,
+            debut: Instant::now(),
+            fin: None,
             derniere_image: !partiel,
             alerte: None,
         });
