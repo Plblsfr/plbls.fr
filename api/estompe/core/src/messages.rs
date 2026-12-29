@@ -50,8 +50,6 @@ mod saisie;
 use saisie::*;
 
 pub const SYSTEME: &str = "00000000-0000-0000-0000-000000000001";
-const LONGUEUR_MAX: usize = 4000;
-const PIECES_JOINTES_MAX: usize = 10;
 const REACTIONS_MAX: i64 = 20;
 pub(crate) const REACTIONS_PAR_FENETRE: usize = 30;
 const FENETRE_REACTIONS: std::time::Duration = std::time::Duration::from_secs(10);

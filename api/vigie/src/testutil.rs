@@ -235,8 +235,11 @@ pub async fn monter_avec(
     regler: impl FnOnce(&mut Config),
 ) -> Env {
     let dossier = tempfile::tempdir().unwrap();
-    let mut cfg =
-        Config::from_env(|k| (k == "DATABASE_URL").then(|| "postgres://test".into())).unwrap();
+    let mut cfg = Config::from_env(|k| match k {
+        "DATABASE_URL" => Some("postgres://test".into()),
+        _ => commun::env::reglage_du_depot(k),
+    })
+    .unwrap();
     cfg.database_url = url.to_string();
     cfg.web = dossier.path().to_path_buf();
     cfg.jeton_taniere = "alice".into();

@@ -14,8 +14,6 @@ use crate::{
     http::{bd, invalide, ok, sans_contenu},
 };
 
-pub const CONSERVATION_JOURS: i32 = 30;
-pub const CONSERVATION_COURANTE_JOURS: i32 = 7;
 const LIGNES_MAX: usize = 2000;
 const MESSAGE_MAX: usize = 2000;
 const CHAMP_MAX: usize = 300;
@@ -203,18 +201,23 @@ pub async fn lister(
             })
         })
         .collect();
-    Ok(ok(
-        &json!({ "more": lignes.len() as i64 == PAGE, "logs": lignes }),
-    ))
+    Ok(ok(&json!({
+        "more": lignes.len() as i64 == PAGE,
+        "logs": lignes,
+        "retention": {
+            "routine_days": state.config().conservation_courante_jours,
+            "days": state.config().conservation_jours,
+        },
+    })))
 }
 
-pub async fn purger(pool: &PgPool) -> Result<u64, sqlx::Error> {
+pub async fn purger(pool: &PgPool, jours: i32, courante: i32) -> Result<u64, sqlx::Error> {
     let lignes = sqlx::query(
         "DELETE FROM lignes WHERE le < now() - make_interval(days => $1)
            AND (niveau NOT IN ('WARN', 'ERROR') AND cible NOT IN ('connexion', 'action', 'consultation', 'vps') OR le < now() - make_interval(days => $2))",
     )
-    .bind(CONSERVATION_COURANTE_JOURS)
-    .bind(CONSERVATION_JOURS)
+    .bind(courante)
+    .bind(jours)
     .execute(pool)
     .await?
     .rows_affected();
@@ -222,11 +225,11 @@ pub async fn purger(pool: &PgPool) -> Result<u64, sqlx::Error> {
         .execute(pool)
         .await?;
     sqlx::query("DELETE FROM analyses WHERE le < now() - make_interval(days => $1)")
-        .bind(CONSERVATION_JOURS)
+        .bind(jours)
         .execute(pool)
         .await?;
     sqlx::query("DELETE FROM anomalies WHERE derniere < now() - make_interval(days => $1)")
-        .bind(CONSERVATION_JOURS)
+        .bind(jours)
         .execute(pool)
         .await?;
     Ok(lignes)

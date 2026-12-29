@@ -4,9 +4,11 @@
   import Avatar from '../../components/Avatar.svelte'
   import { router, hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
+  import { NOM_ACTION } from './admin'
+  import { messageDe } from './admin.svelte'
   import { confirmerMonEffacement } from './effacement'
   import { dateHeure } from './formats'
-  import { enregistrer, messageDe, NOM_ACTION, sablierApi, type Vue } from './sablier'
+  import { enregistrer, sablierApi, type Vue } from './sablier'
   import { sablier } from './sablier.svelte'
 
   const VUES_COURTES = 10

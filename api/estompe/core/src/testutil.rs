@@ -12,7 +12,6 @@ use testcontainers::{ContainerAsync, ImageExt, runners::AsyncRunner};
 use testcontainers_modules::postgres::Postgres;
 use tokio::{net::TcpListener, task::JoinHandle};
 
-pub const JETON_TANIERE: &str = "jeton-taniere";
 const ADMINS: [&str; 2] = ["root", "admin"];
 
 pub fn config() -> Config {
@@ -26,15 +25,38 @@ pub fn config_avec(extra: &[(&str, &str)]) -> Config {
         }
         match k {
             "DATABASE_URL" => Some("postgres://factice"),
+            "GATEWAY_URL" => Some("https://gateway.test"),
+            "VOICE_MAX_PARTICIPANTS" => Some("10"),
+            "MAX_EMOJIS" => Some("50"),
+            "MAX_SOUNDS" => Some("30"),
+            "MAX_SOUND_KB" => Some("1024"),
+            "GATEWAY_COOKIE" => Some("__Secure-plbls_sid"),
             "AEGIS_TOKEN_ESTOMPE" => Some("jeton"),
             "SENTINELLE_TOKEN" => Some("jeton-sentinelle"),
-            "TANIERE_TOKEN" => Some(JETON_TANIERE),
             "LIVEKIT_URL" => Some("wss://livekit.test"),
+            "AEGIS_URL" => Some("http://aegis.test"),
+            "AEGIS_RESOURCES_URL" => Some("http://estompe.test"),
+            "LIVEKIT_API_URL" => Some("http://livekit.test"),
             "LIVEKIT_API_KEY" => Some("cle"),
             "LIVEKIT_API_SECRET" => Some("secret"),
+            "LISTENBRAINZ_URL" | "LISTENBRAINZ_LABS_URL" => Some("http://listenbrainz.test"),
             _ => None,
         }
         .map(String::from)
+        .or_else(|| {
+            (k.starts_with("MAX_")
+                || k.ends_with("_PAR_HEURE")
+                || k.ends_with("_SIMULTANEES")
+                || [
+                    "ERRORS_RETENTION_DAYS",
+                    "LISTEN_ADDR",
+                    "DATA_DIR",
+                    "AEGIS_REDIS_PREFIX",
+                    "TRANSCRIBE_MODEL",
+                ]
+                .contains(&k))
+            .then(|| commun::env::reglage_du_depot(k))?
+        })
     })
     .expect("configuration de test")
 }
@@ -90,24 +112,6 @@ pub async fn faux(reponse: impl Fn(&Requete) -> (u16, Vec<u8>) + Send + Sync + '
 
 pub fn permissions_connues() -> impl Iterator<Item = String> {
     crate::catalogue::CATALOGUE.iter().map(|e| e.nom())
-}
-
-pub fn connecter(
-    mut r: axum::http::request::Builder,
-    chemin: &str,
-    qui: &str,
-) -> axum::http::request::Builder {
-    if !chemin.starts_with("/admin/") || !ADMINS.contains(&qui) {
-        return r.header("authorization", format!("Bearer {qui}"));
-    }
-    let admin = commun::taniere::Admin {
-        sub: format!("sub-{qui}"),
-        nom: qui.into(),
-    };
-    for (nom, valeur) in &commun::taniere::entetes(JETON_TANIERE, &admin) {
-        r = r.header(nom, valeur);
-    }
-    r
 }
 
 pub fn ouverte(permission: &str) -> bool {

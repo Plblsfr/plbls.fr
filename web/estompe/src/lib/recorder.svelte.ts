@@ -1,5 +1,5 @@
 import { prefs } from './prefs.svelte'
-import { VOICE_MAX_MS, levelOf, recordingType, toWaveform } from './files'
+import { levelOf, recordingType, toWaveform } from './files'
 
 /** Enregistrement terminé, prêt à écouter puis à envoyer. */
 export interface Take {
@@ -26,10 +26,10 @@ export class Recorder {
   private ext = ''
   private t0 = 0
   private timer = 0
-  private max = VOICE_MAX_MS
+  private max = 0
 
   /** Ouvre le micro choisi dans les Paramètres et commence l'enregistrement. Lève une erreur si le micro est refusé. */
-  async start({ max = VOICE_MAX_MS, traitement = true }: { max?: number; traitement?: boolean } = {}) {
+  async start({ max, traitement = true }: { max: number; traitement?: boolean }) {
     this.max = max
     const fmt = recordingType()
     if (!fmt) throw new Error('Enregistrement vocal indisponible sur ce navigateur.')

@@ -13,7 +13,7 @@ import org.json.JSONObject
 import org.maplibre.geojson.Point
 import org.maplibre.geojson.utils.PolylineUtils
 
-const val GEOCODAGE = "https://data.geopf.fr/geocodage"
+const val GEOCODAGE = BuildConfig.GEOPF_URL + "/geocodage"
 private const val VOISIN_M = 100
 
 enum class Sorte(val icone: Int) {

@@ -33,9 +33,6 @@ pub use outils::*;
 mod serveurs;
 use serveurs::*;
 
-pub const MAX_SALONS: i64 = 50;
-pub const MAX_ROLES: usize = 50;
-pub const MAX_PARTICIPANTS_VOCAL: i64 = 10;
 pub(crate) const CREATIONS_PAR_FENETRE: usize = 10;
 const FENETRE_CREATIONS: std::time::Duration = std::time::Duration::from_secs(3600);
 

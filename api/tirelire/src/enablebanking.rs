@@ -6,7 +6,6 @@ use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-pub const URL_PUBLIQUE: &str = "https://api.enablebanking.com";
 pub const DUREE_JETON: i64 = 3600;
 pub const DELAI: Duration = Duration::from_secs(30);
 pub const PAGES_MAX: usize = 50;

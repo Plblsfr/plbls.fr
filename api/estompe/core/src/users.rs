@@ -5,7 +5,6 @@ pub struct User {
     pub id: String,
     pub sub: String,
     pub pseudo: String,
-    pub suspended: bool,
 }
 
 #[derive(Debug)]
@@ -16,17 +15,15 @@ pub enum ActivateError {
 }
 
 pub async fn user_by_sub(pool: &PgPool, sub: &str) -> Result<Option<User>, sqlx::Error> {
-    let ligne = sqlx::query(
-        "SELECT id::text, keycloak_sub, pseudo, suspended_at IS NOT NULL FROM users WHERE keycloak_sub=$1",
-    )
-    .bind(sub)
-    .fetch_optional(pool)
-    .await?;
+    let ligne =
+        sqlx::query("SELECT id::text, keycloak_sub, pseudo FROM users WHERE keycloak_sub=$1")
+            .bind(sub)
+            .fetch_optional(pool)
+            .await?;
     Ok(ligne.map(|l| User {
         id: l.get(0),
         sub: l.get(1),
         pseudo: l.get(2),
-        suspended: l.get(3),
     }))
 }
 
@@ -52,7 +49,6 @@ pub async fn activate(pool: &PgPool, sub: &str, pseudo: &str) -> Result<User, Ac
         id: ligne.get(0),
         sub: ligne.get(1),
         pseudo: ligne.get(2),
-        suspended: false,
     })
 }
 

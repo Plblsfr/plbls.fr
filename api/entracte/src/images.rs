@@ -8,7 +8,6 @@ use sqlx::{PgPool, Row};
 use crate::{etat::AppState, http, tmdb::Tmdb};
 
 pub const LARGEURS: [u32; 3] = [342, 500, 1280];
-const CONSERVATION_JOURS: i32 = 30;
 
 fn cle(chemin: &str, largeur: u32) -> String {
     format!("{largeur}{chemin}")
@@ -64,7 +63,7 @@ pub async fn lire(
     }
 }
 
-pub async fn nettoyer(pool: &PgPool) -> Result<u64, sqlx::Error> {
+pub async fn nettoyer(pool: &PgPool, jours: i32) -> Result<u64, sqlx::Error> {
     sqlx::query(
         "DELETE FROM images i WHERE i.lu_le < now() - make_interval(days => $1)
            AND NOT EXISTS (
@@ -73,7 +72,7 @@ pub async fn nettoyer(pool: &PgPool) -> Result<u64, sqlx::Error> {
                UNION ALL SELECT affiche FROM saisons UNION ALL SELECT affiche FROM demandes
              ) u WHERE u.chemin = regexp_replace(i.cle, '^[0-9]+', ''))",
     )
-    .bind(CONSERVATION_JOURS)
+    .bind(jours)
     .execute(pool)
     .await
     .map(|r| r.rows_affected())

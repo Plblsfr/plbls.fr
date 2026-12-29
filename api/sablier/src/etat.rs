@@ -36,7 +36,7 @@ impl AppState {
             .as_ref()
             .map(|(url, jeton)| Aegis::new(url, jeton, http.clone()));
         Self(Arc::new(Inner {
-            identites: Resolveur::new(&cfg.gateway_url, http.clone()),
+            identites: Resolveur::new(&cfg.gateway_url, &cfg.cookie, http.clone()),
             cfg,
             pool,
             http,
@@ -72,6 +72,13 @@ impl AppState {
         match &self.0.aegis {
             Some(a) => a.droits(id).await,
             None => Ok(Droits::default()),
+        }
+    }
+
+    pub async fn administre(&self, sub: &str) -> Result<bool, Injoignable> {
+        match &self.0.aegis {
+            Some(a) => a.administre(sub).await,
+            None => Ok(false),
         }
     }
 

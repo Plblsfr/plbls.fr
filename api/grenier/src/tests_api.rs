@@ -105,7 +105,7 @@ async fn derniere_mesure_historique_et_purge() {
     let r = e.get("alice", "/history?period=1y").await;
     assert_eq!(r.statut, StatusCode::BAD_REQUEST);
 
-    assert_eq!(mesures::purger(e.state.pool()).await.unwrap(), 0);
+    assert_eq!(mesures::purger(e.state.pool(), 30).await.unwrap(), 0);
     vieillir("UPDATE mesures SET recue_le = now() - interval '31 days'").await;
-    assert_eq!(mesures::purger(e.state.pool()).await.unwrap(), 2);
+    assert_eq!(mesures::purger(e.state.pool(), 30).await.unwrap(), 2);
 }

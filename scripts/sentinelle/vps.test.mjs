@@ -23,7 +23,7 @@ test('le VPS envoie ses connexions et ses changements, une seule fois', async (t
   await new Promise((ok) => serveur.listen(0, '127.0.0.1', ok))
   t.after(() => { serveur.close(); rmSync(d, { recursive: true }) })
 
-  ecrire('faux/journalctl', `#!/bin/sh\nfor a; do case $a in --cursor-file=*) echo c > "\${a#*=}";; esac; done\ncat ${d}/journal\n`)
+  ecrire('faux/journalctl', `#!/bin/sh\ncase "$*" in *--cursor-file*--since*|*--since*--cursor-file*) exit 1;; esac\nfor a; do case $a in --cursor-file=*) echo c > "\${a#*=}";; esac; done\ncat ${d}/journal\n`)
   ecrire('faux/ss', `#!/bin/sh\ncat ${d}/ports\n`)
   chmodSync(join(d, 'faux/journalctl'), 0o755)
   chmodSync(join(d, 'faux/ss'), 0o755)

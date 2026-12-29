@@ -68,7 +68,7 @@ impl AppState {
             Annuaire::new(http.clone(), url, jeton, "Pellicule", Droit::Acces.nom())
         });
         Self(Arc::new(Inner {
-            identites: Resolveur::new(&cfg.gateway_url, http),
+            identites: Resolveur::new(&cfg.gateway_url, &cfg.cookie, http),
             coffre: Coffre::new(&cfg.cle),
             stockage: Stockage::new(&cfg.s3, s3),
             cfg,

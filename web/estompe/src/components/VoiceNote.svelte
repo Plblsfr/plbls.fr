@@ -48,7 +48,7 @@
       return rec.reprendre(gardee)
     }
     try {
-      await rec.start()
+      await rec.start({ max: app.maximums.voice_minutes * 60_000 || Infinity })
     } catch (e) {
       notify.fail(micCause(e))
       fini = true

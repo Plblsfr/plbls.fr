@@ -9,7 +9,7 @@ Déclaré dans `config/default.toml`, un bloc `[[routes]]` par micro-service :
 | Champ | Rôle |
 | --- | --- |
 | `prefix` | Chemin public, ex. `/api/chat` |
-| `upstream` | URL interne, ex. `http://chat-service:8080` |
+| `upstream` | URL interne, par sa variable : `$AEGIS_URL` est lue dans `plbls.env` ou l'environnement |
 | `strip_prefix` | Retire le préfixe avant de transmettre |
 | `public` | `true` = pas d'auth exigée (identité injectée si présente ; Redis ou Keycloak indisponible : requête transmise en anonyme) |
 | `roles` | Au moins un de ces rôles requis (realm ou `client:role`), sinon 403 |

@@ -18,19 +18,18 @@ pub struct Config {
     pub port: u16,
     pub database_url: String,
     pub gateway_url: String,
+    pub cookie: String,
+    pub fuseau: String,
+    pub media_max_go: u64,
+    pub abandon_jours: i32,
+    pub video_hauteur: u32,
+    pub apercu_pixels: u32,
     pub aegis: Option<(String, String)>,
     pub origines: Vec<String>,
     pub envois: PathBuf,
     pub corbeille_jours: i32,
     pub cle: Cle,
     pub s3: S3,
-}
-
-fn nombre<T: std::str::FromStr>(nom: &str, valeur: Option<String>, defaut: T) -> Result<T, String> {
-    match valeur {
-        None => Ok(defaut),
-        Some(v) => v.parse().map_err(|_| format!("{nom} invalide : {v}")),
-    }
 }
 
 fn sans_slash(url: String) -> String {
@@ -42,13 +41,7 @@ impl Config {
         let env = |k: &str| brut(k).map(|v| nettoie(&v)).filter(|v| !v.is_empty());
         let requis = |k: &str| env(k).ok_or_else(|| format!("{k} est obligatoire"));
         let database_url = commun::env::url_base(&brut, "pellicule")?;
-        let gateway_public =
-            env("GATEWAY_URL").unwrap_or_else(|| "https://api.plbls.fr/security".into());
-        let corbeille_jours = nombre(
-            "PELLICULE_CORBEILLE_JOURS",
-            env("PELLICULE_CORBEILLE_JOURS"),
-            30,
-        )?;
+        let corbeille_jours = commun::env::nombre(&brut, "PELLICULE_CORBEILLE_JOURS")?;
         if !(1..=3650).contains(&corbeille_jours) {
             return Err(format!(
                 "PELLICULE_CORBEILLE_JOURS invalide : {corbeille_jours} (1 à 3650)"
@@ -70,21 +63,20 @@ impl Config {
             secret_key: requis("PELLICULE_S3_SECRET_KEY")?,
         };
         Ok(Self {
-            port: nombre("PELLICULE_PORT", env("PELLICULE_PORT"), 8080)?,
+            port: commun::env::nombre(&brut, "PELLICULE_PORT")?,
             database_url,
-            gateway_url: sans_slash(env("GATEWAY_INTERNE_URL").unwrap_or(gateway_public)),
+            gateway_url: commun::env::url_gateway(&brut)?,
+            cookie: commun::env::requise(&brut, "GATEWAY_COOKIE")?,
+            fuseau: commun::env::requise(&brut, "FUSEAU")?,
+            media_max_go: commun::env::entier_requis(&brut, "PELLICULE_MEDIA_MAX_GO")?,
+            abandon_jours: commun::env::entier_requis(&brut, "PELLICULE_ABANDON_JOURS")?,
+            video_hauteur: commun::env::entier_requis(&brut, "PELLICULE_VIDEO_HAUTEUR")?,
+            apercu_pixels: commun::env::entier_requis(&brut, "PELLICULE_APERCU_PIXELS")?,
             aegis: env("AEGIS_URL")
                 .map(sans_slash)
                 .zip(env("AEGIS_TOKEN_PELLICULE")),
-            origines: env("PELLICULE_ALLOWED_ORIGINS")
-                .unwrap_or_default()
-                .split(',')
-                .map(|o| o.trim().trim_end_matches('/').to_string())
-                .filter(|o| !o.is_empty())
-                .collect(),
-            envois: PathBuf::from(
-                env("PELLICULE_ENVOIS_DIR").unwrap_or_else(|| "/data/envois".into()),
-            ),
+            origines: commun::env::origines(&brut, "PELLICULE_ALLOWED_ORIGINS"),
+            envois: PathBuf::from(commun::env::requise(&brut, "PELLICULE_ENVOIS_DIR")?),
             corbeille_jours,
             cle,
             s3,
@@ -96,13 +88,16 @@ impl Config {
             Some(
                 match k {
                     "DATABASE_URL" => "postgres://test",
+                    "GATEWAY_URL" => "http://gateway.test",
+                    "GATEWAY_COOKIE" => "__Secure-plbls_sid",
+                    "FUSEAU" => "Europe/Paris",
                     "PELLICULE_CHIFFREMENT_CLE" => "CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=",
                     "PELLICULE_S3_ENDPOINT" => s3,
                     "PELLICULE_S3_REGION" => "gra",
                     "PELLICULE_S3_BUCKET" => "pellicule",
                     "PELLICULE_S3_ACCESS_KEY" => "ak",
                     "PELLICULE_S3_SECRET_KEY" => "sk",
-                    _ => return None,
+                    _ => return commun::env::reglage_du_depot(k),
                 }
                 .to_string(),
             )
@@ -134,6 +129,12 @@ mod tests {
                 .rev()
                 .find(|(c, _)| *c == k)
                 .map(|(_, v)| v.to_string())
+                .or_else(|| match k {
+                    "GATEWAY_URL" => Some("https://gw".to_string()),
+                    "GATEWAY_COOKIE" => Some("sid".to_string()),
+                    "FUSEAU" => Some("Europe/Paris".to_string()),
+                    _ => commun::env::reglage_du_depot(k),
+                })
         })
     }
 
@@ -166,7 +167,7 @@ mod tests {
         let c = charge(&complet(&[])).unwrap();
         assert_eq!(c.port, 8080);
         assert_eq!(c.database_url, "postgres://x/pellicule");
-        assert_eq!(c.gateway_url, "https://api.plbls.fr/security");
+        assert_eq!(c.gateway_url, "https://gw");
         assert!(c.aegis.is_none());
         assert!(c.origines.is_empty());
         assert_eq!(c.envois, PathBuf::from("/data/envois"));

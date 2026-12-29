@@ -7,14 +7,8 @@ services:
     security_opt: [no-new-privileges:true]
     read_only: true
     tmpfs: [/tmp]
-    environment:
-      - RUST_LOG
-      - SENTINELLE_TOKEN
-      - DATABASE_PASSWORD
-      - GATEWAY_INTERNE_TOKEN
-      - TANIERE_TOKEN
-      - COOLIFY_TOKEN
-    expose: ["8080"]
+    env_file: .env
+    expose: ["8080", "8081"]
     networks: [plbls-net, postgres-net]
 
 networks:

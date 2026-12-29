@@ -1,7 +1,7 @@
 import { pelliculeApi, message, type Album, type Avancement, type AlbumDetail, type Filtre, type Lieu, type Media, type Modification, type Mois, type PersonneVue, type Recherche } from './api'
 import { collerSur } from './editeur/atelier'
 import type { Reglages } from './editeur/modele'
-import { ApiError } from '../../lib/api'
+import { ApiError } from '../../socle/http'
 import { notify } from '../../lib/ui'
 import { envoyer, typeDe, type Suivi } from './envoi'
 import { avant, moisDe } from './vues'

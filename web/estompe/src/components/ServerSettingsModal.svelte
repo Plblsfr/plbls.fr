@@ -137,7 +137,6 @@
   }
 
   const mine = $derived(emojis.list.filter((e) => e.server_id === detail.server.id))
-  const MAX_EMOJIS = 50
   const author = (id: string) => app.nomDe(id, 'ancien membre', sid)
   const canEditEmoji = (e: { created_by: string }) => owner || e.created_by === app.meId
   let pending = $state<{ file: File; url: string; name: string } | null>(null)
@@ -319,7 +318,7 @@
       {:else}<Attente texte="Lecture de tes réglages…" erreur="Tes réglages n’ont pas pu être lus." reessayer={() => app.loadNotifySettings()} />{/if}
     {:else if tab === 'emojis'}
       <section class="v-card ssp-card">
-        <div class="ssp-sec-h"><h2 class="ssp-sec-t grow">Emojis du serveur</h2><span class="v-mono v-mute">{mine.length} / {MAX_EMOJIS} emojis</span></div>
+        <div class="ssp-sec-h"><h2 class="ssp-sec-t grow">Emojis du serveur</h2><span class="v-mono v-mute">{mine.length} / {app.maximums.emojis} emojis</span></div>
         <p class="v-note">Utilisables avec <code class="v-mono">:nom:</code> dans les messages. Une photo est réduite toute seule. Un GIF reste animé s’il fait 256 px et {sizeLabel(app.limits.emoji)} au plus.</p>
         {#if pending}
           <div class="v-well ssp-pending">
@@ -334,7 +333,7 @@
               <Bouton compact disabled={!/^[a-z0-9_]{2,32}$/.test(pending.name)} onclick={addEmoji}>Ajouter</Bouton>
             </div>
           </div>
-        {:else if mine.length < MAX_EMOJIS}
+        {:else if mine.length < app.maximums.emojis}
           <div class="ssp-drop" class:over role="group" aria-label="Ajouter un emoji" ondragover={(e) => { e.preventDefault(); over = true }} ondragleave={() => (over = false)} ondrop={(e) => { e.preventDefault(); over = false; void stageEmoji(e.dataTransfer?.files[0]) }}>
             <span class="ssp-drop-i"><Icon name="envoie" size={28} /></span>
             <b class="grow"><span class="a-la-souris">Glisse une image ici</span><span class="au-doigt">Choisis une image</span></b>

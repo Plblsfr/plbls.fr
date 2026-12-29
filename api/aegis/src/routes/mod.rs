@@ -20,7 +20,7 @@ expiration et portée sur une ressource. Le refus l'emporte toujours. Les applic
 (`PUT /v1/manifest`) et lisent les droits calculés (`POST /v1/effective`), mis en cache dans Redis et invalidés par pub/sub \
 (`aegis:invalidation`). Les routes `admin` n'acceptent que Tanière (`TANIERE_TOKEN`)."
     ),
-    servers((url = "https://api.plbls.fr/security/api/aegis", description = "Via la passerelle (utilisateurs, administration)")),
+    servers((url = "/security/api/aegis", description = "Via la passerelle (utilisateurs, administration)")),
     tags(
         (name = "service", description = "Applications (jeton de service, réseau interne)"),
         (name = "utilisateur", description = "Compte connecté (identité signée par la passerelle)"),
@@ -131,6 +131,14 @@ mod tests {
             "PUT /v1/admin/rules/{id}",
             "DELETE /v1/admin/rules/{id}",
             "GET /v1/admin/audit",
+            "POST /v1/access-requests",
+            "GET /v1/access-requests",
+            "GET /v1/admin/access-requests",
+            "DELETE /v1/admin/access-requests/{id}",
+            "GET /v1/admin/administrators",
+            "PUT /v1/admin/accounts/{sub}/suspension",
+            "DELETE /v1/admin/accounts/{sub}/suspension",
+            "GET /v1/administrators/{sub}",
         ];
         for a in attendues {
             assert!(

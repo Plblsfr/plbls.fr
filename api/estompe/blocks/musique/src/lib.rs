@@ -18,6 +18,7 @@ use axum::{
 };
 use estompe_core::{
     api::ActiveUser,
+    config::Config,
     http::{write_err, write_json},
     openapi, sniff,
     state::AppState,
@@ -98,7 +99,6 @@ fn chemin_pochette(id: &str) -> String {
 impl Musique {
     pub fn new() -> Self {
         Self::avec_bases(youtube::BASE, oembed::BASE, MINIATURES)
-            .avec_listenbrainz(similaires::LABS, similaires::API)
     }
 
     pub fn avec_bases(youtube: &str, oembed: &str, miniatures: &str) -> Self {
@@ -110,12 +110,17 @@ impl Musique {
             youtube: youtube.to_string(),
             miniatures: miniatures.trim_end_matches('/').to_string(),
             cache: Cache::default(),
-            similaires: similaires::Similaires::new("", "", youtube::http_api()),
+            similaires: similaires::Similaires::new(youtube::http_api()),
         }
     }
 
-    pub fn avec_listenbrainz(mut self, labs: &str, api: &str) -> Self {
-        self.similaires = similaires::Similaires::new(labs, api, self.api.clone());
+    pub fn relier(&self, config: &Config) {
+        self.similaires
+            .relier(&config.listenbrainz_labs_url, &config.listenbrainz_url);
+    }
+
+    pub fn avec_listenbrainz(self, labs: &str, api: &str) -> Self {
+        self.similaires.relier(labs, api);
         self
     }
 
@@ -553,6 +558,7 @@ async fn suggerer(
     if artiste.is_empty() || titre.is_empty() {
         return write_err(StatusCode::BAD_REQUEST, "bad_request", MORCEAU_INVALIDE);
     }
+    musique.relier(state.config());
     let connu = musique
         .similaires
         .en_cache(&artiste, &titre, Instant::now());

@@ -11,7 +11,7 @@ use crate::{
     droits::{Droit, Droits},
     etat::AppState,
     http::{erreur, jetons_egaux},
-    identite::{Identite, Refus, justificatif},
+    identite::{Identite, Refus},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -78,7 +78,7 @@ pub fn interdit(d: Droit) -> Response {
 }
 
 pub async fn identifier(state: &AppState, entetes: &HeaderMap) -> Result<Identite, Response> {
-    let j = justificatif(entetes);
+    let j = state.identites().justificatif(entetes);
     state
         .identites()
         .resoudre(j.as_ref())

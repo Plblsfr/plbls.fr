@@ -3,23 +3,28 @@ import { readFileSync } from 'node:fs'
 import { connect } from 'node:tls'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import { lireEnv } from '../estompe/tauri-adresses.mjs'
 
 const executer = promisify(execFile)
 const racine = fileURLToPath(new URL('../..', import.meta.url))
 const TRIVY = 'ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36'
 const NOTRES = 'ghcr.io/plblsfr/'
 const JOUR = 86_400_000
+const env = lireEnv()
+const web = new URL(env.WEB_PUBLIC_URL)
+const [auth, api] = [env.KEYCLOAK_ISSUER, env.API_URL].map((u) => new URL(u).origin)
 const PRIVEES = [
-  'https://auth.plbls.fr/admin/master/console/',
-  'https://auth.plbls.fr/metrics',
-  'https://auth.plbls.fr/health',
-  'https://api.plbls.fr/aegis/healthz',
-  'https://api.plbls.fr/valhalla/status',
-  'https://api.plbls.fr/photon/api?q=paris',
-  'https://plbls.fr/.env',
-  'https://plbls.fr/.git/HEAD',
+  `${auth}/admin/master/console/`,
+  `${auth}/metrics`,
+  `${auth}/health`,
+  `${api}/aegis/healthz`,
+  `${api}/valhalla/status`,
+  `${api}/photon/api?q=paris`,
+  `${web.origin}/.env`,
+  `${web.origin}/.git/HEAD`,
 ]
-const DOMAINES = ['plbls.fr', 'api.plbls.fr', 'auth.plbls.fr', 'status.plbls.fr', 'voice.plbls.fr', 'turn.plbls.fr']
+export const domaines = (e) => [...new Set(Object.entries(e).filter(([k, v]) => k !== 'TANIERE_URL' && /^(https|wss):\/\/[^,]+$/.test(v)).map(([, v]) => new URL(v).host).filter((h) => h === e.DOMAINE || h.endsWith(`.${e.DOMAINE}`)))]
+const DOMAINES = [...domaines(env), lireEnv(readFileSync(`${racine}/deploy/estompe/.env.example`, 'utf8')).LIVEKIT_TURN_DOMAIN]
 
 export const images = (compose) => [...new Set([...compose.matchAll(/^ {4}image: (\S+)$/gm)].map((m) => m[1].replace(/\$\{\w+:-(\w+)\}/, '$1')))]
 export const composes = () => execFileSync('git', ['ls-files', 'deploy/*/docker-compose.*.yml'], { cwd: racine, encoding: 'utf8' }).trim().split('\n')
@@ -33,7 +38,7 @@ export const failles = (resultats) => resultats.flatMap((r) => r.Vulnerabilities
 export async function pagesOuvertes(urls, lire = fetch) {
   const vues = await Promise.all(urls.map(async (url) => {
     const r = await lire(url, { redirect: 'manual', signal: AbortSignal.timeout(15_000) }).catch(() => null)
-    const accueil = new URL(url).host === 'plbls.fr' && r?.headers.get('content-type')?.startsWith('text/html')
+    const accueil = new URL(url).host === web.host && r?.headers.get('content-type')?.startsWith('text/html')
     return r?.ok && !accueil ? [{ id: 'page-ouverte', package: url, version: '', fixed: 'à fermer', severity: 'CRITICAL', title: 'Page interne joignable depuis Internet' }] : []
   }))
   return vues.flat()
@@ -47,8 +52,12 @@ export function certificat(domaine, expire, maintenant = Date.now()) {
 
 const expiration = (domaine) => new Promise((ok, non) => {
   const s = connect({ host: domaine, port: 443, servername: domaine, rejectUnauthorized: false, timeout: 15_000 }, () => { ok(Date.parse(s.getPeerCertificate().valid_to)); s.end() })
-  s.on('error', non).on('timeout', () => s.destroy(new Error('délai dépassé')))
+  s.on('error', (e) => non(new Error(`${domaine} : ${e.message}`))).on('timeout', () => s.destroy(new Error('délai dépassé')))
 })
+
+export const refus = async (r) => (r.headers.get('content-type') ?? '').startsWith('application/json')
+  ? `Sentinelle répond ${r.status} : ${(await r.json()).message}`
+  : `${r.status} avant d’atteindre Sentinelle, par ${r.headers.get('server') ?? 'un intermédiaire'} (cf-ray ${r.headers.get('cf-ray') ?? 'absent'})`
 
 async function trivy(genre, cible, acces = []) {
   const { stdout } = await executer('docker', ['run', '--rm', '-v', 'trivy-cache:/root/.cache', '-v', `${racine}:/depot:ro`, ...acces, TRIVY,
@@ -57,9 +66,10 @@ async function trivy(genre, cible, acces = []) {
 }
 
 async function principal() {
-  const base = readFileSync(`${racine}/plbls.env`, 'utf8').match(/^SENTINELLE_PUBLIC_URL=(.+)$/m)[1]
+  const base = env.SENTINELLE_PUBLIC_URL
   const jeton = process.env.SENTINELLE_ANALYSE_TOKEN
-  if (!jeton) throw new Error('SENTINELLE_ANALYSE_TOKEN manquant')
+  const absents = Object.entries({ SENTINELLE_ANALYSE_TOKEN: jeton, SENTINELLE_PACKAGES_TOKEN: process.env.TRIVY_PASSWORD }).filter(([, v]) => !v).map(([k]) => k)
+  if (absents.length) throw new Error(`Secret absent de l’environnement GitHub packages : ${absents.join(', ')}`)
   let rates = 0
   const faire = async (nom, lire) => {
     try {
@@ -69,7 +79,7 @@ async function principal() {
           method: 'POST', redirect: 'error', signal: AbortSignal.timeout(30_000),
           headers: { authorization: `Bearer ${jeton}`, 'content-type': 'application/json' }, body: JSON.stringify({ element, flaws }),
         })
-        if (!r.ok) throw new Error(`Sentinelle répond ${r.status}`)
+        if (!r.ok) throw new Error(await refus(r))
       }
       console.log(`${nom} : analysé`)
     } catch (e) {

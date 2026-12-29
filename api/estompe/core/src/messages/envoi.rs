@@ -105,9 +105,9 @@ async fn deja_envoye(
 pub(super) const FICHIERS_INTROUVABLES: &str =
     "fichier introuvable, déjà utilisé ou non envoyé par toi";
 
-pub(crate) fn contenu_valide(s: &str, avec_fichiers: bool) -> Option<String> {
+pub(crate) fn contenu_valide(s: &str, avec_fichiers: bool, max: usize) -> Option<String> {
     let s = s.trim();
-    (s.chars().count() <= LONGUEUR_MAX && (!s.is_empty() || avec_fichiers)).then(|| s.to_string())
+    (s.chars().count() <= max && (!s.is_empty() || avec_fichiers)).then(|| s.to_string())
 }
 
 pub(super) fn texte_strict(e: &Map<String, Value>, nom: &str) -> Option<String> {
@@ -262,11 +262,15 @@ pub(super) async fn envoyer(
             }
         }
     };
-    let Some(contenu) = contenu_valide(&contenu_brut, !fichiers.is_empty()) else {
-        return Ok(message_invalide());
+    let Some(contenu) = contenu_valide(
+        &contenu_brut,
+        !fichiers.is_empty(),
+        state.config().max_message,
+    ) else {
+        return Ok(message_invalide(state));
     };
-    if fichiers.len() > PIECES_JOINTES_MAX {
-        return Ok(message_invalide());
+    if fichiers.len() > state.config().max_pieces_jointes {
+        return Ok(message_invalide(state));
     }
     if (!fichiers.is_empty() && !conv.peut(roles::ATTACH_FILES))
         || (sondage.is_some() && !conv.peut(roles::CREATE_POLLS))
@@ -391,11 +395,15 @@ pub(super) fn publier_mentions(state: &AppState, cibles: &[(String, bool)], mess
     }
 }
 
-pub(super) fn message_invalide() -> Response {
+pub(super) fn message_invalide(state: &AppState) -> Response {
     write_err(
         StatusCode::BAD_REQUEST,
         "invalid_message",
-        "message : 1 à 4000 caractères (vide accepté avec fichier), 10 fichiers maximum",
+        &format!(
+            "message : 1 à {} caractères (vide accepté avec fichier), {} fichiers maximum",
+            state.config().max_message,
+            state.config().max_pieces_jointes
+        ),
     )
 }
 

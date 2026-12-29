@@ -998,50 +998,6 @@ async fn fichier_supprime_ou_absent() {
     assert!(texte(&c).contains("fichier supprimé du serveur"));
 }
 
-#[tokio::test]
-async fn capture_de_signalement_pour_les_admins() {
-    let Some(e) = env(&[], |_| {}).await else {
-        return;
-    };
-    let alice = e.user("alice").await;
-    e.user("admin").await;
-    let id = e.envoi_ok("alice", "a.txt", b"capture").await;
-    let chemin = format!("/files/{id}");
-    assert_eq!(
-        e.lire(Some("admin"), &chemin).await.0,
-        StatusCode::NOT_FOUND
-    );
-    let signalement = e
-            .sql("INSERT INTO reports (author_id, title, description) VALUES ($1::uuid, 't', 'd') RETURNING id::text", &[&alice])
-            .await;
-    sqlx::query("UPDATE files SET report_id=$1::uuid WHERE id=$2::uuid")
-        .bind(&signalement)
-        .bind(&id)
-        .execute(e.pool())
-        .await
-        .unwrap();
-    e.user("bob").await;
-    assert_eq!(e.lire(Some("bob"), &chemin).await.0, StatusCode::NOT_FOUND);
-    let taniere = commun::taniere::entetes(
-        testutil::JETON_TANIERE,
-        &commun::taniere::Admin {
-            sub: "sub-admin".into(),
-            nom: "admin".into(),
-        },
-    );
-    let taniere: Vec<(&str, &str)> = taniere
-        .iter()
-        .map(|(n, v)| (n.as_str(), v.to_str().unwrap()))
-        .collect();
-    let (s, _, c) = e.requete("GET", &chemin, None, &taniere, vec![]).await;
-    assert_eq!((s, texte(&c).as_str()), (StatusCode::OK, "capture"));
-    assert_eq!(
-        e.lire(Some("admin"), &chemin).await.0,
-        StatusCode::NOT_FOUND,
-        "hors Tanière, un administrateur est une personne comme une autre"
-    );
-}
-
 #[test]
 fn noms_nettoyes() {
     for (entree, attendu) in [

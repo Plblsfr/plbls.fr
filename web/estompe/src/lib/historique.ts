@@ -67,6 +67,13 @@ export class Historique {
     return true
   }
 
+  partir(f: () => void) {
+    setTimeout(() => {
+      this.accorder()
+      this.apres(f)
+    })
+  }
+
   private apres(f: () => void) {
     if (this.enCours) this.suite.push(f)
     else f()
@@ -115,7 +122,7 @@ export class Historique {
 
   private accorder = () => {
     this.prevu = false
-    if (this.enCours) return
+    if (!this.parFenetre || this.enCours) return
     const manque = nombreOuvertes() - this.ici.couche
     const devant = Math.min(manque, this.etapesDevant)
     this.etapesDevant = 0

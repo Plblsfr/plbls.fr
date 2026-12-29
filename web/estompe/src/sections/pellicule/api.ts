@@ -1,4 +1,4 @@
-import { ApiError, fichierAt, requestAt, usesBearer } from '../../lib/api'
+import { ApiError, fichierAt, requestAt, usesBearer } from '../../socle/http'
 import type { Cible } from '../../components/Partager.svelte'
 import { config } from '../../lib/config'
 import { estPanne } from '../../lib/ui'

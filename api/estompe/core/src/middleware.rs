@@ -154,9 +154,15 @@ pub async fn journal_erreurs(State(state): State<AppState>, req: Request, next: 
     let statut = reponse.status();
     if statut.is_server_error() {
         let ecrit = match state.pool() {
-            Ok(pool) => crate::db::journaliser_erreur(pool, &methode, &chemin, statut.as_u16())
-                .await
-                .map_err(|e| e.to_string()),
+            Ok(pool) => crate::db::journaliser_erreur(
+                pool,
+                &methode,
+                &chemin,
+                statut.as_u16(),
+                state.config().erreurs_jours,
+            )
+            .await
+            .map_err(|e| e.to_string()),
             Err(_) => Err("base indisponible".into()),
         };
         if let Err(e) = ecrit {
@@ -520,7 +526,7 @@ mod tests {
     async fn le_chemin_journalise_est_tronque() {
         let Some(e) = env(true).await else { return };
         let long = format!("/{}", "é".repeat(600));
-        crate::db::journaliser_erreur(e.state.pool().ok().unwrap(), "GET", &long, 500)
+        crate::db::journaliser_erreur(e.state.pool().ok().unwrap(), "GET", &long, 500, 30)
             .await
             .unwrap();
         let chemins = erreurs(&e).await;

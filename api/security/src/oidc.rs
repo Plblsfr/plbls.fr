@@ -89,6 +89,7 @@ pub struct KcUser {
     pub first_name: Option<String>,
     #[serde(default, rename = "lastName")]
     pub last_name: Option<String>,
+    pub enabled: Option<bool>,
 }
 
 impl KcUser {
@@ -635,6 +636,21 @@ impl Oidc {
             return Ok(false);
         }
         r.error_for_status()?;
+        Ok(true)
+    }
+
+    pub async fn activer(&self, id: &str, actif: bool) -> anyhow::Result<bool> {
+        let r = self
+            .admin(reqwest::Method::GET, &format!("users/{id}"), None)
+            .await?;
+        if r.status() == reqwest::StatusCode::NOT_FOUND {
+            return Ok(false);
+        }
+        let mut compte: Value = r.error_for_status()?.json().await?;
+        compte["enabled"] = actif.into();
+        self.admin(reqwest::Method::PUT, &format!("users/{id}"), Some(&compte))
+            .await?
+            .error_for_status()?;
         Ok(true)
     }
 

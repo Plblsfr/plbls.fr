@@ -4,11 +4,8 @@ import { config } from '../../lib/config'
 export const TIRELIRE_URL = config.tirelireUrl
 export const tirelireOn = () => !!TIRELIRE_URL
 
-export const FICHIER_MAX = 8 * 1024 * 1024
-export const ENVOI_MAX = 32 * 1024 * 1024
-export const FICHIERS_MAX = 24
-
-export interface TirelireMe { sub: string; name: string; email: string; permissions: { access: boolean } }
+export interface LimitesEnvoi { file_bytes: number; upload_bytes: number; files: number }
+export interface TirelireMe { sub: string; name: string; email: string; permissions: { access: boolean }; limits: LimitesEnvoi }
 
 export type Sens = 'debit' | 'credit'
 export type CleCategorie = 'logement' | 'courses' | 'restaurants' | 'transport' | 'sante' | 'abonnements' | 'loisirs' | 'shopping' | 'impots_banque' | 'divers' | 'revenus' | 'epargne'

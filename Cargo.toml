@@ -68,6 +68,7 @@ testcontainers-modules = { version = "0.15", features = ["postgres"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "net", "time", "sync", "fs", "io-util"] }
 tokio-tungstenite = "0.30"
 tokio-util = { version = "0.7", features = ["io"] }
+toml = { version = "1", default-features = false, features = ["std", "parse", "serde"] }
 tower = { version = "0.5", features = ["util"] }
 tower-http = "0.7"
 tracing = "0.1"
@@ -94,7 +95,6 @@ estompe-block-emojis = { path = "api/estompe/blocks/emojis" }
 estompe-block-soundboard = { path = "api/estompe/blocks/soundboard" }
 estompe-block-avatars = { path = "api/estompe/blocks/avatars" }
 estompe-block-badges = { path = "api/estompe/blocks/badges" }
-estompe-block-signalements = { path = "api/estompe/blocks/signalements" }
 estompe-block-activite-statut = { path = "api/estompe/blocks/activite-statut" }
 estompe-block-dictee = { path = "api/estompe/blocks/dictee" }
 estompe-dictee = { path = "api/estompe/dictee" }

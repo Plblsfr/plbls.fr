@@ -39,7 +39,7 @@ pub fn entree(
     )
 }
 
-pub fn socle() -> Vec<Entree> {
+pub fn socle(envoi_max: usize) -> Vec<Entree> {
     vec![
         entree(
             Method::GET,
@@ -77,7 +77,7 @@ pub fn socle() -> Vec<Entree> {
             Method::POST,
             "/statements/import",
             Garde::Droit(Droit::Acces),
-            post(import::importer).layer(DefaultBodyLimit::max(import::REQUETE_MAX)),
+            post(import::importer).layer(DefaultBodyLimit::max(envoi_max)),
         ),
         entree(
             Method::DELETE,
@@ -155,8 +155,8 @@ pub fn routes_banque() -> Vec<Entree> {
     ]
 }
 
-pub fn table() -> Vec<Entree> {
-    let mut t = socle();
+pub fn table(envoi_max: usize) -> Vec<Entree> {
+    let mut t = socle(envoi_max);
     t.extend(questions::routes_classement());
     t.extend(tableau::routes_stats());
     t.extend(routes_banque());
@@ -187,7 +187,10 @@ pub fn construire(state: AppState, entrees: Vec<Entree>) -> Router {
 }
 
 pub fn routeur(state: AppState) -> Router {
-    construire(state, table())
+    {
+        let t = table(state.config().envoi_max);
+        construire(state, t)
+    }
 }
 
 #[cfg(test)]
@@ -201,7 +204,7 @@ mod tests {
     type Paires = BTreeSet<(String, String)>;
 
     fn du_code() -> Paires {
-        table()
+        table(0)
             .iter()
             .map(|(r, _)| {
                 (
@@ -242,7 +245,7 @@ mod tests {
     #[test]
     fn chaque_route_a_une_permission_ou_une_exception_motivee() {
         let mut vues = std::collections::HashSet::new();
-        for (route, _) in table() {
+        for (route, _) in table(0) {
             assert!(
                 vues.insert((route.methode.clone(), route.chemin)),
                 "{} {} en double",

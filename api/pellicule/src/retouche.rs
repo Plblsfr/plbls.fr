@@ -73,7 +73,8 @@ async fn ranger(
     tokio::fs::write(&source, image)
         .await
         .map_err(|e| e.to_string())?;
-    let (apercu, miniature) = traitement::deriver_rendu(&source, dossier).await?;
+    let (apercu, miniature) =
+        traitement::deriver_rendu(&source, dossier, state.config().apercu_pixels).await?;
     let grand = objets::deposer(state, sel, &objets::rendu(id, rendu), &apercu)
         .await
         .map_err(|e| e.to_string())?;

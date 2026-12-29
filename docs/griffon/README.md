@@ -76,7 +76,7 @@ s'affiche en pointillés ; l'ouvrir propose de créer la note. Dans l'éditeur, 
   - Un partage de dossier vaut pour tout son sous-arbre.
   - Ce qu'un destinataire crée dans un dossier partagé appartient au propriétaire du dossier.
   - Seul le propriétaire partage, restaure, vide la corbeille et sort un élément du partage.
-- Corbeille : un élément supprimé y reste `GRIFFON_CORBEILLE_JOURS` jours (30 par défaut), puis il est effacé par la purge horaire avec
+- Corbeille : un élément supprimé y reste `GRIFFON_CORBEILLE_JOURS` jours, puis il est effacé par la purge horaire avec
   ses fichiers.
   - Mettre un dossier à la corbeille y met aussi son contenu.
   - Une restauration dont le parent est encore à la corbeille ramène l'élément à la racine.

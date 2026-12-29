@@ -8,5 +8,6 @@ pub mod http;
 pub mod identite;
 pub mod journal;
 pub mod services;
+pub mod session;
 pub mod sql;
 pub mod taniere;

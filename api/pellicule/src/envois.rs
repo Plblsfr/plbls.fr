@@ -18,11 +18,9 @@ use crate::{
     medias::{COLONNES, Media, id_chemin, visible},
 };
 
-pub const MEDIA_MAX: u64 = 4 << 30;
 pub const MORCEAU_MAX: usize = 16 << 20;
 const NOM_MAX: usize = 255;
 const SOURCE_MAX: usize = 200;
-const JOURS_ABANDON: i32 = 7;
 
 #[derive(Deserialize)]
 struct Creation {
@@ -94,8 +92,9 @@ pub async fn creer(State(state): State<AppState>, p: Personne, octets: Bytes) ->
     if sha.len() != 64 || !sha.bytes().all(|b| b.is_ascii_hexdigit()) {
         return invalide("sha256 : 64 caractères hexadécimaux");
     }
-    if c.size == 0 || c.size > MEDIA_MAX {
-        return invalide("size : de 1 octet à 4 Gio");
+    let max_go = state.config().media_max_go;
+    if c.size == 0 || c.size > max_go.saturating_mul(1 << 30) {
+        return invalide(&format!("size : de 1 octet à {max_go} Gio"));
     }
     if type_accepte(&c.genre).is_none() {
         return invalide("type : image/* ou video/* attendu");
@@ -378,7 +377,7 @@ pub async fn purger(state: &AppState) -> Result<(), sqlx::Error> {
     let ids: Vec<Uuid> = sqlx::query_scalar(
         "DELETE FROM envois WHERE cree_le < now() - make_interval(days => $1) RETURNING id",
     )
-    .bind(JOURS_ABANDON)
+    .bind(state.config().abandon_jours)
     .fetch_all(state.pool())
     .await?;
     for id in ids {

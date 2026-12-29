@@ -42,7 +42,8 @@ alors signalé au bout de 10 minutes. Ce qui se passe dans les conteneurs n'est 
 `.github/workflows/sentinelle-analyse.yml` (`scripts/sentinelle/analyser.mjs`) passe Trivy chaque matin sur tous les `Cargo.lock` et `package-lock.json` (services,
 fronts, apps) et sur chaque image du compose (`:latest`), puis vérifie de l'extérieur que les pages internes ne répondent pas et que les certificats ont plus
 de 14 jours devant eux. Seules les failles graves et critiques sont envoyées ; rien n'est écrit dans les journaux du workflow, publics.
-Les dépendances Gradle ne sont pas analysées. Page ou domaine à surveiller : `PRIVEES` et `DOMAINES` du script.
+Les dépendances Gradle ne sont pas analysées. Page ou domaine à surveiller : `PRIVEES` et `DOMAINES` du script ; Tanière n'y est pas,
+joignable par Tailscale seulement.
 
 ## Anomalies
 

@@ -168,14 +168,14 @@ impl Limite {
         match self {
             Limite::Stockage => c.max_storage_bytes,
             Limite::Quota => c.max_user_storage_bytes,
-            Limite::EnvoiHeure => 200 * MO,
-            Limite::EnvoiJour => GO,
-            Limite::Fichier => 10 * MO,
+            Limite::EnvoiHeure => c.max_envoi_heure_octets,
+            Limite::EnvoiJour => c.max_envoi_jour_octets,
+            Limite::Fichier => c.max_fichier_octets,
             Limite::Video => c.max_video_bytes,
-            Limite::Vocal => 5 * MO,
-            Limite::Avatar => 256 * KO,
-            Limite::FondCamera => MO,
-            Limite::Emoji => 128 * KO,
+            Limite::Vocal => c.max_vocal_octets,
+            Limite::Avatar => c.max_avatar_octets,
+            Limite::FondCamera => c.max_fond_octets,
+            Limite::Emoji => c.max_emoji_octets,
         }
     }
 }
@@ -286,13 +286,13 @@ const DOC: &[Doc] = &[
     (
         HttpMethod::Get,
         "/admin/limits",
-        "Limites de stockage (valeur en octets, valeur par défaut, bornes) et place occupée par les fichiers. Réservé à Tanière",
+        "Limites de stockage (valeur en octets, valeur par défaut, bornes) et place occupée par les fichiers. Réservé aux administrateurs",
         &[("200", "ok — {limits, storage_bytes}"), NON_AUTH, INTERDIT],
     ),
     (
         HttpMethod::Put,
         "/admin/limits/{key}",
-        "Modifie une limite (`bytes`, entre `min` et `max`) ; les comptes connectés reçoivent `limits.updated`. Journalisé. Réservé à Tanière",
+        "Modifie une limite (`bytes`, entre `min` et `max`) ; les comptes connectés reçoivent `limits.updated`. Journalisé. Réservé aux administrateurs",
         &[
             ("200", "ok"),
             ("400", "bad_request / invalid_limit"),
@@ -304,7 +304,7 @@ const DOC: &[Doc] = &[
     (
         HttpMethod::Delete,
         "/admin/limits/{key}",
-        "Rend sa valeur par défaut à une limite ; les comptes connectés reçoivent `limits.updated`. Journalisé. Réservé à Tanière",
+        "Rend sa valeur par défaut à une limite ; les comptes connectés reçoivent `limits.updated`. Journalisé. Réservé aux administrateurs",
         &[("200", "ok"), NON_AUTH, INTERDIT, INTROUVABLE],
     ),
 ];

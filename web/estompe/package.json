@@ -20,6 +20,7 @@
     "e2e:sablier": "playwright test --config playwright.sablier.config.ts",
     "e2e:tirelire": "playwright test --config playwright.tirelire.config.ts",
     "e2e:pellicule": "playwright test --config playwright.pellicule.config.ts",
+    "e2e:pellicule-solo": "playwright test --config playwright.pellicule-solo.config.ts",
     "e2e:atelier": "playwright test --config playwright.atelier.config.ts",
     "e2e:composants": "playwright test --config playwright.composants.config.ts",
     "tauri": "tauri"

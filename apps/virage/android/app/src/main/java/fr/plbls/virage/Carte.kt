@@ -3,6 +3,7 @@ package fr.plbls.virage
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.res.AssetManager
 import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -140,7 +141,10 @@ private fun couleurDeRoute(couche: Layer) = when {
 
 private fun pas(angle: Float) = (angle / PAS_DEGRES).roundToInt() * PAS_DEGRES % 360
 
-fun adresseStyle(sombre: Boolean) = if (sombre) "asset://virage-nuit.json" else "asset://virage-jour.json"
+fun fichierStyle(sombre: Boolean) = if (sombre) "virage-nuit.json" else "virage-jour.json"
+
+fun lireStyle(assets: AssetManager, sombre: Boolean) =
+  assets.open(fichierStyle(sombre)).bufferedReader().use { it.readText() }.replace("geopf://", "${BuildConfig.GEOPF_URL}/")
 
 class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre: Boolean, private val tailles: Tailles = TELEPHONE) : DefaultLifecycleObserver {
   private val carte = MapView(
@@ -247,7 +251,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     grandsNoms = contexte.virage.reglages[Reglage.GRANDS_NOMS]
     attribution.setTextColor(if (sombre) 0xFFF4F0FA.toInt() else 0xFF3D3833.toInt())
     attribution.setBackgroundColor(if (sombre) 0xB3191728.toInt() else 0xB3FFFDFB.toInt())
-    moteur?.setStyle(Style.Builder().fromUri(adresseStyle(sombre))) { style ->
+    moteur?.setStyle(Style.Builder().fromJson(lireStyle(contexte.assets, sombre))) { style ->
       poserCartouches(style)
       if (grandsNoms) agrandirLesNoms(style)
       routes = if (sombre) style.layers.mapNotNull { couche -> couleurDeRoute(couche)?.takeIf { it != BORD_NUIT }?.let { couche to it } } else emptyList()

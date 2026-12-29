@@ -9,18 +9,13 @@ pub struct Config {
     pub port: u16,
     pub database_url: String,
     pub gateway_url: String,
+    pub cookie: String,
+    pub fichier_max: usize,
     pub aegis: Option<(String, String)>,
     pub origines: Vec<String>,
     pub fichiers: PathBuf,
     pub corbeille_jours: i32,
     pub cle: Cle,
-}
-
-fn nombre<T: std::str::FromStr>(nom: &str, valeur: Option<String>, defaut: T) -> Result<T, String> {
-    match valeur {
-        None => Ok(defaut),
-        Some(v) => v.parse().map_err(|_| format!("{nom} invalide : {v}")),
-    }
 }
 
 fn sans_slash(url: String) -> String {
@@ -31,13 +26,7 @@ impl Config {
     pub fn from_env(brut: impl Fn(&str) -> Option<String>) -> Result<Self, String> {
         let env = |k: &str| brut(k).map(|v| nettoie(&v)).filter(|v| !v.is_empty());
         let database_url = commun::env::url_base(&brut, "griffon")?;
-        let gateway_public =
-            env("GATEWAY_URL").unwrap_or_else(|| "https://api.plbls.fr/security".into());
-        let corbeille_jours = nombre(
-            "GRIFFON_CORBEILLE_JOURS",
-            env("GRIFFON_CORBEILLE_JOURS"),
-            30,
-        )?;
+        let corbeille_jours = commun::env::nombre(&brut, "GRIFFON_CORBEILLE_JOURS")?;
         if !(1..=3650).contains(&corbeille_jours) {
             return Err(format!(
                 "GRIFFON_CORBEILLE_JOURS invalide : {corbeille_jours} (1 à 3650)"
@@ -48,21 +37,17 @@ impl Config {
                 .ok_or("GRIFFON_CHIFFREMENT_CLE est obligatoire (openssl rand -base64 32)")?,
         )?;
         Ok(Self {
-            port: nombre("GRIFFON_PORT", env("GRIFFON_PORT"), 8080)?,
+            port: commun::env::nombre(&brut, "GRIFFON_PORT")?,
             database_url,
-            gateway_url: sans_slash(env("GATEWAY_INTERNE_URL").unwrap_or(gateway_public)),
+            gateway_url: commun::env::url_gateway(&brut)?,
+            cookie: commun::env::requise(&brut, "GATEWAY_COOKIE")?,
+            fichier_max: commun::env::entier_requis::<usize>(&brut, "GRIFFON_FICHIER_MAX_MO")?
+                << 20,
             aegis: env("AEGIS_URL")
                 .map(sans_slash)
                 .zip(env("AEGIS_TOKEN_GRIFFON")),
-            origines: env("GRIFFON_ALLOWED_ORIGINS")
-                .unwrap_or_default()
-                .split(',')
-                .map(|o| o.trim().trim_end_matches('/').to_string())
-                .filter(|o| !o.is_empty())
-                .collect(),
-            fichiers: PathBuf::from(
-                env("GRIFFON_FICHIERS_DIR").unwrap_or_else(|| "/data/fichiers".into()),
-            ),
+            origines: commun::env::origines(&brut, "GRIFFON_ALLOWED_ORIGINS"),
+            fichiers: PathBuf::from(commun::env::requise(&brut, "GRIFFON_FICHIERS_DIR")?),
             corbeille_jours,
             cle,
         })
@@ -71,10 +56,13 @@ impl Config {
     pub fn pour_tests(database_url: &str, fichiers: &std::path::Path) -> Self {
         let mut c = Self::from_env(|k| match k {
             "DATABASE_URL" => Some("postgres://test".to_string()),
+            "GATEWAY_URL" => Some("http://gateway.test".to_string()),
+            "GATEWAY_COOKIE" => Some("__Secure-plbls_sid".to_string()),
+            "GRIFFON_FICHIER_MAX_MO" => Some("10".to_string()),
             "GRIFFON_CHIFFREMENT_CLE" => {
                 Some("CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=".to_string())
             }
-            _ => None,
+            _ => commun::env::reglage_du_depot(k),
         })
         .expect("configuration de test");
         c.database_url = database_url.to_string();
@@ -95,6 +83,12 @@ mod tests {
                 .iter()
                 .find(|(c, _)| *c == k)
                 .map(|(_, v)| v.to_string())
+                .or_else(|| match k {
+                    "GATEWAY_URL" => Some("https://gw".to_string()),
+                    "GATEWAY_COOKIE" => Some("sid".to_string()),
+                    "GRIFFON_FICHIER_MAX_MO" => Some("10".to_string()),
+                    _ => commun::env::reglage_du_depot(k),
+                })
         })
     }
 
@@ -113,7 +107,7 @@ mod tests {
         .unwrap();
         assert_eq!(c.port, 8080);
         assert_eq!(c.database_url, "postgres://x/griffon");
-        assert_eq!(c.gateway_url, "https://api.plbls.fr/security");
+        assert_eq!(c.gateway_url, "https://gw");
         assert!(c.aegis.is_none());
         assert!(c.origines.is_empty());
         assert_eq!(c.fichiers, PathBuf::from("/data/fichiers"));

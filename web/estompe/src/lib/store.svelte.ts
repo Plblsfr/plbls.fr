@@ -11,8 +11,7 @@ import { tirelire } from '../sections/tirelire/tirelire.svelte'
 import { griffonApi, griffonOn, type GriffonMe } from '../sections/griffon/api'
 import { griffon } from '../sections/griffon/griffon.svelte'
 import { escaleOn, voyagesApi } from '../sections/escale/api'
-import { pelliculeApi, pelliculeOn } from '../sections/pellicule/api'
-import { pellicule } from '../sections/pellicule/pellicule.svelte'
+import { serviceInscrit, servicesInscrits, type ServiceInscrit } from '../socle/registre'
 import { Realtime, coupureDifferee, wsUrl, type RealtimeEvent } from './realtime'
 import { platform } from './platform'
 import { prefs } from './prefs.svelte'
@@ -25,7 +24,7 @@ import { isBot, NOM_BOT } from './format'
 import { showNotification } from '../blocks/notifications/notify'
 import { reproposerNotifications, setupNotifications } from '../blocks/notifications/push'
 import { lastViewHref } from './lastview'
-import { DEFAULT_LIMITS, mergeLimits } from './files'
+import { LIMITES_INCONNUES } from './files'
 import { hrefs, router } from './route.svelte'
 import { voice } from '../blocks/vocal/voice.svelte'
 import { suivreNePasDeranger } from './sons'
@@ -42,8 +41,8 @@ import { estServiceADemander, pseudoDuCompte } from './arrivee'
 import { autorise, rightsOf, type Right } from './admin'
 import { convKeyOf, channelKey, dmKey, defaultNotifySettings, isVoiceKind } from './types'
 import { sonde } from './sonde'
-import { accesConnu, retenirAcces, type Service } from './services'
-import type { Capacites, Me, Status, NotifySettings, PermKey, Person, Channel, Connu, ConvKey, DM, Mention, Message, MessagePage, NewPoll, Read, Server, ServerDetail, VoiceParticipant, WatchState, WatchView, SessionKind } from './types'
+import { accesConnu, retenirAcces, type Service, type ServiceIntegre } from './services'
+import type { Capacites, Maximums, Me, Status, NotifySettings, PermKey, Person, Channel, Connu, ConvKey, DM, Mention, Message, MessagePage, NewPoll, Read, Server, ServerDetail, VoiceParticipant, WatchState, WatchView, SessionKind } from './types'
 
 /** `sections` : la personne a des services sans la messagerie ; ni WebSocket ni appel aux routes de la messagerie. `panne` : la messagerie ne répond pas, les autres services restent ouverts. */
 export type Phase = 'loading' | 'login' | 'denied' | 'activate' | 'ready' | 'sections' | 'panne' | 'offline'
@@ -59,9 +58,9 @@ export interface Conv {
 const PATIENCE = 10_000
 const ACCUEILS = {
   movies: () => hrefs.films(), stats: () => hrefs.stats(), tirelire: () => hrefs.tirelire(), griffon: () => hrefs.griffon(),
-  pellicule: () => hrefs.pellicule(), escale: () => hrefs.voyages(),
-} satisfies Partial<Record<Service, () => string>>
-const SERVICES_SEULS = Object.keys(ACCUEILS) as (keyof typeof ACCUEILS)[]
+  escale: () => hrefs.voyages(),
+} satisfies Record<ServiceIntegre, () => string>
+const servicesSeuls = (): Service[] => [...Object.keys(ACCUEILS), ...servicesInscrits().map((s) => s.id)]
 const refus = (e: unknown) => e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429
 
 const PAGE = 50
@@ -77,7 +76,8 @@ export class AppStore {
   reconnexion = $state(false)
   meId = $state('')
   /** Taille maximale d'une vidéo en octets, annoncée par le serveur (`GET /me`). */
-  limits = $state(DEFAULT_LIMITS)
+  limits = $state(LIMITES_INCONNUES)
+  maximums = $state.raw<Maximums>({ participants: 0, message_length: 0, voice_minutes: 0, emojis: 0, sounds: 0, sound_bytes: 0 })
   /** Transcription des messages vocaux (EST-158) : désactivée, alpha (fonctions alpha débloquées) ou pour tous. */
   transcription = $state<'' | 'alpha' | 'on'>('')
   /** Blocs actifs annoncés par le serveur ; `undefined` (ancien serveur) : tous. */
@@ -104,7 +104,8 @@ export class AppStore {
   griffonMe = $state.raw<GriffonMe | null>(null)
   griffon = $state(false)
   escale = $state(false)
-  pellicule = $state(false)
+  inscrits = $state<Record<string, boolean>>({})
+  ouvert = (s: Service): boolean => !!(serviceInscrit(s) ? this.inscrits[s] : this[s as ServiceIntegre])
   servers = $state<Server[]>([])
   details = $state<Record<string, ServerDetail>>({})
   dms = $state<DM[]>([])
@@ -185,23 +186,28 @@ export class AppStore {
 
   // --- démarrage ---
 
+  private ouvrir(s: Service, oui: boolean) {
+    if (serviceInscrit(s)) this.inscrits[s] = oui
+    else this[s as ServiceIntegre] = oui
+  }
+
   private async demanderAcces<T extends { sub: string; name?: string }>(service: Service, actif: boolean, lire: () => Promise<T>, acces: (me: T) => boolean): Promise<T | null> {
-    if (!actif) { this[service] = false; return null }
+    if (!actif) { this.ouvrir(service, false); return null }
     const connu = accesConnu(service)
     this.attentes[service] = true
-    if (!this.pannes[service]) this[service] = connu === true
+    if (!this.pannes[service]) this.ouvrir(service, connu === true)
     const muet = setTimeout(() => this.signalerPanne(service), PATIENCE)
     try {
       const me = await lire()
       delete this.pannes[service]
-      this[service] = acces(me)
-      retenirAcces(service, me.sub, this[service])
+      this.ouvrir(service, acces(me))
+      retenirAcces(service, me.sub, this.ouvert(service))
       this.compte = { sub: me.sub, nom: me.name || this.compte.nom }
       this.sansSession = false
       return me
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) this.sansSession ??= true
-      if (refus(e)) { delete this.pannes[service]; this[service] = false }
+      if (refus(e)) { delete this.pannes[service]; this.ouvrir(service, false) }
       else this.signalerPanne(service)
       return null
     } finally {
@@ -212,7 +218,7 @@ export class AppStore {
 
   private signalerPanne(service: Service) {
     this.pannes[service] = true
-    this[service] = accesConnu(service) ?? true
+    this.ouvrir(service, accesConnu(service) ?? true)
     this.surveillerPannes()
   }
 
@@ -237,22 +243,21 @@ export class AppStore {
     if (!this.griffon) griffon.reinitialiser()
   }
 
-  private async loadPellicule() {
-    const moi = await this.demanderAcces('pellicule', pelliculeOn(), () => pelliculeApi.me(), (me) => me.permissions.access)
-    if (moi) pellicule.moi = moi.sub
-    if (!this.pellicule) pellicule.reinitialiser()
+  private async loadInscrit(s: ServiceInscrit) {
+    const moi = await this.demanderAcces(s.id, s.configure(), () => s.moi(), (me) => me.permissions.access)
+    s.apresAcces?.(moi, this.ouvert(s.id))
   }
 
   private loadEscale() { return this.demanderAcces('escale', escaleOn(), () => voyagesApi.me(), (me) => me.permissions.access) }
 
-  private lectures: Record<Service, () => Promise<unknown>> = {
+  private lectures: Record<ServiceIntegre, () => Promise<unknown>> = {
     movies: () => this.loadEntracte(), stats: () => this.loadSablier(), tirelire: () => this.loadTirelire(), griffon: () => this.loadGriffon(),
-    pellicule: () => this.loadPellicule(), escale: () => this.loadEscale(),
+    escale: () => this.loadEscale(),
   }
 
   private loadSections(enPanne = false) {
-    const demandes = (Object.keys(this.lectures) as Service[]).filter((s) => !enPanne || this.pannes[s])
-    return { tous: Promise.all(demandes.map((s) => this.lectures[s]())) }
+    const demandes = servicesSeuls().filter((s) => !enPanne || this.pannes[s])
+    return { tous: Promise.all(demandes.map((s) => { const i = serviceInscrit(s); return i ? this.loadInscrit(i) : this.lectures[s as ServiceIntegre]() })) }
   }
 
   private arreterRelance: (() => void) | null = null
@@ -271,17 +276,17 @@ export class AppStore {
     this.surveillerPannes()
   }
 
-  manque = (nom: string) => estServiceADemander(nom) && !{ films: this.movies, stats: this.stats, tirelire: this.tirelire, griffon: this.griffon, pellicule: this.pellicule, voyages: this.escale }[nom]
+  manque = (nom: string) => estServiceADemander(nom) && !({ films: this.movies, stats: this.stats, tirelire: this.tirelire, griffon: this.griffon, voyages: this.escale, ...this.inscrits } as Record<string, boolean>)[nom]
   rechargerServices = () => this.loadSections().tous
 
   private unServiceOuvert(deconnecte = false) {
-    return SERVICES_SEULS.some((s) => this[s] && (!this.pannes[s] || (!deconnecte && accesConnu(s))))
+    return servicesSeuls().some((s) => this.ouvert(s) && (!this.pannes[s] || (!deconnecte && accesConnu(s))))
   }
 
   private openSectionsOnly() {
     this.stopRealtime()
-    const ouverts = SERVICES_SEULS.filter((s) => this[s])
-    if (router.current.name === 'home' && ouverts.length === 1) router.remplacer(ACCUEILS[ouverts[0]]())
+    const ouverts = servicesSeuls().filter(this.ouvert)
+    if (router.current.name === 'home' && ouverts.length === 1) router.remplacer(serviceInscrit(ouverts[0])?.adresse ?? ACCUEILS[ouverts[0] as ServiceIntegre]())
     this.phase = 'sections'
     if (this.movies) void entracte.start()
   }
@@ -361,7 +366,7 @@ export class AppStore {
   }
 
   private unServiceRepond() {
-    return [entracteOn() && 'movies', sablierOn() && 'stats', tirelireOn() && 'tirelire', griffonOn() && 'griffon', pelliculeOn() && 'pellicule', escaleOn() && 'escale']
+    return [entracteOn() && 'movies', sablierOn() && 'stats', tirelireOn() && 'tirelire', griffonOn() && 'griffon', escaleOn() && 'escale', ...servicesInscrits().map((s) => s.configure() && s.id)]
       .some((s) => s && !this.attentes[s as Service] && !this.pannes[s as Service])
   }
 
@@ -384,7 +389,8 @@ export class AppStore {
     this.rights = rightsOf(me)
     this.capacites = me.capabilities ?? null
     if (!me.allowed || !me.activated) return
-    this.limits = mergeLimits(DEFAULT_LIMITS, { ...(me.max_video_size ? { video: me.max_video_size } : {}), ...me.limits })
+    this.limits = { ...LIMITES_INCONNUES, ...(me.max_video_size ? { video: me.max_video_size } : {}), ...me.limits }
+    if (me.maximums) this.maximums = me.maximums
     this.transcription = me.transcription ?? ''
     this.blocks = me.blocks
     this.cinemaOn = me.cinema === true
@@ -644,7 +650,7 @@ export class AppStore {
         evenements.remplacer(d.events)
         break
       case 'limits.updated':
-        this.limits = mergeLimits(this.limits, d)
+        this.limits = { ...this.limits, ...d }
         break
       case 'presence':
         if (d.online) this.online[d.user_id] = true

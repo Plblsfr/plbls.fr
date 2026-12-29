@@ -41,7 +41,7 @@ Guide pas à pas : `docs/estompe/ticket-claude-code.md`. Les skills sont version
 | `/estompe-implement <n>` | worktree, commits locaux, `.ai/GH-<n>/verify.md` | suit le plan (ou les corrections), lance `scripts/estompe/check.sh`, prouve chaque critère |
 | `/estompe-code-review <n>` | section « Revue N » de `plan.md` | revue 1 : trois relecteurs filtrés ; revue 2 : corrections seules ; rapport seul |
 | `/estompe-pr <n>` | `changelog.d/<slug-court>.md`, push, PR (`Closes #<n>`) | commentaire sur l'issue, puis suppression du worktree |
-| `/estompe-release` | release, tags (paquets seulement, aucune release GitHub), texte de la note de version | issues livrées commentées ; rouvertes s'il reste un critère non vérifié |
+| `/estompe-release` | PR de `develop` vers `main` : changelog, note de version en JSON, consignes de déploiement | issues livrées commentées ; rouvertes s'il reste un critère non vérifié |
 
 Règles du cycle :
 - Un ticket est une issue GitHub de `Plblsfr/plbls.fr`, désignée par `#<n>` ; on la lit avec `gh issue view <n> --repo Plblsfr/plbls.fr --comments` et on la commente avec `gh issue comment`.
@@ -93,7 +93,7 @@ Détails :
 
 ## Release et livraison
 
-Branche `release/…`, notes de version (Tanière › Contenu › Nouveautés), forçage de mise à jour, tags `estompe-api-v*` et `estompe-app-v*` (paquets), release GitHub commune à toute la livraison : voir `docs/estompe/release.md` (lu par `/estompe-release`).
+Branche `release/…`, notes de version (Plbls › Administration › Nouveautés), forçage de mise à jour, tags `estompe-api-v*` et `estompe-app-v*` (paquets), release GitHub commune à toute la livraison : voir `docs/estompe/release.md` (lu par `/estompe-release`).
 Les tags sont créés par la CI à la fusion de la PR de livraison. Ne jamais écraser ni supprimer un tag existant ; en secours, pousser un tag seul (`push origin <tag>`), jamais `--tags`.
 
 ## Git et GitHub
@@ -156,14 +156,14 @@ Pendant le développement, du plus rapide au plus complet : `cargo check $(scrip
   `deploy/estompe/.env.example`. **Procédure complète : `api/estompe/README.md`, section « Ajouter un bloc ».**
 - `web/estompe/` : code commun à toutes les applications. `src/components` et `src/views` : cœur (Svelte 5, runes) ; `src/lib` : état
   (`store.svelte.ts`, `voice.svelte.ts`, `prefs.svelte.ts`, `api.ts`) et interface `Platform` (`platform.ts`). UI : `plbls-ui` embarquée
-  dans `src/vendor/plbls-ui`.
+  dans `src/vendor/plbls-ui`. `src/socle` : ce que les services partagent ; un service l'utilise, jamais l'inverse, et jamais un autre service (vérifié par `src/socle/regles.test.ts`).
 - Une plateforme = un dossier : `web/estompe/plateforme/` (image nginx, `docker/`), `apps/estompe/windows/` et `apps/estompe/android/` (coques Tauri : `src/platform.ts`,
   `src-tauri/`, `scripts/`). `apps/estompe/macos/` : front de l'app Mac, compilé avec le `src-tauri` de Windows. `apps/estompe/crates/core/` : code Rust et TS commun aux deux apps Tauri. Le frontend ne teste jamais la plateforme
   (`isDesktop`, agent) : il appelle `platform` ; un comportement propre à une plateforme s'ajoute dans son dossier (voir `web/estompe/README.md`).
 - `.version` (racine du dépôt) : version de chaque élément (api, app).
 - `docs/estompe/` : `openapi.yaml` (REST) et `realtime.md` (évènements WebSocket). **Toute nouvelle route ou nouvel évènement est documenté ici.**
 - Permissions : toute nouvelle route est rattachée à une permission de `api/estompe/core/src/catalogue.rs` (ou, avec un motif, à `HORS_PERMISSION`), et tout nouveau droit de serveur est plafonné par une permission ; les tests `estompe-api` et `estompe-core` l'imposent. Après un changement du catalogue : `AEGIS_DOC=1 cargo test -p estompe-core catalogue::tests::documentation_a_jour` régénère `docs/aegis/fonctionnalites.md`.
-- Déploiement : services `estompe-api`, `web` et `livekit` (`deploy/estompe/docker-compose.*.yml` et `deploy/web/docker-compose.web.yml`, voir `deploy/README.md`, « Variables ») : chacun ne reçoit que les variables de sa section `environment` (listées par leur nom pour `estompe-api`, interpolées `${VAR}` pour `web` et `livekit`) ; la base est `estompe` sur le PostgreSQL partagé (`postgres-main`), le Redis est le service `redis` commun. Nouvelle variable : valeur non secrète dans `plbls.env` (section Estompe), secret dans `deploy/estompe/.env.example` (valeur dans `secret/estompe` de Vault, référence `${{vault.plbls.estompe:CLE}}`), jamais en valeur dans le compose ; une variable lue par `web` ou `livekit` s'ajoute aussi à sa section `environment` ; aucun nom déjà utilisé par un autre projet de la stack, sauf les communes (`DATABASE_*`, `REDIS_*`, `VAPID_*`…).
+- Déploiement : services `estompe-api`, `web` et `livekit` (`deploy/estompe/docker-compose.*.yml` et `deploy/web/docker-compose.web.yml`, voir `deploy/README.md`, « Variables ») : `estompe-api` et `web` reçoivent toutes les variables de leur ressource (`env_file: .env`), `livekit` seulement celles interpolées `${VAR}` dans son compose ; la base est `estompe` sur le PostgreSQL partagé (`postgres-main`), le Redis est le service `redis` commun. Nouvelle variable : valeur non secrète dans `plbls.env` (section Estompe), secret dans `deploy/estompe/.env.example` (valeur dans `secret/estompe` de Vault, référence `${{vault.plbls.estompe:CLE}}`), jamais en valeur dans le compose ; une variable lue par `livekit` s'ajoute aussi à sa section `environment` ; aucun nom déjà utilisé par un autre projet de la stack, sauf les communes (`DATABASE_*`, `REDIS_*`, `VAPID_*`…).
 - CI (détail : `docs/estompe/ci.md`) : en PR, `ci.yml` à la racine lance `rust-lint` et `rust-test` (API Rust : fmt, clippy, cargo-deny, tests avec PostgreSQL),
   `front` (audit, types, tests, build), `front-e2e`, `e2e`, `natif` (tests Rust des apps, un job par plateforme) et `changelog`
   (entrée `changelog.d/` exigée de toute PR, sauf `ci/`, `docs/` et `release/`), chacun des autres seulement si la PR touche ses chemins. La PR de livraison relance tout et construit l'image de l'API, le web, l'installeur Windows, l'app Mac et l'APK
@@ -238,7 +238,7 @@ Quand un ticket révèle un piège, la PR l'ajoute ici.
 - **Plein écran dans l'app Android** : le `WebChromeClient` de wry (`RustWebChromeClient`) annule tout passage en plein écran (`onShowCustomView` rend la main aussitôt) et wry l'installe après `onWebViewCreate`. `FullscreenChrome` (`Fullscreen.kt`) l'enveloppe au tour suivant de la boucle principale : il affiche la vue plein écran, masque les barres système et délègue au client de wry les méthodes que celui-ci redéfinit. À chaque montée de wry, vérifier que cette liste de méthodes déléguées est toujours complète.
 - **Voyages** (section Escale, [`docs/escale`](../escale/README.md)) : MapLibre crée son worker en `blob:`, refusé par la CSP (`worker-src 'self'` sur le web, `default-src 'self'` dans Tauri) ; toujours
   le build CSP (`maplibre-gl/dist/maplibre-gl-csp-worker.js?url` passé à `maplibregl.setWorkerUrl`), et MapLibre seulement par `import()` dynamique (jsdom n'a pas de WebGL : la logique testée
-  vit dans des modules purs). `https://data.geopf.fr` doit figurer dans `connect-src` et `img-src` à trois endroits : `web/estompe/plateforme/docker/40-estompe-config.sh` et les deux
+  vit dans des modules purs). L’origine de `GEOPF_URL` doit figurer dans `connect-src` et `img-src` à trois endroits : `web/estompe/plateforme/docker/40-estompe-config.sh` et les deux
   `tauri.conf.json`. Les features sqlx du workspace n'ont ni `chrono`, ni `uuid`, ni `decimal` : pas de colonne `numeric` ni `time` (centimes et millièmes en `integer`, heures en minutes
   `smallint`), uuid lus en `id::text` et liés en `$1::uuid`.
 - **Téléchargements** ([`telechargements.md`](telechargements.md)) : un fichier enregistré sur l'appareil passe toujours par `telecharger()` (`lib/telechargements.svelte.ts`), jamais par un `<a download>` ni un `URL.createObjectURL` suivi d'un clic dans un composant : sinon ni la fenêtre « Enregistrer sous », ni le dossier par défaut, ni le temps de téléchargement ne s'appliquent.

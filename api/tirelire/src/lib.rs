@@ -11,7 +11,7 @@ pub mod etat;
 pub mod extraction;
 pub mod garde;
 pub mod http;
-pub mod identite;
+pub use commun::session as identite;
 pub mod import;
 pub mod interne;
 pub mod metriques;

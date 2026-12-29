@@ -12,11 +12,13 @@ pub async fn moi(State(state): State<AppState>, p: Personne) -> Result<Response,
     personnes::noter(state.pool(), &p.identite, chrono::Utc::now())
         .await
         .map_err(bd)?;
+    let mut permissions = json!(p.droits);
+    permissions["admin"] = json!(state.administre(&p.identite.sub).await.unwrap_or_default());
     Ok(ok(&json!({
         "sub": p.identite.sub,
         "name": p.identite.nom,
         "email": p.identite.email,
-        "permissions": p.droits,
+        "permissions": permissions,
         "sections": p.droits.sections(),
         "heartbeat_seconds": state.config().battement.as_secs(),
     })))

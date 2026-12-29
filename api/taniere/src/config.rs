@@ -2,14 +2,7 @@ use std::{collections::HashMap, path::PathBuf};
 
 use commun::config::nettoie;
 
-pub const SERVICES: [(&str, &str); 6] = [
-    ("estompe", "http://estompe-api:8080"),
-    ("regie", "http://regie-api:8080"),
-    ("sablier", "http://sablier-api:8080"),
-    ("vigie", "http://vigie:8080"),
-    ("grenier", "http://grenier-api:8080"),
-    ("sentinelle", "http://sentinelle-api:8080"),
-];
+pub const SERVICES: [&str; 5] = ["aegis", "regie", "vigie", "grenier", "sentinelle"];
 
 #[derive(Clone)]
 pub struct Coolify {
@@ -18,64 +11,83 @@ pub struct Coolify {
 }
 
 #[derive(Clone)]
+pub struct Depot {
+    pub url: String,
+    pub branche: String,
+    pub jeton: String,
+}
+
+#[derive(Clone)]
 pub struct Config {
     pub port: u16,
+    pub port_public: u16,
     pub database_url: String,
     pub url: String,
     pub plbls_url: String,
+    pub origines: Vec<String>,
     pub api_url: String,
     pub gateway_url: String,
+    pub cookie: String,
+    pub captures_max: usize,
+    pub capture_mo: usize,
+    pub signalements_heure: i64,
     pub gateway_publique: String,
     pub jeton_gateway: String,
     pub jeton: String,
     pub role: String,
     pub services: HashMap<String, String>,
     pub coolify: Option<Coolify>,
+    pub depot: Option<Depot>,
     pub web: PathBuf,
 }
 
 impl Config {
     pub fn from_env(brut: impl Fn(&str) -> Option<String>) -> Result<Self, String> {
         let env = |k: &str| brut(k).map(|v| nettoie(&v)).filter(|v| !v.is_empty());
-        let url = |k: &str, defaut: &str| {
-            env(k)
-                .unwrap_or_else(|| defaut.into())
-                .trim_end_matches('/')
-                .to_string()
-        };
         let requis = |k: &str| env(k).ok_or_else(|| format!("{k} manquant"));
-        let port = match env("TANIERE_PORT") {
-            None => 8080,
-            Some(v) => v
-                .parse()
-                .map_err(|_| format!("TANIERE_PORT invalide : {v}"))?,
-        };
-        let gateway_publique = url("GATEWAY_URL", "https://api.plbls.fr/security");
+        let adresse = |k: &str| commun::env::url_requise(&brut, k);
         Ok(Self {
-            port,
+            port: commun::env::nombre(&brut, "TANIERE_PORT")?,
+            port_public: commun::env::nombre(&brut, "TANIERE_PUBLIC_PORT")?,
             database_url: commun::env::url_base(&brut, "taniere")?,
-            url: url("TANIERE_URL", "https://taniere.plbls.fr"),
-            plbls_url: url("TANIERE_PLBLS_URL", "https://plbls.fr"),
-            api_url: url("TANIERE_API_URL", "https://api.plbls.fr"),
-            gateway_url: url("GATEWAY_INTERNE_URL", &gateway_publique),
-            gateway_publique,
+            url: adresse("TANIERE_URL")?,
+            origines: commun::env::origines(&brut, "TANIERE_ALLOWED_ORIGINS"),
+            plbls_url: adresse("WEB_PUBLIC_URL")?,
+            api_url: adresse("TANIERE_API_URL")?,
+            gateway_url: commun::env::url_gateway(&brut)?,
+            cookie: requis("GATEWAY_COOKIE")?,
+            captures_max: commun::env::entier_requis(&brut, "TANIERE_CAPTURES_MAX")?,
+            capture_mo: commun::env::entier_requis(&brut, "TANIERE_CAPTURE_MO")?,
+            signalements_heure: commun::env::entier_requis(&brut, "TANIERE_SIGNALEMENTS_HEURE")?,
+            gateway_publique: adresse("GATEWAY_URL")?,
             jeton_gateway: requis("GATEWAY_INTERNE_TOKEN")?,
             jeton: requis("TANIERE_TOKEN")?,
-            role: env("TANIERE_ROLE").unwrap_or_else(|| "administrateur".into()),
+            role: requis("TANIERE_ROLE")?,
             services: SERVICES
                 .iter()
-                .map(|(nom, defaut)| {
+                .map(|nom| {
                     let cle = format!("TANIERE_{}_URL", nom.to_uppercase());
-                    (nom.to_string(), url(&cle, defaut))
+                    Ok((nom.to_string(), adresse(&cle)?))
                 })
-                .collect(),
+                .collect::<Result<_, String>>()?,
             coolify: env("COOLIFY_TOKEN")
-                .zip(env("COOLIFY_URL"))
+                .zip(env("TANIERE_COOLIFY_URL"))
                 .map(|(jeton, u)| Coolify {
                     url: u.trim_end_matches('/').to_string(),
                     jeton,
                 }),
-            web: PathBuf::from(env("TANIERE_WEB_DIR").unwrap_or_else(|| "/app/web".into())),
+            depot: {
+                let (url, branche) = (
+                    adresse("TANIERE_DEPOT_URL")?,
+                    requis("TANIERE_DEPOT_BRANCHE")?,
+                );
+                env("TANIERE_DEPOT_TOKEN").map(|jeton| Depot {
+                    url,
+                    branche,
+                    jeton,
+                })
+            },
+            web: PathBuf::from(requis("TANIERE_WEB_DIR")?),
         })
     }
 }
@@ -93,15 +105,34 @@ mod tests {
         })
     }
 
-    const REQUIS: [(&str, &str); 3] = [
+    const REQUIS: [(&str, &str); 22] = [
+        ("TANIERE_PORT", "8080"),
+        ("TANIERE_PUBLIC_PORT", "8081"),
+        ("TANIERE_ROLE", "administrateur"),
+        ("TANIERE_DEPOT_URL", "https://git.exemple.fr/repos/a/b"),
+        ("TANIERE_DEPOT_BRANCHE", "main"),
+        ("TANIERE_WEB_DIR", "/app/web"),
+        ("TANIERE_CAPTURE_MO", "10"),
+        ("TANIERE_SIGNALEMENTS_HEURE", "5"),
+        ("TANIERE_CAPTURES_MAX", "5"),
+        ("GATEWAY_COOKIE", "sid"),
         ("DATABASE_URL", "postgres://x"),
         ("GATEWAY_INTERNE_TOKEN", "int"),
         ("TANIERE_TOKEN", "tok"),
+        ("GATEWAY_URL", "https://api.exemple.fr/security"),
+        ("TANIERE_URL", "https://administration.exemple.fr/"),
+        ("TANIERE_API_URL", "https://api.exemple.fr"),
+        ("WEB_PUBLIC_URL", "https://exemple.fr"),
+        ("TANIERE_AEGIS_URL", "http://aegis:8080"),
+        ("TANIERE_REGIE_URL", "http://regie:8080"),
+        ("TANIERE_VIGIE_URL", "http://vigie:8080"),
+        ("TANIERE_GRENIER_URL", "http://grenier:8080"),
+        ("TANIERE_SENTINELLE_URL", "http://sentinelle:8080"),
     ];
 
     #[test]
-    fn sans_jeton_elle_ne_demarre_pas() {
-        for absent in ["DATABASE_URL", "GATEWAY_INTERNE_TOKEN", "TANIERE_TOKEN"] {
+    fn sans_jeton_ni_adresse_elle_ne_demarre_pas() {
+        for (absent, _) in REQUIS {
             let reste: Vec<_> = REQUIS.into_iter().filter(|(k, _)| *k != absent).collect();
             assert!(charge(&reste).err().unwrap().contains(absent));
         }
@@ -112,20 +143,40 @@ mod tests {
         let c = charge(&REQUIS).ok().unwrap();
         assert_eq!(c.database_url, "postgres://x/taniere");
         assert_eq!(c.role, "administrateur");
-        assert_eq!(c.gateway_url, "https://api.plbls.fr/security");
+        assert_eq!((c.port, c.port_public), (8080, 8081));
+        assert_eq!(c.url, "https://administration.exemple.fr");
+        assert_eq!(c.plbls_url, "https://exemple.fr");
+        assert_eq!(c.gateway_url, "https://api.exemple.fr/security");
         assert_eq!(c.services["vigie"], "http://vigie:8080");
-        assert!(c.coolify.is_none());
+        assert!(c.coolify.is_none() && c.depot.is_none());
+        assert_eq!(c.origines, ["https://exemple.fr"]);
         let mut v = REQUIS.to_vec();
+        v.retain(|(k, _)| *k != "TANIERE_VIGIE_URL");
         v.extend([
             ("GATEWAY_INTERNE_URL", "http://auth-gateway:8080/"),
+            (
+                "TANIERE_ALLOWED_ORIGINS",
+                " http://tauri.localhost/, tauri://localhost",
+            ),
             ("TANIERE_VIGIE_URL", "http://ici:1/"),
-            ("COOLIFY_URL", "https://coolify.test/"),
+            ("COOLIFY_URL", "https://taniere.test"),
+            ("TANIERE_COOLIFY_URL", "https://coolify.test/"),
             ("COOLIFY_TOKEN", "c"),
+            ("TANIERE_DEPOT_TOKEN", "d"),
         ]);
         let c = charge(&v).ok().unwrap();
         assert_eq!(c.gateway_url, "http://auth-gateway:8080");
-        assert_eq!(c.gateway_publique, "https://api.plbls.fr/security");
+        assert_eq!(c.gateway_publique, "https://api.exemple.fr/security");
         assert_eq!(c.services["vigie"], "http://ici:1");
+        assert_eq!(
+            c.origines,
+            [
+                "https://exemple.fr",
+                "http://tauri.localhost",
+                "tauri://localhost"
+            ]
+        );
+        assert_eq!(c.depot.unwrap().branche, "main");
         assert_eq!(c.coolify.unwrap().url, "https://coolify.test");
     }
 }

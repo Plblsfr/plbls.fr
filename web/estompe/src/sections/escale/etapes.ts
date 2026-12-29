@@ -1,6 +1,6 @@
 import type { Etape, EtapeEntree, Jour, Options, Position, ReglesNuit, TypeEtape } from './api'
 import { local, minutesEnHeure } from './formats'
-import { enFrance } from './geo'
+import { enFrance } from '../../socle/carte/geo'
 
 export const TYPES: Record<TypeEtape, string> = { depart: 'Départ', arret: 'Arrêt', passage: 'Passer par', nuit: 'Nuit', destination: 'Arrivée' }
 export const OPTIONS_DEFAUT: Options = { eviter_peages: false, eviter_autoroutes: false, eviter_ferries: false }

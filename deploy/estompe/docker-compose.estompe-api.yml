@@ -7,24 +7,7 @@ services:
     security_opt: [no-new-privileges:true]
     read_only: true
     tmpfs: [/tmp]
-    environment:
-      - RUST_LOG
-      - SENTINELLE_TOKEN
-      - DATABASE_PASSWORD
-      - REDIS_PASSWORD
-      - SABLIER_REDIS_PASSWORD
-      - VAPID_PUBLIC_KEY
-      - VAPID_PRIVATE_KEY
-      - FCM_SERVICE_ACCOUNT
-      - AEGIS_TOKEN_ESTOMPE
-      - TANIERE_TOKEN
-      - LIVEKIT_API_SECRET
-      - GIPHY_API_KEY
-      - YOUTUBE_API_KEY
-      - METRICS_TOKEN
-      - ENTRACTE_SERVICE_TOKEN
-      - SABLIER_ESTOMPE_TOKEN
-      - ESCALE_ESTOMPE_TOKEN
+    env_file: .env
     volumes: [estompe-data:/data]
     expose: ["8080"]
     networks: [plbls-net, postgres-net]

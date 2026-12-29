@@ -82,8 +82,19 @@ un rôle qui contient un droit d'administration. Si aucun des deux ne donne `est
 `POST /v1/invited-access`, réservé au jeton d'Estompe, donne ces mêmes rôles à la personne qui ouvre le lien d'un administrateur
 (journal : `access.invite`, avec l'auteur du lien et le serveur). À chaque appel, aegis vérifie que l'auteur du lien administre **encore**
 les accès : rôle Keycloak `TANIERE_ROLE` relu par `GET /internal/users/{id}/roles` de la passerelle
-(même jeton que l'annuaire), et son compte Keycloak est actif. Passerelle muette : rien n'est donné. Un compte dont un administrateur s'est déjà occupé (rôle, groupe,
+(même jeton que l'annuaire), et son compte Keycloak est actif, avec un second facteur. Passerelle muette : rien n'est donné. Un compte dont un administrateur s'est déjà occupé (rôle, groupe,
 règle ou ligne de journal) n'est jamais ouvert par un lien : un accès retiré ou refusé ne revient pas ainsi.
+
+### Demandes d'accès
+
+Une demande par compte et par permission, dans la table `access_requests`. Estompe la transmet au nom de la personne (`POST /v1/access-requests`) et relit
+les siennes (`GET /v1/access-requests?sub=`) ; Tanière les liste et les refuse (`/v1/admin/access-requests`). Une demande dont l'accès est donné disparaît ;
+un refus reste, et ferme aussi l'entrée par invitation.
+
+## Suspension
+
+`PUT` et `DELETE /v1/admin/accounts/{sub}/suspension` suspendent ou rétablissent un compte pour tout Plbls : aegis le demande à la passerelle, qui le désactive dans
+Keycloak et ferme ses sessions, puis ne donne plus aucun droit au compte et prévient les applications (message `compte`). Un administrateur ne peut pas être suspendu.
 
 ## Cache et propagation
 

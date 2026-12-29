@@ -4,6 +4,7 @@ use commun::config::nettoie;
 pub struct Config {
     pub port: u16,
     pub database_url: String,
+    pub conservation_jours: i32,
     pub jeton_taniere: String,
     pub jeton_nas: String,
 }
@@ -12,15 +13,11 @@ impl Config {
     pub fn from_env(brut: impl Fn(&str) -> Option<String>) -> Result<Self, String> {
         let env = |k: &str| brut(k).map(|v| nettoie(&v)).filter(|v| !v.is_empty());
         let database_url = commun::env::url_base(&brut, "grenier")?;
-        let port = match env("GRENIER_PORT") {
-            None => 8080,
-            Some(v) => v
-                .parse()
-                .map_err(|_| format!("GRENIER_PORT invalide : {v}"))?,
-        };
+        let port = commun::env::nombre(&brut, "GRENIER_PORT")?;
         Ok(Self {
             port,
             database_url,
+            conservation_jours: commun::env::entier_requis(&brut, "GRENIER_CONSERVATION_JOURS")?,
             jeton_taniere: env("TANIERE_TOKEN").unwrap_or_default(),
             jeton_nas: env("GRENIER_NAS_TOKEN").unwrap_or_default(),
         })
@@ -37,6 +34,7 @@ mod tests {
                 .iter()
                 .find(|(c, _)| *c == k)
                 .map(|(_, v)| v.to_string())
+                .or_else(|| commun::env::reglage_du_depot(k))
         })
     }
 

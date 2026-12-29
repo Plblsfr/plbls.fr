@@ -63,9 +63,8 @@ ports | sort -u >"$travail/ports"
   fi
 } >"$travail/lignes"
 
-depuis=()
-if [ -f "$etat/curseur" ]; then cp "$etat/curseur" "$travail/curseur"; else depuis=(--since=-2min); fi
-journalctl --quiet --output=json --cursor-file="$travail/curseur" "${depuis[@]}" _UID=0 -t sshd -t sshd-session -t sudo |
+if [ -f "$etat/curseur" ]; then cp "$etat/curseur" "$travail/curseur"; else journalctl --quiet --lines=1 --cursor-file="$travail/curseur" >/dev/null; fi
+journalctl --quiet --output=json --cursor-file="$travail/curseur" _UID=0 -t sshd -t sshd-session -t sudo |
   jq -c -n -f "$(dirname "$0")/vps.jq" >>"$travail/lignes"
 
 split -l 1000 "$travail/lignes" "$travail/lot."

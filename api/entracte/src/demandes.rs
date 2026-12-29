@@ -23,8 +23,6 @@ use crate::{
     tvmaze,
 };
 
-const EN_ATTENTE_MAX: i64 = 20;
-
 const COLONNES_DEMANDE: &str =
     "d.id, d.genre, d.tmdb_id, d.saisons, d.titre, d.annee, d.affiche, d.etat, d.motif,
     d.envoyee, d.erreur_envoi, d.cree_le, d.maj";
@@ -545,12 +543,13 @@ pub async fn creer(
         .fetch_one(&mut *tx)
         .await
         .map_err(bd)?;
-        if en_attente > EN_ATTENTE_MAX {
+        if en_attente > state.config().demandes_max {
             return Err(erreur(
                 StatusCode::CONFLICT,
                 "too_many_pending",
                 &format!(
-                    "Tu as déjà {EN_ATTENTE_MAX} demandes en attente. Attends une réponse avant d’en faire une autre."
+                    "Tu as déjà {} demandes en attente. Attends une réponse avant d’en faire une autre.",
+                    state.config().demandes_max
                 ),
             ));
         }

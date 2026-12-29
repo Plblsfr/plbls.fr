@@ -19,7 +19,7 @@
   let suite = $state(false)
   let erreurSuite = $state('')
 
-  const nomCompte = (sub: string) => app.nomDuCompte(sub, sub)
+  const nomCompte = app.nomDuCompte
   const puces = $derived([
     { cle: 'ip', nom: `Adresse ${filtres.ip}`, vu: filtres.ip },
     { cle: 'compte', nom: `Compte ${nomCompte(filtres.user ?? '')}`, vu: filtres.user },
@@ -42,7 +42,7 @@
     erreurSuite = ''
     try {
       const p = await sentinelleApi.journal({ ...filtres, before: String(vue.logs.at(-1)?.id) })
-      if (demandee === cle && page.data === vue) page.data = { more: p.more, logs: [...vue.logs, ...p.logs] }
+      if (demandee === cle && page.data === vue) page.data = { ...p, logs: [...vue.logs, ...p.logs] }
     } catch (e) {
       erreurSuite = messageOf(e, 'Impossible de lire la suite.')
     } finally {
@@ -105,7 +105,7 @@
       {#if page.data.more}<div><Bouton variante="contour" occupe={suite} onclick={continuer}>Afficher la suite</Bouton></div>{/if}
     {/if}
   {/if}
-  <p class="v-note">Les lignes courantes sont gardées 7 jours, les refus, les erreurs, les connexions, les actions d’administration et le VPS 30 jours.</p>
+  {#if page.data}<p class="v-note">Les lignes courantes sont gardées {page.data.retention.routine_days} jours, les refus, les erreurs, les connexions, les actions d’administration et le VPS {page.data.retention.days} jours.</p>{/if}
 </section>
 
 <style>

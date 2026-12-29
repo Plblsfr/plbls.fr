@@ -1,5 +1,6 @@
 pub mod catalogue;
 pub mod comptes;
+pub mod demandes;
 pub mod droits;
 pub mod groupes;
 pub mod journal;
@@ -30,6 +31,7 @@ pub fn router() -> OpenApiRouter<AppState> {
         .merge(groupes::router())
         .merge(droits::router())
         .merge(journal::router())
+        .merge(demandes::router())
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]

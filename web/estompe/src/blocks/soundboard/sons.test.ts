@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FREQUENCE_SON, SON_DUREE_MAX_MS, SON_TAILLE_MAX, bornesSilence, doitJouer, encoderWav, extrait, nomPropose, nomValide, normaliser, prise } from './sons'
+import { FREQUENCE_SON, SON_DUREE_MAX_MS, bornesSilence, doitJouer, encoderWav, extrait, nomPropose, nomValide, normaliser, prise } from './sons'
 
 describe('doitJouer', () => {
   const v = { channelId: 'a', connecte: true, sourd: false }
@@ -69,7 +69,7 @@ describe('enregistrement au micro', () => {
     expect(p.echantillons.length).toBe((FREQUENCE_SON * SON_DUREE_MAX_MS) / 1000)
     expect(p.debut).toBe(0)
     expect(p.fin).toBe(p.echantillons.length)
-    expect(extrait(p).size).toBeLessThanOrEqual(SON_TAILLE_MAX)
+    expect(extrait(p).size).toBeLessThanOrEqual(1 << 20)
     expect(extrait({ ...p, debut: 10, fin: 5 }).size).toBe(46)
   })
 })

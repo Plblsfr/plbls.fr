@@ -8,7 +8,7 @@
   import { Recorder } from '../../lib/recorder.svelte'
   import { micCause } from '../vocal/voice.svelte'
   import { soundboard } from './soundboard.svelte'
-  import { FORMATS_SON, SON_DUREE_MAX_MS, SON_TAILLE_MAX, SONS_PAR_SERVEUR, decoderMono, extrait, nomPropose, nomValide, prise, type Prise } from './sons'
+  import { FORMATS_SON, SON_DUREE_MAX_MS, decoderMono, extrait, nomPropose, nomValide, prise, type Prise } from './sons'
 
   let { detail }: { detail: ServerDetail } = $props()
 
@@ -42,7 +42,7 @@
   function stage(file?: File) {
     if (!file) return
     if (!FORMATS_SON.includes(file.type)) return notify.fail('Son MP3, OGG ou WAV attendu')
-    if (file.size > SON_TAILLE_MAX) return notify.fail(`Son trop lourd : ${sizeLabel(SON_TAILLE_MAX)} au plus`)
+    if (file.size > app.maximums.sound_bytes) return notify.fail(`Son trop lourd : ${sizeLabel(app.maximums.sound_bytes)} au plus`)
     pending = { file, url: URL.createObjectURL(file), name: nomPropose(file.name) }
   }
   async function enregistrer() {
@@ -99,8 +99,8 @@
 </script>
 
 <section class="v-card sb">
-  <div class="sb-h"><h2 class="sb-t grow">Sons du serveur</h2><span class="v-mono v-mute">{sons.length} / {SONS_PAR_SERVEUR} sons</span></div>
-  <p class="v-note">Joués depuis le bouton « Sons » d’un salon vocal, entendus par tous ses participants. MP3, OGG ou WAV de {sizeLabel(SON_TAILLE_MAX)} au plus, ou enregistré au micro ({SON_DUREE_MAX_MS / 1000} s au plus).</p>
+  <div class="sb-h"><h2 class="sb-t grow">Sons du serveur</h2><span class="v-mono v-mute">{sons.length} / {app.maximums.sounds} sons</span></div>
+  <p class="v-note">Joués depuis le bouton « Sons » d’un salon vocal, entendus par tous ses participants. MP3, OGG ou WAV de {sizeLabel(app.maximums.sound_bytes)} au plus, ou enregistré au micro ({SON_DUREE_MAX_MS / 1000} s au plus).</p>
   {#if rec.state === 'recording' || conversion}
     <div class="v-well sb-rec" role="group" aria-label="Enregistrement au micro">
       {#if conversion}
@@ -134,10 +134,10 @@
         <Bouton compact disabled={!nomValide(pending.name)} onclick={add}>Ajouter</Bouton>
       </div>
     </div>
-  {:else if sons.length < SONS_PAR_SERVEUR}
+  {:else if sons.length < app.maximums.sounds}
     <div class="sb-drop" class:over role="group" aria-label="Ajouter un son" ondragover={(e) => { e.preventDefault(); over = true }} ondragleave={() => (over = false)} ondrop={(e) => { e.preventDefault(); over = false; stage(e.dataTransfer?.files[0]) }}>
       <span class="sb-drop-i"><Icon name="onde" size={28} /></span>
-      <span class="grow sb-col"><b><span class="a-la-souris">Glisse un son ici</span><span class="au-doigt">Choisis un son</span></b><span class="v-note">MP3, OGG ou WAV · {sizeLabel(SON_TAILLE_MAX)} au plus</span></span>
+      <span class="grow sb-col"><b><span class="a-la-souris">Glisse un son ici</span><span class="au-doigt">Choisis un son</span></b><span class="v-note">MP3, OGG ou WAV · {sizeLabel(app.maximums.sound_bytes)} au plus</span></span>
       <div class="sb-acts">
         <Bouton variante="contour" compact icone="mic" occupe={ouverture} onclick={enregistrer}>Enregistrer</Bouton>
         <BoutonFichier compact accept={FORMATS_SON.join(',')} onfichiers={([f]) => stage(f)}>Ajouter un son</BoutonFichier>

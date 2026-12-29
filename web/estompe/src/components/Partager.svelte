@@ -7,11 +7,9 @@
 <script lang="ts" generics="R extends string">
   import { tick } from 'svelte'
   import { Alerte, Attente, Bouton, BoutonIcone, Modal } from '@plbls/ui-svelte'
-  import { envoyerA, personnesProposees, type Destinataire } from '../lib/destinataires'
+  import { messagerie, nomDuCompte, type Destinataire } from '../socle/messagerie'
   import { router } from '../lib/route.svelte'
-  import { app } from '../lib/store.svelte'
   import { notify } from '../lib/ui'
-  import ChoixDestinataire from './ChoixDestinataire.svelte'
   import PersonneCompte from './PersonneCompte.svelte'
 
   let { nom, explication, droits, partages, erreur: panne = '', contenu, partager, retirer, relire, onclose }: {
@@ -27,27 +25,28 @@
     onclose: () => void
   } = $props()
 
+  const m = messagerie()
   let choix = $state<string[]>([])
   // svelte-ignore state_referenced_locally
   let droit = $state<R>(droits[0].valeur)
   let recherche = $state('')
   let adresse = $state('')
-  let parAdresse = $state(false)
+  let parAdresse = $state(!m)
   let occupe = $state(false)
   let erreur = $state('')
   let fait = $state.raw<{ texte: string; href?: string } | null>(null)
 
-  const gens = $derived(personnesProposees()
+  const gens = $derived((m?.personnes() ?? [])
     .filter((d) => d.compte && !partages?.some((p) => p.account === d.compte))
     .map((d) => ({ ...d, groupe: undefined })))
   const choisi = $derived(gens.find((d) => d.cle === choix[0]))
   const adresseEntiere = $derived(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adresse.trim()))
   const pret = $derived(parAdresse ? adresseEntiere : !!choisi)
-  const nomDe = (p: Partage<R>) => app.nomDuCompte(p.account, p.name || p.email)
+  const nomDe = (p: Partage<R>) => nomDuCompte(p.account, p.name || p.email)
 
   async function prevenir(d: Destinataire): Promise<{ texte: string; href?: string }> {
     try {
-      return { texte: `Partagé avec ${d.nom}, qui a reçu un message.`, href: await envoyerA(d, contenu) }
+      return { texte: `Partagé avec ${d.nom}, qui a reçu un message.`, href: await m!.envoyer(d, contenu) }
     } catch {
       return { texte: `Partagé avec ${d.nom}, mais le message pour le lui dire n’a pas pu partir.` }
     }
@@ -64,12 +63,12 @@
     try {
       const r = await partager(d ? { account: d.compte!, name: d.nom } : { email: adresse.trim().toLowerCase() }, droit)
       if (r.erreur) { erreur = r.erreur; return }
-      const personne = d ?? personnesProposees().find((x) => x.compte && x.compte === r.compte)
-      fait = personne ? await prevenir(personne) : { texte: `Partagé avec ${adresse.trim()}. Dis-le-lui : cette personne n’est pas dans tes serveurs.` }
+      const personne = d ?? (m?.personnes() ?? []).find((x) => x.compte && x.compte === r.compte)
+      fait = personne ? await prevenir(personne) : { texte: `Partagé avec ${adresse.trim()}. Dis-le-lui${m ? ' : cette personne n’est pas dans tes serveurs' : ''}.` }
       choix = []
       recherche = ''
       adresse = ''
-      parAdresse = false
+      parAdresse = !m
     } finally {
       occupe = false
       await tick()
@@ -100,15 +99,15 @@
     {#if erreur}<Alerte ton="danger">{erreur}</Alerte>{/if}
     <form class="partager-form" onsubmit={ajouter}>
       <p class="v-note">{explication}</p>
-      {#if parAdresse}
+      {#if parAdresse || !m}
         <div class="plbls-field">
           <label class="plbls-field__label" for="partager-adresse">Adresse e-mail de son compte plbls.fr</label>
           <input id="partager-adresse" class="plbls-input" type="email" autocomplete="off" bind:value={adresse} />
         </div>
       {:else}
-        <ChoixDestinataire label="Partager avec" {gens} bind:choix bind:recherche desactive={occupe} vide="Personne à qui partager pour l’instant." />
+        <m.ChoixDestinataire label="Partager avec" {gens} bind:choix bind:recherche desactive={occupe} vide="Personne à qui partager pour l’instant." />
       {/if}
-      <button type="button" class="partager-autre" onclick={() => { parAdresse = !parAdresse; erreur = '' }}>{parAdresse ? 'Choisir dans mes serveurs' : 'Quelqu’un hors de tes serveurs ?'}</button>
+      {#if m}<button type="button" class="partager-autre" onclick={() => { parAdresse = !parAdresse; erreur = '' }}>{parAdresse ? 'Choisir dans mes serveurs' : 'Quelqu’un hors de tes serveurs ?'}</button>{/if}
       <div class="partager-pied">
         <select class="plbls-select" aria-label="Droit" bind:value={droit}>{#each droits as d (d.valeur)}<option value={d.valeur}>{d.label}</option>{/each}</select>
         <Bouton type="submit" disabled={!pret} {occupe}>{choisi && !parAdresse ? `Partager avec ${choisi.nom}` : 'Partager'}</Bouton>

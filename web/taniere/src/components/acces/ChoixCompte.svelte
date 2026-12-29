@@ -8,7 +8,7 @@
   let { label = 'Personne', exclus = [], onPick }: { label?: string; exclus?: string[]; onPick: (c: CompteResume) => void } = $props()
   let q = $state('')
   let trouves = $state.raw<CompteResume[] | null>(null)
-  const gens = $derived((trouves ?? []).filter((c) => !exclus.includes(c.sub)).map((c): Ligne => ({ cle: c.sub, nom: nomPersonne(c), pseudo: c.pseudo, detail: c.email ?? undefined, mots: `${c.email ?? ''} ${c.sub}`, compte: c })))
+  const gens = $derived((trouves ?? []).filter((c) => !exclus.includes(c.sub)).map((c): Ligne => ({ cle: c.sub, nom: nomPersonne(c), detail: c.email ?? undefined, mots: `${c.email ?? ''} ${c.sub}`, compte: c })))
 
   $effect(() => {
     const t = q.trim()
@@ -18,6 +18,6 @@
   })
 </script>
 
-{#snippet photo(l: Ligne)}<Avatar nom={l.nom} userId={l.compte.user_id} taille="sm" />{/snippet}
+{#snippet photo(l: Ligne)}<Avatar nom={l.nom} cle={l.cle} taille="sm" />{/snippet}
 
-<ChoixPersonne {label} placeholder="Nom, pseudo ou e-mail" {gens} {photo} filtrer={false} bind:recherche={q} introuvable={trouves ? 'Personne à ce nom.' : 'Recherche…'} vide={trouves ? 'Personne à ajouter.' : 'Recherche…'} onchoix={(l) => { q = ''; onPick(l.compte) }} />
+<ChoixPersonne {label} placeholder="Nom ou e-mail" {gens} {photo} filtrer={false} bind:recherche={q} introuvable={trouves ? 'Personne à ce nom.' : 'Recherche…'} vide={trouves ? 'Personne à ajouter.' : 'Recherche…'} onchoix={(l) => { q = ''; onPick(l.compte) }} />

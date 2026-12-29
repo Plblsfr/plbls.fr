@@ -21,7 +21,6 @@ use crate::{
     outils::{non_trouve, write_err, write_json},
 };
 
-const TUILES_PAR_MINUTE: usize = 300;
 const BLOC: usize = 512;
 const ENTREE: usize = 16;
 const INDEX_MAX: usize = 16 << 20;
@@ -97,7 +96,7 @@ async fn lire<T: Send + 'static>(
 }
 
 pub async fn version(State(state): State<AppState>, p: Personne) -> Reponse {
-    limiter(&state.limiteur_carte, &p, TUILES_PAR_MINUTE)?;
+    limiter(&state.limiteur_carte, &p, state.config().tuiles_minute)?;
     let version = lire(&state, |c| lire_version(&File::open(c)?)).await?;
     Ok(write_json(StatusCode::OK, &json!({"version": version})))
 }
@@ -111,7 +110,7 @@ pub async fn tuile(
     if niveau > 2 || tuile >= 1 << 22 {
         return Err(absente());
     }
-    limiter(&state.limiteur_carte, &p, TUILES_PAR_MINUTE)?;
+    limiter(&state.limiteur_carte, &p, state.config().tuiles_minute)?;
     let octets = lire(&state, move |c| {
         lire_tuile(c, &version, niveau | tuile << 3)
     })

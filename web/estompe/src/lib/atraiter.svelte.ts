@@ -12,7 +12,7 @@ class ATraiter {
   relire = async () => {
     const [demandes, taniere] = await Promise.all([
       app.movies && app.entracteMe?.permissions.admin ? entracteApi.adminRequests({ state: 'en_attente' }).then((r) => r.items.length, () => this.demandes) : 0,
-      app.isAdmin && config.taniereUrl ? requestAt<{ total: number }>(config.taniereUrl, 'GET', '/api/attente/nombre').then((r) => r.total, () => this.taniere) : 0,
+      app.isAdmin && config.taniereApiUrl ? requestAt<{ total: number }>(config.taniereApiUrl, 'GET', '/api/attente/nombre').then((r) => r.total, () => this.taniere) : 0,
     ])
     this.demandes = demandes
     this.taniere = taniere

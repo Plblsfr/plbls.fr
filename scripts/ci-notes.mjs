@@ -3,16 +3,17 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { composantsModifies } from './ci-plan.mjs'
 import { versionsParComposant } from './ci-retention.mjs'
-import { CHANGELOG, sectionEnAttente } from './estompe/changelog.mjs'
+import { CHANGELOG, sectionEnAttente, separer } from './estompe/changelog.mjs'
 
 function entree(ligne) {
-  const texte = ligne.replace(/^- \[.\] /, '').replace(/\s*\bNon (?:fait|vérifié) :.*$/, '')
-  const [, titre, suite] = texte.match(/^(.+?[.!?])(?:\s+(.*))?$/) ?? [null, texte, '']
+  const { titre, suite } = separer(ligne)
   return `- **${titre}**${suite ? ` ${suite}` : ''}`
 }
 
+export const corpsSection = (section, titre) => section.split('\n').slice(1).map((l) => (l.startsWith('- [') ? entree(l) : l.replace(/^### /, titre))).join('\n').trim()
+
 export function notes(section, composants) {
-  const corps = section.split('\n').slice(1).map((l) => (l.startsWith('- [') ? entree(l) : l.replace(/^### /, '## '))).join('\n').trim()
+  const corps = corpsSection(section, '## ')
   const lignes = composants.map(({ nom, version, images, depreciee }) =>
     `| ${nom} | ${version} | ${images.map((i) => `\`ghcr.io/plblsfr/${i}:${version}\``).join('<br>')} | ${depreciee ?? ''} |`)
   return [
