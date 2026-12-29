@@ -24,7 +24,7 @@ services:
       - "+xgroup|create"
     volumes: [redis-data:/data]
     expose: ["6379"]
-    networks: [plbls-net]
+    networks: [plbls-net, redis-net]
     healthcheck:
       test: ["CMD-SHELL", "redis-cli ping | grep -Eq 'PONG|NOAUTH'"]
       interval: 10s
@@ -33,6 +33,8 @@ services:
 
 networks:
   plbls-net:
+    external: true
+  redis-net:
     external: true
 
 volumes:
