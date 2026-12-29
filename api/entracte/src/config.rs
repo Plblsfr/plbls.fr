@@ -65,51 +65,18 @@ pub struct Intro {
 
 impl Intro {
     pub fn from_env(env: impl Fn(&str) -> Option<String>) -> Result<Self, String> {
-        let lu = |k: &str| env(k).map(|v| nettoie(&v)).filter(|v| !v.is_empty());
         let i = Intro {
-            analyse: nombre(
-                "ENTRACTE_INTRO_ANALYSE_SECONDES",
-                lu("ENTRACTE_INTRO_ANALYSE_SECONDES"),
-                600,
-            )?,
-            min: nombre(
-                "ENTRACTE_INTRO_MIN_SECONDES",
-                lu("ENTRACTE_INTRO_MIN_SECONDES"),
-                15.0,
-            )?,
-            max: nombre(
-                "ENTRACTE_INTRO_MAX_SECONDES",
-                lu("ENTRACTE_INTRO_MAX_SECONDES"),
-                120.0,
-            )?,
-            bits: nombre("ENTRACTE_INTRO_BITS", lu("ENTRACTE_INTRO_BITS"), 8)?,
-            trou: nombre(
-                "ENTRACTE_INTRO_TROU_SECONDES",
-                lu("ENTRACTE_INTRO_TROU_SECONDES"),
-                3.0,
-            )?,
-            consensus: nombre(
-                "ENTRACTE_INTRO_CONSENSUS",
-                lu("ENTRACTE_INTRO_CONSENSUS"),
-                0.6,
-            )?,
-            tolerance: nombre(
-                "ENTRACTE_INTRO_TOLERANCE_SECONDES",
-                lu("ENTRACTE_INTRO_TOLERANCE_SECONDES"),
-                5.0,
-            )?,
-            analyse_fin: nombre(
-                "ENTRACTE_GENERIQUE_ANALYSE_SECONDES",
-                lu("ENTRACTE_GENERIQUE_ANALYSE_SECONDES"),
-                600,
-            )?,
-            max_fin: nombre(
-                "ENTRACTE_GENERIQUE_MAX_SECONDES",
-                lu("ENTRACTE_GENERIQUE_MAX_SECONDES"),
-                600.0,
-            )?,
-            nice: nombre("ENTRACTE_INTRO_NICE", lu("ENTRACTE_INTRO_NICE"), 19)?,
-            fpcalc: lu("ENTRACTE_FPCALC").unwrap_or_else(|| "fpcalc".into()),
+            analyse: commun::env::nombre(&env, "ENTRACTE_INTRO_ANALYSE_SECONDES")?,
+            min: commun::env::nombre(&env, "ENTRACTE_INTRO_MIN_SECONDES")?,
+            max: commun::env::nombre(&env, "ENTRACTE_INTRO_MAX_SECONDES")?,
+            bits: commun::env::nombre(&env, "ENTRACTE_INTRO_BITS")?,
+            trou: commun::env::nombre(&env, "ENTRACTE_INTRO_TROU_SECONDES")?,
+            consensus: commun::env::nombre(&env, "ENTRACTE_INTRO_CONSENSUS")?,
+            tolerance: commun::env::nombre(&env, "ENTRACTE_INTRO_TOLERANCE_SECONDES")?,
+            analyse_fin: commun::env::nombre(&env, "ENTRACTE_GENERIQUE_ANALYSE_SECONDES")?,
+            max_fin: commun::env::nombre(&env, "ENTRACTE_GENERIQUE_MAX_SECONDES")?,
+            nice: commun::env::nombre(&env, "ENTRACTE_INTRO_NICE")?,
+            fpcalc: commun::env::requise(&env, "ENTRACTE_FPCALC")?,
         };
         let fini = |v: f64| v.is_finite();
         if !(fini(i.min) && fini(i.max) && i.min > 0.0 && i.max > i.min) {
@@ -215,13 +182,6 @@ pub struct Config {
     pub intro: Intro,
 }
 
-fn nombre<T: std::str::FromStr>(nom: &str, valeur: Option<String>, defaut: T) -> Result<T, String> {
-    match valeur {
-        None => Ok(defaut),
-        Some(v) => v.parse().map_err(|_| format!("{nom} invalide : {v}")),
-    }
-}
-
 fn sans_slash(url: String) -> String {
     url.trim_end_matches('/').to_string()
 }
@@ -316,19 +276,11 @@ impl Config {
         let mode_materiel = ModeMateriel::lire(&mode).ok_or_else(|| {
             format!("ENTRACTE_TRANSCODE_MODE inconnu : {mode} (cpu, vaapi, qsv, nvenc)")
         })?;
-        let go: u64 = nombre(
-            "ENTRACTE_TRANSCODE_MAX_GO",
-            env("ENTRACTE_TRANSCODE_MAX_GO"),
-            20,
-        )?;
-        let minutes: u64 = nombre("ENTRACTE_SYNC_MINUTES", env("ENTRACTE_SYNC_MINUTES"), 15)?;
-        let inactivite: u64 = nombre(
-            "ENTRACTE_INACTIVITE_SECONDES",
-            env("ENTRACTE_INACTIVITE_SECONDES"),
-            300,
-        )?;
+        let go: u64 = commun::env::nombre(&brut, "ENTRACTE_TRANSCODE_MAX_GO")?;
+        let minutes: u64 = commun::env::nombre(&brut, "ENTRACTE_SYNC_MINUTES")?;
+        let inactivite: u64 = commun::env::nombre(&brut, "ENTRACTE_INACTIVITE_SECONDES")?;
         Ok(Self {
-            port: nombre("ENTRACTE_PORT", env("ENTRACTE_PORT"), 8080)?,
+            port: commun::env::nombre(&brut, "ENTRACTE_PORT")?,
             database_url,
             gateway_url,
             cookie: commun::env::requise(&brut, "GATEWAY_COOKIE")?,
@@ -346,44 +298,26 @@ impl Config {
             radarr: arr("ENTRACTE_RADARR")?,
             sonarr: arr("ENTRACTE_SONARR")?,
             tmdb_cle: env("ENTRACTE_TMDB_API_KEY").unwrap_or_default(),
-            tmdb_url: sans_slash(
-                env("ENTRACTE_TMDB_URL").unwrap_or_else(|| "https://api.themoviedb.org".into()),
-            ),
-            tmdb_images: sans_slash(
-                env("ENTRACTE_TMDB_IMAGES_URL").unwrap_or_else(|| "https://image.tmdb.org".into()),
-            ),
-            tvmaze_url: sans_slash(
-                env("ENTRACTE_TVMAZE_URL").unwrap_or_else(|| "https://api.tvmaze.com".into()),
-            ),
-            langue: env("ENTRACTE_LANGUE").unwrap_or_else(|| "fr-FR".into()),
+            tmdb_url: sans_slash(commun::env::requise(&brut, "ENTRACTE_TMDB_URL")?),
+            tmdb_images: sans_slash(commun::env::requise(&brut, "ENTRACTE_TMDB_IMAGES_URL")?),
+            tvmaze_url: sans_slash(commun::env::requise(&brut, "ENTRACTE_TVMAZE_URL")?),
+            langue: commun::env::requise(&brut, "ENTRACTE_LANGUE")?,
             chemins: correspondances(&env("ENTRACTE_CHEMINS").unwrap_or_default())?,
-            medias: PathBuf::from(env("ENTRACTE_MEDIAS").unwrap_or_else(|| "/srv/medias".into())),
+            medias: PathBuf::from(commun::env::requise(&brut, "ENTRACTE_MEDIAS")?),
             periode_synchro: Duration::from_secs(minutes * 60),
-            ffmpeg: env("ENTRACTE_FFMPEG").unwrap_or_else(|| "ffmpeg".into()),
-            ffprobe: env("ENTRACTE_FFPROBE").unwrap_or_else(|| "ffprobe".into()),
-            dossier_transcodage: PathBuf::from(
-                env("ENTRACTE_TRANSCODE_DIR").unwrap_or_else(|| "/tmp/entracte".into()),
-            ),
+            ffmpeg: commun::env::requise(&brut, "ENTRACTE_FFMPEG")?,
+            ffprobe: commun::env::requise(&brut, "ENTRACTE_FFPROBE")?,
+            dossier_transcodage: PathBuf::from(commun::env::requise(
+                &brut,
+                "ENTRACTE_TRANSCODE_DIR",
+            )?),
             transcodage_max_octets: go.saturating_mul(1 << 30),
             mode_materiel,
-            peripherique: env("ENTRACTE_TRANSCODE_DEVICE")
-                .unwrap_or_else(|| "/dev/dri/renderD128".into()),
-            transcodage_vitesse: nombre(
-                "ENTRACTE_TRANSCODE_VITESSE",
-                env("ENTRACTE_TRANSCODE_VITESSE"),
-                2.0,
-            )?,
-            transcodage_threads: nombre(
-                "ENTRACTE_TRANSCODE_THREADS",
-                env("ENTRACTE_TRANSCODE_THREADS"),
-                0,
-            )?,
-            max_flux: nombre("ENTRACTE_MAX_FLUX", env("ENTRACTE_MAX_FLUX"), 2)?,
-            max_transcodages: nombre(
-                "ENTRACTE_MAX_TRANSCODAGES",
-                env("ENTRACTE_MAX_TRANSCODAGES"),
-                2,
-            )?,
+            peripherique: commun::env::requise(&brut, "ENTRACTE_TRANSCODE_DEVICE")?,
+            transcodage_vitesse: commun::env::nombre(&brut, "ENTRACTE_TRANSCODE_VITESSE")?,
+            transcodage_threads: commun::env::nombre(&brut, "ENTRACTE_TRANSCODE_THREADS")?,
+            max_flux: commun::env::nombre(&brut, "ENTRACTE_MAX_FLUX")?,
+            max_transcodages: commun::env::nombre(&brut, "ENTRACTE_MAX_TRANSCODAGES")?,
             inactivite: Duration::from_secs(inactivite.max(1)),
             vapid_publique: env("VAPID_PUBLIC_KEY").unwrap_or_default(),
             vapid_privee: env("VAPID_PRIVATE_KEY").unwrap_or_default(),
@@ -398,6 +332,9 @@ impl Config {
             "DATABASE_URL" => Some("postgres://test".to_string()),
             "GATEWAY_URL" => Some("http://gateway.test".to_string()),
             "GATEWAY_COOKIE" => Some("__Secure-plbls_sid".to_string()),
+            "ENTRACTE_TMDB_URL" | "ENTRACTE_TMDB_IMAGES_URL" | "ENTRACTE_TVMAZE_URL" => {
+                Some("http://catalogue.test".to_string())
+            }
             _ => commun::env::reglage_du_depot(k),
         })
         .expect("configuration de test");
@@ -420,6 +357,9 @@ mod tests {
                 .or_else(|| match k {
                     "GATEWAY_URL" => Some("https://gw".to_string()),
                     "GATEWAY_COOKIE" => Some("sid".to_string()),
+                    "ENTRACTE_TMDB_URL" | "ENTRACTE_TMDB_IMAGES_URL" | "ENTRACTE_TVMAZE_URL" => {
+                        Some("http://catalogue.test".to_string())
+                    }
                     _ => commun::env::reglage_du_depot(k),
                 })
         })

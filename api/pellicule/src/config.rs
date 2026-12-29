@@ -32,13 +32,6 @@ pub struct Config {
     pub s3: S3,
 }
 
-fn nombre<T: std::str::FromStr>(nom: &str, valeur: Option<String>, defaut: T) -> Result<T, String> {
-    match valeur {
-        None => Ok(defaut),
-        Some(v) => v.parse().map_err(|_| format!("{nom} invalide : {v}")),
-    }
-}
-
 fn sans_slash(url: String) -> String {
     url.trim_end_matches('/').to_string()
 }
@@ -48,11 +41,7 @@ impl Config {
         let env = |k: &str| brut(k).map(|v| nettoie(&v)).filter(|v| !v.is_empty());
         let requis = |k: &str| env(k).ok_or_else(|| format!("{k} est obligatoire"));
         let database_url = commun::env::url_base(&brut, "pellicule")?;
-        let corbeille_jours = nombre(
-            "PELLICULE_CORBEILLE_JOURS",
-            env("PELLICULE_CORBEILLE_JOURS"),
-            30,
-        )?;
+        let corbeille_jours = commun::env::nombre(&brut, "PELLICULE_CORBEILLE_JOURS")?;
         if !(1..=3650).contains(&corbeille_jours) {
             return Err(format!(
                 "PELLICULE_CORBEILLE_JOURS invalide : {corbeille_jours} (1 à 3650)"
@@ -74,7 +63,7 @@ impl Config {
             secret_key: requis("PELLICULE_S3_SECRET_KEY")?,
         };
         Ok(Self {
-            port: nombre("PELLICULE_PORT", env("PELLICULE_PORT"), 8080)?,
+            port: commun::env::nombre(&brut, "PELLICULE_PORT")?,
             database_url,
             gateway_url: commun::env::url_gateway(&brut)?,
             cookie: commun::env::requise(&brut, "GATEWAY_COOKIE")?,
@@ -87,9 +76,7 @@ impl Config {
                 .map(sans_slash)
                 .zip(env("AEGIS_TOKEN_PELLICULE")),
             origines: commun::env::origines(&brut, "PELLICULE_ALLOWED_ORIGINS"),
-            envois: PathBuf::from(
-                env("PELLICULE_ENVOIS_DIR").unwrap_or_else(|| "/data/envois".into()),
-            ),
+            envois: PathBuf::from(commun::env::requise(&brut, "PELLICULE_ENVOIS_DIR")?),
             corbeille_jours,
             cle,
             s3,

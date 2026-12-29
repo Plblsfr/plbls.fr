@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { lireEnv } from './estompe/tauri-adresses.mjs'
 
@@ -19,10 +19,25 @@ export const EXCEPTIONS = [
 
 export const ignore = (f) => f === 'plbls.env' || /^(docs|changelog\.d)\/|\.md$|(^|\/)(vendor|e2e|bruno|tests?|androidTest)\/|\.(test|spec)\.\w+$|(^|\/)(tests?|testutil|tests_\w+)\.rs$|^scripts\/(security|python)\//.test(f)
 
+const horsTests = (texte) => texte.split(/^#\[cfg\(test\)\]\n(?:#\[.*\]\n)*(?:pub(?:\([^)]*\))? )?mod \w+ \{/m)[0]
+const NOM = '"[A-Z][A-Z0-9]*_[A-Z0-9_]+"'
+const VALEUR = '(?:"[^"]+"|[1-9])'
+const SECOURS = new RegExp(`\\w\\(${NOM},\\s*"[^"]+"|${NOM}[^;{}]*?\\.unwrap_or(?:_else)?\\((?:\\|\\w*\\|\\s*)?${VALEUR}`, 'g')
+
+export function valeursDeSecours(texte) {
+  const code = horsTests(texte)
+  return [...code.matchAll(SECOURS)].map((m) => ({ ligne: code.slice(0, m.index).split('\n').length, texte: m[0].replace(/\s+/g, ' ') }))
+}
+
+export function verifierSecours() {
+  const fichiers = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', 'api/**/*.rs'], { cwd: racine, encoding: 'utf8' }).trim().split('\n').filter((f) => !ignore(f) && existsSync(`${racine}/${f}`))
+  return fichiers.flatMap((f) => valeursDeSecours(readFileSync(`${racine}/${f}`, 'utf8')).map((a) => `${f}:${a.ligne} : ${a.texte.slice(0, 160)}`))
+}
+
 export function adressesEnDur(texte, domaine, rust = false) {
   const d = domaine.replaceAll('.', '\\.')
   const motif = new RegExp(`[\\w*-]+\\.${d}(?![\\w-]|\\.\\w)|(?://|@)${d}(?![\\w-]|\\.\\w)|(['"\`])\\.?${d}\\1|(?:https?|wss?)://(?!localhost)[a-z][\\w-]*:\\d`)
-  const code = rust ? texte.split(/^#\[cfg\(test\)\]\n(?:#\[.*\]\n)*(?:pub(?:\([^)]*\))? )?mod \w+ \{/m)[0] : texte
+  const code = rust ? horsTests(texte) : texte
   return code.split('\n').flatMap((ligne, i) => (!COMMENTAIRE.test(ligne) && motif.test(ligne) ? [{ ligne: i + 1, texte: ligne.trim() }] : []))
 }
 
@@ -40,5 +55,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.error(`Adresse écrite dans le code. La mettre dans plbls.env et la lire par sa variable (AGENTS.md, « Adresses ») :\n${trouvees.map((t) => `  ${t}`).join('\n')}`)
     process.exit(1)
   }
-  console.log('Adresses : aucune écrite dans le code')
+  const secours = verifierSecours()
+  if (secours.length) {
+    console.error(`Valeur de secours écrite dans le code. La mettre dans plbls.env et exiger la variable avec commun::env::requise ou nombre (AGENTS.md, « Adresses et réglages ») :\n${secours.map((t) => `  ${t}`).join('\n')}`)
+    process.exit(1)
+  }
+  console.log('Adresses et valeurs de secours : aucune écrite dans le code')
 }

@@ -8,13 +8,11 @@ pub struct Settings {
     pub identity: Identity,
     #[serde(default)]
     pub redis: Redis,
-    #[serde(default)]
     pub cache: Cache,
     #[serde(default)]
     pub services: Services,
     #[serde(default)]
     pub gateway: Gateway,
-    #[serde(default)]
     pub annuaire: Annuaire,
     #[serde(default)]
     pub ressources: Ressources,
@@ -48,20 +46,7 @@ pub struct Redis {
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Cache {
-    #[serde(default = "ttl_defaut")]
     pub ttl_secs: u64,
-}
-
-impl Default for Cache {
-    fn default() -> Self {
-        Cache {
-            ttl_secs: ttl_defaut(),
-        }
-    }
-}
-
-fn ttl_defaut() -> u64 {
-    600
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -80,20 +65,7 @@ impl Gateway {
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Annuaire {
-    #[serde(default = "sync_defaut")]
     pub sync_minutes: u64,
-}
-
-impl Default for Annuaire {
-    fn default() -> Self {
-        Annuaire {
-            sync_minutes: sync_defaut(),
-        }
-    }
-}
-
-fn sync_defaut() -> u64 {
-    15
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -219,6 +191,7 @@ mod tests {
             ("AEGIS_TOKEN_ESTOMPE", "a"),
             ("AEGIS_TOKEN_ENTRACTE", "b"),
             ("AEGIS__RESSOURCES__ALLOWED_HOSTS", "estompe-api"),
+            ("TANIERE_ROLE", "administrateur"),
         ]))
         .unwrap();
         assert_eq!(

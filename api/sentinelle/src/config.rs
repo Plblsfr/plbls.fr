@@ -26,12 +26,7 @@ impl Config {
             },
             "sentinelle",
         )?;
-        let port = match env("SENTINELLE_PORT") {
-            None => 8080,
-            Some(v) => v
-                .parse()
-                .map_err(|_| format!("SENTINELLE_PORT invalide : {v}"))?,
-        };
+        let port = commun::env::nombre(&brut, "SENTINELLE_PORT")?;
         Ok(Self {
             port,
             database_url,

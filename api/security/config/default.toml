@@ -4,6 +4,9 @@ bind = "0.0.0.0:8080"
 # Apps Windows, Mac et Android d'Estompe (elles s'authentifient par Bearer) ; extensions : "chrome-extension://<id>", "https://<id>.chromiumapp.org"
 extra_origins = ["https://tauri.localhost", "tauri://localhost", "http://tauri.localhost"]
 
+# Durée de vie d'un WebSocket relayé, en secondes
+ws_max_lifetime_secs = 900
+
 [oidc]
 # issuer : KEYCLOAK_ISSUER (plbls.env)
 client_id = "plbls-gateway"

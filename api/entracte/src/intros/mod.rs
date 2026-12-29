@@ -845,9 +845,7 @@ pub async fn lancer(
         "usage : entracte {COMMANDE} <dossier d'une saison>"
     ))?;
     let cfg = Intro::from_env(&env)?;
-    let ffmpeg = env("ENTRACTE_FFMPEG")
-        .filter(|v| !v.trim().is_empty())
-        .unwrap_or_else(|| "ffmpeg".into());
+    let ffmpeg = commun::env::requise(&env, "ENTRACTE_FFMPEG")?;
     let fichiers = videos(CheminFs::new(&dossier))?;
     if fichiers.len() < 2 {
         return Err(format!(
@@ -855,9 +853,7 @@ pub async fn lancer(
             fichiers.len()
         ));
     }
-    let ffprobe = env("ENTRACTE_FFPROBE")
-        .filter(|v| !v.trim().is_empty())
-        .unwrap_or_else(|| "ffprobe".into());
+    let ffprobe = commun::env::requise(&env, "ENTRACTE_FFPROBE")?;
     let outil = empreinte::outil(&ffmpeg, &cfg.fpcalc)
         .await
         .ok_or("Chromaprint indisponible : ni muxer chromaprint dans ffmpeg, ni fpcalc")?;

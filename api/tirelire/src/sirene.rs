@@ -9,7 +9,6 @@ use tokio::sync::Mutex;
 
 use crate::{chiffrement::Coffre, classement, naf, normalisation, personnes};
 
-pub const URL_PUBLIQUE: &str = "https://recherche-entreprises.api.gouv.fr/search";
 pub const DELAI: Duration = Duration::from_secs(3);
 pub const INTERVALLE: Duration = Duration::from_millis(200);
 pub const NON_TROUVE_RETENTE: i32 = 30;

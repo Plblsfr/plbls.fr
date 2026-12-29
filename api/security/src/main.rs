@@ -128,6 +128,7 @@ mod tests {
             ("GATEWAY_ESSAIS_MOT_DE_PASSE", "10"),
             ("GATEWAY_ENVOIS_CODE", "5"),
             ("GATEWAY_ESSAIS_CODE", "5"),
+            ("GATEWAY__INTERNAL__MAX_PAGE_SIZE", "100"),
             ("GATEWAY__OIDC__CLIENT_SECRET", "cs"),
         ]))
         .unwrap();

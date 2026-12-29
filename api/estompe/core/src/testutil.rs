@@ -47,8 +47,15 @@ pub fn config_avec(extra: &[(&str, &str)]) -> Config {
             (k.starts_with("MAX_")
                 || k.ends_with("_PAR_HEURE")
                 || k.ends_with("_SIMULTANEES")
-                || k == "ERRORS_RETENTION_DAYS")
-                .then(|| commun::env::reglage_du_depot(k))?
+                || [
+                    "ERRORS_RETENTION_DAYS",
+                    "LISTEN_ADDR",
+                    "DATA_DIR",
+                    "AEGIS_REDIS_PREFIX",
+                    "TRANSCRIBE_MODEL",
+                ]
+                .contains(&k))
+            .then(|| commun::env::reglage_du_depot(k))?
         })
     })
     .expect("configuration de test")

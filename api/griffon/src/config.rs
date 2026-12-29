@@ -18,13 +18,6 @@ pub struct Config {
     pub cle: Cle,
 }
 
-fn nombre<T: std::str::FromStr>(nom: &str, valeur: Option<String>, defaut: T) -> Result<T, String> {
-    match valeur {
-        None => Ok(defaut),
-        Some(v) => v.parse().map_err(|_| format!("{nom} invalide : {v}")),
-    }
-}
-
 fn sans_slash(url: String) -> String {
     url.trim_end_matches('/').to_string()
 }
@@ -33,11 +26,7 @@ impl Config {
     pub fn from_env(brut: impl Fn(&str) -> Option<String>) -> Result<Self, String> {
         let env = |k: &str| brut(k).map(|v| nettoie(&v)).filter(|v| !v.is_empty());
         let database_url = commun::env::url_base(&brut, "griffon")?;
-        let corbeille_jours = nombre(
-            "GRIFFON_CORBEILLE_JOURS",
-            env("GRIFFON_CORBEILLE_JOURS"),
-            30,
-        )?;
+        let corbeille_jours = commun::env::nombre(&brut, "GRIFFON_CORBEILLE_JOURS")?;
         if !(1..=3650).contains(&corbeille_jours) {
             return Err(format!(
                 "GRIFFON_CORBEILLE_JOURS invalide : {corbeille_jours} (1 à 3650)"
@@ -48,7 +37,7 @@ impl Config {
                 .ok_or("GRIFFON_CHIFFREMENT_CLE est obligatoire (openssl rand -base64 32)")?,
         )?;
         Ok(Self {
-            port: nombre("GRIFFON_PORT", env("GRIFFON_PORT"), 8080)?,
+            port: commun::env::nombre(&brut, "GRIFFON_PORT")?,
             database_url,
             gateway_url: commun::env::url_gateway(&brut)?,
             cookie: commun::env::requise(&brut, "GATEWAY_COOKIE")?,
@@ -58,9 +47,7 @@ impl Config {
                 .map(sans_slash)
                 .zip(env("AEGIS_TOKEN_GRIFFON")),
             origines: commun::env::origines(&brut, "GRIFFON_ALLOWED_ORIGINS"),
-            fichiers: PathBuf::from(
-                env("GRIFFON_FICHIERS_DIR").unwrap_or_else(|| "/data/fichiers".into()),
-            ),
+            fichiers: PathBuf::from(commun::env::requise(&brut, "GRIFFON_FICHIERS_DIR")?),
             corbeille_jours,
             cle,
         })

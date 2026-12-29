@@ -37,15 +37,10 @@ impl Config {
     pub fn from_env(brut: impl Fn(&str) -> Option<String>) -> Result<Self, String> {
         let env = |k: &str| brut(k).map(|v| nettoie(&v)).filter(|v| !v.is_empty());
         let requis = |k: &str| env(k).ok_or_else(|| format!("{k} manquant"));
-        let port = |k: &str, defaut: u16| {
-            env(k).map_or(Ok(defaut), |v| {
-                v.parse().map_err(|_| format!("{k} invalide : {v}"))
-            })
-        };
         let adresse = |k: &str| commun::env::url_requise(&brut, k);
         Ok(Self {
-            port: port("TANIERE_PORT", 8080)?,
-            port_public: port("TANIERE_PUBLIC_PORT", 8081)?,
+            port: commun::env::nombre(&brut, "TANIERE_PORT")?,
+            port_public: commun::env::nombre(&brut, "TANIERE_PUBLIC_PORT")?,
             database_url: commun::env::url_base(&brut, "taniere")?,
             url: adresse("TANIERE_URL")?,
             origines: commun::env::origines(&brut, "TANIERE_ALLOWED_ORIGINS"),
@@ -59,7 +54,7 @@ impl Config {
             gateway_publique: adresse("GATEWAY_URL")?,
             jeton_gateway: requis("GATEWAY_INTERNE_TOKEN")?,
             jeton: requis("TANIERE_TOKEN")?,
-            role: env("TANIERE_ROLE").unwrap_or_else(|| "administrateur".into()),
+            role: requis("TANIERE_ROLE")?,
             services: SERVICES
                 .iter()
                 .map(|nom| {
@@ -73,7 +68,7 @@ impl Config {
                     url: u.trim_end_matches('/').to_string(),
                     jeton,
                 }),
-            web: PathBuf::from(env("TANIERE_WEB_DIR").unwrap_or_else(|| "/app/web".into())),
+            web: PathBuf::from(requis("TANIERE_WEB_DIR")?),
         })
     }
 }
@@ -91,7 +86,11 @@ mod tests {
         })
     }
 
-    const REQUIS: [(&str, &str); 16] = [
+    const REQUIS: [(&str, &str); 20] = [
+        ("TANIERE_PORT", "8080"),
+        ("TANIERE_PUBLIC_PORT", "8081"),
+        ("TANIERE_ROLE", "administrateur"),
+        ("TANIERE_WEB_DIR", "/app/web"),
         ("TANIERE_CAPTURE_MO", "10"),
         ("TANIERE_SIGNALEMENTS_HEURE", "5"),
         ("TANIERE_CAPTURES_MAX", "5"),
