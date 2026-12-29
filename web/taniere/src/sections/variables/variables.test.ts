@@ -65,9 +65,9 @@ describe('rotation et perte', () => {
   it('monter une durée ne perd rien, la baisser ou changer une clé si', () => {
     const jours = variable('J', ['vigie'], { loss: 'Tout', value: '30' })
     expect(['30', '60', '7'].map((valeur) => faitPerdre(une(jours, { J: { valeur } })))).toEqual([false, false, true])
-    const cle = variable('C', ['griffon'], { loss: 'Tout', secret: true })
+    const cle = variable('C', ['tirelire'], { loss: 'Tout', secret: true })
     expect(faitPerdre(une(cle, { C: { valeur: 'x' } }))).toBe(true)
-    expect(faitPerdre(une(variable('C', ['griffon'], { loss: 'Tout', secret: true, filled: false }), { C: { valeur: 'x' } }))).toBe(false)
+    expect(faitPerdre(une(variable('C', ['tirelire'], { loss: 'Tout', secret: true, filled: false }), { C: { valeur: 'x' } }))).toBe(false)
   })
   it('pas de renouvellement d’un geste pour une clé externe, à perte, d’un site ou du coffre', () => {
     const libre = variable('A', ['aegis'], { secret: true })

@@ -82,7 +82,6 @@ configs:
       CREATE DATABASE estompe;
       CREATE DATABASE sablier;
       CREATE DATABASE tirelire;
-      CREATE DATABASE griffon;
       CREATE DATABASE escale;
       CREATE DATABASE pellicule;
       CREATE DATABASE vigie;

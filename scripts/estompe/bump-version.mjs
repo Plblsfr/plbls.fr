@@ -1,7 +1,7 @@
 // Sans argument (CI, sur develop, quand une PR vers main est ouverte) : écrit dans .version les versions de main montées d'après les fusions pas encore livrées,
 // une seule montée par élément (minor s'il y a une feat/, sinon patch), et les recopie dans les manifestes des services. Relancé, donne le même résultat.
 // Fusions pas encore livrées : celles de develop qui suivent, sur la première lignée de main, le dernier commit qui a modifié .version.
-// Une version majeure écrite à la main sur develop est gardée.
+// Une version majeure écrite à la main sur develop est gardée ; un élément retiré de .version sur develop le reste.
 // Avec --manifestes : écrit la version de chaque service de .version (un service Rust absent de .version garde son manifeste) dans api/<service>/Cargo.toml, Cargo.lock, packages/ui/package.json et package-lock.json.
 // Avec --apply (build des apps) : écrit les versions de .version dans les tauri.conf.json, Cargo.toml et Cargo.lock de apps/estompe/{windows,android}.
 // Les chemins sont relatifs à la racine du dépôt.
@@ -50,10 +50,12 @@ if (process.argv.includes('--manifestes')) {
 } else {
   const depuis = git('log', '-1', '--first-parent', '--format=%H', 'origin/main', '--', '.version')
   const commits = git('rev-list', '--first-parent', '--merges', '--reverse', `${depuis}..HEAD`).split('\n').filter(Boolean)
-  const next = pendingVersions(JSON.parse(git('show', 'origin/main:.version')), commits.map((c) => ({
+  const publiees = JSON.parse(git('show', 'origin/main:.version'))
+  const next = pendingVersions(publiees, commits.map((c) => ({
     subject: git('log', '-1', '--format=%s', c),
     files: git('diff', '--name-only', `${c}^1`, c).split('\n').filter(Boolean),
   })))
+  for (const e of Object.keys(publiees)) if (!(e in versions)) delete next[e]
   const majeure = (v) => Number((v ?? '0').split('.')[0])
   for (const [e, v] of Object.entries(versions)) if (majeure(v) > majeure(next[e])) next[e] = v
   ecrireJson('.version', next)

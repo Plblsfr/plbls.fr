@@ -29,12 +29,11 @@ const LECTURES_PAR_ADRESSE: usize = 60;
 const LECTURES_EN_TOUT: usize = 600;
 const DEMANDES: usize = 10;
 
-const SERVICES: [(&str, &str, &str); 7] = [
+const SERVICES: [(&str, &str, &str); 6] = [
     ("estompe", "Plbls", catalogue::ACCES),
     ("films", "Entracte", "entracte:access"),
     ("stats", "Stats", "sablier:access"),
     ("tirelire", "Tirelire", "tirelire:access"),
-    ("griffon", "Griffon", "griffon:access"),
     ("pellicule", "Pellicule", "pellicule:access"),
     ("voyages", "Voyages", "escale:access"),
 ];
@@ -91,7 +90,7 @@ const DOC: &[Doc] = &[
         HttpMethod::Post,
         "/me/access-requests",
         "compte",
-        "Demander l'accès (`service` : `estompe`, `films`, `stats`, `tirelire`, `griffon`, `pellicule` ou `voyages`). \
+        "Demander l'accès (`service` : `estompe`, `films`, `stats`, `tirelire`, `pellicule` ou `voyages`). \
          Une demande par service ; les administrateurs reçoivent un message privé",
         &[
             ("200", "`state` : `pending`, `refused` ou `granted`"),

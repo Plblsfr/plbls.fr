@@ -87,7 +87,7 @@ mod tests {
     fn le_fichier_du_depot_se_lit() {
         let f: BTreeMap<String, Fiche> =
             toml::from_str(include_str!("../../../variables.toml")).unwrap();
-        assert!(f["GRIFFON_CHIFFREMENT_CLE"].perte.is_some());
+        assert!(f["TIRELIRE_CHIFFREMENT_CLE"].perte.is_some());
         assert!(f["TANIERE_TOKEN"].secret && f["TANIERE_TOKEN"].rotation_jours.is_some());
         assert!(f["DATABASE_PASSWORD"].si_changee.is_some());
     }

@@ -4,11 +4,6 @@
 "application/json",
 "{\"error\":\"unauthorized\",\"message\":\"connexion requise\"}"
 ],
-"GET http://localhost:18098/me": [
-401,
-"application/json",
-"{\"error\":\"unauthorized\",\"message\":\"connexion requise\"}"
-],
 "GET http://localhost:18096/me": [
 401,
 "application/json",

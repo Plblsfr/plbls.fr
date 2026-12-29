@@ -17,11 +17,11 @@ describe('éléments concernés', () => {
     expect(concerned(['apps/estompe/crates/core/src/lib.rs'])).toEqual(['app'])
     expect(concerned(['apps/estompe/android/src-tauri/a.rs'])).toEqual(['app'])
   })
-  it('docs, CI, autres projets et .version : aucun', () => expect(concerned(['docs/estompe/a.md', '.github/workflows/x.yml', '.version', 'web/autre/src/a.ts', 'api/autre/src/main.rs', 'Cargo.lock', 'docs/griffon/openapi.yaml'])).toEqual([]))
+  it('docs, CI, autres projets et .version : aucun', () => expect(concerned(['docs/estompe/a.md', '.github/workflows/x.yml', '.version', 'web/autre/src/a.ts', 'api/autre/src/main.rs', 'Cargo.lock', 'docs/escale/openapi.yaml'])).toEqual([]))
   it('services : leur dossier, api/commun/ pour chaque service Rust', () => {
-    expect(concerned(['api/griffon/src/main.rs', 'packages/ui/src/a.css']).sort()).toEqual(['griffon', 'ui'])
+    expect(concerned(['api/tirelire/src/main.rs', 'packages/ui/src/a.css']).sort()).toEqual(['tirelire', 'ui'])
     expect(concerned(['api/security/Cargo.toml'])).toEqual(['security'])
-    expect(concerned(['api/commun/src/lib.rs']).sort()).toEqual(['aegis', 'entracte', 'escale', 'grenier', 'griffon', 'pellicule', 'regie', 'sablier', 'security', 'sentinelle', 'taniere', 'tirelire', 'vigie'])
+    expect(concerned(['api/commun/src/lib.rs']).sort()).toEqual(['aegis', 'entracte', 'escale', 'grenier', 'pellicule', 'regie', 'sablier', 'security', 'sentinelle', 'taniere', 'tirelire', 'vigie'])
   })
   it('services : un fichier .md ne compte pas', () => expect(concerned(['api/entracte/README.md', 'packages/ui/CHANGELOG.md', 'api/commun/NOTES.md'])).toEqual([]))
 })
@@ -42,10 +42,10 @@ describe('version', () => {
     expect(nextVersions(v, merge('fix/a'), ['docs/estompe/a.md'])).toEqual(v)
   })
   it('services : même règle que les éléments d\'Estompe', () => {
-    const v = { api: '0.1.0', griffon: '0.3.0', ui: '2.0.2' }
-    expect(nextVersions(v, merge('feat/a'), ['api/griffon/src/x.rs'])).toEqual({ ...v, griffon: '0.4.0' })
+    const v = { api: '0.1.0', tirelire: '0.3.0', ui: '2.0.2' }
+    expect(nextVersions(v, merge('feat/a'), ['api/tirelire/src/x.rs'])).toEqual({ ...v, tirelire: '0.4.0' })
     expect(nextVersions(v, merge('fix/a'), ['packages/ui/src/a.css'])).toEqual({ ...v, ui: '2.0.3' })
-    expect(nextVersions(v, merge('release/x'), ['api/griffon/src/x.rs'])).toEqual(v)
+    expect(nextVersions(v, merge('release/x'), ['api/tirelire/src/x.rs'])).toEqual(v)
   })
   it('les fusions en attente montent chaque élément une seule fois : minor s\'il y a une feat/, sinon patch', () => {
     const v = { api: '0.1.0', app: '0.3.0' }

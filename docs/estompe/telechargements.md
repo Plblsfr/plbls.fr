@@ -1,7 +1,7 @@
 # Téléchargements
 
 Tout fichier qu'Estompe enregistre sur l'appareil passe par `telecharger()` (`web/estompe/src/lib/telechargements.svelte.ts`) : pièces jointes,
-messages vocaux, images et vidéos de la visionneuse, films et épisodes d'Entracte, exports (journal de debug, notes de Griffon, données de Sablier,
+messages vocaux, images et vidéos de la visionneuse, films et épisodes d'Entracte, exports (journal de debug, données de Sablier,
 traces GPX d'Escale, logs d'un signalement, mesures de l'app Windows). Aucun composant ne crée plus de lien `<a download>` lui-même.
 
 ## Emplacement

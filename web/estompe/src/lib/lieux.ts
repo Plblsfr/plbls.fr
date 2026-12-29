@@ -20,7 +20,6 @@ const MOTS: Record<string, string> = {
   [hrefs.tirelire('evolution')]: 'graphique historique',
   [hrefs.tirelire('abonnements')]: 'paiements réguliers prélèvements loyer',
   [hrefs.tirelire('import')]: 'relevé banque pdf',
-  [hrefs.griffon('corbeille')]: 'supprimées',
   [hrefs.voyages('vehicules')]: 'mes véhicules voiture consommation',
   [hrefs.admin('stats')]: 'chiffres configuration versions',
   [hrefs.admin('bot')]: 'message à tout le monde bot annonce',

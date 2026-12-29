@@ -6,8 +6,8 @@ test('toutes les images du compose sont analysées', () => {
   const compose = composes()
   const l = images(compose)
   assert.equal(l.length, new Set(compose.match(/^ +image: .+$/gm)).size)
-  assert.ok(l.includes('ghcr.io/plblsfr/griffon:latest') && !l.some((i) => i.includes('$')))
-  assert.equal(nomImage('ghcr.io/plblsfr/griffon:latest'), 'Image griffon:latest')
+  assert.ok(l.includes('ghcr.io/plblsfr/tirelire:latest') && !l.some((i) => i.includes('$')))
+  assert.equal(nomImage('ghcr.io/plblsfr/tirelire:latest'), 'Image tirelire:latest')
   assert.equal(nomImage('redis:8-alpine@sha256:ab'), 'Image redis:8-alpine')
 })
 

@@ -5,8 +5,8 @@ const AT = '2026-12-28T19:00:00Z'
 const MOI = { sub: 'kc-camille', name: 'Camille', plbls: 'https://plbls.fr', gateway: 'https://api.plbls.fr/security', version: '0.1.0' }
 const NOMS = ['security', 'aegis', 'estompe-api', 'web']
 const DEMANDE = { id: 'd1', sub: 'kc-mallory', name: 'Mallory', permission: 'estompe:access', created_at: AT }
-const permission = (key: string, label: string) => ({ name: `griffon:${key}`, key, label, category: '', description: '', resource_type: null, open_default: false, obsolete_at: null, rules_count: 0 })
-const ROLE = { id: 'r1', name: 'Notes', description: '', system: null, accounts_count: 0, groups_count: 0, rules_count: 0 }
+const permission = (key: string, label: string) => ({ name: `tirelire:${key}`, key, label, category: '', description: '', resource_type: null, open_default: false, obsolete_at: null, rules_count: 0 })
+const ROLE = { id: 'r1', name: 'Budget', description: '', system: null, accounts_count: 0, groups_count: 0, rules_count: 0 }
 
 const place = (service: string, p = {}) => ({ service, in_coolify: true, deployed: true, filled: true, locked: false, value: null, ...p })
 const variable = (name: string, services: string[], v = {}, p = {}) => ({ name, role: `Rôle de ${name}`, known: true, secret: true, optional: false, external: false, loss: null, note: null, advised_days: null, filled: true, differs: false, locked: false, vault: false, in_coolify: true, changed_at: AT, value: null, same: null, places: services.map((s) => place(s, p)), ...v })
@@ -36,7 +36,7 @@ async function simuler(page: Page, moi: (r: Route) => Promise<void> = (r) => r.f
     if (chemin === '/api/moi') return moi(r)
     if (chemin === '/api/attente') return r.fulfill({ json: { total: demandes.length, missing: [], access: demandes, reports: [], monitors: [], alerts: [] } })
     if (chemin === '/api/aegis/v1/admin/accounts/kc-mallory/access') { demandes = []; return r.fulfill({ json: { can_enter: true } }) }
-    if (chemin === '/api/aegis/v1/admin/catalog') return r.fulfill({ json: { apps: [{ key: 'griffon', name: 'Griffon', permissions: [permission('access', 'Ouvrir Griffon')], resource_types: [] }] } })
+    if (chemin === '/api/aegis/v1/admin/catalog') return r.fulfill({ json: { apps: [{ key: 'tirelire', name: 'Tirelire', permissions: [permission('access', 'Ouvrir Tirelire')], resource_types: [] }] } })
     if (chemin === '/api/aegis/v1/admin/roles') return r.fulfill({ json: [ROLE] })
     if (chemin === '/api/aegis/v1/admin/roles/r1') return r.fulfill({ json: { ...ROLE, rules: [], bindings: [] } })
     if (chemin === '/api/deploiement/services') return r.fulfill({ json: { services: NOMS.map((name) => ({ uuid: name, name, running: true, status: 'running' })), order: [['security', 'aegis'], ['web']] } })
@@ -93,9 +93,9 @@ test('l’accueil donne l’accès à une personne qui attend', async ({ page })
 test('un interrupteur donne un service à un rôle', async ({ page }) => {
   const ecrits = await simuler(page)
   await page.goto('/#/droits')
-  await page.getByRole('checkbox', { name: 'Griffon' }).click()
+  await page.getByRole('checkbox', { name: 'Tirelire' }).click()
   await page.getByRole('button', { name: 'Enregistrer' }).click()
-  await expect.poll(() => ecrits.find((e) => e.methode === 'PUT')).toMatchObject({ chemin: '/api/aegis/v1/admin/roles/r1', corps: { name: 'Notes', rules: [{ permission: 'griffon:access', resource: '*', effect: 'allow' }] } })
+  await expect.poll(() => ecrits.find((e) => e.methode === 'PUT')).toMatchObject({ chemin: '/api/aegis/v1/admin/roles/r1', corps: { name: 'Budget', rules: [{ permission: 'tirelire:access', resource: '*', effect: 'allow' }] } })
 })
 
 test('le plateau : glisser change les étapes, lancer les envoie dans cet ordre', async ({ page }) => {

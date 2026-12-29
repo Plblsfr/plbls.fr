@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { Bouton, BoutonIcone, confirmer } from '@plbls/ui-svelte'
+  import { BoutonIcone, confirmer } from '@plbls/ui-svelte'
   import { modeleDictee, type Dictee } from '../lib/dictee.svelte'
   import { notify } from '../lib/ui'
 
-  let { dictee, commencer, texte = false, class: classe = '' }: { dictee: Dictee; commencer: () => (texte: string) => boolean; texte?: boolean; class?: string } = $props()
+  let { dictee, commencer, class: classe = '' }: { dictee: Dictee; commencer: () => (texte: string) => boolean; class?: string } = $props()
 
   const label = $derived(dictee.phase === 'ecoute' ? 'Arrêter la dictée' : dictee.phase === 'fin' ? 'Fin de la dictée…' : 'Dicter')
   const raison = $derived(dictee.actif ? '' : dictee.raison)
@@ -23,11 +23,7 @@
 </script>
 
 {#if dictee.visible}
-  {#if texte}
-    <Bouton variante="contour" compact {icone} {...commun} class="dictee-bouton {etat} {classe}">{label}</Bouton>
-  {:else}
-    <BoutonIcone {icone} {label} titre={commun.title} {...commun} class="dictee-bouton {etat} {classe}" />
-  {/if}
+  <BoutonIcone {icone} {label} titre={commun.title} {...commun} class="dictee-bouton {etat} {classe}" />
 {/if}
 
 <style>

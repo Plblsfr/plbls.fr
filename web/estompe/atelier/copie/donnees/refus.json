@@ -4,11 +4,6 @@
 "application/json",
 "{\"events\":[]}\n"
 ],
-"GET http://localhost:18098/me": [
-200,
-"application/json",
-"{\"email\":\"mallory@exemple.fr\",\"name\":\"Mallory Inconnu\",\"permissions\":{\"access\":false},\"sub\":\"kc-mallory\"}"
-],
 "GET http://localhost:18099/me": [
 200,
 "application/json",

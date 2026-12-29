@@ -8,7 +8,6 @@ import { sablier } from '../sections/sablier/sablier.svelte'
 import { lienSablierActif, liensSablier } from '../sections/sablier/sablier'
 import { ONGLETS, ongletActif, vueDe } from '../sections/tirelire/vues'
 import { serviceInscrit, type LienService } from '../socle/registre'
-import { LIENS as LIENS_GRIFFON, lienActif as lienGriffonActif, vueDe as vueGriffon } from '../sections/griffon/vues'
 
 export type OngletsService = { titre: string; icon: IconName; liens: LienService[] }
 
@@ -23,10 +22,6 @@ export function ongletsService(r: Route): OngletsService | undefined {
   if (r.name === 'tirelire') {
     const actif = ongletActif(vueDe(r.section, r.id))
     return { titre: 'Tirelire', icon: 'comptes', liens: ONGLETS.map((o) => ({ href: o.href, label: o.label, actif: actif === o.id })) }
-  }
-  if (r.name === 'griffon') {
-    const actif = lienGriffonActif(vueGriffon(r.section, r.id))
-    return { titre: 'Griffon', icon: 'notes', liens: LIENS_GRIFFON.map((l) => ({ href: l.href, label: l.label, actif: actif === l.id })) }
   }
   if (r.name === 'service') {
     const s = serviceInscrit(r.service)

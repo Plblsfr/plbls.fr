@@ -30,12 +30,6 @@ services = ["aegis", "estompe"]
 secret = true
 rotation_jours = 90
 
-[AEGIS_TOKEN_GRIFFON]
-role = "Jeton de l'application chez aegis"
-services = ["aegis", "griffon"]
-secret = true
-rotation_jours = 90
-
 [AEGIS_TOKEN_PELLICULE]
 role = "Jeton de l'application chez aegis"
 services = ["aegis", "pellicule"]
@@ -62,26 +56,26 @@ rotation_jours = 90
 
 [AEGIS_URL]
 role = "Adresse du service de droits"
-services = ["entracte", "escale", "estompe", "griffon", "pellicule", "sablier", "security", "tirelire"]
+services = ["entracte", "escale", "estompe", "pellicule", "sablier", "security", "tirelire"]
 
 [DATABASE_CONNEXIONS_MAX]
 role = "Connexions à la base par service"
-services = ["aegis", "entracte", "escale", "grenier", "griffon", "pellicule", "sablier", "sentinelle", "taniere", "tirelire", "vigie"]
+services = ["aegis", "entracte", "escale", "grenier", "pellicule", "sablier", "sentinelle", "taniere", "tirelire", "vigie"]
 
 [DATABASE_PASSWORD]
 role = "Mot de passe de la base de données commune"
-services = ["aegis", "entracte", "escale", "estompe", "grenier", "griffon", "pellicule", "sablier", "taniere", "tirelire", "vigie"]
+services = ["aegis", "entracte", "escale", "estompe", "grenier", "pellicule", "sablier", "taniere", "tirelire", "vigie"]
 secret = true
 si_changee = "À changer aussi dans PostgreSQL."
 rotation_jours = 180
 
 [DATABASE_URL]
 role = "Adresse de la base de données commune"
-services = ["aegis", "entracte", "escale", "estompe", "grenier", "griffon", "pellicule", "sablier", "sentinelle", "taniere", "tirelire", "vigie"]
+services = ["aegis", "entracte", "escale", "estompe", "grenier", "pellicule", "sablier", "sentinelle", "taniere", "tirelire", "vigie"]
 
 [DATABASE_USER]
 role = "Compte de la base de données"
-services = ["aegis", "entracte", "escale", "estompe", "grenier", "griffon", "pellicule", "sablier", "taniere", "tirelire", "vigie"]
+services = ["aegis", "entracte", "escale", "estompe", "grenier", "pellicule", "sablier", "taniere", "tirelire", "vigie"]
 
 [ENTRACTE_SERVICE_TOKEN]
 role = "Salon cinéma entre Estompe et Entracte"
@@ -113,7 +107,7 @@ services = ["security", "web"]
 
 [GATEWAY_COOKIE]
 role = "Nom du cookie de connexion"
-services = ["entracte", "escale", "estompe", "griffon", "pellicule", "sablier", "security", "taniere", "tirelire"]
+services = ["entracte", "escale", "estompe", "pellicule", "sablier", "security", "taniere", "tirelire"]
 si_changee = "Déconnecte tout le monde."
 
 [GATEWAY_IDENTITE_SECRET]
@@ -130,11 +124,11 @@ rotation_jours = 90
 
 [GATEWAY_INTERNE_URL]
 role = "Adresse de la connexion entre services"
-services = ["aegis", "entracte", "escale", "estompe", "griffon", "pellicule", "sablier", "taniere", "tirelire"]
+services = ["aegis", "entracte", "escale", "estompe", "pellicule", "sablier", "taniere", "tirelire"]
 
 [GATEWAY_URL]
 role = "Adresse de la connexion"
-services = ["entracte", "escale", "estompe", "griffon", "pellicule", "sablier", "security", "taniere", "tirelire", "web"]
+services = ["entracte", "escale", "estompe", "pellicule", "sablier", "security", "taniere", "tirelire", "web"]
 
 [GEOPF_URL]
 role = "Cartes et adresses de l'IGN"
@@ -176,7 +170,7 @@ services = ["aegis", "estompe", "security"]
 
 [RUST_LOG]
 role = "Niveau de détail des journaux"
-services = ["aegis", "dictee", "entracte", "escale", "estompe", "grenier", "griffon", "pellicule", "regie", "sablier", "security", "sentinelle", "taniere", "tirelire", "vigie"]
+services = ["aegis", "dictee", "entracte", "escale", "estompe", "grenier", "pellicule", "regie", "sablier", "security", "sentinelle", "taniere", "tirelire", "vigie"]
 facultative = true
 
 [SABLIER_ESTOMPE_TOKEN]
@@ -202,11 +196,11 @@ services = ["entracte", "escale", "estompe", "sablier"]
 
 [SENTINELLE_INTERNE_URL]
 role = "Où les services envoient leurs journaux"
-services = ["aegis", "entracte", "escale", "estompe", "grenier", "griffon", "pellicule", "regie", "sablier", "security", "taniere", "tirelire", "vigie"]
+services = ["aegis", "entracte", "escale", "estompe", "grenier", "pellicule", "regie", "sablier", "security", "taniere", "tirelire", "vigie"]
 
 [SENTINELLE_TOKEN]
 role = "Pour envoyer les journaux à Sentinelle"
-services = ["aegis", "entracte", "escale", "estompe", "grenier", "griffon", "pellicule", "regie", "sablier", "security", "sentinelle", "taniere", "tirelire", "vigie"]
+services = ["aegis", "entracte", "escale", "estompe", "grenier", "pellicule", "regie", "sablier", "security", "sentinelle", "taniere", "tirelire", "vigie"]
 secret = true
 rotation_jours = 90
 
@@ -266,7 +260,7 @@ services = ["estompe", "web"]
 
 [WEB_PUBLIC_URL]
 role = "Adresse de Plbls dans un navigateur"
-services = ["entracte", "escale", "estompe", "griffon", "pellicule", "sablier", "security", "taniere", "tirelire", "web"]
+services = ["entracte", "escale", "estompe", "pellicule", "sablier", "security", "taniere", "tirelire", "web"]
 
 # Aegis
 
@@ -926,40 +920,6 @@ role = "Version de l'image"
 services = ["grenier"]
 facultative = true
 
-# Griffon
-
-[GRIFFON_ALLOWED_ORIGINS]
-role = "Sites et apps acceptés"
-services = ["griffon"]
-
-[GRIFFON_CHIFFREMENT_CLE]
-role = "Chiffre les fichiers joints aux notes"
-services = ["griffon"]
-secret = true
-perte = "Les fichiers déjà joints aux notes deviennent illisibles."
-
-[GRIFFON_CORBEILLE_JOURS]
-role = "Jours passés dans la corbeille"
-services = ["griffon"]
-perte = "Baisser ce nombre efface les notes plus anciennes de la corbeille."
-
-[GRIFFON_FICHIER_MAX_MO]
-role = "Taille maximale d'un fichier, en Mo"
-services = ["griffon"]
-
-[GRIFFON_FICHIERS_DIR]
-role = "Dossier des fichiers des notes"
-services = ["griffon"]
-
-[GRIFFON_PORT]
-role = "Port d'écoute"
-services = ["griffon"]
-
-[GRIFFON_TAG]
-role = "Version de l'image"
-services = ["griffon"]
-facultative = true
-
 # LiveKit
 
 [LIVEKIT_PORT_TCP]
@@ -1537,10 +1497,6 @@ services = ["web"]
 
 [ESCALE_PUBLIC_URL]
 role = "Adresse de l'API d'Escale"
-services = ["web"]
-
-[GRIFFON_PUBLIC_URL]
-role = "Adresse de l'API de Griffon"
 services = ["web"]
 
 [PELLICULE_APP_CHEMIN]

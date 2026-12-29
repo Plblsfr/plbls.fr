@@ -39,10 +39,7 @@ describe('route de la section Tirelire', () => {
     expect(parseHash('#/tirelire/operations/42?q=x')).toEqual({ name: 'tirelire', section: 'operations', id: '42', requete: 'q=x' })
     expect(parseHash('#/tirelire/operations?')).toEqual({ name: 'tirelire', section: 'operations', id: undefined })
     expect(sectionDe(parseHash('#/tirelire').name)).toBe('autre')
-    expect(parseHash('#/griffon/note/0b8f')).toEqual({ name: 'griffon', section: 'note', id: '0b8f' })
-    expect(parseHash('#/griffon/recherche?q=cr%C3%AApe')).toEqual({ name: 'griffon', section: 'recherche', id: undefined, requete: 'q=cr%C3%AApe' })
-    expect(hrefs.griffon('lien', 'Plan/étapes')).toBe('#/griffon/lien/Plan%2F%C3%A9tapes')
-    expect(hrefs.griffon('recherche', undefined, 'q=a')).toBe('#/griffon/recherche?q=a')
+    expect(parseHash('#/griffon/note/0b8f')).toEqual({ name: 'home' })
   })
 })
 
@@ -81,9 +78,9 @@ describe('une adresse par page de réglages et par fiche', () => {
   })
 
   it('laisse la page d’avant derrière les paramètres', () => {
-    router.go('#/griffon/note/n1')
+    router.go('#/tirelire/operations/n1')
     router.go(hrefs.parametres('compte'))
-    expect(router.page).toMatchObject({ name: 'griffon', id: 'n1' })
+    expect(router.page).toMatchObject({ name: 'tirelire', id: 'n1' })
   })
 
   it('ouvre puis referme une fiche', async () => {

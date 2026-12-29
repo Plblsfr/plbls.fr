@@ -15,7 +15,7 @@ export interface LigneATraiter { cle: string; icone: IconName; ton: '' | 'rose' 
 const RIEN: Attentes = { total: 0, missing: [], access: [], reports: [], monitors: [], alerts: [] }
 const ILLISIBLES: Record<string, string> = { access: 'les demandes d’accès', reports: 'les retours', monitors: 'les surveillances', alerts: 'la sécurité' }
 
-export const SERVICES: Record<string, string> = { estompe: 'Plbls', entracte: 'Entracte', sablier: 'Stats', tirelire: 'Tirelire', griffon: 'Griffon', pellicule: 'Pellicule', escale: 'Voyages' }
+export const SERVICES: Record<string, string> = { estompe: 'Plbls', entracte: 'Entracte', sablier: 'Stats', tirelire: 'Tirelire', pellicule: 'Pellicule', escale: 'Voyages' }
 
 export const phraseDemande = (d: Pick<DemandeAcces, 'name' | 'permission'>) =>
   d.permission === PLBLS ? `${d.name} voudrait entrer dans Plbls` : `${d.name} demande l'accès à ${SERVICES[d.permission.split(':')[0]] ?? d.permission}`

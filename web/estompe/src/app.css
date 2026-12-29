@@ -33,7 +33,7 @@ input[type='range'] { accent-color: var(--rose-fonce); }
 .stack { display: grid; gap: var(--espace-3); }
 
 /* Application : rail des serveurs, panneau latéral, conversation, membres */
-@media (pointer: coarse) { input, textarea:not(.grf-note-titre), select { font-size: 16px !important; } }
+@media (pointer: coarse) { input, textarea, select { font-size: 16px !important; } }
 .dot { --pr-int: 0 0 #0000; position: relative; width: 9px; height: 9px; border-radius: 50%; background: var(--encre); flex-shrink: 0; box-shadow: var(--pr-int); }
 .dot.online { background: var(--ok); }
 .dot.off { --pr-int: inset 0 0 0 2px var(--gris-2); background: transparent; }
@@ -154,7 +154,7 @@ select option:checked { background: var(--rose); color: var(--noir); }
   .plbls-toast-pile { left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); }
   .plbls-toast { min-width: 0; }
 }
-body:has(.plbls-toast) :is(.film-page, .voy-page, .tir-defile, .pel-defile, .grf-defile, .p-corps, .adm-page):has([type='submit'])::after { content: ''; display: block; flex: none; height: 240px; }
+body:has(.plbls-toast) :is(.film-page, .voy-page, .tir-defile, .pel-defile, .p-corps, .adm-page):has([type='submit'])::after { content: ''; display: block; flex: none; height: 240px; }
 .plbls-tooltip { z-index: var(--z-infobulle); }
 .infobulle { position: fixed; inset: auto; margin: 0; border: 0; width: max-content; max-width: min(300px, calc(100vw - 16px)); box-shadow: var(--o2); line-height: 1.35; white-space: pre-line; overflow-wrap: anywhere; pointer-events: none; opacity: 0; transition: opacity .12s ease; }
 .infobulle.est-placee { opacity: 1; }

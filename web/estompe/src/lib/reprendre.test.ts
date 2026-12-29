@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { VoyageResume } from '../sections/escale/api'
-import type { Note } from '../sections/griffon/api'
-import { quandModifie, repriseFilm, repriseNote, repriseVoyage } from './reprendre.svelte'
+import { repriseFilm, repriseVoyage } from './reprendre.svelte'
 
 const MAINTENANT = Date.parse('2026-12-25T18:00:00')
 const jours = (n: number) => new Date(MAINTENANT + n * 86_400_000).toISOString()
@@ -9,15 +8,7 @@ const jours = (n: number) => new Date(MAINTENANT + n * 86_400_000).toISOString()
 describe('reprendre', () => {
   it('ne propose rien sans rien à reprendre', () => {
     expect(repriseFilm(undefined)).toBeUndefined()
-    expect(repriseNote(undefined, MAINTENANT)).toBeUndefined()
     expect(repriseVoyage([], MAINTENANT)).toBeUndefined()
-  })
-
-  it('dit quand une note a été modifiée, et oublie celles de plus d’un mois', () => {
-    expect([0, -1, -2].map((n) => quandModifie(jours(n), MAINTENANT))).toEqual(['aujourd’hui', 'hier', 'le 23 décembre'])
-    const note = (n: number) => ({ id: 'n1', title: ' ', updated_at: jours(n) }) as Note
-    expect(repriseNote(note(-1), MAINTENANT)).toMatchObject({ titre: 'Sans titre', detail: 'Modifiée hier' })
-    expect(repriseNote(note(-40), MAINTENANT)).toBeUndefined()
   })
 
   it('garde le prochain départ, celui du jour compris', () => {

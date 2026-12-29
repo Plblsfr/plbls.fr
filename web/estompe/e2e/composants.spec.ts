@@ -24,7 +24,7 @@ async function simuler(page: Page) {
 
 test('Navigation Espaces : en fenêtre étroite, molette et flèches donnent accès à tous les onglets', async ({ page }) => {
   await simuler(page)
-  await page.route(/^http:\/\/(tirelire|griffon|escale|pellicule)\.test\//, (route) => {
+  await page.route(/^http:\/\/(sablier|tirelire|escale|pellicule)\.test\//, (route) => {
     if (route.request().method() === 'OPTIONS') return preflight(route)
     return json(route, new URL(route.request().url()).pathname === '/me' ? { sub: 'kc-moi', name: 'moi', email: '', permissions: { access: true, admin: false } } : [])
   })

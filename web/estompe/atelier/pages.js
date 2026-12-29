@@ -272,47 +272,6 @@ export const PAGES = [
   ]
  },
  {
-  "nom": "Griffon, notes",
-  "pages": [
-   {
-    "n": "Mes notes",
-    "h": "#/griffon"
-   },
-   {
-    "n": "Note, Liste des invités",
-    "h": "#/griffon/note/88e65c4a-8d47-46ed-9a3f-e22333fd1eaf"
-   },
-   {
-    "n": "Note, Un titre de note beaucoup trop lon",
-    "h": "#/griffon/note/1de174e8-d343-4ff5-879f-4e7cdcf253e6"
-   },
-   {
-    "n": "Note, Sans titre",
-    "h": "#/griffon/note/12d444b2-7e5d-403c-8bd9-ef2cfb585cd8"
-   },
-   {
-    "n": "Note, Réunion du 17 décembre",
-    "h": "#/griffon/note/7693ac26-5a0f-47fc-9883-df418afb63ba"
-   },
-   {
-    "n": "Dossier Maison",
-    "h": "#/griffon/dossier/812963f1-01f6-4303-9375-6a1c4e20dcdb"
-   },
-   {
-    "n": "Étiquette recette",
-    "h": "#/griffon/tag/recette"
-   },
-   {
-    "n": "Partagées avec moi",
-    "h": "#/griffon/partages"
-   },
-   {
-    "n": "Corbeille",
-    "h": "#/griffon/corbeille"
-   }
-  ]
- },
- {
   "nom": "Pellicule, photos",
   "pages": [
    {

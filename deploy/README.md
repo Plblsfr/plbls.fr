@@ -9,7 +9,7 @@ Un compose de dev pour tout le monorepo, un compose de production par service, u
 | `<projet>/docker-compose.<service>.yml` | production, un fichier par service |
 | [`../plbls.env`](../plbls.env) | valeurs non secrètes de production de tous les services, copiées dans chaque image au build (`/etc/plbls.env`) |
 | [`.env.example`](.env.example) | début des variables d'environnement de la stack : tags d'images, réseau de la stack média, secrets communs |
-| `<projet>/.env.example` | suite de l'onglet, secrets d'un projet en références Vault : [`security`](security/.env.example), [`aegis`](aegis/.env.example), [`estompe`](estompe/.env.example), [`entracte`](entracte/.env.example), [`regie`](regie/.env.example), [`sablier`](sablier/.env.example), [`tirelire`](tirelire/.env.example), [`griffon`](griffon/.env.example), [`pellicule`](pellicule/.env.example), [`vigie`](vigie/.env.example), [`grenier`](grenier/.env.example), [`sentinelle`](sentinelle/.env.example), [`taniere`](taniere/.env.example) |
+| `<projet>/.env.example` | suite de l'onglet, secrets d'un projet en références Vault : [`security`](security/.env.example), [`aegis`](aegis/.env.example), [`estompe`](estompe/.env.example), [`entracte`](entracte/.env.example), [`regie`](regie/.env.example), [`sablier`](sablier/.env.example), [`tirelire`](tirelire/.env.example), [`pellicule`](pellicule/.env.example), [`vigie`](vigie/.env.example), [`grenier`](grenier/.env.example), [`sentinelle`](sentinelle/.env.example), [`taniere`](taniere/.env.example) |
 
 Keycloak, le PostgreSQL partagé, la stack média et Vault sont dans le dépôt privé `plbls.fr-infra`.
 
@@ -20,9 +20,9 @@ just dev-up      # Postgres :5432, Redis :6379, Keycloak :8180, Mailpit :8025 (S
 just dev-down
 ```
 
-Postgres (`postgres`/`postgres`) crée au démarrage une base par backend (`aegis`, `entracte`, `estompe`, `sablier`, `tirelire`, `griffon`, `escale`, `pellicule`, `vigie`, `grenier`, `sentinelle`, `taniere`) ; les tests utilisent
+Postgres (`postgres`/`postgres`) crée au démarrage une base par backend (`aegis`, `entracte`, `estompe`, `sablier`, `tirelire`, `escale`, `pellicule`, `vigie`, `grenier`, `sentinelle`, `taniere`) ; les tests utilisent
 `TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres` et `TEST_REDIS_URL=redis://localhost:6379`.
-Les backends tournent en local avec `deploy/dev.env` (`just aegis-dev-run`, `just entracte-dev-run`, `just regie-dev-run`, `just sablier-dev-run`, `just tirelire-dev-run`, `just griffon-dev-run`, `just escale-dev-run`, `just pellicule-dev-run`, `just vigie-dev-run`, `just grenier-dev-run`, `just sentinelle-dev-run`, `just taniere-dev-run`, `just security-dev start`).
+Les backends tournent en local avec `deploy/dev.env` (`just aegis-dev-run`, `just entracte-dev-run`, `just regie-dev-run`, `just sablier-dev-run`, `just tirelire-dev-run`, `just escale-dev-run`, `just pellicule-dev-run`, `just vigie-dev-run`, `just grenier-dev-run`, `just sentinelle-dev-run`, `just taniere-dev-run`, `just security-dev start`).
 Rien n'est conservé : `just dev-down` efface tout, le realm Keycloak de [`security/keycloak`](security/keycloak) est réimporté au démarrage.
 
 Seule exception, Valhalla (routage des voyages d'Escale), hors de `dev-up` (profil `escale`) : `just escale-valhalla-dev` le lance sur
@@ -36,13 +36,13 @@ après avoir vidé `.dev/valhalla` (fichiers écrits par root dans le conteneur)
 Chaque service a son compose autonome, `<projet>/docker-compose.<service>.yml`, déployé comme une ressource à part (Coolify), à partir des images publiées :
 [`auth-gateway`](security/docker-compose.auth-gateway.yml), [`redis`](redis/docker-compose.redis.yml), [`aegis`](aegis/docker-compose.aegis.yml),
 [`entracte-api`](entracte/docker-compose.entracte-api.yml), [`sablier-api`](sablier/docker-compose.sablier-api.yml), [`tirelire-api`](tirelire/docker-compose.tirelire-api.yml),
-[`griffon-api`](griffon/docker-compose.griffon-api.yml), [`escale-api`](escale/docker-compose.escale-api.yml), [`pellicule-api`](pellicule/docker-compose.pellicule-api.yml),
+[`escale-api`](escale/docker-compose.escale-api.yml), [`pellicule-api`](pellicule/docker-compose.pellicule-api.yml),
 [`vigie`](vigie/docker-compose.vigie.yml), [`grenier-api`](grenier/docker-compose.grenier-api.yml), [`sentinelle-api`](sentinelle/docker-compose.sentinelle-api.yml), [`taniere`](taniere/docker-compose.taniere.yml), [`regie-api`](regie/docker-compose.regie-api.yml), [`web`](web/docker-compose.web.yml),
 [`estompe-api`](estompe/docker-compose.estompe-api.yml), [`dictee`](estompe/docker-compose.dictee.yml), [`transcribe`](estompe/docker-compose.transcribe.yml),
 [`valhalla`](escale/docker-compose.valhalla.yml), [`photon`](escale/docker-compose.photon.yml), [`livekit`](estompe/docker-compose.livekit.yml), [`cdn`](cdn/docker-compose.cdn.yml).
 Dans ces documents, « les variables de la stack » sont les variables d'environnement de la ressource du service concerné.
 
-Les services se joignent par leur nom sur le réseau externe `plbls-net`, à créer une fois (`docker network create plbls-net`). `aegis`, `entracte-api`, `sablier-api`, `tirelire-api`, `griffon-api`, `escale-api`, `pellicule-api`, `vigie`, `grenier-api`, `sentinelle-api`, `taniere` et `estompe-api` rejoignent
+Les services se joignent par leur nom sur le réseau externe `plbls-net`, à créer une fois (`docker network create plbls-net`). `aegis`, `entracte-api`, `sablier-api`, `tirelire-api`, `escale-api`, `pellicule-api`, `vigie`, `grenier-api`, `sentinelle-api`, `taniere` et `estompe-api` rejoignent
 aussi `postgres-net` (PostgreSQL partagé, `postgres-main`, une base par service), `auth-gateway` et `livekit` le réseau du reverse proxy (`PROXY_NETWORK`, où est aussi Keycloak),
 `entracte-api` et `regie-api` celui de la stack média (`MEDIAS_NETWORK` : Radarr, Sonarr, Lidarr, Prowlarr, qBittorrent ; obligatoire, le déploiement échoue sans lui plutôt que de joindre
 le réseau du reverse proxy). `redis` et ses clients rejoignent aussi le réseau externe `redis-net`, à créer une fois de même. Le Redis partagé (`redis` : sessions du gateway, cache et invalidations d'aegis, persistance AOF dans `redis-data`) exige `REDIS_PASSWORD` (`requirepass`) ; il est joint par `auth-gateway`, `aegis`, `estompe-api`, `entracte-api`, `escale-api` et `sablier-api`.
@@ -79,7 +79,7 @@ Trois sources, de la moins prioritaire à la plus prioritaire :
 2. **[`plbls.env`](../plbls.env)** (racine du dépôt) : toutes les valeurs non secrètes de production, copiées dans chaque image au build
    (`/etc/plbls.env`, autre chemin par `PLBLS_ENV`). Format `CLE=valeur`, sans guillemets ni interpolation. Changer une valeur = une PR,
    puis les images reconstruites par la CI. `web` en lit `API_URL`, `GATEWAY_URL`, `VOICE_URL`, `KEYCLOAK_ISSUER`,
-   `ENTRACTE_PUBLIC_URL`, `SABLIER_PUBLIC_URL`, `TIRELIRE_PUBLIC_URL`, `GRIFFON_PUBLIC_URL`, `PELLICULE_PUBLIC_URL`, `ESCALE_PUBLIC_URL`, `TANIERE_URL`, `TANIERE_PUBLIC_URL` et `PELLICULE_APP_CHEMIN` (chemin de Pellicule seule) au démarrage.
+   `ENTRACTE_PUBLIC_URL`, `SABLIER_PUBLIC_URL`, `TIRELIRE_PUBLIC_URL`, `PELLICULE_PUBLIC_URL`, `ESCALE_PUBLIC_URL`, `TANIERE_URL`, `TANIERE_PUBLIC_URL` et `PELLICULE_APP_CHEMIN` (chemin de Pellicule seule) au démarrage.
 3. **Environnement du conteneur** : les variables de la ressource du service, que l'outil de déploiement écrit dans `.env` à côté du compose à chaque
    déploiement. Les backends Rust et `web` chargent ce fichier en entier (`env_file: .env`) : une variable ajoutée à la ressource arrive au service sans
    toucher au compose et l'emporte sur `plbls.env` (ex. `RUST_LOG=debug`, que tracing ne lit que là). Ne mettre dans une ressource que les
@@ -97,17 +97,17 @@ Variables communes, de même nom et de même sens partout :
 
 | Variable | Source | Lue par |
 |---|---|---|
-| `DATABASE_URL`, `DATABASE_USER` / `DATABASE_PASSWORD` | `plbls.env` / Vault `secret/commun` | aegis, entracte, estompe, sablier, tirelire, griffon, escale, pellicule, vigie, grenier, taniere : chacun ajoute sa base (son nom) au serveur `DATABASE_URL` ; Sentinelle aussi, avec son propre compte (`SENTINELLE_DATABASE_USER`, `SENTINELLE_DATABASE_PASSWORD`) |
+| `DATABASE_URL`, `DATABASE_USER` / `DATABASE_PASSWORD` | `plbls.env` / Vault `secret/commun` | aegis, entracte, estompe, sablier, tirelire, escale, pellicule, vigie, grenier, taniere : chacun ajoute sa base (son nom) au serveur `DATABASE_URL` ; Sentinelle aussi, avec son propre compte (`SENTINELLE_DATABASE_USER`, `SENTINELLE_DATABASE_PASSWORD`) |
 | `REDIS_URL` / `REDIS_PASSWORD` | `plbls.env` / Vault `secret/commun` | `redis` (mot de passe), auth-gateway, aegis, estompe (URL avec le mot de passe) |
 | `SABLIER_REDIS_URL` / `SABLIER_REDIS_PASSWORD`, `SABLIER_FILE_MAX` | `plbls.env` / Vault `secret/commun` | file d'évènements des statistiques : `redis` (mot de passe de l'utilisateur ACL `sablier`), Sablier (lecture), Entracte, Estompe et Escale (émission) ; URL avec l'utilisateur, le mot de passe y est ajouté ; plafond de la file |
 | `DOMAINE` | `plbls.env` | domaine de Plbls : cookie de session, origines acceptées et expéditeur des e-mails (gateway), contrôle des adresses en dur |
 | `WEB_PUBLIC_URL` | `plbls.env` | adresse du web : première origine acceptée par chaque backend (les `*_ALLOWED_ORIGINS` n'ajoutent que celles des apps), liens partagés, retour de connexion et de la banque |
-| `GATEWAY_URL`, `GATEWAY_INTERNE_URL` | `plbls.env` | gateway public (navigateurs) ; le même par le réseau Docker pour aegis, entracte, estompe, sablier, tirelire, griffon, escale, pellicule, taniere (aucun appel entre services ne sort du VPS) |
+| `GATEWAY_URL`, `GATEWAY_INTERNE_URL` | `plbls.env` | gateway public (navigateurs) ; le même par le réseau Docker pour aegis, entracte, estompe, sablier, tirelire, escale, pellicule, taniere (aucun appel entre services ne sort du VPS) |
 | `GATEWAY_IDENTITE_SECRET`, `GATEWAY_INTERNE_TOKEN` | Vault `secret/commun` | en-têtes d'identité signés (gateway, aegis) ; Bearer des routes `/internal/*` du gateway (gateway, aegis, Tanière) |
 | `GATEWAY__SMTP__URL`, `GATEWAY__SMTP__FROM` | Vault `secret/security` (l'expéditeur est facultatif) | envoi du code de changement d'adresse e-mail (gateway) |
 | `GATEWAY__PASSKEYS__ANDROID_CERT` | `plbls.env` | empreinte du certificat de l'APK : gateway, web (`.well-known/assetlinks.json`) |
 | `GATEWAY__PASSKEYS__RP_ID` | `plbls.env` | site des clés d'accès (gateway), le même que dans Keycloak ; vide : clés d'accès absentes de plbls.fr |
-| `GATEWAY_COOKIE` | `plbls.env` | nom du cookie de connexion : gateway, entracte, estompe, sablier, tirelire, griffon, escale, pellicule, taniere |
+| `GATEWAY_COOKIE` | `plbls.env` | nom du cookie de connexion : gateway, entracte, estompe, sablier, tirelire, escale, pellicule, taniere |
 | `DATABASE_CONNEXIONS_MAX` | `plbls.env` | connexions PostgreSQL gardées par chaque backend, sauf Estompe et Régie |
 | `FUSEAU` | `plbls.env` | fuseau horaire des jours et des heures : sablier, pellicule, vigie, web |
 | `GEOPF_URL` | `plbls.env` | Géoplateforme de l'IGN (géocodage, fonds de carte) : escale, web, apps, Virage |
@@ -149,7 +149,7 @@ Docker garde au plus 5 fichiers de 20 Mo par service (`logging` de chaque compos
 
 Domaines : deux hôtes, `plbls.fr` pour le web (`web` 8080, qui sert aussi `/updates/` des apps et Pellicule seule au chemin `PELLICULE_APP_CHEMIN`) et `api.plbls.fr` pour les API, un chemin
 par service retiré avant de transmettre (« strip path ») : `/security` (`auth-gateway`), `/estompe` (`estompe-api`), `/entracte`, `/regie`,
-`/sablier`, `/tirelire`, `/griffon`, `/escale`, `/pellicule`, `/grenier`, `/sentinelle` (`<service>-api`), tous sur 8080, et `/taniere` (`taniere` 8081, signalements seulement). Restent sur leur propre domaine : `vigie` 8080 (`status.plbls.fr`, page d'état et son API), `taniere` 8080 (`taniere.plbls.fr`, administration, joignable par Tailscale seulement), `livekit` 7880 (`voice.plbls.fr`) et `cdn` 8080 ;
+`/sablier`, `/tirelire`, `/escale`, `/pellicule`, `/grenier`, `/sentinelle` (`<service>-api`), tous sur 8080, et `/taniere` (`taniere` 8081, signalements seulement). Restent sur leur propre domaine : `vigie` 8080 (`status.plbls.fr`, page d'état et son API), `taniere` 8080 (`taniere.plbls.fr`, administration, joignable par Tailscale seulement), `livekit` 7880 (`voice.plbls.fr`) et `cdn` 8080 ;
 aucun pour `aegis` (joint par le gateway) ni `valhalla` et `photon`, internes à la stack. Ports ouverts sur l'hôte : `LIVEKIT_PORT_TCP` (7881) et `LIVEKIT_PORT_UDP_DEBUT` à `LIVEKIT_PORT_UDP_FIN` (50000 à 50100) pour le WebRTC de LiveKit, et 127.0.0.1:8103 (`sentinelle-api`, pour l'agent du VPS).
 Changer un domaine : `DOMAINE` et les adresses de `plbls.env` (ou des variables de la stack pour le web et les backends, sans rebuild). Les apps Windows et Android les lisent au build :
 URL du front (Vite), adresses de `native_fetch` (`build.rs` de `apps/estompe/crates/core`), CSP et adresse de mise à jour des `tauri.conf.json`, réécrites par
@@ -163,7 +163,7 @@ sur `nginxinc/nginx-unprivileged` (utilisateur 101, port 8080) ; le volume `cdn-
 Redis a un healthcheck. Tous les services ont
 `no-new-privileges`. `cap_drop: [ALL]` sur ceux qui tournent sans root ou n'ont besoin d'aucune capacité (backends, nginx, LiveKit) ;
 pas sur Redis (son entrypoint change de propriétaire puis d'utilisateur), `transcribe`, `valhalla` ni `photon` (root, leur entrypoint prépare leur volume).
-`read_only` avec un `tmpfs` sur `/tmp` pour les backends distroless (`auth-gateway`, `aegis`, `estompe-api`, `dictee`) et pour `regie-api`, `sablier-api`, `tirelire-api`, `escale-api`, `vigie`, `grenier-api`, `sentinelle-api` et `taniere`, qui n'écrivent rien, et pour `griffon-api`, qui n'écrit que dans son volume `griffon-fichiers`, et pour `pellicule-api`, qui n'écrit que dans son volume `pellicule-envois` (fichiers reçus en attente de traitement ; les photos sont dans le stockage S3) ;
+`read_only` avec un `tmpfs` sur `/tmp` pour les backends distroless (`auth-gateway`, `aegis`, `estompe-api`, `dictee`) et pour `regie-api`, `sablier-api`, `tirelire-api`, `escale-api`, `vigie`, `grenier-api`, `sentinelle-api` et `taniere`, qui n'écrivent rien, et pour `pellicule-api`, qui n'écrit que dans son volume `pellicule-envois` (fichiers reçus en attente de traitement ; les photos sont dans le stockage S3) ;
 pas pour ce qui écrit ailleurs au démarrage (nginx, `entracte-api` et ffmpeg, Redis, LiveKit, `transcribe`, `valhalla`, `photon`).
 
 ### Ajouter une variable

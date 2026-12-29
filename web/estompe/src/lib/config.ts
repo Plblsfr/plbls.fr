@@ -8,7 +8,6 @@ interface RuntimeConfig {
   entracteUrl?: string
   sablierUrl?: string
   tirelireUrl?: string
-  griffonUrl?: string
   pelliculeUrl?: string
   /** API d'Escale (voyages en voiture) ; vide = pas de section Voyages. */
   escaleUrl?: string
@@ -34,7 +33,6 @@ export const config = {
   entracteUrl: strip(rc.entracteUrl || import.meta.env.VITE_ENTRACTE_URL || ''),
   sablierUrl: strip(rc.sablierUrl || import.meta.env.VITE_SABLIER_URL || ''),
   tirelireUrl: strip(rc.tirelireUrl || import.meta.env.VITE_TIRELIRE_URL || ''),
-  griffonUrl: strip(rc.griffonUrl || import.meta.env.VITE_GRIFFON_URL || ''),
   pelliculeUrl: strip(rc.pelliculeUrl || import.meta.env.VITE_PELLICULE_URL || ''),
   escaleUrl: strip(rc.escaleUrl || import.meta.env.VITE_ESCALE_URL || ''),
   taniereUrl: strip(rc.taniereUrl || import.meta.env.VITE_TANIERE_URL || ''),

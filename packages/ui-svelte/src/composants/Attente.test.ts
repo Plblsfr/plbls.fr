@@ -29,15 +29,15 @@ describe('Attente', () => {
 
   it('en panne, réessaie toutes les dix secondes et reste affiché pendant l’essai', async () => {
     let finir = () => {}
-    const vue = render(Attente, { titre: 'Griffon ne répond pas', erreur: true, reessayer: () => essai() })
+    const vue = render(Attente, { titre: 'Tirelire ne répond pas', erreur: true, reessayer: () => essai() })
     const essai = vi.fn(() => {
       void vue.rerender({ erreur: null })
       return new Promise<void>((r) => (finir = r))
     })
-    expect(screen.getByRole('alert')).toHaveTextContent('Griffon ne répond pas')
+    expect(screen.getByRole('alert')).toHaveTextContent('Tirelire ne répond pas')
     await s(10.1)
     expect(essai).toHaveBeenCalledOnce()
-    expect(screen.getByRole('alert')).toHaveTextContent('Griffon ne répond pas')
+    expect(screen.getByRole('alert')).toHaveTextContent('Tirelire ne répond pas')
     await s(30)
     expect(essai).toHaveBeenCalledOnce()
     await vue.rerender({ erreur: true })

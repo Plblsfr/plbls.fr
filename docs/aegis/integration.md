@@ -2,7 +2,7 @@
 
 ## Brancher une application
 
-1. **Jeton** : une variable `AEGIS_TOKEN_<APPLICATION>` par application (`AEGIS_TOKEN_ESTOMPE`, `AEGIS_TOKEN_PLI`, `AEGIS_TOKEN_ENTRACTE`, `AEGIS_TOKEN_SABLIER`, `AEGIS_TOKEN_TIRELIRE`, `AEGIS_TOKEN_GRIFFON`, `AEGIS_TOKEN_ESCALE`, `AEGIS_TOKEN_PELLICULE`),
+1. **Jeton** : une variable `AEGIS_TOKEN_<APPLICATION>` par application (`AEGIS_TOKEN_ESTOMPE`, `AEGIS_TOKEN_PLI`, `AEGIS_TOKEN_ENTRACTE`, `AEGIS_TOKEN_SABLIER`, `AEGIS_TOKEN_TIRELIRE`, `AEGIS_TOKEN_ESCALE`, `AEGIS_TOKEN_PELLICULE`),
    déclarée dans le `.env.example` de l'application et lue aussi par aegis, qui en tire le nom de l'application (suffixe en minuscules,
    `_` devenant `-`) ; un jeton par application, comparé en temps constant, révocable séparément. Le jeton ne lit que les droits de son application et ne déclare que son application.
 2. **Manifeste** au démarrage puis toutes les 10 minutes :
@@ -100,12 +100,6 @@ personnes et celles qui n'ont plus de compte. Sans aegis, toutes ses permissions
 `AEGIS_URL` et `AEGIS_TOKEN_TIRELIRE` (application `tirelire` chez aegis) : Tirelire envoie son manifeste (`tirelire:access`, fermée par défaut)
 et lit les droits comme Entracte. Sans aegis, sa permission est refusée. Voir [docs/tirelire](../tirelire/README.md).
 
-## Griffon
-
-`AEGIS_URL` et `AEGIS_TOKEN_GRIFFON` (application `griffon` chez aegis) : Griffon envoie son manifeste (`griffon:access`, fermée par défaut)
-et lit les droits comme Entracte. Le partage d'une note se fait dans Griffon, par adresse e-mail, pas chez aegis. Sans aegis, sa permission
-est refusée. Voir [docs/griffon](../griffon/README.md).
-
 ## Escale
 
 `AEGIS_URL` et `AEGIS_TOKEN_ESCALE` (application `escale` chez aegis) : Escale envoie son manifeste (`escale:access`, fermée par défaut)
@@ -131,7 +125,7 @@ permissions `admin` et `admin.*` d'un manifeste sont ignorées, sauf pour Entrac
 
 ## Mise en service
 
-1. Déployer aegis (base, Redis, route de la passerelle), avec les jetons d'Estompe, d'Entracte, de Sablier, de Tirelire, de Griffon, d'Escale, de Virage et de Pellicule.
+1. Déployer aegis (base, Redis, route de la passerelle), avec les jetons d'Estompe, d'Entracte, de Sablier, de Tirelire, d'Escale, de Virage et de Pellicule.
 2. Donner le rôle Keycloak `administrateur` (et `user`) aux administrateurs.
 3. Démarrer Estompe pour qu'il envoie son manifeste, puis configurer dans Tanière › Droits : un rôle `Membre` avec
-   `estompe:access` (ou l'ajouter à « Tout le monde »), `entracte:access`, `sablier:access`, `tirelire:access`, `griffon:access`, `escale:access`, `virage:access` et `pellicule:access` aux bons comptes.
+   `estompe:access` (ou l'ajouter à « Tout le monde »), `entracte:access`, `sablier:access`, `tirelire:access`, `escale:access`, `virage:access` et `pellicule:access` aux bons comptes.

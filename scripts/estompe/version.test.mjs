@@ -17,10 +17,10 @@ test('virage monte avec son appli, depuis 0.0.0 s il manque à .version', () => 
   assert.deepEqual(nextVersions({ virage: '0.1.0' }, 'Merge pull request #5 from Plblsfr/fix/virage-voix', appli), { virage: '0.1.1' })
 })
 
-test('griffon est un service : api/griffon monte sa version, depuis 0.0.0 s il manque à .version', () => {
-  assert.deepEqual(concerned(['api/griffon/src/notes.rs']), ['griffon'])
-  assert.ok(concerned(['api/commun/src/lib.rs']).includes('griffon'))
-  assert.deepEqual(nextVersions({ app: '1.0.0' }, 'Merge pull request #2 from Plblsfr/feat/griffon', ['api/griffon/src/notes.rs']), { app: '1.0.0', griffon: '0.1.0' })
+test('tirelire est un service : api/tirelire monte sa version, depuis 0.0.0 s il manque à .version', () => {
+  assert.deepEqual(concerned(['api/tirelire/src/notes.rs']), ['tirelire'])
+  assert.ok(concerned(['api/commun/src/lib.rs']).includes('tirelire'))
+  assert.deepEqual(nextVersions({ app: '1.0.0' }, 'Merge pull request #2 from Plblsfr/feat/tirelire', ['api/tirelire/src/notes.rs']), { app: '1.0.0', tirelire: '0.1.0' })
 })
 
 test('pellicule est un service : api/pellicule monte sa version', () => {
