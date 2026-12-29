@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { description, erreursLivraison, note, ordre, preparation, role } from './livraison.mjs'
 
 const compose = (image, variables, suite = '') => ({ chemin: `deploy/x/docker-compose.${image}.yml`, texte: `services:\n  ${image}:\n    image: exemple.fr/p/${image}:\${TAG:-latest}\n    environment:\n${variables.map((v) => `      - ${v}\n`).join('')}${suite}` })
-const etat = (composes, env = '') => ({ composes, env })
+const etat = (composes, env = '', fiches = '') => ({ composes, env, fiches })
 
 test('préparer : compose à recopier et variables sans valeur dans plbls.env', () => {
   const avant = etat({ aegis: compose('aegis', []), livekit: compose('livekit', [], 'x: ${TURN:-a}'), regie: compose('regie', ['JETON']), vieux: compose('vieux', []), web: compose('web', []) })
@@ -16,6 +16,18 @@ test('préparer : compose à recopier et variables sans valeur dans plbls.env', 
     '- [ ] `web` : recopier son [compose](https://exemple.fr/deploy/x/docker-compose.web.yml)',
   ])
   assert.deepEqual(preparation(avant, avant, ''), [])
+})
+
+test('préparer : un service passé en env_file tire ses variables de variables.toml', () => {
+  const charge = { chemin: 'deploy/x/docker-compose.x-api.yml', texte: 'services:\n  x-api:\n    image: exemple.fr/p/x:${X_TAG:-latest}\n    env_file: .env\n' }
+  const fiche = (nom, service = 'x') => `[${nom}]\nrole = "Rôle"\nservices = ["${service}"]\n`
+  const fiches = ['CONNUE', 'X_TAG', 'REGLAGE', 'VIDE'].map((n) => fiche(n)).join('') + fiche('AUTRE', 'y')
+  const avant = etat({ 'x-api': compose('x-api', ['CONNUE']) })
+  const apres = etat({ 'x-api': charge }, 'REGLAGE=1\nVIDE=\n', fiches)
+  const recopier = '- [ ] `x-api` : recopier son compose `deploy/x/docker-compose.x-api.yml`'
+  assert.deepEqual(preparation(avant, apres, ''), [recopier])
+  assert.deepEqual(preparation(avant, { ...apres, fiches: fiches + fiche('CLE') }, ''), [`${recopier}, puis renseigner :\n  - \`CLE\``])
+  assert.deepEqual(preparation(apres, { ...apres, fiches: fiches + fiche('CLE') }, ''), ['- [ ] `x-api` : renseigner :\n  - `CLE`'])
 })
 
 test('le rôle d’une variable est la première phrase de son commentaire', () => {

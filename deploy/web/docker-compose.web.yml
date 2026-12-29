@@ -5,23 +5,7 @@ services:
     restart: unless-stopped
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    environment:
-      API_URL: ${API_URL:-}
-      GATEWAY_URL: ${GATEWAY_URL:-}
-      VOICE_URL: ${VOICE_URL:-}
-      KEYCLOAK_ISSUER: ${KEYCLOAK_ISSUER:-}
-      ENTRACTE_PUBLIC_URL: ${ENTRACTE_PUBLIC_URL:-}
-      SABLIER_PUBLIC_URL: ${SABLIER_PUBLIC_URL:-}
-      TIRELIRE_PUBLIC_URL: ${TIRELIRE_PUBLIC_URL:-}
-      GRIFFON_PUBLIC_URL: ${GRIFFON_PUBLIC_URL:-}
-      PELLICULE_PUBLIC_URL: ${PELLICULE_PUBLIC_URL:-}
-      ESCALE_PUBLIC_URL: ${ESCALE_PUBLIC_URL:-}
-      TANIERE_URL: ${TANIERE_URL:-}
-      TANIERE_PUBLIC_URL: ${TANIERE_PUBLIC_URL:-}
-      PELLICULE_APP_CHEMIN: ${PELLICULE_APP_CHEMIN:-}
-      TANIERE_CAPTURES_MAX: ${TANIERE_CAPTURES_MAX:-}
-      GEOPF_URL: ${GEOPF_URL:-}
-      FUSEAU: ${FUSEAU:-}
+    env_file: .env
     expose: ["8080"]
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]

@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { lireVariables, nomCourt } from './check-variables.mjs'
 import { composantsModifies } from './ci-plan.mjs'
 import { corpsSection } from './ci-notes.mjs'
 import { CHANGELOG, entreesEnAttente, LIGNE_MAX, RUBRIQUES, sectionEnAttente } from './estompe/changelog.mjs'
@@ -26,8 +27,10 @@ export function note(version, entrees) {
 
 const valeurs = (env) => new Set([...env.matchAll(/^([A-Z][A-Z0-9_]*)=(.+)$/gm)].map((m) => m[1]))
 
-export function variables(compose, env) {
-  const parNom = [...compose.matchAll(/^ {6}- ([A-Z][A-Z0-9_]*)$/gm)].map((m) => m[1]).filter((v) => !valeurs(env).has(v))
+export function variables(service, compose, { env, fiches }) {
+  const listees = [...compose.matchAll(/^ {6}- ([A-Z][A-Z0-9_]*)$/gm)].map((m) => m[1])
+  const chargees = /^ {4}env_file: /m.test(compose) ? [...lireVariables(fiches)].filter(([nom, f]) => f.services.includes(nomCourt(service)) && !compose.includes(`\${${nom}:-`) && !env.match(new RegExp(`^${nom}=`, 'm'))).map(([nom]) => nom) : []
+  const parNom = [...listees, ...chargees].filter((v) => !valeurs(env).has(v))
   const interpolees = [...compose.matchAll(/\$\{([A-Z][A-Z0-9_]*)(?::?\?[^}]*)?\}/g)].map((m) => m[1])
   return [...new Set([...parNom, ...interpolees])]
 }
@@ -40,7 +43,7 @@ export function role(variable, exemples) {
 
 export function preparation(avant, apres, exemples, lien = '') {
   const services = [...new Set([...Object.keys(avant.composes), ...Object.keys(apres.composes)])].sort()
-  const demande = (etat, s) => (etat.composes[s] ? variables(etat.composes[s].texte, etat.env) : [])
+  const demande = (etat, s) => (etat.composes[s] ? variables(s, etat.composes[s].texte, etat) : [])
   return services.flatMap((s) => {
     const [ancien, nouveau] = [avant.composes[s], apres.composes[s]]
     if (!nouveau) return [`- [ ] \`${s}\` : supprimer la ressource`]
@@ -127,10 +130,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 << 20 })
   const etat = (fichiers, lire) => ({
     env: lire('plbls.env'),
+    fiches: fichiers.includes('variables.toml\n') ? lire('variables.toml') : '',
     composes: Object.fromEntries(fichiers.trim().split('\n').filter((f) => COMPOSE.test(f)).map((f) => [f.match(COMPOSE)[1], { chemin: f, texte: lire(f) }])),
   })
-  const avant = etat(git('ls-tree', '-r', '--name-only', base, 'deploy/'), (f) => git('show', `${base}:${f}`))
-  const apres = etat(git('ls-files', 'deploy/'), (f) => readFileSync(f, 'utf8'))
+  const avant = etat(git('ls-tree', '-r', '--name-only', base, 'deploy/', 'variables.toml'), (f) => git('show', `${base}:${f}`))
+  const apres = etat(git('ls-files', 'deploy/', 'variables.toml'), (f) => readFileSync(f, 'utf8'))
   const exemples = git('ls-files', 'deploy/.env.example', 'deploy/*/.env.example').trim().split('\n').map((f) => readFileSync(f, 'utf8')).join('\n')
   const { GITHUB_SERVER_URL: serveur, GITHUB_REPOSITORY: depot } = process.env
   const composants = composantsModifies(base)

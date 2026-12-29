@@ -7,19 +7,7 @@ services:
     security_opt: [no-new-privileges:true]
     read_only: true
     tmpfs: [/tmp]
-    environment:
-      - RUST_LOG
-      - GATEWAY_URL
-      - WEB_PUBLIC_URL
-      - TANIERE_URL
-      - TANIERE_API_URL
-      - SENTINELLE_TOKEN
-      - DATABASE_PASSWORD
-      - GATEWAY_INTERNE_TOKEN
-      - TANIERE_TOKEN
-      - TANIERE_COOLIFY_URL
-      - COOLIFY_TOKEN
-      - TANIERE_DEPOT_TOKEN
+    env_file: .env
     expose: ["8080", "8081"]
     networks: [plbls-net, postgres-net]
 

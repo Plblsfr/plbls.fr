@@ -7,6 +7,7 @@ const fiche = (nom, services, suite = '') => `[${nom}]\nrole = "Rôle"\nservices
 const depot = {
   env: { AEGIS_URL: 'x', ENTRACTE_CHEMINS: '' },
   services: ['aegis', 'entracte', 'security'],
+  libres: [],
   lecteurs: new Map([['AEGIS_TOKEN_ENTRACTE', new Set(['aegis', 'entracte'])], ['RUST_LOG', new Set(['aegis'])], ['MEDIAS_NETWORK', new Set(['entracte'])]]),
   avecDefaut: new Set(),
   obligatoires: new Set(['MEDIAS_NETWORK']),
@@ -36,6 +37,11 @@ test('refuse un service oublié, en trop ou inconnu', () => {
   assert.deepEqual(erreurs({ AEGIS_URL: fiche('AEGIS_URL', ['security']) }), ['AEGIS_URL : lue aussi par entracte'])
   assert.deepEqual(erreurs({ RUST_LOG: fiche('RUST_LOG', ['aegis', 'security'], 'facultative = true') }), ['RUST_LOG : pas transmise par le compose de security'])
   assert.deepEqual(erreurs({ AEGIS_URL: fiche('AEGIS_URL', ['entracte', 'inconnu']) }), ['AEGIS_URL : service inconnu : inconnu'])
+})
+
+test('un service en env_file reçoit toute sa ressource : son compose ne dit pas ce qu’il lit', () => {
+  const fiches = lireVariables(Object.values({ ...juste, RUST_LOG: fiche('RUST_LOG', ['aegis', 'security'], 'facultative = true') }).join('\n'))
+  assert.deepEqual(verifier(fiches, { ...depot, libres: ['security'] }), [])
 })
 
 test('refuse un secret dans plbls.env et une variable facultative mal indiquée', () => {

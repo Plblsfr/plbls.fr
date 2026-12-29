@@ -4,7 +4,7 @@ Monorepo plbls.fr (détail dans `README.md`) : `api/<projet>` (API Rust), `web/<
 `docs/<projet>`, `deploy/<projet>`, `scripts/<projet>` (outillage commun directement dans `scripts/`), `packages/` (libs partagées), `.github/workflows/` (CI).
 Un fichier va dans le dossier de son rôle, jamais dans celui d'un autre projet : par exemple un `.env.example` dans `deploy/<projet>/`, pas à côté du code.
 Déploiement : un compose de dev pour tout le dépôt, `deploy/docker-compose.dev.yml` (dépendances de dev, variables dans `deploy/dev.env`) et
-`deploy/<projet>/docker-compose.<service>.yml` (production, un compose autonome par service, sur le réseau externe `plbls-net` : chaque service ne reçoit que ses variables, tirées du `.env` écrit au déploiement depuis les variables de sa ressource, secrets résolus depuis Vault : listées par leur nom dans `environment:` pour les backends Rust, interpolées `${VAR}` pour les autres, jamais de valeur écrite dans le compose ; un nom de variable n'appartient qu'à un projet, sauf les communes de `deploy/.env.example`) ; voir `deploy/README.md`.
+`deploy/<projet>/docker-compose.<service>.yml` (production, un compose autonome par service, sur le réseau externe `plbls-net` : chaque service ne reçoit que ses variables, tirées du `.env` écrit au déploiement depuis les variables de sa ressource, secrets résolus depuis Vault : `env_file: .env` pour les backends Rust et `web`, interpolées `${VAR}` pour les autres, jamais de valeur écrite dans le compose ; un nom de variable n'appartient qu'à un projet, sauf les communes de `deploy/.env.example`) ; voir `deploy/README.md`.
 L'infrastructure (Keycloak, PostgreSQL, stack média) est dans le dépôt privé `plbls.fr-infra`.
 
 ## Adresses et réglages

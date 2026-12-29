@@ -7,19 +7,7 @@ services:
     security_opt: [no-new-privileges:true]
     read_only: true
     tmpfs: [/tmp]
-    environment:
-      - RUST_LOG
-      - DOMAINE
-      - GATEWAY_URL
-      - WEB_PUBLIC_URL
-      - KEYCLOAK_ISSUER
-      - SENTINELLE_TOKEN
-      - REDIS_PASSWORD
-      - GATEWAY_IDENTITE_SECRET
-      - GATEWAY_INTERNE_TOKEN
-      - GATEWAY__OIDC__CLIENT_SECRET
-      - GATEWAY__SMTP__URL
-      - GATEWAY__SMTP__FROM
+    env_file: .env
     expose: ["8080"]
     networks: [plbls-net, proxy]
 

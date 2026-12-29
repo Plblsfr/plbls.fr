@@ -7,22 +7,7 @@ services:
     security_opt: [no-new-privileges:true]
     read_only: true
     tmpfs: [/tmp]
-    environment:
-      - RUST_LOG
-      - SENTINELLE_TOKEN
-      - DATABASE_PASSWORD
-      - REDIS_PASSWORD
-      - GATEWAY_IDENTITE_SECRET
-      - GATEWAY_INTERNE_TOKEN
-      - TANIERE_TOKEN
-      - AEGIS_TOKEN_ENTRACTE
-      - AEGIS_TOKEN_ESCALE
-      - AEGIS_TOKEN_ESTOMPE
-      - AEGIS_TOKEN_GRIFFON
-      - AEGIS_TOKEN_PELLICULE
-      - AEGIS_TOKEN_SABLIER
-      - AEGIS_TOKEN_TIRELIRE
-      - AEGIS_TOKEN_VIRAGE
+    env_file: .env
     expose: ["8080"]
     networks: [plbls-net, postgres-net]
 

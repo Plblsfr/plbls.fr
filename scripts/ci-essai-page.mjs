@@ -1,10 +1,9 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs'
 import { chromium, expect } from '@playwright/test'
-import { parse } from 'yaml'
 
-const [url, compose] = process.argv.slice(2)
-if (!url) throw new Error('usage : ci-essai-page.mjs <url> [compose dont les adresses sont attendues]')
+const [url, reglages] = process.argv.slice(2)
+if (!url) throw new Error('usage : ci-essai-page.mjs <url> [script qui écrit la configuration du site]')
 
 const FICHIERS = ['document', 'script', 'stylesheet', 'font', 'image']
 const origine = new URL(url).origin
@@ -31,11 +30,11 @@ const reponse = await page.goto(url, { waitUntil: 'load' })
 await expect(page.locator('#app')).toHaveText(/\S/, { useInnerText: true, timeout: 20_000 }).catch(() => erreurs.push('page vide : rien ne s’affiche dans #app'))
 await page.waitForTimeout(2000)
 
-if (compose) {
+if (reglages) {
   const plbls = Object.fromEntries([...readFileSync('plbls.env', 'utf8').matchAll(/^([A-Z_]+)=(.+)$/gm)].map((m) => [m[1], m[2]]))
-  const config = Object.values(await page.evaluate(() => globalThis.__ESTOMPE__ ?? {}))
+  const config = Object.values(await page.evaluate(() => globalThis.__ESTOMPE__ ?? {})).map(String)
   const csp = (reponse.headers()['content-security-policy'] ?? '').split(/[ ;]+/)
-  for (const nom of Object.keys(parse(readFileSync(compose, 'utf8')).services.web.environment)) {
+  for (const nom of readFileSync(reglages, 'utf8').match(/for cle in (.+); do/)[1].split(' ').filter((n) => !n.startsWith('GATEWAY__'))) {
     if (!plbls[nom]) erreurs.push(`${nom} : absent de plbls.env`)
     else if (!plbls[nom].startsWith('/') && !(plbls[nom].startsWith('ws') ? csp : config).includes(plbls[nom])) erreurs.push(`${nom} : le site n’a pas reçu ${plbls[nom]}`)
   }

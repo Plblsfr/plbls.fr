@@ -41,6 +41,8 @@ export function sources() {
   const ajouter = (nom, service) => lecteurs.set(nom, (lecteurs.get(nom) ?? new Set()).add(service))
   const avecDefaut = new Set()
   const obligatoires = new Set()
+  const libres = Object.keys(composes).filter((s) => /^ {4}env_file: /m.test(composes[s]))
+  for (const service of libres) if (service !== 'web') ajouter('RUST_LOG', service)
   for (const [service, texte] of Object.entries(composes)) {
     for (const [, nom] of texte.matchAll(new RegExp(`^\\s+- (${NOM})$`, 'gm'))) ajouter(nom, service)
     for (const [, nom, suite] of texte.matchAll(new RegExp(`\\$\\{(${NOM})(:[-?])?`, 'g'))) {
@@ -49,17 +51,17 @@ export function sources() {
       if (suite === ':?') obligatoires.add(nom)
     }
   }
-  const exemples = new Map(lister('deploy/**/.env.example', 'deploy/.env.example').flatMap((f) => [...lire(f).matchAll(new RegExp(`^(${NOM})=(.*)$`, 'gm'))]).map((m) => [m[1], m[2]]))
+  const exemples = new Map(lister('deploy/**/.env.example', 'deploy/.env.example').flatMap((f) => [...lire(f).matchAll(new RegExp(`^(?:# )?(${NOM})=(.*)$`, 'gm'))]).map((m) => [m[1], m[2]]))
   const code = new Map()
   for (const f of lister('api/**/*.rs').filter((f) => !ignore(f) && !f.startsWith('api/commun/'))) {
     const service = f.startsWith('api/estompe/dictee/') ? 'dictee' : f.split('/')[1]
     for (const [, nom] of horsTests(lire(f)).matchAll(new RegExp(`"(${NOM})"`, 'g')))
       if (!RENOMMEES[service]?.includes(nom)) code.set(nom, (code.get(nom) ?? new Set()).add(service))
   }
-  return { env, services: Object.keys(composes), lecteurs, avecDefaut, obligatoires, exemples, code }
+  return { env, services: Object.keys(composes), libres, lecteurs, avecDefaut, obligatoires, exemples, code }
 }
 
-export function verifier(variables, { env, services, lecteurs, avecDefaut, obligatoires, exemples, code }) {
+export function verifier(variables, { env, services, libres, lecteurs, avecDefaut, obligatoires, exemples, code }) {
   const erreurs = []
   const connues = new Set([...Object.keys(env), ...lecteurs.keys(), ...exemples.keys()])
   for (const nom of connues) if (!variables.has(nom)) erreurs.push(`${nom} : absente de variables.toml`)
@@ -75,7 +77,7 @@ export function verifier(variables, { env, services, lecteurs, avecDefaut, oblig
     if (oublies.length) erreurs.push(`${nom} : lue aussi par ${oublies.join(', ')}`)
     const commune = nom in env
     if (!commune) {
-      const enTrop = v.services.filter((s) => !lecteurs.get(nom)?.has(s))
+      const enTrop = v.services.filter((s) => !libres.includes(s) && !lecteurs.get(nom)?.has(s))
       if (enTrop.length) erreurs.push(`${nom} : pas transmise par le compose de ${enTrop.join(', ')}`)
     }
     if (commune && v.secret) erreurs.push(`${nom} : écrite dans plbls.env, donc pas secrète`)

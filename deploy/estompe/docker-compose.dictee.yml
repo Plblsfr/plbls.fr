@@ -7,8 +7,7 @@ services:
     security_opt: [no-new-privileges:true]
     read_only: true
     tmpfs: [/tmp]
-    environment:
-      - RUST_LOG
+    env_file: .env
     cpu_shares: 256
     mem_limit: ${DICTEE_MEMOIRE:?DICTEE_MEMOIRE est obligatoire}
     expose: ["8080"]

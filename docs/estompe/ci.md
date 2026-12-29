@@ -74,7 +74,7 @@ L'ouvrir quand on veut livrer ; description libre, la CI la remplace. Chaque fus
   contenu des fichiers dont il dépend : s'il existe déjà, rien n'est reconstruit. Une image n'est publiée qu'après son essai : démarrage avec `deploy/<projet>/.env.example` et un
   PostgreSQL, migrations, `/readyz` ; installeur, dmg et APK servis par l'image `web` (`scripts/ci-essai-image.sh`).
   Les images qui servent un site (`web`, `vigie`, `taniere`) sont aussi ouvertes dans Chromium (`scripts/ci-essai-page.mjs`) : la livraison est bloquée si la page reste vide, si un script
-  échoue ou si un fichier manque. Pour `web`, chaque adresse de `deploy/web/docker-compose.web.yml` doit arriver au site avec sa valeur de `plbls.env`, et le site doit appeler l'API ;
+  échoue ou si un fichier manque. Pour `web`, chaque variable lue par `web/estompe/plateforme/docker/40-estompe-config.sh` doit arriver au site avec sa valeur de `plbls.env`, et le site doit appeler l'API ;
   les services extérieurs sont simulés, comme pour une personne non connectée.
 - `ci` : le contrôle obligatoire de cette PR.
 

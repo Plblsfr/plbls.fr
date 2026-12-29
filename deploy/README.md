@@ -80,14 +80,18 @@ Trois sources, de la moins prioritaire à la plus prioritaire :
    (`/etc/plbls.env`, autre chemin par `PLBLS_ENV`). Format `CLE=valeur`, sans guillemets ni interpolation. Changer une valeur = une PR,
    puis les images reconstruites par la CI. `web` en lit `API_URL`, `GATEWAY_URL`, `VOICE_URL`, `KEYCLOAK_ISSUER`,
    `ENTRACTE_PUBLIC_URL`, `SABLIER_PUBLIC_URL`, `TIRELIRE_PUBLIC_URL`, `GRIFFON_PUBLIC_URL`, `PELLICULE_PUBLIC_URL`, `ESCALE_PUBLIC_URL`, `TANIERE_URL`, `TANIERE_PUBLIC_URL` et `PELLICULE_APP_CHEMIN` (chemin de Pellicule seule) au démarrage.
-3. **Environnement du conteneur** : les variables de la stack, qui reprennent [`.env.example`](.env.example) puis le `.env.example`
-   de chaque projet, mis bout à bout. L'outil de déploiement les écrit dans `.env` à côté du compose à chaque déploiement. Les backends Rust
-   (`auth-gateway`, `aegis`, `entracte-api`, `sablier-api`, `tirelire-api`, `griffon-api`, `escale-api`, `pellicule-api`, `vigie`, `grenier-api`, `sentinelle-api`, `regie-api`, `taniere`, `estompe-api`) reçoivent
-   seulement les variables dont le nom est dans leur section `environment` (une variable absente de l'onglet n'est pas transmise) ; les autres
-   services ne reçoivent que ce qu'ils lisent, par interpolation (`${VAR}` dans `environment:` ou `command:`, `${VAR:?}` si obligatoire) :
-   `redis` `REDIS_PASSWORD` et `SABLIER_REDIS_PASSWORD`, `livekit` `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_TURN_DOMAIN`, `VOICE_MAX_PARTICIPANTS`, `LIVEKIT_PORT_TCP`, `LIVEKIT_PORT_UDP_DEBUT` et `LIVEKIT_PORT_UDP_FIN` (obligatoires), `dictee` `DICTEE_MEMOIRE` (obligatoire), `web` ses URL publiques si l'onglet les redéfinit,
+3. **Environnement du conteneur** : les variables de la ressource du service, que l'outil de déploiement écrit dans `.env` à côté du compose à chaque
+   déploiement. Les backends Rust et `web` chargent ce fichier en entier (`env_file: .env`) : une variable ajoutée à la ressource arrive au service sans
+   toucher au compose et l'emporte sur `plbls.env` (ex. `RUST_LOG=debug`, que tracing ne lit que là). Ne mettre dans une ressource que les
+   variables de son service : tout ce qu'elle contient lui est donné. Une variable vide garde la valeur de `plbls.env`, sauf `RUST_LOG`, qui vide coupe les journaux.
+   Les autres services demandent des noms ou des valeurs composés, et gardent l'interpolation (`${VAR}` dans `environment:` ou `command:`, `${VAR:?}` si obligatoire) :
+   `redis` `REDIS_PASSWORD` et `SABLIER_REDIS_PASSWORD`, `livekit` `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_TURN_DOMAIN`, `VOICE_MAX_PARTICIPANTS`, `LIVEKIT_PORT_TCP`, `LIVEKIT_PORT_UDP_DEBUT` et `LIVEKIT_PORT_UDP_FIN` (obligatoires),
    `valhalla` `VALHALLA_TILE_URLS`, `VALHALLA_FORCE_REBUILD`, `VALHALLA_THREADS` et `VALHALLA_RECONSTRUCTION_JOURS` (facultatives, défauts dans le compose), `photon` `PHOTON_REGION`, `PHOTON_MISE_A_JOUR` et `PHOTON_MEMOIRE` (de même) ; `transcribe` et
-   `cdn` n'en reçoivent aucune. Une valeur de l'onglet l'emporte sur `plbls.env` (ex. `RUST_LOG=debug`, que tracing ne lit que là), à condition d'être listée dans le service qui la lit.
+   `cdn` n'en reçoivent aucune.
+
+Les variables à mettre dans chaque ressource sont celles de [`variables.toml`](../variables.toml) dont `services` cite le service et qui n'ont pas de valeur dans `plbls.env`.
+La description de la PR de livraison annonce les nouvelles (`scripts/livraison.mjs`). S'y ajoutent celles que le compose lit lui-même (`${VAR}`), comme `DICTEE_MEMOIRE` pour `dictee`, obligatoire.
+Exemples et références Vault : [`.env.example`](.env.example) et le `.env.example` de chaque projet.
 
 Variables communes, de même nom et de même sens partout :
 
@@ -167,8 +171,7 @@ pas pour ce qui écrit ailleurs au démarrage (nginx, `entracte-api` et ffmpeg, 
 La lire dans le code sous un nom qu'aucun autre projet n'utilise (ou un nom commun s'il en existe un). Valeur non secrète : l'écrire
 dans [`plbls.env`](../plbls.env), sous la section du projet ; l'image la porte au prochain build. Secret : une référence Vault dans
 `<projet>/.env.example` (valeur dans `secret/<projet>`, champ du nom de la variable), puis dans les variables de la stack.
-Pour un backend Rust, ajouter aussi son nom (`- NOM`) à la section `environment` des seuls services qui la lisent (`scripts/compose-variables.test.mjs` échoue sinon) ; pour un autre service, ajouter `NOM: ${NOM}` (ou `${NOM:-défaut}`, `${NOM:?message}`)
-à sa section `environment`.
+Un backend Rust ou `web` la reçoit par `env_file: .env`, sans changer son compose. Pour un autre service, ajouter `NOM: ${NOM}` (ou `${NOM:-défaut}`, `${NOM:?message}`) à sa section `environment`.
 
 Dans tous les cas, ajouter sa fiche dans [`variables.toml`](../variables.toml), la liste de référence de toutes les variables, sans aucune valeur : `role` (quelques mots),
 `services` (ceux qui la lisent, sous leur nom court : `estompe` pour `estompe-api`, `security` pour `auth-gateway`), `secret = true` si sa valeur ne doit pas se montrer,
