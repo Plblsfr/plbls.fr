@@ -9,6 +9,8 @@ services:
     tmpfs: [/tmp]
     environment:
       - RUST_LOG
+      - WEB_PUBLIC_URL
+      - VOICE_URL
       - SENTINELLE_TOKEN
       - DATABASE_PASSWORD
       - REDIS_PASSWORD

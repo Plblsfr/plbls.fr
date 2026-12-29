@@ -22,7 +22,7 @@
       if (!(e instanceof ApiError) || ![401, 403].includes(e.status)) { erreur = messageOf(e, 'Tanière ne répond pas pour le moment.'); return }
       app.moi = null
       if (e.code === 'unauthorized' && !dejaTente()) seConnecter(String(e.data.gateway))
-      else refus = { code: e.code, gateway: String(e.data.gateway ?? ''), nom: String(e.data.name ?? ''), plbls: String(e.data.plbls ?? 'https://plbls.fr') }
+      else refus = { code: e.code, gateway: String(e.data.gateway ?? ''), nom: String(e.data.name ?? ''), plbls: String(e.data.plbls ?? '') }
     }
   }
   onMount(() => {

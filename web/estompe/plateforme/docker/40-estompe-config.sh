@@ -24,7 +24,7 @@ if [ -r /etc/plbls.env ]; then
 fi
 
 : "${API_URL:?API_URL est obligatoire}"
-GATEWAY_URL="${GATEWAY_URL:-https://api.plbls.fr/security}"
+: "${GATEWAY_URL:?GATEWAY_URL est obligatoire}"
 VOICE_URL="${VOICE_URL:-}"
 KEYCLOAK_ISSUER="${KEYCLOAK_ISSUER:-}"
 ENTRACTE_PUBLIC_URL="${ENTRACTE_PUBLIC_URL:-}"

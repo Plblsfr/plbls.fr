@@ -9,6 +9,11 @@ services:
     tmpfs: [/tmp]
     environment:
       - RUST_LOG
+      - GATEWAY_URL
+      - WEB_PUBLIC_URL
+      - TANIERE_PUBLIC_URL
+      - TANIERE_API_URL
+      - COOLIFY_URL
       - SENTINELLE_TOKEN
       - DATABASE_PASSWORD
       - GATEWAY_INTERNE_TOKEN

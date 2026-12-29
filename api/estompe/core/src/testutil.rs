@@ -26,6 +26,7 @@ pub fn config_avec(extra: &[(&str, &str)]) -> Config {
         }
         match k {
             "DATABASE_URL" => Some("postgres://factice"),
+            "GATEWAY_URL" => Some("https://gateway.test"),
             "AEGIS_TOKEN_ESTOMPE" => Some("jeton"),
             "SENTINELLE_TOKEN" => Some("jeton-sentinelle"),
             "TANIERE_TOKEN" => Some(JETON_TANIERE),

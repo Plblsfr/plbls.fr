@@ -106,18 +106,8 @@ impl Config {
         let c = Config {
             listen_addr: env("LISTEN_ADDR", ":8080"),
             database_url,
-            gateway_url: match get("GATEWAY_INTERNE_URL") {
-                interne if interne.is_empty() => {
-                    env("GATEWAY_URL", "https://api.plbls.fr/security")
-                }
-                interne => interne,
-            },
-            allowed_origins: get("ALLOWED_ORIGINS")
-                .split(',')
-                .map(str::trim)
-                .filter(|p| !p.is_empty())
-                .map(String::from)
-                .collect(),
+            gateway_url: commun::env::url_gateway(&getenv).map_err(ConfigError)?,
+            allowed_origins: commun::env::origines(&getenv, "ALLOWED_ORIGINS"),
             aegis: Aegis {
                 url: env("AEGIS_URL", "http://aegis:8080")
                     .trim_end_matches('/')
@@ -138,7 +128,7 @@ impl Config {
             youtube_key: get("YOUTUBE_API_KEY"),
             vapid_public: get("VAPID_PUBLIC_KEY"),
             vapid_private: get("VAPID_PRIVATE_KEY"),
-            vapid_subject: env("VAPID_SUBJECT", "mailto:admin@plbls.fr"),
+            vapid_subject: get("VAPID_SUBJECT"),
             fcm_service_account: get("FCM_SERVICE_ACCOUNT"),
             transcribe_url: get("TRANSCRIBE_URL"),
             transcribe_model: env("TRANSCRIBE_MODEL", "Systran/faster-whisper-small"),
@@ -154,7 +144,7 @@ impl Config {
             sentinelle_token: get("SENTINELLE_TOKEN"),
             taniere_token: get("TANIERE_TOKEN"),
             livekit: Livekit {
-                url: get("LIVEKIT_URL"),
+                url: env("LIVEKIT_URL", &get("VOICE_URL")),
                 api_url: env("LIVEKIT_API_URL", "http://livekit:7880"),
                 key: get("LIVEKIT_API_KEY"),
                 secret: get("LIVEKIT_API_SECRET"),
@@ -187,8 +177,9 @@ mod tests {
     use super::*;
     use std::collections::HashMap;
 
-    const OBLIGATOIRES: [(&str, &str); 5] = [
+    const OBLIGATOIRES: [(&str, &str); 6] = [
         ("DATABASE_URL", "postgres://x"),
+        ("GATEWAY_URL", "https://gw"),
         ("AEGIS_TOKEN_ESTOMPE", "tok"),
         ("LIVEKIT_URL", "wss://lk"),
         ("LIVEKIT_API_KEY", "k"),
@@ -227,7 +218,7 @@ mod tests {
         let c = charge(&[]).unwrap();
         assert_eq!(c.listen_addr, ":8080");
         assert_eq!(c.database_url, "postgres://x/estompe");
-        assert_eq!(c.gateway_url, "https://api.plbls.fr/security");
+        assert_eq!(c.gateway_url, "https://gw");
         assert!(c.allowed_origins.is_empty());
         assert_eq!(c.aegis.url, "http://aegis:8080");
         assert_eq!(c.aegis.token, "tok");
@@ -240,7 +231,7 @@ mod tests {
         assert_eq!(c.youtube_key, "");
         assert_eq!(c.vapid_public, "");
         assert_eq!(c.vapid_private, "");
-        assert_eq!(c.vapid_subject, "mailto:admin@plbls.fr");
+        assert_eq!(c.vapid_subject, "");
         assert_eq!(c.fcm_service_account, "");
         assert_eq!(c.transcribe_url, "");
         assert_eq!(c.transcribe_model, "Systran/faster-whisper-small");

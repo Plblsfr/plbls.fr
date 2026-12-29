@@ -275,9 +275,7 @@ impl Config {
     pub fn from_env(brut: impl Fn(&str) -> Option<String>) -> Result<Self, String> {
         let env = |k: &str| brut(k).map(|v| nettoie(&v)).filter(|v| !v.is_empty());
         let database_url = commun::env::url_base(&brut, "entracte")?;
-        let gateway_public =
-            env("GATEWAY_URL").unwrap_or_else(|| "https://api.plbls.fr/security".into());
-        let gateway_url = sans_slash(env("GATEWAY_INTERNE_URL").unwrap_or(gateway_public));
+        let gateway_url = commun::env::url_gateway(&brut)?;
         let secret_flux = match env("ENTRACTE_STREAM_SECRET") {
             Some(s) if s.len() < 32 => {
                 return Err("ENTRACTE_STREAM_SECRET : 32 caractères au moins".into());
@@ -331,12 +329,7 @@ impl Config {
             aegis: env("AEGIS_URL")
                 .map(sans_slash)
                 .zip(env("AEGIS_TOKEN_ENTRACTE")),
-            origines: env("ENTRACTE_ALLOWED_ORIGINS")
-                .unwrap_or_default()
-                .split(',')
-                .map(|o| o.trim().trim_end_matches('/').to_string())
-                .filter(|o| !o.is_empty())
-                .collect(),
+            origines: commun::env::origines(&brut, "ENTRACTE_ALLOWED_ORIGINS"),
             secret_flux,
             jeton_service: env("ENTRACTE_SERVICE_TOKEN").unwrap_or_default(),
             jeton_webhook: env("ENTRACTE_WEBHOOK_TOKEN").unwrap_or_default(),
@@ -391,9 +384,12 @@ impl Config {
     }
 
     pub fn pour_tests(database_url: &str) -> Self {
-        let mut c =
-            Self::from_env(|k| (k == "DATABASE_URL").then(|| "postgres://test".to_string()))
-                .expect("configuration de test");
+        let mut c = Self::from_env(|k| match k {
+            "DATABASE_URL" => Some("postgres://test".to_string()),
+            "GATEWAY_URL" => Some("http://gateway.test".to_string()),
+            _ => None,
+        })
+        .expect("configuration de test");
         c.database_url = database_url.to_string();
         c.tvmaze_url = String::new();
         c
@@ -410,6 +406,7 @@ mod tests {
                 .iter()
                 .find(|(c, _)| *c == k)
                 .map(|(_, v)| v.to_string())
+                .or_else(|| (k == "GATEWAY_URL").then(|| "https://gw".to_string()))
         })
     }
 
@@ -418,7 +415,7 @@ mod tests {
         assert!(charge(&[]).unwrap_err().contains("DATABASE_URL"));
         let c = charge(&[("DATABASE_URL", "postgres://x")]).unwrap();
         assert_eq!(c.port, 8080);
-        assert_eq!(c.gateway_url, "https://api.plbls.fr/security");
+        assert_eq!(c.gateway_url, "https://gw");
         assert!(c.aegis.is_none() && c.radarr.is_none() && c.sonarr.is_none());
         assert_eq!(c.secret_flux.len(), 64);
         assert_eq!(c.mode_materiel, ModeMateriel::Cpu);

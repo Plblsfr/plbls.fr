@@ -17,7 +17,6 @@ use serde_json::json;
 
 const TAILLE_ENREGISTREMENT: usize = 4096;
 const TTL: &str = "3600";
-const SUJET_PAR_DEFAUT: &str = "admin@plbls.fr";
 const HOTES_PUSH: [&str; 3] = [
     "fcm.googleapis.com",
     "updates.push.services.mozilla.com",
@@ -66,14 +65,9 @@ pub struct Vapid {
 
 impl Vapid {
     pub fn nouveau(public: &str, private: &str, sujet: &str) -> Option<Self> {
-        if public.is_empty() || private.is_empty() {
+        if public.is_empty() || private.is_empty() || sujet.is_empty() {
             return None;
         }
-        let sujet = if sujet.is_empty() {
-            SUJET_PAR_DEFAUT
-        } else {
-            sujet
-        };
         Some(Vapid {
             public: public.to_string(),
             private: private.to_string(),
