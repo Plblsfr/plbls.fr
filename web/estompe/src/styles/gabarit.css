@@ -77,13 +77,6 @@
 .vp-mod { color: var(--attention); }
 .vp-mod + .vp-mod { margin-left: -4px; }
 
-.av[data-initiales]::before { content: attr(data-initiales); }
-.av-c1 { background: var(--av-1); color: var(--av-1-t); }
-.av-c2 { background: var(--av-2); color: var(--av-2-t); }
-.av-c3 { background: var(--av-3); color: var(--av-3-t); }
-.av-c4 { background: var(--av-4); color: var(--av-4-t); }
-.av-c5 { background: var(--av-5); color: var(--av-5-t); }
-.av-c6 { background: var(--av-6); color: var(--av-6-t); }
 .av.speaking { box-shadow: 0 0 0 2px var(--papier), 0 0 0 4px var(--rose-fonce); animation: v-respire 1.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .av.speaking { animation: none; } }
 

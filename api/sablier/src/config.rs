@@ -12,6 +12,7 @@ pub struct Config {
     pub gateway_url: String,
     pub aegis: Option<(String, String)>,
     pub origines: Vec<String>,
+    pub jeton_taniere: String,
     pub redis_url: Option<String>,
     pub flux: String,
     pub groupe: String,
@@ -82,6 +83,7 @@ impl Config {
                 .map(|o| o.trim().trim_end_matches('/').to_string())
                 .filter(|o| !o.is_empty())
                 .collect(),
+            jeton_taniere: env("TANIERE_TOKEN").unwrap_or_default(),
             redis_url: Some(commun::env::url_file(&brut)).filter(|u| !u.is_empty()),
             flux: commun::emission::FLUX.to_string(),
             groupe: GROUPE.to_string(),

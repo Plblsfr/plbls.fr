@@ -221,9 +221,9 @@ export interface Catalogue { stats: StatCatalogue[]; exploits: ExploitCatalogue[
 export const MOT_EFFACER = 'EFFACER'
 
 const options = { discret: true }
-const appel = <T>(methode: string, chemin: string, corps?: unknown) => requestAt<T>(SABLIER_URL, methode, chemin, corps, options)
+export const appel = <T>(methode: string, chemin: string, corps?: unknown) => requestAt<T>(SABLIER_URL, methode, chemin, corps, options)
 const enc = encodeURIComponent
-const lire = <T>(chemin: string, periode: Periode, date: string) => appel<T>('GET', `${chemin}?period=${periode}&date=${enc(date)}`)
+export const lire = <T>(chemin: string, periode: Periode, date: string) => appel<T>('GET', `${chemin}?period=${periode}&date=${enc(date)}`)
 
 async function lireVirage(chemin: string, periode: Periode, date: string): Promise<Virage | SansAcces> {
   try {
@@ -234,7 +234,7 @@ async function lireVirage(chemin: string, periode: Periode, date: string): Promi
   }
 }
 
-const lectures = (prefixe: string) => ({
+export const lectures = (prefixe: string) => ({
   usage: (periode: Periode, date: string) => lire<Usage>(`${prefixe}/usage`, periode, date),
   entracte: (periode: Periode, date: string) => lire<Entracte | SansAcces>(`${prefixe}/entracte`, periode, date),
   messagerie: (periode: Periode, date: string) => lire<Messagerie>(`${prefixe}/messaging`, periode, date),
@@ -246,7 +246,6 @@ const lectures = (prefixe: string) => ({
 })
 
 export type LecturesSablier = ReturnType<typeof lectures>
-export const lecturesDe = (sub: string): LecturesSablier => lectures(`/admin/people/${enc(sub)}`)
 
 export const sablierApi = {
   me: () => appel<SablierMe>('GET', '/me'),
@@ -262,18 +261,11 @@ export const sablierApi = {
   effacer: () => appel<void>('DELETE', '/data', { confirm: MOT_EFFACER }),
 }
 
-export type ClientSablier = typeof sablierApi
+export const NOM_ACTION = { consultation: 'Consultation', effacement: 'Effacement des données' } as const
+export const INJOIGNABLE = 'Les stats ne répondent pas. Rien n’est perdu.'
+export const messageDe = (e: unknown): string => (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.message ? e.message : INJOIGNABLE)
 
-export const adminApi = {
-  personnes: () => appel<Personnes>('GET', '/admin/people'),
-  effacer: (sub: string) => appel<void>('DELETE', `/admin/people/${enc(sub)}/data`, { confirm: MOT_EFFACER }),
-  totaux: (periode: Periode, date: string) => lire<Totaux>('/admin/totals', periode, date),
-  journal: (avant?: number | null, limite = 50) => appel<Journal>('GET', `/admin/audit?limit=${limite}${avant ? `&before=${avant}` : ''}`),
-  trophees: () => appel<TropheeAdmin[]>('GET', '/admin/trophies'),
-  creer: (t: SaisieTrophee) => appel<TropheeAdmin>('POST', '/admin/trophies', t),
-  modifier: (id: number, t: SaisieTrophee) => appel<TropheeAdmin>('PATCH', `/admin/trophies/${id}`, t),
-  catalogue: () => appel<Catalogue>('GET', '/admin/catalogue'),
-}
+export type ClientSablier = typeof sablierApi
 
 export function enregistrer(blob: Blob, nom: string) {
   void telecharger({ blob, nom })
@@ -281,12 +273,11 @@ export function enregistrer(blob: Blob, nom: string) {
 
 export interface LienSablier { id: string | undefined; label: string; icon: IconName; nouveau: string }
 
-export const liensSablier = (nonVus: { trophies: number; recaps: number }, admin: boolean): LienSablier[] => [
+export const liensSablier = (nonVus: { trophies: number; recaps: number }): LienSablier[] => [
   { id: undefined, label: 'Mes stats', icon: 'stats', nouveau: '' },
   { id: 'trophees', label: 'Trophées', icon: 'trophee', nouveau: nonVus.trophies > 0 ? 'Nouveau trophée' : '' },
   { id: 'recaps', label: 'Récaps', icon: 'histoire', nouveau: nonVus.recaps > 0 ? 'Nouveau récap' : '' },
   { id: 'partage', label: 'Partage et données', icon: 'curseurs', nouveau: '' },
-  ...(admin ? [{ id: 'admin', label: 'Administration', icon: 'bouclier' as IconName, nouveau: '' }] : []),
 ]
 
 export const lienSablierActif = (id: string | undefined, section: string | undefined, liens: LienSablier[]) =>

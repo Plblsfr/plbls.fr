@@ -57,8 +57,8 @@ paths:
                 type: object
                 properties:
                   allowed: {type: boolean}
-                  admin: {type: boolean, description: "au moins une permission `estompe:admin.*` (tableau de bord d'administration)"}
-                  rights: {type: array, items: {type: string, enum: [access, admin, acces, users]}, description: "droits du compte : `access` (`estompe:access`), `admin` (une permission `estompe:admin.*`), `acces` (administration des accès d'aegis : `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`), `users` (recherche de comptes). Présent même sans compte activé"}
+                  admin: {type: boolean, description: "rôle Keycloak `administrateur`, confort d'affichage : l'administration est dans Tanière"}
+                  rights: {type: array, items: {type: string, enum: [access, admin]}, description: "droits du compte : `access` (`estompe:access`), `admin` (rôle Keycloak `administrateur`). Présent même sans compte activé"}
                   capabilities: {type: object, additionalProperties: {type: object, properties: {allow: {type: array, items: {type: string}}, deny: {type: array, items: {type: string}}}}, description: "permissions `estompe:*` accordées : ressources autorisées (`*` = tous les serveurs) et refusées. Confort d'affichage ; le contrôle se fait côté API"}
                   activated: {type: boolean}
                   cinema: {type: boolean, description: "salon cinéma disponible : bloc `regarder-ensemble` actif et Entracte branché (`ENTRACTE_INTERNE_URL`, `ENTRACTE_SERVICE_TOKEN`)"}
@@ -535,11 +535,11 @@ paths:
   /admin/live:
     get:
       tags: [administration]
-      summary: "Activité en direct : connexions temps réel, appareils connectés (pseudo, plateforme, version), salons vocaux actifs et leurs participants. Permission `estompe:admin`"
+      summary: "Activité en direct : connexions temps réel, appareils connectés (pseudo, plateforme, version), salons vocaux actifs et leurs participants. Réservé à Tanière"
       responses:
         "200": {description: "ok — {connections, online: [{pseudo, platform, version}], voice: [{server, channel, participants}]}"}
         "401": {$ref: "#/components/responses/Unauthorized"}
-        "403": {description: forbidden (sans la permission estompe:admin)}
+        "403": {description: forbidden (hors de Tanière)}
   /users/{id}/badges:
     get:
       tags: [compte]
@@ -565,14 +565,14 @@ paths:
   /admin/changelog:
     get:
       tags: [administration]
-      summary: "Toutes les notes de version, brouillons en tête puis de la plus récente à la plus ancienne. Permission `estompe:admin.changelog`"
+      summary: "Toutes les notes de version, brouillons en tête puis de la plus récente à la plus ancienne. Réservé à Tanière"
       responses:
         "200": {description: "ok — [{id, version, title, intro, new: [texte], improvements: [texte], fixes: [texte], published_at (null : brouillon), updated_at}]"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {description: forbidden}
     post:
       tags: [administration]
-      summary: "Crée une note de version : version (32 au plus) ou titre (120 au plus), introduction (1000 au plus) ou au moins une ligne dans `new`, `improvements`, `fixes` (30 lignes de 500 caractères au plus par rubrique, lignes vides ignorées). Présentation facultative : `style` (`standard` ou `majeure`), `big_number` (12 au plus), `illustration` (SVG de 60 000 caractères au plus, sans `<script>` ni `<foreignObject>`, affiché comme une image), `welcome` (écran de bienvenue, 4 étapes `{title, text}` au plus). Brouillon, ou publiée si `published` (évènement `changelog.published`). Journalisé. Permission `estompe:admin.changelog`"
+      summary: "Crée une note de version : version (32 au plus) ou titre (120 au plus), introduction (1000 au plus) ou au moins une ligne dans `new`, `improvements`, `fixes` (30 lignes de 500 caractères au plus par rubrique, lignes vides ignorées). Présentation facultative : `style` (`standard` ou `majeure`), `big_number` (12 au plus), `illustration` (SVG de 60 000 caractères au plus, sans `<script>` ni `<foreignObject>`, affiché comme une image), `welcome` (écran de bienvenue, 4 étapes `{title, text}` au plus). Brouillon, ou publiée si `published` (évènement `changelog.published`). Journalisé. Réservé à Tanière"
       requestBody:
         required: true
         content: {application/json: {schema: {type: object, properties: {version: {type: string, maxLength: 32}, title: {type: string, maxLength: 120}, intro: {type: string, maxLength: 1000}, new: {type: array, items: {type: string}}, improvements: {type: array, items: {type: string}}, fixes: {type: array, items: {type: string}}, published: {type: boolean}}}}}
@@ -584,7 +584,7 @@ paths:
   /admin/changelog/{id}:
     put:
       tags: [administration]
-      summary: "Modifie une note de version (mêmes champs et contrôles que la création) ; `published` la publie (date de première publication gardée, évènement `changelog.published`) ou la repasse en brouillon. Journalisé. Permission `estompe:admin.changelog`"
+      summary: "Modifie une note de version (mêmes champs et contrôles que la création) ; `published` la publie (date de première publication gardée, évènement `changelog.published`) ou la repasse en brouillon. Journalisé. Réservé à Tanière"
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       requestBody:
         required: true
@@ -597,7 +597,7 @@ paths:
         "404": {description: not_found}
     delete:
       tags: [administration]
-      summary: "Supprime une note de version. Journalisé. Permission `estompe:admin.changelog`"
+      summary: "Supprime une note de version. Journalisé. Réservé à Tanière"
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       responses:
         "204": {description: ok}
@@ -614,14 +614,14 @@ paths:
   /admin/events:
     get:
       tags: [administration]
-      summary: "Tous les évènements, actifs ou non, du plus récent au plus ancien. Permission `estompe:admin.events`"
+      summary: "Tous les évènements, actifs ou non, du plus récent au plus ancien. Réservé à Tanière"
       responses:
         "200": {description: "ok — [{id, decor, name, starts_on, ends_on, active, subtitle, message, updated_at}]"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {description: forbidden}
     post:
       tags: [administration]
-      summary: "Crée un évènement : décor (`noel`, `valentin`, `paques`, `halloween`), nom (60 au plus), dates de début et de fin incluses (AAAA-MM-JJ, 92 jours au plus), actif, surtitre (60 au plus, vide : surtitre automatique du décor) et message (160 au plus) facultatifs, sur une ligne. Évènement `events.updated` s'il est actif. Journalisé. Permission `estompe:admin.events`"
+      summary: "Crée un évènement : décor (`noel`, `valentin`, `paques`, `halloween`), nom (60 au plus), dates de début et de fin incluses (AAAA-MM-JJ, 92 jours au plus), actif, surtitre (60 au plus, vide : surtitre automatique du décor) et message (160 au plus) facultatifs, sur une ligne. Évènement `events.updated` s'il est actif. Journalisé. Réservé à Tanière"
       requestBody:
         required: true
         content: {application/json: {schema: {type: object, required: [decor, name, starts_on, ends_on], properties: {decor: {type: string, enum: [noel, valentin, paques, halloween]}, name: {type: string, maxLength: 60}, starts_on: {type: string, format: date}, ends_on: {type: string, format: date}, active: {type: boolean}, subtitle: {type: string, maxLength: 60}, message: {type: string, maxLength: 160}}}}}
@@ -633,7 +633,7 @@ paths:
   /admin/events/{id}:
     put:
       tags: [administration]
-      summary: "Modifie un évènement (mêmes champs et contrôles que la création). Évènement `events.updated` s'il était ou devient actif. Journalisé. Permission `estompe:admin.events`"
+      summary: "Modifie un évènement (mêmes champs et contrôles que la création). Évènement `events.updated` s'il était ou devient actif. Journalisé. Réservé à Tanière"
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       requestBody:
         required: true
@@ -646,7 +646,7 @@ paths:
         "404": {description: not_found}
     delete:
       tags: [administration]
-      summary: "Supprime un évènement (évènement `events.updated` s'il était actif). Journalisé. Permission `estompe:admin.events`"
+      summary: "Supprime un évènement (évènement `events.updated` s'il était actif). Journalisé. Réservé à Tanière"
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       responses:
         "204": {description: ok}
@@ -656,7 +656,7 @@ paths:
   /admin/limits:
     get:
       tags: [administration]
-      summary: "Limites de stockage et de taille des envois (blocs actifs seulement) et place occupée par les fichiers. Permission `estompe:admin.limits`"
+      summary: "Limites de stockage et de taille des envois (blocs actifs seulement) et place occupée par les fichiers. Réservé à Tanière"
       responses:
         "200": {description: "ok — {limits: [{key, label, description, bytes, default, min, max, custom (valeur réglée dans l'administration), updated_at (null : jamais réglée)}], storage_bytes}"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -664,7 +664,7 @@ paths:
   /admin/limits/{key}:
     put:
       tags: [administration]
-      summary: "Modifie une limite (`bytes`, en octets, entre `min` et `max`), appliquée dès la requête suivante ; les comptes connectés reçoivent `limits.updated`. Clés : `storage`, `user_quota`, `upload_hour`, `upload_day`, `file`, `video`, `voice`, `avatar`, `camera_background`, `emoji`. Journalisé. Permission `estompe:admin.limits`"
+      summary: "Modifie une limite (`bytes`, en octets, entre `min` et `max`), appliquée dès la requête suivante ; les comptes connectés reçoivent `limits.updated`. Clés : `storage`, `user_quota`, `upload_hour`, `upload_day`, `file`, `video`, `voice`, `avatar`, `camera_background`, `emoji`. Journalisé. Réservé à Tanière"
       parameters: [{name: key, in: path, required: true, schema: {type: string}}]
       requestBody:
         required: true
@@ -677,7 +677,7 @@ paths:
         "404": {description: "not_found : limite inconnue ou bloc désactivé"}
     delete:
       tags: [administration]
-      summary: "Rend sa valeur par défaut (variable d'environnement ou valeur intégrée) à une limite ; les comptes connectés reçoivent `limits.updated`. Journalisé. Permission `estompe:admin.limits`"
+      summary: "Rend sa valeur par défaut (variable d'environnement ou valeur intégrée) à une limite ; les comptes connectés reçoivent `limits.updated`. Journalisé. Réservé à Tanière"
       parameters: [{name: key, in: path, required: true, schema: {type: string}}]
       responses:
         "200": {description: "ok — la limite"}
@@ -687,14 +687,14 @@ paths:
   /admin/badges:
     get:
       tags: [administration]
-      summary: "Badges et pseudos qui les portent. Permission `estompe:admin`"
+      summary: "Badges et pseudos qui les portent. Réservé à Tanière"
       responses:
         "200": {description: "ok — [{id, name, icon, color, description, icon_version, sort_order, created_at, holders: [{id, pseudo}]}], triés par ordre d'affichage"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {description: forbidden}
     post:
       tags: [administration]
-      summary: "Crée un badge : nom (2 à 32), couleur `#rrggbb`, description (200 au plus), ordre d'affichage (0 à 9999), emoji de repli `icon` (facultatif, 🏅 par défaut) ; l'image se règle ensuite avec `PUT /admin/badges/{id}/icon`. Journalisé. Permission `estompe:admin`"
+      summary: "Crée un badge : nom (2 à 32), couleur `#rrggbb`, description (200 au plus), ordre d'affichage (0 à 9999), emoji de repli `icon` (facultatif, 🏅 par défaut) ; l'image se règle ensuite avec `PUT /admin/badges/{id}/icon`. Journalisé. Réservé à Tanière"
       requestBody:
         required: true
         content: {application/json: {schema: {type: object, required: [name, color], properties: {name: {type: string}, icon: {type: string}, color: {type: string}, description: {type: string}, sort_order: {type: integer}}}}}
@@ -707,7 +707,7 @@ paths:
   /admin/badges/{id}:
     put:
       tags: [administration]
-      summary: "Modifie nom, couleur, description et ordre d'affichage (mêmes champs et contrôles que la création). Journalisé. Permission `estompe:admin`"
+      summary: "Modifie nom, couleur, description et ordre d'affichage (mêmes champs et contrôles que la création). Journalisé. Réservé à Tanière"
       responses:
         "200": {description: "ok — le badge"}
         "400": {description: invalid_name / invalid_color / invalid_description / invalid_order}
@@ -717,7 +717,7 @@ paths:
         "409": {description: badge_exists}
     delete:
       tags: [administration]
-      summary: "Supprime le badge et le retire à tous. Permission `estompe:admin`"
+      summary: "Supprime le badge et le retire à tous. Réservé à Tanière"
       responses:
         "204": {description: ok}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -726,7 +726,7 @@ paths:
   /admin/badges/{id}/icon:
     put:
       tags: [administration]
-      summary: "Remplace l'image du badge ; corps = le fichier, `Content-Type` = son type. SVG (64 Ko au plus, nettoyé : scripts, `on*`, `foreignObject`, liens externes supprimés ; `viewBox` requis), WebP fixe, PNG ou JPEG (256 Ko, 512 px au plus). Journalisé. Permission `estompe:admin`"
+      summary: "Remplace l'image du badge ; corps = le fichier, `Content-Type` = son type. SVG (64 Ko au plus, nettoyé : scripts, `on*`, `foreignObject`, liens externes supprimés ; `viewBox` requis), WebP fixe, PNG ou JPEG (256 Ko, 512 px au plus). Journalisé. Réservé à Tanière"
       requestBody:
         required: true
         content: {image/svg+xml: {}, image/webp: {}, image/png: {}, image/jpeg: {}}
@@ -739,7 +739,7 @@ paths:
         "413": {description: too_large}
     delete:
       tags: [administration]
-      summary: "Supprime l'image du badge (l'emoji s'affiche à nouveau). Permission `estompe:admin`"
+      summary: "Supprime l'image du badge (l'emoji s'affiche à nouveau). Réservé à Tanière"
       responses:
         "204": {description: ok}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -757,7 +757,7 @@ paths:
   /admin/badges/{id}/users:
     post:
       tags: [administration]
-      summary: "Attribue le badge à plusieurs pseudos (1 à 100 ; sans effet pour ceux qui l'ont déjà). Journalisé. Permission `estompe:admin`"
+      summary: "Attribue le badge à plusieurs pseudos (1 à 100 ; sans effet pour ceux qui l'ont déjà). Journalisé. Réservé à Tanière"
       requestBody:
         required: true
         content: {application/json: {schema: {type: object, required: [pseudos], properties: {pseudos: {type: array, items: {type: string}}}}}}
@@ -770,7 +770,7 @@ paths:
   /admin/badges/{id}/users/{pseudo}:
     put:
       tags: [administration]
-      summary: "Attribue le badge au pseudo (sans effet s'il l'a déjà). Permission `estompe:admin`"
+      summary: "Attribue le badge au pseudo (sans effet s'il l'a déjà). Réservé à Tanière"
       responses:
         "204": {description: ok}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -778,7 +778,7 @@ paths:
         "404": {description: "badge ou pseudo inconnu"}
     delete:
       tags: [administration]
-      summary: "Retire le badge au pseudo. Permission `estompe:admin`"
+      summary: "Retire le badge au pseudo. Réservé à Tanière"
       responses:
         "204": {description: ok}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -787,7 +787,7 @@ paths:
   /admin/users:
     get:
       tags: [administration]
-      summary: "Recherche de comptes par pseudo, nom ou adresse (`?q=`, 50 au plus, compte système exclu ; nom et adresse lus dans aegis). Permission `estompe:admin`"
+      summary: "Recherche de comptes par pseudo, nom ou adresse (`?q=`, 50 au plus, compte système exclu ; nom et adresse lus dans aegis). Réservé à Tanière"
       responses:
         "200": {description: "ok — [{id, pseudo, sub, name, created_at, suspended, admin, servers, messages}]"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -795,7 +795,7 @@ paths:
   /admin/users/{id}/suspension:
     put:
       tags: [administration]
-      summary: "Suspend le compte : l'API répond 403 `suspended` et ses connexions temps réel sont coupées. Journalisé. Permission `estompe:admin`"
+      summary: "Suspend le compte : l'API répond 403 `suspended` et ses connexions temps réel sont coupées. Journalisé. Réservé à Tanière"
       responses:
         "204": {description: ok}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -804,7 +804,7 @@ paths:
         "409": {description: "admin_account — un administrateur ne peut pas être suspendu"}
     delete:
       tags: [administration]
-      summary: "Rétablit le compte. Journalisé. Permission `estompe:admin`"
+      summary: "Rétablit le compte. Journalisé. Réservé à Tanière"
       responses:
         "204": {description: ok}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -813,7 +813,7 @@ paths:
   /admin/servers/{id}:
     delete:
       tags: [administration]
-      summary: "Supprime n'importe quel serveur (évènement `server.deleted` aux membres). Journalisé. Permission `estompe:admin`"
+      summary: "Supprime n'importe quel serveur (évènement `server.deleted` aux membres). Journalisé. Réservé à Tanière"
       responses:
         "204": {description: ok}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -822,7 +822,7 @@ paths:
   /admin/stats:
     get:
       tags: [administration]
-      summary: "Compteurs généraux. Permission `estompe:admin`"
+      summary: "Compteurs généraux. Réservé à Tanière"
       responses:
         "200": {description: "ok — {users, new_users_7d, suspended, servers, messages, messages_24h, files, storage_bytes, errors_24h}"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -830,7 +830,7 @@ paths:
   /admin/log:
     get:
       tags: [administration]
-      summary: "Journal des actions d'administration (100 dernières : qui, quoi, sur quoi, quand). Permission `estompe:admin`"
+      summary: "Journal des actions d'administration (100 dernières : qui, quoi, sur quoi, quand). Réservé à Tanière"
       responses:
         "200": {description: "ok — [{at, actor, action, target}]"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -838,7 +838,7 @@ paths:
   /admin/errors:
     get:
       tags: [administration]
-      summary: "Réponses 5xx et paniques de l'API (100 dernières, conservées 30 jours). Permission `estompe:admin`"
+      summary: "Réponses 5xx et paniques de l'API (100 dernières, conservées 30 jours). Réservé à Tanière"
       responses:
         "200": {description: "ok — [{at, method, path, status}]"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -846,7 +846,7 @@ paths:
   /admin/bot:
     get:
       tags: [administration]
-      summary: "Pseudo du compte « Estompe ». Permission `estompe:admin`"
+      summary: "Pseudo du compte « Estompe ». Réservé à Tanière"
       responses:
         "200": {description: "ok — {pseudo}"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -854,7 +854,7 @@ paths:
   /admin/bot/messages:
     post:
       tags: [administration]
-      summary: "Envoie un message privé du bot (1 à 4000 caractères) à un pseudo, ou à tous les comptes si `to` est vide. Journalisé. Permission `estompe:admin`"
+      summary: "Envoie un message privé du bot (1 à 4000 caractères) à un pseudo, ou à tous les comptes si `to` est vide. Journalisé. Réservé à Tanière"
       requestBody:
         required: true
         content: {application/json: {schema: {type: object, required: [content], properties: {content: {type: string}, to: {type: string}}}}}
@@ -867,7 +867,7 @@ paths:
   /admin/acces/catalog:
     get:
       tags: [administration]
-      summary: "Catalogue : applications, types de ressource et permissions déclarés. Relayé vers `/v1/admin/catalog` d'aegis (via `/api/aegis` du gateway) avec le justificatif de l'appelant ; permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`, sans compte Estompe"
+      summary: "Catalogue : applications, types de ressource et permissions déclarés. Relayé vers `/v1/admin/catalog` d'aegis. Réservé à Tanière"
       responses:
         "200": {description: "réponse d'aegis"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -876,7 +876,7 @@ paths:
   /admin/acces/resources/{app}/{type}:
     get:
       tags: [administration]
-      summary: "Instances d'un type de ressource (serveurs…). Relayé vers `/v1/admin/resources/{app}/{type}` d'aegis (via `/api/aegis` du gateway) avec le justificatif de l'appelant ; permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`, sans compte Estompe"
+      summary: "Instances d'un type de ressource (serveurs…). Relayé vers `/v1/admin/resources/{app}/{type}` d'aegis. Réservé à Tanière"
       responses:
         "200": {description: "réponse d'aegis"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -885,7 +885,7 @@ paths:
   /admin/acces/permissions/{name}/holders:
     get:
       tags: [administration]
-      summary: "Rôles, groupes et comptes qui mentionnent une permission. Relayé vers `/v1/admin/permissions/{name}/holders` d'aegis (via `/api/aegis` du gateway) avec le justificatif de l'appelant ; permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`, sans compte Estompe"
+      summary: "Rôles, groupes et comptes qui mentionnent une permission. Relayé vers `/v1/admin/permissions/{name}/holders` d'aegis. Réservé à Tanière"
       responses:
         "200": {description: "réponse d'aegis"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -894,7 +894,7 @@ paths:
   /admin/acces/permissions/purge-obsolete:
     post:
       tags: [administration]
-      summary: "Supprimer les permissions obsolètes. Relayé vers `/v1/admin/permissions/purge-obsolete` d'aegis (via `/api/aegis` du gateway) avec le justificatif de l'appelant ; permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`, sans compte Estompe"
+      summary: "Supprimer les permissions obsolètes. Relayé vers `/v1/admin/permissions/purge-obsolete` d'aegis. Réservé à Tanière"
       responses:
         "200": {description: "réponse d'aegis"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -903,7 +903,7 @@ paths:
   /admin/acces/accounts:
     get:
       tags: [administration]
-      summary: "Annuaire des comptes (recherche par e-mail, nom, sub ou pseudo) ; `pseudo` et `user_id` ajoutés à chaque compte. Relayé vers `/v1/admin/accounts` d'aegis (via `/api/aegis` du gateway) avec le justificatif de l'appelant ; permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`, sans compte Estompe"
+      summary: "Annuaire des comptes (recherche par e-mail, nom, sub ou pseudo) ; `pseudo` et `user_id` ajoutés à chaque compte. Relayé vers `/v1/admin/accounts` d'aegis. Réservé à Tanière"
       responses:
         "200": {description: "réponse d'aegis"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -912,7 +912,7 @@ paths:
   /admin/acces/accounts/{sub}:
     get:
       tags: [administration]
-      summary: "Fiche d'un compte : rôles, groupes, règles directes. Relayé vers `/v1/admin/accounts/{sub}` d'aegis (via `/api/aegis` du gateway) avec le justificatif de l'appelant ; permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`, sans compte Estompe"
+      summary: "Fiche d'un compte : rôles, groupes, règles directes. Relayé vers `/v1/admin/accounts/{sub}` d'aegis. Réservé à Tanière"
       responses:
         "200": {description: "réponse d'aegis"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -921,7 +921,7 @@ paths:
   /admin/acces/accounts/{sub}/effective:
     get:
       tags: [administration]
-      summary: "Droits effectifs expliqués d'un compte. Relayé vers `/v1/admin/accounts/{sub}/effective` d'aegis (via `/api/aegis` du gateway) avec le justificatif de l'appelant ; permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`, sans compte Estompe"
+      summary: "Droits effectifs expliqués d'un compte. Relayé vers `/v1/admin/accounts/{sub}/effective` d'aegis. Réservé à Tanière"
       responses:
         "200": {description: "réponse d'aegis"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -930,7 +930,7 @@ paths:
   /admin/acces/accounts/{sub}/access:
     post:
       tags: [administration]
-      summary: "Donner l'accès à Plbls : les rôles « Messagerie » et « Membre complet » d'un coup. Relayé vers `/v1/admin/accounts/{sub}/access` d'aegis (via `/api/aegis` du gateway) avec le justificatif de l'appelant ; permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`, sans compte Estompe"
+      summary: "Donner l'accès à Plbls : les rôles « Messagerie » et « Membre complet » d'un coup. Relayé vers `/v1/admin/accounts/{sub}/access` d'aegis. Réservé à Tanière"
       responses:
         "200": {description: "réponse d'aegis"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -939,7 +939,7 @@ paths:
   /admin/acces/requests:
     get:
       tags: [administration]
-      summary: "Demandes d'accès sans réponse, les plus anciennes d'abord ; une demande dont l'accès est donné disparaît. Permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`"
+      summary: "Demandes d'accès sans réponse, les plus anciennes d'abord ; une demande dont l'accès est donné disparaît. Réservé à Tanière"
       responses:
         "200": {description: "ok — [{id, sub, service, permission, name, created_at, user_id}]"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -957,7 +957,7 @@ paths:
   /admin/acces/accounts/{sub}/copy:
     post:
       tags: [administration]
-      summary: "Copier les droits d'un autre compte. Relayé vers `/v1/admin/accounts/{sub}/copy` d'aegis (via `/api/aegis` du gateway) avec le justificatif de l'appelant ; permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`, sans compte Estompe"
+      summary: "Copier les droits d'un autre compte. Relayé vers `/v1/admin/accounts/{sub}/copy` d'aegis. Réservé à Tanière"
       responses:
         "200": {description: "réponse d'aegis"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -966,7 +966,7 @@ paths:
   /admin/acces/accounts/{sub}/grants:
     delete:
       tags: [administration]
-      summary: "Retirer tous les droits d'un compte. Relayé vers `/v1/admin/accounts/{sub}/grants` d'aegis (via `/api/aegis` du gateway) avec le justificatif de l'appelant ; permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`, sans compte Estompe"
+      summary: "Retirer tous les droits d'un compte. Relayé vers `/v1/admin/accounts/{sub}/grants` d'aegis. Réservé à Tanière"
       responses:
         "200": {description: "réponse d'aegis"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -975,7 +975,7 @@ paths:
   /admin/acces/simulate:
     post:
       tags: [administration]
-      summary: "Simuler une décision (compte, permission, ressource). Relayé vers `/v1/admin/simulate` d'aegis (via `/api/aegis` du gateway) avec le justificatif de l'appelant ; permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`, sans compte Estompe"
+      summary: "Simuler une décision (compte, permission, ressource). Relayé vers `/v1/admin/simulate` d'aegis. Réservé à Tanière"
       responses:
         "200": {description: "réponse d'aegis"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -984,7 +984,7 @@ paths:
   /admin/acces/roles:
     get:
       tags: [administration]
-      summary: "Rôles. Relayé vers `/v1/admin/roles` d'aegis (via `/api/aegis` du gateway) avec le justificatif de l'appelant ; permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`, sans compte Estompe"
+      summary: "Rôles. Relayé vers `/v1/admin/roles` d'aegis. Réservé à Tanière"
       responses:
         "200": {description: "réponse d'aegis"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -992,7 +992,7 @@ paths:
         "503": {description: permission_unavailable}
     post:
       tags: [administration]
-      summary: "Rôles. Relayé vers `/v1/admin/roles` d'aegis (via `/api/aegis` du gateway) avec le justificatif de l'appelant ; permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`, sans compte Estompe"
+      summary: "Rôles. Relayé vers `/v1/admin/roles` d'aegis. Réservé à Tanière"
       responses:
         "200": {description: "réponse d'aegis"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -1001,7 +1001,7 @@ paths:
   /admin/acces/roles/{id}:
     get:
       tags: [administration]
-      summary: "Un rôle et ses règles. Relayé vers `/v1/admin/roles/{id}` d'aegis (via `/api/aegis` du gateway) avec le justificatif de l'appelant ; permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`, sans compte Estompe"
+      summary: "Un rôle et ses règles. Relayé vers `/v1/admin/roles/{id}` d'aegis. Réservé à Tanière"
       responses:
         "200": {description: "réponse d'aegis"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -1009,7 +1009,7 @@ paths:
         "503": {description: permission_unavailable}
     put:
       tags: [administration]
-      summary: "Un rôle et ses règles. Relayé vers `/v1/admin/roles/{id}` d'aegis (via `/api/aegis` du gateway) avec le justificatif de l'appelant ; permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`, sans compte Estompe"
+      summary: "Un rôle et ses règles. Relayé vers `/v1/admin/roles/{id}` d'aegis. Réservé à Tanière"
       responses:
         "200": {description: "réponse d'aegis"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -1017,7 +1017,7 @@ paths:
         "503": {description: permission_unavailable}
     delete:
       tags: [administration]
-      summary: "Un rôle et ses règles. Relayé vers `/v1/admin/roles/{id}` d'aegis (via `/api/aegis` du gateway) avec le justificatif de l'appelant ; permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`, sans compte Estompe"
+      summary: "Un rôle et ses règles. Relayé vers `/v1/admin/roles/{id}` d'aegis. Réservé à Tanière"
       responses:
         "200": {description: "réponse d'aegis"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -1026,7 +1026,7 @@ paths:
   /admin/acces/groups:
     get:
       tags: [administration]
-      summary: "Groupes de comptes. Relayé vers `/v1/admin/groups` d'aegis (via `/api/aegis` du gateway) avec le justificatif de l'appelant ; permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`, sans compte Estompe"
+      summary: "Groupes de comptes. Relayé vers `/v1/admin/groups` d'aegis. Réservé à Tanière"
       responses:
         "200": {description: "réponse d'aegis"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -1034,7 +1034,7 @@ paths:
         "503": {description: permission_unavailable}
     post:
       tags: [administration]
-      summary: "Groupes de comptes. Relayé vers `/v1/admin/groups` d'aegis (via `/api/aegis` du gateway) avec le justificatif de l'appelant ; permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`, sans compte Estompe"
+      summary: "Groupes de comptes. Relayé vers `/v1/admin/groups` d'aegis. Réservé à Tanière"
       responses:
         "200": {description: "réponse d'aegis"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -1043,7 +1043,7 @@ paths:
   /admin/acces/groups/{id}:
     get:
       tags: [administration]
-      summary: "Un groupe. Relayé vers `/v1/admin/groups/{id}` d'aegis (via `/api/aegis` du gateway) avec le justificatif de l'appelant ; permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`, sans compte Estompe"
+      summary: "Un groupe. Relayé vers `/v1/admin/groups/{id}` d'aegis. Réservé à Tanière"
       responses:
         "200": {description: "réponse d'aegis"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -1051,7 +1051,7 @@ paths:
         "503": {description: permission_unavailable}
     put:
       tags: [administration]
-      summary: "Un groupe. Relayé vers `/v1/admin/groups/{id}` d'aegis (via `/api/aegis` du gateway) avec le justificatif de l'appelant ; permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`, sans compte Estompe"
+      summary: "Un groupe. Relayé vers `/v1/admin/groups/{id}` d'aegis. Réservé à Tanière"
       responses:
         "200": {description: "réponse d'aegis"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -1059,7 +1059,7 @@ paths:
         "503": {description: permission_unavailable}
     delete:
       tags: [administration]
-      summary: "Un groupe. Relayé vers `/v1/admin/groups/{id}` d'aegis (via `/api/aegis` du gateway) avec le justificatif de l'appelant ; permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`, sans compte Estompe"
+      summary: "Un groupe. Relayé vers `/v1/admin/groups/{id}` d'aegis. Réservé à Tanière"
       responses:
         "200": {description: "réponse d'aegis"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -1068,7 +1068,7 @@ paths:
   /admin/acces/groups/{id}/members/{sub}:
     put:
       tags: [administration]
-      summary: "Membre d'un groupe. Relayé vers `/v1/admin/groups/{id}/members/{sub}` d'aegis (via `/api/aegis` du gateway) avec le justificatif de l'appelant ; permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`, sans compte Estompe"
+      summary: "Membre d'un groupe. Relayé vers `/v1/admin/groups/{id}/members/{sub}` d'aegis. Réservé à Tanière"
       responses:
         "200": {description: "réponse d'aegis"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -1076,7 +1076,7 @@ paths:
         "503": {description: permission_unavailable}
     delete:
       tags: [administration]
-      summary: "Membre d'un groupe. Relayé vers `/v1/admin/groups/{id}/members/{sub}` d'aegis (via `/api/aegis` du gateway) avec le justificatif de l'appelant ; permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`, sans compte Estompe"
+      summary: "Membre d'un groupe. Relayé vers `/v1/admin/groups/{id}/members/{sub}` d'aegis. Réservé à Tanière"
       responses:
         "200": {description: "réponse d'aegis"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -1085,7 +1085,7 @@ paths:
   /admin/acces/bindings:
     get:
       tags: [administration]
-      summary: "Liaisons rôle → compte ou groupe. Relayé vers `/v1/admin/bindings` d'aegis (via `/api/aegis` du gateway) avec le justificatif de l'appelant ; permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`, sans compte Estompe"
+      summary: "Liaisons rôle → compte ou groupe. Relayé vers `/v1/admin/bindings` d'aegis. Réservé à Tanière"
       responses:
         "200": {description: "réponse d'aegis"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -1093,7 +1093,7 @@ paths:
         "503": {description: permission_unavailable}
     post:
       tags: [administration]
-      summary: "Liaisons rôle → compte ou groupe. Relayé vers `/v1/admin/bindings` d'aegis (via `/api/aegis` du gateway) avec le justificatif de l'appelant ; permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`, sans compte Estompe"
+      summary: "Liaisons rôle → compte ou groupe. Relayé vers `/v1/admin/bindings` d'aegis. Réservé à Tanière"
       responses:
         "200": {description: "réponse d'aegis"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -1102,7 +1102,7 @@ paths:
   /admin/acces/bindings/{id}:
     delete:
       tags: [administration]
-      summary: "Retirer une liaison. Relayé vers `/v1/admin/bindings/{id}` d'aegis (via `/api/aegis` du gateway) avec le justificatif de l'appelant ; permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`, sans compte Estompe"
+      summary: "Retirer une liaison. Relayé vers `/v1/admin/bindings/{id}` d'aegis. Réservé à Tanière"
       responses:
         "200": {description: "réponse d'aegis"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -1111,7 +1111,7 @@ paths:
   /admin/acces/rules:
     get:
       tags: [administration]
-      summary: "Règles directes (accorder ou refuser). Relayé vers `/v1/admin/rules` d'aegis (via `/api/aegis` du gateway) avec le justificatif de l'appelant ; permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`, sans compte Estompe"
+      summary: "Règles directes (accorder ou refuser). Relayé vers `/v1/admin/rules` d'aegis. Réservé à Tanière"
       responses:
         "200": {description: "réponse d'aegis"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -1119,7 +1119,7 @@ paths:
         "503": {description: permission_unavailable}
     post:
       tags: [administration]
-      summary: "Règles directes (accorder ou refuser). Relayé vers `/v1/admin/rules` d'aegis (via `/api/aegis` du gateway) avec le justificatif de l'appelant ; permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`, sans compte Estompe"
+      summary: "Règles directes (accorder ou refuser). Relayé vers `/v1/admin/rules` d'aegis. Réservé à Tanière"
       responses:
         "200": {description: "réponse d'aegis"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -1128,7 +1128,7 @@ paths:
   /admin/acces/rules/{id}:
     put:
       tags: [administration]
-      summary: "Une règle directe. Relayé vers `/v1/admin/rules/{id}` d'aegis (via `/api/aegis` du gateway) avec le justificatif de l'appelant ; permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`, sans compte Estompe"
+      summary: "Une règle directe. Relayé vers `/v1/admin/rules/{id}` d'aegis. Réservé à Tanière"
       responses:
         "200": {description: "réponse d'aegis"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -1136,7 +1136,7 @@ paths:
         "503": {description: permission_unavailable}
     delete:
       tags: [administration]
-      summary: "Une règle directe. Relayé vers `/v1/admin/rules/{id}` d'aegis (via `/api/aegis` du gateway) avec le justificatif de l'appelant ; permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`, sans compte Estompe"
+      summary: "Une règle directe. Relayé vers `/v1/admin/rules/{id}` d'aegis. Réservé à Tanière"
       responses:
         "200": {description: "réponse d'aegis"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -1145,7 +1145,7 @@ paths:
   /admin/acces/audit:
     get:
       tags: [administration]
-      summary: "Journal des modifications. Relayé vers `/v1/admin/audit` d'aegis (via `/api/aegis` du gateway) avec le justificatif de l'appelant ; permission `aegis:admin` ou rôle Keycloak `AEGIS_ADMIN_ROLE`, sans compte Estompe"
+      summary: "Journal des modifications. Relayé vers `/v1/admin/audit` d'aegis. Réservé à Tanière"
       responses:
         "200": {description: "réponse d'aegis"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -1175,7 +1175,7 @@ paths:
   /internal/sentinelle/alertes:
     post:
       tags: [interne]
-      summary: "Message de Plbls, avec notification, aux comptes `aegis:admin`. Chaque `sub` de `accounts` est remplacé par son pseudo dans `text`. Jeton `SENTINELLE_TOKEN`, réseau interne ; 404 sans ce jeton"
+      summary: "Message de Plbls, avec notification, aux administrateurs. Chaque `sub` de `accounts` est remplacé par son pseudo dans `text`. Jeton `SENTINELLE_TOKEN`, réseau interne ; 404 sans ce jeton"
       requestBody:
         required: true
         content: {application/json: {schema: {type: object, required: [text], properties: {text: {type: string, maxLength: 3500}, accounts: {type: array, items: {type: string}}}}}}
@@ -1201,18 +1201,18 @@ paths:
   /admin/overview:
     get:
       tags: [administration]
-      summary: "Serveurs (membres, salons, messages, dernière activité), configuration sans secret et version du backend. Lecture seule, permission `estompe:admin`"
+      summary: "Serveurs (membres, salons, messages, dernière activité), configuration sans secret et version du backend. Lecture seule. Réservé à Tanière"
       responses:
         "200": {description: "ok — {version, servers, config: {settings, max_file_size, max_participants, screen_max_fps, screen_max_height}}"}
         "401": {$ref: "#/components/responses/Unauthorized"}
-        "403": {description: forbidden (sans la permission estompe:admin)}
+        "403": {description: forbidden (hors de Tanière)}
   /reports:
     post:
       tags: [comptes]
       summary: "Signaler un bug (limite : 5 par heure). Les captures (images, 5 au plus) sont d'abord envoyées par `POST /files` puis jointes par `file_ids` ; les logs (40 000 caractères au plus) sont masqués côté serveur"
       requestBody:
         required: true
-        content: {application/json: {schema: {type: object, required: [title, description], properties: {title: {type: string, maxLength: 120}, description: {type: string, maxLength: 4000}, category: {type: string, enum: [messages, vocal, ecran, notifications, autre]}, platform: {type: string, enum: [web, pwa, desktop, android]}, tech: {type: object, additionalProperties: {type: string}, description: "20 entrées au plus"}, logs: {type: string}, file_ids: {type: array, items: {type: string, format: uuid}}}}}}
+        content: {application/json: {schema: {type: object, required: [title, description], properties: {title: {type: string, maxLength: 120}, description: {type: string, maxLength: 4000}, category: {type: string, enum: [messages, vocal, ecran, notifications, autre, interface]}, platform: {type: string, enum: [web, pwa, desktop, android]}, tech: {type: object, additionalProperties: {type: string}, description: "20 entrées au plus"}, logs: {type: string}, file_ids: {type: array, items: {type: string, format: uuid}}}}}}
       responses:
         "201": {description: "créé — {id, status}"}
         "400": {description: "invalid_report / invalid_files"}
@@ -1225,7 +1225,7 @@ paths:
   /admin/reports:
     get:
       tags: [administration]
-      summary: "Signalements (200 au plus) filtrés par `status`, `category`, `platform`, `author` (pseudo) et `q` (titre, description et pseudo). Permission `estompe:admin`"
+      summary: "Signalements (200 au plus) filtrés par `status`, `category`, `platform`, `author` (pseudo) et `q` (titre, description et pseudo). Réservé à Tanière"
       responses:
         "200": {description: "ok — [{id, author, created_at, title, category, platform, status, duplicate_of, seen}]"}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -1233,7 +1233,7 @@ paths:
   /admin/reports/{id}:
     get:
       tags: [administration]
-      summary: "Détail d'un signalement (description, informations techniques, logs, notes, captures lisibles par `GET /files/{id}`) ; le marque comme consulté. Permission `estompe:admin`"
+      summary: "Détail d'un signalement (description, informations techniques, logs, notes, captures lisibles par `GET /files/{id}`) ; le marque comme consulté. Réservé à Tanière"
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       responses:
         "200": {description: ok}
@@ -1242,7 +1242,7 @@ paths:
         "404": {description: not_found}
     patch:
       tags: [administration]
-      summary: "Change le statut, le signalement d'origine (`duplicate_of`, obligatoire pour `duplicate`) et les notes internes ; `reply` garde la réponse envoyée par messagerie (`replies`, `[{text, at}]` dans le détail). Journalisé. Au changement de statut, `message` part à l'auteur en message privé du bot (vide : rien ne part ; absent : seul « résolu » envoie la phrase habituelle) et `notified` dit s'il est parti. Permission `estompe:admin`"
+      summary: "Change le statut, le signalement d'origine (`duplicate_of`, obligatoire pour `duplicate`) et les notes internes ; `reply` part à l'auteur en message privé du bot et reste au signalement (`replies`, `[{text, at}]` dans le détail). Journalisé. Au changement de statut, `message` part à l'auteur en message privé du bot (vide : rien ne part ; absent : seul « résolu » envoie la phrase habituelle) et `notified` dit s'il est parti. Réservé à Tanière"
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       requestBody:
         required: true
@@ -1255,7 +1255,7 @@ paths:
         "404": {description: not_found}
     delete:
       tags: [administration]
-      summary: "Supprime un signalement (ses captures sont purgées ensuite). Journalisé. Permission `estompe:admin`"
+      summary: "Supprime un signalement (ses captures sont purgées ensuite). Journalisé. Réservé à Tanière"
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       responses:
         "204": {description: supprimé}
@@ -2273,6 +2273,15 @@ paths:
       description: "Paramètre `url` : morceau, album ou playlist de `music.youtube.com`. Renvoie `{title, tracks: [{id, title, artist, album, duration, cover}]}` ; seules des métadonnées, la lecture se fait par le lecteur officiel YouTube côté client. Les albums et playlists exigent `YOUTUBE_API_KEY` (503 `no_music_api` sinon) ; 30 requêtes par minute et par personne, partagées avec la recherche (429)."
       parameters: [{name: url, in: query, required: true, schema: {type: string}}]
       responses: {"200": {description: ok}, "400": {description: bad_request}, "404": {description: not_found}, "429": {description: too_many_requests}, "503": {description: no_music_api}}
+  /music/similar:
+    get:
+      tags: [vocal]
+      summary: Morceaux proches d'un morceau écouté (ListenBrainz)
+      description: "Paramètres `artist` et `title` (300 caractères au plus), nettoyés avant l'envoi (« (Clip officiel) », artiste répété). Renvoie jusqu'à 20 morceaux `[{title, artist}]`, proches du morceau puis, s'il y en a moins de 5, d'artistes proches ; liste vide si le morceau est inconnu. Aucun appel à YouTube : l'ajout passe par `GET /music/search`. Réponses gardées 24 h, pannes 5 minutes (502 `music_unavailable`) ; hors cache, 30 requêtes par minute et par personne, partagées avec la recherche (429)."
+      parameters:
+        - {name: artist, in: query, required: true, schema: {type: string, maxLength: 300}}
+        - {name: title, in: query, required: true, schema: {type: string, maxLength: 300}}
+      responses: {"200": {description: ok}, "400": {description: bad_request}, "429": {description: too_many_requests}, "502": {description: music_unavailable}}
   /music/cover/{id}:
     get:
       tags: [vocal]
@@ -2324,8 +2333,8 @@ paths:
     put:
       tags: [vocal]
       summary: Options de la session — « seul l'hôte pilote » (hôte) et répétition (qui pilote)
-      description: "Corps `{host_only?, repeat?}` : `repeat` vaut \"\" (non), `one` (le morceau) ou `all` (la file). Champ absent : option inchangée."
-      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {host_only: {type: boolean}, repeat: {type: string, enum: ["", one, all]}}}}}}
+      description: "Corps `{host_only?, repeat?, auto?}` : `repeat` vaut \"\" (non), `one` (le morceau) ou `all` (la file) ; `auto` (qui pilote) : quand la file est vide et sans répétition, un morceau proche s'y ajoute seul (`by` « Lecture auto »). Champ absent : option inchangée."
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {host_only: {type: boolean}, repeat: {type: string, enum: ["", one, all]}, auto: {type: boolean}}}}}}
       responses: {"204": {description: ok}, "400": {description: mode de répétition inconnu}, "403": {description: forbidden}, "404": {description: no_music}}
   /voice/{cid}/music/queue:
     parameters: [{$ref: "#/components/parameters/ChannelId"}]

@@ -11,7 +11,7 @@ services:
     environment:
       - RUST_LOG
       - SENTINELLE_TOKEN
-      - AEGIS_TOKEN_REGIE
+      - TANIERE_TOKEN
       - REGIE_RADARR_CLE
       - REGIE_SONARR_CLE
       - REGIE_LIDARR_CLE

@@ -1,10 +1,11 @@
 mod analyse;
 mod cache;
 mod oembed;
+mod similaires;
 mod youtube;
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -21,6 +22,7 @@ use estompe_core::{
     openapi, sniff,
     state::AppState,
 };
+use rand::seq::SliceRandom;
 use serde_json::{Value, json};
 use utoipa::openapi::HttpMethod;
 use utoipa_axum::router::OpenApiRouter;
@@ -32,6 +34,11 @@ use youtube::sans_topic;
 
 const PAR_MINUTE: usize = 30;
 const POCHETTE_MAX: usize = 512 << 10;
+const ORIGINES: usize = 3;
+const CHOIX_SUITE: usize = 10;
+const ESSAIS_SUITE: usize = 2;
+const SUGGESTION_MAX: usize = 300;
+const MORCEAU_INVALIDE: &str = "morceau : artiste et titre, 300 caractères au plus";
 const TITRE_GENERIQUE: &str = "Morceau YouTube Music";
 const LIEN_INVALIDE: &str = "lien non reconnu : seuls les morceaux, albums et playlists de YouTube Music (music.youtube.com) sont acceptés";
 const SANS_API: &str =
@@ -75,6 +82,7 @@ pub struct Musique {
     oembed: oembed::Oembed,
     miniatures: String,
     cache: Cache,
+    similaires: similaires::Similaires,
 }
 
 impl Default for Musique {
@@ -90,6 +98,7 @@ fn chemin_pochette(id: &str) -> String {
 impl Musique {
     pub fn new() -> Self {
         Self::avec_bases(youtube::BASE, oembed::BASE, MINIATURES)
+            .avec_listenbrainz(similaires::LABS, similaires::API)
     }
 
     pub fn avec_bases(youtube: &str, oembed: &str, miniatures: &str) -> Self {
@@ -101,7 +110,13 @@ impl Musique {
             youtube: youtube.to_string(),
             miniatures: miniatures.trim_end_matches('/').to_string(),
             cache: Cache::default(),
+            similaires: similaires::Similaires::new("", "", youtube::http_api()),
         }
+    }
+
+    pub fn avec_listenbrainz(mut self, labs: &str, api: &str) -> Self {
+        self.similaires = similaires::Similaires::new(labs, api, self.api.clone());
+        self
     }
 
     fn client(&self, cle: &str) -> Option<youtube::Client> {
@@ -209,6 +224,51 @@ impl Musique {
             }
         }
         Ok((liste.titre, pistes))
+    }
+
+    pub async fn suite(&self, cle: &str, ecoutes: &[Piste]) -> Option<Piste> {
+        let client = self.client(cle)?;
+        let propres: Vec<(String, String)> = ecoutes
+            .iter()
+            .map(|p| similaires::nettoyer(&p.meta.artist, &p.meta.title))
+            .collect();
+        let passes: HashSet<String> = propres.iter().map(|(a, t)| similaires::cle(a, t)).collect();
+        let mut choix = Vec::new();
+        for (artiste, titre) in propres.iter().take(ORIGINES) {
+            if artiste.is_empty() || titre.is_empty() {
+                continue;
+            }
+            choix = self
+                .similaires
+                .chercher(artiste, titre)
+                .await
+                .unwrap_or_default();
+            choix.retain(|s| !passes.contains(&similaires::cle(&s.artist, &s.title)));
+            if !choix.is_empty() {
+                break;
+            }
+        }
+        choix.truncate(CHOIX_SUITE);
+        choix.shuffle(&mut rand::rng());
+        for s in choix.iter().take(ESSAIS_SUITE) {
+            let q: String = format!("{} {}", s.artist, s.title)
+                .chars()
+                .take(100)
+                .collect();
+            let trouves = client
+                .rechercher(&q)
+                .await
+                .inspect_err(|e| tracing::warn!("musique : suite : {e}"))
+                .ok()?;
+            if let Some(id) = trouves
+                .into_iter()
+                .next()
+                .filter(|id| ecoutes.iter().all(|p| p.id != *id))
+            {
+                return self.pistes(cle, &[id]).await.pop();
+            }
+        }
+        None
     }
 
     async fn pochette(&self, id: &str) -> Response {
@@ -327,6 +387,16 @@ pub fn routes(musique: Arc<Musique>) -> OpenApiRouter<AppState> {
                 },
             )
         })
+        .route("/music/similar", {
+            let musique = musique.clone();
+            get(
+                move |state: State<AppState>,
+                      user: ActiveUser,
+                      params: Query<Vec<(String, String)>>| {
+                    suggerer(state, musique, user, params)
+                },
+            )
+        })
         .route(
             "/music/cover/{id}",
             get(move |id: Path<String>| pochette(musique, id)),
@@ -363,6 +433,22 @@ pub fn routes(musique: Arc<Musique>) -> OpenApiRouter<AppState> {
                 ("503", "no_music_api"),
             ],
             "/music/resolve",
+        ),
+    );
+    let routeur = openapi::documenter(
+        routeur,
+        "/music/similar",
+        HttpMethod::Get,
+        openapi::operation(
+            "vocal",
+            "Morceaux proches d'un morceau écouté (ListenBrainz)",
+            &[
+                ("200", "ok"),
+                ("400", "bad_request"),
+                ("429", "too_many_requests"),
+                ("502", "music_unavailable"),
+            ],
+            "/music/similar",
         ),
     );
     openapi::documenter(
@@ -450,6 +536,41 @@ async fn rechercher(
     write_json(StatusCode::OK, &Value::Array(pistes))
 }
 
+async fn suggerer(
+    State(state): State<AppState>,
+    musique: Arc<Musique>,
+    ActiveUser(user): ActiveUser,
+    Query(params): Query<Vec<(String, String)>>,
+) -> Response {
+    let (artiste, titre) = (param(&params, "artist"), param(&params, "title"));
+    if [artiste, titre]
+        .iter()
+        .any(|v| v.chars().count() > SUGGESTION_MAX)
+    {
+        return write_err(StatusCode::BAD_REQUEST, "bad_request", MORCEAU_INVALIDE);
+    }
+    let (artiste, titre) = similaires::nettoyer(artiste, titre);
+    if artiste.is_empty() || titre.is_empty() {
+        return write_err(StatusCode::BAD_REQUEST, "bad_request", MORCEAU_INVALIDE);
+    }
+    let connu = musique
+        .similaires
+        .en_cache(&artiste, &titre, Instant::now());
+    let reponse = match connu {
+        Some(r) => r,
+        None if !autorise(&state, &user.id) => return trop_de_recherches(),
+        None => musique.similaires.chercher(&artiste, &titre).await,
+    };
+    match reponse {
+        Some(suggestions) => write_json(StatusCode::OK, &json!(suggestions)),
+        None => write_err(
+            StatusCode::BAD_GATEWAY,
+            "music_unavailable",
+            "suggestions indisponibles",
+        ),
+    }
+}
+
 async fn pochette(musique: Arc<Musique>, Path(id): Path<String>) -> Response {
     let Some(id) = id_video_canonique(&id) else {
         return introuvable();
@@ -459,7 +580,7 @@ async fn pochette(musique: Arc<Musique>, Path(id): Path<String>) -> Response {
 
 #[cfg(test)]
 mod tests {
-    use super::{Musique, PAR_MINUTE, routes};
+    use super::{MusicMeta, Musique, PAR_MINUTE, Piste, routes};
     use axum::{
         Router,
         body::{Body, to_bytes},
@@ -484,6 +605,7 @@ mod tests {
         youtube: Faux,
         oembed: Faux,
         miniatures: Faux,
+        listenbrainz: Faux,
         _faux: (Faux, Faux),
         _pg: BasePostgres,
     }
@@ -602,6 +724,22 @@ mod tests {
             _ => (404, vec![]),
         })
         .await;
+        let listenbrainz = faux(|r| match r.chemin.as_str() {
+            "/acr-lookup/json" if parametre(&r.query, "recording_name") == "casse" => (500, vec![]),
+            "/acr-lookup/json" => (
+                200,
+                json!([{ "recording_mbid": "m", "artist_mbids": [] }])
+                    .to_string()
+                    .into_bytes(),
+            ),
+            _ => (
+                200,
+                json!([{ "recording_name": "Goutte d’eau", "artist_credit_name": "Ninho" }])
+                    .to_string()
+                    .into_bytes(),
+            ),
+        })
+        .await;
         let (pg, url) = testutil::postgres().await?;
         let pool = sqlx::PgPool::connect(&url).await.unwrap();
         migrate_embarquees(&pool).await.unwrap();
@@ -623,13 +761,15 @@ mod tests {
         );
         state.set_pool(pool);
         let base_miniatures = miniatures_ko.unwrap_or(miniatures.url.as_str());
-        let musique = Musique::avec_bases(&youtube.url, &oembed.url, base_miniatures);
+        let musique = Musique::avec_bases(&youtube.url, &oembed.url, base_miniatures)
+            .avec_listenbrainz(&listenbrainz.url, &listenbrainz.url);
         let app = Router::from(routes(Arc::new(musique))).with_state(state);
         Some(Env {
             app,
             youtube,
             oembed,
             miniatures,
+            listenbrainz,
             _faux: (gateway, permission),
             _pg: pg,
         })
@@ -929,6 +1069,93 @@ mod tests {
             appel(&e.app, Some("alice"), &resolve(PISTE)).await.0,
             StatusCode::TOO_MANY_REQUESTS
         );
+    }
+
+    #[tokio::test]
+    async fn similar_nettoie_le_titre_et_ne_compte_pas_le_cache() {
+        let Some(e) = env("").await else { return };
+        let chemin = "/music/similar?artist=PNL&title=Au%20DD%20(Clip%20officiel)";
+        let (s, _, corps) = appel(&e.app, Some("alice"), chemin).await;
+        assert_eq!(s, StatusCode::OK);
+        assert_eq!(
+            corps,
+            json!([{ "title": "Goutte d’eau", "artist": "Ninho" }])
+        );
+        assert_eq!(
+            parametre(&e.listenbrainz.requetes()[0].query, "recording_name"),
+            "Au DD"
+        );
+        for _ in 0..40 {
+            let (s, _, _) = appel(&e.app, Some("alice"), chemin).await;
+            assert_eq!(s, StatusCode::OK);
+        }
+        assert_eq!(e.listenbrainz.appels(), 2);
+    }
+
+    #[tokio::test]
+    async fn la_suite_evite_les_morceaux_deja_passes() {
+        let listenbrainz = faux(|r| {
+            let corps = match r.chemin.as_str() {
+                "/acr-lookup/json" => json!([{ "recording_mbid": "m", "artist_mbids": [] }]),
+                _ => json!([
+                    { "recording_name": "Déjà", "artist_credit_name": "PNL" },
+                    { "recording_name": "Neuf", "artist_credit_name": "Ninho" }
+                ]),
+            };
+            (200, corps.to_string().into_bytes())
+        })
+        .await;
+        let youtube = faux(|r| {
+            let corps = match r.chemin.as_str() {
+                "/search" => json!({ "items": [{ "id": { "videoId": "nnnnnnnnnnn" } }] }),
+                _ => json!({ "items": [{
+                    "id": "nnnnnnnnnnn",
+                    "snippet": { "title": "Neuf", "channelTitle": "Ninho - Topic" }
+                }] }),
+            };
+            (200, corps.to_string().into_bytes())
+        })
+        .await;
+        let m = Musique::avec_bases(&youtube.url, &youtube.url, &youtube.url)
+            .avec_listenbrainz(&listenbrainz.url, &listenbrainz.url);
+        let piste = |id: &str, artist: &str, title: &str| Piste {
+            id: id.into(),
+            meta: MusicMeta {
+                title: title.into(),
+                artist: artist.into(),
+                ..MusicMeta::default()
+            },
+        };
+        let passes = [
+            piste("a", "PNL", "Au DD"),
+            piste("b", "PNL", "Déjà (Clip officiel)"),
+        ];
+        assert_eq!(m.suite("", &passes).await, None);
+        let suite = m.suite("cle", &passes).await.unwrap();
+        assert_eq!(
+            (suite.id.as_str(), suite.meta.artist.as_str()),
+            ("nnnnnnnnnnn", "Ninho")
+        );
+        assert_eq!(parametre(&youtube.requetes()[0].query, "q"), "Ninho Neuf");
+        let avec_video = [passes[0].clone(), piste("nnnnnnnnnnn", "Autre", "Titre")];
+        assert_eq!(m.suite("cle", &avec_video).await, None);
+    }
+
+    #[tokio::test]
+    async fn similar_refuse_les_demandes_invalides_et_signale_la_panne() {
+        let Some(e) = env("").await else { return };
+        let long = "a".repeat(301);
+        for (chemin, attendu) in [
+            ("/music/similar?artist=PNL".to_string(), 400),
+            ("/music/similar?artist=&title=x".to_string(), 400),
+            (format!("/music/similar?artist=PNL&title={long}"), 400),
+            ("/music/similar?artist=PNL&title=casse".to_string(), 502),
+        ] {
+            let (s, _, _) = appel(&e.app, Some("alice"), &chemin).await;
+            assert_eq!(s.as_u16(), attendu, "{chemin}");
+        }
+        let (s, _, _) = appel(&e.app, Some("anonyme"), "/music/similar?artist=a&title=b").await;
+        assert_eq!(s, StatusCode::UNAUTHORIZED);
     }
 
     #[tokio::test]

@@ -113,13 +113,11 @@
   })
 
   $effect(() => marge.demarrer())
-  let versAdmin = false
-  $effect(() => { void router.current; nav = versAdmin; versAdmin = false })
+  $effect(() => { void router.current; nav = false })
   const suivreLien = (cible: HTMLElement) => {
     const lien = cible.closest('a')
     if (!lien) return
-    versAdmin = etroit && router.current.name !== 'admin' && !!lien.getAttribute('href')?.startsWith('#/admin')
-    nav = versAdmin
+    nav = false
   }
   const page = $derived(reglages || (reglagesServeur !== undefined && !!detail))
   let etroit = $state(false)
@@ -162,9 +160,9 @@
   const demarrage = $derived((Object.keys(app.attentes) as Service[]).some((s) => !app.pannes[s]))
   $effect(() => {
     if (demarrage) return
-    if (route.name === 'home' || route.name === 'admin') untrack(() => void aTraiter.relire())
+    if (route.name === 'home') untrack(() => void aTraiter.relire())
   })
-  const SERVICES: Partial<Record<Route['name'], Service>> = { films: 'movies', regie: 'regie', stats: 'stats', tirelire: 'tirelire', griffon: 'griffon', pellicule: 'pellicule', voyages: 'escale' }
+  const SERVICES: Partial<Record<Route['name'], Service>> = { films: 'movies', stats: 'stats', tirelire: 'tirelire', griffon: 'griffon', pellicule: 'pellicule', voyages: 'escale' }
   const service = $derived(SERVICES[route.name])
   const ouvert = $derived(!!service && (app[service] || !!app.attentes[service]))
   const space = $derived(route.name === 'space' ? platform.spaces.find((s) => s.id === route.space) : undefined)
@@ -219,14 +217,10 @@
       <SettingsModal section={router.current.name === 'parametres' ? router.current.section : undefined} onclose={() => router.quitterAnnexe(hrefs.home())} />
     {:else if reglagesServeur !== undefined && detail}
       {#key serverId}<ServerSettingsModal {detail} section={reglagesServeur} onclose={() => router.quitterAnnexe(hrefs.channel(serverId))} />{/key}
-    {:else if route.name === 'admin' && app.adminSections.length}
-      <EspaceDiffere charger={ESPACES.admin} section={route.section} />
     {:else if ouvert && route.name === 'films'}
       <EspaceDiffere charger={ESPACES.films} service="movies" section={route.section} id={route.id} />
-    {:else if ouvert && route.name === 'regie'}
-      <EspaceDiffere charger={ESPACES.regie} service="regie" section={route.section} />
     {:else if ouvert && route.name === 'stats'}
-      <EspaceDiffere charger={ESPACES.sablier} service="stats" section={route.section} id={route.id} detail={route.detail} />
+      <EspaceDiffere charger={ESPACES.sablier} service="stats" section={route.section} id={route.id} />
     {:else if ouvert && route.name === 'tirelire'}
       <EspaceDiffere charger={ESPACES.tirelire} service="tirelire" section={route.section} id={route.id} requete={route.requete} />
     {:else if ouvert && route.name === 'griffon'}
@@ -235,6 +229,8 @@
       <EspaceDiffere charger={ESPACES.pellicule} service="pellicule" section={route.section} id={route.id} />
     {:else if ouvert && route.name === 'voyages'}
       <EspaceDiffere charger={ESPACES.voyages} service="escale" section={route.section} id={route.id} detail={route.detail} requete={route.requete} />
+    {:else if route.name === 'atelier' && discussions}
+      <EspaceDiffere charger={ESPACES.atelier} />
     {:else if route.name === 'space' && space?.visible()}
       <space.page section={route.section} />
     {:else if messagerieEnPanne}
@@ -257,10 +253,7 @@
       <VoiceChannelView {channel} onmenu={() => (nav = true)} />
     {:else if channel?.kind === 'videos' || channel?.kind === 'music'}
       {#key channel.id}<VideosView {channel} {serverId} onmenu={() => (nav = true)} />{/key}
-    {:else if route.name === 'admin' && ((app.attentes.vigie && !app.pannes.vigie) || (app.attentes.grenier && !app.pannes.grenier) || (app.attentes.sentinelle && !app.pannes.sentinelle))}
-      <Entete titre="Administration" />
-      <Attente titre="Plbls ne répond pas" texte="Ouverture de la page…" reessayer={() => app.redemander()} />
-    {:else if service || route.name === 'admin' || route.name === 'space'}
+    {:else if service || route.name === 'space'}
       <SansAcces nom={route.name} />
     {:else}
       <HomeView oncreate={() => { nav = false; modal = 'create' }} onecrire={() => (modal = 'dm')} />

@@ -1,0 +1,78 @@
+openapi: 3.1.0
+info:
+  title: Tanière
+  version: 0.1.0
+  description: |
+    Interface d'administration de Plbls. Toutes les routes `/api` demandent la session de Plbls (cookie `__Secure-plbls_sid`), le rôle
+    Keycloak `administrateur` et une double authentification active ; une écriture exige en plus l'en-tête `Origin` de Tanière.
+
+    `/api/<service>/<chemin>` relaie vers les routes d'administration de `estompe`, `regie`, `sablier`, `vigie`, `grenier` et `sentinelle`,
+    documentées dans l'OpenAPI de chacun : le service reçoit `Authorization: Bearer <TANIERE_TOKEN>`, `X-Taniere-Sub` et `X-Taniere-Nom`.
+servers:
+  - url: https://taniere.plbls.fr
+paths:
+  /healthz:
+    get:
+      summary: Santé du processus
+      responses: { '200': { description: En marche } }
+  /readyz:
+    get:
+      summary: Disponibilité de la base
+      responses: { '200': { description: Prêt }, '503': { description: Base injoignable } }
+  /api/moi:
+    get:
+      summary: Compte connecté et adresses de Plbls et du gateway
+      responses: &admin
+        '200': { description: Réussi }
+        '401': { description: Non connecté }
+        '403': { description: '`not_admin` ou `second_factor`' }
+        '502': { description: 'Gateway injoignable' }
+  /api/attente:
+    get:
+      summary: Ce qui attend une réponse (demandes d'accès, signalements, surveillances en panne, alertes de sécurité)
+      responses: *admin
+  /api/attente/nombre:
+    get:
+      summary: Le nombre seul, lisible par Plbls (CORS sur son origine)
+      responses: *admin
+  /api/deploiement:
+    get:
+      summary: Déploiement en cours, ou dernier depuis le démarrage
+      responses: *admin
+  /api/deploiement/services:
+    get:
+      summary: Services de Coolify (sauf Tanière) et ordre du dernier déploiement
+      responses: *admin
+  /api/deploiement/historique:
+    get:
+      summary: Les vingt derniers déploiements
+      responses: *admin
+  /api/deploiement/lancer:
+    post:
+      summary: Lancer un déploiement, étape par étape
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [steps]
+              properties:
+                steps: { type: array, items: { type: array, items: { type: string } }, description: 'Identifiants Coolify, une liste par étape' }
+      responses:
+        '204': { description: Lancé }
+        '400': { description: Étapes invalides }
+        '403': { description: '`not_admin`, `second_factor` ou `bad_origin`' }
+        '409': { description: 'Un déploiement est déjà en cours' }
+        '503': { description: 'Coolify non réglé' }
+  /api/deploiement/confirmer:
+    post:
+      summary: Dire qu'un service dont le redémarrage n'a pas été vu est bien reparti
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [uuid], properties: { uuid: { type: string } } } } }
+      responses: { '204': { description: Fait } }
+  /api/deploiement/arreter:
+    post:
+      summary: Ne pas lancer les étapes suivantes
+      responses: { '204': { description: Fait } }

@@ -15,7 +15,6 @@ use crate::{
     api::Auth,
     arrivee::textes,
     db,
-    fichiers::est_admin,
     http::{champ_texte, decode, write_err, write_json},
     identity::Identity,
     limites::{self, Limite},
@@ -37,15 +36,15 @@ impl FromRequestParts<AppState> for Admin {
     type Rejection = Response;
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Response> {
-        let Auth(idn) = Auth::from_request_parts(parts, state).await?;
-        if !est_admin(state, &idn.sub).await {
-            return Err(write_err(
-                StatusCode::FORBIDDEN,
-                "forbidden",
-                "réservé aux administrateurs",
-            ));
+        if let Some(a) = commun::taniere::admin(&parts.headers, &state.config().taniere_token) {
+            return Ok(Admin(Identity::de_taniere(a)));
         }
-        Ok(Admin(idn))
+        Auth::from_request_parts(parts, state).await?;
+        Err(write_err(
+            StatusCode::FORBIDDEN,
+            "forbidden",
+            "l'administration passe par Tanière",
+        ))
     }
 }
 
@@ -383,26 +382,21 @@ async fn utilisateurs(
             .find(|c| c["sub"] == sub)?["display_name"]
             .as_str()
     };
-    let administrateurs =
-        futures_util::future::join_all(lignes.iter().map(|l| est_admin(&state, &l.4))).await;
     let l: Vec<Value> = lignes
         .iter()
-        .zip(administrateurs)
-        .map(
-            |((id, pseudo, cree, suspendu, sub, serveurs, messages), admin)| {
-                json!({
-                    "id": id,
-                    "pseudo": pseudo,
-                    "created_at": rfc3339(cree),
-                    "suspended": suspendu,
-                    "admin": admin,
-                    "sub": sub,
-                    "name": nom(sub),
-                    "servers": serveurs,
-                    "messages": messages,
-                })
-            },
-        )
+        .map(|(id, pseudo, cree, suspendu, sub, serveurs, messages)| {
+            json!({
+                "id": id,
+                "pseudo": pseudo,
+                "created_at": rfc3339(cree),
+                "suspended": suspendu,
+                "admin": state.est_admin(sub),
+                "sub": sub,
+                "name": nom(sub),
+                "servers": serveurs,
+                "messages": messages,
+            })
+        })
         .collect();
     Ok(write_json(StatusCode::OK, &Value::Array(l)))
 }
@@ -438,7 +432,7 @@ async fn suspension(
                 .await
                 .map_err(bd)?;
         if let Some(sub) = sub
-            && est_admin(&state, &sub).await
+            && state.est_admin(&sub)
         {
             return Ok(write_err(
                 StatusCode::CONFLICT,
@@ -657,13 +651,7 @@ mod tests {
     };
 
     fn droits(r: &Requete) -> (u16, Vec<u8>) {
-        crate::testutil::reponse_droits(r, |sub, p| {
-            !crate::testutil::est_admin(p) || sub == "sub-root"
-        })
-    }
-
-    fn refus(_: &Requete) -> (u16, Vec<u8>) {
-        (500, Vec::new())
+        crate::testutil::reponse_droits(r, |_, _| true)
     }
 
     async fn env() -> Option<Env> {
@@ -777,22 +765,10 @@ mod tests {
             let (s, v) = appel(&e, "simple", m, c, None).await;
             assert_eq!(s, StatusCode::FORBIDDEN, "{m} {c}");
             assert_eq!(v["error"], "forbidden");
-            assert_eq!(v["message"], "réservé aux administrateurs");
+            assert_eq!(v["message"], "l'administration passe par Tanière");
             let (s, _) = admin(&e, m, c, Some("{}")).await;
             assert_ne!(s, StatusCode::FORBIDDEN, "{m} {c}");
             assert_ne!(s, StatusCode::UNAUTHORIZED, "{m} {c}");
-        }
-    }
-
-    #[tokio::test]
-    async fn ferme_quand_le_verificateur_refuse() {
-        let Some(e) = env_avec(refus).await else {
-            return;
-        };
-        for (m, c) in ROUTES {
-            let (s, v) = appel(&e, "root", m, c, None).await;
-            assert_eq!(s, StatusCode::FORBIDDEN, "{m} {c}");
-            assert_eq!(v["error"], "forbidden");
         }
     }
 

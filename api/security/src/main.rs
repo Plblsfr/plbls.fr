@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 use axum::{
     Router,
-    http::{HeaderValue, Method, header},
+    http::{HeaderName, HeaderValue, Method, header},
     middleware,
 };
 use tower_http::cors::{AllowOrigin, CorsLayer};
@@ -47,7 +47,13 @@ fn cors(settings: Arc<Settings>) -> CorsLayer {
             Method::DELETE,
             Method::OPTIONS,
         ])
-        .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE, header::ACCEPT])
+        .allow_headers([
+            header::AUTHORIZATION,
+            header::CONTENT_TYPE,
+            header::ACCEPT,
+            HeaderName::from_static("x-estompe-platform"),
+            HeaderName::from_static("x-estompe-version"),
+        ])
 }
 
 #[tokio::main]
@@ -98,4 +104,41 @@ async fn main() -> anyhow::Result<()> {
     )
     .await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::{body::Body, http::Request};
+    use commun::env::Env;
+    use tower::ServiceExt;
+
+    #[tokio::test]
+    async fn les_en_tetes_du_front_passent_la_demande_prealable() {
+        let settings = Settings::depuis(&Env::depuis([
+            ("REDIS_URL", "redis://redis:6379"),
+            ("GATEWAY_IDENTITE_SECRET", "id"),
+            ("GATEWAY__OIDC__ISSUER", "https://auth/realms/x"),
+            ("GATEWAY__OIDC__CLIENT_SECRET", "cs"),
+        ]))
+        .unwrap();
+        let app: Router = Router::new().layer(cors(Arc::new(settings)));
+        let demande = Request::options("/auth/account")
+            .header(header::ORIGIN, "https://plbls.fr")
+            .header(header::ACCESS_CONTROL_REQUEST_METHOD, "GET")
+            .body(Body::empty())
+            .unwrap();
+        let reponse = app.oneshot(demande).await.unwrap();
+        let permis = reponse.headers()[header::ACCESS_CONTROL_ALLOW_HEADERS]
+            .to_str()
+            .unwrap();
+        for entete in [
+            "authorization",
+            "content-type",
+            "x-estompe-platform",
+            "x-estompe-version",
+        ] {
+            assert!(permis.split(',').any(|p| p == entete), "{entete}: {permis}");
+        }
+    }
 }

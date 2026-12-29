@@ -2,8 +2,8 @@
 
 - Branche de release : `release/api-vA.B.C-app-vX.Y.Z`, avec les versions `api` et `app` attendues de `.version`.
   Le nom reste unique même avec plusieurs releases par jour ou une release qui ne livre qu'un élément.
-- Notes de version (ce que voient les utilisateurs) : rédigées et publiées par un administrateur dans l'administration d'Estompe,
-  section **Nouveautés** (permission `estompe:admin.changelog`, routes `/admin/changelog`), jamais dans le dépôt : aucune PR ni déploiement
+- Notes de version (ce que voient les utilisateurs) : rédigées et publiées par un administrateur dans [Tanière](../taniere/README.md),
+  Contenu › **Nouveautés** (routes `/admin/changelog`), jamais dans le dépôt : aucune PR ni déploiement
   n'est nécessaire pour en écrire, corriger ou retirer une.
   - Une note a une version et/ou un titre, une introduction et un avertissement facultatifs, jusqu'à 3 éléments « À la une » (« Titre : description »)
     et trois rubriques (nouveautés, améliorations, corrections), une ligne par élément. Une ligne qui commence par « Sujet : » est rangée dans la tuile de ce sujet, les autres dans « Général ».

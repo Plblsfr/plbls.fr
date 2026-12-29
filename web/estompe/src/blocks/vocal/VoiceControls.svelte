@@ -54,6 +54,7 @@
   })
   const silent = $derived(prefs.vad && !prefs.ptt && !voice.muted && !voice.voiceActive)
   const canSounds = $derived(!!where && app.on('soundboard') && allowed('speak'))
+  const sonsLabel = $derived(prefs.soundboardsCoupes ? 'Sons (soundboards coupés)' : 'Sons')
   const visibles = $derived([allowed('video') && 'camera', canShare && 'ecran', canSounds && 'sons'].filter(Boolean).slice(0, places))
   const showCam = $derived(visibles.includes('camera'))
   const showShare = $derived(visibles.includes('ecran'))
@@ -64,9 +65,11 @@
     const cid = voice.channelId
     if (!where || !cid) return
     const list = soundboard.duServeur(where.server.id)
-    const items: MenuItem[] = list.length ? list.map((s) => ({ label: s.name, run: () => void soundboard.jouer(cid, s.id) })) : app.can(where.server.id, 'manage_server')
-      ? [{ label: 'Ajouter des sons…', icone: 'plus', aide: 'Des sons courts que tout le salon entend', run: () => router.go(hrefs.reglagesServeur(where.server.id, 'sounds')) }]
-      : [{ label: 'Aucun son dans ce serveur', aide: 'Demande à la personne qui le gère d’en ajouter', inactif: true, run: () => {} }]
+    const sons: MenuItem[] = list.length ? list.map((s, i) => ({ label: s.name, sep: !i, run: () => void soundboard.jouer(cid, s.id) })) : app.can(where.server.id, 'manage_server')
+      ? [{ label: 'Ajouter des sons…', icone: 'plus', sep: true, aide: 'Des sons courts que tout le salon entend', run: () => router.go(hrefs.reglagesServeur(where.server.id, 'sounds')) }]
+      : [{ label: 'Aucun son dans ce serveur', aide: 'Demande à la personne qui le gère d’en ajouter', inactif: true, sep: true, run: () => {} }]
+    const coupes = prefs.soundboardsCoupes
+    const items: MenuItem[] = [{ label: coupes ? 'Réactiver les soundboards' : 'Couper les soundboards', icone: coupes ? 'volume' : 'volcoupe', aide: 'Pour toi seulement, les voix restent', run: () => soundboard.couper(!coupes) }, ...sons]
     menuFrom(from, items, true)
   }
 
@@ -102,7 +105,7 @@
   {#if showShare}
     <button class="vbtn" class:on={voice.screen} aria-pressed={voice.screen} onclick={() => voice.requestScreen()} aria-label={scr} title={tip(scr, SHORTCUT.screen)}><Icon name="monitor" size={20} /></button>
   {/if}
-  {#if showSounds}<button class="vbtn" onclick={(e) => sounds(e.currentTarget)} aria-haspopup="menu" aria-label="Sons" title="Sons"><Icon name="onde" size={20} /></button>{/if}
+  {#if showSounds}<button class="vbtn" class:off={prefs.soundboardsCoupes} onclick={(e) => sounds(e.currentTarget)} aria-haspopup="menu" aria-label={sonsLabel} title={sonsLabel}><Icon name="onde" size={20} /></button>{/if}
   {#if panel || doigt}
     {#if suite}
       <button class="vbtn" onclick={more} aria-haspopup="menu" aria-label="Plus d'options" title="Plus d'options"><Icon name="more" size={20} /></button>

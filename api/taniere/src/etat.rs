@@ -1,0 +1,83 @@
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use sqlx::PgPool;
+
+use crate::{
+    config::Config,
+    coolify::Coolify,
+    deploiement::{Delais, Livraison},
+    entree::Entrees,
+};
+
+pub struct Inner {
+    cfg: Config,
+    pool: PgPool,
+    http: reqwest::Client,
+    relais: reqwest::Client,
+    entrees: Entrees,
+    coolify: Option<Coolify>,
+    livraison: Mutex<Option<Livraison>>,
+    delais: Delais,
+}
+
+#[derive(Clone)]
+pub struct AppState(Arc<Inner>);
+
+impl AppState {
+    pub fn new(cfg: Config, pool: PgPool) -> Self {
+        Self::avec_delais(cfg, pool, Delais::default())
+    }
+
+    pub fn avec_delais(cfg: Config, pool: PgPool, delais: Delais) -> Self {
+        let http = commun::http::client(Duration::from_secs(10));
+        let relais = reqwest::Client::builder()
+            .connect_timeout(Duration::from_secs(5))
+            .read_timeout(Duration::from_secs(120))
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+            .expect("client HTTP");
+        Self(Arc::new(Inner {
+            entrees: Entrees::default(),
+            coolify: cfg.coolify.as_ref().map(Coolify::new),
+            livraison: Mutex::default(),
+            cfg,
+            pool,
+            http,
+            relais,
+            delais,
+        }))
+    }
+
+    pub fn config(&self) -> &Config {
+        &self.0.cfg
+    }
+
+    pub fn pool(&self) -> &PgPool {
+        &self.0.pool
+    }
+
+    pub fn http(&self) -> &reqwest::Client {
+        &self.0.http
+    }
+
+    pub fn client_relais(&self) -> &reqwest::Client {
+        &self.0.relais
+    }
+
+    pub fn entrees(&self) -> &Entrees {
+        &self.0.entrees
+    }
+
+    pub fn coolify(&self) -> Option<&Coolify> {
+        self.0.coolify.as_ref()
+    }
+
+    pub fn livraison(&self) -> &Mutex<Option<Livraison>> {
+        &self.0.livraison
+    }
+
+    pub fn delais(&self) -> &Delais {
+        &self.0.delais
+    }
+}

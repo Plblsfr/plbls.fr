@@ -10,6 +10,7 @@
     "packages/ui-svelte",
     "packages/deepmerge",
     "web/estompe",
+    "web/taniere",
     "web/vigie"
   ],
   "scripts": {

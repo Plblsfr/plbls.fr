@@ -8,24 +8,14 @@ qBittorrent, sans ouvrir leurs interfaces. Ce document décrit ce qui existe auj
 | [`api/regie`](../../api/regie/README.md) | API Rust (axum), membre du workspace Cargo, sans base de données (l'état d'un dépôt est dans son dossier) |
 | [`openapi.yaml`](openapi.yaml) | routes, vérifiées par un test (chaque route du code y figure, et rien d'autre) |
 | [`deploy/regie/.env.example`](../../deploy/regie/.env.example) | secrets, service `regie-api` de [`deploy/regie/docker-compose.regie-api.yml`](../../deploy/regie/docker-compose.regie-api.yml) |
-| `web/estompe/src/sections/regie/` | section Régie de l'app (web, PWA, Windows, Android) |
+| [`web/taniere/src/sections/regie`](../../web/taniere/src/sections/regie) | page « Médias » de [Tanière](../taniere/README.md) |
 
-## Permission
+## Accès
 
-Déclarée à aegis par manifeste (application `regie`, renvoyé toutes les 10 minutes), fermée par défaut :
-
-| Permission | Ouvre |
-|---|---|
-| `regie:admin` | état des services, test d'un indexeur, retrait ou relance d'un téléchargement bloqué, suivi et pilotage des téléchargements de qBittorrent, dépôts, fiche technique |
-
-Chaque route relève de cette permission ou d'une exception motivée (santé, `GET /me`) : la table des routes l'impose
-(`api/regie/src/routes.rs`) et un test parcourt toutes les routes (401 sans session ou avec une session invalide, 403 sans la permission).
-aegis injoignable : 503 `aegis_unavailable` sur les routes soumises à la permission ; `GET /me` répond quand même, `admin` faux.
-Sans `AEGIS_TOKEN_REGIE`, tout est refusé.
-
-Authentification : cookie de session du gateway (`__Secure-plbls_sid`) ou `Authorization: Bearer`, vérifié par `GET /auth/me` du gateway
-(cache de 30 s). Requête modifiante avec cookie : `Origin` dans `REGIE_ALLOWED_ORIGINS`, sinon 403 `bad_origin` ; CORS avec
-identifiants pour ces seules origines.
+Une seule porte : [Tanière](../taniere/README.md), qui se présente avec `Authorization: Bearer <TANIERE_TOKEN>` et nomme l'administrateur
+(`X-Taniere-Sub`, `X-Taniere-Nom`). Sans `TANIERE_TOKEN`, tout est refusé.
+Chaque route le demande ou porte une exception motivée (santé) : la table des routes l'impose (`api/regie/src/routes.rs`) et un test les
+parcourt toutes.
 
 ## Santé
 
@@ -104,19 +94,17 @@ Clients : `X-Api-Key` pour Radarr et Sonarr (`/api/v3`), Lidarr et Prowlarr (`/a
 Un refus (clé ou identifiants refusés, adresse bannie) n'est pas retenté aussitôt : Régie attend 30 s, puis le double à chaque nouveau
 refus, 15 minutes au plus, et l'écran affiche la raison et le délai. qBittorrent bannit en effet une adresse après quelques échecs.
 
-## Section de l'app
+## Page « Médias » de Tanière
 
-Entrée « Régie » du rail de la messagerie, visible seulement avec `regie:admin` (`GET /me` de Régie, `REGIE_PUBLIC_URL`) ; `#/regie`
-ramène à l'accueil sinon. La page « Santé » relit l'état à l'ouverture, au bouton « Actualiser » et après chaque action ; « Téléchargements » (`#/regie/downloads`) suit
-qBittorrent en direct tant qu'elle est affichée (`Suivi`, `regie.svelte.ts`) ; « Dépôts » (`#/regie/deposits`) envoie les fichiers par
-morceaux (`envoyerFichier`) tant que la page reste ouverte, sur le web et l'app Windows ; « Fiche technique » (`#/regie/sheet`) cherche un
-titre et affiche sa fiche à copier.
+La santé relit l'état à l'ouverture, au bouton « Actualiser » et après chaque action ; les téléchargements suivent qBittorrent en direct
+tant qu'ils sont affichés (`Suivi`, `regie.svelte.ts`) ; les dépôts envoient les fichiers par morceaux (`envoyerFichier`) tant que la page
+reste ouverte ; la fiche technique cherche un titre et affiche sa fiche à copier.
 
 ## Actions manuelles
 
-- `plbls.fr-infra` : sous-domaine `api.plbls.fr/regie` et sa route ; Radarr, Sonarr, Lidarr, Prowlarr et qBittorrent joignables depuis
+- `plbls.fr-infra` : Radarr, Sonarr, Lidarr, Prowlarr et qBittorrent joignables depuis
   la stack (réseau `MEDIAS_NETWORK`), aux adresses de `plbls.env` (`REGIE_*_URL`).
-- Vault, `secret/regie` : `AEGIS_TOKEN_REGIE`, `REGIE_RADARR_CLE`, `REGIE_SONARR_CLE`, `REGIE_LIDARR_CLE`, `REGIE_PROWLARR_CLE`,
+- Vault, `secret/regie` : `REGIE_RADARR_CLE`, `REGIE_SONARR_CLE`, `REGIE_LIDARR_CLE`, `REGIE_PROWLARR_CLE`,
   `REGIE_QBITTORRENT_CLE`.
 - Dépôts : un dossier `REGIE_DEPOTS` sur le même système de fichiers que les bibliothèques, monté en écriture dans `regie-api` et visible
   de qBittorrent et de Radarr, Sonarr, Lidarr (`REGIE_DEPOTS_QBITTORRENT`, `REGIE_DEPOTS_ARR` s'ils le montent sous un autre chemin).
@@ -124,10 +112,9 @@ titre et affiche sa fiche à copier.
   775) : sans cela, Linux refuse le lien physique d'un fichier que le service ne peut pas écrire, et l'import se rabat sur une copie.
 - qBittorrent 5.2 ou plus récent : générer la clé dans Préférences > WebUI > API Key. Version plus ancienne : laisser la clé vide et
   donner `REGIE_QBITTORRENT_UTILISATEUR` et `REGIE_QBITTORRENT_MOT_DE_PASSE`.
-- aegis : rien à déclarer (il lit `AEGIS_TOKEN_REGIE` comme application `regie`), puis `regie:admin` aux comptes administrateurs.
-- Front : `REGIE_PUBLIC_URL` de `plbls.env`, lu au démarrage de `web` et au build des apps natives (`VITE_REGIE_URL` pour les apps).
+- `TANIERE_TOKEN` (`secret/commun`) dans les variables de la stack.
 
 ## Version
 
 Composant `regie` : version montée à chaque livraison (`regie` dans `.version`, recopiée dans le `Cargo.toml` d'`api/regie` par la PR de livraison, voir `docs/estompe/AGENTS.md`), tag `regie-vX.Y.Z` (image `ghcr.io/plblsfr/regie`).
-La section de l'app suit les versions de l'app (`estompe-app-v*`).
+La page « Médias » suit les versions de Tanière (`taniere-v*`).

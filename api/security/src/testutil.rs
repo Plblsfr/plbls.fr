@@ -217,7 +217,7 @@ async fn compte(State(e): State<Arc<Etat>>, Path(id): Path<String>) -> Response 
 }
 
 async fn roles_du_compte() -> Json<Value> {
-    Json(json!([{ "name": "user" }, { "name": "aegis-admin" }]))
+    Json(json!([{ "name": "user" }, { "name": "administrateur" }]))
 }
 
 async fn revoquer(State(e): State<Arc<Etat>>) -> StatusCode {

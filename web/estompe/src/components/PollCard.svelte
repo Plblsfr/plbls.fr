@@ -25,7 +25,7 @@
   const closed = $derived(!!poll.closes_at && new Date(poll.closes_at).getTime() <= now)
   const total = $derived(pollTotal(poll.options))
   const winners = $derived(closed ? pollWinners(poll.options) : [])
-  const canManage = $derived(poll.created_by.id === app.meId || app.canConv(convKey, 'manage_messages') || app.isAdmin)
+  const canManage = $derived(poll.created_by.id === app.meId || app.canConv(convKey, 'manage_messages'))
 
   let voters = $state<Record<string, { id: string; pseudo: string }[]> | null>(null)
   const toggleVoters = () => (voters ? (voters = null) : api.pollVotes(m.id).then((v) => (voters = v), (e) => notify.error(e, 'Votants indisponibles')))

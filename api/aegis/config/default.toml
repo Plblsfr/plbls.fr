@@ -1,6 +1,6 @@
 [server]
 bind = "0.0.0.0:8080"
-admin_role = "aegis-admin"
+admin_role = "administrateur"
 
 [cache]
 ttl_secs = 600

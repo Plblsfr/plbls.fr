@@ -44,7 +44,7 @@ export interface ReportInput { title: string; description: string; category: str
 export interface AdminError { at: string; method: string; path: string; status: number }
 export interface Capacite { allow: string[]; deny: string[] }
 export type Capacites = Record<string, Capacite>
-export interface Me { activated: boolean; allowed: boolean; admin?: boolean; rights?: ('access' | 'admin' | 'acces' | 'users')[]; capabilities?: Capacites; id?: string; pseudo?: string; sub?: string; cinema?: boolean; max_video_size?: number; limits?: Partial<Limites>; transcription?: '' | 'alpha' | 'on'; blocks?: string[]; account_name?: string; access_requests?: Record<string, EtatDemande> }
+export interface Me { activated: boolean; allowed: boolean; admin?: boolean; rights?: ('access' | 'admin')[]; capabilities?: Capacites; id?: string; pseudo?: string; sub?: string; cinema?: boolean; max_video_size?: number; limits?: Partial<Limites>; transcription?: '' | 'alpha' | 'on'; blocks?: string[]; account_name?: string; access_requests?: Record<string, EtatDemande> }
 export type EtatDemande = 'pending' | 'refused' | 'granted'
 export interface LienInvitation { name: string; icon_version: number; members: number; invited_by: string; server_id?: string | null; opens_access?: boolean }
 export interface DemandeAcces { id: string; sub: string; service: string; permission: string; name: string; created_at: string; user_id: string | null }
@@ -139,13 +139,14 @@ export interface VoiceParticipant { user_id: string; pseudo: string; screen?: bo
 export interface MusicMeta { title: string; artist: string; album: string; duration: number; cover: string }
 /** Résultat de `GET /music/search` : un morceau décrit comme ceux d'une session. */
 export interface MusicTrack extends MusicMeta { id: string }
+export type MusicSuggestion = Pick<MusicMeta, 'title' | 'artist'>
 export interface WatchItem { id: string; provider: string; video: string; by: string; by_id: string; meta?: MusicMeta }
 /** Session « Regarder ensemble » (EST-143) : position courante = pos + (heure − at) × rate si playing. */
 export interface WatchState {
   rev: number; provider: string; video: string; playing: boolean; pos: number; rate: number; at: string
   host: string; host_only: boolean; by_id: string; by: string; act: string
   queue: WatchItem[]; ready: Record<string, boolean>; waiting?: string[]
-  meta?: MusicMeta; repeat: '' | 'one' | 'all'; history: WatchItem[]
+  meta?: MusicMeta; repeat: '' | 'one' | 'all'; auto?: boolean; history: WatchItem[]
 }
 /** Salon « Vidéos » (EST-149). `provider` : youtube, twitch_vod, twitch_clip, twitch_live, vimeo, dailymotion, file, page, simple (carte sans lecteur). */
 export interface VideoPost {

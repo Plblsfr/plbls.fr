@@ -219,16 +219,6 @@ describe('SablierJeu', () => {
     expect(vue.container.ownerDocument.querySelector('[data-annonce="trophee"]')).toBeNull()
   })
 
-  it('navigation : « Administration » seulement avec sablier:admin', () => {
-    app.sablierMe = { sub: 'kc-moi', name: 'moi', email: '', permissions: { access: true, admin: false }, sections: ['stats'] }
-    const sans = render(ServiceNav, { service: ongletsService({ name: 'stats' })! })
-    expect(sans.getAllByRole('link').map((a) => a.textContent?.trim())).toEqual(['Mes stats', 'Trophées', 'Récaps', 'Partage et données'])
-    sans.unmount()
-    app.sablierMe = { sub: 'kc-moi', name: 'moi', email: '', permissions: { access: true, admin: true }, sections: ['stats', 'admin'] }
-    const avec = render(ServiceNav, { service: ongletsService({ name: 'stats' })! })
-    expect(avec.getByRole('link', { name: 'Administration' })).toHaveAttribute('href', '#/stats/admin')
-  })
-
   it('utilisation seule, sans message : pas de ligne de messagerie à zéro', async () => {
     brancher({ trophees: async () => sansAnnonce(), usage: async () => usage({ seconds: 600, active_days: 1, by_day: [{ day: AUJOURDHUI, seconds: 600 }] }), entracte: async () => entracte(), messagerie: async () => messagerie() })
     const vue = render(SablierJeu)

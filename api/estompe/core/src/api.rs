@@ -2,7 +2,7 @@ use axum::{
     Router,
     body::Body,
     extract::{FromRequestParts, State},
-    http::{HeaderMap, HeaderValue, StatusCode, header, request::Parts},
+    http::{HeaderMap, HeaderValue, Method, StatusCode, header, request::Parts},
     response::{IntoResponse, Response},
 };
 use serde::{Deserialize, Serialize};
@@ -60,6 +60,11 @@ impl FromRequestParts<AppState> for Auth {
     type Rejection = Response;
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Response> {
+        if (parts.method == Method::GET || parts.uri.path().starts_with("/admin/"))
+            && let Some(a) = commun::taniere::admin(&parts.headers, &state.config().taniere_token)
+        {
+            return Ok(Auth(Identity::de_taniere(a)));
+        }
         match state
             .identity()
             .resolve(cred_of(&parts.headers).as_ref())
@@ -253,30 +258,22 @@ enum Transcription {
 #[utoipa::path(get, path = "/me", tag = "compte",
     summary = "État du compte Estompe de l'utilisateur connecté",
     responses(
-        (status = 200, description = "`allowed: false` sans la permission d'utiliser Estompe ; `activated: false` tant que le pseudo n'est pas choisi ; `rights` : droits du compte (`access`, `admin`, `acces` = administrer aegis, `users` = rechercher des comptes) ; `access_requests` : demandes d'accès par service (`pending` ou `refused`) ; `account_name` : nom du compte, tant que le pseudo n'est pas choisi", body = MeReponse),
+        (status = 200, description = "`allowed: false` sans la permission d'utiliser Estompe ; `activated: false` tant que le pseudo n'est pas choisi ; `rights` : droits du compte (`access`, `admin` = peut ouvrir Tanière) ; `access_requests` : demandes d'accès par service (`pending` ou `refused`) ; `account_name` : nom du compte, tant que le pseudo n'est pas choisi", body = MeReponse),
         (status = 401, description = "Identité absente ou invalide", body = openapi::Error),
         (status = 503, description = "`permission_unavailable` : service de permission injoignable", body = openapi::Error),
     ))]
 async fn me(State(state): State<AppState>, Auth(idn): Auth) -> Response {
-    let (Ok(droits), Ok(gere_acces)) = (state.droits_de(&idn).await, state.gere_acces(&idn).await)
-    else {
+    let Ok(droits) = state.droits_de(&idn).await else {
         return permission_indisponible();
     };
     let config = state.config();
     let allowed = droits.a(catalogue::ACCES);
-    let admin = catalogue::CATALOGUE
-        .iter()
-        .any(|e| e.admin() && droits.a(&e.nom()));
+    let admin = state.est_admin(&idn.sub);
     let capacites = droits.json("estompe:");
-    let rights: Vec<&str> = [
-        ("access", allowed),
-        ("admin", admin),
-        ("acces", gere_acces),
-        ("users", gere_acces),
-    ]
-    .into_iter()
-    .filter_map(|(nom, ok)| ok.then_some(nom))
-    .collect();
+    let rights: Vec<&str> = [("access", allowed), ("admin", admin)]
+        .into_iter()
+        .filter_map(|(nom, ok)| ok.then_some(nom))
+        .collect();
     let pool = match state.pool() {
         Ok(pool) => pool,
         Err(e) => return e.into_response(),
@@ -416,7 +413,6 @@ mod tests {
                 json!({
                     "id": format!("sub-{nom}"),
                     "name": nom,
-                    "roles": if nom.ends_with("-kc") { vec!["aegis-admin"] } else { vec![] },
                 })
                 .to_string()
                 .into_bytes(),
@@ -431,8 +427,6 @@ mod tests {
         }
         testutil::reponse_droits(r, |sub, perm| match perm {
             "estompe:access" => !sub.starts_with("sub-nope"),
-            "aegis:admin" => sub == "sub-perm",
-            p if testutil::est_admin(p) => sub == "sub-admin",
             p => testutil::ouverte(p),
         })
     }
@@ -614,8 +608,6 @@ mod tests {
             capacites["estompe:access"],
             json!({"allow": ["*"], "deny": []})
         );
-        assert!(capacites.get("estompe:admin.users").is_none());
-        assert!(capacites.get("aegis:admin").is_none());
         assert_eq!(
             v,
             json!({ "activated": false, "allowed": true, "admin": false, "rights": ["access"], "access_requests": {}, "account_name": "alice" })
@@ -623,14 +615,6 @@ mod tests {
         let (s, v) = json_de(&e.app, "GET", "/me", "nope", None).await;
         assert_eq!((s, &v["allowed"]), (StatusCode::OK, &json!(false)));
         assert_eq!(v["rights"], json!([]));
-        let (_, mut v) = json_de(&e.app, "GET", "/me", "nope-kc", None).await;
-        v.as_object_mut().unwrap().remove("capabilities");
-        assert_eq!(
-            v,
-            json!({ "activated": false, "allowed": false, "admin": false, "rights": ["acces", "users"], "access_requests": {}, "account_name": "nope-kc" })
-        );
-        let (_, v) = json_de(&e.app, "GET", "/me", "perm", None).await;
-        assert_eq!(v["rights"], json!(["access", "acces", "users"]));
         let (s, v) = json_de(&e.app, "GET", "/me", "boom", None).await;
         assert_eq!(s, StatusCode::SERVICE_UNAVAILABLE);
         assert_eq!(
@@ -692,6 +676,9 @@ mod tests {
             activer(&e.app, "admin", "Admin").await.0,
             StatusCode::CREATED
         );
+        let (_, v) = json_de(&e.app, "GET", "/me", "admin", None).await;
+        assert_eq!(v["admin"], false, "liste pas encore lue chez aegis");
+        e.state.relire_administrateurs().await.unwrap();
         let (_, v) = json_de(&e.app, "GET", "/me", "admin", None).await;
         assert_eq!(v["admin"], true);
         assert_eq!(v["rights"], json!(["access", "admin"]));

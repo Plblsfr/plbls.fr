@@ -5,7 +5,7 @@ use crate::{
     garde::Garde,
     routes,
     sondes::{Sonde, a_verifier, enregistrer, sonder, verifier},
-    testutil::{Env, appel_sur, env, faux, requete},
+    testutil::{Env, appel_sur, env, faux},
 };
 
 fn saisie(cible: &str) -> Value {
@@ -38,50 +38,26 @@ fn sonde(genre: &str, cible: &str) -> Sonde {
 }
 
 #[tokio::test]
-async fn chaque_route_protegee_refuse_sans_session_et_sans_permission() {
+async fn chaque_route_protegee_exige_taniere() {
     let Some(e) = env().await else { return };
     let mut protegees = 0;
     for (route, _) in routes::table() {
         let chemin = route.chemin.replace("{id}", "1");
         let m = route.methode.as_str();
-        if !matches!(route.garde, Garde::Droit(_)) {
+        if !matches!(route.garde, Garde::Taniere) {
             continue;
         }
         protegees += 1;
         for (qui, attendu) in [
             (None, StatusCode::UNAUTHORIZED),
             (Some("invalide"), StatusCode::UNAUTHORIZED),
-            (Some("personne"), StatusCode::FORBIDDEN),
+            (Some("personne"), StatusCode::UNAUTHORIZED),
         ] {
             let r = appel_sur(&e.app, qui, m, &chemin).await;
             assert_eq!(r.statut, attendu, "{m} {chemin} {qui:?}");
         }
     }
     assert_eq!(protegees, 4);
-    let moi = e.get("personne", "/api/me").await;
-    assert_eq!(moi.json()["permissions"]["admin"], false);
-    assert_eq!(
-        e.get("alice", "/api/me").await.json()["permissions"]["admin"],
-        true
-    );
-}
-
-#[tokio::test]
-async fn ecriture_par_cookie_seulement_depuis_le_site() {
-    let Some(e) = env().await else { return };
-    for (origine, attendu) in [
-        ("https://ailleurs.fr", StatusCode::FORBIDDEN),
-        ("https://status.plbls.fr", StatusCode::CREATED),
-    ] {
-        let req = axum::http::Request::builder()
-            .method("POST")
-            .uri("/api/monitors")
-            .header("cookie", "__Secure-plbls_sid=alice")
-            .header("origin", origine)
-            .body(saisie("https://plbls.fr").to_string().into())
-            .unwrap();
-        assert_eq!(requete(&e.app, req).await.statut, attendu, "{origine}");
-    }
 }
 
 #[tokio::test]

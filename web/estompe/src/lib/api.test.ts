@@ -146,38 +146,6 @@ describe('api', () => {
     expect(fetchMock.mock.calls[1][0]).toBe('/dms/d1/messages?limit=50')
   })
 
-  it("construit les routes des badges (pseudo encodé)", async () => {
-    fetchMock.mockImplementation(async () => json(204))
-    await api.grantBadge('b1', 'a/b c')
-    await api.revokeBadge('b1', 'x')
-    expect(fetchMock.mock.calls[0].slice(0, 2).map((x) => (typeof x === 'string' ? x : x.method))).toEqual(['/admin/badges/b1/users/a%2Fb%20c', 'PUT'])
-    expect(fetchMock.mock.calls[1][1].method).toBe('DELETE')
-  })
-
-  it("construit les routes de modification des badges", async () => {
-    fetchMock.mockImplementation(async () => json(204))
-    await api.updateBadge('b1', { name: 'N', color: '#000000', description: '', sort_order: 1 })
-    await api.grantBadges('b1', ['a', 'b'])
-    await api.deleteBadgeIcon('b1')
-    const calls = fetchMock.mock.calls.map((c) => [c[0], c[1].method])
-    expect(calls).toEqual([['/admin/badges/b1', 'PUT'], ['/admin/badges/b1/users', 'POST'], ['/admin/badges/b1/icon', 'DELETE']])
-    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ pseudos: ['a', 'b'] })
-  })
-
-  it("construit les routes de l'espace d'administration", async () => {
-    fetchMock.mockImplementation(async () => json(204))
-    await api.adminUsers('a b')
-    await api.suspendUser('u1', true)
-    await api.suspendUser('u1', false)
-    await api.adminDeleteServer('s1')
-    const calls = fetchMock.mock.calls.map((c) => [c[0], c[1].method])
-    expect(calls).toEqual([
-      ['/admin/users?q=a%20b', 'GET'],
-      ['/admin/users/u1/suspension', 'PUT'],
-      ['/admin/users/u1/suspension', 'DELETE'],
-      ['/admin/servers/s1', 'DELETE'],
-    ])
-  })
   it("envoie les images par le même chemin que les autres requêtes (401 réessayé puis signalé, 426)", async () => {
     const h = vi.fn()
     const refus = vi.fn()

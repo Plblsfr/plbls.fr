@@ -18,6 +18,7 @@
     { label: 'Voir mon profil', sep: true, run: () => openProfile(app.meId, serverId) },
     { label: 'Paramètres', run: () => openSettings() },
     { label: 'Signaler un bug', run: () => void openReport() },
+    { label: 'Proposer une modification', run: () => router.go(hrefs.atelier()) },
   ]
 </script>
 

@@ -16,9 +16,7 @@ use crate::{
 };
 
 fn autorisation(r: &Requete) -> (u16, Vec<u8>) {
-    crate::testutil::reponse_droits(r, |sub, p| {
-        !crate::testutil::est_admin(p) || sub == "sub-admin"
-    })
+    crate::testutil::reponse_droits(r, |_, _| true)
 }
 
 pub(crate) struct Cadre {

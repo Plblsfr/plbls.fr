@@ -17,7 +17,6 @@ pub struct Aegis {
     pub token: String,
     pub redis_url: String,
     pub redis_prefix: String,
-    pub admin_role: String,
     pub resources_url: String,
 }
 
@@ -49,6 +48,7 @@ pub struct Config {
     pub sablier_token: String,
     pub escale_token: String,
     pub sentinelle_token: String,
+    pub taniere_token: String,
     pub livekit: Livekit,
 }
 
@@ -125,7 +125,6 @@ impl Config {
                 token: get("AEGIS_TOKEN_ESTOMPE"),
                 redis_url,
                 redis_prefix: env("AEGIS_REDIS_PREFIX", "aegis"),
-                admin_role: env("AEGIS_ADMIN_ROLE", "aegis-admin"),
                 resources_url: env("AEGIS_RESOURCES_URL", "http://estompe-api:8080")
                     .trim_end_matches('/')
                     .to_string(),
@@ -153,6 +152,7 @@ impl Config {
             sablier_token: get("SABLIER_ESTOMPE_TOKEN"),
             escale_token: get("ESCALE_ESTOMPE_TOKEN"),
             sentinelle_token: get("SENTINELLE_TOKEN"),
+            taniere_token: get("TANIERE_TOKEN"),
             livekit: Livekit {
                 url: get("LIVEKIT_URL"),
                 api_url: env("LIVEKIT_API_URL", "http://livekit:7880"),
@@ -415,7 +415,6 @@ mod tests {
     #[test]
     fn aegis() {
         let c = charge(&[]).unwrap();
-        assert_eq!(c.aegis.admin_role, "aegis-admin");
         assert_eq!(c.aegis.redis_prefix, "aegis");
         let c = charge(&[
             ("AEGIS_URL", "http://aegis:9000/"),

@@ -36,7 +36,6 @@
   const canInvites = $derived(app.can(sid, 'create_invites'))
   const canRoles = $derived(app.can(sid, 'manage_roles'))
   const canAudit = $derived(app.can(sid, 'view_audit_log'))
-  const canIcon = $derived(canServer || app.isAdmin)
   const canBan = $derived(app.can(sid, 'ban_members'))
   const manager = $derived(canServer || canChannels || canInvites || canRoles || canAudit || canBan || owner)
   type Tab = 'overview' | 'invitations' | 'notifications' | 'emojis' | 'sounds' | 'channels' | 'roles' | 'audit' | 'bans'
@@ -392,11 +391,11 @@
         {/each}
       </section>
     {:else}
-      {#if canServer || canIcon}
+      {#if canServer}
         <section class="ssp-sec">
           <h2 class="ssp-sec-t">Identité</h2>
           <div class="ssp-identity">
-            {#if canIcon}
+            {#if canServer}
               <div class="ssp-icon-btn">
                 <span class="ssp-icon">
                   {#if iconPreview}<span class="plbls-avatar sv-icon"><img class="av-img" src={iconPreview} alt="Nouvelle icône" /></span>
@@ -421,7 +420,7 @@
                 </span>
                 <b class="v-ell">{name.trim() || detail.server.name}</b>
                 <span class="grow"></span>
-                {#if canIcon && (iconPreview || (detail.server.icon_version && !iconRemoved))}
+                {#if canServer && (iconPreview || (detail.server.icon_version && !iconRemoved))}
                   <button class="plbls-button plbls-button--compact plbls-button--discret ssp-dgr" onclick={() => { iconFile = null; iconRemoved = !!detail.server.icon_version }}>Supprimer l'icône</button>
                 {/if}
               </div>

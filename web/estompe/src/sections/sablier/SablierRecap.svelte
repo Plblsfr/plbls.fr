@@ -1,7 +1,6 @@
 <script lang="ts">
   import { Attente, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import { onMount, tick } from 'svelte'
-  import { app } from '../../lib/store.svelte'
   import { ApiError } from '../../lib/api'
   import { ecransDuRecap, titreRecap, type Ecran } from './recap'
   import type { Recap } from './sablier'
@@ -10,7 +9,7 @@
   import type { NomSalon } from './stats'
   import { fermableParRetour } from '../../lib/retour'
 
-  let { id, onclose, etat = sablier, absent }: { id: number; onclose: () => void; etat?: EtatSablier; absent?: string } = $props()
+  let { id, onclose, etat = sablier, absent, nomSalon }: { nomSalon: NomSalon; id: number; onclose: () => void; etat?: EtatSablier; absent?: string } = $props()
   const BALAYAGE = 48
   const doigt = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
   let recap = $state.raw<Recap | null>(null)
@@ -21,7 +20,6 @@
   let depart: { x: number; y: number } | null = null
   let balaye = false
 
-  const nomSalon: NomSalon = (serveur, salon) => app.details[serveur]?.channels.find((c) => c.id === salon)?.name ?? null
   const ecrans = $derived<Ecran[]>(recap ? ecransDuRecap(recap, nomSalon, doigt) : [])
   const ecran = $derived(ecrans[i])
   const dernier = $derived(i === ecrans.length - 1)

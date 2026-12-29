@@ -88,3 +88,4 @@ configs:
       CREATE DATABASE vigie;
       CREATE DATABASE grenier;
       CREATE DATABASE sentinelle;
+      CREATE DATABASE taniere;

@@ -286,13 +286,13 @@ const DOC: &[Doc] = &[
     (
         HttpMethod::Get,
         "/admin/limits",
-        "Limites de stockage (valeur en octets, valeur par défaut, bornes) et place occupée par les fichiers. Permission `estompe:admin.limits`",
+        "Limites de stockage (valeur en octets, valeur par défaut, bornes) et place occupée par les fichiers. Réservé à Tanière",
         &[("200", "ok — {limits, storage_bytes}"), NON_AUTH, INTERDIT],
     ),
     (
         HttpMethod::Put,
         "/admin/limits/{key}",
-        "Modifie une limite (`bytes`, entre `min` et `max`) ; les comptes connectés reçoivent `limits.updated`. Journalisé. Permission `estompe:admin.limits`",
+        "Modifie une limite (`bytes`, entre `min` et `max`) ; les comptes connectés reçoivent `limits.updated`. Journalisé. Réservé à Tanière",
         &[
             ("200", "ok"),
             ("400", "bad_request / invalid_limit"),
@@ -304,7 +304,7 @@ const DOC: &[Doc] = &[
     (
         HttpMethod::Delete,
         "/admin/limits/{key}",
-        "Rend sa valeur par défaut à une limite ; les comptes connectés reçoivent `limits.updated`. Journalisé. Permission `estompe:admin.limits`",
+        "Rend sa valeur par défaut à une limite ; les comptes connectés reçoivent `limits.updated`. Journalisé. Réservé à Tanière",
         &[("200", "ok"), NON_AUTH, INTERDIT, INTROUVABLE],
     ),
 ];
@@ -460,7 +460,7 @@ mod tests {
     };
 
     fn droits(r: &Requete) -> (u16, Vec<u8>) {
-        testutil::reponse_droits(r, |sub, p| !testutil::est_admin(p) || sub == "sub-root")
+        crate::testutil::reponse_droits(r, |_, _| true)
     }
 
     async fn env(blocs: &[&str]) -> Option<(Env, String)> {

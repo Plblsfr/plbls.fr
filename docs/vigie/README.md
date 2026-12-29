@@ -1,7 +1,7 @@
 # Vigie
 
 Page d'état des services de plbls.fr, sur `https://status.plbls.fr` : ce qui fonctionne, ce qui est en panne, la disponibilité jour par
-jour sur 90 jours et les derniers incidents. Les surveillances se gèrent dans l'Administration d'Estompe, sur plbls.fr.
+jour sur 90 jours et les derniers incidents. Les surveillances se gèrent dans [Tanière](../taniere/README.md).
 
 ## Page publique
 
@@ -10,8 +10,7 @@ jamais leur adresse ni le détail d'une erreur. Elle se met à jour toutes les 3
 
 ## Administration
 
-La section « surveillances » de l'Administration d'Estompe (`https://plbls.fr/#/admin/vigie`) apparaît avec la permission aegis `vigie:admin`
-(« Administrer les surveillances », fermée par défaut), si l'image web a `VIGIE_PUBLIC_URL`. On y ajoute, modifie,
+Dans Tanière, Machines › Surveillances (jeton `TANIERE_TOKEN`). On y ajoute, modifie,
 met en pause et supprime les surveillances :
 
 | Réglage | Valeurs |
@@ -40,6 +39,5 @@ Une adresse interne à la stack est acceptée (`http://aegis:8080/healthz`) : se
 ## Mise en service
 
 1. Base `vigie` sur le PostgreSQL partagé (les tables sont créées au démarrage).
-2. `AEGIS_TOKEN_VIGIE` dans Vault (`secret/vigie`) et dans les variables de la stack, lue par Vigie et par aegis : redéployer les deux.
+2. `TANIERE_TOKEN` (`secret/commun`) dans les variables de la stack.
 3. Domaine `status.plbls.fr` vers `vigie` port 8080 (enregistrement DNS et reverse proxy).
-4. Donner la permission `vigie:admin` dans Administration › accès d'Estompe.

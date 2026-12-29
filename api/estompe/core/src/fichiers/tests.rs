@@ -33,9 +33,8 @@ fn gateway(r: &testutil::Requete) -> (u16, Vec<u8>) {
 }
 
 fn permission(r: &testutil::Requete) -> (u16, Vec<u8>) {
-    testutil::reponse_droits(r, |sub, p| match p {
+    testutil::reponse_droits(r, |_, p| match p {
         "estompe:access" => true,
-        p if testutil::est_admin(p) => sub == "sub-admin",
         p => testutil::ouverte(p),
     })
 }
@@ -1023,8 +1022,24 @@ async fn capture_de_signalement_pour_les_admins() {
         .unwrap();
     e.user("bob").await;
     assert_eq!(e.lire(Some("bob"), &chemin).await.0, StatusCode::NOT_FOUND);
-    let (s, _, c) = e.lire(Some("admin"), &chemin).await;
+    let taniere = commun::taniere::entetes(
+        testutil::JETON_TANIERE,
+        &commun::taniere::Admin {
+            sub: "sub-admin".into(),
+            nom: "admin".into(),
+        },
+    );
+    let taniere: Vec<(&str, &str)> = taniere
+        .iter()
+        .map(|(n, v)| (n.as_str(), v.to_str().unwrap()))
+        .collect();
+    let (s, _, c) = e.requete("GET", &chemin, None, &taniere, vec![]).await;
     assert_eq!((s, texte(&c).as_str()), (StatusCode::OK, "capture"));
+    assert_eq!(
+        e.lire(Some("admin"), &chemin).await.0,
+        StatusCode::NOT_FOUND,
+        "hors Tanière, un administrateur est une personne comme une autre"
+    );
 }
 
 #[test]

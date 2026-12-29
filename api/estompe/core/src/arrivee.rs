@@ -14,13 +14,13 @@ use utoipa::openapi::HttpMethod;
 use utoipa_axum::router::OpenApiRouter;
 
 use crate::{
-    administration::{ecrire_bot, journaliser},
+    administration::{Admin, ecrire_bot, journaliser},
     api::Auth,
     catalogue,
     http::{champ_texte, decode, write_err, write_json},
     openapi,
     permission::Indisponible,
-    relais_aegis::{AdminAcces, indisponible},
+    relais_aegis::indisponible,
     servers::{bd, horodatage, non_trouve, pool, rfc3339, sans_contenu, uuid_valide},
     state::AppState,
     users,
@@ -112,7 +112,7 @@ const DOC: &[Doc] = &[
         &[
             ("200", "ok"),
             ("401", "Non authentifié"),
-            ("403", "Réservé aux administrateurs des accès"),
+            ("403", "Réservé à Tanière"),
             ("503", "`permission_unavailable`"),
         ],
     ),
@@ -124,7 +124,7 @@ const DOC: &[Doc] = &[
         &[
             ("204", "ok"),
             ("401", "Non authentifié"),
-            ("403", "Réservé aux administrateurs des accès"),
+            ("403", "Réservé à Tanière"),
             ("404", "Demande introuvable ou déjà traitée"),
         ],
     ),
@@ -431,7 +431,9 @@ async fn demander(
         tokio::spawn(async move {
             prevenir(
                 &state,
-                &format!("{nom} demande l'accès à {libelle}. Tu peux répondre dans Administration, Accès."),
+                &format!(
+                    "{nom} demande l'accès à {libelle}. Tu peux répondre dans Tanière, Personnes."
+                ),
             )
             .await;
         });
@@ -450,18 +452,14 @@ async fn demander(
 
 pub async fn prevenir(state: &AppState, texte: &str) -> usize {
     let Ok(pool) = state.pool() else { return 0 };
-    let Ok(r) = state
-        .permissions()
-        .appeler(Method::GET, "/v1/administrators", None)
-        .await
-    else {
+    let Ok(subs) = state.relire_administrateurs().await else {
         tracing::warn!("administrateurs non prévenus : aegis injoignable");
         return 0;
     };
     let ids: Vec<String> = sqlx::query_scalar(
         "SELECT id::text FROM users WHERE keycloak_sub = ANY($1) AND suspended_at IS NULL",
     )
-    .bind(textes(&r, "subs"))
+    .bind(subs)
     .fetch_all(pool)
     .await
     .unwrap_or_default();
@@ -504,7 +502,7 @@ async fn autorises(
     Ok(l)
 }
 
-async fn demandes(State(state): State<AppState>, _: AdminAcces) -> Result<Response, Response> {
+async fn demandes(State(state): State<AppState>, _: Admin) -> Result<Response, Response> {
     let pool = pool(&state)?;
     let l: Vec<(String, String, String, String, String, Option<String>)> =
         sqlx::query_as(sqlx::AssertSqlSafe(format!(
@@ -552,7 +550,7 @@ async fn demandes(State(state): State<AppState>, _: AdminAcces) -> Result<Respon
 
 async fn refuser(
     State(state): State<AppState>,
-    AdminAcces(idn): AdminAcces,
+    Admin(idn): Admin,
     Path(id): Path<String>,
 ) -> Result<Response, Response> {
     let absente = || non_trouve("demande introuvable");
@@ -653,11 +651,7 @@ mod tests {
                         .collect();
                     ok(json!({"allowed": vus}))
                 }
-                _ => testutil::reponse_droits(r, |sub, p| match p {
-                    "aegis:admin" => a.lock().unwrap().contains(sub),
-                    _ if p.contains("admin") => false,
-                    _ => d.lock().unwrap().contains(sub),
-                }),
+                _ => testutil::reponse_droits(r, |sub, _| d.lock().unwrap().contains(sub)),
             }
         })
         .await?;
@@ -985,7 +979,7 @@ mod tests {
         }
         assert_eq!(
             messages,
-            ["nina demande l'accès à Plbls. Tu peux répondre dans Administration, Accès."]
+            ["nina demande l'accès à Plbls. Tu peux répondre dans Tanière, Personnes."]
         );
 
         assert_eq!(
