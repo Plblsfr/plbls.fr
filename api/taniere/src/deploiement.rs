@@ -4,6 +4,7 @@ use std::{
 };
 
 use axum::{body::Bytes, extract::State, http::StatusCode, response::Response};
+use commun::taniere::Admin;
 use futures_util::future::join_all;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -117,6 +118,7 @@ pub struct Livraison {
     taches: Vec<Tache>,
     arret: bool,
     finie: bool,
+    derniere_image: bool,
     alerte: Option<String>,
 }
 
@@ -215,7 +217,8 @@ async fn demarrer(state: &AppState, coolify: &Coolify, i: usize) {
         t.lancee = Some(Instant::now());
         t.sante = sante;
     });
-    match coolify.lancer(&t.uuid, t.genre).await {
+    let derniere_image = modifier(state, |l| l.derniere_image).unwrap_or(true);
+    match coolify.lancer(&t.uuid, t.genre, derniere_image).await {
         Ok(d) => modifier_tache(state, i, |t| t.deploiement = d),
         Err(m) => modifier_tache(state, i, |t| t.finir(Etat::Echec, m)),
     }
@@ -370,11 +373,11 @@ async fn jouer(state: AppState) {
     }
 }
 
-fn indisponible(message: &str) -> Response {
+pub fn indisponible(message: &str) -> Response {
     erreur(StatusCode::BAD_GATEWAY, "coolify", message)
 }
 
-fn sans_coolify() -> Response {
+pub fn sans_coolify() -> Response {
     erreur(
         StatusCode::SERVICE_UNAVAILABLE,
         "coolify_absent",
@@ -390,11 +393,12 @@ async fn deployables(coolify: &Coolify) -> Result<Vec<Ressource>, Response> {
 
 pub async fn services(State(state): State<AppState>) -> Result<Response, Response> {
     let coolify = state.coolify().ok_or_else(sans_coolify)?;
-    let ordre: Option<Value> =
-        sqlx::query_scalar("SELECT etapes FROM deploiements ORDER BY id DESC LIMIT 1")
-            .fetch_optional(state.pool())
-            .await
-            .map_err(bd)?;
+    let ordre: Option<Value> = sqlx::query_scalar(
+        "SELECT etapes FROM deploiements WHERE NOT partiel ORDER BY id DESC LIMIT 1",
+    )
+    .fetch_optional(state.pool())
+    .await
+    .map_err(bd)?;
     let services: Vec<Value> = deployables(coolify)
         .await?
         .iter()
@@ -483,13 +487,69 @@ pub async fn lancer(
             taches.push(Tache::new(r, i + 1));
         }
     }
-    let deja = || {
-        erreur(
-            StatusCode::CONFLICT,
-            "running",
-            "un déploiement est déjà en cours",
-        )
+    partir(&state, &admin, taches, false).await?;
+    Ok(sans_contenu())
+}
+
+pub fn deja() -> Response {
+    erreur(
+        StatusCode::CONFLICT,
+        "running",
+        "un déploiement est déjà en cours",
+    )
+}
+
+pub fn en_cours(state: &AppState) -> bool {
+    modifier(state, |l| !l.finie).unwrap_or(false)
+}
+
+pub async fn relancer(
+    state: &AppState,
+    admin: &Admin,
+    ressources: Vec<Ressource>,
+) -> Result<(), Response> {
+    let ordre: Option<Value> = sqlx::query_scalar(
+        "SELECT etapes FROM deploiements WHERE NOT partiel ORDER BY id DESC LIMIT 1",
+    )
+    .fetch_optional(state.pool())
+    .await
+    .map_err(bd)?;
+    let ordre: Vec<Vec<String>> = ordre
+        .and_then(|o| serde_json::from_value(o).ok())
+        .unwrap_or_default();
+    partir(state, admin, ranger(ressources, &ordre), true).await
+}
+
+fn ranger(ressources: Vec<Ressource>, ordre: &[Vec<String>]) -> Vec<Tache> {
+    let rang = |r: &Ressource| {
+        ordre
+            .iter()
+            .position(|e| e.contains(&r.uuid))
+            .unwrap_or(ordre.len())
     };
+    let mut rangs: Vec<usize> = ressources.iter().map(rang).collect();
+    rangs.sort_unstable();
+    rangs.dedup();
+    ressources
+        .into_iter()
+        .map(|r| {
+            let etape = rangs.partition_point(|x| *x <= rang(&r));
+            Tache::new(r, etape)
+        })
+        .collect()
+}
+
+async fn partir(
+    state: &AppState,
+    admin: &Admin,
+    taches: Vec<Tache>,
+    partiel: bool,
+) -> Result<(), Response> {
+    let mut etapes: Vec<Vec<String>> = Vec::new();
+    for t in &taches {
+        etapes.resize(etapes.len().max(t.etape), Vec::new());
+        etapes[t.etape - 1].push(t.uuid.clone());
+    }
     {
         let mut l = state.livraison().lock().unwrap();
         if l.as_ref().is_some_and(|l| !l.finie) {
@@ -500,15 +560,18 @@ pub async fn lancer(
             taches,
             arret: false,
             finie: false,
+            derniere_image: !partiel,
             alerte: None,
         });
     }
-    let id: Result<i64, _> =
-        sqlx::query_scalar("INSERT INTO deploiements (par, etapes) VALUES ($1, $2) RETURNING id")
-            .bind(&admin.nom)
-            .bind(json!(d.steps))
-            .fetch_one(state.pool())
-            .await;
+    let id: Result<i64, _> = sqlx::query_scalar(
+        "INSERT INTO deploiements (par, etapes, partiel) VALUES ($1, $2, $3) RETURNING id",
+    )
+    .bind(&admin.nom)
+    .bind(json!(etapes))
+    .bind(partiel)
+    .fetch_one(state.pool())
+    .await;
     let id = match id {
         Ok(id) => id,
         Err(e) => {
@@ -516,10 +579,10 @@ pub async fn lancer(
             return Err(bd(e));
         }
     };
-    modifier(&state, |l| l.id = id);
-    tracing::info!(par = %admin.sub, etapes = %json!(d.steps), "déploiement lancé");
+    modifier(state, |l| l.id = id);
+    tracing::info!(par = %admin.sub, etapes = %json!(etapes), "déploiement lancé");
     tokio::spawn(jouer(state.clone()));
-    Ok(sans_contenu())
+    Ok(())
 }
 
 #[derive(Deserialize)]
@@ -550,16 +613,18 @@ pub async fn arreter(State(state): State<AppState>) -> Response {
 mod tests {
     use super::*;
 
+    fn ressource(uuid: &str) -> Ressource {
+        Ressource {
+            uuid: uuid.into(),
+            nom: "plbls-aegis".into(),
+            genre: Genre::Service,
+            statut: String::new(),
+            compose: None,
+        }
+    }
+
     fn tache(lancee: Instant) -> Tache {
-        let mut t = Tache::new(
-            Ressource {
-                uuid: "u".into(),
-                nom: "plbls-aegis".into(),
-                genre: Genre::Service,
-                statut: String::new(),
-            },
-            1,
-        );
+        let mut t = Tache::new(ressource("u"), 1);
         t.lancee = Some(lancee);
         t.etat = Etat::EnCours;
         t
@@ -574,6 +639,18 @@ mod tests {
         assert_eq!(page("plbls_web").as_deref(), Some("https://w/healthz"));
         assert_eq!(page("vigie").as_deref(), Some("https://a/vigie/healthz"));
         assert_eq!(page("live kit"), None);
+    }
+
+    #[test]
+    fn un_redemarrage_partiel_garde_l_ordre_habituel() {
+        let ordre = [
+            vec!["a".into(), "b".into()],
+            vec!["c".into()],
+            vec!["d".into()],
+        ];
+        let t = ranger(["nouveau", "d", "b", "a"].map(ressource).to_vec(), &ordre);
+        let etapes: Vec<_> = t.iter().map(|t| (t.uuid.as_str(), t.etape)).collect();
+        assert_eq!(etapes, [("nouveau", 3), ("d", 2), ("b", 1), ("a", 1)]);
     }
 
     #[test]

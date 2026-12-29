@@ -21,11 +21,11 @@ export function lireVariables(texte) {
     const nom = ligne.match(/^\[([A-Z][A-Z0-9_]+)\]$/)?.[1]
     if (nom) {
       if (variables.has(nom)) throw new Error(`ligne ${i + 1} : ${nom} est écrite deux fois`)
-      courante = { role: '', services: null, secret: false, facultative: false, perte: '', si_changee: '', rotation_jours: 0 }
+      courante = { role: '', services: null, secret: false, facultative: false, externe: false, perte: '', si_changee: '', rotation_jours: 0 }
       variables.set(nom, courante)
       continue
     }
-    const champ = ligne.match(/^(?:(role|perte|si_changee) = ("[^"\\]+")|(rotation_jours) = ([1-9]\d*)|(services) = (\[(?:"[a-z0-9-]+"(?:, "[a-z0-9-]+")*)?\])|(secret|facultative) = (true))$/)?.filter(Boolean)
+    const champ = ligne.match(/^(?:(role|perte|si_changee) = ("[^"\\]+")|(rotation_jours) = ([1-9]\d*)|(services) = (\[(?:"[a-z0-9-]+"(?:, "[a-z0-9-]+")*)?\])|(secret|facultative|externe) = (true))$/)?.filter(Boolean)
     if (!courante || !champ) throw new Error(`ligne ${i + 1} : champ inconnu ou mal écrit : ${ligne}`)
     courante[champ[1]] = JSON.parse(champ[2])
   }

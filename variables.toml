@@ -1,6 +1,7 @@
 # Liste de référence des variables de tous les services : à quoi elles servent, qui les lit.
 # Aucune valeur ici : elles sont dans plbls.env, ou dans les variables de la stack pour les secrets et les valeurs propres au serveur.
 # secret = true : valeur à ne jamais montrer. facultative = true : le service démarre sans elle.
+# externe = true : valeur donnée par un autre site ou un autre logiciel, jamais tirée au hasard.
 # perte = "…" : ce qui est perdu si la valeur change. si_changee = "…" : ce qu'il faut savoir ou faire aussi en la changeant.
 # rotation_jours = 90 : âge à partir duquel il est conseillé de renouveler un secret. Rien n'est renouvelé tout seul.
 # Vérifié à chaque PR par scripts/check-variables.mjs.
@@ -99,6 +100,7 @@ role = "Notifications sur Android"
 services = ["entracte", "estompe"]
 secret = true
 facultative = true
+externe = true
 rotation_jours = 365
 
 [FUSEAU]
@@ -240,12 +242,14 @@ role = "Clé privée des notifications web"
 services = ["entracte", "estompe"]
 secret = true
 facultative = true
+externe = true
 si_changee = "À changer avec VAPID_PUBLIC_KEY. Les navigateurs doivent réactiver les notifications."
 
 [VAPID_PUBLIC_KEY]
 role = "Clé publique des notifications web"
 services = ["entracte", "estompe"]
 facultative = true
+externe = true
 si_changee = "À changer avec VAPID_PRIVATE_KEY. Les navigateurs doivent réactiver les notifications."
 
 [VAPID_SUBJECT]
@@ -425,6 +429,7 @@ services = ["entracte"]
 role = "Pour demander des films à Radarr"
 services = ["entracte"]
 secret = true
+externe = true
 rotation_jours = 365
 
 [ENTRACTE_RADARR_QUALITY_PROFILE]
@@ -445,6 +450,7 @@ services = ["entracte"]
 role = "Pour demander des séries à Sonarr"
 services = ["entracte"]
 secret = true
+externe = true
 rotation_jours = 365
 
 [ENTRACTE_SONARR_QUALITY_PROFILE]
@@ -481,6 +487,7 @@ facultative = true
 role = "Affiches et résumés"
 services = ["entracte"]
 secret = true
+externe = true
 rotation_jours = 365
 
 [ENTRACTE_TMDB_IMAGES_URL]
@@ -750,6 +757,7 @@ role = "Recherche de GIF"
 services = ["estompe"]
 secret = true
 facultative = true
+externe = true
 rotation_jours = 365
 
 [LISTEN_ADDR]
@@ -892,6 +900,7 @@ role = "Recherche de musique"
 services = ["estompe"]
 secret = true
 facultative = true
+externe = true
 rotation_jours = 365
 
 # Grenier
@@ -1010,6 +1019,7 @@ services = ["pellicule"]
 role = "Identifiant du stockage des photos"
 services = ["pellicule"]
 secret = true
+externe = true
 rotation_jours = 365
 
 [PELLICULE_S3_BUCKET]
@@ -1030,6 +1040,7 @@ services = ["pellicule"]
 role = "Clé du stockage des photos"
 services = ["pellicule"]
 secret = true
+externe = true
 rotation_jours = 365
 
 [PELLICULE_TAG]
@@ -1087,6 +1098,7 @@ facultative = true
 role = "Clé de Lidarr"
 services = ["regie"]
 secret = true
+externe = true
 rotation_jours = 365
 
 [REGIE_LIDARR_URL]
@@ -1101,6 +1113,7 @@ services = ["regie"]
 role = "Clé de Prowlarr"
 services = ["regie"]
 secret = true
+externe = true
 rotation_jours = 365
 
 [REGIE_PROWLARR_URL]
@@ -1111,6 +1124,7 @@ services = ["regie"]
 role = "Pour piloter les téléchargements"
 services = ["regie"]
 secret = true
+externe = true
 rotation_jours = 365
 
 [REGIE_QBITTORRENT_MOT_DE_PASSE]
@@ -1118,6 +1132,7 @@ role = "Mot de passe de qBittorrent, sans clé"
 services = ["regie"]
 secret = true
 facultative = true
+externe = true
 rotation_jours = 365
 
 [REGIE_QBITTORRENT_URL]
@@ -1132,6 +1147,7 @@ services = ["regie"]
 role = "Clé de Radarr"
 services = ["regie"]
 secret = true
+externe = true
 rotation_jours = 365
 
 [REGIE_RADARR_URL]
@@ -1142,6 +1158,7 @@ services = ["regie"]
 role = "Clé de Sonarr"
 services = ["regie"]
 secret = true
+externe = true
 rotation_jours = 365
 
 [REGIE_SONARR_URL]
@@ -1211,6 +1228,7 @@ services = ["security"]
 role = "Secret du client Keycloak"
 services = ["security"]
 secret = true
+externe = true
 si_changee = "À changer aussi dans Keycloak."
 rotation_jours = 180
 
@@ -1232,6 +1250,7 @@ facultative = true
 role = "Serveur qui envoie les e-mails"
 services = ["security"]
 secret = true
+externe = true
 rotation_jours = 365
 
 [GATEWAY_CONFIG]
@@ -1313,6 +1332,7 @@ role = "Jeton de Coolify"
 services = ["taniere"]
 secret = true
 facultative = true
+externe = true
 rotation_jours = 90
 
 [TANIERE_AEGIS_URL]
@@ -1335,6 +1355,23 @@ services = ["taniere"]
 role = "Adresse de Coolify"
 services = ["taniere"]
 facultative = true
+
+[TANIERE_DEPOT_BRANCHE]
+role = "Branche du dépôt lue par la page Variables"
+services = ["taniere"]
+
+[TANIERE_DEPOT_TOKEN]
+role = "Lit la liste des variables dans le dépôt"
+services = ["taniere"]
+secret = true
+facultative = true
+externe = true
+si_changee = "À recréer dans GitHub."
+rotation_jours = 365
+
+[TANIERE_DEPOT_URL]
+role = "Adresse du dépôt dans l'API de GitHub"
+services = ["taniere"]
 
 [TANIERE_GRENIER_URL]
 role = "Adresse de Grenier"
@@ -1397,11 +1434,13 @@ facultative = true
 [TIRELIRE_ENABLEBANKING_APP_ID]
 role = "Identifiant chez le service bancaire"
 services = ["tirelire"]
+externe = true
 
 [TIRELIRE_ENABLEBANKING_KEY]
 role = "Clé privée du service bancaire"
 services = ["tirelire"]
 secret = true
+externe = true
 rotation_jours = 365
 
 [TIRELIRE_ENABLEBANKING_URL]

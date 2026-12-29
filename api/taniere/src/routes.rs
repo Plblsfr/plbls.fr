@@ -4,7 +4,7 @@ use axum::{
     http::{HeaderValue, Method, header},
     middleware::map_response_with_state,
     response::Response,
-    routing::{MethodRouter, any, delete, get, patch, post},
+    routing::{MethodRouter, any, delete, get, patch, post, put},
 };
 use serde_json::json;
 use tower_http::services::{ServeDir, ServeFile};
@@ -13,7 +13,7 @@ use crate::{
     attente, deploiement,
     entree::{self, Entrant, Garde},
     etat::AppState,
-    interne, relais, signalements,
+    interne, relais, signalements, variables,
 };
 
 pub struct Route {
@@ -98,6 +98,30 @@ pub fn table(capture_max: usize) -> Vec<Entree> {
             "/api/deploiement/arreter",
             admin(),
             post(deploiement::arreter),
+        ),
+        entree(
+            Method::GET,
+            "/api/variables",
+            admin(),
+            get(variables::lister),
+        ),
+        entree(
+            Method::POST,
+            "/api/variables/reveler",
+            admin(),
+            post(variables::reveler),
+        ),
+        entree(
+            Method::POST,
+            "/api/variables/appliquer",
+            admin(),
+            post(variables::appliquer),
+        ),
+        entree(
+            Method::PUT,
+            "/api/variables/reglages/{cle}",
+            admin(),
+            put(variables::regler),
         ),
         entree(
             Method::POST,

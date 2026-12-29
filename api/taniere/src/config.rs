@@ -11,6 +11,13 @@ pub struct Coolify {
 }
 
 #[derive(Clone)]
+pub struct Depot {
+    pub url: String,
+    pub branche: String,
+    pub jeton: String,
+}
+
+#[derive(Clone)]
 pub struct Config {
     pub port: u16,
     pub port_public: u16,
@@ -30,6 +37,7 @@ pub struct Config {
     pub role: String,
     pub services: HashMap<String, String>,
     pub coolify: Option<Coolify>,
+    pub depot: Option<Depot>,
     pub web: PathBuf,
 }
 
@@ -68,6 +76,17 @@ impl Config {
                     url: u.trim_end_matches('/').to_string(),
                     jeton,
                 }),
+            depot: {
+                let (url, branche) = (
+                    adresse("TANIERE_DEPOT_URL")?,
+                    requis("TANIERE_DEPOT_BRANCHE")?,
+                );
+                env("TANIERE_DEPOT_TOKEN").map(|jeton| Depot {
+                    url,
+                    branche,
+                    jeton,
+                })
+            },
             web: PathBuf::from(requis("TANIERE_WEB_DIR")?),
         })
     }
@@ -86,10 +105,12 @@ mod tests {
         })
     }
 
-    const REQUIS: [(&str, &str); 20] = [
+    const REQUIS: [(&str, &str); 22] = [
         ("TANIERE_PORT", "8080"),
         ("TANIERE_PUBLIC_PORT", "8081"),
         ("TANIERE_ROLE", "administrateur"),
+        ("TANIERE_DEPOT_URL", "https://git.exemple.fr/repos/a/b"),
+        ("TANIERE_DEPOT_BRANCHE", "main"),
         ("TANIERE_WEB_DIR", "/app/web"),
         ("TANIERE_CAPTURE_MO", "10"),
         ("TANIERE_SIGNALEMENTS_HEURE", "5"),
@@ -127,7 +148,7 @@ mod tests {
         assert_eq!(c.plbls_url, "https://exemple.fr");
         assert_eq!(c.gateway_url, "https://api.exemple.fr/security");
         assert_eq!(c.services["vigie"], "http://vigie:8080");
-        assert!(c.coolify.is_none());
+        assert!(c.coolify.is_none() && c.depot.is_none());
         assert_eq!(c.origines, ["https://exemple.fr"]);
         let mut v = REQUIS.to_vec();
         v.retain(|(k, _)| *k != "TANIERE_VIGIE_URL");
@@ -141,6 +162,7 @@ mod tests {
             ("COOLIFY_URL", "https://taniere.test"),
             ("TANIERE_COOLIFY_URL", "https://coolify.test/"),
             ("COOLIFY_TOKEN", "c"),
+            ("TANIERE_DEPOT_TOKEN", "d"),
         ]);
         let c = charge(&v).ok().unwrap();
         assert_eq!(c.gateway_url, "http://auth-gateway:8080");
@@ -154,6 +176,7 @@ mod tests {
                 "tauri://localhost"
             ]
         );
+        assert_eq!(c.depot.unwrap().branche, "main");
         assert_eq!(c.coolify.unwrap().url, "https://coolify.test");
     }
 }

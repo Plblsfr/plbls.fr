@@ -81,6 +81,55 @@ paths:
     post:
       summary: Ne pas lancer les étapes suivantes
       responses: { '204': { description: Fait } }
+  /api/variables:
+    get:
+      summary: Toutes les variables du fichier variables.toml et de Coolify ; la valeur d'un secret n'y est jamais
+      responses:
+        '200': { description: 'Services, variables, rotations, groupes et sites' }
+        '502': { description: 'Coolify ou GitHub ne répond pas, ou refuse le jeton' }
+        '503': { description: 'Coolify ou le dépôt non réglé' }
+  /api/variables/reveler:
+    post:
+      summary: Lire la valeur d'un secret (l'affichage est écrit dans les journaux)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string }, service: { type: string } } } } }
+      responses:
+        '200': { description: La valeur }
+        '404': { description: Variable sans valeur lisible }
+  /api/variables/appliquer:
+    post:
+      summary: Écrire les changements dans Coolify, puis redémarrer les services touchés sans changer leur image
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [changes]
+              properties:
+                changes:
+                  type: array
+                  items:
+                    type: object
+                    required: [name]
+                    properties:
+                      name: { type: string }
+                      value: { type: string, description: 'Absente : la valeur actuelle est recopiée' }
+                      to: { type: array, items: { type: string }, description: 'Services où l’écrire' }
+                      remove: { type: array, items: { type: string }, description: 'Services où l’effacer' }
+      responses:
+        '200': { description: 'Services redémarrés ; `itself` si Tanière est touchée, elle se redéploie depuis Coolify' }
+        '400': { description: Changement refusé, rien n'est écrit }
+        '409': { description: Un déploiement est déjà en cours }
+        '502': { description: 'Écriture interrompue ; le message dit ce qui est enregistré, rien ne redémarre' }
+  /api/variables/reglages/{cle}:
+    put:
+      summary: Remplacer un réglage de la page
+      parameters: [{ name: cle, in: path, required: true, schema: { enum: [rotations, groups, sites] } }]
+      responses:
+        '204': { description: Enregistré }
+        '400': { description: Réglage invalide }
   /api/signalements:
     post:
       summary: Signaler un problème, depuis n'importe quel service (5 par heure et par compte)

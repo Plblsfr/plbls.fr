@@ -276,6 +276,7 @@ pub async fn env_avec(
             "GATEWAY_URL" | "WEB_PUBLIC_URL" | "TANIERE_API_URL" | "TANIERE_COOLIFY_URL" => {
                 &service.url
             }
+            "TANIERE_DEPOT_TOKEN" => "jeton-depot",
             "COOLIFY_TOKEN" => "jeton-coolify",
             "TANIERE_WEB_DIR" => &web,
             _ if k.starts_with("TANIERE_") && k.ends_with("_URL") => &service.url,

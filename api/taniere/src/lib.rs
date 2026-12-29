@@ -4,6 +4,7 @@ pub mod attente;
 pub mod config;
 pub mod coolify;
 pub mod deploiement;
+pub mod depot;
 pub mod entree;
 pub mod etat;
 pub mod http;
@@ -11,6 +12,7 @@ pub mod interne;
 pub mod relais;
 pub mod routes;
 pub mod signalements;
+pub mod variables;
 
 #[cfg(test)]
 mod tests_api;
