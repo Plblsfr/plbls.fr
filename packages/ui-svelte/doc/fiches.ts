@@ -435,7 +435,7 @@ const COMPOSANTS: Fiche[] = [
   {
     nom: 'Icon',
     famille: 'Affichage',
-    resume: 'Icône du jeu v3 (SVG en ligne, `currentColor`). Les anciens noms (`search`, `pin`…) renvoient vers le jeu v3. Exceptions : `entracte`, `stats`, `comptes`, `notes`, `voyages`, `regie`, `clips`, `administration`, `estompe`, `ia`, `pellicule` et `plbls` sont les logos des services Entracte, Sablier, Tirelire, Griffon, Escale, Régie, de Clips (app Windows), de l’administration d’Estompe, d’Estompe lui-même, de l’IA locale, de Pellicule et de plbls, dans leurs propres couleurs ; leur corps bleu nuit suit `--logo-corps` (sinon `--logo-encre`, lavande dans les thèmes sombres), sauf ceux de Pellicule et d’Entracte, posés sur leur propre fond clair.',
+    resume: 'Icône du jeu v3 (SVG en ligne, `currentColor`). Les anciens noms (`search`, `pin`…) renvoient vers le jeu v3. Exceptions : `entracte`, `stats`, `comptes`, `notes`, `voyages`, `regie`, `clips`, `administration`, `estompe`, `ia`, `pellicule`, `aegis` et `plbls` sont les logos des services Entracte, Sablier, Tirelire, Griffon, Escale, Régie, de Clips (app Windows), de l’administration d’Estompe, d’Estompe lui-même, de l’IA locale, de Pellicule, d’aegis et de plbls, dans leurs propres couleurs ; leur corps bleu nuit suit `--logo-corps` (sinon `--logo-encre`, lavande dans les thèmes sombres), sauf ceux de Pellicule, d’Entracte et d’aegis, posés sur leur propre fond clair.',
     props: [
       { nom: 'name', type: 'IconName', role: 'Nom de l’icône (`NOMS_ICONES` les liste).' },
       { nom: 'size', type: 'number', defaut: '18', role: 'Côté en px.' },

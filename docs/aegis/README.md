@@ -10,6 +10,7 @@ applications déclarent leurs permissions, un administrateur règle les droits d
 | [integration.md](integration.md) | Brancher une application : manifeste, droits effectifs, invalidation, ressources ; configuration et mise en service |
 | [fonctionnalites.md](fonctionnalites.md) | Catalogue des permissions d'Estompe, routes protégées, plafond des rôles de serveur |
 | [interface.md](interface.md) | Écrans d'administration, dans Tanière |
+| [`logo/aegis.svg`](logo/aegis.svg) | logo |
 
 Code : `api/aegis` (Rust, Axum, sqlx, Redis). Déploiement : `deploy/aegis`. Tag de livraison : `aegis-vX.Y.Z`.
 Spec OpenAPI générée depuis le code : `GET /openapi.json`.
