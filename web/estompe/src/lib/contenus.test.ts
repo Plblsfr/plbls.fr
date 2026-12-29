@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { chercheur, type Contenu, type Groupe, type Source } from './contenus'
+import type { Contenu, Source } from '../socle/registre'
+import { chercheur, type Groupe } from './contenus'
 
 const attendre = () => new Promise((r) => setTimeout(r))
 const c = (titre: string, mots?: string): Contenu => ({ id: titre, titre, mots, ouvrir: () => {} })

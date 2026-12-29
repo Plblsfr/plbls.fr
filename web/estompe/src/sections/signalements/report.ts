@@ -1,7 +1,7 @@
 // Signalement de bugs (EST-105) : catégories, informations techniques et brouillon du formulaire.
 import { debug, formatEntry } from '../../lib/debuglog.svelte'
 import { app } from '../../lib/store.svelte'
-import { router, type Route } from '../../lib/route.svelte'
+import { nomDeRoute, router } from '../../lib/route.svelte'
 import { voice } from '../../blocks/vocal/voice.svelte'
 import { api } from '../../lib/api'
 import { platform } from '../../lib/platform'
@@ -19,8 +19,8 @@ const DRAFT_KEY = 'estompe.report-draft'
 /** Plateforme au vocabulaire du serveur (les apps d'ordinateur s'annoncent « windows » ou « macos » au temps réel). */
 export const reportPlatform = () => { const p = platform.id(); return p === 'windows' || p === 'macos' ? 'desktop' : p }
 
-const SERVICES: Partial<Record<Route['name'], string>> = { films: 'entracte', stats: 'sablier', tirelire: 'tirelire', griffon: 'griffon', pellicule: 'pellicule', voyages: 'escale' }
-export const reportService = () => SERVICES[router.current.name] ?? 'estompe'
+const SERVICES: Record<string, string> = { films: 'entracte', stats: 'sablier', tirelire: 'tirelire', griffon: 'griffon', pellicule: 'pellicule', voyages: 'escale' }
+export const reportService = () => SERVICES[nomDeRoute(router.current)] ?? 'estompe'
 
 export async function signaler(r: ReportInput, images: Blob[]) {
   const { id } = await api.sendReport(r)
@@ -37,7 +37,7 @@ export function techInfo(): Record<string, string> {
   const r = router.current
   const server = r.name === 'channel' ? app.details[r.serverId] : undefined
   const channel = server?.channels.find((c) => c.id === (r.name === 'channel' ? r.channelId : ''))
-  const where = r.name === 'channel' ? `serveur « ${server?.server.name ?? '?'} », salon « ${channel?.name ?? '?'} »` : r.name === 'dm' ? 'message privé' : r.name
+  const where = r.name === 'channel' ? `serveur « ${server?.server.name ?? '?'} », salon « ${channel?.name ?? '?'} »` : r.name === 'dm' ? 'message privé' : nomDeRoute(r)
   const call = voice.channelId ? app.channel(voice.channelId) : null
   return {
     Plateforme: reportPlatform(),

@@ -13,14 +13,21 @@ attendre() {
     || { docker logs "$api"; exit 1; }
 }
 
+page_ok() {
+  [ -d node_modules/@playwright/test ] || npm ci --no-audit --no-fund
+  [ -n "${CHROMIUM_PATH:-}" ] || npm exec --workspace web/estompe -- playwright install --with-deps --only-shell chromium
+  node scripts/ci-essai-page.mjs "http://$(docker port "$1" 8080/tcp | head -n 1)" "${@:2}" || { docker logs "$api"; exit 1; }
+}
+
 case "$nom" in
   security|aegis|plbls-ui)
     echo "$nom : pas d'essai de démarrage"
     exit 0
     ;;
   web)
-    docker run -d --name "$api" -e API_URL=https://example.test "$image"
+    docker run -d --name "$api" -p 127.0.0.1::8080 "$image"
     attendre 30 /
+    page_ok "$api" deploy/web/docker-compose.web.yml
     apps/estompe/windows/scripts/check-installer.sh "$api"
     apps/estompe/android/scripts/check-apk.sh "$api"
     docker exec "$api" wget -q -O /dev/null http://127.0.0.1:8080/updates/Estompe.dmg
@@ -55,7 +62,7 @@ case "$nom" in
     ;;
 esac
 
-docker run -d --name "$pg" -e POSTGRES_USER="$utilisateur" -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB="$nom" postgres:17-alpine
+docker run -d --name "$pg" -p 127.0.0.1::8080 -e POSTGRES_USER="$utilisateur" -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB="$nom" postgres:17-alpine
 timeout 60 sh -c "until docker exec $pg pg_isready -U $utilisateur -h 127.0.0.1; do sleep 1; done"
 docker run -d --name "$api" --network "container:$pg" --env-file "deploy/$nom/.env.example" \
   -e DATABASE_URL='postgres://127.0.0.1:5432?sslmode=disable' -e DATABASE_USER=postgres -e DATABASE_PASSWORD=postgres "${options[@]}" "$image"
@@ -71,3 +78,5 @@ case "$nom" in
     [ "$(docker exec "$pg" psql -U "$utilisateur" -d "$nom" -Atc 'SELECT count(*) FROM _sqlx_migrations WHERE version = 1 AND success')" = 1 ] || { docker logs "$api"; exit 1; }
     ;;
 esac
+
+case "$nom" in vigie|taniere) page_ok "$pg" ;; esac

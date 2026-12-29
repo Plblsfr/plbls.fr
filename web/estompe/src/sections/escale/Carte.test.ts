@@ -19,7 +19,7 @@ vi.mock('maplibre-gl', async () => {
   }
   return { Map: Fausse, AttributionControl: class {}, ScaleControl: class {}, Marker: class {}, setWorkerUrl() {} }
 })
-vi.mock('./style-ign', async (orig) => ({ ...(await orig<typeof import('./style-ign')>()), styleIgn: () => ({}) }))
+vi.mock('../../socle/carte/style-ign', async (orig) => ({ ...(await orig<typeof import('../../socle/carte/style-ign')>()), styleIgn: () => ({}) }))
 
 it('garde le cadrage demandé avant que la carte soit prête, puis cadre un seul point sans marge durable', async () => {
   vi.stubGlobal('fetch', () => new Promise((r) => { montrer = () => r(new Response('{}')) }))

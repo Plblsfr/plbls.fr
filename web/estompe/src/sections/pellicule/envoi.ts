@@ -1,4 +1,4 @@
-import { ApiError } from '../../lib/api'
+import { ApiError } from '../../socle/http'
 import { pelliculeApi, type Media } from './api'
 import { empreinte } from './sha256'
 

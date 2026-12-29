@@ -1,5 +1,6 @@
 import { fireEvent, render } from '@testing-library/svelte'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import '../messagerie'
 import { api } from '../lib/api'
 import { app } from '../lib/store.svelte'
 import type { ServerDetail } from '../lib/types'

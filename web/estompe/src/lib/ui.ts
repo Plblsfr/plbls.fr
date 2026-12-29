@@ -1,5 +1,5 @@
 import { toast } from '../vendor/plbls-ui/plbls-ui.esm.min.js'
-import { ApiError } from './api'
+import { ApiError } from '../socle/http'
 import { debug } from './debuglog.svelte'
 
 const VISIBLES = 2

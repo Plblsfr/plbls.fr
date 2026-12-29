@@ -21,7 +21,7 @@
   import NuitRegles from './NuitRegles.svelte'
   import { decoderPolyline6 } from './polyline'
   import RechercheLieu from './RechercheLieu.svelte'
-  import { FONDS, type Fond } from './style-ign'
+  import { FONDS, type Fond } from '../../socle/carte/style-ign'
   import VoyageEnvoi from './VoyageEnvoi.svelte'
   import { confirmerSuppression, demanderTitre } from './dialogues'
   import { voyages } from './voyages.svelte'
