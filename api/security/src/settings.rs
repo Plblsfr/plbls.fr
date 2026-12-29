@@ -158,7 +158,7 @@ pub struct Route {
 }
 
 impl Settings {
-    /// Adresses communes de `plbls.env` (`DOMAINE`, `GATEWAY_URL`, `WEB_PUBLIC_URL`, `KEYCLOAK_ISSUER`), `config/default.toml`, puis le fichier optionnel `GATEWAY_CONFIG` (routes, dev),
+    /// Adresses communes de `plbls.env` (`DOMAINE`, `GATEWAY_URL`, `WEB_PUBLIC_URL`, `KEYCLOAK_ISSUER`, `GATEWAY_COOKIE`), `config/default.toml`, puis le fichier optionnel `GATEWAY_CONFIG` (routes, dev),
     /// puis les variables `GATEWAY__SECTION__CLE`.
     pub fn load() -> anyhow::Result<Self> {
         Self::depuis(&Env::charger())
@@ -183,6 +183,7 @@ impl Settings {
                 present("DOMAINE").map(|d| format!("{d} <no-reply@{d}>")),
             ),
             ("oidc.issuer", present("KEYCLOAK_ISSUER")),
+            ("session.cookie_name", present("GATEWAY_COOKIE")),
         ] {
             if let Some(v) = valeur {
                 builder = builder.set_default(cle, v)?;
@@ -229,6 +230,7 @@ mod tests {
             ("GATEWAY_URL", "https://api.exemple.fr/security"),
             ("WEB_PUBLIC_URL", "https://exemple.fr"),
             ("KEYCLOAK_ISSUER", "https://auth.exemple.fr/realms/x"),
+            ("GATEWAY_COOKIE", "sid"),
             ("GATEWAY__OIDC__CLIENT_SECRET", "cs"),
             ("GATEWAY__INTERNAL__LIST_ALL", "true"),
         ]))
@@ -241,6 +243,7 @@ mod tests {
         assert_eq!(s.server.public_url, "https://api.exemple.fr/security");
         assert_eq!(s.server.default_redirect, "https://exemple.fr/");
         assert_eq!(s.server.allowed_origin_suffix, "exemple.fr");
+        assert_eq!(s.session.cookie_name, "sid");
         assert_eq!(s.session.cookie_domain, ".exemple.fr");
         assert_eq!(s.smtp.from, "exemple.fr <no-reply@exemple.fr>");
         assert!(Settings::depuis(&Env::depuis([("GATEWAY_IDENTITE_SECRET", "id")])).is_err());
@@ -258,6 +261,7 @@ mod tests {
                 ("GATEWAY_URL", "https://api.exemple.fr/security"),
                 ("WEB_PUBLIC_URL", "https://exemple.fr"),
                 ("KEYCLOAK_ISSUER", "https://auth.exemple.fr/realms/x"),
+                ("GATEWAY_COOKIE", "sid"),
             ];
             paires.extend(plus);
             Settings::depuis(&Env::depuis(paires))
@@ -284,6 +288,7 @@ mod tests {
             ("GATEWAY_URL", "https://api.exemple.fr/security"),
             ("WEB_PUBLIC_URL", "https://exemple.fr"),
             ("KEYCLOAK_ISSUER", "https://auth.exemple.fr/realms/x"),
+            ("GATEWAY_COOKIE", "sid"),
         ];
         let lire = |sans: &str| {
             let gardees = adresses.into_iter().filter(|(k, _)| *k != sans);

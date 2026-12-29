@@ -1,4 +1,4 @@
-import { introuvable, messageErreur, tirelireApi, type Abonnements, type Banque, type Categorie, type Compte, type Liaisons, type CleCategorie, type ClientTirelire, type DetailCategorie, type Historique, type Operation, type Periode, type Portee, type Question, type Reglage, type Releve, type Resume } from './api'
+import { introuvable, messageErreur, tirelireApi, type Abonnements, type Banque, type Categorie, type Compte, type Liaisons, type LimitesEnvoi, type CleCategorie, type ClientTirelire, type DetailCategorie, type Historique, type Operation, type Periode, type Portee, type Question, type Reglage, type Releve, type Resume } from './api'
 import { notify } from '../../lib/ui'
 import { dansApp, ouvrirLien } from './banque'
 import { apresReponse, cartesDe, nomDe, portees, restantes, titreOperation, type Carte } from './calculs'
@@ -451,14 +451,14 @@ export class EtatTirelire {
     await Promise.all([this.chargerReleves(), this.chargerComptes(), this.chargerPeriodes()])
   }
 
-  async importer(fichiers: File[]) {
+  async importer(fichiers: File[], max: LimitesEnvoi) {
     if (this.envoi || !fichiers.length) return
     this.envoi = true
     this.sources.clear()
     this.issues = []
     this.questionsImport = null
     try {
-      const plan = lots(fichiers)
+      const plan = lots(fichiers, max)
       const parFichier = new Map<File, Issue>()
       for (const f of plan.tropGros) parFichier.set(f, { file: f.name, status: 'rejected', error: { code: 'too_large', message: 'fichier trop volumineux' } })
       for (const lot of plan.lots) {

@@ -21,7 +21,6 @@ use crate::{
     flux::maintenant_unix,
     garde::Personne,
     http::{self, erreur, introuvable, ok},
-    identite::justificatif,
     lecture::{self, entetes_de_flux},
 };
 
@@ -177,7 +176,7 @@ async fn acces(
 ) -> Result<(Uuid, String), Response> {
     let (id, sub) =
         verifier(&state.config().secret_flux, jeton, maintenant_unix()).ok_or_else(lien_refuse)?;
-    if let Some(j) = justificatif(entetes)
+    if let Some(j) = state.identites().justificatif(entetes)
         && let Ok(qui) = state.identites().resoudre(Some(&j)).await
         && qui.sub != sub
     {

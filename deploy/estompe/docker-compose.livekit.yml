@@ -6,7 +6,7 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     environment:
-      LIVEKIT_KEYS: "estompe: ${LIVEKIT_API_SECRET:?LIVEKIT_API_SECRET est obligatoire}"
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:?LIVEKIT_API_KEY est obligatoire}: ${LIVEKIT_API_SECRET:?LIVEKIT_API_SECRET est obligatoire}"
     command: ["--config", "/etc/livekit.yaml"]
     configs:
       - source: livekit
@@ -41,11 +41,11 @@ configs:
         tls_port: 5349
         external_tls: true
       webhook:
-        api_key: estompe
+        api_key: ${LIVEKIT_API_KEY:?LIVEKIT_API_KEY est obligatoire}
         urls:
           - http://estompe-api:8080/voice/webhook
       room:
-        max_participants: 10
+        max_participants: ${VOICE_MAX_PARTICIPANTS:?VOICE_MAX_PARTICIPANTS est obligatoire}
       audio:
         update_interval: 150
         smooth_intervals: 1

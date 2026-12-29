@@ -4,6 +4,7 @@ import { app } from '../../lib/store.svelte'
 import { nomDeRoute, router } from '../../lib/route.svelte'
 import { voice } from '../../blocks/vocal/voice.svelte'
 import { api } from '../../lib/api'
+import { config } from '../../lib/config'
 import { platform } from '../../lib/platform'
 import { notify } from '../../lib/ui'
 import type { ReportInput } from '../../lib/types'
@@ -11,7 +12,7 @@ import { REPORT_CATEGORIES } from './libelles'
 
 export const CATEGORIES_BUG = REPORT_CATEGORIES.filter((c) => c.id !== 'interface')
 
-export const MAX_SHOTS = 5
+export const MAX_SHOTS = config.capturesMax
 export const IMAGES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
 const MAX_LOG_LINES = 300
 const DRAFT_KEY = 'estompe.report-draft'

@@ -42,7 +42,7 @@ import { autorise, rightsOf, type Right } from './admin'
 import { convKeyOf, channelKey, dmKey, defaultNotifySettings, isVoiceKind } from './types'
 import { sonde } from './sonde'
 import { accesConnu, retenirAcces, type Service, type ServiceIntegre } from './services'
-import type { Capacites, Me, Status, NotifySettings, PermKey, Person, Channel, Connu, ConvKey, DM, Mention, Message, MessagePage, NewPoll, Read, Server, ServerDetail, VoiceParticipant, WatchState, WatchView, SessionKind } from './types'
+import type { Capacites, Maximums, Me, Status, NotifySettings, PermKey, Person, Channel, Connu, ConvKey, DM, Mention, Message, MessagePage, NewPoll, Read, Server, ServerDetail, VoiceParticipant, WatchState, WatchView, SessionKind } from './types'
 
 /** `sections` : la personne a des services sans la messagerie ; ni WebSocket ni appel aux routes de la messagerie. `panne` : la messagerie ne répond pas, les autres services restent ouverts. */
 export type Phase = 'loading' | 'login' | 'denied' | 'activate' | 'ready' | 'sections' | 'panne' | 'offline'
@@ -77,6 +77,7 @@ export class AppStore {
   meId = $state('')
   /** Taille maximale d'une vidéo en octets, annoncée par le serveur (`GET /me`). */
   limits = $state(DEFAULT_LIMITS)
+  maximums = $state.raw<Maximums>({ participants: 0, emojis: 0, sounds: 0, sound_bytes: 0 })
   /** Transcription des messages vocaux (EST-158) : désactivée, alpha (fonctions alpha débloquées) ou pour tous. */
   transcription = $state<'' | 'alpha' | 'on'>('')
   /** Blocs actifs annoncés par le serveur ; `undefined` (ancien serveur) : tous. */
@@ -389,6 +390,7 @@ export class AppStore {
     this.capacites = me.capabilities ?? null
     if (!me.allowed || !me.activated) return
     this.limits = mergeLimits(DEFAULT_LIMITS, { ...(me.max_video_size ? { video: me.max_video_size } : {}), ...me.limits })
+    if (me.maximums) this.maximums = me.maximums
     this.transcription = me.transcription ?? ''
     this.blocks = me.blocks
     this.cinemaOn = me.cinema === true

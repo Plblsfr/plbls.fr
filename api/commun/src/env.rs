@@ -124,11 +124,23 @@ pub fn url_base(get: impl Fn(&str) -> Option<String>, base: &str) -> Result<Stri
     ))
 }
 
-pub fn url_requise(get: impl Fn(&str) -> Option<String>, cle: &str) -> Result<String, String> {
+pub fn requise(get: impl Fn(&str) -> Option<String>, cle: &str) -> Result<String, String> {
     get(cle)
-        .map(|v| crate::config::nettoie(&v).trim_end_matches('/').to_string())
+        .map(|v| crate::config::nettoie(&v))
         .filter(|v| !v.is_empty())
         .ok_or_else(|| format!("{cle} manquant"))
+}
+
+pub fn entier_requis(get: impl Fn(&str) -> Option<String>, cle: &str) -> Result<usize, String> {
+    let v = requise(get, cle)?;
+    v.parse()
+        .ok()
+        .filter(|n| *n > 0)
+        .ok_or_else(|| format!("{cle} invalide : {v} (entier supérieur à 0 attendu)"))
+}
+
+pub fn url_requise(get: impl Fn(&str) -> Option<String>, cle: &str) -> Result<String, String> {
+    requise(get, cle).map(|v| v.trim_end_matches('/').to_string())
 }
 
 pub fn url_gateway(get: impl Fn(&str) -> Option<String>) -> Result<String, String> {

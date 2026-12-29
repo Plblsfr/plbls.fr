@@ -1,6 +1,0 @@
-[
-  {
-    "relation": ["delegate_permission/common.get_login_creds"],
-    "target": { "namespace": "android_app", "package_name": "fr.plbls.estompe", "sha256_cert_fingerprints": ["C2:41:E9:A6:F0:04:8E:49:39:10:A0:C3:FC:FB:A5:20:9D:6A:FD:9B:7E:00:60:E6:C7:9C:FE:5B:C7:70:D1:CA"] }
-  }
-]

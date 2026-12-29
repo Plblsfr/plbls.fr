@@ -287,7 +287,7 @@ describe('état de Griffon', () => {
     await etat.ouvrir('sub-a')
     const id = etat.creerNote(null)
     const gros = new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'gros.pdf', { type: 'application/pdf' })
-    const src = await etat.joindre(id, gros, gros.name, refusAvantEnvoi(gros))
+    const src = await etat.joindre(id, gros, gros.name, refusAvantEnvoi(gros, 10 << 20))
     await etat.envoyer()
     expect(api.joindre).not.toHaveBeenCalled()
     expect(etat.refusFichiers[src]).toMatchObject({ nom: 'gros.pdf', raison: 'Il dépasse 10 Mo.', reessayer: false })

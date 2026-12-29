@@ -20,7 +20,6 @@ use crate::{
     http::{erreur, json},
 };
 
-pub const COOKIE: &str = "__Secure-plbls_sid";
 const FRAICHE: Duration = Duration::from_secs(30);
 const SECOURS: Duration = Duration::from_secs(600);
 
@@ -69,14 +68,14 @@ struct Roles {
     second_factor: bool,
 }
 
-fn session(entetes: &HeaderMap) -> Option<&str> {
+fn session<'a>(state: &AppState, entetes: &'a HeaderMap) -> Option<&'a str> {
     entetes
         .get_all(header::COOKIE)
         .iter()
         .filter_map(|v| v.to_str().ok())
         .flat_map(|l| l.split(';'))
         .filter_map(|c| c.trim().split_once('='))
-        .find(|(nom, _)| *nom == COOKIE)
+        .find(|(nom, _)| *nom == state.config().cookie)
         .map(|(_, v)| v.trim_matches('"'))
         .filter(|v| !v.is_empty())
 }
@@ -111,7 +110,12 @@ async fn personne(state: &AppState, nom: HeaderName, valeur: &str) -> Result<Moi
 }
 
 async fn verifier(state: &AppState, session: &str) -> Result<Admin, Refus> {
-    let moi = personne(state, header::COOKIE, &format!("{COOKIE}={session}")).await?;
+    let moi = personne(
+        state,
+        header::COOKIE,
+        &format!("{}={session}", state.config().cookie),
+    )
+    .await?;
     habiliter(state, moi.id, moi.name).await
 }
 
@@ -139,7 +143,7 @@ async fn habiliter(state: &AppState, sub: String, nom: String) -> Result<Admin, 
 }
 
 async fn entrer(state: &AppState, entetes: &HeaderMap) -> Result<Admin, Refus> {
-    let session = session(entetes).ok_or(Refus::NonConnecte)?;
+    let session = session(state, entetes).ok_or(Refus::NonConnecte)?;
     let cle: [u8; 32] = Sha256::digest(session.as_bytes()).into();
     let connue = |age: Duration| {
         let cache = state.entrees().0.lock().unwrap();
@@ -207,9 +211,16 @@ async fn auteur(state: &AppState, entetes: &HeaderMap) -> Result<Auteur, Refus> 
         .get(header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
         .filter(|v| v.starts_with("Bearer "));
-    let moi = match (porteur, session(entetes)) {
+    let moi = match (porteur, session(state, entetes)) {
         (Some(p), _) => personne(state, header::AUTHORIZATION, p).await?,
-        (None, Some(s)) => personne(state, header::COOKIE, &format!("{COOKIE}={s}")).await?,
+        (None, Some(s)) => {
+            personne(
+                state,
+                header::COOKIE,
+                &format!("{}={s}", state.config().cookie),
+            )
+            .await?
+        }
         (None, None) => return Err(Refus::NonConnecte),
     };
     Ok(Auteur {

@@ -121,7 +121,7 @@ Toute table qui porte des données d'une personne a une colonne `sub` et figure 
 test sur le schéma) : effacer ou exporter une personne se fait table par table, par `WHERE sub = …`. `consultations` est la seule
 exception voulue : le journal survit à l'effacement, ses colonnes s'appellent donc `admin_sub` et `cible_sub`, pas `sub`.
 
-Le jour d'un instant est celui du fuseau `SABLIER_FUSEAU` (`Europe/Paris` par défaut, vérifié au démarrage auprès de PostgreSQL), y
+Le jour d'un instant est celui du fuseau `FUSEAU` (`Europe/Paris` par défaut, vérifié au démarrage auprès de PostgreSQL), y
 compris les jours de changement d'heure, qui durent 23 ou 25 heures. Les évènements bruts sont purgés une fois par jour (et au démarrage)
 quand leur date et leur réception ont toutes deux plus de `SABLIER_CONSERVATION_MOIS` mois (13 par défaut) : un historique importé reste
 donc reconnu, et non recompté, pendant cette durée après son import. Les agrégats ne sont jamais purgés.
@@ -297,7 +297,7 @@ forme (`[a-z0-9-]{1,40}`).
 
 ## Séries de jours
 
-Une journée (fuseau `SABLIER_FUSEAU`) compte s'il y a au moins une action réelle : `entracte.secondes` pour Entracte, `messagerie.messages` ou `messagerie.vocal_secondes` pour la messagerie ; la série globale compte une
+Une journée (fuseau `FUSEAU`) compte s'il y a au moins une action réelle : `entracte.secondes` pour Entracte, `messagerie.messages` ou `messagerie.vocal_secondes` pour la messagerie ; la série globale compte une
 journée dès qu'un des deux domaines la compte. Le temps d'utilisation seul ne compte jamais.
 
 `GET /streaks` rend pour la série globale et pour chaque domaine la série en cours et le record. La série en cours est le nombre de
@@ -452,7 +452,7 @@ Valeurs non secrètes dans [`plbls.env`](../../plbls.env), secrets dans Vault ([
 |---|---|
 | `SABLIER_PORT` | port d'écoute (8080) |
 | `SABLIER_ALLOWED_ORIGINS` | origines des fronts (CORS, CSRF) |
-| `SABLIER_FUSEAU` | fuseau des journées (`Europe/Paris`) |
+| `FUSEAU` | fuseau des journées (`Europe/Paris`) |
 | `SABLIER_CONSERVATION_MOIS` | conservation des évènements bruts (13) |
 | `SABLIER_BATTEMENT_SECONDES` | intervalle et plafond d'un battement (30, entre 5 et 3600) |
 | `SABLIER_RECAP_JOURS_MIN`, `SABLIER_RECAP_JOURS_MIN_ANNEE` | jours avec une action réelle en dessous desquels il n'y a pas de récap du mois (3) ou de l'année (10) |

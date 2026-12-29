@@ -81,7 +81,7 @@ paths:
       summary: "Identité et permissions (aucune permission exigée)"
       description: "aegis injoignable : `access` faux."
       responses:
-        "200": { description: "`{sub, name, email, permissions: {access}}`" }
+        "200": { description: "`{sub, name, email, permissions: {access, bank}, limits: {file_bytes, upload_bytes, files}}` ; `limits` : import de relevés (`TIRELIRE_FICHIER_MAX_MO`, `TIRELIRE_ENVOI_MAX_MO`, `TIRELIRE_FICHIERS_MAX`)" }
         "401": { $ref: "#/components/responses/401" }
         "502": { $ref: "#/components/responses/502" }
   /accounts:

@@ -26,7 +26,7 @@ use crate::{
     flux::{Acces, Limites, Mode, Ouverture, Refus, maintenant_unix},
     garde::Personne,
     http::{self, bd, erreur, introuvable, invalide, objet, ok},
-    identite::{Identite, justificatif},
+    identite::Identite,
     sous_titres::{self, Echec},
     transcodage::{
         self, Abonnement, Couverture, Etat, PAS_GRILLE, PLAYLIST, Parametres, depart_de_grille,
@@ -443,7 +443,7 @@ async fn acces(state: &AppState, jeton: &str, entetes: &HeaderMap) -> Result<Acc
             maintenant_unix(),
         )
         .ok_or_else(jeton_refuse)?;
-    if let Some(j) = justificatif(entetes)
+    if let Some(j) = state.identites().justificatif(entetes)
         && let Ok(id) = state.identites().resoudre(Some(&j)).await
         && id.sub != a.ouverture.sub
     {

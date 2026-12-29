@@ -182,7 +182,7 @@ export async function simulerTirelire(page: Page, p: Profil & { tirelire?: boole
     const corps = () => (req.postDataJSON() ?? {}) as Record<string, unknown>
     srv.appels.push({ methode, chemin: url.pathname, requete: url.search, corps: methode !== 'GET' && methode !== 'DELETE' && url.pathname !== '/statements/import' ? corps() : undefined })
     const inconnu = () => json(route, { error: 'not_found', message: 'introuvable' }, 404)
-    if (url.pathname === '/me') return json(route, { sub: 'kc-moi', name: 'Camille', email: '', permissions: { access: srv.acces, bank: true } })
+    if (url.pathname === '/me') return json(route, { sub: 'kc-moi', name: 'Camille', email: '', permissions: { access: srv.acces, bank: true }, limits: { file_bytes: 8 << 20, upload_bytes: 32 << 20, files: 24 } })
     if (!srv.acces) return json(route, { error: 'forbidden', message: 'permission tirelire:access manquante' }, 403)
     if (url.pathname === '/accounts') return json(route, { accounts: srv.releves.length ? [{ id: 1, bank: 'cmb', iban: 'FR00 0000 0000 0000 0000 0000 000', bic: null, number: null, reference: null, holder: 'Camille Exemple', savings: false, statements: srv.releves.length }] : [] })
     if (url.pathname === '/categories') return json(route, { categories: CATEGORIES })

@@ -11,7 +11,7 @@ const lire = (chemin) => readFileSync(new URL(`../${chemin}`, import.meta.url), 
 test('config.js écrit au démarrage de web est lisible par le navigateur', () => {
   const dossier = mkdtempSync(join(tmpdir(), 'config-web-'))
   try {
-    for (const d of ['usr/share/nginx/html', 'etc/nginx']) mkdirSync(join(dossier, d), { recursive: true })
+    for (const d of ['usr/share/nginx/html/.well-known', 'etc/nginx']) mkdirSync(join(dossier, d), { recursive: true })
     writeFileSync(join(dossier, 'etc/plbls.env'), lire('plbls.env'))
     const script = lire('web/estompe/plateforme/docker/40-estompe-config.sh').replace(/(?<=^|[\s"])\/(?=(usr|etc)\/)/gm, `${dossier}/`)
     const lancer = (env = {}) => execFileSync('sh', ['-c', script], { env: { PATH: process.env.PATH, ...env }, stdio: 'pipe' })
@@ -24,6 +24,9 @@ test('config.js écrit au démarrage de web est lisible par le navigateur', () =
     const valeurs = Object.fromEntries([...lire('plbls.env').matchAll(/^([A-Z_]+)=(.*)$/gm)].map((m) => [m[1], m[2]]))
     assert.equal(page.__ESTOMPE__.apiUrl, valeurs.API_URL)
     assert.equal(page.__ESTOMPE__.gatewayUrl, valeurs.GATEWAY_URL)
+    assert.deepEqual(JSON.parse(readFileSync(join(dossier, 'usr/share/nginx/html/.well-known/assetlinks.json'), 'utf8'))[0].target.sha256_cert_fingerprints, [valeurs.GATEWAY__PASSKEYS__ANDROID_CERT])
+    assert.equal(page.__ESTOMPE__.fuseau, valeurs.FUSEAU)
+    assert.equal(page.__ESTOMPE__.capturesMax, Number(valeurs.TANIERE_CAPTURES_MAX))
     assert.deepEqual(Object.entries(page.__ESTOMPE__).filter(([, v]) => !v), [])
   } finally {
     rmSync(dossier, { recursive: true })

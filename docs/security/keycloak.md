@@ -49,7 +49,7 @@ Pour les clés d'accès, *Authentication* › *Policies* › *Webauthn Passwordl
 Une clé est liée pour toujours à son *Relying party ID* : **les clés déjà créées sur `auth.plbls.fr` ne marchent plus** après ce changement et sont à recréer. Un navigateur n'accepte `plbls.fr` que sur `plbls.fr` et ses sous-domaines : les apps passent donc par le système.
 
 - **Windows** : `webauthn.dll` (Windows Hello, clé USB, téléphone).
-- **Android** : Credential Manager, donc aussi les gestionnaires de mots de passe à partir d'Android 14. Android vérifie que le site reconnaît l'app par `https://plbls.fr/.well-known/assetlinks.json` (`web/estompe/public/.well-known/`), et le gateway compare la même empreinte de certificat, `GATEWAY__PASSKEYS__ANDROID_CERT` (`plbls.env`). Les deux sont à changer ensemble si la clé de signature de l'APK change.
+- **Android** : Credential Manager, donc aussi les gestionnaires de mots de passe à partir d'Android 14. Android vérifie que le site reconnaît l'app par `https://plbls.fr/.well-known/assetlinks.json` (écrit au démarrage de `web`), et le gateway compare la même empreinte de certificat. Les deux lisent `GATEWAY__PASSKEYS__ANDROID_CERT` (`plbls.env`), à changer si la clé de signature de l'APK change.
 - **Mac** : pas d'ajout (il faut un compte développeur Apple payant) ; les clés s'y voient et s'y retirent.
 
 ## Rôles

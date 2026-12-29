@@ -51,11 +51,11 @@ pub(super) async fn creer_salon(
             "mode lent : salon texte, désactivé (0) ou de 5 s à 6 h",
         );
     }
-    if user_limit != 0 && (!est_vocal(&kind) || !(2..=MAX_PARTICIPANTS_VOCAL).contains(&user_limit))
-    {
+    let max_vocal = i64::from(state.config().livekit.max_participants);
+    if user_limit != 0 && (!est_vocal(&kind) || !(2..=max_vocal).contains(&user_limit)) {
         return invalide(
             "invalid_user_limit",
-            &format!("limite : salon vocal, de 2 à {MAX_PARTICIPANTS_VOCAL} participants"),
+            &format!("limite : salon vocal, de 2 à {max_vocal} participants"),
         );
     }
     if !prive && (!roles_ids.is_empty() || !membres_ids.is_empty()) {

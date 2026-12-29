@@ -10,7 +10,7 @@ pub mod etat;
 pub mod fichiers;
 pub mod garde;
 pub mod http;
-pub mod identite;
+pub use commun::session as identite;
 pub mod interne;
 pub mod markdown;
 pub mod notes;

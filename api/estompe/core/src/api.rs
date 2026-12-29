@@ -14,7 +14,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 use crate::{
     catalogue, db,
     http::{champ_texte, decode, internal, text_error, write_err, write_json},
-    identity::{Erreur, Identity, cred_of},
+    identity::{Erreur, Identity},
     limites::Limite,
     metrics::{Instantane, Stockage, Totaux},
     openapi::{self, Base},
@@ -61,7 +61,7 @@ impl FromRequestParts<AppState> for Auth {
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Response> {
         match state
             .identity()
-            .resolve(cred_of(&parts.headers).as_ref())
+            .resolve(state.identity().cred_of(&parts.headers).as_ref())
             .await
         {
             Ok(id) => {
@@ -293,6 +293,12 @@ async fn me(State(state): State<AppState>, Auth(idn): Auth) -> Response {
                     "cinema": crate::servers::cinema_disponible(&state),
                     "max_video_size": limites.de(Limite::Video),
                     "limits": limites.publiques(),
+                    "maximums": {
+                        "participants": state.config().livekit.max_participants,
+                        "emojis": state.config().max_emojis,
+                        "sounds": state.config().max_sons,
+                        "sound_bytes": state.config().max_son_octets,
+                    },
                     "transcription": transcription,
                     "blocks": state.blocs_actifs(),
                 }),
@@ -631,6 +637,7 @@ mod tests {
                 "id",
                 "limits",
                 "max_video_size",
+                "maximums",
                 "pseudo",
                 "rights",
                 "sub",
@@ -641,6 +648,10 @@ mod tests {
         assert_eq!(
             v["limits"],
             json!({ "file": 10 << 20, "video": 100 << 20, "voice": 5 << 20, "avatar": 256 << 10, "camera_background": 1 << 20, "emoji": 128 << 10 })
+        );
+        assert_eq!(
+            v["maximums"],
+            json!({ "participants": 10, "emojis": 50, "sounds": 30, "sound_bytes": 1 << 20 })
         );
         assert_eq!(v["transcription"], "");
         assert_eq!(v["blocks"], json!(["gifs", "vocal"]));

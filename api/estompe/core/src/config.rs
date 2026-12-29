@@ -6,6 +6,7 @@ pub struct Livekit {
     pub api_url: String,
     pub key: String,
     pub secret: String,
+    pub max_participants: i32,
     pub max_screen_fps: i64,
     pub max_screen_height: i64,
     pub allow_video: bool,
@@ -25,6 +26,10 @@ pub struct Config {
     pub listen_addr: String,
     pub database_url: String,
     pub gateway_url: String,
+    pub cookie: String,
+    pub max_emojis: i64,
+    pub max_sons: i64,
+    pub max_son_octets: usize,
     pub allowed_origins: Vec<String>,
     pub aegis: Aegis,
     pub data_dir: String,
@@ -96,17 +101,28 @@ impl Config {
         let max_storage_bytes = octets("MAX_STORAGE_GB", "20", 1 << 30)?;
         let max_user_storage_bytes = octets("MAX_USER_STORAGE_MB", "2048", 1 << 20)?;
         let max_video_bytes = octets("MAX_VIDEO_SIZE_MB", "100", 1 << 20)?;
+        let max_participants = commun::env::requise(&getenv, "VOICE_MAX_PARTICIPANTS")
+            .map_err(ConfigError)?
+            .parse()
+            .ok()
+            .filter(|n| *n >= 2)
+            .ok_or_else(|| ConfigError("VOICE_MAX_PARTICIPANTS doit être un entier >= 2".into()))?;
         let database_url = if get("DATABASE_URL").is_empty() {
             String::new()
         } else {
             commun::env::url_base(&getenv, "estompe").map_err(ConfigError)?
         };
         let adresse = |k: &str| commun::env::url_requise(&getenv, k).map_err(ConfigError);
+        let nombre = |k: &str| commun::env::entier_requis(&getenv, k).map_err(ConfigError);
         let redis_url = commun::env::url_redis(&getenv).map_err(ConfigError)?;
         let c = Config {
             listen_addr: env("LISTEN_ADDR", ":8080"),
             database_url,
             gateway_url: commun::env::url_gateway(&getenv).map_err(ConfigError)?,
+            cookie: commun::env::requise(&getenv, "GATEWAY_COOKIE").map_err(ConfigError)?,
+            max_emojis: nombre("MAX_EMOJIS")? as i64,
+            max_sons: nombre("MAX_SOUNDS")? as i64,
+            max_son_octets: nombre("MAX_SOUND_KB")? << 10,
             allowed_origins: commun::env::origines(&getenv, "ALLOWED_ORIGINS"),
             aegis: Aegis {
                 url: adresse("AEGIS_URL")?,
@@ -143,6 +159,7 @@ impl Config {
                 api_url: adresse("LIVEKIT_API_URL")?,
                 key: get("LIVEKIT_API_KEY"),
                 secret: get("LIVEKIT_API_SECRET"),
+                max_participants,
                 max_screen_fps: entier("VOICE_MAX_SCREEN_FPS"),
                 max_screen_height: entier("VOICE_MAX_SCREEN_HEIGHT"),
                 allow_video: get("LIVEKIT_ALLOW_VIDEO") == "true",
@@ -172,7 +189,12 @@ mod tests {
     use super::*;
     use std::collections::HashMap;
 
-    const OBLIGATOIRES: [(&str, &str); 9] = [
+    const OBLIGATOIRES: [(&str, &str); 14] = [
+        ("MAX_EMOJIS", "50"),
+        ("MAX_SOUNDS", "30"),
+        ("MAX_SOUND_KB", "1024"),
+        ("VOICE_MAX_PARTICIPANTS", "10"),
+        ("GATEWAY_COOKIE", "sid"),
         ("DATABASE_URL", "postgres://x"),
         ("GATEWAY_URL", "https://gw"),
         ("AEGIS_TOKEN_ESTOMPE", "tok"),

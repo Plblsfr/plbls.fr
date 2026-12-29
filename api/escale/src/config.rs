@@ -7,6 +7,7 @@ pub struct Config {
     pub port: u16,
     pub database_url: String,
     pub gateway_url: String,
+    pub cookie: String,
     pub aegis: Option<(String, String)>,
     pub aegis_virage: Option<(String, String)>,
     pub invitation_virage: Option<String>,
@@ -29,10 +30,12 @@ impl Config {
                 .parse()
                 .map_err(|_| format!("ESCALE_PORT invalide : {v}"))?,
         };
+        commun::env::url_requise(&brut, "GEOPF_URL")?;
         Ok(Self {
             port,
             database_url,
             gateway_url: commun::env::url_gateway(&brut)?,
+            cookie: commun::env::requise(&brut, "GATEWAY_COOKIE")?,
             aegis: env("AEGIS_URL")
                 .map(sans_slash)
                 .zip(env("AEGIS_TOKEN_ESCALE")),
@@ -52,6 +55,8 @@ impl Config {
         let mut c = Self::from_env(|k| match k {
             "DATABASE_URL" => Some("postgres://test".to_string()),
             "GATEWAY_URL" => Some("http://gateway.test".to_string()),
+            "GATEWAY_COOKIE" => Some("__Secure-plbls_sid".to_string()),
+            "GEOPF_URL" => Some("http://geopf.test".to_string()),
             _ => None,
         })
         .expect("configuration de test");
@@ -71,7 +76,12 @@ mod tests {
                 .iter()
                 .find(|(c, _)| *c == k)
                 .map(|(_, v)| v.to_string())
-                .or_else(|| (k == "GATEWAY_URL").then(|| "https://gw".to_string()))
+                .or_else(|| match k {
+                    "GATEWAY_URL" => Some("https://gw".to_string()),
+                    "GATEWAY_COOKIE" => Some("sid".to_string()),
+                    "GEOPF_URL" => Some("http://geopf.test".to_string()),
+                    _ => None,
+                })
         })
     }
 

@@ -195,7 +195,7 @@ impl AppState {
         now: Horloge,
     ) -> Self {
         AppState(Arc::new(Inner {
-            identity: Resolver::with_now(&config.gateway_url, now.clone()),
+            identity: Resolver::with_now(&config.gateway_url, &config.cookie, now.clone()),
             permission: Client::new(&config.aegis.url, &config.aegis.token, now.clone()),
             pool: OnceLock::new(),
             blocs_actifs,

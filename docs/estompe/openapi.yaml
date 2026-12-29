@@ -64,6 +64,7 @@ paths:
                   cinema: {type: boolean, description: "salon cinéma disponible : bloc `regarder-ensemble` actif et Entracte branché (`ENTRACTE_INTERNE_URL`, `ENTRACTE_SERVICE_TOKEN`)"}
                   max_video_size: {type: integer, description: "taille maximale d'une vidéo en octets (`limits.video`)"}
                   limits: {type: object, description: "tailles maximales en octets, réglées dans l'administration (`/admin/limits`) : `file`, `video`, `voice`, `avatar`, `camera_background`, `emoji`", additionalProperties: {type: integer}}
+                  maximums: {type: object, description: "plafonds réglés par variable : `participants` d'un salon vocal (`VOICE_MAX_PARTICIPANTS`), `emojis` et `sounds` par serveur (`MAX_EMOJIS`, `MAX_SOUNDS`), `sound_bytes` d'un son (`MAX_SOUND_KB`)", additionalProperties: {type: integer}}
                   transcription: {type: string, enum: ["", alpha, "on"], description: "transcription des messages vocaux : désactivée (`TRANSCRIBE_URL` vide), `alpha` (`TRANSCRIBE_ALPHA`, défaut : réservée aux fonctions alpha débloquées côté client) ou `on` pour tous"}
                   blocks: {type: array, items: {type: string}, description: "blocs actifs du backend (variables `BLOCK_<NOM>=false` pour en désactiver) : un bloc absent n'a pas ses routes"}
                   sub: {type: string, description: "identifiant du compte dans le gateway"}
@@ -406,7 +407,7 @@ paths:
         "201": {description: ok (évènement `emoji.updated`)}
         "400": {description: invalid_name ou invalid_image}
         "404": {description: serveur introuvable}
-        "409": {description: emoji_taken ou too_many_emojis (50 par serveur)}
+        "409": {description: emoji_taken ou too_many_emojis (`maximums.emojis` par serveur)}
         "413": {description: too_large (au-delà de `limits.emoji`)}
   /servers/{id}/emojis/{eid}:
     patch:

@@ -20,6 +20,8 @@ pub struct Config {
     pub origines: Vec<String>,
     pub api_url: String,
     pub gateway_url: String,
+    pub cookie: String,
+    pub captures_max: usize,
     pub gateway_publique: String,
     pub jeton_gateway: String,
     pub jeton: String,
@@ -48,6 +50,8 @@ impl Config {
             plbls_url: adresse("WEB_PUBLIC_URL")?,
             api_url: adresse("TANIERE_API_URL")?,
             gateway_url: commun::env::url_gateway(&brut)?,
+            cookie: requis("GATEWAY_COOKIE")?,
+            captures_max: commun::env::entier_requis(&brut, "TANIERE_CAPTURES_MAX")?,
             gateway_publique: adresse("GATEWAY_URL")?,
             jeton_gateway: requis("GATEWAY_INTERNE_TOKEN")?,
             jeton: requis("TANIERE_TOKEN")?,
@@ -83,7 +87,9 @@ mod tests {
         })
     }
 
-    const REQUIS: [(&str, &str); 12] = [
+    const REQUIS: [(&str, &str); 14] = [
+        ("TANIERE_CAPTURES_MAX", "5"),
+        ("GATEWAY_COOKIE", "sid"),
         ("DATABASE_URL", "postgres://x"),
         ("GATEWAY_INTERNE_TOKEN", "int"),
         ("TANIERE_TOKEN", "tok"),

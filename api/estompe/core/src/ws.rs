@@ -22,7 +22,7 @@ use crate::{
     api::ActiveUser,
     http::{text_error, write_err, write_json},
     hub::{Conn, enveloppe},
-    identity::{Erreur, Identity, cred_of},
+    identity::{Erreur, Identity},
     state::AppState,
     users,
 };
@@ -60,7 +60,7 @@ async fn ws_ticket(
     ActiveUser(user): ActiveUser,
     headers: HeaderMap,
 ) -> Response {
-    let Some(cred) = cred_of(&headers) else {
+    let Some(cred) = state.identity().cred_of(&headers) else {
         return text_error(StatusCode::UNAUTHORIZED, "unauthorized");
     };
     if !state

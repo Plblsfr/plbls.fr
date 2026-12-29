@@ -26,6 +26,11 @@ pub fn config_avec(extra: &[(&str, &str)]) -> Config {
         match k {
             "DATABASE_URL" => Some("postgres://factice"),
             "GATEWAY_URL" => Some("https://gateway.test"),
+            "VOICE_MAX_PARTICIPANTS" => Some("10"),
+            "MAX_EMOJIS" => Some("50"),
+            "MAX_SOUNDS" => Some("30"),
+            "MAX_SOUND_KB" => Some("1024"),
+            "GATEWAY_COOKIE" => Some("__Secure-plbls_sid"),
             "AEGIS_TOKEN_ESTOMPE" => Some("jeton"),
             "SENTINELLE_TOKEN" => Some("jeton-sentinelle"),
             "LIVEKIT_URL" => Some("wss://livekit.test"),

@@ -267,6 +267,8 @@ pub async fn env_avec(
         let v = match k {
             "DATABASE_URL" => "postgres://test",
             "GATEWAY_INTERNE_URL" => &gateway.url,
+            "TANIERE_CAPTURES_MAX" => "5",
+            "GATEWAY_COOKIE" => "__Secure-plbls_sid",
             "GATEWAY_INTERNE_TOKEN" => "jeton-gateway",
             "TANIERE_TOKEN" => "jeton-taniere",
             "TANIERE_URL" => URL,
