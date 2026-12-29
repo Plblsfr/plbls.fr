@@ -3,6 +3,7 @@
 bind = "127.0.0.1:8080"
 public_url = "http://localhost:8080"
 default_redirect = "http://localhost:3000/"
+allowed_origin_suffix = "localhost"
 extra_origins = ["http://localhost:3000"]
 ws_max_lifetime_secs = 4
 

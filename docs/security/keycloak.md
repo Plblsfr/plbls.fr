@@ -62,7 +62,7 @@ Le gateway parle à Keycloak de deux façons :
 
 | Usage | URL | Variable |
 | --- | --- | --- |
-| Navigateur (login, logout) et `iss` des tokens | publique, ex. `https://auth.plbls.fr/realms/plbls` | `GATEWAY__OIDC__ISSUER` |
+| Navigateur (login, logout) et `iss` des tokens | publique, ex. `https://auth.plbls.fr/realms/plbls` | `KEYCLOAK_ISSUER` |
 | Gateway → Keycloak (discovery, token, JWKS, révocation) | interne, ex. `http://keycloak:8080/realms/plbls` | `GATEWAY__OIDC__INTERNAL_ISSUER` |
 
 Côté Keycloak, `KC_HOSTNAME` doit valoir l'URL publique : l'`issuer` renvoyé par la discovery est alors identique, même quand on l'interroge par l'adresse interne (le gateway refuse de démarrer le login sinon, avec un message explicite). Derrière un reverse proxy ou Cloudflare, ajouter `KC_PROXY_HEADERS=xforwarded` et `KC_HTTP_ENABLED=true`. Le gateway et Keycloak doivent partager un réseau Docker. `INTERNAL_ISSUER` vide : tout passe par l'URL publique.

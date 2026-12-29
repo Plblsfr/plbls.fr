@@ -773,7 +773,7 @@ Valeur en lecture seule à copier. Balise `<plbls-copy-field label value>` pour 
 <div class="plbls-copy-field" style="width: 100%">
   <span class="plbls-copy-field__label">Lien d’invitation</span>
   <div class="plbls-copy-field__ligne">
-    <input class="plbls-copy-field__valeur" readonly aria-label="Lien d’invitation" value="https://plbls.fr/i/exemple">
+    <input class="plbls-copy-field__valeur" readonly aria-label="Lien d’invitation" value="https://exemple.fr/i/exemple">
     <button class="plbls-copy-field__copier" type="button">Copier</button>
   </div>
 </div>

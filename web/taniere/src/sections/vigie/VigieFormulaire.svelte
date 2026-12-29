@@ -48,9 +48,9 @@
     <div class="plbls-field">
       <label class="plbls-field__label" for="vigie-cible">{s.kind === 'http' ? 'Adresse' : 'Adresse et port'}</label>
       {#if s.kind === 'http'}
-        <input class="plbls-input" id="vigie-cible" type="url" pattern="https?://.+" title="Adresse en http:// ou https://" required placeholder="https://plbls.fr" bind:value={s.target} />
+        <input class="plbls-input" id="vigie-cible" type="url" pattern="https?://.+" title="Adresse en http:// ou https://" required placeholder="https://exemple.fr" bind:value={s.target} />
       {:else}
-        <input class="plbls-input" id="vigie-cible" pattern=".+:[0-9]+" title="adresse:port" required placeholder="voice.plbls.fr:7881" autocapitalize="off" spellcheck="false" bind:value={s.target} />
+        <input class="plbls-input" id="vigie-cible" pattern=".+:[0-9]+" title="adresse:port" required placeholder="voix.exemple.fr:7881" autocapitalize="off" spellcheck="false" bind:value={s.target} />
       {/if}
     </div>
     <div class="plbls-field">

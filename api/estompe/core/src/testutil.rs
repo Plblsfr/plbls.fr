@@ -25,9 +25,13 @@ pub fn config_avec(extra: &[(&str, &str)]) -> Config {
         }
         match k {
             "DATABASE_URL" => Some("postgres://factice"),
+            "GATEWAY_URL" => Some("https://gateway.test"),
             "AEGIS_TOKEN_ESTOMPE" => Some("jeton"),
             "SENTINELLE_TOKEN" => Some("jeton-sentinelle"),
             "LIVEKIT_URL" => Some("wss://livekit.test"),
+            "AEGIS_URL" => Some("http://aegis.test"),
+            "AEGIS_RESOURCES_URL" => Some("http://estompe.test"),
+            "LIVEKIT_API_URL" => Some("http://livekit.test"),
             "LIVEKIT_API_KEY" => Some("cle"),
             "LIVEKIT_API_SECRET" => Some("secret"),
             _ => None,

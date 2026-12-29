@@ -24,9 +24,6 @@ pub struct ConfigBanque {
 
 const CLE_DE_TEST: &str = "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=";
 
-pub const RETOUR_PUBLIC: &str = "https://api.plbls.fr/tirelire/bank/callback";
-pub const APP_PUBLIQUE: &str = "https://plbls.fr/#/tirelire/import";
-
 fn nombre<T: std::str::FromStr>(nom: &str, valeur: Option<String>, defaut: T) -> Result<T, String> {
     match valeur {
         None => Ok(defaut),
@@ -42,21 +39,14 @@ impl Config {
     pub fn from_env(brut: impl Fn(&str) -> Option<String>) -> Result<Self, String> {
         let env = |k: &str| brut(k).map(|v| nettoie(&v)).filter(|v| !v.is_empty());
         let database_url = commun::env::url_base(&brut, "tirelire")?;
-        let gateway_public =
-            env("GATEWAY_URL").unwrap_or_else(|| "https://api.plbls.fr/security".into());
         Ok(Self {
             port: nombre("TIRELIRE_PORT", env("TIRELIRE_PORT"), 8080)?,
             database_url,
-            gateway_url: sans_slash(env("GATEWAY_INTERNE_URL").unwrap_or(gateway_public)),
+            gateway_url: commun::env::url_gateway(&brut)?,
             aegis: env("AEGIS_URL")
                 .map(sans_slash)
                 .zip(env("AEGIS_TOKEN_TIRELIRE")),
-            origines: env("TIRELIRE_ALLOWED_ORIGINS")
-                .unwrap_or_default()
-                .split(',')
-                .map(|o| o.trim().trim_end_matches('/').to_string())
-                .filter(|o| !o.is_empty())
-                .collect(),
+            origines: commun::env::origines(&brut, "TIRELIRE_ALLOWED_ORIGINS"),
             sirene_url: match brut("TIRELIRE_SIRENE_URL").map(|v| nettoie(&v)) {
                 None => Some(crate::sirene::URL_PUBLIQUE.to_string()),
                 Some(v) if v.is_empty() => None,
@@ -64,17 +54,25 @@ impl Config {
             },
             banque: env("TIRELIRE_ENABLEBANKING_APP_ID")
                 .zip(env("TIRELIRE_ENABLEBANKING_KEY"))
-                .map(|(app, cle)| ConfigBanque {
-                    url: sans_slash(
-                        env("TIRELIRE_ENABLEBANKING_URL")
-                            .unwrap_or_else(|| crate::enablebanking::URL_PUBLIQUE.into()),
-                    ),
-                    app,
-                    cle,
-                    retour: env("TIRELIRE_ENABLEBANKING_REDIRECT_URL")
-                        .unwrap_or_else(|| RETOUR_PUBLIC.into()),
-                    app_url: env("TIRELIRE_APP_URL").unwrap_or_else(|| APP_PUBLIQUE.into()),
-                }),
+                .map(|(app, cle)| -> Result<_, String> {
+                    Ok(ConfigBanque {
+                        url: sans_slash(
+                            env("TIRELIRE_ENABLEBANKING_URL")
+                                .unwrap_or_else(|| crate::enablebanking::URL_PUBLIQUE.into()),
+                        ),
+                        app,
+                        cle,
+                        retour: format!(
+                            "{}/bank/callback",
+                            commun::env::url_requise(&brut, "TIRELIRE_PUBLIC_URL")?
+                        ),
+                        app_url: format!(
+                            "{}/#/tirelire/import",
+                            commun::env::url_requise(&brut, "WEB_PUBLIC_URL")?
+                        ),
+                    })
+                })
+                .transpose()?,
             contact: env("TIRELIRE_CONTACT"),
             chiffrement: crate::chiffrement::Cle::depuis_base64(
                 &env("TIRELIRE_CHIFFREMENT_CLE")
@@ -86,6 +84,7 @@ impl Config {
     pub fn pour_tests(database_url: &str) -> Self {
         let mut c = Self::from_env(|k| match k {
             "DATABASE_URL" => Some("postgres://test".to_string()),
+            "GATEWAY_URL" => Some("http://gateway.test".to_string()),
             "TIRELIRE_CHIFFREMENT_CLE" => Some(CLE_DE_TEST.to_string()),
             _ => None,
         })
@@ -106,6 +105,7 @@ mod tests {
                 .iter()
                 .find(|(c, _)| *c == k)
                 .map(|(_, v)| v.to_string())
+                .or_else(|| (k == "GATEWAY_URL").then(|| "https://gw".to_string()))
                 .or_else(|| (k == "TIRELIRE_CHIFFREMENT_CLE").then(|| CLE_DE_TEST.to_string()))
         })
     }
@@ -116,7 +116,7 @@ mod tests {
         let c = charge(&[("DATABASE_URL", "postgres://x")]).unwrap();
         assert_eq!(c.port, 8080);
         assert_eq!(c.database_url, "postgres://x/tirelire");
-        assert_eq!(c.gateway_url, "https://api.plbls.fr/security");
+        assert_eq!(c.gateway_url, "https://gw");
         assert!(c.aegis.is_none());
         assert!(c.origines.is_empty());
         assert!(c.banque.is_none());
@@ -169,54 +169,41 @@ mod tests {
     #[test]
     fn banque_activee_par_l_application_et_la_cle() {
         let base = ("DATABASE_URL", "postgres://x");
-        assert!(
-            charge(&[base, ("TIRELIRE_ENABLEBANKING_APP_ID", "app")])
-                .unwrap()
-                .banque
-                .is_none()
-        );
-        assert!(
-            charge(&[base, ("TIRELIRE_ENABLEBANKING_KEY", "cle")])
-                .unwrap()
-                .banque
-                .is_none()
-        );
-        let c = charge(&[
-            base,
-            ("TIRELIRE_ENABLEBANKING_APP_ID", "app"),
-            ("TIRELIRE_ENABLEBANKING_KEY", "cle"),
-        ])
-        .unwrap();
+        let app = ("TIRELIRE_ENABLEBANKING_APP_ID", "app");
+        let cle = ("TIRELIRE_ENABLEBANKING_KEY", "cle");
+        let api = ("TIRELIRE_PUBLIC_URL", "https://api.exemple.fr/tirelire/");
+        let web = ("WEB_PUBLIC_URL", "https://exemple.fr/");
+        assert!(charge(&[base, app]).unwrap().banque.is_none());
+        assert!(charge(&[base, cle]).unwrap().banque.is_none());
+        for (reste, absente) in [(web, "TIRELIRE_PUBLIC_URL"), (api, "WEB_PUBLIC_URL")] {
+            assert!(
+                charge(&[base, app, cle, reste])
+                    .unwrap_err()
+                    .contains(absente)
+            );
+        }
+        let c = charge(&[base, app, cle, api, web]).unwrap();
         assert_eq!(
             c.banque,
             Some(ConfigBanque {
                 url: "https://api.enablebanking.com".into(),
                 app: "app".into(),
                 cle: "cle".into(),
-                retour: "https://api.plbls.fr/tirelire/bank/callback".into(),
-                app_url: "https://plbls.fr/#/tirelire/import".into(),
+                retour: "https://api.exemple.fr/tirelire/bank/callback".into(),
+                app_url: "https://exemple.fr/#/tirelire/import".into(),
             })
         );
         let c = charge(&[
             base,
-            ("TIRELIRE_ENABLEBANKING_APP_ID", "app"),
-            ("TIRELIRE_ENABLEBANKING_KEY", "cle"),
+            app,
+            cle,
+            api,
+            web,
             ("TIRELIRE_ENABLEBANKING_URL", "http://faux:9000/"),
-            (
-                "TIRELIRE_ENABLEBANKING_REDIRECT_URL",
-                "http://localhost:8096/bank/callback",
-            ),
-            (
-                "TIRELIRE_APP_URL",
-                "http://localhost:5173/#/tirelire/import",
-            ),
             ("TIRELIRE_CONTACT", "contact@exemple.fr"),
         ])
         .unwrap();
-        let b = c.banque.unwrap();
-        assert_eq!(b.url, "http://faux:9000");
-        assert_eq!(b.retour, "http://localhost:8096/bank/callback");
-        assert_eq!(b.app_url, "http://localhost:5173/#/tirelire/import");
+        assert_eq!(c.banque.unwrap().url, "http://faux:9000");
         assert_eq!(c.contact.as_deref(), Some("contact@exemple.fr"));
     }
 

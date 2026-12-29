@@ -158,7 +158,7 @@ pub struct Route {
 }
 
 impl Settings {
-    /// `config/default.toml`, puis le fichier optionnel `GATEWAY_CONFIG` (routes, dev),
+    /// Adresses communes de `plbls.env` (`DOMAINE`, `GATEWAY_URL`, `WEB_PUBLIC_URL`, `KEYCLOAK_ISSUER`), `config/default.toml`, puis le fichier optionnel `GATEWAY_CONFIG` (routes, dev),
     /// puis les variables `GATEWAY__SECTION__CLE`.
     pub fn load() -> anyhow::Result<Self> {
         Self::depuis(&Env::charger())
@@ -166,8 +166,29 @@ impl Settings {
 
     pub fn depuis(env: &Env) -> anyhow::Result<Self> {
         let present = |k: &str| env.get(k).filter(|v| !v.is_empty());
-        let mut builder =
-            config::Config::builder().add_source(config::File::with_name("config/default"));
+        let mut builder = config::Config::builder();
+        for (cle, valeur) in [
+            ("server.public_url", present("GATEWAY_URL")),
+            (
+                "server.default_redirect",
+                present("WEB_PUBLIC_URL").map(|u| format!("{}/", u.trim_end_matches('/'))),
+            ),
+            ("server.allowed_origin_suffix", present("DOMAINE")),
+            (
+                "session.cookie_domain",
+                present("DOMAINE").map(|d| format!(".{d}")),
+            ),
+            (
+                "smtp.from",
+                present("DOMAINE").map(|d| format!("{d} <no-reply@{d}>")),
+            ),
+            ("oidc.issuer", present("KEYCLOAK_ISSUER")),
+        ] {
+            if let Some(v) = valeur {
+                builder = builder.set_default(cle, v)?;
+            }
+        }
+        builder = builder.add_source(config::File::with_name("config/default"));
         if let Some(extra) = present("GATEWAY_CONFIG") {
             builder = builder.add_source(config::File::with_name(&extra));
         }
@@ -182,7 +203,14 @@ impl Settings {
             .set_override_option("identity.secret", present("GATEWAY_IDENTITE_SECRET"))?
             .set_override_option("internal.token", present("GATEWAY_INTERNE_TOKEN"))?
             .build()?;
-        Ok(cfg.try_deserialize()?)
+        let mut reglages: Self = cfg.try_deserialize()?;
+        for route in &mut reglages.routes {
+            if let Some(cle) = route.upstream.strip_prefix('$') {
+                route.upstream =
+                    commun::env::url_requise(|k| env.get(k), cle).map_err(anyhow::Error::msg)?;
+            }
+        }
+        Ok(reglages)
     }
 }
 
@@ -197,7 +225,10 @@ mod tests {
             ("REDIS_PASSWORD", "r"),
             ("GATEWAY_IDENTITE_SECRET", "id"),
             ("GATEWAY_INTERNE_TOKEN", "int"),
-            ("GATEWAY__OIDC__ISSUER", "https://auth/realms/x"),
+            ("DOMAINE", "exemple.fr"),
+            ("GATEWAY_URL", "https://api.exemple.fr/security"),
+            ("WEB_PUBLIC_URL", "https://exemple.fr"),
+            ("KEYCLOAK_ISSUER", "https://auth.exemple.fr/realms/x"),
             ("GATEWAY__OIDC__CLIENT_SECRET", "cs"),
             ("GATEWAY__INTERNAL__LIST_ALL", "true"),
         ]))
@@ -206,7 +237,61 @@ mod tests {
         assert_eq!(s.identity.secret, "id");
         assert_eq!(s.internal.token, "int");
         assert!(s.internal.list_all);
-        assert_eq!(s.oidc.issuer, "https://auth/realms/x");
+        assert_eq!(s.oidc.issuer, "https://auth.exemple.fr/realms/x");
+        assert_eq!(s.server.public_url, "https://api.exemple.fr/security");
+        assert_eq!(s.server.default_redirect, "https://exemple.fr/");
+        assert_eq!(s.server.allowed_origin_suffix, "exemple.fr");
+        assert_eq!(s.session.cookie_domain, ".exemple.fr");
+        assert_eq!(s.smtp.from, "exemple.fr <no-reply@exemple.fr>");
         assert!(Settings::depuis(&Env::depuis([("GATEWAY_IDENTITE_SECRET", "id")])).is_err());
+    }
+
+    #[test]
+    fn les_routes_lisent_leur_service_dans_l_environnement() {
+        let lire = |plus: &[(&'static str, &'static str)]| {
+            let mut paires = vec![
+                ("GATEWAY_CONFIG", "config/routes.toml"),
+                ("REDIS_URL", "redis://redis:6379"),
+                ("GATEWAY_IDENTITE_SECRET", "id"),
+                ("GATEWAY__OIDC__CLIENT_SECRET", "cs"),
+                ("DOMAINE", "exemple.fr"),
+                ("GATEWAY_URL", "https://api.exemple.fr/security"),
+                ("WEB_PUBLIC_URL", "https://exemple.fr"),
+                ("KEYCLOAK_ISSUER", "https://auth.exemple.fr/realms/x"),
+            ];
+            paires.extend(plus);
+            Settings::depuis(&Env::depuis(paires))
+        };
+        let s = lire(&[("AEGIS_URL", "http://aegis:8080/")]).unwrap();
+        assert_eq!(s.routes[0].upstream, "http://aegis:8080");
+        assert!(
+            lire(&[])
+                .unwrap_err()
+                .to_string()
+                .contains("AEGIS_URL manquant")
+        );
+    }
+
+    #[test]
+    fn adresses_absentes_refusees() {
+        let communes = [
+            ("REDIS_URL", "redis://redis:6379"),
+            ("GATEWAY_IDENTITE_SECRET", "id"),
+            ("GATEWAY__OIDC__CLIENT_SECRET", "cs"),
+        ];
+        let adresses = [
+            ("DOMAINE", "exemple.fr"),
+            ("GATEWAY_URL", "https://api.exemple.fr/security"),
+            ("WEB_PUBLIC_URL", "https://exemple.fr"),
+            ("KEYCLOAK_ISSUER", "https://auth.exemple.fr/realms/x"),
+        ];
+        let lire = |sans: &str| {
+            let gardees = adresses.into_iter().filter(|(k, _)| *k != sans);
+            Settings::depuis(&Env::depuis(communes.into_iter().chain(gardees)))
+        };
+        assert!(lire("").is_ok());
+        for (absente, _) in adresses {
+            assert!(lire(absente).is_err(), "{absente}");
+        }
     }
 }

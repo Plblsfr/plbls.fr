@@ -271,7 +271,9 @@ pub async fn env_avec(
             "TANIERE_TOKEN" => "jeton-taniere",
             "TANIERE_URL" => URL,
             "TANIERE_ALLOWED_ORIGINS" => PLBLS,
-            "TANIERE_PLBLS_URL" | "TANIERE_API_URL" | "TANIERE_COOLIFY_URL" => &service.url,
+            "GATEWAY_URL" | "WEB_PUBLIC_URL" | "TANIERE_API_URL" | "TANIERE_COOLIFY_URL" => {
+                &service.url
+            }
             "COOLIFY_TOKEN" => "jeton-coolify",
             "TANIERE_WEB_DIR" => &web,
             _ if k.starts_with("TANIERE_") && k.ends_with("_URL") => &service.url,

@@ -30,12 +30,12 @@ mkdir -p $OUT && find $OUT -type f ! -name .gitkeep -delete
 cp "$SRC/$EXE" "$SRC/$EXE.sig" $OUT/
 cp "$SRC/$EXE" $OUT/Estompe-setup.exe # adresse stable du bouton « Télécharger » de l'interface web
 node -e '
-const [v, exe, notes, policy, out] = process.argv.slice(1)
+const [v, exe, notes, policy, out, web] = process.argv.slice(1)
 const fs = require("fs")
 fs.writeFileSync(out + "/latest.json", JSON.stringify({
   version: v, notes, ...JSON.parse(policy), pub_date: new Date().toISOString(),
-  platforms: { "windows-x86_64": { signature: fs.readFileSync(out + "/" + exe + ".sig", "utf8").trim(), url: "https://plbls.fr/updates/" + exe } },
-}, null, 2))' "$VERSION" "$EXE" "${1:-}" "$(node ../../../scripts/estompe/update-policy.mjs windows)" "$OUT"
+  platforms: { "windows-x86_64": { signature: fs.readFileSync(out + "/" + exe + ".sig", "utf8").trim(), url: web + "/updates/" + exe } },
+}, null, 2))' "$VERSION" "$EXE" "${1:-}" "$(node ../../../scripts/estompe/update-policy.mjs windows)" "$OUT" "$(sed -n 's/^WEB_PUBLIC_URL=//p' ../../../plbls.env)"
 # web.json : version servie et politique du web/PWA, relus par l'interface pour proposer ou imposer le rechargement
 node -e 'console.log(JSON.stringify({ version: process.argv[1], ...JSON.parse(process.argv[2]) }))' "$VERSION" "$(node ../../../scripts/estompe/update-policy.mjs web)" > $OUT/web.json
 echo "Prêt : web/estompe/plateforme/dist-updates/ ($EXE). Embarqué dans l'image par web/estompe/plateforme/Dockerfile."

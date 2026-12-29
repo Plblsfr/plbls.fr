@@ -66,16 +66,16 @@ Authorization: Bearer <jeton>
 | `AEGIS__RESSOURCES__ALLOWED_HOSTS` | Hôtes autorisés pour les `list_url`, séparés par des virgules (vide = aucun : tout manifeste avec un `list_url` est refusé) |
 | `AEGIS__CACHE__TTL_SECS` | Durée maximale d'un droit en cache (600) |
 
-Passerelle : route `/api/aegis` vers `http://aegis:8080` (`api/security/config/routes.toml`).
+Passerelle : route `/api/aegis` vers `AEGIS_URL` (`api/security/config/routes.toml`).
 
 ## Estompe
 
 | Variable | Rôle |
 | --- | --- |
-| `AEGIS_URL` | URL interne d'aegis (défaut `http://aegis:8080`) |
+| `AEGIS_URL` | Obligatoire. URL interne d'aegis (`plbls.env`) |
 | `AEGIS_TOKEN_ESTOMPE` | Obligatoire. Jeton d'Estompe (application `estompe` chez aegis) ; vérifie aussi les appels d'aegis vers `/internal/aegis/resources/*` |
 | `REDIS_URL`, `REDIS_PASSWORD`, `AEGIS_REDIS_PREFIX` | Communes : abonnement aux invalidations |
-| `AEGIS_RESOURCES_URL` | URL par laquelle aegis joint Estompe (défaut `http://estompe-api:8080`) |
+| `AEGIS_RESOURCES_URL` | URL par laquelle aegis joint Estompe, obligatoire (`plbls.env`) |
 
 Estompe envoie son manifeste (permissions des blocs actifs), applique la garde du catalogue sur ses routes, plafonne les rôles
 de serveur, renvoie `capabilities` dans `GET /me` (confort d'affichage) et réserve `/admin/*` aux administrateurs

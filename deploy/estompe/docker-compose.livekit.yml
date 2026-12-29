@@ -19,7 +19,7 @@ services:
     labels:
       - traefik.enable=true
       - traefik.docker.network=${PROXY_NETWORK}
-      - traefik.tcp.routers.livekit-turn.rule=HostSNI(`${LIVEKIT_TURN_DOMAIN:-turn.plbls.fr}`)
+      - traefik.tcp.routers.livekit-turn.rule=HostSNI(`${LIVEKIT_TURN_DOMAIN:?LIVEKIT_TURN_DOMAIN est obligatoire}`)
       - traefik.tcp.routers.livekit-turn.entrypoints=websecure
       - traefik.tcp.routers.livekit-turn.tls=true
       - traefik.tcp.routers.livekit-turn.tls.certresolver=letsencrypt
@@ -37,7 +37,7 @@ configs:
         use_external_ip: true
       turn:
         enabled: true
-        domain: ${LIVEKIT_TURN_DOMAIN:-turn.plbls.fr}
+        domain: ${LIVEKIT_TURN_DOMAIN:?LIVEKIT_TURN_DOMAIN est obligatoire}
         tls_port: 5349
         external_tls: true
       webhook:

@@ -31,8 +31,6 @@ impl Config {
     pub fn from_env(brut: impl Fn(&str) -> Option<String>) -> Result<Self, String> {
         let env = |k: &str| brut(k).map(|v| nettoie(&v)).filter(|v| !v.is_empty());
         let database_url = commun::env::url_base(&brut, "griffon")?;
-        let gateway_public =
-            env("GATEWAY_URL").unwrap_or_else(|| "https://api.plbls.fr/security".into());
         let corbeille_jours = nombre(
             "GRIFFON_CORBEILLE_JOURS",
             env("GRIFFON_CORBEILLE_JOURS"),
@@ -50,16 +48,11 @@ impl Config {
         Ok(Self {
             port: nombre("GRIFFON_PORT", env("GRIFFON_PORT"), 8080)?,
             database_url,
-            gateway_url: sans_slash(env("GATEWAY_INTERNE_URL").unwrap_or(gateway_public)),
+            gateway_url: commun::env::url_gateway(&brut)?,
             aegis: env("AEGIS_URL")
                 .map(sans_slash)
                 .zip(env("AEGIS_TOKEN_GRIFFON")),
-            origines: env("GRIFFON_ALLOWED_ORIGINS")
-                .unwrap_or_default()
-                .split(',')
-                .map(|o| o.trim().trim_end_matches('/').to_string())
-                .filter(|o| !o.is_empty())
-                .collect(),
+            origines: commun::env::origines(&brut, "GRIFFON_ALLOWED_ORIGINS"),
             fichiers: PathBuf::from(
                 env("GRIFFON_FICHIERS_DIR").unwrap_or_else(|| "/data/fichiers".into()),
             ),
@@ -71,6 +64,7 @@ impl Config {
     pub fn pour_tests(database_url: &str, fichiers: &std::path::Path) -> Self {
         let mut c = Self::from_env(|k| match k {
             "DATABASE_URL" => Some("postgres://test".to_string()),
+            "GATEWAY_URL" => Some("http://gateway.test".to_string()),
             "GRIFFON_CHIFFREMENT_CLE" => {
                 Some("CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=".to_string())
             }
@@ -95,6 +89,7 @@ mod tests {
                 .iter()
                 .find(|(c, _)| *c == k)
                 .map(|(_, v)| v.to_string())
+                .or_else(|| (k == "GATEWAY_URL").then(|| "https://gw".to_string()))
         })
     }
 
@@ -113,7 +108,7 @@ mod tests {
         .unwrap();
         assert_eq!(c.port, 8080);
         assert_eq!(c.database_url, "postgres://x/griffon");
-        assert_eq!(c.gateway_url, "https://api.plbls.fr/security");
+        assert_eq!(c.gateway_url, "https://gw");
         assert!(c.aegis.is_none());
         assert!(c.origines.is_empty());
         assert_eq!(c.fichiers, PathBuf::from("/data/fichiers"));

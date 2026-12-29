@@ -39,8 +39,6 @@ impl Config {
     pub fn from_env(brut: impl Fn(&str) -> Option<String>) -> Result<Self, String> {
         let env = |k: &str| brut(k).map(|v| nettoie(&v)).filter(|v| !v.is_empty());
         let database_url = commun::env::url_base(&brut, "sablier")?;
-        let gateway_public =
-            env("GATEWAY_URL").unwrap_or_else(|| "https://api.plbls.fr/security".into());
         let conservation_mois: u32 = nombre(
             "SABLIER_CONSERVATION_MOIS",
             env("SABLIER_CONSERVATION_MOIS"),
@@ -72,16 +70,11 @@ impl Config {
         Ok(Self {
             port: nombre("SABLIER_PORT", env("SABLIER_PORT"), 8080)?,
             database_url,
-            gateway_url: sans_slash(env("GATEWAY_INTERNE_URL").unwrap_or(gateway_public)),
+            gateway_url: commun::env::url_gateway(&brut)?,
             aegis: env("AEGIS_URL")
                 .map(sans_slash)
                 .zip(env("AEGIS_TOKEN_SABLIER")),
-            origines: env("SABLIER_ALLOWED_ORIGINS")
-                .unwrap_or_default()
-                .split(',')
-                .map(|o| o.trim().trim_end_matches('/').to_string())
-                .filter(|o| !o.is_empty())
-                .collect(),
+            origines: commun::env::origines(&brut, "SABLIER_ALLOWED_ORIGINS"),
             redis_url: Some(commun::env::url_file(&brut)).filter(|u| !u.is_empty()),
             flux: commun::emission::FLUX.to_string(),
             groupe: GROUPE.to_string(),
@@ -98,9 +91,12 @@ impl Config {
     }
 
     pub fn pour_tests(database_url: &str) -> Self {
-        let mut c =
-            Self::from_env(|k| (k == "DATABASE_URL").then(|| "postgres://test".to_string()))
-                .expect("configuration de test");
+        let mut c = Self::from_env(|k| match k {
+            "DATABASE_URL" => Some("postgres://test".to_string()),
+            "GATEWAY_URL" => Some("http://gateway.test".to_string()),
+            _ => None,
+        })
+        .expect("configuration de test");
         c.database_url = database_url.to_string();
         c
     }
@@ -116,6 +112,7 @@ mod tests {
                 .iter()
                 .find(|(c, _)| *c == k)
                 .map(|(_, v)| v.to_string())
+                .or_else(|| (k == "GATEWAY_URL").then(|| "https://gw".to_string()))
         })
     }
 
@@ -125,7 +122,7 @@ mod tests {
         let c = charge(&[("DATABASE_URL", "postgres://x")]).unwrap();
         assert_eq!(c.port, 8080);
         assert_eq!(c.database_url, "postgres://x/sablier");
-        assert_eq!(c.gateway_url, "https://api.plbls.fr/security");
+        assert_eq!(c.gateway_url, "https://gw");
         assert!(c.aegis.is_none());
         assert!(c.origines.is_empty());
         assert!(c.redis_url.is_none());

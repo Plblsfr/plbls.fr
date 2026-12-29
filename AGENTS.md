@@ -7,6 +7,14 @@ Déploiement : un compose de dev pour tout le dépôt, `deploy/docker-compose.de
 `deploy/<projet>/docker-compose.<service>.yml` (production, un compose autonome par service, sur le réseau externe `plbls-net` : chaque service ne reçoit que ses variables, tirées du `.env` écrit au déploiement depuis les variables de sa ressource, secrets résolus depuis Vault : listées par leur nom dans `environment:` pour les backends Rust, interpolées `${VAR}` pour les autres, jamais de valeur écrite dans le compose ; un nom de variable n'appartient qu'à un projet, sauf les communes de `deploy/.env.example`) ; voir `deploy/README.md`.
 L'infrastructure (Keycloak, PostgreSQL, stack média) est dans le dépôt privé `plbls.fr-infra`.
 
+## Adresses et réglages
+- **Rien de propre au déploiement en dur dans le code** : ni domaine, ni URL, ni adresse d'un service interne, ni e-mail de Plbls. La valeur est dans `plbls.env`
+  (ou l'environnement du conteneur, qui l'emporte ; `deploy/dev.env` en dev ; Vault pour un secret) et le code la lit par sa variable.
+- **Pas de valeur de secours pour une adresse** : si la variable manque, le service refuse de démarrer et la nomme (`commun::env::url_requise`, `url_gateway`, `origines`).
+- Une adresse a une seule variable, partagée par tous ceux qui la lisent (`GATEWAY_URL`, `WEB_PUBLIC_URL`, `<X>_PUBLIC_URL`, `DOMAINE`). Dans un exemple ou un test : `exemple.fr`.
+- Une app installée (Tauri, Android) lit `plbls.env` à la construction : jamais une adresse recopiée dans son code.
+- Contrôle : `scripts/check-adresses.mjs` (`npm run lint`, et le job `plan` de chaque PR, quels que soient les fichiers touchés) refuse le domaine de `plbls.env` et les adresses `http://<service>:<port>`. Une exception s'ajoute dans ce script, avec sa raison.
+
 ## Appels entre services
 - **Appel direct** : une appli ou un service appelle directement le service propriétaire de la donnée ou de l'action, jamais un autre service qui ne ferait que transmettre.
   Pour changer des droits, Tanière appelle aegis, pas Estompe.

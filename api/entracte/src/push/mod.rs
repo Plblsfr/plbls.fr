@@ -433,6 +433,7 @@ mod tests {
         let mut cfg = Config::pour_tests(&url);
         cfg.vapid_privee = URL_SAFE_NO_PAD.encode(&pkcs8.as_ref()[fin - 32..fin]);
         cfg.vapid_publique = URL_SAFE_NO_PAD.encode(paire.public_key().as_ref());
+        cfg.vapid_sujet = "admin@plbls.fr".into();
         let pool = sqlx::PgPool::connect(&url).await.unwrap();
         crate::MIGRATIONS.run(&pool).await.unwrap();
         Some((base, AppState::new(cfg, pool)))
