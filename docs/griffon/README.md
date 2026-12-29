@@ -5,6 +5,8 @@ sont déduits du contenu. Griffon offre aussi la recherche plein texte, une corb
 et des images et PDF joints. La lecture et l'écriture marchent hors ligne. Dans les apps Android et Windows, on peut dicter avec le
 moteur de reconnaissance de l'appareil.
 
+Logo : [`logo/griffon.svg`](logo/griffon.svg).
+
 | Où | Quoi |
 |---|---|
 | [`api/griffon`](../../api/griffon/README.md) | API Rust (axum, sqlx), membre du workspace Cargo, base `griffon` de PostgreSQL |
