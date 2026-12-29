@@ -5,7 +5,6 @@ use tokio::net::TcpStream;
 
 use crate::etat::AppState;
 
-pub const ECHECS_AVANT_PANNE: i32 = 2;
 pub const CORPS_MAX: usize = 1024 * 1024;
 
 #[derive(Clone, Debug, FromRow)]
@@ -97,7 +96,15 @@ async fn http(s: &Sonde, delai: Duration) -> Result<(), String> {
 
 pub async fn verifier(etat: &AppState, s: &Sonde) {
     let resultat = sonder(s).await;
-    if let Err(e) = enregistrer(etat.pool(), &etat.config().fuseau, s, &resultat).await {
+    if let Err(e) = enregistrer(
+        etat.pool(),
+        &etat.config().fuseau,
+        etat.config().echecs_max,
+        s,
+        &resultat,
+    )
+    .await
+    {
         tracing::warn!("surveillance {} : mesure perdue ({e})", s.id);
     }
 }
@@ -105,6 +112,7 @@ pub async fn verifier(etat: &AppState, s: &Sonde) {
 pub async fn enregistrer(
     pool: &PgPool,
     fuseau: &str,
+    echecs_max: i32,
     s: &Sonde,
     resultat: &Result<i32, String>,
 ) -> sqlx::Result<()> {
@@ -130,7 +138,7 @@ pub async fn enregistrer(
     let echecs = if erreur.is_some() { echecs + 1 } else { 0 };
     let apres = if erreur.is_none() {
         Some(true)
-    } else if echecs >= ECHECS_AVANT_PANNE {
+    } else if echecs >= echecs_max {
         Some(false)
     } else {
         avant

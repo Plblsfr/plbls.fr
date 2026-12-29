@@ -18,8 +18,8 @@ use crate::{
     openapi,
     roles::{self, COLONNES_ROLE, LigneRole, Perm},
     servers::{
-        MAX_ROLES, Params, acces, bd, booleen, evenement_serveur, id_salon, liste, mauvais,
-        nom_propre, non_trouve, param, pool, sans_contenu, unique, uuid_valide,
+        Params, acces, bd, booleen, evenement_serveur, id_salon, liste, mauvais, nom_propre,
+        non_trouve, param, pool, sans_contenu, unique, uuid_valide,
     },
     state::AppState,
 };
@@ -184,7 +184,7 @@ const DOC: &[Doc] = &[
 enum Echec {
     NonTrouve,
     NomPris,
-    TropDeRoles,
+    TropDeRoles(i64),
     OrdreInvalide,
     Base(sqlx::Error),
 }
@@ -202,10 +202,10 @@ fn erreur(e: Echec) -> Response {
             "name_taken",
             "un rôle porte déjà ce nom",
         ),
-        Echec::TropDeRoles => write_err(
+        Echec::TropDeRoles(max) => write_err(
             StatusCode::CONFLICT,
             "too_many_roles",
-            "50 rôles maximum par serveur",
+            &format!("{max} rôles maximum par serveur"),
         ),
         Echec::NonTrouve => non_trouve("introuvable"),
         Echec::OrdreInvalide => write_err(
@@ -337,13 +337,20 @@ async fn creer(
             "tu ne peux accorder que des permissions que tu as",
         ));
     }
-    let ligne = creer_role(pool, &sv.id, &entree).await.map_err(erreur)?;
+    let ligne = creer_role(pool, &sv.id, &entree, state.config().max_roles)
+        .await
+        .map_err(erreur)?;
     audit::audit(pool, &sv.id, &u.id, "role.create", &ligne.name).await;
     signaler(&state, pool, &sv.id, "").await;
     Ok(write_json(StatusCode::CREATED, &ligne.json()))
 }
 
-async fn creer_role(pool: &PgPool, serveur: &str, r: &EntreeRole) -> Result<LigneRole, Echec> {
+async fn creer_role(
+    pool: &PgPool,
+    serveur: &str,
+    r: &EntreeRole,
+    max: i64,
+) -> Result<LigneRole, Echec> {
     let mut tx = pool.begin().await?;
     sqlx::query("SELECT 1 FROM servers WHERE id=$1::uuid FOR UPDATE")
         .bind(serveur)
@@ -353,8 +360,8 @@ async fn creer_role(pool: &PgPool, serveur: &str, r: &EntreeRole) -> Result<Lign
         .bind(serveur)
         .fetch_one(&mut *tx)
         .await?;
-    if n > MAX_ROLES as i64 {
-        return Err(Echec::TropDeRoles);
+    if n > max {
+        return Err(Echec::TropDeRoles(max));
     }
     sqlx::query(
         "UPDATE roles SET position = position + 1 WHERE server_id=$1::uuid AND NOT is_default",

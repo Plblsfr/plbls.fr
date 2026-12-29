@@ -55,7 +55,7 @@
       {#if g.nom}<h2>{g.nom}</h2>{/if}
       <ul class="lignes v-card">
         {#each g.liste as m (m.id)}
-          {@const jours = calendrier(statut.today, m.days)}
+          {@const jours = calendrier(statut.today, m.days, statut.history_days)}
           <li>
             <div class="tete">
               <h3>{m.name}</h3>

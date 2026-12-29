@@ -1,7 +1,7 @@
 import type { Limites } from './types'
 
-/** Limites avant que le serveur ne les annonce (`limits` de `GET /me`) : valeurs par défaut du serveur. */
-export const DEFAULT_LIMITS: Limites = { file: 10 << 20, video: 100 << 20, voice: 5 << 20, avatar: 256 << 10, camera_background: 1 << 20, emoji: 128 << 10 }
+/** Limites avant que le serveur ne les annonce (`limits` de `GET /me`). */
+export const LIMITES_INCONNUES: Limites = { file: Infinity, video: Infinity, voice: Infinity, avatar: Infinity, camera_background: Infinity, emoji: Infinity }
 
 /** Taille lisible d'une limite : « 64 Ko », « 10 Mo », « 1,5 Go ». */
 export function sizeLabel(n: number): string {
@@ -9,8 +9,6 @@ export function sizeLabel(n: number): string {
   return `${(Math.round((n / unit) * 10) / 10).toLocaleString('fr-FR')} ${name}`
 }
 
-/** Limites annoncées par le serveur, complétées des valeurs par défaut. */
-export const mergeLimits = (base: Limites, l: Partial<Limites> | undefined): Limites => ({ ...base, ...l })
 const MAX_SIDE = 1920
 const COMPRESSIBLE = ['image/jpeg', 'image/png', 'image/webp']
 
@@ -54,11 +52,8 @@ export const estVideo = (f: { type: string; name: string }) => f.type === 'video
 
 export const tropLourd = (l: Limites) => `Trop lourd : ${sizeLabel(l.video)} au plus pour une vidéo, ${sizeLabel(l.file)} pour un autre fichier.`
 
-export const SIGNES_MAX = 4000
-export const tropLong = (texte: string) => [...texte.trim()].length > SIGNES_MAX
-
-/** Durée maximale d'un message vocal (le serveur refuse au-delà). */
-export const VOICE_MAX_MS = 5 * 60 * 1000
+/** `max` : `maximums.message_length` de `GET /me`, 0 tant que le serveur ne l'a pas annoncé. */
+export const tropLong = (texte: string, max: number) => max > 0 && [...texte.trim()].length > max
 
 /**
  * Format d'enregistrement : Opus dans WebM ou Ogg là où MediaRecorder sait le faire, sinon AAC dans MP4 (Safari).

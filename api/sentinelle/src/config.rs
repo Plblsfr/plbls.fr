@@ -4,6 +4,8 @@ use commun::config::nettoie;
 pub struct Config {
     pub port: u16,
     pub database_url: String,
+    pub conservation_jours: i32,
+    pub conservation_courante_jours: i32,
     pub jeton_taniere: String,
     pub jeton_journaux: String,
     pub jeton_analyse: String,
@@ -33,6 +35,11 @@ impl Config {
         Ok(Self {
             port,
             database_url,
+            conservation_jours: commun::env::entier_requis(&brut, "SENTINELLE_CONSERVATION_JOURS")?,
+            conservation_courante_jours: commun::env::entier_requis(
+                &brut,
+                "SENTINELLE_CONSERVATION_COURANTE_JOURS",
+            )?,
             jeton_taniere: env("TANIERE_TOKEN").unwrap_or_default(),
             jeton_journaux: env("SENTINELLE_TOKEN").unwrap_or_default(),
             jeton_analyse: env("SENTINELLE_ANALYSE_TOKEN").unwrap_or_default(),
@@ -53,6 +60,7 @@ mod tests {
                 .iter()
                 .find(|(c, _)| *c == k)
                 .map(|(_, v)| v.to_string())
+                .or_else(|| commun::env::reglage_du_depot(k))
         })
     }
 

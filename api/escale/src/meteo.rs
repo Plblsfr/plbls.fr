@@ -11,7 +11,7 @@ use axum::{
 use serde_json::{Value, json};
 
 use crate::{
-    alertes::{Params, REQUETES_PAR_MINUTE, Reponse, limiter, param},
+    alertes::{Params, Reponse, limiter, param},
     etat::AppState,
     garde::Personne,
     geo::{Point, en_france},
@@ -101,7 +101,11 @@ pub async fn pluie(State(state): State<AppState>, p: Personne, Query(params): Pa
                 "lat et lon attendus, en France",
             )
         })?;
-    limiter(&state.limiteur_recherche, &p, REQUETES_PAR_MINUTE)?;
+    limiter(
+        &state.limiteur_recherche,
+        &p,
+        state.config().requetes_minute,
+    )?;
     Ok(write_json(
         StatusCode::OK,
         &json!({"pluie": state.meteo.pluie(position).await}),

@@ -4,6 +4,7 @@ use commun::config::nettoie;
 pub struct Config {
     pub port: u16,
     pub database_url: String,
+    pub conservation_jours: i32,
     pub jeton_taniere: String,
     pub jeton_nas: String,
 }
@@ -21,6 +22,7 @@ impl Config {
         Ok(Self {
             port,
             database_url,
+            conservation_jours: commun::env::entier_requis(&brut, "GRENIER_CONSERVATION_JOURS")?,
             jeton_taniere: env("TANIERE_TOKEN").unwrap_or_default(),
             jeton_nas: env("GRENIER_NAS_TOKEN").unwrap_or_default(),
         })
@@ -37,6 +39,7 @@ mod tests {
                 .iter()
                 .find(|(c, _)| *c == k)
                 .map(|(_, v)| v.to_string())
+                .or_else(|| commun::env::reglage_du_depot(k))
         })
     }
 

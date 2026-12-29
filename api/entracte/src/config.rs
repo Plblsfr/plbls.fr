@@ -178,6 +178,10 @@ pub struct Config {
     pub database_url: String,
     pub gateway_url: String,
     pub cookie: String,
+    pub activite_jours: i32,
+    pub images_jours: i32,
+    pub demandes_max: i64,
+    pub lien_heures: u64,
     pub aegis: Option<(String, String)>,
     pub origines: Vec<String>,
     pub secret_flux: String,
@@ -328,6 +332,10 @@ impl Config {
             database_url,
             gateway_url,
             cookie: commun::env::requise(&brut, "GATEWAY_COOKIE")?,
+            activite_jours: commun::env::entier_requis(&brut, "ENTRACTE_ACTIVITE_JOURS")?,
+            images_jours: commun::env::entier_requis(&brut, "ENTRACTE_IMAGES_JOURS")?,
+            demandes_max: commun::env::entier_requis(&brut, "ENTRACTE_DEMANDES_MAX")?,
+            lien_heures: commun::env::entier_requis(&brut, "ENTRACTE_LIEN_HEURES")?,
             aegis: env("AEGIS_URL")
                 .map(sans_slash)
                 .zip(env("AEGIS_TOKEN_ENTRACTE")),
@@ -390,7 +398,7 @@ impl Config {
             "DATABASE_URL" => Some("postgres://test".to_string()),
             "GATEWAY_URL" => Some("http://gateway.test".to_string()),
             "GATEWAY_COOKIE" => Some("__Secure-plbls_sid".to_string()),
-            _ => None,
+            _ => commun::env::reglage_du_depot(k),
         })
         .expect("configuration de test");
         c.database_url = database_url.to_string();
@@ -412,7 +420,7 @@ mod tests {
                 .or_else(|| match k {
                     "GATEWAY_URL" => Some("https://gw".to_string()),
                     "GATEWAY_COOKIE" => Some("sid".to_string()),
-                    _ => None,
+                    _ => commun::env::reglage_du_depot(k),
                 })
         })
     }

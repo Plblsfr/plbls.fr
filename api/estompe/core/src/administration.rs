@@ -507,11 +507,12 @@ async fn message_du_bot(
     let e = decode(body).await?;
     let contenu = champ_texte(&e, "content").ok_or_else(mauvais)?;
     let a = champ_texte(&e, "to").ok_or_else(mauvais)?;
-    let Some(contenu) = messages::contenu_valide(&contenu, false) else {
+    let Some(contenu) = messages::contenu_valide(&contenu, false, state.config().max_message)
+    else {
         return Ok(write_err(
             StatusCode::BAD_REQUEST,
             "invalid_message",
-            "message : 1 à 4000 caractères",
+            &format!("message : 1 à {} caractères", state.config().max_message),
         ));
     };
     let ids: Vec<String> = if a.is_empty() {

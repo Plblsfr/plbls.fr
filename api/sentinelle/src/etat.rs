@@ -41,7 +41,13 @@ impl AppState {
             let mut t = tokio::time::interval(PERIODE_MENAGE);
             loop {
                 t.tick().await;
-                if let Err(e) = journaux::purger(etat.pool()).await {
+                if let Err(e) = journaux::purger(
+                    etat.pool(),
+                    etat.config().conservation_jours,
+                    etat.config().conservation_courante_jours,
+                )
+                .await
+                {
                     tracing::warn!("ménage des journaux : {e}");
                 }
             }

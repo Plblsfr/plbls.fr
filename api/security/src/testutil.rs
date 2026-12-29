@@ -354,6 +354,13 @@ pub async fn etat() -> Option<(AppState, FauxKeycloak)> {
         .unwrap();
     let kc = FauxKeycloak::demarrer().await;
     let settings = Settings {
+        comptes: crate::settings::Comptes {
+            mot_de_passe_min: 8,
+            mot_de_passe_max: 128,
+            essais_mot_de_passe: 10,
+            envois_code: 5,
+            essais_code: 5,
+        },
         server: settings::Server {
             bind: String::new(),
             public_url: "https://security.plbls.fr".into(),

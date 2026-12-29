@@ -10,7 +10,7 @@ services:
     environment:
       - RUST_LOG
     cpu_shares: 256
-    mem_limit: 2g
+    mem_limit: ${DICTEE_MEMOIRE:?DICTEE_MEMOIRE est obligatoire}
     expose: ["8080"]
     networks: [plbls-net]
 

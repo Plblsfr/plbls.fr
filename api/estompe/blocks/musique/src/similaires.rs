@@ -1,6 +1,6 @@
 use std::{
     collections::{HashMap, HashSet},
-    sync::Mutex,
+    sync::{Mutex, OnceLock},
     time::{Duration, Instant},
 };
 
@@ -9,8 +9,6 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 use crate::youtube::lire_limite;
 
-pub const LABS: &str = "https://labs.api.listenbrainz.org";
-pub const API: &str = "https://api.listenbrainz.org";
 const ALGORITHME: &str =
     "session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30";
 const REPONSE_MAX: usize = 2 << 20;
@@ -62,21 +60,32 @@ struct Fiche {
 
 pub struct Similaires {
     http: Http,
-    labs: String,
-    api: String,
+    adresses: OnceLock<(String, String)>,
     cache: Mutex<HashMap<String, (Reponse, Instant)>>,
     tour: tokio::sync::Mutex<()>,
 }
 
 impl Similaires {
-    pub fn new(labs: &str, api: &str, http: Http) -> Self {
+    pub fn new(http: Http) -> Self {
         Self {
             http,
-            labs: labs.trim_end_matches('/').to_string(),
-            api: api.trim_end_matches('/').to_string(),
+            adresses: OnceLock::new(),
             cache: Mutex::default(),
             tour: tokio::sync::Mutex::default(),
         }
+    }
+
+    pub fn relier(&self, labs: &str, api: &str) {
+        self.adresses
+            .get_or_init(|| (labs.to_string(), api.to_string()));
+    }
+
+    fn labs(&self) -> &str {
+        self.adresses.get().map_or("", |(labs, _)| labs)
+    }
+
+    fn api(&self) -> &str {
+        self.adresses.get().map_or("", |(_, api)| api)
     }
 
     pub fn en_cache(&self, artiste: &str, titre: &str, maintenant: Instant) -> Option<Reponse> {
@@ -115,7 +124,7 @@ impl Similaires {
     async fn demander(&self, artiste: &str, titre: &str) -> Result<Vec<Suggestion>, String> {
         let reconnus: Vec<Reconnu> = self
             .get(
-                &format!("{}/acr-lookup/json", self.labs),
+                &format!("{}/acr-lookup/json", self.labs()),
                 &[("artist_credit_name", artiste), ("recording_name", titre)],
             )
             .await?;
@@ -147,7 +156,7 @@ impl Similaires {
     async fn par_morceau(&self, mbid: &str) -> Result<Vec<Suggestion>, String> {
         let proches: Vec<Proche> = self
             .get(
-                &format!("{}/similar-recordings/json", self.labs),
+                &format!("{}/similar-recordings/json", self.labs()),
                 &[("recording_mbids", mbid), ("algorithm", ALGORITHME)],
             )
             .await?;
@@ -163,7 +172,7 @@ impl Similaires {
     async fn par_artiste(&self, mbid: &str) -> Result<Vec<Suggestion>, String> {
         let radio: HashMap<String, Vec<Radio>> = self
             .get(
-                &format!("{}/1/lb-radio/artist/{mbid}", self.api),
+                &format!("{}/1/lb-radio/artist/{mbid}", self.api()),
                 &[
                     ("mode", "easy"),
                     ("max_similar_artists", "10"),
@@ -183,7 +192,7 @@ impl Similaires {
         }
         let fiches: HashMap<String, Fiche> = self
             .get(
-                &format!("{}/1/metadata/recording/", self.api),
+                &format!("{}/1/metadata/recording/", self.api()),
                 &[
                     ("recording_mbids", ids.join(",").as_str()),
                     ("inc", "artist"),
@@ -325,7 +334,9 @@ mod tests {
     }
 
     fn similaires(f: &Faux) -> Similaires {
-        Similaires::new(&f.url, &f.url, crate::youtube::http_api())
+        let s = Similaires::new(crate::youtube::http_api());
+        s.relier(&f.url, &f.url);
+        s
     }
 
     #[test]

@@ -1,1 +1,7 @@
-- [x] Valeurs écrites à plusieurs endroits. Chacune n'a plus qu'une variable : nom du cookie de connexion (`GATEWAY_COOKIE`), fuseau (`FUSEAU`, remplace `SABLIER_FUSEAU`), personnes par salon vocal (`VOICE_MAX_PARTICIPANTS`), clé LiveKit, certificat Android, cartes IGN (`GEOPF_URL`), limites d'envoi de Griffon et Tirelire, emojis, sons et images d'un signalement. Le web reçoit les limites des API. À faire : `LIVEKIT_API_KEY` et `VOICE_MAX_PARTICIPANTS` dans la ressource LiveKit ; déployer les API avant `web`. Non vérifié : Coolify, images Docker, apps installées, Virage sur un appareil.
+- [x] Une seule variable par valeur écrite à plusieurs endroits. Cookie de connexion, fuseau, personnes par salon vocal, clé LiveKit, certificat Android, cartes IGN et limites d’envoi viennent de `plbls.env`. Le web reçoit les limites des API. Non vérifié : Coolify, images Docker, apps installées, Virage sur un appareil.
+
+## Note
+Rien
+
+## Déploiement
+Rien

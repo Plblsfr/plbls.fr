@@ -1,5 +1,5 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -18,6 +18,7 @@ export function sql(requete: string) {
 }
 
 const root = resolve(import.meta.dirname, '..', '..', '..')
+const reglages = Object.fromEntries([...readFileSync(join(root, 'plbls.env'), 'utf8').matchAll(/^([A-Z_]+)=(.*)$/gm)].map((m) => [m[1], m[2]]).filter(([cle, valeur]) => !valeur.includes('://') && !/^DATABASE_(USER|PASSWORD)$/.test(cle)))
 const procs: ChildProcess[] = []
 let livekit: ChildProcess | undefined
 let tmp = ''
@@ -77,15 +78,14 @@ webhook:
     spawn(bin, [], {
       stdio: process.env.E2E_LOGS ? 'inherit' : 'ignore',
       env: {
+        ...reglages,
         ...process.env,
         LISTEN_ADDR: '127.0.0.1:18080',
         DATABASE_URL: `${BASE}?sslmode=disable`,
         GATEWAY_URL: 'http://127.0.0.1:19000',
         GATEWAY_COOKIE: '__Secure-plbls_sid',
-        VOICE_MAX_PARTICIPANTS: '10',
-        MAX_EMOJIS: '50',
-        MAX_SOUNDS: '30',
-        MAX_SOUND_KB: '1024',
+        LISTENBRAINZ_URL: 'http://127.0.0.1:9',
+        LISTENBRAINZ_LABS_URL: 'http://127.0.0.1:9',
         ALLOWED_ORIGINS: E2E.app,
         AEGIS_URL: 'http://127.0.0.1:19000',
         AEGIS_RESOURCES_URL: 'http://127.0.0.1:18080',

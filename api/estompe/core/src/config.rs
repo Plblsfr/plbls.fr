@@ -28,6 +28,19 @@ pub struct Config {
     pub gateway_url: String,
     pub cookie: String,
     pub max_emojis: i64,
+    pub max_salons: i64,
+    pub max_roles: i64,
+    pub max_message: usize,
+    pub max_pieces_jointes: usize,
+    pub max_vocal_minutes: i64,
+    pub max_envoi_heure_octets: i64,
+    pub max_envoi_jour_octets: i64,
+    pub max_fichier_octets: i64,
+    pub max_vocal_octets: i64,
+    pub max_avatar_octets: i64,
+    pub max_fond_octets: i64,
+    pub max_emoji_octets: i64,
+    pub erreurs_jours: i32,
     pub max_sons: i64,
     pub max_son_octets: usize,
     pub allowed_origins: Vec<String>,
@@ -47,6 +60,10 @@ pub struct Config {
     pub transcribe_model: String,
     pub transcribe_alpha: bool,
     pub transcribe_language: String,
+    pub transcribe_par_heure: usize,
+    pub transcribe_simultanees: usize,
+    pub listenbrainz_url: String,
+    pub listenbrainz_labs_url: String,
     pub dictee_url: String,
     pub entracte_url: String,
     pub entracte_token: String,
@@ -113,15 +130,35 @@ impl Config {
             commun::env::url_base(&getenv, "estompe").map_err(ConfigError)?
         };
         let adresse = |k: &str| commun::env::url_requise(&getenv, k).map_err(ConfigError);
-        let nombre = |k: &str| commun::env::entier_requis(&getenv, k).map_err(ConfigError);
+        let nombre = |k: &str| commun::env::entier_requis::<usize>(&getenv, k).map_err(ConfigError);
+        let plafond = |k: &str| commun::env::entier_requis::<i64>(&getenv, k).map_err(ConfigError);
+        let taille = |k: &str, facteur: i64| {
+            plafond(k)?
+                .checked_mul(facteur)
+                .ok_or_else(|| ConfigError(format!("{k} trop grand")))
+        };
         let redis_url = commun::env::url_redis(&getenv).map_err(ConfigError)?;
         let c = Config {
             listen_addr: env("LISTEN_ADDR", ":8080"),
             database_url,
             gateway_url: commun::env::url_gateway(&getenv).map_err(ConfigError)?,
             cookie: commun::env::requise(&getenv, "GATEWAY_COOKIE").map_err(ConfigError)?,
-            max_emojis: nombre("MAX_EMOJIS")? as i64,
-            max_sons: nombre("MAX_SOUNDS")? as i64,
+            max_emojis: plafond("MAX_EMOJIS")?,
+            max_salons: plafond("MAX_CHANNELS")?,
+            max_roles: plafond("MAX_ROLES")?,
+            max_message: nombre("MAX_MESSAGE_LENGTH")?,
+            max_pieces_jointes: nombre("MAX_ATTACHMENTS")?,
+            max_vocal_minutes: plafond("MAX_VOICE_MINUTES")?,
+            max_envoi_heure_octets: taille("MAX_UPLOAD_HOUR_MB", 1 << 20)?,
+            max_envoi_jour_octets: taille("MAX_UPLOAD_DAY_MB", 1 << 20)?,
+            max_fichier_octets: taille("MAX_FILE_SIZE_MB", 1 << 20)?,
+            max_vocal_octets: taille("MAX_VOICE_SIZE_MB", 1 << 20)?,
+            max_avatar_octets: taille("MAX_AVATAR_KB", 1 << 10)?,
+            max_fond_octets: taille("MAX_BACKGROUND_KB", 1 << 10)?,
+            max_emoji_octets: taille("MAX_EMOJI_KB", 1 << 10)?,
+            erreurs_jours: commun::env::entier_requis(&getenv, "ERRORS_RETENTION_DAYS")
+                .map_err(ConfigError)?,
+            max_sons: plafond("MAX_SOUNDS")?,
             max_son_octets: nombre("MAX_SOUND_KB")? << 10,
             allowed_origins: commun::env::origines(&getenv, "ALLOWED_ORIGINS"),
             aegis: Aegis {
@@ -146,6 +183,10 @@ impl Config {
             transcribe_model: env("TRANSCRIBE_MODEL", "Systran/faster-whisper-small"),
             transcribe_alpha: get("TRANSCRIBE_ALPHA") != "false",
             transcribe_language: get("TRANSCRIBE_LANGUAGE"),
+            transcribe_par_heure: nombre("TRANSCRIBE_PAR_HEURE")?,
+            transcribe_simultanees: nombre("TRANSCRIBE_SIMULTANEES")?,
+            listenbrainz_url: adresse("LISTENBRAINZ_URL")?,
+            listenbrainz_labs_url: adresse("LISTENBRAINZ_LABS_URL")?,
             dictee_url: get("DICTEE_URL"),
             entracte_url: get("ENTRACTE_INTERNE_URL")
                 .trim_end_matches('/')
@@ -189,7 +230,9 @@ mod tests {
     use super::*;
     use std::collections::HashMap;
 
-    const OBLIGATOIRES: [(&str, &str); 14] = [
+    const OBLIGATOIRES: [(&str, &str); 16] = [
+        ("LISTENBRAINZ_URL", "http://listenbrainz"),
+        ("LISTENBRAINZ_LABS_URL", "http://labs"),
         ("MAX_EMOJIS", "50"),
         ("MAX_SOUNDS", "30"),
         ("MAX_SOUND_KB", "1024"),
@@ -226,7 +269,15 @@ mod tests {
             .map(|(k, v)| (k.to_string(), v.to_string()))
             .collect();
         m.extend(extra.iter().map(|(k, v)| (k.to_string(), v.to_string())));
-        Config::load(|k| m.get(k).cloned())
+        Config::load(|k| {
+            m.get(k).cloned().or_else(|| {
+                (!sans.contains(&k)
+                    && (k.starts_with("MAX_")
+                        || k.starts_with("TRANSCRIBE_")
+                        || k == "ERRORS_RETENTION_DAYS"))
+                    .then(|| commun::env::reglage_du_depot(k))?
+            })
+        })
     }
 
     fn erreur(r: Result<Config, ConfigError>) -> String {

@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, str::FromStr, sync::LazyLock};
 
 use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 
@@ -131,12 +131,32 @@ pub fn requise(get: impl Fn(&str) -> Option<String>, cle: &str) -> Result<String
         .ok_or_else(|| format!("{cle} manquant"))
 }
 
-pub fn entier_requis(get: impl Fn(&str) -> Option<String>, cle: &str) -> Result<usize, String> {
+pub fn entier_requis<T: FromStr + PartialOrd + From<u8>>(
+    get: impl Fn(&str) -> Option<String>,
+    cle: &str,
+) -> Result<T, String> {
     let v = requise(get, cle)?;
     v.parse()
         .ok()
-        .filter(|n| *n > 0)
+        .filter(|n| *n > T::from(0))
         .ok_or_else(|| format!("{cle} invalide : {v} (entier supérieur à 0 attendu)"))
+}
+
+pub fn connexions_max(env: &Env) -> u32 {
+    entier_requis(|k| env.get(k), "DATABASE_CONNEXIONS_MAX").unwrap_or_else(|e| {
+        eprintln!("{e}");
+        std::process::exit(1)
+    })
+}
+
+pub fn reglage_du_depot(cle: &str) -> Option<String> {
+    static VALEURS: LazyLock<HashMap<String, String>> = LazyLock::new(|| {
+        let chemin = concat!(env!("CARGO_MANIFEST_DIR"), "/../../plbls.env");
+        let mut valeurs = lire_fichier(&std::fs::read_to_string(chemin).unwrap_or_default());
+        valeurs.retain(|k, v| !v.contains("://") && !k.contains("DATABASE_"));
+        valeurs
+    });
+    VALEURS.get(cle).cloned()
 }
 
 pub fn url_requise(get: impl Fn(&str) -> Option<String>, cle: &str) -> Result<String, String> {

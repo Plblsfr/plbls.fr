@@ -49,7 +49,6 @@ pub const ENVOIS_VIDEO_MAX: i64 = 4;
 pub const FICHIERS_EN_ATTENTE_MAX: i64 = 20;
 pub const AGE_ORPHELINS: Duration = Duration::from_secs(3600);
 pub const INTERVALLE_PURGE: Duration = Duration::from_secs(10 * 60);
-const DUREE_VOCAL_MAX_MS: i64 = 5 * 60 * 1000;
 const ONDE_MAX: usize = 100;
 const DUREE_LIEN: u64 = 3600;
 const MARGE_CORPS: usize = 64 << 10;

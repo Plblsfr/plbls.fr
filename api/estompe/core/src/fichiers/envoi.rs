@@ -175,11 +175,18 @@ pub(super) async fn enregistrer_envoi(
     };
     if type_envoi == "voice" {
         let champ = |k: &str| champs.get(k).map_or("", String::as_str);
-        let Some((duree, onde)) = analyser_vocal(champ("duration_ms"), champ("waveform")) else {
+        let minutes = state.config().max_vocal_minutes;
+        let Some((duree, onde)) = analyser_vocal(
+            champ("duration_ms"),
+            champ("waveform"),
+            minutes.saturating_mul(60_000),
+        ) else {
             return write_err(
                 StatusCode::BAD_REQUEST,
                 "invalid_voice",
-                "message vocal : durée de 1 ms à 5 min et forme d'onde de 1 à 100 valeurs entre 0 et 100",
+                &format!(
+                    "message vocal : durée de 1 ms à {minutes} min et forme d'onde de 1 à 100 valeurs entre 0 et 100"
+                ),
             );
         };
         (meta.kind, meta.duree, meta.onde) = ("voice", duree, onde);

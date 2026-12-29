@@ -104,9 +104,9 @@ pub(super) fn parametre(requete: Option<&str>, nom: &str) -> String {
         .unwrap_or_default()
 }
 
-pub(super) fn analyser_vocal(duree: &str, onde: &str) -> Option<(i32, Vec<i32>)> {
+pub(super) fn analyser_vocal(duree: &str, onde: &str, max_ms: i64) -> Option<(i32, Vec<i32>)> {
     let d: i64 = duree.parse().ok()?;
-    if !(1..=DUREE_VOCAL_MAX_MS).contains(&d) {
+    if !(1..=max_ms).contains(&d) {
         return None;
     }
     let parts: Vec<&str> = onde.split(',').collect();

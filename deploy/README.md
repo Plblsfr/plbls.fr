@@ -85,7 +85,7 @@ Trois sources, de la moins prioritaire à la plus prioritaire :
    (`auth-gateway`, `aegis`, `entracte-api`, `sablier-api`, `tirelire-api`, `griffon-api`, `escale-api`, `pellicule-api`, `vigie`, `grenier-api`, `sentinelle-api`, `regie-api`, `taniere`, `estompe-api`) reçoivent
    seulement les variables dont le nom est dans leur section `environment` (une variable absente de l'onglet n'est pas transmise) ; les autres
    services ne reçoivent que ce qu'ils lisent, par interpolation (`${VAR}` dans `environment:` ou `command:`, `${VAR:?}` si obligatoire) :
-   `redis` `REDIS_PASSWORD` et `SABLIER_REDIS_PASSWORD`, `livekit` `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_TURN_DOMAIN` et `VOICE_MAX_PARTICIPANTS` (obligatoires), `web` ses URL publiques si l'onglet les redéfinit,
+   `redis` `REDIS_PASSWORD` et `SABLIER_REDIS_PASSWORD`, `livekit` `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_TURN_DOMAIN`, `VOICE_MAX_PARTICIPANTS`, `LIVEKIT_PORT_TCP`, `LIVEKIT_PORT_UDP_DEBUT` et `LIVEKIT_PORT_UDP_FIN` (obligatoires), `dictee` `DICTEE_MEMOIRE` (obligatoire), `web` ses URL publiques si l'onglet les redéfinit,
    `valhalla` `VALHALLA_TILE_URLS`, `VALHALLA_FORCE_REBUILD`, `VALHALLA_THREADS` et `VALHALLA_RECONSTRUCTION_JOURS` (facultatives, défauts dans le compose), `photon` `PHOTON_REGION`, `PHOTON_MISE_A_JOUR` et `PHOTON_MEMOIRE` (de même) ; `transcribe` et
    `cdn` n'en reçoivent aucune. Une valeur de l'onglet l'emporte sur `plbls.env` (ex. `RUST_LOG=debug`, que tracing ne lit que là), à condition d'être listée dans le service qui la lit.
 
@@ -104,6 +104,7 @@ Variables communes, de même nom et de même sens partout :
 | `GATEWAY__PASSKEYS__ANDROID_CERT` | `plbls.env` | empreinte du certificat de l'APK : gateway, web (`.well-known/assetlinks.json`) |
 | `GATEWAY__PASSKEYS__RP_ID` | `plbls.env` | site des clés d'accès (gateway), le même que dans Keycloak ; vide : clés d'accès absentes de plbls.fr |
 | `GATEWAY_COOKIE` | `plbls.env` | nom du cookie de connexion : gateway, entracte, estompe, sablier, tirelire, griffon, escale, pellicule, taniere |
+| `DATABASE_CONNEXIONS_MAX` | `plbls.env` | connexions PostgreSQL gardées par chaque backend, sauf Estompe et Régie |
 | `FUSEAU` | `plbls.env` | fuseau horaire des jours et des heures : sablier, pellicule, vigie, web |
 | `GEOPF_URL` | `plbls.env` | Géoplateforme de l'IGN (géocodage, fonds de carte) : escale, web, apps, Virage |
 | `LIVEKIT_API_KEY`, `VOICE_MAX_PARTICIPANTS` | `plbls.env` et ressource `livekit` | clé et personnes par salon vocal : estompe, `livekit` (son image ne contient pas `plbls.env` : à recopier dans sa ressource) |
@@ -145,7 +146,7 @@ Docker garde au plus 5 fichiers de 20 Mo par service (`logging` de chaque compos
 Domaines : deux hôtes, `plbls.fr` pour le web (`web` 8080, qui sert aussi `/updates/` des apps et Pellicule seule au chemin `PELLICULE_APP_CHEMIN`) et `api.plbls.fr` pour les API, un chemin
 par service retiré avant de transmettre (« strip path ») : `/security` (`auth-gateway`), `/estompe` (`estompe-api`), `/entracte`, `/regie`,
 `/sablier`, `/tirelire`, `/griffon`, `/escale`, `/pellicule`, `/grenier`, `/sentinelle` (`<service>-api`), tous sur 8080, et `/taniere` (`taniere` 8081, signalements seulement). Restent sur leur propre domaine : `vigie` 8080 (`status.plbls.fr`, page d'état et son API), `taniere` 8080 (`taniere.plbls.fr`, administration, joignable par Tailscale seulement), `livekit` 7880 (`voice.plbls.fr`) et `cdn` 8080 ;
-aucun pour `aegis` (joint par le gateway) ni `valhalla` et `photon`, internes à la stack. Ports ouverts sur l'hôte : 7881/tcp et 50000-50100/udp (WebRTC de LiveKit), et 127.0.0.1:8103 (`sentinelle-api`, pour l'agent du VPS).
+aucun pour `aegis` (joint par le gateway) ni `valhalla` et `photon`, internes à la stack. Ports ouverts sur l'hôte : `LIVEKIT_PORT_TCP` (7881) et `LIVEKIT_PORT_UDP_DEBUT` à `LIVEKIT_PORT_UDP_FIN` (50000 à 50100) pour le WebRTC de LiveKit, et 127.0.0.1:8103 (`sentinelle-api`, pour l'agent du VPS).
 Changer un domaine : `DOMAINE` et les adresses de `plbls.env` (ou des variables de la stack pour le web et les backends, sans rebuild). Les apps Windows et Android les lisent au build :
 URL du front (Vite), adresses de `native_fetch` (`build.rs` de `apps/estompe/crates/core`), CSP et adresse de mise à jour des `tauri.conf.json`, réécrites par
 `node scripts/estompe/tauri-adresses.mjs --apply` (un test du front échoue tant qu'elles ne suivent pas `plbls.env`).

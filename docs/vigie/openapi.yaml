@@ -110,6 +110,7 @@ components:
       type: object
       properties:
         today: { type: string, format: date }
+        history_days: { type: integer, description: jours affichés (`VIGIE_JOURS`) }
         updated_at: { type: string, format: date-time }
         monitors:
           type: array

@@ -15,7 +15,6 @@ use crate::{
     outils::{write_err, write_json},
 };
 
-const RECHERCHES_PAR_MINUTE: usize = 120;
 const TEXTE_MAX: usize = 200;
 const REPONSE_MAX: usize = 1 << 20;
 const ECARTES: [&str; 14] = [
@@ -113,7 +112,7 @@ pub async fn chercher(
                 .ok_or_else(|| refus("invalid_position", "rayon_km : de 1 à 200"))?,
         ),
     };
-    limiter(&state.limiteur_photon, &p, RECHERCHES_PAR_MINUTE)?;
+    limiter(&state.limiteur_photon, &p, state.config().recherches_minute)?;
     let trouves = state
         .photon
         .chercher(texte, autour, rayon)

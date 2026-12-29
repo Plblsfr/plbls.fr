@@ -21,8 +21,6 @@ use crate::{
     http::{bd, corps, cree, erreur, introuvable, ok, sans_contenu},
 };
 
-pub const CAPTURE_MAX: usize = 10 << 20;
-const PAR_HEURE: i64 = 5;
 const LOGS_MAX: usize = 40_000;
 const CATEGORIES: [&str; 7] = [
     "",
@@ -113,11 +111,14 @@ pub async fn creer(
     .fetch_one(&mut *tx)
     .await
     .map_err(bd)?;
-    if recents >= PAR_HEURE {
+    if recents >= state.config().signalements_heure {
         return Err(erreur(
             StatusCode::TOO_MANY_REQUESTS,
             "too_many_reports",
-            "5 signalements par heure au maximum",
+            &format!(
+                "{} signalements par heure au maximum",
+                state.config().signalements_heure
+            ),
         ));
     }
     let tech: BTreeMap<String, String> = n

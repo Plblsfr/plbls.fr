@@ -4,9 +4,7 @@ export type Etat = 'up' | 'down' | 'pending' | 'paused'
 export type Jour = { date: string; total: number; ok: number; latency_ms: number | null }
 export type Service = { id: number; name: string; group: string; state: Etat; since: string | null; latency_ms: number | null; days: Jour[] }
 export type Incident = { id: number; monitor_id: number; name: string; started_at: string; ended_at: string | null }
-export type Statut = { today: string; updated_at: string; monitors: Service[]; incidents: Incident[] }
-
-export const JOURS = 90
+export type Statut = { today: string; history_days: number; updated_at: string; monitors: Service[]; incidents: Incident[] }
 
 export const ETATS: Record<Etat, { label: string; icone: IconName }> = {
   up: { label: 'En ligne', icone: 'ok' },
@@ -24,11 +22,11 @@ export async function api<T>(chemin: string): Promise<T> {
   throw new Error(e?.message ?? `Erreur ${r.status}`)
 }
 
-export function calendrier(aujourdhui: string, jours: Jour[]): Jour[] {
+export function calendrier(aujourdhui: string, jours: Jour[], nombre: number): Jour[] {
   const connus = new Map(jours.map((j) => [j.date, j]))
   const fin = Date.parse(`${aujourdhui}T00:00:00Z`)
-  return Array.from({ length: JOURS }, (_, i) => {
-    const date = new Date(fin - (JOURS - 1 - i) * 86_400_000).toISOString().slice(0, 10)
+  return Array.from({ length: nombre }, (_, i) => {
+    const date = new Date(fin - (nombre - 1 - i) * 86_400_000).toISOString().slice(0, 10)
     return connus.get(date) ?? { date, total: 0, ok: 0, latency_ms: null }
   })
 }

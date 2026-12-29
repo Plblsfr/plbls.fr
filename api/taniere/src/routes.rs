@@ -40,7 +40,7 @@ fn entree(
     )
 }
 
-pub fn table() -> Vec<Entree> {
+pub fn table(capture_max: usize) -> Vec<Entree> {
     let admin = || Garde::Admin;
     vec![
         entree(
@@ -115,7 +115,7 @@ pub fn table() -> Vec<Entree> {
             Method::POST,
             "/api/signalements/{id}/captures",
             Garde::Connecte,
-            post(signalements::joindre).layer(DefaultBodyLimit::max(signalements::CAPTURE_MAX)),
+            post(signalements::joindre).layer(DefaultBodyLimit::max(capture_max)),
         ),
         entree(
             Method::GET,
@@ -195,7 +195,7 @@ async fn securite(
 }
 
 fn servies(state: &AppState, publiques: bool) -> Router<AppState> {
-    table()
+    table(state.config().capture_mo.saturating_mul(1 << 20))
         .into_iter()
         .filter(|(route, _)| match route.garde {
             Garde::Public(_) => true,
@@ -251,7 +251,7 @@ mod tests {
     type Paires = BTreeSet<(String, String)>;
 
     fn du_code() -> Paires {
-        table()
+        table(1)
             .iter()
             .map(|(r, _)| {
                 (
@@ -292,7 +292,7 @@ mod tests {
     #[test]
     fn chaque_route_a_une_permission_ou_une_exception_motivee() {
         let mut vues = std::collections::HashSet::new();
-        for (route, _) in table() {
+        for (route, _) in table(1) {
             assert!(
                 vues.insert((route.methode.clone(), route.chemin)),
                 "{} {} en double",

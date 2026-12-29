@@ -22,7 +22,7 @@ export interface AdminUser { id: string; pseudo: string; sub?: string; name?: st
 /** Tailles maximales en octets (`limits` de `GET /me`, évènement `limits.updated`), réglées dans l'administration. */
 export interface Limites { file: number; video: number; voice: number; avatar: number; camera_background: number; emoji: number }
 /** Plafonds réglés sur le serveur (`maximums` de `GET /me`). */
-export interface Maximums { participants: number; emojis: number; sounds: number; sound_bytes: number }
+export interface Maximums { participants: number; message_length: number; voice_minutes: number; emojis: number; sounds: number; sound_bytes: number }
 export interface AdminLimit { key: string; label: string; description: string; bytes: number; default: number; min: number; max: number; custom: boolean; updated_at: string | null }
 export interface AdminLimits { limits: AdminLimit[]; storage_bytes: number }
 export interface AdminStats {

@@ -109,7 +109,7 @@
   const code = $derived(codeLu?.start === ecarte ? null : codeLu)
   $effect(() => { if (!mentionLue && !codeLu) ecarte = null })
   const codeOptions = $derived(code && rows.length ? searchEmojis(rows, code.query, 8) : [])
-  const long = $derived(tropLong(text))
+  const long = $derived(tropLong(text, app.maximums.message_length))
   const canSend = $derived(!long && !files.some((f) => f.failed) && (text.trim().length > 0 || files.length > 0))
 
   $effect(() => { void options; void codeOptions; sel = 0 })
@@ -446,7 +446,7 @@
         </div>
         {#each files.filter((f) => f.refus) as f (f.key)}<p class="composer-refus" role="alert">{f.name} : {f.refus!.texte}</p>{/each}
       {/if}
-      {#if long}<p class="composer-refus" role="alert">Message trop long : 4 000 signes au plus.</p>{/if}
+      {#if long}<p class="composer-refus" role="alert">Message trop long : {app.maximums.message_length.toLocaleString('fr-FR')} signes au plus.</p>{/if}
 
       {#if voiceOn}
         <VoiceNote {convKey} hold={voiceHold} replyId={reply?.id} onclose={closeVoice} />
@@ -465,7 +465,7 @@
           {onkeydown}
           {onpaste}
         ></textarea>
-        {#if text.length > 3500}<span class="composer-count" class:over={long}>{[...text.trim()].length} / 4000</span>{/if}
+        {#if app.maximums.message_length && text.length > app.maximums.message_length - 500}<span class="composer-count" class:over={long}>{[...text.trim()].length} / {app.maximums.message_length}</span>{/if}
         <span class="gif-anchor">
           {#if gifs}<BoutonIcone icone="gif" label="GIF" class="composer-ib" onclick={() => { gif ? closeGif() : (gif = true); emoji = false; plus = false }} aria-expanded={gif} />{/if}
           {#if gif}<GifPicker onpick={sendGif} onclose={closeGif} />{/if}
