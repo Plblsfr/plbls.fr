@@ -93,7 +93,7 @@ Détails :
 
 ## Release et livraison
 
-Branche `release/…`, notes de version (Tanière › Contenu › Nouveautés), forçage de mise à jour, tags `estompe-api-v*` et `estompe-app-v*` (paquets), release GitHub commune à toute la livraison : voir `docs/estompe/release.md` (lu par `/estompe-release`).
+Branche `release/…`, notes de version (Plbls › Administration › Nouveautés), forçage de mise à jour, tags `estompe-api-v*` et `estompe-app-v*` (paquets), release GitHub commune à toute la livraison : voir `docs/estompe/release.md` (lu par `/estompe-release`).
 Les tags sont créés par la CI à la fusion de la PR de livraison. Ne jamais écraser ni supprimer un tag existant ; en secours, pousser un tag seul (`push origin <tag>`), jamais `--tags`.
 
 ## Git et GitHub
@@ -156,7 +156,7 @@ Pendant le développement, du plus rapide au plus complet : `cargo check $(scrip
   `deploy/estompe/.env.example`. **Procédure complète : `api/estompe/README.md`, section « Ajouter un bloc ».**
 - `web/estompe/` : code commun à toutes les applications. `src/components` et `src/views` : cœur (Svelte 5, runes) ; `src/lib` : état
   (`store.svelte.ts`, `voice.svelte.ts`, `prefs.svelte.ts`, `api.ts`) et interface `Platform` (`platform.ts`). UI : `plbls-ui` embarquée
-  dans `src/vendor/plbls-ui`.
+  dans `src/vendor/plbls-ui`. `src/socle` : ce que les services partagent ; un service l'utilise, jamais l'inverse, et jamais un autre service (vérifié par `src/socle/regles.test.ts`).
 - Une plateforme = un dossier : `web/estompe/plateforme/` (image nginx, `docker/`), `apps/estompe/windows/` et `apps/estompe/android/` (coques Tauri : `src/platform.ts`,
   `src-tauri/`, `scripts/`). `apps/estompe/macos/` : front de l'app Mac, compilé avec le `src-tauri` de Windows. `apps/estompe/crates/core/` : code Rust et TS commun aux deux apps Tauri. Le frontend ne teste jamais la plateforme
   (`isDesktop`, agent) : il appelle `platform` ; un comportement propre à une plateforme s'ajoute dans son dossier (voir `web/estompe/README.md`).

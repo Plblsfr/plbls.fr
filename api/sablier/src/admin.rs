@@ -297,7 +297,7 @@ mod tests {
     };
 
     #[tokio::test]
-    async fn c1_toute_route_d_administration_exige_taniere() {
+    async fn c1_toute_route_d_administration_exige_un_administrateur() {
         let Some(e) = env().await else { return };
         e.remplir("bruno").await;
         let avant = e.lignes_de("sub-bruno").await;
@@ -315,11 +315,7 @@ mod tests {
             let corps = (m != "GET").then(|| json!({"confirm": CONFIRMATION}));
             for qui in ["alice", "bruno", "personne"] {
                 let r = e.appel(Some(qui), m, &chemin, corps.clone()).await;
-                assert_eq!(
-                    r.statut,
-                    StatusCode::UNAUTHORIZED,
-                    "{m} {chemin} pour {qui}"
-                );
+                assert_eq!(r.statut, StatusCode::FORBIDDEN, "{m} {chemin} pour {qui}");
             }
         }
         assert_eq!(vues, 16);

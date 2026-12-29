@@ -50,6 +50,7 @@ pub struct CompteKc {
     pub moyens: Vec<Value>,
     pub connexion: u64,
     pub suivant: usize,
+    pub desactive: bool,
 }
 
 pub struct FauxKeycloak {
@@ -193,6 +194,10 @@ async fn modifier(State(e): State<Arc<Etat>>, Json(v): Json<Value>) -> StatusCod
         }
         return StatusCode::NO_CONTENT;
     }
+    e.compte.lock().unwrap().desactive = v["enabled"] == false;
+    if v["emailVerified"].is_null() {
+        return StatusCode::NO_CONTENT;
+    }
     assert_eq!(v["emailVerified"], true);
     if v["email"] == "prise@example.org" {
         return StatusCode::CONFLICT;
@@ -203,10 +208,10 @@ async fn modifier(State(e): State<Arc<Etat>>, Json(v): Json<Value>) -> StatusCod
 
 async fn compte(State(e): State<Arc<Etat>>, Path(id): Path<String>) -> Response {
     match id.as_str() {
-        "u1" => {
-            let email = e.compte.lock().unwrap().email.clone();
+        "u1" | "a-suspendre" => {
+            let c = e.compte.lock().unwrap().clone();
             Json(json!({
-                "id": id, "enabled": true, "username": "alice", "firstName": "Alice", "email": email,
+                "id": id, "enabled": !c.desactive, "username": "alice", "firstName": "Alice", "email": c.email,
             }))
             .into_response()
         }
@@ -246,6 +251,7 @@ impl FauxKeycloak {
                 moyens: vec![],
                 connexion: 0,
                 suivant: 0,
+                desactive: false,
             }),
         });
         let app = Router::new()
@@ -286,10 +292,14 @@ impl FauxKeycloak {
     }
 
     pub fn signer(&self, aud: &str, nonce: Option<&str>, exp: u64) -> String {
+        self.signer_pour("u1", aud, nonce, exp)
+    }
+
+    pub fn signer_pour(&self, sub: &str, aud: &str, nonce: Option<&str>, exp: u64) -> String {
         let mut h = Header::new(Algorithm::RS256);
         h.kid = Some("k1".into());
         let mut c = json!({
-            "sub": "u1", "auth_time": self.compte().connexion, "iss": self.etat.issuer, "aud": aud, "azp": "web", "exp": exp, "sid": "s1",
+            "sub": sub, "auth_time": self.compte().connexion, "iss": self.etat.issuer, "aud": aud, "azp": "web", "exp": exp, "sid": "s1",
             "preferred_username": "alice", "email": "alice@example.org",
         });
         if let Some(n) = nonce {

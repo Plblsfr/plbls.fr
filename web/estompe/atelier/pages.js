@@ -211,6 +211,30 @@ export const PAGES = [
    {
     "n": "Partage et données",
     "h": "#/stats/partage"
+   },
+   {
+    "n": "Administration",
+    "h": "#/stats/admin"
+   },
+   {
+    "n": "Admin, une personne",
+    "h": "#/stats/admin/personnes/kc-theo"
+   },
+   {
+    "n": "Admin, totaux",
+    "h": "#/stats/admin/totaux"
+   },
+   {
+    "n": "Admin, journal",
+    "h": "#/stats/admin/journal"
+   },
+   {
+    "n": "Admin, trophées",
+    "h": "#/stats/admin/trophees"
+   },
+   {
+    "n": "Admin, nouveau trophée",
+    "h": "#/stats/admin/trophees/nouveau"
    }
   ]
  },
@@ -433,6 +457,43 @@ export const PAGES = [
    {
     "n": "Journal",
     "h": "#/s/4650aae6-918e-48c7-a003-5f79f7ce90bf/parametres/audit"
+   }
+  ]
+ },
+ {
+  "nom": "Administration",
+  "pages": [
+   {
+    "n": "Statistiques",
+    "h": "#/admin/stats"
+   },
+   {
+    "n": "Serveurs",
+    "h": "#/admin/servers"
+   },
+   {
+    "n": "Badges",
+    "h": "#/admin/badges"
+   },
+   {
+    "n": "Nouveautés",
+    "h": "#/admin/nouveautes"
+   },
+   {
+    "n": "Évènements",
+    "h": "#/admin/evenements"
+   },
+   {
+    "n": "Écrire aux gens",
+    "h": "#/admin/bot"
+   },
+   {
+    "n": "Limites",
+    "h": "#/admin/limites"
+   },
+   {
+    "n": "Journal",
+    "h": "#/admin/logs"
    }
   ]
  },

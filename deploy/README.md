@@ -75,17 +75,17 @@ coupe la recherche de magasins pendant ce temps. `PHOTON_MEMOIRE` (`1g`) limite 
 
 Trois sources, de la moins prioritaire à la plus prioritaire :
 
-1. **Défauts du code** (`config/default.toml` de security et aegis ; valeurs par défaut des autres).
+1. **Défauts du code** (`config/default.toml` de security et aegis ; valeurs par défaut des autres), jamais une adresse : une adresse absente arrête le service, qui nomme la variable.
 2. **[`plbls.env`](../plbls.env)** (racine du dépôt) : toutes les valeurs non secrètes de production, copiées dans chaque image au build
    (`/etc/plbls.env`, autre chemin par `PLBLS_ENV`). Format `CLE=valeur`, sans guillemets ni interpolation. Changer une valeur = une PR,
    puis les images reconstruites par la CI. `web` en lit `API_URL`, `GATEWAY_URL`, `VOICE_URL`, `KEYCLOAK_ISSUER`,
-   `ENTRACTE_PUBLIC_URL`, `SABLIER_PUBLIC_URL`, `TIRELIRE_PUBLIC_URL`, `GRIFFON_PUBLIC_URL`, `PELLICULE_PUBLIC_URL`, `ESCALE_PUBLIC_URL` et `TANIERE_PUBLIC_URL` au démarrage.
+   `ENTRACTE_PUBLIC_URL`, `SABLIER_PUBLIC_URL`, `TIRELIRE_PUBLIC_URL`, `GRIFFON_PUBLIC_URL`, `PELLICULE_PUBLIC_URL`, `ESCALE_PUBLIC_URL`, `TANIERE_URL` et `TANIERE_PUBLIC_URL` au démarrage.
 3. **Environnement du conteneur** : les variables de la stack, qui reprennent [`.env.example`](.env.example) puis le `.env.example`
    de chaque projet, mis bout à bout. L'outil de déploiement les écrit dans `.env` à côté du compose à chaque déploiement. Les backends Rust
    (`auth-gateway`, `aegis`, `entracte-api`, `sablier-api`, `tirelire-api`, `griffon-api`, `escale-api`, `pellicule-api`, `vigie`, `grenier-api`, `sentinelle-api`, `regie-api`, `taniere`, `estompe-api`) reçoivent
    seulement les variables dont le nom est dans leur section `environment` (une variable absente de l'onglet n'est pas transmise) ; les autres
    services ne reçoivent que ce qu'ils lisent, par interpolation (`${VAR}` dans `environment:` ou `command:`, `${VAR:?}` si obligatoire) :
-   `redis` `REDIS_PASSWORD` et `SABLIER_REDIS_PASSWORD`, `livekit` `LIVEKIT_API_SECRET` et `LIVEKIT_TURN_DOMAIN` (facultative), `web` ses URL publiques si l'onglet les redéfinit,
+   `redis` `REDIS_PASSWORD` et `SABLIER_REDIS_PASSWORD`, `livekit` `LIVEKIT_API_SECRET` et `LIVEKIT_TURN_DOMAIN` (obligatoires), `web` ses URL publiques si l'onglet les redéfinit,
    `valhalla` `VALHALLA_TILE_URLS`, `VALHALLA_FORCE_REBUILD`, `VALHALLA_THREADS` et `VALHALLA_RECONSTRUCTION_JOURS` (facultatives, défauts dans le compose), `photon` `PHOTON_REGION`, `PHOTON_MISE_A_JOUR` et `PHOTON_MEMOIRE` (de même) ; `transcribe` et
    `cdn` n'en reçoivent aucune. Une valeur de l'onglet l'emporte sur `plbls.env` (ex. `RUST_LOG=debug`, que tracing ne lit que là), à condition d'être listée dans le service qui la lit.
 
@@ -96,13 +96,15 @@ Variables communes, de même nom et de même sens partout :
 | `DATABASE_URL`, `DATABASE_USER` / `DATABASE_PASSWORD` | `plbls.env` / Vault `secret/commun` | aegis, entracte, estompe, sablier, tirelire, griffon, escale, pellicule, vigie, grenier, taniere : chacun ajoute sa base (son nom) au serveur `DATABASE_URL` ; Sentinelle aussi, avec son propre compte (`SENTINELLE_DATABASE_USER`, `SENTINELLE_DATABASE_PASSWORD`) |
 | `REDIS_URL` / `REDIS_PASSWORD` | `plbls.env` / Vault `secret/commun` | `redis` (mot de passe), auth-gateway, aegis, estompe (URL avec le mot de passe) |
 | `SABLIER_REDIS_URL` / `SABLIER_REDIS_PASSWORD`, `SABLIER_FILE_MAX` | `plbls.env` / Vault `secret/commun` | file d'évènements des statistiques : `redis` (mot de passe de l'utilisateur ACL `sablier`), Sablier (lecture), Entracte, Estompe et Escale (émission) ; URL avec l'utilisateur, le mot de passe y est ajouté ; plafond de la file |
+| `DOMAINE` | `plbls.env` | domaine de Plbls : cookie de session, origines acceptées et expéditeur des e-mails (gateway), contrôle des adresses en dur |
+| `WEB_PUBLIC_URL` | `plbls.env` | adresse du web : première origine acceptée par chaque backend (les `*_ALLOWED_ORIGINS` n'ajoutent que celles des apps), liens partagés, retour de connexion et de la banque |
 | `GATEWAY_URL`, `GATEWAY_INTERNE_URL` | `plbls.env` | gateway public (navigateurs) ; le même par le réseau Docker pour aegis, entracte, estompe, sablier, tirelire, griffon, escale, pellicule, taniere (aucun appel entre services ne sort du VPS) |
 | `GATEWAY_IDENTITE_SECRET`, `GATEWAY_INTERNE_TOKEN` | Vault `secret/commun` | en-têtes d'identité signés (gateway, aegis) ; Bearer des routes `/internal/*` du gateway (gateway, aegis, Tanière) |
 | `GATEWAY__SMTP__URL`, `GATEWAY__SMTP__FROM` | Vault `secret/security` (l'expéditeur est facultatif) | envoi du code de changement d'adresse e-mail (gateway) |
 | `GATEWAY__PASSKEYS__RP_ID` | `plbls.env` | site des clés d'accès (gateway), le même que dans Keycloak ; vide : clés d'accès absentes de plbls.fr |
 | `AEGIS_URL`, `AEGIS_REDIS_PREFIX` | `plbls.env` | aegis et ses clients |
 | `TANIERE_ROLE` | `plbls.env` | rôle Keycloak des administrateurs (Tanière, aegis) |
-| `TANIERE_TOKEN` | Vault `secret/commun` | Tanière (appel) et Estompe, Régie, Sablier, Vigie, Grenier, Sentinelle (administration) |
+| `TANIERE_TOKEN` | Vault `secret/commun` | Tanière (appel) et aegis, Régie, Vigie, Grenier, Sentinelle (administration) |
 | `AEGIS_TOKEN_<APPLICATION>` | Vault `secret/<client>` | le client (son jeton) et aegis, qui accepte chaque variable du préfixe comme service `<nom>` en minuscules |
 | `ENTRACTE_INTERNE_URL`, `ENTRACTE_SERVICE_TOKEN` | `plbls.env` / Vault `secret/entracte` | Entracte et le salon cinéma d'Estompe |
 | `SABLIER_ESTOMPE_URL`, `SABLIER_ESTOMPE_TOKEN` | `plbls.env` / Vault `secret/sablier` | Sablier (appel) et Estompe (jeton attendu par `GET /internal/profile-visible`) : visibilité d'un profil avant de servir des statistiques partagées |
@@ -135,15 +137,15 @@ Estompe garde en plus le détail de ses échanges, corps courts compris (`api/es
 Docker garde au plus 5 fichiers de 20 Mo par service (`logging` de chaque compose). Chaque service envoie aussi ses lignes à Sentinelle, sans le détail des échanges d'Estompe
 ([`docs/sentinelle`](../docs/sentinelle/README.md)).
 
-Domaines : deux hôtes, `plbls.fr` pour le web (`web` 8080, qui sert aussi `/updates/` des apps) et `api.plbls.fr` pour les API, un chemin
+Domaines : deux hôtes principaux, `plbls.fr` pour le web (`web` 8080, qui sert aussi `/updates/` des apps) et `api.plbls.fr` pour les API, un chemin
 par service retiré avant de transmettre (« strip path ») : `/security` (`auth-gateway`), `/estompe` (`estompe-api`), `/entracte`, `/regie`,
-`/sablier`, `/tirelire`, `/griffon`, `/escale`, `/pellicule`, `/grenier`, `/sentinelle` (`<service>-api`), tous sur 8080. Restent sur leur propre domaine : `vigie` 8080 (`status.plbls.fr`, page d'état et son API), `taniere` 8080 (`taniere.plbls.fr`, administration), `livekit` 7880 (`voice.plbls.fr`) et `cdn` 8080 ;
+`/sablier`, `/tirelire`, `/griffon`, `/escale`, `/pellicule`, `/grenier`, `/sentinelle` (`<service>-api`), tous sur 8080, et `/taniere` (`taniere` 8081, signalements seulement). Restent sur leur propre domaine : `vigie` 8080 (`status.plbls.fr`, page d'état et son API), `taniere` 8080 (`taniere.plbls.fr`, administration, joignable par Tailscale seulement), `pellicule.plbls.fr` (Pellicule seule, second domaine de `web` 8080, à déclarer aussi dans `PELLICULE_ALLOWED_ORIGINS`), `livekit` 7880 (`voice.plbls.fr`) et `cdn` 8080 ;
 aucun pour `aegis` (joint par le gateway) ni `valhalla` et `photon`, internes à la stack. Ports ouverts sur l'hôte : 7881/tcp et 50000-50100/udp (WebRTC de LiveKit), et 127.0.0.1:8103 (`sentinelle-api`, pour l'agent du VPS).
-Changer un domaine : les variables de `plbls.env` (ou des variables de la stack pour le web et les backends, sans rebuild). Les apps Windows et Android les lisent au build :
+Changer un domaine : `DOMAINE` et les adresses de `plbls.env` (ou des variables de la stack pour le web et les backends, sans rebuild). Les apps Windows et Android les lisent au build :
 URL du front (Vite), adresses de `native_fetch` (`build.rs` de `apps/estompe/crates/core`), CSP et adresse de mise à jour des `tauri.conf.json`, réécrites par
 `node scripts/estompe/tauri-adresses.mjs --apply` (un test du front échoue tant qu'elles ne suivent pas `plbls.env`).
 Relais TURN de LiveKit sur 443 pour les réseaux qui ne laissent passer que le web : un routeur TCP Traefik (étiquettes du service `livekit`, pas un domaine du reverse proxy)
-termine le TLS de `turn.plbls.fr` (`LIVEKIT_TURN_DOMAIN`, facultative, défaut dans le compose) et transmet à `livekit:5349` (`turn.external_tls`) ; il faut un enregistrement DNS de ce domaine vers le VPS, aucun port de plus.
+termine le TLS de `turn.plbls.fr` (`LIVEKIT_TURN_DOMAIN`, obligatoire) et transmet à `livekit:5349` (`turn.external_tls`) ; il faut un enregistrement DNS de ce domaine vers le VPS, aucun port de plus.
 
 Durcissement : images tierces épinglées par `tag@sha256` (Renovate met les digests à jour). `web` et `cdn` sont construits
 sur `nginxinc/nginx-unprivileged` (utilisateur 101, port 8080) ; le volume `cdn-data` doit appartenir à cet utilisateur

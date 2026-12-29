@@ -131,6 +131,14 @@ mod tests {
             "PUT /v1/admin/rules/{id}",
             "DELETE /v1/admin/rules/{id}",
             "GET /v1/admin/audit",
+            "POST /v1/access-requests",
+            "GET /v1/access-requests",
+            "GET /v1/admin/access-requests",
+            "DELETE /v1/admin/access-requests/{id}",
+            "GET /v1/admin/administrators",
+            "PUT /v1/admin/accounts/{sub}/suspension",
+            "DELETE /v1/admin/accounts/{sub}/suspension",
+            "GET /v1/administrators/{sub}",
         ];
         for a in attendues {
             assert!(

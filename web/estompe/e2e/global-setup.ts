@@ -83,6 +83,7 @@ webhook:
         GATEWAY_URL: 'http://127.0.0.1:19000',
         ALLOWED_ORIGINS: E2E.app,
         AEGIS_URL: 'http://127.0.0.1:19000',
+        AEGIS_RESOURCES_URL: 'http://127.0.0.1:18080',
         AEGIS_TOKEN_ESTOMPE: 'jeton-de-test',
         DATA_DIR: join(tmp, 'data'),
         LIVEKIT_URL: 'ws://127.0.0.1:7880',

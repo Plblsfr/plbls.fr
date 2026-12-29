@@ -1,11 +1,12 @@
 # Routes de production : une entrée [[routes]] par micro-service, ajoutée au fil de leur extraction du monolithe.
 # Embarqué dans l'image (COPY config) : une modification demande un commit, la CI, puis un redéploiement. Modèle : routes.example.toml.
+# upstream = "$VARIABLE" : adresse lue dans plbls.env ou l'environnement.
 # Aucune route pour l'instant : seuls /auth/*, /healthz et /readyz sont actifs.
 
 # aegis : permissions des comptes (administration depuis Estompe, droits du connecté). L'administration est jugée par aegis
 # (rôle Keycloak administrateur). aegis lit le même GATEWAY_IDENTITE_SECRET.
 [[routes]]
 prefix = "/api/aegis"
-upstream = "http://aegis:8080"
+upstream = "$AEGIS_URL"
 strip_prefix = true
 roles = ["user"]

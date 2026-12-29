@@ -13,6 +13,11 @@ test('refuse le domaine, ses sous-domaines et ses adresses e-mail', () => {
     assert.deepEqual(refusees(code), [1], code)
 })
 
+test('refuse l\'adresse interne d\'un service, pas celle du poste de dev', () => {
+  for (const code of ['env("AEGIS_URL", "http://aegis:8080")', 'url: ws://estompe-dictee:8080/x']) assert.deepEqual(refusees(code), [1], code)
+  for (const code of ['http://localhost:5173', 'http://127.0.0.1:8080', 'https://api.open-meteo.com']) assert.deepEqual(refusees(code), [], code)
+})
+
 test('accepte le nom du site dans un texte, les commentaires et les autres domaines', () => {
   for (const code of ['<p>Ton compte exemple.fr est prêt</p>', '# ex. https://api.exemple.fr', '  // https://exemple.fr', 'https://github.com/moi/exemple.fr', 'https://monexemple.fr', 'https://exemple.fr.test'])
     assert.deepEqual(refusees(code), [], code)

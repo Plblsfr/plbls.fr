@@ -10,6 +10,7 @@ pub mod http;
 pub mod interne;
 pub mod relais;
 pub mod routes;
+pub mod signalements;
 
 #[cfg(test)]
 mod tests_api;
@@ -29,14 +30,30 @@ pub static MIGRATIONS: sqlx::migrate::Migrator = sqlx::migrate::Migrator {
 };
 
 pub async fn serve(
-    listener: TcpListener,
+    prive: TcpListener,
+    public: TcpListener,
     state: AppState,
     arret: impl Future<Output = ()> + Send + 'static,
 ) -> std::io::Result<()> {
-    axum::serve(
-        listener,
-        routes::routeur(state).into_make_service_with_connect_info::<SocketAddr>(),
-    )
-    .with_graceful_shutdown(arret)
-    .await
+    let (fin, finie) = tokio::sync::watch::channel(());
+    let servir = |ecoute: TcpListener, routeur: axum::Router| {
+        let mut finie = finie.clone();
+        axum::serve(
+            ecoute,
+            routeur.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .with_graceful_shutdown(async move {
+            finie.changed().await.ok();
+        })
+        .into_future()
+    };
+    tokio::spawn(async move {
+        arret.await;
+        drop(fin);
+    });
+    tokio::try_join!(
+        servir(prive, routes::routeur(state.clone())),
+        servir(public, routes::routeur_public(state)),
+    )?;
+    Ok(())
 }

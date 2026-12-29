@@ -6,7 +6,7 @@
   import { notify } from '../lib/ui'
   import { openProfile } from '../lib/profile.svelte'
   import { openSettings } from '../lib/settings.svelte'
-  import { openReport } from '../blocks/signalements/report.svelte'
+  import { openReport } from '../sections/signalements/report.svelte'
   import type { Status } from '../lib/types'
 
   const STATUSES: [Status, string][] = [['online', 'En ligne'], ['idle', 'Absent'], ['dnd', 'Ne pas déranger']]
@@ -31,7 +31,7 @@
   import VoiceTimer from './VoiceTimer.svelte'
   import RoleBadge from './RoleBadge.svelte'
   import { badge, isBot, oldestSince } from '../lib/format'
-  import { router, hrefs } from '../lib/route.svelte'
+  import { router, hrefs, nomDeRoute } from '../lib/route.svelte'
   import { channelKey, dmKey, isVoiceKind } from '../lib/types'
   import { voice } from '../blocks/vocal/voice.svelte'
   import { apercuEcran } from '../blocks/vocal/apercu'
@@ -63,7 +63,7 @@
 
   const route = $derived(router.page)
   const horsService = $derived(integre === 'discussions')
-  const service = $derived(horsService || app.manque(route.name) ? undefined : ongletsService(route))
+  const service = $derived(horsService || app.manque(nomDeRoute(route)) ? undefined : ongletsService(route))
   const space = $derived(!horsService && route.name === 'space' ? platform.spaces.find((s) => s.id === route.space) : undefined)
   const detail = $derived(serverId ? app.details[serverId] : undefined)
   const voiceChannel = $derived(voice.channelId ? app.channel(voice.channelId) : null)

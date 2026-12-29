@@ -203,11 +203,13 @@ pub async fn postgres() -> Option<(BasePostgres, String)> {
 }
 
 pub const URL: &str = "https://taniere.test";
+pub const PLBLS: &str = "https://plbls.test";
 
 pub struct Env {
     pub _base: BasePostgres,
     pub dossier: tempfile::TempDir,
     pub app: Router,
+    pub public: Router,
     pub state: AppState,
     pub gateway: Faux,
     pub service: Faux,
@@ -215,7 +217,8 @@ pub struct Env {
 
 pub async fn faux_gateway() -> Faux {
     faux(|r| {
-        let qui = r.entete("cookie").replace("__Secure-plbls_sid=", "");
+        let qui = r.entete("cookie").replace("__Secure-plbls_sid=", "")
+            + &r.entete("authorization").replace("Bearer ", "");
         if r.chemin == "/auth/me" {
             return match qui.as_str() {
                 "" | "inconnu" => (401, vec![]),
@@ -266,8 +269,11 @@ pub async fn env_avec(
             "GATEWAY_INTERNE_URL" => &gateway.url,
             "GATEWAY_INTERNE_TOKEN" => "jeton-gateway",
             "TANIERE_TOKEN" => "jeton-taniere",
-            "TANIERE_PUBLIC_URL" => URL,
-            "GATEWAY_URL" | "WEB_PUBLIC_URL" | "TANIERE_API_URL" | "COOLIFY_URL" => &service.url,
+            "TANIERE_URL" => URL,
+            "TANIERE_ALLOWED_ORIGINS" => PLBLS,
+            "GATEWAY_URL" | "WEB_PUBLIC_URL" | "TANIERE_API_URL" | "TANIERE_COOLIFY_URL" => {
+                &service.url
+            }
             "COOLIFY_TOKEN" => "jeton-coolify",
             "TANIERE_WEB_DIR" => &web,
             _ if k.starts_with("TANIERE_") && k.ends_with("_URL") => &service.url,
@@ -293,6 +299,7 @@ pub async fn env_avec(
         _base: base,
         dossier,
         app: routes::routeur(state.clone()),
+        public: routes::routeur_public(state.clone()),
         state,
         gateway,
         service,
@@ -328,6 +335,11 @@ pub async fn requete(app: &Router, req: axum::http::Request<Body>) -> Rep {
 }
 
 impl Env {
+    pub async fn lus(&self, qui: &str) -> Rep {
+        self.appel(qui, "GET", "/api/signalements", Some(PLBLS), None)
+            .await
+    }
+
     pub async fn get(&self, qui: &str, chemin: &str) -> Rep {
         self.appel(qui, "GET", chemin, None, None).await
     }
@@ -353,6 +365,11 @@ impl Env {
             b = b.header("origin", o);
         }
         let corps = corps.map_or_else(Body::empty, |c| Body::from(c.to_string()));
-        requete(&self.app, b.body(corps).unwrap()).await
+        let app = if origine == Some(PLBLS) {
+            &self.public
+        } else {
+            &self.app
+        };
+        requete(app, b.body(corps).unwrap()).await
     }
 }

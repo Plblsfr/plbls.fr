@@ -539,7 +539,7 @@ Pastille arrondie (`v-chip`) : simple, à bascule (avec `onclick`) ou retirable 
 
 ### Icon
 
-Icône du jeu v3 (SVG en ligne, `currentColor`). Les anciens noms (`search`, `pin`…) renvoient vers le jeu v3. Exceptions : `entracte`, `stats`, `comptes`, `notes`, `voyages`, `regie`, `clips`, `administration`, `estompe`, `ia`, `pellicule` et `plbls` sont les logos des services Entracte, Sablier, Tirelire, Griffon, Escale, Régie, de Clips (app Windows), de l’administration d’Estompe, d’Estompe lui-même, de l’IA locale, de Pellicule et de plbls, dans leurs propres couleurs ; leur corps bleu nuit suit `--logo-corps` (sinon `--logo-encre`, lavande dans les thèmes sombres).
+Icône du jeu v3 (SVG en ligne, `currentColor`). Les anciens noms (`search`, `pin`…) renvoient vers le jeu v3. Exceptions : `entracte`, `stats`, `comptes`, `notes`, `voyages`, `regie`, `clips`, `administration`, `estompe`, `ia`, `pellicule` et `plbls` sont les logos des services Entracte, Sablier, Tirelire, Griffon, Escale, Régie, de Clips (app Windows), de l’administration d’Estompe, d’Estompe lui-même, de l’IA locale, de Pellicule et de plbls, dans leurs propres couleurs ; leur corps bleu nuit suit `--logo-corps` (sinon `--logo-encre`, lavande dans les thèmes sombres), sauf celui de Pellicule, posé sur son propre disque clair.
 
 | Prop | Type | Défaut | Rôle |
 |---|---|---|---|
@@ -773,7 +773,7 @@ Valeur en lecture seule à copier. Balise `<plbls-copy-field label value>` pour 
 <div class="plbls-copy-field" style="width: 100%">
   <span class="plbls-copy-field__label">Lien d’invitation</span>
   <div class="plbls-copy-field__ligne">
-    <input class="plbls-copy-field__valeur" readonly aria-label="Lien d’invitation" value="https://plbls.fr/i/exemple">
+    <input class="plbls-copy-field__valeur" readonly aria-label="Lien d’invitation" value="https://exemple.fr/i/exemple">
     <button class="plbls-copy-field__copier" type="button">Copier</button>
   </div>
 </div>

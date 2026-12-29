@@ -84,7 +84,7 @@ mod tests {
         assert_eq!(c.gateway_url, "https://gw");
         assert!(c.aegis.is_none() && c.aegis_virage.is_none() && c.estompe.is_none());
         assert!(c.origines.is_empty());
-        assert_eq!(c.reglages.valhalla_url, crate::reglages::VALHALLA_DEFAUT);
+        assert_eq!(c.reglages.valhalla_url, "");
     }
 
     #[test]

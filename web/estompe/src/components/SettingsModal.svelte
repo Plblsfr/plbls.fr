@@ -34,7 +34,8 @@
   import SettingsTelechargements from './SettingsTelechargements.svelte'
   import SettingsVirage from './SettingsVirage.svelte'
   import SettingsRaccourcis from './SettingsRaccourcis.svelte'
-  import SettingsReports from '../blocks/signalements/SettingsReports.svelte'
+  import { config } from '../lib/config'
+  import SettingsReports from '../sections/signalements/SettingsReports.svelte'
   import SettingsNouveautes from './nouveautes/SettingsNouveautes.svelte'
   import { nouveautes } from '../lib/nouveautes.svelte'
 
@@ -239,7 +240,7 @@
         <SettingsNouveautes />
 
       {:else if tab === 'reports'}
-        {#if app.on('signalements') && app.peut('reports.create')}<SettingsReports />{/if}
+        {#if config.taniereApiUrl}<SettingsReports />{/if}
 
       {:else if tab === 'appearance'}
         <fieldset class="p-section">

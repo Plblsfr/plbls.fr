@@ -2,7 +2,8 @@
   import { Attente, Bouton, EtatVide, saisir } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { completerEntete } from '../../lib/entete.svelte'
-  import { hrefs, router } from '../../lib/route.svelte'
+  import { router } from '../../lib/route.svelte'
+  import { hrefPellicule } from './vues'
   import { notify } from '../../lib/ui'
   import PelliculeAlbumsCartes from './PelliculeAlbumsCartes.svelte'
   import { pellicule } from './pellicule.svelte'
@@ -17,7 +18,7 @@
   async function nouveau() {
     const nom = (await saisir({ titre: 'Nouvel album', action: 'Créer', saisie: { label: 'Nom de l’album' } }))?.trim()
     if (!nom) return
-    try { router.go(hrefs.pellicule('album', (await pellicule.creerAlbum(nom)).id)) } catch (e) { notify.error(e, 'Impossible de créer l’album.') }
+    try { router.go(hrefPellicule('album', (await pellicule.creerAlbum(nom)).id)) } catch (e) { notify.error(e, 'Impossible de créer l’album.') }
   }
 </script>
 

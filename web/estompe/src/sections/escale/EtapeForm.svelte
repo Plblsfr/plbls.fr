@@ -4,7 +4,7 @@
   import { fermableParRetour } from '../../lib/retour'
   import type { Etape, EtapeEntree, Jour, TypeEtape } from './api'
   import { heureNuit, insertion, NUIT_DEFAUT, nouvelleEtape, TYPES, typeParDefaut, typesPossibles, versEntree } from './etapes'
-  import { enFrance } from './geo'
+  import { enFrance } from '../../socle/carte/geo'
   import { local, vers } from './formats'
   import type { Lieu } from './geocodage'
   import RechercheLieu from './RechercheLieu.svelte'

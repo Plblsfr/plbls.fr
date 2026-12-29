@@ -1,13 +1,13 @@
 <script lang="ts">
-  import { app } from '../lib/store.svelte'
-  import Avatar from './Avatar.svelte'
+  import { initials } from '../lib/format'
+  import { messagerie, nomDuCompte } from '../socle/messagerie'
 
   let { sub = '', nom, detail = false }: { sub?: string | null; nom: string; detail?: boolean } = $props()
-  const connu = $derived(app.duCompte(sub))
-  const affiche = $derived(app.nomDuCompte(sub, nom))
+  const m = messagerie()
+  const affiche = $derived(nomDuCompte(sub, nom))
 </script>
 
-<span class="pc-compte"><Avatar pseudo={affiche} userId={connu?.id} size="sm" /><span class="v-ell">{affiche}</span>{#if detail && nom !== affiche}<span class="pc-origine v-ell">{nom}</span>{/if}</span>
+<span class="pc-compte">{#if m}<m.Avatar pseudo={affiche} userId={m.idDuCompte(sub)} size="sm" />{:else}<span class="plbls-avatar plbls-avatar--sm" data-initiales={initials(affiche)} aria-hidden="true"></span>{/if}<span class="v-ell">{affiche}</span>{#if detail && nom !== affiche}<span class="pc-origine v-ell">{nom}</span>{/if}</span>
 
 <style>
   .pc-compte { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; vertical-align: middle; }

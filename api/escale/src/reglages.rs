@@ -1,6 +1,5 @@
 use std::time::Duration;
 
-pub const VALHALLA_DEFAUT: &str = "http://valhalla:8002";
 pub const CARBURANTS_DEFAUT: &str = "https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/prix-des-carburants-en-france-flux-instantane-v2/exports/json";
 pub const BISON_FUTE_DEFAUT: &str = "https://tipi.bison-fute.gouv.fr/bison-fute-ouvert/publicationsDIR/Evenementiel-DIR/grt/RRN/content.xml";
 pub const RADARS_DEFAUT: &str = "https://www.data.gouv.fr/api/1/datasets/6712583387af110196942793/";
@@ -13,7 +12,6 @@ pub const PARKINGS_DEFAUT: &str =
 pub const ENSEIGNES_DEFAUT: &str =
     "https://www.data.gouv.fr/api/1/datasets/r/0207ded0-2d19-47af-b1a6-62915ec1b721";
 pub const METEO_DEFAUT: &str = "https://api.open-meteo.com";
-pub const PHOTON_DEFAUT: &str = "http://photon:2322";
 pub const VALHALLA_TUILES_DEFAUT: &str = "/valhalla/valhalla_tiles.tar";
 pub const TRAFIC_DEFAUT: &str =
     "https://tipi.bison-fute.gouv.fr/bison-fute-ouvert/publicationsDIR/";
@@ -67,7 +65,7 @@ impl Reglages {
                 .unwrap_or(defaut)
         };
         Self {
-            valhalla_url: texte("ESCALE_VALHALLA_URL", VALHALLA_DEFAUT),
+            valhalla_url: texte("ESCALE_VALHALLA_URL", ""),
             valhalla_tuiles: texte("ESCALE_VALHALLA_TUILES", VALHALLA_TUILES_DEFAUT),
             carburants_url: texte("ESCALE_CARBURANTS_URL", CARBURANTS_DEFAUT),
             carburants_periode: Duration::from_secs(nombre("ESCALE_CARBURANTS_MINUTES", 60) * 60),
@@ -90,7 +88,7 @@ impl Reglages {
             parkings_url: texte("ESCALE_PARKINGS_URL", PARKINGS_DEFAUT),
             enseignes_url: texte("ESCALE_ENSEIGNES_URL", ENSEIGNES_DEFAUT),
             meteo_url: texte("ESCALE_METEO_URL", METEO_DEFAUT),
-            photon_url: texte("ESCALE_PHOTON_URL", PHOTON_DEFAUT),
+            photon_url: texte("ESCALE_PHOTON_URL", ""),
             trafic_url: texte("ESCALE_TRAFIC_URL", TRAFIC_DEFAUT),
             reperes_url: texte("ESCALE_REPERES_URL", REPERES_DEFAUT),
             prives: false,
@@ -105,7 +103,7 @@ mod tests {
     #[test]
     fn valeurs_par_defaut_et_vides() {
         let r = Reglages::default();
-        assert_eq!(r.valhalla_url, VALHALLA_DEFAUT);
+        assert_eq!((r.valhalla_url.as_str(), r.photon_url.as_str()), ("", ""));
         assert_eq!(r.carburants_periode, Duration::from_secs(3600));
         assert_eq!((r.datatourisme_url.as_str(), r.peage_cents_km), ("", 9));
         let r = Reglages::depuis(|k| match k {

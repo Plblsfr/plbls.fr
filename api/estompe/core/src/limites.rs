@@ -286,13 +286,13 @@ const DOC: &[Doc] = &[
     (
         HttpMethod::Get,
         "/admin/limits",
-        "Limites de stockage (valeur en octets, valeur par défaut, bornes) et place occupée par les fichiers. Réservé à Tanière",
+        "Limites de stockage (valeur en octets, valeur par défaut, bornes) et place occupée par les fichiers. Réservé aux administrateurs",
         &[("200", "ok — {limits, storage_bytes}"), NON_AUTH, INTERDIT],
     ),
     (
         HttpMethod::Put,
         "/admin/limits/{key}",
-        "Modifie une limite (`bytes`, entre `min` et `max`) ; les comptes connectés reçoivent `limits.updated`. Journalisé. Réservé à Tanière",
+        "Modifie une limite (`bytes`, entre `min` et `max`) ; les comptes connectés reçoivent `limits.updated`. Journalisé. Réservé aux administrateurs",
         &[
             ("200", "ok"),
             ("400", "bad_request / invalid_limit"),
@@ -304,7 +304,7 @@ const DOC: &[Doc] = &[
     (
         HttpMethod::Delete,
         "/admin/limits/{key}",
-        "Rend sa valeur par défaut à une limite ; les comptes connectés reçoivent `limits.updated`. Journalisé. Réservé à Tanière",
+        "Rend sa valeur par défaut à une limite ; les comptes connectés reçoivent `limits.updated`. Journalisé. Réservé aux administrateurs",
         &[("200", "ok"), NON_AUTH, INTERDIT, INTROUVABLE],
     ),
 ];

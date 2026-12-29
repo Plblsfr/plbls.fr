@@ -2,6 +2,7 @@ import { fireEvent, render } from '@testing-library/svelte'
 import { tick } from 'svelte'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { platform, setPlatform, type PhotosRecues as Lot } from '../lib/platform'
+import '../services'
 import { app } from '../lib/store.svelte'
 import type { DM } from '../lib/types'
 import { pellicule } from '../sections/pellicule/pellicule.svelte'
@@ -18,9 +19,9 @@ beforeEach(() => {
   URL.revokeObjectURL = vi.fn()
   setPlatform({ ...origine, photosRecues: (recevoir) => { donner = recevoir; return () => {} } })
   app.dms = [dm('d1', 'Léa'), dm('d2', 'Tom')]
-  app.pellicule = true
+  app.inscrits.pellicule = true
 })
-afterEach(() => { setPlatform(origine); app.dms = []; app.pellicule = false; app.fichiersAJoindre = null; location.hash = '' })
+afterEach(() => { setPlatform(origine); app.dms = []; app.inscrits.pellicule = false; app.fichiersAJoindre = null; location.hash = '' })
 
 it('un partage se joint au brouillon de la conversation choisie, sans rien envoyer', async () => {
   const v = render(PhotosRecues)

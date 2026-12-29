@@ -48,7 +48,6 @@ pub struct Config {
     pub sablier_token: String,
     pub escale_token: String,
     pub sentinelle_token: String,
-    pub taniere_token: String,
     pub livekit: Livekit,
 }
 
@@ -102,6 +101,7 @@ impl Config {
         } else {
             commun::env::url_base(&getenv, "estompe").map_err(ConfigError)?
         };
+        let adresse = |k: &str| commun::env::url_requise(&getenv, k).map_err(ConfigError);
         let redis_url = commun::env::url_redis(&getenv).map_err(ConfigError)?;
         let c = Config {
             listen_addr: env("LISTEN_ADDR", ":8080"),
@@ -109,15 +109,11 @@ impl Config {
             gateway_url: commun::env::url_gateway(&getenv).map_err(ConfigError)?,
             allowed_origins: commun::env::origines(&getenv, "ALLOWED_ORIGINS"),
             aegis: Aegis {
-                url: env("AEGIS_URL", "http://aegis:8080")
-                    .trim_end_matches('/')
-                    .to_string(),
+                url: adresse("AEGIS_URL")?,
                 token: get("AEGIS_TOKEN_ESTOMPE"),
                 redis_url,
                 redis_prefix: env("AEGIS_REDIS_PREFIX", "aegis"),
-                resources_url: env("AEGIS_RESOURCES_URL", "http://estompe-api:8080")
-                    .trim_end_matches('/')
-                    .to_string(),
+                resources_url: adresse("AEGIS_RESOURCES_URL")?,
             },
             data_dir: env("DATA_DIR", "/data"),
             max_storage_bytes,
@@ -142,10 +138,9 @@ impl Config {
             sablier_token: get("SABLIER_ESTOMPE_TOKEN"),
             escale_token: get("ESCALE_ESTOMPE_TOKEN"),
             sentinelle_token: get("SENTINELLE_TOKEN"),
-            taniere_token: get("TANIERE_TOKEN"),
             livekit: Livekit {
                 url: env("LIVEKIT_URL", &get("VOICE_URL")),
-                api_url: env("LIVEKIT_API_URL", "http://livekit:7880"),
+                api_url: adresse("LIVEKIT_API_URL")?,
                 key: get("LIVEKIT_API_KEY"),
                 secret: get("LIVEKIT_API_SECRET"),
                 max_screen_fps: entier("VOICE_MAX_SCREEN_FPS"),
@@ -161,7 +156,7 @@ impl Config {
             ("LIVEKIT_API_SECRET", &c.livekit.secret),
         ] {
             if valeur.is_empty() {
-                return Err(ConfigError(format!("variable manquante : {nom}")));
+                return Err(ConfigError(format!("{nom} manquant")));
             }
         }
         Ok(c)
@@ -177,11 +172,14 @@ mod tests {
     use super::*;
     use std::collections::HashMap;
 
-    const OBLIGATOIRES: [(&str, &str); 6] = [
+    const OBLIGATOIRES: [(&str, &str); 9] = [
         ("DATABASE_URL", "postgres://x"),
         ("GATEWAY_URL", "https://gw"),
         ("AEGIS_TOKEN_ESTOMPE", "tok"),
         ("LIVEKIT_URL", "wss://lk"),
+        ("AEGIS_URL", "http://aegis:8080"),
+        ("AEGIS_RESOURCES_URL", "http://estompe-api:8080"),
+        ("LIVEKIT_API_URL", "http://livekit:7880"),
         ("LIVEKIT_API_KEY", "k"),
         ("LIVEKIT_API_SECRET", "s"),
     ];
@@ -381,25 +379,22 @@ mod tests {
     #[test]
     fn variable_manquante() {
         for (nom, _) in OBLIGATOIRES {
-            assert_eq!(
-                erreur(charge_sans(&[nom], &[])),
-                format!("variable manquante : {nom}")
-            );
+            assert_eq!(erreur(charge_sans(&[nom], &[])), format!("{nom} manquant"));
         }
         assert_eq!(
             erreur(charge_sans(
                 &["LIVEKIT_API_SECRET", "LIVEKIT_URL", "DATABASE_URL"],
                 &[]
             )),
-            "variable manquante : DATABASE_URL"
+            "DATABASE_URL manquant"
         );
         assert_eq!(
             erreur(charge_sans(&["LIVEKIT_API_SECRET", "LIVEKIT_API_KEY"], &[])),
-            "variable manquante : LIVEKIT_API_KEY"
+            "LIVEKIT_API_KEY manquant"
         );
         assert_eq!(
             erreur(charge_sans(&["DATABASE_URL"], &[("DATABASE_URL", "")])),
-            "variable manquante : DATABASE_URL"
+            "DATABASE_URL manquant"
         );
     }
 

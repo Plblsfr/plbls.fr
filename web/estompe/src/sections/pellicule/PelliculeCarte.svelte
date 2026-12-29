@@ -6,8 +6,8 @@
   import { Attente } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import type { GeoJSONSource, Map as CarteML, } from 'maplibre-gl'
-  import { bornes, FRANCE } from '../escale/geo'
-  import { lireStyle, styleIgn, varianteDeTheme } from '../escale/style-ign'
+  import { bornes, FRANCE } from '../../socle/carte/geo'
+  import { lireStyle, styleIgn, varianteDeTheme } from '../../socle/carte/style-ign'
   import type { Lieu } from './api'
   import { zoneDe } from './vues'
 

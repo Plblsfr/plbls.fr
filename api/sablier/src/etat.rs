@@ -75,6 +75,13 @@ impl AppState {
         }
     }
 
+    pub async fn administre(&self, sub: &str) -> Result<bool, Injoignable> {
+        match &self.0.aegis {
+            Some(a) => a.administre(sub).await,
+            None => Ok(false),
+        }
+    }
+
     pub fn demarrer_taches(&self) {
         if self.aegis().is_some() {
             let etat = self.clone();

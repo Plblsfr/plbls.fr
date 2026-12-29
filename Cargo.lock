@@ -1084,7 +1084,6 @@ dependencies = [
  "estompe-block-musique",
  "estompe-block-notifications",
  "estompe-block-regarder-ensemble",
- "estompe-block-signalements",
  "estompe-block-soundboard",
  "estompe-block-transcription",
  "estompe-block-videos",
@@ -1296,23 +1295,6 @@ dependencies = [
  "sqlx",
  "testcontainers",
  "testcontainers-modules",
- "tokio",
- "tower",
- "tracing",
- "utoipa",
- "utoipa-axum",
-]
-
-[[package]]
-name = "estompe-block-signalements"
-version = "0.0.0"
-dependencies = [
- "axum",
- "estompe-core",
- "regex",
- "serde_json",
- "sqlx",
- "tempfile",
  "tokio",
  "tower",
  "tracing",
@@ -4073,6 +4055,7 @@ dependencies = [
  "commun",
  "futures-util",
  "percent-encoding",
+ "regex",
  "reqwest",
  "serde",
  "serde_json",

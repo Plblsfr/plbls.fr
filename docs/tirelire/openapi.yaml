@@ -479,7 +479,7 @@ paths:
         navigateur porte une session plbls.fr d'une autre personne que celle qui a commencé la liaison, la liaison est refusée.
         Sinon le `code` est échangé contre une session (`POST /sessions`) ; ses comptes en euros identifiés par un IBAN sont liés
         (un compte de même IBAN déjà importé par relevé est repris), puis une première synchronisation part en tâche de fond.
-        Répond toujours par une redirection vers `TIRELIRE_APP_URL` avec `banque=liee`, `annulee`, `expiree`, `refus`,
+        Répond toujours par une redirection vers la page d'import de l'app avec `banque=liee`, `annulee`, `expiree`, `refus`,
         `sans_compte` ou `erreur`.
       security: []
       responses:

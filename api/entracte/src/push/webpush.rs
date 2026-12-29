@@ -344,7 +344,7 @@ mod tests {
             auth: &URL_SAFE_NO_PAD.encode(auth),
             urgent: true,
         };
-        for sujet in ["", "mailto:admin@plbls.fr", "admin@plbls.fr"] {
+        for sujet in ["mailto:admin@plbls.fr", "admin@plbls.fr"] {
             let vapid = Vapid::nouveau(&publique, &privee, sujet).unwrap();
             assert_eq!(
                 envoyer(&vapid, &abonnement, br#"{"title":"a"}"#).await,
@@ -380,7 +380,7 @@ mod tests {
             );
         }
         let r = serveur.requetes().pop().unwrap();
-        let vapid = Vapid::nouveau(&publique, &privee, "").unwrap();
+        let vapid = Vapid::nouveau(&publique, &privee, "admin@plbls.fr").unwrap();
         assert_eq!(
             dechiffrer(&r.corps, recu, &p256dh, &auth),
             br#"{"title":"a"}"#
@@ -435,7 +435,7 @@ mod tests {
     async fn endpoint_refuse_non_contacte() {
         let (privee, publique) = cles_vapid();
         let (_, p256dh) = recepteur();
-        let vapid = Vapid::nouveau(&publique, &privee, "").unwrap();
+        let vapid = Vapid::nouveau(&publique, &privee, "admin@plbls.fr").unwrap();
         let abonnement = Abonnement {
             endpoint: "https://169.254.169.254/latest",
             p256dh: &URL_SAFE_NO_PAD.encode(&p256dh),
@@ -447,7 +447,7 @@ mod tests {
 
     #[test]
     fn vapid_sans_cles_desactive() {
-        assert!(Vapid::nouveau("", "x", "").is_none());
-        assert!(Vapid::nouveau("x", "", "").is_none());
+        assert!(Vapid::nouveau("", "x", "a@b.c").is_none());
+        assert!(Vapid::nouveau("x", "", "a@b.c").is_none());
     }
 }

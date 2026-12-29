@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ApiError } from '../../lib/api'
+import { ApiError } from '../../socle/http'
 import type { Media } from './api'
 import { MORCEAU, envoyer, typeDe } from './envoi'
 

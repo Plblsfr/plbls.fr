@@ -12,7 +12,6 @@ pub struct Config {
     pub gateway_url: String,
     pub aegis: Option<(String, String)>,
     pub origines: Vec<String>,
-    pub jeton_taniere: String,
     pub redis_url: Option<String>,
     pub flux: String,
     pub groupe: String,
@@ -76,7 +75,6 @@ impl Config {
                 .map(sans_slash)
                 .zip(env("AEGIS_TOKEN_SABLIER")),
             origines: commun::env::origines(&brut, "SABLIER_ALLOWED_ORIGINS"),
-            jeton_taniere: env("TANIERE_TOKEN").unwrap_or_default(),
             redis_url: Some(commun::env::url_file(&brut)).filter(|u| !u.is_empty()),
             flux: commun::emission::FLUX.to_string(),
             groupe: GROUPE.to_string(),

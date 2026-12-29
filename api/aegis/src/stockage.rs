@@ -115,7 +115,16 @@ pub async fn effectifs(state: &AppState, sub: &str) -> sqlx::Result<Effectifs> {
     {
         return Ok(e);
     }
-    let r = regles(&state.db, sub).await?;
+    let suspendu: bool =
+        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM accounts WHERE sub = $1 AND suspended)")
+            .bind(sub)
+            .fetch_one(&state.db)
+            .await?;
+    let r = if suspendu {
+        Vec::new()
+    } else {
+        regles(&state.db, sub).await?
+    };
     let generation = version.map_or(0, |v| v.generation);
     let e = Effectifs::calculer(sub, generation, &r, Utc::now(), state.cache.ttl());
     if let Some(v) = version {

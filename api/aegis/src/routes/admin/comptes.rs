@@ -1,6 +1,7 @@
 use axum::{
     Json,
     extract::{Path, Query, State},
+    http::StatusCode,
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -30,6 +31,8 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(ouvrir))
         .routes(routes!(copier))
         .routes(routes!(purger))
+        .routes(routes!(administrateurs))
+        .routes(routes!(suspendre, retablir))
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
@@ -47,6 +50,7 @@ pub struct CompteResume {
     pub display_name: Option<String>,
     pub last_seen_at: Option<DateTime<Utc>>,
     pub in_keycloak: bool,
+    pub suspended: bool,
     pub roles_count: i64,
     pub groups_count: i64,
     pub allows_count: i64,
@@ -76,12 +80,12 @@ const SQL_LISTE: &str = "WITH portes AS (
         SELECT s.sub, bool_or(p.effect = 'allow') AND NOT bool_or(p.effect = 'deny') AS entre
         FROM sources s JOIN portes p ON p.subject_kind = s.kind AND p.subject_id = s.id GROUP BY s.sub
     )
-    SELECT a.sub, a.email, a.display_name, a.last_seen_at, a.in_keycloak,
+    SELECT a.sub, a.email, a.display_name, a.last_seen_at, a.in_keycloak, a.suspended,
     (SELECT count(*) FROM role_bindings b WHERE b.subject_kind = 'account' AND b.subject_id = a.sub) AS roles_count,
     (SELECT count(*) FROM group_members m WHERE m.sub = a.sub) AS groups_count,
     (SELECT count(*) FROM rules r WHERE r.subject_kind = 'account' AND r.subject_id = a.sub AND r.effect = 'allow') AS allows_count,
     (SELECT count(*) FROM rules r WHERE r.subject_kind = 'account' AND r.subject_id = a.sub AND r.effect = 'deny') AS denies_count,
-    coalesce(e.entre, false) AS can_enter, count(*) OVER () AS total
+    coalesce(e.entre, false) AND NOT a.suspended AS can_enter, count(*) OVER () AS total
     FROM accounts a LEFT JOIN entrees e ON e.sub = a.sub
     WHERE $1 = '' OR a.sub = $1 OR a.sub = ANY($5) OR lower(a.email) LIKE '%' || $2 || '%' OR lower(a.display_name) LIKE '%' || $2 || '%'
     ORDER BY can_enter, a.last_seen_at IS NULL, a.email IS NULL, lower(a.email), a.sub LIMIT $3 OFFSET $4";
@@ -115,6 +119,7 @@ async fn chercher(
                 display_name: l.try_get("display_name")?,
                 last_seen_at: l.try_get("last_seen_at")?,
                 in_keycloak: l.try_get("in_keycloak")?,
+                suspended: l.try_get("suspended")?,
                 roles_count: l.try_get("roles_count")?,
                 groups_count: l.try_get("groups_count")?,
                 allows_count: l.try_get("allows_count")?,
@@ -319,6 +324,65 @@ async fn ouvrir(
         roles,
         can_enter: acces::peut_entrer(&state, &sub).await?,
     }))
+}
+
+#[utoipa::path(get, path = "/v1/admin/administrators", tag = "admin",
+    summary = "Comptes qui administrent Plbls à cet instant",
+    description = "Rôle Keycloak d'administration et double authentification, relus à la passerelle (200 comptes au plus).",
+    responses((status = 200, body = Vec<Compte>), (status = 403, body = ErrorBody)))]
+async fn administrateurs(
+    State(state): State<AppState>,
+    caller: Caller,
+) -> ApiResult<Json<Vec<Compte>>> {
+    caller.exiger_admin(&state).await?;
+    let subs = acces::administrateurs(&state).await?;
+    let mut l: Vec<Compte> = annuaire::par_sub(&state.db, &subs)
+        .await?
+        .into_values()
+        .collect();
+    l.sort_by(|a, b| a.display_name.cmp(&b.display_name));
+    Ok(Json(l))
+}
+
+#[utoipa::path(put, path = "/v1/admin/accounts/{sub}/suspension", tag = "admin", params(("sub" = String, Path)),
+    summary = "Suspend le compte pour tous les services",
+    description = "Le compte est désactivé dans Keycloak par la passerelle, ses sessions sont fermées et tous ses droits tombent ; ses rôles \
+sont gardés. Refusé sur soi-même (400) et sur un administrateur (409).",
+    responses((status = 204), (status = 400, body = ErrorBody), (status = 403, body = ErrorBody), (status = 404, body = ErrorBody), (status = 409, body = ErrorBody), (status = 502, body = ErrorBody)))]
+async fn suspendre(
+    State(state): State<AppState>,
+    caller: Caller,
+    Path(sub): Path<String>,
+) -> ApiResult<StatusCode> {
+    let acteur = caller.exiger_admin(&state).await?;
+    if acteur == sub {
+        return Err(ApiError::BadRequest(
+            "Tu ne peux pas suspendre ton propre compte.".into(),
+        ));
+    }
+    if annuaire::administration(&state, &sub)
+        .await?
+        .is_some_and(|a| a.role)
+    {
+        return Err(ApiError::Conflict(
+            "Cette personne est administratrice : retire-lui d'abord le rôle dans Keycloak.".into(),
+        ));
+    }
+    annuaire::suspendre(&state, &sub, true, &acteur).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[utoipa::path(delete, path = "/v1/admin/accounts/{sub}/suspension", tag = "admin", params(("sub" = String, Path)),
+    summary = "Rétablit un compte suspendu, avec les droits qu'il avait",
+    responses((status = 204), (status = 403, body = ErrorBody), (status = 404, body = ErrorBody), (status = 502, body = ErrorBody)))]
+async fn retablir(
+    State(state): State<AppState>,
+    caller: Caller,
+    Path(sub): Path<String>,
+) -> ApiResult<StatusCode> {
+    let acteur = caller.exiger_admin(&state).await?;
+    annuaire::suspendre(&state, &sub, false, &acteur).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, ToSchema)]

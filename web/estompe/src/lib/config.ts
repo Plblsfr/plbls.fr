@@ -13,6 +13,7 @@ interface RuntimeConfig {
   /** API d'Escale (voyages en voiture) ; vide = pas de section Voyages. */
   escaleUrl?: string
   taniereUrl?: string
+  taniereApiUrl?: string
   /** Adresse publique du front web, pour les liens partagés depuis les apps natives ; vide = origine de la page. */
   webUrl?: string
   copie?: boolean
@@ -32,6 +33,7 @@ export const config = {
   pelliculeUrl: strip(rc.pelliculeUrl || import.meta.env.VITE_PELLICULE_URL || ''),
   escaleUrl: strip(rc.escaleUrl || import.meta.env.VITE_ESCALE_URL || ''),
   taniereUrl: strip(rc.taniereUrl || import.meta.env.VITE_TANIERE_URL || ''),
+  taniereApiUrl: strip(rc.taniereApiUrl || import.meta.env.VITE_TANIERE_API_URL || ''),
   webUrl: strip(rc.webUrl || import.meta.env.VITE_WEB_URL || ''),
   copie: !!rc.copie,
 }

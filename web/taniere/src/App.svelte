@@ -17,7 +17,7 @@
     try {
       app.moi = await requestAt<Moi>('', 'GET', '/api/moi')
       refus = null
-      void app.relireGens().catch(() => {})
+      void app.lireNoms().catch(() => {})
     } catch (e) {
       if (!(e instanceof ApiError) || ![401, 403].includes(e.status)) { erreur = messageOf(e, 'Tanière ne répond pas pour le moment.'); return }
       app.moi = null

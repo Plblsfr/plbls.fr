@@ -203,7 +203,14 @@ impl Settings {
             .set_override_option("identity.secret", present("GATEWAY_IDENTITE_SECRET"))?
             .set_override_option("internal.token", present("GATEWAY_INTERNE_TOKEN"))?
             .build()?;
-        Ok(cfg.try_deserialize()?)
+        let mut reglages: Self = cfg.try_deserialize()?;
+        for route in &mut reglages.routes {
+            if let Some(cle) = route.upstream.strip_prefix('$') {
+                route.upstream =
+                    commun::env::url_requise(|k| env.get(k), cle).map_err(anyhow::Error::msg)?;
+            }
+        }
+        Ok(reglages)
     }
 }
 
@@ -237,6 +244,32 @@ mod tests {
         assert_eq!(s.session.cookie_domain, ".exemple.fr");
         assert_eq!(s.smtp.from, "exemple.fr <no-reply@exemple.fr>");
         assert!(Settings::depuis(&Env::depuis([("GATEWAY_IDENTITE_SECRET", "id")])).is_err());
+    }
+
+    #[test]
+    fn les_routes_lisent_leur_service_dans_l_environnement() {
+        let lire = |plus: &[(&'static str, &'static str)]| {
+            let mut paires = vec![
+                ("GATEWAY_CONFIG", "config/routes.toml"),
+                ("REDIS_URL", "redis://redis:6379"),
+                ("GATEWAY_IDENTITE_SECRET", "id"),
+                ("GATEWAY__OIDC__CLIENT_SECRET", "cs"),
+                ("DOMAINE", "exemple.fr"),
+                ("GATEWAY_URL", "https://api.exemple.fr/security"),
+                ("WEB_PUBLIC_URL", "https://exemple.fr"),
+                ("KEYCLOAK_ISSUER", "https://auth.exemple.fr/realms/x"),
+            ];
+            paires.extend(plus);
+            Settings::depuis(&Env::depuis(paires))
+        };
+        let s = lire(&[("AEGIS_URL", "http://aegis:8080/")]).unwrap();
+        assert_eq!(s.routes[0].upstream, "http://aegis:8080");
+        assert!(
+            lire(&[])
+                .unwrap_err()
+                .to_string()
+                .contains("AEGIS_URL manquant")
+        );
     }
 
     #[test]
