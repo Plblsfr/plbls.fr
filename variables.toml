@@ -1,0 +1,1536 @@
+# Liste de référence des variables de tous les services : à quoi elles servent, qui les lit.
+# Aucune valeur ici : elles sont dans plbls.env, ou dans les variables de la stack pour les secrets et les valeurs propres au serveur.
+# secret = true : valeur à ne jamais montrer. facultative = true : le service démarre sans elle.
+# perte = "…" : ce qui est perdu si la valeur change. si_changee = "…" : ce qu'il faut savoir ou faire aussi en la changeant.
+# rotation_jours = 90 : âge à partir duquel il est conseillé de renouveler un secret. Rien n'est renouvelé tout seul.
+# Vérifié à chaque PR par scripts/check-variables.mjs.
+
+# Partagées
+
+[AEGIS_REDIS_PREFIX]
+role = "Début des clés d'aegis dans Redis"
+services = ["aegis", "estompe"]
+
+[AEGIS_TOKEN_ENTRACTE]
+role = "Jeton de l'application chez aegis"
+services = ["aegis", "entracte"]
+secret = true
+rotation_jours = 90
+
+[AEGIS_TOKEN_ESCALE]
+role = "Jeton de l'application chez aegis"
+services = ["aegis", "escale"]
+secret = true
+rotation_jours = 90
+
+[AEGIS_TOKEN_ESTOMPE]
+role = "Jeton de l'application chez aegis"
+services = ["aegis", "estompe"]
+secret = true
+rotation_jours = 90
+
+[AEGIS_TOKEN_GRIFFON]
+role = "Jeton de l'application chez aegis"
+services = ["aegis", "griffon"]
+secret = true
+rotation_jours = 90
+
+[AEGIS_TOKEN_PELLICULE]
+role = "Jeton de l'application chez aegis"
+services = ["aegis", "pellicule"]
+secret = true
+rotation_jours = 90
+
+[AEGIS_TOKEN_SABLIER]
+role = "Jeton de l'application chez aegis"
+services = ["aegis", "sablier"]
+secret = true
+rotation_jours = 90
+
+[AEGIS_TOKEN_TIRELIRE]
+role = "Jeton de l'application chez aegis"
+services = ["aegis", "tirelire"]
+secret = true
+rotation_jours = 90
+
+[AEGIS_TOKEN_VIRAGE]
+role = "Jeton de l'application chez aegis"
+services = ["aegis", "escale"]
+secret = true
+rotation_jours = 90
+
+[AEGIS_URL]
+role = "Adresse du service de droits"
+services = ["entracte", "escale", "estompe", "griffon", "pellicule", "sablier", "security", "tirelire"]
+
+[DATABASE_CONNEXIONS_MAX]
+role = "Connexions à la base par service"
+services = ["aegis", "entracte", "escale", "grenier", "griffon", "pellicule", "sablier", "sentinelle", "taniere", "tirelire", "vigie"]
+
+[DATABASE_PASSWORD]
+role = "Mot de passe de la base de données commune"
+services = ["aegis", "entracte", "escale", "estompe", "grenier", "griffon", "pellicule", "sablier", "taniere", "tirelire", "vigie"]
+secret = true
+si_changee = "À changer aussi dans PostgreSQL."
+rotation_jours = 180
+
+[DATABASE_URL]
+role = "Adresse de la base de données commune"
+services = ["aegis", "entracte", "escale", "estompe", "grenier", "griffon", "pellicule", "sablier", "sentinelle", "taniere", "tirelire", "vigie"]
+
+[DATABASE_USER]
+role = "Compte de la base de données"
+services = ["aegis", "entracte", "escale", "estompe", "grenier", "griffon", "pellicule", "sablier", "taniere", "tirelire", "vigie"]
+
+[ENTRACTE_SERVICE_TOKEN]
+role = "Salon cinéma entre Estompe et Entracte"
+services = ["entracte", "estompe"]
+secret = true
+rotation_jours = 90
+
+[ESCALE_ESTOMPE_TOKEN]
+role = "Jeton entre Escale et Estompe"
+services = ["escale", "estompe"]
+secret = true
+rotation_jours = 90
+
+[FCM_SERVICE_ACCOUNT]
+role = "Notifications sur Android"
+services = ["entracte", "estompe"]
+secret = true
+facultative = true
+rotation_jours = 365
+
+[FUSEAU]
+role = "Fuseau horaire"
+services = ["pellicule", "sablier", "vigie", "web"]
+
+[GATEWAY__PASSKEYS__ANDROID_CERT]
+role = "Empreinte de l'app Android"
+services = ["security", "web"]
+
+[GATEWAY_COOKIE]
+role = "Nom du cookie de connexion"
+services = ["entracte", "escale", "estompe", "griffon", "pellicule", "sablier", "security", "taniere", "tirelire"]
+si_changee = "Déconnecte tout le monde."
+
+[GATEWAY_IDENTITE_SECRET]
+role = "Signe l'identité transmise aux services"
+services = ["aegis", "security"]
+secret = true
+rotation_jours = 90
+
+[GATEWAY_INTERNE_TOKEN]
+role = "Pour interroger les comptes depuis un autre service"
+services = ["aegis", "security", "taniere"]
+secret = true
+rotation_jours = 90
+
+[GATEWAY_INTERNE_URL]
+role = "Adresse de la connexion entre services"
+services = ["aegis", "entracte", "escale", "estompe", "griffon", "pellicule", "sablier", "taniere", "tirelire"]
+
+[GATEWAY_URL]
+role = "Adresse de la connexion"
+services = ["entracte", "escale", "estompe", "griffon", "pellicule", "sablier", "security", "taniere", "tirelire", "web"]
+
+[GEOPF_URL]
+role = "Cartes et adresses de l'IGN"
+services = ["escale", "web"]
+
+[KEYCLOAK_ISSUER]
+role = "Adresse des comptes"
+services = ["security", "web"]
+
+[LIVEKIT_API_KEY]
+role = "Nom de la clé des salons vocaux"
+services = ["estompe", "livekit"]
+
+[LIVEKIT_API_SECRET]
+role = "Pour ouvrir les salons vocaux"
+services = ["estompe", "livekit"]
+secret = true
+si_changee = "Coupe les appels en cours."
+rotation_jours = 90
+
+[MEDIAS_NETWORK]
+role = "Réseau Docker des médias"
+services = ["entracte", "regie"]
+
+[PROXY_NETWORK]
+role = "Réseau Docker du proxy"
+services = ["livekit", "security"]
+
+[REDIS_PASSWORD]
+role = "Mot de passe de Redis"
+services = ["aegis", "estompe", "redis", "security"]
+secret = true
+si_changee = "Redis et les services qui la lisent redémarrent ensemble."
+rotation_jours = 180
+
+[REDIS_URL]
+role = "Adresse de Redis"
+services = ["aegis", "estompe", "security"]
+
+[RUST_LOG]
+role = "Niveau de détail des journaux"
+services = ["aegis", "dictee", "entracte", "escale", "estompe", "grenier", "griffon", "pellicule", "regie", "sablier", "security", "sentinelle", "taniere", "tirelire", "vigie"]
+facultative = true
+
+[SABLIER_ESTOMPE_TOKEN]
+role = "Jeton entre Sablier et Estompe"
+services = ["estompe", "sablier"]
+secret = true
+rotation_jours = 90
+
+[SABLIER_FILE_MAX]
+role = "Taille maximale de la file des statistiques"
+services = ["entracte", "escale", "estompe"]
+
+[SABLIER_REDIS_PASSWORD]
+role = "Pour écrire et lire les statistiques"
+services = ["entracte", "escale", "estompe", "redis", "sablier"]
+secret = true
+si_changee = "Redis et les services qui la lisent redémarrent ensemble."
+rotation_jours = 180
+
+[SABLIER_REDIS_URL]
+role = "File des statistiques"
+services = ["entracte", "escale", "estompe", "sablier"]
+
+[SENTINELLE_INTERNE_URL]
+role = "Où les services envoient leurs journaux"
+services = ["aegis", "entracte", "escale", "estompe", "grenier", "griffon", "pellicule", "regie", "sablier", "security", "taniere", "tirelire", "vigie"]
+
+[SENTINELLE_TOKEN]
+role = "Pour envoyer les journaux à Sentinelle"
+services = ["aegis", "entracte", "escale", "estompe", "grenier", "griffon", "pellicule", "regie", "sablier", "security", "sentinelle", "taniere", "tirelire", "vigie"]
+secret = true
+rotation_jours = 90
+
+[TANIERE_CAPTURES_MAX]
+role = "Images par signalement"
+services = ["taniere", "web"]
+
+[TANIERE_ROLE]
+role = "Rôle qui ouvre Tanière"
+services = ["aegis", "taniere"]
+
+[TANIERE_TOKEN]
+role = "Pour que Tanière parle aux autres services"
+services = ["aegis", "grenier", "regie", "sentinelle", "taniere", "vigie"]
+secret = true
+rotation_jours = 90
+
+[TANIERE_URL]
+role = "Adresse de Tanière"
+services = ["taniere", "web"]
+
+[TIRELIRE_PUBLIC_URL]
+role = "Adresse de l'API de Tirelire"
+services = ["tirelire", "web"]
+
+[VALHALLA_VOLUME]
+role = "Volume de la carte"
+services = ["escale", "valhalla"]
+facultative = true
+
+[VAPID_PRIVATE_KEY]
+role = "Clé privée des notifications web"
+services = ["entracte", "estompe"]
+secret = true
+facultative = true
+si_changee = "À changer avec VAPID_PUBLIC_KEY. Les navigateurs doivent réactiver les notifications."
+
+[VAPID_PUBLIC_KEY]
+role = "Clé publique des notifications web"
+services = ["entracte", "estompe"]
+facultative = true
+si_changee = "À changer avec VAPID_PRIVATE_KEY. Les navigateurs doivent réactiver les notifications."
+
+[VAPID_SUBJECT]
+role = "Contact des notifications web"
+services = ["entracte", "estompe"]
+
+[VOICE_MAX_PARTICIPANTS]
+role = "Personnes par salon vocal"
+services = ["estompe", "livekit"]
+
+[VOICE_URL]
+role = "Adresse des salons vocaux"
+services = ["estompe", "web"]
+
+[WEB_PUBLIC_URL]
+role = "Adresse de Plbls dans un navigateur"
+services = ["entracte", "escale", "estompe", "griffon", "pellicule", "sablier", "security", "taniere", "tirelire", "web"]
+
+# Aegis
+
+[AEGIS__RESSOURCES__ALLOWED_HOSTS]
+role = "Hôtes qu'aegis peut appeler"
+services = ["aegis"]
+
+[AEGIS_TAG]
+role = "Version de l'image"
+services = ["aegis"]
+facultative = true
+
+# CDN
+
+[CDN_TAG]
+role = "Version de l'image"
+services = ["cdn"]
+facultative = true
+
+# Dictée
+
+[DICTEE_BIBLIOTHEQUES]
+role = "Dossier des bibliothèques de la dictée"
+services = ["dictee"]
+
+[DICTEE_DUREE_MAX]
+role = "Durée maximale d'une dictée, en secondes"
+services = ["dictee"]
+
+[DICTEE_FILS]
+role = "Fils de calcul par dictée"
+services = ["dictee"]
+
+[DICTEE_MEMOIRE]
+role = "Mémoire maximale de la dictée"
+services = ["dictee"]
+
+[DICTEE_MODELE]
+role = "Dossier du modèle de la dictée"
+services = ["dictee"]
+
+[DICTEE_PORT]
+role = "Port d'écoute"
+services = ["dictee"]
+
+[DICTEE_SIMULTANEES]
+role = "Dictées en même temps"
+services = ["dictee"]
+
+[ESTOMPE_DICTEE_TAG]
+role = "Version de l'image"
+services = ["dictee"]
+facultative = true
+
+# Entracte
+
+[ENTRACTE_ACTIVITE_JOURS]
+role = "Jours d'activité gardés"
+services = ["entracte"]
+perte = "Baisser ce nombre efface l'activité plus ancienne."
+
+[ENTRACTE_ALLOWED_ORIGINS]
+role = "Sites et apps acceptés"
+services = ["entracte"]
+
+[ENTRACTE_CHEMINS]
+role = "Correspondances de dossiers avec Radarr et Sonarr"
+services = ["entracte"]
+facultative = true
+
+[ENTRACTE_DEMANDES_MAX]
+role = "Demandes en attente par personne"
+services = ["entracte"]
+
+[ENTRACTE_FFMPEG]
+role = "Programme de conversion"
+services = ["entracte"]
+
+[ENTRACTE_FFPROBE]
+role = "Programme d'analyse des films"
+services = ["entracte"]
+
+[ENTRACTE_FPCALC]
+role = "Programme d'empreinte du son"
+services = ["entracte"]
+
+[ENTRACTE_GENERIQUE_ANALYSE_SECONDES]
+role = "Secondes analysées pour trouver le générique"
+services = ["entracte"]
+
+[ENTRACTE_GENERIQUE_MAX_SECONDES]
+role = "Durée maximale d'un générique"
+services = ["entracte"]
+
+[ENTRACTE_IMAGES_JOURS]
+role = "Jours pendant lesquels les images sont gardées"
+services = ["entracte"]
+
+[ENTRACTE_INACTIVITE_SECONDES]
+role = "Secondes avant d'arrêter une lecture abandonnée"
+services = ["entracte"]
+
+[ENTRACTE_INTRO_ANALYSE_SECONDES]
+role = "Secondes analysées pour trouver l'intro"
+services = ["entracte"]
+
+[ENTRACTE_INTRO_BITS]
+role = "Différence tolérée entre deux intros"
+services = ["entracte"]
+
+[ENTRACTE_INTRO_CONSENSUS]
+role = "Part d'épisodes qui doivent s'accorder"
+services = ["entracte"]
+
+[ENTRACTE_INTRO_MAX_SECONDES]
+role = "Durée maximale d'une intro, en secondes"
+services = ["entracte"]
+
+[ENTRACTE_INTRO_MIN_SECONDES]
+role = "Durée minimale d'une intro, en secondes"
+services = ["entracte"]
+
+[ENTRACTE_INTRO_NICE]
+role = "Priorité de l'analyse"
+services = ["entracte"]
+
+[ENTRACTE_INTRO_TOLERANCE_SECONDES]
+role = "Écart toléré entre deux intros"
+services = ["entracte"]
+
+[ENTRACTE_INTRO_TROU_SECONDES]
+role = "Trou toléré dans une intro"
+services = ["entracte"]
+
+[ENTRACTE_LANGUE]
+role = "Langue des fiches"
+services = ["entracte"]
+
+[ENTRACTE_LIEN_HEURES]
+role = "Heures de validité d'un lien de téléchargement"
+services = ["entracte"]
+
+[ENTRACTE_MAX_FLUX]
+role = "Lectures en même temps par personne"
+services = ["entracte"]
+
+[ENTRACTE_MAX_TRANSCODAGES]
+role = "Films convertis en même temps"
+services = ["entracte"]
+
+[ENTRACTE_MEDIAS]
+role = "Dossier des films et séries"
+services = ["entracte"]
+
+[ENTRACTE_PORT]
+role = "Port d'écoute"
+services = ["entracte"]
+
+[ENTRACTE_RADARR_API_KEY]
+role = "Pour demander des films à Radarr"
+services = ["entracte"]
+secret = true
+rotation_jours = 365
+
+[ENTRACTE_RADARR_QUALITY_PROFILE]
+role = "Qualité demandée à Radarr"
+services = ["entracte"]
+facultative = true
+
+[ENTRACTE_RADARR_ROOT_FOLDER]
+role = "Dossier des films de Radarr"
+services = ["entracte"]
+facultative = true
+
+[ENTRACTE_RADARR_URL]
+role = "Adresse de Radarr"
+services = ["entracte"]
+
+[ENTRACTE_SONARR_API_KEY]
+role = "Pour demander des séries à Sonarr"
+services = ["entracte"]
+secret = true
+rotation_jours = 365
+
+[ENTRACTE_SONARR_QUALITY_PROFILE]
+role = "Qualité demandée à Sonarr"
+services = ["entracte"]
+facultative = true
+
+[ENTRACTE_SONARR_ROOT_FOLDER]
+role = "Dossier des séries de Sonarr"
+services = ["entracte"]
+facultative = true
+
+[ENTRACTE_SONARR_URL]
+role = "Adresse de Sonarr"
+services = ["entracte"]
+
+[ENTRACTE_STREAM_SECRET]
+role = "Signe les flux de lecture"
+services = ["entracte"]
+secret = true
+si_changee = "Coupe les lectures en cours et les liens de téléchargement déjà donnés."
+rotation_jours = 90
+
+[ENTRACTE_SYNC_MINUTES]
+role = "Minutes entre deux lectures du catalogue"
+services = ["entracte"]
+
+[ENTRACTE_TAG]
+role = "Version de l'image"
+services = ["entracte"]
+facultative = true
+
+[ENTRACTE_TMDB_API_KEY]
+role = "Affiches et résumés"
+services = ["entracte"]
+secret = true
+rotation_jours = 365
+
+[ENTRACTE_TMDB_IMAGES_URL]
+role = "Adresse des affiches"
+services = ["entracte"]
+
+[ENTRACTE_TMDB_URL]
+role = "Adresse de TMDB"
+services = ["entracte"]
+
+[ENTRACTE_TRANSCODE_DEVICE]
+role = "Carte graphique utilisée"
+services = ["entracte"]
+
+[ENTRACTE_TRANSCODE_DIR]
+role = "Dossier des conversions"
+services = ["entracte"]
+
+[ENTRACTE_TRANSCODE_MAX_GO]
+role = "Place pour les conversions, en Go"
+services = ["entracte"]
+
+[ENTRACTE_TRANSCODE_MODE]
+role = "Matériel qui convertit les films"
+services = ["entracte"]
+
+[ENTRACTE_TRANSCODE_THREADS]
+role = "Fils de conversion"
+services = ["entracte"]
+
+[ENTRACTE_TRANSCODE_VITESSE]
+role = "Vitesse de conversion"
+services = ["entracte"]
+
+[ENTRACTE_TVMAZE_URL]
+role = "Adresse de TVmaze"
+services = ["entracte"]
+
+[ENTRACTE_WEBHOOK_TOKEN]
+role = "Mot de passe des appels de Radarr et Sonarr"
+services = ["entracte"]
+secret = true
+facultative = true
+si_changee = "À changer aussi dans Radarr et Sonarr."
+rotation_jours = 90
+
+# Escale
+
+[ESCALE_ALLOWED_ORIGINS]
+role = "Sites et apps acceptés"
+services = ["escale"]
+
+[ESCALE_BISON_FUTE_URL]
+role = "Évènements sur les routes"
+services = ["escale"]
+
+[ESCALE_BORNES_URL]
+role = "Bornes de recharge"
+services = ["escale"]
+
+[ESCALE_CALCULS_MINUTE]
+role = "Calculs par personne et par minute"
+services = ["escale"]
+
+[ESCALE_CARBURANTS_MINUTES]
+role = "Minutes entre deux relevés des prix de l'essence"
+services = ["escale"]
+
+[ESCALE_CARBURANTS_URL]
+role = "Prix de l'essence"
+services = ["escale"]
+
+[ESCALE_DATATOURISME_HEURES]
+role = "Heures entre deux relevés des hébergements"
+services = ["escale"]
+
+[ESCALE_DATATOURISME_URL]
+role = "Liste des hébergements"
+services = ["escale"]
+
+[ESCALE_ENSEIGNES_URL]
+role = "Enseignes des stations"
+services = ["escale"]
+
+[ESCALE_ESTOMPE_URL]
+role = "Adresse d'Estompe entre services"
+services = ["escale"]
+
+[ESCALE_METEO_URL]
+role = "Météo"
+services = ["escale"]
+
+[ESCALE_PARKINGS_URL]
+role = "Parkings"
+services = ["escale"]
+
+[ESCALE_PEAGE_CENTS_KM]
+role = "Péage estimé, en centimes par km"
+services = ["escale"]
+
+[ESCALE_PEAGES_GARES_URL]
+role = "Gares de péage"
+services = ["escale"]
+facultative = true
+
+[ESCALE_PEAGES_HEURES]
+role = "Heures entre deux relevés des péages"
+services = ["escale"]
+
+[ESCALE_PEAGES_TARIFS_URL]
+role = "Tarifs des péages"
+services = ["escale"]
+facultative = true
+
+[ESCALE_PHOTON_URL]
+role = "Adresse de la recherche de lieux"
+services = ["escale"]
+
+[ESCALE_PORT]
+role = "Port d'écoute"
+services = ["escale"]
+
+[ESCALE_RADARS_FICHES_URL]
+role = "Fiches des radars"
+services = ["escale"]
+
+[ESCALE_RADARS_URL]
+role = "Liste des radars"
+services = ["escale"]
+
+[ESCALE_RECHERCHES_MINUTE]
+role = "Recherches par personne et par minute"
+services = ["escale"]
+
+[ESCALE_REPERES_URL]
+role = "Points de repère des routes"
+services = ["escale"]
+
+[ESCALE_REQUETES_MINUTE]
+role = "Autres requêtes par personne et par minute"
+services = ["escale"]
+
+[ESCALE_TAG]
+role = "Version de l'image"
+services = ["escale"]
+facultative = true
+
+[ESCALE_TRAFIC_URL]
+role = "État du trafic"
+services = ["escale"]
+
+[ESCALE_TUILES_MINUTE]
+role = "Morceaux de carte par personne et par minute"
+services = ["escale"]
+
+[ESCALE_VALHALLA_TUILES]
+role = "Fichier de la carte"
+services = ["escale"]
+
+[ESCALE_VALHALLA_URL]
+role = "Adresse du calcul d'itinéraire"
+services = ["escale"]
+
+[ESCALE_VOYAGES_MAX]
+role = "Voyages gardés par personne"
+services = ["escale"]
+
+[VIRAGE_INVITATION_URL]
+role = "Invitation au test de Virage"
+services = ["escale"]
+facultative = true
+
+# Estompe
+
+[AEGIS_RESOURCES_URL]
+role = "Adresse d'Estompe donnée à aegis"
+services = ["estompe"]
+
+[ALLOWED_ORIGINS]
+role = "Sites et apps acceptés"
+services = ["estompe"]
+
+[BLOCK_ACTIVITE_STATUT]
+role = "Activité et statut"
+services = ["estompe"]
+
+[BLOCK_APERCU_LIENS]
+role = "Aperçu des liens"
+services = ["estompe"]
+
+[BLOCK_AVATARS]
+role = "Avatars"
+services = ["estompe"]
+
+[BLOCK_BADGES]
+role = "Badges"
+services = ["estompe"]
+
+[BLOCK_DICTEE]
+role = "Dictée vocale"
+services = ["estompe"]
+
+[BLOCK_DRAW2GETHER]
+role = "Dessin à plusieurs"
+services = ["estompe"]
+
+[BLOCK_EMOJIS]
+role = "Émojis personnalisés"
+services = ["estompe"]
+
+[BLOCK_GIFS]
+role = "GIF dans les messages"
+services = ["estompe"]
+
+[BLOCK_MUSIQUE]
+role = "Écoute commune"
+services = ["estompe"]
+
+[BLOCK_NOTIFICATIONS]
+role = "Notifications"
+services = ["estompe"]
+
+[BLOCK_REGARDER_ENSEMBLE]
+role = "Regarder ensemble"
+services = ["estompe"]
+
+[BLOCK_SOUNDBOARD]
+role = "Soundboard"
+services = ["estompe"]
+
+[BLOCK_TRANSCRIPTION]
+role = "Transcription des messages vocaux"
+services = ["estompe"]
+
+[BLOCK_VIDEOS]
+role = "Vidéos dans les messages"
+services = ["estompe"]
+
+[BLOCK_VOCAL]
+role = "Salons vocaux"
+services = ["estompe"]
+
+[DATA_DIR]
+role = "Dossier des fichiers d'Estompe"
+services = ["estompe"]
+
+[DICTEE_URL]
+role = "Adresse de la dictée"
+services = ["estompe"]
+
+[ENTRACTE_INTERNE_URL]
+role = "Adresse d'Entracte entre services"
+services = ["estompe"]
+
+[ERRORS_RETENTION_DAYS]
+role = "Jours gardés dans le journal des erreurs"
+services = ["estompe"]
+perte = "Baisser ce nombre efface les erreurs plus anciennes."
+
+[ESTOMPE_TAG]
+role = "Version de l'image"
+services = ["estompe"]
+facultative = true
+
+[GIPHY_API_KEY]
+role = "Recherche de GIF"
+services = ["estompe"]
+secret = true
+facultative = true
+rotation_jours = 365
+
+[LISTEN_ADDR]
+role = "Adresse d'écoute d'Estompe"
+services = ["estompe"]
+
+[LISTENBRAINZ_LABS_URL]
+role = "Morceaux proposés, seconde adresse"
+services = ["estompe"]
+
+[LISTENBRAINZ_URL]
+role = "Morceaux proposés"
+services = ["estompe"]
+
+[LIVEKIT_ALLOW_VIDEO]
+role = "Caméra et partage d'écran"
+services = ["estompe"]
+
+[LIVEKIT_API_URL]
+role = "Adresse de LiveKit entre services"
+services = ["estompe"]
+
+[MAX_ATTACHMENTS]
+role = "Fichiers par message"
+services = ["estompe"]
+
+[MAX_AVATAR_KB]
+role = "Taille maximale d'un avatar, en Ko"
+services = ["estompe"]
+
+[MAX_BACKGROUND_KB]
+role = "Taille maximale d'un fond, en Ko"
+services = ["estompe"]
+
+[MAX_CHANNELS]
+role = "Salons par serveur"
+services = ["estompe"]
+
+[MAX_EMOJI_KB]
+role = "Taille maximale d'un émoji, en Ko"
+services = ["estompe"]
+
+[MAX_EMOJIS]
+role = "Émojis par serveur"
+services = ["estompe"]
+
+[MAX_FILE_SIZE_MB]
+role = "Taille maximale d'un fichier, en Mo"
+services = ["estompe"]
+
+[MAX_MESSAGE_LENGTH]
+role = "Longueur maximale d'un message"
+services = ["estompe"]
+
+[MAX_ROLES]
+role = "Rôles par serveur"
+services = ["estompe"]
+
+[MAX_SOUND_KB]
+role = "Taille maximale d'un son, en Ko"
+services = ["estompe"]
+
+[MAX_SOUNDS]
+role = "Sons par serveur"
+services = ["estompe"]
+
+[MAX_STORAGE_GB]
+role = "Place pour tous les fichiers envoyés, en Go"
+services = ["estompe"]
+
+[MAX_UPLOAD_DAY_MB]
+role = "Envois par personne et par jour, en Mo"
+services = ["estompe"]
+
+[MAX_UPLOAD_HOUR_MB]
+role = "Envois par personne et par heure, en Mo"
+services = ["estompe"]
+
+[MAX_USER_STORAGE_MB]
+role = "Place par personne, en Mo"
+services = ["estompe"]
+
+[MAX_VIDEO_SIZE_MB]
+role = "Taille maximale d'une vidéo, en Mo"
+services = ["estompe"]
+
+[MAX_VOICE_MINUTES]
+role = "Durée maximale d'un vocal, en minutes"
+services = ["estompe"]
+
+[MAX_VOICE_SIZE_MB]
+role = "Taille maximale d'un vocal, en Mo"
+services = ["estompe"]
+
+[METRICS_TOKEN]
+role = "Pour lire les mesures d'Estompe"
+services = ["estompe"]
+secret = true
+facultative = true
+si_changee = "À changer aussi dans l'outil qui lit les mesures."
+rotation_jours = 90
+
+[TRANSCRIBE_ALPHA]
+role = "Transcription réservée à l'alpha"
+services = ["estompe"]
+
+[TRANSCRIBE_LANGUAGE]
+role = "Langue des messages vocaux"
+services = ["estompe"]
+facultative = true
+
+[TRANSCRIBE_MODEL]
+role = "Modèle qui transcrit les messages vocaux"
+services = ["estompe"]
+
+[TRANSCRIBE_PAR_HEURE]
+role = "Transcriptions par personne et par heure"
+services = ["estompe"]
+
+[TRANSCRIBE_SIMULTANEES]
+role = "Transcriptions en même temps"
+services = ["estompe"]
+
+[TRANSCRIBE_URL]
+role = "Adresse de la transcription"
+services = ["estompe"]
+
+[VOICE_MAX_SCREEN_FPS]
+role = "Images par seconde du partage d'écran"
+services = ["estompe"]
+facultative = true
+
+[VOICE_MAX_SCREEN_HEIGHT]
+role = "Hauteur du partage d'écran"
+services = ["estompe"]
+facultative = true
+
+[YOUTUBE_API_KEY]
+role = "Recherche de musique"
+services = ["estompe"]
+secret = true
+facultative = true
+rotation_jours = 365
+
+# Grenier
+
+[GRENIER_CONSERVATION_JOURS]
+role = "Jours de mesures gardés"
+services = ["grenier"]
+perte = "Baisser ce nombre efface les mesures plus anciennes."
+
+[GRENIER_NAS_TOKEN]
+role = "Le NAS s'en sert pour envoyer ses mesures"
+services = ["grenier"]
+secret = true
+si_changee = "À changer aussi dans le script du NAS."
+rotation_jours = 90
+
+[GRENIER_PORT]
+role = "Port d'écoute"
+services = ["grenier"]
+
+[GRENIER_TAG]
+role = "Version de l'image"
+services = ["grenier"]
+facultative = true
+
+# Griffon
+
+[GRIFFON_ALLOWED_ORIGINS]
+role = "Sites et apps acceptés"
+services = ["griffon"]
+
+[GRIFFON_CHIFFREMENT_CLE]
+role = "Chiffre les fichiers joints aux notes"
+services = ["griffon"]
+secret = true
+perte = "Les fichiers déjà joints aux notes deviennent illisibles."
+
+[GRIFFON_CORBEILLE_JOURS]
+role = "Jours passés dans la corbeille"
+services = ["griffon"]
+perte = "Baisser ce nombre efface les notes plus anciennes de la corbeille."
+
+[GRIFFON_FICHIER_MAX_MO]
+role = "Taille maximale d'un fichier, en Mo"
+services = ["griffon"]
+
+[GRIFFON_FICHIERS_DIR]
+role = "Dossier des fichiers des notes"
+services = ["griffon"]
+
+[GRIFFON_PORT]
+role = "Port d'écoute"
+services = ["griffon"]
+
+[GRIFFON_TAG]
+role = "Version de l'image"
+services = ["griffon"]
+facultative = true
+
+# LiveKit
+
+[LIVEKIT_PORT_TCP]
+role = "Port TCP des salons vocaux"
+services = ["livekit"]
+
+[LIVEKIT_PORT_UDP_DEBUT]
+role = "Premier port UDP des salons vocaux"
+services = ["livekit"]
+
+[LIVEKIT_PORT_UDP_FIN]
+role = "Dernier port UDP des salons vocaux"
+services = ["livekit"]
+
+[LIVEKIT_TURN_DOMAIN]
+role = "Domaine du relais vocal"
+services = ["livekit"]
+
+# Pellicule
+
+[PELLICULE_ABANDON_JOURS]
+role = "Jours avant d'effacer un envoi inachevé"
+services = ["pellicule"]
+
+[PELLICULE_ALLOWED_ORIGINS]
+role = "Sites et apps acceptés"
+services = ["pellicule"]
+
+[PELLICULE_APERCU_PIXELS]
+role = "Taille des aperçus, en pixels"
+services = ["pellicule"]
+
+[PELLICULE_CHIFFREMENT_CLE]
+role = "Chiffre les photos"
+services = ["pellicule"]
+secret = true
+perte = "Toutes les photos et vidéos déjà envoyées deviennent illisibles."
+
+[PELLICULE_CORBEILLE_JOURS]
+role = "Jours passés dans la corbeille"
+services = ["pellicule"]
+perte = "Baisser ce nombre efface les photos plus anciennes de la corbeille."
+
+[PELLICULE_ENVOIS_DIR]
+role = "Dossier des photos reçues"
+services = ["pellicule"]
+
+[PELLICULE_MEDIA_MAX_GO]
+role = "Taille maximale d'un fichier, en Go"
+services = ["pellicule"]
+
+[PELLICULE_PORT]
+role = "Port d'écoute"
+services = ["pellicule"]
+
+[PELLICULE_S3_ACCESS_KEY]
+role = "Identifiant du stockage des photos"
+services = ["pellicule"]
+secret = true
+rotation_jours = 365
+
+[PELLICULE_S3_BUCKET]
+role = "Seau du stockage des photos"
+services = ["pellicule"]
+si_changee = "Les photos déjà envoyées restent dans l'ancien seau."
+
+[PELLICULE_S3_ENDPOINT]
+role = "Adresse du stockage des photos"
+services = ["pellicule"]
+si_changee = "Les photos déjà envoyées restent à l'ancienne adresse."
+
+[PELLICULE_S3_REGION]
+role = "Région du stockage des photos"
+services = ["pellicule"]
+
+[PELLICULE_S3_SECRET_KEY]
+role = "Clé du stockage des photos"
+services = ["pellicule"]
+secret = true
+rotation_jours = 365
+
+[PELLICULE_TAG]
+role = "Version de l'image"
+services = ["pellicule"]
+facultative = true
+
+[PELLICULE_VIDEO_HAUTEUR]
+role = "Hauteur des vidéos converties, en pixels"
+services = ["pellicule"]
+
+# Photon
+
+[PHOTON_MEMOIRE]
+role = "Mémoire maximale de Photon"
+services = ["photon"]
+facultative = true
+
+[PHOTON_MISE_A_JOUR]
+role = "Façon de mettre à jour les lieux"
+services = ["photon"]
+facultative = true
+
+[PHOTON_REGION]
+role = "Région de la recherche de lieux"
+services = ["photon"]
+facultative = true
+
+# Régie
+
+[REGIE_DEPOTS]
+role = "Dossier des dépôts"
+services = ["regie"]
+
+[REGIE_DEPOTS_ARR]
+role = "Le dossier des dépôts vu par Radarr et Sonarr"
+services = ["regie"]
+facultative = true
+
+[REGIE_DEPOTS_GO]
+role = "Place pour les dépôts, en Go"
+services = ["regie"]
+
+[REGIE_DEPOTS_QBITTORRENT]
+role = "Le dossier des dépôts vu par qBittorrent"
+services = ["regie"]
+facultative = true
+
+[REGIE_GID]
+role = "Groupe qui écrit les dépôts"
+services = ["regie"]
+facultative = true
+
+[REGIE_LIDARR_CLE]
+role = "Clé de Lidarr"
+services = ["regie"]
+secret = true
+rotation_jours = 365
+
+[REGIE_LIDARR_URL]
+role = "Adresse de Lidarr"
+services = ["regie"]
+
+[REGIE_PORT]
+role = "Port d'écoute"
+services = ["regie"]
+
+[REGIE_PROWLARR_CLE]
+role = "Clé de Prowlarr"
+services = ["regie"]
+secret = true
+rotation_jours = 365
+
+[REGIE_PROWLARR_URL]
+role = "Adresse de Prowlarr"
+services = ["regie"]
+
+[REGIE_QBITTORRENT_CLE]
+role = "Pour piloter les téléchargements"
+services = ["regie"]
+secret = true
+rotation_jours = 365
+
+[REGIE_QBITTORRENT_MOT_DE_PASSE]
+role = "Mot de passe de qBittorrent, sans clé"
+services = ["regie"]
+secret = true
+facultative = true
+rotation_jours = 365
+
+[REGIE_QBITTORRENT_URL]
+role = "Adresse de qBittorrent"
+services = ["regie"]
+
+[REGIE_QBITTORRENT_UTILISATEUR]
+role = "Compte de qBittorrent, sans clé"
+services = ["regie"]
+
+[REGIE_RADARR_CLE]
+role = "Clé de Radarr"
+services = ["regie"]
+secret = true
+rotation_jours = 365
+
+[REGIE_RADARR_URL]
+role = "Adresse de Radarr"
+services = ["regie"]
+
+[REGIE_SONARR_CLE]
+role = "Clé de Sonarr"
+services = ["regie"]
+secret = true
+rotation_jours = 365
+
+[REGIE_SONARR_URL]
+role = "Adresse de Sonarr"
+services = ["regie"]
+
+[REGIE_SUIVI_MS]
+role = "Rythme du suivi, en millisecondes"
+services = ["regie"]
+
+[REGIE_TAG]
+role = "Version de l'image"
+services = ["regie"]
+facultative = true
+
+# Sablier
+
+[SABLIER_ALLOWED_ORIGINS]
+role = "Sites et apps acceptés"
+services = ["sablier"]
+
+[SABLIER_BATTEMENT_SECONDES]
+role = "Secondes entre deux signaux de l'app"
+services = ["sablier"]
+
+[SABLIER_CONSERVATION_MOIS]
+role = "Mois pendant lesquels le détail est gardé"
+services = ["sablier"]
+perte = "Baisser ce nombre efface le détail des mois plus anciens."
+
+[SABLIER_ESTOMPE_URL]
+role = "Adresse d'Estompe entre services"
+services = ["sablier"]
+
+[SABLIER_PORT]
+role = "Port d'écoute"
+services = ["sablier"]
+
+[SABLIER_RECAP_JOURS_MIN]
+role = "Jours d'activité pour un récap du mois"
+services = ["sablier"]
+
+[SABLIER_RECAP_JOURS_MIN_ANNEE]
+role = "Jours d'activité pour un récap de l'année"
+services = ["sablier"]
+
+[SABLIER_TAG]
+role = "Version de l'image"
+services = ["sablier"]
+facultative = true
+
+# Security
+
+[DOMAINE]
+role = "Domaine de Plbls"
+services = ["security"]
+
+[GATEWAY__INTERNAL__LIST_ALL]
+role = "Autorise la liste de tous les comptes"
+services = ["security"]
+
+[GATEWAY__INTERNAL__MAX_PAGE_SIZE]
+role = "Comptes par page, au plus"
+services = ["security"]
+
+[GATEWAY__OIDC__CLIENT_SECRET]
+role = "Secret du client Keycloak"
+services = ["security"]
+secret = true
+si_changee = "À changer aussi dans Keycloak."
+rotation_jours = 180
+
+[GATEWAY__OIDC__INTERNAL_ISSUER]
+role = "Adresse des comptes entre services"
+services = ["security"]
+
+[GATEWAY__PASSKEYS__RP_ID]
+role = "Site des clés d'accès"
+services = ["security"]
+perte = "Les clés d'accès déjà créées ne marchent plus."
+
+[GATEWAY__SMTP__FROM]
+role = "Expéditeur des e-mails"
+services = ["security"]
+facultative = true
+
+[GATEWAY__SMTP__URL]
+role = "Serveur qui envoie les e-mails"
+services = ["security"]
+secret = true
+rotation_jours = 365
+
+[GATEWAY_CONFIG]
+role = "Dossier des routes"
+services = ["security"]
+
+[GATEWAY_ENVOIS_CODE]
+role = "Codes envoyés par heure"
+services = ["security"]
+
+[GATEWAY_ESSAIS_CODE]
+role = "Essais par code"
+services = ["security"]
+
+[GATEWAY_ESSAIS_MOT_DE_PASSE]
+role = "Essais de mot de passe en 15 minutes"
+services = ["security"]
+
+[GATEWAY_MOT_DE_PASSE_MAX]
+role = "Longueur maximale du mot de passe"
+services = ["security"]
+
+[GATEWAY_MOT_DE_PASSE_MIN]
+role = "Longueur minimale du mot de passe"
+services = ["security"]
+
+[GATEWAY_TAG]
+role = "Version de l'image"
+services = ["security"]
+facultative = true
+
+# Sentinelle
+
+[SENTINELLE_ANALYSE_TOKEN]
+role = "Jeton de l'analyse du matin"
+services = ["sentinelle"]
+secret = true
+si_changee = "À changer aussi dans GitHub, environnement packages."
+rotation_jours = 90
+
+[SENTINELLE_CONSERVATION_COURANTE_JOURS]
+role = "Jours gardés des lignes courantes"
+services = ["sentinelle"]
+perte = "Baisser ce nombre efface les lignes plus anciennes."
+
+[SENTINELLE_CONSERVATION_JOURS]
+role = "Jours gardés des alertes et erreurs"
+services = ["sentinelle"]
+perte = "Baisser ce nombre efface les alertes et erreurs plus anciennes."
+
+[SENTINELLE_DATABASE_PASSWORD]
+role = "Mot de passe de la base de Sentinelle"
+services = ["sentinelle"]
+secret = true
+si_changee = "À changer aussi dans PostgreSQL."
+rotation_jours = 180
+
+[SENTINELLE_DATABASE_USER]
+role = "Compte de la base de Sentinelle"
+services = ["sentinelle"]
+
+[SENTINELLE_ESTOMPE_URL]
+role = "Où partent les alertes"
+services = ["sentinelle"]
+
+[SENTINELLE_PORT]
+role = "Port d'écoute"
+services = ["sentinelle"]
+
+[SENTINELLE_TAG]
+role = "Version de l'image"
+services = ["sentinelle"]
+facultative = true
+
+# Tanière
+
+[COOLIFY_TOKEN]
+role = "Jeton de Coolify"
+services = ["taniere"]
+secret = true
+facultative = true
+rotation_jours = 90
+
+[TANIERE_AEGIS_URL]
+role = "Adresse d'aegis"
+services = ["taniere"]
+
+[TANIERE_ALLOWED_ORIGINS]
+role = "Sites et apps acceptés"
+services = ["taniere"]
+
+[TANIERE_API_URL]
+role = "Racine des API"
+services = ["taniere"]
+
+[TANIERE_CAPTURE_MO]
+role = "Taille d'une image de signalement, en Mo"
+services = ["taniere"]
+
+[TANIERE_COOLIFY_URL]
+role = "Adresse de Coolify"
+services = ["taniere"]
+facultative = true
+
+[TANIERE_GRENIER_URL]
+role = "Adresse de Grenier"
+services = ["taniere"]
+
+[TANIERE_PORT]
+role = "Port d'écoute"
+services = ["taniere"]
+
+[TANIERE_PUBLIC_PORT]
+role = "Port d'écoute"
+services = ["taniere"]
+
+[TANIERE_REGIE_URL]
+role = "Adresse de Régie"
+services = ["taniere"]
+
+[TANIERE_SENTINELLE_URL]
+role = "Adresse de Sentinelle"
+services = ["taniere"]
+
+[TANIERE_SIGNALEMENTS_HEURE]
+role = "Signalements par personne et par heure"
+services = ["taniere"]
+
+[TANIERE_TAG]
+role = "Version de l'image"
+services = ["taniere"]
+facultative = true
+
+[TANIERE_VIGIE_URL]
+role = "Adresse de Vigie"
+services = ["taniere"]
+
+[TANIERE_WEB_DIR]
+role = "Dossier du site"
+services = ["taniere"]
+
+# Tirelire
+
+[TIRELIRE_ACCORD_JOURS]
+role = "Jours d'accord de la banque"
+services = ["tirelire"]
+
+[TIRELIRE_ALLOWED_ORIGINS]
+role = "Sites et apps acceptés"
+services = ["tirelire"]
+
+[TIRELIRE_CHIFFREMENT_CLE]
+role = "Chiffre les IBAN"
+services = ["tirelire"]
+secret = true
+perte = "Les IBAN déjà enregistrés deviennent illisibles."
+
+[TIRELIRE_CONTACT]
+role = "Contact des pages légales"
+services = ["tirelire"]
+facultative = true
+
+[TIRELIRE_ENABLEBANKING_APP_ID]
+role = "Identifiant chez le service bancaire"
+services = ["tirelire"]
+
+[TIRELIRE_ENABLEBANKING_KEY]
+role = "Clé privée du service bancaire"
+services = ["tirelire"]
+secret = true
+rotation_jours = 365
+
+[TIRELIRE_ENABLEBANKING_URL]
+role = "Adresse du service bancaire"
+services = ["tirelire"]
+
+[TIRELIRE_ENVOI_MAX_MO]
+role = "Taille maximale d'un envoi, en Mo"
+services = ["tirelire"]
+
+[TIRELIRE_FICHIER_MAX_MO]
+role = "Taille maximale d'un fichier, en Mo"
+services = ["tirelire"]
+
+[TIRELIRE_FICHIERS_MAX]
+role = "Fichiers par envoi"
+services = ["tirelire"]
+
+[TIRELIRE_PAYS]
+role = "Pays des banques proposées"
+services = ["tirelire"]
+
+[TIRELIRE_PORT]
+role = "Port d'écoute"
+services = ["tirelire"]
+
+[TIRELIRE_SIRENE_URL]
+role = "Recherche d'entreprises"
+services = ["tirelire"]
+
+[TIRELIRE_SYNC_HEURES]
+role = "Heures entre deux relevés"
+services = ["tirelire"]
+
+[TIRELIRE_TAG]
+role = "Version de l'image"
+services = ["tirelire"]
+facultative = true
+
+# Valhalla
+
+[VALHALLA_FORCE_REBUILD]
+role = "Reconstruire la carte au démarrage"
+services = ["valhalla"]
+facultative = true
+
+[VALHALLA_RECONSTRUCTION_JOURS]
+role = "Jours avant de reconstruire la carte"
+services = ["valhalla"]
+facultative = true
+
+[VALHALLA_THREADS]
+role = "Fils de calcul de la carte"
+services = ["valhalla"]
+facultative = true
+
+[VALHALLA_TILE_URLS]
+role = "Carte à télécharger"
+services = ["valhalla"]
+facultative = true
+
+# Vigie
+
+[VIGIE_ECHECS_MAX]
+role = "Échecs avant une panne"
+services = ["vigie"]
+
+[VIGIE_JOURS]
+role = "Jours sur la page d'état"
+services = ["vigie"]
+
+[VIGIE_PORT]
+role = "Port d'écoute"
+services = ["vigie"]
+
+[VIGIE_TAG]
+role = "Version de l'image"
+services = ["vigie"]
+facultative = true
+
+[VIGIE_WEB_DIR]
+role = "Dossier du site"
+services = ["vigie"]
+
+# Web
+
+[API_URL]
+role = "Adresse de l'API de Plbls"
+services = ["web"]
+
+[ENTRACTE_PUBLIC_URL]
+role = "Adresse de l'API d'Entracte"
+services = ["web"]
+
+[ESCALE_PUBLIC_URL]
+role = "Adresse de l'API d'Escale"
+services = ["web"]
+
+[GRIFFON_PUBLIC_URL]
+role = "Adresse de l'API de Griffon"
+services = ["web"]
+
+[PELLICULE_APP_CHEMIN]
+role = "Chemin de Pellicule seule sur le site"
+services = ["web"]
+
+[PELLICULE_PUBLIC_URL]
+role = "Adresse de l'API de Pellicule"
+services = ["web"]
+
+[SABLIER_PUBLIC_URL]
+role = "Adresse de l'API de Sablier"
+services = ["web"]
+
+[TANIERE_PUBLIC_URL]
+role = "Adresse de Tanière"
+services = ["web"]
+
+[WEB_TAG]
+role = "Version de l'image"
+services = ["web"]
+facultative = true
+
+# Contrôles automatiques
+
+[SENTINELLE_PUBLIC_URL]
+role = "Adresse de Sentinelle, lue par l'analyse du matin"
+services = []
+
+[VIGIE_PUBLIC_URL]
+role = "Adresse de la page d'état, lue par l'analyse du matin"
+services = []

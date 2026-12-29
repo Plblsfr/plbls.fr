@@ -19,7 +19,7 @@ export const EXCEPTIONS = [
 
 export const ignore = (f) => f === 'plbls.env' || /^(docs|changelog\.d)\/|\.md$|(^|\/)(vendor|e2e|bruno|tests?|androidTest)\/|\.(test|spec)\.\w+$|(^|\/)(tests?|testutil|tests_\w+)\.rs$|^scripts\/(security|python)\//.test(f)
 
-const horsTests = (texte) => texte.split(/^#\[cfg\(test\)\]\n(?:#\[.*\]\n)*(?:pub(?:\([^)]*\))? )?mod \w+ \{/m)[0]
+export const horsTests = (texte) => texte.split(/^#\[cfg\(test\)\]\n(?:#\[.*\]\n)*(?:pub(?:\([^)]*\))? )?mod \w+ \{/m)[0]
 const NOM = '"[A-Z][A-Z0-9]*_[A-Z0-9_]+"'
 const VALEUR = '(?:"[^"]+"|[1-9])'
 const SECOURS = new RegExp(`\\w\\(${NOM},\\s*"[^"]+"|${NOM}[^;{}]*?\\.unwrap_or(?:_else)?\\((?:\\|\\w*\\|\\s*)?${VALEUR}`, 'g')
