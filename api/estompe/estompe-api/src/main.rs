@@ -126,14 +126,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let env = commun::env::Env::charger();
     if std::env::args().nth(1).as_deref() == Some("--manifeste-aegis") {
         let blocs = estompe_block::actifs(&block_list(), &Set::all());
-        let url = env
-            .get("AEGIS_RESOURCES_URL")
-            .filter(|v| !v.is_empty())
-            .unwrap_or_else(|| "http://estompe-api:8080".into());
-        println!(
-            "{:#}",
-            estompe_core::catalogue::manifeste(&blocs, url.trim_end_matches('/'))
-        );
+        let url = commun::env::url_requise(|k| env.get(k), "AEGIS_RESOURCES_URL")?;
+        println!("{:#}", estompe_core::catalogue::manifeste(&blocs, &url));
         return Ok(());
     }
     if std::env::args().nth(1).as_deref() == Some(estompe_core::sablier::COMMANDE) {

@@ -110,6 +110,7 @@ export default defineConfig(({ mode }) => ({
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],
     include: ['src/**/*.test.ts', 'atelier/**/*.test.ts', 'plateforme/src/**/*.test.ts', '../../apps/estompe/windows/src/**/*.test.ts', '../../apps/estompe/macos/src/**/*.test.ts', '../../apps/estompe/android/src/**/*.test.ts', '../../apps/estompe/crates/core/ts/**/*.test.ts'],
+    env: { VITE_GATEWAY_URL: 'https://api.exemple.fr/security' },
     css: false,
     testTimeout: 20000, // runners CI lents : le 1er rendu à froid dépasse 5 s
   },

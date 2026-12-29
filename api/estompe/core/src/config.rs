@@ -101,32 +101,19 @@ impl Config {
         } else {
             commun::env::url_base(&getenv, "estompe").map_err(ConfigError)?
         };
+        let adresse = |k: &str| commun::env::url_requise(&getenv, k).map_err(ConfigError);
         let redis_url = commun::env::url_redis(&getenv).map_err(ConfigError)?;
         let c = Config {
             listen_addr: env("LISTEN_ADDR", ":8080"),
             database_url,
-            gateway_url: match get("GATEWAY_INTERNE_URL") {
-                interne if interne.is_empty() => {
-                    env("GATEWAY_URL", "https://api.plbls.fr/security")
-                }
-                interne => interne,
-            },
-            allowed_origins: get("ALLOWED_ORIGINS")
-                .split(',')
-                .map(str::trim)
-                .filter(|p| !p.is_empty())
-                .map(String::from)
-                .collect(),
+            gateway_url: commun::env::url_gateway(&getenv).map_err(ConfigError)?,
+            allowed_origins: commun::env::origines(&getenv, "ALLOWED_ORIGINS"),
             aegis: Aegis {
-                url: env("AEGIS_URL", "http://aegis:8080")
-                    .trim_end_matches('/')
-                    .to_string(),
+                url: adresse("AEGIS_URL")?,
                 token: get("AEGIS_TOKEN_ESTOMPE"),
                 redis_url,
                 redis_prefix: env("AEGIS_REDIS_PREFIX", "aegis"),
-                resources_url: env("AEGIS_RESOURCES_URL", "http://estompe-api:8080")
-                    .trim_end_matches('/')
-                    .to_string(),
+                resources_url: adresse("AEGIS_RESOURCES_URL")?,
             },
             data_dir: env("DATA_DIR", "/data"),
             max_storage_bytes,
@@ -137,7 +124,7 @@ impl Config {
             youtube_key: get("YOUTUBE_API_KEY"),
             vapid_public: get("VAPID_PUBLIC_KEY"),
             vapid_private: get("VAPID_PRIVATE_KEY"),
-            vapid_subject: env("VAPID_SUBJECT", "mailto:admin@plbls.fr"),
+            vapid_subject: get("VAPID_SUBJECT"),
             fcm_service_account: get("FCM_SERVICE_ACCOUNT"),
             transcribe_url: get("TRANSCRIBE_URL"),
             transcribe_model: env("TRANSCRIBE_MODEL", "Systran/faster-whisper-small"),
@@ -152,8 +139,8 @@ impl Config {
             escale_token: get("ESCALE_ESTOMPE_TOKEN"),
             sentinelle_token: get("SENTINELLE_TOKEN"),
             livekit: Livekit {
-                url: get("LIVEKIT_URL"),
-                api_url: env("LIVEKIT_API_URL", "http://livekit:7880"),
+                url: env("LIVEKIT_URL", &get("VOICE_URL")),
+                api_url: adresse("LIVEKIT_API_URL")?,
                 key: get("LIVEKIT_API_KEY"),
                 secret: get("LIVEKIT_API_SECRET"),
                 max_screen_fps: entier("VOICE_MAX_SCREEN_FPS"),
@@ -169,7 +156,7 @@ impl Config {
             ("LIVEKIT_API_SECRET", &c.livekit.secret),
         ] {
             if valeur.is_empty() {
-                return Err(ConfigError(format!("variable manquante : {nom}")));
+                return Err(ConfigError(format!("{nom} manquant")));
             }
         }
         Ok(c)
@@ -185,10 +172,14 @@ mod tests {
     use super::*;
     use std::collections::HashMap;
 
-    const OBLIGATOIRES: [(&str, &str); 5] = [
+    const OBLIGATOIRES: [(&str, &str); 9] = [
         ("DATABASE_URL", "postgres://x"),
+        ("GATEWAY_URL", "https://gw"),
         ("AEGIS_TOKEN_ESTOMPE", "tok"),
         ("LIVEKIT_URL", "wss://lk"),
+        ("AEGIS_URL", "http://aegis:8080"),
+        ("AEGIS_RESOURCES_URL", "http://estompe-api:8080"),
+        ("LIVEKIT_API_URL", "http://livekit:7880"),
         ("LIVEKIT_API_KEY", "k"),
         ("LIVEKIT_API_SECRET", "s"),
     ];
@@ -225,7 +216,7 @@ mod tests {
         let c = charge(&[]).unwrap();
         assert_eq!(c.listen_addr, ":8080");
         assert_eq!(c.database_url, "postgres://x/estompe");
-        assert_eq!(c.gateway_url, "https://api.plbls.fr/security");
+        assert_eq!(c.gateway_url, "https://gw");
         assert!(c.allowed_origins.is_empty());
         assert_eq!(c.aegis.url, "http://aegis:8080");
         assert_eq!(c.aegis.token, "tok");
@@ -238,7 +229,7 @@ mod tests {
         assert_eq!(c.youtube_key, "");
         assert_eq!(c.vapid_public, "");
         assert_eq!(c.vapid_private, "");
-        assert_eq!(c.vapid_subject, "mailto:admin@plbls.fr");
+        assert_eq!(c.vapid_subject, "");
         assert_eq!(c.fcm_service_account, "");
         assert_eq!(c.transcribe_url, "");
         assert_eq!(c.transcribe_model, "Systran/faster-whisper-small");
@@ -388,25 +379,22 @@ mod tests {
     #[test]
     fn variable_manquante() {
         for (nom, _) in OBLIGATOIRES {
-            assert_eq!(
-                erreur(charge_sans(&[nom], &[])),
-                format!("variable manquante : {nom}")
-            );
+            assert_eq!(erreur(charge_sans(&[nom], &[])), format!("{nom} manquant"));
         }
         assert_eq!(
             erreur(charge_sans(
                 &["LIVEKIT_API_SECRET", "LIVEKIT_URL", "DATABASE_URL"],
                 &[]
             )),
-            "variable manquante : DATABASE_URL"
+            "DATABASE_URL manquant"
         );
         assert_eq!(
             erreur(charge_sans(&["LIVEKIT_API_SECRET", "LIVEKIT_API_KEY"], &[])),
-            "variable manquante : LIVEKIT_API_KEY"
+            "LIVEKIT_API_KEY manquant"
         );
         assert_eq!(
             erreur(charge_sans(&["DATABASE_URL"], &[("DATABASE_URL", "")])),
-            "variable manquante : DATABASE_URL"
+            "DATABASE_URL manquant"
         );
     }
 

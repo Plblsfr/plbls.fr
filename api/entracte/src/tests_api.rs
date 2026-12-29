@@ -2528,6 +2528,7 @@ async fn recherche_demandes_administration_et_notifications() {
     let Some(e) = env_avec(move |c| {
         c.vapid_privee = privee;
         c.vapid_publique = publique;
+        c.vapid_sujet = "admin@plbls.fr".into();
     })
     .await
     else {
@@ -3058,6 +3059,7 @@ async fn env_notifie() -> Option<(Env, Faux)> {
     let e = env_avec(move |c| {
         c.vapid_privee = privee;
         c.vapid_publique = publique;
+        c.vapid_sujet = "admin@plbls.fr".into();
     })
     .await?;
     e.droits

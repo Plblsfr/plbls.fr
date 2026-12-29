@@ -42,8 +42,6 @@ impl Config {
         let env = |k: &str| brut(k).map(|v| nettoie(&v)).filter(|v| !v.is_empty());
         let requis = |k: &str| env(k).ok_or_else(|| format!("{k} est obligatoire"));
         let database_url = commun::env::url_base(&brut, "pellicule")?;
-        let gateway_public =
-            env("GATEWAY_URL").unwrap_or_else(|| "https://api.plbls.fr/security".into());
         let corbeille_jours = nombre(
             "PELLICULE_CORBEILLE_JOURS",
             env("PELLICULE_CORBEILLE_JOURS"),
@@ -72,16 +70,11 @@ impl Config {
         Ok(Self {
             port: nombre("PELLICULE_PORT", env("PELLICULE_PORT"), 8080)?,
             database_url,
-            gateway_url: sans_slash(env("GATEWAY_INTERNE_URL").unwrap_or(gateway_public)),
+            gateway_url: commun::env::url_gateway(&brut)?,
             aegis: env("AEGIS_URL")
                 .map(sans_slash)
                 .zip(env("AEGIS_TOKEN_PELLICULE")),
-            origines: env("PELLICULE_ALLOWED_ORIGINS")
-                .unwrap_or_default()
-                .split(',')
-                .map(|o| o.trim().trim_end_matches('/').to_string())
-                .filter(|o| !o.is_empty())
-                .collect(),
+            origines: commun::env::origines(&brut, "PELLICULE_ALLOWED_ORIGINS"),
             envois: PathBuf::from(
                 env("PELLICULE_ENVOIS_DIR").unwrap_or_else(|| "/data/envois".into()),
             ),
@@ -96,6 +89,7 @@ impl Config {
             Some(
                 match k {
                     "DATABASE_URL" => "postgres://test",
+                    "GATEWAY_URL" => "http://gateway.test",
                     "PELLICULE_CHIFFREMENT_CLE" => "CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=",
                     "PELLICULE_S3_ENDPOINT" => s3,
                     "PELLICULE_S3_REGION" => "gra",
@@ -134,6 +128,7 @@ mod tests {
                 .rev()
                 .find(|(c, _)| *c == k)
                 .map(|(_, v)| v.to_string())
+                .or_else(|| (k == "GATEWAY_URL").then(|| "https://gw".to_string()))
         })
     }
 
@@ -166,7 +161,7 @@ mod tests {
         let c = charge(&complet(&[])).unwrap();
         assert_eq!(c.port, 8080);
         assert_eq!(c.database_url, "postgres://x/pellicule");
-        assert_eq!(c.gateway_url, "https://api.plbls.fr/security");
+        assert_eq!(c.gateway_url, "https://gw");
         assert!(c.aegis.is_none());
         assert!(c.origines.is_empty());
         assert_eq!(c.envois, PathBuf::from("/data/envois"));

@@ -9,6 +9,10 @@ services:
     tmpfs: [/tmp]
     environment:
       - RUST_LOG
+      - DOMAINE
+      - GATEWAY_URL
+      - WEB_PUBLIC_URL
+      - KEYCLOAK_ISSUER
       - SENTINELLE_TOKEN
       - REDIS_PASSWORD
       - GATEWAY_IDENTITE_SECRET

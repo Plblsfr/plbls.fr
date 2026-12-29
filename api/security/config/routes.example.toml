@@ -1,7 +1,7 @@
 # Copier en config/routes.toml
 [[routes]]
 prefix = "/api/chat"
-upstream = "http://chat-service:8080"
+upstream = "$CHAT_URL"
 strip_prefix = true
 roles = ["user"]
 
