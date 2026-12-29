@@ -17,7 +17,7 @@ describe('à traiter', () => {
       reports: [{ id: 'r1', author: 'Léa', title: 'Le son grésille', category: 'vocal' }] as Attentes['reports'],
       monitors: [{ id: 4, name: 'Ancien NAS', since: date }] as Attentes['monitors'],
       alerts: [{ id: 7, title: '38 mots de passe refusés', detail: 'Une seule adresse', since: date }] as Attentes['alerts'],
-      access: [{ id: '1', sub: 'kc mallory', service: 'estompe', name: 'Mallory', created_at: date }, { id: '2', sub: 'kc-nino', service: 'pellicule', name: 'Nino', created_at: date }] as Attentes['access'],
+      access: [{ id: '1', sub: 'kc mallory', permission: 'estompe:access', name: 'Mallory', created_at: date }, { id: '2', sub: 'kc-nino', permission: 'pellicule:access', name: 'Nino', created_at: date }] as Attentes['access'],
     })
     expect(l.map((x) => [x.texte, x.href])).toEqual([
       ['Mallory voudrait entrer dans Plbls', '#/personnes/kc%20mallory'],

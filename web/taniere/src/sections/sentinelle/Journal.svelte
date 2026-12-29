@@ -19,7 +19,7 @@
   let suite = $state(false)
   let erreurSuite = $state('')
 
-  const nomCompte = (sub: string) => app.nomDuCompte(sub, sub)
+  const nomCompte = app.nomDuCompte
   const puces = $derived([
     { cle: 'ip', nom: `Adresse ${filtres.ip}`, vu: filtres.ip },
     { cle: 'compte', nom: `Compte ${nomCompte(filtres.user ?? '')}`, vu: filtres.user },

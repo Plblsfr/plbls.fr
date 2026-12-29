@@ -17,10 +17,9 @@ pub async fn administre(state: &AppState, sub: &str) -> Result<bool, ApiError> {
     if !annuaire::un(&state.db, sub).await?.in_keycloak {
         return Ok(false);
     }
-    let Some(roles) = annuaire::roles_keycloak(state, sub).await? else {
-        return Ok(false);
-    };
-    Ok(roles.contains(&state.settings.server.admin_role))
+    Ok(annuaire::administration(state, sub)
+        .await?
+        .is_some_and(|a| a.role && a.second_facteur))
 }
 
 pub async fn administrateurs(state: &AppState) -> Result<Vec<String>, ApiError> {
@@ -105,13 +104,15 @@ pub async fn accorder(
 
 pub async fn jamais_traite(db: &PgPool, sub: &str) -> sqlx::Result<bool> {
     sqlx::query_scalar(
-        "SELECT NOT EXISTS (SELECT 1 FROM audit_log WHERE subject = $1)
+        "SELECT NOT EXISTS (SELECT 1 FROM audit_log WHERE subject = $1 AND action <> 'access.refuse')
             AND NOT EXISTS (SELECT 1 FROM role_bindings WHERE subject_kind = 'account' AND subject_id = $1)
             AND NOT EXISTS (SELECT 1 FROM rules WHERE subject_kind = 'account' AND subject_id = $1)
             AND NOT EXISTS (SELECT 1 FROM group_members WHERE sub = $1)
-            AND NOT EXISTS (SELECT 1 FROM accounts WHERE sub = $1 AND NOT in_keycloak)",
+            AND NOT EXISTS (SELECT 1 FROM access_requests WHERE sub = $1 AND permission = $2 AND refused_at IS NOT NULL)
+            AND NOT EXISTS (SELECT 1 FROM accounts WHERE sub = $1 AND (suspended OR NOT in_keycloak))",
     )
     .bind(sub)
+    .bind(ENTRER)
     .fetch_one(db)
     .await
 }

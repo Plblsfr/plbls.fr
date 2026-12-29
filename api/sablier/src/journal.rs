@@ -408,7 +408,7 @@ mod tests {
         }
         assert_eq!(
             e.get("alice", "/admin/audit").await.statut,
-            StatusCode::UNAUTHORIZED
+            StatusCode::FORBIDDEN
         );
     }
 }

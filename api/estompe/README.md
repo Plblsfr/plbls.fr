@@ -43,7 +43,6 @@ Les tests de base utilisent le PostgreSQL de `TEST_DATABASE_URL`, ou `postgres:1
 `identity::Resolver` interroge `GET {GATEWAY_URL}/auth/me` avec le Bearer reçu (prioritaire) ou le cookie `__Secure-plbls_sid` ; cache de 30 s (1000 entrées), 401/403 → invalide, tout autre échec → indisponible.
 `permission::Client` lit en un appel les droits effectifs du compte chez aegis, `POST {AEGIS_URL}/v1/effective` avec le Bearer de service `AEGIS_TOKEN_ESTOMPE` ; cache de 30 s, borné par `valid_until` ; en cas d'échec, l'accès est refusé (503 `permission_unavailable`).
 `AppState::acces` (`estompe:access`) et `AppState::droit(sub, nom)` en dérivent ; `AppState::est_admin(sub)` lit la liste des administrateurs tenue par aegis (`GET /v1/administrators`), pour l'affichage et les invitations seulement ; `GET /me` les annonce dans `rights`.
-`relais_aegis` relaie `/admin/acces/*`, réservé à Tanière, vers `/v1/admin/*` d'aegis, au nom de l'administrateur.
 Les extracteurs `api::Auth` (401 `unauthorized` / 503 `authentication unavailable` en texte brut) et `api::ActiveUser` (compte activé, non suspendu, permission accordée) protègent les routes ;
 `GET /me` et `POST /activate` sont les premières routes du cœur. `http::{write_json, write_err, decode}` produisent les réponses JSON communes.
 Les tests d'API utilisent `testutil::faux` (faux gateway sur un port éphémère), `testutil::faux_aegis` / `reponse_droits` (faux aegis : `POST /v1/effective`) et PostgreSQL.
@@ -68,7 +67,7 @@ La fin d'un ban ou d'une exclusion est calculée par PostgreSQL (`now() + n * in
 
 ## Administration et notes de version
 
-`administration` porte `admin.go` et `store/admin.go` (11 routes `/admin/*` du cœur) : l'extracteur `Admin` (jeton `TANIERE_TOKEN`, `commun::taniere` ; aucun compte Estompe exigé), `journaliser` (`admin_log`, acteur = pseudo du compte ou `sub`), suspension (409 `admin_account` pour un administrateur, `hub().kick`), suppression de serveur (`server.deleted` aux membres calculés avant), statistiques, journaux, bot (`POST /admin/bot/messages` via `messages::envoyer_systeme`, sans notifieur ni mention). `/admin/reports*` viennent avec le bloc signalements (EST-222), l'administration des badges avec le bloc badges (EST-221).
+`administration` porte `admin.go` et `store/admin.go` (routes `/admin/*` du cœur) : l'extracteur `Admin` (rôle Keycloak `administrateur`, lu par aegis), `journaliser` (`admin_log`, acteur = pseudo du compte ou `sub`), suppression de serveur (`server.deleted` aux membres calculés avant), statistiques, journaux, bot (`POST /admin/bot/messages` via `messages::envoyer_systeme`, sans notifieur ni mention). L'administration des badges avec le bloc badges (EST-221).
 
 `/admin/live` interroge le vocal par `state::Vocal::participants(salon)` (`AppState::participants_vocal` renvoie `None` sans bloc vocal : `voice: []`). `/admin/overview` : `version` = variable de compilation `ESTOMPE_REVISION` tronquée à 7 caractères (`dev` par défaut ; `ARG ESTOMPE_REVISION` du `Dockerfile`, à renseigner à la publication, EST-227).
 

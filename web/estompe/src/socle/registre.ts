@@ -1,7 +1,7 @@
 import type { IconName } from '@plbls/ui-svelte'
 import type { Component } from 'svelte'
 
-export interface LienService { href: string; label: string; actif: boolean; compte?: number; alerte?: boolean; nouveau?: string }
+export interface LienService { href: string; label: string; actif: boolean; compte?: number; alerte?: boolean; nouveau?: string; groupe?: string }
 export interface Contenu { id: string; titre: string; detail?: string; mots?: string; ouvrir(): void }
 export type Source = { id: string; titre: string; icone: IconName } & ({ lire(): Promise<Contenu[]> } | { chercher(q: string): Promise<Contenu[]> })
 export interface Reprise { id: string; icone: IconName; titre: string; detail: string; href: string }

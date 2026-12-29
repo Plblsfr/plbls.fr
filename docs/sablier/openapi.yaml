@@ -10,7 +10,7 @@ info:
 
     Authentification : cookie de session du gateway (`__Secure-plbls_sid`) ou `Authorization: Bearer` (apps natives),
     vérifié par `GET /auth/me` du gateway. Droits : permission aegis `sablier:access`, fermée par défaut.
-    Les routes `/admin/*` ne répondent qu'à Tanière, avec le jeton `TANIERE_TOKEN`. Requêtes modifiantes avec cookie : `Origin` dans `SABLIER_ALLOWED_ORIGINS`, sinon 403 `bad_origin`.
+    Les routes `/admin/*` ne répondent qu'aux administrateurs (rôle Keycloak `administrateur`, demandé à aegis), 403 sinon. Requêtes modifiantes avec cookie : `Origin` dans `SABLIER_ALLOWED_ORIGINS`, sinon 403 `bad_origin`.
     Erreurs : `{"error": "<code>", "message": "…"}`.
 servers:
   - url: https://api.plbls.fr/sablier
@@ -82,11 +82,12 @@ paths:
       description: |
         `sections` liste ce que la personne peut ouvrir, dans cet ordre : `stats` (`sablier:access`) ;
         vide sans aucune permission Sablier : la section n'est pas à afficher. `permissions.entracte` dit
-        si la personne a `entracte:access` (statistiques d'Entracte à proposer), `permissions.virage` si elle a `virage:access`.
+        si la personne a `entracte:access` (statistiques d'Entracte à proposer), `permissions.virage` si elle a `virage:access`,
+        `permissions.admin` si elle administre Plbls.
         `heartbeat_seconds` : intervalle auquel envoyer `POST /heartbeat`.
         aegis injoignable : permissions toutes fausses, sections vides.
       responses:
-        "200": { description: "`{sub, name, email, permissions: {access, entracte, virage}, sections: [string], heartbeat_seconds}`" }
+        "200": { description: "`{sub, name, email, permissions: {access, entracte, virage, admin}, sections: [string], heartbeat_seconds}`" }
         "401": { $ref: "#/components/responses/401" }
         "502": { $ref: "#/components/responses/502" }
   /heartbeat:
@@ -411,7 +412,7 @@ paths:
         "503": { $ref: "#/components/responses/503" }
   /admin/trophies:
     get:
-      summary: "Tous les trophées, cachés et inactifs compris (Tanière)"
+      summary: "Tous les trophées, cachés et inactifs compris (administrateurs)"
       description: "`kind` : `tiers` (stat, période, seuils) ou `exploit` (exploit codé, paramètre) ; `unlocked_by` : nombre de personnes l'ayant débloqué."
       responses:
         "200": { description: "`[{id, key, name, description, icon, hidden, active, kind, stat, period, thresholds, exploit, parameter, order, unlocked_by}]`" }
@@ -420,7 +421,7 @@ paths:
         "502": { $ref: "#/components/responses/502" }
         "503": { $ref: "#/components/responses/503" }
     post:
-      summary: "Créer un trophée (Tanière)"
+      summary: "Créer un trophée (administrateurs)"
       description: |
         Le trophée est actif sauf `active: false`. Actif, il est aussitôt recalculé sur l'historique de tout le monde, dans la requête :
         il est débloqué, à la date où le seuil a été atteint, pour les personnes qui l'atteignent déjà.
@@ -456,7 +457,7 @@ paths:
         "503": { $ref: "#/components/responses/503" }
   /admin/trophies/{id}:
     patch:
-      summary: "Modifier, activer ou désactiver un trophée (Tanière)"
+      summary: "Modifier, activer ou désactiver un trophée (administrateurs)"
       description: |
         Mêmes champs que la création, tous facultatifs ; `key` et `kind` ne se modifient pas. Un trophée débloqué le reste : un seuil
         relevé ne retire rien, un seuil abaissé débloque aussitôt les personnes dont l'historique l'atteint, un trophée désactivé n'est
@@ -479,7 +480,7 @@ paths:
         "503": { $ref: "#/components/responses/503" }
   /admin/catalogue:
     get:
-      summary: "Stats, exploits codés et périodes utilisables par un trophée (Tanière)"
+      summary: "Stats, exploits codés et périodes utilisables par un trophée (administrateurs)"
       description: |
         `stats` : catalogue fermé ; `tiers` dit si la stat peut porter un trophée à paliers, `shareable` si elle peut paraître sur un
         profil ; `domain` : `usage`, `entracte`, `messaging`, `virage` ; `unit` : `count`, `seconds`, `meters`, `days`, `date`.
@@ -492,7 +493,7 @@ paths:
         "503": { $ref: "#/components/responses/503" }
   /admin/people:
     get:
-      summary: "Personnes qui ont des statistiques, avec ou sans compte connu (Tanière)"
+      summary: "Personnes qui ont des statistiques, avec ou sans compte connu (administrateurs)"
       description: |
         Une ligne par personne ayant des agrégats, triée par nom puis par `sub`, les personnes sans nom à la fin.
         `directory` dit d'où viennent `name` et `known`. `aegis` : de l'annuaire d'aegis (`POST /v1/accounts/lookup`) ; `known` vaut
@@ -513,7 +514,7 @@ paths:
         "503": { $ref: "#/components/responses/503" }
   /admin/people/{sub}/usage:
     get:
-      summary: "Temps d'utilisation d'une personne (Tanière)"
+      summary: "Temps d'utilisation d'une personne (administrateurs)"
       description: "Réponse de `GET /usage` pour la personne visée. Consultation journalisée."
       parameters:
         - { $ref: "#/components/parameters/sub" }
@@ -530,7 +531,7 @@ paths:
         "503": { $ref: "#/components/responses/503" }
   /admin/people/{sub}/entracte:
     get:
-      summary: "Statistiques Entracte d'une personne (Tanière)"
+      summary: "Statistiques Entracte d'une personne (administrateurs)"
       description: "Réponse de `GET /entracte` pour la personne visée, sans filtre par `entracte:access`. Consultation journalisée."
       parameters:
         - { $ref: "#/components/parameters/sub" }
@@ -547,7 +548,7 @@ paths:
         "503": { $ref: "#/components/responses/503" }
   /admin/people/{sub}/messaging:
     get:
-      summary: "Statistiques de messagerie et de vocal d'une personne (Tanière)"
+      summary: "Statistiques de messagerie et de vocal d'une personne (administrateurs)"
       description: "Réponse de `GET /messaging` pour la personne visée. Consultation journalisée."
       parameters:
         - { $ref: "#/components/parameters/sub" }
@@ -564,7 +565,7 @@ paths:
         "503": { $ref: "#/components/responses/503" }
   /admin/people/{sub}/virage:
     get:
-      summary: "Statistiques de conduite d'une personne (Tanière)"
+      summary: "Statistiques de conduite d'une personne (administrateurs)"
       description: "Réponse de `GET /virage` pour la personne visée, sans filtre par `virage:access`. Consultation journalisée."
       parameters:
         - { $ref: "#/components/parameters/sub" }
@@ -581,7 +582,7 @@ paths:
         "503": { $ref: "#/components/responses/503" }
   /admin/people/{sub}/trophies:
     get:
-      summary: "Trophées d'une personne (Tanière)"
+      summary: "Trophées d'une personne (administrateurs)"
       description: "Réponse de `GET /trophies` pour la personne visée, tous domaines compris ; les trophées cachés non débloqués restent seulement comptés ; les déblocages ne sont pas recalculés et rien n'est marqué vu. Consultation journalisée."
       parameters:
         - { $ref: "#/components/parameters/sub" }
@@ -593,7 +594,7 @@ paths:
         "503": { $ref: "#/components/responses/503" }
   /admin/people/{sub}/streaks:
     get:
-      summary: "Séries de jours d'une personne (Tanière)"
+      summary: "Séries de jours d'une personne (administrateurs)"
       description: "Réponse de `GET /streaks` pour la personne visée. Consultation journalisée."
       parameters:
         - { $ref: "#/components/parameters/sub" }
@@ -605,7 +606,7 @@ paths:
         "503": { $ref: "#/components/responses/503" }
   /admin/people/{sub}/recaps:
     get:
-      summary: "Liste des récaps d'une personne (Tanière)"
+      summary: "Liste des récaps d'une personne (administrateurs)"
       description: "Réponse de `GET /recaps` pour la personne visée ; rien n'est marqué vu. Consultation journalisée."
       parameters:
         - { $ref: "#/components/parameters/sub" }
@@ -617,7 +618,7 @@ paths:
         "503": { $ref: "#/components/responses/503" }
   /admin/people/{sub}/recaps/{id}:
     get:
-      summary: "Contenu figé d'un récap d'une personne (Tanière)"
+      summary: "Contenu figé d'un récap d'une personne (administrateurs)"
       description: "Réponse de `GET /recaps/{id}` pour la personne visée. Consultation journalisée."
       parameters:
         - { $ref: "#/components/parameters/sub" }
@@ -631,7 +632,7 @@ paths:
         "503": { $ref: "#/components/responses/503" }
   /admin/people/{sub}/data:
     delete:
-      summary: "Effacer définitivement toutes les données d'une personne (Tanière)"
+      summary: "Effacer définitivement toutes les données d'une personne (administrateurs)"
       description: |
         Même effet que `DELETE /data` fait par la personne, pour n'importe quel `sub`, avec ou sans compte connu. Une ligne
         `effacement` est ajoutée au journal (sauf si l'admin efface ses propres données), dans la même transaction. Les évènements
@@ -657,7 +658,7 @@ paths:
         "503": { $ref: "#/components/responses/503" }
   /admin/totals:
     get:
-      summary: "Totaux de tout le monde sur une période (Tanière)"
+      summary: "Totaux de tout le monde sur une période (administrateurs)"
       description: |
         `active_people` : personnes distinctes avec du temps d'utilisation ou une action sur la période (les réactions reçues ne
         comptent pas) ; `usage_seconds` : temps d'utilisation ; `watched_seconds` : temps regardé dans Entracte ;
@@ -678,7 +679,7 @@ paths:
         "503": { $ref: "#/components/responses/503" }
   /admin/audit:
     get:
-      summary: "Journal complet des consultations et des effacements faits par les admins (Tanière)"
+      summary: "Journal complet des consultations et des effacements faits par les admins (administrateurs)"
       description: |
         Du plus récent au plus ancien. Une ligne `consultation` par lecture d'une route `/admin/people/{sub}/…` d'une autre personne
         que soi, regroupées : pas de nouvelle ligne tant que le même admin a consulté la même personne depuis moins de 10 minutes.

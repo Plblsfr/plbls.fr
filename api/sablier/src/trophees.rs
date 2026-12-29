@@ -1289,7 +1289,7 @@ mod tests {
         );
         assert_eq!(
             e.get("diane", "/admin/trophies").await.statut,
-            StatusCode::UNAUTHORIZED
+            StatusCode::FORBIDDEN
         );
         let r = e.get("admin", "/admin/trophies").await;
         assert_eq!(r.json().as_array().unwrap().len(), 28);

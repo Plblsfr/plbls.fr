@@ -9,7 +9,7 @@
   import { MENU, ongletDe, pageDe } from './lib/menu'
   import { seDeconnecter } from './lib/porte'
   import { hrefs, lieu, router } from './lib/route.svelte'
-  import { app, type Moi } from './lib/store.svelte'
+  import type { Moi } from './lib/store.svelte'
   import { theme } from './lib/theme.svelte'
   import Page from './Page.svelte'
 
@@ -49,8 +49,8 @@
       {/each}
     </nav>
     <div class="ad-moi">
-      <Avatar nom={app.nomDuCompte(moi.sub, moi.name)} userId={app.duCompte(moi.sub)?.id} />
-      <span class="v-ell">{app.nomDuCompte(moi.sub, moi.name)}</span>
+      <Avatar nom={moi.name} cle={moi.sub} />
+      <span class="v-ell">{moi.name}</span>
       <BoutonIcone icone={theme.sombre ? 'soleil' : 'lune'} label={theme.sombre ? 'Passer au clair' : 'Passer au sombre'} onclick={() => theme.basculer()} />
       <BoutonIcone icone="sortie" label="Se déconnecter" onclick={() => seDeconnecter(moi.gateway, moi.plbls)} />
     </div>

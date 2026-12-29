@@ -10,6 +10,7 @@ const LOGIN_TTL: u64 = 600;
 pub const CODE_TTL: u64 = 600;
 /// Plus long que le timeout des appels à Keycloak (10 s) : le verrou ne peut pas expirer pendant un refresh.
 const LOCK_TTL: u64 = 15;
+const SUSPENSION_TTL: u64 = 3600;
 
 /// État d'un login en cours (clé `login:{state}`, TTL 10 min).
 #[derive(Debug, Serialize, Deserialize)]
@@ -147,6 +148,21 @@ impl Store {
     pub async fn delete_session(&self, sid: &str) -> redis::RedisResult<()> {
         let mut c = self.redis.clone();
         c.del(session_key(sid)).await
+    }
+
+    pub async fn suspendre(&self, id: &str) -> redis::RedisResult<()> {
+        let mut c = self.redis.clone();
+        c.set_ex(format!("suspendu:{id}"), 1, SUSPENSION_TTL).await
+    }
+
+    pub async fn retablir(&self, id: &str) -> redis::RedisResult<()> {
+        let mut c = self.redis.clone();
+        c.del(format!("suspendu:{id}")).await
+    }
+
+    pub async fn suspendu(&self, id: &str) -> redis::RedisResult<bool> {
+        let mut c = self.redis.clone();
+        c.exists(format!("suspendu:{id}")).await
     }
 
     pub async fn put_demande<T: Serialize>(&self, cle: &str, d: &T) -> redis::RedisResult<()> {

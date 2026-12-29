@@ -2,10 +2,11 @@ use std::collections::HashMap;
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 use sqlx::{PgConnection, PgPool};
 use utoipa::ToSchema;
 
-use crate::{AppState, error::ApiError};
+use crate::{AppState, cache::Portee, error::ApiError, journal};
 
 #[derive(Clone, Debug, Serialize, Deserialize, ToSchema, sqlx::FromRow, PartialEq)]
 pub struct Compte {
@@ -14,6 +15,7 @@ pub struct Compte {
     pub display_name: Option<String>,
     pub last_seen_at: Option<DateTime<Utc>>,
     pub in_keycloak: bool,
+    pub suspended: bool,
 }
 
 impl Compte {
@@ -24,6 +26,7 @@ impl Compte {
             display_name: None,
             last_seen_at: None,
             in_keycloak: true,
+            suspended: false,
         }
     }
 }
@@ -72,7 +75,7 @@ pub async fn assurer(c: &mut PgConnection, sub: &str) -> Result<(), ApiError> {
 
 pub async fn par_sub(db: &PgPool, subs: &[String]) -> sqlx::Result<HashMap<String, Compte>> {
     let lignes: Vec<Compte> = sqlx::query_as(
-        "SELECT sub, email, display_name, last_seen_at, in_keycloak FROM accounts WHERE sub = ANY($1)",
+        "SELECT sub, email, display_name, last_seen_at, in_keycloak, suspended FROM accounts WHERE sub = ANY($1)",
     )
     .bind(subs)
     .fetch_all(db)
@@ -82,7 +85,7 @@ pub async fn par_sub(db: &PgPool, subs: &[String]) -> sqlx::Result<HashMap<Strin
 
 async fn lire_par_email(db: &PgPool, emails: &[String]) -> sqlx::Result<Vec<Compte>> {
     sqlx::query_as(
-        "SELECT sub, email, display_name, last_seen_at, in_keycloak FROM accounts WHERE lower(email) = ANY($1)",
+        "SELECT sub, email, display_name, last_seen_at, in_keycloak, suspended FROM accounts WHERE lower(email) = ANY($1)",
     )
     .bind(emails)
     .fetch_all(db)
@@ -120,6 +123,7 @@ struct CompteGateway {
     email: Option<String>,
     #[serde(default)]
     name: Option<String>,
+    enabled: Option<bool>,
 }
 
 async fn page_gateway(state: &AppState, email: &str, first: u32) -> Result<PageGateway, ApiError> {
@@ -147,9 +151,20 @@ async fn page_gateway(state: &AppState, email: &str, first: u32) -> Result<PageG
 #[derive(Deserialize)]
 struct RolesGateway {
     roles: Vec<String>,
+    #[serde(default)]
+    second_factor: bool,
 }
 
-pub async fn roles_keycloak(state: &AppState, sub: &str) -> Result<Option<Vec<String>>, ApiError> {
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct Administration {
+    pub role: bool,
+    pub second_facteur: bool,
+}
+
+pub async fn administration(
+    state: &AppState,
+    sub: &str,
+) -> Result<Option<Administration>, ApiError> {
     let g = &state.settings.gateway;
     if !g.configure() || !sub.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
         return Ok(None);
@@ -177,10 +192,81 @@ pub async fn roles_keycloak(state: &AppState, sub: &str) -> Result<Option<Vec<St
         .json()
         .await
         .map_err(|e| ApiError::Upstream(format!("réponse de la passerelle illisible : {e}")))?;
-    Ok(Some(r.roles))
+    Ok(Some(Administration {
+        role: r.roles.contains(&state.settings.server.admin_role),
+        second_facteur: r.second_factor,
+    }))
 }
 
-async fn enregistrer(db: &PgPool, comptes: &[CompteGateway]) -> sqlx::Result<()> {
+pub async fn suspendre(
+    state: &AppState,
+    sub: &str,
+    suspendu: bool,
+    acteur: &str,
+) -> Result<(), ApiError> {
+    let g = &state.settings.gateway;
+    if !g.configure() {
+        return Err(ApiError::Upstream("passerelle non configurée".into()));
+    }
+    if !sub.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
+        return Err(ApiError::NotFound("compte"));
+    }
+    let methode = if suspendu {
+        reqwest::Method::PUT
+    } else {
+        reqwest::Method::DELETE
+    };
+    let res = state
+        .http
+        .request(
+            methode,
+            format!(
+                "{}/internal/users/{sub}/suspension",
+                g.url.trim_end_matches('/')
+            ),
+        )
+        .bearer_auth(&g.internal_token)
+        .send()
+        .await
+        .map_err(|e| ApiError::Upstream(format!("passerelle injoignable : {e}")))?;
+    if res.status() == reqwest::StatusCode::NOT_FOUND {
+        return Err(ApiError::NotFound("compte"));
+    }
+    if !res.status().is_success() {
+        return Err(ApiError::Upstream(format!(
+            "la passerelle a répondu {}",
+            res.status()
+        )));
+    }
+    let mut tx = state.db.begin().await?;
+    assurer(&mut tx, sub).await?;
+    sqlx::query("UPDATE accounts SET suspended = $2 WHERE sub = $1")
+        .bind(sub)
+        .bind(suspendu)
+        .execute(&mut *tx)
+        .await?;
+    journal::ecrire(
+        &mut tx,
+        acteur,
+        journal::Entree {
+            action: if suspendu {
+                "account.suspend"
+            } else {
+                "account.restore"
+            },
+            target_kind: "account",
+            target_id: sub,
+            subject: Some(sub),
+            detail: json!({}),
+        },
+    )
+    .await?;
+    tx.commit().await?;
+    state.cache.invalider(Portee::Compte(sub)).await;
+    Ok(())
+}
+
+async fn enregistrer(state: &AppState, comptes: &[CompteGateway]) -> sqlx::Result<()> {
     for c in comptes {
         sqlx::query(
             "INSERT INTO accounts (sub, email, display_name, synced_at, in_keycloak) VALUES ($1, $2, $3, now(), true)
@@ -191,8 +277,18 @@ async fn enregistrer(db: &PgPool, comptes: &[CompteGateway]) -> sqlx::Result<()>
         .bind(&c.id)
         .bind(nettoyer(c.email.as_deref()))
         .bind(nettoyer(c.name.as_deref()))
-        .execute(db)
+        .execute(&state.db)
         .await?;
+        let change =
+            sqlx::query("UPDATE accounts SET suspended = $2 WHERE sub = $1 AND suspended <> $2")
+                .bind(&c.id)
+                .bind(c.enabled.map(|e| !e))
+                .execute(&state.db)
+                .await?
+                .rows_affected();
+        if change > 0 {
+            state.cache.invalider(Portee::Compte(&c.id)).await;
+        }
     }
     Ok(())
 }
@@ -202,7 +298,7 @@ pub async fn chercher_keycloak(state: &AppState, debut_email: &str) -> Result<us
         return Ok(0);
     }
     let page = page_gateway(state, debut_email.trim(), 0).await?;
-    enregistrer(&state.db, &page.users).await?;
+    enregistrer(state, &page.users).await?;
     Ok(page.users.len())
 }
 
@@ -216,7 +312,7 @@ pub async fn synchroniser(state: &AppState) -> Result<usize, ApiError> {
     let (mut first, mut total) = (0u32, 0usize);
     loop {
         let page = page_gateway(state, "", first).await?;
-        enregistrer(&state.db, &page.users).await?;
+        enregistrer(state, &page.users).await?;
         total += page.users.len();
         match page.next {
             Some(n) if n > first => first = n,

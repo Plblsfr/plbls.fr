@@ -6,10 +6,15 @@ info:
     Interface d'administration de Plbls. Toutes les routes `/api` demandent la session de Plbls (cookie `__Secure-plbls_sid`), le rôle
     Keycloak `administrateur` et une double authentification active ; une écriture exige en plus l'en-tête `Origin` de Tanière.
 
-    `/api/<service>/<chemin>` relaie vers les routes d'administration de `estompe`, `regie`, `sablier`, `vigie`, `grenier` et `sentinelle`,
+    Exceptions, servies seulement sur le port public (8081) : `/api/attente/nombre`, réservé aux administrateurs, et `/api/signalements`, ouvert à tout compte connecté, par le cookie ou par `Authorization: Bearer` (apps natives), avec CORS
+    pour les origines de `TANIERE_ALLOWED_ORIGINS`.
+
+    `/api/<service>/<chemin>` relaie vers les routes d'administration de `aegis`, `regie`, `vigie`, `grenier` et `sentinelle`,
     documentées dans l'OpenAPI de chacun : le service reçoit `Authorization: Bearer <TANIERE_TOKEN>`, `X-Taniere-Sub` et `X-Taniere-Nom`.
 servers:
   - url: https://taniere.plbls.fr
+  - url: https://api.plbls.fr/taniere
+    description: Porte publique (signalements et nombre en attente)
 paths:
   /healthz:
     get:
@@ -76,3 +81,60 @@ paths:
     post:
       summary: Ne pas lancer les étapes suivantes
       responses: { '204': { description: Fait } }
+  /api/signalements:
+    post:
+      summary: Signaler un problème, depuis n'importe quel service (5 par heure et par compte)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, description]
+              properties:
+                service: { type: string, description: 'Service concerné (`estompe`, `entracte`…), 30 lettres minuscules ou tirets au plus' }
+                title: { type: string, maxLength: 120 }
+                description: { type: string, maxLength: 4000 }
+                category: { enum: ['', messages, vocal, ecran, notifications, autre, interface] }
+                platform: { enum: ['', web, pwa, desktop, android] }
+                tech: { type: object, additionalProperties: { type: string, maxLength: 300 }, description: 'Vingt informations au plus' }
+                logs: { type: string, maxLength: 40000, description: 'Jetons et mots de passe masqués à la réception' }
+      responses:
+        '201': { description: '`{id, status}`' }
+        '400': { description: '`invalid_report`' }
+        '401': { description: Non connecté }
+        '403': { description: '`bad_origin`' }
+        '429': { description: '`too_many_reports`' }
+    get:
+      summary: Mes signalements, leur statut et les réponses (sans logs ni notes internes)
+      responses: { '200': { description: Réussi }, '401': { description: Non connecté } }
+  /api/signalements/{id}/captures:
+    post:
+      summary: Joindre une image à un signalement à soi, envoyé il y a moins d'une heure ; corps = l'image
+      responses:
+        '204': { description: Jointe }
+        '400': { description: '`invalid_files` : ni PNG, ni JPEG, ni GIF, ni WebP, ou plus de cinq captures' }
+        '401': { description: Non connecté }
+        '404': { description: Signalement introuvable }
+        '413': { description: Plus de 10 Mio }
+  /api/admin/signalements:
+    get:
+      summary: Signalements (200 au plus), filtrés par `status`, `category`, `platform`, `service`, `author_sub` et `q`
+      responses: *admin
+  /api/admin/signalements/{id}:
+    get:
+      summary: Détail d'un signalement ; le marque comme consulté
+      responses: *admin
+    patch:
+      summary: Changer le statut (`new`, `in_progress`, `resolved`, `rejected`, `duplicate` avec `duplicate_of`) et les notes internes, répondre (`reply`)
+      responses:
+        '200': { description: Le signalement à jour }
+        '400': { description: '`invalid_report` ou `invalid_duplicate`' }
+        '404': { description: Introuvable }
+    delete:
+      summary: Supprimer un signalement et ses captures
+      responses: { '204': { description: Fait }, '404': { description: Introuvable } }
+  /api/admin/captures/{id}:
+    get:
+      summary: Une capture jointe à un signalement
+      responses: *admin

@@ -13,12 +13,7 @@ use crate::{
     http::{erreur, introuvable, invalide},
 };
 
-const TOUT: &[&str] = &["/admin/"];
-const LECTURES: [(&str, &[&str]); 4] = [
-    (
-        "estompe",
-        &["/avatars", "/files/", "/badges/", "/users/", "/servers/"],
-    ),
+const LECTURES: [(&str, &[&str]); 3] = [
     ("vigie", &["/api/status"]),
     ("grenier", &["/latest", "/history"]),
     ("sentinelle", &["/overview", "/flaws", "/logs"]),
@@ -40,7 +35,8 @@ fn permis(service: &str, methode: &Method, chemin: &str) -> bool {
     let commence = |l: &[&str]| l.iter().any(|p| chemin.starts_with(p));
     let ecritures = match service {
         "vigie" => &["/api/monitors"][..],
-        "estompe" | "regie" | "sablier" => TOUT,
+        "aegis" => &["/v1/admin/"],
+        "regie" => &["/admin/"],
         _ => &[],
     };
     commence(ecritures)
@@ -142,8 +138,8 @@ mod tests {
     #[test]
     fn seules_les_routes_d_administration_passent() {
         for (s, m, c) in [
-            ("estompe", Method::DELETE, "/admin/servers/1"),
-            ("estompe", Method::GET, "/files/1"),
+            ("aegis", Method::DELETE, "/v1/admin/bindings/1"),
+            ("aegis", Method::GET, "/v1/admin/roles"),
             ("regie", Method::POST, "/admin/deposits"),
             ("vigie", Method::PUT, "/api/monitors/3"),
             ("grenier", Method::GET, "/latest"),
@@ -151,13 +147,12 @@ mod tests {
             assert!(permis(s, &m, c), "{m} {s} {c}");
         }
         for (s, m, c) in [
-            ("estompe", Method::DELETE, "/files/1"),
-            ("estompe", Method::GET, "/me"),
-            ("estompe", Method::GET, "/internal/profile-visible"),
-            ("sablier", Method::GET, "/me"),
+            ("aegis", Method::POST, "/v1/check"),
+            ("aegis", Method::GET, "/v1/administrators"),
+            ("regie", Method::GET, "/me"),
+            ("estompe", Method::GET, "/admin/users"),
             ("grenier", Method::POST, "/measurements"),
             ("sentinelle", Method::POST, "/internal/logs"),
-            ("aegis", Method::GET, "/v1/admin/roles"),
         ] {
             assert!(!permis(s, &m, c), "{m} {s} {c}");
         }
@@ -165,7 +160,7 @@ mod tests {
 
     #[test]
     fn chemins_qui_remontent_refuses() {
-        assert!(sur("/admin/people/a%40b/usage"));
+        assert!(sur("/v1/admin/accounts/a%40b/effective"));
         for c in [
             "/admin/../me",
             "/admin/%2e%2e/me",
