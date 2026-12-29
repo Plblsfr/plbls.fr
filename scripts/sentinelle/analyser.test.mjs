@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { certificat, composes, domaines, failles, images, nomImage, pagesOuvertes } from './analyser.mjs'
+import { certificat, composes, domaines, failles, images, nomImage, pagesOuvertes, refus } from './analyser.mjs'
 
 test('toutes les images du compose sont analysées', () => {
   const compose = composes()
@@ -23,8 +23,13 @@ test('seule une page interne qui répond est signalée', async () => {
   assert.deepEqual(vues.map((v) => v.package), ['https://plbls.fr/.git/HEAD', 'https://auth.plbls.fr/admin/'])
 })
 
-test('les certificats surveillés sont ceux des adresses publiques', () => {
-  assert.deepEqual(domaines({ DOMAINE: 'a.fr', WEB: 'https://a.fr', API: 'https://api.a.fr/x', APPS: 'https://a.fr,tauri://localhost', VOIX: 'wss://voix.a.fr', TIERS: 'https://api.b.fr', INTERNE: 'http://aegis:8080' }), ['a.fr', 'api.a.fr', 'voix.a.fr'])
+test('un refus dit s’il vient de Sentinelle ou de ce qui est devant', async () => {
+  assert.equal(await refus(Response.json({ message: 'jeton de service attendu' }, { status: 401 })), 'Sentinelle répond 401 : jeton de service attendu')
+  assert.equal(await refus(new Response('<html>', { status: 403, headers: { 'content-type': 'text/html', server: 'cloudflare', 'cf-ray': 'a1' } })), '403 avant d’atteindre Sentinelle, par cloudflare (cf-ray a1)')
+})
+
+test('les certificats surveillés sont ceux des adresses publiques, sans Tanière', () => {
+  assert.deepEqual(domaines({ DOMAINE: 'a.fr', WEB: 'https://a.fr', API: 'https://api.a.fr/x', APPS: 'https://a.fr,tauri://localhost', VOIX: 'wss://voix.a.fr', TIERS: 'https://api.b.fr', INTERNE: 'http://aegis:8080', TANIERE_URL: 'https://taniere.a.fr' }), ['a.fr', 'api.a.fr', 'voix.a.fr'])
 })
 
 test('un certificat est signalé 14 jours avant, puis en urgence', () => {
