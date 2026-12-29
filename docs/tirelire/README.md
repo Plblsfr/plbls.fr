@@ -6,6 +6,8 @@ la liste fixe des catégories, les commerçants déduits des libellés, le class
 d'opération, code d'activité trouvé dans la base SIRENE), les questions et les corrections, le réglage de période, l'accueil, le détail
 d'une catégorie, l'évolution sur 12 périodes et les abonnements détectés.
 
+Logo : [`logo/tirelire.svg`](logo/tirelire.svg).
+
 | Où | Quoi |
 |---|---|
 | [`api/tirelire`](../../api/tirelire/README.md) | API Rust (axum, sqlx), membre du workspace Cargo, base `tirelire` de PostgreSQL |
