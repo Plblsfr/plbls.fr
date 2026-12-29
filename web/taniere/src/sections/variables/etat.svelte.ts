@@ -5,9 +5,12 @@ import { changements, type Donnees, type Entree, entrees, type Groupe, type Modi
 const appel = <T>(methode: string, chemin = '', corps?: unknown) => requestAt<T>('', methode, `/api/variables${chemin}`, corps)
 const dire = (e: unknown, defaut: string) => (e instanceof ApiError && e.message ? e.message : messageOf(e, defaut))
 
+const RECENTE = 10
+
 class Etat {
   donnees = $state.raw<Donnees | null>(null)
   erreur = $state('')
+  actualise = $state(0)
   nonRegle = $state(false)
   modifs = $state.raw<Modifs>({})
   tirages = $state.raw<Record<string, Tirage>>({})
@@ -20,15 +23,23 @@ class Etat {
   entrees = $derived(this.donnees ? entrees(this.donnees, this.modifs) : [])
   touches = $derived([...new Set(this.entrees.flatMap((e) => e.touches))])
 
-  lire = async (): Promise<void> => {
+  lire = async (fraiche = false): Promise<void> => {
+    if (fraiche) this.actualise++
     try {
-      this.donnees = await appel<Donnees>('GET')
-      this.erreur = ''
+      const lues = await appel<Donnees>('GET', fraiche ? '?fresh=true' : '')
+      if (!this.donnees || lues.stored >= this.donnees.stored) this.donnees = lues
+      if (fraiche || lues.age < RECENTE) this.erreur = ''
     } catch (e) {
       this.nonRegle = e instanceof ApiError && ['coolify_absent', 'depot_absent'].includes(e.code)
       this.erreur = dire(e, 'Coolify ne répond pas pour le moment.')
-      if (this.donnees) notify.fail(this.erreur)
+    } finally {
+      if (fraiche) this.actualise--
     }
+  }
+
+  ouvrir = async (): Promise<void> => {
+    await this.lire()
+    if (this.donnees && this.donnees.age >= RECENTE) await this.lire(true)
   }
 
   modifier(nom: string, modif: Modif) {
@@ -109,7 +120,7 @@ class Etat {
       return restarting.length > 0
     } catch (e) {
       this.echec = dire(e, 'Rien n’a été confirmé. Vérifie la connexion, puis réessaie.')
-      void this.lire()
+      void this.lire(true)
       return false
     } finally {
       this.envoi = false

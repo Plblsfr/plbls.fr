@@ -10,12 +10,14 @@ services:
       - ${ENTRACTE_MEDIAS:-/srv/medias}:${ENTRACTE_MEDIAS:-/srv/medias}:ro
       - entracte-transcodage:/tmp/entracte
     expose: ["8080"]
-    networks: [plbls-net, postgres-net, medias]
+    networks: [plbls-net, postgres-net, redis-net, medias]
 
 networks:
   plbls-net:
     external: true
   postgres-net:
+    external: true
+  redis-net:
     external: true
   medias:
     external: true
