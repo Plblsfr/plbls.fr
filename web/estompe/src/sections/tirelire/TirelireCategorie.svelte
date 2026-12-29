@@ -1,11 +1,10 @@
 <script lang="ts">
   import { completerEntete } from '../../lib/entete.svelte'
-  import { hrefs } from '../../lib/route.svelte'
   import type { Categorie, CleCategorie, DetailCategorie, Operation, Portee } from './api'
   import { precision, texteMoyenne, titreDe, type Moyennee } from './calculs'
   import { eurosRonds, jourDeSemaine, pourcent } from './formats'
   import TirelireOperations from './TirelireOperations.svelte'
-  import { hrefMois } from './vues'
+  import { hrefMois, hrefTirelire } from './vues'
 
   let { detail, part = null, moyenne = null, categories = null, occupe = false, erreur = '', onreclasser }: {
     detail: DetailCategorie; part?: number | null; moyenne?: Moyennee | null; categories?: Categorie[] | null; occupe?: boolean; erreur?: string
@@ -14,7 +13,7 @@
 
   const sous = $derived([part !== null ? `${pourcent(part)} des dépenses` : '', moyenne !== null ? `${texteMoyenne(moyenne.mois)} : ${eurosRonds(moyenne.montant)}` : ''].filter(Boolean).join(' · '))
 
-  completerEntete(() => ({ titre: detail.category.name, detail: titreDe(detail.period), retour: { label: 'Retour au mois', href: hrefMois(detail.period.id), vers: hrefs.tirelire() } }))
+  completerEntete(() => ({ titre: detail.category.name, detail: titreDe(detail.period), retour: { label: 'Retour au mois', href: hrefMois(detail.period.id), vers: hrefTirelire() } }))
 </script>
 
 <div class="tir-corps tir-etroit" style:padding="0" style:flex="1">

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Attente, Bouton, Icon } from '@plbls/ui-svelte'
-  import { hrefs } from '../../lib/route.svelte'
+  import { hrefTirelire } from './vues'
   import type { ModePeriode, Reglage } from './api'
   import { tirelire } from './tirelire.svelte'
 
@@ -58,7 +58,7 @@
       {#if tirelire.erreurReglage}<p class="tir-alerte" role="alert"><Icon name="alerte" size={18} />{tirelire.erreurReglage}</p>{/if}
       {#if enregistre && !change}
         <p class="tir-note" role="status">Réglage enregistré.</p>
-        <a class="plbls-button" href={hrefs.tirelire()}>Voir mon mois</a>
+        <a class="plbls-button" href={hrefTirelire()}>Voir mon mois</a>
       {:else}
         <Bouton type="submit" disabled={!change} occupe={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</Bouton>
       {/if}

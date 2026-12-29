@@ -6,8 +6,6 @@ import { entracte } from '../sections/entracte/entracte.svelte'
 import { feuillesHorsLigne } from '../sections/escale/depot'
 import { sablierApi, sablierOn, type SablierMe } from '../sections/sablier/sablier'
 import { sablier } from '../sections/sablier/sablier.svelte'
-import { tirelireApi, tirelireOn, type TirelireMe } from '../sections/tirelire/api'
-import { tirelire } from '../sections/tirelire/tirelire.svelte'
 import { escaleOn, voyagesApi } from '../sections/escale/api'
 import { serviceInscrit, servicesInscrits, type ServiceInscrit } from '../socle/registre'
 import { Realtime, coupureDifferee, wsUrl, type RealtimeEvent } from './realtime'
@@ -55,7 +53,7 @@ export interface Conv {
 
 const PATIENCE = 10_000
 const ACCUEILS = {
-  movies: () => hrefs.films(), stats: () => hrefs.stats(), tirelire: () => hrefs.tirelire(),
+  movies: () => hrefs.films(), stats: () => hrefs.stats(),
   escale: () => hrefs.voyages(),
 } satisfies Record<ServiceIntegre, () => string>
 const servicesSeuls = (): Service[] => [...Object.keys(ACCUEILS), ...servicesInscrits().map((s) => s.id)]
@@ -97,8 +95,6 @@ export class AppStore {
   entracteMe = $state.raw<EntracteMe | null>(null)
   sablierMe = $state.raw<SablierMe | null>(null)
   stats = $state(false)
-  tirelireMe = $state.raw<TirelireMe | null>(null)
-  tirelire = $state(false)
   escale = $state(false)
   inscrits = $state<Record<string, boolean>>({})
   ouvert = (s: Service): boolean => !!(serviceInscrit(s) ? this.inscrits[s] : this[s as ServiceIntegre])
@@ -229,11 +225,6 @@ export class AppStore {
     else if (!this.stats) sablier.reinitialiser()
   }
 
-  private async loadTirelire() {
-    this.tirelireMe = await this.demanderAcces('tirelire', tirelireOn(), () => tirelireApi.me(), (me) => me.permissions.access)
-    if (!this.tirelire) tirelire.reinitialiser()
-  }
-
   private async loadInscrit(s: ServiceInscrit) {
     const moi = await this.demanderAcces(s.id, s.configure(), () => s.moi(), (me) => me.permissions.access)
     s.apresAcces?.(moi, this.ouvert(s.id))
@@ -242,7 +233,7 @@ export class AppStore {
   private loadEscale() { return this.demanderAcces('escale', escaleOn(), () => voyagesApi.me(), (me) => me.permissions.access) }
 
   private lectures: Record<ServiceIntegre, () => Promise<unknown>> = {
-    movies: () => this.loadEntracte(), stats: () => this.loadSablier(), tirelire: () => this.loadTirelire(),
+    movies: () => this.loadEntracte(), stats: () => this.loadSablier(),
     escale: () => this.loadEscale(),
   }
 
@@ -267,7 +258,7 @@ export class AppStore {
     this.surveillerPannes()
   }
 
-  manque = (nom: string) => estServiceADemander(nom) && !({ films: this.movies, stats: this.stats, tirelire: this.tirelire, voyages: this.escale, ...this.inscrits } as Record<string, boolean>)[nom]
+  manque = (nom: string) => estServiceADemander(nom) && !({ films: this.movies, stats: this.stats, voyages: this.escale, ...this.inscrits } as Record<string, boolean>)[nom]
   rechargerServices = () => this.loadSections().tous
 
   private unServiceOuvert(deconnecte = false) {
@@ -357,7 +348,7 @@ export class AppStore {
   }
 
   private unServiceRepond() {
-    return [entracteOn() && 'movies', sablierOn() && 'stats', tirelireOn() && 'tirelire', escaleOn() && 'escale', ...servicesInscrits().map((s) => s.configure() && s.id)]
+    return [entracteOn() && 'movies', sablierOn() && 'stats', escaleOn() && 'escale', ...servicesInscrits().map((s) => s.configure() && s.id)]
       .some((s) => s && !this.attentes[s as Service] && !this.pannes[s as Service])
   }
 

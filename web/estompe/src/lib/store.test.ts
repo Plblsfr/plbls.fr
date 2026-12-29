@@ -26,8 +26,10 @@ vi.mock('../sections/tirelire/api', async (orig) => ({
 const tempsReel = vi.hoisted(() => ({ options: null as null | { onOpened?: () => void } }))
 vi.mock('./realtime', async (original) => ({ ...(await original<typeof import('./realtime')>()), Realtime: class { constructor(o: { onOpened?: () => void }) { tempsReel.options = o } start() {} stop() {} }, wsUrl: () => '' }))
 
+import '../services'
 import { app, AppStore } from './store.svelte'
 import { sablier as etatSablier } from '../sections/sablier/sablier.svelte'
+import { tirelire } from '../sections/tirelire/tirelire.svelte'
 import type { RealtimeEvent } from './realtime'
 import { platform as web } from '@platform'
 import { uploadAttachment } from '../blocks/videos/video'
@@ -213,23 +215,23 @@ describe('section Tirelire selon les permissions', () => {
   it('avec tirelire:access la section est annoncée, sans elle non', async () => {
     await boot(tirelireMe(true))
     expect(s.phase).toBe('ready')
-    expect(s.tirelire).toBe(true)
-    expect(s.tirelireMe?.sub).toBe('kc-me')
+    expect(s.ouvert('tirelire')).toBe(true)
+    expect(tirelire.moi?.sub).toBe('kc-me')
     await boot(tirelireMe(false))
     expect(s.phase).toBe('ready')
-    expect(s.tirelire).toBe(false)
+    expect(s.ouvert('tirelire')).toBe(false)
   })
 
   it('Tirelire arrêté : l’app démarre et garde l’icône ; non configuré : sans la section', async () => {
     localStorage.clear()
     await boot(null)
     expect(s.phase).toBe('ready')
-    expect(s.tirelire).toBe(true)
+    expect(s.ouvert('tirelire')).toBe(true)
     expect(s.pannes.tirelire).toBe(true)
-    expect(s.tirelireMe).toBeNull()
+    expect(tirelire.moi).toBeNull()
     await boot(tirelireMe(true), false)
     expect(s.phase).toBe('ready')
-    expect(s.tirelire).toBe(false)
+    expect(s.ouvert('tirelire')).toBe(false)
   })
 
   it('sans messagerie, Tirelire seul s’ouvre directement ; avec un autre service, on arrive sur l’accueil et une adresse est gardée', async () => {
@@ -244,7 +246,7 @@ describe('section Tirelire selon les permissions', () => {
     expect(['', '#/']).toContain(location.hash)
     await boot(tirelireMe(true), true, refus, '#/tirelire/operations')
     expect(s.phase).toBe('sections')
-    expect(s.tirelire).toBe(true)
+    expect(s.ouvert('tirelire')).toBe(true)
     expect(location.hash).toBe('#/tirelire/operations')
   })
 })
@@ -265,23 +267,23 @@ describe('« pas le droit » et « ne répond pas » sont deux choses', () => {
   it('en panne, l’icône et l’adresse restent, puis le service revient seul', async () => {
     tirelireMock.me = null
     await boot('#/tirelire')
-    expect(s.tirelire).toBe(true)
+    expect(s.ouvert('tirelire')).toBe(true)
     expect(s.pannes.tirelire).toBe(true)
     expect(location.hash).toBe('#/tirelire')
     tirelireMock.me = oui
     revenir()
     await vi.waitFor(() => expect(s.pannes.tirelire).toBeUndefined())
-    expect(s.tirelire).toBe(true)
-    expect(s.tirelireMe?.sub).toBe('kc-me')
+    expect(s.ouvert('tirelire')).toBe(true)
+    expect(tirelire.moi?.sub).toBe('kc-me')
   })
   it('un refus déjà connu garde l’icône cachée pendant la panne', async () => {
     tirelireMock.me = { ...oui, permissions: { access: false } }
     await boot('#/')
-    expect(s.tirelire).toBe(false)
+    expect(s.ouvert('tirelire')).toBe(false)
     tirelireMock.me = null
     await s.boot()
     expect(s.pannes.tirelire).toBe(true)
-    expect(s.tirelire).toBe(false)
+    expect(s.ouvert('tirelire')).toBe(false)
   })
   it('la messagerie en panne se redemande et rend l’app au retour', async () => {
     const me = vi.fn(async () => estompe as unknown)

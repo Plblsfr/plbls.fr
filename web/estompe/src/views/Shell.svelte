@@ -164,7 +164,7 @@
     if (demarrage) return
     if (route.name === 'home') untrack(() => void aTraiter.relire())
   })
-  const SERVICES: Partial<Record<Route['name'], Service>> = { films: 'movies', stats: 'stats', tirelire: 'tirelire', voyages: 'escale' }
+  const SERVICES: Partial<Record<Route['name'], Service>> = { films: 'movies', stats: 'stats', voyages: 'escale' }
   const inscrit = $derived(route.name === 'service' ? serviceInscrit(route.service) : undefined)
   const service = $derived(inscrit?.id ?? SERVICES[route.name])
   const ouvert = $derived(!!service && (app.ouvert(service) || !!app.attentes[service]))
@@ -226,10 +226,8 @@
       <EspaceDiffere charger={ESPACES.films} service="movies" section={route.section} id={route.id} />
     {:else if ouvert && route.name === 'stats'}
       <EspaceDiffere charger={ESPACES.sablier} service="stats" section={route.section} id={route.id} detail={route.detail} />
-    {:else if ouvert && route.name === 'tirelire'}
-      <EspaceDiffere charger={ESPACES.tirelire} service="tirelire" section={route.section} id={route.id} requete={route.requete} />
     {:else if ouvert && inscrit && route.name === 'service'}
-      {#key inscrit.id}<EspaceDiffere charger={inscrit.espace} service={inscrit.id} section={route.section} id={route.id} />{/key}
+      {#key inscrit.id}<EspaceDiffere charger={inscrit.espace} service={inscrit.id} section={route.section} id={route.id} detail={route.detail} requete={route.requete} />{/key}
     {:else if ouvert && route.name === 'voyages'}
       <EspaceDiffere charger={ESPACES.voyages} service="escale" section={route.section} id={route.id} detail={route.detail} requete={route.requete} />
     {:else if route.name === 'atelier' && discussions}

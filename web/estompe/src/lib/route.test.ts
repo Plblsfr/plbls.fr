@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { sectionDe } from './battement'
-import { hrefs, parseHash, router } from './route.svelte'
+import '../services'
+import { hrefTirelire } from '../sections/tirelire/vues'
+import { hrefs, nomDeRoute, parseHash, router } from './route.svelte'
 
 describe('route de la section Stats', () => {
   it('lit #/stats, sa sous-section et son identifiant', () => {
@@ -29,16 +31,16 @@ describe('route de la section Tirelire', () => {
     expect(parseHash('#/s/s1/v1/42')).toEqual({ name: 'channel', serverId: 's1', channelId: 'v1', messageId: '42' })
   })
   it('lit et écrit les adresses de Tirelire', () => {
-    expect(parseHash('#/tirelire')).toEqual({ name: 'tirelire', section: undefined, id: undefined })
-    expect(parseHash('#/tirelire/operations/42')).toEqual({ name: 'tirelire', section: 'operations', id: '42' })
-    expect(hrefs.tirelire()).toBe('#/tirelire')
-    expect(hrefs.tirelire('import')).toBe('#/tirelire/import')
-    expect(hrefs.tirelire('operations', 42)).toBe('#/tirelire/operations/42')
-    expect(hrefs.tirelire('operations', undefined, 'q=caf%C3%A9&min=500')).toBe('#/tirelire/operations?q=caf%C3%A9&min=500')
-    expect(parseHash('#/tirelire/operations?q=a%2Fb%3Fc&from=2026-11-01')).toEqual({ name: 'tirelire', section: 'operations', id: undefined, requete: 'q=a%2Fb%3Fc&from=2026-11-01' })
-    expect(parseHash('#/tirelire/operations/42?q=x')).toEqual({ name: 'tirelire', section: 'operations', id: '42', requete: 'q=x' })
-    expect(parseHash('#/tirelire/operations?')).toEqual({ name: 'tirelire', section: 'operations', id: undefined })
-    expect(sectionDe(parseHash('#/tirelire').name)).toBe('autre')
+    expect(parseHash('#/tirelire')).toEqual({ name: 'service', service: 'tirelire', section: undefined, id: undefined })
+    expect(parseHash('#/tirelire/operations/42')).toEqual({ name: 'service', service: 'tirelire', section: 'operations', id: '42' })
+    expect(hrefTirelire()).toBe('#/tirelire')
+    expect(hrefTirelire('import')).toBe('#/tirelire/import')
+    expect(hrefTirelire('operations', 42)).toBe('#/tirelire/operations/42')
+    expect(hrefTirelire('operations', undefined, 'q=caf%C3%A9&min=500')).toBe('#/tirelire/operations?q=caf%C3%A9&min=500')
+    expect(parseHash('#/tirelire/operations?q=a%2Fb%3Fc&from=2026-11-01')).toEqual({ name: 'service', service: 'tirelire', section: 'operations', id: undefined, requete: 'q=a%2Fb%3Fc&from=2026-11-01' })
+    expect(parseHash('#/tirelire/operations/42?q=x')).toEqual({ name: 'service', service: 'tirelire', section: 'operations', id: '42', requete: 'q=x' })
+    expect(parseHash('#/tirelire/operations?')).toEqual({ name: 'service', service: 'tirelire', section: 'operations', id: undefined })
+    expect(sectionDe(nomDeRoute(parseHash('#/tirelire')))).toBe('autre')
     expect(parseHash('#/griffon/note/0b8f')).toEqual({ name: 'home' })
   })
 })
@@ -80,7 +82,7 @@ describe('une adresse par page de réglages et par fiche', () => {
   it('laisse la page d’avant derrière les paramètres', () => {
     router.go('#/tirelire/operations/n1')
     router.go(hrefs.parametres('compte'))
-    expect(router.page).toMatchObject({ name: 'tirelire', id: 'n1' })
+    expect(router.page).toMatchObject({ name: 'service', service: 'tirelire', id: 'n1' })
   })
 
   it('ouvre puis referme une fiche', async () => {

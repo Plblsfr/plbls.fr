@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Icon, Attente } from '@plbls/ui-svelte'
   import { completerEntete } from '../../lib/entete.svelte'
-  import { hrefs } from '../../lib/route.svelte'
+  import { hrefTirelire } from './vues'
   import type { Periode } from './api'
   import { titreDe } from './calculs'
   import { pluriel } from './formats'
@@ -40,7 +40,7 @@
       <span class="tir-fini-rond"><Icon name="ok" size={32} /></span>
       <h2>Tout est classé</h2>
       <p class="tir-texte">{tirelire.repondues ? `${pluriel(tirelire.repondues, 'réponse enregistrée', 'réponses enregistrées')}. ` : ''}{periode ? `${titreDe(periode)} est à jour.` : 'Tes dépenses sont à jour.'}</p>
-      <a class="plbls-button" href={hrefs.tirelire()} data-retour>Voir mon mois</a>
+      <a class="plbls-button" href={hrefTirelire()} data-retour>Voir mon mois</a>
     </section>
   {/if}
 </div>

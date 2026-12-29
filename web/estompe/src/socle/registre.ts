@@ -20,8 +20,9 @@ export interface ServiceInscrit {
   configure(): boolean
   moi(): Promise<MoiService>
   apresAcces?(moi: MoiService | null, ouvert: boolean): void
-  espace(): Promise<{ default: Component<{ section?: string; id?: string }> }>
+  espace(): Promise<{ default: Component<{ section?: string; id?: string; detail?: string; requete?: string }> }>
   onglets(section?: string, id?: string): LienService[]
+  reglages?: string[]
   motsDesPages?: Record<string, string>
   contenus?: Source
   reprise?(maintenant: number): Promise<Reprise | undefined>

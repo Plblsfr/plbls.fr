@@ -6,7 +6,6 @@ import { films } from '../sections/entracte/films.svelte'
 import { rubriqueActive, rubriques } from '../sections/entracte/entracte'
 import { sablier } from '../sections/sablier/sablier.svelte'
 import { lienSablierActif, liensSablier } from '../sections/sablier/sablier'
-import { ONGLETS, ongletActif, vueDe } from '../sections/tirelire/vues'
 import { serviceInscrit, type LienService } from '../socle/registre'
 
 export type OngletsService = { titre: string; icon: IconName; liens: LienService[] }
@@ -18,10 +17,6 @@ export function ongletsService(r: Route): OngletsService | undefined {
   if (r.name === 'stats') {
     const liens = liensSablier(sablier.nonVus, !!app.sablierMe?.permissions.admin)
     return { titre: 'Stats', icon: 'stats', liens: liens.map((l) => ({ href: hrefs.stats(l.id), label: l.label, actif: lienSablierActif(l.id, r.section, liens), nouveau: l.nouveau })) }
-  }
-  if (r.name === 'tirelire') {
-    const actif = ongletActif(vueDe(r.section, r.id))
-    return { titre: 'Tirelire', icon: 'comptes', liens: ONGLETS.map((o) => ({ href: o.href, label: o.label, actif: actif === o.id })) }
   }
   if (r.name === 'service') {
     const s = serviceInscrit(r.service)

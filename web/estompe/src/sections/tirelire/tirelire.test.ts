@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ApiError } from '../../lib/api'
+import { ApiError } from '../../socle/http'
 import type { ClientTirelire, Resume } from './api'
 import { CATEGORIES, operation, periode, question, releve, resume } from './essais'
 import { EtatTirelire } from './tirelire.svelte'
