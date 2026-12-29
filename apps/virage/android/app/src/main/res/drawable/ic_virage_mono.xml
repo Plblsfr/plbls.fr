@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
   android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-  <group android:scaleX="0.2" android:scaleY="0.2" android:translateX="28.4" android:translateY="28.4">
-    <path android:pathData="M8,52 L88,24 L168,56 L248,28 L248,216 L168,244 L88,212 L8,240 Z" android:strokeColor="#FFFFFF" android:strokeWidth="12" android:strokeLineJoin="round" />
-    <path android:pathData="M48 200C48 130 128 188 128 132C128 82 204 176 204 92" android:strokeColor="#FFFFFF" android:strokeWidth="24" android:strokeLineCap="round" />
-    <path android:pathData="M34,200 a14,14 0 1,0 28,0 a14,14 0 1,0 -28,0 Z" android:fillColor="#FFFFFF" />
-    <path android:pathData="M204,118 L170,70 L164,46 L180,16 L204,6 L228,16 L244,46 L238,70 Z M187,46 a17,17 0 1,0 34,0 a17,17 0 1,0 -34,0 Z" android:fillColor="#FFFFFF" android:fillType="evenOdd" />
+  <group android:scaleX="0.3" android:scaleY="0.3" android:translateX="15.6" android:translateY="15.6">
+    <group android:scaleX="0.6" android:scaleY="0.6" android:translateX="51.2" android:translateY="9.2">
+      <path android:pathData="M52 26L100 70L104 118L96 150L112 176L110 214L80 212L38 194L58 160L26 152L60 98ZM204 26L156 70L152 118L160 150L144 176L146 214L176 212L218 194L198 160L230 152L196 98ZM73 134a11 11 0 1 0 22 0a11 11 0 1 0 -22 0ZM161 134a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" android:fillColor="#FFFFFF" android:fillType="evenOdd" />
+      <path android:pathData="M104 166L128 160L152 166L128 194Z" android:fillColor="#FFFFFF" />
+    </group>
+    <path android:pathData="M-56 164Q32 142 128 152T312 138V312H-56ZM40 312V256C40 206 176 220 168 198C162 184 104 188 120 160H140C130 176 214 168 216 198C218 224 140 218 140 256V312Z" android:fillColor="#FFFFFF" android:fillType="evenOdd" />
   </group>
 </vector>
