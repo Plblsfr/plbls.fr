@@ -3,7 +3,7 @@ import { adresse, aRemplir, changements, correspond, type Donnees, doublons, enR
 
 const place = (service: string, p = {}) => ({ service, in_coolify: true, deployed: true, filled: true, locked: false, value: null, ...p })
 const variable = (name: string, services: string[], v: Partial<Variable> = {}): Variable => ({ name, role: 'Rôle', known: true, secret: false, optional: false, external: false, loss: null, note: null, advised_days: null, filled: true, differs: false, locked: false, vault: false, in_coolify: true, changed_at: null, value: null, same: null, places: services.map((s) => place(s, { filled: v.filled ?? true })), ...v })
-const donnees = (variables: Variable[], d: Partial<Donnees> = {}): Donnees => ({ services: [], variables, rotations: {}, groups: [], sites: [], ...d })
+const donnees = (variables: Variable[], d: Partial<Donnees> = {}): Donnees => ({ stored: 0, age: 0, services: [], variables, rotations: {}, groups: [], sites: [], ...d })
 const une = (v: Variable, m: Modifs = {}, d: Partial<Donnees> = {}) => entrees(donnees([v], d), m)[0]
 const JOUR = 86_400_000
 

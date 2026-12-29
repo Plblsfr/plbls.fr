@@ -35,6 +35,7 @@ async fn main() -> anyhow::Result<()> {
     let (prive, ouvert) = (ecouter(port).await?, ecouter(public).await?);
     tracing::info!("taniere sur :{port}, signalements de Plbls sur :{public}");
     let etat = taniere::AppState::new(cfg, pool);
+    tokio::spawn(taniere::lecture::preparer(etat.clone()));
     taniere::serve(prive, ouvert, etat, arret()).await?;
     Ok(())
 }

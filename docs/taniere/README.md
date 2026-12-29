@@ -68,9 +68,12 @@ le secours si elle ne répond plus. Aucun accès à Docker n'est demandé.
 ## Variables
 
 Coolify garde les valeurs, Tanière sert de passerelle. La liste vient de [`variables.toml`](../../variables.toml), lu dans la branche `TANIERE_DEPOT_BRANCHE` du dépôt
-à chaque ouverture, complétée par les variables trouvées dans Coolify. Une variable que Coolify n'a pas prend sa valeur dans `plbls.env`, comme les services ;
+et complétée par les variables trouvées dans Coolify. Une variable que Coolify n'a pas prend sa valeur dans `plbls.env`, comme les services ;
 sans valeur ni là ni là, elle est « à remplir » si le service l'exige.
 
+- **Rapidité** : Coolify ne rend les variables que ressource par ressource. Tanière garde donc la dernière lecture en mémoire vive, jamais sur disque ni en base, et la prépare
+  à son démarrage. La page s'affiche avec elle, puis se met à jour. Voir un secret ou écrire relit d'abord dans Coolify les services concernés. Le journal `variables lues` donne les durées
+  depuis le début de la lecture (`liste_ms`, `coolify_ms`, `depot_ms`).
 - **Secrets** : jamais envoyés avec la liste. L'œil les demande un par un, et chaque lecture est journalisée. Une variable absente du fichier est traitée comme un secret.
 - **Changements** : gardés dans l'onglet jusqu'au bouton « Redéployer ». Tanière les enregistre dans Coolify, puis redémarre les services touchés dans l'ordre du dernier déploiement,
   sans changer d'image. Si une écriture échoue, rien ne redémarre et le message dit ce qui est déjà enregistré. Tanière ne se redémarre pas elle-même : le faire depuis Coolify.
