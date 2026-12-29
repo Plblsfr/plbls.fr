@@ -32,7 +32,7 @@ vi.mock('../sections/griffon/api', async (orig) => ({
 const tempsReel = vi.hoisted(() => ({ options: null as null | { onOpened?: () => void } }))
 vi.mock('./realtime', async (original) => ({ ...(await original<typeof import('./realtime')>()), Realtime: class { constructor(o: { onOpened?: () => void }) { tempsReel.options = o } start() {} stop() {} }, wsUrl: () => '' }))
 
-import { AppStore } from './store.svelte'
+import { app, AppStore } from './store.svelte'
 import { sablier as etatSablier } from '../sections/sablier/sablier.svelte'
 import type { RealtimeEvent } from './realtime'
 import { platform as web } from '@platform'
@@ -629,6 +629,7 @@ describe('envoi d\'un message', () => {
     expect(s.envois.liste).toEqual([])
   })
   it('un fichier trop lourd le dit, sans proposer de réessayer', async () => {
+    app.limits = { ...app.limits, file: 10 << 20, video: 100 << 20 }
     await s.envoyer('c:c1', '', [{ key: 1, name: 'gros.zip', size: 1, file: Object.defineProperty(new File(['x'], 'gros.zip'), 'size', { value: 200 << 20 }) }])
     expect(poster).not.toHaveBeenCalled()
     expect(s.envois.liste[0]).toMatchObject({ definitif: true, erreur: expect.stringMatching(/^Trop lourd/) })

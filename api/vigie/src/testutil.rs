@@ -237,8 +237,7 @@ pub async fn monter_avec(
     let dossier = tempfile::tempdir().unwrap();
     let mut cfg = Config::from_env(|k| match k {
         "DATABASE_URL" => Some("postgres://test".into()),
-        "FUSEAU" => Some("Europe/Paris".into()),
-        _ => None,
+        _ => commun::env::reglage_du_depot(k),
     })
     .unwrap();
     cfg.database_url = url.to_string();

@@ -5,6 +5,7 @@
   import { api } from '../lib/api'
   import { curseurAuDepart } from '../lib/curseur-depart'
   import { Saisie } from '../lib/saisies.svelte'
+  import { app } from '../lib/store.svelte'
   import { notify } from '../lib/ui'
 
   const saisie = new Saisie('message-aux-gens', { tous: false, content: '' })
@@ -43,7 +44,7 @@
   <form class="adm-form" onsubmit={envoyer}>
     <div class="plbls-field">
       <label class="plbls-field__label" for="adm-msg">Message</label>
-      <textarea id="adm-msg" class="plbls-input plbls-textarea" rows="4" bind:value={saisie.valeur.content} required maxlength="4000" {@attach curseurAuDepart}></textarea>
+      <textarea id="adm-msg" class="plbls-input plbls-textarea" rows="4" bind:value={saisie.valeur.content} required maxlength={app.maximums.message_length || undefined} {@attach curseurAuDepart}></textarea>
     </div>
     <div class="plbls-field">
       <span class="plbls-field__label">Envoyer à</span>

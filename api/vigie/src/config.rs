@@ -7,6 +7,8 @@ pub struct Config {
     pub port: u16,
     pub database_url: String,
     pub fuseau: String,
+    pub echecs_max: i32,
+    pub jours: i32,
     pub jeton_taniere: String,
     pub web: PathBuf,
 }
@@ -25,6 +27,8 @@ impl Config {
             port,
             database_url,
             fuseau: commun::env::requise(&brut, "FUSEAU")?,
+            echecs_max: commun::env::entier_requis(&brut, "VIGIE_ECHECS_MAX")?,
+            jours: commun::env::entier_requis(&brut, "VIGIE_JOURS")?,
             jeton_taniere: env("TANIERE_TOKEN").unwrap_or_default(),
             web: PathBuf::from(env("VIGIE_WEB_DIR").unwrap_or_else(|| "/app/web".into())),
         })
@@ -41,6 +45,7 @@ mod tests {
                 .iter()
                 .find(|(c, _)| *c == k)
                 .map(|(_, v)| v.to_string())
+                .or_else(|| (k != "FUSEAU").then(|| commun::env::reglage_du_depot(k))?)
         })
     }
 

@@ -65,7 +65,7 @@ pub(super) async fn creer_salon(
         );
     }
     if prive
-        && (roles_ids.len() > MAX_ROLES
+        && (roles_ids.len() as i64 > state.config().max_roles
             || membres_ids.len() > 200
             || roles_ids
                 .iter()
@@ -96,7 +96,7 @@ pub(super) async fn creer_salon(
         membres: membres_ids,
         createur: u.id.clone(),
     };
-    match creer_salon_base(pool, &sv.id, &nouveau).await {
+    match creer_salon_base(pool, &sv.id, &nouveau, state.config().max_salons).await {
         Ok(c) => {
             let ev = json!({ "server_id": sv.id, "channel": c.json(), "after": nouveau.after });
             if prive {
@@ -107,10 +107,10 @@ pub(super) async fn creer_salon(
             Ok(write_json(StatusCode::CREATED, &c.json()))
         }
         Err(Echec::NomPris) => Ok(nom_pris()),
-        Err(Echec::TropDeSalons) => Ok(write_err(
+        Err(Echec::TropDeSalons(max)) => Ok(write_err(
             StatusCode::CONFLICT,
             "too_many_channels",
-            "50 salons maximum par serveur",
+            &format!("{max} salons maximum par serveur"),
         )),
         Err(Echec::NonTrouve) => invalide(
             "invalid_channel",
@@ -132,6 +132,7 @@ pub(super) async fn creer_salon_base(
     pool: &PgPool,
     server_id: &str,
     n: &NouveauSalon,
+    max: i64,
 ) -> Result<Salon, Echec> {
     let mut tx = pool.begin().await?;
     sqlx::query("SELECT 1 FROM servers WHERE id=$1::uuid FOR UPDATE")
@@ -143,8 +144,8 @@ pub(super) async fn creer_salon_base(
             .bind(server_id)
             .fetch_one(&mut *tx)
             .await?;
-    if existants >= MAX_SALONS {
-        return Err(Echec::TropDeSalons);
+    if existants >= max {
+        return Err(Echec::TropDeSalons(max));
     }
     let (id, position) = sqlx::query_as::<_, (String, i32)>(
         "INSERT INTO channels (server_id, name, kind, topic, slowmode, user_limit) VALUES ($1::uuid,$2,$3,$4,$5,$6) RETURNING id::text, position",
@@ -310,7 +311,7 @@ pub(super) async fn ordonner(
     let ids_nul = matches!(champ(&e, "ids"), None | Some(Value::Null));
     let ids = liste(&e, "ids").ok_or_else(mauvais)?;
     let invalide = |message: &str| write_err(StatusCode::BAD_REQUEST, "invalid_order", message);
-    if !TYPES.contains(&kind.as_str()) || ids.len() as i64 > MAX_SALONS {
+    if !TYPES.contains(&kind.as_str()) || ids.len() as i64 > state.config().max_salons {
         return Ok(invalide(
             "type : text ou voice ; liste des salons de ce type",
         ));

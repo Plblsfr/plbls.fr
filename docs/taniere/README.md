@@ -32,7 +32,7 @@ Tanière n'est joignable que par Tailscale. Elle ouvre à part une porte publiqu
 lecture de ses propres signalements, et le nombre en attente pour les administrateurs. L'administration n'existe pas sur cette porte.
 
 N'importe quel service peut en envoyer un : `POST /api/signalements` avec la session de la personne (cookie, ou `Authorization: Bearer` pour les apps) et le nom du
-`service`, puis une image par requête sur `/api/signalements/{id}/captures`. Cinq par heure et par personne, `TANIERE_CAPTURES_MAX` images (5) de 10 Mo au plus. Ils sont gardés dans la base
+`service`, puis une image par requête sur `/api/signalements/{id}/captures`. `TANIERE_SIGNALEMENTS_HEURE` par heure et par personne (5), `TANIERE_CAPTURES_MAX` images (5) de `TANIERE_CAPTURE_MO` Mo (10) au plus. Ils sont gardés dans la base
 `taniere`. La personne relit les siens, leur état et la réponse par `GET /api/signalements` (dans Plbls : Réglages › Mes signalements). Un site ou une app d'une autre
 origine doit être dans `TANIERE_ALLOWED_ORIGINS`.
 

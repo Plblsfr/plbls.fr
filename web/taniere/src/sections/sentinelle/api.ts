@@ -32,7 +32,7 @@ export interface Ligne {
   user: string | null
   details: Record<string, unknown> | null
 }
-export interface PageLignes { more: boolean; logs: Ligne[] }
+export interface PageLignes { more: boolean; logs: Ligne[]; retention: { routine_days: number; days: number } }
 export type Filtres = Partial<Record<'source' | 'level' | 'kind' | 'q' | 'ip' | 'user' | 'request' | 'before', string>>
 
 const requete = (f: Filtres) => new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString()

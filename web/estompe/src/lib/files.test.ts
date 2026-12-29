@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_LIMITS, estVideo, tropLong, tropLourd, fitWithin, mergeLimits, sizeLabel, levelOf, recordingType, seekRatio, swapExt, toWaveform } from './files'
+import { estVideo, tropLong, tropLourd, fitWithin, sizeLabel, levelOf, recordingType, seekRatio, swapExt, toWaveform } from './files'
 import { continues } from './format'
 
 describe('fitWithin', () => {
@@ -31,14 +31,15 @@ describe('estVideo et tropLong', () => {
     expect(estVideo({ type: 'image/png', name: 'a.png' })).toBe(false)
   })
   it('compte les signes comme le serveur', () => {
-    expect(tropLong('é'.repeat(4000))).toBe(false)
-    expect(tropLong('😀'.repeat(4001))).toBe(true)
+    expect(tropLong('é'.repeat(4000), 4000)).toBe(false)
+    expect(tropLong('😀'.repeat(4001), 4000)).toBe(true)
+    expect(tropLong('é', 0)).toBe(false)
   })
 })
 
 describe('tropLourd', () => {
   it('refuse au-delà de la limite annoncée', () => {
-    expect(tropLourd(DEFAULT_LIMITS)).toBe('Trop lourd : 100 Mo au plus pour une vidéo, 10 Mo pour un autre fichier.')
+    expect(tropLourd({ file: 10 << 20, video: 100 << 20, voice: 0, avatar: 0, camera_background: 0, emoji: 0 })).toBe('Trop lourd : 100 Mo au plus pour une vidéo, 10 Mo pour un autre fichier.')
   })
 })
 
@@ -47,10 +48,6 @@ describe('limites', () => {
     expect(sizeLabel(64 << 10)).toBe('64 Ko')
     expect(sizeLabel(10 << 20)).toBe('10 Mo')
     expect(sizeLabel(3 << 29)).toBe('1,5 Go')
-  })
-  it('complète les limites du serveur', () => {
-    expect(mergeLimits(DEFAULT_LIMITS, { file: 1 << 20 })).toEqual({ ...DEFAULT_LIMITS, file: 1 << 20 })
-    expect(mergeLimits(DEFAULT_LIMITS, undefined)).toEqual(DEFAULT_LIMITS)
   })
 })
 

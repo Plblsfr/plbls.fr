@@ -5,7 +5,7 @@ pub type Params = Path<HashMap<String, String>>;
 pub(super) enum Echec {
     NonTrouve,
     NomPris,
-    TropDeSalons,
+    TropDeSalons(i64),
     Banni,
     Base(sqlx::Error),
 }

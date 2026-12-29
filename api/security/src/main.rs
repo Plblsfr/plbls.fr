@@ -123,6 +123,11 @@ mod tests {
             ("WEB_PUBLIC_URL", "https://exemple.fr"),
             ("KEYCLOAK_ISSUER", "https://auth.exemple.fr/realms/x"),
             ("GATEWAY_COOKIE", "sid"),
+            ("GATEWAY_MOT_DE_PASSE_MIN", "8"),
+            ("GATEWAY_MOT_DE_PASSE_MAX", "128"),
+            ("GATEWAY_ESSAIS_MOT_DE_PASSE", "10"),
+            ("GATEWAY_ENVOIS_CODE", "5"),
+            ("GATEWAY_ESSAIS_CODE", "5"),
             ("GATEWAY__OIDC__CLIENT_SECRET", "cs"),
         ]))
         .unwrap();

@@ -20,6 +20,10 @@ pub struct Config {
     pub gateway_url: String,
     pub cookie: String,
     pub fuseau: String,
+    pub media_max_go: u64,
+    pub abandon_jours: i32,
+    pub video_hauteur: u32,
+    pub apercu_pixels: u32,
     pub aegis: Option<(String, String)>,
     pub origines: Vec<String>,
     pub envois: PathBuf,
@@ -75,6 +79,10 @@ impl Config {
             gateway_url: commun::env::url_gateway(&brut)?,
             cookie: commun::env::requise(&brut, "GATEWAY_COOKIE")?,
             fuseau: commun::env::requise(&brut, "FUSEAU")?,
+            media_max_go: commun::env::entier_requis(&brut, "PELLICULE_MEDIA_MAX_GO")?,
+            abandon_jours: commun::env::entier_requis(&brut, "PELLICULE_ABANDON_JOURS")?,
+            video_hauteur: commun::env::entier_requis(&brut, "PELLICULE_VIDEO_HAUTEUR")?,
+            apercu_pixels: commun::env::entier_requis(&brut, "PELLICULE_APERCU_PIXELS")?,
             aegis: env("AEGIS_URL")
                 .map(sans_slash)
                 .zip(env("AEGIS_TOKEN_PELLICULE")),
@@ -102,7 +110,7 @@ impl Config {
                     "PELLICULE_S3_BUCKET" => "pellicule",
                     "PELLICULE_S3_ACCESS_KEY" => "ak",
                     "PELLICULE_S3_SECRET_KEY" => "sk",
-                    _ => return None,
+                    _ => return commun::env::reglage_du_depot(k),
                 }
                 .to_string(),
             )
@@ -138,7 +146,7 @@ mod tests {
                     "GATEWAY_URL" => Some("https://gw".to_string()),
                     "GATEWAY_COOKIE" => Some("sid".to_string()),
                     "FUSEAU" => Some("Europe/Paris".to_string()),
-                    _ => None,
+                    _ => commun::env::reglage_du_depot(k),
                 })
         })
     }

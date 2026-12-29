@@ -279,7 +279,7 @@ pub async fn env_avec(
             "COOLIFY_TOKEN" => "jeton-coolify",
             "TANIERE_WEB_DIR" => &web,
             _ if k.starts_with("TANIERE_") && k.ends_with("_URL") => &service.url,
-            _ => return None,
+            _ => return commun::env::reglage_du_depot(k),
         };
         Some(v.to_string())
     })

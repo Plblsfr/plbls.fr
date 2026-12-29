@@ -22,6 +22,8 @@ pub struct Config {
     pub gateway_url: String,
     pub cookie: String,
     pub captures_max: usize,
+    pub capture_mo: usize,
+    pub signalements_heure: i64,
     pub gateway_publique: String,
     pub jeton_gateway: String,
     pub jeton: String,
@@ -52,6 +54,8 @@ impl Config {
             gateway_url: commun::env::url_gateway(&brut)?,
             cookie: requis("GATEWAY_COOKIE")?,
             captures_max: commun::env::entier_requis(&brut, "TANIERE_CAPTURES_MAX")?,
+            capture_mo: commun::env::entier_requis(&brut, "TANIERE_CAPTURE_MO")?,
+            signalements_heure: commun::env::entier_requis(&brut, "TANIERE_SIGNALEMENTS_HEURE")?,
             gateway_publique: adresse("GATEWAY_URL")?,
             jeton_gateway: requis("GATEWAY_INTERNE_TOKEN")?,
             jeton: requis("TANIERE_TOKEN")?,
@@ -87,7 +91,9 @@ mod tests {
         })
     }
 
-    const REQUIS: [(&str, &str); 14] = [
+    const REQUIS: [(&str, &str); 16] = [
+        ("TANIERE_CAPTURE_MO", "10"),
+        ("TANIERE_SIGNALEMENTS_HEURE", "5"),
         ("TANIERE_CAPTURES_MAX", "5"),
         ("GATEWAY_COOKIE", "sid"),
         ("DATABASE_URL", "postgres://x"),

@@ -32,13 +32,10 @@ pub const NOM_BANQUE: &str = "enablebanking";
 pub const AUTORISATION: Duration = Duration::from_secs(30 * 60);
 pub const CACHE_BANQUES: Duration = Duration::from_secs(3600);
 pub const CONSENTEMENT_MAX: i64 = 180 * 24 * 3600;
-pub const CONSENTEMENT_DEFAUT: i64 = 90 * 24 * 3600;
-pub const INTERVALLE_FOND: Duration = Duration::from_secs(6 * 3600);
 pub const VERIFICATION_FOND: Duration = Duration::from_secs(600);
 pub const ATTENTE_MANUELLE: i64 = 15 * 60;
 pub const RECOUVREMENT: u64 = 10;
 pub const LIBELLE_MAX: usize = 300;
-pub const PAYS: &str = "FR";
 
 pub struct Banque {
     pub client: EnableBanking,
@@ -279,7 +276,10 @@ fn banque_de(state: &AppState) -> Result<&Banque, Response> {
 
 pub async fn lister_banques(State(state): State<AppState>) -> Result<Response, Response> {
     let b = banque_de(&state)?;
-    let liste = b.banques(PAYS).await.map_err(|p| panne(&p))?;
+    let liste = b
+        .banques(&state.config().pays)
+        .await
+        .map_err(|p| panne(&p))?;
     let banques: Vec<Value> = liste
         .iter()
         .map(|a| json!({ "name": a.name, "country": a.country, "logo": a.logo, "bic": a.bic, "beta": a.beta }))
@@ -372,7 +372,7 @@ pub async fn lier(
         &octets,
         "corps attendu : {\"bank\": \"<nom de la banque>\"}",
     )?;
-    let pays = d.country.unwrap_or_else(|| PAYS.into());
+    let pays = d.country.unwrap_or_else(|| state.config().pays.clone());
     let liste = b.banques(&pays).await.map_err(|p| panne(&p))?;
     let Some(aspsp) = liste.iter().find(|a| a.name == d.bank) else {
         return Err(erreur(
@@ -384,7 +384,7 @@ pub async fn lier(
     let duree = aspsp
         .maximum_consent_validity
         .filter(|s| *s > 0)
-        .unwrap_or(CONSENTEMENT_DEFAUT)
+        .unwrap_or(state.config().accord_jours.saturating_mul(24 * 3600))
         .min(CONSENTEMENT_MAX);
     let valide = Utc::now() + chrono::Duration::seconds(duree - 60);
     let etat = etat_aleatoire();
@@ -870,13 +870,13 @@ pub async fn delier(
     Ok(sans_contenu())
 }
 
-pub async fn a_synchroniser(pool: &PgPool) -> Result<Vec<i64>, sqlx::Error> {
+pub async fn a_synchroniser(pool: &PgPool, heures: u64) -> Result<Vec<i64>, sqlx::Error> {
     sqlx::query_scalar(
         "SELECT id FROM liaisons WHERE etat = 'active' AND valide_jusqu_au > now()
          AND (synchro_le IS NULL OR synchro_le < now() - make_interval(secs => $1))
          ORDER BY synchro_le NULLS FIRST, id",
     )
-    .bind(INTERVALLE_FOND.as_secs_f64())
+    .bind(heures as f64 * 3600.0)
     .fetch_all(pool)
     .await
 }
@@ -885,7 +885,7 @@ pub async fn tourner(state: AppState) {
     let mut t = tokio::time::interval(VERIFICATION_FOND);
     loop {
         t.tick().await;
-        let liste = match a_synchroniser(state.pool()).await {
+        let liste = match a_synchroniser(state.pool(), state.config().sync_heures).await {
             Ok(l) => l,
             Err(e) => {
                 tracing::warn!("synchronisation de fond : base : {e}");

@@ -295,6 +295,8 @@ async fn me(State(state): State<AppState>, Auth(idn): Auth) -> Response {
                     "limits": limites.publiques(),
                     "maximums": {
                         "participants": state.config().livekit.max_participants,
+                        "message_length": state.config().max_message,
+                        "voice_minutes": state.config().max_vocal_minutes,
                         "emojis": state.config().max_emojis,
                         "sounds": state.config().max_sons,
                         "sound_bytes": state.config().max_son_octets,
@@ -651,7 +653,7 @@ mod tests {
         );
         assert_eq!(
             v["maximums"],
-            json!({ "participants": 10, "emojis": 50, "sounds": 30, "sound_bytes": 1 << 20 })
+            json!({ "participants": 10,   "message_length": 4000,  "voice_minutes": 5, "emojis": 50, "sounds": 30, "sound_bytes": 1 << 20 })
         );
         assert_eq!(v["transcription"], "");
         assert_eq!(v["blocks"], json!(["gifs", "vocal"]));

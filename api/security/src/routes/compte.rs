@@ -17,13 +17,8 @@ use crate::oidc::ChangementEmail;
 use crate::routes::{cles, otp, secours};
 use crate::session::{self, CODE_TTL, DemandeEmail};
 
-const MOT_DE_PASSE_MIN: usize = 8;
-const MOT_DE_PASSE_MAX: usize = 128;
-const ESSAIS_MOT_DE_PASSE: u64 = 10;
 const FENETRE_MOT_DE_PASSE: u64 = 900;
-const ENVOIS: u64 = 5;
 const FENETRE_ENVOIS: u64 = 3600;
-const ESSAIS_CODE: u64 = 5;
 const CONNEXION_RECENTE: u64 = 600;
 
 pub fn router() -> Router<AppState> {
@@ -157,7 +152,7 @@ pub(super) async fn prouver(
     limiter(
         state,
         format!("mdp:{id}"),
-        ESSAIS_MOT_DE_PASSE,
+        state.settings.comptes.essais_mot_de_passe,
         FENETRE_MOT_DE_PASSE,
         "Trop d’essais. Réessaie dans un quart d’heure.",
     )
@@ -202,6 +197,10 @@ async fn lire(State(state): State<AppState>, headers: HeaderMap) -> Result<Respo
         Json(json!({
             "email": compte["email"].as_str().unwrap_or_default(),
             "email_editable": state.courriel.is_some(),
+            "password_length": {
+                "min": state.settings.comptes.mot_de_passe_min,
+                "max": state.settings.comptes.mot_de_passe_max,
+            },
             "otp": otp,
             "recent_login": moi.recent,
             "recovery_codes": secours::restants(&moyens),
@@ -225,18 +224,18 @@ async fn mot_de_passe(
 ) -> Result<Response, Refus> {
     let moi = connecte(&state, &headers, Method::POST).await?;
     let longueur = corps.new_password.chars().count();
-    if longueur < MOT_DE_PASSE_MIN {
+    if longueur < state.settings.comptes.mot_de_passe_min {
         return Err(Refus(
             StatusCode::BAD_REQUEST,
             "password_too_short",
-            "Le nouveau mot de passe doit faire au moins 8 caractères.",
+            "Le nouveau mot de passe est trop court.",
         ));
     }
-    if longueur > MOT_DE_PASSE_MAX {
+    if longueur > state.settings.comptes.mot_de_passe_max {
         return Err(Refus(
             StatusCode::BAD_REQUEST,
             "password_too_long",
-            "Le nouveau mot de passe ne peut pas dépasser 128 caractères.",
+            "Le nouveau mot de passe est trop long.",
         ));
     }
     prouver(&state, &moi.id, &corps.preuve).await?;
@@ -311,7 +310,7 @@ async fn demander_email(
     limiter(
         &state,
         format!("envoi:{}", moi.id),
-        ENVOIS,
+        state.settings.comptes.envois_code,
         FENETRE_ENVOIS,
         "Trop de codes demandés. Réessaie dans une heure.",
     )
@@ -357,7 +356,7 @@ async fn confirmer_email(
     limiter(
         &state,
         format!("code:{}", demande.id),
-        ESSAIS_CODE,
+        state.settings.comptes.essais_code,
         CODE_TTL,
         "Trop d’essais. Demande un nouveau code.",
     )
@@ -555,7 +554,7 @@ pub(super) mod tests {
         assert_eq!(r.entete("cache-control"), "no-store");
         assert_eq!(
             serde_json::from_str::<Value>(&r.corps).unwrap(),
-            json!({ "email": "alice@example.org", "email_editable": false, "otp": false, "recent_login": false, "recovery_codes": null, "passkeys": null })
+            json!({ "email": "alice@example.org", "email_editable": false, "password_length": { "min": 8, "max": 128 }, "otp": false, "recent_login": false, "recovery_codes": null, "passkeys": null })
         );
         let anonyme = Request::get("/auth/account").body(Body::empty()).unwrap();
         assert_eq!(

@@ -6,6 +6,9 @@ pub struct Config {
     pub database_url: String,
     pub gateway_url: String,
     pub cookie: String,
+    pub pays: String,
+    pub sync_heures: u64,
+    pub accord_jours: i64,
     pub fichier_max: usize,
     pub envoi_max: usize,
     pub fichiers_max: usize,
@@ -48,8 +51,12 @@ impl Config {
             database_url,
             gateway_url: commun::env::url_gateway(&brut)?,
             cookie: commun::env::requise(&brut, "GATEWAY_COOKIE")?,
-            fichier_max: commun::env::entier_requis(&brut, "TIRELIRE_FICHIER_MAX_MO")? << 20,
-            envoi_max: commun::env::entier_requis(&brut, "TIRELIRE_ENVOI_MAX_MO")? << 20,
+            pays: commun::env::requise(&brut, "TIRELIRE_PAYS")?,
+            sync_heures: commun::env::entier_requis(&brut, "TIRELIRE_SYNC_HEURES")?,
+            accord_jours: commun::env::entier_requis(&brut, "TIRELIRE_ACCORD_JOURS")?,
+            fichier_max: commun::env::entier_requis::<usize>(&brut, "TIRELIRE_FICHIER_MAX_MO")?
+                << 20,
+            envoi_max: commun::env::entier_requis::<usize>(&brut, "TIRELIRE_ENVOI_MAX_MO")? << 20,
             fichiers_max: commun::env::entier_requis(&brut, "TIRELIRE_FICHIERS_MAX")?,
             aegis: env("AEGIS_URL")
                 .map(sans_slash)
@@ -98,7 +105,7 @@ impl Config {
             "TIRELIRE_ENVOI_MAX_MO" => Some("32".to_string()),
             "TIRELIRE_FICHIERS_MAX" => Some("24".to_string()),
             "TIRELIRE_CHIFFREMENT_CLE" => Some(CLE_DE_TEST.to_string()),
-            _ => None,
+            _ => commun::env::reglage_du_depot(k),
         })
         .expect("configuration de test");
         c.database_url = database_url.to_string();
@@ -123,7 +130,7 @@ mod tests {
                     "TIRELIRE_FICHIER_MAX_MO" => Some("8".to_string()),
                     "TIRELIRE_ENVOI_MAX_MO" => Some("32".to_string()),
                     "TIRELIRE_FICHIERS_MAX" => Some("24".to_string()),
-                    _ => None,
+                    _ => commun::env::reglage_du_depot(k),
                 })
                 .or_else(|| (k == "TIRELIRE_CHIFFREMENT_CLE").then(|| CLE_DE_TEST.to_string()))
         })

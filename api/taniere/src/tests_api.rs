@@ -172,7 +172,7 @@ async fn tout_compte_connecte_signale_et_lit_la_reponse() {
         joindre(&e, "alice", &id, b"<svg>").await,
         StatusCode::BAD_REQUEST
     );
-    let trop = vec![0; crate::signalements::CAPTURE_MAX + 1];
+    let trop = vec![0; (10 << 20) + 1];
     assert_eq!(
         joindre(&e, "alice", &id, &trop).await,
         StatusCode::PAYLOAD_TOO_LARGE

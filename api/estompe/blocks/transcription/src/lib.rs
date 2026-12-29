@@ -1,6 +1,9 @@
 #![allow(clippy::result_large_err)]
 
-use std::{sync::Arc, time::Duration};
+use std::{
+    sync::{Arc, OnceLock},
+    time::Duration,
+};
 
 use axum::{
     Extension,
@@ -28,14 +31,12 @@ use utoipa::openapi::HttpMethod;
 use utoipa_axum::router::OpenApiRouter;
 
 const TRANSCRIPTION_MAX: usize = 4000;
-const PAR_HEURE: usize = 20;
-const SIMULTANEES: usize = 2;
 const DELAI: Duration = Duration::from_secs(5 * 60);
 const REPONSE_MAX: usize = 1 << 20;
 
 pub struct Service {
     client: Client,
-    places: Semaphore,
+    places: OnceLock<Semaphore>,
 }
 
 impl Service {
@@ -46,8 +47,12 @@ impl Service {
                 .redirect(reqwest::redirect::Policy::none())
                 .build()
                 .expect("client HTTP"),
-            places: Semaphore::new(SIMULTANEES),
+            places: OnceLock::new(),
         }
+    }
+
+    fn places(&self, max: usize) -> &Semaphore {
+        self.places.get_or_init(|| Semaphore::new(max))
     }
 
     async fn transcrire(
@@ -264,18 +269,21 @@ async fn transcrire_fichier(
     {
         return vue(&texte, true);
     }
-    if !state
-        .limiteurs()
-        .transcription
-        .allow(&user.id, PAR_HEURE, Duration::from_secs(3600))
-    {
+    if !state.limiteurs().transcription.allow(
+        &user.id,
+        state.config().transcribe_par_heure,
+        Duration::from_secs(3600),
+    ) {
         return write_err(
             StatusCode::TOO_MANY_REQUESTS,
             "rate_limited",
             "trop de transcriptions, réessaie plus tard",
         );
     }
-    let Ok(_place) = service.places.try_acquire() else {
+    let Ok(_place) = service
+        .places(state.config().transcribe_simultanees)
+        .try_acquire()
+    else {
         return write_err(
             StatusCode::TOO_MANY_REQUESTS,
             "transcription_busy",
@@ -772,8 +780,8 @@ mod tests {
             return;
         };
         let service_blocs = Arc::new(Service::new());
-        let _a = service_blocs.places.try_acquire().unwrap();
-        let _b = service_blocs.places.try_acquire().unwrap();
+        let _a = service_blocs.places(2).try_acquire().unwrap();
+        let _b = service_blocs.places(2).try_acquire().unwrap();
         let app = Router::from(routes(service_blocs.clone())).with_state(e.state.clone());
         let id = e.vocal("voice").await;
         let rep = app

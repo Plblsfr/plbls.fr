@@ -13,8 +13,8 @@ services:
         target: /etc/livekit.yaml
     expose: ["7880", "5349"]
     ports:
-      - "7881:7881"
-      - "50000-50100:50000-50100/udp"
+      - "${LIVEKIT_PORT_TCP:?LIVEKIT_PORT_TCP est obligatoire}:${LIVEKIT_PORT_TCP:?LIVEKIT_PORT_TCP est obligatoire}"
+      - "${LIVEKIT_PORT_UDP_DEBUT:?LIVEKIT_PORT_UDP_DEBUT est obligatoire}-${LIVEKIT_PORT_UDP_FIN:?LIVEKIT_PORT_UDP_FIN est obligatoire}:${LIVEKIT_PORT_UDP_DEBUT:?LIVEKIT_PORT_UDP_DEBUT est obligatoire}-${LIVEKIT_PORT_UDP_FIN:?LIVEKIT_PORT_UDP_FIN est obligatoire}/udp"
     networks: [plbls-net, proxy]
     labels:
       - traefik.enable=true
@@ -31,9 +31,9 @@ configs:
     content: |
       port: 7880
       rtc:
-        tcp_port: 7881
-        port_range_start: 50000
-        port_range_end: 50100
+        tcp_port: ${LIVEKIT_PORT_TCP:?LIVEKIT_PORT_TCP est obligatoire}
+        port_range_start: ${LIVEKIT_PORT_UDP_DEBUT:?LIVEKIT_PORT_UDP_DEBUT est obligatoire}
+        port_range_end: ${LIVEKIT_PORT_UDP_FIN:?LIVEKIT_PORT_UDP_FIN est obligatoire}
         use_external_ip: true
       turn:
         enabled: true

@@ -174,7 +174,7 @@
 
   {:else if current === 'logs'}
     <section class="v-card adm-card">
-      <h2 class="adm-t">Erreurs du serveur (30 jours)</h2>
+      <h2 class="adm-t">Erreurs du serveur</h2>
       {#if !erreurs.data}<Attente erreur={erreurs.erreur} reessayer={erreurs.lire} />
       {:else if enErreur.length}
         <p class="v-note">La dernière date du {when(enErreur[0].at).replace(' ', ' à ')}.</p>

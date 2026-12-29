@@ -39,9 +39,17 @@ pub fn config_avec(extra: &[(&str, &str)]) -> Config {
             "LIVEKIT_API_URL" => Some("http://livekit.test"),
             "LIVEKIT_API_KEY" => Some("cle"),
             "LIVEKIT_API_SECRET" => Some("secret"),
+            "LISTENBRAINZ_URL" | "LISTENBRAINZ_LABS_URL" => Some("http://listenbrainz.test"),
             _ => None,
         }
         .map(String::from)
+        .or_else(|| {
+            (k.starts_with("MAX_")
+                || k.ends_with("_PAR_HEURE")
+                || k.ends_with("_SIMULTANEES")
+                || k == "ERRORS_RETENTION_DAYS")
+                .then(|| commun::env::reglage_du_depot(k))?
+        })
     })
     .expect("configuration de test")
 }

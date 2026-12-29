@@ -98,7 +98,7 @@ impl Config {
             "GATEWAY_URL" => Some("http://gateway.test".to_string()),
             "GATEWAY_COOKIE" => Some("__Secure-plbls_sid".to_string()),
             "FUSEAU" => Some("Europe/Paris".to_string()),
-            _ => None,
+            _ => commun::env::reglage_du_depot(k),
         })
         .expect("configuration de test");
         c.database_url = database_url.to_string();
@@ -120,7 +120,7 @@ mod tests {
                     "GATEWAY_URL" => Some("https://gw".to_string()),
                     "GATEWAY_COOKIE" => Some("sid".to_string()),
                     "FUSEAU" => Some("Europe/Paris".to_string()),
-                    _ => None,
+                    _ => commun::env::reglage_du_depot(k),
                 })
         })
     }

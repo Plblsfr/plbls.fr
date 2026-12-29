@@ -26,7 +26,7 @@ async fn main() -> anyhow::Result<()> {
         }
     };
     let pool = PgPoolOptions::new()
-        .max_connections(10)
+        .max_connections(commun::env::connexions_max(&env))
         .connect_lazy(&cfg.database_url)?;
     taniere::MIGRATIONS.run(&pool).await?;
     let (port, public) = (cfg.port, cfg.port_public);

@@ -8,6 +8,11 @@ pub struct Config {
     pub database_url: String,
     pub gateway_url: String,
     pub cookie: String,
+    pub calculs_minute: usize,
+    pub recherches_minute: usize,
+    pub requetes_minute: usize,
+    pub tuiles_minute: usize,
+    pub voyages_max: i64,
     pub aegis: Option<(String, String)>,
     pub aegis_virage: Option<(String, String)>,
     pub invitation_virage: Option<String>,
@@ -36,6 +41,11 @@ impl Config {
             database_url,
             gateway_url: commun::env::url_gateway(&brut)?,
             cookie: commun::env::requise(&brut, "GATEWAY_COOKIE")?,
+            calculs_minute: commun::env::entier_requis(&brut, "ESCALE_CALCULS_MINUTE")?,
+            recherches_minute: commun::env::entier_requis(&brut, "ESCALE_RECHERCHES_MINUTE")?,
+            requetes_minute: commun::env::entier_requis(&brut, "ESCALE_REQUETES_MINUTE")?,
+            tuiles_minute: commun::env::entier_requis(&brut, "ESCALE_TUILES_MINUTE")?,
+            voyages_max: commun::env::entier_requis(&brut, "ESCALE_VOYAGES_MAX")?,
             aegis: env("AEGIS_URL")
                 .map(sans_slash)
                 .zip(env("AEGIS_TOKEN_ESCALE")),
@@ -57,7 +67,7 @@ impl Config {
             "GATEWAY_URL" => Some("http://gateway.test".to_string()),
             "GATEWAY_COOKIE" => Some("__Secure-plbls_sid".to_string()),
             "GEOPF_URL" => Some("http://geopf.test".to_string()),
-            _ => None,
+            _ => commun::env::reglage_du_depot(k),
         })
         .expect("configuration de test");
         c.database_url = database_url.to_string();
@@ -80,7 +90,7 @@ mod tests {
                     "GATEWAY_URL" => Some("https://gw".to_string()),
                     "GATEWAY_COOKIE" => Some("sid".to_string()),
                     "GEOPF_URL" => Some("http://geopf.test".to_string()),
-                    _ => None,
+                    _ => commun::env::reglage_du_depot(k),
                 })
         })
     }

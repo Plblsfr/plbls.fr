@@ -7,6 +7,7 @@ pub struct Settings {
     pub redis: Redis,
     pub oidc: Oidc,
     pub session: Session,
+    pub comptes: Comptes,
     pub identity: Identity,
     #[serde(default)]
     pub internal: Internal,
@@ -63,6 +64,15 @@ pub struct Session {
     pub cookie_domain: String,
     #[serde(default = "default_true")]
     pub cookie_secure: bool,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Comptes {
+    pub mot_de_passe_min: usize,
+    pub mot_de_passe_max: usize,
+    pub essais_mot_de_passe: u64,
+    pub envois_code: u64,
+    pub essais_code: u64,
 }
 
 fn default_true() -> bool {
@@ -184,6 +194,20 @@ impl Settings {
             ),
             ("oidc.issuer", present("KEYCLOAK_ISSUER")),
             ("session.cookie_name", present("GATEWAY_COOKIE")),
+            (
+                "comptes.mot_de_passe_min",
+                present("GATEWAY_MOT_DE_PASSE_MIN"),
+            ),
+            (
+                "comptes.mot_de_passe_max",
+                present("GATEWAY_MOT_DE_PASSE_MAX"),
+            ),
+            (
+                "comptes.essais_mot_de_passe",
+                present("GATEWAY_ESSAIS_MOT_DE_PASSE"),
+            ),
+            ("comptes.envois_code", present("GATEWAY_ENVOIS_CODE")),
+            ("comptes.essais_code", present("GATEWAY_ESSAIS_CODE")),
         ] {
             if let Some(v) = valeur {
                 builder = builder.set_default(cle, v)?;
@@ -231,6 +255,11 @@ mod tests {
             ("WEB_PUBLIC_URL", "https://exemple.fr"),
             ("KEYCLOAK_ISSUER", "https://auth.exemple.fr/realms/x"),
             ("GATEWAY_COOKIE", "sid"),
+            ("GATEWAY_MOT_DE_PASSE_MIN", "8"),
+            ("GATEWAY_MOT_DE_PASSE_MAX", "128"),
+            ("GATEWAY_ESSAIS_MOT_DE_PASSE", "10"),
+            ("GATEWAY_ENVOIS_CODE", "5"),
+            ("GATEWAY_ESSAIS_CODE", "5"),
             ("GATEWAY__OIDC__CLIENT_SECRET", "cs"),
             ("GATEWAY__INTERNAL__LIST_ALL", "true"),
         ]))
@@ -262,6 +291,11 @@ mod tests {
                 ("WEB_PUBLIC_URL", "https://exemple.fr"),
                 ("KEYCLOAK_ISSUER", "https://auth.exemple.fr/realms/x"),
                 ("GATEWAY_COOKIE", "sid"),
+                ("GATEWAY_MOT_DE_PASSE_MIN", "8"),
+                ("GATEWAY_MOT_DE_PASSE_MAX", "128"),
+                ("GATEWAY_ESSAIS_MOT_DE_PASSE", "10"),
+                ("GATEWAY_ENVOIS_CODE", "5"),
+                ("GATEWAY_ESSAIS_CODE", "5"),
             ];
             paires.extend(plus);
             Settings::depuis(&Env::depuis(paires))
@@ -289,6 +323,11 @@ mod tests {
             ("WEB_PUBLIC_URL", "https://exemple.fr"),
             ("KEYCLOAK_ISSUER", "https://auth.exemple.fr/realms/x"),
             ("GATEWAY_COOKIE", "sid"),
+            ("GATEWAY_MOT_DE_PASSE_MIN", "8"),
+            ("GATEWAY_MOT_DE_PASSE_MAX", "128"),
+            ("GATEWAY_ESSAIS_MOT_DE_PASSE", "10"),
+            ("GATEWAY_ENVOIS_CODE", "5"),
+            ("GATEWAY_ESSAIS_CODE", "5"),
         ];
         let lire = |sans: &str| {
             let gardees = adresses.into_iter().filter(|(k, _)| *k != sans);

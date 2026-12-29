@@ -64,7 +64,7 @@ paths:
                   cinema: {type: boolean, description: "salon cinéma disponible : bloc `regarder-ensemble` actif et Entracte branché (`ENTRACTE_INTERNE_URL`, `ENTRACTE_SERVICE_TOKEN`)"}
                   max_video_size: {type: integer, description: "taille maximale d'une vidéo en octets (`limits.video`)"}
                   limits: {type: object, description: "tailles maximales en octets, réglées dans l'administration (`/admin/limits`) : `file`, `video`, `voice`, `avatar`, `camera_background`, `emoji`", additionalProperties: {type: integer}}
-                  maximums: {type: object, description: "plafonds réglés par variable : `participants` d'un salon vocal (`VOICE_MAX_PARTICIPANTS`), `emojis` et `sounds` par serveur (`MAX_EMOJIS`, `MAX_SOUNDS`), `sound_bytes` d'un son (`MAX_SOUND_KB`)", additionalProperties: {type: integer}}
+                  maximums: {type: object, description: "plafonds réglés par variable : `participants` d'un salon vocal (`VOICE_MAX_PARTICIPANTS`), `message_length` d'un message (`MAX_MESSAGE_LENGTH`), `voice_minutes` d'un message vocal (`MAX_VOICE_MINUTES`), `emojis` et `sounds` par serveur (`MAX_EMOJIS`, `MAX_SOUNDS`), `sound_bytes` d'un son (`MAX_SOUND_KB`)", additionalProperties: {type: integer}}
                   transcription: {type: string, enum: ["", alpha, "on"], description: "transcription des messages vocaux : désactivée (`TRANSCRIBE_URL` vide), `alpha` (`TRANSCRIBE_ALPHA`, défaut : réservée aux fonctions alpha débloquées côté client) ou `on` pour tous"}
                   blocks: {type: array, items: {type: string}, description: "blocs actifs du backend (variables `BLOCK_<NOM>=false` pour en désactiver) : un bloc absent n'a pas ses routes"}
                   sub: {type: string, description: "identifiant du compte dans le gateway"}
@@ -836,7 +836,7 @@ paths:
   /admin/bot/messages:
     post:
       tags: [administration]
-      summary: "Envoie un message privé du bot (1 à 4000 caractères) à un pseudo, ou à tous les comptes si `to` est vide. Journalisé. Réservé aux administrateurs"
+      summary: "Envoie un message privé du bot (`maximums.message_length` caractères au plus) à un pseudo, ou à tous les comptes si `to` est vide. Journalisé. Réservé aux administrateurs"
       requestBody:
         required: true
         content: {application/json: {schema: {type: object, required: [content], properties: {content: {type: string}, to: {type: string}}}}}
@@ -1587,7 +1587,7 @@ paths:
       summary: Modifier son message
       requestBody:
         required: true
-        content: {application/json: {schema: {type: object, required: [content], properties: {content: {type: string, maxLength: 4000}, file_ids: {type: array, maxItems: 10, items: {type: string, format: uuid}, description: "Liste finale et ordonnée des pièces jointes (déjà jointes au message ou envoyées par l'auteur). Absent : inchangées. Les fichiers retirés sont supprimés du stockage. Message vide refusé sans pièce jointe."}}}}}
+        content: {application/json: {schema: {type: object, required: [content], properties: {content: {type: string, description: "`maximums.message_length` caractères au plus"}, file_ids: {type: array, maxItems: 10, items: {type: string, format: uuid}, description: "Liste finale et ordonnée des pièces jointes (déjà jointes au message ou envoyées par l'auteur). Absent : inchangées. Les fichiers retirés sont supprimés du stockage. Message vide refusé sans pièce jointe."}}}}}
       responses: {"200": {description: ok, content: {application/json: {schema: {$ref: "#/components/schemas/Message"}}}}, "400": {$ref: "#/components/responses/BadRequest"}, "403": {$ref: "#/components/responses/Forbidden"}, "404": {$ref: "#/components/responses/NotFound"}}
     delete:
       tags: [messages]
@@ -1636,7 +1636,7 @@ paths:
   /files:
     post:
       tags: [fichiers]
-      summary: Envoyer un fichier (`limits.file` au plus, 10 Mo par défaut ; une vidéo, `limits.video`), à joindre ensuite à un message via `file_ids`
+      summary: Envoyer un fichier (`limits.file` au plus ; une vidéo, `limits.video`), à joindre ensuite à un message via `file_ids`
       description: |
         Le type est détecté côté serveur. Une extension d'image dont le contenu n'est pas cette image est refusée (415).
         Seules les images PNG, JPEG, GIF et WebP sont servies en ligne ; tout le reste est téléchargé.
@@ -2210,7 +2210,7 @@ components:
           schema:
             type: object
             properties:
-              content: {type: string, maxLength: 4000, description: "Markdown brut ; vide accepté s'il y a des fichiers. Le client doit le sanitiser (DOMPurify)."}
+              content: {type: string, description: "Markdown brut, `maximums.message_length` caractères au plus ; vide accepté s'il y a des fichiers. Le client doit le sanitiser (DOMPurify)."}
               file_ids: {type: array, maxItems: 10, items: {type: string, format: uuid}}
               envoi_id: {type: string, format: uuid, description: "Identifiant créé par le client, unique par auteur : un second envoi avec le même identifiant renvoie le message existant (200) au lieu d'en créer un autre ; déjà utilisé dans une autre conversation : 409 envoi_id_used"}
               reply_to: {type: string, description: "Id d'un message de la même conversation (400 invalid_reply sinon)"}

@@ -52,7 +52,8 @@ impl Config {
             database_url,
             gateway_url: commun::env::url_gateway(&brut)?,
             cookie: commun::env::requise(&brut, "GATEWAY_COOKIE")?,
-            fichier_max: commun::env::entier_requis(&brut, "GRIFFON_FICHIER_MAX_MO")? << 20,
+            fichier_max: commun::env::entier_requis::<usize>(&brut, "GRIFFON_FICHIER_MAX_MO")?
+                << 20,
             aegis: env("AEGIS_URL")
                 .map(sans_slash)
                 .zip(env("AEGIS_TOKEN_GRIFFON")),
@@ -74,7 +75,7 @@ impl Config {
             "GRIFFON_CHIFFREMENT_CLE" => {
                 Some("CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=".to_string())
             }
-            _ => None,
+            _ => commun::env::reglage_du_depot(k),
         })
         .expect("configuration de test");
         c.database_url = database_url.to_string();
@@ -99,7 +100,7 @@ mod tests {
                     "GATEWAY_URL" => Some("https://gw".to_string()),
                     "GATEWAY_COOKIE" => Some("sid".to_string()),
                     "GRIFFON_FICHIER_MAX_MO" => Some("10".to_string()),
-                    _ => None,
+                    _ => commun::env::reglage_du_depot(k),
                 })
         })
     }

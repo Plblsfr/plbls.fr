@@ -15,7 +15,6 @@ use crate::{
     outils::{uuid_valide, write_err},
 };
 
-const REQUETES_PAR_MINUTE: usize = 60;
 const ANCIENNETE_MAX: TimeDelta = TimeDelta::days(365);
 const AVANCE_MAX: TimeDelta = TimeDelta::minutes(10);
 const DISTANCE_MAX_M: u32 = 5_000_000;
@@ -81,14 +80,22 @@ async fn publier(state: &AppState, e: &Evenement) -> Reponse {
 }
 
 pub async fn recevoir(State(state): State<AppState>, p: Personne, octets: Bytes) -> Reponse {
-    limiter(&state.limiteur_statistiques, &p, REQUETES_PAR_MINUTE)?;
+    limiter(
+        &state.limiteur_statistiques,
+        &p,
+        state.config().requetes_minute,
+    )?;
     let e = evenement(p.sub(), &octets, Utc::now())
         .ok_or_else(|| write_err(StatusCode::BAD_REQUEST, "invalid_trip", "trajet invalide"))?;
     publier(&state, &e).await
 }
 
 pub async fn effacer(State(state): State<AppState>, p: Personne) -> Result<Response, Response> {
-    limiter(&state.limiteur_statistiques, &p, REQUETES_PAR_MINUTE)?;
+    limiter(
+        &state.limiteur_statistiques,
+        &p,
+        state.config().requetes_minute,
+    )?;
     let e = Evenement::nouveau(p.sub(), Donnees::VirageEffacement {});
     publier(&state, &e).await
 }
