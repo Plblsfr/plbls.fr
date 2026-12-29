@@ -23,6 +23,10 @@ L'infrastructure (Keycloak, PostgreSQL, stack média) est dans le dépôt privé
 - Toute branche part de `develop` et sa PR vise `develop`. `main` n'accepte que la PR de livraison, de `develop` vers `main`.
 - Tags de livraison : `<composant>-vX.Y.Z` (`security`, `aegis`, `entracte`, `sablier`, `regie`, `tirelire`, `griffon`, `escale`, `pellicule`, `vigie`, `grenier`, `sentinelle`, `taniere`, `ui`, `estompe-api`, `estompe-app`, `virage` ; `keycloak` dans `plbls.fr-infra`).
 
+## Release
+- « Fais une release » : suivre `agents/skills/estompe-release/SKILL.md` (PR de `develop` vers `main`, description écrite et vérifiée par la CI : changelog, note de version en JSON, consignes de déploiement).
+- Toute PR qui demande une action au déploiement la déclare dans `## Déploiement` de son fichier `changelog.d/` ([format](changelog.d/README.md)), jamais seulement dans la conversation.
+
 ## CI
 - Un seul workflow de PR, `ci.yml`, sans filtre `paths` : `plan` (`scripts/ci-plan.mjs`, un JSON de ce que la PR touche), puis des jobs conditionnés à ce plan
   (`front`, `front-e2e`, `rust-lint` une fois pour tout le workspace, `rust-test`, `e2e`, `natif` : un job par app et par plateforme), et le job final `ci`, contrôle obligatoire.

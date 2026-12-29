@@ -9,7 +9,7 @@ La CI est commune au monorepo (`.github/workflows/` à la racine). Runners GitHu
 | Workflow | Quand | Rôle |
 |---|---|---|
 | `ci.yml` | toute PR vers `develop` (un push annule le run précédent), et appelé en entier par `livraison.yml` | contrôles de ce que la PR touche, puis job final `ci` |
-| `pr-conventions.yml` | toute PR, et à chaque modification de sa description | branche de départ, branche visée et description (`scripts/ci-conventions-pr.mjs`) ; à l'ouverture de la PR de livraison, lance `livraison.yml` sur `develop` |
+| `pr-conventions.yml` | toute PR, et à chaque modification de sa description | branche de départ, branche visée et description (`scripts/ci-conventions-pr.mjs` ; sur la PR de livraison, ses trois parties) ; à l'ouverture de la PR de livraison, lance `livraison.yml` sur `develop` |
 | `livraison.yml` | push sur `develop` et `main`, lancement manuel | `develop` : rien sans PR de livraison ouverte, sinon versions, contrôles et candidats ; `main` : publication |
 | `entretien.yml` | push sur `develop`, lancement manuel | caches lus par les PR, image de job, miroir de ffmpeg |
 | `estompe-beta.yml` | lancement manuel sur la branche d'une PR | check, tests et build du front de la PR, puis image `ghcr.io/plblsfr/web:beta` (et `beta-pr<n>`, `beta-<sha>`) ; ni `latest`, ni tag, ni release |
@@ -49,7 +49,7 @@ L'app Windows d'Estompe est compilée depuis Linux, dans l'image `ghcr.io/plblsf
 
 ## `ci.yml` (PR)
 
-- `changelog` : exige un nouveau `changelog.d/*.md` ; exempté pour `ci/`, `docs/` et `release/`.
+- `changelog` : vérifie le format de `changelog.d/` et exige un nouveau fichier ; fichier exempté pour `ci/`, `docs/` et `release/`.
 - `front` : version de Node, copies de `@plbls/ui`, tests des scripts communs, liens Markdown, `just lint`, `npm audit` d'Estompe, puis `check`, `test` et `build` de chaque espace npm touché.
 - `front-e2e` : sections de l'app selon les permissions (API simulées), réparties sur quatre jobs (dont un pour l'Atelier, qui ouvre et modifie chaque page de sa copie), et la page d'état de Vigie.
 - `rust-lint` : une fois pour tout le workspace : version de Rust des Dockerfiles, fmt, clippy, règle « le cœur d'Estompe ne dépend d'aucun bloc », `cargo deny`.
@@ -67,7 +67,7 @@ Une PR ne construit donc ni les images, ni les apps signées : une erreur propre
 L'ouvrir quand on veut livrer ; description libre, la CI la remplace. Chaque fusion dans `develop` tant qu'elle est ouverte relance `livraison.yml` (le run précédent est annulé) :
 
 - `version` : écrit les versions (`scripts/estompe/bump-version.mjs` : une montée par élément depuis `main`, minor si une fusion `feat/` l'a touché, sinon patch) et la section de
-  `CHANGELOG.md` (`scripts/estompe/changelog.mjs`), met les notes dans la description de la PR, puis pousse le commit `chore(version)` sur `develop` avec `CI_PAT` (avec `GITHUB_TOKEN`, aucun
+  `CHANGELOG.md` (`scripts/estompe/changelog.mjs`), met le changelog, la note de version en JSON et les consignes de déploiement dans la description de la PR (`scripts/livraison.mjs`, voir [`release.md`](release.md)), puis pousse le commit `chore(version)` sur `develop` avec `CI_PAT` (avec `GITHUB_TOKEN`, aucun
   workflow ne partirait). Ce push relance le workflow, qui ne trouve plus rien à changer et continue.
 - `controles` : `ci.yml` en entier, sur tout ce qui part ensemble.
 - `images`, `natif`, puis `images-natives` (l'image `web`, qui embarque les apps) : construisent un **candidat** par élément à livrer. Son nom contient une empreinte calculée d'après le
