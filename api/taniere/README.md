@@ -5,7 +5,7 @@ routes dans [`openapi.yaml`](../../docs/taniere/openapi.yaml). L'image sert auss
 
 | Module | Rôle |
 |---|---|
-| `config.rs` | variables `TANIERE_*`, `COOLIFY_*` et communes |
+| `config.rs` | variables `TANIERE_*`, `COOLIFY_TOKEN` et communes |
 | `routes.rs` | table des routes, chacune réservée à un administrateur ou avec une exception motivée ; front statique |
 | `entree.rs` | session, rôle Keycloak, double authentification, `Origin` des écritures |
 | `relais.rs` | chemins autorisés par service, transmission avec `TANIERE_TOKEN` |
