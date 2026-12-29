@@ -36,6 +36,8 @@ jobs:
         run: node scripts/ci-plan.mjs ${{ github.event_name == 'pull_request' && 'pr' || 'complet' }}
       - name: Aucune adresse en dur
         run: node scripts/check-adresses.mjs
+      - name: Liste de référence des variables à jour
+        run: node scripts/check-variables.mjs
 
   changelog:
     if: github.event_name == 'pull_request' && github.base_ref != 'main'

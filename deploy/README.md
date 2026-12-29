@@ -170,6 +170,11 @@ dans [`plbls.env`](../plbls.env), sous la section du projet ; l'image la porte a
 Pour un backend Rust, ajouter aussi son nom (`- NOM`) à la section `environment` des seuls services qui la lisent (`scripts/compose-variables.test.mjs` échoue sinon) ; pour un autre service, ajouter `NOM: ${NOM}` (ou `${NOM:-défaut}`, `${NOM:?message}`)
 à sa section `environment`.
 
+Dans tous les cas, ajouter sa fiche dans [`variables.toml`](../variables.toml), la liste de référence de toutes les variables, sans aucune valeur : `role` (quelques mots),
+`services` (ceux qui la lisent, sous leur nom court : `estompe` pour `estompe-api`, `security` pour `auth-gateway`), `secret = true` si sa valeur ne doit pas se montrer,
+`facultative = true` si le service démarre sans elle. Au besoin, `perte` (ce qui est perdu si la valeur change, une clé de chiffrement par exemple), `si_changee` (ce qu'il faut
+savoir ou faire aussi, comme changer le mot de passe dans PostgreSQL) et `rotation_jours` (âge à partir duquel renouveler un secret est conseillé, jamais automatique). `scripts/check-variables.mjs` (`npm run lint`, et le job `plan` de chaque PR) refuse une variable absente, en trop ou mal attribuée.
+
 ### Volumes
 
 Les volumes prennent le nom du projet Compose que l'outil de déploiement passe à `docker compose -p` (`<projet>_redis-data`, `_estompe-data`…,
