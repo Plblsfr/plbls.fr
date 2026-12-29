@@ -37,7 +37,7 @@ if (compose) {
   const csp = (reponse.headers()['content-security-policy'] ?? '').split(/[ ;]+/)
   for (const nom of Object.keys(parse(readFileSync(compose, 'utf8')).services.web.environment)) {
     if (!plbls[nom]) erreurs.push(`${nom} : absent de plbls.env`)
-    else if (!(plbls[nom].startsWith('ws') ? csp : config).includes(plbls[nom])) erreurs.push(`${nom} : le site n’a pas reçu ${plbls[nom]}`)
+    else if (!plbls[nom].startsWith('/') && !(plbls[nom].startsWith('ws') ? csp : config).includes(plbls[nom])) erreurs.push(`${nom} : le site n’a pas reçu ${plbls[nom]}`)
   }
   if (![...appels].some((a) => a.startsWith(plbls.GATEWAY_URL) || a.startsWith(plbls.API_URL))) erreurs.push('le site n’appelle ni la connexion ni l’API au démarrage')
 }

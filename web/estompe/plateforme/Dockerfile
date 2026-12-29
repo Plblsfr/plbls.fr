@@ -10,6 +10,6 @@ COPY dist/ /usr/share/nginx/html/
 RUN ! grep -rlq --exclude-dir=atelier __TAURI_INTERNALS__ /usr/share/nginx/html || (echo 'web/estompe/dist est un build Tauri, pas le build web' >&2; exit 1)
 # Installeur Windows signé et latest.json : produits par la CI avant le build de l'image (vide en local)
 COPY plateforme/dist-updates/ /usr/share/nginx/updates/
-RUN touch /usr/share/nginx/html/config.js /etc/nginx/estompe-headers.inc /etc/nginx/estompe-atelier-headers.inc && chown 101:0 /usr/share/nginx/html/config.js /etc/nginx/estompe-headers.inc /etc/nginx/estompe-atelier-headers.inc
+RUN touch /usr/share/nginx/html/config.js /etc/nginx/estompe-headers.inc /etc/nginx/estompe-atelier-headers.inc /etc/nginx/pellicule-app.inc && chown 101:0 /usr/share/nginx/html/config.js /etc/nginx/estompe-headers.inc /etc/nginx/estompe-atelier-headers.inc /etc/nginx/pellicule-app.inc
 USER 101
 EXPOSE 8080

@@ -14,7 +14,11 @@ test('config.js écrit au démarrage de web est lisible par le navigateur', () =
     for (const d of ['usr/share/nginx/html', 'etc/nginx']) mkdirSync(join(dossier, d), { recursive: true })
     writeFileSync(join(dossier, 'etc/plbls.env'), lire('plbls.env'))
     const script = lire('web/estompe/plateforme/docker/40-estompe-config.sh').replace(/(?<=^|[\s"])\/(?=(usr|etc)\/)/gm, `${dossier}/`)
-    execFileSync('sh', ['-c', script], { env: { PATH: process.env.PATH } })
+    const lancer = (env = {}) => execFileSync('sh', ['-c', script], { env: { PATH: process.env.PATH, ...env }, stdio: 'pipe' })
+    for (const chemin of ['pellicule', '/', '/pellicule/', '/a b', 'https://exemple.fr/pellicule']) assert.throws(() => lancer({ PELLICULE_APP_CHEMIN: chemin }), /PELLICULE_APP_CHEMIN invalide|valeur de configuration/)
+    lancer({ PELLICULE_APP_CHEMIN: '/photos' })
+    assert.match(readFileSync(join(dossier, 'etc/nginx/pellicule-app.inc'), 'utf8'), /location \^~ \/photos\/ \{\n {4}rewrite \^\/photos\(\/\(config/)
+    lancer()
     const page = {}
     runInNewContext(readFileSync(join(dossier, 'usr/share/nginx/html/config.js'), 'utf8'), page)
     const valeurs = Object.fromEntries([...lire('plbls.env').matchAll(/^([A-Z_]+)=(.*)$/gm)].map((m) => [m[1], m[2]]))

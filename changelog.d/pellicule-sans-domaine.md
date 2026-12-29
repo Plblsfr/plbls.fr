@@ -1,1 +1,1 @@
-- [x] Pellicule seule passe de `pellicule.plbls.fr` à `plbls.fr/pellicule` : aucun domaine ni DNS à ajouter, même `config.js` et même session que Plbls. Non vérifié : installation sur un appareil réel.
+- [x] L'application Pellicule seule n'a plus d'adresse dans le code : son chemin sur le site vient de la variable `PELLICULE_APP_CHEMIN`, lue au démarrage de `web` (vide = pas servie). Ni domaine ni DNS à ajouter. Non vérifié : installation sur un appareil réel.

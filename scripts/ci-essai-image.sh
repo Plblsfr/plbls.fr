@@ -28,12 +28,13 @@ case "$nom" in
     docker run -d --name "$api" -p 127.0.0.1::8080 "$image"
     attendre 30 /
     page_ok "$api" deploy/web/docker-compose.web.yml
-    node scripts/ci-essai-page.mjs "http://$(docker port "$api" 8080/tcp | head -n 1)/pellicule/" || { docker logs "$api"; exit 1; }
+    chemin=$(sed -n 's/^PELLICULE_APP_CHEMIN=//p' plbls.env)
+    node scripts/ci-essai-page.mjs "http://$(docker port "$api" 8080/tcp | head -n 1)$chemin/" || { docker logs "$api"; exit 1; }
     apps/estompe/windows/scripts/check-installer.sh "$api"
     apps/estompe/android/scripts/check-apk.sh "$api"
     docker exec "$api" wget -q -O /dev/null http://127.0.0.1:8080/updates/Estompe.dmg
-    docker exec "$api" wget -q -O /dev/null http://127.0.0.1:8080/pellicule/mediapipe/vision_wasm_internal.wasm
-    docker exec "$api" wget -q -O /dev/null http://127.0.0.1:8080/pellicule/voyages/plan-ign.json
+    docker exec "$api" wget -q -O /dev/null "http://127.0.0.1:8080$chemin/mediapipe/vision_wasm_internal.wasm"
+    docker exec "$api" wget -q -O /dev/null "http://127.0.0.1:8080$chemin/voyages/plan-ign.json"
     exit 0
     ;;
   estompe-dictee)
