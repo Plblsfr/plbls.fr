@@ -10,7 +10,7 @@ const NPM = ['package.json', 'package-lock.json', '.nvmrc', 'packages/deepmerge/
 const SANS_MD = '!**/*.md'
 const CI = ['.github/workflows/ci.yml', 'scripts/ci-plan.mjs']
 const CI_NATIF = ['.github/workflows/_natif.yml']
-const CI_IMAGE = ['.github/workflows/_image.yml', 'scripts/ci-essai-image.sh']
+const CI_IMAGE = ['.github/workflows/_image.yml', 'scripts/ci-essai-image.sh', 'scripts/ci-essai-page.mjs']
 
 const imageRust = (dossier, plus = []) => ({
   dockerfile: `${dossier}/Dockerfile`,
