@@ -3,10 +3,13 @@
 Un seul script, pour un serveur vierge, une installation interrompue ou un serveur en production. Ubuntu, en root.
 
 ```sh
-git clone --depth 1 https://github.com/Plblsfr/plbls.fr.git && cd plbls.fr
+git clone --depth 1 --filter=blob:none --sparse https://github.com/Plblsfr/plbls.fr.git && cd plbls.fr
+git sparse-checkout set deploy scripts/vps scripts/sentinelle   # 3 Mo au lieu de 67
 sudo scripts/vps/configurer.sh               # regarde, ne change rien
 sudo scripts/vps/configurer.sh --appliquer   # pose ce qui manque
 ```
+
+Le script seul ne suffit pas : il pose des fichiers du dépôt et lit les réseaux dans les composes.
 
 Il s'arrête à la première erreur. Relancer la même commande reprend où il en était : chaque étape regarde l'état réel du serveur.
 
