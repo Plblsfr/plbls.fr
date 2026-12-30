@@ -1,15 +1,8 @@
 # Doublons de l'interface
 
-Ce qui, dans `web/plbls/src`, `web/socle`, `web/apps` et `apps/estompe/*/src`, refait encore à la main ce qu'un composant de la lib fait, ou ce qui se répète
-d'écran en écran sans composant commun. Comptes relevés par recherche dans les fichiers `.svelte` et `.css` ; à tenir à jour quand une
-migration avance (retirer la ligne quand le compte tombe à zéro).
+Ce que les apps refont encore à la main. Retirer une ligne quand son compte tombe à zéro. Règle : [« Avant de créer »](README.md#avant-de-créer).
 
-Un élément fait deux fois mérite d'être un composant : règle et ordre à suivre dans [« Avant de créer »](README.md#avant-de-créer).
-
-## Déjà dans la lib, cas restants
-
-Les cas simples sont migrés. Ceux qui restent ont une raison : contenu que le composant ne sait pas porter, style local qui vise le
-bouton lui-même, ou rendu à vérifier à l'écran avant de changer.
+## Déjà dans la bibliothèque
 
 | Motif écrit à la main | Restant | Remplacement | Ce qui bloque |
 |---|---|---|---|

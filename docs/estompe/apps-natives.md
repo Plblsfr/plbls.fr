@@ -1,0 +1,127 @@
+# Apps Windows, Mac, Android et iPhone
+
+Le front de [`web/plbls`](../../web/plbls/README.md) dans une coque Tauri 2. Hors des magasins d'applications.
+
+| | Dossier | Fichier livré | Client Keycloak |
+|---|---|---|---|
+| Windows | `apps/estompe/windows` | installeur NSIS | `plbls-desktop` |
+| Mac | `apps/estompe/macos`, avec le `src-tauri` de Windows | dmg universel, macOS 14 ou plus | `plbls-desktop` |
+| Android | `apps/estompe/android` | APK arm64 | `plbls-android` |
+| iPhone | aucun | la PWA : Safari › Partager › « Sur l'écran d'accueil » | |
+
+Les adresses sont lues dans `plbls.env` **à la construction**. Une variable `VITE_…` de l'environnement l'emporte. L'origine de chaque app doit être dans les `*ALLOWED_ORIGINS` : `https://tauri.localhost`, et `tauri://localhost` pour le Mac.
+
+```sh
+just estompe-windows-dev                          # « Estompe Dev », à côté de l'app installée
+apps/estompe/macos/scripts/release-macos.sh       # sur un Mac
+apps/estompe/android/scripts/release-android.sh   # JDK 17, SDK Android, NDK 26, cible Rust aarch64-linux-android
+```
+
+Essayer une branche sous Windows : [app-de-test.md](app-de-test.md).
+
+## Connexion
+
+```mermaid
+sequenceDiagram
+  participant A as App
+  participant N as Navigateur du système
+  participant K as Keycloak
+  A->>N: ouvre la connexion (PKCE)
+  N->>K: identifiants
+  K->>A: code, par la redirection
+  A->>K: échange le code
+  K->>A: jetons
+```
+
+| | Redirection | Jeton de renouvellement |
+|---|---|---|
+| Windows | `http://127.0.0.1:<port>/callback` | Credential Manager |
+| Mac | `http://127.0.0.1:<port>/callback` | trousseau |
+| Android | `fr.plbls.estompe:/callback`, à accepter dans le client Keycloak | Keystore, côté Kotlin (`Session.kt`), jamais donné à la page |
+
+- Le jeton d'accès reste en mémoire.
+- Android peut recharger la page pendant la connexion : l'état est gardé 10 minutes et la page suivante finit l'échange.
+- Une WebView Android sans `addWebMessageListener` garde le jeton dans la page, et les actions des notifications ne marchent pas.
+
+## Mises à jour
+
+```mermaid
+flowchart TD
+  L[PR de livraison fusionnée] --> I["Image web : /updates/, avec les apps et leurs JSON"]
+  I --> V["L'app vérifie : après 15 s, toutes les 30 min, au retour devant"]
+  V --> F{Mise à jour forcée ?}
+  F -->|non| B[Bandeau, « Plus tard » possible]
+  F -->|oui| E["Écran bloquant, après 2 min si la personne parle ou écrit"]
+  B & E --> S{Signature ou SHA-256 valide ?}
+  S -->|oui| O[Installation]
+  S -->|non| R[Refusée]
+```
+
+| Fichier | Pour |
+|---|---|
+| `latest.json` | Windows et Mac, signature Tauri |
+| `android.json` | Android, version et SHA-256 |
+| `web.json` | web et PWA |
+
+Forcer une mise à jour : [`docs/release.md`](../release.md#forcer-une-mise-à-jour).
+
+### Clés à sauvegarder
+
+**Perdues, plus aucune app installée ne peut se mettre à jour.**
+
+| Clé | Fichier | Secrets de la CI |
+|---|---|---|
+| Windows et Mac | `~/.tauri/estompe.key` | `TAURI_SIGNING_PRIVATE_KEY` |
+| Android | `~/.android/estompe.jks` | `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, et la variable `ANDROID_APK=1` |
+
+Créer celle d'Android, une seule fois :
+
+```sh
+keytool -genkeypair -keystore ~/.android/estompe.jks -alias estompe -keyalg RSA -keysize 2048 -validity 10000
+```
+
+## Windows
+
+Pas de certificat : SmartScreen avertit. « Informations complémentaires », puis « Exécuter quand même ».
+
+**Options de WebView2** (`webview2_options.rs`), posées avant toute fenêtre pour réduire la mémoire :
+
+| Option | À savoir |
+|---|---|
+| `--disable-features=…` | une seule liste : seule la dernière compte. Elle reprend les trois de Tauri |
+| `--renderer-process-limit=1`, `--disable-site-isolation-trials`, `--js-flags=--optimize-for-size` | économie de mémoire |
+| `--disable-direct-composition`, `--disable-skia-graphite` | [écran sur une carte AMD seulement](../erreurs/curseur-fige-plein-ecran-amd.md) |
+| `CalculateNativeWinOcclusion` | **ne pas la couper** : elle arrête le rendu quand un jeu recouvre l'app |
+
+Paramètres › Débogage coupe les options d'économie au prochain démarrage, pour comparer.
+
+**Mesurer** : Paramètres › Débogage › « Démarrer une session », suivre les scénarios, « Exporter les mesures ». Rien ne tourne hors session, rien n'est envoyé, l'export n'a ni message ni identifiant.
+
+```sh
+node apps/estompe/windows/scripts/synthese-mesures.mjs mesures/ --sortie synthese.md
+```
+
+## Mac
+
+Essai sans compte Apple, donc signature ad hoc :
+
+- Première ouverture : Réglages Système › Confidentialité et sécurité › « Ouvrir quand même ».
+- Après une mise à jour, macOS peut redemander le micro, la caméra et le mot de passe du trousseau.
+- L'app doit être dans Applications, pas ouverte depuis le dmg.
+- Absents : fenêtre par-dessus les jeux, clips, IA locale, dictée sur l'appareil, jeu en cours, dossier de téléchargement.
+- Seule la PR de livraison la compile.
+
+## Android
+
+- **Bouton retour** : ferme ce qui est ouvert, puis remonte l'historique, puis va à l'accueil, puis met l'app en arrière-plan (`retour.ts`).
+- **Recevoir une photo** : « Ouvrir avec » et « Partager » (`Recues.kt`), vers une conversation ou Pellicule. Seules les adresses `content://` sont acceptées.
+- [Sauvegarde des photos](android-pellicule.md), [Android Auto](android-voiture.md), [émulateur](android-emulateur.md).
+
+### Notifications push
+
+1. Créer un projet Firebase et y ajouter l'app `fr.plbls.estompe`.
+2. Mettre `google-services.json` dans `apps/estompe/android/src-tauri/gen/android/app/`. En CI : secret `GOOGLE_SERVICES_JSON_B64`. Sans lui, l'APK se construit sans push.
+3. Mettre la clé du compte de service, en base64, dans `FCM_SERVICE_ACCOUNT` (secret `commun` de Vault).
+4. Activer dans Paramètres › « Notifications push ».
+
+Google voit passer le titre et le texte de ces notifications.
