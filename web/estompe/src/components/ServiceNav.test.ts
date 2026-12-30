@@ -1,5 +1,6 @@
 import { render, within } from '@testing-library/svelte'
 import { afterEach, describe, expect, it } from 'vitest'
+import '../services'
 import { parseHash, router } from '../lib/route.svelte'
 import { ongletsService } from '../lib/ongletsservice'
 import ServiceNav from './ServiceNav.svelte'

@@ -8,6 +8,9 @@ vi.mock('./api', () => ({
   ApiError: ApiErrorMock,
   API_URL: '',
   setUnauthorizedHandler: (h: () => void) => { unauthorized.fn = h },
+}))
+vi.mock('../sections/entracte/api', async (orig) => ({
+  ...(await orig<typeof import('../sections/entracte/api')>()),
   entracteOn: () => entracteMock.on,
   entracteApi: { me: vi.fn(async () => { if (!entracteMock.me) throw new Error('sans session'); return entracteMock.me }), fcmSubscribe: vi.fn(async () => {}), pushSubscribe: vi.fn(async () => {}), notifications: vi.fn(async () => ({ items: [], last_id: 0 })) },
 }))
@@ -26,8 +29,11 @@ vi.mock('../sections/tirelire/api', async (orig) => ({
 const tempsReel = vi.hoisted(() => ({ options: null as null | { onOpened?: () => void } }))
 vi.mock('./realtime', async (original) => ({ ...(await original<typeof import('./realtime')>()), Realtime: class { constructor(o: { onOpened?: () => void }) { tempsReel.options = o } start() {} stop() {} }, wsUrl: () => '' }))
 
+import '../services'
 import { app, AppStore } from './store.svelte'
+import { entracte } from '../sections/entracte/entracte.svelte'
 import { sablier as etatSablier } from '../sections/sablier/sablier.svelte'
+import { tirelire } from '../sections/tirelire/tirelire.svelte'
 import type { RealtimeEvent } from './realtime'
 import { platform as web } from '@platform'
 import { uploadAttachment } from '../blocks/videos/video'
@@ -67,7 +73,7 @@ describe('accès aux films', () => {
     entracteMock.me = { sub: 'kc-me', name: 'moi', email: '', permissions: { access, request: false, admin: false }, push: { web: false, fcm: false } }
     Object.assign(api, { me: vi.fn(async () => ({ activated: true, allowed: true, id: 'me', pseudo: 'moi', movies: true, blocks: ['films', 'vocal', 'regarder-ensemble'] })) })
     await s.boot().catch(() => {})
-    return s.movies
+    return s.ouvert('films')
   }
   afterEach(() => { entracteMock.on = false; entracteMock.me = null })
   it("suit la permission d'Entracte, jamais l'ancien champ `movies` de /me", async () => {
@@ -111,21 +117,33 @@ describe('sections selon les permissions (Entracte)', () => {
   it('Entracte seul : section Entracte, sans messagerie ni appel à ses routes', async () => {
     await boot({ activated: false, allowed: false, admin: false, rights: [] }, droits(true))
     expect(s.phase).toBe('sections')
-    expect(s.movies).toBe(true)
+    expect(s.ouvert('films')).toBe(true)
     expect(api.servers).not.toHaveBeenCalled()
     expect(location.hash).toBe('#/films')
   })
   it('Estompe seul : messagerie, aucune entrée Entracte', async () => {
     await boot({ activated: true, allowed: true, id: 'me', pseudo: 'moi', blocks: ['films', 'vocal', 'regarder-ensemble'], movies: true }, droits(false))
     expect(s.phase).toBe('ready')
-    expect(s.movies).toBe(false)
+    expect(s.ouvert('films')).toBe(false)
   })
   it('Estompe et Entracte : messagerie, la section Entracte remplace l’onglet films', async () => {
     await boot({ activated: true, allowed: true, id: 'me', pseudo: 'moi', blocks: [], movies: false, cinema: true }, droits(true, true))
     expect(s.phase).toBe('ready')
-    expect(s.movies).toBe(true)
+    expect(s.ouvert('films')).toBe(true)
     expect(s.cinemaOn).toBe(true)
-    expect(s.entracteMe?.permissions.request).toBe(true)
+    expect(entracte.moi?.permissions.request).toBe(true)
+  })
+  it('les notifications d’Entracte suivent la session : relevées une fois ouvert, arrêtées à la déconnexion', async () => {
+    const [demarrer, arreter] = [vi.spyOn(entracte, 'start').mockResolvedValue(), vi.spyOn(entracte, 'stop').mockReturnValue()]
+    const estompe = { activated: true, allowed: true, id: 'me', pseudo: 'moi', blocks: [] }
+    await boot(estompe, droits(false))
+    await boot(estompe, null)
+    expect(demarrer).not.toHaveBeenCalled()
+    await boot(estompe, droits(true))
+    expect(demarrer).toHaveBeenCalled()
+    unauthorized.fn?.()
+    expect(arreter).toHaveBeenCalled()
+    vi.restoreAllMocks()
   })
   it('aucune des deux : page « aucun accès »', async () => {
     await boot({ activated: false, allowed: false, admin: false, rights: [] }, droits(false))
@@ -156,11 +174,11 @@ describe('section Stats selon les permissions (Sablier)', () => {
   it('C1 : avec sablier:access la section est annoncée, sans elle non', async () => {
     await boot(sablierMe(true))
     expect(s.phase).toBe('ready')
-    expect(s.stats).toBe(true)
-    expect(s.sablierMe?.sub).toBe('kc-me')
+    expect(s.ouvert('stats')).toBe(true)
+    expect(etatSablier.moi?.sub).toBe('kc-me')
     await boot(sablierMe(false))
     expect(s.phase).toBe('ready')
-    expect(s.stats).toBe(false)
+    expect(s.ouvert('stats')).toBe(false)
   })
 
   it('C5 : la pastille est lue au démarrage', async () => {
@@ -175,11 +193,11 @@ describe('section Stats selon les permissions (Sablier)', () => {
     sablierMock.attente = new Promise<void>((r) => (repondre = r))
     await boot(sablierMe(true))
     expect(s.phase).toBe('ready')
-    expect(s.stats).toBe(false)
+    expect(s.ouvert('stats')).toBe(false)
     expect(s.attentes.stats).toBe(true)
     repondre()
     await vi.waitFor(() => expect(s.attentes.stats).toBeFalsy())
-    expect(s.stats).toBe(true)
+    expect(s.ouvert('stats')).toBe(true)
     sablierMock.attente = Promise.resolve()
   })
 
@@ -187,12 +205,12 @@ describe('section Stats selon les permissions (Sablier)', () => {
     localStorage.clear()
     await boot(null)
     expect(s.phase).toBe('ready')
-    expect(s.stats).toBe(true)
+    expect(s.ouvert('stats')).toBe(true)
     expect(s.pannes.stats).toBe(true)
-    expect(s.sablierMe).toBeNull()
+    expect(etatSablier.moi).toBeNull()
     await boot(sablierMe(true), false)
     expect(s.phase).toBe('ready')
-    expect(s.stats).toBe(false)
+    expect(s.ouvert('stats')).toBe(false)
   })
 })
 
@@ -213,23 +231,23 @@ describe('section Tirelire selon les permissions', () => {
   it('avec tirelire:access la section est annoncée, sans elle non', async () => {
     await boot(tirelireMe(true))
     expect(s.phase).toBe('ready')
-    expect(s.tirelire).toBe(true)
-    expect(s.tirelireMe?.sub).toBe('kc-me')
+    expect(s.ouvert('tirelire')).toBe(true)
+    expect(tirelire.moi?.sub).toBe('kc-me')
     await boot(tirelireMe(false))
     expect(s.phase).toBe('ready')
-    expect(s.tirelire).toBe(false)
+    expect(s.ouvert('tirelire')).toBe(false)
   })
 
   it('Tirelire arrêté : l’app démarre et garde l’icône ; non configuré : sans la section', async () => {
     localStorage.clear()
     await boot(null)
     expect(s.phase).toBe('ready')
-    expect(s.tirelire).toBe(true)
+    expect(s.ouvert('tirelire')).toBe(true)
     expect(s.pannes.tirelire).toBe(true)
-    expect(s.tirelireMe).toBeNull()
+    expect(tirelire.moi).toBeNull()
     await boot(tirelireMe(true), false)
     expect(s.phase).toBe('ready')
-    expect(s.tirelire).toBe(false)
+    expect(s.ouvert('tirelire')).toBe(false)
   })
 
   it('sans messagerie, Tirelire seul s’ouvre directement ; avec un autre service, on arrive sur l’accueil et une adresse est gardée', async () => {
@@ -244,7 +262,7 @@ describe('section Tirelire selon les permissions', () => {
     expect(['', '#/']).toContain(location.hash)
     await boot(tirelireMe(true), true, refus, '#/tirelire/operations')
     expect(s.phase).toBe('sections')
-    expect(s.tirelire).toBe(true)
+    expect(s.ouvert('tirelire')).toBe(true)
     expect(location.hash).toBe('#/tirelire/operations')
   })
 })
@@ -265,23 +283,23 @@ describe('« pas le droit » et « ne répond pas » sont deux choses', () => {
   it('en panne, l’icône et l’adresse restent, puis le service revient seul', async () => {
     tirelireMock.me = null
     await boot('#/tirelire')
-    expect(s.tirelire).toBe(true)
+    expect(s.ouvert('tirelire')).toBe(true)
     expect(s.pannes.tirelire).toBe(true)
     expect(location.hash).toBe('#/tirelire')
     tirelireMock.me = oui
     revenir()
     await vi.waitFor(() => expect(s.pannes.tirelire).toBeUndefined())
-    expect(s.tirelire).toBe(true)
-    expect(s.tirelireMe?.sub).toBe('kc-me')
+    expect(s.ouvert('tirelire')).toBe(true)
+    expect(tirelire.moi?.sub).toBe('kc-me')
   })
   it('un refus déjà connu garde l’icône cachée pendant la panne', async () => {
     tirelireMock.me = { ...oui, permissions: { access: false } }
     await boot('#/')
-    expect(s.tirelire).toBe(false)
+    expect(s.ouvert('tirelire')).toBe(false)
     tirelireMock.me = null
     await s.boot()
     expect(s.pannes.tirelire).toBe(true)
-    expect(s.tirelire).toBe(false)
+    expect(s.ouvert('tirelire')).toBe(false)
   })
   it('la messagerie en panne se redemande et rend l’app au retour', async () => {
     const me = vi.fn(async () => estompe as unknown)

@@ -1,20 +1,18 @@
-import { entracteApi, requestAt } from './api'
+import { requestAt } from './api'
 import { config } from './config'
 import { app } from './store.svelte'
+import { servicesInscrits } from '../socle/registre'
 
 const RELECTURE = 45_000
 
 class ATraiter {
   taniere = $state(0)
-  private demandes = $state(0)
-  films = $derived(app.movies && app.entracteMe?.permissions.admin ? this.demandes : 0)
 
   relire = async () => {
-    const [demandes, taniere] = await Promise.all([
-      app.movies && app.entracteMe?.permissions.admin ? entracteApi.adminRequests({ state: 'en_attente' }).then((r) => r.items.length, () => this.demandes) : 0,
+    const [taniere] = await Promise.all([
       app.isAdmin && config.taniereApiUrl ? requestAt<{ total: number }>(config.taniereApiUrl, 'GET', '/api/attente/nombre').then((r) => r.total, () => this.taniere) : 0,
+      ...servicesInscrits().map((s) => app.ouvert(s.id) && s.relireSignal?.()),
     ])
-    this.demandes = demandes
     this.taniere = taniere
   }
 

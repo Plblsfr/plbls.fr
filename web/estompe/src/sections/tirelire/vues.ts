@@ -1,6 +1,7 @@
-import { hrefs } from '../../lib/route.svelte'
 import type { CleCategorie } from './api'
 import { estCle } from './calculs'
+
+export const hrefTirelire = (section?: string, id?: string | number, requete = '') => `#/tirelire${section ? '/' + section : ''}${id !== undefined && id !== '' ? '/' + encodeURIComponent(id) : ''}${requete ? '?' + requete : ''}`
 
 export type Vue = 'accueil' | 'categorie' | 'questions' | 'evolution' | 'abonnements' | 'import' | 'reglages'
 export type IdOnglet = 'mois' | 'evolution' | 'abonnements' | 'import'
@@ -8,10 +9,10 @@ export type IdOnglet = 'mois' | 'evolution' | 'abonnements' | 'import'
 export interface Onglet { id: IdOnglet; label: string; href: string }
 
 export const ONGLETS: Onglet[] = [
-  { id: 'mois', label: 'Mois', href: hrefs.tirelire() },
-  { id: 'evolution', label: 'Évolution', href: hrefs.tirelire('evolution') },
-  { id: 'abonnements', label: 'Réguliers', href: hrefs.tirelire('abonnements') },
-  { id: 'import', label: 'Importer', href: hrefs.tirelire('import') },
+  { id: 'mois', label: 'Mois', href: hrefTirelire() },
+  { id: 'evolution', label: 'Évolution', href: hrefTirelire('evolution') },
+  { id: 'abonnements', label: 'Réguliers', href: hrefTirelire('abonnements') },
+  { id: 'import', label: 'Importer', href: hrefTirelire('import') },
 ]
 
 export const PERIODE = /^\d{4}-\d{2}-\d{2}$/
@@ -29,5 +30,5 @@ export function vueDe(section?: string, id?: string): Vue {
 
 export const ongletActif = (vue: Vue): IdOnglet => (vue === 'evolution' || vue === 'abonnements' || vue === 'import' ? vue : 'mois')
 
-export const hrefMois = (periode?: string) => (periode ? hrefs.tirelire('mois', periode) : hrefs.tirelire())
-export const hrefCategorie = (cle: CleDetail, periode?: string) => hrefs.tirelire('categorie', cle, periode ? `periode=${periode}` : '')
+export const hrefMois = (periode?: string) => (periode ? hrefTirelire('mois', periode) : hrefTirelire())
+export const hrefCategorie = (cle: CleDetail, periode?: string) => hrefTirelire('categorie', cle, periode ? `periode=${periode}` : '')

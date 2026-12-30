@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { ID_VOYAGE } from './essais'
 import { lienPublic } from '../../lib/config'
-import { contenuPartage, lienPartage, lienVoyage, sansLienVoyage } from './lien'
+import '../../services'
+import { lienPartage as lireLien, sansLienPartage } from '../../lib/partage'
+import { contenuPartage, lienPartage } from './lien'
+
+const lienVoyage = (texte: string) => lireLien(texte)?.id ?? null
 
 describe('lien de partage', () => {
   it('reconnaît un lien de voyage dans un message, quel que soit l’hôte', () => {
@@ -25,7 +29,7 @@ describe('lien de partage', () => {
 
   it('retire le lien du texte affiché sous la card', () => {
     const texte = `On part ?\n🚗 Ski · 2 jours · 1 158 km\nhttps://tauri.localhost/#/voyages/partage/${ID_VOYAGE}`
-    expect(sansLienVoyage(texte)).toBe('On part ?\n🚗 Ski · 2 jours · 1 158 km')
-    expect(sansLienVoyage(`Avant https://estompe.plbls.fr/#/voyages/partage/${ID_VOYAGE} après`)).toBe('Avant  après')
+    expect(sansLienPartage(texte)).toBe('On part ?\n🚗 Ski · 2 jours · 1 158 km')
+    expect(sansLienPartage(`Avant https://estompe.plbls.fr/#/voyages/partage/${ID_VOYAGE} après`)).toBe('Avant  après')
   })
 })

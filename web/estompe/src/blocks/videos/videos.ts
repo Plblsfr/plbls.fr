@@ -1,4 +1,4 @@
-import { PROVIDER_LABEL, twitchSrc } from '../regarder-ensemble/providers'
+import { PROVIDER_LABEL, twitchSrc } from '../../socle/lecture/providers'
 import type { VideoList, VideoPost, WatchSession } from '../../lib/types'
 
 /** Sources avec un lecteur intégré : « Regarder ensemble » est possible. Les autres liens restent de simples cartes. */

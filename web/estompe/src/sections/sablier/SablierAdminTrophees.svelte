@@ -2,7 +2,7 @@
   import { Attente, Icon, traceIcone, type IconName, Interrupteur } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { completerEntete } from '../../lib/entete.svelte'
-  import { hrefs } from '../../lib/route.svelte'
+  import { hrefStats } from './adresses'
   import { notify } from '../../lib/ui'
   import { ligneTrophee, resumeTrophees } from './admin'
   import { messageDe } from './admin.svelte'
@@ -37,7 +37,7 @@
   completerEntete(() => ({ action }))
 </script>
 
-{#snippet action()}<a class="plbls-button" href={hrefs.stats('admin', 'trophees', 'nouveau')}><Icon name="plus" size={16} />Créer un trophée</a>{/snippet}
+{#snippet action()}<a class="plbls-button" href={hrefStats('admin', 'trophees', 'nouveau')}><Icon name="plus" size={16} />Créer un trophée</a>{/snippet}
 
 <section class="sab-sec" aria-label="Configuration des trophées">
   {#if !trophees}
@@ -51,7 +51,7 @@
           {#each trophees as t (t.id)}
             {@const l = ligneTrophee(t, catalogue)}
             <tr data-trophee={t.key}>
-              <th scope="row"><a class="sab-lien" href={hrefs.stats('admin', 'trophees', t.id)}><span class="v-sr">Modifier</span> <Icon name={icone(t.icon)} size={18} /><span>{t.name}</span>{#if t.hidden}<span class="sab-etiquette sab-etiquette--rose">caché</span>{/if}</a></th>
+              <th scope="row"><a class="sab-lien" href={hrefStats('admin', 'trophees', t.id)}><span class="v-sr">Modifier</span> <Icon name={icone(t.icon)} size={18} /><span>{t.name}</span>{#if t.hidden}<span class="sab-etiquette sab-etiquette--rose">caché</span>{/if}</a></th>
               <td>{l.code ? `Exploit particulier : ${l.stat}` : `${l.stat} : ${l.seuils.replaceAll(' · ', ', ')}`}{l.code && l.seuils !== '—' ? ` (${l.seuils})` : ''}{l.periode !== '—' && t.period !== 'all' ? ` · ${l.periode.toLowerCase()}` : ''}</td>
               <td>{t.unlocked_by ? `Débloqué par ${pluriel(t.unlocked_by, 'personne', 'personnes')}` : 'Personne ne l’a encore'}</td>
               <td class="sab-table-actif"><Interrupteur role="switch" aria-label="{t.name} actif" checked={t.active} disabled={envoi === t.id} onchange={(coche, champ) => void activer(t, coche, champ)} /></td>

@@ -4,7 +4,7 @@
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
   import { listPosts, moved, playable, playLink } from './videos'
-  import { PROVIDER_LABEL } from '../regarder-ensemble/providers'
+  import { PROVIDER_LABEL } from '../../socle/lecture/providers'
   import { solo } from './solo.svelte'
   import type { SessionKind, VideoList, VideoPost } from '../../lib/types'
 

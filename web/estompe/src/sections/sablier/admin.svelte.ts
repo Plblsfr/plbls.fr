@@ -1,4 +1,4 @@
-import { ApiError } from '../../lib/api'
+import { ApiError } from '../../socle/http'
 import { adminApi, type Personne, type Personnes } from './sablier'
 
 export const INJOIGNABLE = 'Les stats ne répondent pas. Rien n’est perdu.'

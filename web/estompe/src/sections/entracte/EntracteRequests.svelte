@@ -1,8 +1,8 @@
 <script lang="ts">
   import { Attente, Icon } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
-  import { entracteApi } from '../../lib/api'
-  import { hrefs } from '../../lib/route.svelte'
+  import { entracteApi } from './api'
+  import { hrefFilms } from './adresses'
   import { Lecture } from '../../lib/lecture.svelte'
   import { requestSteps, seasonsLabel, stateLabel, stateTone, type EntracteRequest } from './entracte'
 
@@ -35,7 +35,7 @@
           </div>
           <div class="mes-jauge" aria-hidden="true">{#each requestSteps(r.state) as e, i (i)}<span class={e}></span>{/each}</div>
           {#if r.state === 'refusee' && r.reason}<span class="v-note mes-motif">Motif : {r.reason}</span>{/if}
-          {#if r.state === 'disponible' && r.title_id}<a class="plbls-button plbls-button--compact mes-voir" href={hrefs.films('item', r.title_id)}><Icon name="lecture" size={14} /> Regarder</a>{/if}
+          {#if r.state === 'disponible' && r.title_id}<a class="plbls-button plbls-button--compact mes-voir" href={hrefFilms('item', r.title_id)}><Icon name="lecture" size={14} /> Regarder</a>{/if}
         </li>
       {/each}
     </ul>

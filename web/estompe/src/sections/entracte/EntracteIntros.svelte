@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Attente, Icon, confirmer, EtatVide, Bouton } from '@plbls/ui-svelte'
-  import { entracteApi } from '../../lib/api'
+  import { entracteApi } from './api'
   import ArrRaisons from './ArrRaisons.svelte'
   import { messageOf, notify } from '../../lib/ui'
   import { introAnalysed, introCoverage, introLabel, introPending, introTone, outroShare, type IntroAdmin, type IntroDetail, type IntroSeason, type IntroSeries } from './entracte'

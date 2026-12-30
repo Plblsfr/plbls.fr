@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError } from '../../lib/api'
+import { ApiError } from '../../socle/http'
 import type { ClientTirelire, Compte, Liaison } from './api'
 import { dansApp, etatBanque, filtrer, ibanCourt, ouvrirLien, premiereLecture, retourDe } from './banque'
 import { CATEGORIES, releve } from './essais'

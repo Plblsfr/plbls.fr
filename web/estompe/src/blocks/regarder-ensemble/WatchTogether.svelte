@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Icon, BoutonIcone, Bouton, Interrupteur } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
-  import { api, filmsApi, requestAt } from '../../lib/api'
+  import { api, requestAt } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
   import { platform } from '../../lib/platform'
   import { notify } from '../../lib/ui'
@@ -10,8 +10,10 @@
   import VoiceControls from '../vocal/VoiceControls.svelte'
   import Avatar from '../../components/Avatar.svelte'
   import Lecteur from '../../components/Lecteur.svelte'
-  import { PROVIDER_LABEL } from './providers'
-  import { atCredits, BUFFER_PREFS, inIntro, playPrefs, savePlayPrefs, QUALITY_LABEL, trackName, type BufferPref, type Quality } from '../../sections/entracte/films'
+  import { lectureApi } from '../../socle/lecture/api'
+  import { serviceInscrit } from '../../socle/registre'
+  import { PROVIDER_LABEL } from '../../socle/lecture/providers'
+  import { atCredits, BUFFER_PREFS, inIntro, playPrefs, savePlayPrefs, QUALITY_LABEL, trackName, type BufferPref, type Quality } from '../../socle/lecture/films'
   import { hrefs } from '../../lib/route.svelte'
   import type { SessionKind, WatchItem } from '../../lib/types'
 
@@ -49,7 +51,7 @@
   $effect(() => { if (s) { s.rev; s.video; player?.apply() } })
   $effect(() => { s?.provider; s?.video; player?.setVolume(muted ? 0 : vol) })
   const stop = () => {
-    if (s?.provider === 'film' && player && atCredits(player.position, player.duration, player.tracks?.outro)) void filmsApi.outroSkipped(s.video).catch(() => {})
+    if (s?.provider === 'film' && player && atCredits(player.position, player.duration, player.tracks?.outro)) void lectureApi.outroSkipped(s.video).catch(() => {})
     void api.watchAction(channelId, 'ended', { rev: s!.rev }, kind).catch(fail)
   }
   const toggle = () => player?.command({ action: s!.playing ? 'pause' : 'play', position: player.position })
@@ -59,7 +61,7 @@
     if (!s || !intro || !skippable) return
     const titre = s.video
     player?.command({ action: 'seek', position: intro.fin })
-    void requestAt<void>(filmsApi.base, 'POST', `/titles/${encodeURIComponent(titre)}/intro-skipped`).catch(() => {})
+    void requestAt<void>(lectureApi.base, 'POST', `/titles/${encodeURIComponent(titre)}/intro-skipped`).catch(() => {})
   }
   const nextDue = $derived(!!player && !!s && s.provider === 'film' && canDrive && s.queue.length > 0 && !player.error && atCredits(player.position, player.duration, player.tracks?.outro))
 
@@ -191,7 +193,7 @@
       <section class="watch-card">
       <h3 class="watch-h">File d'attente <span class="watch-count v-mono">{queued} / 10</span></h3>
       {#if kind === 'cinema'}
-        {#if canDrive}<a class="plbls-button plbls-button--compact plbls-button--contour" href={hrefs.films()}><Icon name="film" size={16} /> Changer de titre</a>{/if}
+        {#if canDrive}<a class="plbls-button plbls-button--compact plbls-button--contour" href={serviceInscrit('films')?.adresse}><Icon name="film" size={16} /> Changer de titre</a>{/if}
       {:else}
       <form class="watch-add" onsubmit={add}>
         <input class="watch-link" bind:value={link} placeholder="Lien d'une autre vidéo" aria-label="Lien de la vidéo à ajouter à la file" maxlength="2000" />

@@ -2,11 +2,10 @@
   import { Alerte, Bouton } from '@plbls/ui-svelte'
   import { api } from '../lib/api'
   import { messageOf } from '../lib/ui'
-  import type { ServiceADemander } from '../lib/arrivee'
   import type { EtatDemande } from '../lib/types'
 
   const RELECTURE = 30_000
-  let { service = 'estompe', onouvert }: { service?: 'estompe' | ServiceADemander; onouvert: () => void } = $props()
+  let { service = 'estompe', onouvert }: { service?: string; onouvert: () => void } = $props()
   let etat = $state<EtatDemande | ''>('')
   let erreur = $state('')
   let occupe = $state(false)

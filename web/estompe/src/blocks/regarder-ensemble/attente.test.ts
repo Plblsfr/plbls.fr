@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { lastAction, waitingText } from './watch'
 import { SyncEngine, type Io } from './watchsync'
-import type { Adapter, PState } from './providers'
+import type { Adapter, PState } from '../../socle/lecture/providers'
 import type { WatchState } from '../../lib/types'
 
 const at = '2026-10-28T10:00:00.000Z'

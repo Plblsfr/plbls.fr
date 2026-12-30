@@ -1,4 +1,4 @@
-/** Routeur minimal sur le hash : #/ · #/s/<serveur>/<salon>[/<message>][?onglet=<onglet>] · #/s/<serveur>/parametres[/<section>] · #/dm/<id>[/<message>] · #/join/<code> · #/parametres[/<page>] · #/admin/<section>[/<id>] · #/films · #/stats[/<sous-section>[/<id>[/<détail>]]] · #/tirelire[/<onglet>[/<id>]] · #/voyages[/v|partage|vehicules[/<id>[/feuille]]] · #/atelier · #/<service inscrit au socle>[/<section>[/<id>]] · #/<espace de la plateforme>/<section> ; partout, `?<requête>` porte le filtre, l'onglet, la période et le mot cherché (`router.parametre`, `router.regler`) */
+/** Routeur minimal sur le hash : #/ · #/s/<serveur>/<salon>[/<message>][?onglet=<onglet>] · #/s/<serveur>/parametres[/<section>] · #/dm/<id>[/<message>] · #/join/<code> · #/parametres[/<page>] · #/admin/<section>[/<id>] · #/atelier · #/<service inscrit au socle>[/<section>[/<id>[/<détail>]]] · #/<espace de la plateforme>/<section> ; partout, `?<requête>` porte le filtre, l'onglet, la période et le mot cherché (`router.parametre`, `router.regler`) */
 import { fermerOuvertes } from '@plbls/ui-svelte'
 import { tick, untrack } from 'svelte'
 import { cheminDe, Historique, normaliser } from './historique'
@@ -12,12 +12,8 @@ export type Route = { requete?: string } & (
   | { name: 'join'; code: string }
   | { name: 'parametres'; section?: string }
   | { name: 'admin'; section?: string; id?: string }
-  | { name: 'films'; section?: string; id?: string; detail?: string }
-  | { name: 'stats'; section?: string; id?: string; detail?: string }
-  | { name: 'tirelire'; section?: string; id?: string }
-  | { name: 'voyages'; section?: string; id?: string; detail?: string }
   | { name: 'atelier' }
-  | { name: 'service'; service: string; section?: string; id?: string }
+  | { name: 'service'; service: string; section?: string; id?: string; detail?: string }
   | { name: 'space'; space: string; section?: string }
 )
 
@@ -36,12 +32,8 @@ function lireChemin(parts: string[]): Route {
   if (parts[0] === 'join' && parts[1]) return { name: 'join', code: parts[1] }
   if (parts[0] === 'parametres') return { name: 'parametres', section: parts[1] }
   if (parts[0] === 'admin') return { name: 'admin', section: parts[1], id: parts[2] }
-  if (parts[0] === 'films') return { name: 'films', section: parts[1], id: parts[2], detail: parts[3] }
-  if (parts[0] === 'stats') return { name: 'stats', section: parts[1], id: parts[2], detail: parts[3] }
-  if (parts[0] === 'tirelire') return { name: 'tirelire', section: parts[1], id: parts[2] }
-  if (parts[0] === 'voyages') return { name: 'voyages', section: parts[1], id: parts[2], detail: parts[3] }
   if (parts[0] === 'atelier') return { name: 'atelier' }
-  if (parts[0] && serviceInscrit(parts[0])) return { name: 'service', service: parts[0], section: parts[1], id: parts[2] }
+  if (parts[0] && serviceInscrit(parts[0])) return { name: 'service', service: parts[0], section: parts[1], id: parts[2], detail: parts[3] }
   if (parts[0] && platformReady() && platform.spaces.some((s) => s.id === parts[0])) return { name: 'space', space: parts[0], section: parts[1] }
   return { name: 'home' }
 }
@@ -55,10 +47,6 @@ export const hrefs = {
   reglagesServeur: (serverId: string, section?: string) => `#/s/${serverId}/parametres${suiteDe(section)}`,
   parametres: (section?: string) => `#/parametres${suiteDe(section)}`,
   admin: (section?: string, id?: string, requete = '') => `#/admin${suiteDe(section, id)}${requete ? '?' + requete : ''}`,
-  films: (section?: string, id?: string, detail?: string | number) => `#/films${suiteDe(section, id, detail)}`,
-  stats: (section?: string, id?: string | number, detail?: string | number) => `#/stats${section ? '/' + section : ''}${id !== undefined && id !== '' ? '/' + encodeURIComponent(id) : ''}${detail !== undefined && detail !== '' ? '/' + encodeURIComponent(detail) : ''}`,
-  tirelire: (section?: string, id?: string | number, requete = '') => `#/tirelire${section ? '/' + section : ''}${id !== undefined && id !== '' ? '/' + encodeURIComponent(id) : ''}${requete ? '?' + requete : ''}`,
-  voyages: (section?: string, id?: string, detail?: string, requete = '') => `#/voyages${section ? '/' + section : ''}${id ? '/' + encodeURIComponent(id) : ''}${id && detail ? '/' + detail : ''}${requete ? '?' + requete : ''}`,
   atelier: () => '#/atelier',
   space: (space: string, section?: string) => `#/${space}${section ? '/' + section : ''}`,
   join: (code: string) => `#/join/${encodeURIComponent(code)}`,

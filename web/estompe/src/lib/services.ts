@@ -1,12 +1,8 @@
 import { serviceInscrit } from '../socle/registre'
 
-export type ServiceIntegre = 'movies' | 'stats' | 'tirelire' | 'escale'
-export type Service = ServiceIntegre | (string & {})
+export type Service = string
 
-const NOMS: Record<ServiceIntegre, string> = {
-  movies: 'Entracte', stats: 'Stats', tirelire: 'Tirelire', escale: 'Voyages',
-}
-export const nomDuService = (s: Service): string => serviceInscrit(s)?.nom ?? NOMS[s as ServiceIntegre]
+export const nomDuService = (s: Service): string => serviceInscrit(s)?.nom ?? ''
 
 const CLE = 'estompe-services'
 type Memoire = { sub: string; acces: Partial<Record<Service, boolean>> }

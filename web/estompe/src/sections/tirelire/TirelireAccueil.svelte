@@ -1,12 +1,11 @@
 <script lang="ts">
   import { Icon } from '@plbls/ui-svelte'
   import { completerEntete } from '../../lib/entete.svelte'
-  import { hrefs } from '../../lib/route.svelte'
   import type { Categorie, CleCategorie, Periode, Reglage, Resume } from './api'
   import { abregeDe, comparaison, couleur, descriptionAnneau, ecartTotal, lignes, repere, segmentsDe, texteMoyenne, titreDe, trier, voisines } from './calculs'
   import { ecartRond, eurosRonds, leJour, pluriel, sensDe } from './formats'
   import TirelireAnneau from './TirelireAnneau.svelte'
-  import { hrefCategorie, hrefMois } from './vues'
+  import { hrefCategorie, hrefMois, hrefTirelire } from './vues'
 
   let { resume, precedent = null, periodes = null, categories = null, reglage = null }: {
     resume: Resume & { period: Periode }; precedent?: Resume | null; periodes?: Periode[] | null; categories?: Categorie[] | null; reglage?: Reglage | null
@@ -53,7 +52,7 @@
     </section>
 
     {#if aConfirmer}
-      <a class="tir-confirmer" href={hrefs.tirelire('questions')}>
+      <a class="tir-confirmer" href={hrefTirelire('questions')}>
         <span class="tir-hachure" aria-hidden="true"></span>
         <span class="tir-confirmer-texte">
           {#if resume.to_confirm.amount > 0}
@@ -92,7 +91,7 @@
           {#if resume.savings}<span>Épargne <span class="tir-fort">{eurosRonds(resume.savings)}</span></span>{/if}
         </p>
       {/if}
-      <p class="tir-pied">{#if modeTexte}Périodes : {modeTexte} ·{' '}{/if}<a href={hrefs.tirelire('reglages')}>{modeTexte ? 'Changer' : 'Réglage des périodes'}</a></p>
+      <p class="tir-pied">{#if modeTexte}Périodes : {modeTexte} ·{' '}{/if}<a href={hrefTirelire('reglages')}>{modeTexte ? 'Changer' : 'Réglage des périodes'}</a></p>
     </section>
   </div>
 </div>

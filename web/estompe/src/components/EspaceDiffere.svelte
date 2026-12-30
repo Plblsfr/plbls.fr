@@ -5,6 +5,7 @@
   import { router } from '../lib/route.svelte'
   import Entete from './Entete.svelte'
   import { app } from '../lib/store.svelte'
+  import { serviceInscrit } from '../socle/registre'
   import { nomDuService, type Service } from '../lib/services'
 
   let { charger, service, dedans = false, ...props }: { charger: () => Promise<{ default: Component<P> }>; service?: Service; dedans?: boolean } & P = $props()
@@ -18,9 +19,9 @@
 
   const avecEntete = $derived(!dedans && !!ongletsService(router.page))
   const nom = $derived(service ? nomDuService(service) : '')
-  const lisibleSansService = $derived(service === 'escale')
+  const lisibleSansService = $derived(!!service && !!serviceInscrit(service)?.horsLigne)
   const enPanne = $derived(!!service && !!app.pannes[service] && !lisibleSansService)
-  const attendu = $derived(!!service && service !== 'escale' && !!app.attentes[service] && !app.pannes[service])
+  const attendu = $derived(!!service && !lisibleSansService && !!app.attentes[service] && !app.pannes[service])
 </script>
 
 {#if enPanne || attendu}

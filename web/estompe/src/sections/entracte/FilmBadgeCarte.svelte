@@ -1,8 +1,8 @@
 <script lang="ts">
   import { Modal, Interrupteur } from '@plbls/ui-svelte'
-  import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
-  import { sablier } from '../sablier/sablier.svelte'
+  import { messagerie } from '../../socle/messagerie'
+  import { offre } from '../../socle/registre'
   import FilmBadgeAnimee from './FilmBadgeAnimee.svelte'
   import FilmBadgeEnvoi from './FilmBadgeEnvoi.svelte'
   import { cleBadge, etiquetteBadge, type FilmBadge } from './badges'
@@ -12,16 +12,15 @@
   let envoi = $state(false)
 
   const cle = $derived(cleBadge(badge))
-  const messagerie = $derived(app.phase === 'ready')
-  const avecProfil = $derived(!!app.sablierMe?.permissions.access)
-  const partage = $derived(sablier.partage?.badges?.find((b) => b.key === cle) ?? null)
+  const profil = offre('profil')?.profil
+  const montre = $derived(profil?.montre(cle))
 
-  $effect(() => { if (avecProfil && !sablier.partage) void sablier.chargerPartage() })
+  $effect(() => profil?.charger())
 
   async function surProfil(champ: HTMLInputElement) {
     envoi = true
     try {
-      await sablier.partager({ badges: { [cle]: champ.checked } })
+      await profil!.montrer(cle, champ.checked)
     } catch (e) {
       champ.checked = !champ.checked
       notify.error(e, 'Le réglage n’a pas pu être enregistré')
@@ -34,14 +33,14 @@
 <Modal title={etiquetteBadge(badge)} {onclose}>
   <div class="film-badge-carte">
     <FilmBadgeAnimee {badge} />
-    {#if messagerie}
+    {#if messagerie()?.ouverte()}
       <section class="film-badge-section" aria-label="Envoyer le badge">
         <h3 class="v-titre film-badge-h">Envoyer dans une conversation</h3>
         <FilmBadgeEnvoi {badge} onsent={onclose} />
       </section>
     {/if}
-    {#if avecProfil && partage}
-      <Interrupteur class="film-badge-profil" texteAvant role="switch" checked={partage.shared} disabled={envoi} onchange={(_, champ) => void surProfil(champ)}>Afficher sur mon profil</Interrupteur>
+    {#if montre !== undefined}
+      <Interrupteur class="film-badge-profil" texteAvant role="switch" checked={montre} disabled={envoi} onchange={(_, champ) => void surProfil(champ)}>Afficher sur mon profil</Interrupteur>
       <p class="v-note">Visible seulement par les personnes qui peuvent ouvrir ton profil et qui ont accès à Entracte.</p>
     {/if}
   </div>

@@ -1,24 +1,29 @@
 import { describe, expect, it, vi } from 'vitest'
-import { sectionDe } from './battement'
-import { hrefs, parseHash, router } from './route.svelte'
+import { sectionDe } from '../sections/sablier/battement'
+import '../services'
+import { hrefStats } from '../sections/sablier/adresses'
+import { hrefFilms } from '../sections/entracte/adresses'
+import { hrefVoyages } from '../sections/escale/adresses'
+import { hrefTirelire } from '../sections/tirelire/vues'
+import { hrefs, nomDeRoute, parseHash, router } from './route.svelte'
 
 describe('route de la section Stats', () => {
   it('lit #/stats, sa sous-section et son identifiant', () => {
-    expect(parseHash('#/stats')).toEqual({ name: 'stats', section: undefined, id: undefined, detail: undefined })
-    expect(parseHash('#/stats/recaps')).toEqual({ name: 'stats', section: 'recaps', id: undefined, detail: undefined })
-    expect(parseHash('#/stats/recaps/12')).toEqual({ name: 'stats', section: 'recaps', id: '12', detail: undefined })
-    expect(parseHash('#/stats/admin/personnes/kc%2Fa')).toEqual({ name: 'stats', section: 'admin', id: 'personnes', detail: 'kc/a' })
+    expect(parseHash('#/stats')).toEqual({ name: 'service', service: 'stats', section: undefined, id: undefined, detail: undefined })
+    expect(parseHash('#/stats/recaps')).toEqual({ name: 'service', service: 'stats', section: 'recaps', id: undefined, detail: undefined })
+    expect(parseHash('#/stats/recaps/12')).toEqual({ name: 'service', service: 'stats', section: 'recaps', id: '12', detail: undefined })
+    expect(parseHash('#/stats/admin/personnes/kc%2Fa')).toEqual({ name: 'service', service: 'stats', section: 'admin', id: 'personnes', detail: 'kc/a' })
   })
 
   it('écrit les liens de la section', () => {
-    expect(hrefs.stats()).toBe('#/stats')
-    expect(hrefs.stats('partage')).toBe('#/stats/partage')
-    expect(hrefs.stats('recaps', 12)).toBe('#/stats/recaps/12')
-    expect(hrefs.stats('admin', 'personnes', 'kc/a')).toBe('#/stats/admin/personnes/kc%2Fa')
+    expect(hrefStats()).toBe('#/stats')
+    expect(hrefStats('partage')).toBe('#/stats/partage')
+    expect(hrefStats('recaps', 12)).toBe('#/stats/recaps/12')
+    expect(hrefStats('admin', 'personnes', 'kc/a')).toBe('#/stats/admin/personnes/kc%2Fa')
   })
 
   it('le battement range la route dans la section sablier', () => {
-    expect(sectionDe(parseHash('#/stats/recaps').name)).toBe('sablier')
+    expect(sectionDe(nomDeRoute(parseHash('#/stats/recaps')))).toBe('sablier')
   })
 })
 
@@ -29,31 +34,31 @@ describe('route de la section Tirelire', () => {
     expect(parseHash('#/s/s1/v1/42')).toEqual({ name: 'channel', serverId: 's1', channelId: 'v1', messageId: '42' })
   })
   it('lit et écrit les adresses de Tirelire', () => {
-    expect(parseHash('#/tirelire')).toEqual({ name: 'tirelire', section: undefined, id: undefined })
-    expect(parseHash('#/tirelire/operations/42')).toEqual({ name: 'tirelire', section: 'operations', id: '42' })
-    expect(hrefs.tirelire()).toBe('#/tirelire')
-    expect(hrefs.tirelire('import')).toBe('#/tirelire/import')
-    expect(hrefs.tirelire('operations', 42)).toBe('#/tirelire/operations/42')
-    expect(hrefs.tirelire('operations', undefined, 'q=caf%C3%A9&min=500')).toBe('#/tirelire/operations?q=caf%C3%A9&min=500')
-    expect(parseHash('#/tirelire/operations?q=a%2Fb%3Fc&from=2026-11-01')).toEqual({ name: 'tirelire', section: 'operations', id: undefined, requete: 'q=a%2Fb%3Fc&from=2026-11-01' })
-    expect(parseHash('#/tirelire/operations/42?q=x')).toEqual({ name: 'tirelire', section: 'operations', id: '42', requete: 'q=x' })
-    expect(parseHash('#/tirelire/operations?')).toEqual({ name: 'tirelire', section: 'operations', id: undefined })
-    expect(sectionDe(parseHash('#/tirelire').name)).toBe('autre')
+    expect(parseHash('#/tirelire')).toEqual({ name: 'service', service: 'tirelire', section: undefined, id: undefined })
+    expect(parseHash('#/tirelire/operations/42')).toEqual({ name: 'service', service: 'tirelire', section: 'operations', id: '42' })
+    expect(hrefTirelire()).toBe('#/tirelire')
+    expect(hrefTirelire('import')).toBe('#/tirelire/import')
+    expect(hrefTirelire('operations', 42)).toBe('#/tirelire/operations/42')
+    expect(hrefTirelire('operations', undefined, 'q=caf%C3%A9&min=500')).toBe('#/tirelire/operations?q=caf%C3%A9&min=500')
+    expect(parseHash('#/tirelire/operations?q=a%2Fb%3Fc&from=2026-11-01')).toEqual({ name: 'service', service: 'tirelire', section: 'operations', id: undefined, requete: 'q=a%2Fb%3Fc&from=2026-11-01' })
+    expect(parseHash('#/tirelire/operations/42?q=x')).toEqual({ name: 'service', service: 'tirelire', section: 'operations', id: '42', requete: 'q=x' })
+    expect(parseHash('#/tirelire/operations?')).toEqual({ name: 'service', service: 'tirelire', section: 'operations', id: undefined })
+    expect(sectionDe(nomDeRoute(parseHash('#/tirelire')))).toBe('autre')
     expect(parseHash('#/griffon/note/0b8f')).toEqual({ name: 'home' })
   })
 })
 
 describe('route du bloc Voyages', () => {
   it('lit et écrit les adresses des voyages', () => {
-    expect(parseHash('#/voyages')).toEqual({ name: 'voyages', section: undefined, id: undefined, detail: undefined })
-    expect(parseHash('#/voyages/v/abc')).toEqual({ name: 'voyages', section: 'v', id: 'abc', detail: undefined })
-    expect(parseHash('#/voyages/v/abc/feuille')).toEqual({ name: 'voyages', section: 'v', id: 'abc', detail: 'feuille' })
-    expect(parseHash('#/voyages/vehicules')).toEqual({ name: 'voyages', section: 'vehicules', id: undefined, detail: undefined })
-    expect(parseHash('#/voyages/partage/abc?m=42')).toEqual({ name: 'voyages', section: 'partage', id: 'abc', detail: undefined, requete: 'm=42' })
-    expect(hrefs.voyages()).toBe('#/voyages')
-    expect(hrefs.voyages('v', 'abc', 'feuille')).toBe('#/voyages/v/abc/feuille')
-    expect(hrefs.voyages('vehicules')).toBe('#/voyages/vehicules')
-    expect(hrefs.voyages('partage', 'abc', undefined, 'm=42')).toBe('#/voyages/partage/abc?m=42')
+    expect(parseHash('#/voyages')).toEqual({ name: 'service', service: 'voyages', section: undefined, id: undefined, detail: undefined })
+    expect(parseHash('#/voyages/v/abc')).toEqual({ name: 'service', service: 'voyages', section: 'v', id: 'abc', detail: undefined })
+    expect(parseHash('#/voyages/v/abc/feuille')).toEqual({ name: 'service', service: 'voyages', section: 'v', id: 'abc', detail: 'feuille' })
+    expect(parseHash('#/voyages/vehicules')).toEqual({ name: 'service', service: 'voyages', section: 'vehicules', id: undefined, detail: undefined })
+    expect(parseHash('#/voyages/partage/abc?m=42')).toEqual({ name: 'service', service: 'voyages', section: 'partage', id: 'abc', detail: undefined, requete: 'm=42' })
+    expect(hrefVoyages()).toBe('#/voyages')
+    expect(hrefVoyages('v', 'abc', 'feuille')).toBe('#/voyages/v/abc/feuille')
+    expect(hrefVoyages('vehicules')).toBe('#/voyages/vehicules')
+    expect(hrefVoyages('partage', 'abc', undefined, 'm=42')).toBe('#/voyages/partage/abc?m=42')
   })
 })
 
@@ -64,7 +69,7 @@ describe('une adresse par page de réglages et par fiche', () => {
     expect(parseHash(hrefs.reglagesServeur('s1', 'roles'))).toEqual({ name: 'channel', serverId: 's1', reglages: 'roles' })
     expect(parseHash(hrefs.reglagesServeur('s1'))).toEqual({ name: 'channel', serverId: 's1', reglages: '' })
     expect(parseHash(hrefs.admin('logs'))).toEqual({ name: 'admin', section: 'logs', id: undefined })
-    expect(parseHash(hrefs.films('admin', 'fiche', 'radarr-12'))).toEqual({ name: 'films', section: 'admin', id: 'fiche', detail: 'radarr-12' })
+    expect(parseHash(hrefFilms('admin', 'fiche', 'radarr-12'))).toEqual({ name: 'service', service: 'films', section: 'admin', id: 'fiche', detail: 'radarr-12' })
   })
 
   it('garde le filtre dans l’adresse sans ajouter d’étape', () => {
@@ -80,7 +85,7 @@ describe('une adresse par page de réglages et par fiche', () => {
   it('laisse la page d’avant derrière les paramètres', () => {
     router.go('#/tirelire/operations/n1')
     router.go(hrefs.parametres('compte'))
-    expect(router.page).toMatchObject({ name: 'tirelire', id: 'n1' })
+    expect(router.page).toMatchObject({ name: 'service', service: 'tirelire', id: 'n1' })
   })
 
   it('ouvre puis referme une fiche', async () => {

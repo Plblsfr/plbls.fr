@@ -1,5 +1,5 @@
 import type { FragmentLoaderConstructor, FragmentLoaderContext, HlsConfig, Loader } from 'hls.js'
-import { mergeRanges, type BufferPref, type Range } from '../../sections/entracte/films'
+import { mergeRanges, type BufferPref, type Range } from './films'
 import { debug } from '../../lib/debuglog.svelte'
 import { memoire, type Depot } from './depot'
 

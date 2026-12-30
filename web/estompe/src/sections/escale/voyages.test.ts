@@ -1,8 +1,9 @@
+import '../../services'
 import { createRawSnippet } from 'svelte'
 import { render } from '@testing-library/svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ServerRail from '../../components/ServerRail.svelte'
-import { ApiError } from '../../lib/api'
+import { ApiError } from '../../socle/http'
 import { app } from '../../lib/store.svelte'
 import type { voyagesApi } from './api'
 import { depotMemoire, ecrireIndex, lireIndex } from './depot'
@@ -11,7 +12,7 @@ import { cranSuivant } from './feuillebas'
 import { heureNuit } from './etapes'
 import { nommerNuits, rangerLieux, lireLieux } from './geocodage'
 import { ordonner } from './ordre'
-import { EtatVoyages, horsReseau, messageCalcul, voyagesActifs } from './voyages.svelte'
+import { EtatVoyages, horsReseau, messageCalcul } from './voyages.svelte'
 
 type Api = typeof voyagesApi
 const fausseApi = (p: Partial<Record<keyof Api, unknown>>) => p as unknown as Api
@@ -21,21 +22,15 @@ const avecDepots = () => {
   return { depots, fabrique }
 }
 describe('section Voyages (Escale)', () => {
-  afterEach(() => { app.escale = false })
-
-  it('n’apparaît qu’avec la permission escale:access annoncée par Escale', () => {
-    expect(voyagesActifs()).toBe(false)
-    app.escale = true
-    expect(voyagesActifs()).toBe(true)
-  })
+  afterEach(() => { app.inscrits.voyages = false })
 
   it('retire l’entrée Voyages du rail sans accès à Escale', () => {
     Element.prototype.scrollIntoView ??= () => {}
-    app.escale = true
+    app.inscrits.voyages = true
     const avec = render(ServerRail, { onadd: () => {}, onserver: () => {}, replie: false, onbascule: () => {}, deplie: createRawSnippet(() => ({ render: () => '<span></span>' })) })
     expect(avec.container.querySelector('a[href="#/voyages"]')).not.toBeNull()
     avec.unmount()
-    app.escale = false
+    app.inscrits.voyages = false
     const sans = render(ServerRail, { onadd: () => {}, onserver: () => {}, replie: false, onbascule: () => {}, deplie: createRawSnippet(() => ({ render: () => '<span></span>' })) })
     expect(sans.container.querySelector('a[href^="#/voyages"]')).toBeNull()
   })

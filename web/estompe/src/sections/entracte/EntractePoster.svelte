@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { entracteApi } from '../../lib/api'
+  import { entracteApi } from './api'
   import { tint } from './films'
   import { quandVisible } from '../../lib/visible'
 

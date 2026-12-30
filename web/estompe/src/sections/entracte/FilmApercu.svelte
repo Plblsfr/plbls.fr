@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Bouton, Icon, Modal } from '@plbls/ui-svelte'
-  import { hrefs } from '../../lib/route.svelte'
-  import { app } from '../../lib/store.svelte'
+  import { hrefFilms } from './adresses'
+  import { entracte } from './entracte.svelte'
   import EntractePoster from './EntractePoster.svelte'
   import FilmPoster from './FilmPoster.svelte'
   import RequestForm from './RequestForm.svelte'
@@ -16,7 +16,7 @@
   const faits = $derived([serie ? 'Série' : 'Film', item.year, !serie && item.duration ? shortDuration(item.duration) : ''].filter(Boolean).join(' · '))
   const enCours = $derived(demandeEnCours(item))
   const etat = $derived(item.present ? '' : enCours && item.request ? `${faite ? 'Demandé par toi' : 'Déjà demandé'} · ${stateLabel(item.request.state).toLowerCase()}` : 'Pas encore disponible')
-  const demandable = $derived(!item.present && !faite && !!app.entracteMe?.permissions.request && item.tmdb_id != null)
+  const demandable = $derived(!item.present && !faite && !!entracte.moi?.permissions.request && item.tmdb_id != null)
 </script>
 
 <Modal title={item.title} {onclose}>
@@ -32,10 +32,10 @@
   {#snippet pied()}
     {#if item.present && item.id}
       {#if serie}
-        <a class="plbls-button" href={hrefs.films('item', item.id)}>Voir les épisodes</a>
+        <a class="plbls-button" href={hrefFilms('item', item.id)}>Voir les épisodes</a>
       {:else}
-        <a class="plbls-button plbls-button--contour" href={hrefs.films('item', item.id)}>Voir la fiche</a>
-        <a class="plbls-button" href={hrefs.films('watch', item.id)}><Icon name="lecture" size={18} /> {resumeAt({ progress: item.progress ?? null }) > 0 ? 'Reprendre' : 'Regarder'}</a>
+        <a class="plbls-button plbls-button--contour" href={hrefFilms('item', item.id)}>Voir la fiche</a>
+        <a class="plbls-button" href={hrefFilms('watch', item.id)}><Icon name="lecture" size={18} /> {resumeAt({ progress: item.progress ?? null }) > 0 ? 'Reprendre' : 'Regarder'}</a>
       {/if}
     {:else if !formulaire}
       <Bouton variante="contour" onclick={onclose}>Fermer</Bouton>

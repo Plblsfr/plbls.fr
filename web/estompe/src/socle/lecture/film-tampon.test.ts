@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { filmsApi } from '../../lib/api'
-import type { FilmPlayback } from '../../sections/entracte/films'
+import { lectureApi } from './api'
+import type { FilmPlayback } from './films'
 import { setPlatform } from '../../lib/platform'
 import { platform as web } from '@platform'
 import { providers, TAMPON_FILM } from './providers'
@@ -30,13 +30,13 @@ describe('lecteur de films : préchargement', () => {
     vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {})
     vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
-    vi.spyOn(filmsApi, 'close').mockResolvedValue(undefined as never)
-    vi.spyOn(filmsApi, 'progress').mockResolvedValue(undefined as never)
+    vi.spyOn(lectureApi, 'close').mockResolvedValue(undefined as never)
+    vi.spyOn(lectureApi, 'progress').mockResolvedValue(undefined as never)
   })
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); localStorage.clear(); hlsjs.config.mockClear(); hlsjs.loadSource.mockClear(); hlsjs.innerLoad.mockClear(); hlsjs.on = {} })
 
   it('demande au navigateur de charger la vidéo avant la lecture', async () => {
-    vi.spyOn(filmsApi, 'playback').mockResolvedValue(flux('direct'))
+    vi.spyOn(lectureApi, 'playback').mockResolvedValue(flux('direct'))
     const el = document.createElement('div')
     const a = await providers.film(el, { onState: () => {}, onError: () => {} })
     expect(el.querySelector('video')!.preload).toBe('auto')
@@ -44,7 +44,7 @@ describe('lecteur de films : préchargement', () => {
   })
 
   it('annonce les plages chargées en lecture directe', async () => {
-    vi.spyOn(filmsApi, 'playback').mockResolvedValue(flux('direct'))
+    vi.spyOn(lectureApi, 'playback').mockResolvedValue(flux('direct'))
     const el = document.createElement('div')
     const a = await providers.film(el, { onState: () => {}, onError: () => {} })
     a.load('f', 0, false)
@@ -57,7 +57,7 @@ describe('lecteur de films : préchargement', () => {
   })
 
   it('ramène les plages d’un flux HLS au temps du titre et agrandit le tampon', async () => {
-    vi.spyOn(filmsApi, 'playback').mockResolvedValue(flux('hls', 1200))
+    vi.spyOn(lectureApi, 'playback').mockResolvedValue(flux('hls', 1200))
     const el = document.createElement('div')
     const a = await providers.film(el, { onState: () => {}, onError: () => {} })
     a.load('f', 1203, false)
@@ -81,7 +81,7 @@ describe('lecteur de films : préchargement', () => {
 
   it('au réglage normal, laisse hls.js charger seul les segments et ne précharge rien', async () => {
     const fetched = reseau(() => true)
-    vi.spyOn(filmsApi, 'playback').mockResolvedValue(flux('hls', 0))
+    vi.spyOn(lectureApi, 'playback').mockResolvedValue(flux('hls', 0))
     const el = document.createElement('div')
     const a = await providers.film(el, { onState: () => {}, onError: () => {} })
     a.load('f', 0, false)
@@ -98,7 +98,7 @@ describe('lecteur de films : préchargement', () => {
   it('au réglage « tout le film », télécharge les segments en avance et les montre sur la barre', async () => {
     localStorage.setItem('entracte.lecture', '{"buffer":"all"}')
     const fetched = reseau(() => true)
-    vi.spyOn(filmsApi, 'playback').mockResolvedValue(flux('hls', 1200))
+    vi.spyOn(lectureApi, 'playback').mockResolvedValue(flux('hls', 1200))
     const el = document.createElement('div')
     const a = await providers.film(el, { onState: () => {}, onError: () => {} })
     a.load('f', 1200, false)
@@ -112,7 +112,7 @@ describe('lecteur de films : préchargement', () => {
   })
 
   it('changer le réglage lance le préchargement sans rouvrir le flux', async () => {
-    const playback = vi.spyOn(filmsApi, 'playback').mockResolvedValue(flux('hls', 0))
+    const playback = vi.spyOn(lectureApi, 'playback').mockResolvedValue(flux('hls', 0))
     const fetched = reseau(() => true)
     const el = document.createElement('div')
     const a = await providers.film(el, { onState: () => {}, onError: () => {} })
@@ -140,7 +140,7 @@ describe('lecteur de films : préchargement', () => {
     const fetched = reseau(() => true)
     let n = 0
     let cle = 'f-480p-0-g'
-    const playback = vi.spyOn(filmsApi, 'playback').mockImplementation(async () => ({ ...flux('hls', 0), stream_id: `s${++n}`, url: `/stream/j${n}/hls.m3u8`, cache: cle }))
+    const playback = vi.spyOn(lectureApi, 'playback').mockImplementation(async () => ({ ...flux('hls', 0), stream_id: `s${++n}`, url: `/stream/j${n}/hls.m3u8`, cache: cle }))
     const el = document.createElement('div')
     const a = await providers.film(el, { onState: () => {}, onError: () => {} })
     a.load('f', 0, false)
@@ -170,7 +170,7 @@ describe('lecteur de films : préchargement', () => {
     let type: 'wifi' | 'cellular' = 'cellular'
     let change = () => {}
     setPlatform({ ...web, network: { kind: () => type, watch: (f) => { change = f; return () => { change = () => {} } } } })
-    vi.spyOn(filmsApi, 'playback').mockResolvedValue(flux('hls', 0))
+    vi.spyOn(lectureApi, 'playback').mockResolvedValue(flux('hls', 0))
     const el = document.createElement('div')
     const a = await providers.film(el, { onState: () => {}, onError: () => {} })
     a.load('f', 0, false)

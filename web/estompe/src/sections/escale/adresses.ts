@@ -1,0 +1,1 @@
+export const hrefVoyages = (section?: string, id?: string, detail?: string, requete = '') => `#/voyages${section ? '/' + section : ''}${id ? '/' + encodeURIComponent(id) : ''}${id && detail ? '/' + detail : ''}${requete ? '?' + requete : ''}`

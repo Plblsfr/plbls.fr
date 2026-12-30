@@ -1,4 +1,4 @@
-import { entracteApi, filmsApi } from '../../lib/api'
+import { entracteApi, filmsApi } from './api'
 import type { CatalogueItem } from './entracte'
 import { resumeKey, type FilmItem } from './films'
 

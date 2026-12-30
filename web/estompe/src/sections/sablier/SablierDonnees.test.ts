@@ -1,7 +1,8 @@
 import { ConfirmModal, confirmation } from '@plbls/ui-svelte'
 import { fireEvent, render, waitFor, within } from '@testing-library/svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError } from '../../lib/api'
+import { ApiError } from '../../socle/http'
+import '../../services'
 import { router } from '../../lib/route.svelte'
 import SablierDonnees from './SablierDonnees.svelte'
 import { sablierApi, type Vue } from './sablier'
@@ -85,7 +86,7 @@ describe('SablierDonnees', () => {
     expect(valider).toBeEnabled()
     await fireEvent.click(valider)
     await waitFor(() => expect(effacer).toHaveBeenCalledTimes(1))
-    await waitFor(() => expect(router.current).toMatchObject({ name: 'stats', section: undefined }))
+    await waitFor(() => expect(router.current).toMatchObject({ name: 'service', service: 'stats', section: undefined }))
     expect(sablier.charge).toBe(false)
     expect(sablier.stats).toBeNull()
     await waitFor(() => expect(sablier.nonVus).toEqual({ trophies: 0, recaps: 0 }))

@@ -1,4 +1,4 @@
-import { introuvable, messageErreur, tirelireApi, type Abonnements, type Banque, type Categorie, type Compte, type Liaisons, type LimitesEnvoi, type CleCategorie, type ClientTirelire, type DetailCategorie, type Historique, type Operation, type Periode, type Portee, type Question, type Reglage, type Releve, type Resume } from './api'
+import { introuvable, messageErreur, tirelireApi, type Abonnements, type Banque, type Categorie, type Compte, type Liaisons, type LimitesEnvoi, type CleCategorie, type ClientTirelire, type DetailCategorie, type Historique, type Operation, type Periode, type Portee, type Question, type Reglage, type Releve, type Resume, type TirelireMe } from './api'
 import { notify } from '../../lib/ui'
 import { dansApp, ouvrirLien } from './banque'
 import { apresReponse, cartesDe, nomDe, portees, restantes, titreOperation, type Carte } from './calculs'
@@ -9,6 +9,7 @@ import type { CleDetail } from './vues'
 const DEFAUT = ''
 
 export class EtatTirelire {
+  moi = $state.raw<TirelireMe | null>(null)
   releves = $state.raw<Releve[] | null>(null)
   erreur = $state('')
   categories = $state.raw<Categorie[] | null>(null)

@@ -1,12 +1,9 @@
-import { ApiError } from '../../lib/api'
-import { app } from '../../lib/store.svelte'
+import { ApiError } from '../../socle/http'
 import { estPanne, messageOf } from '../../lib/ui'
 import { voyagesApi, type EtapeEntree, type Hebergement, type PatchEtape, type PatchVoyage, type Position, type Vehicule, type VehiculeEntree, type Voyage, type VoyagePartage, type VoyageResume } from './api'
 import { depotMemoire, depotPour, ecrireIndex, indexAvec, indexSans, lireIndex, type Depot, type EntreeIndex, type VoyageGarde } from './depot'
 import { manques, titreAuto, versEntree } from './etapes'
 import { nommerNuits } from './geocodage'
-
-export const voyagesActifs = () => app.escale
 
 export const horsReseau = (e: unknown) => e instanceof TypeError || (e instanceof ApiError && e.status === 0)
 

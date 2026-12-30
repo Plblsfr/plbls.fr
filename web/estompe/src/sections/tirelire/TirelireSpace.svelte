@@ -4,7 +4,7 @@
   import Entete from '../../components/Entete.svelte'
   import { garderPlace } from '../../lib/place.svelte'
   import { RechercheVive } from '../../lib/recherche.svelte'
-  import { hrefs, router } from '../../lib/route.svelte'
+  import { router } from '../../lib/route.svelte'
   import { tirelireApi } from './api'
   import { moyenneAvant, titreDe } from './calculs'
   import TirelireAbonnements from './TirelireAbonnements.svelte'
@@ -18,7 +18,7 @@
   import TirelireRecherche from './TirelireRecherche.svelte'
   import TirelireReglages from './TirelireReglages.svelte'
   import { tirelire } from './tirelire.svelte'
-  import { cleDetail, hrefMois, periodeDe, periodeValide, vueDe } from './vues'
+  import { cleDetail, hrefMois, periodeDe, periodeValide, vueDe, hrefTirelire } from './vues'
 
   let { section, id, requete }: { section?: string; id?: string; requete?: string } = $props()
 
@@ -26,7 +26,7 @@
   const cle = $derived(vue === 'categorie' ? cleDetail(id) : undefined)
   const periode = $derived(vue === 'categorie' ? periodeDe(requete) : section === 'mois' ? periodeValide(id) : undefined)
   const nomPage = $derived(vue === 'reglages' ? 'Périodes' : vue === 'questions' ? 'À classer' : vue === 'categorie' ? 'Catégorie' : undefined)
-  const retour = $derived(vue === 'reglages' ? { label: 'Retour', onclick: () => router.revenir(hrefs.tirelire()) } : nomPage ? { label: 'Retour au mois', href: hrefMois(periode), vers: hrefs.tirelire() } : undefined)
+  const retour = $derived(vue === 'reglages' ? { label: 'Retour', onclick: () => router.revenir(hrefTirelire()) } : nomPage ? { label: 'Retour au mois', href: hrefMois(periode), vers: hrefTirelire() } : undefined)
   const q = $derived(vue === 'accueil' ? router.parametre('q') : '')
   const vive = new RechercheVive(tirelireApi.chercher)
   let saisie = $state('')
@@ -117,14 +117,14 @@
       <div class="tir-corps tir-etroit" style:padding-top="24px">
         <TirelireAlerte />
         <TirelireLecture />
-        <a class="plbls-button plbls-button--contour" href={hrefs.tirelire('import')}>Voir ma banque</a>
+        <a class="plbls-button plbls-button--contour" href={hrefTirelire('import')}>Voir ma banque</a>
       </div>
     {:else if vide}
       <section class="tir-etat" aria-label="Premier lancement">
         <span class="tir-rond"><Icon name="tirelire" size={26} /></span>
         <h2>Aucune opération pour l’instant</h2>
         <p class="tir-texte" style:max-width="340px">{tirelire.liaisons?.enabled ? 'Relie ta banque ou importe un relevé PDF' : 'Importe un relevé PDF'} : Tirelire range chaque dépense dans sa catégorie et te demande seulement quand elle hésite.</p>
-        <a class="plbls-button" href={hrefs.tirelire('import')}>{tirelire.liaisons?.enabled ? 'Relier ma banque ou importer un relevé' : 'Importer un relevé'}</a>
+        <a class="plbls-button" href={hrefTirelire('import')}>{tirelire.liaisons?.enabled ? 'Relier ma banque ou importer un relevé' : 'Importer un relevé'}</a>
       </section>
     {:else if vue === 'questions'}
       <TirelireQuestions periode={tirelire.derniere} />
@@ -141,7 +141,7 @@
       {:else if tirelire.detailAbsent}
         <section class="tir-etat" aria-label="Introuvable">
           <h2>Catégorie ou période introuvable</h2>
-          <a class="plbls-button" href={hrefs.tirelire()}>Voir la période la plus récente</a>
+          <a class="plbls-button" href={hrefTirelire()}>Voir la période la plus récente</a>
         </section>
       {:else}<Attente titre="Les dépenses ne s’affichent pas" texte="Lecture des dépenses…" erreur={tirelire.erreurDetail} reessayer={charger} />{/if}
     {:else if q}
@@ -155,7 +155,7 @@
         <span class="tir-rond"><Icon name="calendar" size={22} /></span>
         <h2>Période introuvable</h2>
         <p class="tir-texte">Aucun relevé importé ne couvre cette période.</p>
-        <a class="plbls-button" href={hrefs.tirelire()}>Voir la période la plus récente</a>
+        <a class="plbls-button" href={hrefTirelire()}>Voir la période la plus récente</a>
       </section>
     {:else}
       <Attente titre="Les dépenses ne s’affichent pas" texte="Calcul des dépenses…" erreur={tirelire.erreurResume} reessayer={charger} />

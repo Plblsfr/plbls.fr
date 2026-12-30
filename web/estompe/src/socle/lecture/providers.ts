@@ -1,13 +1,26 @@
-import { filmsApi, ApiError } from '../../lib/api'
+import { ApiError } from '../http'
+import { lectureApi } from './api'
 import { platform } from '../../lib/platform'
 import { debug } from '../../lib/debuglog.svelte'
-import { absolute, castRefusal, castType, mergeRanges, shiftCues, needsReopen, pickAudio, pickSubtitle, playError, playPrefs, RETRY_DELAYS, retryMessage, saveDue, transientFailure, bufferedAhead, savedQuality, savePlayPrefs, saveQuality, support, effectiveBuffer, refuseCodec, refusedCodecs, type BufferPref, type CastState, type FilmPlayback, type FilmTracks, type Quality, type Range } from '../../sections/entracte/films'
-import { playerError } from './watch'
+import { absolute, castRefusal, castType, mergeRanges, shiftCues, needsReopen, pickAudio, pickSubtitle, playError, playPrefs, RETRY_DELAYS, retryMessage, saveDue, transientFailure, bufferedAhead, savedQuality, savePlayPrefs, saveQuality, support, effectiveBuffer, refuseCodec, refusedCodecs, type BufferPref, type CastState, type FilmPlayback, type FilmTracks, type Quality, type Range } from './films'
 
 import type Hls from 'hls.js'
 import type { FragmentLoaderContext, HlsConfig, Loader } from 'hls.js'
 import { Avance, BUDGETS, cachedLoader, type Budget } from './avance'
 import { ouvrirDepot, purgerRestes, racineDuNavigateur, type Depot } from './depot'
+
+/** Message affiché pour un code d'erreur du lecteur YouTube (IFrame API). */
+export function playerError(code: number): string {
+  switch (code) {
+    case 2: return 'Lien de vidéo invalide.'
+    case 5: return 'Cette vidéo ne peut pas être lue ici.'
+    case 100: return 'Vidéo introuvable : supprimée ou privée.'
+    case 101:
+    case 150: return "Le propriétaire de la vidéo n'autorise pas sa lecture dans une autre application."
+    case 153: return 'YouTube refuse de lire cette vidéo ici.'
+    default: return 'Lecture impossible.'
+  }
+}
 
 /** État d'un lecteur, commun à toutes les sources. */
 export type PState = 'unstarted' | 'playing' | 'paused' | 'buffering' | 'ended' | 'cued'
@@ -306,13 +319,13 @@ const film: Factory = async (el, h) => {
   const racine = racineDuNavigateur()
   void racine.then((r) => purgerRestes(r))
 
-  const close = () => { if (stream) void filmsApi.close(stream.stream_id).catch(() => {}); stream = null }
+  const close = () => { if (stream) void lectureApi.close(stream.stream_id).catch(() => {}); stream = null }
   const total = () => stream?.duration || duree || (charge && Number.isFinite(video.duration) ? video.duration + offset : 0)
   const save = () => {
     const duration = total()
     if (!ref || position <= 0 || !Number.isFinite(duration) || duration <= 0) return
     savedAt = Date.now()
-    void filmsApi.progress(ref, position, duration).catch(() => {})
+    void lectureApi.progress(ref, position, duration).catch(() => {})
   }
   const showSubtitle = () => {
     for (let i = 0; i < video.textTracks.length; i++) {
@@ -329,12 +342,12 @@ const film: Factory = async (el, h) => {
     close()
     if (audioPending) {
       const pref = playPrefs(store()).audio
-      const tracks = pref === 'auto' ? [] : await filmsApi.item(ref).then((i) => i.audio ?? [], () => null)
+      const tracks = pref === 'auto' ? [] : await lectureApi.item(ref).then((i) => i.audio ?? [], () => null)
       if (gone || turn !== opening) return
       if (audioPending) audio = pickAudio(tracks ?? [], pref)
       audioPending &&= tracks === null
     }
-    const ask = (q: Quality) => filmsApi.playback(ref, {
+    const ask = (q: Quality) => lectureApi.playback(ref, {
       direct: !forceHls,
       audio, quality: q, start, support: support((t) => video.canPlayType(t), refusedCodecs(store())),
     })
@@ -345,7 +358,7 @@ const film: Factory = async (el, h) => {
         quality = 'original'
         p = await ask(quality)
       }
-      if (gone || turn !== opening) { void filmsApi.close(p.stream_id).catch(() => {}); return }
+      if (gone || turn !== opening) { void lectureApi.close(p.stream_id).catch(() => {}); return }
       if (p.mode === 'hls' && !tele) {
         const key = p.cache ?? null
         if (!depot || key === null || key !== depotKey) {
@@ -353,7 +366,7 @@ const film: Factory = async (el, h) => {
           depot = undefined
           void old?.close(true)
           const opened = await ouvrirDepot(key, await racine)
-          if (gone || turn !== opening) { void opened.close(false); void filmsApi.close(p.stream_id).catch(() => {}); return }
+          if (gone || turn !== opening) { void opened.close(false); void lectureApi.close(p.stream_id).catch(() => {}); return }
           depot = opened
           depotKey = key
         }
@@ -375,12 +388,12 @@ const film: Factory = async (el, h) => {
         t.label = s.label ?? s.language ?? `Piste ${s.n + 1}`
         if (s.language) t.srclang = s.language
         t.addEventListener('load', () => shiftCues(t.track.cues, p.offset ?? 0), { once: true })
-        t.src = filmsApi.base + s.url
+        t.src = lectureApi.base + s.url
       }
       showSubtitle()
       h.onTracks?.({ audio: p.audio, subtitles: p.subtitles, audioN: audio, subN: sub, qualities: p.qualities, quality: p.quality ?? quality, intro: p.intro ?? null, outro: p.outro ?? null })
       charge = true
-      adapter.load(filmsApi.base + p.url, Math.max(0, start - offset), play && !distant)
+      adapter.load(lectureApi.base + p.url, Math.max(0, start - offset), play && !distant)
       if (distant) void envoyer(p, start, play)
     } catch (e) {
       if (!gone && turn === opening) echouer(e)
@@ -437,12 +450,12 @@ const film: Factory = async (el, h) => {
   }
   const now = () => (distant || panne ? position : absolute(video.currentTime, offset))
   const envoyer = async (p: FilmPlayback, start: number, play: boolean) => {
-    const titre = await filmsApi.item(ref).then((i) => i.title, () => '')
+    const titre = await lectureApi.item(ref).then((i) => i.title, () => '')
     if (gone || stream !== p || !natif) return
     const decale = (p.offset ?? 0) > 0
     natif.diffuser({
-      url: filmsApi.base + p.url, type: castType(p.mode), titre, position: Math.max(0, start - (p.offset ?? 0)), lecture: play,
-      sousTitres: decale ? [] : p.subtitles.map((t) => ({ url: filmsApi.base + t.url, langue: t.language ?? '', label: t.label ?? t.language ?? `Piste ${t.n + 1}` })),
+      url: lectureApi.base + p.url, type: castType(p.mode), titre, position: Math.max(0, start - (p.offset ?? 0)), lecture: play,
+      sousTitres: decale ? [] : p.subtitles.map((t) => ({ url: lectureApi.base + t.url, langue: t.language ?? '', label: t.label ?? t.language ?? `Piste ${t.n + 1}` })),
       sousTitre: decale ? null : sub,
     })
   }
@@ -492,7 +505,7 @@ const film: Factory = async (el, h) => {
     if (stream.mode !== 'hls' || tele) return ask()
     if (!video.canPlayType(HLS_MIME)) return castRefusal('NotSupportedError')
     const p = stream
-    if (!(await reachable(filmsApi.base + p.url))) return castRefusal('NotFoundError')
+    if (!(await reachable(lectureApi.base + p.url))) return castRefusal('NotFoundError')
     if (gone || stream !== p) return null
     tele = true
     const loaded = new Promise<void>((ok) => video.addEventListener('loadedmetadata', () => ok(), { once: true }))
@@ -528,7 +541,7 @@ const film: Factory = async (el, h) => {
   })
   video.addEventListener('pause', () => { if (stream && !video.seeking) save() })
   video.textTracks.addEventListener('change', showSubtitle)
-  const leave = () => { if (stream) filmsApi.closeOnExit(stream.stream_id) }
+  const leave = () => { if (stream) lectureApi.closeOnExit(stream.stream_id) }
   window.addEventListener('pagehide', leave)
   const enLecture = () => (distant ? distantLecture : panne ? lance : !video.paused)
   const vouloir = (v: boolean) => { lance = v; if (relance) h.onState(v ? 'buffering' : 'paused') }

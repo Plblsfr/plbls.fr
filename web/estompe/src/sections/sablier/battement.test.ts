@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Battement, PERIODE_DEFAUT, periodeValide, plateformeDe, sectionDe, sectionOuverte, sessionOuverte, type Environnement } from './battement'
+import { Battement, PERIODE_DEFAUT, periodeValide, plateformeDe, sectionDe, type Environnement } from './battement'
 
 class FauxDocument extends EventTarget {
   visibilityState = 'visible'
@@ -209,17 +209,5 @@ describe('valeurs du battement', () => {
     expect(sectionDe('space')).toBe('autre')
     expect(sectionDe('join')).toBe('autre')
     expect(sectionDe('constructor')).toBe('autre')
-  })
-
-  it('tient compte de l\'écran affiché hors de la messagerie', () => {
-    expect(sectionOuverte('ready', 'stats')).toBe('sablier')
-    expect(sectionOuverte('sections', 'films')).toBe('entracte')
-    expect(sectionOuverte('activate', 'home')).toBe('autre')
-    expect(sectionOuverte('denied', 'home')).toBe('autre')
-  })
-
-  it('ne compte une session que connectée', () => {
-    for (const p of ['ready', 'panne', 'sections', 'activate', 'denied'] as const) expect(sessionOuverte(p)).toBe(true)
-    for (const p of ['loading', 'login'] as const) expect(sessionOuverte(p)).toBe(false)
   })
 })

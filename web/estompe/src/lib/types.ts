@@ -1,4 +1,4 @@
-import type { FilmBadge } from '../sections/entracte/badges'
+import type { BadgeGagne } from '../socle/registre'
 export interface Person { id: string; pseudo: string; sub?: string }
 export interface Connu extends Person { surnoms: Record<string, string>; serveur?: string }
 export interface AdminLive {
@@ -135,7 +135,7 @@ export interface Mention {
   created_at: string
   group?: boolean
 }
-export interface LinkPreview { url: string; title: string; description?: string; image?: string; site_name?: string; entracte_badge?: FilmBadge }
+export interface LinkPreview { url: string; title: string; description?: string; image?: string; site_name?: string; entracte_badge?: BadgeGagne }
 export interface VoiceParticipant { user_id: string; pseudo: string; screen?: boolean; camera?: boolean; since?: string; mic_off?: boolean; sound_off?: boolean }
 /** Music2gether (EST-160) : morceau YouTube Music décrit par le serveur ; `cover` est un chemin de l'API (GET /music/cover/{id}). */
 export interface MusicMeta { title: string; artist: string; album: string; duration: number; cover: string }

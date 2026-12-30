@@ -1,7 +1,9 @@
 import { fireEvent, render, waitFor, within } from '@testing-library/svelte'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import Entete from '../../components/Entete.svelte'
-import { ApiError, filmsApi } from '../../lib/api'
+import { ApiError } from '../../socle/http'
+import { filmsApi } from '../entracte/api'
+import '../../services'
 import { app } from '../../lib/store.svelte'
 import type { FilmDetail } from '../entracte/films'
 import { partage } from './essais'
@@ -9,6 +11,8 @@ import SablierPartage from './SablierPartage.svelte'
 import SablierProfil from './SablierProfil.svelte'
 import { sablierApi, type ChoixPartage, type Partage, type Profil } from './sablier'
 import { sablier } from './sablier.svelte'
+
+vi.mock('../entracte/api', async (orig) => ({ ...(await orig<typeof import('../entracte/api')>()), entracteOn: () => true }))
 
 beforeEach(() => { sablier.reinitialiser() })
 afterEach(() => { vi.restoreAllMocks(); sablier.reinitialiser(); app.meId = '' })

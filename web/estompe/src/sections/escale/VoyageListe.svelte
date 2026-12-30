@@ -4,8 +4,9 @@
   import { MediaQuery } from 'svelte/reactivity'
   import { completerEntete } from '../../lib/entete.svelte'
   import { garderPlace } from '../../lib/place.svelte'
-  import { hrefs, router } from '../../lib/route.svelte'
-  import { app } from '../../lib/store.svelte'
+  import { router } from '../../lib/route.svelte'
+  import { hrefVoyages } from './adresses'
+  import { nomDuCompte } from '../../socle/messagerie'
   import { notify } from '../../lib/ui'
   import { voyagesApi, type Voyage, type VoyageResume } from './api'
   import Apercu from './Apercu.svelte'
@@ -54,7 +55,7 @@
     const v = voyages.apercus[g.id]
     const jours = v?.calcul?.jours ?? []
     const quand = periode(jours[0]?.depart.heure ?? null, jours.at(-1)?.arrivee.heure ?? null)
-    const de = g.de ? app.nomDuCompte(g.de.id, g.de.pseudo) : ''
+    const de = g.de ? nomDuCompte(g.de.id, g.de.pseudo) : ''
     return trouve(g.titre, quand, de) ? [{ ...g, v, quand, de }] : []
   }))
   const bouts = (trace: string) => { const p = decoderPolyline6(trace); return p.length ? [{ ...p[0], genre: 'depart' as const }, { ...p.at(-1)!, genre: 'arrivee' as const }] : [] }
@@ -79,7 +80,7 @@
     if (await confirmerSuppression(v.titre)) await essayer(() => voyages.supprimer(v.id), 'Le voyage n’a pas pu être supprimé')
   }
   const menu = (v: VoyageResume): MenuItem[] => [
-    { label: 'Ouvrir', run: () => router.go(hrefs.voyages('v', v.id)) },
+    { label: 'Ouvrir', run: () => router.go(hrefVoyages('v', v.id)) },
     { label: 'Partager', run: () => void partager(v) },
     { label: 'Renommer', run: () => void renommer(v) },
     { label: 'Supprimer', run: () => void supprimer(v), danger: true, sep: true },
@@ -89,7 +90,7 @@
     creation = true
     try {
       const v = await voyages.creer('Nouveau voyage')
-      router.go(hrefs.voyages('v', v.id))
+      router.go(hrefVoyages('v', v.id))
     } catch (e) {
       notify.error(e, 'Le voyage n’a pas pu être créé')
     } finally {
@@ -113,7 +114,7 @@
       {#if recus.length}
         <div class="voy-grille">
           {#each recus as r (r.id)}
-            <a class="voy-tuile" href={hrefs.voyages('partage', r.id, undefined, `m=${encodeURIComponent(r.message!)}`)}>
+            <a class="voy-tuile" href={hrefVoyages('partage', r.id, undefined, `m=${encodeURIComponent(r.message!)}`)}>
               <div class="voy-tuile-apercu">
                 {#if r.v?.calcul}<Apercu trace={r.v.calcul.apercu} points={pointsApercu(r.v)} {...cadre} label="Aperçu de l’itinéraire {r.titre}" />{:else}<span class="voy-tuile-vide" aria-hidden="true"><Icon name="voiture" size={40} /></span>{/if}
               </div>
@@ -132,7 +133,7 @@
     {#if erreur || !voyages.listeChargee}
       <Attente {erreur} reessayer={lire} texte="Lecture de tes voyages…" />
       {#if erreur && voyages.gardes.length}
-        <ul class="voy-gardes">{#each voyages.gardes as g (g.id)}<li><a class="voy-garde" href={g.partage ? hrefs.voyages('partage', g.id, undefined, `m=${encodeURIComponent(g.message ?? '')}`) : hrefs.voyages('v', g.id, 'feuille')}><Icon name="voiture" size={18} />{g.titre}</a></li>{/each}</ul>
+        <ul class="voy-gardes">{#each voyages.gardes as g (g.id)}<li><a class="voy-garde" href={g.partage ? hrefVoyages('partage', g.id, undefined, `m=${encodeURIComponent(g.message ?? '')}`) : hrefVoyages('v', g.id, 'feuille')}><Icon name="voiture" size={18} />{g.titre}</a></li>{/each}</ul>
       {/if}
     {/if}
     {#if voyages.listeChargee}
@@ -140,7 +141,7 @@
       {#each affiches as v (v.id)}
         {@const g = voyages.apercus[v.id]}
         <div class="voy-tuile-cadre">
-        <a class="voy-tuile" href={hrefs.voyages('v', v.id)} use:ctx={() => menu(v)}>
+        <a class="voy-tuile" href={hrefVoyages('v', v.id)} use:ctx={() => menu(v)}>
           <div class="voy-tuile-apercu">
             {#if v.resume?.apercu}<Apercu trace={v.resume.apercu} points={g?.calcul?.apercu === v.resume.apercu ? pointsApercu(g) : bouts(v.resume.apercu)} {...cadre} label="Aperçu de l’itinéraire {v.titre}" />{:else if g?.calcul}<Apercu trace={g.calcul.apercu} points={pointsApercu(g)} {...cadre} label="Aperçu de l’itinéraire {v.titre}" />{:else}<span class="voy-tuile-vide" aria-hidden="true"><Icon name="voiture" size={40} /></span>{/if}
           </div>

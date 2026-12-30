@@ -1,9 +1,10 @@
 import { fireEvent, render } from '@testing-library/svelte'
 import { tick } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import * as api from '../../lib/api'
-import { ApiError, filmsApi } from '../../lib/api'
-import { providers, type Adapter, type Handlers } from '../../blocks/regarder-ensemble/providers'
+import * as http from '../../socle/http'
+import { ApiError } from '../../socle/http'
+import { filmsApi } from './api'
+import { providers, type Adapter, type Handlers } from '../../socle/lecture/providers'
 import { IDLE_MS, RETRY_DELAYS, type FilmDetail } from './films'
 import FilmPlayer from './FilmPlayer.svelte'
 
@@ -287,7 +288,7 @@ describe('FilmPlayer : passer l’intro', () => {
   const pistes = (intro: { debut: number; fin: number } | null) => ({ audio: [], subtitles: [], audioN: 0, subN: null, intro })
   async function ouvert(intro: { debut: number; fin: number } | null, t: number) {
     vi.useFakeTimers()
-    const signale = vi.spyOn(api, 'requestAt').mockRejectedValue(new Error('hors ligne'))
+    const signale = vi.spyOn(http, 'requestAt').mockRejectedValue(new Error('hors ligne'))
     const position = { t }
     const m = monter(position)
     await vi.waitFor(() => expect(m.adapter.load).toHaveBeenCalled())

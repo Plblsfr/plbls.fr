@@ -1,16 +1,16 @@
 <script lang="ts">
   import { Attente, Icon, confirmer, EtatVide, Etiquette, Bouton } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
-  import { entracteApi } from '../../lib/api'
+  import { entracteApi } from './api'
   import PersonneCompte from '../../components/PersonneCompte.svelte'
-  import { app } from '../../lib/store.svelte'
+  import { nomDuCompte } from '../../socle/messagerie'
   import { Lecture } from '../../lib/lecture.svelte'
   import { messageOf, notify } from '../../lib/ui'
   import { ago, coverage, cpuLabel, gauges, octets, personName as nomEntracte, runningEncodes, transcodeQuality, type ActivityHistoryItem, type ActivitySystem, type ActivityTasks, type ActivityTranscode, type ActivityUser, type ActivityUsers } from './activite'
   import { clock } from './films'
 
   const RAFRAICHIR = 5_000
-  const personName = (u: ActivityUser | null | undefined) => app.nomDuCompte(u?.sub, nomEntracte(u))
+  const personName = (u: ActivityUser | null | undefined) => nomDuCompte(u?.sub, nomEntracte(u))
 
   let tasks = $state<ActivityTasks | null>(null)
   let system = $state<ActivitySystem | null>(null)

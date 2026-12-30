@@ -1,6 +1,6 @@
 <script lang="ts" module>
   import { Icon } from '@plbls/ui-svelte'
-  import { filmsApi } from '../../lib/api'
+  import { filmsApi } from './api'
   import { afficheBadge, type FilmBadge } from './badges'
   import { paletteDe, type Affiche, type Palette, type Polices } from './badges-anim'
 

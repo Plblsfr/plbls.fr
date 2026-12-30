@@ -1,11 +1,12 @@
 <script lang="ts">
   import { Attente, Icon, EtatVide, Segments } from '@plbls/ui-svelte'
-  import { filmsApi } from '../../lib/api'
+  import { filmsApi } from './api'
   import { Lecture } from '../../lib/lecture.svelte'
   import { garderPlace } from '../../lib/place.svelte'
   import FilmPoster from './FilmPoster.svelte'
   import FilmBadgeCarte from './FilmBadgeCarte.svelte'
-  import { hrefs, router } from '../../lib/route.svelte'
+  import { router } from '../../lib/route.svelte'
+  import { hrefFilms } from './adresses'
   import { afficheBadge, cleBadge, dateBadge, detailsBadge, etiquetteBadge, lireCleBadge, type FilmBadge, type GenreBadge } from './badges'
 
   let { cle }: { cle?: string } = $props()
@@ -29,7 +30,7 @@
   $effect(() => {
     if (!cle || !badges.data || ouvert) return
     const ref = lireCleBadge(cle)
-    router.remplacer(ref ? hrefs.films('item', ref.title_id) : hrefs.films('badges'))
+    router.remplacer(ref ? hrefFilms('item', ref.title_id) : hrefFilms('badges'))
   })
 
 </script>
@@ -52,7 +53,7 @@
     <div class="film-grid">
       {#each visibles as b (cleBadge(b))}
         {@const a = afficheBadge(b)}
-        <button type="button" class="film-card film-badge" onclick={() => router.go(hrefs.films('badge', cleBadge(b)))} aria-label={`${etiquetteBadge(b)} : ${b.title}. Ouvrir`}>
+        <button type="button" class="film-card film-badge" onclick={() => router.go(hrefFilms('badge', cleBadge(b)))} aria-label={`${etiquetteBadge(b)} : ${b.title}. Ouvrir`}>
           <span class="film-card-art">
             <FilmPoster id={a.id} title={b.title} image={a.image} />
             <span class="film-badge-sceau" aria-hidden="true"><Icon name="ok" size={18} /></span>
@@ -67,7 +68,7 @@
   {/if}
 </div>
 
-{#if ouvert}<FilmBadgeCarte badge={ouvert} onclose={() => router.remonter(hrefs.films('badges'))} />{/if}
+{#if ouvert}<FilmBadgeCarte badge={ouvert} onclose={() => router.remonter(hrefFilms('badges'))} />{/if}
 
 <style>
   .film-badges-regle { max-width: 70ch; }

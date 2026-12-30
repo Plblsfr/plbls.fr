@@ -2,9 +2,10 @@
   import { Icon, Modal, confirmer, menuFrom, Bouton, BoutonIcone, Attente, EtatVide, Interrupteur, Segments, type MenuItem } from '@plbls/ui-svelte'
   import { tick, untrack } from 'svelte'
   import { completerEntete } from '../../lib/entete.svelte'
-  import { ApiError } from '../../lib/api'
+  import { ApiError } from '../../socle/http'
   import { fermableParRetour } from '../../lib/retour'
-  import { hrefs, router } from '../../lib/route.svelte'
+  import { router } from '../../lib/route.svelte'
+  import { hrefVoyages } from './adresses'
   import { messageOf, notify } from '../../lib/ui'
   import type { Etape, EtapeEntree, Hebergement, Hotel, Jour, Options, Position, ReglesNuit, TypeEtape } from './api'
   import Carte, { type HotelCarte, type Marqueur } from './Carte.svelte'
@@ -80,7 +81,7 @@
   const choisi = $derived(Number.parseInt(router.parametre('jour'), 10))
   const jour = $derived(Math.max(0, Math.min(choisi ? choisi - 1 : joursCalcul.findIndex((x) => x.date === aujourdhui), nbJours - 1)))
   const voirJour = (i: number) => router.regler({ jour: i + 1 })
-  const hrefFeuille = $derived(hrefs.voyages('v', id, 'feuille', global ? '' : `jour=${jour + 1}`))
+  const hrefFeuille = $derived(hrefVoyages('v', id, 'feuille', global ? '' : `jour=${jour + 1}`))
   const j = $derived<Jour | undefined>(joursCalcul[jour])
   const etapesDuJour = $derived(joursEtapes[jour] ?? [])
   const heures = $derived(heuresDesEtapes(joursCalcul))
@@ -176,7 +177,7 @@
 
   async function supprimer() {
     if (!v || !(await confirmerSuppression(v.titre))) return
-    await ecrire(async () => { await voyages.supprimer(v.id); router.remonter(hrefs.voyages()) }, 'Le voyage n’a pas pu être supprimé')
+    await ecrire(async () => { await voyages.supprimer(v.id); router.remonter(hrefVoyages()) }, 'Le voyage n’a pas pu être supprimé')
   }
 
   async function supprimerEtape(e: Etape) {
@@ -239,7 +240,7 @@
   const contexteForm = $derived(j ? `${jourDeDate(j.date)}${formulaire?.edition ? '' : ` · après ${etapesDuJour.filter((e) => e.type !== 'nuit' || e === etapesDuJour[0]).at(-1)?.nom || 'le départ'}`}` : '')
 
 
-  const retour = { label: 'Mes voyages', href: hrefs.voyages() }
+  const retour = { label: 'Mes voyages', href: hrefVoyages() }
   const etroit = typeof matchMedia === 'function' && matchMedia('(max-width: 350px)').matches
   completerEntete(() => (v ? { titre: v.titre, retour, detail: (!etroit && entete) || undefined, outils: lecture ? undefined : outils } : { retour }))
 </script>
@@ -247,7 +248,7 @@
 {#snippet outils()}<BoutonIcone icone="crayon" label="Renommer le voyage" onclick={renommer} />{/snippet}
 
 {#if absent}
-  <div class="voy-page"><div class="voy-page-col"><EtatVide icone="voiture" titre="Ce voyage n’existe plus" texte="Il a été supprimé, ou il n’est pas à toi.">{#snippet action()}<a class="plbls-button" href={hrefs.voyages()}>Mes voyages</a>{/snippet}</EtatVide></div></div>
+  <div class="voy-page"><div class="voy-page-col"><EtatVide icone="voiture" titre="Ce voyage n’existe plus" texte="Il a été supprimé, ou il n’est pas à toi.">{#snippet action()}<a class="plbls-button" href={hrefVoyages()}>Mes voyages</a>{/snippet}</EtatVide></div></div>
 {:else if erreur && !v}
   <div class="voy-page"><div class="voy-page-col"><Attente titre="Ce voyage ne s’ouvre pas" {erreur} reessayer={() => lire()} /></div></div>
 {:else}
@@ -352,7 +353,7 @@
                   {#each voyages.vehicules as x (x.id)}<option value={x.id}>{x.nom}</option>{/each}
                 </select>
               </label>
-              <a class="voy-lab" href={hrefs.voyages('vehicules')}>Gérer mes véhicules</a>
+              <a class="voy-lab" href={hrefVoyages('vehicules')}>Gérer mes véhicules</a>
               <Interrupteur checked={v.pauses.actives} onchange={(actives) => void ecrire(() => voyages.modifier({ pauses: { ...v.pauses, actives } }), 'Les pauses n’ont pas pu être changées')}>Pauses automatiques</Interrupteur>
               {#if v.pauses.actives}
                 <div class="voy-regles-reglages">

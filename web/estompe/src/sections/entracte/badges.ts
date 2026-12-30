@@ -1,24 +1,9 @@
-import { hrefs } from '../../lib/route.svelte'
+import type { BadgeGagne as FilmBadge, BadgeRef, GenreBadge } from '../../socle/registre'
+import { hrefFilms } from './adresses'
 import { lienPublic } from '../../lib/config'
 import { shortDuration } from './films'
 
-export type GenreBadge = 'movie' | 'season' | 'series'
-
-export interface FilmBadge {
-  kind: GenreBadge
-  title_id: string
-  season: number | null
-  title: string
-  season_title: string | null
-  year: number | null
-  poster: boolean
-  season_poster: boolean
-  episodes: number | null
-  duration: number | null
-  obtained_at: string
-}
-
-export interface BadgeRef { kind: GenreBadge; title_id: string; season: number | null; obtained_at: string }
+export type { BadgeGagne as FilmBadge, BadgeRef, GenreBadge } from '../../socle/registre'
 
 export const cleBadge = (b: Pick<BadgeRef, 'kind' | 'title_id' | 'season'>) => (b.kind === 'season' ? `season:${b.title_id}:${b.season}` : `${b.kind}:${b.title_id}`)
 
@@ -68,7 +53,7 @@ export function couper(texte: string, largeur: number, mesure: (s: string) => nu
   return gardees
 }
 
-export const lienBadge = (b: Pick<BadgeRef, 'kind' | 'title_id' | 'season'>) => lienPublic(hrefs.films('badge', cleBadge(b)))
+export const lienBadge = (b: Pick<BadgeRef, 'kind' | 'title_id' | 'season'>) => lienPublic(hrefFilms('badge', cleBadge(b)))
 
 export function lireCleBadge(cle: string): Pick<BadgeRef, 'kind' | 'title_id' | 'season'> | null {
   const [genre, id, n, ...reste] = cle.split(':')

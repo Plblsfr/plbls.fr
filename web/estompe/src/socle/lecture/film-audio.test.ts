@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { API_URL, filmsApi } from '../../lib/api'
-import type { FilmDetail, FilmPlayback } from '../../sections/entracte/films'
+import { API_URL } from '../../lib/api'
+import { lectureApi } from './api'
+import type { FilmDetail, FilmPlayback } from './films'
 import { providers } from './providers'
 
 const flux = (n: number): FilmPlayback => ({ stream_id: `s${n}`, mode: 'direct', url: `/films/stream/j${n}/direct`, duration: 3000, audio: [], subtitles: [] })
@@ -10,14 +11,14 @@ describe('lecteur de films : son', () => {
     vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {})
     vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue()
-    vi.spyOn(filmsApi, 'close').mockResolvedValue(undefined as never)
-    vi.spyOn(filmsApi, 'progress').mockResolvedValue(undefined as never)
+    vi.spyOn(lectureApi, 'close').mockResolvedValue(undefined as never)
+    vi.spyOn(lectureApi, 'progress').mockResolvedValue(undefined as never)
   })
   afterEach(() => { localStorage.clear(); vi.restoreAllMocks() })
 
   it('rouvre le flux avec la piste choisie à la position demandée, même avant le chargement', async () => {
     let n = 0
-    const playback = vi.spyOn(filmsApi, 'playback').mockImplementation(async () => flux(++n))
+    const playback = vi.spyOn(lectureApi, 'playback').mockImplementation(async () => flux(++n))
     const el = document.createElement('div')
     const a = await providers.film(el, { onState: () => {}, onError: () => {} })
     a.load('f', 600, true)
@@ -37,8 +38,8 @@ describe('lecteur de films : son', () => {
     localStorage.setItem('entracte.lecture', JSON.stringify({ audio: 'vff', subtitles: 'forced' }))
     const audio = [{ n: 0, label: 'English', language: 'eng' }, { n: 1, label: 'VFF', language: 'fre' }]
     const subtitles = [{ n: 0, label: 'English', language: 'eng', url: '/s/0' }, { n: 1, label: 'Forcés', language: 'fre', forced: true, url: '/s/1' }]
-    vi.spyOn(filmsApi, 'item').mockResolvedValue({ audio, subtitles } as unknown as FilmDetail)
-    const playback = vi.spyOn(filmsApi, 'playback').mockResolvedValue({ ...flux(1), audio, subtitles })
+    vi.spyOn(lectureApi, 'item').mockResolvedValue({ audio, subtitles } as unknown as FilmDetail)
+    const playback = vi.spyOn(lectureApi, 'playback').mockResolvedValue({ ...flux(1), audio, subtitles })
     const pistes = vi.fn()
     const a = await providers.film(document.createElement('div'), { onState: () => {}, onError: () => {}, onTracks: pistes })
     a.load('f', 0, true)
@@ -53,7 +54,7 @@ describe('lecteur de films : son', () => {
     localStorage.setItem('entracte.lecture', JSON.stringify({ subtitles: 'forced' }))
     const audio = [{ n: 0, label: 'VFF', language: 'fre' }]
     const subtitles = [{ n: 0, label: 'Français', language: 'fre', url: '/s/0' }, { n: 1, label: 'Forcés', language: 'fre', forced: true, url: '/s/1' }]
-    vi.spyOn(filmsApi, 'playback').mockResolvedValue({ ...flux(1), audio, subtitles })
+    vi.spyOn(lectureApi, 'playback').mockResolvedValue({ ...flux(1), audio, subtitles })
     const liste = Object.assign(new EventTarget(), { 0: { mode: 'disabled' }, 1: { mode: 'disabled' }, length: 2 })
     vi.spyOn(HTMLMediaElement.prototype, 'textTracks', 'get').mockReturnValue(liste as unknown as TextTrackList)
     const pistes = vi.fn()
@@ -80,8 +81,8 @@ describe('lecteur de films : son', () => {
 
   it('garde la piste choisie à la main pendant l’ouverture', async () => {
     localStorage.setItem('entracte.lecture', JSON.stringify({ audio: 'vff' }))
-    vi.spyOn(filmsApi, 'item').mockResolvedValue({ audio: [{ n: 0, label: null, language: 'eng' }, { n: 1, label: 'VFF', language: 'fre' }, { n: 2, label: null, language: 'jpn' }] } as unknown as FilmDetail)
-    const playback = vi.spyOn(filmsApi, 'playback').mockResolvedValue(flux(1))
+    vi.spyOn(lectureApi, 'item').mockResolvedValue({ audio: [{ n: 0, label: null, language: 'eng' }, { n: 1, label: 'VFF', language: 'fre' }, { n: 2, label: null, language: 'jpn' }] } as unknown as FilmDetail)
+    const playback = vi.spyOn(lectureApi, 'playback').mockResolvedValue(flux(1))
     const a = await providers.film(document.createElement('div'), { onState: () => {}, onError: () => {} })
     a.load('f', 0, true)
     a.setAudio?.(2)

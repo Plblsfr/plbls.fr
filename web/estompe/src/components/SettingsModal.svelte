@@ -32,7 +32,7 @@
   import SettingsDebug from './SettingsDebug.svelte'
   import SettingsSons from './SettingsSons.svelte'
   import SettingsTelechargements from './SettingsTelechargements.svelte'
-  import SettingsVirage from './SettingsVirage.svelte'
+  import { servicesInscrits } from '../socle/registre'
   import SettingsRaccourcis from './SettingsRaccourcis.svelte'
   import { config } from '../lib/config'
   import SettingsReports from '../sections/signalements/SettingsReports.svelte'
@@ -475,7 +475,7 @@
           </div>
         {/if}
         <SettingsTelechargements />
-        <SettingsVirage />
+        {#each servicesInscrits() as { id, carteApplication: Carte } (id)}{#if Carte}<Carte />{/if}{/each}
         <SettingsRaccourcis />
       {/if}
 </PanneauReglages>

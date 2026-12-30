@@ -2,7 +2,8 @@
   import { Attente, Bouton, BoutonFichier, ChampRecherche, Icon, confirmer } from '@plbls/ui-svelte'
   import { onMount, tick, untrack, type Snippet } from 'svelte'
   import { fermableParRetour } from '../../lib/retour'
-  import { hrefs, router } from '../../lib/route.svelte'
+  import { router } from '../../lib/route.svelte'
+  import { hrefTirelire } from './vues'
   import { TIRELIRE_URL, type Liaison } from './api'
   import { aReconnecter, ETATS, filtrer, ibanCourt, RETOURS, type Retour } from './banque'
   import { dateCourte, instant, pluriel } from './formats'
@@ -63,7 +64,7 @@
   $effect(() => {
     if (!retour) return
     revenue = retour
-    router.remplacer(hrefs.tirelire('import'))
+    router.remplacer(hrefTirelire('import'))
     if (revenue === 'liee') void untrack(() => tirelire.surveiller())
   })
 </script>

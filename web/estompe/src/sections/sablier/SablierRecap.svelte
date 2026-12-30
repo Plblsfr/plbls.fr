@@ -1,8 +1,8 @@
 <script lang="ts">
   import { Attente, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import { onMount, tick } from 'svelte'
-  import { app } from '../../lib/store.svelte'
-  import { ApiError } from '../../lib/api'
+  import { messagerie } from '../../socle/messagerie'
+  import { ApiError } from '../../socle/http'
   import { ecransDuRecap, titreRecap, type Ecran } from './recap'
   import type { Recap } from './sablier'
   import SablierMedaille from './SablierMedaille.svelte'
@@ -21,7 +21,7 @@
   let depart: { x: number; y: number } | null = null
   let balaye = false
 
-  const nomSalon: NomSalon = (serveur, salon) => app.details[serveur]?.channels.find((c) => c.id === salon)?.name ?? null
+  const nomSalon: NomSalon = (serveur, salon) => messagerie()?.nomDuSalon(serveur, salon) ?? null
   const ecrans = $derived<Ecran[]>(recap ? ecransDuRecap(recap, nomSalon, doigt) : [])
   const ecran = $derived(ecrans[i])
   const dernier = $derived(i === ecrans.length - 1)

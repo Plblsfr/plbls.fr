@@ -1,7 +1,8 @@
 import { ConfirmModal, confirmation } from '@plbls/ui-svelte'
 import { fireEvent, render, waitFor, within } from '@testing-library/svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError } from '../../lib/api'
+import { ApiError } from '../../socle/http'
+import '../../services'
 import { router } from '../../lib/route.svelte'
 import { app } from '../../lib/store.svelte'
 import { admin } from './admin.svelte'
@@ -22,7 +23,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date(`${AUJOURDHUI}T10:00:00`))
   sablier.reinitialiser()
   admin.reinitialiser()
-  app.sablierMe = moi(true)
+  sablier.moi = moi(true)
   const client = fauxClient()
   for (const cle of Object.keys(client) as (keyof ClientSablier)[]) vi.spyOn(sablierApi, cle).mockImplementation(client[cle] as never)
   vi.spyOn(adminApi, 'personnes').mockImplementation(async () => personnes())
@@ -36,11 +37,11 @@ beforeEach(() => {
     return new Response(JSON.stringify(corps), { status: 200, headers: { 'Content-Type': 'application/json' } })
   }))
 })
-afterEach(() => { sessionStorage.clear(); confirmation.en?.resoudre({ ok: false, valeur: '' }); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); router.remplacer('#/'); sablier.reinitialiser(); admin.reinitialiser(); app.sablierMe = null; app.details = {}; history.replaceState(null, '', '#/') })
+afterEach(() => { sessionStorage.clear(); confirmation.en?.resoudre({ ok: false, valeur: '' }); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); router.remplacer('#/'); sablier.reinitialiser(); admin.reinitialiser(); sablier.moi = null; app.details = {}; history.replaceState(null, '', '#/') })
 
 describe('administration des stats', () => {
   it('C1 : sans sablier:admin, la route d’administration retombe sur le jeu et les trophées', async () => {
-    app.sablierMe = moi(false)
+    sablier.moi = moi(false)
     const lister = vi.mocked(adminApi.personnes)
     const vue = render(SablierSpace, { section: 'admin', id: 'personnes', detail: 'kc-camille' })
     expect(await vue.findByRole('region', { name: 'Stats par domaine' })).toBeInTheDocument()
@@ -194,7 +195,7 @@ describe('administration des stats', () => {
     await fireEvent.click(page.getByRole('button', { name: 'Enregistrer' }))
     await waitFor(() => expect(creer).toHaveBeenCalledTimes(1))
     expect(creer).toHaveBeenCalledWith({ key: 'melomane', name: 'Mélomane', description: 'Du temps passé à écouter.', icon: 'casque', hidden: true, active: true, kind: 'tiers', stat: 'usage.active_seconds', period: 'month', thresholds: [36_000, 181_800] })
-    await waitFor(() => expect(router.current).toMatchObject({ name: 'stats', section: 'admin', id: 'trophees', detail: undefined }))
+    await waitFor(() => expect(router.current).toMatchObject({ name: 'service', service: 'stats', section: 'admin', id: 'trophees', detail: undefined }))
   })
 
   it('un trophée en cours d’écriture se retrouve au retour, et « Annuler » demande avant de le perdre', async () => {

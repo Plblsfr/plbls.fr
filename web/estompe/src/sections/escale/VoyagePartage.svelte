@@ -3,10 +3,10 @@
   import { untrack } from 'svelte'
   import PersonneCompte from '../../components/PersonneCompte.svelte'
   import { completerEntete } from '../../lib/entete.svelte'
-  import { ApiError } from '../../lib/api'
+  import { ApiError } from '../../socle/http'
   import { garderPlace } from '../../lib/place.svelte'
   import FeuilleBas from './FeuilleBas.svelte'
-  import { hrefs } from '../../lib/route.svelte'
+  import { hrefVoyages } from './adresses'
   import { messageOf } from '../../lib/ui'
   import type { VoyagePartage } from './api'
   import Carte, { type Marqueur } from './Carte.svelte'
@@ -62,7 +62,7 @@
 
   completerEntete(() => (voyage && feuille
     ? { titre: 'Feuille de route', retour: { label: 'Retour au voyage', onclick: () => (feuille = false) }, action: imprimer }
-    : { titre: voyage?.titre ?? 'Voyage partagé', detail: f?.periode || undefined, retour: { label: 'Mes voyages', href: hrefs.voyages() } }))
+    : { titre: voyage?.titre ?? 'Voyage partagé', detail: f?.periode || undefined, retour: { label: 'Mes voyages', href: hrefVoyages() } }))
 </script>
 
 {#snippet imprimer()}<Bouton onclick={() => window.print()}><Icon name="telecharge" size={16} />Imprimer</Bouton>{/snippet}

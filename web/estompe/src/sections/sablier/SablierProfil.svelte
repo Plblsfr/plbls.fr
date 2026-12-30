@@ -4,7 +4,7 @@
   import { sablierApi, type Profil, type ValeurPublique } from './sablier'
   import SablierMedaille from './SablierMedaille.svelte'
   import { NOM_DOMAINE } from './stats'
-  import FilmBadgeLigne from '../entracte/FilmBadgeLigne.svelte'
+  import LigneBadge from './LigneBadge.svelte'
 
   let { id, mien = false, onregler, version = 0, onlu }: { id: string; mien?: boolean; onregler?: () => void; version?: number; onlu?: (p: Profil | null) => void } = $props()
   let profil = $state.raw<Profil | null>(null)
@@ -65,7 +65,7 @@
       <section class="sab-sec" aria-label="Badges d’Entracte">
         <h3 class="sab-h3">Badges d’Entracte</h3>
         <ul>
-          {#each badges as b (b.key)}<li><FilmBadgeLigne badge={b} /></li>{/each}
+          {#each badges as b (b.key)}<li><LigneBadge badge={b} /></li>{/each}
         </ul>
       </section>
     {/if}

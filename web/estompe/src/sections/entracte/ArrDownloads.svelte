@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Attente, Icon, confirmer, EtatVide, Segments, Etiquette, Bouton } from '@plbls/ui-svelte'
-  import { entracteApi } from '../../lib/api'
+  import { entracteApi } from './api'
   import { Lecture } from '../../lib/lecture.svelte'
   import { router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'

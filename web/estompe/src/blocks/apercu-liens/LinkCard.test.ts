@@ -1,7 +1,12 @@
 import { fireEvent, render } from '@testing-library/svelte'
 import { describe, expect, it, vi } from 'vitest'
-import { api, filmsApi } from '../../lib/api'
+import { api } from '../../lib/api'
+import { filmsApi } from '../../sections/entracte/api'
+import { entracte } from '../../sections/entracte/entracte.svelte'
+import '../../services'
 import LinkCard from './LinkCard.svelte'
+
+vi.mock('../../sections/entracte/api', async (orig) => ({ ...(await orig<typeof import('../../sections/entracte/api')>()), entracteOn: () => true }))
 
 describe('LinkCard YouTube', () => {
   it('affiche le titre de la vidéo', async () => {
@@ -37,11 +42,10 @@ describe('LinkCard badge d’Entracte', () => {
     const { container } = render(LinkCard, { url, message: '43' })
     await vi.waitFor(() => expect(container.querySelector('.lien-badge .film-badge-anim canvas')?.getAttribute('aria-label')).toBe('Saison 2 terminée : La Série'))
     expect(container.querySelector('.lien-badge-fiche')).toBeNull()
-    const { app } = await import('../../lib/store.svelte')
-    app.entracteMe = { permissions: { access: true, request: false, admin: false } } as never
+    entracte.moi = { permissions: { access: true, request: false, admin: false } } as never
     const vue = render(LinkCard, { url, message: '44' })
     expect((await vue.findAllByText('Voir la fiche dans Entracte'))[0].closest('a')?.getAttribute('href')).toBe('#/films/item/s1')
-    app.entracteMe = null
+    entracte.moi = null
   })
   const badge = (o: object = {}) => ({ kind: 'season' as const, title_id: 'p1', season: 1, title: 'La Série', season_title: null, year: 2019, poster: false, season_poster: false, episodes: 8, duration: 21600, obtained_at: '2026-11-26T23:10:00.000Z', ...o })
 

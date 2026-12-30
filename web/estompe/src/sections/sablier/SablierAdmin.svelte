@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Segments } from '@plbls/ui-svelte'
   import { garderPlace } from '../../lib/place.svelte'
-  import { hrefs } from '../../lib/route.svelte'
+  import { hrefStats } from './adresses'
   import { ONGLETS, ongletDe } from './admin'
   import SablierAdminJournal from './SablierAdminJournal.svelte'
   import SablierAdminPersonnes from './SablierAdminPersonnes.svelte'
@@ -16,7 +16,7 @@
 
 <div class="film-page sab" use:garderPlace>
   <div class="sab-page">
-    <Segments class="sab-onglets sab-onglets--liens" mode="liens" label="Administration" valeur={actif} options={ONGLETS.map((o) => ({ valeur: o.id, label: o.label, href: hrefs.stats('admin', o.id) }))} />
+    <Segments class="sab-onglets sab-onglets--liens" mode="liens" label="Administration" valeur={actif} options={ONGLETS.map((o) => ({ valeur: o.id, label: o.label, href: hrefStats('admin', o.id) }))} />
     {#if actif === 'personnes' && detail}
       {#key detail}<SablierPersonne sub={detail} />{/key}
     {:else if actif === 'personnes'}

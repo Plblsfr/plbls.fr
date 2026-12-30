@@ -2,6 +2,7 @@ import { fireEvent, render, waitFor, within } from '@testing-library/svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Entete from '../../components/Entete.svelte'
 import { router } from '../../lib/route.svelte'
+import '../../services'
 import { app } from '../../lib/store.svelte'
 import { AUJOURDHUI, entracte, fauxClient, messagerie, statsPleines, statsVides, usage } from './essais'
 import SablierJeu from './SablierJeu.svelte'
@@ -22,7 +23,7 @@ beforeEach(() => {
   sablier.reinitialiser()
   app.details = { s1: { server: { id: 's1', name: 'Amis', owner_id: 'me', icon_version: 0 }, channels: [{ id: 'c1', name: 'général', kind: 'text', position: 0 }, { id: 'v1', name: 'Canapé', kind: 'voice', position: 1 }], members: [] } }
 })
-afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); sablier.reinitialiser(); app.details = {}; app.sablierMe = null; history.replaceState(null, '', '#/') })
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); sablier.reinitialiser(); app.details = {}; sablier.moi = null; history.replaceState(null, '', '#/') })
 
 const sansAnnonce = () => ({ unlocked: [], in_progress: [], hidden_remaining: 0 })
 
@@ -105,7 +106,7 @@ describe('SablierJeu', () => {
     await fireEvent.click(within(annonce).getByRole('button', { name: 'Voir ma collection' }))
     await waitFor(() => expect(marquer).toHaveBeenCalledWith({ trophies: [2, 21, 28] }))
     expect(marquer).toHaveBeenCalledTimes(1)
-    expect(router.current).toMatchObject({ name: 'stats', section: 'trophees' })
+    expect(router.current).toMatchObject({ name: 'service', service: 'stats', section: 'trophees' })
     expect(document.querySelector('[data-annonce]')).toBeNull()
   })
 
@@ -203,7 +204,7 @@ describe('SablierJeu', () => {
     const marquer = vi.fn(async (v: { trophies?: number[] | 'all' }) => { if (Array.isArray(v.trophies)) for (const id of v.trophies) vus.add(id) })
     brancher({ nonVus: async () => ({ trophies: vus.has(2) ? 0 : 1, recaps: 0 }), marquerVus: marquer, partager, recaps: async () => [] })
     await sablier.chargerNonVus()
-    const nav = render(ServiceNav, { service: ongletsService({ name: 'stats' })! })
+    const nav = render(ServiceNav, { service: ongletsService({ name: 'service', service: 'stats' })! })
     expect(nav.getByRole('img', { name: 'Nouveau trophée' })).toBeInTheDocument()
     const vue = render(SablierJeu)
     const annonce = await waitFor(() => { const a = vue.container.ownerDocument.querySelector('[data-annonce="trophee"]'); expect(a).not.toBeNull(); return a as HTMLElement })
@@ -215,17 +216,17 @@ describe('SablierJeu', () => {
     await waitFor(() => expect(annonce.textContent).toContain('Affiché sur ton profil.'))
     await fireEvent.click(within(annonce).getByRole('button', { name: 'Fermer' }))
     await waitFor(() => expect(marquer).toHaveBeenCalledWith({ trophies: [2] }))
-    await waitFor(() => expect(ongletsService({ name: 'stats' })!.liens.some((l) => l.nouveau)).toBe(false))
+    await waitFor(() => expect(ongletsService({ name: 'service', service: 'stats' })!.liens.some((l) => l.nouveau)).toBe(false))
     expect(vue.container.ownerDocument.querySelector('[data-annonce="trophee"]')).toBeNull()
   })
 
   it('navigation : « Administration » seulement avec sablier:admin', () => {
-    app.sablierMe = { sub: 'kc-moi', name: 'moi', email: '', permissions: { access: true, admin: false }, sections: ['stats'] }
-    const sans = render(ServiceNav, { service: ongletsService({ name: 'stats' })! })
+    sablier.moi = { sub: 'kc-moi', name: 'moi', email: '', permissions: { access: true, admin: false }, sections: ['stats'] }
+    const sans = render(ServiceNav, { service: ongletsService({ name: 'service', service: 'stats' })! })
     expect(sans.getAllByRole('link').map((a) => a.textContent?.trim())).toEqual(['Mes stats', 'Trophées', 'Récaps', 'Partage et données'])
     sans.unmount()
-    app.sablierMe = { sub: 'kc-moi', name: 'moi', email: '', permissions: { access: true, admin: true }, sections: ['stats', 'admin'] }
-    const avec = render(ServiceNav, { service: ongletsService({ name: 'stats' })! })
+    sablier.moi = { sub: 'kc-moi', name: 'moi', email: '', permissions: { access: true, admin: true }, sections: ['stats', 'admin'] }
+    const avec = render(ServiceNav, { service: ongletsService({ name: 'service', service: 'stats' })! })
     expect(avec.getByRole('link', { name: 'Administration' })).toHaveAttribute('href', '#/stats/admin')
   })
 

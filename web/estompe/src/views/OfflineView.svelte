@@ -1,27 +1,26 @@
 <script lang="ts">
-  import { Icon, Bouton, pluriel } from '@plbls/ui-svelte'
+  import { Icon, Bouton } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { hrefs, router } from '../lib/route.svelte'
   import { platform } from '../lib/platform'
   import { ESPACE_IA } from '../sections/ia/ia'
-  import Apercu from '../sections/escale/Apercu.svelte'
-  import { escaleOn } from '../sections/escale/api'
-  import FeuilleDeRoute from '../sections/escale/FeuilleDeRoute.svelte'
-  import { depotPour, lireIndex, type VoyageGarde } from '../sections/escale/depot'
-  import { pointsApercu } from '../sections/escale/feuille'
-  import { duree, km } from '../sections/escale/formats'
+  import { serviceInscrit, servicesInscrits } from '../socle/registre'
 
   const r = $derived(router.current)
-  const index = lireIndex()
-  const feuilles = index?.voyages ?? []
-  const feuilleId = $derived(r.name === 'voyages' && (r.section === 'v' || r.section === 'partage') && r.id ? r.id : null)
-  let gardes = $state.raw<Record<string, VoyageGarde> | null>(null)
+  const offres = servicesInscrits().flatMap((s) => (s.horsLigne ? [{ id: s.id, configure: s.configure(), rien: s.horsLigne.rien, Liste: s.horsLigne.Liste, nombre: s.horsLigne.nombre() }] : []))
+  const garnies = offres.filter((o) => o.nombre)
+  const nombre = garnies.reduce((n, o) => n + o.nombre, 0)
+  const service = $derived(r.name === 'service' ? serviceInscrit(r.service)?.horsLigne : undefined)
+  const demande = $derived(r.name === 'service' ? service?.demande(r.section, r.id) : undefined)
+  let present = $state.raw<{ id: string; oui: boolean } | null>(null)
   let echec = $state(false)
   let occupe = $state(false)
-  const garde = $derived(feuilleId ? gardes?.[feuilleId] : undefined)
+  const trouve = $derived(present?.id === demande ? present?.oui : undefined)
 
-  if (index) void depotPour(index.compte).tous().then((v) => { gardes = Object.fromEntries(v.map((g) => [g.id, g])) })
-  else gardes = {}
+  $effect(() => {
+    const id = demande
+    if (id) void service!.contient(id).then((oui) => { if (id === demande) present = { id, oui } })
+  })
 
   async function reconnecter() {
     echec = false
@@ -32,46 +31,27 @@
   }
 </script>
 
-{#if garde}
-  <div class="voy-page hors-ligne-feuille"><div class="voy-page-col voy-page-col--large"><FeuilleDeRoute voyage={garde} gardeAt={garde.garde_at} retour={hrefs.voyages()} /></div></div>
+{#if service && demande && trouve}
+  <service.Page id={demande} />
 {:else}
   <div class="hors-ligne">
     <header class="main-head hors-ligne-barre"><Icon name="plbls" size={22} /><span>Plbls</span></header>
-    <main class="hors-ligne-corps" class:hors-ligne-corps--long={feuilles.length > 2}>
+    <main class="hors-ligne-corps" class:hors-ligne-corps--long={nombre > 2}>
       <section class="hors-ligne-etat">
         <span class="hors-ligne-loup" aria-hidden="true">
           <Icon name="plbls" size={136} />
           <svg viewBox="0 0 256 256"><path d="M86 130Q96 140 106 130M150 130Q160 140 170 130" /></svg>
         </span>
         <h1>Hors ligne</h1>
-        <p>Plbls n’arrive pas à joindre le serveur. {#if feuilles.length}Ce que tu as enregistré ici reste consultable.{:else if escaleOn()}Aucune feuille de route n’est enregistrée sur cet appareil.{/if}</p>
-        {#if feuilleId && gardes}<p role="status">Ce voyage n’est pas enregistré sur cet appareil.</p>{/if}
+        <p>Plbls n’arrive pas à joindre le serveur. {#if nombre}Ce que tu as enregistré ici reste consultable.{:else}{offres.filter((o) => o.configure).map((o) => o.rien).join(' ')}{/if}</p>
+        {#if service && trouve === false}<p role="status">{service.absent}</p>{/if}
         <Bouton {occupe} onclick={reconnecter}><Icon name="actualise" size={18} />{occupe ? 'Connexion…' : 'Se reconnecter'}</Bouton>
         <p class="hors-ligne-note" role="status">{echec ? 'Toujours pas de réponse du serveur. Réessaie dans un moment.' : 'Plbls se reconnecte tout seul dès que le réseau revient.'}</p>
       </section>
-      {#if feuilles.length || platform.ia}
+      {#if nombre || platform.ia}
         <section class="hors-ligne-dispo" aria-labelledby="hors-ligne-dispo">
           <h2 id="hors-ligne-dispo">Disponible sur cet appareil</h2>
-          {#if feuilles.length}
-            <ul>
-              {#each feuilles as f (f.id)}
-                {@const g = gardes?.[f.id]}
-                <li>
-                  <a class="hors-ligne-voyage" href={hrefs.voyages(f.partage ? 'partage' : 'v', f.id, f.partage ? undefined : 'feuille')}>
-                    <span class="hors-ligne-apercu">{#if g?.calcul}<Apercu trace={g.calcul.apercu} points={pointsApercu(g)} label="Aperçu de l’itinéraire {f.titre}" largeur={720} hauteur={250} />{:else}<Icon name="voiture" size={40} />{/if}</span>
-                    <span class="hors-ligne-voyage-corps">
-                      <span class="hors-ligne-voyage-texte">
-                        <span class="hors-ligne-voyage-titre">{f.titre}</span>
-                        {#if g?.calcul}<span>{km(g.calcul.totaux.distance_m)} · {pluriel(g.calcul.jours.length, 'jour')} · {duree(g.calcul.totaux.duree_conduite_s)} de route</span>{/if}
-                        <span class="hors-ligne-note">Enregistrée le {new Date(f.garde_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}</span>
-                      </span>
-                      <span class="hors-ligne-ouvrir">Ouvrir la feuille de route <Icon name="droite" size={18} /></span>
-                    </span>
-                  </a>
-                </li>
-              {/each}
-            </ul>
-          {/if}
+          {#each garnies as { id, Liste } (id)}<Liste />{/each}
           {#if platform.ia}
             <a class="hors-ligne-ia" href={hrefs.space(ESPACE_IA)}>
               <Icon name="ia" size={36} />
@@ -86,7 +66,6 @@
 {/if}
 
 <style>
-  .hors-ligne-feuille { height: 100%; }
   .hors-ligne { height: 100%; display: flex; flex-direction: column; overflow-y: auto; }
   .hors-ligne-barre { box-shadow: none; font-size: 14px; font-weight: 600; }
   .hors-ligne-corps { flex: 1 0 auto; display: flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: center; gap: 48px 88px; width: 100%; max-width: 1160px; margin: 0 auto; padding: 24px 32px 72px; }
@@ -101,15 +80,8 @@
   .hors-ligne-etat .hors-ligne-note, .hors-ligne-note { font-size: 14px; line-height: 1.45; color: var(--gris); }
   .hors-ligne-dispo { flex: 999 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
   .hors-ligne-dispo h2 { margin: 0; font: 700 20px/1.2 var(--font-titre); letter-spacing: -0.03em; }
-  .hors-ligne-dispo ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
-  .hors-ligne-voyage, .hors-ligne-ia { border-radius: var(--rayon-l); background: var(--surface); color: inherit; text-decoration: none; transition: box-shadow var(--duree); }
-  .hors-ligne-voyage { display: flex; flex-direction: column; height: 100%; overflow: hidden; box-shadow: var(--o2); }
-  .hors-ligne-voyage:hover, .hors-ligne-ia:hover { box-shadow: var(--o3); }
-  .hors-ligne-apercu { display: grid; place-items: center; aspect-ratio: 72 / 25; background: var(--creme-creux); color: var(--gris); }
-  .hors-ligne-voyage-corps { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 18px 22px 20px; }
-  .hors-ligne-voyage-texte { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--encre-2); overflow-wrap: anywhere; }
-  .hors-ligne-voyage-titre { font: 700 24px/1.15 var(--font-titre); letter-spacing: -0.03em; color: var(--encre); }
-  .hors-ligne-ouvrir { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+  .hors-ligne-ia { border-radius: var(--rayon-l); background: var(--surface); color: inherit; text-decoration: none; transition: box-shadow var(--duree); }
+  .hors-ligne-ia:hover { box-shadow: var(--o3); }
   .hors-ligne-ia { display: flex; align-items: center; gap: 14px; min-height: 72px; padding: 12px 18px 12px 16px; box-shadow: var(--o1); }
   .hors-ligne-ia > .grow { display: flex; flex-direction: column; gap: 2px; }
   .hors-ligne-ia strong { font-size: 16px; font-weight: 600; }

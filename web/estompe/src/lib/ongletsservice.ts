@@ -2,33 +2,14 @@ import type { IconName } from '@plbls/ui-svelte'
 import { hrefs, type Route } from './route.svelte'
 import { app } from './store.svelte'
 import { ADMIN_SECTIONS, adminSection } from './admin'
-import { films } from '../sections/entracte/films.svelte'
-import { rubriqueActive, rubriques } from '../sections/entracte/entracte'
-import { sablier } from '../sections/sablier/sablier.svelte'
-import { lienSablierActif, liensSablier } from '../sections/sablier/sablier'
-import { ONGLETS, ongletActif, vueDe } from '../sections/tirelire/vues'
 import { serviceInscrit, type LienService } from '../socle/registre'
 
 export type OngletsService = { titre: string; icon: IconName; liens: LienService[] }
 
 export function ongletsService(r: Route): OngletsService | undefined {
-  if (r.name === 'films') {
-    return { titre: 'Entracte', icon: 'entracte', liens: rubriques(app.entracteMe?.permissions, films).map((l) => ({ href: hrefs.films(l.id), label: l.label, actif: rubriqueActive(l.id, r.section), compte: l.count, alerte: l.alerte })) }
-  }
-  if (r.name === 'stats') {
-    const liens = liensSablier(sablier.nonVus, !!app.sablierMe?.permissions.admin)
-    return { titre: 'Stats', icon: 'stats', liens: liens.map((l) => ({ href: hrefs.stats(l.id), label: l.label, actif: lienSablierActif(l.id, r.section, liens), nouveau: l.nouveau })) }
-  }
-  if (r.name === 'tirelire') {
-    const actif = ongletActif(vueDe(r.section, r.id))
-    return { titre: 'Tirelire', icon: 'comptes', liens: ONGLETS.map((o) => ({ href: o.href, label: o.label, actif: actif === o.id })) }
-  }
   if (r.name === 'service') {
     const s = serviceInscrit(r.service)
     return s && { titre: s.nom, icon: s.icone, liens: s.onglets(r.section, r.id) }
-  }
-  if (r.name === 'voyages') {
-    return { titre: 'Voyages', icon: 'voyages', liens: [{ href: hrefs.voyages(), label: 'Voyages', actif: r.section !== 'vehicules' }, { href: hrefs.voyages('vehicules'), label: 'Véhicules', actif: r.section === 'vehicules' }] }
   }
   if (r.name === 'admin') {
     const ici = adminSection(r.section).id

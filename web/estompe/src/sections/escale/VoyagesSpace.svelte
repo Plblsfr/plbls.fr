@@ -3,8 +3,7 @@
   import { untrack } from 'svelte'
   import Entete from '../../components/Entete.svelte'
   import { garderPlace } from '../../lib/place.svelte'
-  import { hrefs } from '../../lib/route.svelte'
-  import { app } from '../../lib/store.svelte'
+  import { hrefVoyages } from './adresses'
   import { messageOf } from '../../lib/ui'
   import FeuilleDeRoute from './FeuilleDeRoute.svelte'
   import VoyageEditeur from './VoyageEditeur.svelte'
@@ -14,8 +13,6 @@
   import { voyages } from './voyages.svelte'
 
   let { section, id, detail, requete = '' }: { section?: string; id?: string; detail?: string; requete?: string } = $props()
-
-  $effect(() => { const moi = app.meId || app.compte.sub; if (moi) untrack(() => void voyages.demarrer(moi)) })
 
   const message = $derived(new URLSearchParams(requete).get('m') ?? '')
   let erreur = $state('')
@@ -32,8 +29,8 @@
 
 <div class="voy-espace">
   {#if section === 'vehicules'}<Entete titre="Mes véhicules" />
-  {:else if section === 'v' && id && detail === 'feuille'}<Entete titre="Feuille de route" retour={{ label: 'Retour au voyage', href: hrefs.voyages('v', id, undefined, requete) }} action={voyages.ouvert?.id === id && !erreur ? imprimer : undefined} />
-  {:else if (section === 'v' || section === 'partage') && id}<Entete titre="Voyage" retour={{ label: 'Mes voyages', href: hrefs.voyages() }} />
+  {:else if section === 'v' && id && detail === 'feuille'}<Entete titre="Feuille de route" retour={{ label: 'Retour au voyage', href: hrefVoyages('v', id, undefined, requete) }} action={voyages.ouvert?.id === id && !erreur ? imprimer : undefined} />
+  {:else if (section === 'v' || section === 'partage') && id}<Entete titre="Voyage" retour={{ label: 'Mes voyages', href: hrefVoyages() }} />
   {:else}<Entete titre="Mes voyages" />{/if}
   {#if section === 'vehicules'}
     <Vehicules />

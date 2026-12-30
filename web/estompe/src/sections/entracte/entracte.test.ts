@@ -1,6 +1,7 @@
 import { fireEvent, render } from '@testing-library/svelte'
 import { describe, expect, it, vi } from 'vitest'
-import { ApiError, entracteApi } from '../../lib/api'
+import { ApiError } from '../../socle/http'
+import { entracteApi } from './api'
 import { platform } from '../../lib/platform'
 import { ago, coverage, cpuLabel, gauges, octets, personName, qualityLabel, transcodeQuality, type ActivitySystem } from './activite'
 import { entracte } from './entracte.svelte'

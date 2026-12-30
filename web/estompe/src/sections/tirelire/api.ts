@@ -1,4 +1,4 @@
-import { ApiError, requestAt } from '../../lib/api'
+import { ApiError, requestAt } from '../../socle/http'
 import { config } from '../../lib/config'
 
 export const TIRELIRE_URL = config.tirelireUrl

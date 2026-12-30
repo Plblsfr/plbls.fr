@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { messagerie } from '../../socle/messagerie'
   import { Alerte, Icon, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
-  import Avatar from '../../components/Avatar.svelte'
-  import { router, hrefs } from '../../lib/route.svelte'
+  import { router } from '../../lib/route.svelte'
+  import { hrefStats } from './adresses'
   import { notify } from '../../lib/ui'
   import { NOM_ACTION } from './admin'
   import { messageDe } from './admin.svelte'
@@ -45,13 +46,15 @@
       sablier.reinitialiser()
       void sablier.chargerNonVus()
       notify.ok('Tes stats sont effacées.')
-      router.go(hrefs.stats())
+      router.go(hrefStats())
     } catch (e) {
       notify.error(e, 'Tes stats n’ont pas pu être effacées')
     } finally {
       effacement = false
     }
   }
+
+  const m = messagerie()
 </script>
 
 <section class="sab-sec" aria-label="Mes données">
@@ -79,7 +82,7 @@
     {:else}
     <ul class="sab-card sab-card--serre">
       {#each toutes ? vues : vues.slice(0, VUES_COURTES) as v, n (n)}
-        <li class="sab-reg sab-reg--fixe"><Avatar pseudo={v.admin_name} size="sm" /><span class="sab-col sab-grow" style:gap="0"><b>{v.admin_name}</b><span class="sab-note">{NOM_ACTION[v.action]}</span></span><span class="sab-note">{dateHeure(v.date)}</span></li>
+        <li class="sab-reg sab-reg--fixe">{#if m}<m.Avatar pseudo={v.admin_name} size="sm" />{/if}<span class="sab-col sab-grow" style:gap="0"><b>{v.admin_name}</b><span class="sab-note">{NOM_ACTION[v.action]}</span></span><span class="sab-note">{dateHeure(v.date)}</span></li>
       {/each}
     </ul>
     {#if vues.length > VUES_COURTES && !toutes}<div class="sab-ligne"><Bouton variante="contour" onclick={() => (toutes = true)}>Voir les {vues.length}</Bouton></div>{/if}

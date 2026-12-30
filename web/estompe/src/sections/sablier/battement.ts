@@ -1,6 +1,5 @@
-import { PLATEFORMES, sablierApi, sablierOn, type Plateforme, type Section } from '../sections/sablier/sablier'
-import { platform } from './platform'
-import type { Phase } from './store.svelte'
+import { PLATEFORMES, sablierApi, sablierOn, type Plateforme, type Section } from './sablier'
+import { platform } from '../../lib/platform'
 
 export const PERIODE_DEFAUT = 30
 const PERIODE_MIN = 5
@@ -21,13 +20,6 @@ const SECTION_DE_ROUTE = new Map<string, Section>([
 ])
 
 export const sectionDe = (route: string): Section => SECTION_DE_ROUTE.get(route) ?? 'autre'
-
-export const sessionOuverte = (phase: Phase): boolean => phase === 'ready' || phase === 'panne' || phase === 'sections' || phase === 'activate' || phase === 'denied'
-
-export const sectionOuverte = (phase: Phase, route: string): Section => {
-  if (phase === 'ready' || phase === 'panne' || phase === 'sections') return sectionDe(route)
-  return 'autre'
-}
 
 interface Cible {
   addEventListener(type: string, ecouteur: () => void): void
@@ -112,13 +104,13 @@ export class Battement {
   }
 }
 
-export function suivreUtilisation(section: () => Section): () => void {
+export function suivreUtilisation(lieu: () => string): () => void {
   if (!sablierOn()) return () => {}
   const battement = new Battement({
     doc: document,
     fenetre: window,
     minuteur: { poser: (f, ms) => setInterval(f, ms), retirer: (id) => clearInterval(id as ReturnType<typeof setInterval>) },
-    envoyer: () => sablierApi.battre(plateformeDe(platform.id()), section()),
+    envoyer: () => sablierApi.battre(plateformeDe(platform.id()), sectionDe(lieu())),
     periode: async () => (await sablierApi.me()).heartbeat_seconds,
   })
   battement.demarrer()

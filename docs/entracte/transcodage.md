@@ -138,7 +138,7 @@ que le reste (plages `buffered` de la vidéo et segments gardés en mémoire, ra
 - Réglage « Préchargement » (panneau « Audio et sous-titres » du lecteur, liste de la barre au salon cinéma), retenu sur l'appareil avec
   les autres préférences de lecture : « Normal » (le tampon ci-dessus), « Long » (15 min d'avance, 2 Go au plus) ou « Tout le film »
   (jusqu'à la fin, 16 Go au plus). Hors « Normal », le lecteur télécharge lui-même les segments HLS en avance
-  (`web/estompe/src/blocks/regarder-ensemble/avance.ts`) : le premier seul, puis trois à la fois, le plus proche de la position d'abord ;
+  (`web/estompe/src/socle/lecture/avance.ts`) : le premier seul, puis trois à la fois, le plus proche de la position d'abord ;
   après un échec il revient à un seul, et s'arrête au bout de trois échecs de suite, jusqu'à ce que la lecture obtienne un segment. Une requête
   qui ne reçoit plus rien pendant 10 s est abandonnée et refaite (`?relance=1`, noté dans les journaux du serveur) : sans ce délai, un seul segment
   sans réponse arrêtait la lecture pour toujours. hls.js prend les segments chargés au lieu de les

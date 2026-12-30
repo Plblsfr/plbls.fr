@@ -1,6 +1,6 @@
 import { fireEvent, render, waitFor } from '@testing-library/svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError } from '../../lib/api'
+import { ApiError } from '../../socle/http'
 import { app } from '../../lib/store.svelte'
 import { recap } from './essais'
 import SablierRecap from './SablierRecap.svelte'

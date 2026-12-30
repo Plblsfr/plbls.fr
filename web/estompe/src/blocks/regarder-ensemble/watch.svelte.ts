@@ -3,11 +3,10 @@ import { app } from '../../lib/store.svelte'
 import { debug } from '../../lib/debuglog.svelte'
 import { notify } from '../../lib/ui'
 import { prefs } from '../../lib/prefs.svelte'
-import { providers, type Adapter } from './providers'
-import { playerError } from './watch'
+import { playerError, providers, type Adapter } from '../../socle/lecture/providers'
 import { SyncEngine, type Cmd } from './watchsync'
 import type { SessionKind } from '../../lib/types'
-import { playPrefs, savePlayPrefs, type BufferPref, type FilmTracks, type Quality, type Range } from '../../sections/entracte/films'
+import { playPrefs, savePlayPrefs, type BufferPref, type FilmTracks, type Quality, type Range } from '../../socle/lecture/films'
 
 // Chaque client lit la vidéo lui-même avec le lecteur de sa source (lib/providers.ts) : le serveur ne synchronise que l'état.
 // Ce fichier branche le moteur (lib/watchsync.ts) sur le lecteur, l'état du serveur et l'API.

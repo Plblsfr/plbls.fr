@@ -1,18 +1,19 @@
 <script lang="ts">
   import { Alerte, Attente, Bouton, Interrupteur, Modal, Puce } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
-  import Avatar from '../../components/Avatar.svelte'
   import { completerEntete } from '../../lib/entete.svelte'
   import { garderPlace } from '../../lib/place.svelte'
-  import { app } from '../../lib/store.svelte'
+  import { messagerie } from '../../socle/messagerie'
   import { notify } from '../../lib/ui'
-  import FilmBadgeLigne from '../entracte/FilmBadgeLigne.svelte'
+  import LigneBadge from './LigneBadge.svelte'
   import type { ChoixPartage, Domaine, Profil } from './sablier'
   import SablierDonnees from './SablierDonnees.svelte'
   import SablierMedaille from './SablierMedaille.svelte'
   import SablierProfil from './SablierProfil.svelte'
   import { sablier } from './sablier.svelte'
 
+  const m = messagerie()
+  const moi = $derived(m?.moi())
   const APERCU = 6
   const GROUPES: { domaine: Domaine; titre: string; note: string }[] = [
     { domaine: 'usage', titre: 'Utilisation et jours d’affilée', note: '' },
@@ -66,8 +67,10 @@
           <p class="sab-note">Tout est privé par défaut. Ce que tu ajoutes apparaît sur ton profil, pour le mois en cours et le total, aux personnes qui peuvent déjà l’ouvrir.</p>
         </div>
         <div class="sab-card sab-apercu">
-          <div class="sab-ligne sab-ligne--fixe"><Avatar pseudo={app.pseudo} userId={app.meId} /><p class="sab-h3">{app.nomDe(app.meId, app.pseudo)}</p></div>
-          {#if app.meId}<SablierProfil id={app.meId} {version} onlu={(p) => (apercu = p)} />{/if}
+          {#if m && moi}
+            <div class="sab-ligne sab-ligne--fixe"><m.Avatar pseudo={moi.pseudo} userId={moi.id} /><p class="sab-h3">{moi.nom}</p></div>
+            <SablierProfil id={moi.id} {version} onlu={(p) => (apercu = p)} />
+          {/if}
           {#if apercu === null}
             <Alerte ton="danger">Impossible de relire ton profil.{#snippet action()}<Bouton variante="lien" compact onclick={() => version++}>Réessayer</Bouton>{/snippet}</Alerte>
           {:else if apercu && rienChoisi}
@@ -118,7 +121,7 @@
           <p class="sab-note">{badges.length ? 'Vus seulement par qui a aussi accès à Entracte.' : 'Aucun badge pour l’instant : termine un film, une saison ou une série dans Entracte.'}</p>
           {#each tousBadges ? badges : badges.slice(0, APERCU) as b (b.key)}
             <Interrupteur class="sab-reg" role="switch" aria-label="Afficher sur mon profil" checked={choisi(b.key, b.shared)} onchange={(coche, champ) => void regler(b.key, { badges: { [b.key]: coche } }, coche, champ)}>
-              {#snippet avant()}<FilmBadgeLigne badge={b} />{/snippet}
+              {#snippet avant()}<LigneBadge badge={b} />{/snippet}
             </Interrupteur>
           {/each}
           {#if badges.length > APERCU && !tousBadges}

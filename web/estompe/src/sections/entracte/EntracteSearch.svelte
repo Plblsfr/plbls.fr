@@ -4,9 +4,10 @@
   import EntractePoster from './EntractePoster.svelte'
   import EntracteRequests from './EntracteRequests.svelte'
   import RequestForm from './RequestForm.svelte'
-  import { entracteApi } from '../../lib/api'
-  import { app } from '../../lib/store.svelte'
-  import { hrefs, router } from '../../lib/route.svelte'
+  import { entracteApi } from './api'
+  import { entracte } from './entracte.svelte'
+  import { router } from '../../lib/route.svelte'
+  import { hrefFilms } from './adresses'
   import { messageOf } from '../../lib/ui'
   import { films } from './films.svelte'
   import { fermableParRetour } from '../../lib/retour'
@@ -22,7 +23,7 @@
   let version = $state(0)
   let miennes = $state<string[]>([])
 
-  const canRequest = $derived(!!app.entracteMe?.permissions.request)
+  const canRequest = $derived(!!entracte.moi?.permissions.request)
   const groups = $derived(splitSearch(items))
   const text = $derived(router.parametre('q').trim())
 
@@ -77,11 +78,11 @@
             {#each groups.present as i (key(i))}
               <li class="dem-ligne" class:ouvert={asked === key(i)}>
                 <div class="dem-tete">
-                  <a class="dem-art" href={hrefs.films('item', i.id ?? '')} tabindex="-1" aria-hidden="true"><FilmPoster id={i.id ?? ''} title={i.title} image={!!i.poster} /></a>
-                  <a class="dem-corps dem-fiche" href={hrefs.films('item', i.id ?? '')}><strong>{i.title}</strong><span class="v-mono v-mute">{meta(i)}</span></a>
+                  <a class="dem-art" href={hrefFilms('item', i.id ?? '')} tabindex="-1" aria-hidden="true"><FilmPoster id={i.id ?? ''} title={i.title} image={!!i.poster} /></a>
+                  <a class="dem-corps dem-fiche" href={hrefFilms('item', i.id ?? '')}><strong>{i.title}</strong><span class="v-mono v-mute">{meta(i)}</span></a>
                   {#if canRequest && i.kind === 'series'}<Bouton variante="contour" compact aria-expanded={asked === key(i)} onclick={() => toggle(i)}>Demander des saisons</Bouton>{/if}
-                  {#if i.kind === 'series'}<a class="plbls-button plbls-button--compact plbls-button--contour dem-ouvrir" href={hrefs.films('item', i.id ?? '')}>Épisodes</a>
-                  {:else}<a class="plbls-button plbls-button--compact dem-ouvrir" href={hrefs.films('watch', i.id ?? '')}><Icon name="lecture" size={14} /> Regarder</a>{/if}
+                  {#if i.kind === 'series'}<a class="plbls-button plbls-button--compact plbls-button--contour dem-ouvrir" href={hrefFilms('item', i.id ?? '')}>Épisodes</a>
+                  {:else}<a class="plbls-button plbls-button--compact dem-ouvrir" href={hrefFilms('watch', i.id ?? '')}><Icon name="lecture" size={14} /> Regarder</a>{/if}
                 </div>
                 {#if asked === key(i)}<RequestForm kind="series" tmdbId={i.tmdb_id} title={i.title} onclose={() => (asked = '')} ondone={done} />{/if}
               </li>

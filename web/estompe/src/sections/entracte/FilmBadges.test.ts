@@ -1,7 +1,9 @@
 import { fireEvent, render, waitFor } from '@testing-library/svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api, filmsApi } from '../../lib/api'
+import { api } from '../../lib/api'
+import { filmsApi } from './api'
 import { app } from '../../lib/store.svelte'
+import '../../services'
 import FilmBadges from './FilmBadges.svelte'
 import type { FilmBadge } from './badges'
 
