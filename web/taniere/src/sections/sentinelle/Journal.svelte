@@ -6,10 +6,12 @@
   import { app } from '../../lib/store.svelte'
   import { messageOf } from '$socle/lib/ui'
   import { sentinelleApi, type Filtres, type Ligne, type PageLignes } from './api'
+  import { bannie, bannir, bannis, peutBannir } from './bannis.svelte'
   import { lire, nomService, parJour } from './phrases'
 
   const sources = new Lecture(() => sentinelleApi.apercu('24h'))
   void sources.lire()
+  void bannis.lire()
   const alertes = $derived(sources.data?.anomalies ?? [])
   const services = $derived((sources.data?.services ?? []).map((s) => s.source).sort())
 
@@ -96,13 +98,15 @@
                     <strong>{#if NIVEAU[l.level]}<span class="niveau">{NIVEAU[l.level]}</span>{/if}{vue.titre}</strong>
                     {#if vue.faits.length}<span class="faits">{vue.faits.join(' · ')}</span>{/if}
                   </span>
-                  {#if vue.etat}<span class="connue"><Etiquette ton={vue.etat.ton}>{vue.etat.nom}</Etiquette></span>{/if}
+                  {#if l.ip && bannie(l.ip)}<span class="connue"><Etiquette ton="danger">Bannie</Etiquette></span>
+                  {:else if vue.etat}<span class="connue"><Etiquette ton={vue.etat.ton}>{vue.etat.nom}</Etiquette></span>{/if}
                 </summary>
                 <div class="detail">
                   {#if vue.note}<p>{vue.note}</p>{/if}
                   {#if vue.champs.length}<dl>{#each vue.champs as [nom, valeur] (nom)}<div><dt>{nom}</dt><dd>{valeur}</dd></div>{/each}</dl>{/if}
                   <div class="puces">
                     {#if l.ip}<Puce contour onclick={() => router.regler({ ip: l.ip! })}>Adresse {l.ip}</Puce>{/if}
+                    {#if peutBannir(l.ip)}<Bouton variante="contour" compact danger onclick={() => bannir(l.ip!, vue.titre)}>Bannir {l.ip}</Bouton>{/if}
                     {#if l.user}<Puce contour onclick={() => router.regler({ compte: l.user! })}>Compte {nomCompte(l.user)}</Puce>{/if}
                     {#if l.details?.genre === 'ssh' && l.details.session}<Puce contour onclick={() => router.regler({ source: '', niveau: '', type: '', q: '', ip: '', compte: '', requete: '', pendant: String(l.id) })}>Ce qui a été fait pendant</Puce>{/if}
                     {#if l.request}<Puce contour onclick={() => router.regler({ requete: l.request! })}>Toute la requête</Puce>{/if}

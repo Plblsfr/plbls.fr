@@ -7,7 +7,7 @@ export const nomService = (source: string) => NOMS[source] ?? source.charAt(0).t
 
 export const quand = (date: string | number) => new Date(date).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' })
 
-const PAR_ADRESSE = ['refused', 'scan', 'password_ip', 'ssh']
+export const PAR_ADRESSE = ['refused', 'scan', 'password_ip', 'ssh']
 const DU_SERVICE = ['crash', 'errors', 'silence']
 const PAR_TYPE: Record<string, string> = { password: 'connexion', password_ip: 'connexion', new_ip: 'connexion', credential: 'connexion', vps: 'vps', ssh: 'vps' }
 
@@ -49,6 +49,7 @@ const reponse = (s: number) => REPONSES[s] ?? (s >= 500 ? 'erreur du service' : 
 const millisecondes = (n: number) => `${n.toLocaleString('fr-FR')} ms`
 
 const TAILSCALE = /^(100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|fd7a:115c:a1e0:)/i
+export const privee = (ip: string) => TAILSCALE.test(ip) || /^(0|10|127|169\.254|192\.168|172\.(1[6-9]|2\d|3[01]))\.|^(::|f)/i.test(ip)
 const provenance = (l: Ligne, appareil?: string) => {
   if (!l.ip) return ''
   const prive = TAILSCALE.test(l.ip)
@@ -65,8 +66,8 @@ export interface Lecture { titre: string; faits: string[]; etat?: { ton: 'ok' | 
 
 const LUS = ['genre', 'objet', 'cible', 'session']
 const NOMS_CHAMPS: Record<string, string> = {
-  methode: 'Moyen', cle: 'Clé SSH', appareil: 'Appareil', client: 'Application', erreur: 'Raison', programme: 'Programme', vers: 'En tant que',
-  nombre: 'Tentatives', adresses: 'Adresses', principales: 'Principales', compte_vise: 'Compte visé', filtres: 'Filtres',
+  methode: 'Moyen', cle: 'Clé SSH', appareil: 'Appareil', client: 'Application', erreur: 'Raison', programme: 'Programme', vers: 'En tant que', dossier: 'Dossier',
+  nombre: 'Nombre', adresses: 'Adresses', principales: 'Principales', compte_vise: 'Compte visé', filtres: 'Filtres',
 }
 
 export function lire(l: Ligne, nomCompte: (sub: string) => string = (s) => s): Lecture {
@@ -90,7 +91,11 @@ export function lire(l: Ligne, nomCompte: (sub: string) => string = (s) => s): L
     } else if (d.genre === 'sudo') {
       vue.titre = d.programme ? `${d.objet} a lancé ${d.programme.split('/').at(-1)}` : `Commande sudo refusée à ${d.objet}`
       vue.faits = [d.vers ? `en tant que ${d.vers}` : '']
-    } else {
+    } else if (d.genre === 'commande') {
+      vue.titre = l.message
+      vue.faits = [`par ${d.objet}`, d.vers ? `en tant que ${d.vers}` : '', d.dossier ? `dans ${d.dossier}` : '']
+    } else if (d.genre === 'commandes_en_plus') vue.titre = `${pluriel(Number(d.nombre), 'autre commande', 'autres commandes')} en une minute, sans le détail`
+    else {
       vue.faits = [d.objet ?? '']
       if (l.level === 'WARN') vue.note = 'Normal après une mise à jour ou un réglage du serveur. Sinon, à vérifier.'
     }
