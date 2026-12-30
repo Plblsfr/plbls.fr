@@ -235,6 +235,7 @@ pub async fn monter_avec(
 ) -> Env {
     let mut cfg = Config::from_env(|k| match k {
         "DATABASE_URL" => Some("postgres://test".into()),
+        "CLOUDFLARE_API_URL" => Some("https://cloudflare.exemple.fr".into()),
         _ => commun::env::reglage_du_depot(k),
     })
     .unwrap();

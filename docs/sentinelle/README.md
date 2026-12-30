@@ -42,7 +42,20 @@ La disponibilité des sites est suivie par [Vigie](../vigie/README.md), le NAS p
 | SSH (`ssh`) | connexion SSH réussie depuis une adresse IP jamais vue en 30 jours | oui |
 | Faille (`flaw`) | nouvelle faille critique corrigeable, page interne ouverte ou certificat à moins de 7 jours | oui |
 
-« Administrateur » : qui a fait une action d'administration ou lu le journal depuis 30 jours. Les alertes d'une même minute sont groupées. Sentinelle ne bloque personne : une adresse IP peut être partagée.
+« Administrateur » : qui a fait une action d'administration ou lu le journal depuis 30 jours. Les alertes d'une même minute sont groupées. Sentinelle ne bloque personne d'elle-même : une adresse IP peut être partagée.
+
+## Bannir une adresse
+
+Depuis une ligne du Journal, une anomalie ou la liste de la page Sécurité. Cloudflare bloque l'adresse sur tous les sites du domaine.
+
+| Cas | Effet |
+|---|---|
+| Adresse Tailscale ou privée | refusée |
+| Adresse d'où un administrateur s'est connecté | demande une seconde confirmation |
+| IPv6 | bannie avec son réseau `/64` |
+| Cloudflare injoignable ou pas réglé | « En attente », nouvel essai chaque minute |
+
+Ne couvre pas ce qui ne passe pas par Cloudflare, dont SSH.
 
 ## À savoir
 
@@ -71,6 +84,7 @@ La disponibilité des sites est suivie par [Vigie](../vigie/README.md), le NAS p
    Sans effet contre le compte `plbls` s'il est superutilisateur de PostgreSQL (`\du`) : lui retirer ce droit.
 2. Dans Vault et dans les variables de la stack : `SENTINELLE_DATABASE_PASSWORD` et `SENTINELLE_ANALYSE_TOKEN` (`secret/sentinelle`),
    `SENTINELLE_TOKEN` et `TANIERE_TOKEN` (`secret/commun`), de longues valeurs aléatoires. Tous les backends Rust lisent `SENTINELLE_TOKEN` : redéployer toute la stack.
+   Pour bannir : `CLOUDFLARE_BLOCAGE_TOKEN`, un jeton limité à « Zone › Firewall Services › Edit » du domaine, et `CLOUDFLARE_ZONE_ID`.
 3. Route `api.plbls.fr/sentinelle` vers `sentinelle-api` port 8080, chemin retiré avant de transmettre. La réception des journaux répond 404 à travers elle.
 4. Keycloak : enregistrement des évènements et rôle `view-events` ([`docs/security/keycloak.md`](../security/keycloak.md#évènements)).
 5. VPS, avec `jq` et `curl` installés, en `root`, depuis une copie du dépôt :

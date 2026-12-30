@@ -92,6 +92,33 @@ paths:
         "400": { description: Filtre invalide }
         "401": { description: Connexion requise }
         "403": { description: Réservé à Tanière }
+  /bans:
+    get:
+      summary: Adresses bannies
+      responses:
+        "200": { description: "`{bans: [{ip, reason, by, at, applied, removing, error}]}` ; `applied` : Cloudflare bloque ; `error` : dernier refus, réessayé chaque minute" }
+        "401": { description: Réservé à Tanière }
+    post:
+      summary: Bannir une adresse
+      description: "Une IPv6 est bannie avec tout son réseau `/64`."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { ip: 203.0.113.7, reason: Essaie des mots de passe, force: false }
+      responses:
+        "200": { description: "La liste, comme `GET /bans`" }
+        "400": { description: "`invalid` : adresse illisible ou privée" }
+        "401": { description: Réservé à Tanière }
+        "409": { description: "`admin_address` : un administrateur s'est connecté depuis cette adresse ; `force: true` pour bannir quand même" }
+    delete:
+      summary: Débannir une adresse
+      parameters:
+        - { name: ip, in: query, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Débannie, ou en attente de Cloudflare }
+        "401": { description: Réservé à Tanière }
+        "404": { description: Adresse pas bannie }
 components:
   securitySchemes:
     taniere: { type: http, scheme: bearer, description: "Jeton `TANIERE_TOKEN`" }

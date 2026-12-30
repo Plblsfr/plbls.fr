@@ -40,3 +40,44 @@ test('le journal se lit sur un téléphone, avec ce qui est nouveau et ce qui es
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 })
+
+test('une adresse se bannit depuis le journal, avec un second avis pour celle d’un administrateur, et se débannit dans Sécurité', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  let bans: unknown[] = []
+  const envois: unknown[] = []
+  await page.route('**/api/**', (r) => {
+    const q = r.request()
+    const chemin = new URL(q.url()).pathname
+    if (chemin === '/api/moi') return r.fulfill({ json: MOI })
+    if (chemin === '/api/attente') return r.fulfill({ json: { total: 0, missing: [], access: [], reports: [], monitors: [], alerts: [] } })
+    if (chemin === '/api/sentinelle/overview') return r.fulfill({ json: { period: '24h', step: 900, anomalies: [], services: [{ source: 'vps', requests: 0, errors: 0, refused: 0, p95_ms: null, last: LIGNES[0].at }], points: [], errors: [] } })
+    if (chemin === '/api/sentinelle/logs') return r.fulfill({ json: { more: false, logs: LIGNES, retention: { routine_days: 7, days: 30 } } })
+    if (chemin === '/api/sentinelle/flaws') return r.fulfill({ json: { elements: [], flaws: [] } })
+    if (chemin === '/api/sentinelle/bans') {
+      if (q.method() === 'DELETE') { bans = []; return r.fulfill({ status: 204 }) }
+      if (q.method() === 'POST') {
+        const corps = q.postDataJSON()
+        envois.push(corps)
+        if (!corps.force) return r.fulfill({ status: 409, json: { error: 'admin_address', message: '' } })
+        bans = [{ ip: corps.ip, reason: corps.reason, by: 'kc-camille', at: LIGNES[0].at, removing: false, applied: true, error: '' }]
+      }
+      return r.fulfill({ json: { bans } })
+    }
+    return r.fulfill({ status: 404, json: { error: 'not_found', message: '' } })
+  })
+  await page.goto('/#/journal/services')
+  const lignes = page.locator('details')
+  await lignes.first().locator('summary').click()
+  await expect(lignes.first().getByRole('button', { name: /^Bannir/ })).toHaveCount(0)
+  await lignes.nth(2).locator('summary').click()
+  await lignes.nth(2).getByRole('button', { name: 'Bannir 203.0.113.7' }).click()
+  await page.getByRole('button', { name: 'Bannir', exact: true }).click()
+  await page.getByRole('button', { name: 'Bannir quand même' }).click()
+  await expect(lignes.nth(2).getByText('Bannie')).toBeVisible()
+  expect(envois).toEqual([false, true].map((force) => ({ ip: '203.0.113.7', reason: 'Connexion SSH de root', force })))
+  await page.goto('/#/securite')
+  await expect(page.getByRole('button', { name: 'Débannir 203.0.113.7' })).toBeVisible()
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  await page.getByRole('button', { name: 'Débannir 203.0.113.7' }).click()
+  await expect(page.getByText('Aucune adresse bannie.')).toBeVisible()
+})
