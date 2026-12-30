@@ -13,13 +13,14 @@
 #   TANIERE_PUBLIC_URL (facultatif) sa porte publique, ex. https://api.plbls.fr/taniere ; vide = pas de signalements
 #   ESCALE_PUBLIC_URL (facultatif) URL publique de l'API d'Escale, ex. https://api.plbls.fr/escale ; vide = pas de section Voyages
 #   GATEWAY__PASSKEYS__ANDROID_CERT (facultatif) empreinte du certificat de l'APK, écrite dans .well-known/assetlinks.json
+#   GATEWAY__PASSKEYS__TANIERE_CERT (facultatif) la même empreinte pour l'APK de Tanière
 #   GEOPF_URL         adresse de la Géoplateforme de l'IGN (fonds de carte et géocodage)
 #   FUSEAU            fuseau horaire des voyages
 #   TANIERE_CAPTURES_MAX images au plus par signalement
 set -eu
 
 if [ -r /etc/plbls.env ]; then
-  for cle in API_URL GATEWAY_URL VOICE_URL KEYCLOAK_ISSUER ENTRACTE_PUBLIC_URL SABLIER_PUBLIC_URL TIRELIRE_PUBLIC_URL PELLICULE_PUBLIC_URL ESCALE_PUBLIC_URL TANIERE_URL TANIERE_PUBLIC_URL PELLICULE_APP_CHEMIN GEOPF_URL FUSEAU TANIERE_CAPTURES_MAX GATEWAY__PASSKEYS__ANDROID_CERT; do
+  for cle in API_URL GATEWAY_URL VOICE_URL KEYCLOAK_ISSUER ENTRACTE_PUBLIC_URL SABLIER_PUBLIC_URL TIRELIRE_PUBLIC_URL PELLICULE_PUBLIC_URL ESCALE_PUBLIC_URL TANIERE_URL TANIERE_PUBLIC_URL PELLICULE_APP_CHEMIN GEOPF_URL FUSEAU TANIERE_CAPTURES_MAX GATEWAY__PASSKEYS__ANDROID_CERT GATEWAY__PASSKEYS__TANIERE_CERT; do
     if [ -z "$(printenv "$cle" || true)" ]; then
       valeur=$(sed -n "s/^$cle=//p" /etc/plbls.env | tail -n 1)
       export "$cle=$valeur"
@@ -33,6 +34,7 @@ fi
 : "${TANIERE_CAPTURES_MAX:?TANIERE_CAPTURES_MAX est obligatoire}"
 : "${GATEWAY_URL:?GATEWAY_URL est obligatoire}"
 ANDROID_CERT="${GATEWAY__PASSKEYS__ANDROID_CERT:-}"
+TANIERE_CERT="${GATEWAY__PASSKEYS__TANIERE_CERT:-}"
 VOICE_URL="${VOICE_URL:-}"
 KEYCLOAK_ISSUER="${KEYCLOAK_ISSUER:-}"
 ENTRACTE_PUBLIC_URL="${ENTRACTE_PUBLIC_URL:-}"
@@ -45,7 +47,7 @@ TANIERE_PUBLIC_URL="${TANIERE_PUBLIC_URL:-}"
 PELLICULE_APP_CHEMIN="${PELLICULE_APP_CHEMIN:-}"
 
 # Les valeurs finissent dans du JavaScript et dans un en-tête HTTP : on refuse tout caractère inattendu.
-for v in "$API_URL" "$GATEWAY_URL" "$VOICE_URL" "$KEYCLOAK_ISSUER" "$ENTRACTE_PUBLIC_URL" "$SABLIER_PUBLIC_URL" "$TIRELIRE_PUBLIC_URL" "$PELLICULE_PUBLIC_URL" "$ESCALE_PUBLIC_URL" "$TANIERE_URL" "$TANIERE_PUBLIC_URL" "$GEOPF_URL" "$FUSEAU" "$ANDROID_CERT"; do
+for v in "$API_URL" "$GATEWAY_URL" "$VOICE_URL" "$KEYCLOAK_ISSUER" "$ENTRACTE_PUBLIC_URL" "$SABLIER_PUBLIC_URL" "$TIRELIRE_PUBLIC_URL" "$PELLICULE_PUBLIC_URL" "$ESCALE_PUBLIC_URL" "$TANIERE_URL" "$TANIERE_PUBLIC_URL" "$GEOPF_URL" "$FUSEAU" "$ANDROID_CERT" "$TANIERE_CERT"; do
   case "$v" in
     *[!A-Za-z0-9:/._-]*) echo "valeur de configuration invalide : $v" >&2; exit 1 ;;
   esac
@@ -77,7 +79,8 @@ globalThis.__ESTOMPE__ = { apiUrl: "$API_URL", gatewayUrl: "$GATEWAY_URL", keycl
 JS
 
 cat > /usr/share/nginx/html/.well-known/assetlinks.json <<JSON
-[{ "relation": ["delegate_permission/common.get_login_creds"], "target": { "namespace": "android_app", "package_name": "fr.plbls.estompe", "sha256_cert_fingerprints": ["$ANDROID_CERT"] } }]
+[{ "relation": ["delegate_permission/common.get_login_creds"], "target": { "namespace": "android_app", "package_name": "fr.plbls.estompe", "sha256_cert_fingerprints": ["$ANDROID_CERT"] } },
+ { "relation": ["delegate_permission/common.get_login_creds"], "target": { "namespace": "android_app", "package_name": "fr.plbls.taniere", "sha256_cert_fingerprints": ["$TANIERE_CERT"] } }]
 JSON
 
 # Une source CSP avec un chemin sans / final ne vaut que ce chemin exact : la CSP ne garde que l'origine de chaque URL.

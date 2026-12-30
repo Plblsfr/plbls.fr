@@ -1203,6 +1203,10 @@ role = "Site des clés d'accès"
 services = ["security"]
 perte = "Les clés d'accès déjà créées ne marchent plus."
 
+[GATEWAY__PASSKEYS__TANIERE_CERT]
+role = "Empreinte de l'app Tanière"
+services = ["security", "web"]
+
 [GATEWAY__SMTP__FROM]
 role = "Expéditeur des e-mails"
 services = ["security"]

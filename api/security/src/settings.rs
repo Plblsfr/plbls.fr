@@ -95,6 +95,8 @@ pub struct Passkeys {
     pub rp_id: String,
     #[serde(default)]
     pub android_cert: String,
+    #[serde(default)]
+    pub taniere_cert: String,
 }
 
 #[derive(Clone, Default, Deserialize)]
