@@ -31,9 +31,11 @@ export interface Ligne {
   agent: string | null
   user: string | null
   details: Record<string, unknown> | null
+  seen: { before: number; since: string } | null
+  ended_at: string | null
 }
 export interface PageLignes { more: boolean; logs: Ligne[]; retention: { routine_days: number; days: number } }
-export type Filtres = Partial<Record<'source' | 'level' | 'kind' | 'q' | 'ip' | 'user' | 'request' | 'before', string>>
+export type Filtres = Partial<Record<'source' | 'level' | 'kind' | 'q' | 'ip' | 'user' | 'request' | 'during' | 'before', string>>
 
 const requete = (f: Filtres) => new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString()
 

@@ -50,6 +50,8 @@ La disponibilité des sites est suivie par [Vigie](../vigie/README.md), le NAS p
 - Un service qui plante peut garder ses dernières secondes dans Docker seulement.
 - **Jamais envoyés** : le corps des messages, l'identifiant tapé lors d'un échec de connexion, les arguments de `sudo`.
 - N'envoient rien : `dictee`, Redis, LiveKit, nginx et les autres images tierces.
+- « Adresse connue » ou « Nouvelle adresse », dans le journal : d'après les connexions réussies encore gardées, SSH d'un côté, comptes de l'autre.
+- L'agent nomme les appareils Tailscale par `tailscale status` ; sans Tailscale, l'adresse reste seule. La durée d'une connexion SSH demande `UsePAM yes`.
 - Une mise à jour du système peut déclencher une alerte. Un intrus `root` peut arrêter l'agent : son silence est alors signalé.
 - Les dépendances Gradle ne sont pas analysées. Pages et domaines surveillés : `PRIVEES` et `DOMAINES` d'`analyser.mjs`.
 - Les résultats de l'analyse ne sont pas écrits dans les journaux GitHub, qui sont publics.

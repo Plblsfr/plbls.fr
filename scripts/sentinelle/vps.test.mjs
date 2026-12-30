@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const SCRIPT = fileURLToPath(new URL('vps.sh', import.meta.url))
-const evenement = (id, message) => JSON.stringify({ SYSLOG_IDENTIFIER: id, __REALTIME_TIMESTAMP: '1798452116095834', MESSAGE: message })
+const evenement = (id, message, pid = '7') => JSON.stringify({ SYSLOG_IDENTIFIER: id, _PID: pid, __REALTIME_TIMESTAMP: '1798452116095834', MESSAGE: message })
 
 test('le VPS envoie ses connexions et ses changements, une seule fois', async (t) => {
   try { execFileSync('jq', ['--version']) } catch { return t.skip('jq absent') }
@@ -27,6 +27,9 @@ test('le VPS envoie ses connexions et ses changements, une seule fois', async (t
   ecrire('faux/ss', `#!/bin/sh\ncat ${d}/ports\n`)
   chmodSync(join(d, 'faux/journalctl'), 0o755)
   chmodSync(join(d, 'faux/ss'), 0o755)
+  ecrire('faux/tailscale', `#!/bin/sh\ncat ${d}/tailnet\n`)
+  chmodSync(join(d, 'faux/tailscale'), 0o755)
+  ecrire('tailnet', JSON.stringify({ Self: { HostName: 'vps', DNSName: 'vps.exemple.ts.net.', TailscaleIPs: ['100.64.0.1'] }, Peer: { a: { HostName: 'localhost', DNSName: 'telephone.exemple.ts.net.', TailscaleIPs: ['100.64.0.2', 'fd7a:115c:a1e0::2'] }, b: { HostName: 'sans-dns', DNSName: '', TailscaleIPs: ['100.64.0.3'] } } }))
   ecrire('racine/etc/passwd', 'root:x:0:0::/root:/bin/bash\n')
   ecrire('racine/etc/shadow', 'root:$6$a:1::::::\n')
   ecrire('racine/etc/group', 'root:x:0:\nsudo:x:27:bob\n')
@@ -80,6 +83,24 @@ test('le VPS envoie ses connexions et ses changements, une seule fois', async (t
     ['WARN', 'commande sudo refusée', 'eve'],
     ['INFO', 'connexions SSH ratées', '198.51.100.4 (2), 198.51.100.5 (1)'],
   ].map(String)))
+  const ssh = async (...lignes) => {
+    ecrire('journal', lignes.join('\n'))
+    await dernieres()
+    return recus.flatMap((x) => x.lignes).filter((l) => l.genre).map(({ timestamp: _, source: _s, target: _t, level: _l, message: _m, ...l }) => l)
+  }
+  assert.deepEqual(await ssh(
+    evenement('sshd-session', 'Accepted publickey for root from 203.0.113.7 port 50022 ssh2: ED25519 SHA256:x', '41'),
+    evenement('sshd-session', 'Accepted password for bob from 100.64.0.2 port 50022 ssh2', '42'),
+    evenement('sshd-session', 'Accepted password for bob from 100.64.0.3 port 50022 ssh2', '43'),
+    evenement('sshd-session', 'pam_unix(sshd:session): session closed for user bob', '42'),
+  ), [
+    { genre: 'ssh', methode: 'publickey', objet: 'root', ip: '203.0.113.7', cle: 'SHA256:x', session: '41' },
+    { genre: 'ssh', methode: 'password', objet: 'bob', ip: '100.64.0.2', session: '42', appareil: 'telephone' },
+    { genre: 'ssh', methode: 'password', objet: 'bob', ip: '100.64.0.3', session: '43', appareil: 'sans-dns' },
+    { genre: 'ssh_fin', objet: 'bob', session: '42' },
+  ])
+  ecrire('tailnet', 'Tailscale is stopped.')
+  assert.deepEqual(await ssh(evenement('sshd', 'Accepted password for bob from 100.64.0.2 port 1 ssh2')), [{ genre: 'ssh', methode: 'password', objet: 'bob', ip: '100.64.0.2', session: '7' }])
   ecrire('journal', '')
   ecrire('ports', PORT)
   assert.deepEqual(await dernieres(), [])
