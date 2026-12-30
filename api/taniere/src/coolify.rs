@@ -410,6 +410,42 @@ impl Coolify {
         })
     }
 
+    pub async fn serveurs(&self) -> Result<Vec<Value>, String> {
+        let r = self.appeler(Method::GET, "/servers").await?;
+        Ok(r.as_array().cloned().unwrap_or_default())
+    }
+
+    pub async fn serveur(&self, uuid: &str, partie: &str) -> Result<Value, String> {
+        self.appeler(Method::GET, &format!("/servers/{uuid}{partie}"))
+            .await
+    }
+
+    pub async fn regler_menage(&self, uuid: &str, reglages: &Value) -> Result<(), String> {
+        let chemin = format!("/servers/{uuid}/docker-cleanup");
+        self.envoyer(Method::PATCH, &chemin, reglages).await?;
+        Ok(())
+    }
+
+    pub async fn faire_menage(&self, uuid: &str) -> Result<(), String> {
+        let chemin = format!("/servers/{uuid}/docker-cleanup/run");
+        let corps = json!({ "delete_unused_volumes": false, "delete_unused_networks": false });
+        self.envoyer(Method::POST, &chemin, &corps).await?;
+        Ok(())
+    }
+
+    pub async fn ecrire_proxy(&self, uuid: &str, configuration: &str) -> Result<(), String> {
+        let chemin = format!("/servers/{uuid}/proxy/configuration");
+        let corps = json!({ "configuration": STANDARD.encode(configuration) });
+        self.envoyer(Method::PUT, &chemin, &corps).await?;
+        Ok(())
+    }
+
+    pub async fn redemarrer_proxy(&self, uuid: &str) -> Result<(), String> {
+        self.appeler(Method::POST, &format!("/servers/{uuid}/proxy/restart"))
+            .await?;
+        Ok(())
+    }
+
     pub async fn deploiement(&self, id: &str) -> Result<String, String> {
         let r = self
             .appeler(Method::GET, &format!("/deployments/{id}"))

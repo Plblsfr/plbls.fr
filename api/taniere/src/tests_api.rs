@@ -1445,3 +1445,124 @@ async fn un_service_se_lit_se_pilote_et_recoit_une_commande() {
         ]
     );
 }
+
+#[derive(Default)]
+struct Hote {
+    proxy: String,
+    vus: Vec<(String, Value)>,
+}
+
+fn coolify_serveur(h: &Arc<Mutex<Hote>>, r: &Requete) -> Reponse {
+    let mut h = h.lock().unwrap();
+    let appel = format!("{} {}", r.methode, r.chemin.replace("/api/v1/servers", ""));
+    if r.methode != "GET" {
+        let corps = serde_json::from_slice(&r.corps).unwrap_or_default();
+        h.vus.push((appel.clone(), corps));
+    }
+    match appel.as_str() {
+        "GET " => rend(
+            &json!([{"uuid": "s1", "name": "localhost", "ip": "192.0.2.1", "is_reachable": true}]),
+        ),
+        "GET /s1/docker-cleanup" => rend(
+            &json!({"docker_cleanup_frequency": "daily", "docker_cleanup_threshold": 80,
+            "force_docker_cleanup": false, "delete_unused_volumes": true, "delete_unused_networks": false}),
+        ),
+        "GET /s1/docker-cleanup/executions" => rend(
+            &json!([{"uuid": "e1", "status": "success", "message": "ok", "created_at": "2026-01-02T03:04:05Z"}]),
+        ),
+        "GET /s1/proxy" => {
+            rend(&json!({"proxy_type": "TRAEFIK", "status": "running", "configuration": h.proxy}))
+        }
+        a if a.starts_with("GET") => (404, vec![], vec![]),
+        _ => rend(&json!({})),
+    }
+}
+
+#[tokio::test]
+async fn le_serveur_se_nettoie_et_son_proxy_ne_s_ecrase_pas() {
+    let hote = Arc::new(Mutex::new(Hote {
+        proxy: "services: {traefik: {command: [secret]}}".into(),
+        ..Hote::default()
+    }));
+    let h = hote.clone();
+    let Some(e) = env_avec(move |r| coolify_serveur(&h, r)).await else {
+        return;
+    };
+    let base = "/api/serveurs/s1";
+    assert_eq!(
+        e.get("alice", "/api/serveurs").await.statut,
+        StatusCode::FORBIDDEN
+    );
+    let r = e.get("root", "/api/serveurs").await;
+    assert!(!r.texte().contains("192.0.2.1") && !r.texte().contains("secret"));
+    let v = &r.json()["servers"][0];
+    assert_eq!(
+        v["cleanup"],
+        json!({"frequency": "daily", "threshold": 80, "always": false, "volumes": true, "networks": false})
+    );
+    assert_eq!(v["proxy"], json!({"type": "TRAEFIK", "status": "running"}));
+    assert_eq!(v["runs"][0]["status"], "success");
+
+    let envoyer = |methode: &'static str, suite: &'static str, corps: Value| {
+        let (e, chemin) = (&e, format!("{base}{suite}"));
+        async move { e.envoyer("root", methode, &chemin, &corps).await.statut }
+    };
+    let menage = json!({"frequency": "weekly", "threshold": 70, "always": true, "volumes": false, "networks": false});
+    assert_eq!(
+        envoyer("PUT", "/menage", menage).await,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        envoyer("PUT", "/menage", json!({"volumes": true})).await,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        envoyer("POST", "/menage", json!({})).await,
+        StatusCode::NO_CONTENT
+    );
+
+    let lu = e.get("root", &format!("{base}/proxy")).await.json();
+    let ecrire = |texte: &str, vu: &Value| {
+        envoyer("PUT", "/proxy", json!({"configuration": texte, "seen": vu}))
+    };
+    assert_eq!(
+        ecrire("services: [", &lu["seen"]).await,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        ecrire("services: {}", &lu["seen"]).await,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        ecrire("services: {traefik: {}}", &json!("autre")).await,
+        StatusCode::CONFLICT
+    );
+    assert_eq!(
+        ecrire("services: {traefik: {}}", &lu["seen"]).await,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        envoyer("POST", "/proxy/redemarrer", json!({})).await,
+        StatusCode::NO_CONTENT
+    );
+    let vus = std::mem::take(&mut hote.lock().unwrap().vus);
+    assert_eq!(
+        vus,
+        [
+            (
+                "PATCH /s1/docker-cleanup".into(),
+                json!({"docker_cleanup_frequency": "weekly", "docker_cleanup_threshold": 70,
+                "force_docker_cleanup": true, "delete_unused_volumes": false, "delete_unused_networks": false})
+            ),
+            (
+                "POST /s1/docker-cleanup/run".into(),
+                json!({"delete_unused_volumes": false, "delete_unused_networks": false})
+            ),
+            (
+                "PUT /s1/proxy/configuration".into(),
+                json!({"configuration": "c2VydmljZXM6IHt0cmFlZmlrOiB7fX0="})
+            ),
+            ("POST /s1/proxy/restart".into(), Value::Null),
+        ]
+    );
+}

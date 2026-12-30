@@ -13,7 +13,7 @@ use crate::{
     appareils, attente, composes, deploiement,
     entree::{self, Entrant, Garde},
     etat::AppState,
-    interne, postgres, relais, services, signalements, terminal, variables, verrou,
+    interne, postgres, relais, serveurs, services, signalements, terminal, variables, verrou,
 };
 
 pub struct Route {
@@ -148,6 +148,37 @@ pub fn table(capture_max: usize) -> Vec<Entree> {
             post(deploiement::arreter),
         ),
         entree(Method::GET, "/api/composes", admin(), get(composes::lister)),
+        entree(Method::GET, "/api/serveurs", admin(), get(serveurs::lister)),
+        entree(
+            Method::PUT,
+            "/api/serveurs/{uuid}/menage",
+            Garde::AdminProuve,
+            put(serveurs::regler_menage),
+        ),
+        entree(
+            Method::POST,
+            "/api/serveurs/{uuid}/menage",
+            admin(),
+            post(serveurs::faire_menage),
+        ),
+        entree(
+            Method::GET,
+            "/api/serveurs/{uuid}/proxy",
+            Garde::AdminProuve,
+            get(serveurs::lire_proxy),
+        ),
+        entree(
+            Method::PUT,
+            "/api/serveurs/{uuid}/proxy",
+            Garde::AdminProuve,
+            put(serveurs::ecrire_proxy),
+        ),
+        entree(
+            Method::POST,
+            "/api/serveurs/{uuid}/proxy/redemarrer",
+            Garde::AdminProuve,
+            post(serveurs::redemarrer_proxy),
+        ),
         entree(
             Method::GET,
             "/api/services/{genre}/{uuid}",
