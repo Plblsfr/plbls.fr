@@ -15,7 +15,7 @@ Les adresses sont lues dans `plbls.env` **à la construction**. Une variable `VI
 ```sh
 just estompe-windows-dev                          # « Estompe Dev », à côté de l'app installée
 apps/estompe/macos/scripts/release-macos.sh       # sur un Mac
-node apps/estompe/linux/scripts/construire.mjs    # demande squashfs-tools
+node apps/estompe/linux/scripts/construire.mjs    # squashfs-tools, Rust, clang 21, libpipewire-0.3-dev, libva-dev, libglib2.0-dev
 apps/estompe/android/scripts/release-android.sh   # JDK 17, SDK Android, NDK 28, cible Rust aarch64-linux-android
 ```
 
@@ -132,12 +132,20 @@ flowchart LR
   | Quoi | Où, sous `~/.local/share` |
   |---|---|
   | App décompressée | `plbls/app` |
-  | Menu des applications | `applications/plbls.desktop`, icône dans `icons/hicolor` |
+  | Menu des applications | `applications/plbls.desktop` et `plbls-partage.desktop` (caché), icône dans `icons/hicolor` |
 
 - Mise à jour : l'AppImage est téléchargée, sa signature vérifiée, puis elle remplace `plbls/app` et l'app redémarre. Pas de paquet pacman : il demanderait le mot de passe à chaque version.
 - Désinstaller : clic droit sur Plbls dans le menu des applications.
 - Elle demande GTK 3, NSS, CUPS et ALSA, présents sur un bureau courant (sur Arch : `gtk3 nss libcups alsa-lib`), et `fusermount3` (`fuse3`). Sans ce dernier : `APPIMAGE_EXTRACT_AND_RUN=1 ./Plbls.AppImage`.
-- Partage d'écran : liste de Plbls sous X11. Sous Wayland, le système impose [sa propre fenêtre de choix](https://www.electronjs.org/docs/latest/api/desktop-capturer) (`xdg-desktop-portal`) ; l'aperçu et la qualité restent ceux de Plbls.
+- Partage d'écran (`capture.ts`) :
+
+  | Bureau | Liste | Envoi |
+  |---|---|---|
+  | X11 | Plbls, par Electron | front |
+  | KDE sous Wayland | Plbls, par `partage/` | `partage/` : KWin, PipeWire, puis participant `#screen` comme sur Windows |
+  | Autre Wayland, ou refus de KWin | [celle du système](https://www.electronjs.org/docs/latest/api/desktop-capturer) (`xdg-desktop-portal`) | front |
+
+- `partage/` parle à KWin par des protocoles réservés (`zkde_screencast_unstable_v1`, `org_kde_plasma_window_management`), qui peuvent changer avec KDE. KWin ne les ouvre qu'au programme désigné par `Exec` dans un `.desktop` qui les nomme : `AppRun` l'écrit à l'installation. Essai de bout en bout : `partage_recu_par_un_spectateur`, sous un KWin d'origine avec une carte graphique (ou le module `vgem`).
 - Sans les espaces de noms utilisateur, `AppRun` démarre sans le bac à sable de Chromium.
 - Sans trousseau, il faut se reconnecter à chaque lancement.
 - Pas de barre du système : `Barre.svelte` reprend les boutons de Windows. La fenêtre se déplace par les en-têtes (`-webkit-app-region`), sauf quand un menu ou une fenêtre est ouvert. `Barre.svelte` va en dernier dans la page : une zone de déplacement placée après les boutons avalerait leurs clics.

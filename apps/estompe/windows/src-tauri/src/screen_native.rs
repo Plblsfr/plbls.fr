@@ -14,37 +14,17 @@ pub struct ScreenNative(Mutex<Option<Arc<AtomicBool>>>);
 #[cfg(all(any(windows, target_os = "macos"), feature = "livekit-native"))]
 pub(crate) mod commun {
     use super::*;
-    use livekit::options::{TrackPublishOptions, VideoCodec, VideoEncoding};
-    use livekit::track::{LocalAudioTrack, LocalTrack, LocalVideoTrack, TrackSource};
+    pub use crate::publication::publier_image;
+    use livekit::options::TrackPublishOptions;
+    use livekit::track::{LocalAudioTrack, LocalTrack, TrackSource};
     use livekit::webrtc::audio_source::native::NativeAudioSource;
     use livekit::webrtc::audio_source::{AudioSourceOptions, RtcAudioSource};
-    use livekit::webrtc::prelude::{RtcVideoSource, VideoEncoderBackend};
-    use livekit::webrtc::video_source::native::NativeVideoSource;
-    use livekit::{Room, RoomOptions};
+    use livekit::Room;
     use std::sync::atomic::Ordering;
 
     pub const RATE: u32 = 48_000;
     pub const CHANNELS: u32 = 2;
     pub const FRAME: usize = (RATE / 100) as usize; // 10 ms par canal : taille imposée à la source sans file d'attente
-
-    pub async fn publier_image(url: &str, token: &str, source: NativeVideoSource, fps: u32, bitrate: u64, encodeur: VideoEncoderBackend) -> Result<Room, String> {
-        let mut options = RoomOptions::default();
-        options.auto_subscribe = false;
-        let (room, _events) = Room::connect(url, token, options).await.map_err(|e| e.to_string())?;
-        let track = LocalVideoTrack::create_video_track("écran", RtcVideoSource::Native(source));
-        room.local_participant()
-            .publish_track(LocalTrack::Video(track), TrackPublishOptions {
-                    source: TrackSource::Screenshare,
-                    video_codec: VideoCodec::H264,
-                    simulcast: false,
-                    video_encoding: Some(VideoEncoding { max_bitrate: bitrate, max_framerate: fps as f64 }),
-                    video_encoder: encodeur,
-                    ..Default::default()
-                })
-            .await
-            .map_err(|e| e.to_string())?;
-        Ok(room)
-    }
 
     pub fn source_son() -> NativeAudioSource {
         NativeAudioSource::new(AudioSourceOptions::default(), RATE, CHANNELS, 0) // sans traitement : c'est du son d'application

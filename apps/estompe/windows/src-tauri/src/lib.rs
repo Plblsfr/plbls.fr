@@ -7,6 +7,8 @@ mod capture;
 mod capture_mac;
 mod cles;
 mod capture_fenetre;
+#[cfg(all(any(windows, target_os = "macos"), feature = "livekit-native"))]
+mod publication;
 #[cfg(all(target_os = "macos", feature = "livekit-native"))]
 mod screen_mac;
 #[cfg(all(target_os = "macos", feature = "livekit-native"))]

@@ -1,7 +1,8 @@
 import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, nativeImage, net, protocol, safeStorage, screen, session, shell, Tray } from 'electron'
 import { readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { chmod, mkdir, open, rename, rm, writeFile } from 'node:fs/promises'
-import { execFile } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { homedir } from 'node:os'
 import { join, normalize } from 'node:path'
@@ -15,6 +16,8 @@ const INTERVALLE = 250
 const ici = import.meta.dirname
 const reglages = JSON.parse(readFileSync(join(ici, 'reglages.json'), 'utf8'))
 const icone = join(ici, 'icone.png')
+const PARTAGE = join(ici, '../../plbls-partage')
+const WAYLAND = process.env.XDG_SESSION_TYPE === 'wayland'
 const DONNEES = process.env.XDG_DATA_HOME || join(homedir(), '.local/share')
 const DOSSIER = join(DONNEES, 'plbls')
 const PERMISSIONS = ['media', 'display-capture', 'notifications', 'fullscreen', 'clipboard-read', 'clipboard-sanitized-write', 'speaker-selection', 'screen-wake-lock', 'persistent-storage', 'pointerLock']
@@ -24,6 +27,7 @@ let barre
 let quitter = false
 let sources = []
 let choisie
+let partage
 
 if (!app.requestSingleInstanceLock()) app.exit(0)
 protocol.registerSchemesAsPrivileged([{ scheme: 'tauri', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true, codeCache: true } }])
@@ -143,10 +147,35 @@ function relancer() {
 async function desinstaller() {
   const { response } = await dialog.showMessageBox({ type: 'question', message: 'Désinstaller Plbls de cet ordinateur ?', buttons: ['Annuler', 'Désinstaller'], defaultId: 0, cancelId: 0 })
   if (response === 1) {
-    for (const chemin of [DOSSIER, join(DONNEES, 'applications/plbls.desktop'), join(DONNEES, 'icons/hicolor/256x256/apps/plbls.png')]) await rm(chemin, { recursive: true, force: true })
+    for (const chemin of [DOSSIER, join(DONNEES, 'applications/plbls.desktop'), join(DONNEES, 'applications/plbls-partage.desktop'), join(DONNEES, 'icons/hicolor/256x256/apps/plbls.png')]) await rm(chemin, { recursive: true, force: true })
     app.quit()
   }
   return response === 1
+}
+
+const interrogerKwin = async (args, encoding) => (await promisify(execFile)(PARTAGE, args, { encoding, maxBuffer: Infinity })).stdout
+
+function arreterPartage() {
+  partage?.stdin.end()
+  partage = undefined
+}
+
+async function partagerParKwin(demande) {
+  arreterPartage()
+  const p = spawn(PARTAGE, ['publier'])
+  partage = p
+  let erreur = ''
+  p.stdin.on('error', () => {})
+  p.stderr.on('data', (texte) => { erreur += texte })
+  p.stdin.write(`${JSON.stringify(demande)}\n`)
+  const [recu] = await Promise.race([once(p.stdout, 'data'), once(p, 'close').then(() => [])])
+  if (!recu) throw new Error(erreur.trim() || 'partage arrêté')
+  p.on('close', () => {
+    if (partage !== p) return
+    partage = undefined
+    envoyer('partage-natif-fin')
+  })
+  return String(recu).trim()
 }
 
 const commandes = {
@@ -201,14 +230,17 @@ const commandes = {
   fenetre_reduire: () => fenetre.minimize(),
   fenetre_agrandir: () => (fenetre.isMaximized() ? fenetre.unmaximize() : fenetre.maximize()),
   fenetre_fermer: () => fenetre.close(),
+  screen_native_start: partagerParKwin,
+  screen_native_stop: arreterPartage,
   async capture_sources() {
+    if (WAYLAND) return JSON.parse(await interrogerKwin(['sources', String(process.pid)], 'utf8'))
     const miniature = { width: 320, height: 180 }
     const plbls = fenetre.getMediaSourceId().split(':')[1]
     const [ecrans, fenetres] = await Promise.all(['screen', 'window'].map((type) => desktopCapturer.getSources({ types: [type], thumbnailSize: miniature })))
     sources = [...ecrans, ...fenetres.filter((s) => s.id.split(':')[1] !== plbls)]
     return descriptionSources(sources, screen.getAllDisplays(), screen.getPrimaryDisplay().id)
   },
-  capture_miniature: ({ id }) => sources.find((s) => s.id === id)?.thumbnail.toDataURL() ?? '',
+  capture_miniature: async ({ id }) => (WAYLAND ? `data:image/jpeg;base64,${(await interrogerKwin(['apercu', id], 'buffer')).toString('base64')}` : sources.find((s) => s.id === id)?.thumbnail.toDataURL() ?? ''),
   capture_choisir({ id }) {
     if (!sources.some((s) => s.id === id)) throw new Error('source inconnue')
     choisie = id
@@ -237,7 +269,7 @@ async function servir(requete) {
 }
 
 async function partagerEcran(_, rendre) {
-  const [video] = process.env.XDG_SESSION_TYPE === 'wayland' ? await desktopCapturer.getSources({ types: ['screen', 'window'] }).catch(() => []) : [sources.find((s) => s.id === choisie)]
+  const [video] = WAYLAND ? await desktopCapturer.getSources({ types: ['screen', 'window'] }).catch(() => []) : [sources.find((s) => s.id === choisie)]
   choisie = undefined
   rendre(video ? { video } : null)
 }
