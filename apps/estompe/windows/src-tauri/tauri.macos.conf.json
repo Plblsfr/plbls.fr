@@ -3,11 +3,11 @@
   "build": {
     "beforeBuildCommand": {
       "script": "npm run build -- --mode macos",
-      "cwd": "../../../../web/estompe"
+      "cwd": "../../../../web/plbls"
     },
     "beforeDevCommand": {
       "script": "npm run dev -- --mode macos",
-      "cwd": "../../../../web/estompe"
+      "cwd": "../../../../web/plbls"
     }
   },
   "app": {

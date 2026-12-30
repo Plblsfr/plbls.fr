@@ -15,7 +15,7 @@ const RIEN = 'Rien à faire.'
 const SANS_CHANGEMENT = 'Aucun changement visible.'
 const SECTIONS = ['Changelog', 'Note de version (JSON)', 'Déploiement']
 const ETAPES = ['1. Préparer', "2. Déployer, dans l'ordre", '3. Finir']
-const COMPOSE = /^deploy\/[^/]+\/docker-compose\.(.+)\.yml$/
+const COMPOSE = /^deploy\/(?:(?:applis|medias|socle)\/|[^/]+\/docker-compose\.)([^/]+)\.yml$/
 
 export function note(version, entrees) {
   const lignes = (cle) => entrees.flatMap((e) => e.note).filter((n) => n.rubrique === cle).map((n) => n.texte)

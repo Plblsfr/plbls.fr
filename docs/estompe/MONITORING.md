@@ -3,7 +3,7 @@
 ## Sondes simples
 
 - `GET /healthz` (l'API répond) et `GET /readyz` (l'API et PostgreSQL répondent) sur le domaine de l'API : à surveiller avec
-  Uptime Kuma ou équivalent, avec une alerte au bout de 2 échecs.
+  [Vigie](../vigie/README.md).
 - LiveKit : `GET /` sur son domaine répond « OK ».
 
 ## Métriques Prometheus
@@ -51,15 +51,3 @@ groups:
 
 Disque du VPS, mémoire et processeur : `node_exporter` ou les graphes de l'outil de déploiement. Pour le vocal, les métriques de LiveKit
 (`prometheus_port` dans sa configuration) donnent le nombre de salles et de participants.
-
-## Runner CI (act_runner)
-
-À faire sur le VPS (EST-3, lots 1 et 6) :
-
-- Version : `act_runner --version`, mettre à jour si elle est ancienne (la sauvegarde du cache en dépend).
-- Cache : dans `config.yaml` du runner, `cache.enabled: true`, `cache.dir` sur le volume persistant, et si la sauvegarde échoue
-  (connexion refusée, délai dépassé) fixer `cache.host` (IP du runner joignable depuis les conteneurs) et `cache.port`, publier ce port
-  et l'autoriser dans le pare-feu pour le réseau Docker.
-- Charge : surveiller CPU et mémoire du VPS quand les workflows backend et frontend tournent ensemble ; ajuster `runner.capacity`.
-- Disque : un cache Rust pèse 1 à 3 Go par version de `Cargo.lock`. Alerte à 80 % d'occupation, et purge hebdomadaire, par exemple
-  (cron) : `find <cache.dir> -type f -mtime +14 -delete && docker system prune -af --filter until=168h`.

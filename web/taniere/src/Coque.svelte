@@ -1,16 +1,18 @@
 <script lang="ts">
   import { BoutonIcone, EntetePage, fermableParRetour, Icon, pluriel, Segments } from '@plbls/ui-svelte'
-  import { complement } from '$plbls/lib/entete.svelte'
-  import { garderPlace } from '$plbls/lib/place.svelte'
+  import { complement } from '$socle/lib/entete.svelte'
+  import { garderPlace } from '$socle/lib/place.svelte'
   import Avatar from './components/Avatar.svelte'
   import Logo from './components/Logo.svelte'
   import Rechercher from './components/Rechercher.svelte'
+  import { dansLAppli } from './lib/appli'
   import { aTraiter } from './lib/atraiter.svelte'
   import { MENU, ongletDe, pageDe } from './lib/menu'
   import { seDeconnecter } from './lib/porte'
   import { hrefs, lieu, router } from './lib/route.svelte'
   import type { Moi } from './lib/store.svelte'
   import { theme } from './lib/theme.svelte'
+  import { surveiller, verrouiller } from './lib/verrou'
   import Page from './Page.svelte'
 
   let { moi }: { moi: Moi } = $props()
@@ -24,6 +26,7 @@
   const titre = $derived(complement.partie.titre ?? page.nom)
 
   $effect(() => aTraiter.suivre())
+  $effect(() => surveiller(moi.lock_minutes, verrouiller))
   $effect(() => { if (menu) return fermableParRetour(() => (menu = false)) })
   $effect(() => { document.title = `${titre} · Tanière` })
   function touche(e: KeyboardEvent) {
@@ -52,8 +55,9 @@
       <Avatar nom={moi.name} cle={moi.sub} />
       <span class="v-ell">{moi.name}</span>
       <BoutonIcone icone={theme.sombre ? 'soleil' : 'lune'} label={theme.sombre ? 'Passer au clair' : 'Passer au sombre'} onclick={() => theme.basculer()} />
-      <BoutonIcone icone="sortie" label="Se déconnecter" onclick={() => seDeconnecter(moi.gateway, moi.plbls)} />
+      <BoutonIcone icone="sortie" label="Se déconnecter" onclick={() => seDeconnecter(moi.gateway, dansLAppli() ? location.origin : moi.plbls)} />
     </div>
+    <button class="ad-lien" onclick={verrouiller}><Icon name="cadenas" size={18} />Verrouiller</button>
     <a class="ad-lien" href={moi.plbls}><Icon name="plbls" size={18} />Ouvrir Plbls</a>
   </aside>
   <button class="ad-voile" aria-label="Fermer le menu" onclick={() => (menu = false)}></button>

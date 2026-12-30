@@ -1,40 +1,29 @@
 # Vigie
 
-Page d'état des services de plbls.fr, sur `https://status.plbls.fr` : ce qui fonctionne, ce qui est en panne, la disponibilité jour par
-jour sur 90 jours et les derniers incidents. Les surveillances se gèrent dans [Tanière](../taniere/README.md).
+Page d'état publique : ce qui marche, ce qui est en panne, 90 jours de disponibilité. Les surveillances se règlent dans [Tanière](../taniere/README.md), Machines. Logo : [`logo/vigie.svg`](logo/vigie.svg).
 
-## Page publique
+```mermaid
+stateDiagram-v2
+  [*] --> EnLigne
+  EnLigne --> Doute : 1 échec
+  Doute --> EnLigne : réussite
+  Doute --> EnPanne : 2e échec, incident daté du premier
+  EnPanne --> EnLigne : réussite, fin de l'incident
+```
 
-Ouverte à tous, sans compte. Elle ne montre que les surveillances marquées visibles, avec leur nom, leur groupe et leur temps de réponse,
-jamais leur adresse ni le détail d'une erreur. Elle se met à jour toutes les 30 secondes.
-
-## Administration
-
-Dans Tanière, Machines › Surveillances (jeton `TANIERE_TOKEN`). On y ajoute, modifie,
-met en pause et supprime les surveillances :
+Code : [`api/vigie`](../../api/vigie/README.md) et [`web/vigie`](../../web/vigie). Routes : [`openapi.yaml`](openapi.yaml).
 
 | Réglage | Valeurs |
 |---|---|
-| Type | site ou API (`http://`, `https://`), port TCP (`hôte:port`) |
-| Fréquence | de 30 secondes à 1 heure |
-| Délai maximal | 1 à 30 secondes, au-delà la vérification échoue |
-| Code HTTP attendu | un code précis ; vide : tout code 2xx, après 3 redirections au plus ; un code 3xx : la redirection elle-même est vérifiée, sans être suivie |
-| Texte attendu | cherché dans le premier Mio de la réponse, facultatif |
+| Type | site ou API, ou port TCP (`hôte:port`) |
+| Fréquence, délai | 30 secondes à 1 heure ; 1 à 30 secondes |
+| Code attendu | vide : tout 2xx, après 3 redirections au plus ; un 3xx est vérifié sans être suivi |
+| Texte attendu | dans le premier Mio, facultatif |
 | Visibilité | page publique, ou administration seulement |
 
-Une adresse interne à la stack est acceptée (`http://aegis:8080/healthz`) : seuls les administrateurs peuvent en ajouter.
-
-## Règles
-
-- Un service est « en panne » après 2 échecs de suite ; l'incident commence au premier. Il se termine à la première réussite.
-- La disponibilité est la part des vérifications réussies. Les jours suivent le fuseau Europe/Paris ; un jour sans mesure reste vide.
-- Changer l'adresse ou le type, mettre en pause ou reprendre remet l'état à zéro et clôt l'incident en cours. L'historique est gardé.
-- Supprimer une surveillance efface son historique.
-
-## Limites
-
-- Vigie tourne sur le même serveur que les services qu'elle surveille : si le serveur ou son réseau tombe, la page tombe avec lui.
-- Aucune alerte n'est envoyée en cas de panne.
+- La page publique ne montre jamais une adresse ni le détail d'une erreur.
+- Changer l'adresse ou le type, ou mettre en pause, remet l'état à zéro et garde l'historique. Supprimer efface tout.
+- Vigie tourne sur le serveur qu'elle surveille : si le serveur tombe, elle tombe aussi. Elle n'envoie aucune alerte.
 
 ## Mise en service
 

@@ -3,12 +3,15 @@
 pub mod arr;
 pub mod bencode;
 pub mod config;
+pub mod crossseed;
 pub mod depots;
+pub mod disques;
 pub mod etat;
 pub mod fiche;
 pub mod garde;
 pub mod http;
 pub mod interne;
+pub mod outils;
 pub mod qbittorrent;
 pub mod routes;
 pub mod sante;

@@ -1,0 +1,63 @@
+http:
+  middlewares:
+    tailnet:
+      ipAllowList:
+        sourceRange:
+          - 100.64.0.0/10
+  routers:
+    coolify:
+      rule: Host(`coolify.__DOMAINE__`)
+      entryPoints: [https]
+      middlewares: [tailnet]
+      service: coolify
+      tls:
+        certResolver: letsencrypt
+    radarr:
+      rule: Host(`radarr.__DOMAINE__`)
+      entryPoints: [https]
+      middlewares: [tailnet]
+      service: radarr
+      tls:
+        certResolver: letsencrypt
+    sonarr:
+      rule: Host(`sonarr.__DOMAINE__`)
+      entryPoints: [https]
+      middlewares: [tailnet]
+      service: sonarr
+      tls:
+        certResolver: letsencrypt
+    prowlarr:
+      rule: Host(`prowlarr.__DOMAINE__`)
+      entryPoints: [https]
+      middlewares: [tailnet]
+      service: prowlarr
+      tls:
+        certResolver: letsencrypt
+    qbittorrent:
+      rule: Host(`qbittorrent.__DOMAINE__`)
+      entryPoints: [https]
+      middlewares: [tailnet]
+      service: qbittorrent
+      tls:
+        certResolver: letsencrypt
+  services:
+    coolify:
+      loadBalancer:
+        servers:
+          - url: http://coolify:8080
+    radarr:
+      loadBalancer:
+        servers:
+          - url: http://radarr:7878
+    sonarr:
+      loadBalancer:
+        servers:
+          - url: http://sonarr:8989
+    prowlarr:
+      loadBalancer:
+        servers:
+          - url: http://prowlarr:9696
+    qbittorrent:
+      loadBalancer:
+        servers:
+          - url: http://gluetun:8080

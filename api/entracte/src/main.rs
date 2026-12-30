@@ -18,18 +18,6 @@ async fn arret() {
 async fn main() -> anyhow::Result<()> {
     commun::journal::initialiser("entracte");
     let env = commun::env::Env::charger();
-    if std::env::args().nth(1).as_deref() == Some(entracte::import_estompe::COMMANDE) {
-        match entracte::import_estompe::lancer(|k| env.get(k)).await {
-            Ok(rapport) => {
-                print!("{rapport}");
-                return Ok(());
-            }
-            Err(e) => {
-                eprintln!("{e}");
-                std::process::exit(1);
-            }
-        }
-    }
     if std::env::args().nth(1).as_deref() == Some(entracte::sablier::COMMANDE) {
         match entracte::sablier::lancer(|k| env.get(k)).await {
             Ok(rapport) => {

@@ -8,24 +8,15 @@ use serde_json::{Value, json};
 
 use crate::{
     arr::{Client, Service},
-    config::Arr,
     etat::AppState,
     http::{indisponible, introuvable, ok, sans_contenu},
+    outils::{self, Outil},
     qbittorrent,
 };
 
-fn config_de(state: &AppState, service: Service) -> Option<&Arr> {
-    let c = state.config();
-    match service {
-        Service::Radarr => c.radarr.as_ref(),
-        Service::Sonarr => c.sonarr.as_ref(),
-        Service::Lidarr => c.lidarr.as_ref(),
-        Service::Prowlarr => c.prowlarr.as_ref(),
-    }
-}
-
 pub fn client(state: &AppState, service: Service) -> Option<Client<'_>> {
-    config_de(state, service).map(|arr| Client::new(service, arr, state.http()))
+    let arr = state.outils().arr(service)?;
+    Some(Client::new(service, arr, state.http()))
 }
 
 fn non_configure(service: Service) -> Response {
@@ -39,11 +30,13 @@ fn injoignable(service: Service, e: &str) -> Response {
     indisponible("upstream", &format!("{} : {e}", service.nom()))
 }
 
-fn fiche(cle: &str, nom: &str) -> Value {
+fn fiche(o: &Outil) -> Value {
     json!({
-        "key": cle,
-        "name": nom,
-        "configured": false,
+        "key": o.id,
+        "kind": o.genre,
+        "name": o.nom,
+        "role": o.role,
+        "configured": o.complet(),
         "reachable": false,
         "version": null,
         "error": null,
@@ -65,15 +58,14 @@ fn noter(fiche: &mut Value, quoi: &str, e: String) {
     }
 }
 
-async fn relever(state: &AppState, service: Service) -> Releve {
+async fn relever_arr(state: &AppState, service: Service, fiche: Value) -> Releve {
     let mut r = Releve {
-        fiche: fiche(service.cle(), service.nom()),
+        fiche,
         ..Releve::default()
     };
     let Some(c) = client(state, service) else {
         return r;
     };
-    r.fiche["configured"] = json!(true);
     match c.version().await {
         Ok(v) => {
             r.fiche["reachable"] = json!(true);
@@ -106,12 +98,10 @@ async fn relever(state: &AppState, service: Service) -> Releve {
     r
 }
 
-async fn relever_qbittorrent(state: &AppState) -> Value {
-    let mut f = fiche("qbittorrent", "qBittorrent");
-    let Some(cfg) = state.config().qbittorrent.as_ref() else {
+async fn relever_qbittorrent(state: &AppState, mut f: Value) -> Value {
+    let Some(cfg) = state.outils().qbittorrent() else {
         return f;
     };
-    f["configured"] = json!(true);
     let c = qbittorrent::Client::new(cfg, state.http(), state.session_qbittorrent());
     match c.version().await {
         Ok(v) => {
@@ -130,25 +120,49 @@ async fn relever_qbittorrent(state: &AppState) -> Value {
     f
 }
 
+async fn relever(state: AppState, outil: Outil) -> Releve {
+    let mut f = fiche(&outil);
+    if let Some(service) = Service::par_cle(&outil.genre) {
+        return relever_arr(&state, service, f).await;
+    }
+    if outil.genre == "qbittorrent" {
+        f = relever_qbittorrent(&state, f).await;
+    } else if outil.complet() {
+        match outils::sonder(state.http(), &outil).await {
+            Ok(version) => {
+                f["reachable"] = json!(true);
+                f["version"] = json!(version);
+            }
+            Err(e) => f["error"] = json!(e),
+        }
+    }
+    Releve {
+        fiche: f,
+        ..Releve::default()
+    }
+}
+
 pub async fn etat(State(state): State<AppState>) -> Response {
-    let (radarr, sonarr, lidarr, prowlarr, qbittorrent) = tokio::join!(
-        relever(&state, Service::Radarr),
-        relever(&state, Service::Sonarr),
-        relever(&state, Service::Lidarr),
-        relever(&state, Service::Prowlarr),
-        relever_qbittorrent(&state),
-    );
+    let taches: Vec<_> = state
+        .outils()
+        .liste()
+        .iter()
+        .filter(|o| o.actif)
+        .map(|o| tokio::spawn(relever(state.clone(), o.clone())))
+        .collect();
     let mut services = Vec::new();
     let mut dossiers = Vec::new();
     let mut bloques = Vec::new();
     let mut indexeurs = Vec::new();
-    for r in [radarr, sonarr, lidarr, prowlarr] {
+    for t in taches {
+        let Ok(r) = t.await else {
+            return crate::http::interne();
+        };
         services.push(r.fiche);
         dossiers.extend(r.dossiers);
         bloques.extend(r.bloques);
         indexeurs.extend(r.indexeurs);
     }
-    services.push(qbittorrent);
     ok(&json!({
         "services": services,
         "indexers": indexeurs,

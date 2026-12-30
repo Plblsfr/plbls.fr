@@ -1,16 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <defs>
-    <filter id="ombre" x="-20%" y="-20%" width="140%" height="140%">
-      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000000" flood-opacity="0.45"/>
-    </filter>
-    <mask id="trou">
-      <rect width="128" height="128" fill="#fff"/>
-      <circle cx="64" cy="79" r="7" fill="#000"/>
-      <rect x="61" y="82" width="6" height="12" rx="3" fill="#000"/>
-    </mask>
-  </defs>
-  <rect x="8" y="8" width="112" height="112" rx="28" fill="#121212" filter="url(#ombre)"/>
-  <rect x="14" y="70" width="100" height="26" rx="13" fill="#e07a9a" transform="rotate(-6 64 64)"/>
-  <path d="M46 62V50a18 18 0 0 1 36 0V62" fill="none" stroke="#ededed" stroke-width="10" stroke-linecap="round"/>
-  <rect x="36" y="58" width="56" height="48" rx="14" fill="#ededed" mask="url(#trou)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<title>security</title>
+<circle cx="128" cy="128" r="124" fill="#fde8ef"/>
+<circle cx="128" cy="98" r="74" fill="#f3b3c8"/>
+<g transform="translate(128 104) scale(0.7) translate(-128 -128)">
+<path fill="#3a3550" stroke="#3a3550" stroke-width="0.8" stroke-linejoin="round" d="M52 26L100 70L60 98ZM196 98L156 70L204 26ZM58 44L90 72L64 90ZM192 90L166 72L198 44ZM104 118L80 126L60 98L100 70ZM156 70L196 98L176 126L152 118ZM80 126L58 160L26 152L60 98ZM196 98L230 152L198 160L176 126ZM90 198L38 194L58 160L80 126ZM176 126L198 160L218 194L166 198ZM96 150L80 126L104 118ZM152 118L176 126L160 150ZM80 126L96 150L112 176L110 214L90 198ZM166 198L146 214L144 176L160 150L176 126ZM38 194L90 198L110 214L80 212ZM176 212L146 214L166 198L218 194Z"/>
+<path fill="#fde8ef" stroke="#fde8ef" stroke-width="0.8" stroke-linejoin="round" d="M128 112L104 118L100 70L128 60ZM128 60L156 70L152 118L128 112ZM104 118L128 112L128 176L112 176ZM144 176L128 176L128 112L152 118ZM104 118L112 176L96 150ZM160 150L144 176L152 118ZM112 176L128 176L128 234L110 214ZM146 214L128 234L128 176L144 176Z"/>
+<path fill="#101010" stroke="#101010" stroke-width="0.8" stroke-linejoin="round" d="M110 168L128 164L128 190ZM128 190L128 164L146 168Z"/>
+<circle cx="96" cy="130" r="10" fill="#101010"/>
+<circle cx="160" cy="130" r="10" fill="#101010"/>
+<circle cx="99" cy="126" r="3.5" fill="#ffffff"/>
+<circle cx="157" cy="126" r="3.5" fill="#ffffff"/>
+<path d="M128 190Q120 204 104 198M128 190Q136 204 152 198" fill="none" stroke="#3a3550" stroke-width="6" stroke-linecap="round"/>
+</g>
+<path fill="#fde8ef" d="M40 159H216V190H40Z"/>
+<path fill="#8f7fae" stroke="#fde8ef" stroke-width="6" stroke-linejoin="round" d="M29.900000000000006 182H58V162H90V182H106V162H150V182H166V162H198V182H226.1A112 112 0 0 1 29.900000000000006 182Z"/>
+<path d="M44 200H70M186 200H212M70 218H90M166 218H186" fill="none" stroke="#3a3550" stroke-width="6" stroke-linecap="round"/>
+<path fill="#3a3550" d="M108 240V216A20 20 0 0 1 148 216V240Z"/>
+<circle cx="128" cy="128" r="112" fill="none" stroke="#3a3550" stroke-width="12"/>
 </svg>

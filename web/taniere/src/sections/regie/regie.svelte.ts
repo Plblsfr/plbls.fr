@@ -1,5 +1,5 @@
 import { ApiError } from '../../lib/api'
-import { notify } from '$plbls/lib/ui'
+import { notify } from '$socle/lib/ui'
 import { CHUNK, regieApi, type DepositFile, type Downloads } from './regie'
 
 type Lire = (since?: number) => Promise<Downloads>

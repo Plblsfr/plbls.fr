@@ -8,7 +8,6 @@ members = [
   "api/sablier",
   "api/regie",
   "api/tirelire",
-  "api/griffon",
   "api/escale",
   "api/pellicule",
   "api/vigie",

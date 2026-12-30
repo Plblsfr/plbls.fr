@@ -131,7 +131,7 @@ pub async fn env_avec(regler: impl FnOnce(&mut Config)) -> Env {
             .expect("configuration de test");
     cfg.jeton_taniere = "admin".into();
     regler(&mut cfg);
-    let state = AppState::new(cfg);
+    let state = AppState::new(cfg).expect("outils");
     Env {
         app: routes::routeur(state.clone()),
         state,

@@ -1,5 +1,5 @@
-import { label, REPORT_CATEGORIES, REPORT_PLATFORMS, REPORT_STATUS } from '$plbls/sections/signalements/libelles'
-import type { ReportStatus } from '$plbls/lib/types'
+import { label, REPORT_CATEGORIES, REPORT_PLATFORMS, REPORT_STATUS } from '$socle/lib/signalements'
+import type { ReportStatus } from '$apps/estompe/lib/types'
 
 export const annonceDe = (statut: ReportStatus, titre: string, categorie = '') => `${categorie === 'interface' ? 'Ton idée' : 'Ton signalement'} « ${titre} » ${{
   new: 'est de nouveau à traiter.',

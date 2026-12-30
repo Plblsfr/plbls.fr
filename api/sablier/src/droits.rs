@@ -320,7 +320,7 @@ mod tests {
             }
         );
         assert_eq!(accordee(&v, "regie:access"), Some(false));
-        assert_eq!(accordee(&v, "griffon:access"), None);
+        assert_eq!(accordee(&v, "tirelire:access"), None);
         assert_eq!(lire_effectifs(&json!({})), Droits::default());
     }
 

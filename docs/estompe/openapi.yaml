@@ -79,7 +79,7 @@ paths:
       summary: Demander l'accès à Plbls ou à un service, même sans compte Estompe. Une demande par service ; les administrateurs des accès reçoivent un message privé
       requestBody:
         required: true
-        content: {application/json: {schema: {type: object, required: [service], properties: {service: {type: string, enum: [estompe, films, stats, tirelire, griffon, pellicule, voyages]}}}}}
+        content: {application/json: {schema: {type: object, required: [service], properties: {service: {type: string, enum: [estompe, films, stats, tirelire, pellicule, voyages]}}}}}
       responses:
         "200": {description: ok, content: {application/json: {schema: {type: object, properties: {state: {type: string, enum: [pending, refused, granted]}}}}}}
         "400": {description: service inconnu}
@@ -1915,8 +1915,8 @@ paths:
   /music/similar:
     get:
       tags: [vocal]
-      summary: Morceaux proches d'un morceau écouté (ListenBrainz)
-      description: "Paramètres `artist` et `title` (300 caractères au plus), nettoyés avant l'envoi (« (Clip officiel) », artiste répété). Renvoie jusqu'à 20 morceaux `[{title, artist}]`, proches du morceau puis, s'il y en a moins de 5, d'artistes proches ; liste vide si le morceau est inconnu. Aucun appel à YouTube : l'ajout passe par `GET /music/search`. Réponses gardées 24 h, pannes 5 minutes (502 `music_unavailable`) ; hors cache, 30 requêtes par minute et par personne, partagées avec la recherche (429)."
+      summary: Morceaux proches d'un morceau écouté (ListenBrainz, sinon même artiste sur YouTube)
+      description: "Paramètres `artist` et `title` (300 caractères au plus), nettoyés avant l'envoi (« (Clip officiel) », artiste répété). Renvoie jusqu'à 20 morceaux `[{title, artist}]`, proches du morceau puis, s'il y en a moins de 5, d'artistes proches ; si ListenBrainz ne propose rien, d'autres morceaux du même artiste trouvés sur YouTube (une recherche par artiste et par 24 h, seulement avec `YOUTUBE_API_KEY`) ; liste vide sinon. L'ajout passe par `GET /music/search`. Réponses gardées 24 h, pannes 5 minutes (502 `music_unavailable`) ; hors cache, 30 requêtes par minute et par personne, partagées avec la recherche (429)."
       parameters:
         - {name: artist, in: query, required: true, schema: {type: string, maxLength: 300}}
         - {name: title, in: query, required: true, schema: {type: string, maxLength: 300}}

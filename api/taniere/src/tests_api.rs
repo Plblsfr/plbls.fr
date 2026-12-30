@@ -52,6 +52,151 @@ async fn seul_un_administrateur_avec_double_authentification_entre() {
 }
 
 #[tokio::test]
+async fn une_session_ouverte_ne_suffit_pas_sans_deverrouiller() {
+    let Some(e) = env().await else { return };
+    let ferme = async |qui: &str| {
+        for (methode, chemin) in [
+            ("GET", "/api/moi"),
+            ("GET", "/api/variables"),
+            ("POST", "/api/deploiement/arreter"),
+            ("GET", "/api/aegis/v1/admin/roles"),
+            ("DELETE", "/api/aegis/v1/admin/bindings/1"),
+        ] {
+            let r = e.appel(qui, methode, chemin, Some(URL), None).await;
+            let code = r.json()["error"].as_str().map(str::to_string);
+            assert_eq!(
+                (r.statut, code.as_deref()),
+                (StatusCode::UNAUTHORIZED, Some("locked")),
+                "{qui} {chemin}"
+            );
+        }
+    };
+    ferme("camille").await;
+    assert_eq!(e.service.appels(), 0);
+    let defi = e
+        .envoyer("camille", "POST", "/api/verrou/defi", &json!({}))
+        .await;
+    assert_eq!(defi.json(), json!({"passkey": null, "otp": true}));
+    let r = e.ouvrir("camille", "000000").await;
+    assert_eq!(
+        (r.statut, r.json()["message"].clone()),
+        (StatusCode::FORBIDDEN, json!("faux"))
+    );
+    assert_eq!(
+        e.ouvrir("camille", "panne").await.statut,
+        StatusCode::BAD_GATEWAY
+    );
+    ferme("camille").await;
+    assert_eq!(
+        e.ouvrir("alice", "123456").await.json()["error"],
+        "not_admin"
+    );
+    assert_eq!(
+        e.appel("camille", "POST", "/api/verrou", Some("https://x.fr"), None)
+            .await
+            .json()["error"],
+        "bad_origin"
+    );
+
+    assert_eq!(
+        e.ouvrir("camille", "123456").await.statut,
+        StatusCode::NO_CONTENT
+    );
+    let moi = e.get("camille", "/api/moi").await;
+    assert_eq!(moi.json()["lock_minutes"], 10);
+    ferme("dominique").await;
+    let r = e
+        .appel("camille", "DELETE", "/api/verrou", Some(URL), None)
+        .await;
+    assert_eq!(r.statut, StatusCode::NO_CONTENT);
+    ferme("camille").await;
+}
+
+#[tokio::test]
+async fn le_verrou_se_ferme_sans_activite() {
+    let Some(mut e) = env().await else { return };
+    let mut cfg = e.state.config().clone();
+    cfg.verrou_minutes = 0;
+    let state = crate::AppState::new(cfg, e.state.pool().clone());
+    e.app = crate::routes::routeur(state);
+    assert_eq!(
+        e.ouvrir("root", "123456").await.statut,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(e.get("root", "/api/moi").await.json()["error"], "locked");
+}
+
+#[tokio::test]
+async fn un_telephone_enregistre_ouvre_le_verrou_par_sa_signature() {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    use ring::{
+        rand::SystemRandom,
+        signature::{ECDSA_P256_SHA256_ASN1_SIGNING, EcdsaKeyPair, KeyPair},
+    };
+    let Some(e) = env().await else { return };
+    let hasard = SystemRandom::new();
+    let paire = || {
+        let der = EcdsaKeyPair::generate_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, &hasard).unwrap();
+        EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, der.as_ref(), &hasard).unwrap()
+    };
+    let (bonne, autre) = (paire(), paire());
+    let signer = |p: &EcdsaKeyPair, defi: &str| json!({"signature": STANDARD.encode(p.sign(&hasard, defi.as_bytes()).unwrap())});
+    let nouveau = json!({"name": "Pixel", "key": STANDARD.encode(bonne.public_key())});
+    let base = "/api/verrou/appareils";
+    let ferme = e.envoyer("camille", "POST", base, &nouveau).await;
+    assert_eq!(ferme.json()["error"], "locked");
+    for faux in [
+        json!({"name": "Pixel", "key": "AAAA"}),
+        json!({"name": " ", "key": nouveau["key"]}),
+    ] {
+        let r = e.envoyer("root", "POST", base, &faux).await;
+        assert_eq!(r.statut, StatusCode::BAD_REQUEST);
+    }
+    let r = e.envoyer("root", "POST", base, &nouveau).await;
+    assert_eq!(r.statut, StatusCode::CREATED);
+    let id = r.json()["id"].as_str().unwrap().to_string();
+    let (chemin_defi, chemin_ouvrir) = (format!("{base}/{id}/defi"), format!("{base}/{id}/ouvrir"));
+    let defier = async || {
+        let r = e.envoyer("root", "POST", &chemin_defi, &json!({})).await;
+        r.json()["challenge"].as_str().unwrap().to_string()
+    };
+    let ouvrir = async |preuve: &Value| {
+        let r = e.envoyer("root", "POST", &chemin_ouvrir, preuve).await;
+        (r.statut, r.json()["error"].as_str().map(str::to_string))
+    };
+    let refus = (StatusCode::FORBIDDEN, Some("device_refused".to_string()));
+
+    e.appel("root", "DELETE", "/api/verrou", Some(URL), None)
+        .await;
+    assert_eq!(e.get("root", base).await.json()["error"], "locked");
+    assert_eq!(ouvrir(&signer(&bonne, "sans défi")).await, refus);
+    let defi = defier().await;
+    assert_eq!(ouvrir(&signer(&autre, &defi)).await, refus);
+    assert_eq!(ouvrir(&signer(&bonne, &defi)).await, refus);
+    assert_eq!(e.get("root", "/api/moi").await.json()["error"], "locked");
+    let preuve = signer(&bonne, &defier().await);
+    assert_eq!(ouvrir(&preuve).await, (StatusCode::NO_CONTENT, None));
+    assert_eq!(e.get("root", "/api/moi").await.statut, StatusCode::OK);
+    assert_eq!(ouvrir(&preuve).await, refus);
+
+    e.ouvrir("camille", "123456").await;
+    assert_eq!(e.get("camille", base).await.json(), json!([]));
+    for (methode, chemin) in [("POST", &chemin_defi), ("DELETE", &format!("{base}/{id}"))] {
+        let r = e.envoyer("camille", methode, chemin, &json!({})).await;
+        assert_eq!(r.statut, StatusCode::NOT_FOUND, "{chemin}");
+    }
+    let liste = e.get("root", base).await.json();
+    assert_eq!(liste[0]["name"], "Pixel");
+    assert!(liste[0]["used_at"].is_string());
+    let r = e
+        .envoyer("root", "DELETE", &format!("{base}/{id}"), &json!({}))
+        .await;
+    assert_eq!(r.statut, StatusCode::NO_CONTENT);
+    let r = e.envoyer("root", "POST", &chemin_defi, &json!({})).await;
+    assert_eq!(r.statut, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
 async fn le_relais_porte_le_jeton_et_rien_du_navigateur() {
     let Some(e) = env().await else { return };
     let v = json!({"a": 1});
@@ -367,11 +512,7 @@ async fn les_etapes_se_suivent_et_l_ordre_est_garde() {
         .iter()
         .map(|s| s["name"].as_str().unwrap())
         .collect();
-    assert_eq!(
-        noms,
-        ["aegis", "security"],
-        "Tanière ne se redéploie pas elle-même"
-    );
+    assert_eq!(noms, ["aegis", "security", "taniere"]);
     assert_eq!(v["order"], Value::Null);
     let lancer = |steps: Value| {
         let e = &e;
@@ -386,7 +527,7 @@ async fn les_etapes_se_suivent_et_l_ordre_est_garde() {
             .statut
         }
     };
-    for faux in [json!([]), json!([["u3"]]), json!([["u1", "u1"]])] {
+    for faux in [json!([]), json!([["inconnu"]]), json!([["u1", "u1"]])] {
         assert_eq!(lancer(faux).await, StatusCode::BAD_REQUEST);
     }
     assert_eq!(
@@ -402,6 +543,8 @@ async fn les_etapes_se_suivent_et_l_ordre_est_garde() {
         .map(|t| t["state"].as_str().unwrap())
         .collect();
     assert_eq!(etats, ["ok", "ok"], "{fin}");
+    assert!(fin["seconds"].is_u64(), "{fin}");
+    assert!(fin["tasks"][1]["seconds"].is_u64(), "{fin}");
     assert_eq!(machine.lock().unwrap().lances, ["u1", "u2"]);
     let v = e.get("root", "/api/deploiement/services").await.json();
     assert_eq!(v["order"], json!([["u1"], ["u2"]]));
@@ -439,11 +582,15 @@ async fn un_echec_arrete_la_suite() {
 struct Coffre {
     envs: std::collections::BTreeMap<String, std::collections::BTreeMap<String, String>>,
     relances: Vec<String>,
+    lus: Vec<String>,
     panne: bool,
 }
 
 fn coolify_et_depot(c: &Arc<Mutex<Coffre>>, r: &Requete) -> Reponse {
     let mut c = c.lock().unwrap();
+    if r.methode == "GET" {
+        c.lus.push(r.chemin.clone());
+    }
     match r.chemin.as_str() {
         "/contents/variables.toml" if r.entete("authorization") == "Bearer jeton-depot" => {
             assert_eq!(r.query, "ref=main");
@@ -534,12 +681,19 @@ async fn les_variables_se_lisent_s_ecrivent_et_relancent_leurs_services() {
     assert_eq!(r.statut, StatusCode::BAD_GATEWAY);
     assert!(r.texte().contains("Déjà enregistré dans aegis"));
     assert!(coffre.lock().unwrap().relances.is_empty());
+    let attendent = || async { e.get("root", "/api/variables").await.json()["pending"].clone() };
+    assert_eq!(attendent().await, json!(["aegis"]));
 
     coffre.lock().unwrap().panne = false;
+    let seul = json!({"save_only": true, "changes": [{"name": "A_TOKEN", "value": "neuf", "to": ["taniere"]}]});
+    let r = poster("/api/variables/appliquer", seul).await;
+    assert_eq!(r.json()["restarting"], json!([]), "{}", r.texte());
+    assert!(coffre.lock().unwrap().relances.is_empty());
+    assert_eq!(attendent().await, json!(["aegis", "taniere"]));
     let r = poster("/api/variables/appliquer", tout.clone()).await;
     assert_eq!(
         r.json()["restarting"],
-        json!(["aegis", "vigie"]),
+        json!(["aegis", "taniere", "vigie"]),
         "{}",
         r.texte()
     );
@@ -555,6 +709,110 @@ async fn les_variables_se_lisent_s_ecrivent_et_relancent_leurs_services() {
     }
     let v = e.get("root", "/api/deploiement/services").await.json();
     assert_eq!(v["order"], Value::Null);
+    assert_eq!(attendent().await, json!(["taniere"]));
+    let r = e
+        .envoyer("root", "DELETE", "/api/variables/attente", &json!({}))
+        .await;
+    assert_eq!(r.statut, StatusCode::NO_CONTENT);
+    assert_eq!(attendent().await, json!([]));
+    let r = poster("/api/variables/appliquer", json!({"changes": []})).await;
+    assert_eq!(r.statut, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn taniere_se_redemarre_et_montre_le_resultat_a_son_retour() {
+    let coffre = Arc::<Mutex<Coffre>>::default();
+    let c = coffre.clone();
+    let Some(e) = env_avec(move |r| coolify_et_depot(&c, r)).await else {
+        return;
+    };
+    crate::deploiement::reprendre(&e.state).await.unwrap();
+    let lu = || async { e.get("root", "/api/deploiement").await.json()["current"].clone() };
+    assert_eq!(lu().await, Value::Null);
+    let steps = json!({"steps": [["taniere"]]});
+    let r = e
+        .envoyer("root", "POST", "/api/deploiement/lancer", &steps)
+        .await;
+    assert_eq!(r.statut, StatusCode::NO_CONTENT);
+    for _ in 0..400 {
+        if !coffre.lock().unwrap().relances.is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(coffre.lock().unwrap().relances, ["taniere?latest=true"]);
+    *e.state.livraison().lock().unwrap() = None;
+    let avant = json!([
+        {"uuid": "vigie", "name": "vigie", "step": 1, "state": "ok", "message": null, "seconds": 40},
+        {"uuid": "taniere", "name": "taniere", "step": 2, "state": "en-cours", "message": null, "seconds": null, "left_at": 45}
+    ]);
+    sqlx::query("UPDATE deploiements SET resultat = $1, lance_a = now() - interval '60 s'")
+        .bind(avant)
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    crate::deploiement::reprendre(&e.state).await.unwrap();
+    let fin = lu().await;
+    assert_eq!(fin["finished"], true);
+    assert_eq!(fin["tasks"][1]["state"], "ok");
+    assert_eq!(fin["seconds"], 60);
+    assert_eq!(fin["tasks"][0]["seconds"], 40);
+    assert_eq!(fin["tasks"][1]["seconds"], 15);
+    let h = e.get("root", "/api/deploiement/historique").await.json();
+    assert!(h[0]["finished_at"].is_string());
+}
+
+#[tokio::test]
+async fn les_variables_ne_se_relisent_que_si_besoin() {
+    let coffre = Arc::<Mutex<Coffre>>::default();
+    let poser = |s: &str, v: &str| {
+        let mut c = coffre.lock().unwrap();
+        c.envs
+            .entry(s.into())
+            .or_default()
+            .insert("A_TOKEN".into(), v.into());
+    };
+    let lus = || std::mem::take(&mut coffre.lock().unwrap().lus);
+    poser("aegis", "un");
+    let c = coffre.clone();
+    let Some(e) = env_avec(move |r| coolify_et_depot(&c, r)).await else {
+        return;
+    };
+    let v = e.get("root", "/api/variables").await.json();
+    assert_eq!(lus().len(), 7);
+    assert_eq!(
+        e.get("root", "/api/variables").await.json()["stored"],
+        v["stored"]
+    );
+    assert!(lus().is_empty());
+
+    poser("aegis", "deux");
+    let demande = json!({"name": "A_TOKEN", "service": "aegis"});
+    let r = e
+        .envoyer("root", "POST", "/api/variables/reveler", &demande)
+        .await;
+    assert_eq!(r.json()["value"], "deux");
+    assert_eq!(lus(), ["/api/v1/services/aegis/envs"]);
+
+    poser("aegis", "trois");
+    let copie = json!({"changes": [{"name": "A_TOKEN", "to": ["vigie"]}]});
+    let r = e
+        .envoyer("root", "POST", "/api/variables/appliquer", &copie)
+        .await;
+    assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+    assert_eq!(coffre.lock().unwrap().envs["vigie"]["A_TOKEN"], "trois");
+    assert!(
+        !lus()
+            .iter()
+            .any(|c| c.contains("taniere") || c.contains("contents"))
+    );
+    let v = e.get("root", "/api/variables").await.json();
+    assert_eq!(v["variables"][1]["places"][1]["in_coolify"], true);
+
+    lus();
+    e.get("root", "/api/variables?fresh=true").await;
+    assert!(lus().iter().any(|c| c == "/contents/variables.toml"));
+    attendre_la_fin_ou(&e, &coffre, 1).await;
 }
 
 async fn attendre_la_fin_ou(e: &Env, c: &Arc<Mutex<Coffre>>, relances: usize) {

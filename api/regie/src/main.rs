@@ -24,9 +24,16 @@ async fn main() -> anyhow::Result<()> {
         }
     };
     let port = cfg.port;
+    let state = match regie::AppState::new(cfg) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("{e}");
+            std::process::exit(1);
+        }
+    };
     let listener =
         tokio::net::TcpListener::bind(SocketAddr::from((Ipv4Addr::UNSPECIFIED, port))).await?;
     tracing::info!("regie sur :{port}");
-    regie::serve(listener, regie::AppState::new(cfg), arret()).await?;
+    regie::serve(listener, state, arret()).await?;
     Ok(())
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { config } from '../../../../web/estompe/src/lib/config'
+import { config } from '../../../../web/socle/lib/config'
 import { linkAction, openFromNotification } from './links'
 
 describe('openFromNotification', () => {

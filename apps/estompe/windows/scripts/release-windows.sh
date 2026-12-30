@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compile l'installeur Windows signé et prépare le dossier à publier (latest.json + installeur + .sig) dans web/estompe/plateforme/dist-updates/.
+# Compile l'installeur Windows signé et prépare le dossier à publier (latest.json + installeur + .sig) dans web/plbls/plateforme/dist-updates/.
 # Usage : apps/estompe/windows/scripts/release-windows.sh "Notes de version"   (en CI la version est calculée d'après l'historique ; en local, augmenter `version` dans tauri.conf.json et Cargo.toml)
 # Prérequis : npm ci à la racine du dépôt (workspace npm : le CLI Tauri est dans son node_modules).
 # Mise à jour forcée, version minimale et message : api/estompe/core/updates.json (voir scripts/estompe/update-policy.mjs).
@@ -25,7 +25,7 @@ tauri build "${RUNNER[@]}" --target "$TARGET" --bundles nsis -- --profile "$PROF
 VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
 SRC=src-tauri/target/$TARGET/$PROFILE/bundle/nsis
 EXE="Estompe_${VERSION}_x64-setup.exe"
-OUT=../../../web/estompe/plateforme/dist-updates
+OUT=../../../web/plbls/plateforme/dist-updates
 mkdir -p $OUT && find $OUT -type f ! -name .gitkeep -delete
 cp "$SRC/$EXE" "$SRC/$EXE.sig" $OUT/
 cp "$SRC/$EXE" $OUT/Estompe-setup.exe # adresse stable du bouton « Télécharger » de l'interface web
@@ -38,4 +38,4 @@ fs.writeFileSync(out + "/latest.json", JSON.stringify({
 }, null, 2))' "$VERSION" "$EXE" "${1:-}" "$(node ../../../scripts/estompe/update-policy.mjs windows)" "$OUT" "$(sed -n 's/^WEB_PUBLIC_URL=//p' ../../../plbls.env)"
 # web.json : version servie et politique du web/PWA, relus par l'interface pour proposer ou imposer le rechargement
 node -e 'console.log(JSON.stringify({ version: process.argv[1], ...JSON.parse(process.argv[2]) }))' "$VERSION" "$(node ../../../scripts/estompe/update-policy.mjs web)" > $OUT/web.json
-echo "Prêt : web/estompe/plateforme/dist-updates/ ($EXE). Embarqué dans l'image par web/estompe/plateforme/Dockerfile."
+echo "Prêt : web/plbls/plateforme/dist-updates/ ($EXE). Embarqué dans l'image par web/plbls/plateforme/Dockerfile."

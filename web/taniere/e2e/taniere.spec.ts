@@ -2,15 +2,16 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page, type Route, test } from '@playwright/test'
 
 const AT = '2026-12-28T19:00:00Z'
-const MOI = { sub: 'kc-camille', name: 'Camille', plbls: 'https://plbls.fr', gateway: 'https://api.plbls.fr/security', version: '0.1.0' }
+const MOI = { sub: 'kc-camille', name: 'Camille', plbls: 'https://plbls.fr', gateway: 'https://api.plbls.fr/security', lock_minutes: 10, version: '0.1.0' }
 const NOMS = ['security', 'aegis', 'estompe-api', 'web']
 const DEMANDE = { id: 'd1', sub: 'kc-mallory', name: 'Mallory', permission: 'estompe:access', created_at: AT }
-const permission = (key: string, label: string) => ({ name: `griffon:${key}`, key, label, category: '', description: '', resource_type: null, open_default: false, obsolete_at: null, rules_count: 0 })
-const ROLE = { id: 'r1', name: 'Notes', description: '', system: null, accounts_count: 0, groups_count: 0, rules_count: 0 }
+const permission = (key: string, label: string) => ({ name: `tirelire:${key}`, key, label, category: '', description: '', resource_type: null, open_default: false, obsolete_at: null, rules_count: 0 })
+const ROLE = { id: 'r1', name: 'Budget', description: '', system: null, accounts_count: 0, groups_count: 0, rules_count: 0 }
 
 const place = (service: string, p = {}) => ({ service, in_coolify: true, deployed: true, filled: true, locked: false, value: null, ...p })
 const variable = (name: string, services: string[], v = {}, p = {}) => ({ name, role: `Rôle de ${name}`, known: true, secret: true, optional: false, external: false, loss: null, note: null, advised_days: null, filled: true, differs: false, locked: false, vault: false, in_coolify: true, changed_at: AT, value: null, same: null, places: services.map((s) => place(s, p)), ...v })
 const VARIABLES = {
+  stored: 1, age: 0,
   services: [...NOMS, 'vigie'].map((name) => ({ name, deployed: name !== 'vigie' })),
   variables: [
     variable('AEGIS_TOKEN', ['aegis', 'security'], { same: 1 }),
@@ -20,13 +21,14 @@ const VARIABLES = {
     variable('WEB_TOKEN', ['web'], { same: 2 }),
     variable('WEB_URL', ['web'], { secret: false, filled: false }, { filled: false, in_coolify: false }),
   ],
-  rotations: {}, groups: [], sites: [],
+  pending: [] as string[], rotations: {}, groups: [], sites: [],
 }
 
 async function simuler(page: Page, moi: (r: Route) => Promise<void> = (r) => r.fulfill({ json: MOI }), refus = '') {
   const ecrits: { methode: string; chemin: string; corps: unknown }[] = []
   let demandes = [DEMANDE]
   let livraison: unknown = null
+  let enAttente: string[] = []
   await page.route('**/api/**', (r) => {
     const q = r.request()
     const chemin = new URL(q.url()).pathname
@@ -34,19 +36,25 @@ async function simuler(page: Page, moi: (r: Route) => Promise<void> = (r) => r.f
     if (chemin === '/api/moi') return moi(r)
     if (chemin === '/api/attente') return r.fulfill({ json: { total: demandes.length, missing: [], access: demandes, reports: [], monitors: [], alerts: [] } })
     if (chemin === '/api/aegis/v1/admin/accounts/kc-mallory/access') { demandes = []; return r.fulfill({ json: { can_enter: true } }) }
-    if (chemin === '/api/aegis/v1/admin/catalog') return r.fulfill({ json: { apps: [{ key: 'griffon', name: 'Griffon', permissions: [permission('access', 'Ouvrir Griffon')], resource_types: [] }] } })
+    if (chemin === '/api/aegis/v1/admin/catalog') return r.fulfill({ json: { apps: [{ key: 'tirelire', name: 'Tirelire', permissions: [permission('access', 'Ouvrir Tirelire')], resource_types: [] }] } })
     if (chemin === '/api/aegis/v1/admin/roles') return r.fulfill({ json: [ROLE] })
     if (chemin === '/api/aegis/v1/admin/roles/r1') return r.fulfill({ json: { ...ROLE, rules: [], bindings: [] } })
     if (chemin === '/api/deploiement/services') return r.fulfill({ json: { services: NOMS.map((name) => ({ uuid: name, name, running: true, status: 'running' })), order: [['security', 'aegis'], ['web']] } })
     if (chemin === '/api/deploiement/historique') return r.fulfill({ json: [] })
     if (chemin === '/api/deploiement/lancer') {
       const { steps } = q.postDataJSON() as { steps: string[][] }
-      livraison = { finished: false, stopping: false, warning: null, tasks: steps.flatMap((e, i) => e.map((uuid) => ({ uuid, name: uuid, step: i + 1, state: i ? 'attente' : 'en-cours', message: null, seconds: null }))) }
+      livraison = { finished: false, stopping: false, warning: null, seconds: 75, tasks: steps.flatMap((e, i) => e.map((uuid) => ({ uuid, name: uuid, step: i + 1, state: i ? 'attente' : 'en-cours', message: null, seconds: i ? null : 62 }))) }
       return r.fulfill({ status: 204 })
     }
-    if (chemin === '/api/variables') return r.fulfill({ json: VARIABLES })
+    if (chemin === '/api/variables') return r.fulfill({ json: { ...VARIABLES, pending: enAttente } })
     if (chemin === '/api/variables/reveler') return r.fulfill({ json: { value: 'valeur-lue' } })
-    if (chemin === '/api/variables/appliquer') return refus ? r.fulfill({ status: 502, json: { error: 'coolify', message: refus } }) : r.fulfill({ json: { restarting: ['web'], itself: false } })
+    if (chemin === '/api/variables/appliquer') {
+      if (refus) return r.fulfill({ status: 502, json: { error: 'coolify', message: refus } })
+      const { save_only, changes } = q.postDataJSON() as { save_only: boolean; changes: { to: string[] }[] }
+      const touches = [...enAttente, ...changes.flatMap((c) => c.to)]
+      enAttente = save_only ? touches : []
+      return r.fulfill({ json: { restarting: save_only ? [] : touches } })
+    }
     if (chemin.startsWith('/api/variables/reglages/')) return r.fulfill({ status: 204 })
     if (chemin === '/api/deploiement') return r.fulfill({ json: { current: livraison } })
     return r.fulfill({ status: 404, json: { error: 'not_found', message: 'Rien ici' } })
@@ -55,7 +63,9 @@ async function simuler(page: Page, moi: (r: Route) => Promise<void> = (r) => r.f
 }
 
 const glisser = async (page: Page, nom: string, x: number, y: number) => {
-  const jeton = (await page.locator(`.med[aria-label="${nom}"] .rd`).boundingBox())!
+  const rond = page.locator(`.med[aria-label="${nom}"] .rd`)
+  await rond.hover()
+  const jeton = (await rond.boundingBox())!
   const plateau = (await page.locator('.ad-plateau').boundingBox())!
   await page.mouse.move(jeton.x + 28, jeton.y + 28)
   await page.mouse.down()
@@ -74,6 +84,99 @@ test('sans le rôle ou sans double authentification, rien ne s’ouvre', async (
   await expect(page.getByRole('heading', { name: 'Protège ton compte avant d\'entrer' })).toBeVisible()
 })
 
+test('verrouillée : la clé d’accès ou le code ouvre, et le bouton referme', async ({ page }) => {
+  let ouverte = false
+  const recus: Record<string, unknown>[] = []
+  await simuler(page, (r) => (ouverte ? r.fulfill({ json: MOI }) : r.fulfill({ status: 401, json: { error: 'locked', message: '', name: 'Camille', gateway: MOI.gateway, plbls: MOI.plbls } })))
+  await page.route('**/api/verrou', (r) => {
+    if (r.request().method() === 'DELETE') { ouverte = false; return r.fulfill({ status: 204 }) }
+    const corps = r.request().postDataJSON()
+    recus.push(corps)
+    ouverte = !!corps.signature || corps.otp === '123456'
+    return ouverte ? r.fulfill({ status: 204 }) : r.fulfill({ status: 403, json: { error: 'wrong_password', message: 'Le code est incorrect.' } })
+  })
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('WebAuthn.enable')
+  const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true } })
+  let passkey: unknown = null
+  await page.route('**/api/verrou/defi', (r) => r.fulfill({ json: { passkey, otp: true } }))
+  await page.goto('http://localhost:4330/#/droits')
+  await expect(page.getByRole('heading', { name: 'Tanière est verrouillée' })).toBeVisible()
+  await expect(page.getByRole('navigation')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Déverrouiller', exact: true })).toHaveCount(0)
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  await page.getByLabel('Mot de passe').fill('secret')
+  await page.getByLabel('Code de double authentification').fill('000000')
+  await page.getByRole('button', { name: 'Déverrouiller avec le code' }).click()
+  await expect(page.getByText('Le code est incorrect.')).toBeVisible()
+  await page.getByLabel('Code de double authentification').fill('123456')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('checkbox', { name: 'Tirelire' })).toBeVisible()
+
+  const id = await page.evaluate(async () => ((await navigator.credentials.create({ publicKey: { challenge: new Uint8Array(32), rp: { id: 'localhost', name: 't' }, user: { id: new Uint8Array([1]), name: 'c', displayName: 'c' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }], authenticatorSelection: { residentKey: 'required', userVerification: 'required' } } })) as PublicKeyCredential).id)
+  passkey = { challenge: 'ZGVmaQ', rpId: 'localhost', allowCredentials: [{ type: 'public-key', id }], userVerification: 'required' }
+  await page.getByRole('button', { name: 'Verrouiller' }).click()
+  await page.getByRole('button', { name: 'Déverrouiller', exact: true }).click()
+  await expect(page.getByRole('checkbox', { name: 'Tirelire' })).toBeVisible()
+  expect(recus.at(-1)).toEqual({ id, client_data: expect.any(String), authenticator_data: expect.any(String), signature: expect.any(String) })
+  await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId })
+})
+
+test('dans l’appli Android : le code enregistre le téléphone, puis l’empreinte ouvre à chaque ouverture', async ({ page }) => {
+  let ouverte = true
+  let signature: string | undefined = 'signe'
+  const appels: string[] = []
+  await page.exposeFunction('signature', () => signature)
+  await page.addInitScript(() => {
+    const pont = { onmessage: null as ((e: { data: string }) => void) | null, postMessage: async (texte: string) => {
+      const { id, action, defi } = JSON.parse(texte)
+      const signer = async () => { const s = await (window as unknown as { signature: () => Promise<string | undefined> }).signature(); return s ? { signature: `${s}:${defi}` } : { erreur: 'annule' } }
+      const r = action === 'ouverture' ? { nouvelle: true } : action === 'creer' ? { cle: 'BA==', nom: 'Pixel' } : await signer()
+      pont.onmessage?.({ data: JSON.stringify({ id, ...r }) })
+    } }
+    Object.assign(window, { taniereAppli: pont })
+  })
+  await simuler(page, (r) => (ouverte ? r.fulfill({ json: MOI }) : r.fulfill({ status: 401, json: { error: 'locked', message: '', name: 'Camille', gateway: MOI.gateway, plbls: MOI.plbls } })))
+  await page.route('**/api/verrou**', (r) => {
+    ouverte = r.request().method() === 'POST'
+    return r.fulfill({ status: 204 })
+  })
+  await page.route('**/api/verrou/**', (r) => {
+    const q = r.request()
+    const chemin = new URL(q.url()).pathname.replace('/api/verrou/', '')
+    if (chemin === 'defi') return r.fulfill({ json: { passkey: null, otp: true } })
+    if (q.method() === 'GET') return r.fulfill({ json: [{ id: 'a1', name: 'Pixel', created_at: AT, used_at: null }] })
+    appels.push(`${q.method()} ${chemin} ${q.postData() ?? ''}`)
+    if (chemin === 'appareils') return r.fulfill({ status: 201, json: { id: 'a1' } })
+    if (chemin.endsWith('/defi')) return r.fulfill({ json: { challenge: 'xyz' } })
+    if (chemin.endsWith('/ouvrir')) ouverte = true
+    return r.fulfill({ status: 204 })
+  })
+  await page.goto('/#/reglages/telephones')
+  await expect(page.getByRole('checkbox', { name: 'Ouvrir avec l’empreinte la prochaine fois' })).toBeChecked()
+  await expect(page.getByRole('button', { name: 'Déverrouiller', exact: true })).toHaveCount(0)
+  await page.getByLabel('Mot de passe').fill('secret')
+  await page.getByLabel('Code de double authentification').fill('123456')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Ce téléphone · Ajouté le')).toBeVisible()
+  expect(appels.splice(0)).toEqual(['POST appareils {"key":"BA==","name":"Pixel"}'])
+
+  await page.reload()
+  await expect(page.getByText('Ce téléphone · Ajouté le')).toBeVisible()
+  expect(appels.splice(0)).toEqual([expect.stringMatching(/^POST appareils\/a1\/defi/), 'POST appareils/a1/ouvrir {"signature":"signe:xyz"}'])
+
+  signature = undefined
+  await page.reload()
+  await expect(page.getByText('Le déverrouillage a été annulé. Tu peux réessayer.')).toBeVisible()
+  await expect(page.getByLabel('Mot de passe')).toBeVisible()
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  signature = 'signe'
+  await page.getByRole('button', { name: 'Déverrouiller', exact: true }).click()
+  await page.getByRole('button', { name: 'Retirer' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Retirer' }).click()
+  await expect.poll(() => appels.at(-1)).toBe('DELETE appareils/a1 ')
+})
+
 test('l’accueil donne l’accès à une personne qui attend', async ({ page }) => {
   const ecrits = await simuler(page)
   await page.goto('/')
@@ -85,9 +188,17 @@ test('l’accueil donne l’accès à une personne qui attend', async ({ page })
 test('un interrupteur donne un service à un rôle', async ({ page }) => {
   const ecrits = await simuler(page)
   await page.goto('/#/droits')
-  await page.getByRole('checkbox', { name: 'Griffon' }).click()
+  await page.getByRole('checkbox', { name: 'Tirelire' }).click()
   await page.getByRole('button', { name: 'Enregistrer' }).click()
-  await expect.poll(() => ecrits.find((e) => e.methode === 'PUT')).toMatchObject({ chemin: '/api/aegis/v1/admin/roles/r1', corps: { name: 'Notes', rules: [{ permission: 'griffon:access', resource: '*', effect: 'allow' }] } })
+  await expect.poll(() => ecrits.find((e) => e.methode === 'PUT')).toMatchObject({ chemin: '/api/aegis/v1/admin/roles/r1', corps: { name: 'Budget', rules: [{ permission: 'tirelire:access', resource: '*', effect: 'allow' }] } })
+})
+
+test('le plateau : un jeton lâché hors du cadre laisse le clavier choisir', async ({ page }) => {
+  await simuler(page)
+  await page.goto('/#/deploiement')
+  await glisser(page, 'aegis', -0.05, 0.5)
+  await page.locator('.med[aria-label="estompe-api"]').press('Enter')
+  await expect(page.locator('.med[aria-label="estompe-api"]')).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('le plateau : glisser change les étapes, lancer les envoie dans cet ordre', async ({ page }) => {
@@ -102,6 +213,9 @@ test('le plateau : glisser change les étapes, lancer les envoie dans cet ordre'
   await expect(plateau).toHaveAttribute('aria-label', /Étape 1 : security\. Étape 2 : web\. Étape 3 : estompe-api/)
   await page.getByRole('button', { name: 'Déployer 3 services' }).click()
   await expect(page.getByRole('heading', { name: 'Étape 1 sur 3' })).toBeVisible()
+  await expect(page.locator('.ad-chrono')).toHaveText(/1:15\s*depuis le départ/)
+  await expect(page.getByRole('button', { name: 'security, 1:02' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'web', exact: true })).toBeVisible()
   expect(ecrits.at(-1)).toEqual({ methode: 'POST', chemin: '/api/deploiement/lancer', corps: { steps: [['security'], ['web'], ['estompe-api']] } })
 })
 
@@ -125,7 +239,7 @@ test('variables : remplir, renouveler, ajouter et redéployer en un envoi', asyn
   expect(envoye(ecrits)).toBeUndefined()
   await page.getByRole('button', { name: 'Redéployer 3 services' }).click()
   await expect(page.getByRole('button', { name: /^Redéployer/ })).toHaveCount(0)
-  expect(envoye(ecrits)).toEqual({ changes: [
+  expect(envoye(ecrits)).toEqual({ save_only: false, changes: [
     { name: 'SECURITY_VIEUX_TOKEN', value: expect.stringMatching(/^[A-Za-z0-9]{48}$/), to: ['security'], remove: [] },
     { name: 'WEB_URL', value: 'https://exemple.fr', to: ['web'], remove: [] },
     { name: 'AEGIS_LIMITE', value: '12', to: ['aegis'], remove: [] },
@@ -157,7 +271,58 @@ test('variables : un doublon se partage, une variable partagée se donne à un a
   await page.getByRole('region', { name: 'Partagées' }).getByRole('button', { name: /^AEGIS_TOKEN/ }).click()
   await page.getByRole('checkbox', { name: 'web', exact: true }).press('Space')
   await page.getByRole('button', { name: 'Redéployer 1 service' }).click()
-  await expect.poll(() => envoye(ecrits)).toEqual({ changes: [{ name: 'AEGIS_TOKEN', to: ['web'], remove: [] }] })
+  await expect.poll(() => envoye(ecrits)).toEqual({ save_only: false, changes: [{ name: 'AEGIS_TOKEN', to: ['web'], remove: [] }] })
+})
+
+test('variables : enregistrer ne redémarre rien, le redéploiement se fait plus tard', async ({ page }) => {
+  const ecrits = await simuler(page)
+  await page.goto('/#/variables')
+  await page.getByRole('region', { name: 'web', exact: true }).getByRole('button', { name: /URL/ }).click()
+  await page.getByLabel('Valeur', { exact: true }).fill('https://exemple.fr')
+  await page.getByRole('button', { name: 'Enregistrer', exact: true }).click()
+  await expect(page.getByText('Enregistré dans Coolify, rien n’a redémarré')).toBeVisible()
+  await expect(page.getByText('web garde ses anciennes valeurs jusqu’au redéploiement.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Enregistrer', exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Redéployer 1 service' }).click()
+  await expect(page.getByText('Enregistré, pas encore pris')).toHaveCount(0)
+  expect(ecrits.at(-1)?.corps).toEqual({ save_only: false, changes: [] })
+})
+
+test('déploiement : la page attend le retour de Tanière', async ({ page }) => {
+  await simuler(page)
+  const elle = (finished: boolean, state: string) => ({ json: { current: { finished, stopping: false, warning: null, seconds: 60, tasks: [{ uuid: 'taniere', name: 'taniere', step: 1, state, message: null, seconds: null }] } } })
+  let reponse: Parameters<Route['fulfill']>[0] = elle(false, 'en-cours')
+  await page.route('**/api/deploiement', (r) => r.fulfill(reponse))
+  await page.goto('/#/deploiement')
+  await expect(page.getByRole('heading', { name: 'Tanière redémarre' })).toBeVisible()
+  reponse = { status: 502, body: '' }
+  await page.waitForResponse((r) => r.url().endsWith('/api/deploiement') && r.status() === 502)
+  await expect(page.getByRole('heading', { name: 'Tanière redémarre' })).toBeVisible()
+  await expect(page.locator('.ad-chrono')).toHaveText(/1:0[1-9]/)
+  reponse = elle(true, 'ok')
+  await expect(page.getByText('Tanière est revenue')).toBeVisible()
+})
+
+test('variables : la dernière liste s’affiche tout de suite, les valeurs fraîches la remplacent', async ({ page }) => {
+  await simuler(page)
+  let finir = () => {}
+  let panne = false
+  const attente = new Promise<void>((ok) => { finir = ok })
+  await page.route('**/api/variables?fresh=true', async (r) => {
+    await attente
+    return panne ? r.fulfill({ status: 502, json: { error: 'coolify', message: 'Coolify ne répond pas.' } }) : r.fulfill({ json: { ...VARIABLES, stored: 2, variables: [variable('WEB_NOUVELLE', ['web'])] } })
+  })
+  await page.route('**/api/variables', (r) => r.fulfill({ json: { ...VARIABLES, age: 3600 } }))
+  await page.goto('/#/variables')
+  await expect(page.getByRole('region', { name: 'security', exact: true })).toBeVisible()
+  await expect(page.getByRole('status', { name: 'Mise à jour des valeurs' })).toBeVisible()
+  finir()
+  await expect(page.getByRole('button', { name: /^NOUVELLE/ })).toBeVisible()
+  await expect(page.getByRole('status', { name: 'Mise à jour des valeurs' })).toHaveCount(0)
+  panne = true
+  await page.reload()
+  await expect(page.getByText('Valeurs peut-être dépassées')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'security', exact: true })).toBeVisible()
 })
 
 test('axe : accueil, droits, déploiement et variables', async ({ page }) => {

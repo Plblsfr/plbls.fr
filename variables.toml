@@ -30,12 +30,6 @@ services = ["aegis", "estompe"]
 secret = true
 rotation_jours = 90
 
-[AEGIS_TOKEN_GRIFFON]
-role = "Jeton de l'application chez aegis"
-services = ["aegis", "griffon"]
-secret = true
-rotation_jours = 90
-
 [AEGIS_TOKEN_PELLICULE]
 role = "Jeton de l'application chez aegis"
 services = ["aegis", "pellicule"]
@@ -62,26 +56,26 @@ rotation_jours = 90
 
 [AEGIS_URL]
 role = "Adresse du service de droits"
-services = ["entracte", "escale", "estompe", "griffon", "pellicule", "sablier", "security", "tirelire"]
+services = ["entracte", "escale", "estompe", "pellicule", "sablier", "security", "tirelire"]
 
 [DATABASE_CONNEXIONS_MAX]
 role = "Connexions à la base par service"
-services = ["aegis", "entracte", "escale", "grenier", "griffon", "pellicule", "sablier", "sentinelle", "taniere", "tirelire", "vigie"]
+services = ["aegis", "entracte", "escale", "grenier", "pellicule", "sablier", "sentinelle", "taniere", "tirelire", "vigie"]
 
 [DATABASE_PASSWORD]
 role = "Mot de passe de la base de données commune"
-services = ["aegis", "entracte", "escale", "estompe", "grenier", "griffon", "pellicule", "sablier", "taniere", "tirelire", "vigie"]
+services = ["aegis", "entracte", "escale", "estompe", "grenier", "pellicule", "sablier", "taniere", "tirelire", "vigie"]
 secret = true
 si_changee = "À changer aussi dans PostgreSQL."
 rotation_jours = 180
 
 [DATABASE_URL]
 role = "Adresse de la base de données commune"
-services = ["aegis", "entracte", "escale", "estompe", "grenier", "griffon", "pellicule", "sablier", "sentinelle", "taniere", "tirelire", "vigie"]
+services = ["aegis", "entracte", "escale", "estompe", "grenier", "pellicule", "sablier", "sentinelle", "taniere", "tirelire", "vigie"]
 
 [DATABASE_USER]
 role = "Compte de la base de données"
-services = ["aegis", "entracte", "escale", "estompe", "grenier", "griffon", "pellicule", "sablier", "taniere", "tirelire", "vigie"]
+services = ["aegis", "entracte", "escale", "estompe", "grenier", "pellicule", "sablier", "taniere", "tirelire", "vigie"]
 
 [ENTRACTE_SERVICE_TOKEN]
 role = "Salon cinéma entre Estompe et Entracte"
@@ -105,7 +99,7 @@ rotation_jours = 365
 
 [FUSEAU]
 role = "Fuseau horaire"
-services = ["pellicule", "sablier", "vigie", "web"]
+services = ["pellicule", "prowlarr", "qbittorrent", "radarr", "recyclarr", "sablier", "sonarr", "vigie", "web"]
 
 [GATEWAY__PASSKEYS__ANDROID_CERT]
 role = "Empreinte de l'app Android"
@@ -113,7 +107,7 @@ services = ["security", "web"]
 
 [GATEWAY_COOKIE]
 role = "Nom du cookie de connexion"
-services = ["entracte", "escale", "estompe", "griffon", "pellicule", "sablier", "security", "taniere", "tirelire"]
+services = ["entracte", "escale", "estompe", "pellicule", "sablier", "security", "taniere", "tirelire"]
 si_changee = "Déconnecte tout le monde."
 
 [GATEWAY_IDENTITE_SECRET]
@@ -130,11 +124,11 @@ rotation_jours = 90
 
 [GATEWAY_INTERNE_URL]
 role = "Adresse de la connexion entre services"
-services = ["aegis", "entracte", "escale", "estompe", "griffon", "pellicule", "sablier", "taniere", "tirelire"]
+services = ["aegis", "entracte", "escale", "estompe", "pellicule", "sablier", "taniere", "tirelire"]
 
 [GATEWAY_URL]
 role = "Adresse de la connexion"
-services = ["entracte", "escale", "estompe", "griffon", "pellicule", "sablier", "security", "taniere", "tirelire", "web"]
+services = ["entracte", "escale", "estompe", "pellicule", "sablier", "security", "taniere", "tirelire", "web"]
 
 [GEOPF_URL]
 role = "Cartes et adresses de l'IGN"
@@ -157,11 +151,11 @@ rotation_jours = 90
 
 [MEDIAS_NETWORK]
 role = "Réseau Docker des médias"
-services = ["entracte", "regie"]
+services = ["entracte", "prowlarr", "qbittorrent", "radarr", "recyclarr", "regie", "sonarr"]
 
 [PROXY_NETWORK]
 role = "Réseau Docker du proxy"
-services = ["livekit", "security"]
+services = ["keycloak", "livekit", "security"]
 
 [REDIS_PASSWORD]
 role = "Mot de passe de Redis"
@@ -176,7 +170,7 @@ services = ["aegis", "estompe", "security"]
 
 [RUST_LOG]
 role = "Niveau de détail des journaux"
-services = ["aegis", "dictee", "entracte", "escale", "estompe", "grenier", "griffon", "pellicule", "regie", "sablier", "security", "sentinelle", "taniere", "tirelire", "vigie"]
+services = ["aegis", "dictee", "entracte", "escale", "estompe", "grenier", "pellicule", "regie", "sablier", "security", "sentinelle", "taniere", "tirelire", "vigie"]
 facultative = true
 
 [SABLIER_ESTOMPE_TOKEN]
@@ -202,11 +196,11 @@ services = ["entracte", "escale", "estompe", "sablier"]
 
 [SENTINELLE_INTERNE_URL]
 role = "Où les services envoient leurs journaux"
-services = ["aegis", "entracte", "escale", "estompe", "grenier", "griffon", "pellicule", "regie", "sablier", "security", "taniere", "tirelire", "vigie"]
+services = ["aegis", "entracte", "escale", "estompe", "grenier", "pellicule", "regie", "sablier", "security", "taniere", "tirelire", "vigie"]
 
 [SENTINELLE_TOKEN]
 role = "Pour envoyer les journaux à Sentinelle"
-services = ["aegis", "entracte", "escale", "estompe", "grenier", "griffon", "pellicule", "regie", "sablier", "security", "sentinelle", "taniere", "tirelire", "vigie"]
+services = ["aegis", "entracte", "escale", "estompe", "grenier", "pellicule", "regie", "sablier", "security", "sentinelle", "taniere", "tirelire", "vigie"]
 secret = true
 rotation_jours = 90
 
@@ -266,7 +260,7 @@ services = ["estompe", "web"]
 
 [WEB_PUBLIC_URL]
 role = "Adresse de Plbls dans un navigateur"
-services = ["entracte", "escale", "estompe", "griffon", "pellicule", "sablier", "security", "taniere", "tirelire", "web"]
+services = ["entracte", "escale", "estompe", "pellicule", "sablier", "security", "taniere", "tirelire", "web"]
 
 # Aegis
 
@@ -277,13 +271,6 @@ services = ["aegis"]
 [AEGIS_TAG]
 role = "Version de l'image"
 services = ["aegis"]
-facultative = true
-
-# CDN
-
-[CDN_TAG]
-role = "Version de l'image"
-services = ["cdn"]
 facultative = true
 
 # Dictée
@@ -926,40 +913,6 @@ role = "Version de l'image"
 services = ["grenier"]
 facultative = true
 
-# Griffon
-
-[GRIFFON_ALLOWED_ORIGINS]
-role = "Sites et apps acceptés"
-services = ["griffon"]
-
-[GRIFFON_CHIFFREMENT_CLE]
-role = "Chiffre les fichiers joints aux notes"
-services = ["griffon"]
-secret = true
-perte = "Les fichiers déjà joints aux notes deviennent illisibles."
-
-[GRIFFON_CORBEILLE_JOURS]
-role = "Jours passés dans la corbeille"
-services = ["griffon"]
-perte = "Baisser ce nombre efface les notes plus anciennes de la corbeille."
-
-[GRIFFON_FICHIER_MAX_MO]
-role = "Taille maximale d'un fichier, en Mo"
-services = ["griffon"]
-
-[GRIFFON_FICHIERS_DIR]
-role = "Dossier des fichiers des notes"
-services = ["griffon"]
-
-[GRIFFON_PORT]
-role = "Port d'écoute"
-services = ["griffon"]
-
-[GRIFFON_TAG]
-role = "Version de l'image"
-services = ["griffon"]
-facultative = true
-
 # LiveKit
 
 [LIVEKIT_PORT_TCP]
@@ -1095,14 +1048,15 @@ services = ["regie"]
 facultative = true
 
 [REGIE_LIDARR_CLE]
-role = "Clé de Lidarr"
+role = "Clé de Lidarr au départ, ensuite réglée dans Médias"
 services = ["regie"]
 secret = true
+facultative = true
 externe = true
 rotation_jours = 365
 
 [REGIE_LIDARR_URL]
-role = "Adresse de Lidarr"
+role = "Adresse de Lidarr au départ, ensuite réglée dans Médias"
 services = ["regie"]
 
 [REGIE_PORT]
@@ -1110,20 +1064,22 @@ role = "Port d'écoute"
 services = ["regie"]
 
 [REGIE_PROWLARR_CLE]
-role = "Clé de Prowlarr"
+role = "Clé de Prowlarr au départ, ensuite réglée dans Médias"
 services = ["regie"]
 secret = true
+facultative = true
 externe = true
 rotation_jours = 365
 
 [REGIE_PROWLARR_URL]
-role = "Adresse de Prowlarr"
-services = ["regie"]
+role = "Adresse de Prowlarr ; dans Régie au départ, ensuite réglée dans Médias"
+services = ["regie", "qbittorrent"]
 
 [REGIE_QBITTORRENT_CLE]
-role = "Pour piloter les téléchargements"
+role = "Clé de qBittorrent au départ, ensuite réglée dans Médias"
 services = ["regie"]
 secret = true
+facultative = true
 externe = true
 rotation_jours = 365
 
@@ -1137,33 +1093,39 @@ rotation_jours = 365
 
 [REGIE_QBITTORRENT_URL]
 role = "Adresse de qBittorrent"
-services = ["regie"]
+services = ["regie", "qbittorrent"]
 
 [REGIE_QBITTORRENT_UTILISATEUR]
 role = "Compte de qBittorrent, sans clé"
 services = ["regie"]
 
 [REGIE_RADARR_CLE]
-role = "Clé de Radarr"
+role = "Clé de Radarr au départ, ensuite réglée dans Médias"
 services = ["regie"]
 secret = true
+facultative = true
 externe = true
 rotation_jours = 365
 
 [REGIE_RADARR_URL]
-role = "Adresse de Radarr"
+role = "Adresse de Radarr ; dans Régie au départ, ensuite réglée dans Médias"
+services = ["regie", "recyclarr"]
+
+[REGIE_REGLAGES]
+role = "Dossier des réglages des outils, avec leurs clés"
 services = ["regie"]
 
 [REGIE_SONARR_CLE]
-role = "Clé de Sonarr"
+role = "Clé de Sonarr au départ, ensuite réglée dans Médias"
 services = ["regie"]
 secret = true
+facultative = true
 externe = true
 rotation_jours = 365
 
 [REGIE_SONARR_URL]
-role = "Adresse de Sonarr"
-services = ["regie"]
+role = "Adresse de Sonarr ; dans Régie au départ, ensuite réglée dans Médias"
+services = ["regie", "recyclarr"]
 
 [REGIE_SUIVI_MS]
 role = "Rythme du suivi, en millisecondes"
@@ -1195,6 +1157,14 @@ services = ["sablier"]
 
 [SABLIER_PORT]
 role = "Port d'écoute"
+services = ["sablier"]
+
+[SABLIER_RECAP_ANNEE_DES]
+role = "Jour de décembre et heure du récap de l'année (12-JJTHH:MM, heure de FUSEAU)"
+services = ["sablier"]
+
+[SABLIER_RECAP_COMPARAISON_MIN]
+role = "Personnes actives sur une stat pour donner un rang dans le récap de l'année"
 services = ["sablier"]
 
 [SABLIER_RECAP_JOURS_MIN]
@@ -1284,6 +1254,20 @@ facultative = true
 
 # Sentinelle
 
+[CLOUDFLARE_API_URL]
+role = "Adresse de l'API de Cloudflare"
+services = ["sentinelle"]
+
+[CLOUDFLARE_BLOCAGE_TOKEN]
+role = "Pour bloquer les adresses bannies"
+services = ["sentinelle"]
+secret = true
+rotation_jours = 180
+
+[CLOUDFLARE_ZONE_ID]
+role = "Domaine où les adresses sont bloquées"
+services = ["sentinelle"]
+
 [SENTINELLE_ANALYSE_TOKEN]
 role = "Jeton de l'analyse du matin"
 services = ["sentinelle"]
@@ -1343,6 +1327,14 @@ services = ["taniere"]
 role = "Sites et apps acceptés"
 services = ["taniere"]
 
+[TANIERE_APPLI_ATTENTE_SECONDES]
+role = "Attente de l'appli Android avant de dire que Tanière ne répond pas"
+services = []
+
+[TANIERE_APPLI_VERROU_SECONDES]
+role = "Temps hors de l'appli Android avant de redemander l'empreinte"
+services = []
+
 [TANIERE_API_URL]
 role = "Racine des API"
 services = ["taniere"]
@@ -1355,6 +1347,10 @@ services = ["taniere"]
 role = "Adresse de Coolify"
 services = ["taniere"]
 facultative = true
+
+[TANIERE_DEFI_SECONDES]
+role = "Temps laissé à un téléphone pour confirmer par l'empreinte"
+services = ["taniere"]
 
 [TANIERE_DEPOT_BRANCHE]
 role = "Branche du dépôt lue par la page Variables"
@@ -1401,6 +1397,10 @@ services = ["taniere"]
 role = "Version de l'image"
 services = ["taniere"]
 facultative = true
+
+[TANIERE_VERROU_MINUTES]
+role = "Minutes sans activité avant de verrouiller Tanière"
+services = ["taniere"]
 
 [TANIERE_VIGIE_URL]
 role = "Adresse de Vigie"
@@ -1539,10 +1539,6 @@ services = ["web"]
 role = "Adresse de l'API d'Escale"
 services = ["web"]
 
-[GRIFFON_PUBLIC_URL]
-role = "Adresse de l'API de Griffon"
-services = ["web"]
-
 [PELLICULE_APP_CHEMIN]
 role = "Chemin de Pellicule seule sur le site"
 services = ["web"]
@@ -1573,3 +1569,152 @@ services = []
 [VIGIE_PUBLIC_URL]
 role = "Adresse de la page d'état, lue par l'analyse du matin"
 services = []
+
+# Socle
+
+[KEYCLOAK_ADMIN_PASSWORD]
+role = "Mot de passe du premier compte de Keycloak"
+services = ["keycloak"]
+secret = true
+si_changee = "Sans effet une fois Keycloak créé : le changer dans sa console."
+
+[KEYCLOAK_ADMIN_USERNAME]
+role = "Premier compte de Keycloak"
+services = ["keycloak"]
+
+[KEYCLOAK_DB_PASSWORD]
+role = "Mot de passe de la base de Keycloak"
+services = ["keycloak"]
+secret = true
+si_changee = "Changer aussi celui du compte dans PostgreSQL."
+rotation_jours = 180
+
+[KEYCLOAK_DB_URL]
+role = "Adresse JDBC de la base de Keycloak"
+services = ["keycloak"]
+
+[KEYCLOAK_DB_USERNAME]
+role = "Compte de la base de Keycloak"
+services = ["keycloak"]
+
+[KEYCLOAK_HOSTNAME]
+role = "Nom d'hôte public de Keycloak"
+services = ["keycloak"]
+si_changee = "Tout le monde est déconnecté, et KEYCLOAK_ISSUER doit suivre."
+
+[KEYCLOAK_TAG]
+role = "Version de l'image de Keycloak"
+services = ["keycloak"]
+facultative = true
+
+[POSTGRES_DONNEES]
+role = "Dossier des bases sur le serveur"
+services = ["postgres"]
+perte = "Toutes les bases semblent vides tant que l’ancien dossier n’est pas remis"
+
+[POSTGRES_PASSWORD]
+role = "Mot de passe du superutilisateur de PostgreSQL"
+services = ["postgres"]
+secret = true
+si_changee = "Sans effet une fois les bases créées : le changer dans PostgreSQL."
+
+[REDIS_VOLUME]
+role = "Volume de Redis"
+services = ["redis"]
+si_changee = "Tout le monde est déconnecté."
+
+# Médias
+
+[ARR_POSTGRES_PASSWORD]
+role = "Mot de passe du superutilisateur du PostgreSQL des médias"
+services = ["arr-postgres"]
+secret = true
+si_changee = "Sans effet une fois les bases créées : le changer dans PostgreSQL."
+
+[CROSS_SEED_DOSSIER]
+role = "Dossier de la base de cross-seed sur le serveur"
+services = ["qbittorrent"]
+
+[CROSS_SEED_TAG]
+role = "Version de l'image"
+services = ["qbittorrent"]
+facultative = true
+
+[MEDIAS_DOSSIER]
+role = "Dossier des médias sur le serveur"
+services = ["qbittorrent", "radarr", "sonarr"]
+
+[MEDIAS_VOLUMES]
+role = "Début du nom des volumes des outils"
+services = ["prowlarr", "qbittorrent", "radarr", "recyclarr", "sonarr"]
+
+[PGID]
+role = "Groupe propriétaire des médias"
+services = ["prowlarr", "qbittorrent", "radarr", "sonarr"]
+
+[PROWLARR_API_KEY]
+role = "Clé d'API de Prowlarr, pour cross-seed"
+services = ["qbittorrent"]
+secret = true
+externe = true
+
+[PUID]
+role = "Compte propriétaire des médias"
+services = ["prowlarr", "qbittorrent", "radarr", "sonarr"]
+
+[QBIT_PASSWORD]
+role = "Mot de passe de l'interface de qBittorrent, pour cross-seed"
+services = ["qbittorrent"]
+secret = true
+externe = true
+
+[QBIT_USER]
+role = "Compte de l'interface de qBittorrent, pour cross-seed"
+services = ["qbittorrent"]
+
+[RADARR_API_KEY]
+role = "Clé d'API de Radarr, pour Recyclarr"
+services = ["recyclarr"]
+secret = true
+externe = true
+
+[RADARR_DB_PASSWORD]
+role = "Mot de passe des bases de Radarr"
+services = ["radarr"]
+secret = true
+si_changee = "Changer aussi celui du compte radarr dans arr-postgres."
+
+[RECYCLARR_CRON_SCHEDULE]
+role = "Heure de passage de Recyclarr"
+services = ["recyclarr"]
+
+[RECYCLARR_TAG]
+role = "Version de l'image"
+services = ["recyclarr"]
+facultative = true
+
+[SONARR_API_KEY]
+role = "Clé d'API de Sonarr, pour Recyclarr"
+services = ["recyclarr"]
+secret = true
+externe = true
+
+[SONARR_DB_PASSWORD]
+role = "Mot de passe des bases de Sonarr"
+services = ["sonarr"]
+secret = true
+si_changee = "Changer aussi celui du compte sonarr dans arr-postgres."
+
+[VPN_FOURNISSEUR]
+role = "Fournisseur du VPN"
+services = ["qbittorrent"]
+
+[VPN_PAYS]
+role = "Pays de sortie du VPN"
+services = ["qbittorrent"]
+
+[WIREGUARD_PRIVATE_KEY]
+role = "Clé privée du VPN"
+services = ["qbittorrent"]
+secret = true
+externe = true

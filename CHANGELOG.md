@@ -4,6 +4,50 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
+## api 1.7.1 / applis 1.23.0 - 2026-12-30
+
+### Nouveautés
+
+- [x] Tanière enregistre sans redéployer, et se redéploie elle-même. La page Variables montre les services qui attendent leurs nouvelles valeurs. Tanière part seule en dernier, puis la page attend son retour et montre le résultat. Non vérifié : vrai Coolify.
+- [x] Temps et logos sur la page Déploiement de Tanière. Le temps de chaque service et le total s'affichent en direct, puis la durée finale ; chaque service a son logo et sa propre animation. Non fait : logos de security, aegis, vigie, grenier, sentinelle, dictee et redis. Non vérifié : un vrai déploiement par Coolify.
+- [x] Nouveau logo pour security. Le loup de Plbls veille derrière un rempart, à la place du cadenas. Il est aussi l'icône de security dans Tanière. Non vérifié : affichage en production.
+- [x] Logo d'aegis, « Laissez-passer ». Le portrait du loup de Plbls sur un badge à cordon, validé d'une coche. Fichiers dans `docs/aegis/logo`, icône `aegis` (dessin simplifié pour les petites tailles) à la place du cadenas dans Tanière.
+- [x] Logo de Grenier, « Sous les toits ». La tête du loup de Plbls dans le grenier d'une maison dont les étages sont des disques. Fichiers dans `docs/grenier/logo`, icône `grenier` (dessin simplifié) à la place de la boîte dans Tanière.
+- [x] Logo de Vigie, « Cœur ». La tête du loup de Plbls dans un cœur, avec le pouls des services en dessous. Fichiers dans `docs/vigie/logo`, icône `vigie` (dessin simplifié, sans le tracé du pouls) à la place de la cible dans Tanière.
+- [x] Logo de Sentinelle, « Loupe ». La tête du loup de Plbls dans une loupe, sur les lignes des journaux. Fichiers dans `docs/sentinelle/logo`, icône `sentinelle` (dessin simplifié, sans les lignes) à la place de l'alerte dans Tanière.
+- [x] Logo de Stats, « Couronne ». Le loup de Plbls porte une couronne, à la place du sablier à oreilles. Fichiers dans `docs/sablier/logo`, icône `stats` (dessin simplifié). Le bouton « Suivi de la session » de l'IA, qui utilisait le logo de Stats, prend l'icône `courbe`.
+- [x] Logo de Tirelire, « Pièce ». Le loup de Plbls frappé sur une pièce, une seconde pièce derrière, à la place du coffre à oreilles. Fichiers dans `docs/tirelire/logo`, icône `comptes` (dessin simplifié).
+- [x] Logo de Griffon, « Carnet ». Le loup de Plbls sur un carnet à spirale, avec un gribouillis, à la place du carnet à oreilles. Fichiers dans `docs/griffon/logo`, icône `notes` (dessin simplifié).
+- [x] Logo de Virage, « Lacets ». Le loup de Plbls au bout d'une route de montagne, à la place de la carte dépliée. Fichiers dans `docs/virage/logo`, icône de l'appli et icône à thème d'Android, icône `virage` (dessin simplifié) pour Tanière. Non vérifié : rendu sur un vrai téléphone.
+- [x] Verrou du lecteur vidéo au doigt. Un cadenas bloque les commandes, et un toucher sur l'image les masque. Non fait : verrou sur les clips et dans le plein écran natif de l'iPhone. Non vérifié : vrai téléphone, app Android.
+- [x] Médias dans Tanière : outils réglables, cross-seeds, téléchargements filtrés. Chaque outil (Sonarr, Lidarr, ou un autre) s’ajoute, s’éteint ou se retire sans toucher aux stacks ; les cross-seeds se lisent par titre et se relancent ; place prise par type. Non fait : installer un conteneur, choisir un seul tracker. Non vérifié : vrais Sonarr, qBittorrent et cross-seed, image Docker.
+- [x] Journal de Tanière en clair. Chaque ligne est une phrase, rangée par jour ; une connexion dit l'appareil, le moyen, la durée si l'adresse est nouvelle, et montre ce qui a été fait pendant. Les alertes des dernières 24 heures sont en haut. Non fait : pays d'une adresse. Non vérifié : agent sur le vrai VPS.
+- [x] Verrou à l'ouverture de Tanière. Une session ouverte ne suffit plus : il faut une clé d'accès, ou le mot de passe et le code A2F, vérifiés par le serveur. Non fait : code PIN propre à Tanière. Non vérifié : Windows Hello, adresse de production.
+- [x] Bannir une adresse IP depuis Tanière. Un bouton dans le Journal et la page Sécurité, une liste pour débannir ; Cloudflare bloque les sites, CrowdSec le reste du VPS. Non vérifié : le vrai Cloudflare et le vrai CrowdSec.
+- [x] Les commandes tapées sur le VPS dans le journal de Tanière. Qui, en tant que qui, dans quel dossier ; aussi dans « Ce qui a été fait pendant ». Les mots de passe reconnus sont masqués. Non fait : les commandes internes du shell, comme `cd`. Non vérifié : agent sur le vrai VPS.
+- [x] Appli Android de Tanière. Elle s'ouvre avec l'empreinte, ou le code du téléphone, vérifiés par le serveur, et prévient quand Tailscale manque. Un téléphone perdu se retire dans Réglages. Non fait : mise à jour automatique de l'appli, clé d'accès dans l'appli. Non vérifié : vrai téléphone, APK signé.
+- [x] Script qui configure tout le VPS. `scripts/vps/configurer.sh` vérifie le serveur, puis pose ce qui manque avec `--appliquer`, sans rien redémarrer en production. Non fait : ressources de Coolify et restauration des données. Non vérifié : les vrais installeurs (Coolify, Tailscale, CrowdSec), le NAS et le vrai serveur.
+- [x] Récap de décembre animé, thème Noël. Une boule à neige s'ouvre, puis la nuit de Noël avance d'écran en écran : une fenêtre par jour actif, un écran de cinéma dans la neige, le courrier, la voiture, le sapin. Non vérifié : un vrai téléphone et l'app Windows.
+- [x] Récap de l'année en feu d'artifice. Les étincelles écrivent chaque chiffre dans le ciel, au-dessus d'un lieu différent par stat, jusqu'à 14 écrans. Chaque stat donne la place parmi les autres, sans nom. Il arrive le 31 décembre à 7 h. Non vérifié : la fluidité sur un vrai téléphone et l'app Windows.
+
+### Corrections
+
+- [x] Réseau `redis-net` dans les compose. Redis et les services qui l'utilisent (security, aegis, Estompe, Entracte, Escale, Sablier) le rejoignent, comme en production : recopier leur compose ne le fait plus perdre. Non vérifié : les compose en place dans Coolify.
+- [x] Page Variables de Tanière plus rapide. La dernière lecture de Coolify est gardée en mémoire et s'affiche tout de suite, puis se met à jour. Voir un secret ou enregistrer ne relit que les services concernés. Non fait : rien. Non vérifié : durée avec le vrai Coolify.
+- [x] La croix quitte l’Atelier du premier coup. Après s’être promené dans la copie, elle ramène à l’écran d’où l’on venait. Non fait : le bouton retour du téléphone recule toujours d’abord dans la copie. Non vérifié : app Windows et Android réelles, Safari.
+- [x] Variables de Tanière : icône voir / masquer. Quand la valeur d'un secret est affichée, l'œil est barré pour la masquer. Non fait : rien. Non vérifié : appareil réel.
+- [x] Retrait de Griffon. Le service de notes disparaît du dépôt : API, section de l'app, compose, variables et docs. aegis marque sa permission comme ancienne. La base et les fichiers de production ne sont pas touchés. Non fait : effacer les notes, retirer ce qui reste dans Coolify et Vault. Non vérifié : builds Windows, Mac et Android, aegis sur la base de production.
+- [x] Tous les services du web séparés du reste. Entracte, Stats, Tirelire et Voyages ne touchent plus que le socle, comme Pellicule ; un contrôle de la CI l’impose. Lecteur vidéo commun dans src/socle/lecture. Non fait : Atelier, signalements, IA locale. Non vérifié : apps Windows et Android sur appareil.
+- [x] Entracte : « Reprendre » propose le bon épisode. Un épisode entamé puis dépassé par un épisode plus loin dans la série n'est plus proposé à sa place, chaque série n'apparaît qu'une fois, et la fiche propose le même épisode que l'accueil. Non fait : rien. Non vérifié : sur les données réelles du compte concerné, sur téléphone.
+- [x] Ménage : code et services inutilisés. Retire l'overlay natif d'essai de l'app Windows, le CDN de plbls-ui, les scripts de tags manuels et des dépendances inutiles, et la commande d'import de l'historique d'Estompe vers Entracte, jamais utilisée. Le moteur du flou de caméra vient de npm. Non vérifié : flou de caméra dans les vraies apps Windows et Android.
+- [x] Propositions en écoute commune pour les morceaux peu connus. Quand ListenBrainz ne propose rien, d'autres morceaux du même artiste sont cherchés sur YouTube, aussi pour la lecture auto ; s'il n'y a rien, l'écran le dit. Non fait : artistes proches pour un artiste inconnu. Non vérifié : vraie clé YouTube, vrai salon.
+- [x] Le web rangé par application. `web/estompe` devient `web/plbls` (l'app qui réunit tout), `web/socle` (le code commun) et `web/apps/<application>` : estompe, entracte, pellicule, tirelire, voyages, stats, ia. Rien ne change à l'écran. Non fait : l'API et la base d'Estompe, et `apps/estompe`, gardent leur nom. Non vérifié : images Docker et installeurs, construits par la CI.
+- [x] Composes de PostgreSQL, Keycloak et de la stack média dans le dépôt. Le dossier deploy est rangé par famille : socle, medias, applis, dev. Images épinglées, chemins et secrets en variables. Recyclarr et cross-seed ont leur image, réglages compris. Non vérifié : aucun redéploiement réel.
+- [x] Image de Keycloak dans plbls.fr. Son thème, son realm de départ et le refus des e-mails jetables quittent le dépôt privé ; elle est construite et livrée comme les autres. Non fait : les scripts de réglage, prévus pour d'anciens clients. Non vérifié : la publication et la production.
+- [x] Plateau de déploiement de Tanière au clavier. Après un jeton lâché hors du cadre, la première touche Entrée était ignorée ; elle choisit maintenant le service. Le test du glisser attend que le jeton soit placé avant de le saisir. Non vérifié : un vrai déploiement par Coolify.
+- [x] Consignes de déploiement du 30 décembre complétées. `auth-gateway` passe avant Tanière, dont le verrou a besoin de sa nouvelle version, et les bases sont sauvegardées avant tout.
+- [x] Virage : la carte ne reste plus dézoomée au début du guidage. Quand elle se recentrait deux fois de suite, le zoom pouvait se bloquer à l'échelle de la France. Non vérifié : vrai téléphone, Android Auto.
+
 ## api 1.7.0 / applis 1.22.0 - 2026-12-29
 
 ### Nouveautés

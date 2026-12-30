@@ -7,7 +7,7 @@ export const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const ui = join(root, 'packages/ui');
 
 export const destinations = [
-  'web/estompe/src/vendor/plbls-ui',
+  'web/socle/vendor/plbls-ui',
 ];
 
 export const distFiles = ['plbls-ui.esm.min.js', 'plbls-ui.esm.min.d.ts', 'plbls-ui.min.css', 'tokens.min.css'];
@@ -18,7 +18,7 @@ export function readme(version) {
   return `# @plbls/ui ${version}
 
 Copie générée de \`packages/ui\` par \`npm run ui:sync\` (script \`scripts/sync-ui.mjs\` à la racine du dépôt) : ne pas modifier ces fichiers.
-Ils sont dans le dépôt pour que l'application fonctionne hors ligne sans autoriser le CDN dans sa CSP.
+Ils sont dans le dépôt pour que l'application fonctionne hors ligne sans autoriser d'autre origine dans sa CSP.
 La CI (\`npm run ui:check\`) échoue si cette copie diffère de \`packages/ui\`.
 
 - \`plbls-ui.min.css\` : jetons, socle et composants

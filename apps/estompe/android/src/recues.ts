@@ -1,4 +1,4 @@
-import type { PhotosRecues } from '../../../../web/estompe/src/lib/platform'
+import type { PhotosRecues } from '../../../../web/socle/lib/platform'
 import { nativeSession, type SessionCall } from './bridge'
 
 const octetsDe = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))

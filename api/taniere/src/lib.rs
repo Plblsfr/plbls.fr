@@ -1,5 +1,6 @@
 #![allow(clippy::result_large_err)]
 
+pub mod appareils;
 pub mod attente;
 pub mod config;
 pub mod coolify;
@@ -9,10 +10,12 @@ pub mod entree;
 pub mod etat;
 pub mod http;
 pub mod interne;
+pub mod lecture;
 pub mod relais;
 pub mod routes;
 pub mod signalements;
 pub mod variables;
+pub mod verrou;
 
 #[cfg(test)]
 mod tests_api;

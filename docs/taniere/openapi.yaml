@@ -5,6 +5,7 @@ info:
   description: |
     Interface d'administration de Plbls. Toutes les routes `/api` demandent la session de Plbls (cookie `__Secure-plbls_sid`), le rôle
     Keycloak `administrateur` et une double authentification active ; une écriture exige en plus l'en-tête `Origin` de Tanière.
+    Elles demandent aussi un verrou ouvert (`POST /api/verrou`), sinon `401` `locked` ; seules les routes `/api/verrou` répondent verrou fermé.
 
     Exceptions, servies seulement sur le port public (8081) : `/api/attente/nombre`, réservé aux administrateurs, et `/api/signalements`, ouvert à tout compte connecté, par le cookie ou par `Authorization: Bearer` (apps natives), avec CORS
     pour les origines de `TANIERE_ALLOWED_ORIGINS`.
@@ -26,12 +27,85 @@ paths:
       responses: { '200': { description: Prêt }, '503': { description: Base injoignable } }
   /api/moi:
     get:
-      summary: Compte connecté et adresses de Plbls et du gateway
+      summary: Compte connecté, adresses de Plbls et du gateway, `lock_minutes` (minutes sans activité avant le verrou)
       responses: &admin
         '200': { description: Réussi }
-        '401': { description: Non connecté }
+        '401': { description: '`unauthorized` (non connecté) ou `locked` (verrou fermé)' }
         '403': { description: '`not_admin` ou `second_factor`' }
         '502': { description: 'Gateway injoignable' }
+  /api/verrou/defi:
+    post:
+      summary: Moyens de déverrouiller ce compte
+      responses:
+        '200': { description: '`passkey` : `PublicKeyCredentialRequestOptionsJSON`, ou `null` sans clé d''accès ; `otp` : double authentification active' }
+        '401': { description: Non connecté }
+        '403': { description: '`not_admin`, `second_factor` ou `bad_origin`' }
+        '502': { description: Gateway injoignable }
+  /api/verrou:
+    post:
+      summary: Déverrouiller Tanière pour cette session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [id, client_data, authenticator_data, signature]
+                  properties: { id: { type: string }, client_data: { type: string }, authenticator_data: { type: string }, signature: { type: string } }
+                - type: object
+                  required: [current_password, otp]
+                  properties: { current_password: { type: string }, otp: { type: string } }
+      responses:
+        '204': { description: Déverrouillée }
+        '401': { description: Non connecté }
+        '403': { description: '`passkey_refused`, `wrong_password`, `otp_required`, `not_admin`, `second_factor` ou `bad_origin`' }
+        '410': { description: 'Demande expirée (`passkey_expired`)' }
+        '429': { description: Trop d'essais }
+        '502': { description: Gateway injoignable }
+    delete:
+      summary: Verrouiller tout de suite
+      responses: { '204': { description: Verrouillée } }
+  /api/verrou/appareils:
+    get:
+      summary: 'Téléphones de ce compte qui ouvrent le verrou : `[{id, name, created_at, used_at}]`'
+      responses: *admin
+    post:
+      summary: Ajouter ce téléphone, verrou déjà ouvert ; rend `{id}`
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, key]
+              properties:
+                name: { type: string, maxLength: 80 }
+                key: { type: string, description: 'Clé publique P-256, point non compressé de 65 octets, en base64' }
+      responses: { '201': { description: Ajouté }, '400': { description: Nom ou clé invalide }, '401': { description: '`unauthorized` ou `locked`' } }
+  /api/verrou/appareils/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    delete:
+      summary: Retirer un téléphone, qui n'ouvre plus le verrou
+      responses: { '204': { description: Retiré }, '401': { description: '`unauthorized` ou `locked`' }, '404': { description: Téléphone inconnu de ce compte } }
+  /api/verrou/appareils/{id}/defi:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    post:
+      summary: '`{challenge}` à signer, à usage unique, valable `TANIERE_DEFI_SECONDES` pour cette session et ce téléphone'
+      responses: { '200': { description: Défi }, '401': { description: Non connecté }, '404': { description: Téléphone inconnu de ce compte } }
+  /api/verrou/appareils/{id}/ouvrir:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    post:
+      summary: Déverrouiller Tanière pour cette session avec la signature du défi
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [signature]
+              properties: { signature: { type: string, description: 'ECDSA P-256 SHA-256 du texte du défi, en DER puis base64' } }
+      responses: { '204': { description: Déverrouillée }, '401': { description: Non connecté }, '403': { description: '`device_refused` : défi absent, expiré ou déjà utilisé, ou signature fausse' }, '404': { description: Téléphone inconnu de ce compte } }
   /api/attente:
     get:
       summary: Ce qui attend une réponse (demandes d'accès, signalements, surveillances en panne, alertes de sécurité)
@@ -84,8 +158,9 @@ paths:
   /api/variables:
     get:
       summary: Toutes les variables du fichier variables.toml et de Coolify ; la valeur d'un secret n'y est jamais
+      parameters: [{ name: fresh, in: query, schema: { type: boolean, default: false }, description: 'Relire Coolify et le dépôt au lieu de rendre la dernière lecture gardée en mémoire' }]
       responses:
-        '200': { description: 'Services, variables, rotations, groupes et sites' }
+        '200': { description: 'Services, variables, services en attente (`pending`), rotations, groupes et sites ; `age` est en secondes, `stored` grandit à chaque lecture' }
         '502': { description: 'Coolify ou GitHub ne répond pas, ou refuse le jeton' }
         '503': { description: 'Coolify ou le dépôt non réglé' }
   /api/variables/reveler:
@@ -99,7 +174,7 @@ paths:
         '404': { description: Variable sans valeur lisible }
   /api/variables/appliquer:
     post:
-      summary: Écrire les changements dans Coolify, puis redémarrer les services touchés sans changer leur image
+      summary: Écrire les changements dans Coolify, puis redémarrer sans changer leur image tous les services dont les valeurs attendent
       requestBody:
         required: true
         content:
@@ -108,8 +183,10 @@ paths:
               type: object
               required: [changes]
               properties:
+                save_only: { type: boolean, description: 'Enregistrer sans redémarrer' }
                 changes:
                   type: array
+                  description: 'Peut être vide pour redémarrer les services en attente'
                   items:
                     type: object
                     required: [name]
@@ -119,10 +196,14 @@ paths:
                       to: { type: array, items: { type: string }, description: 'Services où l’écrire' }
                       remove: { type: array, items: { type: string }, description: 'Services où l’effacer' }
       responses:
-        '200': { description: 'Services redémarrés ; `itself` si Tanière est touchée, elle se redéploie depuis Coolify' }
+        '200': { description: Services redémarrés }
         '400': { description: Changement refusé, rien n'est écrit }
         '409': { description: Un déploiement est déjà en cours }
         '502': { description: 'Écriture interrompue ; le message dit ce qui est enregistré, rien ne redémarre' }
+  /api/variables/attente:
+    delete:
+      summary: Ne plus signaler les services qui attendent un redéploiement, s'il a été fait depuis Coolify
+      responses: { '204': { description: Fait } }
   /api/variables/reglages/{cle}:
     put:
       summary: Remplacer un réglage de la page

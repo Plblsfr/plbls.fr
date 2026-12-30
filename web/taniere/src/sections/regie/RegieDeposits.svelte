@@ -1,8 +1,8 @@
 <script lang="ts">
   import { Icon, EtatVide, Bouton, Attente } from '@plbls/ui-svelte'
-  import { completerEntete } from '$plbls/lib/entete.svelte'
-  import { notify, messageOf } from '$plbls/lib/ui'
-  import { garderPlace } from '$plbls/lib/place.svelte'
+  import { completerEntete } from '$socle/lib/entete.svelte'
+  import { notify, messageOf } from '$socle/lib/ui'
+  import { garderPlace } from '$socle/lib/place.svelte'
   import RegieDeposit from './RegieDeposit.svelte'
   import { bytes, depositComplete, regieApi, type Deposit, type Deposits } from './regie'
 

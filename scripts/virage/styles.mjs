@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 const racine = new URL('../../', import.meta.url)
 const lire = (chemin) => readFileSync(new URL(chemin, racine), 'utf8')
 
-const module = stripTypeScriptTypes(lire('web/estompe/src/socle/carte/style-ign.ts')).replace('import.meta.env.BASE_URL', 'undefined').replace(/^import \{ config \}.*$/m, "const config = { geopfUrl: 'geopf:/' }")
+const module = stripTypeScriptTypes(lire('web/socle/carte/style-ign.ts')).replace('import.meta.env.BASE_URL', 'undefined').replace(/^import \{ config \}.*$/m, "const config = { geopfUrl: 'geopf:/' }")
 const { styleIgn } = await import(`data:text/javascript,${encodeURIComponent(module)}`)
 
 const INUTILES_EN_VOITURE = /^(oro_|toponyme_oro|parcellaire|toponyme_parcellaire|bati_(lin|ponc|zai)|toponyme_(bati|limite|ocs|hydro)_ponc|toponyme_ocs|toponyme_routier_borne|hydro_ponc|routier_(ponc|chemin))/
@@ -88,7 +88,7 @@ function colorer(style, palette) {
   return style
 }
 
-const base = JSON.parse(lire('web/estompe/public/voyages/plan-ign.json'))
+const base = JSON.parse(lire('web/plbls/public/voyages/plan-ign.json'))
 base.layers = base.layers.filter((couche) => !INUTILES_EN_VOITURE.test(couche['source-layer']) && !/^limite (admin|zone naturelle)/.test(couche.id))
 
 function nomsDeVillesLisibles(style) {

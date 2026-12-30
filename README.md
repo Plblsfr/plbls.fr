@@ -1,71 +1,68 @@
 # plbls.fr
-Monorepo :
+
+Tout Plbls dans un dépôt : API en Rust, interfaces en Svelte, apps natives.
+
+```mermaid
+flowchart LR
+  A[Web, Windows, Mac, Android] --> S[security : connexion]
+  S --> E[Services]
+  E --> AE[aegis : droits]
+  E -->|évènements| SA[sablier : statistiques]
+  E -->|journaux| SE[sentinelle]
+  T[taniere : administration] --> AE & SE
+```
+
+## Services
+
+| Service | Rôle |
+|---|---|
+| [`estompe`](docs/estompe/README.md) | messagerie, vocal, cinéma, IA locale, clips |
+| [`entracte`](docs/entracte/README.md) | films et séries |
+| [`sablier`](docs/sablier/README.md) | statistiques |
+| [`tirelire`](docs/tirelire/README.md) | comptes bancaires |
+| [`escale`](docs/escale/README.md) | voyages en voiture |
+| [`virage`](docs/virage/README.md) | GPS Android et Android Auto |
+| [`pellicule`](docs/pellicule/README.md) | photos et vidéos |
+| [`security`](docs/security/README.md) | connexion et relais |
+| [`aegis`](docs/aegis/README.md) | droits des comptes |
+| [`taniere`](docs/taniere/README.md) | administration de Plbls |
+| [`regie`](docs/regie/README.md) | administration des médias |
+| [`vigie`](docs/vigie/README.md) | page d'état |
+| [`grenier`](docs/grenier/README.md) | suivi du NAS |
+| [`sentinelle`](docs/sentinelle/README.md) | journaux et alertes |
+
+## Dossiers
 
 | Dossier | Contenu |
 |---|---|
-| `api/` | API et services Rust (workspace Cargo racine) : `commun` (code partagé par security, aegis, entracte, sablier, regie, tirelire, griffon, escale, pellicule, vigie, grenier, sentinelle, taniere et estompe), `security` (auth-gateway), `aegis` (permissions), `entracte` (films et séries, [`docs/entracte`](docs/entracte/README.md)), `sablier` (statistiques, [`docs/sablier`](docs/sablier/README.md)), `regie` (administration des médias, [`docs/regie`](docs/regie/README.md)), `tirelire` (comptes bancaires, [`docs/tirelire`](docs/tirelire/README.md)), `griffon` (notes, [`docs/griffon`](docs/griffon/README.md)), `escale` (voyages en voiture, [`docs/escale`](docs/escale/README.md)), `pellicule` (photos et vidéos, [`docs/pellicule`](docs/pellicule/README.md)), `vigie` (page d'état des services, [`docs/vigie`](docs/vigie/README.md)), `grenier` (suivi du serveur de stockage, [`docs/grenier`](docs/grenier/README.md)), `sentinelle` (journaux et anomalies des services, [`docs/sentinelle`](docs/sentinelle/README.md)), `taniere` (administration de Plbls, [`docs/taniere`](docs/taniere/README.md)), `estompe` |
-| `web/` | fronts servis dans les navigateurs (workspace npm racine) : `estompe` (l'app : messagerie et section Entracte ; sa plateforme web, image nginx), `vigie` (page d'état, servie par l'image de `api/vigie`), `taniere` (administration, servie par l'image de `api/taniere`) |
-| `apps/` | applications natives : `estompe/windows`, `estompe/android` (Tauri) et leur code commun `estompe/crates`, `virage/android` (GPS et Android Auto, Kotlin : [`docs/virage`](docs/virage/README.md)) |
-| `docs/` | documentation, un dossier par projet (`docs/<projet>/`) et les documents transverses |
-| `deploy/` | déploiement et dev local ([`deploy/README.md`](deploy/README.md)) : un compose de dev et un de production pour tout le dépôt, `dev.env`, un `.env.example` par projet, realm Keycloak de dev |
-| `scripts/` | outillage commun à la racine, scripts d'un projet dans `scripts/<projet>/` |
-| `packages/` | bibliothèques partagées (`ui`, `ui-svelte` : composants Svelte et jetons d'Estompe, [catalogue](packages/ui-svelte/COMPOSANTS.md), `deepmerge`) |
+| `api/<service>` | API Rust ; `api/commun` pour le code partagé |
+| `web/` | interfaces servies dans un navigateur : `plbls` (l'app qui réunit tout), `apps/<application>`, `socle` (leur code commun), `taniere`, `vigie` |
+| `apps/<projet>` | apps natives |
+| `packages/` | `ui` et `ui-svelte` ([catalogue](packages/ui-svelte/COMPOSANTS.md)), `deepmerge` |
+| `docs/<projet>` | documentation ; `docs/erreurs` : erreurs déjà commises |
+| [`deploy/`](deploy/README.md) | dev et production |
+| `scripts/` | outillage |
+| `changelog.d/`, `CHANGELOG.md`, `.version` | versions |
 
-Les fichiers transverses d'Estompe sont à la racine : `.version`, `CHANGELOG.md`, `changelog.d/`, `agents/skills/` (lus via `.claude/skills`).
-La CI est dans `.github/workflows/`.
-L'infrastructure (Keycloak, PostgreSQL, stack média) est dans un dépôt privé.
-
-## npm
-
-Un seul workspace npm à la racine (`packages/ui`, `packages/ui-svelte`, `packages/deepmerge`, `web/estompe`, `web/vigie`, `web/taniere`), un seul `package-lock.json`
-et une seule version de Node, celle de `.nvmrc` (reprise par les `engines`, la CI et les images Docker ; `node scripts/check-node.mjs` le vérifie).
+## Commencer
 
 ```sh
-nvm use
-npm ci
-npm run lint        # chaque projet a les mêmes scripts : lint, check, test, build
-npm run check       # inclut check-node et ui:check
-npm test
-npm run build
-npm run ui:sync     # après un changement de packages/ui : recopie @plbls/ui dans estompe
+nvm use && npm ci
+just                # liste des recettes
+scripts/check.sh    # tout contrôler avant de pousser
 ```
 
-Les copies de `@plbls/ui` (`*/vendor/plbls-ui/`) sont générées par `scripts/sync-ui.mjs` : ne pas les modifier à la main,
-le job `front` du workflow `ci` échoue si l'une d'elles diffère de `packages/ui`. L'image du CDN se construit
-depuis la racine du dépôt (`docker build -f packages/ui/Dockerfile .`).
+Règles de travail : [`AGENTS.md`](AGENTS.md). CI : [`docs/estompe/ci.md`](docs/estompe/ci.md). Livrer : [`docs/release.md`](docs/release.md).
 
-`packages/deepmerge` est une copie de `deepmerge` 4.3.1 corrigée contre la pollution du prototype (GHSA-gcqx-w48m-w2h4, aucune version
-corrigée publiée) : comme elle porte le nom `deepmerge` en version 4.3.2, npm la lie à la place du paquet du registre pour
-`@sveltejs/vite-plugin-svelte` et `@rollup/plugin-node-resolve`. Les Dockerfiles qui font `npm ci` la copient avec les autres espaces.
+`packages/deepmerge` est une copie de `deepmerge` 4.3.1 corrigée (GHSA-gcqx-w48m-w2h4). Sa version 4.3.2 fait que npm la prend à la place de celle du registre.
 
-## Dépôt GitHub
+## Réglages du dépôt GitHub
 
-Les réglages du dépôt public se posent avec `scripts/configurer-github.sh` (`gh` connecté avec un compte admin du dépôt), relançable sans effet de bord :
+`scripts/configurer-github.sh`, avec un compte administrateur, relançable sans risque :
 
-- fusion en merge classique seulement, avec le message par défaut (`Merge pull request #N from <compte>/<branche>`, lu par le calcul de version d'Estompe) ;
-- `develop`, branche par défaut : toutes les PR y arrivent ; `main` ne reçoit que la PR de livraison, de `develop` vers `main` (contrôle `conventions`) ;
-- rulesets `develop` et `main` : PR obligatoire, ni suppression ni force-push, contrôles requis `ci` (job final de `ci.yml`, ou de `livraison.yml` pour la PR de livraison) et `conventions` ; seule la CI, avec le jeton d'un admin, pousse le commit de version sur `develop` ;
-- ruleset `tags de livraison` (`*-v*`) : création, déplacement et suppression réservés aux admins, releases immuables ;
-- Actions : `GITHUB_TOKEN` en lecture par défaut, approbation des workflows de tout contributeur externe, actions épinglées par SHA ;
-  les tags de livraison sont créés par la CI à la fusion de la PR de livraison (`scripts/ci-tags.sh`) ; en secours sous Windows, `scripts/creer-tags.bat` crée les tags annotés `<composant>-vX.Y.Z` sur `origin/main` (menu au clavier `scripts/creer-tags-menu.ps1` pour choisir les services, version proposée depuis `.version`) et les pousse un par un ;
-- environnements `livraison` et `packages` (branches `main` et `develop`) pour les secrets de signature ;
-- signalement privé des failles, alertes Dependabot, secret scanning avec push protection, CodeQL ;
-- mises à jour des dépendances par [Renovate](https://github.com/apps/renovate) (`.github/renovate.json`) : le vendredi soir, au plus une PR pour les correctifs, une pour les mineures et une pour les majeures (branches `ci/renovate-*`) ; les correctifs de sécurité arrivent à part, sans attendre.
-
-Le contrôle `conventions` (`pr-conventions.yml`, `scripts/ci-conventions-pr.mjs`) refuse une PR vers `main` qui ne vient pas de `develop`, une PR dont la branche n'est pas
-`<type>/<slug-court>` (type parmi `feat`, `fix`, `chore`, `docs`, `ci` ; slug en minuscules séparé par des tirets, sans numéro de ticket)
-ou `release/api-vA.B.C-app-vX.Y.Z` / `release/<composant>-vX.Y.Z`, et une PR sans description.
-modifier la description relance le contrôle.
-
-Ni historique linéaire (incompatible avec le merge classique) ni commits signés obligatoires (le commit de version, job `version` de `livraison.yml`, n'est pas signé).
-
-Toute PR lance un seul workflow, `ci.yml`, sans filtre `paths` (un contrôle obligatoire jamais créé bloquerait la PR) : `plan`
-(`scripts/ci-plan.mjs`) dit ce que la PR touche, les jobs ne tournent que pour ce qui est touché, et le job final `ci` résume les autres.
-La PR de livraison relance tous les contrôles et construit une seule fois les images et les apps ; sa fusion les publie sans les reconstruire, pose les tags et crée une seule release GitHub, dont le texte vient de `CHANGELOG.md` (`livraison.yml`).
-Détail : [`docs/estompe/ci.md`](docs/estompe/ci.md).
-
-## Outillage
-
-Le [`justfile`](justfile) est le seul point d'entrée (`just` liste les recettes) : `just lint` (Biome, shellcheck, ruff, liens Markdown internes),
-`just check`, `just test`, et les recettes de dev de chaque projet (`just security-dev up`, `just aegis-dev-run`…).
-Les consignes pour les agents et les contributeurs sont dans [`AGENTS.md`](AGENTS.md) ; un projet peut le compléter par son propre `AGENTS.md`.
+- `develop` reçoit toutes les PR, `main` seulement la PR de livraison. PR obligatoire, contrôles `ci` et `conventions`, jamais de force-push.
+- Fusion en « merge » classique : le nom de la branche sert au calcul de version.
+- Tags de livraison réservés aux administrateurs, releases immuables.
+- Actions en lecture seule par défaut, épinglées par SHA.
+- Signalement privé des failles, recherche de secrets, CodeQL.
+- [Renovate](https://github.com/apps/renovate) le vendredi soir, au plus une PR par type. Les correctifs de sécurité arrivent sans attendre.

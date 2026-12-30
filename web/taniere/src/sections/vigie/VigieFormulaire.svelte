@@ -2,8 +2,8 @@
   import { Alerte, Bouton, Interrupteur, Modal, Segments } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
   import { vigieApi, type Saisie as Champs, type Surveillance } from './api'
-  import BrouillonRepris from '$plbls/components/BrouillonRepris.svelte'
-  import { Saisie } from '$plbls/lib/saisies.svelte'
+  import BrouillonRepris from '$socle/components/BrouillonRepris.svelte'
+  import { Saisie } from '$socle/lib/saisies.svelte'
 
   type Props = { surveillance: Surveillance | null; groupes: string[]; onfermer: () => void; onenregistre: (m: Surveillance) => void }
   let { surveillance, groupes, onfermer, onenregistre }: Props = $props()

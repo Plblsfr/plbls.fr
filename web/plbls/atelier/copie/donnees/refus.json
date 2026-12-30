@@ -1,0 +1,42 @@
+{
+"GET http://localhost:18080/events": [
+200,
+"application/json",
+"{\"events\":[]}\n"
+],
+"GET http://localhost:18099/me": [
+200,
+"application/json",
+"{\"email\":\"mallory@exemple.fr\",\"name\":\"Mallory Inconnu\",\"permissions\":{\"access\":false},\"sub\":\"kc-mallory\"}"
+],
+"GET http://localhost:18092/me": [
+200,
+"application/json",
+"{\"email\":\"mallory@exemple.fr\",\"name\":\"Mallory Inconnu\",\"permissions\":{\"access\":false,\"admin\":false,\"download\":false,\"request\":false},\"push\":{\"fcm\":false,\"web\":false},\"sub\":\"kc-mallory\"}"
+],
+"GET http://localhost:18100/me": [
+200,
+"application/json",
+"{\"email\":\"mallory@exemple.fr\",\"name\":\"Mallory Inconnu\",\"permissions\":{\"access\":false},\"sub\":\"kc-mallory\"}"
+],
+"GET http://localhost:18096/me": [
+200,
+"application/json",
+"{\"email\":\"mallory@exemple.fr\",\"name\":\"Mallory Inconnu\",\"permissions\":{\"access\":false,\"bank\":false},\"sub\":\"kc-mallory\"}"
+],
+"GET http://localhost:18080/me": [
+200,
+"application/json",
+"{\"access_requests\":{},\"account_name\":\"Mallory Inconnu\",\"activated\":false,\"admin\":false,\"allowed\":false,\"capabilities\":{\"estompe:audit.view\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:channels.manage\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:dms.use\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:draw2gether.use\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:emojis.manage\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:files.upload\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:gifs.use\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:link-preview.use\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:members.ban\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:members.kick\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:members.nickname\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:members.timeout\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:mention.everyone\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:messages.manage\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:messages.send\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:music.use\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:notifications.push\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:polls.create\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:polls.vote\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:profile.avatar\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:profile.banner\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:profile.camera-background\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:profile.status\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:reactions.add\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:reports.create\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:roles.manage\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:search.use\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:servers.create\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:servers.invite\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:servers.join\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:servers.manage\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:soundboard.manage\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:soundboard.use\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:transcription.use\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:videos.use\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:vocal.join\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:vocal.moderate\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:vocal.screen\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:vocal.video\":{\"allow\":[\"*\"],\"deny\":[]},\"estompe:watch.organize\":{\"allow\":[\"*\"],\"deny\":[]}},\"rights\":[]}\n"
+],
+"GET http://localhost:18095/me": [
+200,
+"application/json",
+"{\"email\":\"mallory@exemple.fr\",\"heartbeat_seconds\":30,\"name\":\"Mallory Inconnu\",\"permissions\":{\"access\":false,\"admin\":false,\"entracte\":false,\"virage\":false},\"sections\":[],\"sub\":\"kc-mallory\"}"
+],
+"POST http://localhost:18095/heartbeat": [
+204,
+"",
+""
+]
+}

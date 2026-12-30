@@ -1,0 +1,13 @@
+[Unit]
+Description=Ports 80 et 443 réservés à Cloudflare, Coolify fermé sur l'adresse publique
+After=docker.service crowdsec-firewall-bouncer.service
+Requires=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/verrou-cloudflare.sh
+
+[Install]
+WantedBy=multi-user.target docker.service

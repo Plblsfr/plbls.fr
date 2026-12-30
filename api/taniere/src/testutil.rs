@@ -233,6 +233,19 @@ pub async fn faux_gateway() -> Faux {
         if r.entete("authorization") != "Bearer jeton-gateway" {
             return (401, vec![]);
         }
+        if r.chemin.ends_with("/proof/challenge") {
+            return (200, br#"{"passkey":null,"otp":true}"#.to_vec());
+        }
+        if r.chemin.ends_with("/proof") {
+            return match r.json()["otp"].as_str() {
+                Some("123456") => (204, vec![]),
+                Some("panne") => (404, vec![]),
+                _ => (
+                    403,
+                    br#"{"error":"wrong_password","message":"faux"}"#.to_vec(),
+                ),
+            };
+        }
         let roles = if r.chemin.contains("alice") {
             vec!["user"]
         } else {
@@ -298,7 +311,7 @@ pub async fn env_avec(
             demarrage: ms(60_000),
         },
     );
-    Some(Env {
+    let env = Env {
         _base: base,
         dossier,
         app: routes::routeur(state.clone()),
@@ -306,7 +319,10 @@ pub async fn env_avec(
         state,
         gateway,
         service,
-    })
+    };
+    let r = env.ouvrir("root", "123456").await;
+    assert_eq!(r.statut, StatusCode::NO_CONTENT);
+    Some(env)
 }
 
 pub struct Rep {
@@ -338,6 +354,11 @@ pub async fn requete(app: &Router, req: axum::http::Request<Body>) -> Rep {
 }
 
 impl Env {
+    pub async fn ouvrir(&self, qui: &str, otp: &str) -> Rep {
+        let corps = json!({"current_password": "mdp", "otp": otp});
+        self.envoyer(qui, "POST", "/api/verrou", &corps).await
+    }
+
     pub async fn lus(&self, qui: &str) -> Rep {
         self.appel(qui, "GET", "/api/signalements", Some(PLBLS), None)
             .await

@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { horsTests, ignore } from './check-adresses.mjs'
 import { lireEnv } from './estompe/tauri-adresses.mjs'
@@ -8,6 +9,7 @@ const racine = new URL('..', import.meta.url)
 const lire = (f) => readFileSync(new URL(f, racine), 'utf8')
 const lister = (...motifs) => execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', ...motifs], { cwd: racine, encoding: 'utf8' }).trim().split('\n')
 const NOM = '[A-Z][A-Z0-9]*_?[A-Z0-9_]*'
+export const COMPOSES = ['applis', 'medias', 'socle'].map((d) => `:(glob)deploy/${d}/*.yml`)
 const COURTS = { 'auth-gateway': 'security' }
 const RENOMMEES = { sentinelle: ['DATABASE_USER', 'DATABASE_PASSWORD'] }
 
@@ -36,7 +38,7 @@ export function lireVariables(texte) {
 
 export function sources() {
   const env = lireEnv()
-  const composes = Object.fromEntries(lister('deploy/*/docker-compose.*.yml').map((f) => [nomCourt(f.match(/docker-compose\.(.+)\.yml$/)[1]), lire(f)]))
+  const composes = Object.fromEntries(lister(...COMPOSES).map((f) => [nomCourt(basename(f, '.yml')), lire(f)]))
   const lecteurs = new Map()
   const ajouter = (nom, service) => lecteurs.set(nom, (lecteurs.get(nom) ?? new Set()).add(service))
   const avecDefaut = new Set()

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Modal, Bouton, Interrupteur } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
-  import { notify } from '$plbls/lib/ui'
+  import { notify } from '$socle/lib/ui'
   import { connexionTexte, limitBytes, limitInput, regieApi, type GlobalTransfer } from './regie'
 
   let { transfer, onclose }: { transfer: GlobalTransfer; onclose: () => void } = $props()

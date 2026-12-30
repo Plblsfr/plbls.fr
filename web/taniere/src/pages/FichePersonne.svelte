@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Alerte, Attente, Bouton, BoutonIcone, ChampRecherche, confirmer, Etiquette, Icon, Interrupteur, menuFrom, pluriel, Puce } from '@plbls/ui-svelte'
-  import { completerEntete } from '$plbls/lib/entete.svelte'
-  import { notify } from '$plbls/lib/ui'
+  import { completerEntete } from '$socle/lib/entete.svelte'
+  import { notify } from '$socle/lib/ui'
   import Avatar from '../components/Avatar.svelte'
   import ChoixCompte from '../components/acces/ChoixCompte.svelte'
   import FormLiaison from '../components/acces/FormLiaison.svelte'

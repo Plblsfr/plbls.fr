@@ -1,6 +1,6 @@
 [package]
 name = "grenier"
-version = "0.3.1"
+version = "0.3.2"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -14,7 +14,6 @@ commun.workspace = true
 anyhow.workspace = true
 axum.workspace = true
 chrono.workspace = true
-reqwest = { workspace = true, features = ["json"] }
 serde.workspace = true
 serde_json.workspace = true
 sqlx = { workspace = true, features = ["chrono", "json", "macros", "migrate"] }

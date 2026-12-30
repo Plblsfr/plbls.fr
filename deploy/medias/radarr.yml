@@ -1,0 +1,36 @@
+services:
+  radarr:
+    image: lscr.io/linuxserver/radarr:7.1.2@sha256:19c62708aa10459ab1a71261e0b3d4827f619a08a6b0d9b10deea854b587f25a
+    logging: { driver: json-file, options: { max-size: 20m, max-file: "5" } }
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    environment:
+      PUID: ${PUID:?PUID est obligatoire}
+      PGID: ${PGID:?PGID est obligatoire}
+      TZ: ${FUSEAU:?FUSEAU est obligatoire}
+      UMASK: "002"
+      RADARR__POSTGRES__HOST: arr-postgres
+      RADARR__POSTGRES__PORT: "5432"
+      RADARR__POSTGRES__USER: radarr
+      RADARR__POSTGRES__PASSWORD: ${RADARR_DB_PASSWORD:?RADARR_DB_PASSWORD est obligatoire}
+      RADARR__POSTGRES__MAINDB: radarr-main
+      RADARR__POSTGRES__LOGDB: radarr-log
+    volumes:
+      - radarr_config:/config
+      - ${MEDIAS_DOSSIER:?MEDIAS_DOSSIER est obligatoire (dossier des médias sur le serveur)}:/data:rslave
+    expose: ["7878"]
+    networks: [postgres-net, medias, prive-net]
+
+volumes:
+  radarr_config:
+    external: true
+    name: ${MEDIAS_VOLUMES:?MEDIAS_VOLUMES est obligatoire (début du nom des volumes de la stack média)}_radarr_config
+
+networks:
+  postgres-net:
+    external: true
+  medias:
+    external: true
+    name: ${MEDIAS_NETWORK:?MEDIAS_NETWORK est obligatoire (réseau de la stack média, jamais celui du reverse proxy)}
+  prive-net:
+    external: true

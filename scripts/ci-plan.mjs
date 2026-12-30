@@ -3,14 +3,15 @@ import { createHash } from 'node:crypto'
 import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { trouver } from './ci-artefact.mjs'
-import { SERVICES_RUST } from './estompe/version.mjs'
+import { MEDIAS, SERVICES_RUST } from './estompe/version.mjs'
 
 const CARGO = ['Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml']
 const NPM = ['package.json', 'package-lock.json', '.nvmrc', 'packages/deepmerge/**']
+const WEB = ['web/plbls/**', 'web/socle/**', 'web/apps/**']
 const SANS_MD = '!**/*.md'
 const CI = ['.github/workflows/ci.yml', 'scripts/ci-plan.mjs']
 const CI_NATIF = ['.github/workflows/_natif.yml']
-const CI_IMAGE = ['.github/workflows/_image.yml', 'scripts/ci-essai-image.sh', 'scripts/ci-essai-page.mjs']
+const CI_IMAGE = ['.github/workflows/_image.yml', 'scripts/ci-essai-image.sh', 'scripts/ci-essai-page.mjs', 'scripts/ci-essai-cross-seed.mjs']
 
 const imageRust = (dossier, plus = []) => ({
   dockerfile: `${dossier}/Dockerfile`,
@@ -20,11 +21,12 @@ const imageRust = (dossier, plus = []) => ({
 export const IMAGES = {
   ...Object.fromEntries(SERVICES_RUST.map((s) => [s, imageRust(`api/${s}`)])),
   vigie: imageRust('api/vigie', [...NPM, 'tsconfig.base.json', 'packages/**', 'web/vigie/**']),
-  taniere: imageRust('api/taniere', [...NPM, 'tsconfig.base.json', 'packages/**', 'web/taniere/**', 'web/estompe/src/**', '.version']),
+  taniere: imageRust('api/taniere', [...NPM, 'tsconfig.base.json', 'packages/**', 'web/taniere/**', 'web/socle/**', 'web/apps/**', '.version']),
   estompe: imageRust('api/estompe'),
   'estompe-dictee': imageRust('api/estompe/dictee'),
-  'plbls-ui': { dockerfile: 'packages/ui/Dockerfile', chemins: [...NPM, 'packages/ui/**', 'web/estompe/package.json'] },
-  web: { dockerfile: 'web/estompe/plateforme/Dockerfile', contexte: 'web/estompe', preparation: 'web/estompe/plateforme/preparer.sh', natifs: 'estompe' },
+  ...Object.fromEntries(MEDIAS.map((s) => [s, { dockerfile: `deploy/medias/${s}/Dockerfile`, contexte: `deploy/medias/${s}`, chemins: [`deploy/medias/${s}/**`] }])),
+  keycloak: { dockerfile: 'deploy/socle/keycloak/Dockerfile', chemins: ['deploy/socle/keycloak/**', 'web/socle/vendor/plbls-ui/tokens.min.css'] },
+  web: { dockerfile: 'web/plbls/plateforme/Dockerfile', contexte: 'web/plbls', preparation: 'web/plbls/plateforme/preparer.sh', natifs: 'estompe' },
 }
 
 export const PLATEFORMES = ['android', 'windows', 'linux', 'macos']
@@ -34,18 +36,20 @@ const APPS = {
     composant: 'estompe-app',
     cle: 'ANDROID',
     verifie: ['apps/estompe/**', 'api/estompe/dictee/**', 'plbls.env'],
-    chemins: ['Cargo.toml', ...NPM, 'tsconfig.base.json', 'plbls.env', 'packages/**', 'web/estompe/**', 'apps/estompe/**', 'scripts/estompe/**',
+    chemins: ['Cargo.toml', ...NPM, 'tsconfig.base.json', 'plbls.env', 'packages/**', ...WEB, 'apps/estompe/**', 'scripts/estompe/**',
       'api/estompe/core/updates.json', 'api/estompe/dictee/**'],
   },
   virage: { composant: 'virage', cle: 'VIRAGE', verifie: ['apps/virage/**', 'plbls.env'], chemins: ['apps/virage/**', 'plbls.env'] },
+  taniere: { composant: 'taniere-app', cle: 'TANIERE', verifie: ['apps/taniere/**', 'plbls.env'], chemins: ['apps/taniere/**', 'plbls.env'] },
 }
 
 export const COMPOSANTS = {
-  ...Object.fromEntries(SERVICES_RUST.map((s) => [s, { version: s, images: [s] }])),
-  ui: { version: 'ui', images: ['plbls-ui'], archives: 'packages/ui/scripts/archives.sh' },
+  ...Object.fromEntries([...SERVICES_RUST, ...MEDIAS, 'keycloak'].map((s) => [s, { version: s, images: [s] }])),
+  ui: { version: 'ui', archives: 'packages/ui/scripts/archives.sh' },
   'estompe-api': { version: 'api', images: ['estompe', 'estompe-dictee'] },
   'estompe-app': { version: 'app', images: ['web'] },
   virage: { version: 'virage' },
+  'taniere-app': { version: 'taniere-app' },
 }
 
 const PAQUETS = { security: 'auth-gateway' }
@@ -95,7 +99,7 @@ export function planPr(complet) {
 
   const services = SERVICES_RUST.filter((s) =>
     touche(`api/${s}/**`, 'api/commun/**', `docs/${s}/openapi.yaml`, ...cargo, ...(s === 'aegis' ? [] : [SANS_MD])))
-  const api = touche('api/estompe/**', SANS_MD, 'deploy/estompe/.env.example', 'docs/estompe/openapi.yaml', 'scripts/estompe/paquets-cargo.sh', ...cargo, 'plbls.env')
+  const api = touche('api/estompe/**', SANS_MD, 'deploy/applis/.env.example', 'docs/estompe/openapi.yaml', 'scripts/estompe/paquets-cargo.sh', ...cargo, 'plbls.env')
   const catalogue = touche('docs/aegis/fonctionnalites.md')
   const paquets = (noms) => noms.map((s) => `-p ${PAQUETS[s] ?? s}`).join(' ')
   const legers = services.filter((s) => !TESTS_LOURDS.includes(s))
@@ -107,18 +111,18 @@ export function planPr(complet) {
   ]
 
   const npm = touche(...NPM, 'scripts/*', 'scripts/sentinelle/**', 'biome.json', 'tsconfig.base.json')
-  const estompe = npm || touche('web/estompe/**', 'packages/ui-svelte/**', 'apps/estompe/*/src/**', 'apps/estompe/*/src-tauri/tauri.conf.json', 'plbls.env',
+  const estompe = npm || touche(...WEB, 'packages/ui-svelte/**', 'apps/estompe/*/src/**', 'apps/estompe/*/src-tauri/tauri.conf.json', 'plbls.env',
     'apps/estompe/crates/core/ts/**', 'scripts/estompe/*.mjs', 'api/estompe/core/src/catalogue.rs', SANS_MD)
   const espaces = [
     [touche('packages/ui/**', SANS_MD), 'packages/ui'],
     [touche('packages/ui-svelte/**', 'packages/ui/src/scss/**', SANS_MD), 'packages/ui-svelte'],
     [false, 'packages/deepmerge'],
-    [estompe, 'web/estompe'],
+    [estompe, 'web/plbls'],
     [touche('web/vigie/**', 'packages/ui/**', 'packages/ui-svelte/**', SANS_MD), 'web/vigie'],
     [estompe || touche('web/taniere/**', 'packages/ui/**', SANS_MD), 'web/taniere'],
   ].filter(([oui]) => npm || oui).map(([, espace]) => espace)
   const lint = touche('**/*.scss', '**/*.html', '**/*.js', '**/*.mjs', '**/*.cjs', '**/*.ts', '**/*.svelte', '**/*.css', '**/*.json', '**/*.sh', '**/*.py', '**/*.md',
-    '.nvmrc', '.shellcheckrc', 'biome.json', 'ruff.toml', 'justfile', 'scripts/**', 'deploy/*/docker-compose.*.yml', 'deploy/**/.env.example')
+    '.nvmrc', '.shellcheckrc', 'biome.json', 'ruff.toml', 'justfile', 'scripts/**', 'deploy/**')
 
   const modifies = complet ? [] : git('diff', '--name-only', 'HEAD^1', 'HEAD').split('\n')
   const images = complet ? [] : Object.keys(IMAGES).filter((nom) => !IMAGES[nom].natifs)
@@ -142,8 +146,9 @@ export function planLivraison(publier) {
   const tags = new Set(git('tag', '--list').split('\n'))
   const ici = publier ? new Set(git('tag', '--points-at', 'HEAD').split('\n')) : new Set()
   const noms = Object.keys(COMPOSANTS).filter((c) => {
-    const tag = `${c}-v${versions[COMPOSANTS[c].version]}`
-    return !tags.has(tag) || ici.has(tag)
+    const version = versions[COMPOSANTS[c].version]
+    const tag = `${c}-v${version}`
+    return version && (!tags.has(tag) || ici.has(tag))
   })
   const projets = Object.keys(APPS).filter((p) => noms.includes(APPS[p].composant))
   const images = noms.flatMap((c) => (COMPOSANTS[c].images ?? []).map((nom) => descriptionImage(nom, publier ? versions[COMPOSANTS[c].version] : '')))

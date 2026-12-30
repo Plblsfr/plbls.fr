@@ -1,29 +1,16 @@
-# Estompe en voiture (Android)
+# Messages en voiture (Android)
 
-Deux façons de lire ses messages et d'y répondre à la voix, sans toucher le téléphone.
+| | Android Auto | Mode conduite |
+|---|---|---|
+| Lit et dicte | Android Auto, ou une surcouche comme Gearslip | l'app, sans Google ni réseau |
+| Activer | mode développeur d'Android Auto (toucher 10 fois la version), puis « Sources inconnues » | Paramètres › Notifications, ou tuile des réglages rapides |
+| GrapheneOS | non : la lecture demande Google Assistant | oui |
 
-## 1. Android Auto et surcouches (notifications)
+**Mode conduite**
 
-Les messages privés et mentions arrivent comme des conversations (`MessagingStyle`) avec « Répondre » et « Marquer comme lu ».
-Android Auto (ou une surcouche comme Gearslip) lit le message et envoie la réponse dictée ; Estompe n'assure ni la lecture ni la dictée.
+- Il lit messages privés et mentions avec la voix du téléphone, et baisse la musique.
+- Répondre : bouton de la notification, ou lecture/pause du volant dans les 20 secondes. Puis dire « envoyer », « annuler » ou « recommencer ».
+- La dictée utilise Vosk : modèle français d'environ 40 Mo, à télécharger une fois. La voix ne quitte pas le téléphone.
+- Il peut démarrer seul quand la voiture se connecte en Bluetooth.
 
-- L'APK n'est pas publié sur le Play Store : dans Android Auto, activer le **mode développeur** (toucher 10 fois la version dans
-  ses paramètres) puis **Sources inconnues**, sinon l'application n'apparaît pas.
-- Sur **GrapheneOS**, la lecture vocale d'Android Auto exige Google Assistant : utiliser le mode conduite ci-dessous ou une
-  surcouche qui lit les notifications standard.
-- Les réglages de notification d'Estompe s'appliquent (par serveur, par type, ne pas déranger). Aperçu masqué : seul
-  « Nouveau message de X » est lu.
-- Test : émulateur Android Auto « Desktop Head Unit » (voir [`android-emulateur.md`](android-emulateur.md)).
-
-## 2. Mode conduite d'Estompe (sans Google)
-
-Paramètres › Notifications › **Mode conduite**, ou tuile « Mode conduite » des réglages rapides.
-
-- Lit « Message de X dans Y : contenu » pour les messages privés et mentions (synthèse vocale installée sur le téléphone :
-  RHVoice, eSpeak…), baisse la musique, lit les messages simultanés à la suite.
-- **Répondre** : bouton « Répondre » de la notification du mode, ou lecture/pause du volant dans les 20 s après une lecture.
-  Dicter, écouter la relecture, dire « envoyer », « annuler » ou « recommencer » (envoi automatique si la confirmation est désactivée).
-- Dictée avec Vosk, hors ligne : le modèle français (~40 Mo) se télécharge une fois (bouton dans les réglages). Aucune donnée
-  vocale ne quitte le téléphone ; le micro de la voiture est utilisé via Bluetooth quand il est disponible.
-- Démarrage automatique à la connexion d'un appareil Bluetooth choisi (la voiture).
-- Permissions demandées : micro, notifications, Bluetooth (si démarrage automatique).
+Les réglages de notification s'appliquent. Aperçu masqué : seul « Nouveau message de X » est lu.

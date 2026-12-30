@@ -1,12 +1,14 @@
 <script lang="ts">
-  import { Alerte, Attente, Courbes, EtatVide, Etiquette, pluriel, Segments } from '@plbls/ui-svelte'
+  import { Alerte, Attente, Bouton, Courbes, EtatVide, Etiquette, pluriel, Segments } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
-  import { Lecture } from '$plbls/lib/lecture.svelte'
+  import { Lecture } from '$socle/lib/lecture.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import { sentinelleApi, type Anomalie, type Apercu, type Filtres, type Periode } from './api'
+  import Bannis from './Bannis.svelte'
+  import { bannir, peutBannir } from './bannis.svelte'
   import Failles from './Failles.svelte'
-  import { filtresDe, moment, nomService, quand, titre } from './phrases'
+  import { PAR_ADRESSE, filtresDe, moment, nomService, quand, titre } from './phrases'
 
   const RAFRAICHIR = 60_000
   const DUREES: Record<Periode, number> = { '24h': 86_400_000, '7d': 7 * 86_400_000 }
@@ -44,7 +46,7 @@
 {:else}
   <section class="film-section" aria-label="État des services">
     <div class="tete">
-      <h2 role="status" class="titre" class:danger={vu.anomalies.some((a) => a.active && !a.once)}>{titre(vu.anomalies)}</h2>
+      <div role="status"><h2 class="titre" class:danger={vu.anomalies.some((a) => a.active && !a.once)}>{titre(vu.anomalies)}</h2></div>
       <Segments label="Période" valeur={periode} onchange={(v: Periode) => router.regler({ periode: v === '24h' ? '' : v })} options={[{ valeur: '24h', label: '24 heures' }, { valeur: '7d', label: '7 jours' }]} />
     </div>
     {#if apercu.erreur}<Alerte ton="attention">{apercu.erreur}</Alerte>{/if}
@@ -54,6 +56,7 @@
           {@const t = titreDe(a)}
           <li class:active={a.active && !a.once}>
             <span class="texte"><strong>{t}</strong><span class="v-note">{a.detail}{a.detail && '. '}{moment(a)}</span></span>
+            {#if PAR_ADRESSE.includes(a.rule) && peutBannir(a.subject)}<Bouton variante="contour" compact danger aria-label="Bannir {a.subject}" onclick={() => bannir(a.subject, a.title.replace(a.subject, '').trim())}>Bannir</Bouton>{/if}
             {#if a.rule !== 'flaw'}<a class="plbls-button plbls-button--contour plbls-button--compact" aria-label="Voir les lignes : {t}" href={lignes(filtresDe(a))}>Voir</a>{/if}
           </li>
         {/each}
@@ -89,6 +92,7 @@
     </ul>
   </section>
 
+  <Bannis />
   <Failles />
 {/if}
 

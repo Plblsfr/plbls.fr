@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { Icon, type IconName } from '@plbls/ui-svelte'
+  import { duree, Icon } from '@plbls/ui-svelte'
   import { onMount, untrack } from 'svelte'
   import { amas, bulle, centre, ecarter, fil, placeTiroir, ranger, survoler, zoneDe, type Groupe, type Point, type Vol, type Zone } from '../lib/plateau'
+  import LogoService from './LogoService.svelte'
 
   type Suivi = '' | 'cours' | 'fait' | 'rate'
   type Props = {
@@ -11,9 +12,9 @@
     pris: string
     etat: (uuid: string) => Suivi
     etatEtape: (i: number) => Suivi
-    logo: (nom: string) => IconName
+    temps: (uuid: string) => number | null
   }
-  let { services, etapes = $bindable(), fige, pris = $bindable(), etat, etatEtape, logo }: Props = $props()
+  let { services, etapes = $bindable(), fige, pris = $bindable(), etat, etatEtape, temps }: Props = $props()
 
   let largeur = $state(0)
   let boite = $state<HTMLElement>()
@@ -104,8 +105,8 @@
     }
     animer()
   }
-  function choisir(u: string) {
-    if (bouge) bouge = false
+  function choisir(e: MouseEvent, u: string) {
+    if (bouge && e.detail) bouge = false
     else if (!fige) pris = pris === u ? '' : u
   }
 </script>
@@ -126,16 +127,18 @@
     {/each}
   </svg>
   <div class="ad-tiroir"><b>Pas cette fois</b><span>{hors.length ? 'Ils restent comme ils sont.' : 'Pose ici ce que tu veux laisser tranquille.'}</span></div>
-  {#each services as s (s.uuid)}
+  {#each services as s, i (s.uuid)}
     {@const p = places[s.uuid]}
     {@const suivi = etat(s.uuid)}
-    <button class="med {suivi}" class:pris={pris === s.uuid} class:tenu={!!vol && tenu?.noms.includes(s.uuid)} style:transform="translate({p?.x.toFixed(1) ?? 0}px, {p?.y.toFixed(1) ?? 0}px)" style:visibility={p ? undefined : 'hidden'} aria-pressed={pris === s.uuid} aria-label={s.name} title={s.name} onpointerdown={(e) => saisirJeton(e, [s.uuid], p)} onclick={() => choisir(s.uuid)}>
+    {@const secondes = temps(s.uuid)}
+    {@const passe = secondes == null ? '' : duree(secondes)}
+    <button class="med {suivi}" class:pris={pris === s.uuid} class:tenu={!!vol && tenu?.noms.includes(s.uuid)} style:transform="translate({p?.x.toFixed(1) ?? 0}px, {p?.y.toFixed(1) ?? 0}px)" style:visibility={p ? undefined : 'hidden'} aria-pressed={pris === s.uuid} style:--i={i} aria-label="{s.name}{passe && `, ${passe}`}" title={s.name} onpointerdown={(e) => saisirJeton(e, [s.uuid], p)} onclick={(e) => choisir(e, s.uuid)}>
       <span class="rd">
         <svg class="an" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" pathLength="1"></circle></svg>
-        <Icon name={logo(s.name)} size={28} />
+        <LogoService nom={s.name} />
         {#if suivi === 'fait' || suivi === 'rate'}<em><Icon name={suivi === 'fait' ? 'ok' : 'x'} size={14} /></em>{/if}
       </span>
-      <small>{s.name}</small>
+      <small>{s.name}{#if passe}<time>{passe}</time>{/if}</small>
     </button>
   {/each}
 </div>

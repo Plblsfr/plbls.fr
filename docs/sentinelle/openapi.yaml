@@ -42,6 +42,20 @@ paths:
         "401": { description: Jeton absent ou faux }
         "404": { description: "Route coupée sans `SENTINELLE_TOKEN`, ou appel venu d'Internet (en-tête `X-Forwarded-For` ou `CF-Connecting-IP`)" }
         "413": { description: Corps de plus de 8 Mio }
+  /internal/bans:
+    post:
+      summary: Accord des adresses bannies avec le VPS
+      description: "L'agent du VPS dit ce que CrowdSec bloque déjà pour Tanière, et reçoit ce qu'il doit bloquer."
+      security: [{ service: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { applied: [203.0.113.7] }
+      responses:
+        "200": { description: "`{bans: [ip]}`" }
+        "401": { description: Jeton absent ou faux }
+        "404": { description: "Route coupée sans `SENTINELLE_TOKEN`, ou appel venu d'Internet" }
   /analyses:
     post:
       summary: Failles d'un élément analysé
@@ -51,7 +65,7 @@ paths:
         required: true
         content:
           application/json:
-            example: { element: "Image griffon:latest", flaws: [{ id: CVE-2026-1234, package: openssl, version: "3.0.1", fixed: "3.0.2", severity: CRITICAL, title: Débordement }] }
+            example: { element: "Image tirelire:latest", flaws: [{ id: CVE-2026-1234, package: openssl, version: "3.0.1", fixed: "3.0.2", severity: CRITICAL, title: Débordement }] }
       responses:
         "204": { description: Analyse enregistrée }
         "400": { description: "`invalid` : élément vide, `severity` autre que HIGH ou CRITICAL, plus de 5000 failles" }
@@ -85,12 +99,40 @@ paths:
         - { name: ip, in: query, schema: { type: string } }
         - { name: user, in: query, schema: { type: string }, description: Identifiant du compte }
         - { name: request, in: query, schema: { type: string }, description: "Identifiant de requête : toutes ses lignes" }
+        - { name: during, in: query, schema: { type: integer }, description: "`id` d'une connexion SSH : les lignes du VPS de son début à deux minutes après sa fin, ou jusqu'à maintenant" }
         - { name: before, in: query, schema: { type: integer }, description: "Suite : `id` de la dernière ligne reçue" }
       responses:
-        "200": { description: "`{more, logs: [{id, at, source, level, target, message, request, method, path, route, status, duration_ms, ip, agent, user, details}], retention: {routine_days, days}}` ; `retention` : `SENTINELLE_CONSERVATION_COURANTE_JOURS` et `SENTINELLE_CONSERVATION_JOURS`" }
+        "200": { description: "`{more, logs: [{id, at, source, level, target, message, request, method, path, route, status, duration_ms, ip, agent, user, details, seen: {before, since}, ended_at}], retention: {routine_days, days}}` ; `retention` : `SENTINELLE_CONSERVATION_COURANTE_JOURS` et `SENTINELLE_CONSERVATION_JOURS` ; `seen` : connexions réussies d'avant depuis la même adresse et date de la première, `null` hors connexion réussie ; `ended_at` : fin d'une connexion SSH, si le VPS l'a envoyée" }
         "400": { description: Filtre invalide }
         "401": { description: Connexion requise }
         "403": { description: Réservé à Tanière }
+  /bans:
+    get:
+      summary: Adresses bannies
+      responses:
+        "200": { description: "`{bans: [{ip, reason, by, at, applied, vps, removing, error}]}` ; `applied` : Cloudflare bloque ; `vps` : CrowdSec bloque ; `error` : dernier refus, réessayé chaque minute" }
+        "401": { description: Réservé à Tanière }
+    post:
+      summary: Bannir une adresse
+      description: "Une IPv6 est bannie avec tout son réseau `/64`."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { ip: 203.0.113.7, reason: Essaie des mots de passe, force: false }
+      responses:
+        "200": { description: "La liste, comme `GET /bans`" }
+        "400": { description: "`invalid` : adresse illisible ou privée" }
+        "401": { description: Réservé à Tanière }
+        "409": { description: "`admin_address` : un administrateur s'est connecté depuis cette adresse ; `force: true` pour bannir quand même" }
+    delete:
+      summary: Débannir une adresse
+      parameters:
+        - { name: ip, in: query, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Débannie, ou en attente de Cloudflare }
+        "401": { description: Réservé à Tanière }
+        "404": { description: Adresse pas bannie }
 components:
   securitySchemes:
     taniere: { type: http, scheme: bearer, description: "Jeton `TANIERE_TOKEN`" }

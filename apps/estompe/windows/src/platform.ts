@@ -1,14 +1,14 @@
 /** App Windows (Tauri) : connexion par serveur loopback, toasts, mise à jour par le plugin updater, partage natif, overlays. */
-import type { Platform } from '../../../../web/estompe/src/lib/platform'
-import { prefs } from '../../../../web/estompe/src/lib/prefs.svelte'
+import type { Platform } from '../../../../web/socle/lib/platform'
+import { prefs } from '../../../../web/socle/lib/prefs.svelte'
 import { debugStore, invoke } from '../../crates/core/ts/tauri'
 import { dicteeTauri } from '../../crates/core/ts/dictee'
 import { iaTauri } from '../../crates/core/ts/ia'
-import { ESPACE_IA } from '../../../../web/estompe/src/sections/ia/ia'
-import { ia } from '../../../../web/estompe/src/sections/ia/ia.svelte'
-import IaNav from '../../../../web/estompe/src/sections/ia/IaNav.svelte'
-import IaPage from '../../../../web/estompe/src/sections/ia/IaPage.svelte'
-import { contenusIa, pagesIa } from '../../../../web/estompe/src/sections/ia/recherche'
+import { ESPACE_IA } from '../../../../web/apps/ia/ia'
+import { ia } from '../../../../web/apps/ia/ia.svelte'
+import IaNav from '../../../../web/apps/ia/IaNav.svelte'
+import IaPage from '../../../../web/apps/ia/IaPage.svelte'
+import { contenusIa, pagesIa } from '../../../../web/apps/ia/recherche'
 import { auth } from './auth'
 import { enregistrementWindows } from './enregistrement'
 import { capture, captureSelf } from './capture'
@@ -48,7 +48,7 @@ export const platform: Platform = {
   spaces: [{ id: ESPACE, title: 'Clips', icon: 'clips', visible: () => replay.present, nav: ReplayNav, page: ReplayGalerie, pages: pagesClips, contenus: contenusClips },
     { id: ESPACE_IA, title: 'IA locale', icon: 'ia', visible: () => true, pastille: () => (ia.nouveau ? 'Du nouveau dans l’IA locale' : ''), nav: IaNav, page: IaPage, pages: pagesIa, contenus: contenusIa }],
   ia: iaTauri(true),
-  slots: { settingsIndex: { voice: ['Dictée sur cet appareil', 'Overlay natif', "Masquer le contenu des messages dans l'overlay", 'Afficher le jeu en cours aux autres'], debug: ['Mesures de performance', "Options d'économie de mémoire de WebView2"] }, settingsUpdate: UpdateSettings, settingsPtt: SettingsOverlay, settingsShare: SettingsShare, settingsDebug: SettingsMesures },
+  slots: { settingsIndex: { voice: ['Dictée sur cet appareil', 'Overlay des participants', "Masquer le contenu des messages dans l'overlay", 'Afficher le jeu en cours aux autres'], debug: ['Mesures de performance', "Options d'économie de mémoire de WebView2"] }, settingsUpdate: UpdateSettings, settingsPtt: SettingsOverlay, settingsShare: SettingsShare, settingsDebug: SettingsMesures },
   installer() { remplacerMenusNatifs() },
   start() {
     startOverlay() // overlay des participants du salon vocal

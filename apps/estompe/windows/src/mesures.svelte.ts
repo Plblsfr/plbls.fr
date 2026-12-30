@@ -1,7 +1,7 @@
 import { invoke } from '../../crates/core/ts/tauri'
-import { sonde } from '../../../../web/estompe/src/lib/sonde'
-import { notify } from '../../../../web/estompe/src/lib/ui'
-import { telecharger as enregistrer } from '../../../../web/estompe/src/lib/telechargements.svelte'
+import { sonde } from '../../../../web/apps/estompe/lib/sonde'
+import { notify } from '../../../../web/socle/lib/ui'
+import { telecharger as enregistrer } from '../../../../web/socle/lib/telechargements.svelte'
 import { construireExport, echantillonsCsv, SCENARIOS, type ExportMesures, type Marqueur, type Releve, type Scenario, type Systeme } from './mesures'
 
 const ATTENTE_DEFILEMENT_MS = 3000

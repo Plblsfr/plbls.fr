@@ -1,80 +1,93 @@
-# Configuration Keycloak
+# Réglages de Keycloak
 
-Un client par type d'application, tous dans le même realm, et un scope commun qui ajoute l'audience `plbls-api` que le gateway exige.
+Un seul realm, un client par type d'application.
 
-| Client | Type | Redirect URIs | Notes |
-| --- | --- | --- | --- |
-| `plbls-gateway` | Confidentiel | `https://api.plbls.fr/security/auth/callback` | Standard flow, PKCE S256, post-logout `https://plbls.fr/*` et `https://*.plbls.fr/*` |
-| `plbls-mobile` | Public | `fr.plbls.app:/oauth2redirect` | PKCE S256 obligatoire |
-| `plbls-desktop` | Public | `http://127.0.0.1/*` | Loopback, port dynamique (RFC 8252) |
-| `plbls-extension` | Public | `https://<extension-id>.chromiumapp.org/` | PKCE S256, une entrée par navigateur |
-| `plbls-virage` | Public | `fr.plbls.virage:/callback` | PKCE S256, appli [Virage](../virage/README.md) |
+| Client | Type | Adresse de retour |
+|---|---|---|
+| `plbls-gateway` | confidentiel | `https://api.plbls.fr/security/auth/callback` ; après déconnexion `https://plbls.fr/*` et `https://*.plbls.fr/*` |
+| `plbls-mobile` | public | `fr.plbls.app:/oauth2redirect` |
+| `plbls-desktop` | public | `http://127.0.0.1/*` |
+| `plbls-extension` | public | `https://<extension-id>.chromiumapp.org/`, une par navigateur |
+| `plbls-virage` | public | `fr.plbls.virage:/callback` |
 
+## Image
 
-## À faire
+`ghcr.io/plblsfr/keycloak`, construite depuis [`deploy/socle/keycloak`](../../deploy/socle/keycloak) à chaque livraison qui la touche.
 
-- [ ] Créer le client scope `plbls-api` avec un mapper *Audience* (included custom audience `plbls-api`, ajouté à l'access token), et l'ajouter en *Default* à tous ces clients.
-- [ ] Activer *Revoke Refresh Token* (rotation) dans les réglages du realm, avec *Refresh Token Max Reuse* à 1 ([pourquoi](#réponse-perdue)).
-- [ ] Access token à 5 min ; SSO Session Idle selon le confort voulu (le gateway cale le TTL Redis sur `refresh_expires_in`). *SSO Session Max* coupe la session même utilisée tous les jours : 10 h par défaut, trop court pour une appli de téléphone.
-- [ ] Pour chaque client public : *Proof Key for Code Exchange Code Challenge Method* = `S256`, *Direct access grants* désactivé.
-- [ ] Thème de login Keycloak aux couleurs de plbls.fr (optionnel, indépendant du gateway).
+| Fichier | Rôle |
+|---|---|
+| `Dockerfile` | version de Keycloak, à changer avec `kc.version` de `domaine-jetable/pom.xml` |
+| `login/` | thème `plbls-theme` : feuilles, scripts et textes posés sur `keycloak.v2`. Ses couleurs viennent de `web/socle/vendor/plbls-ui` |
+| `realm-default.json` | realm d'un serveur vierge, jamais relu ensuite. Les clients et les réglages ci-dessous restent à faire |
+| `domaine-jetable/` | refuse les adresses e-mail jetables |
+| `keycloak.conf` | base, et liste des domaines jetables : adresse, délais |
+
+**E-mails jetables** : la liste est relue chaque jour ; en cas d'échec, l'ancienne est gardée. Un compte existant n'est pas revérifié. À activer dans Realm settings › User profile › JSON editor, dans `validations` de l'attribut `email` :
+
+```json
+"domaine-jetable": { "error-message": "Les adresses email jetables sont refusées" }
+```
+
+## Realm et clients
+
+- [ ] Scope `plbls-api` avec un mapper *Audience* `plbls-api`, en *Default* sur tous les clients.
+- [ ] Clients publics : PKCE `S256`, *Direct access grants* désactivé.
+- [ ] *Revoke Refresh Token* activé, *Refresh Token Max Reuse* à 1 ([pourquoi](#réponse-perdue)).
+- [ ] Jeton d'accès de 5 minutes. *SSO Session Max* plus long que 10 h : il coupe la session même utilisée tous les jours.
+- [ ] Inscription : `registrationAllowed`, `registrationEmailAsUsername`, `verifyEmail`, `resetPasswordAllowed`, `bruteForceProtected`, et un SMTP. Sans SMTP, personne ne peut valider son adresse.
 
 ## Réponse perdue
 
-Chaque renouvellement remplace le refresh token. Si la réponse se perd (tunnel, zone sans réseau), l'appli n'a que l'ancien, déjà utilisé : à *Refresh Token Max Reuse* 0, Keycloak refuse et la session est perdue.
-À 1, l'appli peut réessayer une fois avec le même token. Deux réponses perdues de suite sur le même token déconnectent encore.
+```mermaid
+sequenceDiagram
+  participant A as App
+  participant K as Keycloak
+  A->>K: renouveler avec le jeton 1
+  K--xA: jeton 2, réponse perdue
+  A->>K: renouveler encore avec le jeton 1
+  Note over K: Max Reuse à 0 : refusé, session perdue
+  K-->>A: Max Reuse à 1 : accepté
+```
 
-Le réglage vaut pour toutes les applis du realm. En échange, un refresh token volé juste après son usage peut encore servir une fois, tant que le suivant n'a pas servi. Un token plus ancien reste refusé.
+Deux pertes de suite déconnectent quand même. En échange, un jeton volé juste après son usage peut servir une fois.
 
-## Inscription
+## Compte depuis plbls.fr
 
-Realm : `registrationAllowed`, `registrationEmailAsUsername`, `verifyEmail`, `resetPasswordAllowed`, `bruteForceProtected`, et un `smtpServer` (en dev : Mailpit, boîte web sur http://localhost:8025). En production le SMTP est à configurer à la main dans le realm : sans lui, les nouveaux inscrits ne peuvent pas valider leur e-mail. Point d'entrée côté gateway : `GET /auth/register`.
+Sur le client `plbls-gateway` :
 
-## Mot de passe, adresse e-mail, double authentification et clés d'accès
+1. *Capability config* : *Direct access grants*, pour vérifier le mot de passe actuel.
+2. *Service accounts roles* : `manage-users`, `view-users`, `view-clients` et `view-events` de `realm-management`.
+3. Keycloak 26.8.2 ou plus : scope `kc-admin-api` en *Default*. **Sans lui, toutes les connexions échouent.**
 
-Faits depuis plbls.fr (Paramètres › Compte) par les routes `/auth/account` du gateway. À régler une fois sur le client `plbls-gateway` :
+| Fonction | Réglage de plus |
+|---|---|
+| Changer d'adresse | SMTP de la passerelle, `GATEWAY__SMTP__URL` et `GATEWAY__SMTP__FROM`, à part de celui du realm |
+| Codes de secours | dans le *Browser flow*, *Recovery Authentication Code Form* à *Alternative* |
+| Clés d'accès | *Webauthn Passwordless Policy* : *Enable passkeys*, et *Relying party ID* égal à `GATEWAY__PASSKEYS__RP_ID` |
 
-1. *Settings* › *Capability config* : cocher *Direct access grants* (vérification du mot de passe actuel).
-2. *Service accounts roles* › *Assign role* : `realm-management` › `manage-users`, en plus de `view-users` et `view-clients`.
-3. Keycloak 26.8.2 ou plus : *Client scopes* › *Add client scope* : `kc-admin-api` en *Default*. Sans lui, l'API d'administration répond 401 au gateway, et **toutes les connexions** échouent, pas seulement ces routes.
+Sans téléphone ni code de secours, un compte se débloque dans la console : *Users* › *Credentials* › supprimer *otp*.
 
-L'envoi du code passe par le SMTP du gateway (`GATEWAY__SMTP__URL`, secret ; expéditeur `GATEWAY__SMTP__FROM`, `plbls.fr <no-reply@plbls.fr>` par défaut), séparé de celui du realm. Sans lui, l'adresse ne se change pas.
+**Clés d'accès** : une clé est liée pour toujours à son *Relying party ID*. Le changer oblige à toutes les recréer.
 
-La double authentification n'a rien d'autre à régler : le flux *browser* de Keycloak demande le code dès qu'un compte en a une.
+| App | Comment |
+|---|---|
+| Windows | `webauthn.dll` |
+| Android | Credential Manager. `assetlinks.json` et la passerelle lisent `GATEWAY__PASSKEYS__ANDROID_CERT`, à changer avec la clé de signature de l'APK |
+| Mac | pas d'ajout, seulement voir et retirer (compte développeur Apple payant) |
 
-Les codes de secours sont refusés à la connexion tant que le flux ne les accepte pas : *Authentication* › *Flows* › le flux marqué *Browser flow* › *Recovery Authentication Code Form* à *Alternative*, comme *OTP Form* (dupliquer d'abord le flux s'il est intégré ; `configure-recovery-code-login.sh` de `plbls.fr-infra` le fait, mais remplace le flux navigateur en place). Keycloak les demande dans l'ordre, par leur numéro. Sans téléphone ni code de secours, un compte se débloque dans la console : *Users* › *Credentials* › supprimer la ligne *otp*.
+## Adresse publique et adresse interne
 
-Pour les clés d'accès, *Authentication* › *Policies* › *Webauthn Passwordless Policy* : *Relying party ID* à `plbls.fr` et *Enable passkeys* coché. La valeur doit être celle de `GATEWAY__PASSKEYS__RP_ID` (`plbls.env`) : sinon une clé s'ajoute, mais la page de connexion la refuse. Variable vide : clés d'accès absentes de plbls.fr.
+| Usage | Variable |
+|---|---|
+| Navigateur, et `iss` des jetons | `KEYCLOAK_ISSUER` |
+| Passerelle vers Keycloak, par le réseau Docker | `GATEWAY__OIDC__INTERNAL_ISSUER` ; vide : tout passe par l'adresse publique |
 
-Une clé est liée pour toujours à son *Relying party ID* : **les clés déjà créées sur `auth.plbls.fr` ne marchent plus** après ce changement et sont à recréer. Un navigateur n'accepte `plbls.fr` que sur `plbls.fr` et ses sous-domaines : les apps passent donc par le système.
-
-- **Windows** : `webauthn.dll` (Windows Hello, clé USB, téléphone).
-- **Android** : Credential Manager, donc aussi les gestionnaires de mots de passe à partir d'Android 14. Android vérifie que le site reconnaît l'app par `https://plbls.fr/.well-known/assetlinks.json` (écrit au démarrage de `web`), et le gateway compare la même empreinte de certificat. Les deux lisent `GATEWAY__PASSKEYS__ANDROID_CERT` (`plbls.env`), à changer si la clé de signature de l'APK change.
-- **Mac** : pas d'ajout (il faut un compte développeur Apple payant) ; les clés s'y voient et s'y retirent.
-
-## Rôles
-
-Rôles realm **et** rôles par client (`resource_access`) : décision prise, à gérer dans le gateway.
-
-## URL publique et URL interne
-
-Le gateway parle à Keycloak de deux façons :
-
-| Usage | URL | Variable |
-| --- | --- | --- |
-| Navigateur (login, logout) et `iss` des tokens | publique, ex. `https://auth.plbls.fr/realms/plbls` | `KEYCLOAK_ISSUER` |
-| Gateway → Keycloak (discovery, token, JWKS, révocation) | interne, ex. `http://keycloak:8080/realms/plbls` | `GATEWAY__OIDC__INTERNAL_ISSUER` |
-
-Côté Keycloak, `KC_HOSTNAME` doit valoir l'URL publique : l'`issuer` renvoyé par la discovery est alors identique, même quand on l'interroge par l'adresse interne (le gateway refuse de démarrer le login sinon, avec un message explicite). Derrière un reverse proxy ou Cloudflare, ajouter `KC_PROXY_HEADERS=xforwarded` et `KC_HTTP_ENABLED=true`. Le gateway et Keycloak doivent partager un réseau Docker. `INTERNAL_ISSUER` vide : tout passe par l'URL publique.
+`KC_HOSTNAME` doit valoir l'adresse publique, sinon la connexion est refusée. Derrière un proxy : `KC_PROXY_HEADERS=xforwarded` et `KC_HTTP_ENABLED=true`.
 
 ## Évènements
 
-Le gateway relève chaque 30 secondes les évènements du realm (`api/security/src/connexions.rs`) et les écrit dans ses journaux, que lit [Sentinelle](../sentinelle/README.md).
-Il faut :
+La passerelle les relève toutes les 30 secondes et les écrit dans ses journaux, que lit [Sentinelle](../sentinelle/README.md).
 
-- Realm settings › Events › User events settings : « Save events » actif, avec au moins `LOGIN`, `LOGIN_ERROR`, `REGISTER`, `UPDATE_PASSWORD`, `UPDATE_EMAIL`, `UPDATE_TOTP`,
-  `REMOVE_TOTP`, `UPDATE_CREDENTIAL`, `REMOVE_CREDENTIAL`, `RESET_PASSWORD`, `USER_DISABLED_BY_TEMPORARY_LOCKOUT` et `USER_DISABLED_BY_PERMANENT_LOCKOUT` ; une expiration d'un jour suffit ;
-- le rôle `view-events` de `realm-management` au compte de service du client du gateway (Clients › `plbls-gateway` › Service accounts roles).
+Realm settings › Events › « Save events », gardés un jour, avec `LOGIN`, `LOGIN_ERROR`, `REGISTER`, `UPDATE_PASSWORD`, `UPDATE_EMAIL`, `UPDATE_TOTP`, `REMOVE_TOTP`, `UPDATE_CREDENTIAL`, `REMOVE_CREDENTIAL`, `RESET_PASSWORD`, `USER_DISABLED_BY_TEMPORARY_LOCKOUT`, `USER_DISABLED_BY_PERMANENT_LOCKOUT`.
 
-Sans l'un ou l'autre, rien n'est relevé et la connexion marche toujours ; un droit absent est signalé une fois dans les journaux de `security`. La position du dernier
-évènement lu est dans Redis (`connexions:dernier`) ; si Redis est vidé, le relevé repart de l'instant présent.
+Il faut aussi le rôle `view-events` ci-dessus. Sans eux la connexion marche, mais rien n'est relevé.

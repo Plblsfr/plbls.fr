@@ -1,6 +1,6 @@
 import { confirmer } from '@plbls/ui-svelte'
-import { hrefs, router } from '../../../../web/estompe/src/lib/route.svelte'
-import { notify, type ActionMessage } from '../../../../web/estompe/src/lib/ui'
+import { hrefs, router } from '../../../../web/socle/lib/route.svelte'
+import { notify, type ActionMessage } from '../../../../web/socle/lib/ui'
 import { invoke } from '../../crates/core/ts/tauri'
 import {
   ajouterClip, annuler, appliquer, clipsDe, CLIPS_MAX, corps, dessinerTexte, formatDe, historique, lireProjet, nomTravail, policeCss, refus, retablir, sourceDe, sourcesDe, voixGardee,

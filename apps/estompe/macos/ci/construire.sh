@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/../../../.."
-updates=web/estompe/plateforme/dist-updates
+updates=web/plbls/plateforme/dist-updates
 rustup target add --toolchain stable aarch64-apple-darwin x86_64-apple-darwin
 npm ci
 apps/estompe/macos/scripts/release-macos.sh

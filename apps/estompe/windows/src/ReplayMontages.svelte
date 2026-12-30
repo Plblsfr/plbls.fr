@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Bouton, confirmer, ctx, EtatVide, Icon, BoutonIcone, type MenuItem, menuFrom, saisir } from '@plbls/ui-svelte'
-  import { garderPlace } from '../../../../web/estompe/src/lib/place.svelte'
-  import { notify } from '../../../../web/estompe/src/lib/ui'
+  import { garderPlace } from '../../../../web/socle/lib/place.svelte'
+  import { notify } from '../../../../web/socle/lib/ui'
   import { invoke } from '../../crates/core/ts/tauri'
   import type { Projet } from './montage'
   import { chargerProjets, editeur, ouvrirEditeur } from './montage.svelte'

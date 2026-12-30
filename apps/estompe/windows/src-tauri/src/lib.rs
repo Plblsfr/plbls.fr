@@ -1,7 +1,6 @@
 mod foreground;
 mod jeux;
 mod mesures;
-mod overlay_natif;
 mod replay;
 mod capture;
 mod cles;
@@ -121,7 +120,6 @@ pub fn run() {
             replay::replay_choisir_executable, replay::replay_choisir_dossier, replay::replay_fenetres,
             replay::montage_ouvrir, replay::montage_clip, replay::montage_projets, replay::montage_renommer, replay::montage_supprimer,
             replay::montage_enregistrer, replay::montage_exporter, replay::montage_annuler, replay::montage_exports,
-            overlay_natif::overlay_natif_disponible, overlay_natif::overlay_natif_afficher, overlay_natif::overlay_natif_fermer,
             estompe_core::dictee::dictee_etat, estompe_core::dictee::dictee_installer, estompe_core::dictee::dictee_annuler, estompe_core::dictee::dictee_supprimer,
             estompe_core::dictee::dictee_commencer, estompe_core::dictee::dictee_ajouter, estompe_core::dictee::dictee_terminer, estompe_core::dictee::dictee_abandonner,
             estompe_core::vision::vision_etat, estompe_core::vision::vision_preparer, estompe_core::vision::vision_analyser,

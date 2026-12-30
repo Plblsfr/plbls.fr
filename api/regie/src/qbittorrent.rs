@@ -49,6 +49,12 @@ impl Etat {
 #[derive(Default)]
 pub struct Session(Mutex<Etat>);
 
+impl Session {
+    pub async fn oublier(&self) {
+        *self.0.lock().await = Etat::default();
+    }
+}
+
 enum Acces<'a> {
     Cle(&'a str),
     Cookie(&'a str),
@@ -60,7 +66,7 @@ enum Echec {
 }
 
 pub struct Client<'a> {
-    cfg: &'a Qbittorrent,
+    cfg: Qbittorrent,
     http: &'a reqwest::Client,
     session: &'a Session,
 }
@@ -198,7 +204,7 @@ pub fn instantane(v: &Value) -> Value {
 }
 
 impl<'a> Client<'a> {
-    pub fn new(cfg: &'a Qbittorrent, http: &'a reqwest::Client, session: &'a Session) -> Self {
+    pub fn new(cfg: Qbittorrent, http: &'a reqwest::Client, session: &'a Session) -> Self {
         Self { cfg, http, session }
     }
 

@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
-import { router } from '../../../../web/estompe/src/lib/route.svelte'
+import { router } from '../../../../web/socle/lib/route.svelte'
 import { notifications, onToastAction } from './notifications'
 
 const fenetre = vi.hoisted(() => ({ setOverlayIcon: vi.fn(async (_?: unknown) => {}) }))

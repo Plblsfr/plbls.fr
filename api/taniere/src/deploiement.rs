@@ -14,6 +14,7 @@ use crate::{
     entree::Entrant,
     etat::AppState,
     http::{bd, corps, erreur, invalide, ok, sans_contenu},
+    variables,
 };
 
 pub struct Delais {
@@ -37,7 +38,7 @@ impl Default for Delais {
 const STABLES: u32 = 3;
 const HISTORIQUE: i64 = 20;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Etat {
     Attente,
@@ -117,7 +118,8 @@ pub struct Livraison {
     id: i64,
     taches: Vec<Tache>,
     arret: bool,
-    finie: bool,
+    debut: Instant,
+    fin: Option<Instant>,
     derniere_image: bool,
     alerte: Option<String>,
 }
@@ -219,7 +221,12 @@ async fn demarrer(state: &AppState, coolify: &Coolify, i: usize) {
     });
     let derniere_image = modifier(state, |l| l.derniere_image).unwrap_or(true);
     match coolify.lancer(&t.uuid, t.genre, derniere_image).await {
-        Ok(d) => modifier_tache(state, i, |t| t.deploiement = d),
+        Ok(d) => {
+            modifier_tache(state, i, |t| t.deploiement = d);
+            if let Err(e) = variables::prises(state.pool(), &nom_court(&t.nom)).await {
+                tracing::warn!("variables en attente non mises à jour : {e}");
+            }
+        }
         Err(m) => modifier_tache(state, i, |t| t.finir(Etat::Echec, m)),
     }
 }
@@ -332,6 +339,128 @@ async fn jouer_etape(state: &AppState, coolify: &Coolify, etape: usize) {
     }
 }
 
+fn est_taniere(nom: &str) -> bool {
+    nom_court(nom) == "taniere"
+}
+
+async fn annoncer_son_depart(state: &AppState, etape: usize) {
+    let depart = modifier(state, |l| {
+        let elle = |t: &Tache| t.etape == etape && est_taniere(&t.nom);
+        l.taches.iter().any(elle).then(|| {
+            let taches: Vec<Value> = l
+                .taches
+                .iter()
+                .map(|t| {
+                    let mut v = t.json();
+                    if elle(t) {
+                        v["state"] = json!(Etat::EnCours);
+                        v["left_at"] = json!(l.debut.elapsed().as_secs());
+                    }
+                    v
+                })
+                .collect();
+            (l.id, json!(taches))
+        })
+    })
+    .flatten();
+    let Some((id, taches)) = depart else { return };
+    let r = sqlx::query("UPDATE deploiements SET resultat = $2 WHERE id = $1")
+        .bind(id)
+        .bind(taches)
+        .execute(state.pool())
+        .await;
+    if let Err(e) = r {
+        tracing::warn!("redémarrage de Tanière non annoncé : {e}");
+    }
+}
+
+#[derive(Deserialize)]
+struct Gardee {
+    uuid: String,
+    name: String,
+    step: usize,
+    state: Etat,
+    message: Option<String>,
+    seconds: Option<u64>,
+    left_at: Option<u64>,
+}
+
+pub async fn reprendre(state: &AppState) -> sqlx::Result<()> {
+    let ligne: Option<(i64, Option<Value>, bool, i64)> = sqlx::query_as(
+        "SELECT id, resultat, fini_a IS NOT NULL, extract(epoch FROM now() - lance_a)::bigint FROM deploiements ORDER BY id DESC LIMIT 1",
+    )
+    .fetch_optional(state.pool())
+    .await?;
+    let Some((id, Some(resultat), false, total)) = ligne else {
+        return Ok(());
+    };
+    let total = total.max(0).cast_unsigned();
+    let fin = Instant::now();
+    let il_y_a = |s: u64| fin.checked_sub(Duration::from_secs(s));
+    let gardees: Vec<Gardee> = serde_json::from_value(resultat).unwrap_or_default();
+    let taches: Vec<Tache> = gardees
+        .into_iter()
+        .map(|g| {
+            let etat = if est_taniere(&g.name) {
+                Etat::Ok
+            } else {
+                g.state
+            };
+            let ressource = Ressource {
+                uuid: g.uuid,
+                nom: g.name,
+                genre: Genre::Service,
+                statut: String::new(),
+                compose: None,
+            };
+            let mut t = Tache::new(ressource, g.step);
+            t.etat = etat;
+            t.message = g.message;
+            let secondes = g.left_at.map(|d| total.saturating_sub(d)).or(g.seconds);
+            t.lancee = secondes.and_then(il_y_a);
+            t.finie = Some(fin);
+            t
+        })
+        .collect();
+    let bilan: Vec<Value> = taches.iter().map(Tache::json).collect();
+    sqlx::query("UPDATE deploiements SET fini_a = now(), resultat = $2 WHERE id = $1")
+        .bind(id)
+        .bind(json!(bilan))
+        .execute(state.pool())
+        .await?;
+    *state.livraison().lock().unwrap() = Some(Livraison {
+        id,
+        taches,
+        arret: false,
+        debut: il_y_a(total).unwrap_or(fin),
+        fin: Some(fin),
+        derniere_image: false,
+        alerte: None,
+    });
+    Ok(())
+}
+
+fn taniere_en_dernier(taches: &mut [Tache]) {
+    let autres: Vec<usize> = {
+        let mut e: Vec<usize> = taches
+            .iter()
+            .filter(|t| !est_taniere(&t.nom))
+            .map(|t| t.etape)
+            .collect();
+        e.sort_unstable();
+        e.dedup();
+        e
+    };
+    for t in taches.iter_mut() {
+        t.etape = if est_taniere(&t.nom) {
+            autres.len() + 1
+        } else {
+            autres.partition_point(|e| *e <= t.etape)
+        };
+    }
+    taches.sort_by_key(|t| t.etape);
+}
+
 async fn jouer(state: AppState) {
     let Some(coolify) = state.coolify() else {
         return;
@@ -340,6 +469,7 @@ async fn jouer(state: AppState) {
         .flatten()
         .unwrap_or_default();
     for etape in 1..=etapes {
+        annoncer_son_depart(&state, etape).await;
         jouer_etape(&state, coolify, etape).await;
         let suite = modifier(&state, |l| {
             !l.arret
@@ -357,7 +487,7 @@ async fn jouer(state: AppState) {
                 t.finir(Etat::NonLance, None);
             }
         }
-        l.finie = true;
+        l.fin = Some(Instant::now());
         l.alerte = None;
         let taches: Vec<Value> = l.taches.iter().map(Tache::json).collect();
         (l.id, json!(taches))
@@ -385,12 +515,6 @@ pub fn sans_coolify() -> Response {
     )
 }
 
-async fn deployables(coolify: &Coolify) -> Result<Vec<Ressource>, Response> {
-    let mut liste = coolify.lister().await.map_err(|e| indisponible(&e))?;
-    liste.retain(|r| nom_court(&r.nom) != "taniere");
-    Ok(liste)
-}
-
 pub async fn services(State(state): State<AppState>) -> Result<Response, Response> {
     let coolify = state.coolify().ok_or_else(sans_coolify)?;
     let ordre: Option<Value> = sqlx::query_scalar(
@@ -399,8 +523,10 @@ pub async fn services(State(state): State<AppState>) -> Result<Response, Respons
     .fetch_optional(state.pool())
     .await
     .map_err(bd)?;
-    let services: Vec<Value> = deployables(coolify)
-        .await?
+    let services: Vec<Value> = coolify
+        .lister()
+        .await
+        .map_err(|e| indisponible(&e))?
         .iter()
         .map(|r| {
             json!({
@@ -419,7 +545,8 @@ pub async fn lire(State(state): State<AppState>) -> Response {
     ok(&match l.as_ref() {
         None => json!({ "current": null }),
         Some(l) => json!({ "current": {
-            "finished": l.finie,
+            "finished": l.fin.is_some(),
+            "seconds": l.fin.unwrap_or_else(Instant::now).duration_since(l.debut).as_secs(),
             "stopping": l.arret,
             "warning": l.alerte,
             "tasks": l.taches.iter().map(Tache::json).collect::<Vec<_>>(),
@@ -467,8 +594,10 @@ pub async fn lancer(
     if d.steps.is_empty() {
         return Err(invalide("aucun service choisi"));
     }
-    let mut connus: HashMap<String, Ressource> = deployables(coolify)
-        .await?
+    let mut connus: HashMap<String, Ressource> = coolify
+        .lister()
+        .await
+        .map_err(|e| indisponible(&e))?
         .into_iter()
         .map(|r| (r.uuid.clone(), r))
         .collect();
@@ -500,7 +629,7 @@ pub fn deja() -> Response {
 }
 
 pub fn en_cours(state: &AppState) -> bool {
-    modifier(state, |l| !l.finie).unwrap_or(false)
+    modifier(state, |l| l.fin.is_none()).unwrap_or(false)
 }
 
 pub async fn relancer(
@@ -542,9 +671,10 @@ fn ranger(ressources: Vec<Ressource>, ordre: &[Vec<String>]) -> Vec<Tache> {
 async fn partir(
     state: &AppState,
     admin: &Admin,
-    taches: Vec<Tache>,
+    mut taches: Vec<Tache>,
     partiel: bool,
 ) -> Result<(), Response> {
+    taniere_en_dernier(&mut taches);
     let mut etapes: Vec<Vec<String>> = Vec::new();
     for t in &taches {
         etapes.resize(etapes.len().max(t.etape), Vec::new());
@@ -552,14 +682,15 @@ async fn partir(
     }
     {
         let mut l = state.livraison().lock().unwrap();
-        if l.as_ref().is_some_and(|l| !l.finie) {
+        if l.as_ref().is_some_and(|l| l.fin.is_none()) {
             return Err(deja());
         }
         *l = Some(Livraison {
             id: 0,
             taches,
             arret: false,
-            finie: false,
+            debut: Instant::now(),
+            fin: None,
             derniere_image: !partiel,
             alerte: None,
         });
@@ -651,6 +782,20 @@ mod tests {
         let t = ranger(["nouveau", "d", "b", "a"].map(ressource).to_vec(), &ordre);
         let etapes: Vec<_> = t.iter().map(|t| (t.uuid.as_str(), t.etape)).collect();
         assert_eq!(etapes, [("nouveau", 3), ("d", 2), ("b", 1), ("a", 1)]);
+    }
+
+    #[test]
+    fn taniere_part_seule_et_en_dernier() {
+        let mut t: Vec<Tache> = [("taniere", 1), ("aegis", 2), ("web", 3)]
+            .map(|(n, e)| {
+                let mut r = ressource(n);
+                r.nom = format!("plbls-{n}");
+                Tache::new(r, e)
+            })
+            .to_vec();
+        taniere_en_dernier(&mut t);
+        let etapes: Vec<_> = t.iter().map(|t| (t.uuid.as_str(), t.etape)).collect();
+        assert_eq!(etapes, [("aegis", 1), ("web", 2), ("taniere", 3)]);
     }
 
     #[test]

@@ -13,7 +13,7 @@ test('config.js écrit au démarrage de web est lisible par le navigateur', () =
   try {
     for (const d of ['usr/share/nginx/html/.well-known', 'etc/nginx']) mkdirSync(join(dossier, d), { recursive: true })
     writeFileSync(join(dossier, 'etc/plbls.env'), lire('plbls.env'))
-    const script = lire('web/estompe/plateforme/docker/40-estompe-config.sh').replace(/(?<=^|[\s"])\/(?=(usr|etc)\/)/gm, `${dossier}/`)
+    const script = lire('web/plbls/plateforme/docker/40-estompe-config.sh').replace(/(?<=^|[\s"])\/(?=(usr|etc)\/)/gm, `${dossier}/`)
     const lancer = (env = {}) => execFileSync('sh', ['-c', script], { env: { PATH: process.env.PATH, ...env }, stdio: 'pipe' })
     for (const chemin of ['pellicule', '/', '/pellicule/', '/a b', 'https://exemple.fr/pellicule']) assert.throws(() => lancer({ PELLICULE_APP_CHEMIN: chemin }), /PELLICULE_APP_CHEMIN invalide|valeur de configuration/)
     lancer({ PELLICULE_APP_CHEMIN: '/photos' })

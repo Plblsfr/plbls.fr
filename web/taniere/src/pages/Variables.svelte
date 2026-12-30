@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { Alerte, Attente, Bouton, BoutonIcone, ChampRecherche, confirmer, EtatVide, Icon, type IconName, pluriel } from '@plbls/ui-svelte'
+  import { Alerte, Attente, Bouton, BoutonIcone, ChampRecherche, confirmer, EtatVide, Icon, type IconName, Loader, pluriel } from '@plbls/ui-svelte'
   import type { Snippet } from 'svelte'
-  import { notify } from '$plbls/lib/ui'
+  import { notify } from '$socle/lib/ui'
+  import LogoService from '../components/LogoService.svelte'
   import { hrefs, router } from '../lib/route.svelte'
-  import { logo } from '../lib/services'
   import Ajout from '../sections/variables/Ajout.svelte'
   import Case from '../sections/variables/Case.svelte'
   import { etat } from '../sections/variables/etat.svelte'
@@ -11,11 +11,13 @@
   import { age, aRemplir, cleGroupe, correspond, doublons, duree, enRetard, type Entree, faitPerdre, garderSeparees, lisible, partager, prefixe, type Site } from '../sections/variables/variables'
   import '../sections/variables/variables.css'
 
+  const liste = new Intl.ListFormat('fr')
+
   let q = $state('')
   let ajout = $state<string | null>(null)
   let siteOuvert = $state.raw<Site | 'neuf' | null>(null)
 
-  void etat.lire()
+  void etat.ouvrir()
 
   const mots = $derived(q.trim().toLowerCase().split(/\s+/).filter(Boolean))
   const d = $derived(etat.donnees)
@@ -46,17 +48,23 @@
     const groupes = partager(d!.groups, l, pris)
     void etat.grouper(groupes, l).then((ok) => { if (ok) notify.ok(`${groupes.at(-1)!.name} est partagée`) })
   }
-  async function envoyer() {
-    if (perdantes.length && !(await confirmer({ titre: 'Perdre des données ?', message: perdantes.map((e) => `${e.nom} : ${e.perte}`).join('\n\n'), action: 'Perdre et redéployer', annuler: 'Revenir', destructif: true }))) return
+  const suivre = () => router.go(hrefs.page('deploiement'))
+  async function envoyer(geste: 'enregistrer' | 'redeployer') {
+    const action = geste === 'enregistrer' ? 'Enregistrer quand même' : 'Perdre et redéployer'
+    if (perdantes.length && !(await confirmer({ titre: 'Perdre des données ?', message: perdantes.map((e) => `${e.nom} : ${e.perte}`).join('\n\n'), action, annuler: 'Revenir', destructif: true }))) return
     ajout = null
-    if (await etat.appliquer()) notify.ok('Enregistré, les services redémarrent', { label: 'Suivre', run: () => router.go(hrefs.page('deploiement')) })
+    const relances = await etat.appliquer(geste)
+    if (!relances) return
+    if (relances.includes('taniere')) suivre()
+    else if (relances.length) notify.ok('Enregistré, les services redémarrent', { label: 'Suivre', run: suivre })
+    else notify.ok('Enregistré dans Coolify, rien n’a redémarré')
   }
 </script>
 
 <svelte:window onbeforeunload={(e) => { if (etat.touches.length) e.preventDefault() }} />
 
-{#snippet tete(titre: string, icone: IconName, dit = '', plus?: { label: string; run: () => void })}
-  <div class="vr-tete"><Icon name={icone} size={24} /><div><h2 class="ad-h">{titre}</h2>{#if dit}<span class="ad-doux">{dit}</span>{/if}</div>{#if plus}<BoutonIcone icone="plus" label={plus.label} onclick={plus.run} />{/if}</div>
+{#snippet tete(titre: string, icone: IconName | '', dit = '', plus?: { label: string; run: () => void })}
+  <div class="vr-tete">{#if icone}<Icon name={icone} size={24} />{:else}<LogoService nom={titre} size={24} />{/if}<div><h2 class="ad-h">{titre}</h2>{#if dit}<span class="ad-doux">{dit}</span>{/if}</div>{#if plus}<BoutonIcone icone="plus" label={plus.label} onclick={plus.run} />{/if}</div>
 {/snippet}
 {#snippet cases(l: Entree[], bloc: string, p = '', avant?: Snippet)}
   <div class="vr-cases">{@render avant?.()}{#each l as e (e.nom)}<Case {e} {bloc} prefixe={p} />{/each}</div>
@@ -64,15 +72,18 @@
 
 <div class="ad-page vr">
   {#if !d}
-    {#if etat.nonRegle}<EtatVide icone="cle" titre="Tanière n’a pas encore accès aux variables">{etat.erreur}{#snippet action()}<Bouton variante="contour" onclick={etat.lire}>Réessayer</Bouton>{/snippet}</EtatVide>
-    {:else}<Attente titre="Les variables ne sont pas disponibles" texte="Lecture des variables…" erreur={etat.erreur} reessayer={etat.lire} />{/if}
+    {#if etat.nonRegle}<EtatVide icone="cle" titre="Tanière n’a pas encore accès aux variables">{etat.erreur}{#snippet action()}<Bouton variante="contour" onclick={etat.ouvrir}>Réessayer</Bouton>{/snippet}</EtatVide>
+    {:else}<Attente titre="Les variables ne sont pas disponibles" texte="Lecture des variables…" erreur={etat.erreur} reessayer={etat.ouvrir} />{/if}
   {:else}
     <div class="vr-barre">
       <ChampRecherche label="Chercher une variable par nom, service ou rôle" placeholder="Un nom, un service, un rôle" class="vr-cherche" bind:valeur={q} />
-      {#if etat.touches.length}<Bouton icone="envoie" occupe={etat.envoi} onclick={envoyer}>Redéployer {etat.touches.length}<span class="vr-mot">{etat.touches.length > 1 ? 'services' : 'service'}</span></Bouton>{/if}
+      {#if etat.actualise}<Loader size="sm" label="Mise à jour des valeurs" />{/if}
+      {#if etat.touches.length}<Bouton variante="contour" occupe={etat.envoi === 'enregistrer'} disabled={!!etat.envoi} onclick={() => envoyer('enregistrer')}>Enregistrer</Bouton>{/if}
+      {#if etat.aRelancer.length}<Bouton icone="envoie" occupe={etat.envoi === 'redeployer'} disabled={!!etat.envoi} onclick={() => envoyer('redeployer')}>Redéployer {etat.aRelancer.length}<span class="vr-mot">{etat.aRelancer.length > 1 ? 'services' : 'service'}</span></Bouton>{/if}
     </div>
+    {#if etat.erreur && !etat.actualise}<Alerte ton="attention" titre="Valeurs peut-être dépassées">{etat.erreur}{#snippet action()}<Bouton variante="lien" compact onclick={() => etat.lire(true)}>Réessayer</Bouton>{/snippet}</Alerte>{/if}
     {#if etat.echec}<Alerte ton="danger" titre="L’envoi n’est pas allé au bout">{etat.echec}</Alerte>{/if}
-    {#if etat.elleMeme}<Alerte ton="attention" titre="Tanière doit aussi redémarrer">Ses variables sont enregistrées. Redéploie-la depuis Coolify pour qu’elle les prenne.{#snippet action()}<Bouton variante="lien" compact onclick={() => (etat.elleMeme = false)}>Compris</Bouton>{/snippet}</Alerte>{/if}
+    {#if etat.attendent.length}<Alerte ton="attention" titre="Enregistré, pas encore pris">{liste.format(etat.attendent)} {etat.attendent.length > 1 ? 'gardent leurs' : 'garde ses'} anciennes valeurs jusqu’au redéploiement.{#snippet action()}<Bouton variante="lien" compact onclick={() => etat.oublierAttente()}>Déjà redéployé</Bouton>{/snippet}</Alerte>{/if}
 
     {#if remplir.length}<section class="vr-bloc-page" aria-label="À remplir">{@render tete('À remplir', 'alerte')}{@render cases(remplir, 'remplir')}</section>{/if}
     {#if renouveler.length}<section class="vr-bloc-page" aria-label="À renouveler">{@render tete('À renouveler', 'actualise', 'date conseillée passée')}{@render cases(renouveler, 'renouveler')}</section>{/if}
@@ -114,7 +125,7 @@
     {/if}
     {#each services as s (s.name)}
       <section class="vr-bloc-page" aria-label={s.name}>
-        {@render tete(s.name, logo(s.name), s.deployed ? '' : 'pas dans Coolify', s.deployed ? { label: `Ajouter une variable à ${s.name}`, run: () => ouvrirAjout(s.name) } : undefined)}
+        {@render tete(s.name, '', !s.deployed ? 'pas dans Coolify' : etat.attendent.includes(s.name) ? 'à redéployer' : '', s.deployed ? { label: `Ajouter une variable à ${s.name}`, run: () => ouvrirAjout(s.name) } : undefined)}
         <div class="vr-colonne">
           {#snippet neuve()}{#if ajout === s.name}<Ajout service={s.name} prefixe={s.prefixe} fermer={() => (ajout = null)} />{/if}{/snippet}
           {@render cases(s.seules, s.name, s.prefixe, neuve)}

@@ -1,6 +1,8 @@
+use std::collections::HashMap;
+
 use serde_json::{Value, json};
 
-use crate::config::Arr;
+use crate::{config::Arr, disques::Espace};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Service {
@@ -33,6 +35,10 @@ impl Service {
 
     pub fn bibliotheque(cle: &str) -> Option<Service> {
         Self::BIBLIOTHEQUES.into_iter().find(|s| s.cle() == cle)
+    }
+
+    pub fn par_cle(cle: &str) -> Option<Service> {
+        Self::bibliotheque(cle).or_else(|| (cle == "prowlarr").then_some(Service::Prowlarr))
     }
 
     fn api(self) -> &'static str {
@@ -93,7 +99,7 @@ pub fn titre_de(service: Service, v: &Value) -> Option<Value> {
 
 pub struct Client<'a> {
     service: Service,
-    arr: &'a Arr,
+    arr: Arr,
     http: &'a reqwest::Client,
 }
 
@@ -147,7 +153,7 @@ fn bloque(v: &Value) -> Option<&'static str> {
 }
 
 impl<'a> Client<'a> {
-    pub fn new(service: Service, arr: &'a Arr, http: &'a reqwest::Client) -> Self {
+    pub fn new(service: Service, arr: Arr, http: &'a reqwest::Client) -> Self {
         Self { service, arr, http }
     }
 
@@ -225,6 +231,69 @@ impl<'a> Client<'a> {
                 }))
             })
             .collect())
+    }
+
+    pub async fn espaces(&self) -> Result<Vec<Espace>, String> {
+        Ok(self
+            .liste("/diskspace")
+            .await?
+            .iter()
+            .filter_map(|e| {
+                Some(Espace {
+                    chemin: texte(e, "path")?,
+                    libre: e["freeSpace"].as_i64()?,
+                    total: e["totalSpace"].as_i64().filter(|t| *t > 0)?,
+                })
+            })
+            .collect())
+    }
+
+    pub async fn occupation(&self) -> Result<Vec<(String, i64)>, String> {
+        let chemin = match self.service {
+            Service::Radarr => "/movie",
+            Service::Sonarr => "/series",
+            Service::Lidarr => "/artist",
+            Service::Prowlarr => return Ok(Vec::new()),
+        };
+        Ok(self
+            .liste(chemin)
+            .await?
+            .iter()
+            .filter_map(|t| {
+                let taille = t["statistics"]["sizeOnDisk"]
+                    .as_i64()
+                    .or_else(|| t["sizeOnDisk"].as_i64())?;
+                Some((texte(t, "path")?, taille))
+            })
+            .collect())
+    }
+
+    pub async fn historique(&self) -> Result<Vec<(String, Value)>, String> {
+        let v = self
+            .get(&format!(
+                "/history?page=1&pageSize=1000&sortKey=date&sortDirection=descending&eventType=1&{}",
+                self.service.titres()
+            ))
+            .await?;
+        let mut liens: Vec<(String, Value)> = Vec::new();
+        let mut rangs: HashMap<String, usize> = HashMap::new();
+        for e in v["records"].as_array().into_iter().flatten() {
+            let Some((hash, titre)) = texte(e, "downloadId").zip(titre_de(self.service, e)) else {
+                continue;
+            };
+            let hash = hash.to_ascii_lowercase();
+            match rangs.get(&hash) {
+                Some(&i) if liens[i].1["detail"] != titre["detail"] => {
+                    liens[i].1["detail"] = Value::Null;
+                }
+                Some(_) => {}
+                None => {
+                    rangs.insert(hash.clone(), liens.len());
+                    liens.push((hash, titre));
+                }
+            }
+        }
+        Ok(liens)
     }
 
     async fn file(&self) -> Result<Vec<Value>, String> {

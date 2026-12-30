@@ -571,7 +571,7 @@ pub async fn supprimer(State(state): State<AppState>, Path(hash): Path<String>) 
         Ok(t) => t,
         Err(r) => return r,
     };
-    if depot.etat() != "upload" || state.config().qbittorrent.is_some() {
+    if depot.etat() != "upload" || state.outils().qbittorrent().is_some() {
         let c = match qbittorrent(&state) {
             Ok(c) => c,
             Err(r) => return r,

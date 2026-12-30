@@ -10,10 +10,10 @@ use serde_json::json;
 use tower_http::services::{ServeDir, ServeFile};
 
 use crate::{
-    attente, deploiement,
+    appareils, attente, deploiement,
     entree::{self, Entrant, Garde},
     etat::AppState,
-    interne, relais, signalements, variables,
+    interne, relais, signalements, variables, verrou,
 };
 
 pub struct Route {
@@ -56,6 +56,54 @@ pub fn table(capture_max: usize) -> Vec<Entree> {
             get(interne::pret),
         ),
         entree(Method::GET, "/api/moi", admin(), get(moi)),
+        entree(
+            Method::POST,
+            "/api/verrou/defi",
+            Garde::AdminVerrouille,
+            post(verrou::defier),
+        ),
+        entree(
+            Method::POST,
+            "/api/verrou",
+            Garde::AdminVerrouille,
+            post(verrou::ouvrir),
+        ),
+        entree(
+            Method::DELETE,
+            "/api/verrou",
+            Garde::AdminVerrouille,
+            delete(verrou::fermer),
+        ),
+        entree(
+            Method::GET,
+            "/api/verrou/appareils",
+            admin(),
+            get(appareils::lister),
+        ),
+        entree(
+            Method::POST,
+            "/api/verrou/appareils",
+            admin(),
+            post(appareils::ajouter),
+        ),
+        entree(
+            Method::DELETE,
+            "/api/verrou/appareils/{id}",
+            admin(),
+            delete(appareils::retirer),
+        ),
+        entree(
+            Method::POST,
+            "/api/verrou/appareils/{id}/defi",
+            Garde::AdminVerrouille,
+            post(appareils::defier),
+        ),
+        entree(
+            Method::POST,
+            "/api/verrou/appareils/{id}/ouvrir",
+            Garde::AdminVerrouille,
+            post(appareils::ouvrir),
+        ),
         entree(Method::GET, "/api/attente", admin(), get(attente::lire)),
         entree(
             Method::GET,
@@ -116,6 +164,12 @@ pub fn table(capture_max: usize) -> Vec<Entree> {
             "/api/variables/appliquer",
             admin(),
             post(variables::appliquer),
+        ),
+        entree(
+            Method::DELETE,
+            "/api/variables/attente",
+            admin(),
+            delete(variables::oublier),
         ),
         entree(
             Method::PUT,
@@ -183,6 +237,7 @@ async fn moi(
         "name": a.nom,
         "plbls": state.config().plbls_url,
         "gateway": state.config().gateway_publique,
+        "lock_minutes": state.config().verrou_minutes,
         "version": env!("CARGO_PKG_VERSION"),
     }))
 }
@@ -224,7 +279,7 @@ fn servies(state: &AppState, publiques: bool) -> Router<AppState> {
         .filter(|(route, _)| match route.garde {
             Garde::Public(_) => true,
             Garde::Connecte | Garde::AdminDepuisPlbls => publiques,
-            Garde::Admin => !publiques,
+            Garde::Admin | Garde::AdminVerrouille => !publiques,
         })
         .fold(Router::new(), |r, (route, mr)| {
             let garde = (state.clone(), route.garde);

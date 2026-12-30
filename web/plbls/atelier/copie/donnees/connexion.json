@@ -1,0 +1,38 @@
+{
+"GET http://localhost:18095/me": [
+401,
+"application/json",
+"{\"error\":\"unauthorized\",\"message\":\"connexion requise\"}"
+],
+"GET http://localhost:18096/me": [
+401,
+"application/json",
+"{\"error\":\"unauthorized\",\"message\":\"connexion requise\"}"
+],
+"GET http://localhost:18100/me": [
+401,
+"application/json",
+"{\"error\":\"unauthorized\",\"message\":\"connexion requise\"}"
+],
+"GET http://localhost:18092/me": [
+401,
+"application/json",
+""
+],
+"GET http://localhost:18099/me": [
+401,
+"application/json",
+""
+],
+"GET http://localhost:18080/me": [
+401,
+"text/plain",
+null,
+"b0db1c33177e0df8.bin"
+],
+"GET http://localhost:18080/events": [
+200,
+"application/json",
+"{\"events\":[]}\n"
+]
+}

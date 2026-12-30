@@ -2,6 +2,7 @@
 
 pub mod alertes;
 pub mod anomalies;
+pub mod bannis;
 pub mod config;
 pub mod etat;
 pub mod failles;

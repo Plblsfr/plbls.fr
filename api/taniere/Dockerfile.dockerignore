@@ -9,10 +9,9 @@
 !tsconfig.base.json
 !packages
 !web/taniere
-!web/estompe/package.json
-!web/estompe/tsconfig.json
-!web/estompe/src
-!web/estompe/plateforme/src
+!web/plbls/package.json
+!web/socle
+!web/apps
 !.version
 **/target
 **/node_modules

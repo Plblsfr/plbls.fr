@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Alerte, Attente, Bouton, EtatVide, Icon, pluriel } from '@plbls/ui-svelte'
-  import { Lecture } from '$plbls/lib/lecture.svelte'
+  import { Lecture } from '$socle/lib/lecture.svelte'
   import LigneJournal from '../components/acces/LigneJournal.svelte'
   import { charger, libellesPermissions, type Catalogue, type EntreeJournal } from '../lib/acces.svelte'
   import { aTraiter, phraseAccueil } from '../lib/atraiter.svelte'
@@ -34,7 +34,7 @@
   const etats = $derived([
     { nom: 'Services', href: hrefs.surveillances(), lu: sites },
     { nom: 'NAS', href: hrefs.page('machines', 'nas'), lu: nas },
-    { nom: 'Médias', href: hrefs.medias('sante'), lu: medias },
+    { nom: 'Médias', href: hrefs.medias('outils'), lu: medias },
   ].map(({ nom, href, lu }) => ({ nom, href, ...(lu.data ?? (lu.erreur ? inconnu : { ton: 'off' as const, detail: 'Lecture…' })) })))
   let occupe = $state('')
   const agir = async (cle: string, f: () => Promise<unknown>) => { occupe = cle; try { await f() } finally { occupe = '' } }

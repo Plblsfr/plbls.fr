@@ -18,7 +18,8 @@ FROM debian:trixie-slim
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates \
   && rm -rf /var/lib/apt/lists/* \
-  && useradd --system --uid 65532 --no-create-home regie
+  && useradd --system --uid 65532 --no-create-home regie \
+  && mkdir /reglages && chown 65532 /reglages && chmod 700 /reglages
 COPY --from=build /src/target/release/regie /app/regie
 COPY plbls.env /etc/plbls.env
 USER 65532

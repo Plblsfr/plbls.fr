@@ -3,11 +3,11 @@ use axum::{
     extract::DefaultBodyLimit,
     http::Method,
     middleware::from_fn_with_state,
-    routing::{MethodRouter, get, post},
+    routing::{MethodRouter, delete, get, post},
 };
 
 use crate::{
-    anomalies,
+    anomalies, bannis,
     etat::AppState,
     failles,
     garde::{self, Garde},
@@ -61,6 +61,12 @@ pub fn table() -> Vec<Entree> {
         ),
         entree(
             Method::POST,
+            "/internal/bans",
+            Garde::Service("adresses bannies, lues par l'agent du VPS avec SENTINELLE_TOKEN"),
+            post(bannis::accorder),
+        ),
+        entree(
+            Method::POST,
             "/analyses",
             Garde::Analyse(
                 "résultats de l'analyse quotidienne, envoyés par GitHub avec SENTINELLE_ANALYSE_TOKEN",
@@ -70,6 +76,9 @@ pub fn table() -> Vec<Entree> {
         entree(Method::GET, "/flaws", admin(), get(failles::lister)),
         entree(Method::GET, "/overview", admin(), get(anomalies::apercu)),
         entree(Method::GET, "/logs", admin(), get(journaux::lister)),
+        entree(Method::GET, "/bans", admin(), get(bannis::lister)),
+        entree(Method::POST, "/bans", admin(), post(bannis::bannir)),
+        entree(Method::DELETE, "/bans", admin(), delete(bannis::debannir)),
     ]
 }
 

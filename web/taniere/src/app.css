@@ -29,6 +29,10 @@ body{margin:0}
 .ad-marque{color:inherit;text-decoration:none}
 .ad-chercher kbd{margin-left:auto;padding:0;background:none;box-shadow:none;color:inherit;font:inherit;font-size:13px;opacity:.7}
 .ad-porte{display:flex;flex-direction:column;align-items:flex-start;gap:18px;max-width:560px}
+.ad-code{display:flex;flex-direction:column;align-items:flex-start;gap:14px;width:100%;max-width:360px}
+.ad-code .plbls-field{width:100%}
+.ad-porte summary{cursor:pointer}
+.ad-porte details p{margin-top:8px}
 .ad-bas{align-items:flex-end}
 .ad-champ{display:flex;flex-direction:column;gap:6px;min-width:200px}
 .ad-champ input{width:100%}
@@ -84,18 +88,21 @@ a.ad-l{text-decoration:none}
 .haut .ad-tiroir{justify-content:flex-start;padding-top:14px}.haut .ad-tiroir span{max-width:none}
 .vers-tiroir .ad-tiroir{background:var(--rose-doux)}
 .med{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;width:84px;margin:-28px 0 0 -42px;padding:0;border:0;background:none;color:var(--encre);cursor:grab;touch-action:none}
-.med .rd{position:relative;display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:#fff;color:#16130f;box-shadow:0 1px 4px rgb(22 19 15/.16);transition:scale .15s,box-shadow .15s;pointer-events:none}
+.med .rd{position:relative;display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:#fff;color:#16130f;--logo-encre:#3a3550;box-shadow:0 1px 4px rgb(22 19 15/.16);transition:scale .15s,box-shadow .15s;pointer-events:none}
 .med small{position:relative;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:-6px;padding:1px 8px;border-radius:99px;background:var(--surface);font-size:13px;font-weight:600;line-height:1.45;box-shadow:0 1px 3px rgb(22 19 15/.18);pointer-events:none}
+.med small:has(time){margin-top:-12px;padding:2px 8px;border-radius:12px;line-height:1.15;text-align:center}
+.med time{display:block;color:var(--gris);font-size:12px;font-variant-numeric:tabular-nums}
+.ad-chrono{display:flex;flex-direction:column;align-items:flex-end;line-height:1.2}.ad-chrono b{font-family:var(--f-titre);font-size:22px;font-variant-numeric:tabular-nums}.ad-chrono small{color:var(--gris);font-size:13px}
 .med:hover .rd{scale:1.05}
 .med.tenu{z-index:3;cursor:grabbing}.med.tenu .rd{scale:1.12;box-shadow:0 10px 22px rgb(22 19 15/.26)}
 .med.pris .rd{box-shadow:0 0 0 3px var(--encre)}
 .fige .med,.fige .bu{cursor:default}
 .med .an{position:absolute;left:-4px;top:-4px;width:64px;height:64px;max-width:none;rotate:-90deg}
 .med .an circle{fill:none;stroke:#d0688a;stroke-width:4;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;opacity:0}
-.med.cours .an circle{animation:ad-anneau 1.4s .5s cubic-bezier(.45,.05,.4,1) infinite}
+.med.cours .an circle{animation:ad-anneau calc(1.5s + mod(var(--i)*3,7)*.17s) calc(var(--i)*-.61s) cubic-bezier(.45,.05,.4,1) infinite}
 .med.rate .an circle{stroke:var(--danger);stroke-dashoffset:0;opacity:1}
 .med.rate em{background:var(--danger)}
-.med.fait .an circle{stroke-dashoffset:0;opacity:1}
+.med.fait .an circle{stroke:#276b4a;stroke-dashoffset:0;opacity:1}
 .med em{position:absolute;right:-5px;top:-5px;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#276b4a;color:#fff}
 .med em{animation:ad-coche .3s cubic-bezier(.3,1.6,.5,1) both}
 .med:focus-visible{outline:2px solid #d0688a;outline-offset:3px;border-radius:12px}
@@ -127,7 +134,7 @@ a.ad-l{text-decoration:none}
 .ad.ouvert .ad-voile{display:block;position:fixed;z-index:49;inset:0;border:0;background:rgb(22 19 15/45%)}
 .ad-lien,.ad-chercher{min-height:44px}
 .ad-page{padding:16px 16px 40px;gap:20px}.ad-onglets{padding:0 16px}
-.ad-phrase{font-size:25px}.ad-entete-plateau{flex-basis:100%}
+.ad-phrase{font-size:25px}.ad-chrono{align-items:flex-start}.ad-entete-plateau{flex-basis:100%}
 .ad-l{padding:12px 14px}.ad-l>.t{flex-basis:160px}.ad-l>.ad-ic~.ad-rang{margin-left:50px}.ad-l>.ad-ic~.ad-rang:has(>:only-child){margin-left:0}
 .ad .plbls-button{min-height:44px}.ad .plbls-button--compact:not(.plbls-button--lien){min-height:40px}
 .ad .v-seg>button{height:40px}

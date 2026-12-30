@@ -31,14 +31,21 @@ export interface Ligne {
   agent: string | null
   user: string | null
   details: Record<string, unknown> | null
+  seen: { before: number; since: string } | null
+  ended_at: string | null
 }
 export interface PageLignes { more: boolean; logs: Ligne[]; retention: { routine_days: number; days: number } }
-export type Filtres = Partial<Record<'source' | 'level' | 'kind' | 'q' | 'ip' | 'user' | 'request' | 'before', string>>
+export type Filtres = Partial<Record<'source' | 'level' | 'kind' | 'q' | 'ip' | 'user' | 'request' | 'during' | 'before', string>>
+
+export interface Banni { ip: string; reason: string; by: string; at: string; removing: boolean; applied: boolean; vps: boolean; error: string }
 
 const requete = (f: Filtres) => new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString()
 
 export const sentinelleApi = {
   apercu: (periode: Periode) => requestAt<Apercu>(URL, 'GET', `/overview?period=${periode}`),
   failles: () => requestAt<Failles>(URL, 'GET', '/flaws'),
+  bannis: () => requestAt<{ bans: Banni[] }>(URL, 'GET', '/bans'),
+  bannir: (ip: string, reason: string, force = false) => requestAt<{ bans: Banni[] }>(URL, 'POST', '/bans', { ip, reason, force }),
+  debannir: (ip: string) => requestAt<void>(URL, 'DELETE', `/bans?${new URLSearchParams({ ip })}`),
   journal: (f: Filtres) => requestAt<PageLignes>(URL, 'GET', `/logs?${requete(f)}`),
 }

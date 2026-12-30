@@ -1,22 +1,15 @@
 # Doublons de l'interface
 
-Ce qui, dans `web/estompe/src` et `apps/estompe/*/src`, refait encore à la main ce qu'un composant de la lib fait, ou ce qui se répète
-d'écran en écran sans composant commun. Comptes relevés par recherche dans les fichiers `.svelte` et `.css` ; à tenir à jour quand une
-migration avance (retirer la ligne quand le compte tombe à zéro).
+Ce que les apps refont encore à la main. Retirer une ligne quand son compte tombe à zéro. Règle : [« Avant de créer »](README.md#avant-de-créer).
 
-Un élément fait deux fois mérite d'être un composant : règle et ordre à suivre dans [« Avant de créer »](README.md#avant-de-créer).
-
-## Déjà dans la lib, cas restants
-
-Les cas simples sont migrés. Ceux qui restent ont une raison : contenu que le composant ne sait pas porter, style local qui vise le
-bouton lui-même, ou rendu à vérifier à l'écran avant de changer.
+## Déjà dans la bibliothèque
 
 | Motif écrit à la main | Restant | Remplacement | Ce qui bloque |
 |---|---|---|---|
 | `<button class="plbls-button">` | 57 | `Bouton` | directives `class:` (`class:is-busy` → `occupe`), boutons dont le `<style>` local vise `button`, boutons qui contiennent un autre bouton |
 | `<button class="v-ib">` | 40 | `BoutonIcone` | contenu autre qu'une icône (pastille, compteur, avatar), directives `use:`/`class:`, classes visées par le style local (`.vn-dgr`, `.pc-menu`, `.lect-ib`…) |
 | `v-tag` | 56 | `Etiquette` | ton calculé avec les codes du kit (`{queueTone(q.state)}` → `ok`, `att`, `dgr`) : passer ces fonctions aux tons d'`Etiquette` |
-| `<input type="search">` dans un habillage propre | 16 | `ChampRecherche` | habillages à icône voisine (`.gifp-search`, `.members-filtre`, `.grf-recherche`, `.p-cherche`) à aligner sur le dessin commun ; combobox (`RechercheLieu`, ajout de détenteurs de `BadgeAdmin`) |
+| `<input type="search">` dans un habillage propre | 16 | `ChampRecherche` | habillages à icône voisine (`.gifp-search`, `.members-filtre`, `.p-cherche`) à aligner sur le dessin commun ; combobox (`RechercheLieu`, ajout de détenteurs de `BadgeAdmin`) |
 | `v-chip` | 21 | `Puce`, `Segments apparence="puces"` | choix multiples (`CreateChannelModal`), état `line` lié au choix (`ModerationModal`, `PollModal`) |
 | `v-alert` / `plbls-alert` | 10 | `Alerte` | superposées à la vidéo (`lecteur-msg` de `FilmPlayer` et `WatchTogether`), alertes qui portent une barre de progression (replay Windows) |
 | `v-seg` / `v-tabs` | 7 | `Segments` | libellés courts avec libellé accessible long (`SearchModal`), réactions emoji (`MessageItem`), segments d'icônes (`VideosView`), épaisseurs (`DrawPlay`) |
@@ -41,7 +34,7 @@ bouton lui-même, ou rendu à vérifier à l'écran avant de changer.
 
 `octets`, `duree` et `pluriel` sont dans la lib. Restent :
 
-- `taille` des téléchargements d'Entracte (`sections/entracte/telechargements.ts`) : en Mo et Go seulement, 1 Mo au moins, voulu pour
+- `taille` des téléchargements d'Entracte (`web/apps/entracte/telechargements.ts`) : en Mo et Go seulement, 1 Mo au moins, voulu pour
   l'avancement d'un téléchargement ;
 - les durées de temps passé (`duree` de Sablier, d'Escale, `dureeLisible`, `seedingTime` de Régie) : arrondis et unités propres à chaque usage ;
 - `pluriel` de Sablier et de Tirelire, qui passent par leur `nombre` (arrondi, espace fine) ;

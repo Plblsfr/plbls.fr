@@ -17,6 +17,10 @@ describe('plateau de déploiement', () => {
       g.forEach((p, i) => g.slice(i + 1).forEach((q) => expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeGreaterThan((rayon(p.m.length, z.vert) + rayon(q.m.length, z.vert)) * 0.8)))
     }
   })
+  it('centre une grande étape sur un téléphone', () => {
+    const grande = [Array.from({ length: 15 }, (_, i) => `s${i}`)]
+    expect(ranger(grande, zoneDe(358, grande, 0))[0].x).toBe(179)
+  })
   it('rapprocher met dans la même étape, éloigner crée une étape', () => {
     const g = ranger(ordre, zone)
     const pres = survoler(g, { noms: ['a'], x: g[2].x + 60, y: g[2].y }, zone)

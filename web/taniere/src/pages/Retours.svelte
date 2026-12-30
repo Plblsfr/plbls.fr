@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { notify } from '$plbls/lib/ui'
+  import { notify } from '$socle/lib/ui'
   import AdminReports from '../sections/signalements/AdminReports.svelte'
 </script>
 

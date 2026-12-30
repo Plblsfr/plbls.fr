@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { platform as web } from '../../../../web/estompe/plateforme/src/platform'
-import { setPlatform } from '../../../../web/estompe/src/lib/platform'
+import { platform as web } from '../../../../web/plbls/plateforme/src/platform'
+import { setPlatform } from '../../../../web/socle/lib/platform'
 import { platform } from './platform'
 
 afterEach(() => setPlatform(web))

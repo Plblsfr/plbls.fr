@@ -1,0 +1,128 @@
+radarr:
+  films:
+    base_url: !env_var REGIE_RADARR_URL
+    api_key: !env_var RADARR_API_KEY
+
+    quality_definition:
+      type: movie
+      qualities:
+        - name: Bluray-720p
+          min: 8
+          preferred: 25
+          max: 35
+        - name: WEBDL-1080p
+          min: 8
+          preferred: 35
+          max: 50
+        - name: WEBRip-1080p
+          min: 8
+          preferred: 35
+          max: 50
+        - name: Bluray-1080p
+          min: 12
+          preferred: 35
+          max: 50
+
+    quality_profiles:
+      - trash_id: 500ecc23572575511fd81893777d1e06
+        name: Compact 1080p MULTi
+        reset_unmatched_scores:
+          enabled: true
+
+    custom_format_groups:
+      skip:
+        - f8bf8eab4617f12dfdbd16303d8da245
+      add:
+        - trash_id: 59f7ab9ff64d0026b011b985b1cc8670
+          select:
+            - ae9b7c9ebde1f3bd336a8cbd1ec4c5e5
+            - 7357cf5161efbf8c4d5d0c30b4815ee2
+            - 5c44f52a8714fdd79bb4d98e2673be1f
+
+    custom_formats:
+      - trash_ids:
+          - 0542a48746585dc4444bbbb8a6bdf6ea
+        assign_scores_to:
+          - trash_id: 500ecc23572575511fd81893777d1e06
+            score: 5000
+      - trash_ids:
+          - 9170d55c319f4fe40da8711ba9d8050d
+        assign_scores_to:
+          - trash_id: 500ecc23572575511fd81893777d1e06
+            score: 2000
+      - trash_ids:
+          - fb392fb0d61a010ae38e49ceaa24a1ef
+          - 3a3ff47579026e76d6504ebea39390de
+          - 9f98181fe5a3fbeb0cc29340da2a468a
+          - 8baaf0b3142bf4d94c42a724f034e27a
+        assign_scores_to:
+          - trash_id: 500ecc23572575511fd81893777d1e06
+            score: -10000
+
+sonarr:
+  series:
+    base_url: !env_var REGIE_SONARR_URL
+    api_key: !env_var SONARR_API_KEY
+
+    quality_definition:
+      type: series
+      qualities:
+        - name: WEBDL-720p
+          min: 5
+          preferred: 25
+          max: 35
+        - name: WEBRip-720p
+          min: 5
+          preferred: 25
+          max: 35
+        - name: Bluray-720p
+          min: 5
+          preferred: 25
+          max: 35
+        - name: WEBDL-1080p
+          min: 8
+          preferred: 35
+          max: 50
+        - name: WEBRip-1080p
+          min: 8
+          preferred: 35
+          max: 50
+        - name: Bluray-1080p
+          min: 12
+          preferred: 35
+          max: 50
+
+    quality_profiles:
+      - trash_id: 58e8dc75731040612dd6f4ac0676bfd7
+        name: Compact 1080p MULTi
+        reset_unmatched_scores:
+          enabled: true
+
+    custom_format_groups:
+      skip:
+        - 158188097a58d7687dee647e04af0da3
+      add:
+        - trash_id: a23c8675c79118544fd74153394fa589
+          select:
+            - 82d40da2bc6923f41e14394075dd4b03
+            - e1a997ddb54e3ecbfe06341ad323c458
+            - 06d66ab109d4d2eddb2794d21526d140
+
+    custom_formats:
+      - trash_ids:
+          - 10e77b96ae4770a7de645a91a53ce29a
+        assign_scores_to:
+          - trash_id: 58e8dc75731040612dd6f4ac0676bfd7
+            score: 5000
+      - trash_ids:
+          - c9eafd50846d299b862ca9bb6ea91950
+        assign_scores_to:
+          - trash_id: 58e8dc75731040612dd6f4ac0676bfd7
+            score: 2000
+      - trash_ids:
+          - 1bef6c151fa35093015b0bfef18279e5
+          - 9965a052eb87b0d10313b1cea89eb451
+          - 8a1d0c3d7497e741736761a1da866a2e
+        assign_scores_to:
+          - trash_id: 58e8dc75731040612dd6f4ac0676bfd7
+            score: -10000

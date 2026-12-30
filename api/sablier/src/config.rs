@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use chrono::{Datelike, NaiveDateTime};
 use commun::config::nettoie;
 
 pub const GROUPE: &str = "sablier";
@@ -23,6 +24,8 @@ pub struct Config {
     pub estompe: Option<(String, String)>,
     pub recap_jours_min: u32,
     pub recap_jours_min_annee: u32,
+    pub recap_comparaison_min: u32,
+    pub recap_annee_des: NaiveDateTime,
 }
 
 fn sans_slash(url: String) -> String {
@@ -49,6 +52,17 @@ impl Config {
                 "SABLIER_RECAP_JOURS_MIN, SABLIER_RECAP_JOURS_MIN_ANNEE : 1 au moins".into(),
             );
         }
+        let recap_comparaison_min: u32 =
+            commun::env::nombre(&brut, "SABLIER_RECAP_COMPARAISON_MIN")?;
+        if recap_comparaison_min < 2 {
+            return Err("SABLIER_RECAP_COMPARAISON_MIN : 2 au moins".into());
+        }
+        let recap_annee_des = commun::env::requise(&brut, "SABLIER_RECAP_ANNEE_DES")?;
+        let recap_annee_des =
+            NaiveDateTime::parse_from_str(&format!("2001-{recap_annee_des}"), "%Y-%m-%dT%H:%M")
+                .ok()
+                .filter(|d| d.month() == 12)
+                .ok_or("SABLIER_RECAP_ANNEE_DES : un jour de décembre et une heure, 12-JJTHH:MM")?;
         Ok(Self {
             port: commun::env::nombre(&brut, "SABLIER_PORT")?,
             database_url,
@@ -70,6 +84,8 @@ impl Config {
                 .zip(env("SABLIER_ESTOMPE_TOKEN")),
             recap_jours_min,
             recap_jours_min_annee,
+            recap_comparaison_min,
+            recap_annee_des,
         })
     }
 
@@ -152,6 +168,8 @@ mod tests {
             ("SABLIER_ESTOMPE_TOKEN", "jeton"),
             ("SABLIER_RECAP_JOURS_MIN", "5"),
             ("SABLIER_RECAP_JOURS_MIN_ANNEE", "20"),
+            ("SABLIER_RECAP_COMPARAISON_MIN", "8"),
+            ("SABLIER_RECAP_ANNEE_DES", "12-30T18:30"),
         ])
         .unwrap();
         assert_eq!(c.port, 9000);
@@ -174,6 +192,8 @@ mod tests {
             Some(("http://estompe-api:8080".into(), "jeton".into()))
         );
         assert_eq!((c.recap_jours_min, c.recap_jours_min_annee), (5, 20));
+        assert_eq!(c.recap_comparaison_min, 8);
+        assert_eq!(c.recap_annee_des.to_string(), "2001-12-30 18:30:00");
     }
 
     #[test]
@@ -208,6 +228,9 @@ mod tests {
             ("SABLIER_BATTEMENT_SECONDES", "86400"),
             ("SABLIER_RECAP_JOURS_MIN", "0"),
             ("SABLIER_RECAP_JOURS_MIN_ANNEE", "x"),
+            ("SABLIER_RECAP_COMPARAISON_MIN", "1"),
+            ("SABLIER_RECAP_ANNEE_DES", "12-31"),
+            ("SABLIER_RECAP_ANNEE_DES", "11-30T07:00"),
         ] {
             assert!(
                 charge(&[base, faux]).unwrap_err().contains(faux.0),

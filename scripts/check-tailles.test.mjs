@@ -20,7 +20,7 @@ test('accepte 12 px et plus, la taille minimale et les tailles relatives', () =>
 });
 
 test('laisse de côté les copies, les fichiers tiers et Virage', () => {
-  assert.ok(ignore('web/estompe/src/vendor/plbls-ui/plbls-ui.min.css'));
+  assert.ok(ignore('web/socle/vendor/plbls-ui/plbls-ui.min.css'));
   assert.ok(ignore('apps/virage/android/a.html'));
-  assert.ok(!ignore('web/estompe/src/app.css'));
+  assert.ok(!ignore('web/socle/styles/app.css'));
 });

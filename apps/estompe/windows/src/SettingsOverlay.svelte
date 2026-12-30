@@ -1,13 +1,9 @@
 <script lang="ts">
   import { Alerte, Interrupteur } from '@plbls/ui-svelte'
-  import SaisieTouche from '../../../../web/estompe/src/components/SaisieTouche.svelte'
-  import { prefs } from '../../../../web/estompe/src/lib/prefs.svelte'
+  import SaisieTouche from '../../../../web/socle/components/SaisieTouche.svelte'
+  import { prefs } from '../../../../web/socle/lib/prefs.svelte'
   import { checkGlobalPtt, refusDe } from './ptt-global.svelte'
   import { OVERLAY_POS } from './overlay'
-  import { invoke } from '../../crates/core/ts/tauri'
-
-  let natifDisponible = $state(false)
-  invoke<boolean>('overlay_natif_disponible').then((v) => (natifDisponible = v)).catch(() => {})
 
   function retenir(champ: 'overlayKey' | 'msgReplyKey' | 'msgOpenKey', touche: string) {
     prefs[champ] = touche
@@ -34,9 +30,6 @@
       <option value="all">Tous les participants</option><option value="speaking">Seulement ceux qui parlent</option>
     </select>
   </div>
-  {#if natifDisponible}
-    <Interrupteur bind:checked={prefs.overlayNatif} onchange={() => prefs.save()}>Overlay natif, sans webview (expérimental)</Interrupteur>
-  {/if}
   <SaisieTouche label="Masquer / afficher" valeur={prefs.overlayKey} verifier={checkGlobalPtt} onchoisir={(t) => retenir('overlayKey', t)} />
   {#if refusDe(prefs.overlayKey)}<Alerte ton="attention">{refusDe(prefs.overlayKey)}</Alerte>{/if}
   <div class="row">

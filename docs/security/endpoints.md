@@ -1,6 +1,6 @@
 # Endpoints
 
-Vingt endpoints propres au service, plus le proxy `/api/*` défini par la config.
+Comptes : voir aussi les [règles de sécurité](security.md#changer-son-compte).
 
 | Méthode | Chemin | Auth | Rôle |
 | --- | --- | --- | --- |
@@ -25,6 +25,8 @@ Vingt endpoints propres au service, plus le proxy `/api/*` défini par la config
 | GET | `/readyz` | — | Readiness : Redis joignable |
 | GET | `/internal/users?email=&first=&max=` | Bearer statique (`GATEWAY_INTERNE_TOKEN`) | Interne : comptes dont l'e-mail commence par `email` (insensible à la casse ; vide = tous les comptes, seulement avec `GATEWAY__INTERNAL__LIST_ALL=true`), paginé (`max` 20 par défaut, plafonné par `GATEWAY__INTERNAL__MAX_PAGE_SIZE`, 100 par défaut). Réponse `{users:[{id,email,name}], first, max, next}`, `email` à `null` pour un compte sans e-mail (liste complète seulement) ; `next` = `first` de la page suivante, `null` si dernière. `404` si le token est vide |
 | GET | `/internal/users/{id}/roles` | Bearer statique (`GATEWAY_INTERNE_TOKEN`) | Interne : rôles du realm du compte à cet instant, composites et groupes compris : `{roles:["user","administrateur"], second_factor}` (`second_factor` : un second facteur ou une clé d'accès est enregistré). `404` : compte inconnu ou désactivé, ou token vide. Sert à Tanière et à aegis pour vérifier qu'une personne est encore administratrice |
+| POST | `/internal/users/{id}/proof/challenge` | Bearer statique (`GATEWAY_INTERNE_TOKEN`) | Interne, appelée par Tanière : `{passkey, otp}`. `passkey` : défi à usage unique de 10 minutes (`PublicKeyCredentialRequestOptionsJSON`), ou `null` sans clé d'accès ; `otp` : double authentification active |
+| POST | `/internal/users/{id}/proof` | Bearer statique (`GATEWAY_INTERNE_TOKEN`) | Interne, appelée par Tanière : vérifie que la personne est bien là (`204`), avec `{id, client_data, authenticator_data, signature}` (base64url) ou `{current_password, otp}`. Le mot de passe seul est refusé. `403` `passkey_refused`, `wrong_password`, `otp_required`, `410` `passkey_expired`, `429` `too_many_attempts` |
 | PUT, DELETE | `/internal/users/{id}/suspension` | Bearer statique (`GATEWAY_INTERNE_TOKEN`) | Interne, appelée par aegis : suspend le compte (désactivé dans Keycloak, sessions fermées, jetons déjà émis refusés par le gateway) ou le rétablit (`204`). `404` : compte inconnu, ou token vide ; `502` : Keycloak ne répond pas |
 | * | `/api/{prefix}/...` | Selon la route | Proxy vers le micro-service avec en-têtes d'identité |
 
@@ -54,8 +56,4 @@ Vingt endpoints propres au service, plus le proxy `/api/*` défini par la config
 | `roles` | string[] | rôles realm tels quels + rôles client sous la forme `client:role` |
 | `client` | string | `azp` (client OIDC qui a obtenu le jeton) ; `""` si absent |
 
-Les clés sont toujours exactement celles-ci : pas de `sub` ni de `username`. Les champs ne sont jamais `null` ni omis. Sans identité valide : `401`.
-
-Le logout n'accepte que POST (un simple lien ou une image sur un autre site ne doit pas pouvoir déconnecter) : le front utilise un `<form method="post">` ou un `fetch`, depuis une origine `plbls.fr`.
-
-Le paramètre `redirect` n'est accepté que s'il pointe vers une origine autorisée (`plbls.fr`, `*.plbls.fr`), sinon le gateway retombe sur l'URL par défaut : pas d'open redirect.
+Toujours ces cinq clés, jamais `null`. Sans identité valide : `401`.

@@ -3,6 +3,7 @@
   import Avatar from '../components/Avatar.svelte'
   import { charger, nomPersonne, type Compte } from '../lib/acces.svelte'
   import { hrefs } from '../lib/route.svelte'
+  import Telephones from '../components/Telephones.svelte'
   import { app } from '../lib/store.svelte'
 
   let { onglet }: { onglet: string } = $props()
@@ -21,6 +22,7 @@
       <p class="v-note">Une personne apparaît ici après sa première connexion à Plbls avec ce rôle.</p>
     {:else}<Attente erreur={administrent.error} reessayer={administrent.reload} />{/if}
     <p class="v-note">Tanière {__APP_VERSION__}</p>
+  {:else if onglet === 'telephones'}<Telephones />
   {:else}
     {#await import('@plbls/ui-svelte/vitrine')}<Attente reessayer={() => {}} />{:then { default: Vitrine }}<Vitrine />{:catch}<Attente erreur="Les composants n’ont pas pu s’ouvrir." reessayer={() => location.reload()} />{/await}
   {/if}

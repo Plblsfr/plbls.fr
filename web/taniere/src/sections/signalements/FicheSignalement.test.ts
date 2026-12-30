@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../lib/api'
-import type { Report } from '$plbls/lib/types'
+import type { Report } from '$apps/estompe/lib/types'
 import FicheSignalement from './FicheSignalement.svelte'
 
 const r: Report = { id: 's1', created_at: '2026-12-25T10:00:00Z', service: 'estompe', title: 'Le son coupe', category: 'vocal', platform: 'web', status: 'new', duplicate_of: null, author: 'lea', description: 'Quand je change d’écouteurs.' }

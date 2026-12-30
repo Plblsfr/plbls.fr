@@ -4,11 +4,14 @@ use std::time::Duration;
 use sqlx::PgPool;
 
 use crate::{
+    appareils::Defis,
     config::Config,
     coolify::Coolify,
     deploiement::{Delais, Livraison},
     depot::Depot,
     entree::Entrees,
+    lecture::Memoire,
+    verrou::Verrous,
 };
 
 pub struct Inner {
@@ -17,9 +20,12 @@ pub struct Inner {
     http: reqwest::Client,
     relais: reqwest::Client,
     entrees: Entrees,
+    verrous: Verrous,
+    defis: Defis,
     coolify: Option<Coolify>,
     depot: Option<Depot>,
     livraison: Mutex<Option<Livraison>>,
+    memoire: Memoire,
     delais: Delais,
 }
 
@@ -41,9 +47,12 @@ impl AppState {
             .expect("client HTTP");
         Self(Arc::new(Inner {
             entrees: Entrees::default(),
+            verrous: Verrous::default(),
+            defis: Defis::default(),
             coolify: cfg.coolify.as_ref().map(Coolify::new),
             depot: cfg.depot.as_ref().map(Depot::new),
             livraison: Mutex::default(),
+            memoire: Memoire::default(),
             cfg,
             pool,
             http,
@@ -72,6 +81,14 @@ impl AppState {
         &self.0.entrees
     }
 
+    pub fn verrous(&self) -> &Verrous {
+        &self.0.verrous
+    }
+
+    pub fn defis(&self) -> &Defis {
+        &self.0.defis
+    }
+
     pub fn coolify(&self) -> Option<&Coolify> {
         self.0.coolify.as_ref()
     }
@@ -82,6 +99,10 @@ impl AppState {
 
     pub fn livraison(&self) -> &Mutex<Option<Livraison>> {
         &self.0.livraison
+    }
+
+    pub fn memoire(&self) -> &Memoire {
+        &self.0.memoire
     }
 
     pub fn delais(&self) -> &Delais {

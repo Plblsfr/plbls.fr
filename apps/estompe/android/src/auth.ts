@@ -1,9 +1,9 @@
 /** Connexion Android : Authorization Code + PKCE dans le navigateur système, redirection par schéma d'URL ; le refresh token vit côté Kotlin et n'arrive jamais ici. */
-import { setTokenProvider } from '../../../../web/estompe/src/lib/api'
-import { config } from '../../../../web/estompe/src/lib/config'
+import { setTokenProvider } from '../../../../web/apps/estompe/lib/api'
+import { config } from '../../../../web/socle/lib/config'
 import { completeLogin, localSecretStore, TokenManager, type PendingLogin, type Tokens } from '../../crates/core/ts/desktop-auth'
-import type { AuthDriver } from '../../../../web/estompe/src/lib/platform'
-import { notify } from '../../../../web/estompe/src/lib/ui'
+import type { AuthDriver } from '../../../../web/socle/lib/platform'
+import { notify } from '../../../../web/socle/lib/ui'
 import { browserLogin, diagnose, nativeFetch } from '../../crates/core/ts/tauri'
 import { nativeBridge, nativeSession, type SessionCall, type SessionReply } from './bridge'
 

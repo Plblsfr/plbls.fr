@@ -1,4 +1,4 @@
-import { router } from '$plbls/lib/route.svelte'
+import { router } from '$socle/lib/route.svelte'
 
 export { router }
 

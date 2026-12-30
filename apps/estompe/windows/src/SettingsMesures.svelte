@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Icon, Interrupteur, Bouton } from '@plbls/ui-svelte'
   import { onDestroy } from 'svelte'
-  import { notify } from '../../../../web/estompe/src/lib/ui'
+  import { notify } from '../../../../web/socle/lib/ui'
   import { invoke } from '../../crates/core/ts/tauri'
   import { SCENARIOS } from './mesures'
   import { arreterSession, demarrerSession, exporterMesures, interrompreScenario, lancerScenario, mesures, scenario } from './mesures.svelte'
