@@ -146,7 +146,7 @@ pub async fn debannir(
 
 pub async fn lister(State(state): State<AppState>) -> Result<Response, Response> {
     let lignes = sqlx::query(
-        "SELECT adresse, raison, par, le, retire, regle, echec FROM bannis ORDER BY le DESC",
+        "SELECT adresse, raison, par, le, retire, regle, vps, echec FROM bannis ORDER BY le DESC",
     )
     .fetch_all(state.pool())
     .await
@@ -161,11 +161,35 @@ pub async fn lister(State(state): State<AppState>) -> Result<Response, Response>
                 "at": l.get::<DateTime<Utc>, _>("le"),
                 "removing": l.get::<bool, _>("retire"),
                 "applied": l.get::<Option<String>, _>("regle").is_some(),
+                "vps": l.get::<bool, _>("vps"),
                 "error": l.get::<String, _>("echec"),
             })
         })
         .collect();
     Ok(ok(&json!({ "bans": bannis })))
+}
+
+#[derive(Deserialize)]
+pub struct Etat {
+    applied: Vec<String>,
+}
+
+pub async fn accorder(
+    State(state): State<AppState>,
+    Json(e): Json<Etat>,
+) -> Result<Response, Response> {
+    let posees: Vec<String> = e.applied.iter().filter_map(|a| normale(a)).collect();
+    sqlx::query("UPDATE bannis SET vps = adresse = ANY($1) WHERE vps <> (adresse = ANY($1))")
+        .bind(&posees)
+        .execute(state.pool())
+        .await
+        .map_err(bd)?;
+    let voulues: Vec<String> =
+        sqlx::query_scalar("SELECT adresse FROM bannis WHERE NOT retire ORDER BY le")
+            .fetch_all(state.pool())
+            .await
+            .map_err(bd)?;
+    Ok(ok(&json!({ "bans": voulues })))
 }
 
 async fn cloudflare(

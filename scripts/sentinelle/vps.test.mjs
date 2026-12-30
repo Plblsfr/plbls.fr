@@ -15,10 +15,13 @@ test('le VPS envoie ses connexions et ses changements, une seule fois', async (t
   const d = mkdtempSync(join(tmpdir(), 'vps-'))
   const ecrire = (chemin, texte) => { mkdirSync(join(d, chemin, '..'), { recursive: true }); writeFileSync(join(d, chemin), texte) }
   const recus = []
+  const accords = []
+  let voulues = []
   let statut = 204
   const serveur = createServer((q, r) => {
     let corps = ''
-    q.on('data', (c) => { corps += c }).on('end', () => { recus.push({ jeton: q.headers.authorization, lignes: JSON.parse(corps) }); r.writeHead(statut).end() })
+    q.on('data', (c) => { corps += c }).on('end', () => { if (q.url === '/internal/bans') { accords.push(JSON.parse(corps).applied); r.end(JSON.stringify({ bans: voulues })); return }
+      recus.push({ jeton: q.headers.authorization, lignes: JSON.parse(corps) }); r.writeHead(statut).end() })
   })
   await new Promise((ok) => serveur.listen(0, '127.0.0.1', ok))
   t.after(() => { serveur.close(); rmSync(d, { recursive: true }) })
@@ -29,6 +32,16 @@ test('le VPS envoie ses connexions et ses changements, une seule fois', async (t
   chmodSync(join(d, 'faux/ss'), 0o755)
   ecrire('faux/tailscale', `#!/bin/sh\ncat ${d}/tailnet\n`)
   chmodSync(join(d, 'faux/tailscale'), 0o755)
+  ecrire('faux/cscli', `#!/usr/bin/env node
+const fs = require('node:fs'), f = '${d}/decisions.json', a = process.argv.slice(3)
+const l = JSON.parse(fs.readFileSync(f, 'utf8')), v = (n) => a[a.indexOf(n) + 1]
+if (a[0] === 'list') console.log(JSON.stringify(l.filter((x) => x.scenario === v('--scenario')).map((x) => ({ decisions: [x] }))))
+const ip = a.includes('--range') ? v('--range') : v('--ip')
+if (a[0] === 'add') fs.writeFileSync(f, JSON.stringify([...l, { value: ip, scenario: v('--reason') }]))
+if (a[0] === 'delete') fs.writeFileSync(f, JSON.stringify(l.filter((x) => x.value !== ip || x.scenario !== v('--scenario'))))
+`)
+  chmodSync(join(d, 'faux/cscli'), 0o755)
+  ecrire('decisions.json', JSON.stringify([{ value: '198.51.100.9', scenario: 'crowdsecurity/ssh-bf' }]))
   ecrire('tailnet', JSON.stringify({ Self: { HostName: 'vps', DNSName: 'vps.exemple.ts.net.', TailscaleIPs: ['100.64.0.1'] }, Peer: { a: { HostName: 'localhost', DNSName: 'telephone.exemple.ts.net.', TailscaleIPs: ['100.64.0.2', 'fd7a:115c:a1e0::2'] }, b: { HostName: 'sans-dns', DNSName: '', TailscaleIPs: ['100.64.0.3'] } } }))
   ecrire('racine/etc/passwd', 'root:x:0:0::/root:/bin/bash\n')
   ecrire('racine/etc/shadow', 'root:$6$a:1::::::\n')
@@ -104,5 +117,20 @@ test('le VPS envoie ses connexions et ses changements, une seule fois', async (t
   ecrire('journal', '')
   ecrire('ports', PORT)
   assert.deepEqual(await dernieres(), [])
+  const decisions = () => JSON.parse(readFileSync(join(d, 'decisions.json'), 'utf8')).map((x) => x.value).sort()
+  for (const [liste, posees] of [
+    [['203.0.113.7', '2001:db8:1:2::/64', '; rm -rf /'], ['2001:db8:1:2::/64', '203.0.113.7']],
+    [['203.0.113.7'], ['203.0.113.7']],
+    [[], []],
+  ]) {
+    voulues = liste
+    accords.length = 0
+    await dernieres()
+    assert.deepEqual(decisions(), ['198.51.100.9', ...posees].sort())
+    assert.deepEqual(accords.at(-1).sort(), posees)
+  }
+  accords.length = 0
+  await dernieres()
+  assert.equal(accords.length, 1)
   assert.ok(existsSync(join(d, 'etat/curseur')) && readFileSync(join(d, 'etat/ports'), 'utf8').includes('4444'))
 })

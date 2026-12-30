@@ -520,6 +520,24 @@ async fn adresse_bannie_puis_debannie_chez_cloudflare() {
         .count();
     assert_eq!(poses, 2, "une règle déjà là est reprise, pas doublée");
 
+    let accorder = async |posees: Value| {
+        let corps = json!({ "applied": posees });
+        e.envoyer(JETON, "POST", "/internal/bans", &corps)
+            .await
+            .json()["bans"]
+            .clone()
+    };
+    let voulues = json!(["8.8.8.8", "1.1.1.1", "9.9.9.9"]);
+    assert_eq!(accorder(json!(["8.8.8.8", "5.5.5.5"])).await, voulues);
+    let sur_le_vps = async || -> Vec<bool> {
+        let v = e.get("alice", "/bans").await.json();
+        let l = v["bans"].as_array().unwrap();
+        l.iter().map(|b| b["vps"].as_bool().unwrap()).collect()
+    };
+    assert_eq!(sur_le_vps().await, [false, false, true]);
+    accorder(json!([])).await;
+    assert_eq!(sur_le_vps().await, [false; 3]);
+
     let r = e.appel(Some("alice"), "DELETE", "/bans?ip=9.9.9.9").await;
     assert_eq!(r.statut, StatusCode::NO_CONTENT);
     let retiree = faux.requetes().pop().unwrap();

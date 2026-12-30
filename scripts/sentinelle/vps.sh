@@ -6,6 +6,9 @@ export LC_ALL=C
 url="${SENTINELLE_URL:-http://127.0.0.1:8103}"
 etat="${STATE_DIRECTORY:-/var/lib/sentinelle-vps}"
 racine="${SENTINELLE_RACINE:-}"
+motif=taniere
+duree=87600h
+par_tour=50
 travail="$(mktemp -d)"
 trap 'rm -rf "$travail"' EXIT
 
@@ -49,6 +52,38 @@ appareils() {
     echo '{}'
 }
 
+envoyer() {
+  curl --silent --show-error --fail --max-time 15 \
+    --config <(printf 'header = "Authorization: Bearer %s"\n' "$SENTINELLE_TOKEN") \
+    --header 'Content-Type: application/json' --data-binary @- "$url$1"
+}
+
+bloquees() {
+  cscli decisions list --origin cscli --scenario "$motif" --limit 0 --output json |
+    jq -r '.[].decisions[]?.value' | sort -u >"$travail/bloquees"
+}
+
+accorder() {
+  jq -Rnc '{applied: [inputs]}' "$travail/bloquees" | envoyer /internal/bans |
+    jq -r '.bans[] | select(test("^[0-9A-Fa-f.:]+(/64)?$"))' | sort -u >"$travail/voulues"
+}
+
+bannir() {
+  local adresse portee
+  command -v cscli >/dev/null || return 0
+  bloquees && accorder || return 1
+  ! cmp -s "$travail/bloquees" "$travail/voulues" || return 0
+  comm -13 "$travail/bloquees" "$travail/voulues" | head -n "$par_tour" | while read -r adresse; do
+    case "$adresse" in */*) portee=--range ;; *) portee=--ip ;; esac
+    cscli decisions add "$portee" "$adresse" --duration "$duree" --reason "$motif" || true
+  done
+  comm -23 "$travail/bloquees" "$travail/voulues" | head -n "$par_tour" | while read -r adresse; do
+    case "$adresse" in */*) portee=--range ;; *) portee=--ip ;; esac
+    cscli decisions delete "$portee" "$adresse" --origin cscli --scenario "$motif" || true
+  done
+  bloquees && accorder
+}
+
 photo | sort -u >"$travail/photo"
 ports | sort -u >"$travail/ports"
 {
@@ -76,11 +111,11 @@ journalctl --quiet --output=json --cursor-file="$travail/curseur" _UID=0 -t sshd
 
 split -l 1000 "$travail/lignes" "$travail/lot."
 for lot in "$travail"/lot.*; do
-  jq -s . "$lot" | curl --silent --show-error --fail --max-time 15 --output /dev/null \
-    --config <(printf 'header = "Authorization: Bearer %s"\n' "$SENTINELLE_TOKEN") \
-    --header 'Content-Type: application/json' --data-binary @- "$url/internal/logs"
+  jq -s . "$lot" | envoyer /internal/logs >/dev/null
 done
 
 for fichier in photo ports curseur; do
   [ ! -f "$travail/$fichier" ] || install -m 600 "$travail/$fichier" "$etat/$fichier"
 done
+
+bannir || echo "adresses bannies non accordées avec CrowdSec" >&2

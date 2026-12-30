@@ -46,7 +46,7 @@ La disponibilité des sites est suivie par [Vigie](../vigie/README.md), le NAS p
 
 ## Bannir une adresse
 
-Depuis une ligne du Journal, une anomalie ou la liste de la page Sécurité. Cloudflare bloque l'adresse sur tous les sites du domaine.
+Depuis une ligne du Journal, une anomalie ou la liste de la page Sécurité. Deux blocages : Cloudflare sur tous les sites du domaine, et CrowdSec sur les ports du VPS qui ne passent pas par Cloudflare. L'agent du VPS accorde CrowdSec avec la liste chaque minute, sous le motif `taniere`, sans toucher à ses autres décisions.
 
 | Cas | Effet |
 |---|---|
@@ -54,8 +54,9 @@ Depuis une ligne du Journal, une anomalie ou la liste de la page Sécurité. Clo
 | Adresse d'où un administrateur s'est connecté | demande une seconde confirmation |
 | IPv6 | bannie avec son réseau `/64` |
 | Cloudflare injoignable ou pas réglé | « En attente », nouvel essai chaque minute |
+| CrowdSec absent du VPS | seul Cloudflare bloque |
 
-Ne couvre pas ce qui ne passe pas par Cloudflare, dont SSH.
+CrowdSec ne bloque que par son bouncer de pare-feu (`cscli bouncers list`), qui doit couvrir la chaîne `DOCKER-USER` pour les ports publiés par Docker.
 
 ## À savoir
 

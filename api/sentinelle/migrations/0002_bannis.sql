@@ -5,5 +5,6 @@ CREATE TABLE bannis (
     le timestamptz NOT NULL DEFAULT now(),
     retire boolean NOT NULL DEFAULT false,
     regle text,
+    vps boolean NOT NULL DEFAULT false,
     echec text NOT NULL DEFAULT ''
 );

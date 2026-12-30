@@ -59,7 +59,7 @@ test('une adresse se bannit depuis le journal, avec un second avis pour celle dâ
         const corps = q.postDataJSON()
         envois.push(corps)
         if (!corps.force) return r.fulfill({ status: 409, json: { error: 'admin_address', message: '' } })
-        bans = [{ ip: corps.ip, reason: corps.reason, by: 'kc-camille', at: LIGNES[0].at, removing: false, applied: true, error: '' }]
+        bans = [{ ip: corps.ip, reason: corps.reason, by: 'kc-camille', at: LIGNES[0].at, removing: false, applied: true, vps: false, error: '' }]
       }
       return r.fulfill({ json: { bans } })
     }
@@ -77,6 +77,7 @@ test('une adresse se bannit depuis le journal, avec un second avis pour celle dâ
   expect(envois).toEqual([false, true].map((force) => ({ ip: '203.0.113.7', reason: 'Connexion SSH de root', force })))
   await page.goto('/#/securite')
   await expect(page.getByRole('button', { name: 'DÃ©bannir 203.0.113.7' })).toBeVisible()
+  await expect(page.getByText('En attente sur le VPS')).toBeVisible()
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   await page.getByRole('button', { name: 'DÃ©bannir 203.0.113.7' }).click()
   await expect(page.getByText('Aucune adresse bannie.')).toBeVisible()

@@ -24,12 +24,12 @@ export async function bannir(ip: string, raison = '') {
     if (b?.applied) notify.ok(`${ip} est bannie`)
     else notify.info(`${ip} sera bannie dès que Cloudflare répondra`)
   }
-  if (!(await confirmer({ titre: `Bannir ${ip} ?`, message: 'Cette adresse ne pourra plus ouvrir aucun de tes sites. Elle peut être partagée par plusieurs personnes. Tu pourras la débannir dans Sécurité.', action: 'Bannir', destructif: true }))) return
+  if (!(await confirmer({ titre: `Bannir ${ip} ?`, message: 'Cette adresse ne pourra plus ouvrir tes sites, ni joindre le VPS d’ici une minute. Elle peut être partagée par plusieurs personnes. Tu pourras la débannir dans Sécurité.', action: 'Bannir', destructif: true }))) return
   try {
     await poser(false)
   } catch (e) {
     if (!(e instanceof ApiError) || e.code !== 'admin_address') return notify.error(e, 'L’adresse n’a pas pu être bannie')
-    if (!(await confirmer({ titre: 'C’est peut-être ton adresse', message: `Un administrateur s’est déjà connecté depuis ${ip}. Si c’est la tienne, tu ne pourras plus ouvrir tes sites depuis cette connexion.`, action: 'Bannir quand même', destructif: true }))) return
+    if (!(await confirmer({ titre: 'C’est peut-être ton adresse', message: `Un administrateur s’est déjà connecté depuis ${ip}. Si c’est la tienne, tu ne pourras plus ouvrir tes sites ni joindre le VPS en SSH depuis cette connexion.`, action: 'Bannir quand même', destructif: true }))) return
     await poser(true).catch((x) => notify.error(x, 'L’adresse n’a pas pu être bannie'))
   }
 }

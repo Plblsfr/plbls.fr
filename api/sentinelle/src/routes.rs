@@ -61,6 +61,12 @@ pub fn table() -> Vec<Entree> {
         ),
         entree(
             Method::POST,
+            "/internal/bans",
+            Garde::Service("adresses bannies, lues par l'agent du VPS avec SENTINELLE_TOKEN"),
+            post(bannis::accorder),
+        ),
+        entree(
+            Method::POST,
             "/analyses",
             Garde::Analyse(
                 "résultats de l'analyse quotidienne, envoyés par GitHub avec SENTINELLE_ANALYSE_TOKEN",

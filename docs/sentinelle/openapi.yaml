@@ -42,6 +42,20 @@ paths:
         "401": { description: Jeton absent ou faux }
         "404": { description: "Route coupée sans `SENTINELLE_TOKEN`, ou appel venu d'Internet (en-tête `X-Forwarded-For` ou `CF-Connecting-IP`)" }
         "413": { description: Corps de plus de 8 Mio }
+  /internal/bans:
+    post:
+      summary: Accord des adresses bannies avec le VPS
+      description: "L'agent du VPS dit ce que CrowdSec bloque déjà pour Tanière, et reçoit ce qu'il doit bloquer."
+      security: [{ service: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { applied: [203.0.113.7] }
+      responses:
+        "200": { description: "`{bans: [ip]}`" }
+        "401": { description: Jeton absent ou faux }
+        "404": { description: "Route coupée sans `SENTINELLE_TOKEN`, ou appel venu d'Internet" }
   /analyses:
     post:
       summary: Failles d'un élément analysé
@@ -96,7 +110,7 @@ paths:
     get:
       summary: Adresses bannies
       responses:
-        "200": { description: "`{bans: [{ip, reason, by, at, applied, removing, error}]}` ; `applied` : Cloudflare bloque ; `error` : dernier refus, réessayé chaque minute" }
+        "200": { description: "`{bans: [{ip, reason, by, at, applied, vps, removing, error}]}` ; `applied` : Cloudflare bloque ; `vps` : CrowdSec bloque ; `error` : dernier refus, réessayé chaque minute" }
         "401": { description: Réservé à Tanière }
     post:
       summary: Bannir une adresse

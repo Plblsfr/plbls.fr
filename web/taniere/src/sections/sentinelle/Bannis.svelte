@@ -33,7 +33,7 @@
             <span class="texte"><strong>{b.ip}</strong><span class="v-note">{b.reason && `${b.reason} · `}le {quand(b.at)} par {app.nomDuCompte(b.by)}</span></span>
             {#if b.removing}<Etiquette ton="attention">Retrait en attente</Etiquette>
             {:else}
-              {#if !b.applied}<Etiquette ton="attention">En attente</Etiquette>{/if}
+              {#if !b.applied || !b.vps}<Etiquette ton="attention">En attente{b.applied ? ' sur le VPS' : b.vps ? ' chez Cloudflare' : ''}</Etiquette>{/if}
               <Bouton variante="contour" compact occupe={occupe === b.ip} aria-label="Débannir {b.ip}" onclick={() => retirer(b)}>Débannir</Bouton>
             {/if}
           </li>
