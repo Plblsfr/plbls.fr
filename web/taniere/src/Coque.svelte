@@ -54,9 +54,9 @@
       <Avatar nom={moi.name} cle={moi.sub} />
       <span class="v-ell">{moi.name}</span>
       <BoutonIcone icone={theme.sombre ? 'soleil' : 'lune'} label={theme.sombre ? 'Passer au clair' : 'Passer au sombre'} onclick={() => theme.basculer()} />
-      <BoutonIcone icone="cadenas" label="Verrouiller" onclick={verrouiller} />
       <BoutonIcone icone="sortie" label="Se déconnecter" onclick={() => seDeconnecter(moi.gateway, moi.plbls)} />
     </div>
+    <button class="ad-lien" onclick={verrouiller}><Icon name="cadenas" size={18} />Verrouiller</button>
     <a class="ad-lien" href={moi.plbls}><Icon name="plbls" size={18} />Ouvrir Plbls</a>
   </aside>
   <button class="ad-voile" aria-label="Fermer le menu" onclick={() => (menu = false)}></button>
