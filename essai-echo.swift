@@ -1,6 +1,7 @@
 import AppKit
 import ScreenCaptureKit
 import WebKit
+import CoreAudio
 
 final class Mesure: NSObject, SCStreamOutput {
   var max: Float = 0, morceaux = 0
@@ -22,13 +23,53 @@ func mesurer(_ exclure: Bool, _ appExclue: Bool) async throws -> Mesure {
   let moi = c.applications.filter { $0.processID == getpid() }
   let miennes = c.windows.filter { $0.owningApplication?.processID == getpid() }
   if appExclue { print("moi", moi.map { "\($0.bundleIdentifier) \($0.processID)" }, "fenêtres", miennes.count) }
-  let filtre = appExclue ? SCContentFilter(display: c.displays[0], excludingApplications: moi, exceptingWindows: miennes) : SCContentFilter(display: c.displays[0], excludingWindows: [])
+  let filtre = appExclue ? SCContentFilter(display: c.displays[0], excludingApplications: moi, exceptingWindows: []) : SCContentFilter(display: c.displays[0], excludingWindows: [])
   let s = SCStream(filter: filtre, configuration: conf, delegate: nil)
   try s.addStreamOutput(m, type: .audio, sampleHandlerQueue: .global())
   try await s.startCapture()
   try await Task.sleep(nanoseconds: 4_000_000_000)
   try await s.stopCapture()
   return m
+}
+
+let responsable: (pid_t) -> pid_t = unsafeBitCast(dlsym(UnsafeMutableRawPointer(bitPattern: -2), "responsibility_get_pid_responsible_for_pid"), to: (@convention(c) (pid_t) -> pid_t).self)
+
+func lire<T>(_ o: AudioObjectID, _ s: AudioObjectPropertySelector, _ v: T) -> T {
+  var a = AudioObjectPropertyAddress(mSelector: s, mScope: kAudioObjectPropertyScopeGlobal, mElement: 0), v = v, n = UInt32(MemoryLayout<T>.size)
+  let r = AudioObjectGetPropertyData(o, &a, 0, nil, &n, &v)
+  if r != 0 { print("lecture", s, r) }
+  return v
+}
+func processus() -> [AudioObjectID] {
+  var a = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyProcessObjectList, mScope: kAudioObjectPropertyScopeGlobal, mElement: 0), n: UInt32 = 0
+  AudioObjectGetPropertyDataSize(1, &a, 0, nil, &n)
+  var l = [AudioObjectID](repeating: 0, count: Int(n) / 4)
+  AudioObjectGetPropertyData(1, &a, 0, nil, &n, &l)
+  return l
+}
+func pid(_ o: AudioObjectID) -> pid_t { lire(o, kAudioProcessPropertyPID, pid_t(0)) }
+
+func capter(_ d: CATapDescription, _ nom: String) async {
+  d.isPrivate = true
+  var tap = AudioObjectID(0), agg = AudioObjectID(0), proc: AudioDeviceIOProcID?
+  let r1 = AudioHardwareCreateProcessTap(d, &tap)
+  let f = lire(tap, kAudioTapPropertyFormat, AudioStreamBasicDescription())
+  let conf: [String: Any] = [kAudioAggregateDeviceNameKey: "essai", kAudioAggregateDeviceUIDKey: UUID().uuidString, kAudioAggregateDeviceIsPrivateKey: true,
+    kAudioAggregateDeviceTapListKey: [[kAudioSubTapUIDKey: d.uuid.uuidString, kAudioSubTapDriftCompensationKey: true]]]
+  let r2 = AudioHardwareCreateAggregateDevice(conf as CFDictionary, &agg)
+  var a = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyNominalSampleRate, mScope: kAudioObjectPropertyScopeGlobal, mElement: 0), v = 48000.0
+  let r3 = AudioObjectSetPropertyData(agg, &a, 0, nil, 8, &v)
+  var niveau: Float = 0, trames = 0, tampons = 0
+  let r4 = AudioDeviceCreateIOProcIDWithBlock(&proc, agg, nil) { _, entree, _, _, _ in
+    let l = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: entree))
+    tampons = l.count
+    trames += Int(l[0].mDataByteSize) / 4 / Int(l[0].mNumberChannels)
+    for t in l { for v in UnsafeBufferPointer<Float>(t) { niveau = max(niveau, abs(v)) } }
+  }
+  let r5 = AudioDeviceStart(agg, proc)
+  try? await Task.sleep(nanoseconds: 3_000_000_000)
+  print("tap \(nom) : codes \(r1) \(r2) \(r3) \(r4) \(r5), format \(f.mSampleRate) \(f.mChannelsPerFrame) canaux drapeaux \(f.mFormatFlags), rythme \(lire(agg, kAudioDevicePropertyNominalSampleRate, 0.0)), \(trames) trames, \(tampons) tampons, niveau \(niveau)")
+  AudioDeviceStop(agg, proc); AudioHardwareDestroyAggregateDevice(agg); AudioHardwareDestroyProcessTap(tap)
 }
 
 let app = NSApplication.shared
@@ -56,7 +97,14 @@ Task {
     print("page :", await vue.title ?? "?")
     let c = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: false)
     print("apps :", c.applications.map { "\($0.bundleIdentifier) \($0.processID)" })
-    for (exclure, appExclue) in [(false, false), (true, false), (false, true), (true, true)] {
+    let liste = processus()
+    for o in liste { print("taps processus", o, pid(o), responsable(pid(o)), lire(o, kAudioProcessPropertyBundleID, "" as CFString), lire(o, kAudioProcessPropertyIsRunningOutput, UInt32(0))) }
+    print("taps moi", getpid(), responsable(getpid()))
+    let miens = liste.filter { responsable(pid($0)) == responsable(getpid()) }
+    await capter(CATapDescription(stereoGlobalTapButExcludeProcesses: []), "tout")
+    await capter(CATapDescription(stereoGlobalTapButExcludeProcesses: miens), "sauf moi")
+    await capter(CATapDescription(stereoMixdownOfProcesses: miens), "moi seul")
+    for (exclure, appExclue) in [(true, true)] {
       let m = try await mesurer(exclure, appExclue)
       print("exclure \(exclure), app exclue \(appExclue) : \(m.morceaux) morceaux, niveau \(m.max)")
     }
