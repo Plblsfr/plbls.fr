@@ -1,3 +1,6 @@
+use aws_lc_rs::signature::{
+    ECDSA_P256_SHA256_ASN1, RSA_PKCS1_2048_8192_SHA256, RsaPublicKeyComponents, UnparsedPublicKey,
+};
 use axum::{
     Json,
     extract::State,
@@ -17,6 +20,7 @@ use crate::session;
 
 pub(super) const CLE: &str = "webauthn-passwordless";
 const NOM_MAX: usize = 60;
+const PRESENT_ET_VERIFIE: u8 = 0b0000_0101;
 const PRESENT_VERIFIE_ET_CLE: u8 = 0b0100_0101;
 const ES256: &[u8] = &[0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21, 0x58, 0x20];
 const RS256: &[u8] = &[
@@ -109,6 +113,142 @@ struct NouvelleCle {
     id: String,
     publique: String,
     compteur: u32,
+}
+
+fn cle_preuve(id: &str) -> String {
+    format!("cle-preuve:{id}")
+}
+
+pub(super) async fn defier(
+    state: &AppState,
+    id: &str,
+    moyens: &[Value],
+) -> Result<Option<Value>, Refus> {
+    let Ok(rp) = rp_id(state) else {
+        return Ok(None);
+    };
+    let permises: Vec<Value> = moyens
+        .iter()
+        .filter(|m| m["type"] == CLE)
+        .filter_map(identifiant)
+        .map(|id| json!({ "type": "public-key", "id": id }))
+        .collect();
+    if permises.is_empty() {
+        return Ok(None);
+    }
+    let defi = session::random_token(32);
+    state
+        .store
+        .put_demande(&cle_preuve(id), &DemandeCle { defi: defi.clone() })
+        .await
+        .map_err(|e| panne("redis", e))?;
+    Ok(Some(json!({
+        "challenge": defi,
+        "rpId": rp,
+        "allowCredentials": permises,
+        "userVerification": "required",
+    })))
+}
+
+#[derive(Deserialize)]
+pub(super) struct Assertion {
+    id: String,
+    client_data: String,
+    authenticator_data: String,
+    signature: String,
+}
+
+pub(super) async fn prouver_par_cle(
+    state: &AppState,
+    id: &str,
+    moyens: &[Value],
+    assertion: &Assertion,
+) -> Result<(), Refus> {
+    let rp = rp_id(state)?;
+    let defi = prendre_defi(
+        state,
+        &cle_preuve(id),
+        "Cette demande a expiré. Recommence.",
+    )
+    .await?;
+    let publique = moyens
+        .iter()
+        .filter(|m| m["type"] == CLE)
+        .find(|m| identifiant(m).is_some_and(|i| i == assertion.id))
+        .and_then(publique);
+    if publique
+        .and_then(|p| signature_juste(state, rp, &defi, &p, assertion))
+        .is_none()
+    {
+        return Err(Refus(
+            StatusCode::FORBIDDEN,
+            "passkey_refused",
+            "Cette clé d’accès n’est pas acceptée.",
+        ));
+    }
+    Ok(())
+}
+
+fn publique(moyen: &Value) -> Option<Vec<u8>> {
+    let donnees: Value = serde_json::from_str(moyen["credentialData"].as_str()?).ok()?;
+    URL_SAFE_NO_PAD
+        .decode(donnees["credentialPublicKey"].as_str()?)
+        .ok()
+}
+
+fn signature_juste(
+    state: &AppState,
+    rp: &str,
+    defi: &str,
+    publique: &[u8],
+    assertion: &Assertion,
+) -> Option<()> {
+    let client = URL_SAFE_NO_PAD.decode(&assertion.client_data).ok()?;
+    let lu: DonneesClient = serde_json::from_slice(&client).ok()?;
+    let d = URL_SAFE_NO_PAD.decode(&assertion.authenticator_data).ok()?;
+    if lu.genre != "webauthn.get"
+        || lu.challenge != defi
+        || !origine_juste(state, rp, &lu.origin)
+        || d.get(..32)? != Sha256::digest(rp).as_slice()
+        || d.get(32)? & PRESENT_ET_VERIFIE != PRESENT_ET_VERIFIE
+    {
+        return None;
+    }
+    let signature = URL_SAFE_NO_PAD.decode(&assertion.signature).ok()?;
+    let signe = [d.as_slice(), Sha256::digest(&client).as_slice()].concat();
+    if publique.starts_with(ES256) && publique.get(42..45)? == [0x22, 0x58, 0x20] {
+        let point = [&[4], publique.get(10..42)?, publique.get(45..77)?].concat();
+        UnparsedPublicKey::new(&ECDSA_P256_SHA256_ASN1, point)
+            .verify(&signe, &signature)
+            .ok()
+    } else if publique.starts_with(RS256) && publique.get(267..269)? == [0x21, 0x43] {
+        RsaPublicKeyComponents {
+            n: publique.get(11..267)?,
+            e: publique.get(269..272)?,
+        }
+        .verify(&RSA_PKCS1_2048_8192_SHA256, &signe, &signature)
+        .ok()
+    } else {
+        None
+    }
+}
+
+async fn prendre_defi(state: &AppState, cle: &str, expire: &'static str) -> Result<String, Refus> {
+    let demande: Option<DemandeCle> = state
+        .store
+        .get_demande(cle)
+        .await
+        .map_err(|e| panne("redis", e))?;
+    let prise = state
+        .store
+        .delete_demande(cle)
+        .await
+        .map_err(|e| panne("redis", e))?;
+    demande.filter(|_| prise).map(|d| d.defi).ok_or(Refus(
+        StatusCode::GONE,
+        "passkey_expired",
+        expire,
+    ))
 }
 
 #[derive(Deserialize)]
@@ -229,27 +369,16 @@ pub async fn confirmer(
             "Donne à cette clé un nom de 60 caractères au plus.",
         ));
     }
-    let demande: Option<DemandeCle> = state
-        .store
-        .get_demande(&cle_redis(&moi.id))
-        .await
-        .map_err(|e| panne("redis", e))?;
-    let prise = state
-        .store
-        .delete_demande(&cle_redis(&moi.id))
-        .await
-        .map_err(|e| panne("redis", e))?;
-    let Some(demande) = demande.filter(|_| prise) else {
-        return Err(Refus(
-            StatusCode::GONE,
-            "passkey_expired",
-            "Cette demande a expiré. Recommence l’ajout.",
-        ));
-    };
+    let defi = prendre_defi(
+        &state,
+        &cle_redis(&moi.id),
+        "Cette demande a expiré. Recommence l’ajout.",
+    )
+    .await?;
     let Some(cle) = lire_cle(
         &state,
         rp,
-        &demande.defi,
+        &defi,
         &corps.client_data,
         &corps.attestation_object,
     ) else {

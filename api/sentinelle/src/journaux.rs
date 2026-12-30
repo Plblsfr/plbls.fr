@@ -31,6 +31,24 @@ const TEXTES: [&str; 7] = [
     "user",
 ];
 
+type Habitude = (i64, DateTime<Utc>, Option<DateTime<Utc>>);
+
+const PENDANT: &str = " AND cible = 'vps' AND cible IN ('connexion', 'action', 'consultation', 'vps') AND EXISTS (
+    SELECT FROM lignes c WHERE c.cible = 'vps' AND c.details->>'genre' = 'ssh' AND lignes.le >= c.le
+      AND lignes.le <= COALESCE((SELECT min(f.le) FROM lignes f WHERE f.cible = 'vps' AND f.details->>'genre' = 'ssh_fin'
+        AND f.details->>'session' = c.details->>'session' AND f.details->>'objet' = c.details->>'objet' AND f.le >= c.le) + interval '2 minutes', now())
+      AND c.id = ";
+
+const HABITUDES: &str = "WITH entrees AS (
+    SELECT id, le, cible, details, count(*) OVER passe - 1 AS avant, min(le) OVER passe AS depuis FROM lignes
+    WHERE cible IN ('connexion', 'vps') AND details->>'genre' IN ('LOGIN', 'ssh') AND ip IS NOT NULL
+    WINDOW passe AS (PARTITION BY cible, ip, compte ORDER BY le, id))
+  SELECT e.id, e.avant, e.depuis, fin.le FROM entrees e LEFT JOIN LATERAL (
+    SELECT f.le FROM lignes f WHERE f.cible = 'vps' AND e.cible = 'vps' AND f.details->>'genre' = 'ssh_fin'
+      AND f.details->>'session' = e.details->>'session' AND f.details->>'objet' = e.details->>'objet' AND f.le >= e.le
+    ORDER BY f.le LIMIT 1) fin ON true
+  WHERE e.id = ANY($1)";
+
 fn propre(texte: &str, max: usize) -> String {
     texte.chars().filter(|c| *c != '\0').take(max).collect()
 }
@@ -143,10 +161,12 @@ pub async fn lister(
         }
     }
     if lu("before").is_none() {
-        let filtres: Vec<String> = ["source", "level", "kind", "q", "ip", "user", "request"]
-            .into_iter()
-            .filter_map(|k| lu(k).map(|v| format!("{k}={}", propre(v, CHAMP_MAX))))
-            .collect();
+        let filtres: Vec<String> = [
+            "source", "level", "kind", "q", "ip", "user", "request", "during",
+        ]
+        .into_iter()
+        .filter_map(|k| lu(k).map(|v| format!("{k}={}", propre(v, CHAMP_MAX))))
+        .collect();
         tracing::info!(target: "consultation", filtres = filtres.join(" "), "consultation du journal");
     }
     for (nom, colonne) in [
@@ -159,6 +179,12 @@ pub async fn lister(
             r.push(format!(" AND {colonne} = "))
                 .push_bind(v.to_string());
         }
+    }
+    if let Some(connexion) = lu("during") {
+        let connexion: i64 = connexion
+            .parse()
+            .map_err(|_| invalide("during : identifiant d'une connexion SSH"))?;
+        r.push(PENDANT).push_bind(connexion).push(")");
     }
     if let Some(mot) = lu("q") {
         let motif = format!("%{}%", commun::sql::echapper_like(&propre(mot, CHAMP_MAX)));
@@ -178,9 +204,29 @@ pub async fn lister(
     }
     r.push(" ORDER BY le DESC, id DESC LIMIT ").push_bind(PAGE);
     let lignes = r.build().fetch_all(state.pool()).await.map_err(bd)?;
+    let ids: Vec<i64> = lignes
+        .iter()
+        .filter(|l| {
+            SUIVIES.contains(&l.get::<&str, _>("cible")) && l.get::<Option<&str>, _>("ip").is_some()
+        })
+        .map(|l| l.get("id"))
+        .collect();
+    let habitudes: HashMap<i64, Habitude> = if ids.is_empty() {
+        HashMap::new()
+    } else {
+        sqlx::query_as::<_, (i64, i64, DateTime<Utc>, Option<DateTime<Utc>>)>(HABITUDES)
+            .bind(&ids)
+            .fetch_all(state.pool())
+            .await
+            .map_err(bd)?
+            .into_iter()
+            .map(|(id, avant, depuis, fin)| (id, (avant, depuis, fin)))
+            .collect()
+    };
     let lignes: Vec<Value> = lignes
         .iter()
         .map(|l| {
+            let habitude = habitudes.get(&l.get("id"));
             json!({
                 "id": l.get::<i64, _>("id"),
                 "at": l.get::<DateTime<Utc>, _>("le"),
@@ -198,6 +244,8 @@ pub async fn lister(
                 "agent": l.get::<Option<String>, _>("agent"),
                 "user": l.get::<Option<String>, _>("compte"),
                 "details": l.get::<Option<Value>, _>("details"),
+                "seen": habitude.map(|(avant, depuis, _)| json!({"before": avant, "since": depuis})),
+                "ended_at": habitude.and_then(|h| h.2),
             })
         })
         .collect();

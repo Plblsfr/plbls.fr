@@ -7,6 +7,7 @@ API des journaux et des anomalies. Fonctionnement : [`docs/sentinelle`](../../do
 | Réception, recherche, purge | `journaux.rs` |
 | Règles et détection | `regles.rs`, `anomalies.rs` |
 | Alertes | `alertes.rs` |
+| Adresses bannies | `bannis.rs` |
 | Failles | `failles.rs` |
 | Nouvelle route | `routes.rs`, et `openapi.yaml` |
 

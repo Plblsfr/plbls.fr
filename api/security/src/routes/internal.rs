@@ -6,7 +6,7 @@ use axum::{
     extract::{Path, Query, State},
     http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Response},
-    routing::{get, put},
+    routing::{get, post, put},
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -14,7 +14,10 @@ use subtle::ConstantTimeEq;
 
 use crate::{
     AppState,
-    routes::{cles::CLE, compte::OTP},
+    routes::{
+        cles::{self, Assertion, CLE},
+        compte::{self, OTP, Preuve, Refus},
+    },
 };
 
 const DEFAULT_MAX: u32 = 20;
@@ -27,6 +30,8 @@ pub fn router() -> Router<AppState> {
             "/internal/users/{id}/suspension",
             put(suspendre).delete(retablir),
         )
+        .route("/internal/users/{id}/proof", post(prouver))
+        .route("/internal/users/{id}/proof/challenge", post(defier))
 }
 
 /// Compare le Bearer reçu au token statique, à temps constant.
@@ -91,6 +96,67 @@ async fn roles(
             StatusCode::BAD_GATEWAY.into_response()
         }
     }
+}
+
+async fn defier(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Response {
+    if let Some(r) = refus(&state, &headers).or_else(|| mal_forme(&id)) {
+        return r;
+    }
+    let lire = async {
+        let moyens = compte::moyens(&state, &id).await?;
+        let passkey = cles::defier(&state, &id, &moyens).await?;
+        let otp = moyens.iter().any(|m| m["type"] == OTP);
+        Ok::<_, Refus>(json!({ "passkey": passkey, "otp": otp }))
+    };
+    match lire.await {
+        Ok(corps) => ([(header::CACHE_CONTROL, "no-store")], Json(corps)).into_response(),
+        Err(r) => r.into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Facteur {
+    Cle(Assertion),
+    Code(Preuve),
+}
+
+async fn prouver(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(facteur): Json<Facteur>,
+) -> Response {
+    if let Some(r) = refus(&state, &headers).or_else(|| mal_forme(&id)) {
+        return r;
+    }
+    let verifier = async {
+        let moyens = compte::moyens(&state, &id).await?;
+        match &facteur {
+            Facteur::Cle(a) => cles::prouver_par_cle(&state, &id, &moyens, a).await,
+            Facteur::Code(p) if p.avec_code() && moyens.iter().any(|m| m["type"] == OTP) => {
+                compte::prouver(&state, &id, p).await.map(|_| ())
+            }
+            Facteur::Code(_) => Err(Refus(
+                StatusCode::FORBIDDEN,
+                "otp_required",
+                "Il faut aussi un code de double authentification.",
+            )),
+        }
+    };
+    verifier
+        .await
+        .map_or_else(IntoResponse::into_response, |()| {
+            StatusCode::NO_CONTENT.into_response()
+        })
+}
+
+fn mal_forme(id: &str) -> Option<Response> {
+    (!id_valide(id)).then(|| (StatusCode::BAD_REQUEST, "id invalide").into_response())
 }
 
 async fn suspendre(state: State<AppState>, headers: HeaderMap, id: Path<String>) -> Response {
@@ -272,6 +338,174 @@ mod tests {
         assert!(suspendu);
         assert!(!kc.compte().desactive);
         assert!(!state.store.suspendu("a-suspendre").await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn preuve_par_cle_ou_par_code_jamais_par_mot_de_passe_seul() {
+        use aws_lc_rs::{
+            rand::SystemRandom,
+            rsa::{KeyPair as Rsa, KeySize, PublicKeyComponents},
+            signature::{ECDSA_P256_SHA256_ASN1_SIGNING, EcdsaKeyPair, KeyPair, RSA_PKCS1_SHA256},
+        };
+        use base64::{
+            Engine,
+            engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD as B64},
+        };
+        use sha2::{Digest, Sha256};
+
+        let _seul = compte::tests::SEUL.lock().await;
+        let Some((mut state, kc)) = etat().await else {
+            return;
+        };
+        compte::tests::vider(&state).await;
+        let mut reglages = (*state.settings).clone();
+        reglages.internal.token = "interne".into();
+        reglages.passkeys.rp_id = "plbls.fr".into();
+        state.settings = std::sync::Arc::new(reglages);
+        let appel = async |chemin: &str, jeton: &str, corps: Value| {
+            let r = Request::post(format!("/internal/users/u1/proof{chemin}"))
+                .header("authorization", format!("Bearer {jeton}"))
+                .header("content-type", "application/json")
+                .body(axum::body::Body::from(corps.to_string()))
+                .unwrap();
+            let r = router().with_state(state.clone()).oneshot(r).await.unwrap();
+            let statut = r.status().as_u16();
+            let corps = to_bytes(r.into_body(), 1 << 16).await.unwrap();
+            (
+                statut,
+                serde_json::from_slice::<Value>(&corps).unwrap_or_default(),
+            )
+        };
+        assert_eq!(appel("/challenge", "autre", json!({})).await.0, 401);
+        let vide = json!({ "passkey": null, "otp": false });
+        assert_eq!(appel("/challenge", "interne", json!({})).await, (200, vide));
+        let code = |mdp: &str, otp: &str| json!({ "current_password": mdp, "otp": otp });
+        for otp in ["", "123456"] {
+            let r = appel("", "interne", code("ancien-mdp", otp)).await;
+            assert_eq!((r.0, &r.1["error"]), (403, &json!("otp_required")));
+        }
+        kc.compte().otp = Some("123456".into());
+        assert_eq!(
+            appel("", "interne", code("ancien-mdp", " ")).await.1["error"],
+            "otp_required"
+        );
+        assert_eq!(appel("", "interne", code("faux", "123456")).await.0, 403);
+        assert_eq!(
+            appel("", "interne", code("ancien-mdp", "000000")).await.0,
+            403
+        );
+        assert_eq!(
+            appel("", "autre", code("ancien-mdp", "123456")).await.0,
+            401
+        );
+        assert_eq!(
+            appel("", "interne", code("ancien-mdp", "123456")).await.0,
+            204
+        );
+
+        let hasard = SystemRandom::new();
+        let ec = EcdsaKeyPair::generate(&ECDSA_P256_SHA256_ASN1_SIGNING).unwrap();
+        let point = ec.public_key().as_ref();
+        let cose_ec = [
+            &[0xa5, 1, 2, 3, 0x26, 0x20, 1, 0x21, 0x58, 0x20],
+            &point[1..33],
+            &[0x22, 0x58, 0x20],
+            &point[33..],
+        ]
+        .concat();
+        let rsa = Rsa::generate(KeySize::Rsa2048).unwrap();
+        let c = PublicKeyComponents::<Vec<u8>>::from(rsa.public_key());
+        let cose_rsa = [
+            &[0xa4, 1, 3, 3, 0x39, 1, 0, 0x20, 0x59, 1, 0],
+            c.n.as_slice(),
+            &[0x21, 0x43],
+            &c.e,
+        ]
+        .concat();
+        let signer_ec = |m: &[u8]| ec.sign(&hasard, m).unwrap().as_ref().to_vec();
+        let signer_rsa = |m: &[u8]| {
+            let mut s = vec![0; rsa.public_modulus_len()];
+            rsa.sign(&RSA_PKCS1_SHA256, &hasard, m, &mut s).unwrap();
+            s
+        };
+        for (id, publique) in [(b"cle-ec1", &cose_ec), (b"cle-rsa", &cose_rsa)] {
+            let donnees = json!({
+                "credentialId": STANDARD.encode(id), "credentialPublicKey": B64.encode(publique),
+            });
+            kc.compte().moyens.push(
+                json!({ "id": B64.encode(id), "type": CLE, "credentialData": donnees.to_string() }),
+            );
+        }
+        let assertion = |id: &[u8],
+                         defi: &Value,
+                         genre: &str,
+                         origine: &str,
+                         rp: &str,
+                         drapeaux: u8,
+                         signer: &dyn Fn(&[u8]) -> Vec<u8>| {
+            let client = json!({ "type": genre, "challenge": defi, "origin": origine }).to_string();
+            let mut d = Sha256::digest(rp).to_vec();
+            d.extend([drapeaux, 0, 0, 0, 1]);
+            let signe = [d.as_slice(), Sha256::digest(&client).as_slice()].concat();
+            json!({
+                "id": B64.encode(id), "client_data": B64.encode(&client),
+                "authenticator_data": B64.encode(&d), "signature": B64.encode(signer(&signe)),
+            })
+        };
+        let defier = async || {
+            let (s, v) = appel("/challenge", "interne", json!({})).await;
+            assert_eq!((s, &v["otp"]), (200, &json!(true)));
+            assert_eq!(
+                v["passkey"]["allowCredentials"].as_array().unwrap().len(),
+                2
+            );
+            v["passkey"]["challenge"].clone()
+        };
+        let site = "https://taniere.plbls.fr";
+        let get = "webauthn.get";
+        for (id, signer) in [
+            (b"cle-ec1", &signer_ec as &dyn Fn(&[u8]) -> Vec<u8>),
+            (b"cle-rsa", &signer_rsa),
+        ] {
+            let juste = assertion(id, &defier().await, get, site, "plbls.fr", 5, signer);
+            assert_eq!(appel("", "interne", juste.clone()).await.0, 204);
+            assert_eq!(appel("", "interne", juste).await.0, 410, "défi rejoué");
+        }
+        for (id, genre, origine, rp, drapeaux) in [
+            (b"cle-rsa", get, site, "plbls.fr", 5),
+            (b"inconnu", get, site, "plbls.fr", 5),
+            (b"cle-ec1", "webauthn.create", site, "plbls.fr", 5),
+            (b"cle-ec1", get, "https://x.fr", "plbls.fr", 5),
+            (b"cle-ec1", get, site, "x.fr", 5),
+            (b"cle-ec1", get, site, "plbls.fr", 1),
+        ] {
+            let a = assertion(
+                id,
+                &defier().await,
+                genre,
+                origine,
+                rp,
+                drapeaux,
+                &signer_ec,
+            );
+            let r = appel("", "interne", a.clone()).await;
+            assert_eq!(
+                (r.0, &r.1["error"]),
+                (403, &json!("passkey_refused")),
+                "{a}"
+            );
+        }
+        defier().await;
+        let a = assertion(
+            b"cle-ec1",
+            &json!("autre"),
+            get,
+            site,
+            "plbls.fr",
+            5,
+            &signer_ec,
+        );
+        assert_eq!(appel("", "interne", a).await.0, 403);
     }
 
     #[test]

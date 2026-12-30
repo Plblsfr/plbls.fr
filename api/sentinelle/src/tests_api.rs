@@ -48,7 +48,7 @@ async fn chaque_route_protegee_exige_taniere() {
             assert_eq!(r.statut, attendu, "{} {qui:?}", route.chemin);
         }
     }
-    assert_eq!(protegees, 3);
+    assert_eq!(protegees, 6);
 }
 
 #[tokio::test]
@@ -349,6 +349,211 @@ async fn vps_silence_et_volume() {
         .await
         .unwrap();
     assert_eq!(n, 0, "un battement n'est pas une ligne");
+}
+
+#[tokio::test]
+async fn adresse_habituelle_et_duree_d_une_connexion() {
+    let Some(e) = env().await else { return };
+    let ssh = |genre: &str, ip: Option<&str>, session: &str, minutes: i64| {
+        suivie(
+            "vps",
+            json!({"source": "vps", "genre": genre, "ip": ip, "objet": "root", "session": session, "timestamp": Utc::now() - TimeDelta::minutes(minutes)}),
+        )
+    };
+    let entree = |qui: &str, minutes: i64| {
+        suivie(
+            "connexion",
+            json!({"genre": "LOGIN", "user": qui, "ip": "1.1.1.1", "timestamp": Utc::now() - TimeDelta::minutes(minutes)}),
+        )
+    };
+    let lot = vec![
+        ssh("ssh", Some("1.1.1.1"), "7", 90),
+        ssh("ssh_fin", None, "7", 80),
+        ssh("ssh", Some("1.1.1.1"), "8", 60),
+        ssh("ssh_fin", None, "9", 55),
+        ssh("ssh", Some("1.1.1.1"), "7", 50),
+        ssh("ssh_fin", None, "7", 20),
+        entree("alice", 10),
+        entree("bob", 9),
+        entree("alice", 8),
+        requete("sablier", 200, "/notes", "1.1.1.1"),
+    ];
+    verser(&e, lot).await;
+    let v = e.get("alice", "/logs?ip=1.1.1.1").await.json();
+    let vues: Vec<(Option<i64>, Option<i64>)> = v["logs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|l| {
+            let date = |v: &Value| v.as_str()?.parse::<chrono::DateTime<Utc>>().ok();
+            let duree = date(&l["ended_at"]).zip(date(&l["at"]));
+            (
+                l["seen"]["before"].as_i64(),
+                duree.map(|(fin, debut)| (fin - debut).num_seconds().div_euclid(60)),
+            )
+        })
+        .collect();
+    assert_eq!(
+        vues,
+        [
+            (None, None),
+            (Some(1), None),
+            (Some(0), None),
+            (Some(0), None),
+            (Some(2), Some(30)),
+            (Some(1), None),
+            (Some(0), Some(10)),
+        ]
+    );
+    let sudo = |minutes: i64| {
+        suivie(
+            "vps",
+            json!({"source": "vps", "genre": "sudo", "objet": "root", "programme": minutes.to_string(), "timestamp": Utc::now() - TimeDelta::minutes(minutes)}),
+        )
+    };
+    verser(&e, [95, 85, 79, 70, 30].map(sudo).to_vec()).await;
+    for (rang, attendus) in [(6, vec!["79", "85"]), (5, vec!["30"])] {
+        let id = &v["logs"][rang]["id"];
+        let v = e.get("alice", &format!("/logs?during={id}")).await.json();
+        let programmes: Vec<&str> = v["logs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|l| l["details"]["programme"].as_str())
+            .collect();
+        assert_eq!(programmes, attendus, "{rang}");
+    }
+    let r = e.get("alice", "/logs?during=x").await;
+    assert_eq!(r.statut, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn adresse_bannie_puis_debannie_chez_cloudflare() {
+    let panne = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let p = panne.clone();
+    let faux = crate::testutil::faux(move |r| {
+        if p.load(std::sync::atomic::Ordering::SeqCst) {
+            let refus = json!({"success": false, "errors": [{"message": "Authentication error"}]});
+            return (403, refus.to_string().into_bytes());
+        }
+        let resultat = match r.methode.as_str() {
+            "GET" if r.query.contains("9.9.9.9") => {
+                json!([{"id": "deja", "mode": "block", "configuration": {"value": "9.9.9.9"}}])
+            }
+            "GET" => json!([]),
+            _ => json!({"id": "r1"}),
+        };
+        (
+            200,
+            json!({"success": true, "result": resultat})
+                .to_string()
+                .into_bytes(),
+        )
+    })
+    .await;
+    let url = faux.url.clone();
+    let Some(e) = env_avec(|c| {
+        c.cloudflare_url = url;
+        c.cloudflare_zone = "z".into();
+        c.cloudflare_jeton = "jeton-cf".into();
+    })
+    .await
+    else {
+        return;
+    };
+    let bannir = async |corps: Value| e.envoyer("alice", "POST", "/bans", &corps).await;
+    verser(
+        &e,
+        vec![
+            suivie("action", json!({"user": "admin"})),
+            suivie(
+                "connexion",
+                json!({"genre": "LOGIN", "user": "admin", "ip": "1.1.1.1"}),
+            ),
+        ],
+    )
+    .await;
+    let r = bannir(json!({"ip": "100.93.45.87"})).await;
+    assert_eq!(r.statut, StatusCode::BAD_REQUEST);
+    let r = bannir(json!({"ip": "1.1.1.1"})).await;
+    assert_eq!(r.statut, StatusCode::CONFLICT);
+    assert_eq!(faux.appels(), 0);
+
+    let v = bannir(json!({"ip": "8.8.8.8", "reason": "robot"}))
+        .await
+        .json();
+    assert_eq!(v["bans"][0]["applied"], false);
+    assert_eq!(
+        v["bans"][0]["error"],
+        "Cloudflare refuse (403) : Authentication error"
+    );
+    panne.store(false, std::sync::atomic::Ordering::SeqCst);
+    crate::bannis::synchroniser(&e.state).await.unwrap();
+    let v = e.get("alice", "/bans").await.json();
+    assert_eq!(
+        (
+            &v["bans"][0]["applied"],
+            &v["bans"][0]["error"],
+            &v["bans"][0]["by"]
+        ),
+        (&json!(true), &json!(""), &json!("sub-admin"))
+    );
+    let pose = faux
+        .requetes()
+        .into_iter()
+        .find(|r| r.methode == "POST")
+        .unwrap();
+    assert_eq!(pose.chemin, "/zones/z/firewall/access_rules/rules");
+    assert_eq!(pose.entete("authorization"), "Bearer jeton-cf");
+    assert_eq!(
+        pose.json()["configuration"],
+        json!({"target": "ip", "value": "8.8.8.8"})
+    );
+
+    let v = bannir(json!({"ip": "1.1.1.1", "force": true})).await.json();
+    assert_eq!(v["bans"].as_array().unwrap().len(), 2);
+    bannir(json!({"ip": "9.9.9.9"})).await;
+    let poses = faux
+        .requetes()
+        .iter()
+        .filter(|r| r.methode == "POST")
+        .count();
+    assert_eq!(poses, 2, "une règle déjà là est reprise, pas doublée");
+
+    let accorder = async |posees: Value| {
+        let corps = json!({ "applied": posees });
+        e.envoyer(JETON, "POST", "/internal/bans", &corps)
+            .await
+            .json()["bans"]
+            .clone()
+    };
+    let voulues = json!(["8.8.8.8", "1.1.1.1", "9.9.9.9"]);
+    assert_eq!(accorder(json!(["8.8.8.8", "5.5.5.5"])).await, voulues);
+    let sur_le_vps = async || -> Vec<bool> {
+        let v = e.get("alice", "/bans").await.json();
+        let l = v["bans"].as_array().unwrap();
+        l.iter().map(|b| b["vps"].as_bool().unwrap()).collect()
+    };
+    assert_eq!(sur_le_vps().await, [false, false, true]);
+    accorder(json!([])).await;
+    assert_eq!(sur_le_vps().await, [false; 3]);
+
+    let r = e.appel(Some("alice"), "DELETE", "/bans?ip=9.9.9.9").await;
+    assert_eq!(r.statut, StatusCode::NO_CONTENT);
+    let retiree = faux.requetes().pop().unwrap();
+    assert_eq!(
+        (retiree.methode.as_str(), retiree.chemin.as_str()),
+        ("DELETE", "/zones/z/firewall/access_rules/rules/deja")
+    );
+    let r = e.appel(Some("alice"), "DELETE", "/bans?ip=9.9.9.9").await;
+    assert_eq!(r.statut, StatusCode::NOT_FOUND);
+    assert_eq!(
+        e.get("alice", "/bans").await.json()["bans"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
 }
 
 #[tokio::test]

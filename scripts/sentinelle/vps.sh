@@ -6,6 +6,12 @@ export LC_ALL=C
 url="${SENTINELLE_URL:-http://127.0.0.1:8103}"
 etat="${STATE_DIRECTORY:-/var/lib/sentinelle-vps}"
 racine="${SENTINELLE_RACINE:-}"
+motif=taniere
+duree=87600h
+par_tour=50
+cle_audit=commandes
+commandes_max=500
+recul_audit=60
 travail="$(mktemp -d)"
 trap 'rm -rf "$travail"' EXIT
 
@@ -43,6 +49,65 @@ ligne() {
     '{source: "vps", target: "vps", level: $niveau, message: $message, objet: $objet}'
 }
 
+appareils() {
+  timeout 5 tailscale status --json 2>/dev/null |
+    jq -ce '[.Self, .Peer[]?] | map((.DNSName // "" | split(".")[0]) as $nom | {(.TailscaleIPs[]?): ($nom // .HostName)}) | add // {}' ||
+    echo '{}'
+}
+
+envoyer() {
+  curl --silent --show-error --fail --max-time 15 \
+    --config <(printf 'header = "Authorization: Bearer %s"\n' "$SENTINELLE_TOKEN") \
+    --header 'Content-Type: application/json' --data-binary @- "$url$1"
+}
+
+commandes() {
+  local depuis jour heure code=0
+  command -v ausearch >/dev/null || return 0
+  if [ -f "$etat/shells" ]; then cp "$etat/shells" "$travail/avant"; else : >"$travail/avant"; fi
+  depuis="$(jq -n --slurpfile etat "$travail/avant" --argjson recul "$recul_audit" '($etat[0].dernier // now | floor) - $recul')"
+  read -r jour heure < <(date -d "@$depuis" '+%x %X')
+  ausearch --input-logs --key "$cle_audit" --format raw --start "$jour" "$heure" >"$travail/evenements" 2>"$travail/refus" || code=$?
+  if [ "$code" -gt 1 ] || { [ "$code" -eq 1 ] && [ -s "$travail/refus" ] && ! grep -q '<no matches>' "$travail/refus"; }; then
+    cat "$travail/refus" >&2
+    return 1
+  fi
+  if ! timeout 25 jq -nRc --slurpfile etat "$travail/avant" --arg automatiques "${SENTINELLE_COMPTES_AUTOMATIQUES:-}" \
+    --argjson max "$commandes_max" --argjson recul "$recul_audit" \
+    -f "$(dirname "$0")/commandes.jq" "$travail/evenements" >"$travail/commandes"; then
+    jq -n '{dernier: now | floor}' >"$travail/shells"
+    return 1
+  fi
+  jq -c '.etat // empty' "$travail/commandes" >"$travail/shells"
+  jq -c 'select(.etat | not)' "$travail/commandes" >>"$travail/lignes"
+}
+
+bloquees() {
+  cscli decisions list --origin cscli --scenario "$motif" --limit 0 --output json |
+    jq -r '.[].decisions[]?.value' | sort -u >"$travail/bloquees"
+}
+
+accorder() {
+  jq -Rnc '{applied: [inputs]}' "$travail/bloquees" | envoyer /internal/bans |
+    jq -r '.bans[] | select(test("^[0-9A-Fa-f.:]+(/64)?$"))' | sort -u >"$travail/voulues"
+}
+
+bannir() {
+  local adresse portee
+  command -v cscli >/dev/null || return 0
+  bloquees && accorder || return 1
+  ! cmp -s "$travail/bloquees" "$travail/voulues" || return 0
+  comm -13 "$travail/bloquees" "$travail/voulues" | head -n "$par_tour" | while read -r adresse; do
+    case "$adresse" in */*) portee=--range ;; *) portee=--ip ;; esac
+    cscli decisions add "$portee" "$adresse" --duration "$duree" --reason "$motif" || true
+  done
+  comm -23 "$travail/bloquees" "$travail/voulues" | head -n "$par_tour" | while read -r adresse; do
+    case "$adresse" in */*) portee=--range ;; *) portee=--ip ;; esac
+    cscli decisions delete "$portee" "$adresse" --origin cscli --scenario "$motif" || true
+  done
+  bloquees && accorder
+}
+
 photo | sort -u >"$travail/photo"
 ports | sort -u >"$travail/ports"
 {
@@ -63,17 +128,23 @@ ports | sort -u >"$travail/ports"
   fi
 } >"$travail/lignes"
 
+appareils >"$travail/appareils"
 if [ -f "$etat/curseur" ]; then cp "$etat/curseur" "$travail/curseur"; else journalctl --quiet --lines=1 --cursor-file="$travail/curseur" >/dev/null; fi
 journalctl --quiet --output=json --cursor-file="$travail/curseur" _UID=0 -t sshd -t sshd-session -t sudo |
-  jq -c -n -f "$(dirname "$0")/vps.jq" >>"$travail/lignes"
+  jq -c -n --slurpfile appareils "$travail/appareils" -f "$(dirname "$0")/vps.jq" >>"$travail/lignes"
 
-split -l 1000 "$travail/lignes" "$travail/lot."
+commandes || ligne WARN "commandes non relevées" "auditd" >>"$travail/lignes"
+jq -nc '[inputs] | (map(select(.genre == "commande") | "\(.objet) \(.timestamp | fromdate)")) as $tapees
+  | .[] | select(.genre != "sudo" or .level != "INFO"
+    or ((.timestamp | fromdate) as $le | .objet as $qui | any(-1, 0, 1; . as $e | $tapees | index("\($qui) \($le + $e)")) | not))' "$travail/lignes" >"$travail/envoi"
+
+split -l 1000 "$travail/envoi" "$travail/lot."
 for lot in "$travail"/lot.*; do
-  jq -s . "$lot" | curl --silent --show-error --fail --max-time 15 --output /dev/null \
-    --config <(printf 'header = "Authorization: Bearer %s"\n' "$SENTINELLE_TOKEN") \
-    --header 'Content-Type: application/json' --data-binary @- "$url/internal/logs"
+  jq -s . "$lot" | envoyer /internal/logs >/dev/null
 done
 
-for fichier in photo ports curseur; do
+for fichier in photo ports curseur shells; do
   [ ! -f "$travail/$fichier" ] || install -m 600 "$travail/$fichier" "$etat/$fichier"
 done
+
+bannir || echo "adresses bannies non accordées avec CrowdSec" >&2

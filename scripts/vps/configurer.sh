@@ -359,6 +359,17 @@ etape_sentinelle() {
   titre "Agent de Sentinelle"
   poser "$racine/scripts/sentinelle/vps.sh" /opt/sentinelle-vps/vps.sh 755
   poser "$racine/scripts/sentinelle/vps.jq" /opt/sentinelle-vps/vps.jq 644
+  poser "$racine/scripts/sentinelle/commandes.jq" /opt/sentinelle-vps/commandes.jq 644
+  poser "$fichiers/sentinelle-vps.rules" /etc/audit/rules.d/sentinelle-vps.rules 640
+  if [[ "$(auditctl -l 2>/dev/null || true)" == *commandes* ]]; then
+    bon "commandes suivies"
+  elif [ "$appliquer" = non ]; then
+    manque "suivi des commandes"
+  elif augenrules --load >/dev/null 2>&1; then
+    fait "suivi des commandes"
+  else
+    a_voir "Suivi des commandes refusé par auditd : sudo augenrules --load"
+  fi
   poser "$fichiers/sentinelle-vps.service" /etc/systemd/system/sentinelle-vps.service 644
   poser "$fichiers/sentinelle-vps.timer" /etc/systemd/system/sentinelle-vps.timer 644
   if [ ! -s /etc/sentinelle-vps.env ]; then

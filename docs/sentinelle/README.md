@@ -42,14 +42,32 @@ La disponibilité des sites est suivie par [Vigie](../vigie/README.md), le NAS p
 | SSH (`ssh`) | connexion SSH réussie depuis une adresse IP jamais vue en 30 jours | oui |
 | Faille (`flaw`) | nouvelle faille critique corrigeable, page interne ouverte ou certificat à moins de 7 jours | oui |
 
-« Administrateur » : qui a fait une action d'administration ou lu le journal depuis 30 jours. Les alertes d'une même minute sont groupées. Sentinelle ne bloque personne : une adresse IP peut être partagée.
+« Administrateur » : qui a fait une action d'administration ou lu le journal depuis 30 jours. Les alertes d'une même minute sont groupées. Sentinelle ne bloque personne d'elle-même : une adresse IP peut être partagée.
+
+## Bannir une adresse
+
+Depuis une ligne du Journal, une anomalie ou la liste de la page Sécurité. Deux blocages : Cloudflare sur tous les sites du domaine, et CrowdSec sur les ports du VPS qui ne passent pas par Cloudflare. L'agent du VPS accorde CrowdSec avec la liste chaque minute, sous le motif `taniere`, sans toucher à ses autres décisions.
+
+| Cas | Effet |
+|---|---|
+| Adresse Tailscale ou privée | refusée |
+| Adresse d'où un administrateur s'est connecté | demande une seconde confirmation |
+| IPv6 | bannie avec son réseau `/64` |
+| Cloudflare injoignable ou pas réglé | « En attente », nouvel essai chaque minute |
+| CrowdSec absent du VPS | seul Cloudflare bloque |
+
+CrowdSec ne bloque que par son bouncer de pare-feu (`cscli bouncers list`), qui doit couvrir la chaîne `DOCKER-USER` pour les ports publiés par Docker.
 
 ## À savoir
 
 - L'envoi ne ralentit jamais un service. Sentinelle arrêtée, les lignes attendent en mémoire, 10 000 au plus.
 - Un service qui plante peut garder ses dernières secondes dans Docker seulement.
-- **Jamais envoyés** : le corps des messages, l'identifiant tapé lors d'un échec de connexion, les arguments de `sudo`.
+- **Jamais envoyés** : le corps des messages, l'identifiant tapé lors d'un échec de connexion.
+- **Commandes tapées sur le VPS**, si `auditd` y est : en entier, comptes `uid` 1000 et plus, `sudo` compris. Les mots de passe reconnus sont masqués avant l'envoi ; un secret écrit d'une façon inhabituelle peut passer. La trace complète reste dans `/var/log/audit`, lisible par `root`.
+- Absents des commandes : celles du shell lui-même (`cd`, `echo`), ce que lance un script ou un éditeur, et le détail au-delà de 500 par minute. Compte d'un outil qui se connecte sans terminal, à ignorer : `SENTINELLE_COMPTES_AUTOMATIQUES`, noms séparés par des espaces, dans `/etc/sentinelle-vps.env`.
 - N'envoient rien : `dictee`, Redis, LiveKit, nginx et les autres images tierces.
+- « Adresse connue » ou « Nouvelle adresse », dans le journal : d'après les connexions réussies encore gardées, SSH d'un côté, comptes de l'autre.
+- L'agent nomme les appareils Tailscale par `tailscale status` ; sans Tailscale, l'adresse reste seule. La durée d'une connexion SSH demande `UsePAM yes`.
 - Une mise à jour du système peut déclencher une alerte. Un intrus `root` peut arrêter l'agent : son silence est alors signalé.
 - Les dépendances Gradle ne sont pas analysées. Pages et domaines surveillés : `PRIVEES` et `DOMAINES` d'`analyser.mjs`.
 - Les résultats de l'analyse ne sont pas écrits dans les journaux GitHub, qui sont publics.
@@ -69,6 +87,7 @@ La disponibilité des sites est suivie par [Vigie](../vigie/README.md), le NAS p
    Sans effet contre le compte `plbls` s'il est superutilisateur de PostgreSQL (`\du`) : lui retirer ce droit.
 2. Dans Vault et dans les variables de la stack : `SENTINELLE_DATABASE_PASSWORD` et `SENTINELLE_ANALYSE_TOKEN` (`secret/sentinelle`),
    `SENTINELLE_TOKEN` et `TANIERE_TOKEN` (`secret/commun`), de longues valeurs aléatoires. Tous les backends Rust lisent `SENTINELLE_TOKEN` : redéployer toute la stack.
+   Pour bannir : `CLOUDFLARE_BLOCAGE_TOKEN`, un jeton limité à « Zone › Firewall Services › Edit » du domaine, et `CLOUDFLARE_ZONE_ID`.
 3. Route `api.plbls.fr/sentinelle` vers `sentinelle-api` port 8080, chemin retiré avant de transmettre. La réception des journaux répond 404 à travers elle.
 4. Keycloak : enregistrement des évènements et rôle `view-events` ([`docs/security/keycloak.md`](../security/keycloak.md#évènements)).
 5. Agent du VPS : `sudo scripts/vps/configurer.sh --appliquer` le pose et demande `SENTINELLE_TOKEN` ([détail](../../deploy/vps/README.md)).

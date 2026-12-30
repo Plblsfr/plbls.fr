@@ -1246,6 +1246,20 @@ facultative = true
 
 # Sentinelle
 
+[CLOUDFLARE_API_URL]
+role = "Adresse de l'API de Cloudflare"
+services = ["sentinelle"]
+
+[CLOUDFLARE_BLOCAGE_TOKEN]
+role = "Pour bloquer les adresses bannies"
+services = ["sentinelle"]
+secret = true
+rotation_jours = 180
+
+[CLOUDFLARE_ZONE_ID]
+role = "Domaine où les adresses sont bloquées"
+services = ["sentinelle"]
+
 [SENTINELLE_ANALYSE_TOKEN]
 role = "Jeton de l'analyse du matin"
 services = ["sentinelle"]
@@ -1363,6 +1377,10 @@ services = ["taniere"]
 role = "Version de l'image"
 services = ["taniere"]
 facultative = true
+
+[TANIERE_VERROU_MINUTES]
+role = "Minutes sans activité avant de verrouiller Tanière"
+services = ["taniere"]
 
 [TANIERE_VIGIE_URL]
 role = "Adresse de Vigie"

@@ -37,6 +37,7 @@ fn permis(service: &str, methode: &Method, chemin: &str) -> bool {
         "vigie" => &["/api/monitors"][..],
         "aegis" => &["/v1/admin/"],
         "regie" => &["/admin/"],
+        "sentinelle" => &["/bans"],
         _ => &[],
     };
     commence(ecritures)
@@ -143,6 +144,7 @@ mod tests {
             ("regie", Method::POST, "/admin/deposits"),
             ("vigie", Method::PUT, "/api/monitors/3"),
             ("grenier", Method::GET, "/latest"),
+            ("sentinelle", Method::DELETE, "/bans"),
         ] {
             assert!(permis(s, &m, c), "{m} {s} {c}");
         }

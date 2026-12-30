@@ -5,6 +5,7 @@ info:
   description: |
     Interface d'administration de Plbls. Toutes les routes `/api` demandent la session de Plbls (cookie `__Secure-plbls_sid`), le rôle
     Keycloak `administrateur` et une double authentification active ; une écriture exige en plus l'en-tête `Origin` de Tanière.
+    Elles demandent aussi un verrou ouvert (`POST /api/verrou`), sinon `401` `locked` ; seules les routes `/api/verrou` répondent verrou fermé.
 
     Exceptions, servies seulement sur le port public (8081) : `/api/attente/nombre`, réservé aux administrateurs, et `/api/signalements`, ouvert à tout compte connecté, par le cookie ou par `Authorization: Bearer` (apps natives), avec CORS
     pour les origines de `TANIERE_ALLOWED_ORIGINS`.
@@ -26,12 +27,45 @@ paths:
       responses: { '200': { description: Prêt }, '503': { description: Base injoignable } }
   /api/moi:
     get:
-      summary: Compte connecté et adresses de Plbls et du gateway
+      summary: Compte connecté, adresses de Plbls et du gateway, `lock_minutes` (minutes sans activité avant le verrou)
       responses: &admin
         '200': { description: Réussi }
-        '401': { description: Non connecté }
+        '401': { description: '`unauthorized` (non connecté) ou `locked` (verrou fermé)' }
         '403': { description: '`not_admin` ou `second_factor`' }
         '502': { description: 'Gateway injoignable' }
+  /api/verrou/defi:
+    post:
+      summary: Moyens de déverrouiller ce compte
+      responses:
+        '200': { description: '`passkey` : `PublicKeyCredentialRequestOptionsJSON`, ou `null` sans clé d''accès ; `otp` : double authentification active' }
+        '401': { description: Non connecté }
+        '403': { description: '`not_admin`, `second_factor` ou `bad_origin`' }
+        '502': { description: Gateway injoignable }
+  /api/verrou:
+    post:
+      summary: Déverrouiller Tanière pour cette session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [id, client_data, authenticator_data, signature]
+                  properties: { id: { type: string }, client_data: { type: string }, authenticator_data: { type: string }, signature: { type: string } }
+                - type: object
+                  required: [current_password, otp]
+                  properties: { current_password: { type: string }, otp: { type: string } }
+      responses:
+        '204': { description: Déverrouillée }
+        '401': { description: Non connecté }
+        '403': { description: '`passkey_refused`, `wrong_password`, `otp_required`, `not_admin`, `second_factor` ou `bad_origin`' }
+        '410': { description: 'Demande expirée (`passkey_expired`)' }
+        '429': { description: Trop d'essais }
+        '502': { description: Gateway injoignable }
+    delete:
+      summary: Verrouiller tout de suite
+      responses: { '204': { description: Verrouillée } }
   /api/attente:
     get:
       summary: Ce qui attend une réponse (demandes d'accès, signalements, surveillances en panne, alertes de sécurité)

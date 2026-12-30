@@ -10,6 +10,9 @@ pub struct Config {
     pub jeton_journaux: String,
     pub jeton_analyse: String,
     pub estompe_url: String,
+    pub cloudflare_url: String,
+    pub cloudflare_zone: String,
+    pub cloudflare_jeton: String,
 }
 
 fn sans_slash(url: String) -> String {
@@ -41,6 +44,9 @@ impl Config {
             estompe_url: env("SENTINELLE_ESTOMPE_URL")
                 .map(sans_slash)
                 .unwrap_or_default(),
+            cloudflare_url: sans_slash(commun::env::url_requise(&brut, "CLOUDFLARE_API_URL")?),
+            cloudflare_zone: env("CLOUDFLARE_ZONE_ID").unwrap_or_default(),
+            cloudflare_jeton: env("CLOUDFLARE_BLOCAGE_TOKEN").unwrap_or_default(),
         })
     }
 }
@@ -48,6 +54,8 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const CLOUDFLARE: (&str, &str) = ("CLOUDFLARE_API_URL", "https://cloudflare.exemple.fr/");
 
     fn charge(paires: &[(&str, &str)]) -> Result<Config, String> {
         Config::from_env(|k| {
@@ -62,7 +70,7 @@ mod tests {
     #[test]
     fn valeurs_par_defaut() {
         assert!(charge(&[]).unwrap_err().contains("DATABASE_URL"));
-        let c = charge(&[("DATABASE_URL", "postgres://x")]).unwrap();
+        let c = charge(&[("DATABASE_URL", "postgres://x"), CLOUDFLARE]).unwrap();
         assert_eq!(c.port, 8080);
         assert_eq!(c.database_url, "postgres://x/sentinelle");
         assert!(c.jeton_taniere.is_empty());
@@ -72,6 +80,7 @@ mod tests {
     #[test]
     fn valeurs_lues() {
         let c = charge(&[
+            CLOUDFLARE,
             ("DATABASE_URL", "postgres://x"),
             ("DATABASE_USER", "plbls"),
             ("DATABASE_PASSWORD", "commun"),
@@ -86,6 +95,8 @@ mod tests {
         assert_eq!(c.port, 9000);
         assert_eq!(c.jeton_taniere, "tok");
         assert_eq!(c.jeton_journaux, "j");
+        assert_eq!(c.cloudflare_url, "https://cloudflare.exemple.fr");
+        assert!(c.cloudflare_jeton.is_empty());
         assert!(
             charge(&[("DATABASE_URL", "postgres://x"), ("SENTINELLE_PORT", "x")])
                 .unwrap_err()
