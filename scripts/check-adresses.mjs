@@ -11,6 +11,7 @@ export const EXCEPTIONS = [
   { fichier: /^web\/plbls\/\.env\.example$/, ligne: /^VITE_/, raison: 'exemple de configuration du poste de dev' },
   { fichier: /^deploy\/applis\/\.env\.example$/, ligne: /^LIVEKIT_TURN_DOMAIN=/, raison: 'configuration : seul endroit de ce domaine, lu par Traefik et LiveKit' },
   { fichier: /^deploy\/applis\/livekit\.yml$/, ligne: /\/voice\/webhook$/, raison: 'configuration de LiveKit, qui ne lit pas plbls.env' },
+  { fichier: /^deploy\/vps\/prive\.yaml$/, ligne: /^- url: /, raison: 'configuration de Traefik, qui ne lit pas plbls.env' },
   { fichier: /^deploy\/dev\/keycloak-realm\.json$/, ligne: /"(from|fromDisplayName|email)"/, raison: 'realm de dev' },
   { fichier: /^web\/plbls\/public\/(cgu|confidentialite|mentions-legales)\.html$/, ligne: /mailto:|\/tirelire\//, raison: 'contact et lien des textes légaux, à relire à la main' },
   { fichier: /^api\/security\/src\/routes\/(cles|otp)\.rs$/, ligne: /"(name|userLabel)": /, raison: 'nom affiché, pas une adresse' },

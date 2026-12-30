@@ -8,7 +8,8 @@ Un compose de dev pour tout le dépôt, et un compose de production par service.
 | [`applis/`](applis) | production : les services de Plbls, et ceux qu'ils sont seuls à utiliser (`livekit`, `valhalla`, `photon`…) |
 | [`medias/`](medias) | production : Radarr, Sonarr, Prowlarr, qBittorrent… |
 | [`dev/`](dev/compose.yml) | dev, valeurs factices ([`dev.env`](dev/dev.env)) |
-| [`vps/`](vps), [`ci/`](ci/Dockerfile) | agent de Sentinelle sur le serveur, image des jobs de CI |
+| [`vps/`](vps/README.md) | **configurer le serveur**, vierge ou en service |
+| [`ci/`](ci/Dockerfile) | image des jobs de CI |
 | [`../plbls.env`](../plbls.env) | valeurs non secrètes de production, copiées dans chaque image |
 | [`../variables.toml`](../variables.toml) | **liste de toutes les variables** : rôle, services, secret ou non |
 | [`.env.example`](.env.example), `<famille>/.env.example` | secrets, en références Vault, et valeurs propres au serveur |
@@ -52,7 +53,7 @@ flowchart TB
 | `MEDIAS_NETWORK` | la stack média, `entracte-api` et `regie-api` |
 | `prive-net` | les interfaces privées des outils : Radarr, Sonarr, Prowlarr, qBittorrent |
 
-Ces réseaux se créent une fois : `docker network create <nom>`. Aucun service n'en attend un autre pour démarrer.
+Le [script du VPS](vps/README.md) les crée. Aucun service n'en attend un autre pour démarrer.
 
 ### Domaines et ports
 

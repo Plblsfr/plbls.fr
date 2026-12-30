@@ -1,0 +1,3 @@
+iptables_chains:
+  - INPUT
+  - DOCKER-USER

@@ -90,18 +90,7 @@ CrowdSec ne bloque que par son bouncer de pare-feu (`cscli bouncers list`), qui 
    Pour bannir : `CLOUDFLARE_BLOCAGE_TOKEN`, un jeton limité à « Zone › Firewall Services › Edit » du domaine, et `CLOUDFLARE_ZONE_ID`.
 3. Route `api.plbls.fr/sentinelle` vers `sentinelle-api` port 8080, chemin retiré avant de transmettre. La réception des journaux répond 404 à travers elle.
 4. Keycloak : enregistrement des évènements et rôle `view-events` ([`docs/security/keycloak.md`](../security/keycloak.md#évènements)).
-5. VPS, avec `jq`, `curl` et `auditd` installés, en `root`, depuis une copie du dépôt :
-
-   ```bash
-   install -D -m 755 scripts/sentinelle/vps.sh /opt/sentinelle-vps/vps.sh
-   install -m 644 scripts/sentinelle/{vps,commandes}.jq /opt/sentinelle-vps/
-   install -m 644 deploy/vps/sentinelle-vps.{service,timer} /etc/systemd/system/
-   install -m 640 deploy/vps/sentinelle-vps.rules /etc/audit/rules.d/ && augenrules --load
-   (umask 077 && read -rsp 'SENTINELLE_TOKEN : ' j && echo "SENTINELLE_TOKEN=$j" > /etc/sentinelle-vps.env)
-   systemctl daemon-reload && systemctl enable --now sentinelle-vps.timer
-   systemctl start sentinelle-vps.service && systemctl status sentinelle-vps.service --no-pager
-   ```
-
+5. Agent du VPS : `sudo scripts/vps/configurer.sh --appliquer` le pose et demande `SENTINELLE_TOKEN` ([détail](../../deploy/vps/README.md)).
    Il écrit à `127.0.0.1:8103`, publié par le compose sur la machine seulement.
 6. GitHub, environnement `packages` : secrets `SENTINELLE_ANALYSE_TOKEN` (la valeur de Vault) et `SENTINELLE_PACKAGES_TOKEN` (jeton classique `read:packages` seulement),
    puis lancer `sentinelle-analyse` à la main une fois.
