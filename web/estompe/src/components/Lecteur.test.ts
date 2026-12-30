@@ -127,7 +127,7 @@ describe('Lecteur : premier toucher', () => {
     await toucher(media, 'touch')
     expect(racine.classList.contains('idle')).toBe(false)
     expect(surMedia).not.toHaveBeenCalled()
-    await toucher(media, 'touch')
+    await toucher(media, 'mouse')
     expect(surMedia).toHaveBeenCalledTimes(1)
     vue.unmount()
   })
@@ -195,5 +195,41 @@ describe('Lecteur : premier toucher', () => {
     await toucher(racine.querySelector('.essai-media')!, 'touch')
     expect(endormi()).toBe(false)
     vue.unmount()
+  })
+})
+
+describe('Lecteur : masquage et verrou au doigt', () => {
+  afterEach(() => vi.useRealTimers())
+  const toucher = async (cible: Element) => {
+    await fireEvent(cible, new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }))
+    await fireEvent.click(cible)
+  }
+
+  it('un second toucher sur l’image masque les commandes sans rien actionner', async () => {
+    const { racine } = monter({ lecture: true })
+    const image = racine.querySelector('.lecteur-media > *')!
+    const surImage = vi.fn()
+    image.addEventListener('click', surImage)
+    await toucher(image)
+    expect(racine.classList.contains('idle')).toBe(true)
+    expect(surImage).not.toHaveBeenCalled()
+    await toucher(image)
+    expect(racine.classList.contains('idle')).toBe(false)
+  })
+
+  it('verrouillé, ni clavier ni réveil des commandes, jusqu’au déverrouillage', async () => {
+    vi.useFakeTimers()
+    const { racine, vue, ontoggle } = monter({ lecture: true })
+    await fireEvent.click(vue.getByLabelText('Verrouiller les commandes'))
+    await fireEvent.keyDown(racine.querySelector('.essai-media')!, { key: 'k' })
+    expect(ontoggle).not.toHaveBeenCalled()
+    await vue.rerender({ lecture: false })
+    expect(racine.classList.contains('idle')).toBe(true)
+    await vi.advanceTimersByTimeAsync(IDLE_MS + 10)
+    expect(vue.queryByText('Déverrouiller')).toBeNull()
+    await toucher(vue.getByLabelText('Commandes verrouillées, afficher le déverrouillage'))
+    await toucher(vue.getByText('Déverrouiller'))
+    expect(racine.classList.contains('verrouille')).toBe(false)
+    expect(racine.classList.contains('idle')).toBe(false)
   })
 })

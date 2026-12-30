@@ -138,6 +138,13 @@ html[data-theater] .watch-player .lecteur-fin :is(.vbtn.off, .vsplit:has(.off)) 
 .lecteur--compact .lecteur-position { flex: 1 1 64px; }
 .lecteur--compact .lecteur-volume { display: none; }
 .lecteur-espace { flex: 1; }
+.lecteur-cadenas { display: none; }
+@media (pointer: coarse) { .lecteur-cadenas { display: grid; } }
+.lecteur.verrouille > :is(.lecteur-haut, .lecteur-barre, .lecteur-grand, .lecteur-saut, .film-tracks-panel, .film-tracks-voile) { visibility: hidden; }
+.lecteur-verrou { position: absolute; inset: 0; z-index: 5; display: flex; align-items: flex-end; justify-content: center; padding-bottom: calc(env(safe-area-inset-bottom) + 20px); }
+.lecteur-verrou-voile { position: absolute; inset: 0; padding: 0; border: 0; background: transparent; }
+.lecteur-verrou-voile:focus-visible { outline: 2px solid #f1ece6; outline-offset: -4px; }
+.lecteur-pastille.lecteur-deverrouiller { position: relative; background: rgb(0 0 0 / 75%); }
 .lecteur-titre { flex: 1; display: flex; flex-direction: column; min-width: 160px; line-height: 1.25; }
 .lecteur-titre strong { font-family: var(--f-titre); font-size: 18px; letter-spacing: -0.03em; }
 .lecteur-options { display: flex; flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 8px; min-width: 0; min-height: 44px; }

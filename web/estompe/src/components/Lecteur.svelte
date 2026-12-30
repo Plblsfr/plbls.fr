@@ -49,6 +49,8 @@
   let idle = $state(false)
   let discret = $state(false)
   let minuterie: ReturnType<typeof setTimeout> | undefined
+  let verrou = $state(false)
+  let cadenas = $state(false)
 
   const d = $derived(Number.isFinite(duree) && duree > 0 ? duree : 0)
   const affiche = $derived(drag ?? position)
@@ -67,7 +69,7 @@
   }
 
   const wake = () => {
-    if (discret) return
+    if (discret || verrou) return
     idle = false
     clearTimeout(minuterie)
     minuterie = setTimeout(() => { idle = lecture && !garder && drag === null && !racine?.querySelector(':focus-visible') }, IDLE_MS)
@@ -83,9 +85,20 @@
       else resterDiscret(CHARGEMENT_MS)
     })
   })
+  const montrerCadenas = (oui: boolean) => {
+    cadenas = oui
+    clearTimeout(minuterie)
+    if (oui) minuterie = setTimeout(() => { cadenas = false }, IDLE_MS)
+  }
+  const verrouiller = () => { verrou = true; idle = true; montrerCadenas(true) }
+  const deverrouiller = () => { verrou = false; wake() }
+
   let reveil = false
-  const reveiller = () => { reveil = false; wake() }
+  let masquage = false
+  const reveiller = () => { reveil = masquage = false; wake() }
   function appui(e: PointerEvent) {
+    if (verrou) return
+    masquage = !idle && !garder && e.pointerType !== 'mouse' && !!(e.target as Element).closest('.lecteur-media')
     const endormi = idle && e.pointerType !== 'mouse'
     discret = endormi && !!(e.target as Element).closest('button, a')
     reveil = endormi && !discret
@@ -93,10 +106,13 @@
     else if (!reveil) wake()
   }
   function clic(e: MouseEvent) {
-    if (!reveil) return
+    if (!reveil && !masquage) return
     e.preventDefault()
     e.stopPropagation()
-    reveiller()
+    if (reveil) return reveiller()
+    masquage = false
+    idle = true
+    clearTimeout(minuterie)
   }
   $effect(() => () => clearTimeout(minuterie))
 
@@ -127,7 +143,7 @@
 
   function touche(e: KeyboardEvent) {
     const action = shortcut(e)
-    if (!action || e.defaultPrevented || !raccourcis || !permise(action)) return
+    if (!action || verrou || e.defaultPrevented || !raccourcis || !permise(action)) return
     const t = e.target instanceof HTMLElement ? e.target : null
     const dedans = !!t && !!racine?.contains(t)
     if (!dedans && (!globaux.includes(action) || surcoucheOuverte())) return
@@ -147,7 +163,7 @@
     onchange={(e) => { aller(Number(e.currentTarget.value)); drag = null }} />
 {/snippet}
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="lecteur {classe}" class:idle class:lecteur--compact={compact} style:--lecteur-barre="{commandes ? hauteurBarre : 0}px" bind:this={racine} onpointermove={() => { if (!reveil) wake() }} onpointerdowncapture={appui} onclickcapture={clic} onpointercancel={reveiller} oncontextmenu={reveiller} onkeydown={wake} onfocusin={wake} role="group" aria-label={label}>
+<div class="lecteur {classe}" class:idle class:verrouille={verrou} class:lecteur--compact={compact} style:--lecteur-barre="{commandes ? hauteurBarre : 0}px" bind:this={racine} onpointermove={() => { if (!reveil) wake() }} onpointerdowncapture={appui} onclickcapture={clic} onpointercancel={reveiller} oncontextmenu={reveiller} onkeydown={wake} onfocusin={wake} role="group" aria-label={label}>
   {#if haut}<div class="lecteur-haut">{@render haut()}</div>{/if}
   <div class="lecteur-media">{@render children()}</div>
   {#if milieu === 'lecture'}
@@ -171,8 +187,15 @@
       <input class="lecteur-range lecteur-volume" style="--p:{muet ? 0 : volume}%" type="range" min="0" max="100" value={muet ? 0 : volume} aria-label="Volume" title={raccourcis ? 'Flèches haut et bas' : undefined}
         oninput={(e) => { const v = Number(e.currentTarget.value); regler({ volume: v, muet: v === 0 }) }} />
       {#if options}<div class="lecteur-options">{@render options()}</div>{/if}
+      {#if !compact}<button class="lecteur-btn lecteur-cadenas" onclick={verrouiller} aria-label="Verrouiller les commandes"><Icon name="cadenas" size={20} /></button>{/if}
       {#if pleinEcran && pleinPossible}<button class="lecteur-btn" onclick={basculerPlein} aria-label="Plein écran" title={raccourcis ? 'F' : undefined} aria-keyshortcuts={raccourcis ? 'F' : undefined}><Icon name="agrandir" size={20} /></button>{/if}
       {#if fin}<div class="lecteur-fin">{@render fin()}</div>{/if}
+    </div>
+  {/if}
+  {#if verrou}
+    <div class="lecteur-verrou">
+      <button class="lecteur-verrou-voile" aria-label="Commandes verrouillées, afficher le déverrouillage" onclick={() => montrerCadenas(!cadenas)}></button>
+      {#if cadenas}<button class="lecteur-pastille lecteur-deverrouiller" onclick={deverrouiller}><Icon name="cadenas" size={16} /> Déverrouiller</button>{/if}
     </div>
   {/if}
 </div>
