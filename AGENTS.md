@@ -1,7 +1,7 @@
 # plbls.fr
 
 Monorepo de Plbls : API en Rust, fronts en Svelte 5, apps natives. Langue du code, des commits et des PR : le français. Aucun commentaire dans le code.
-Carte des dossiers et des services : [`README.md`](README.md). L'infrastructure (Keycloak, PostgreSQL, stack média) est dans le dépôt privé `plbls.fr-infra`.
+Carte des dossiers et des services : [`README.md`](README.md). L'image de Keycloak et la doc du serveur (adresses IP, Tailscale) sont dans le dépôt privé `plbls.fr-infra` : rien de cela ici, ce dépôt est public.
 
 ## Commandes
 
@@ -32,7 +32,7 @@ Carte des dossiers et des services : [`README.md`](README.md). L'infrastructure 
 
 ## Règles du code
 
-- **Rien de réglable en dur** : ni domaine, ni URL, ni adresse interne, ni e-mail, ni limite, durée ou modèle. La valeur est dans `plbls.env` et `deploy/dev.env` (un secret dans Vault), sa fiche dans `variables.toml`.
+- **Rien de réglable en dur** : ni domaine, ni URL, ni adresse interne, ni e-mail, ni limite, durée ou modèle. La valeur est dans `plbls.env` et `deploy/dev/dev.env` (un secret dans Vault), sa fiche dans `variables.toml`.
   Pas de valeur de secours : une variable absente ou invalide arrête le service en la nommant (`commun::env`). Une adresse a une seule variable. Exemples et tests : `exemple.fr`.
 - **Appels directs entre services** : appeler le service propriétaire de la donnée, jamais un intermédiaire qui ne fait que transmettre. Avant d'ajouter une route, chercher qui possède la donnée et qui l'appelle déjà.
 - **Interface** : chercher l'élément dans [`COMPOSANTS.md`](packages/ui-svelte/COMPOSANTS.md) avant d'en créer un, sinon adapter celui qui s'en approche. Un élément fait deux fois entre dans `packages/ui-svelte` ([règles](packages/ui-svelte/README.md#avant-de-créer)). Texte de 12 px au moins (`var(--t-min)`).

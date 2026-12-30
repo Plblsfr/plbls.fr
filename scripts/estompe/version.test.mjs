@@ -33,3 +33,8 @@ test('escale est un service : api/escale monte sa version, depuis 0.0.0 s il man
   assert.ok(concerned(['api/commun/src/lib.rs']).includes('escale'))
   assert.deepEqual(nextVersions({ app: '1.0.0' }, 'Merge pull request #3 from Plblsfr/feat/service-escale', ['api/escale/src/voyages.rs']), { app: '1.0.0', escale: '0.1.0' })
 })
+
+test('une image de la stack média monte avec ses réglages, pas avec les composes', () => {
+  assert.deepEqual(concerned(['deploy/medias/recyclarr/recyclarr.yml', 'deploy/medias/cross-seed/Dockerfile']), ['recyclarr', 'cross-seed'])
+  assert.deepEqual(concerned(['deploy/medias/recyclarr.yml']), [])
+})

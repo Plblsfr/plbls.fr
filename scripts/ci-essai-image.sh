@@ -43,8 +43,23 @@ case "$nom" in
     exit 0
     ;;
   regie)
-    docker run -d --name "$api" --env-file deploy/regie/.env.example "$image"
+    docker run -d --name "$api" --env-file deploy/applis/.env.example "$image"
     attendre 60 /healthz
+    exit 0
+    ;;
+  recyclarr)
+    reglages=$(docker run --rm -e REGIE_RADARR_URL=http://127.0.0.1:7878 -e REGIE_SONARR_URL=http://127.0.0.1:8989 \
+      -e RADARR_API_KEY=essai -e SONARR_API_KEY=essai "$image" config list local) || { echo "$reglages"; exit 1; }
+    echo "$reglages"
+    grep -q '1 Radarr and 1 Sonarr' <<<"$reglages"
+    exit 0
+    ;;
+  cross-seed)
+    docker run -d --name "$pg" --entrypoint node -v "$PWD/scripts/ci-essai-cross-seed.mjs:/essai.mjs:ro" "$image" /essai.mjs
+    docker run -d --name "$api" --network "container:$pg" --user 1000:1000 --tmpfs /config:uid=1000,gid=1000 \
+      -e REGIE_PROWLARR_URL=http://127.0.0.1:9696 -e REGIE_QBITTORRENT_URL=http://127.0.0.1:9696 \
+      -e PROWLARR_API_KEY=essai -e QBIT_USER=essai -e 'QBIT_PASSWORD=p@s/%' "$image" daemon
+    timeout 60 sh -c "until docker exec $api wget -qO- http://127.0.0.1:2468/api/ping; do sleep 1; done" || { docker logs "$api"; exit 1; }
     exit 0
     ;;
 esac
@@ -67,7 +82,7 @@ esac
 
 docker run -d --name "$pg" -p 127.0.0.1::8080 -e POSTGRES_USER="$utilisateur" -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB="$nom" postgres:17-alpine
 timeout 60 sh -c "until docker exec $pg pg_isready -U $utilisateur -h 127.0.0.1; do sleep 1; done"
-docker run -d --name "$api" --network "container:$pg" --env-file "deploy/$nom/.env.example" \
+docker run -d --name "$api" --network "container:$pg" --env-file deploy/applis/.env.example \
   -e DATABASE_URL='postgres://127.0.0.1:5432?sslmode=disable' -e DATABASE_USER=postgres -e DATABASE_PASSWORD=postgres "${options[@]}" "$image"
 attendre 60 /readyz
 

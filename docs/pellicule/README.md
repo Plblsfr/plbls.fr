@@ -58,4 +58,4 @@ Le lecteur ne peut pas envoyer de jeton : `POST /media/{id}/stream` donne un bil
 
 ## Mise en service
 
-Secrets et stockage : [`deploy/pellicule/.env.example`](../../deploy/pellicule/.env.example). Variables : [`variables.toml`](../../variables.toml).
+Secrets et stockage : [`deploy/applis/.env.example`](../../deploy/applis/.env.example). Variables : [`variables.toml`](../../variables.toml).

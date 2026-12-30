@@ -1,0 +1,36 @@
+services:
+  sonarr:
+    image: lscr.io/linuxserver/sonarr:4.0.20@sha256:d6bac2bcea29983e4588289bfcea8264639a7f2fce5d2a71af2c4283c15e9293
+    logging: { driver: json-file, options: { max-size: 20m, max-file: "5" } }
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    environment:
+      PUID: ${PUID:?PUID est obligatoire}
+      PGID: ${PGID:?PGID est obligatoire}
+      TZ: ${FUSEAU:?FUSEAU est obligatoire}
+      UMASK: "002"
+      SONARR__POSTGRES__HOST: arr-postgres
+      SONARR__POSTGRES__PORT: "5432"
+      SONARR__POSTGRES__USER: sonarr
+      SONARR__POSTGRES__PASSWORD: ${SONARR_DB_PASSWORD:?SONARR_DB_PASSWORD est obligatoire}
+      SONARR__POSTGRES__MAINDB: sonarr-main
+      SONARR__POSTGRES__LOGDB: sonarr-log
+    volumes:
+      - sonarr_config:/config
+      - ${MEDIAS_DOSSIER:?MEDIAS_DOSSIER est obligatoire (dossier des médias sur le serveur)}:/data:rslave
+    expose: ["8989"]
+    networks: [postgres-net, medias, prive-net]
+
+volumes:
+  sonarr_config:
+    external: true
+    name: ${MEDIAS_VOLUMES:?MEDIAS_VOLUMES est obligatoire (début du nom des volumes de la stack média)}_sonarr_config
+
+networks:
+  postgres-net:
+    external: true
+  medias:
+    external: true
+    name: ${MEDIAS_NETWORK:?MEDIAS_NETWORK est obligatoire (réseau de la stack média, jamais celui du reverse proxy)}
+  prive-net:
+    external: true
