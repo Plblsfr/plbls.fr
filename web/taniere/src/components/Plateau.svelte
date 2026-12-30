@@ -105,8 +105,8 @@
     }
     animer()
   }
-  function choisir(u: string) {
-    if (bouge) bouge = false
+  function choisir(e: MouseEvent, u: string) {
+    if (bouge && e.detail) bouge = false
     else if (!fige) pris = pris === u ? '' : u
   }
 </script>
@@ -132,7 +132,7 @@
     {@const suivi = etat(s.uuid)}
     {@const secondes = temps(s.uuid)}
     {@const passe = secondes == null ? '' : duree(secondes)}
-    <button class="med {suivi}" class:pris={pris === s.uuid} class:tenu={!!vol && tenu?.noms.includes(s.uuid)} style:transform="translate({p?.x.toFixed(1) ?? 0}px, {p?.y.toFixed(1) ?? 0}px)" style:visibility={p ? undefined : 'hidden'} aria-pressed={pris === s.uuid} style:--i={i} aria-label="{s.name}{passe && `, ${passe}`}" title={s.name} onpointerdown={(e) => saisirJeton(e, [s.uuid], p)} onclick={() => choisir(s.uuid)}>
+    <button class="med {suivi}" class:pris={pris === s.uuid} class:tenu={!!vol && tenu?.noms.includes(s.uuid)} style:transform="translate({p?.x.toFixed(1) ?? 0}px, {p?.y.toFixed(1) ?? 0}px)" style:visibility={p ? undefined : 'hidden'} aria-pressed={pris === s.uuid} style:--i={i} aria-label="{s.name}{passe && `, ${passe}`}" title={s.name} onpointerdown={(e) => saisirJeton(e, [s.uuid], p)} onclick={(e) => choisir(e, s.uuid)}>
       <span class="rd">
         <svg class="an" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" pathLength="1"></circle></svg>
         <LogoService nom={s.name} />

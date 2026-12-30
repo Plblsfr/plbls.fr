@@ -63,7 +63,9 @@ async function simuler(page: Page, moi: (r: Route) => Promise<void> = (r) => r.f
 }
 
 const glisser = async (page: Page, nom: string, x: number, y: number) => {
-  const jeton = (await page.locator(`.med[aria-label="${nom}"] .rd`).boundingBox())!
+  const rond = page.locator(`.med[aria-label="${nom}"] .rd`)
+  await rond.hover()
+  const jeton = (await rond.boundingBox())!
   const plateau = (await page.locator('.ad-plateau').boundingBox())!
   await page.mouse.move(jeton.x + 28, jeton.y + 28)
   await page.mouse.down()
@@ -189,6 +191,14 @@ test('un interrupteur donne un service à un rôle', async ({ page }) => {
   await page.getByRole('checkbox', { name: 'Tirelire' }).click()
   await page.getByRole('button', { name: 'Enregistrer' }).click()
   await expect.poll(() => ecrits.find((e) => e.methode === 'PUT')).toMatchObject({ chemin: '/api/aegis/v1/admin/roles/r1', corps: { name: 'Budget', rules: [{ permission: 'tirelire:access', resource: '*', effect: 'allow' }] } })
+})
+
+test('le plateau : un jeton lâché hors du cadre laisse le clavier choisir', async ({ page }) => {
+  await simuler(page)
+  await page.goto('/#/deploiement')
+  await glisser(page, 'aegis', -0.05, 0.5)
+  await page.locator('.med[aria-label="estompe-api"]').press('Enter')
+  await expect(page.locator('.med[aria-label="estompe-api"]')).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('le plateau : glisser change les étapes, lancer les envoie dans cet ordre', async ({ page }) => {
