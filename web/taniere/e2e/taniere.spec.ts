@@ -120,6 +120,61 @@ test('verrouillée : la clé d’accès ou le code ouvre, et le bouton referme',
   await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId })
 })
 
+test('dans l’appli Android : le code enregistre le téléphone, puis l’empreinte ouvre à chaque ouverture', async ({ page }) => {
+  let ouverte = true
+  let signature: string | undefined = 'signe'
+  const appels: string[] = []
+  await page.exposeFunction('signature', () => signature)
+  await page.addInitScript(() => {
+    const pont = { onmessage: null as ((e: { data: string }) => void) | null, postMessage: async (texte: string) => {
+      const { id, action, defi } = JSON.parse(texte)
+      const signer = async () => { const s = await (window as unknown as { signature: () => Promise<string | undefined> }).signature(); return s ? { signature: `${s}:${defi}` } : { erreur: 'annule' } }
+      const r = action === 'ouverture' ? { nouvelle: true } : action === 'creer' ? { cle: 'BA==', nom: 'Pixel' } : await signer()
+      pont.onmessage?.({ data: JSON.stringify({ id, ...r }) })
+    } }
+    Object.assign(window, { taniereAppli: pont })
+  })
+  await simuler(page, (r) => (ouverte ? r.fulfill({ json: MOI }) : r.fulfill({ status: 401, json: { error: 'locked', message: '', name: 'Camille', gateway: MOI.gateway, plbls: MOI.plbls } })))
+  await page.route('**/api/verrou**', (r) => {
+    ouverte = r.request().method() === 'POST'
+    return r.fulfill({ status: 204 })
+  })
+  await page.route('**/api/verrou/**', (r) => {
+    const q = r.request()
+    const chemin = new URL(q.url()).pathname.replace('/api/verrou/', '')
+    if (chemin === 'defi') return r.fulfill({ json: { passkey: null, otp: true } })
+    if (q.method() === 'GET') return r.fulfill({ json: [{ id: 'a1', name: 'Pixel', created_at: AT, used_at: null }] })
+    appels.push(`${q.method()} ${chemin} ${q.postData() ?? ''}`)
+    if (chemin === 'appareils') return r.fulfill({ status: 201, json: { id: 'a1' } })
+    if (chemin.endsWith('/defi')) return r.fulfill({ json: { challenge: 'xyz' } })
+    if (chemin.endsWith('/ouvrir')) ouverte = true
+    return r.fulfill({ status: 204 })
+  })
+  await page.goto('/#/reglages/telephones')
+  await expect(page.getByRole('checkbox', { name: 'Ouvrir avec l’empreinte la prochaine fois' })).toBeChecked()
+  await expect(page.getByRole('button', { name: 'Déverrouiller', exact: true })).toHaveCount(0)
+  await page.getByLabel('Mot de passe').fill('secret')
+  await page.getByLabel('Code de double authentification').fill('123456')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Ce téléphone · Ajouté le')).toBeVisible()
+  expect(appels.splice(0)).toEqual(['POST appareils {"key":"BA==","name":"Pixel"}'])
+
+  await page.reload()
+  await expect(page.getByText('Ce téléphone · Ajouté le')).toBeVisible()
+  expect(appels.splice(0)).toEqual([expect.stringMatching(/^POST appareils\/a1\/defi/), 'POST appareils/a1/ouvrir {"signature":"signe:xyz"}'])
+
+  signature = undefined
+  await page.reload()
+  await expect(page.getByText('Le déverrouillage a été annulé. Tu peux réessayer.')).toBeVisible()
+  await expect(page.getByLabel('Mot de passe')).toBeVisible()
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  signature = 'signe'
+  await page.getByRole('button', { name: 'Déverrouiller', exact: true }).click()
+  await page.getByRole('button', { name: 'Retirer' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Retirer' }).click()
+  await expect.poll(() => appels.at(-1)).toBe('DELETE appareils/a1 ')
+})
+
 test('l’accueil donne l’accès à une personne qui attend', async ({ page }) => {
   const ecrits = await simuler(page)
   await page.goto('/')

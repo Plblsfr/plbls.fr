@@ -5,6 +5,7 @@
   import Avatar from './components/Avatar.svelte'
   import Logo from './components/Logo.svelte'
   import Rechercher from './components/Rechercher.svelte'
+  import { dansLAppli } from './lib/appli'
   import { aTraiter } from './lib/atraiter.svelte'
   import { MENU, ongletDe, pageDe } from './lib/menu'
   import { seDeconnecter } from './lib/porte'
@@ -54,7 +55,7 @@
       <Avatar nom={moi.name} cle={moi.sub} />
       <span class="v-ell">{moi.name}</span>
       <BoutonIcone icone={theme.sombre ? 'soleil' : 'lune'} label={theme.sombre ? 'Passer au clair' : 'Passer au sombre'} onclick={() => theme.basculer()} />
-      <BoutonIcone icone="sortie" label="Se déconnecter" onclick={() => seDeconnecter(moi.gateway, moi.plbls)} />
+      <BoutonIcone icone="sortie" label="Se déconnecter" onclick={() => seDeconnecter(moi.gateway, dansLAppli() ? location.origin : moi.plbls)} />
     </div>
     <button class="ad-lien" onclick={verrouiller}><Icon name="cadenas" size={18} />Verrouiller</button>
     <a class="ad-lien" href={moi.plbls}><Icon name="plbls" size={18} />Ouvrir Plbls</a>

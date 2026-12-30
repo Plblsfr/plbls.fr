@@ -1,5 +1,6 @@
 #![allow(clippy::result_large_err)]
 
+pub mod appareils;
 pub mod attente;
 pub mod config;
 pub mod coolify;

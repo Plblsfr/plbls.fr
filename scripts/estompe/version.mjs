@@ -1,5 +1,5 @@
 // Versions de chaque élément, stockées dans .version à la racine et montées une fois par livraison (PR de develop vers main) :
-//  - éléments d'Estompe (api, app) et services (security, aegis, entracte, sablier, regie, tirelire, escale, pellicule, vigie, grenier, sentinelle, taniere, recyclarr, cross-seed, ui), et Virage (virage) ;
+//  - éléments d'Estompe (api, app) et services (security, aegis, entracte, sablier, regie, tirelire, escale, pellicule, vigie, grenier, sentinelle, taniere, recyclarr, cross-seed, ui), Virage (virage) et l'appli de Tanière (taniere-app) ;
 //  - les éléments concernés sont ceux dont un dossier a changé dans la fusion (ELEMENTS) ; pour un service, un fichier .md ne compte pas ;
 //  - fusions en attente (celles de develop depuis le dernier commit de main qui a modifié .version) comptées ensemble : minor +1 (patch remis à 0) si au moins une
 //    branche feat/… a touché l'élément, sinon patch +1, quel que soit le nombre de fusions ; release/… (notes de version) ne compte pas.
@@ -30,6 +30,7 @@ const ELEMENTS = [
   ['apps/estompe/android/', ['app']],
   ['apps/estompe/macos/', ['app']],
   ['apps/virage/', ['virage']],
+  ['apps/taniere/', ['taniere-app']],
 ]
 
 /** @param {string[]} files chemins modifiés par la fusion @returns {string[]} */

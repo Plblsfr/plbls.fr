@@ -20,7 +20,7 @@ export const MENU: { groupe: string; pages: Page[] }[] = [
     { id: 'journal', nom: 'Journal', icone: 'list', onglets: [['services', 'Services'], ['administration', 'Administration']] },
   ] },
   { groupe: 'Tanière', pages: [
-    { id: 'reglages', nom: 'Réglages', icone: 'reglages', onglets: [['administrateurs', 'Administrateurs'], ['composants', 'Composants']] },
+    { id: 'reglages', nom: 'Réglages', icone: 'reglages', onglets: [['administrateurs', 'Administrateurs'], ['telephones', 'Téléphones'], ['composants', 'Composants']] },
   ] },
 ]
 

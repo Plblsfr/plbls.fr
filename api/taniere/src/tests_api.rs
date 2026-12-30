@@ -127,6 +127,76 @@ async fn le_verrou_se_ferme_sans_activite() {
 }
 
 #[tokio::test]
+async fn un_telephone_enregistre_ouvre_le_verrou_par_sa_signature() {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    use ring::{
+        rand::SystemRandom,
+        signature::{ECDSA_P256_SHA256_ASN1_SIGNING, EcdsaKeyPair, KeyPair},
+    };
+    let Some(e) = env().await else { return };
+    let hasard = SystemRandom::new();
+    let paire = || {
+        let der = EcdsaKeyPair::generate_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, &hasard).unwrap();
+        EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, der.as_ref(), &hasard).unwrap()
+    };
+    let (bonne, autre) = (paire(), paire());
+    let signer = |p: &EcdsaKeyPair, defi: &str| json!({"signature": STANDARD.encode(p.sign(&hasard, defi.as_bytes()).unwrap())});
+    let nouveau = json!({"name": "Pixel", "key": STANDARD.encode(bonne.public_key())});
+    let base = "/api/verrou/appareils";
+    let ferme = e.envoyer("camille", "POST", base, &nouveau).await;
+    assert_eq!(ferme.json()["error"], "locked");
+    for faux in [
+        json!({"name": "Pixel", "key": "AAAA"}),
+        json!({"name": " ", "key": nouveau["key"]}),
+    ] {
+        let r = e.envoyer("root", "POST", base, &faux).await;
+        assert_eq!(r.statut, StatusCode::BAD_REQUEST);
+    }
+    let r = e.envoyer("root", "POST", base, &nouveau).await;
+    assert_eq!(r.statut, StatusCode::CREATED);
+    let id = r.json()["id"].as_str().unwrap().to_string();
+    let (chemin_defi, chemin_ouvrir) = (format!("{base}/{id}/defi"), format!("{base}/{id}/ouvrir"));
+    let defier = async || {
+        let r = e.envoyer("root", "POST", &chemin_defi, &json!({})).await;
+        r.json()["challenge"].as_str().unwrap().to_string()
+    };
+    let ouvrir = async |preuve: &Value| {
+        let r = e.envoyer("root", "POST", &chemin_ouvrir, preuve).await;
+        (r.statut, r.json()["error"].as_str().map(str::to_string))
+    };
+    let refus = (StatusCode::FORBIDDEN, Some("device_refused".to_string()));
+
+    e.appel("root", "DELETE", "/api/verrou", Some(URL), None)
+        .await;
+    assert_eq!(e.get("root", base).await.json()["error"], "locked");
+    assert_eq!(ouvrir(&signer(&bonne, "sans défi")).await, refus);
+    let defi = defier().await;
+    assert_eq!(ouvrir(&signer(&autre, &defi)).await, refus);
+    assert_eq!(ouvrir(&signer(&bonne, &defi)).await, refus);
+    assert_eq!(e.get("root", "/api/moi").await.json()["error"], "locked");
+    let preuve = signer(&bonne, &defier().await);
+    assert_eq!(ouvrir(&preuve).await, (StatusCode::NO_CONTENT, None));
+    assert_eq!(e.get("root", "/api/moi").await.statut, StatusCode::OK);
+    assert_eq!(ouvrir(&preuve).await, refus);
+
+    e.ouvrir("camille", "123456").await;
+    assert_eq!(e.get("camille", base).await.json(), json!([]));
+    for (methode, chemin) in [("POST", &chemin_defi), ("DELETE", &format!("{base}/{id}"))] {
+        let r = e.envoyer("camille", methode, chemin, &json!({})).await;
+        assert_eq!(r.statut, StatusCode::NOT_FOUND, "{chemin}");
+    }
+    let liste = e.get("root", base).await.json();
+    assert_eq!(liste[0]["name"], "Pixel");
+    assert!(liste[0]["used_at"].is_string());
+    let r = e
+        .envoyer("root", "DELETE", &format!("{base}/{id}"), &json!({}))
+        .await;
+    assert_eq!(r.statut, StatusCode::NO_CONTENT);
+    let r = e.envoyer("root", "POST", &chemin_defi, &json!({})).await;
+    assert_eq!(r.statut, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
 async fn le_relais_porte_le_jeton_et_rien_du_navigateur() {
     let Some(e) = env().await else { return };
     let v = json!({"a": 1});

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/racine" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/papier">
+
+  <WebView android:id="@+id/page" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="invisible" />
+
+  <ImageView android:id="@+id/attente" android:layout_width="96dp" android:layout_height="96dp" android:layout_gravity="center" android:importantForAccessibility="no" android:src="@drawable/logo" />
+
+  <ScrollView android:id="@+id/absente" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/papier" android:clickable="true" android:fillViewport="true" android:visibility="gone">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="vertical" android:padding="28dp">
+      <ImageView android:layout_width="84dp" android:layout_height="84dp" android:importantForAccessibility="no" android:src="@drawable/logo" />
+      <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:accessibilityHeading="true" android:text="@string/absente_titre" android:textColor="@color/encre" android:textFontWeight="700" android:textSize="26sp" />
+      <TextView android:id="@+id/explication" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:layout_marginBottom="16dp" android:lineSpacingMultiplier="1.2" android:textColor="@color/encre_2" android:textSize="16sp" />
+      <Button android:id="@+id/tailscale" style="@style/Bouton" android:backgroundTint="@color/encre" android:textColor="@color/encre_inverse" />
+      <Button android:id="@+id/reessayer" style="@style/Bouton" android:backgroundTint="@color/papier_2" android:text="@string/reessayer" android:textColor="@color/encre" />
+    </LinearLayout>
+  </ScrollView>
+</FrameLayout>

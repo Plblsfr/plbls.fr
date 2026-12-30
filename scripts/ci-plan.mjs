@@ -39,6 +39,7 @@ const APPS = {
       'api/estompe/core/updates.json', 'api/estompe/dictee/**'],
   },
   virage: { composant: 'virage', cle: 'VIRAGE', verifie: ['apps/virage/**', 'plbls.env'], chemins: ['apps/virage/**', 'plbls.env'] },
+  taniere: { composant: 'taniere-app', cle: 'TANIERE', verifie: ['apps/taniere/**', 'plbls.env'], chemins: ['apps/taniere/**', 'plbls.env'] },
 }
 
 export const COMPOSANTS = {
@@ -47,6 +48,7 @@ export const COMPOSANTS = {
   'estompe-api': { version: 'api', images: ['estompe', 'estompe-dictee'] },
   'estompe-app': { version: 'app', images: ['web'] },
   virage: { version: 'virage' },
+  'taniere-app': { version: 'taniere-app' },
 }
 
 const PAQUETS = { security: 'auth-gateway' }
@@ -143,8 +145,9 @@ export function planLivraison(publier) {
   const tags = new Set(git('tag', '--list').split('\n'))
   const ici = publier ? new Set(git('tag', '--points-at', 'HEAD').split('\n')) : new Set()
   const noms = Object.keys(COMPOSANTS).filter((c) => {
-    const tag = `${c}-v${versions[COMPOSANTS[c].version]}`
-    return !tags.has(tag) || ici.has(tag)
+    const version = versions[COMPOSANTS[c].version]
+    const tag = `${c}-v${version}`
+    return version && (!tags.has(tag) || ici.has(tag))
   })
   const projets = Object.keys(APPS).filter((p) => noms.includes(APPS[p].composant))
   const images = noms.flatMap((c) => (COMPOSANTS[c].images ?? []).map((nom) => descriptionImage(nom, publier ? versions[COMPOSANTS[c].version] : '')))

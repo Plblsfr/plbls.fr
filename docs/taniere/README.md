@@ -17,6 +17,7 @@ flowchart LR
 |---|---|
 | [`api/taniere`](../../api/taniere/README.md) | service Rust, sert aussi l'interface |
 | [`web/taniere`](../../web/taniere/README.md) | interface Svelte |
+| [`apps/taniere/android`](../../apps/taniere/android) | [appli Android](android.md) |
 | [`openapi.yaml`](openapi.yaml) | routes, vérifiées par un test |
 | [`deploy/applis/taniere.yml`](../../deploy/applis/taniere.yml) | compose et secrets |
 
@@ -35,6 +36,7 @@ flowchart LR
   O[Ouvrir Tanière] --> V{Verrou}
   V -->|clé d'accès| S[security vérifie]
   V -->|mot de passe et code A2F| S
+  V -->|empreinte, dans l'appli Android| T
   S --> T[Ouverte pour cette session]
   T -->|TANIERE_VERROU_MINUTES sans geste, bouton Verrouiller, ou redémarrage| V
 ```
@@ -47,7 +49,7 @@ flowchart LR
 | Perdu | Comment rentrer |
 |---|---|
 | La clé d'accès | mot de passe et code A2F |
-| Le téléphone | clé d'accès ; sinon se reconnecter à Plbls avec un code de secours et, dans les dix minutes, retirer puis réactiver la double authentification |
+| Le téléphone | le retirer dans Réglages › Téléphones. Pour rentrer : clé d'accès ; sinon se reconnecter à Plbls avec un code de secours et, dans les dix minutes, retirer puis réactiver la double authentification |
 | Tout | console Keycloak : [supprimer *otp*](../security/keycloak.md#compte-depuis-plblsfr), puis la réactiver dans Plbls |
 
 ## Pages

@@ -4,6 +4,7 @@ use std::time::Duration;
 use sqlx::PgPool;
 
 use crate::{
+    appareils::Defis,
     config::Config,
     coolify::Coolify,
     deploiement::{Delais, Livraison},
@@ -20,6 +21,7 @@ pub struct Inner {
     relais: reqwest::Client,
     entrees: Entrees,
     verrous: Verrous,
+    defis: Defis,
     coolify: Option<Coolify>,
     depot: Option<Depot>,
     livraison: Mutex<Option<Livraison>>,
@@ -46,6 +48,7 @@ impl AppState {
         Self(Arc::new(Inner {
             entrees: Entrees::default(),
             verrous: Verrous::default(),
+            defis: Defis::default(),
             coolify: cfg.coolify.as_ref().map(Coolify::new),
             depot: cfg.depot.as_ref().map(Depot::new),
             livraison: Mutex::default(),
@@ -80,6 +83,10 @@ impl AppState {
 
     pub fn verrous(&self) -> &Verrous {
         &self.0.verrous
+    }
+
+    pub fn defis(&self) -> &Defis {
+        &self.0.defis
     }
 
     pub fn coolify(&self) -> Option<&Coolify> {
