@@ -92,9 +92,9 @@ export function markedProgress(i: Pick<FilmItem, 'progress' | 'duration'>, seen:
 
 export const resumeKey = (i: Pick<FilmItem, 'id' | 'series_id'>): string => i.series_id ?? i.id
 
-export function pickEpisode(episodes: FilmItem[]): FilmItem | undefined {
+export function pickEpisode(episodes: FilmItem[], reprise: FilmItem[] = []): FilmItem | undefined {
   const lisibles = episodes.filter((e) => e.available !== false)
-  return lisibles.find((e) => e.progress && !e.progress.seen && e.progress.position > 0) ?? lisibles.find((e) => !e.progress?.seen) ?? lisibles[0]
+  return lisibles.find((e) => reprise.some((r) => r.id === e.id)) ?? lisibles.find((e) => e.progress && !e.progress.seen && e.progress.position > 0) ?? lisibles.find((e) => !e.progress?.seen) ?? lisibles[0]
 }
 
 export const NEXT_COUNTDOWN = 10

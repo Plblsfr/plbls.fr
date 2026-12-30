@@ -28,7 +28,7 @@
 
   const episodes = $derived(seasons[shown]?.episodes ?? [])
   const tous = $derived(seasons.flatMap((s) => s.episodes))
-  const next = $derived(pickEpisode(tous))
+  const next = $derived(pickEpisode(tous, films.resume))
   const play = $derived(item?.kind === 'series' ? next : item && item.available !== false ? item : undefined)
   const cinema = messagerie()?.cinema
   const seance = $derived(cinema?.ouvert() ? cinema.seance([...(play ? [play.id] : []), ...tous.map((e) => e.id)]) : undefined)

@@ -201,9 +201,12 @@ pub async fn reprise(State(state): State<AppState>, p: Personne) -> Result<Respo
          ),
          retirees AS (SELECT titre_id, retire_le FROM reprises_retirees WHERE sub = $1),
          commences AS (
-            SELECT pr.titre_id AS id, pr.maj FROM progression pr JOIN titres x ON x.id = pr.titre_id
+            SELECT DISTINCT ON (coalesce(x.serie_id, x.id)) pr.titre_id AS id, pr.maj FROM progression pr JOIN titres x ON x.id = pr.titre_id
             WHERE pr.sub = $1 AND NOT pr.termine AND pr.position > 0 AND x.present
               AND NOT EXISTS (SELECT 1 FROM retirees r WHERE r.titre_id = coalesce(x.serie_id, x.id) AND r.retire_le >= pr.maj)
+              AND NOT EXISTS (SELECT 1 FROM vues w JOIN titres a ON a.id = w.titre_id
+                WHERE a.serie_id = x.serie_id AND (a.saison, a.episode) > (x.saison, x.episode) AND w.le > pr.maj)
+            ORDER BY coalesce(x.serie_id, x.id), pr.maj DESC
          ),
          dernier AS (
             SELECT DISTINCT ON (e.serie_id) e.serie_id, e.saison, e.episode, v.le
