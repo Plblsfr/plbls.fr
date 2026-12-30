@@ -67,6 +67,8 @@ export class MicProcessor implements TrackProcessor<Track.Kind.Audio, AudioProce
   processedTrack?: MediaStreamTrack
   private nodes: AudioNode[] = []
   private rn?: { destroy(): void }
+  private df?: AudioWorkletNode
+  private economie = false
   moteur?: MoteurBruit
   private gain?: GainNode
   private gate?: GainNode
@@ -80,6 +82,11 @@ export class MicProcessor implements TrackProcessor<Track.Kind.Audio, AudioProce
   setGain(v: number) {
     this.gainLevel = v
     if (this.gain) this.gain.gain.value = v
+  }
+
+  setEconomie(on: boolean) {
+    this.economie = on
+    this.df?.port.postMessage({ type: 'setEnabled', value: !on })
   }
 
   /**
@@ -130,6 +137,8 @@ export class MicProcessor implements TrackProcessor<Track.Kind.Audio, AudioProce
   private async noeudBruit(ctx: AudioContext): Promise<AudioNode> {
     try {
       const node = await noeudDeepFilter(ctx)
+      this.df = node
+      if (this.economie) this.setEconomie(true)
       this.moteur = 'deepfilternet'
       return node
     } catch (e) {
@@ -151,6 +160,7 @@ export class MicProcessor implements TrackProcessor<Track.Kind.Audio, AudioProce
     this.nodes.forEach((n) => n.disconnect())
     this.nodes = []
     this.rn = undefined
+    this.df = undefined
     this.moteur = undefined
     this.gain = undefined
     this.gate = undefined
