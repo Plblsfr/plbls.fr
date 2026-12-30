@@ -1,0 +1,4 @@
+#!/bin/sh
+ici="$(dirname "$(readlink -f "$0")")"
+unshare --user true 2>/dev/null || set -- --no-sandbox "$@"
+exec "$ici/plbls" "$@"

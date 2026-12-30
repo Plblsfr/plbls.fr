@@ -4,7 +4,7 @@ Tout Plbls dans un dépôt : API en Rust, interfaces en Svelte, apps natives.
 
 ```mermaid
 flowchart LR
-  A[Web, Windows, Mac, Android] --> S[security : connexion]
+  A[Web, Windows, Mac, Linux, Android] --> S[security : connexion]
   S --> E[Services]
   E --> AE[aegis : droits]
   E -->|évènements| SA[sablier : statistiques]

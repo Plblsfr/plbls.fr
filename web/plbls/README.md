@@ -1,6 +1,6 @@
 # Plbls : l'interface
 
-Svelte 5, Vite et TypeScript. Le même code fait le site, la PWA et les apps Windows, Mac et Android.
+Svelte 5, Vite et TypeScript. Le même code fait le site, la PWA et les apps Windows, Mac, Linux et Android.
 
 ```mermaid
 flowchart TB

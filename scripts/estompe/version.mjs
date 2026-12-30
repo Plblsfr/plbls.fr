@@ -30,6 +30,7 @@ const ELEMENTS = [
   ['apps/estompe/windows/', ['app']],
   ['apps/estompe/android/', ['app']],
   ['apps/estompe/macos/', ['app']],
+  ['apps/estompe/linux/', ['app']],
   ['apps/virage/', ['virage']],
   ['apps/taniere/', ['taniere-app']],
 ]

@@ -1,5 +1,5 @@
 // Politique de mise à jour d'une plateforme, lue dans api/estompe/core/updates.json (le même fichier que l'API pour son refus 426).
-// Usage : node scripts/estompe/update-policy.mjs <web|android|windows|macos> → JSON fusionné dans latest.json, mac.json, android.json et web.json.
+// Usage : node scripts/estompe/update-policy.mjs <web|android|windows|macos|linux> → JSON fusionné dans latest.json, mac.json, linux.json, android.json et web.json.
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
@@ -13,6 +13,6 @@ export function policy(platform, src = JSON.parse(readFileSync(FILE, 'utf8'))) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const platform = process.argv[2]
-  if (!['web', 'android', 'windows', 'macos'].includes(platform)) { console.error('plateforme : web, android, windows ou macos'); process.exit(1) }
+  if (!['web', 'android', 'windows', 'macos', 'linux'].includes(platform)) { console.error('plateforme : web, android, windows, macos ou linux'); process.exit(1) }
   console.log(JSON.stringify(policy(platform)))
 }

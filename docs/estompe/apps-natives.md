@@ -1,19 +1,21 @@
-# Apps Windows, Mac, Android et iPhone
+# Apps Windows, Mac, Linux, Android et iPhone
 
-Le front de [`web/plbls`](../../web/plbls/README.md) dans une coque Tauri 2. Seule l'app Android a aussi une version pour le [Play Store](#play-store).
+Le front de [`web/plbls`](../../web/plbls/README.md) dans une coque Tauri 2, ou Electron sous Linux. Seule l'app Android a aussi une version pour le [Play Store](#play-store).
 
 | | Dossier | Fichier livré | Client Keycloak |
 |---|---|---|---|
 | Windows | `apps/estompe/windows` | installeur NSIS | `plbls-desktop` |
 | Mac | `apps/estompe/macos`, avec le `src-tauri` de Windows | dmg universel, macOS 14 ou plus | `plbls-desktop` |
+| Linux | `apps/estompe/linux` | AppImage x86_64, Arch et les autres | `plbls-desktop` |
 | Android | `apps/estompe/android` | APK arm64, et AAB pour le Play Store | `plbls-android` |
 | iPhone | aucun | la PWA : Safari › Partager › « Sur l'écran d'accueil » | |
 
-Les adresses sont lues dans `plbls.env` **à la construction**. Une variable `VITE_…` de l'environnement l'emporte. L'origine de chaque app doit être dans les `*ALLOWED_ORIGINS` : `https://tauri.localhost`, et `tauri://localhost` pour le Mac.
+Les adresses sont lues dans `plbls.env` **à la construction**. Une variable `VITE_…` de l'environnement l'emporte. L'origine de chaque app doit être dans les `*ALLOWED_ORIGINS` : `https://tauri.localhost`, et `tauri://localhost` pour le Mac et Linux.
 
 ```sh
 just estompe-windows-dev                          # « Estompe Dev », à côté de l'app installée
 apps/estompe/macos/scripts/release-macos.sh       # sur un Mac
+node apps/estompe/linux/scripts/construire.mjs    # demande squashfs-tools
 apps/estompe/android/scripts/release-android.sh   # JDK 17, SDK Android, NDK 28, cible Rust aarch64-linux-android
 ```
 
@@ -37,6 +39,7 @@ sequenceDiagram
 |---|---|---|
 | Windows | `http://127.0.0.1:<port>/callback` | Credential Manager |
 | Mac | `http://127.0.0.1:<port>/callback` | trousseau |
+| Linux | `http://127.0.0.1:<port>/callback` | trousseau du bureau (KWallet, GNOME Keyring) ; sans trousseau, en mémoire seulement |
 | Android | `fr.plbls.estompe:/callback`, à accepter dans le client Keycloak | Keystore, côté Kotlin (`Session.kt`), jamais donné à la page |
 
 - Le jeton d'accès reste en mémoire.
@@ -61,6 +64,7 @@ flowchart TD
 |---|---|
 | `latest.json` | Windows, signature Tauri. Le Mac y figure aussi quand il a la même version, pour les apps d'avant `mac.json` |
 | `mac.json` | Mac, signature Tauri. Sa version peut être plus ancienne : [cadence](ci.md#cadence) |
+| `linux.json` | Linux, version et signature Tauri de `Plbls.AppImage` |
 | `android.json` | Android, version et SHA-256 |
 | `web.json` | web et PWA |
 
@@ -72,7 +76,7 @@ Forcer une mise à jour : [`docs/release.md`](../release.md#forcer-une-mise-à-j
 
 | Clé | Fichier | Secrets de la CI |
 |---|---|---|
-| Windows et Mac | `~/.tauri/estompe.key` | `TAURI_SIGNING_PRIVATE_KEY` |
+| Windows, Mac et Linux | `~/.tauri/estompe.key` | `TAURI_SIGNING_PRIVATE_KEY` |
 | Android | `~/.android/estompe.jks` | `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, et la variable `ANDROID_APK=1` |
 
 Créer celle d'Android, une seule fois :
@@ -111,6 +115,24 @@ Essai sans compte Apple, donc signature ad hoc :
 - L'app doit être dans Applications, pas ouverte depuis le dmg.
 - Absents : fenêtre par-dessus les jeux, clips, IA locale, dictée sur l'appareil, jeu en cours, dossier de téléchargement.
 - Seule la PR de livraison la compile.
+
+## Linux
+
+Electron et non Tauri : le moteur web de Tauri sous Linux (WebKitGTK) est livré sans WebRTC, donc sans vocal ni partage d'écran.
+
+```mermaid
+flowchart LR
+  F["Front, `--mode linux`"] -->|"invoke, les mêmes commandes que Tauri"| P[preload.cjs]
+  P --> M["main.mjs : connexion, trousseau, téléchargements, mise à jour"]
+```
+
+- `Plbls.AppImage` : la rendre exécutable, l'ouvrir. Elle s'ajoute au menu des applications et se remplace elle-même à chaque mise à jour : la garder dans un dossier où l'on peut écrire.
+- Elle demande GTK 3, NSS, CUPS et ALSA, présents sur un bureau courant (sur Arch : `gtk3 nss libcups alsa-lib`), et `fusermount3` (`fuse3`). Sans ce dernier : `APPIMAGE_EXTRACT_AND_RUN=1 ./Plbls.AppImage`.
+- Partage d'écran : sélecteur du bureau sous Wayland (`xdg-desktop-portal` et celui du bureau), liste de Plbls sous X11.
+- Sans les espaces de noms utilisateur, `AppRun` démarre sans le bac à sable de Chromium.
+- Sans trousseau, il faut se reconnecter à chaque lancement.
+- Fermer la fenêtre garde Plbls dans la zone de notification ; Ctrl+Q quitte.
+- Absents : son du partage d'écran, touche pour parler hors de la fenêtre, fenêtre par-dessus les jeux, clips, IA locale, dictée sur l'appareil, jeu en cours.
 
 ## Android
 
