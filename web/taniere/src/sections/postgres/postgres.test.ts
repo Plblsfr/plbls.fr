@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleDe, type Colonne, colonneVide, ordres, saisieDe, type Table, valeur } from './postgres'
+import { bilan, cleDe, type Colonne, colonneVide, type Essai, ordres, saisieDe, type Table, valeur } from './postgres'
 
 const l = { serveur: 's', base: 'b', schema: 'public', table: 'a"b' }
 const colonne = (c: Partial<Colonne> = {}): Colonne => ({ name: 'prix', type: 'integer', required: false, default: null, computed: false, automatic: false, ...c })
@@ -28,5 +28,16 @@ describe('ordres SQL', () => {
   it('retrouve la clé d’une ligne', () => {
     const t = { columns: [colonne({ name: 'x' }), colonne({ name: 'id' })], key: ['id'] } as Table
     expect(cleDe(t, ['a', '7'])).toEqual({ id: '7' })
+  })
+})
+
+describe('bilan', () => {
+  it('ne dit bon que si toutes les bases sont revenues sans erreur', () => {
+    const base = { name: 'a', state: 'ok' as const, tables: 2, rows: 5, live_tables: 2 }
+    const e = (c: Partial<Essai>): Essai => ({ source: 's', copy_made_at: '', started_at: '', finished_at: '', step: 'menage', error: null, databases: [base], cleaned: true, ...c })
+    expect(bilan(e({}))).toMatchObject({ ok: true, texte: '1 base, 2 tables, 5 lignes.' })
+    expect(bilan(e({ databases: [] })).ok).toBe(false)
+    expect(bilan(e({ error: 'ERROR:  x' })).ok).toBe(false)
+    expect(bilan(e({ databases: [base, { ...base, name: 'b', state: 'missing' }] }))).toMatchObject({ ok: false, texte: 'b : absente de la copie' })
   })
 })

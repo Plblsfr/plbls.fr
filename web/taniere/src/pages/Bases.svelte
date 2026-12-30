@@ -3,6 +3,7 @@
   import { completerEntete } from '$socle/lib/entete.svelte'
   import { hrefs, type Lieu as Ici, router } from '../lib/route.svelte'
   import Colonnes from '../sections/postgres/Colonnes.svelte'
+  import Essai from '../sections/postgres/Essai.svelte'
   import { etat, faire } from '../sections/postgres/etat.svelte'
   import { type Base, colonneVide, GENRES, ordres, type Schema, type Serveur } from '../sections/postgres/postgres'
   import Requete from '../sections/postgres/Requete.svelte'
@@ -67,6 +68,7 @@
               </li>
             {/each}
           </ul>
+          <Essai serveur={s.name} />
         {/if}
       </section>
     {/each}

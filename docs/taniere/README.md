@@ -200,6 +200,23 @@ flowchart LR
 - Aucune copie n'est faite avant une suppression.
 - Le journal garde qui, où et le début de l'ordre (`DROP TABLE`), jamais les valeurs.
 
+### Essai d'une sauvegarde
+
+```mermaid
+flowchart LR
+  S[Dernière copie sur le S3] -->|import de Coolify| B[Base temporaire]
+  R[Vrai serveur] -->|lecture seule| C{Mêmes bases ?}
+  B -->|tables et lignes comptées| C
+  C --> X[Résultat gardé, base temporaire supprimée]
+```
+
+- « Essayer cette copie » demande une preuve récente. Un seul essai à la fois.
+- Seules les copies complètes (« All databases », `pg-dump-all-…gz`) sont proposées, 10 Gio au plus (limite de Coolify). La base `coolify` n'en fait pas partie.
+- L'essai échoue si une base du serveur manque dans la copie, si elle y est vide, ou si PostgreSQL signale une erreur. Une base créée après la copie compte comme manquante.
+- La base temporaire naît dans le projet `TANIERE_ESSAI_PROJET` de Coolify, avec la version du vrai serveur. Elle contient toutes les données, Keycloak compris, le temps de l'essai : elle n'est jamais publiée et son mot de passe est tiré au hasard.
+- Rien n'est restauré s'il ne reste pas assez de place : la taille des bases, trois fois celle de la copie, et `TANIERE_ESSAI_DISQUE_GO`.
+- Si Tanière redémarre pendant un essai, elle supprime la base temporaire en revenant.
+
 ## Mise en service
 
 1. Keycloak : créer le rôle de realm `administrateur`, le donner aux administrateurs, qui activent leur double authentification dans Plbls.

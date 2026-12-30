@@ -8,6 +8,8 @@ const TABLE = { kind: 'r', columns: [colonne('id', { type: 'bigint', required: t
 async function simuler(page: Page) {
   const ordres: string[] = []
   let prouve = false
+  const essais: string[] = []
+  let lectures = 0
   await page.route('**/api/**', (r) => {
     const q = r.request()
     const chemin = decodeURIComponent(new URL(q.url()).pathname)
@@ -15,6 +17,14 @@ async function simuler(page: Page) {
     if (chemin === '/api/attente') return r.fulfill({ json: { total: 0, missing: [], access: [], reports: [], monitors: [], alerts: [] } })
     if (chemin === '/api/verrou/defi') return r.fulfill({ json: { passkey: null, otp: true } })
     if (chemin === '/api/verrou') { prouve = true; return r.fulfill({ status: 204 }) }
+    if (chemin === '/api/essais/principal') {
+      const copies = [{ source: 'maison-0/postgres-abc', size: 90_000_000, made_at: '2026-12-30T03:15:00Z' }]
+      const essai = { source: copies[0].source, copy_made_at: copies[0].made_at, started_at: '2026-12-30T20:00:00Z', finished_at: null, step: 'restauration', error: null, databases: [], cleaned: false }
+      if (q.method() === 'POST' && !prouve) return r.fulfill({ status: 403, json: { error: 'proof_required', message: 'Confirme.' } })
+      if (q.method() === 'POST') { essais.push(q.postDataJSON().source); lectures = 0; return r.fulfill({ status: 202, json: {} }) }
+      if (!essais.length) return r.fulfill({ json: { copies, last: null } })
+      return r.fulfill({ json: lectures++ ? { copies, last: { ...essai, finished_at: '2026-12-30T20:03:00Z', cleaned: true, databases: [{ name: 'carnet', state: 'ok', tables: 12, rows: 3400, live_tables: 13 }, { name: 'photos', state: essais.length > 1 ? 'missing' : 'ok', tables: 4, rows: 80, live_tables: 4 }] } } : { copies: [], last: essai } })
+    }
     if (chemin === '/api/postgres') return r.fulfill({ json: [{ name: 'principal', base: 'postgres', error: null, databases: [{ name: 'carnet', owner: 'camille', size: 8_000_000 }] }, { name: 'medias', base: 'postgres', error: 'Ce serveur ne répond pas.', databases: [] }] })
     if (q.method() === 'POST') {
       if (!prouve) return r.fulfill({ status: 403, json: { error: 'proof_required', message: 'Confirme.' } })
@@ -59,6 +69,29 @@ test('une ligne se modifie après une nouvelle preuve, demandée une seule fois'
   await page.getByRole('button', { name: 'Supprimer', exact: true }).click()
   await expect(page.getByText('Table supprimée')).toBeVisible()
   expect(ordres[1]).toBe('DROP TABLE "public"."notes"')
+})
+
+test('une copie s’essaie et son résultat se lit, bon ou mauvais', async ({ page }) => {
+  await simuler(page)
+  await page.goto('/#/bases')
+  const essayer = async (prouver = false) => {
+    await page.getByRole('button', { name: 'Essayer cette copie' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Essayer', exact: true }).click()
+    if (prouver) {
+      await page.getByLabel('Mot de passe').fill('secret')
+      await page.getByLabel('Code de double authentification').fill('123456')
+      await page.getByRole('button', { name: 'Confirmer avec le code' }).click()
+    }
+    await expect(page.getByText('Restauration de la copie.')).toBeVisible()
+  }
+  await essayer(true)
+  await expect(page.getByText('Cette copie se restaure bien')).toBeVisible()
+  await expect(page.getByText(/2 bases, 16 tables, 3\s480 lignes/)).toBeVisible()
+  await page.getByText('Détail par base').click()
+  await expect(page.getByText(/12 tables \(13 aujourd’hui\)/)).toBeVisible()
+  expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => `${v.id} ${v.nodes[0].html}`)).toEqual([])
+  await essayer()
+  await expect(page.getByRole('alert').filter({ hasText: 'photos : absente de la copie' })).toBeVisible()
 })
 
 for (const adresse of ['/#/bases', '/#/bases/principal/carnet', '/#/bases/principal/carnet/public/notes']) {
