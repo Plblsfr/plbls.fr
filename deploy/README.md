@@ -1,14 +1,17 @@
 # Déploiement
 
-Un compose de dev pour tout le dépôt, et un compose de production par service. Keycloak, PostgreSQL, la stack média et Vault sont dans le dépôt privé `plbls.fr-infra`.
+Un compose de dev pour tout le dépôt, et un compose de production par service. Ce dépôt est public : ni secret, ni adresse IP, ni chemin du serveur ici. L'image de Keycloak et la doc du serveur sont dans le dépôt privé `plbls.fr-infra`.
 
 | Fichier | Rôle |
 |---|---|
-| [`docker-compose.dev.yml`](docker-compose.dev.yml), [`dev.env`](dev.env) | dev, valeurs factices |
-| `<projet>/docker-compose.<service>.yml` | production, une ressource par service |
+| [`socle/`](socle) | production : `postgres`, `redis`, `keycloak` |
+| [`applis/`](applis) | production : les services de Plbls, et ceux qu'ils sont seuls à utiliser (`livekit`, `valhalla`, `photon`…) |
+| [`medias/`](medias) | production : Radarr, Sonarr, Prowlarr, qBittorrent… |
+| [`dev/`](dev/compose.yml) | dev, valeurs factices ([`dev.env`](dev/dev.env)) |
+| [`vps/`](vps), [`ci/`](ci/Dockerfile) | agent de Sentinelle sur le serveur, image des jobs de CI |
 | [`../plbls.env`](../plbls.env) | valeurs non secrètes de production, copiées dans chaque image |
 | [`../variables.toml`](../variables.toml) | **liste de toutes les variables** : rôle, services, secret ou non |
-| [`.env.example`](.env.example), `<projet>/.env.example` | secrets, en références Vault |
+| [`.env.example`](.env.example), `<famille>/.env.example` | secrets, en références Vault, et valeurs propres au serveur |
 
 ## Dev
 
@@ -42,13 +45,14 @@ flowchart TB
 
 | Réseau | Qui |
 |---|---|
-| `plbls-net` | tous |
-| `postgres-net` | les backends qui ont une base |
+| `plbls-net` | `applis/`, `redis` et `keycloak` |
+| `postgres-net` | `postgres`, `arr-postgres` et ceux qui y ont une base |
 | `redis-net` | `redis`, `auth-gateway`, `aegis`, `estompe-api`, `entracte-api`, `escale-api`, `sablier-api` |
-| `PROXY_NETWORK` | `auth-gateway` et `livekit`, avec Keycloak |
-| `MEDIAS_NETWORK` | `entracte-api` et `regie-api` |
+| `PROXY_NETWORK` | `auth-gateway`, `livekit` et `keycloak` |
+| `MEDIAS_NETWORK` | la stack média, `entracte-api` et `regie-api` |
+| `prive-net` | les interfaces privées des outils : Radarr, Sonarr, Prowlarr, qBittorrent |
 
-`plbls-net` et `redis-net` se créent une fois : `docker network create <nom>`. Aucun service n'en attend un autre pour démarrer.
+Ces réseaux se créent une fois : `docker network create <nom>`. Aucun service n'en attend un autre pour démarrer.
 
 ### Domaines et ports
 
@@ -69,6 +73,24 @@ En attendant, Escale répond 502 pour ce qui en dépend.
 
 Reconstruire la carte à la main : supprimer l'ancien PBF du volume, `VALHALLA_FORCE_REBUILD=True`, redéployer, puis **remettre `False`**.
 
+### Stack média
+
+```mermaid
+flowchart LR
+  P[prowlarr] --> R[radarr] & S[sonarr]
+  R & S --> Q[qbittorrent]
+  R & S --> D[(arr-postgres)]
+  C[recyclarr] -->|profils| R & S
+  X[cross-seed] --> P & Q
+  Q -->|tout son trafic| G[gluetun, VPN] --> I[Internet]
+```
+
+- `qbittorrent.yml` réunit gluetun, qBittorrent et cross-seed : qBittorrent n'a pas d'autre réseau que celui du VPN. Les autres l'appellent toujours `qbittorrent:8080`.
+- Radarr, Sonarr et qBittorrent voient `MEDIAS_DOSSIER` au même endroit, `/data`. Deux montages séparés empêcheraient les liens physiques et doubleraient la place prise.
+- Une version ne redescend pas : Radarr, Sonarr et Prowlarr font évoluer leur base au démarrage.
+- `arr-postgres` neuf : créer les comptes `radarr` et `sonarr`, et leurs bases `-main` et `-log`, avant de les démarrer.
+- `RECYCLARR_FICHIER` et `CROSS_SEED_DOSSIER` sont encore des fichiers posés sur le serveur.
+
 ### Redis
 
 Deux utilisateurs : le compte commun (`REDIS_PASSWORD`), et `sablier` (`SABLIER_REDIS_PASSWORD`), limité à la file de statistiques `sablier:*`. Aucun autre service n'écrit sous ce préfixe.
@@ -84,7 +106,7 @@ flowchart LR
 
 - **Pas de valeur de secours** : une variable absente ou invalide arrête le service, qui la nomme.
 - Une variable vide garde la valeur de `plbls.env`. Exception : `RUST_LOG`, qui vide coupe les journaux.
-- Les backends Rust et `web` reçoivent tout le `.env` de leur ressource. N'y mettre que leurs variables. `redis`, `livekit`, `valhalla` et `photon` ne reçoivent que celles citées dans leur compose.
+- Les backends Rust et `web` reçoivent tout le `.env` de leur ressource. N'y mettre que leurs variables. `livekit`, `valhalla`, `photon`, `socle/` et `medias/` ne reçoivent que celles citées dans leur compose.
 - Un secret s'écrit `${{vault.plbls.<secret>:<CLE>}}`, avec un secret `commun` et un par projet. Un champ absent fait échouer le déploiement.
 - Pas de `$` dans un secret. `openssl rand -hex 32` convient.
 - Changer un secret : dans Vault, puis redéployer les services qui le lisent.
@@ -92,8 +114,8 @@ flowchart LR
 
 **Ajouter une variable**
 
-1. Un nom que nul autre projet n'utilise, sans jamais donner deux noms à la même adresse.
-2. Valeur non secrète : `plbls.env` et `dev.env`. Secret : `<projet>/.env.example`, et Vault.
+1. Un nom que nul autre service n'utilise pour autre chose, sans jamais donner deux noms à la même adresse.
+2. Valeur non secrète : `plbls.env` et `dev.env`. Secret, ou valeur propre au serveur : `<famille>/.env.example`, et Vault pour un secret.
 3. Sa fiche dans `variables.toml` : `role`, `services`, et au besoin `secret`, `facultative`, `externe`, `perte`, `si_changee`, `rotation_jours`.
 4. Pour un service qui n'est ni un backend Rust ni `web` : l'ajouter à son compose.
 
@@ -114,11 +136,11 @@ Une ligne JSON par évènement (`api/commun/src/journal.rs`), filtrée par `RUST
 
 ### Protection des conteneurs
 
-`no-new-privileges` partout, `cap_drop: [ALL]` sauf Redis, `transcribe`, `valhalla` et `photon`, qui préparent leur volume en root. `read_only` pour les backends, sauf `entracte-api`, qui écrit ses transcodages. Images tierces épinglées par empreinte.
+`no-new-privileges` partout, `cap_drop: [ALL]` pour `applis/`, sauf `transcribe`, `valhalla` et `photon`, qui préparent leur volume en root. `read_only` pour les backends, sauf `entracte-api`, qui écrit ses transcodages. Images tierces épinglées par empreinte, mises à jour par Renovate.
 
 ### Volumes
 
-Ils prennent le nom du projet Compose (`docker volume ls`). Exception : `valhalla-data`, partagé avec `escale-api`, garde ce nom, ou celui de `VALHALLA_VOLUME`.
+Ils prennent le nom du projet Compose (`docker volume ls`). Exceptions : `valhalla-data`, partagé avec `escale-api`, garde ce nom, ou celui de `VALHALLA_VOLUME` ; Redis et les outils médias reprennent un volume existant (`REDIS_VOLUME`, `MEDIAS_VOLUMES`), et refusent de démarrer s'il manque.
 
 ```sh
 docker run --rm -v <ancien>:/de -v <nouveau>:/vers alpine cp -a /de/. /vers/

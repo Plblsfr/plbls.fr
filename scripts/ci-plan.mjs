@@ -95,7 +95,7 @@ export function planPr(complet) {
 
   const services = SERVICES_RUST.filter((s) =>
     touche(`api/${s}/**`, 'api/commun/**', `docs/${s}/openapi.yaml`, ...cargo, ...(s === 'aegis' ? [] : [SANS_MD])))
-  const api = touche('api/estompe/**', SANS_MD, 'deploy/estompe/.env.example', 'docs/estompe/openapi.yaml', 'scripts/estompe/paquets-cargo.sh', ...cargo, 'plbls.env')
+  const api = touche('api/estompe/**', SANS_MD, 'deploy/applis/.env.example', 'docs/estompe/openapi.yaml', 'scripts/estompe/paquets-cargo.sh', ...cargo, 'plbls.env')
   const catalogue = touche('docs/aegis/fonctionnalites.md')
   const paquets = (noms) => noms.map((s) => `-p ${PAQUETS[s] ?? s}`).join(' ')
   const legers = services.filter((s) => !TESTS_LOURDS.includes(s))
@@ -118,7 +118,7 @@ export function planPr(complet) {
     [estompe || touche('web/taniere/**', 'packages/ui/**', SANS_MD), 'web/taniere'],
   ].filter(([oui]) => npm || oui).map(([, espace]) => espace)
   const lint = touche('**/*.scss', '**/*.html', '**/*.js', '**/*.mjs', '**/*.cjs', '**/*.ts', '**/*.svelte', '**/*.css', '**/*.json', '**/*.sh', '**/*.py', '**/*.md',
-    '.nvmrc', '.shellcheckrc', 'biome.json', 'ruff.toml', 'justfile', 'scripts/**', 'deploy/*/docker-compose.*.yml', 'deploy/**/.env.example')
+    '.nvmrc', '.shellcheckrc', 'biome.json', 'ruff.toml', 'justfile', 'scripts/**', 'deploy/**')
 
   const modifies = complet ? [] : git('diff', '--name-only', 'HEAD^1', 'HEAD').split('\n')
   const images = complet ? [] : Object.keys(IMAGES).filter((nom) => !IMAGES[nom].natifs)

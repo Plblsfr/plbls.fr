@@ -40,7 +40,7 @@ test('refuse une valeur de secours pour une variable, pas une valeur vide', () =
 })
 
 test('les fichiers de code sont vérifiés, chaque exception a sa raison', () => {
-  for (const f of ['api/taniere/src/config.rs', 'deploy/web/docker-compose.web.yml', 'web/socle/lib/config.ts', '.github/workflows/ci.yml', 'api/security/config/default.toml']) assert.ok(!ignore(f), f)
+  for (const f of ['api/taniere/src/config.rs', 'deploy/applis/web.yml', 'web/socle/lib/config.ts', '.github/workflows/ci.yml', 'api/security/config/default.toml']) assert.ok(!ignore(f), f)
   for (const f of ['plbls.env', 'docs/a.md', 'web/plbls/src/lib/a.test.ts', 'api/taniere/src/testutil.rs']) assert.ok(ignore(f), f)
   assert.ok(EXCEPTIONS.every((e) => e.raison && e.fichier && e.ligne))
 })

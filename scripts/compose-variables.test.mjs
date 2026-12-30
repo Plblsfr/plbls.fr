@@ -2,29 +2,33 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { lireVariables } from './check-variables.mjs'
+import { basename } from 'node:path'
+import { COMPOSES, lireVariables } from './check-variables.mjs'
 
 const racine = new URL('..', import.meta.url)
 const lire = (chemin) => readFileSync(new URL(chemin, racine), 'utf8')
-const fichiers = execFileSync('git', ['ls-files', 'deploy/*/docker-compose.*.yml'], { cwd: racine, encoding: 'utf8' }).trim().split('\n')
-const exemples = execFileSync('git', ['ls-files', 'deploy/.env.example', 'deploy/*/.env.example'], { cwd: racine, encoding: 'utf8' }).trim().split('\n')
+const fichiers = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', ...COMPOSES], { cwd: racine, encoding: 'utf8' }).trim().split('\n')
+const exemples = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', 'deploy/.env.example', 'deploy/*/.env.example'], { cwd: racine, encoding: 'utf8' }).trim().split('\n')
 const cles = (chemin) => [...lire(chemin).matchAll(/^(?:# )?([A-Z][A-Z0-9_]+)=/gm)].map((m) => m[1])
-const nom = (f) => f.match(/docker-compose\.(.+)\.yml$/)[1]
-const INTERPOLES = ['redis', 'livekit', 'valhalla', 'photon']
+const nom = (f) => basename(f, '.yml')
+const appli = (f) => f.startsWith('deploy/applis/')
+const GROUPES = { qbittorrent: ['gluetun', 'qbittorrent', 'cross-seed'] }
+const INTERPOLES = ['livekit', 'valhalla', 'photon']
 const SANS_VARIABLE = ['transcribe']
 const variables = lireVariables(lire('variables.toml'))
 
-test('un fichier par service, rejoignant le réseau commun', () => {
+test('un fichier par service, les applis sur le réseau commun, aucune image flottante hors de celles de Plbls', () => {
   for (const f of fichiers) {
     const bloc = lire(f).split(/^(?=[a-z])/m).find((b) => b.startsWith('services:'))
-    assert.deepEqual([...bloc.matchAll(/^ {2}([a-z-]+):$/gm)].map((m) => m[1]), [nom(f)], f)
-    assert.match(bloc, /networks: \[plbls-net\b/, f)
-    assert.match(bloc, /security_opt: \[no-new-privileges:true\]/, f)
+    assert.deepEqual([...bloc.matchAll(/^ {2}([a-z-]+):$/gm)].map((m) => m[1]), GROUPES[nom(f)] ?? [nom(f)], f)
+    if (appli(f)) assert.match(bloc, /networks: \[plbls-net\b/, f)
+    assert.equal(bloc.match(/^ {4}security_opt: \[no-new-privileges:true\]$/gm)?.length, (GROUPES[nom(f)] ?? [f]).length, f)
+    for (const [, image] of bloc.matchAll(/^ {4}image: (.+)$/gm)) assert.match(image, /^ghcr\.io\/plblsfr\/|@sha256:[0-9a-f]{64}$/, f)
   }
 })
 
 test('les variables viennent de env_file: .env, jamais recopiées une à une', () => {
-  for (const f of fichiers) {
+  for (const f of fichiers.filter(appli)) {
     const texte = lire(f)
     assert.equal(/^ {4}env_file: \.env$/m.test(texte), ![...INTERPOLES, ...SANS_VARIABLE].includes(nom(f)), f)
     assert.doesNotMatch(texte, /^ {6}- [A-Z][A-Z0-9_]+$|^ {6}([A-Z][A-Z0-9_]+): \$\{\1\b/m, f)

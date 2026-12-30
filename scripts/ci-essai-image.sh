@@ -43,7 +43,7 @@ case "$nom" in
     exit 0
     ;;
   regie)
-    docker run -d --name "$api" --env-file deploy/regie/.env.example "$image"
+    docker run -d --name "$api" --env-file deploy/applis/.env.example "$image"
     attendre 60 /healthz
     exit 0
     ;;
@@ -67,7 +67,7 @@ esac
 
 docker run -d --name "$pg" -p 127.0.0.1::8080 -e POSTGRES_USER="$utilisateur" -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB="$nom" postgres:17-alpine
 timeout 60 sh -c "until docker exec $pg pg_isready -U $utilisateur -h 127.0.0.1; do sleep 1; done"
-docker run -d --name "$api" --network "container:$pg" --env-file "deploy/$nom/.env.example" \
+docker run -d --name "$api" --network "container:$pg" --env-file deploy/applis/.env.example \
   -e DATABASE_URL='postgres://127.0.0.1:5432?sslmode=disable' -e DATABASE_USER=postgres -e DATABASE_PASSWORD=postgres "${options[@]}" "$image"
 attendre 60 /readyz
 

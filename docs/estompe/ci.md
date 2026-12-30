@@ -87,7 +87,7 @@ L'app Mac n'a pas de `verifier.sh`. L'app Windows se compile depuis Linux, dans 
 
 ## Caches
 
-Une PR ne lit que les caches de `develop`, écrits par `entretien.yml`. Pour changer de ffmpeg, épingler une version encore publiée chez BtbN : le miroir se fait à la fusion. Si `deploy/estompe/ci/` change, augmenter le numéro de l'image dans `entretien.yml`, `deploy/estompe/ci/Dockerfile` et `apps/estompe/windows/ci/construire.sh`.
+Une PR ne lit que les caches de `develop`, écrits par `entretien.yml`. Pour changer de ffmpeg, épingler une version encore publiée chez BtbN : le miroir se fait à la fusion. Si `deploy/ci/` change, augmenter le numéro de l'image dans `entretien.yml`, `deploy/ci/Dockerfile` et `apps/estompe/windows/ci/construire.sh`.
 
 ## Essayer une PR en ligne
 

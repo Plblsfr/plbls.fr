@@ -1,0 +1,74 @@
+services:
+  gluetun:
+    image: qmcgaw/gluetun:v3.41.4@sha256:b395fc6795b153dbbbee49e30a44b3684dc111e924d4ccdf0b48d9c42a40a3f6
+    logging: { driver: json-file, options: { max-size: 20m, max-file: "5" } }
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    cap_add: [NET_ADMIN]
+    devices: [/dev/net/tun:/dev/net/tun]
+    environment:
+      VPN_SERVICE_PROVIDER: ${VPN_FOURNISSEUR:?VPN_FOURNISSEUR est obligatoire}
+      VPN_TYPE: wireguard
+      WIREGUARD_PRIVATE_KEY: ${WIREGUARD_PRIVATE_KEY:?WIREGUARD_PRIVATE_KEY est obligatoire}
+      SERVER_COUNTRIES: ${VPN_PAYS:?VPN_PAYS est obligatoire}
+      PORT_FORWARD_ONLY: "on"
+      HTTPPROXY: "on"
+      VPN_PORT_FORWARDING: "on"
+      VPN_PORT_FORWARDING_UP_COMMAND: /bin/sh -c 'wget -O- --retry-connrefused --post-data "json={\"listen_port\":{{PORT}},\"current_network_interface\":\"{{VPN_INTERFACE}}\",\"random_port\":false,\"upnp\":false}" http://127.0.0.1:8080/api/v2/app/setPreferences 2>&1'
+      VPN_PORT_FORWARDING_DOWN_COMMAND: /bin/sh -c 'wget -O- --retry-connrefused --post-data "json={\"listen_port\":0,\"current_network_interface\":\"lo\"}" http://127.0.0.1:8080/api/v2/app/setPreferences 2>&1'
+      FIREWALL_INPUT_PORTS: "8080"
+      TZ: ${FUSEAU:?FUSEAU est obligatoire}
+    expose: ["8080"]
+    networks:
+      medias:
+        aliases: [qbittorrent]
+      prive-net:
+        aliases: [qbittorrent]
+
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:5.3.2@sha256:5f60c84225b8798b5e5d80773b5f9788858062ae925984be76718bea912f32a7
+    logging: { driver: json-file, options: { max-size: 20m, max-file: "5" } }
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    network_mode: service:gluetun
+    depends_on:
+      gluetun:
+        condition: service_healthy
+    environment:
+      PUID: ${PUID:?PUID est obligatoire}
+      PGID: ${PGID:?PGID est obligatoire}
+      TZ: ${FUSEAU:?FUSEAU est obligatoire}
+      UMASK: "002"
+      WEBUI_PORT: "8080"
+    volumes:
+      - qbittorrent_config:/config
+      - ${MEDIAS_DOSSIER:?MEDIAS_DOSSIER est obligatoire (dossier des médias sur le serveur)}:/data:rslave
+
+  cross-seed:
+    image: ghcr.io/cross-seed/cross-seed:6.13.11@sha256:d09a4e032a667e2f9d25042dff03c360a6a3b29da7d47c2d94167781e13b670a
+    logging: { driver: json-file, options: { max-size: 20m, max-file: "5" } }
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    user: "${PUID:?PUID est obligatoire}:${PGID:?PGID est obligatoire}"
+    command: daemon
+    environment:
+      TZ: ${FUSEAU:?FUSEAU est obligatoire}
+      QBIT_USER: ${QBIT_USER:?QBIT_USER est obligatoire}
+      QBIT_PASSWORD: ${QBIT_PASSWORD:?QBIT_PASSWORD est obligatoire}
+      PROWLARR_API_KEY: ${PROWLARR_API_KEY:?PROWLARR_API_KEY est obligatoire}
+    volumes:
+      - ${CROSS_SEED_DOSSIER:?CROSS_SEED_DOSSIER est obligatoire}:/config
+    expose: ["2468"]
+    networks: [medias]
+
+volumes:
+  qbittorrent_config:
+    external: true
+    name: ${MEDIAS_VOLUMES:?MEDIAS_VOLUMES est obligatoire (début du nom des volumes de la stack média)}_qbittorrent_config
+
+networks:
+  medias:
+    external: true
+    name: ${MEDIAS_NETWORK:?MEDIAS_NETWORK est obligatoire (réseau de la stack média, jamais celui du reverse proxy)}
+  prive-net:
+    external: true

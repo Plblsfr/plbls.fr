@@ -44,7 +44,7 @@ flowchart LR
 | `scripts/` | outillage |
 | `changelog.d/`, `CHANGELOG.md`, `.version` | versions |
 
-L'infrastructure (Keycloak, PostgreSQL, stack média) est dans un dépôt privé.
+L'image de Keycloak est dans un dépôt privé.
 
 ## Commencer
 
