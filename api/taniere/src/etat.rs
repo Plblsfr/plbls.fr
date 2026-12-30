@@ -10,6 +10,7 @@ use crate::{
     depot::Depot,
     entree::Entrees,
     lecture::Memoire,
+    verrou::Verrous,
 };
 
 pub struct Inner {
@@ -18,6 +19,7 @@ pub struct Inner {
     http: reqwest::Client,
     relais: reqwest::Client,
     entrees: Entrees,
+    verrous: Verrous,
     coolify: Option<Coolify>,
     depot: Option<Depot>,
     livraison: Mutex<Option<Livraison>>,
@@ -43,6 +45,7 @@ impl AppState {
             .expect("client HTTP");
         Self(Arc::new(Inner {
             entrees: Entrees::default(),
+            verrous: Verrous::default(),
             coolify: cfg.coolify.as_ref().map(Coolify::new),
             depot: cfg.depot.as_ref().map(Depot::new),
             livraison: Mutex::default(),
@@ -73,6 +76,10 @@ impl AppState {
 
     pub fn entrees(&self) -> &Entrees {
         &self.0.entrees
+    }
+
+    pub fn verrous(&self) -> &Verrous {
+        &self.0.verrous
     }
 
     pub fn coolify(&self) -> Option<&Coolify> {

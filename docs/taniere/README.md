@@ -23,9 +23,32 @@ flowchart LR
 ## Entrée
 
 - Il faut une session Plbls, le rôle Keycloak `TANIERE_ROLE` et la double authentification.
+- Une session ouverte ne suffit pas : il faut aussi [déverrouiller Tanière](#verrou).
 - Un rôle retiré ferme l'accès en 30 secondes. Passerelle injoignable : une personne déjà entrée garde l'accès 10 minutes.
 - Une écriture exige l'`Origin` de Tanière.
 - Les services ne reçoivent que les chemins listés dans `relais.rs`, et refusent leur administration à tout autre appelant.
+
+## Verrou
+
+```mermaid
+flowchart LR
+  O[Ouvrir Tanière] --> V{Verrou}
+  V -->|clé d'accès| S[security vérifie]
+  V -->|mot de passe et code A2F| S
+  S --> T[Ouverte pour cette session]
+  T -->|TANIERE_VERROU_MINUTES sans geste, bouton Verrouiller, ou redémarrage| V
+```
+
+- Le serveur refuse toute lecture et toute action tant que le verrou est fermé (`401` `locked`). L'écran seul ne protège rien.
+- Le mot de passe seul ne suffit jamais : le navigateur peut l'avoir enregistré.
+- La clé d'accès demande l'empreinte, le visage ou le code PIN de l'appareil. Elle s'ajoute dans Plbls, Paramètres › Compte.
+- Sans double authentification active, le mot de passe suffit pour en activer une. La garder active en plus de la clé d'accès.
+
+| Perdu | Comment rentrer |
+|---|---|
+| La clé d'accès | mot de passe et code A2F |
+| Le téléphone | clé d'accès ; sinon se reconnecter à Plbls avec un code de secours et, dans les dix minutes, retirer puis réactiver la double authentification |
+| Tout | console Keycloak : [supprimer *otp*](../security/keycloak.md#compte-depuis-plblsfr), puis la réactiver dans Plbls |
 
 ## Pages
 

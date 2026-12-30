@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 
-const MOI = { sub: 'kc-moi', name: 'moi', plbls: 'https://plbls.fr', gateway: 'https://api.plbls.fr/security', version: '0.1.0' }
+const MOI = { sub: 'kc-moi', name: 'moi', plbls: 'https://plbls.fr', gateway: 'https://api.plbls.fr/security', lock_minutes: 10, version: '0.1.0' }
 const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
 
 const service = (key: string, name: string, plus: Record<string, unknown> = {}) => ({ key, kind: key, name, role: '', configured: true, reachable: true, version: '1.2.3', error: null, alerts: [], ...plus })

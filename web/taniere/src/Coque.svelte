@@ -11,6 +11,7 @@
   import { hrefs, lieu, router } from './lib/route.svelte'
   import type { Moi } from './lib/store.svelte'
   import { theme } from './lib/theme.svelte'
+  import { surveiller, verrouiller } from './lib/verrou'
   import Page from './Page.svelte'
 
   let { moi }: { moi: Moi } = $props()
@@ -24,6 +25,7 @@
   const titre = $derived(complement.partie.titre ?? page.nom)
 
   $effect(() => aTraiter.suivre())
+  $effect(() => surveiller(moi.lock_minutes, verrouiller))
   $effect(() => { if (menu) return fermableParRetour(() => (menu = false)) })
   $effect(() => { document.title = `${titre} · Tanière` })
   function touche(e: KeyboardEvent) {
@@ -52,6 +54,7 @@
       <Avatar nom={moi.name} cle={moi.sub} />
       <span class="v-ell">{moi.name}</span>
       <BoutonIcone icone={theme.sombre ? 'soleil' : 'lune'} label={theme.sombre ? 'Passer au clair' : 'Passer au sombre'} onclick={() => theme.basculer()} />
+      <BoutonIcone icone="cadenas" label="Verrouiller" onclick={verrouiller} />
       <BoutonIcone icone="sortie" label="Se déconnecter" onclick={() => seDeconnecter(moi.gateway, moi.plbls)} />
     </div>
     <a class="ad-lien" href={moi.plbls}><Icon name="plbls" size={18} />Ouvrir Plbls</a>

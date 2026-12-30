@@ -1,6 +1,6 @@
 import { lire, nomPersonne, type PageComptes } from './acces.svelte'
 
-export interface Moi { sub: string; name: string; plbls: string; gateway: string; version: string }
+export interface Moi { sub: string; name: string; plbls: string; gateway: string; lock_minutes: number; version: string }
 
 class Appli {
   moi = $state.raw<Moi | null>(null)

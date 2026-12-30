@@ -6,6 +6,7 @@
   import { ApiError, requestAt } from './lib/api'
   import Coque from './Coque.svelte'
   import Porte from './Porte.svelte'
+  import Verrou from './Verrou.svelte'
   import { dejaTente, seConnecter, type Refus } from './lib/porte'
   import { app, type Moi } from './lib/store.svelte'
 
@@ -15,11 +16,12 @@
   async function entrer() {
     erreur = ''
     try {
-      app.moi = await requestAt<Moi>('', 'GET', '/api/moi')
+      app.moi = await requestAt<Moi>('', 'GET', '/api/moi', undefined, { discret: true })
       refus = null
       void app.lireNoms().catch(() => {})
     } catch (e) {
       if (!(e instanceof ApiError) || ![401, 403].includes(e.status)) { erreur = messageOf(e, 'Tanière ne répond pas pour le moment.'); return }
+      if (app.moi && e.code === 'locked') return location.reload()
       app.moi = null
       if (e.code === 'unauthorized' && !dejaTente()) seConnecter(String(e.data.gateway))
       else refus = { code: e.code, gateway: String(e.data.gateway ?? ''), nom: String(e.data.name ?? ''), plbls: String(e.data.plbls ?? '') }
@@ -32,7 +34,8 @@
   })
 </script>
 
-{#if refus}<Porte {refus} />
+{#if refus?.code === 'locked'}<Verrou {refus} onouvert={entrer} />
+{:else if refus}<Porte {refus} />
 {:else if app.moi}<Coque moi={app.moi} />
 {:else}<main class="ad-seul"><Attente titre="Tanière ne s’ouvre pas" texte="Ouverture de Tanière…" {erreur} reessayer={entrer} /></main>{/if}
 <ContextMenu />

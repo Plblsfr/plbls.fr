@@ -1364,6 +1364,10 @@ role = "Version de l'image"
 services = ["taniere"]
 facultative = true
 
+[TANIERE_VERROU_MINUTES]
+role = "Minutes sans activité avant de verrouiller Tanière"
+services = ["taniere"]
+
 [TANIERE_VIGIE_URL]
 role = "Adresse de Vigie"
 services = ["taniere"]

@@ -29,6 +29,10 @@ body{margin:0}
 .ad-marque{color:inherit;text-decoration:none}
 .ad-chercher kbd{margin-left:auto;padding:0;background:none;box-shadow:none;color:inherit;font:inherit;font-size:13px;opacity:.7}
 .ad-porte{display:flex;flex-direction:column;align-items:flex-start;gap:18px;max-width:560px}
+.ad-code{display:flex;flex-direction:column;align-items:flex-start;gap:14px;width:100%;max-width:360px}
+.ad-code .plbls-field{width:100%}
+.ad-porte summary{cursor:pointer}
+.ad-porte details p{margin-top:8px}
 .ad-bas{align-items:flex-end}
 .ad-champ{display:flex;flex-direction:column;gap:6px;min-width:200px}
 .ad-champ input{width:100%}
