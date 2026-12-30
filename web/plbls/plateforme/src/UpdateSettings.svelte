@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { appareil, installeur, OUVERTURE_MAC } from '../../../socle/navigateur/browser'
+  import { appareil, installeur, OUVERTURE_LINUX, OUVERTURE_MAC } from '../../../socle/navigateur/browser'
 </script>
 
 {#if appareil() === 'android'}
@@ -8,6 +8,9 @@
 {:else if appareil() === 'mac'}
   <p class="muted small">{OUVERTURE_MAC}</p>
   <a class="plbls-button plbls-button--compact plbls-button--contour" href={installeur('Estompe.dmg')} download>Télécharger pour Mac (essai)</a>
+{:else if appareil() === 'linux'}
+  <p class="muted small">{OUVERTURE_LINUX}</p>
+  <a class="plbls-button plbls-button--compact plbls-button--contour" href={installeur('Plbls.AppImage')} download>Télécharger pour Linux</a>
 {:else}
   <p class="muted small">Notifications du PC, icône près de l’heure et mises à jour automatiques.</p>
   <a class="plbls-button plbls-button--compact plbls-button--contour" href={installeur('Estompe-setup.exe')} download>Télécharger pour Windows</a>

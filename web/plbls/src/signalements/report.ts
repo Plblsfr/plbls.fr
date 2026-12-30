@@ -17,8 +17,8 @@ export const IMAGES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
 const MAX_LOG_LINES = 300
 const DRAFT_KEY = 'estompe.report-draft'
 
-/** Plateforme au vocabulaire du serveur (les apps d'ordinateur s'annoncent « windows » ou « macos » au temps réel). */
-export const reportPlatform = () => { const p = platform.id(); return p === 'windows' || p === 'macos' ? 'desktop' : p }
+/** Plateforme au vocabulaire du serveur (les apps d'ordinateur s'annoncent « windows », « macos » ou « linux » au temps réel). */
+export const reportPlatform = () => { const p = platform.id(); return ['windows', 'macos', 'linux'].includes(p) ? 'desktop' : p }
 
 const SERVICES: Record<string, string> = { films: 'entracte', stats: 'sablier', tirelire: 'tirelire', pellicule: 'pellicule', voyages: 'escale' }
 export const reportService = () => SERVICES[nomDeRoute(router.current)] ?? 'estompe'

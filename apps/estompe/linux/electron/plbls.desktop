@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Plbls
+Comment=Messagerie écrite et vocale
+Exec=AppRun
+Icon=plbls
+Terminal=false
+StartupWMClass=plbls
+Categories=Network;InstantMessaging;

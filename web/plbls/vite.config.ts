@@ -9,9 +9,9 @@ import { fileURLToPath } from 'node:url'
 // Version de l'app : celle de tauri.conf.json (la CI y écrit celle de .version avant le build).
 export const appVersion: string = JSON.parse(readFileSync('../../apps/estompe/windows/src-tauri/tauri.conf.json', 'utf8')).version
 
-// Chaque plateforme (web, windows, macos, android) a son dossier avec son `src/platform.ts` ; le mode de build la choisit (`--mode windows`).
-// web : plateforme/ (image nginx) ; windows, macos et android : apps/estompe/<plateforme> (coques Tauri).
-const native = (mode: string) => ['windows', 'macos', 'android'].includes(mode)
+// Chaque plateforme (web, windows, macos, linux, android) a son dossier avec son `src/platform.ts` ; le mode de build la choisit (`--mode windows`).
+// web : plateforme/ (image nginx) ; windows, macos, linux et android : apps/estompe/<plateforme> (coques Tauri, Electron pour linux).
+const native = (mode: string) => ['windows', 'macos', 'linux', 'android'].includes(mode)
 const platformOf = (mode: string) => (native(mode) ? `../../apps/estompe/${mode}` : './plateforme')
 const dir = (p: string) => fileURLToPath(new URL(p, import.meta.url))
 
@@ -109,7 +109,7 @@ export default defineConfig(({ mode }) => ({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],
-    include: ['src/**/*.test.ts', '../socle/**/*.test.ts', '../apps/**/*.test.ts', 'atelier/**/*.test.ts', 'plateforme/src/**/*.test.ts', '../../apps/estompe/windows/src/**/*.test.ts', '../../apps/estompe/macos/src/**/*.test.ts', '../../apps/estompe/android/src/**/*.test.ts', '../../apps/estompe/crates/core/ts/**/*.test.ts'],
+    include: ['src/**/*.test.ts', '../socle/**/*.test.ts', '../apps/**/*.test.ts', 'atelier/**/*.test.ts', 'plateforme/src/**/*.test.ts', '../../apps/estompe/windows/src/**/*.test.ts', '../../apps/estompe/macos/src/**/*.test.ts', '../../apps/estompe/linux/src/**/*.test.ts', '../../apps/estompe/android/src/**/*.test.ts', '../../apps/estompe/crates/core/ts/**/*.test.ts'],
     env: { VITE_GATEWAY_URL: 'https://api.exemple.fr/security', VITE_GEOPF_URL: 'https://cartes.exemple.fr', VITE_FUSEAU: 'Europe/Paris', VITE_CAPTURES_MAX: '5' },
     css: false,
     testTimeout: 20000, // runners CI lents : le 1er rendu à froid dépasse 5 s

@@ -97,14 +97,14 @@ test('modifier la CI ou demander un contrôle complet lance tout', async (t) => 
     assert.deepEqual(noms(p), ['estompe', 'services', 'entracte-sablier'])
     assert.equal(p.tests[0].paquets, '-p estompe-core -p estompe-block-x')
     assert.ok(p.rust && p.lint && p.front && p.e2e)
-    assert.deepEqual(natifs(p), ['estompe/android/verifier', 'estompe/windows/verifier', 'virage/android/verifier', 'taniere/android/verifier'])
+    assert.deepEqual(natifs(p), ['estompe/android/verifier', 'estompe/windows/verifier', 'estompe/linux/verifier', 'virage/android/verifier', 'taniere/android/verifier'])
     assert.deepEqual(p.images, [])
   }
 })
 
 test('une app native ne lance que ses plateformes', async (t) => {
   assert.deepEqual(natifs(await planPr(t, 'apps/virage/android/app/build.gradle.kts')), ['virage/android/verifier'])
-  assert.deepEqual(natifs(await planPr(t, 'apps/estompe/windows/src-tauri/src/lib.rs')), ['estompe/android/verifier', 'estompe/windows/verifier'])
+  assert.deepEqual(natifs(await planPr(t, 'apps/estompe/windows/src-tauri/src/lib.rs')), ['estompe/android/verifier', 'estompe/windows/verifier', 'estompe/linux/verifier'])
 })
 
 test('chaque dossier d’app est une plateforme connue avec ses scripts, ou du code partagé', () => {
@@ -135,7 +135,7 @@ test('l’image web embarque les apps construites avec elle', async (t) => {
   const { git, plan } = await depot(t)
   etiqueter(git, ['app'])
   const p = await plan('preparer')
-  assert.deepEqual(natifs(p), ['estompe/android/construire', 'estompe/windows/construire', 'estompe/macos/construire'])
+  assert.deepEqual(natifs(p), ['estompe/android/construire', 'estompe/windows/construire', 'estompe/linux/construire', 'estompe/macos/construire'])
   assert.deepEqual(p.images_natives.map((i) => [i.nom, i.natifs]), [['web', p.natif.map((n) => n.candidat).join(' ')]])
   assert.equal(p.fichiers, p.images_natives[0].natifs)
 })
