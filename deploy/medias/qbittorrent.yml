@@ -42,7 +42,10 @@ services:
       WEBUI_PORT: "8080"
     volumes:
       - qbittorrent_config:/config
-      - ${MEDIAS_DOSSIER:?MEDIAS_DOSSIER est obligatoire (dossier des médias sur le serveur)}:/data:rslave
+      - type: bind
+        source: ${MEDIAS_DOSSIER}
+        target: /data
+        bind: { propagation: rslave }
 
   cross-seed:
     image: ghcr.io/plblsfr/cross-seed:${CROSS_SEED_TAG:-latest}
@@ -59,14 +62,16 @@ services:
       QBIT_PASSWORD: ${QBIT_PASSWORD:?QBIT_PASSWORD est obligatoire}
       PROWLARR_API_KEY: ${PROWLARR_API_KEY:?PROWLARR_API_KEY est obligatoire}
     volumes:
-      - ${CROSS_SEED_DOSSIER:?CROSS_SEED_DOSSIER est obligatoire}:/config
+      - type: bind
+        source: ${CROSS_SEED_DOSSIER}
+        target: /config
     expose: ["2468"]
     networks: [medias-net]
 
 volumes:
   qbittorrent_config:
     external: true
-    name: ${MEDIAS_VOLUMES:?MEDIAS_VOLUMES est obligatoire (début du nom des volumes de la stack média)}_qbittorrent_config
+    name: ${MEDIAS_VOLUMES}_qbittorrent_config
 
 networks:
   medias-net:

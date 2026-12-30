@@ -7,7 +7,10 @@ services:
     security_opt: [no-new-privileges:true]
     env_file: .env
     volumes:
-      - /srv/medias:/srv/medias:ro
+      - type: bind
+        source: ${MEDIAS_DOSSIER}
+        target: /srv/media
+        read_only: true
       - entracte-transcodage:/tmp/entracte
     expose: ["8080"]
     networks: [plbls-net, postgres-net, redis-net, medias-net]

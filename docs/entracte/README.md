@@ -84,7 +84,7 @@ flowchart LR
 - Réglages : `ENTRACTE_INTRO_*` et `ENTRACTE_GENERIQUE_*`. Essai sans base ni écriture :
 
 ```sh
-docker exec <conteneur entracte-api> /app/entracte analyser-intro "/srv/medias/<série>/<saison>"
+docker exec <conteneur entracte-api> /app/entracte analyser-intro "/srv/media/<série>/<saison>"
 ```
 
 ## Demandes

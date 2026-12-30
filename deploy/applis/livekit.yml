@@ -15,10 +15,10 @@ services:
     ports:
       - "${LIVEKIT_PORT_TCP:?LIVEKIT_PORT_TCP est obligatoire}:${LIVEKIT_PORT_TCP:?LIVEKIT_PORT_TCP est obligatoire}"
       - "${LIVEKIT_PORT_UDP_DEBUT:?LIVEKIT_PORT_UDP_DEBUT est obligatoire}-${LIVEKIT_PORT_UDP_FIN:?LIVEKIT_PORT_UDP_FIN est obligatoire}:${LIVEKIT_PORT_UDP_DEBUT:?LIVEKIT_PORT_UDP_DEBUT est obligatoire}-${LIVEKIT_PORT_UDP_FIN:?LIVEKIT_PORT_UDP_FIN est obligatoire}/udp"
-    networks: [plbls-net, web]
+    networks: [plbls-net]
     labels:
       - traefik.enable=true
-      - traefik.docker.network=web
+      - traefik.docker.network=plbls-net
       - traefik.tcp.routers.livekit-turn.rule=HostSNI(`${LIVEKIT_TURN_DOMAIN:?LIVEKIT_TURN_DOMAIN est obligatoire}`)
       - traefik.tcp.routers.livekit-turn.entrypoints=websecure
       - traefik.tcp.routers.livekit-turn.tls=true
@@ -52,6 +52,4 @@ configs:
 
 networks:
   plbls-net:
-    external: true
-  web:
     external: true

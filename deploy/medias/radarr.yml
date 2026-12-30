@@ -17,14 +17,17 @@ services:
       RADARR__POSTGRES__LOGDB: radarr-log
     volumes:
       - radarr_config:/config
-      - ${MEDIAS_DOSSIER:?MEDIAS_DOSSIER est obligatoire (dossier des médias sur le serveur)}:/data:rslave
+      - type: bind
+        source: ${MEDIAS_DOSSIER}
+        target: /data
+        bind: { propagation: rslave }
     expose: ["7878"]
     networks: [postgres-net, medias-net, prive-net]
 
 volumes:
   radarr_config:
     external: true
-    name: ${MEDIAS_VOLUMES:?MEDIAS_VOLUMES est obligatoire (début du nom des volumes de la stack média)}_radarr_config
+    name: ${MEDIAS_VOLUMES}_radarr_config
 
 networks:
   postgres-net:

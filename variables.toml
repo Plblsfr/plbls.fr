@@ -1634,7 +1634,7 @@ facultative = true
 
 [MEDIAS_DOSSIER]
 role = "Dossier des médias sur le serveur"
-services = ["qbittorrent", "radarr", "sonarr"]
+services = ["entracte", "qbittorrent", "radarr", "sonarr"]
 
 [MEDIAS_VOLUMES]
 role = "Début du nom des volumes des outils"

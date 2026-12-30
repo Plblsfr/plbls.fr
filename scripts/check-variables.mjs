@@ -47,10 +47,10 @@ export function sources() {
   for (const service of libres) if (service !== 'web') ajouter('RUST_LOG', service)
   for (const [service, texte] of Object.entries(composes)) {
     for (const [, nom] of texte.matchAll(new RegExp(`^\\s+- (${NOM})$`, 'gm'))) ajouter(nom, service)
-    for (const [, nom, suite] of texte.matchAll(new RegExp(`\\$\\{(${NOM})(:[-?])?`, 'g'))) {
+    for (const [, nom, suite] of texte.matchAll(new RegExp(`\\$\\{(${NOM})(:[-?]|\\})?`, 'g'))) {
       ajouter(nom, service)
       if (suite === ':-') avecDefaut.add(nom)
-      if (suite === ':?') obligatoires.add(nom)
+      if (suite === ':?' || suite === '}') obligatoires.add(nom)
     }
   }
   const exemples = new Map(lister('deploy/**/.env.example', 'deploy/.env.example').flatMap((f) => [...lire(f).matchAll(new RegExp(`^(?:# )?(${NOM})=(.*)$`, 'gm'))]).map((m) => [m[1], m[2]]))

@@ -18,7 +18,7 @@ services:
 volumes:
   recyclarr_config:
     external: true
-    name: ${MEDIAS_VOLUMES:?MEDIAS_VOLUMES est obligatoire (début du nom des volumes de la stack média)}_recyclarr_config
+    name: ${MEDIAS_VOLUMES}_recyclarr_config
 
 networks:
   medias-net:

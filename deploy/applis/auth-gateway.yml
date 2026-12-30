@@ -9,12 +9,10 @@ services:
     tmpfs: [/tmp]
     env_file: .env
     expose: ["8080"]
-    networks: [plbls-net, redis-net, web]
+    networks: [plbls-net, redis-net]
 
 networks:
   plbls-net:
     external: true
   redis-net:
-    external: true
-  web:
     external: true
