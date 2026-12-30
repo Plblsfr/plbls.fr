@@ -68,7 +68,7 @@ pub fn paquet(_genre: Genre) -> Option<&'static Paquet> {
 }
 
 pub fn executable(racine: &Path, p: &Paquet) -> PathBuf {
-    racine.join("moteurs").join(p.dossier).join(p.executable)
+    crate::bibliotheques_livrees().unwrap_or_else(|| racine.join("moteurs").join(p.dossier)).join(p.executable)
 }
 
 pub fn installe(racine: &Path, genre: Genre) -> bool {

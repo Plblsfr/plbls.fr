@@ -26,6 +26,7 @@ import android.os.Looper
 import android.util.Base64
 import android.view.PixelCopy
 import android.provider.Settings
+import android.system.Os
 import android.speech.tts.TextToSpeech
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
@@ -187,8 +188,19 @@ class EstompeNative(private val activity: MainActivity) {
     return JSONArray(bonded.map { JSONObject().put("id", it.address).put("label", it.name ?: it.address) }).toString()
   }
 
+  @JavascriptInterface fun playStore(): Boolean = BuildConfig.PLAY_STORE
+
   @JavascriptInterface fun installApk(url: String, sha256: String) {
     if (install == "busy") return
+    if (BuildConfig.PLAY_STORE) {
+      install = try {
+        activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${activity.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        "done"
+      } catch (e: ActivityNotFoundException) {
+        "Play Store introuvable sur ce téléphone"
+      }
+      return
+    }
     // seule l'adresse des mises à jour est acceptée ; Android refuse de toute façon un APK signé avec une autre clé
     if (BuildConfig.WEB_URL.isEmpty() || !url.startsWith("${BuildConfig.WEB_URL}/updates/")) { install = "adresse de mise à jour refusée"; return }
     if (!activity.packageManager.canRequestPackageInstalls()) {
@@ -253,6 +265,7 @@ class MainActivity : TauriActivity() {
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
+    if (BuildConfig.PLAY_STORE) Os.setenv("PLBLS_BIBLIOTHEQUES", applicationInfo.nativeLibraryDir, true)
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
     // la WebView ne s'étend pas sous les barres système (ni sous le clavier) : sinon l'en-tête, burger compris, passe sous la barre d'état (EST-22)

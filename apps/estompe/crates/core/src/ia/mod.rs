@@ -363,6 +363,9 @@ fn entete(reponse: &reqwest::Response, nom: reqwest::header::HeaderName) -> Opti
 #[tauri::command]
 pub async fn ia_moteur_installer(app: AppHandle, ia: State<'_, Ia>, genre: Genre, canal: Channel<Avancement>) -> Result<(), String> {
     ia.cle()?;
+    if crate::bibliotheques_livrees().is_some() {
+        return Err("le moteur est livré avec l’application".into());
+    }
     let p = moteur::paquet(genre).ok_or("moteur indisponible sur cette plateforme")?;
     let id = if genre == Genre::Texte { "moteur-texte" } else { "moteur-images" };
     let annule = ia.annulation(id);

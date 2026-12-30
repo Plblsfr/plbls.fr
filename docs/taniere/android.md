@@ -53,4 +53,4 @@ keytool -genkeypair -keystore taniere.jks -storetype PKCS12 -alias taniere -keya
 
 Dans GitHub, environnement `livraison` : `TANIERE_KEYSTORE_B64` (`base64 -w0 taniere.jks`) et `TANIERE_KEYSTORE_PASSWORD`. Sans eux, la livraison échoue.
 
-La CI joint `Taniere.apk` à la release. L'ouvrir sur le téléphone pour installer ou mettre à jour.
+La CI joint `Taniere.apk` et `Taniere.aab` (Play Store) à la release. Ouvrir l'APK sur le téléphone pour installer ou mettre à jour.
