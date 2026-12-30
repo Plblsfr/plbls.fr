@@ -46,6 +46,7 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 - [x] Image de Keycloak dans plbls.fr. Son thème, son realm de départ et le refus des e-mails jetables quittent le dépôt privé ; elle est construite et livrée comme les autres. Non fait : les scripts de réglage, prévus pour d'anciens clients. Non vérifié : la publication et la production.
 - [x] Plateau de déploiement de Tanière au clavier. Après un jeton lâché hors du cadre, la première touche Entrée était ignorée ; elle choisit maintenant le service. Le test du glisser attend que le jeton soit placé avant de le saisir. Non vérifié : un vrai déploiement par Coolify.
 - [x] Consignes de déploiement du 30 décembre complétées. `auth-gateway` passe avant Tanière, dont le verrou a besoin de sa nouvelle version, et les bases sont sauvegardées avant tout.
+- [x] Virage : la carte ne reste plus dézoomée au début du guidage. Quand elle se recentrait deux fois de suite, le zoom pouvait se bloquer à l'échelle de la France. Non vérifié : vrai téléphone, Android Auto.
 
 ## api 1.7.0 / applis 1.22.0 - 2026-12-29
 
