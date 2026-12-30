@@ -8,11 +8,11 @@ use axum::{
 };
 
 use crate::{
-    depots,
+    crossseed, depots, disques,
     etat::AppState,
     fiche,
     garde::{self, Garde},
-    interne, sante, telechargements,
+    interne, outils, sante, telechargements,
 };
 
 pub struct Route {
@@ -52,6 +52,48 @@ pub fn table() -> Vec<Entree> {
             "/admin/status",
             Garde::Taniere,
             get(sante::etat),
+        ),
+        entree(
+            Method::GET,
+            "/admin/disks",
+            Garde::Taniere,
+            get(disques::lister),
+        ),
+        entree(
+            Method::GET,
+            "/admin/tools",
+            Garde::Taniere,
+            get(outils::lister),
+        ),
+        entree(
+            Method::POST,
+            "/admin/tools",
+            Garde::Taniere,
+            post(outils::ajouter),
+        ),
+        entree(
+            Method::PUT,
+            "/admin/tools/{id}",
+            Garde::Taniere,
+            put(outils::modifier),
+        ),
+        entree(
+            Method::DELETE,
+            "/admin/tools/{id}",
+            Garde::Taniere,
+            delete(outils::retirer),
+        ),
+        entree(
+            Method::GET,
+            "/admin/tools/{id}/secret",
+            Garde::Taniere,
+            get(outils::secret),
+        ),
+        entree(
+            Method::POST,
+            "/admin/cross-seeds/search",
+            Garde::Taniere,
+            post(crossseed::chercher),
         ),
         entree(
             Method::POST,

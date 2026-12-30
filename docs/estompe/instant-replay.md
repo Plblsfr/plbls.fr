@@ -9,7 +9,7 @@ Media Foundation, WASAPI) est **non vérifié** : le code compile pour Windows m
 ## Build
 
 Feature cargo `instant-replay` de `apps/estompe/windows/src-tauri`. Elle compile pour `x86_64-pc-windows-gnu` (mingw, build par défaut) et pour MSVC,
-seule ou avec `livekit-native` et `overlay-natif`. Les scripts `release-windows.sh` et `build-test-windows.sh` l'activent ; `INSTANT_REPLAY=0` la retire.
+seule ou avec `livekit-native`. Les scripts `release-windows.sh` et `build-test-windows.sh` l'activent ; `INSTANT_REPLAY=0` la retire.
 
 ```sh
 cd apps/estompe/windows && PATH=../../../node_modules/.bin:$PATH tauri build -- --features instant-replay
@@ -203,8 +203,7 @@ Quand plus de 20 % des images sont perdues sur 10 secondes, un avertissement est
 (`cadence::Perte`) : `capture-en-retard` (la boucle de capture a plus de 3 images de retard), `encodeur-sature` (la file de l'encodeur est pleine),
 `conversion` (l'allocation ou la conversion de l'image a échoué). Ces codes ne disent pas que la carte graphique est saturée : aucun ne mesure sa charge.
 
-L'overlay natif (`overlay_natif`) ne sait afficher que les participants du vocal : l'indicateur, « Clip enregistré » et les messages d'erreur sont à afficher
-par le front à partir de ces évènements.
+L'indicateur, « Clip enregistré » et les messages d'erreur sont affichés par le front à partir de ces évènements.
 
 ## Interface
 

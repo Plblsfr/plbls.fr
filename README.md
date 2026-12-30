@@ -11,7 +11,7 @@ Monorepo :
 | `scripts/` | outillage commun à la racine, scripts d'un projet dans `scripts/<projet>/` |
 | `packages/` | bibliothèques partagées (`ui`, `ui-svelte` : composants Svelte et jetons d'Estompe, [catalogue](packages/ui-svelte/COMPOSANTS.md), `deepmerge`) |
 
-Les fichiers transverses d'Estompe sont à la racine : `.version`, `CHANGELOG.md`, `changelog.d/`, `agents/skills/` (lus via `.claude/skills`).
+Les fichiers transverses d'Estompe sont à la racine : `.version`, `CHANGELOG.md`, `changelog.d/`.
 La CI est dans `.github/workflows/`.
 L'infrastructure (Keycloak, PostgreSQL, stack média) est dans un dépôt privé.
 
@@ -31,8 +31,7 @@ npm run ui:sync     # après un changement de packages/ui : recopie @plbls/ui da
 ```
 
 Les copies de `@plbls/ui` (`*/vendor/plbls-ui/`) sont générées par `scripts/sync-ui.mjs` : ne pas les modifier à la main,
-le job `front` du workflow `ci` échoue si l'une d'elles diffère de `packages/ui`. L'image du CDN se construit
-depuis la racine du dépôt (`docker build -f packages/ui/Dockerfile .`).
+le job `front` du workflow `ci` échoue si l'une d'elles diffère de `packages/ui`.
 
 `packages/deepmerge` est une copie de `deepmerge` 4.3.1 corrigée contre la pollution du prototype (GHSA-gcqx-w48m-w2h4, aucune version
 corrigée publiée) : comme elle porte le nom `deepmerge` en version 4.3.2, npm la lie à la place du paquet du registre pour
@@ -47,7 +46,7 @@ Les réglages du dépôt public se posent avec `scripts/configurer-github.sh` (`
 - rulesets `develop` et `main` : PR obligatoire, ni suppression ni force-push, contrôles requis `ci` (job final de `ci.yml`, ou de `livraison.yml` pour la PR de livraison) et `conventions` ; seule la CI, avec le jeton d'un admin, pousse le commit de version sur `develop` ;
 - ruleset `tags de livraison` (`*-v*`) : création, déplacement et suppression réservés aux admins, releases immuables ;
 - Actions : `GITHUB_TOKEN` en lecture par défaut, approbation des workflows de tout contributeur externe, actions épinglées par SHA ;
-  les tags de livraison sont créés par la CI à la fusion de la PR de livraison (`scripts/ci-tags.sh`) ; en secours sous Windows, `scripts/creer-tags.bat` crée les tags annotés `<composant>-vX.Y.Z` sur `origin/main` (menu au clavier `scripts/creer-tags-menu.ps1` pour choisir les services, version proposée depuis `.version`) et les pousse un par un ;
+  les tags de livraison sont créés par la CI à la fusion de la PR de livraison (`scripts/ci-tags.sh`) ;
 - environnements `livraison` et `packages` (branches `main` et `develop`) pour les secrets de signature ;
 - signalement privé des failles, alertes Dependabot, secret scanning avec push protection, CodeQL ;
 - mises à jour des dépendances par [Renovate](https://github.com/apps/renovate) (`.github/renovate.json`) : le vendredi soir, au plus une PR pour les correctifs, une pour les mineures et une pour les majeures (branches `ci/renovate-*`) ; les correctifs de sécurité arrivent à part, sans attendre.
@@ -68,4 +67,4 @@ Détail : [`docs/estompe/ci.md`](docs/estompe/ci.md).
 
 Le [`justfile`](justfile) est le seul point d'entrée (`just` liste les recettes) : `just lint` (Biome, shellcheck, ruff, liens Markdown internes),
 `just check`, `just test`, et les recettes de dev de chaque projet (`just security-dev up`, `just aegis-dev-run`…).
-Les consignes pour les agents et les contributeurs sont dans [`AGENTS.md`](AGENTS.md) ; un projet peut le compléter par son propre `AGENTS.md`.
+Les consignes pour les agents et les contributeurs sont dans [`AGENTS.md`](AGENTS.md).

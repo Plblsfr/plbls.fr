@@ -219,7 +219,7 @@ impl Client {
         Ok(ids.iter().filter_map(|id| par_id.remove(id)).collect())
     }
 
-    pub async fn rechercher(&self, q: &str) -> Result<Vec<String>, String> {
+    pub async fn rechercher(&self, q: &str, nombre: usize) -> Result<Vec<String>, String> {
         let r: Recherche = self
             .get(
                 "/search",
@@ -227,7 +227,7 @@ impl Client {
                     ("part", "id"),
                     ("type", "video"),
                     ("videoCategoryId", "10"),
-                    ("maxResults", "8"),
+                    ("maxResults", &nombre.to_string()),
                     ("q", q),
                 ],
             )
@@ -236,7 +236,7 @@ impl Client {
             .into_iter()
             .map(|it| it.id.video)
             .filter(|v| est_id_video(v))
-            .take(8)
+            .take(nombre)
             .collect())
     }
 
@@ -473,7 +473,7 @@ mod tests {
     #[tokio::test]
     async fn rechercher_limite_a_huit_et_ignore_les_entrees_sans_video() {
         let f = serveur().await;
-        let r = client(&f, "k").rechercher("daft punk").await.unwrap();
+        let r = client(&f, "k").rechercher("daft punk", 8).await.unwrap();
         assert_eq!(
             r,
             (0..8).map(|i| format!("video{i:06}")).collect::<Vec<_>>()
@@ -488,7 +488,7 @@ mod tests {
         let c = Client::new("secret", "http://127.0.0.1:1", http());
         let e = c.videos(&ids(&["aaaaaaaaaaa"])).await.unwrap_err();
         assert!(!e.contains("secret"), "{e}");
-        let e = c.rechercher("daft punk").await.unwrap_err();
+        let e = c.rechercher("daft punk", 8).await.unwrap_err();
         assert!(!e.contains("secret"), "{e}");
         let e = c.liste("OLAK5uy_x").await.unwrap_err();
         assert!(!e.contains("secret"), "{e}");

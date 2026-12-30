@@ -273,13 +273,6 @@ role = "Version de l'image"
 services = ["aegis"]
 facultative = true
 
-# CDN
-
-[CDN_TAG]
-role = "Version de l'image"
-services = ["cdn"]
-facultative = true
-
 # Dictée
 
 [DICTEE_BIBLIOTHEQUES]
@@ -1055,14 +1048,15 @@ services = ["regie"]
 facultative = true
 
 [REGIE_LIDARR_CLE]
-role = "Clé de Lidarr"
+role = "Clé de Lidarr au départ, ensuite réglée dans Médias"
 services = ["regie"]
 secret = true
+facultative = true
 externe = true
 rotation_jours = 365
 
 [REGIE_LIDARR_URL]
-role = "Adresse de Lidarr"
+role = "Adresse de Lidarr au départ, ensuite réglée dans Médias"
 services = ["regie"]
 
 [REGIE_PORT]
@@ -1070,20 +1064,22 @@ role = "Port d'écoute"
 services = ["regie"]
 
 [REGIE_PROWLARR_CLE]
-role = "Clé de Prowlarr"
+role = "Clé de Prowlarr au départ, ensuite réglée dans Médias"
 services = ["regie"]
 secret = true
+facultative = true
 externe = true
 rotation_jours = 365
 
 [REGIE_PROWLARR_URL]
-role = "Adresse de Prowlarr"
+role = "Adresse de Prowlarr au départ, ensuite réglée dans Médias"
 services = ["regie"]
 
 [REGIE_QBITTORRENT_CLE]
-role = "Pour piloter les téléchargements"
+role = "Clé de qBittorrent au départ, ensuite réglée dans Médias"
 services = ["regie"]
 secret = true
+facultative = true
 externe = true
 rotation_jours = 365
 
@@ -1104,25 +1100,31 @@ role = "Compte de qBittorrent, sans clé"
 services = ["regie"]
 
 [REGIE_RADARR_CLE]
-role = "Clé de Radarr"
+role = "Clé de Radarr au départ, ensuite réglée dans Médias"
 services = ["regie"]
 secret = true
+facultative = true
 externe = true
 rotation_jours = 365
 
 [REGIE_RADARR_URL]
-role = "Adresse de Radarr"
+role = "Adresse de Radarr au départ, ensuite réglée dans Médias"
+services = ["regie"]
+
+[REGIE_REGLAGES]
+role = "Dossier des réglages des outils, avec leurs clés"
 services = ["regie"]
 
 [REGIE_SONARR_CLE]
-role = "Clé de Sonarr"
+role = "Clé de Sonarr au départ, ensuite réglée dans Médias"
 services = ["regie"]
 secret = true
+facultative = true
 externe = true
 rotation_jours = 365
 
 [REGIE_SONARR_URL]
-role = "Adresse de Sonarr"
+role = "Adresse de Sonarr au départ, ensuite réglée dans Médias"
 services = ["regie"]
 
 [REGIE_SUIVI_MS]

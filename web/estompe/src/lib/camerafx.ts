@@ -17,8 +17,7 @@ export const BACKGROUNDS = [
 // Couleurs d'Estompe : une caméra ne transporte pas la transparence, la personne détourée est posée sur ce fond.
 const NEUTRAL = ['#faf6f3', '#eadbd2']
 
-const BASE = import.meta.env.BASE_URL + 'mediapipe/'
-const ASSETS = { tasksVisionFileSet: BASE.replace(/\/$/, ''), modelAssetPath: BASE + 'selfie_segmenter_landscape.tflite' }
+const MODELE = import.meta.env.BASE_URL + 'mediapipe/selfie_segmenter_landscape.tflite'
 /** Au-delà de ce temps moyen par image (ms), la machine ne suit pas : l'effet est coupé. */
 const SLOW_MS = 40
 
@@ -76,7 +75,7 @@ export async function createPersonProcessor(fx: Exclude<CameraFx, 'none'>, onSlo
       onSlow?.()
     }
   }
-  return new ProcessorWrapper(new PersonTransformer({ assetPaths: ASSETS, onFrameProcessed, ...optionsFor(fx) }), 'estompe-arriere-plan')
+  return new ProcessorWrapper(new PersonTransformer({ modele: MODELE, onFrameProcessed, ...optionsFor(fx) }), 'estompe-arriere-plan')
 }
 
 /** Masque (alpha) de la personne de la caméra publiée quand « Fond supprimé » est actif ; sinon rien. */

@@ -18,7 +18,6 @@ pub mod gestion;
 pub mod http;
 pub use commun::session as identite;
 pub mod images;
-pub mod import_estompe;
 pub mod interne;
 pub mod intros;
 pub mod lecture;

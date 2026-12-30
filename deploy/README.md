@@ -39,7 +39,7 @@ Chaque service a son compose autonome, `<projet>/docker-compose.<service>.yml`, 
 [`escale-api`](escale/docker-compose.escale-api.yml), [`pellicule-api`](pellicule/docker-compose.pellicule-api.yml),
 [`vigie`](vigie/docker-compose.vigie.yml), [`grenier-api`](grenier/docker-compose.grenier-api.yml), [`sentinelle-api`](sentinelle/docker-compose.sentinelle-api.yml), [`taniere`](taniere/docker-compose.taniere.yml), [`regie-api`](regie/docker-compose.regie-api.yml), [`web`](web/docker-compose.web.yml),
 [`estompe-api`](estompe/docker-compose.estompe-api.yml), [`dictee`](estompe/docker-compose.dictee.yml), [`transcribe`](estompe/docker-compose.transcribe.yml),
-[`valhalla`](escale/docker-compose.valhalla.yml), [`photon`](escale/docker-compose.photon.yml), [`livekit`](estompe/docker-compose.livekit.yml), [`cdn`](cdn/docker-compose.cdn.yml).
+[`valhalla`](escale/docker-compose.valhalla.yml), [`photon`](escale/docker-compose.photon.yml), [`livekit`](estompe/docker-compose.livekit.yml).
 Dans ces documents, « les variables de la stack » sont les variables d'environnement de la ressource du service concerné.
 
 Les services se joignent par leur nom sur le réseau externe `plbls-net`, à créer une fois (`docker network create plbls-net`). `aegis`, `entracte-api`, `sablier-api`, `tirelire-api`, `escale-api`, `pellicule-api`, `vigie`, `grenier-api`, `sentinelle-api`, `taniere` et `estompe-api` rejoignent
@@ -86,8 +86,8 @@ Trois sources, de la moins prioritaire à la plus prioritaire :
    variables de son service : tout ce qu'elle contient lui est donné. Une variable vide garde la valeur de `plbls.env`, sauf `RUST_LOG`, qui vide coupe les journaux.
    Les autres services demandent des noms ou des valeurs composés, et gardent l'interpolation (`${VAR}` dans `environment:` ou `command:`, `${VAR:?}` si obligatoire) :
    `redis` `REDIS_PASSWORD` et `SABLIER_REDIS_PASSWORD`, `livekit` `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_TURN_DOMAIN`, `VOICE_MAX_PARTICIPANTS`, `LIVEKIT_PORT_TCP`, `LIVEKIT_PORT_UDP_DEBUT` et `LIVEKIT_PORT_UDP_FIN` (obligatoires),
-   `valhalla` `VALHALLA_TILE_URLS`, `VALHALLA_FORCE_REBUILD`, `VALHALLA_THREADS` et `VALHALLA_RECONSTRUCTION_JOURS` (facultatives, défauts dans le compose), `photon` `PHOTON_REGION`, `PHOTON_MISE_A_JOUR` et `PHOTON_MEMOIRE` (de même) ; `transcribe` et
-   `cdn` n'en reçoivent aucune.
+   `valhalla` `VALHALLA_TILE_URLS`, `VALHALLA_FORCE_REBUILD`, `VALHALLA_THREADS` et `VALHALLA_RECONSTRUCTION_JOURS` (facultatives, défauts dans le compose), `photon` `PHOTON_REGION`, `PHOTON_MISE_A_JOUR` et `PHOTON_MEMOIRE` (de même) ; `transcribe`
+   n'en reçoit aucune.
 
 Les variables à mettre dans chaque ressource sont celles de [`variables.toml`](../variables.toml) dont `services` cite le service et qui n'ont pas de valeur dans `plbls.env`.
 La description de la PR de livraison annonce les nouvelles (`scripts/livraison.mjs`). S'y ajoutent celles que le compose lit lui-même (`${VAR}`), comme `DICTEE_MEMOIRE` pour `dictee`, obligatoire.
@@ -149,7 +149,7 @@ Docker garde au plus 5 fichiers de 20 Mo par service (`logging` de chaque compos
 
 Domaines : deux hôtes, `plbls.fr` pour le web (`web` 8080, qui sert aussi `/updates/` des apps et Pellicule seule au chemin `PELLICULE_APP_CHEMIN`) et `api.plbls.fr` pour les API, un chemin
 par service retiré avant de transmettre (« strip path ») : `/security` (`auth-gateway`), `/estompe` (`estompe-api`), `/entracte`, `/regie`,
-`/sablier`, `/tirelire`, `/escale`, `/pellicule`, `/grenier`, `/sentinelle` (`<service>-api`), tous sur 8080, et `/taniere` (`taniere` 8081, signalements seulement). Restent sur leur propre domaine : `vigie` 8080 (`status.plbls.fr`, page d'état et son API), `taniere` 8080 (`taniere.plbls.fr`, administration, joignable par Tailscale seulement), `livekit` 7880 (`voice.plbls.fr`) et `cdn` 8080 ;
+`/sablier`, `/tirelire`, `/escale`, `/pellicule`, `/grenier`, `/sentinelle` (`<service>-api`), tous sur 8080, et `/taniere` (`taniere` 8081, signalements seulement). Restent sur leur propre domaine : `vigie` 8080 (`status.plbls.fr`, page d'état et son API), `taniere` 8080 (`taniere.plbls.fr`, administration, joignable par Tailscale seulement) et `livekit` 7880 (`voice.plbls.fr`) ;
 aucun pour `aegis` (joint par le gateway) ni `valhalla` et `photon`, internes à la stack. Ports ouverts sur l'hôte : `LIVEKIT_PORT_TCP` (7881) et `LIVEKIT_PORT_UDP_DEBUT` à `LIVEKIT_PORT_UDP_FIN` (50000 à 50100) pour le WebRTC de LiveKit, et 127.0.0.1:8103 (`sentinelle-api`, pour l'agent du VPS).
 Changer un domaine : `DOMAINE` et les adresses de `plbls.env` (ou des variables de la stack pour le web et les backends, sans rebuild). Les apps Windows et Android les lisent au build :
 URL du front (Vite), adresses de `native_fetch` (`build.rs` de `apps/estompe/crates/core`), CSP et adresse de mise à jour des `tauri.conf.json`, réécrites par
@@ -157,9 +157,8 @@ URL du front (Vite), adresses de `native_fetch` (`build.rs` de `apps/estompe/cra
 Relais TURN de LiveKit sur 443 pour les réseaux qui ne laissent passer que le web : un routeur TCP Traefik (étiquettes du service `livekit`, pas un domaine du reverse proxy)
 termine le TLS de `turn.plbls.fr` (`LIVEKIT_TURN_DOMAIN`, obligatoire) et transmet à `livekit:5349` (`turn.external_tls`) ; il faut un enregistrement DNS de ce domaine vers le VPS, aucun port de plus.
 
-Durcissement : images tierces épinglées par `tag@sha256` (Renovate met les digests à jour). `web` et `cdn` sont construits
-sur `nginxinc/nginx-unprivileged` (utilisateur 101, port 8080) ; le volume `cdn-data` doit appartenir à cet utilisateur
-(`docker run --rm -v <projet>_cdn-data:/srv alpine chown -R 101:0 /srv`, une fois, pour un volume écrit par l'ancienne image).
+Durcissement : images tierces épinglées par `tag@sha256` (Renovate met les digests à jour). `web` est construit
+sur `nginxinc/nginx-unprivileged` (utilisateur 101, port 8080).
 Redis a un healthcheck. Tous les services ont
 `no-new-privileges`. `cap_drop: [ALL]` sur ceux qui tournent sans root ou n'ont besoin d'aucune capacité (backends, nginx, LiveKit) ;
 pas sur Redis (son entrypoint change de propriétaire puis d'utilisateur), `transcribe`, `valhalla` ni `photon` (root, leur entrypoint prépare leur volume).

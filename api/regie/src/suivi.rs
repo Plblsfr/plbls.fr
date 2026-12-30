@@ -13,6 +13,7 @@ use tokio::sync::{Notify, watch};
 use crate::{arr::Service, etat::AppState, qbittorrent, sante};
 
 const PERIODE_TITRES: Duration = Duration::from_secs(10);
+const PERIODE_HISTORIQUE: Duration = Duration::from_secs(600);
 const TOURS_SANS_LECTEUR: u32 = 20;
 
 #[derive(Default)]
@@ -72,15 +73,36 @@ async fn titres(state: &AppState) -> HashMap<String, Value> {
     tous
 }
 
-async fn relever(state: &AppState, liens: &HashMap<String, Value>) -> Value {
-    let Some(cfg) = state.config().qbittorrent.as_ref() else {
+async fn historique(state: &AppState) -> HashMap<String, Value> {
+    let mut tous = HashMap::new();
+    for service in Service::BIBLIOTHEQUES {
+        let Some(c) = sante::client(state, service) else {
+            continue;
+        };
+        match c.historique().await {
+            Ok(liens) => tous.extend(liens),
+            Err(e) => tracing::debug!("{} : historique illisible ({e})", service.nom()),
+        }
+    }
+    tous
+}
+
+async fn relever(
+    state: &AppState,
+    liens: &HashMap<String, Value>,
+    anciens: &HashMap<String, Value>,
+) -> Value {
+    let Some(cfg) = state.outils().qbittorrent() else {
         return json!({ "error": "qBittorrent n'est pas configuré" });
     };
     let c = qbittorrent::Client::new(cfg, state.http(), state.session_qbittorrent());
     match c.etat().await {
         Ok(mut v) => {
             for t in v["torrents"].as_array_mut().into_iter().flatten() {
-                let lien = t["hash"].as_str().and_then(|h| liens.get(h)).cloned();
+                let lien = t["hash"]
+                    .as_str()
+                    .and_then(|h| liens.get(h).or_else(|| anciens.get(h)))
+                    .cloned();
                 t["title"] = lien.unwrap_or(Value::Null);
             }
             v["error"] = Value::Null;
@@ -100,7 +122,9 @@ async fn relever(state: &AppState, liens: &HashMap<String, Value>) -> Value {
 async fn boucle(state: AppState) {
     let suivi = state.suivi();
     let mut liens = HashMap::new();
+    let mut anciens = HashMap::new();
     let mut lus: Option<Instant> = None;
+    let mut anciens_lus: Option<Instant> = None;
     let mut sans_lecteur = 0;
     loop {
         if suivi.tx.receiver_count() == 0 {
@@ -118,7 +142,7 @@ async fn boucle(state: AppState) {
             liens = titres(&state).await;
             lus = Some(Instant::now());
         }
-        let corps = relever(&state, &liens).await;
+        let corps = relever(&state, &liens, &anciens).await;
         suivi.tx.send_if_modified(|e| {
             if e.corps == corps {
                 return false;
@@ -129,6 +153,11 @@ async fn boucle(state: AppState) {
             });
             true
         });
+        if anciens_lus.is_none_or(|t| t.elapsed() >= PERIODE_HISTORIQUE) {
+            anciens = historique(&state).await;
+            anciens_lus = Some(Instant::now());
+            continue;
+        }
         tokio::select! {
             () = tokio::time::sleep(state.config().periode_suivi) => {}
             () = suivi.reveil.notified() => {}

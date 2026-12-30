@@ -36,10 +36,6 @@ export function overlayPosition(corner: OverlayCorner, mon: { x: number; y: numb
   return { x: corner.endsWith('l') ? left : right, y: corner.startsWith('t') ? top : corner.startsWith('m') ? middle : bottom }
 }
 
-export function overlayPlacement(pos: { x: number; y: number }, win: { w: number; h: number }, sf: number) {
-  return { x: Math.round(pos.x * sf), y: Math.round(pos.y * sf), largeur: Math.round(win.w * sf), hauteur: Math.round(win.h * sf), echelle: sf }
-}
-
 export const MSG_TOAST_MAX = 4
 export const MSG_TOAST_SIZE = { w: 340, row: 64, gap: 8, reply: 44 }
 

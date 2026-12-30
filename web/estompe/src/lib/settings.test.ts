@@ -44,6 +44,6 @@ describe('recherche dans les paramètres', () => {
   })
   it('ajoute les réglages de l’appareil', () => {
     expect(searchSettings('overlay')).toEqual([])
-    expect(searchSettings('overlay', [], { voice: ['Overlay natif'] })[0]).toEqual({ id: 'voice', label: 'Voix et vidéo', hits: ['Overlay natif'] })
+    expect(searchSettings('overlay', [], { voice: ['Overlay des participants'] })[0]).toEqual({ id: 'voice', label: 'Voix et vidéo', hits: ['Overlay des participants'] })
   })
 })

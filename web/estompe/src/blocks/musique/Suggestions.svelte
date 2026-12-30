@@ -13,6 +13,7 @@
   const ecoutes = $derived(JSON.stringify([session, ...session.history.slice(-2).reverse()]
     .flatMap(({ meta }) => (meta?.artist && meta.title ? [[meta.artist, meta.title]] : []))))
   let listes = $state.raw<MusicSuggestion[][]>([])
+  let cherche = $state(true)
   let envoi = $state('')
   const ajoutes = new SvelteSet<string>()
   const exclus = $derived(new Set([...ajoutes, ...[session, ...session.queue, ...session.history].flatMap(({ meta }) => (meta ? [cleMorceau(meta)] : []))]))
@@ -21,7 +22,8 @@
   $effect(() => {
     const morceaux: [string, string][] = JSON.parse(ecoutes)
     let actuel = true
-    void Promise.all(morceaux.map(([artiste, nom]) => api.musicSimilar(artiste, nom).catch(() => []))).then((l) => { if (actuel) listes = l })
+    cherche = true
+    void Promise.all(morceaux.map(([artiste, nom]) => api.musicSimilar(artiste, nom).catch(() => []))).then((l) => { if (!actuel) return; listes = l; cherche = false })
     return () => { actuel = false }
   })
 
@@ -51,10 +53,13 @@
       {/each}
     </ul>
   </section>
+{:else if !cherche && ecoutes !== '[]'}
+  <p class="sg-vide">Aucune proposition pour ce morceau.</p>
 {/if}
 
 <style>
   .sg { display: grid; gap: 4px; margin-top: 16px; }
+  .sg-vide { margin: 16px 0 0; padding: 0 8px; color: var(--gris); font-size: 14px; }
   h3 { margin: 0; padding: 0 8px; color: var(--gris); font-size: 14px; font-weight: 600; }
   ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
   button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 4px 8px; border: 0; border-radius: var(--r-s); background: transparent; color: var(--encre); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }

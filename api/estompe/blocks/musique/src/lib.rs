@@ -34,6 +34,7 @@ pub use youtube::Liste;
 use youtube::sans_topic;
 
 const PAR_MINUTE: usize = 30;
+const RESULTATS_RECHERCHE: usize = 8;
 const POCHETTE_MAX: usize = 512 << 10;
 const ORIGINES: usize = 3;
 const CHOIX_SUITE: usize = 10;
@@ -245,7 +246,7 @@ impl Musique {
             }
             choix = self
                 .similaires
-                .chercher(artiste, titre)
+                .chercher(Some(&client), artiste, titre)
                 .await
                 .unwrap_or_default();
             choix.retain(|s| !passes.contains(&similaires::cle(&s.artist, &s.title)));
@@ -261,7 +262,7 @@ impl Musique {
                 .take(100)
                 .collect();
             let trouves = client
-                .rechercher(&q)
+                .rechercher(&q, RESULTATS_RECHERCHE)
                 .await
                 .inspect_err(|e| tracing::warn!("musique : suite : {e}"))
                 .ok()?;
@@ -446,7 +447,7 @@ pub fn routes(musique: Arc<Musique>) -> OpenApiRouter<AppState> {
         HttpMethod::Get,
         openapi::operation(
             "vocal",
-            "Morceaux proches d'un morceau écouté (ListenBrainz)",
+            "Morceaux proches d'un morceau écouté (ListenBrainz, sinon même artiste sur YouTube)",
             &[
                 ("200", "ok"),
                 ("400", "bad_request"),
@@ -521,7 +522,7 @@ async fn rechercher(
     if !autorise(&state, &user.id) {
         return trop_de_recherches();
     }
-    let ids = match client.rechercher(q).await {
+    let ids = match client.rechercher(q, RESULTATS_RECHERCHE).await {
         Ok(ids) => ids,
         Err(e) => {
             tracing::warn!("musique : recherche : {e}");
@@ -565,7 +566,13 @@ async fn suggerer(
     let reponse = match connu {
         Some(r) => r,
         None if !autorise(&state, &user.id) => return trop_de_recherches(),
-        None => musique.similaires.chercher(&artiste, &titre).await,
+        None => {
+            let client = musique.client(&state.config().youtube_key);
+            musique
+                .similaires
+                .chercher(client.as_ref(), &artiste, &titre)
+                .await
+        }
     };
     match reponse {
         Some(suggestions) => write_json(StatusCode::OK, &json!(suggestions)),

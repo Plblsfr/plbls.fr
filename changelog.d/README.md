@@ -24,4 +24,4 @@ Il alimente les trois parties de la PR de release : changelog, note de version, 
 - **Ne pas écrire dans `## Déploiement`** ce que la CI trouve seule en comparant `develop` à `main` : compose à recopier, variables à ajouter, services à redéployer et leur ordre.
 - La CI vérifie le format (job `changelog` de `ci.yml`, `node scripts/estompe/changelog.mjs --verifier` en local).
   Les branches `ci/`, `docs/` et `release/` sont dispensées du fichier, mais elles l'ajoutent si elles demandent une action au déploiement.
-- Ne pas modifier `CHANGELOG.md` à la main : la CI y regroupe ces fichiers à la release (voir [`docs/estompe/release.md`](../docs/estompe/release.md)).
+- Ne pas modifier `CHANGELOG.md` à la main : la CI y regroupe ces fichiers à la release (voir [`docs/release.md`](../docs/release.md)).

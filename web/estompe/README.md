@@ -309,10 +309,10 @@ L'app vérifie les mises à jour 15 s après le démarrage puis toutes les 6 h, 
 sans assistant). La clé publique et l'adresse (`https://plbls.fr/updates/latest.json`) sont dans `tauri.conf.json` ; la clé
 privée est dans `~/.tauri/estompe.key` (hors dépôt, **à sauvegarder** : perdue, plus aucune installation ne peut être mise à jour).
 
-Publier une version : fusionner la PR de livraison, qui pose le tag `estompe-app-vX.Y.Z` (l'API a le sien, `estompe-api-vX.Y.Z` : voir `docs/estompe/AGENTS.md`). Sur cette PR, la CI
+Publier une version : fusionner la PR de livraison, qui pose le tag `estompe-app-vX.Y.Z` (l'API a le sien, `estompe-api-vX.Y.Z` : voir `docs/release.md`). Sur cette PR, la CI
 (`apps/estompe/windows/ci/construire.sh`) exécute `apps/estompe/windows/scripts/release-windows.sh`, embarque l'installeur signé et `latest.json` dans l'image
 `web` (servis sur `/updates/`) : le tag lui donne son numéro, et le déploiement de l'image suffit. Secret du dépôt requis : `TAURI_SIGNING_PRIVATE_KEY`
-(contenu de `~/.tauri/estompe.key`). Les apps ne se mettent à jour que si `version` a augmenté : `.version` (racine) monte une fois par livraison, sur la PR de livraison (`scripts/estompe/bump-version.mjs`) : minor +1 si au moins une fusion `feat/…` a touché l'élément depuis la précédente, sinon patch +1 (`release/…` ne compte pas), et au build `bump-version.mjs --apply` recopie `windows` et `android` dans `tauri.conf.json`, `Cargo.toml` et `Cargo.lock`. Voir `docs/estompe/AGENTS.md`. Pour une version majeure, modifier `.version` à la main. L'utilisateur voit un bouton « Mettre à jour » (barre latérale et Paramètres) ; il n'est forcé que si `api/estompe/core/updates.json` le demande au moment de la release (voir « Mises à jour forcées »).
+(contenu de `~/.tauri/estompe.key`). Les apps ne se mettent à jour que si `version` a augmenté : `.version` (racine) monte une fois par livraison, sur la PR de livraison (`scripts/estompe/bump-version.mjs`) : minor +1 si au moins une fusion `feat/…` a touché l'élément depuis la précédente, sinon patch +1 (`release/…` ne compte pas), et au build `bump-version.mjs --apply` recopie `windows` et `android` dans `tauri.conf.json`, `Cargo.toml` et `Cargo.lock`. Voir `docs/release.md`. Pour une version majeure, modifier `.version` à la main. L'utilisateur voit un bouton « Mettre à jour » (barre latérale et Paramètres) ; il n'est forcé que si `api/estompe/core/updates.json` le demande au moment de la release (voir « Mises à jour forcées »).
 
 L'app n'installe que des paquets signés par la clé correspondant à la clé publique du build.
 
@@ -353,11 +353,6 @@ Fenêtre principale réduite ou masquée : niveau de mémoire cible bas (`ICoreW
 L'interrupteur « Options d'économie de mémoire de WebView2 » (Paramètres › Débogage) écrit `options-webview2` dans `%LOCALAPPDATA%\fr.plbls.estompe` pour
 désactiver les options d'économie au prochain démarrage et comparer les mesures. Une variable `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` déjà définie est laissée telle quelle.
 Les options actives figurent dans le journal de debug et dans l'export de mesures.
-
-### Overlay natif (expérimental)
-
-Feature cargo `overlay-natif`, désactivée par défaut : overlay des participants du vocal rendu par Slint, avec son moteur logiciel, dans une fenêtre Win32 transparente,
-sans webview. Fonctionnement, rendu comparé et mesures restantes : [docs/estompe/overlay-natif.md](../../docs/estompe/overlay-natif.md).
 
 ## Application Mac (essai, sans compte Apple)
 

@@ -23,7 +23,6 @@ export const IMAGES = {
   taniere: imageRust('api/taniere', [...NPM, 'tsconfig.base.json', 'packages/**', 'web/taniere/**', 'web/estompe/src/**', '.version']),
   estompe: imageRust('api/estompe'),
   'estompe-dictee': imageRust('api/estompe/dictee'),
-  'plbls-ui': { dockerfile: 'packages/ui/Dockerfile', chemins: [...NPM, 'packages/ui/**', 'web/estompe/package.json'] },
   web: { dockerfile: 'web/estompe/plateforme/Dockerfile', contexte: 'web/estompe', preparation: 'web/estompe/plateforme/preparer.sh', natifs: 'estompe' },
 }
 
@@ -42,7 +41,7 @@ const APPS = {
 
 export const COMPOSANTS = {
   ...Object.fromEntries(SERVICES_RUST.map((s) => [s, { version: s, images: [s] }])),
-  ui: { version: 'ui', images: ['plbls-ui'], archives: 'packages/ui/scripts/archives.sh' },
+  ui: { version: 'ui', archives: 'packages/ui/scripts/archives.sh' },
   'estompe-api': { version: 'api', images: ['estompe', 'estompe-dictee'] },
   'estompe-app': { version: 'app', images: ['web'] },
   virage: { version: 'virage' },

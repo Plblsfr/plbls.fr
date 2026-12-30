@@ -261,6 +261,8 @@ test('C6 : rien de public par défaut ; une stat partagée paraît sur le profil
   await expect.poll(() => srv.appels.filter((a) => a.methode === 'PUT').at(-1)?.corps).toEqual({ stats: { 'messaging.messages': false } })
   await fenetre.getByRole('button', { name: 'Terminé' }).click()
   await expect(bloc).toHaveCount(0)
+  await expect(fenetre).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => history.state?.etape?.couche)).toBe(0)
 
   await page.goto(`/#/s/${SERVEUR}/${SALONS.general}`)
   await expect(page.getByRole('heading', { name: 'général', level: 1 })).toBeVisible()
