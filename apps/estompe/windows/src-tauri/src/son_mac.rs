@@ -199,7 +199,7 @@ mod tests {
         let mut lecteur = std::process::Command::new("afplay").arg(&fichier).spawn().unwrap();
         std::thread::sleep(std::time::Duration::from_secs(1));
         let (seul, sauf) = (niveau(Cible::Application(std::process::id() as i32)), niveau(Cible::ToutSaufPlbls));
-        let _ = lecteur.kill();
+        let _ = lecteur.kill().and_then(|_| lecteur.wait());
         assert!(seul > 0.1 && sauf < 0.01, "seul {seul}, tout sauf Plbls {sauf}");
     }
 }

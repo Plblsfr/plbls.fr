@@ -28,9 +28,7 @@ fn envoyer(source: &NativeVideoSource, image: CFRetained<CVImageBuffer>) {
 
 fn trames(file: &mut VecDeque<i16>, canaux: &[Vec<f32>]) -> Vec<Vec<i16>> {
     let n = canaux.iter().map(Vec::len).min().unwrap_or(0);
-    for i in 0..n {
-        file.extend((0..CHANNELS as usize).map(|c| (canaux[c.min(canaux.len() - 1)][i].clamp(-1.0, 1.0) * i16::MAX as f32) as i16));
-    }
+    file.extend((0..n).flat_map(|i| (0..CHANNELS as usize).map(move |c| (canaux[c.min(canaux.len() - 1)][i].clamp(-1.0, 1.0) * i16::MAX as f32) as i16)));
     let taille = FRAME * CHANNELS as usize;
     (0..file.len() / taille).map(|_| file.drain(..taille).collect()).collect()
 }
