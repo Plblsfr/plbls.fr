@@ -7,10 +7,10 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { IMAGES, PLATEFORMES } from './ci-plan.mjs'
-import { SERVICES_RUST } from './estompe/version.mjs'
+import { MEDIAS, SERVICES_RUST } from './estompe/version.mjs'
 
 const racine = fileURLToPath(new URL('..', import.meta.url))
-const VERSIONS = { ...Object.fromEntries(SERVICES_RUST.map((s) => [s, '0.0.0'])), ...JSON.parse(await readFile(join(racine, '.version'), 'utf8')) }
+const VERSIONS = { ...Object.fromEntries([...SERVICES_RUST, ...MEDIAS].map((s) => [s, '0.0.0'])), ...JSON.parse(await readFile(join(racine, '.version'), 'utf8')) }
 const SCRIPTS_NATIFS = execFileSync('git', ['ls-files', '-co', '--exclude-standard', 'apps/*/*/ci/*.sh'], { cwd: racine, encoding: 'utf8' }).trim().split('\n')
 const PREFIXES = { api: 'estompe-api', app: 'estompe-app' }
 

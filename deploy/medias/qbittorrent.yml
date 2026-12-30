@@ -45,7 +45,7 @@ services:
       - ${MEDIAS_DOSSIER:?MEDIAS_DOSSIER est obligatoire (dossier des médias sur le serveur)}:/data:rslave
 
   cross-seed:
-    image: ghcr.io/cross-seed/cross-seed:6.13.11@sha256:d09a4e032a667e2f9d25042dff03c360a6a3b29da7d47c2d94167781e13b670a
+    image: ghcr.io/plblsfr/cross-seed:${CROSS_SEED_TAG:-latest}
     logging: { driver: json-file, options: { max-size: 20m, max-file: "5" } }
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
@@ -53,6 +53,8 @@ services:
     command: daemon
     environment:
       TZ: ${FUSEAU:?FUSEAU est obligatoire}
+      REGIE_PROWLARR_URL: ${REGIE_PROWLARR_URL:?REGIE_PROWLARR_URL est obligatoire}
+      REGIE_QBITTORRENT_URL: ${REGIE_QBITTORRENT_URL:?REGIE_QBITTORRENT_URL est obligatoire}
       QBIT_USER: ${QBIT_USER:?QBIT_USER est obligatoire}
       QBIT_PASSWORD: ${QBIT_PASSWORD:?QBIT_PASSWORD est obligatoire}
       PROWLARR_API_KEY: ${PROWLARR_API_KEY:?PROWLARR_API_KEY est obligatoire}

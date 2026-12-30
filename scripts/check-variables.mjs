@@ -9,7 +9,7 @@ const racine = new URL('..', import.meta.url)
 const lire = (f) => readFileSync(new URL(f, racine), 'utf8')
 const lister = (...motifs) => execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', ...motifs], { cwd: racine, encoding: 'utf8' }).trim().split('\n')
 const NOM = '[A-Z][A-Z0-9]*_?[A-Z0-9_]*'
-export const COMPOSES = ['applis', 'medias', 'socle'].map((d) => `deploy/${d}/*.yml`)
+export const COMPOSES = ['applis', 'medias', 'socle'].map((d) => `:(glob)deploy/${d}/*.yml`)
 const COURTS = { 'auth-gateway': 'security' }
 const RENOMMEES = { sentinelle: ['DATABASE_USER', 'DATABASE_PASSWORD'] }
 

@@ -1072,8 +1072,8 @@ externe = true
 rotation_jours = 365
 
 [REGIE_PROWLARR_URL]
-role = "Adresse de Prowlarr au départ, ensuite réglée dans Médias"
-services = ["regie"]
+role = "Adresse de Prowlarr ; dans Régie au départ, ensuite réglée dans Médias"
+services = ["regie", "qbittorrent"]
 
 [REGIE_QBITTORRENT_CLE]
 role = "Clé de qBittorrent au départ, ensuite réglée dans Médias"
@@ -1093,7 +1093,7 @@ rotation_jours = 365
 
 [REGIE_QBITTORRENT_URL]
 role = "Adresse de qBittorrent"
-services = ["regie"]
+services = ["regie", "qbittorrent"]
 
 [REGIE_QBITTORRENT_UTILISATEUR]
 role = "Compte de qBittorrent, sans clé"
@@ -1108,8 +1108,8 @@ externe = true
 rotation_jours = 365
 
 [REGIE_RADARR_URL]
-role = "Adresse de Radarr au départ, ensuite réglée dans Médias"
-services = ["regie"]
+role = "Adresse de Radarr ; dans Régie au départ, ensuite réglée dans Médias"
+services = ["regie", "recyclarr"]
 
 [REGIE_REGLAGES]
 role = "Dossier des réglages des outils, avec leurs clés"
@@ -1124,8 +1124,8 @@ externe = true
 rotation_jours = 365
 
 [REGIE_SONARR_URL]
-role = "Adresse de Sonarr au départ, ensuite réglée dans Médias"
-services = ["regie"]
+role = "Adresse de Sonarr ; dans Régie au départ, ensuite réglée dans Médias"
+services = ["regie", "recyclarr"]
 
 [REGIE_SUIVI_MS]
 role = "Rythme du suivi, en millisecondes"
@@ -1594,8 +1594,13 @@ secret = true
 si_changee = "Sans effet une fois les bases créées : le changer dans PostgreSQL."
 
 [CROSS_SEED_DOSSIER]
-role = "Dossier de cross-seed sur le serveur : config.js et sa base"
+role = "Dossier de la base de cross-seed sur le serveur"
 services = ["qbittorrent"]
+
+[CROSS_SEED_TAG]
+role = "Version de l'image"
+services = ["qbittorrent"]
+facultative = true
 
 [MEDIAS_DOSSIER]
 role = "Dossier des médias sur le serveur"
@@ -1645,9 +1650,10 @@ si_changee = "Changer aussi celui du compte radarr dans arr-postgres."
 role = "Heure de passage de Recyclarr"
 services = ["recyclarr"]
 
-[RECYCLARR_FICHIER]
-role = "Réglages de Recyclarr sur le serveur"
+[RECYCLARR_TAG]
+role = "Version de l'image"
 services = ["recyclarr"]
+facultative = true
 
 [SONARR_API_KEY]
 role = "Clé d'API de Sonarr, pour Recyclarr"

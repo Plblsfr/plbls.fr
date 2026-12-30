@@ -89,7 +89,7 @@ flowchart LR
 - Radarr, Sonarr et qBittorrent voient `MEDIAS_DOSSIER` au même endroit, `/data`. Deux montages séparés empêcheraient les liens physiques et doubleraient la place prise.
 - Une version ne redescend pas : Radarr, Sonarr et Prowlarr font évoluer leur base au démarrage.
 - `arr-postgres` neuf : créer les comptes `radarr` et `sonarr`, et leurs bases `-main` et `-log`, avant de les démarrer.
-- `RECYCLARR_FICHIER` et `CROSS_SEED_DOSSIER` sont encore des fichiers posés sur le serveur.
+- Réglages de Recyclarr et de cross-seed : [`recyclarr.yml`](medias/recyclarr/recyclarr.yml) et [`config.cjs`](medias/cross-seed/config.cjs), dans leur image. Au démarrage, elle les remet dans `/config`. Aucun fichier à poser sur le serveur, `CROSS_SEED_DOSSIER` ne garde que la base.
 
 ### Redis
 

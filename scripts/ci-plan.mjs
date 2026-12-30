@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { trouver } from './ci-artefact.mjs'
-import { SERVICES_RUST } from './estompe/version.mjs'
+import { MEDIAS, SERVICES_RUST } from './estompe/version.mjs'
 
 const CARGO = ['Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml']
 const NPM = ['package.json', 'package-lock.json', '.nvmrc', 'packages/deepmerge/**']
@@ -11,7 +11,7 @@ const WEB = ['web/plbls/**', 'web/socle/**', 'web/apps/**']
 const SANS_MD = '!**/*.md'
 const CI = ['.github/workflows/ci.yml', 'scripts/ci-plan.mjs']
 const CI_NATIF = ['.github/workflows/_natif.yml']
-const CI_IMAGE = ['.github/workflows/_image.yml', 'scripts/ci-essai-image.sh', 'scripts/ci-essai-page.mjs']
+const CI_IMAGE = ['.github/workflows/_image.yml', 'scripts/ci-essai-image.sh', 'scripts/ci-essai-page.mjs', 'scripts/ci-essai-cross-seed.mjs']
 
 const imageRust = (dossier, plus = []) => ({
   dockerfile: `${dossier}/Dockerfile`,
@@ -24,6 +24,7 @@ export const IMAGES = {
   taniere: imageRust('api/taniere', [...NPM, 'tsconfig.base.json', 'packages/**', 'web/taniere/**', 'web/socle/**', 'web/apps/**', '.version']),
   estompe: imageRust('api/estompe'),
   'estompe-dictee': imageRust('api/estompe/dictee'),
+  ...Object.fromEntries(MEDIAS.map((s) => [s, { dockerfile: `deploy/medias/${s}/Dockerfile`, contexte: `deploy/medias/${s}`, chemins: [`deploy/medias/${s}/**`] }])),
   web: { dockerfile: 'web/plbls/plateforme/Dockerfile', contexte: 'web/plbls', preparation: 'web/plbls/plateforme/preparer.sh', natifs: 'estompe' },
 }
 
@@ -41,7 +42,7 @@ const APPS = {
 }
 
 export const COMPOSANTS = {
-  ...Object.fromEntries(SERVICES_RUST.map((s) => [s, { version: s, images: [s] }])),
+  ...Object.fromEntries([...SERVICES_RUST, ...MEDIAS].map((s) => [s, { version: s, images: [s] }])),
   ui: { version: 'ui', archives: 'packages/ui/scripts/archives.sh' },
   'estompe-api': { version: 'api', images: ['estompe', 'estompe-dictee'] },
   'estompe-app': { version: 'app', images: ['web'] },

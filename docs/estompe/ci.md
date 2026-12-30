@@ -66,6 +66,7 @@ L'app Mac n'a pas de `verifier.sh`. L'app Windows se compile depuis Linux, dans 
 | Projet | Où |
 |---|---|
 | Service Rust | `SERVICES_RUST` de `scripts/estompe/version.mjs` ; `scripts/ci-essai-image.sh` s'il lui faut une variable de plus |
+| Image d'un outil de la stack média | `MEDIAS` de `scripts/estompe/version.mjs`, `deploy/medias/<nom>/Dockerfile`, un essai dans `scripts/ci-essai-image.sh` |
 | App | ses scripts, `APPS` et `COMPOSANTS` de `scripts/ci-plan.mjs`, `ELEMENTS` de `version.mjs` |
 | Projet npm | `espaces` de `ci-plan.mjs` |
 | Autre | un booléen dans `ci-plan.mjs`, un job dans `ci.yml`, ajouté aux `needs` de `ci` |

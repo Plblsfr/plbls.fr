@@ -1,0 +1,6 @@
+FROM ghcr.io/cross-seed/cross-seed:6.13.11@sha256:d09a4e032a667e2f9d25042dff03c360a6a3b29da7d47c2d94167781e13b670a
+
+COPY --chmod=444 config.cjs /reglages/config.cjs
+COPY --chmod=555 demarrer.sh /demarrer.sh
+
+ENTRYPOINT ["/usr/bin/catatonit", "--", "/demarrer.sh"]
