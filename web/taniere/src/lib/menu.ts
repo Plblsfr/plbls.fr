@@ -10,7 +10,7 @@ export const MENU: { groupe: string; pages: Page[] }[] = [
     { id: 'retours', nom: 'Retours', icone: 'drapeau' },
   ] },
   { groupe: 'Les médias', pages: [
-    { id: 'medias', nom: 'Médias', icone: 'film', onglets: [['sante', 'Santé'], ['telechargements', 'Téléchargements'], ['depots', 'Dépôts'], ['fiche', 'Fiche technique']] },
+    { id: 'medias', nom: 'Médias', icone: 'film', onglets: [['outils', 'Outils'], ['telechargements', 'Téléchargements'], ['cross-seeds', 'Cross-seeds'], ['depots', 'Dépôts'], ['fiche', 'Fiche technique']] },
   ] },
   { groupe: 'Les serveurs', pages: [
     { id: 'machines', nom: 'Machines', icone: 'boite', onglets: [['nas', 'NAS'], ['surveillances', 'Surveillances']] },

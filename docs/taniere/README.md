@@ -49,7 +49,7 @@ Sur la fiche d'une personne. La suspension vaut pour tout Plbls : le compte est 
 | Personnes | recherche ; fiche : services ouverts, rôles, historique, suspension |
 | Droits | un rôle, qui le porte, un interrupteur par service. Une exception pour une seule personne se règle sur sa fiche |
 | Retours | signalements de tous les services et idées de l'Atelier, avec réponse |
-| Médias | santé, téléchargements, dépôts, fiche technique (Régie) |
+| Médias | outils (réglages, pannes, place sur les disques), téléchargements, cross-seeds, dépôts, fiche technique (Régie) |
 | Machines | NAS (Grenier), surveillances (Vigie) |
 | Déploiement | plateau ci-dessous |
 | Variables | variables d'environnement de tous les services, ci-dessous |

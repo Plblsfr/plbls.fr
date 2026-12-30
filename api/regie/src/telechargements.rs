@@ -23,9 +23,8 @@ const PRIORITES: [i64; 4] = [0, 1, 6, 7];
 
 pub(crate) fn qbittorrent(state: &AppState) -> Result<Client<'_>, Response> {
     state
-        .config()
-        .qbittorrent
-        .as_ref()
+        .outils()
+        .qbittorrent()
         .map(|cfg| Client::new(cfg, state.http(), state.session_qbittorrent()))
         .ok_or_else(|| indisponible("not_configured", "qBittorrent n'est pas configuré"))
 }

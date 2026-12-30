@@ -8,7 +8,7 @@ info:
 
     Seule Tanière appelle ces routes : `Authorization: Bearer <TANIERE_TOKEN>`, avec le compte de l'administrateur dans
     `X-Taniere-Sub` et `X-Taniere-Nom`.
-    Erreurs : `{"error": "<code>", "message": "…"}`. Aucune réponse ne contient d'URL ni de clé d'un service.
+    Erreurs : `{"error": "<code>", "message": "…"}`. Seules les routes `/admin/tools` rendent l'adresse d'un outil, et `/admin/tools/{id}/secret` sa clé.
 servers:
   - url: https://api.plbls.fr/regie
 components:
@@ -39,9 +39,9 @@ paths:
     get:
       summary: "État des services, indexeurs, dossiers et téléchargements bloqués (Tanière)"
       description: |
-        Les cinq services sont interrogés en parallèle ; un service injoignable ou non configuré n'empêche pas la réponse.
-        - `services` : `{key, name, configured, reachable, version, error, alerts: [{level, source, message}]}` pour `radarr`,
-          `sonarr`, `lidarr`, `prowlarr`, `qbittorrent` (ce dernier ajoute `transfer: {download_speed, upload_speed, connection}`, en octets par seconde).
+        Les outils allumés sont interrogés en parallèle ; un outil injoignable ou incomplet n'empêche pas la réponse.
+        - `services` : `{key, kind, name, role, configured, reachable, version, error, alerts: [{level, source, message}]}`, dans l'ordre de la liste des outils
+          (`qbittorrent` ajoute `transfer: {download_speed, upload_speed, connection}`, en octets par seconde ; un outil ajouté à la main n'a jamais d'alerte).
           `level` : `notice`, `warning` ou `error`. `error` : première lecture en échec ; pour qBittorrent, un refus (clé ou identifiants)
           porte le délai avant le prochain essai.
         - `indexers` (Prowlarr) : `{id, name, enabled, protocol, privacy, failing, disabled_until, last_failure}`.
@@ -54,6 +54,80 @@ paths:
         "403": { $ref: "#/components/responses/403" }
         "502": { $ref: "#/components/responses/502" }
         "503": { $ref: "#/components/responses/503" }
+  /admin/disks:
+    get:
+      summary: "Place sur les disques des bibliothèques (Tanière)"
+      description: |
+        Disques qui portent un dossier racine ou un titre de Radarr, Sonarr ou Lidarr (`/diskspace`), chacun compté une fois même quand plusieurs services
+        le montent sous des chemins différents (même taille totale, même place libre à un millième près).
+        `parts` : ce qu'y occupent les titres de chaque service. Un service injoignable est omis.
+      responses:
+        "200": { description: "`{disks: [{path, free, total, parts: [{service, size}]}]}`, en octets" }
+        "401": { $ref: "#/components/responses/401" }
+  /admin/tools:
+    get:
+      summary: "Outils réglés et outils proposés (Tanière)"
+      description: |
+        - `tools` : `{id, kind, name, role, address, enabled, has_key, user, has_password}`, sans clé ni mot de passe.
+        - `suggestions` : outils connus de Régie et absents de la liste, `{kind, name, role, address}` ; `address` vient des variables `REGIE_*_URL`, sinon `null`.
+      responses:
+        "200": { description: "`{tools, suggestions}`" }
+        "401": { $ref: "#/components/responses/401" }
+    post:
+      summary: "Ajouter un outil (Tanière)"
+      description: |
+        Corps : `{address, key, user, password, enabled}`, et pour `kind: autre` `{name, role}`. `address` : `http` ou `https`, sans identifiants ni paramètres.
+        `user` et `password` ne servent qu'à qBittorrent sans clé.
+        `kind` : celui d'une suggestion, ou `autre`.
+      responses:
+        "201": { description: "l'outil, comme dans `tools`" }
+        "400": { description: "`invalid` : réglage refusé, le message dit lequel" }
+        "401": { $ref: "#/components/responses/401" }
+        "409": { description: "`exists` : outil déjà dans la liste ; `too_many` : 60 outils au plus" }
+        "500": { description: "`settings_unwritable` : le dossier `REGIE_REGLAGES` n'est pas accessible en écriture" }
+  /admin/tools/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      summary: "Modifier, allumer ou éteindre un outil (Tanière)"
+      description: |
+        Corps : `{address, key, user, password, enabled}`, et pour `kind: autre` `{name, role}`. `address` : `http` ou `https`, sans identifiants ni paramètres.
+        `user` et `password` ne servent qu'à qBittorrent sans clé.
+        Un champ absent garde sa valeur ; vide, il l'efface. `enabled: false` cache l'outil partout ailleurs et garde ses réglages.
+      responses:
+        "200": { description: "l'outil, comme dans `tools`" }
+        "400": { description: "`invalid` : réglage refusé, le message dit lequel" }
+        "401": { $ref: "#/components/responses/401" }
+        "404": { description: "`not_found` : outil inconnu" }
+        "500": { description: "`settings_unwritable` : le dossier `REGIE_REGLAGES` n'est pas accessible en écriture" }
+    delete:
+      summary: "Retirer un outil et ses réglages (Tanière)"
+      responses:
+        "204": { description: "retiré" }
+        "401": { $ref: "#/components/responses/401" }
+        "404": { description: "`not_found` : outil inconnu" }
+        "500": { description: "`settings_unwritable` : le dossier `REGIE_REGLAGES` n'est pas accessible en écriture" }
+  /admin/tools/{id}/secret:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      summary: "Clé et mot de passe d'un outil, à la demande (Tanière)"
+      responses:
+        "200": { description: "`{key, password}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "404": { description: "`not_found` : outil inconnu" }
+  /admin/cross-seeds/search:
+    post:
+      summary: "Demander à cross-seed de chercher d'autres trackers (Tanière)"
+      description: |
+        Corps : `{hash}` pour un torrent (`/api/webhook`, même cherché récemment), `{}` pour tous (`/api/job`, selon les délais réglés dans cross-seed).
+        cross-seed cherche ensuite de son côté : les partages trouvés apparaissent dans qBittorrent.
+      responses:
+        "204": { description: "recherche acceptée" }
+        "400": { description: "`invalid` : identifiant de torrent refusé" }
+        "401": { $ref: "#/components/responses/401" }
+        "409": { description: "`search_running` : recherche en cours ou trop récente ; `search_disabled` : recherche désactivée dans cross-seed" }
+        "502": { $ref: "#/components/responses/502" }
   /admin/indexers/{id}/test:
     parameters:
       - { name: id, in: path, required: true, schema: { type: integer } }
@@ -97,7 +171,7 @@ paths:
           une clé), `null` sans tracker joignable ; `ratio_limit` et `seeding_time_limit` (secondes) : limites de partage effectives, `null`
           sans limite ; `completed_at` : fin du téléchargement (horodatage Unix) ou `null` ; `swarm_seeds`, `swarm_peers` : sources et
           clients annoncés par l'essaim ; `availability` : copies complètes visibles, `null` si inconnue ; `state` est celui de
-          qBittorrent ; `title` : `{service, title, detail}` quand le torrent est dans la file de Radarr, Sonarr ou Lidarr, sinon `null`.
+          qBittorrent ; `title` : `{service, title, detail}` quand le torrent est dans la file ou l'historique de Radarr, Sonarr ou Lidarr, sinon `null`.
         - `categories`, `tags` : ceux de qBittorrent.
         - `transfer` : `{download_speed, upload_speed, download_limit, upload_limit, alternative, free_space, connection, peers, dht_nodes}` ;
           `peers` : pairs connectés, `dht_nodes` : nœuds DHT.
