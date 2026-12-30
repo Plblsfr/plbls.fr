@@ -11,7 +11,7 @@ Monorepo :
 | `scripts/` | outillage commun à la racine, scripts d'un projet dans `scripts/<projet>/` |
 | `packages/` | bibliothèques partagées (`ui`, `ui-svelte` : composants Svelte et jetons d'Estompe, [catalogue](packages/ui-svelte/COMPOSANTS.md), `deepmerge`) |
 
-Les fichiers transverses d'Estompe sont à la racine : `.version`, `CHANGELOG.md`, `changelog.d/`, `agents/skills/` (lus via `.claude/skills`).
+Les fichiers transverses d'Estompe sont à la racine : `.version`, `CHANGELOG.md`, `changelog.d/`.
 La CI est dans `.github/workflows/`.
 L'infrastructure (Keycloak, PostgreSQL, stack média) est dans un dépôt privé.
 
@@ -67,4 +67,4 @@ Détail : [`docs/estompe/ci.md`](docs/estompe/ci.md).
 
 Le [`justfile`](justfile) est le seul point d'entrée (`just` liste les recettes) : `just lint` (Biome, shellcheck, ruff, liens Markdown internes),
 `just check`, `just test`, et les recettes de dev de chaque projet (`just security-dev up`, `just aegis-dev-run`…).
-Les consignes pour les agents et les contributeurs sont dans [`AGENTS.md`](AGENTS.md) ; un projet peut le compléter par son propre `AGENTS.md`.
+Les consignes pour les agents et les contributeurs sont dans [`AGENTS.md`](AGENTS.md).
