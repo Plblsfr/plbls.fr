@@ -8,8 +8,8 @@ flowchart LR
   P[Tout le monde] -->|signalements seulement| T2[Tanière, port 8081]
   T -->|session et rôles| G[security]
   T -->|TANIERE_TOKEN| S[aegis, Régie, Vigie, Grenier, Sentinelle]
-  T -->|déploiements et variables| C[Coolify]
-  T -->|variables.toml et plbls.env| D[GitHub]
+  T -->|déploiements, composes et variables| C[Coolify]
+  T -->|deploy/, variables.toml et plbls.env| D[GitHub]
   T & T2 --> B[(Base taniere)]
 ```
 
@@ -81,6 +81,22 @@ flowchart LR
 
 Tanière note son départ avant de se redéployer. La nouvelle version termine le bilan. Si elle ne revient pas, passer par Coolify.
 
+### Composes
+
+```mermaid
+flowchart LR
+  D[deploy/ sur GitHub] --> K{Même sens ?}
+  C[Compose dans Coolify] --> K
+  K -->|non| L[Changements affichés]
+  L -->|Enregistrer| W[Écrit dans Coolify, rien ne redémarre]
+  W --> R[Déployer]
+```
+
+- Le dépôt fait foi : enregistrer remplace tout le compose de Coolify. Ce qui n'existe que dans Coolify est montré, et un service, un volume ou un réseau qui disparaît demande une confirmation.
+- Le lien se fait par le nom : `deploy/applis/regie-api.yml` et la ressource `regie-api`, ou `plbls-regie`. Tanière ne crée pas de ressource.
+- Une variable exigée (`${NOM:?…}`) sans valeur dans Coolify bloque l'enregistrement.
+- Une valeur écrite en clair dans `environment` de Coolify est cachée, sauf si `variables.toml` la dit non secrète.
+
 ## Variables
 
 Coolify garde les valeurs. La liste vient de [`variables.toml`](../../variables.toml), lu sur GitHub. Une valeur absente de Coolify vient de `plbls.env`.
@@ -99,7 +115,7 @@ Coolify garde les valeurs. La liste vient de [`variables.toml`](../../variables.
 4. Coolify : un jeton d'API aux droits `read`, `read:sensitive`, `write`, `delete` et `deploy`, dans `COOLIFY_TOKEN`, et l'adresse de Coolify dans `TANIERE_COOLIFY_URL`,
    posés dans les variables de la ressource. Pas `COOLIFY_URL` : Coolify y écrit toujours l'adresse du service qu'il déploie, donc celle de Tanière.
    Sans eux, tout marche sauf les pages Déploiement et Variables.
-5. GitHub : un jeton à accès précis, limité à ce dépôt, droit « Contents » en lecture seule, dans `TANIERE_DEPOT_TOKEN`. Sans lui, la page Variables est fermée.
+5. GitHub : un jeton à accès précis, limité à ce dépôt, droit « Contents » en lecture seule, dans `TANIERE_DEPOT_TOKEN`. Sans lui, la page Variables et les composes sont fermés.
 6. Domaines : `taniere.plbls.fr` vers `taniere` port 8080, joignable par Tailscale seulement ; `api.plbls.fr/taniere` vers le port 8081, public, chemin
    retiré comme pour les autres API.
 7. Déployer security, aegis, puis Estompe, Sablier, Régie, Vigie, Grenier, Sentinelle et Tanière, puis `web`.

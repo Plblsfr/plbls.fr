@@ -58,7 +58,7 @@
               <strong>{voice.state === 'connecting' ? 'Connexion…' : voice.reconnexion ? 'Reconnexion…' : voice.screen ? 'Tu partages ton écran' : 'Vocal connecté'}</strong>
               <span class="v-ell">{voiceChannel.channel.name} · {voiceChannel.server.name}</span>
             </a>
-            {#if voice.screen}<Bouton compact variante="contour" class="voice-stop" aria-label="Arrêter le partage" onclick={() => voice.requestScreen()}>Arrêter</Bouton>{:else}<Quality q={app.meId ? voice.quality[app.meId] : undefined} />{/if}
+            {#if voice.screen}<Bouton compact variante="contour" class="voice-stop" aria-label="Arrêter le partage" onclick={() => voice.requestScreen()}>Arrêter</Bouton>{:else}<Quality q={app.meId ? voice.quality[app.meId] : undefined} ms={voice.latence} />{/if}
           </div>
           {#if !voitLeSalon}<VoiceAlerte />{/if}
           <VoiceControls panel />

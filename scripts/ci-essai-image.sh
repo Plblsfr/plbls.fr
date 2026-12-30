@@ -33,6 +33,7 @@ case "$nom" in
     apps/estompe/windows/scripts/check-installer.sh "$api"
     apps/estompe/android/scripts/check-apk.sh "$api"
     docker exec "$api" wget -q -O /dev/null http://127.0.0.1:8080/updates/Estompe.dmg
+    docker exec "$api" wget -q -O /dev/null http://127.0.0.1:8080/updates/mac.json
     docker exec "$api" wget -q -O /dev/null "http://127.0.0.1:8080$chemin/mediapipe/selfie_segmenter_landscape.tflite"
     docker exec "$api" wget -q -O /dev/null "http://127.0.0.1:8080$chemin/voyages/plan-ign.json"
     exit 0

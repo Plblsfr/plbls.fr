@@ -88,7 +88,7 @@
         <Icon name={tile.screen ? 'ecran' : 'cam'} size={14} />
         <span class="v-ell">{item.name}{self ? ' (toi)' : ''} · {tile.screen ? 'écran' : 'caméra'}{size ? ` · ${size}` : ''}</span>
         {@render states()}
-        <Quality q={voice.quality[item.userId]} />
+        <Quality q={voice.quality[item.userId]} ms={self ? voice.latence : null} />
         <Watchers list={voice.watchers[tile.sid] ?? []} />
       </figcaption>
     </figure>
@@ -98,7 +98,7 @@
       {#if speaking}{@render wave()}{/if}
       <span class="v-ell">{item.name}{self ? ' (toi)' : ''}</span>
       {@render states()}
-      <Quality q={voice.quality[item.userId]} />
+      <Quality q={voice.quality[item.userId]} ms={self ? voice.latence : null} />
     </div>
   {/if}
   <div class="tile-tools">

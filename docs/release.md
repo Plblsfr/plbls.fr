@@ -48,7 +48,7 @@ Chaque élément de `.version` monte **une seule fois** par livraison, selon les
 | Dossiers | Élément | Tag |
 |---|---|---|
 | `api/estompe/` | `api` | `estompe-api-v…` |
-| `web/plbls/`, `web/socle/`, `web/apps/`, `apps/estompe/` | `app` : web, Windows, Mac et Android ensemble | `estompe-app-v…` |
+| `web/plbls/`, `web/socle/`, `web/apps/`, `apps/estompe/` | `app` : web, Windows, Mac et Android ensemble ([le Mac suit sa cadence](estompe/ci.md#cadence)) | `estompe-app-v…` |
 | `api/<service>/`, et `web/vigie/`, `web/taniere/` | le service | `<service>-v…` |
 | `api/commun/` | tous les services Rust | |
 | `packages/ui/` | `ui` | `ui-v…` |
@@ -71,3 +71,5 @@ Ce que voient les utilisateurs. Elle s'écrit dans Plbls, jamais dans le dépôt
 1. Remplir `mandatory`, `minVersion` et `message` dans `updates.json` (`platforms.web|android|windows` pour une seule plateforme), dans une PR `release/api-vA.B.C-app-vX.Y.Z` vers `develop`, avant la livraison.
 2. Dès le déploiement, l'API refuse (426) les apps plus anciennes.
 3. Remettre ensuite les valeurs vides.
+
+Pour Android, attendre que la version soit aussi publiée sur le Play Store : sinon ses utilisateurs sont bloqués sans mise à jour à installer.

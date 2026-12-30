@@ -24,8 +24,11 @@ val plblsEnv = Properties().apply {
 fun urlFront(name: String, cle: String): String =
     (System.getenv(name)?.takeIf { it.isNotEmpty() } ?: plblsEnv.getProperty(cle, "")).trim().trimEnd('/')
 
+val playStore = System.getenv("PLBLS_PLAY_STORE") == "1"
+
 android {
     compileSdk = 37
+    ndkVersion = "28.2.13676358"
     namespace = "fr.plbls.estompe"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
@@ -34,6 +37,7 @@ android {
         targetSdk = 37
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
+        buildConfigField("boolean", "PLAY_STORE", "$playStore")
         buildConfigField("String", "KEYCLOAK_ISSUER", "\"${urlFront("VITE_KEYCLOAK_ISSUER", "KEYCLOAK_ISSUER")}\"")
         buildConfigField("String", "API_URL", "\"${urlFront("VITE_API_URL", "API_URL")}\"")
         buildConfigField("String", "WEB_URL", "\"${urlFront("VITE_WEB_URL", "WEB_PUBLIC_URL")}\"")
@@ -63,6 +67,12 @@ android {
                 }.files.toTypedArray()
             )
         }
+    }
+    if (playStore) {
+        sourceSets.getByName("release").manifest.srcFile("src/play/AndroidManifest.xml")
+        sourceSets.getByName("release").jniLibs.directories.add("src/play/jniLibs")
+        packaging.jniLibs.useLegacyPackaging = true
+        packaging.jniLibs.keepDebugSymbols.clear()
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_1_8
@@ -96,7 +106,7 @@ dependencies {
     implementation("com.google.android.gms:play-services-cast-framework:22.1.0")
     implementation("androidx.mediarouter:mediarouter:1.8.1")
     // mode conduite : reconnaissance vocale hors ligne (aucun service Google)
-    implementation("com.alphacephei:vosk-android:0.3.47")
+    implementation("com.alphacephei:vosk-android:0.3.75")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.1.4")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.0")

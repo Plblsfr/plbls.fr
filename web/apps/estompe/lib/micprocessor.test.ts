@@ -46,8 +46,10 @@ function faussesApi(sampleRate: number, wasmOk = true) {
     createMediaStreamDestination: () => Object.assign(mockNode(), { stream: { getAudioTracks: () => [{}] } }),
   }
   const noeuds: { nom: string; options: AudioWorkletNodeOptions }[] = []
+  const messages: unknown[] = []
   vi.stubGlobal('MediaStream', class {})
   vi.stubGlobal('AudioWorkletNode', class {
+    port = { postMessage: (m: unknown) => void messages.push(m) }
     connect = (x: unknown) => x
     disconnect() {}
     constructor(_ctx: unknown, nom: string, options: AudioWorkletNodeOptions) { noeuds.push({ nom, options }) }
@@ -57,7 +59,7 @@ function faussesApi(sampleRate: number, wasmOk = true) {
     return wasmOk ? new Response(new Uint8Array(8)) : new Response(null, { status: 404 })
   })
   vi.spyOn(WebAssembly, 'compile').mockResolvedValue({} as WebAssembly.Module)
-  return { ctx, modules, fetchs, noeuds }
+  return { ctx, modules, fetchs, noeuds, messages }
 }
 
 describe('MicProcessor', () => {
@@ -78,6 +80,17 @@ describe('MicProcessor', () => {
     expect(f.noeuds[0].options.processorOptions.attenuationLimit).toBe(100)
     await p.destroy()
     expect(p.moteur).toBeUndefined()
+  })
+
+  it('en économie, DeepFilterNet3 laisse passer le son sans calcul, même recréé entre-temps', async () => {
+    const f = faussesApi(48000)
+    const p = new MicProcessor(true)
+    await p.init({ audioContext: f.ctx, track: {} } as never)
+    expect(f.messages).toEqual([])
+    p.setEconomie(true)
+    await p.restart({ audioContext: f.ctx, track: {} } as never)
+    p.setEconomie(false)
+    expect(f.messages).toEqual([false, false, true].map((value) => ({ type: 'setEnabled', value })))
   })
 
   it('le module WASM de DeepFilterNet3 n\'est téléchargé et compilé qu\'une fois', async () => {

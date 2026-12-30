@@ -21,6 +21,9 @@ import kotlin.math.abs
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.location.modes.CameraMode
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.geojson.Point
@@ -171,6 +174,48 @@ class CadenceTest {
     }
     Log.i("CadenceTest", "$ecart px entre les marges voulues et celles de la carte")
     assertTrue("$ecart px entre les marges voulues et celles de la carte", ecart < 1)
+  }
+
+  @Test
+  fun deuxRecentragesDAffileeGardentLeZoomDuGuidage() {
+    listOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION).forEach {
+      instrumentation.uiAutomation.grantRuntimePermission(contexte.packageName, it)
+    }
+    val lecteur = ImageReader.newInstance(LARGEUR, HAUTEUR, PixelFormat.RGBA_8888, 3)
+    lecteur.setOnImageAvailableListener({ it.acquireLatestImage()?.close() }, Handler(contexte.mainLooper))
+    lateinit var ecran: EcranVoiture
+    lateinit var controle: ScreenController
+    lateinit var carte: Carte
+    instrumentation.runOnMainSync {
+      contexte.virage.session.connecte.value = false
+      ecran = EcranVoiture(TestCarContext.createCarContext(contexte.createConfigurationContext(Configuration().apply { densityDpi = DENSITE })))
+      controle = ScreenController(ecran)
+      controle.moveToState(Lifecycle.State.RESUMED)
+      ecran.onSurfaceAvailable(SurfaceContainer(lecteur.surface, LARGEUR, HAUTEUR, DENSITE))
+      ecran.onStableAreaChanged(Rect(0, 0, LARGEUR, HAUTEUR))
+      carte = lire(ecran, "carte")
+    }
+    var secondes = 0
+    while (!carte.suit() && secondes++ < CHARGEMENT_S) compter(ecran, 1, 0f)
+    compter(ecran, MESURE_S, 0f)
+    instrumentation.runOnMainSync {
+      val moteur = lire<MapLibreMap>(carte, "moteur")
+      carte.guider(true)
+      moteur.locationComponent.cameraMode = CameraMode.NONE
+      moteur.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(46.6, 2.4), 5.0))
+      carte.recentrer()
+      latitudeVoiture += METRES_PAR_S / METRES_PAR_DEGRE
+      ecran.placer(position(METRES_PAR_S))
+      carte.recentrer()
+    }
+    var zoom = 0.0
+    secondes = 0
+    while (zoom < ZOOM_GUIDE - 0.1 && secondes++ < MESURE_S) {
+      SystemClock.sleep(1000)
+      instrumentation.runOnMainSync { zoom = lire<MapLibreMap>(carte, "moteur").cameraPosition.zoom }
+    }
+    instrumentation.runOnMainSync { controle.moveToState(Lifecycle.State.DESTROYED) }
+    assertTrue("zoom $zoom au lieu de $ZOOM_GUIDE", zoom >= ZOOM_GUIDE - 0.1)
   }
 
   @Suppress("UNCHECKED_CAST")
