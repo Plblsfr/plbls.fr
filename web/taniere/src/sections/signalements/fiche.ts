@@ -1,7 +1,7 @@
-import { label, REPORT_CATEGORIES, REPORT_PLATFORMS, REPORT_STATUS } from '$socle/lib/signalements'
+import { label, REPORT_CATEGORIES, REPORT_PLATFORMS, REPORT_STATUS, SUPPRESSION_COMPTE } from '$socle/lib/signalements'
 import type { ReportStatus } from '$apps/estompe/lib/types'
 
-export const annonceDe = (statut: ReportStatus, titre: string, categorie = '') => `${categorie === 'interface' ? 'Ton idée' : 'Ton signalement'} « ${titre} » ${{
+export const annonceDe = (statut: ReportStatus, titre: string, categorie = '') => `${categorie === 'interface' ? 'Ton idée' : categorie === SUPPRESSION_COMPTE ? 'Ta demande' : 'Ton signalement'} « ${titre} » ${{
   new: 'est de nouveau à traiter.',
   in_progress: 'est pris en charge. Je te tiens au courant.',
   resolved: 'est résolu. Merci de ton aide !',

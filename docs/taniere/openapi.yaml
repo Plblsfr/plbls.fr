@@ -275,7 +275,7 @@ paths:
                 service: { type: string, description: 'Service concerné (`estompe`, `entracte`…), 30 lettres minuscules ou tirets au plus' }
                 title: { type: string, maxLength: 120 }
                 description: { type: string, maxLength: 4000 }
-                category: { enum: ['', messages, vocal, ecran, notifications, autre, interface] }
+                category: { enum: ['', messages, vocal, ecran, notifications, autre, interface, compte] }
                 platform: { enum: ['', web, pwa, desktop, android] }
                 tech: { type: object, additionalProperties: { type: string, maxLength: 300 }, description: 'Vingt informations au plus' }
                 logs: { type: string, maxLength: 40000, description: 'Jetons et mots de passe masqués à la réception' }

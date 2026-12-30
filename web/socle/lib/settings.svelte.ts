@@ -20,7 +20,7 @@ export const SETTINGS_ICONS: Record<SettingsTab, IconName> = {
 }
 
 export const SETTINGS_INDEX: Record<SettingsTab, readonly string[]> = {
-  account: ['Photo', 'Pseudo', 'Adresse e-mail', 'Mot de passe', 'Double authentification', 'Codes de secours', 'Clés d’accès', 'Ta photo sur chaque serveur', 'Session', 'Se déconnecter'],
+  account: ['Photo', 'Pseudo', 'Adresse e-mail', 'Mot de passe', 'Double authentification', 'Codes de secours', 'Clés d’accès', 'Ta photo sur chaque serveur', 'Session', 'Se déconnecter', 'Supprimer mon compte'],
   notifications: ['Notifications sur cet appareil', 'Notification de test', 'Ne pas déranger', 'Couper toutes les notifications', 'Types de notifications', 'Messages privés', 'Mentions', 'Messages de salon',
     'Activité vocale', 'Contenu et son', "Afficher l'aperçu", "Son à la réception d'une notification", 'Par serveur et par salon', 'Régler un autre salon', 'Ne pas me prévenir quand on écrit à tout le monde'],
   voice: ['Micro et sortie', 'Micro', 'Sortie audio', 'Caméra', 'Volume du micro', 'Réduction de bruit', 'Activation du micro', 'Détection de voix', 'Parler en maintenant une touche', 'Tester mon micro',
@@ -46,6 +46,7 @@ const MOTS: Record<string, string> = {
   'Codes de secours': '2fa otp téléphone perdu récupération',
   'Clés d’accès': 'passkey empreinte visage sécurité',
   'Se déconnecter': 'déconnexion quitter',
+  'Supprimer mon compte': 'suppression effacer données fermer',
   'Notifications sur cet appareil': 'push alertes',
   'Couper toutes les notifications': 'sourdine silence muet',
   'Micro coupé': 'sourdine muet',
