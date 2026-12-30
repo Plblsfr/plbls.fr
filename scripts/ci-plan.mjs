@@ -25,6 +25,7 @@ export const IMAGES = {
   estompe: imageRust('api/estompe'),
   'estompe-dictee': imageRust('api/estompe/dictee'),
   ...Object.fromEntries(MEDIAS.map((s) => [s, { dockerfile: `deploy/medias/${s}/Dockerfile`, contexte: `deploy/medias/${s}`, chemins: [`deploy/medias/${s}/**`] }])),
+  keycloak: { dockerfile: 'deploy/socle/keycloak/Dockerfile', chemins: ['deploy/socle/keycloak/**', 'web/socle/vendor/plbls-ui/tokens.min.css'] },
   web: { dockerfile: 'web/plbls/plateforme/Dockerfile', contexte: 'web/plbls', preparation: 'web/plbls/plateforme/preparer.sh', natifs: 'estompe' },
 }
 
@@ -43,7 +44,7 @@ const APPS = {
 }
 
 export const COMPOSANTS = {
-  ...Object.fromEntries([...SERVICES_RUST, ...MEDIAS].map((s) => [s, { version: s, images: [s] }])),
+  ...Object.fromEntries([...SERVICES_RUST, ...MEDIAS, 'keycloak'].map((s) => [s, { version: s, images: [s] }])),
   ui: { version: 'ui', archives: 'packages/ui/scripts/archives.sh' },
   'estompe-api': { version: 'api', images: ['estompe', 'estompe-dictee'] },
   'estompe-app': { version: 'app', images: ['web'] },

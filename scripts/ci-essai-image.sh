@@ -62,6 +62,20 @@ case "$nom" in
     timeout 60 sh -c "until docker exec $api wget -qO- http://127.0.0.1:2468/api/ping; do sleep 1; done" || { docker logs "$api"; exit 1; }
     exit 0
     ;;
+  keycloak)
+    docker run -d --name "$pg" -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=keycloak postgres:17-alpine
+    timeout 60 sh -c "until docker exec $pg pg_isready -h 127.0.0.1; do sleep 1; done"
+    docker run -d --name "$api" --network "container:$pg" -e KC_BOOTSTRAP_ADMIN_USERNAME=essai -e KC_BOOTSTRAP_ADMIN_PASSWORD=essai \
+      -e KC_DB_URL=jdbc:postgresql://127.0.0.1:5432/keycloak -e KC_DB_USERNAME=postgres -e KC_DB_PASSWORD=postgres \
+      -e KC_HOSTNAME=http://127.0.0.1:8080 -e KC_HTTP_ENABLED=true "$image" start --import-realm
+    connexion="/realms/default/protocol/openid-connect/auth?client_id=account-console&response_type=code&scope=openid"
+    connexion+="&redirect_uri=http://127.0.0.1:8080/realms/default/account/&code_challenge_method=S256&code_challenge=$(printf 'a%.0s' {1..43})"
+    page=$(attendre 180 "'$connexion'") || { echo "$page"; exit 1; }
+    feuilles=$(grep -oE '/resources/[^"]+/login/plbls-theme/[^"]+\.css' <<<"$page") || { echo "$page"; exit 1; }
+    for feuille in $feuilles; do attendre 10 "$feuille" >/dev/null; done
+    grep -q tokens.min.css <<<"$feuilles"
+    exit 0
+    ;;
 esac
 
 options=()

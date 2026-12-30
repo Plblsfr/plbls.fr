@@ -1,0 +1,4 @@
+*
+!deploy/socle/keycloak
+!web/socle/vendor/plbls-ui/tokens.min.css
+**/target

@@ -10,6 +10,24 @@ Un seul realm, un client par type d'application.
 | `plbls-extension` | public | `https://<extension-id>.chromiumapp.org/`, une par navigateur |
 | `plbls-virage` | public | `fr.plbls.virage:/callback` |
 
+## Image
+
+`ghcr.io/plblsfr/keycloak`, construite depuis [`deploy/socle/keycloak`](../../deploy/socle/keycloak) à chaque livraison qui la touche.
+
+| Fichier | Rôle |
+|---|---|
+| `Dockerfile` | version de Keycloak, à changer avec `kc.version` de `domaine-jetable/pom.xml` |
+| `login/` | thème `plbls-theme` : feuilles, scripts et textes posés sur `keycloak.v2`. Ses couleurs viennent de `web/socle/vendor/plbls-ui` |
+| `realm-default.json` | realm d'un serveur vierge, jamais relu ensuite. Les clients et les réglages ci-dessous restent à faire |
+| `domaine-jetable/` | refuse les adresses e-mail jetables |
+| `keycloak.conf` | base, et liste des domaines jetables : adresse, délais |
+
+**E-mails jetables** : la liste est relue chaque jour ; en cas d'échec, l'ancienne est gardée. Un compte existant n'est pas revérifié. À activer dans Realm settings › User profile › JSON editor, dans `validations` de l'attribut `email` :
+
+```json
+"domaine-jetable": { "error-message": "Les adresses email jetables sont refusées" }
+```
+
 ## Realm et clients
 
 - [ ] Scope `plbls-api` avec un mapper *Audience* `plbls-api`, en *Default* sur tous les clients.

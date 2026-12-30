@@ -14,5 +14,6 @@
   "virage": "0.8.1",
   "grenier": "0.3.1",
   "sentinelle": "0.3.1",
-  "taniere": "0.2.0"
+  "taniere": "0.2.0",
+  "keycloak": "26.8.3"
 }

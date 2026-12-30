@@ -59,7 +59,7 @@ function depot(agir) {
 }
 
 function images(agir) {
-  for (const nom of [...Object.keys(IMAGES), 'keycloak', 'estompe-ci']) {
+  for (const nom of [...Object.keys(IMAGES), 'estompe-ci']) {
     const chemin = `/user/packages/container/${nom}/versions`
     let entrees
     try {
