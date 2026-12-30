@@ -1,17 +1,17 @@
 //! Sélecteur de partage d'écran « façon Discord » (alpha, EST-18) : le webview ne sait pas désigner un écran ou une fenêtre précis
 //! (getDisplayMedia affiche son propre sélecteur). Ici : liste des sources, miniatures et boucle de capture (`run`), que
-//! `screen_native` publie. Windows uniquement ; ailleurs, les commandes renvoient une erreur.
+//! `screen_native` publie. Windows ici, Mac dans `capture_mac` ; ailleurs, les commandes renvoient une erreur.
 
 use serde::Serialize;
 
 #[derive(Serialize)]
 pub struct Source {
-    id: String,
-    kind: &'static str, // "screen" ou "window"
-    title: String,
-    app: String,
-    width: u32,
-    height: u32,
+    pub(crate) id: String,
+    pub(crate) kind: &'static str, // "screen" ou "window"
+    pub(crate) title: String,
+    pub(crate) app: String,
+    pub(crate) width: u32,
+    pub(crate) height: u32,
 }
 
 /// Superpose un curseur sur `img` à (`x`, `y`). Le curseur (`size` × `size`, BGRA) est fourni dessiné sur fond noir puis sur fond
@@ -40,10 +40,27 @@ fn blend_cursor(img: &mut image::RgbaImage, x: i32, y: i32, size: u32, on_black:
     }
 }
 
+/// JPEG de l'image, ramenée à `max_h` pixels de haut si elle est plus grande.
+#[cfg(any(windows, target_os = "macos"))]
+pub(crate) fn jpeg(img: image::RgbaImage, max_h: u32, quality: u8) -> Result<Vec<u8>, String> {
+    let img = if max_h > 0 && img.height() > max_h {
+        let w = (img.width() as u64 * max_h as u64 / img.height() as u64).max(1) as u32;
+        image::imageops::resize(&img, w, max_h, image::imageops::FilterType::Triangle)
+    } else {
+        img
+    };
+    let rgb = image::DynamicImage::ImageRgba8(img).to_rgb8();
+    let mut buf = Vec::with_capacity(rgb.len() / 8);
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut buf, quality)
+        .encode(rgb.as_raw(), rgb.width(), rgb.height(), image::ExtendedColorType::Rgb8)
+        .map_err(|e| e.to_string())?;
+    Ok(buf)
+}
+
 #[cfg(windows)]
 mod imp {
     use super::*;
-    use image::{codecs::jpeg::JpegEncoder, imageops, ExtendedColorType, RgbaImage};
+    use image::RgbaImage;
     use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
     use std::time::{Duration, Instant};
     use xcap::{Monitor, Window};
@@ -165,22 +182,6 @@ mod imp {
         grab_at(id).map(|(img, _)| img)
     }
 
-    /// JPEG de l'image, ramenée à `max_h` pixels de haut si elle est plus grande.
-    fn jpeg(img: RgbaImage, max_h: u32, quality: u8) -> Result<Vec<u8>, String> {
-        let img = if max_h > 0 && img.height() > max_h {
-            let w = (img.width() as u64 * max_h as u64 / img.height() as u64).max(1) as u32;
-            imageops::resize(&img, w, max_h, imageops::FilterType::Triangle)
-        } else {
-            img
-        };
-        let rgb = image::DynamicImage::ImageRgba8(img).to_rgb8();
-        let mut buf = Vec::with_capacity(rgb.len() / 8);
-        JpegEncoder::new_with_quality(&mut buf, quality)
-            .encode(rgb.as_raw(), rgb.width(), rgb.height(), ExtendedColorType::Rgb8)
-            .map_err(|e| e.to_string())?;
-        Ok(buf)
-    }
-
     pub fn thumb(id: &str) -> Result<Vec<u8>, String> {
         jpeg(grab(id)?, 180, 70)
     }
@@ -260,10 +261,13 @@ mod imp {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+use crate::capture_mac as imp;
+
+#[cfg(not(any(windows, target_os = "macos")))]
 mod imp {
     use super::*;
-    const NO: &str = "capture d'écran native : Windows uniquement";
+    const NO: &str = "capture d'écran native : Windows et Mac uniquement";
     pub fn sources() -> Result<Vec<Source>, String> { Err(NO.into()) }
     pub fn thumb(_: &str) -> Result<Vec<u8>, String> { Err(NO.into()) }
     pub fn own() -> Result<Vec<u8>, String> { Err(NO.into()) }

@@ -31,6 +31,16 @@ export function cheminLibre(dossier, nom, reserves = []) {
   }
 }
 
+export function descriptionSources(sources, ecrans, principal) {
+  return sources.map(({ id, name, display_id }) => {
+    if (!id.startsWith('screen:')) return { id, kind: 'window', title: name, app: '', width: 0, height: 0 }
+    const i = ecrans.findIndex((e) => String(e.id) === display_id)
+    const { size, scaleFactor } = ecrans[i] ?? { size: { width: 0, height: 0 }, scaleFactor: 1 }
+    const titre = ecrans[i] ? ecrans[i].label || `Écran ${i + 1}` : name
+    return { id, kind: 'screen', title: ecrans[i]?.id === principal ? `${titre} (principal)` : titre, app: '', width: Math.round(size.width * scaleFactor), height: Math.round(size.height * scaleFactor) }
+  })
+}
+
 const ligne = (texte, n) => Buffer.from(Buffer.from(texte, 'base64').toString().split('\n')[n] ?? '', 'base64')
 
 export const empreinteSignee = () => blake2b.create({ dkLen: 64 })

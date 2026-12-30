@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('__TAURI_INTERNALS__', {
   },
 })
 contextBridge.exposeInMainWorld('plblsLinux', {
+  wayland: process.env.XDG_SESSION_TYPE === 'wayland',
   ecouter(nom, rappel) {
     const recevoir = (_, evenement, donnees) => { if (evenement === nom) rappel(donnees) }
     ipcRenderer.on('evenement', recevoir)

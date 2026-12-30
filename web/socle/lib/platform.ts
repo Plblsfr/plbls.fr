@@ -27,13 +27,16 @@ export interface AuthDriver {
 export interface SortieVocale { id: 'haut-parleur' | 'ecouteur' | 'casque'; active: boolean }
 export interface CaptureSource { id: string; kind: 'screen' | 'window'; title: string; app: string; width: number; height: number }
 
-/** Partage natif : liste des écrans et fenêtres, miniatures, capture et publication par le code natif. */
+/** Liste des écrans et fenêtres avec miniatures. La source choisie est capturée et publiée par le code natif (`start`), ou désignée au `getDisplayMedia` du moteur web (`designer`). */
 export interface CaptureDriver {
   listSources(): Promise<CaptureSource[]>
   /** Miniature sous forme d'URL locale (à libérer avec URL.revokeObjectURL). */
   thumbUrl(id: string): Promise<string>
-  start(url: string, token: string, id: string, fps: number, height: number, bitrate: number, audio: boolean, motion: boolean, fin: () => void): Promise<string>
-  stop(): Promise<void>
+  designer?(id: string): Promise<void>
+  start?(url: string, token: string, id: string, fps: number, height: number, bitrate: number, audio: boolean, motion: boolean, fin: () => void): Promise<string>
+  stop?(): Promise<void>
+  /** Précision affichée quand la liste est refusée (autorisation du système). */
+  aide?: string
 }
 
 export interface PushDriver {

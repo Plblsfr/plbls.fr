@@ -73,6 +73,32 @@ describe('pickScreen', () => {
   })
 })
 
+describe('chooseSource', () => {
+  const source = { id: 'window:1:0', kind: 'window' as const, title: 'Éditeur', app: '', width: 0, height: 0 }
+  const pour = (designer: () => Promise<void>) => setPlatform({ ...web, capture: { listSources: async () => [source], thumbUrl: async () => '', designer } })
+  afterEach(() => { voice.closePicker(); setPlatform(web); vi.unstubAllGlobals() })
+
+  it('passe par le moteur web quand la plateforme désigne la source', async () => {
+    const ordre: string[] = []
+    const piste = { addEventListener() {}, stop() {}, getCapabilities: () => ({ height: { max: 1440 } }) }
+    vi.stubGlobal('navigator', { mediaDevices: { getDisplayMedia: async () => { ordre.push('capture'); return { getVideoTracks: () => [piste], getAudioTracks: () => [], getTracks: () => [piste] } } } })
+    pour(async () => { ordre.push('désignée') })
+    await voice.pickScreen()
+    expect(voice.step).toBe('source')
+    await voice.chooseSource(source)
+    expect(ordre).toEqual(['désignée', 'capture'])
+    expect([voice.step, voice.nativeSource, voice.maxScreen.height]).toEqual(['preview', null, 1440])
+  })
+
+  it('garde la liste et le dit quand la fenêtre a disparu', async () => {
+    pour(async () => { throw new Error('source inconnue') })
+    await voice.pickScreen()
+    await voice.chooseSource(source)
+    expect(voice.step).toBe('source')
+    expect(voice.error).toMatch(/Actualise la liste/)
+  })
+})
+
 describe('gateOpen', () => {
   it('suit push-to-talk, détection de voix ou reste ouverte', () => {
     expect(gateOpen(true, true, false, true)).toBe(false)
