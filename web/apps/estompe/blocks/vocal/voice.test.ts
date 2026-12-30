@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { audioConstraints, micError, voice, voiceStates } from './voice.svelte'
+import { audioConstraints, latenceMs, micError, voice, voiceStates } from './voice.svelte'
 import { api } from '../../lib/api'
 import { gateOpen, micTest } from '../../lib/mictest.svelte'
 import { prefs } from '../../../../socle/lib/prefs.svelte'
@@ -32,6 +32,20 @@ describe('micError', () => {
     expect(micError(new DOMException('', 'NotAllowedError'))).toMatch(/refusé.*ne t’entendent pas/)
     expect(micError(new DOMException('', 'NotFoundError'))).toMatch(/Aucun micro.*ne t’entendent pas/)
     expect(micError(new Error('x'))).toMatch(/inutilisable.*ne t’entendent pas/)
+  })
+})
+
+describe('latenceMs', () => {
+  const rapport = (...stats: object[]) => new Map(stats.map((s, i) => [String(i), s])) as unknown as RTCStatsReport
+  const paire = { type: 'candidate-pair', nominated: true, state: 'succeeded', currentRoundTripTime: 0.0237 }
+
+  it('rend le temps aller-retour de la paire retenue, en millisecondes', () => {
+    expect(latenceMs(rapport({ type: 'outbound-rtp' }, { ...paire, nominated: false, currentRoundTripTime: 0.5 }, paire))).toBe(24)
+  })
+
+  it('ne rend rien sans mesure', () => {
+    expect(latenceMs(undefined)).toBeNull()
+    expect(latenceMs(rapport({ ...paire, currentRoundTripTime: undefined }))).toBeNull()
   })
 })
 
