@@ -59,7 +59,8 @@ flowchart TD
 
 | Fichier | Pour |
 |---|---|
-| `latest.json` | Windows et Mac, signature Tauri |
+| `latest.json` | Windows, signature Tauri. Le Mac y figure aussi quand il a la même version, pour les apps d'avant `mac.json` |
+| `mac.json` | Mac, signature Tauri. Sa version peut être plus ancienne : [cadence](ci.md#cadence) |
 | `android.json` | Android, version et SHA-256 |
 | `web.json` | web et PWA |
 
