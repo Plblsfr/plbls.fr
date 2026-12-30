@@ -214,7 +214,7 @@ blaze check $(scripts/estompe/paquets-cargo.sh) --all-targets
 blaze test $(scripts/estompe/paquets-cargo.sh)
 ```
 
-Blaze compile avec sa propre toolchain, pas celle de `rust-toolchain.toml`, et réclame plusieurs Go de mémoire. Il n'est ni dans `scripts/estompe/check.sh` ni dans la CI ni dans le `Dockerfile` : ils restent sur cargo et Rust 1.99.0, qui font foi. En cas d'écart entre les deux, cargo a raison. Avant de pousser, lancer `scripts/estompe/check.sh`.
+Blaze compile avec sa propre toolchain, pas celle de `rust-toolchain.toml`, et réclame plusieurs Go de mémoire. Il n'est ni dans `scripts/check.sh` ni dans la CI ni dans le `Dockerfile` : ils restent sur cargo et Rust 1.99.0, qui font foi. En cas d'écart entre les deux, cargo a raison. Avant de pousser, lancer `scripts/check.sh`.
 
 `[profile.dev] debug = "line-tables-only"` (`Cargo.toml` racine) garde fichiers et lignes dans les traces de pile, mais un débogueur n'affiche plus les variables : pour déboguer pas à pas, ajouter `--config profile.dev.debug=true`.
 

@@ -1,6 +1,6 @@
 # Release et livraison
 
-« Fais une release » veut dire : ouvrir la PR de `develop` vers `main` (`/estompe-release`). La CI écrit sa description, toujours la même :
+« Fais une release » veut dire : ouvrir la PR de `develop` vers `main`. La CI écrit sa description, toujours la même :
 
 | Partie | Contenu | D'où ça vient |
 |---|---|---|
@@ -13,6 +13,52 @@
 - Une correction se fait dans `changelog.d/`, par une PR vers `develop` : la description est récrite à chaque fusion. Cocher les cases après la fusion dans `main`.
 - Ordre du déploiement : `taniere` depuis Coolify (elle ne se redéploie pas elle-même, puis elle peut remplir les variables et lancer la suite ; un compose se recopie toujours dans Coolify), Redis, `auth-gateway`, `aegis`, les autres ensemble, `web` en dernier.
 - Une variable est demandée si elle est nouvelle pour un service, d'après son compose ou, s'il charge `env_file: .env`, d'après `variables.toml`, et absente de `plbls.env`. Une variable retirée n'est pas signalée.
+
+## Procédure
+
+1. Vérifier qu'il y a quelque chose à livrer (`git log --first-parent --merges --oneline origin/main..origin/develop`), citer les PR encore ouvertes vers `develop` sans les attendre,
+   et contrôler `api/estompe/core/updates.json` : `mandatory: false`, `minVersion: ""`, `message: ""`, sauf mise à jour forcée demandée.
+2. Ouvrir la PR : base `main`, tête `develop`, titre `chore(release): livraison`, corps `Release en préparation`. La CI monte les versions, écrit la description et construit tout ;
+   `conventions` reste rouge jusque-là. Ne jamais rédiger ni corriger la description à la main.
+3. Attendre `ci` et `conventions` verts. Un échec de GitHub se relance ; un échec du code se corrige par une PR `fix/…` vers `develop`.
+4. Rendre compte : lien, versions, nombre d'actions avant et après le déploiement, ce qui n'a pas été vérifié. La personne fusionne, en « merge » classique.
+5. Après la fusion, suivre `livraison.yml` sur `main` jusqu'au bout. S'il manque un tag, relancer le workflow : il ne crée que les absents.
+
+## Version montée à la livraison
+
+La version de chaque élément (`api` et `app` pour Estompe ; `security`, `aegis`, `entracte`, `sablier`, `regie`, `tirelire`,
+`escale`, `pellicule`, `vigie`, `grenier`, `sentinelle`, `taniere`, `ui` pour les services ; `virage` pour l'appli GPS), stockée dans `.version`, monte **une seule fois par livraison**, quand on fusionne la PR de livraison
+(`develop` vers `main` ; versions écrites par le job `version` de `livraison.yml` avec `scripts/estompe/bump-version.mjs`). Pour chaque élément touché
+par les fusions en attente depuis la précédente PR de livraison :
+
+| Fusions en attente qui touchent l'élément | Effet à la livraison |
+|---|---|
+| au moins une branche `feat/…` | version **minor** +1 (0.2.3 → 0.3.0), même avec 20 `fix/…` à côté |
+| seulement `fix/…`, `chore/…`, `docs/…`, `ci/…`, autres | version **patch** +1 (0.2.3 → 0.2.4), quel que soit leur nombre |
+| `release/…` | **ne compte pas** : réservé à la PR qui prépare une release |
+| majeure | **à la main** : modifier la valeur dans `.version` |
+
+Une journée de 20 correctifs et 3 fonctionnalités donne donc 1.0.0 → 1.1.0. Le nombre dépend du moment où l'on livre, plus de celui des fusions.
+
+Détails :
+- Éléments concernés = dossiers modifiés par la fusion : `api/estompe/` → api ; `web/estompe/` (front web, PWA et image `plateforme/`),
+  `apps/estompe/windows/`, `apps/estompe/android/` et `apps/estompe/crates/` → app, une seule version pour toutes les interfaces.
+  Un élément absent de `.version` part de 0.0.0.
+- Services : `api/<service>/` → ce service (et `web/vigie/` → vigie, `web/taniere/` → taniere) ; `api/commun/` → tous les services Rust ; `packages/ui/` → ui.
+  Les fichiers `.md` de ces dossiers ne comptent pas pour un service.
+  La CI recopie leur version dans `api/<service>/Cargo.toml`, `Cargo.lock`, `packages/ui/package.json` et `package-lock.json` : ne plus y modifier
+  la version à la main (pour une majeure, modifier `.version`). Le tag `<service>-vX.Y.Z`, créé par la CI, reprend la version fusionnée par la PR de livraison.
+- Virage : `apps/virage/` → virage, lue dans `.version` par Gradle au build ([`docs/virage`](../virage/README.md#livrer-une-version)).
+  Une fusion qui ne touche que `docs/`, `scripts/`, la CI… ne change rien.
+- Quand la PR de `develop` vers `main` est ouverte, et à chaque fusion tant qu'elle l'est, la CI écrit sur `develop` un commit « chore(version) » : `.version` (toutes les fusions depuis
+  la dernière modification de `.version` sur `main`), les manifestes des services, et les entrées de `changelog.d/` regroupées dans une section de `CHANGELOG.md`. Elle récrit aussi la description de la PR.
+  Elle relance alors tous les contrôles et construit les images et les apps à livrer. La fusionner (« merge ») au moment de livrer : la CI crée aussitôt les tags et la release.
+  Ne pas modifier `.version` dans une autre PR, sauf pour une version majeure (les fusions pas encore comptées repartent alors de cette valeur).
+  Au build, `bump-version.mjs --apply` recopie la version `app` dans `tauri.conf.json`, `Cargo.toml` et `Cargo.lock` de `windows` et `android`
+  (l'espace de travail seulement) ; l'app ne propose la mise à jour que si la version publiée a augmenté.
+- Le nom de la branche est lu dans le message du commit de fusion de GitHub (« … from <compte>/feat/x »). **Fusionner en
+  « merge » classique** : en squash ou rebase, le nom est perdu et la fusion compte comme un patch.
+- Choisir le préfixe selon l'effet voulu : une fonctionnalité visible par les utilisateurs → `feat/`.
 
 ## Détails
 

@@ -254,7 +254,7 @@ Dans GitHub, environnement `livraison`, deux secrets :
 Deux numéros, tous deux automatiques :
 
 - la version affichée (`versionName`) est `virage` dans [`.version`](../../.version). La PR de livraison la monte d'après les fusions en attente : `feat/` donne une mineure, le reste un correctif
-  ([règles](../estompe/AGENTS.md#version-montée-à-la-livraison)) ;
+  ([règles](../estompe/release.md#version-montée-à-la-livraison)) ;
 - le numéro interne (`versionCode`), que Google Play exige toujours plus grand, est celui de l'exécution du workflow `livraison`.
 
 Pour livrer : fusionner la PR de livraison (`develop` vers `main`) : la CI crée le tag `virage-vX.Y.Z` à cette version (en secours, `scripts/creer-tags.bat`).
