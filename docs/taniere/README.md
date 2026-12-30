@@ -42,6 +42,7 @@ flowchart LR
 ```
 
 - Le serveur refuse toute lecture et toute action tant que le verrou est fermé (`401` `locked`). L'écran seul ne protège rien.
+- Une action sensible exige en plus une preuve de moins de `TANIERE_PREUVE_MINUTES` (`403` `proof_required`) : l'interface la redemande, puis refait l'action. Ouvrir le verrou compte comme une preuve.
 - Le mot de passe seul ne suffit jamais : le navigateur peut l'avoir enregistré.
 - La clé d'accès demande l'empreinte, le visage ou le code PIN de l'appareil. Elle s'ajoute dans Plbls, Paramètres › Compte.
 - Sans double authentification active, le mot de passe suffit pour en activer une. La garder active en plus de la clé d'accès.

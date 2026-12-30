@@ -6,6 +6,7 @@
   import { ApiError, requestAt } from './lib/api'
   import Coque from './Coque.svelte'
   import Porte from './Porte.svelte'
+  import Preuve from './components/Preuve.svelte'
   import Verrou from './Verrou.svelte'
   import { verrouillerSiNouvelle } from './lib/appli'
   import { dejaTente, seConnecter, type Refus } from './lib/porte'
@@ -42,3 +43,4 @@
 {:else}<main class="ad-seul"><Attente titre="Tanière ne s’ouvre pas" texte="Ouverture de Tanière…" {erreur} reessayer={entrer} /></main>{/if}
 <ContextMenu />
 <ConfirmModal />
+{#if app.moi}<Preuve nom={app.moi.name} />{/if}

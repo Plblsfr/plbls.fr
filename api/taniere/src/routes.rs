@@ -286,7 +286,7 @@ fn servies(state: &AppState, publiques: bool) -> Router<AppState> {
         .filter(|(route, _)| match route.garde {
             Garde::Public(_) => true,
             Garde::Connecte | Garde::AdminDepuisPlbls => publiques,
-            Garde::Admin | Garde::AdminVerrouille => !publiques,
+            Garde::Admin | Garde::AdminProuve | Garde::AdminVerrouille => !publiques,
         })
         .fold(Router::new(), |r, (route, mr)| {
             let garde = (state.clone(), route.garde);
