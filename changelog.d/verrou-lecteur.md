@@ -3,3 +3,6 @@
 ## Note
 - Nouveauté : Lecteur vidéo : sur téléphone, le cadenas bloque les commandes pour éviter les appuis involontaires.
 - Amélioration : Lecteur vidéo : touchez à nouveau l’image pour masquer les commandes.
+
+## Déploiement
+Rien
