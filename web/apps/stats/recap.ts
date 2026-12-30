@@ -127,6 +127,10 @@ function trophees(r: Recap): Ecran | null {
   return e
 }
 
+export function themeRecap(r: Pick<Recap, 'kind' | 'period'>): 'noel' | null {
+  return r.kind === 'month' && r.period.endsWith('-12') ? 'noel' : null
+}
+
 export function titreRecap(r: Pick<Recap, 'kind' | 'period' | 'from'>): string {
   return r.kind === 'year' ? `Récap · année ${r.period.slice(0, 4)}` : `Récap · ${MOIS[versDate(r.from).getUTCMonth()]} ${r.period.slice(0, 4)}`
 }

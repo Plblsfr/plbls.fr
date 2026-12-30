@@ -2,7 +2,7 @@ import { fireEvent, render, waitFor } from '@testing-library/svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../socle/http'
 import { app } from '../estompe/lib/store.svelte'
-import { recap } from './essais'
+import { recap, usage } from './essais'
 import SablierRecap from './SablierRecap.svelte'
 import { sablierApi } from './sablier'
 import { sablier } from './sablier.svelte'
@@ -93,6 +93,21 @@ describe('SablierRecap', () => {
     expect(suivant).toHaveFocus()
     await fireEvent.keyDown(suivant, { key: 'Escape' })
     expect(onclose).toHaveBeenCalled()
+  })
+
+  it('le récap de décembre a son décor de Noël, une fenêtre par jour, allumée les jours actifs ; pas les autres mois', async () => {
+    const decembre = recap({ period: '2026-12', from: '2026-12-01', to: '2026-12-31', usage: usage({ seconds: 7200, active_days: 2, by_day: [{ day: '2026-12-01', seconds: 3600 }, { day: '2026-12-02', seconds: 0 }, { day: '2026-12-25', seconds: 3600 }] }) })
+    vi.spyOn(sablierApi, 'marquerVus').mockResolvedValue(undefined)
+    vi.spyOn(sablierApi, 'recap').mockResolvedValueOnce(decembre).mockResolvedValueOnce(recap())
+    const noel = render(SablierRecap, { id: 12, onclose: vi.fn() })
+    await waitFor(() => expect(noel.container.querySelector('[data-theme-recap="noel"]')).not.toBeNull())
+    expect(noel.container.querySelectorAll('.fenetre')).toHaveLength(31)
+    expect(noel.container.querySelectorAll('.fenetre.allumee')).toHaveLength(2)
+    noel.unmount()
+    const octobre = render(SablierRecap, { id: 12, onclose: vi.fn() })
+    await waitFor(() => expect(octobre.container.querySelector('[data-ecran="ouverture"]')).not.toBeNull())
+    expect(octobre.container.querySelector('[data-theme-recap]')).toBeNull()
+    expect(octobre.container.querySelector('.noel')).toBeNull()
   })
 
   it('récap introuvable : message et retour, sans marquer vu', async () => {
