@@ -99,13 +99,12 @@ npm run watch
 npm run serve   # vitrine sur http://localhost:4300/docs/
 ```
 
-Node 26 (`.nvmrc` de la racine). `dist/` n'est pas versionné : il est reconstruit par la CI et par l'image Docker.
+Node 26 (`.nvmrc` de la racine). `dist/` n'est pas versionné : il est reconstruit par la CI.
 Lancer `npm run build` avant `npm run serve` ou d'ouvrir `docs/index.html` en local.
 
 ## Publier une release
 
-La PR de livraison (`develop` vers `main`) monte la version de `package.json` et construit l'image. Sa fusion crée le tag `ui-vX.Y.Z`, publie
-`ghcr.io/plblsfr/plbls-ui` (`X.Y.Z` et `latest`) et joint à la release GitHub de la livraison `plbls-ui-vX.Y.Z.zip` et `plbls-ui-vX.Y.Z.tgz`
+La PR de livraison (`develop` vers `main`) monte la version de `package.json`. Sa fusion crée le tag `ui-vX.Y.Z` et joint à la release GitHub de la livraison `plbls-ui-vX.Y.Z.zip` et `plbls-ui-vX.Y.Z.tgz`
 (tout `dist/`, `scripts/archives.sh`). Voir [`docs/estompe/ci.md`](../../docs/estompe/ci.md).
 
 ## Projets du monorepo
@@ -113,7 +112,7 @@ La PR de livraison (`develop` vers `main`) monte la version de `package.json` et
 Estompe et le thème Keycloak ne téléchargent rien : `npm run ui:sync` (racine du dépôt, script
 `scripts/sync-ui.mjs`) construit ce paquet et copie dans chacun le même dossier `plbls-ui/` (`plbls-ui.esm.min.js`,
 `plbls-ui.esm.min.d.ts`, `plbls-ui.min.css`, `tokens.min.css`, `VERSION`, `README.md`). Les fichiers sont commités
-(hors ligne, CSP sans CDN) ; `npm run ui:check` (job `front` du workflow `ci`) échoue si une copie diffère de ce paquet.
+(hors ligne, sans autoriser d'autre origine dans la CSP) ; `npm run ui:check` (job `front` du workflow `ci`) échoue si une copie diffère de ce paquet.
 Après un changement ici : `npm run ui:sync` à la racine et commiter les copies avec le changement.
 
 ## Consommer une release dans un projet externe
@@ -133,37 +132,3 @@ ignorer les fichiers récupérés (`public/vendor/plbls-ui/`), puis :
 <script type="module" src="/vendor/plbls-ui/plbls-ui.esm.min.js"></script>
 ```
 
-Un fichier seul : CDN ci-dessous.
-
-## CDN (cdn.plbls.fr)
-
-Le dépôt publie aussi une image nginx qui sert `dist/` :
-
-| URL                                      | Contenu                                    | Cache    |
-| ---------------------------------------- | ------------------------------------------ | -------- |
-| `https://cdn.plbls.fr/ui/2.0.0/…`        | une version exacte, **immuable**           | 1 an     |
-| `https://cdn.plbls.fr/ui/2/…`            | dernière 2.x                               | 5 min    |
-| `https://cdn.plbls.fr/ui/latest/…`       | dernière version                           | 5 min    |
-
-```html
-<link rel="stylesheet" href="https://cdn.plbls.fr/ui/2/plbls-ui.min.css" />
-<script type="module" src="https://cdn.plbls.fr/ui/2/plbls-ui.esm.min.js"></script>
-```
-
-En production, préférer une version exacte ou la majeure (`/ui/2/`) à `latest`. CORS est ouvert (`*`).
-
-**Publier** : ajouter la section du `CHANGELOG.md`, puis fusionner la PR de livraison : la CI crée le tag
-`ui-vX.Y.Z`. La CI (`.github/workflows/livraison.yml`) publie alors `ghcr.io/plblsfr/plbls-ui` (`X.Y.Z` et `latest`), construite sur la PR de livraison. Au
-démarrage, l'image copie `dist/` dans le volume `/srv` : une version déjà publiée n'est **jamais écrasée**
-(un avertissement s'affiche dans les logs si son contenu diffère), seuls `latest` et la majeure bougent.
-Une pré-version (`2.1.0-beta.1`) ne touche pas aux alias.
-
-**Réglages du dépôt GitHub** : aucun secret. Le registre ghcr.io s'authentifie avec `GITHUB_TOKEN`.
-
-**Côté déploiement** : service `cdn` de [`deploy/cdn/docker-compose.cdn.yml`](../../deploy/cdn/docker-compose.cdn.yml), image
-`ghcr.io/plblsfr/plbls-ui` (tag `CDN_TAG`), **volume sur `/srv`** (sans lui, les anciennes versions disparaissent à chaque
-déploiement), domaine `cdn.plbls.fr` vers le port `8080`, sonde `GET /health`. Test local, depuis la racine du dépôt : `docker build -f packages/ui/Dockerfile -t plbls-ui:local .`
-puis `docker run --rm -p 8080:8080 plbls-ui:local`.
-
-Le CDN pourra accueillir d'autres ressources sous d'autres préfixes (`/fonts/`, `/img/`…) en posant des
-fichiers dans le volume.

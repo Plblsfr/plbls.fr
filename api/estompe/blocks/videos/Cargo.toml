@@ -26,6 +26,4 @@ utoipa-axum.workspace = true
 
 [dev-dependencies]
 estompe-core = { workspace = true, features = ["testutil"] }
-testcontainers.workspace = true
-testcontainers-modules.workspace = true
 tower.workspace = true

@@ -8,7 +8,7 @@ const ICI = fileURLToPath(new URL('.', import.meta.url))
 const RACINE = resolve(ICI, '../../..')
 const DOSSIERS_SVELTE = ['web/estompe/src', 'web/estompe/plateforme/src', 'apps/estompe/windows/src', 'packages/ui-svelte/src']
 const INUTILES = ['mediapipe', 'config.js', 'sw.js', 'push-sw.js', 'manifest.webmanifest', 'apple-touch-icon.png', 'cgu.html', 'confidentialite.html', 'mentions-legales.html']
-const LOURDS = /^(df_bg-|rnnoise|workbox-).*|-(vietnamese|cyrillic|greek)[^/]*\.woff2$|\.wasm$/
+const LOURDS = /^(df_bg-|rnnoise|vision_wasm|workbox-).*|-(vietnamese|cyrillic|greek)[^/]*\.woff2$|\.wasm$/
 
 const importmap = (dossier, base) => {
   const vocal = readdirSync(join(dossier, 'assets')).find((f) => /^livekit-client.*\.js$/.test(f))

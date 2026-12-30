@@ -9,7 +9,7 @@ export interface PersonOptions extends Record<string, unknown> {
   blurRadius?: number
   /** Image de fond (URL ou data:) ; sinon l'arrière-plan est flouté. */
   imagePath?: string
-  assetPaths: { tasksVisionFileSet: string; modelAssetPath: string }
+  modele: string
   onFrameProcessed?: (stats: { processingTimeMs: number }) => void
 }
 
@@ -45,11 +45,15 @@ export class PersonTransformer implements VideoTrackTransformer<PersonOptions> {
     this.transformer = new TransformStream({ transform: (f, c) => this.transform(f, c) })
     await this.update({})
     if (this.seg) return
-    const vision = await import('@mediapipe/tasks-vision')
-    const files = await vision.FilesetResolver.forVisionTasks(this.opts.assetPaths.tasksVisionFileSet)
+    const [vision, chargeur, binaire] = await Promise.all([
+      import('@mediapipe/tasks-vision'),
+      import('@mediapipe/tasks-vision/vision_wasm_internal.js?url'),
+      import('@mediapipe/tasks-vision/vision_wasm_internal.wasm?url'),
+    ])
+    const files = { wasmLoaderPath: chargeur.default, wasmBinaryPath: binaire.default }
     const make = (delegate: 'GPU' | 'CPU') =>
       vision.ImageSegmenter.createFromOptions(files, {
-        baseOptions: { modelAssetPath: this.opts.assetPaths.modelAssetPath, delegate },
+        baseOptions: { modelAssetPath: this.opts.modele, delegate },
         runningMode: 'VIDEO',
         outputCategoryMask: false,
         outputConfidenceMasks: true,

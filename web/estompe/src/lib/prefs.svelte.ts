@@ -56,7 +56,7 @@ interface Stored {
   notifAsked: boolean
   notifReportee: '' | 'attente' | 'revenue'
   /** Overlay des participants du salon vocal (app Windows). */
-  overlayWhen: OverlayWhen; overlayKey: string; overlayCorner: OverlayCorner; overlaySize: OverlaySize; overlayMode: OverlayMode; overlayNatif: boolean
+  overlayWhen: OverlayWhen; overlayKey: string; overlayCorner: OverlayCorner; overlaySize: OverlaySize; overlayMode: OverlayMode
   /** Messages privés et mentions dans l'overlay (app Windows) : quoi afficher, contenu masqué, durée en secondes, raccourcis globaux « répondre » et « ouvrir ». */
   msgOverlay: MsgOverlayKinds; msgHide: boolean; msgSeconds: number; msgReplyKey: string; msgOpenKey: string
   /** Partager le jeu en cours avec les personnes côtoyées (app Windows) ; désactivé par défaut. */
@@ -86,7 +86,7 @@ const DEFAULTS: Stored = { desktopNotifications: true, density: 'confortable', s
   vad: false, vadThreshold: -45, cameraQuality: '720p', videoCodec: 'auto', cameraFx: 'none', cameraBlur: 10, cameraBg: 'aube', customBg: '',
   camOverlay: { enabled: false, x: 1, y: 1, size: 0.22, shape: 'rect', margin: 24, border: false, shadow: true, mirror: false },
   soundVolume: 60, sons: {}, sonsPerso: {}, sonsMiensSeuls: false, sonsNePasDeranger: false, soundboardsCoupes: false, volumes: {}, musicVolume: 80, screenVolumes: {}, mutedVoice: {}, mutedScreen: {}, apercuEcran: true, settingsTab: 'account', notifAsked: false, notifReportee: '',
-  overlayWhen: 'games', overlayKey: 'Control+Shift+KeyO', overlayCorner: 'ml', overlaySize: 'md', overlayMode: 'all', overlayNatif: false, msgOverlay: 'both', msgHide: false, msgSeconds: 8, msgReplyKey: 'Control+Shift+KeyR', msgOpenKey: 'Control+Shift+KeyE', shareActivity: false, shareListening: false, floatingPlayer: true, debug: false, alpha: false, serverOrder: [], menuReplie: false, navigation: 'classique', coinEcran: 'haut-droite',
+  overlayWhen: 'games', overlayKey: 'Control+Shift+KeyO', overlayCorner: 'ml', overlaySize: 'md', overlayMode: 'all', msgOverlay: 'both', msgHide: false, msgSeconds: 8, msgReplyKey: 'Control+Shift+KeyR', msgOpenKey: 'Control+Shift+KeyE', shareActivity: false, shareListening: false, floatingPlayer: true, debug: false, alpha: false, serverOrder: [], menuReplie: false, navigation: 'classique', coinEcran: 'haut-droite',
   telechargementDemander: null, telechargementDossier: null, decorsEteints: [], iaVerrou: null, iaReglages: false,
 }
 
@@ -168,7 +168,6 @@ class Prefs {
   overlayCorner = $state<OverlayCorner>(DEFAULTS.overlayCorner)
   overlaySize = $state<OverlaySize>(DEFAULTS.overlaySize)
   overlayMode = $state<OverlayMode>(DEFAULTS.overlayMode)
-  overlayNatif = $state(DEFAULTS.overlayNatif)
   msgOverlay = $state<MsgOverlayKinds>(DEFAULTS.msgOverlay)
   msgHide = $state(DEFAULTS.msgHide)
   msgSeconds = $state(DEFAULTS.msgSeconds)
@@ -200,7 +199,7 @@ class Prefs {
       ptt: this.ptt, pttKey: this.pttKey, voiceSounds: this.voiceSounds, screenRes: this.screenRes, screenFps: this.screenFps, screenAuto: this.screenAuto, screenMotion: this.screenMotion, watchAuto: this.watchAuto, watchAutoSet: this.watchAutoSet,
       vad: this.vad, vadThreshold: this.vadThreshold, cameraQuality: this.cameraQuality, videoCodec: this.videoCodec, cameraFx: this.cameraFx, cameraBlur: this.cameraBlur, cameraBg: this.cameraBg, customBg: this.customBg, camOverlay: $state.snapshot(this.camOverlay),
       soundVolume: this.soundVolume, sons: $state.snapshot(this.sons), sonsPerso: $state.snapshot(this.sonsPerso), sonsMiensSeuls: this.sonsMiensSeuls, sonsNePasDeranger: this.sonsNePasDeranger, soundboardsCoupes: this.soundboardsCoupes, volumes: $state.snapshot(this.volumes), musicVolume: this.musicVolume, screenVolumes: $state.snapshot(this.screenVolumes), mutedVoice: $state.snapshot(this.mutedVoice), mutedScreen: $state.snapshot(this.mutedScreen), apercuEcran: this.apercuEcran, settingsTab: this.settingsTab, notifAsked: this.notifAsked, notifReportee: this.notifReportee,
-      overlayWhen: this.overlayWhen, overlayKey: this.overlayKey, overlayCorner: this.overlayCorner, overlaySize: this.overlaySize, overlayMode: this.overlayMode, overlayNatif: this.overlayNatif, msgOverlay: this.msgOverlay, msgHide: this.msgHide, msgSeconds: this.msgSeconds, msgReplyKey: this.msgReplyKey, msgOpenKey: this.msgOpenKey, shareActivity: this.shareActivity, shareListening: this.shareListening, floatingPlayer: this.floatingPlayer, debug: this.debug, alpha: this.alpha, serverOrder: $state.snapshot(this.serverOrder), menuReplie: this.menuReplie, navigation: this.navigation, coinEcran: this.coinEcran,
+      overlayWhen: this.overlayWhen, overlayKey: this.overlayKey, overlayCorner: this.overlayCorner, overlaySize: this.overlaySize, overlayMode: this.overlayMode, msgOverlay: this.msgOverlay, msgHide: this.msgHide, msgSeconds: this.msgSeconds, msgReplyKey: this.msgReplyKey, msgOpenKey: this.msgOpenKey, shareActivity: this.shareActivity, shareListening: this.shareListening, floatingPlayer: this.floatingPlayer, debug: this.debug, alpha: this.alpha, serverOrder: $state.snapshot(this.serverOrder), menuReplie: this.menuReplie, navigation: this.navigation, coinEcran: this.coinEcran,
       telechargementDemander: this.telechargementDemander, telechargementDossier: this.telechargementDossier, decorsEteints: $state.snapshot(this.decorsEteints), iaVerrou: this.iaVerrou, iaReglages: this.iaReglages,
     }
     try { localStorage.setItem(KEY, JSON.stringify(s)) } catch { /* ignoré */ }

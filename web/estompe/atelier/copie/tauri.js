@@ -15,7 +15,7 @@ try { localStorage["estompe.replay"] ??= JSON.stringify({ actif: true, dureeS: 6
   const C = {
     async native_fetch({ url }) { return url.endsWith('/token') ? { status: 200, body: JSON.stringify({ access_token: d.qui, refresh_token: 'x', expires_in: 3600 }) } : { status: 200, body: '{}' } },
     secret_get: () => (d.qui ? 'x' : null), oauth_start: () => 4999, oauth_wait: () => new Promise(() => {}),
-    foreground_info: () => ({ name: null, game: false, monitor: null }), overlay_natif_disponible: () => false, debug_read: () => '',
+    foreground_info: () => ({ name: null, game: false, monitor: null }), debug_read: () => '',
     capture_sources: () => [], mesures_systeme: () => null,
     ia_etat: () => ({ ...etatIa }),
     ia_creer: async () => { etatIa.configure = true; etatIa.deverrouille = true }, ia_deverrouiller: async ({ pin }) => { await attendre(400); if (pin !== '2468' && d.pinStrict) throw 'Code incorrect. Encore 4 essais.'; etatIa.deverrouille = true },

@@ -273,13 +273,6 @@ role = "Version de l'image"
 services = ["aegis"]
 facultative = true
 
-# CDN
-
-[CDN_TAG]
-role = "Version de l'image"
-services = ["cdn"]
-facultative = true
-
 # Dictée
 
 [DICTEE_BIBLIOTHEQUES]
