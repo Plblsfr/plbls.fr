@@ -110,6 +110,19 @@ describe('SablierRecap', () => {
     expect(octobre.container.querySelector('.noel')).toBeNull()
   })
 
+  it('le récap de l’année garde ses chiffres en texte quand l’appareil n’a pas WebGL2', async () => {
+    vi.spyOn(sablierApi, 'marquerVus').mockResolvedValue(undefined)
+    vi.spyOn(sablierApi, 'recap').mockResolvedValue(recap({ kind: 'year', period: '2026', from: '2026-01-01', to: '2026-12-31', comparison: { usage: { rank: 2, people: 9 } } }))
+    const vue = render(SablierRecap, { id: 12, onclose: vi.fn() })
+    const boite = vue.getByRole('dialog')
+    await waitFor(() => expect(boite.querySelector('[data-ecran="ouverture"]')).toHaveTextContent('Ton année 2026'))
+    expect(boite).toHaveAttribute('data-theme-recap', 'feu')
+    expect(boite.querySelector('.feu.actif')).toBeNull()
+    await fireEvent.keyDown(boite, { key: 'ArrowRight' })
+    expect(boite.querySelector('[data-ecran="usage"]')).toHaveTextContent('2e sur 9 personnes')
+    expect(boite.querySelector('.sab-story-xl .lu')).not.toBeNull()
+  })
+
   it('récap introuvable : message et retour, sans marquer vu', async () => {
     vi.spyOn(sablierApi, 'recap').mockRejectedValue(new ApiError(404, 'not_found', 'introuvable'))
     const vu = vi.spyOn(sablierApi, 'marquerVus').mockResolvedValue(undefined)

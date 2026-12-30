@@ -76,9 +76,20 @@ sequenceDiagram
 
 ## Récaps
 
-Créés le mois ou l'année d'après, à partir de `SABLIER_RECAP_JOURS_MIN` jours d'activité (`SABLIER_RECAP_JOURS_MIN_ANNEE` pour l'année). Le contenu est figé. Si aegis ne répond pas, la création attend, pour ne pas figer un récap incomplet.
+Le récap d'un mois est créé le mois d'après. Celui de l'année l'est dès `SABLIER_RECAP_ANNEE_DES` (31 décembre à 7 h), avec l'activité connue à cette heure : la fin de la journée n'y est pas. Il faut au moins `SABLIER_RECAP_JOURS_MIN` jours d'activité (`SABLIER_RECAP_JOURS_MIN_ANNEE` pour l'année). Le contenu est figé. Si aegis ne répond pas, la création attend, pour ne pas figer un récap incomplet.
 
 Le récap d'un mois de décembre s'affiche dans un décor de Noël animé : `themeRecap` (`web/apps/stats/recap.ts`) choisit le thème, `RecapNoel.svelte` le dessine. Une fenêtre de l'immeuble est allumée par jour actif.
+
+Le récap de l'année est un feu d'artifice du Nouvel An, calculé en WebGL2 sans dépendance :
+
+| Fichier (`web/apps/stats/`) | Rôle |
+|---|---|
+| `recap.ts` | les écrans, le chiffre à écrire (`figureDe`) et la place parmi les autres (`place`) |
+| `lieux.ts` | un lieu dessiné par écran, avec son ciel et son eau |
+| `feu.ts` | les étincelles, la ville reflétée dans l'eau, le trajet d'un lieu à l'autre |
+| `RecapFeu.svelte` | relie les deux au récap. Sans WebGL2, le récap s'affiche en texte sur un fond de nuit |
+
+La place parmi les autres est figée avec le récap, sans nom. Il faut `SABLIER_RECAP_COMPARAISON_MIN` personnes sur une stat pour qu'elle existe. L'interface ne montre jamais un mauvais rang.
 
 ## Export et effacement
 

@@ -144,6 +144,9 @@ export interface RecapResume { id: number; kind: 'month' | 'year'; period: strin
 export interface Fait { kind: string; value: number; day?: string; server?: string; channel?: string; emoji?: string }
 export interface TropheePublic { name: string; description: string; icon: string; tier: number; unlocked_at: string }
 
+export type StatComparee = 'usage' | 'episodes' | 'movies' | 'watched' | 'cinema' | 'messages' | 'voice' | 'reactions' | 'meters' | 'driving'
+export interface Rang { rank: number; people: number }
+
 export interface Recap {
   id: number
   kind: 'month' | 'year'
@@ -157,6 +160,7 @@ export interface Recap {
   highlights: Fait[]
   trophies: TropheePublic[]
   streak: { global?: number; entracte?: number; messaging?: number }
+  comparison?: Partial<Record<StatComparee, Rang>>
 }
 
 export interface StatPartagee { key: string; label: string; domain: Domaine; shared: boolean }

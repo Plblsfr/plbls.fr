@@ -11,7 +11,7 @@ use crate::{
 pub const PERIODE_MANIFESTE: Duration = Duration::from_secs(600);
 pub const PERIODE_PURGE: Duration = Duration::from_secs(24 * 3600);
 pub const PERIODE_EVALUATION: Duration = Duration::from_secs(10);
-pub const PERIODE_RECAPS: Duration = Duration::from_secs(3600);
+pub const PERIODE_RECAPS: Duration = Duration::from_secs(300);
 
 pub struct Inner {
     cfg: Config,
@@ -66,6 +66,13 @@ impl AppState {
 
     pub async fn aujourd_hui(&self) -> Result<chrono::NaiveDate, sqlx::Error> {
         crate::agregats::jour_de(self.pool(), &self.config().fuseau, chrono::Utc::now()).await
+    }
+
+    pub async fn maintenant(&self) -> Result<chrono::NaiveDateTime, sqlx::Error> {
+        sqlx::query_scalar("SELECT now() AT TIME ZONE $1")
+            .bind(&self.config().fuseau)
+            .fetch_one(self.pool())
+            .await
     }
 
     pub async fn droits_de(&self, id: &Identite) -> Result<Droits, Injoignable> {
@@ -131,7 +138,7 @@ impl AppState {
             loop {
                 t.tick().await;
                 let passe = async {
-                    crate::recaps::creer_les_recaps(&etat, etat.aujourd_hui().await?).await
+                    crate::recaps::creer_les_recaps(&etat, etat.maintenant().await?).await
                 };
                 match passe.await {
                     Ok(0) => {}
