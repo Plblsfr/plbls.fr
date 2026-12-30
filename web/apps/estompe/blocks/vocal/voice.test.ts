@@ -19,6 +19,7 @@ vi.mock('../../lib/micprocessor', () => ({
     processedTrack = {}
     setGain = vi.fn()
     setGate = vi.fn()
+    setEconomie = vi.fn()
     destroy = vi.fn()
     level = () => -30
     constructor(public rnnoise: boolean) { procs.push(this as never) }
@@ -243,6 +244,43 @@ describe('vocal en arrière-plan', () => {
     await voice.leave()
     setPlatform(web)
     expect(update).toHaveBeenCalledWith({ channelId: null, muted: false, deafened: false })
+  })
+})
+
+describe('réduction de bruit en arrière-plan', () => {
+  const interne = voice as unknown as { processor: unknown; listenKeys(): void; offKeys: (() => void) | null }
+  let cache = false
+  const passer = (hidden: boolean) => { cache = hidden; document.dispatchEvent(new Event('visibilitychange')) }
+  const suivre = (userAgent: string) => {
+    vi.stubGlobal('navigator', { userAgent, maxTouchPoints: 0 })
+    vi.spyOn(document, 'hidden', 'get').mockImplementation(() => cache)
+    const setEconomie = vi.fn()
+    interne.processor = { setEconomie }
+    interne.listenKeys()
+    return setEconomie
+  }
+  afterEach(() => {
+    interne.offKeys?.()
+    interne.offKeys = null
+    interne.processor = null
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('se met en pause sur téléphone et reprend au retour, plus rien après le vocal', () => {
+    const setEconomie = suivre('Mozilla/5.0 (Linux; Android 16)')
+    passer(true)
+    passer(false)
+    expect(setEconomie.mock.calls).toEqual([[true], [false]])
+    interne.offKeys?.()
+    passer(true)
+    expect(setEconomie).toHaveBeenCalledTimes(2)
+  })
+
+  it('reste active sur ordinateur', () => {
+    const setEconomie = suivre('Mozilla/5.0 (Windows NT 10.0)')
+    passer(true)
+    expect(setEconomie).toHaveBeenCalledWith(false)
   })
 })
 

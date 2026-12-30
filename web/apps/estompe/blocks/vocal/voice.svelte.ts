@@ -11,6 +11,7 @@ import { gainOf, ownerOf } from '../../lib/volume'
 import { shouldSubscribe } from './stage'
 import { messageOf, notify } from '../../../../socle/lib/ui'
 import { platform, type CaptureSource } from '../../../../socle/lib/platform'
+import { appareil } from '../../../../socle/navigateur/browser'
 import { debug } from '../../../../socle/lib/debuglog.svelte'
 import type { SessionKind } from '../../lib/types'
 import type { Room, Track as LkTrack, LocalVideoTrack, AudioCaptureOptions, VideoCaptureOptions, TrackPublishOptions } from 'livekit-client'
@@ -234,7 +235,7 @@ class VoiceController {
   private refuse = false
   private essai = 0
   private offKeys: (() => void) | null = null
-  private processor: { setGain(v: number): void; setGate(open: boolean): void; level(): number } | null = null
+  private processor: { setGain(v: number): void; setGate(open: boolean): void; setEconomie(on: boolean): void; level(): number } | null = null
   private poll: ReturnType<typeof setInterval> | null = null
   private lastAbove = 0
 
@@ -484,6 +485,7 @@ class VoiceController {
         const pub = lp.getTrackPublication(Track.Source.Microphone)
         await pub?.audioTrack?.setProcessor(p)
         this.processor = p
+        this.menagerProcesseur()
         if (p.moteur) debug.log('info', 'vocal', `réduction de bruit : ${p.moteur}`)
         // la piste émise est maintenant la piste traitée : c'est elle qu'il faut mesurer
         if (pub?.audioTrack) this.watchVoice(pub.trackSid, pub.audioTrack.mediaStreamTrack, lp.identity)
@@ -492,6 +494,11 @@ class VoiceController {
       }
     }
     await this.applyMic()
+  }
+
+  private menagerProcesseur() {
+    const telephone = ['android', 'ios'].includes(appareil())
+    this.processor?.setEconomie(telephone && document.hidden)
   }
 
   /** Le micro émet si on n'est pas muet et, en push-to-talk, tant que la touche est enfoncée. */
@@ -713,18 +720,21 @@ class VoiceController {
     // Sinon, app Windows : raccourci global, pour parler depuis un jeu ou une autre fenêtre.
     const blur = () => { set(false); void this.syncGlobalPtt(set) }
     const focus = () => void this.syncGlobalPtt(set)
+    const visibilite = () => this.menagerProcesseur()
     const horsLigne = () => { this.reconnexion = true }
     const enLigne = () => { this.reconnexion = !!this.room && String(this.room.state) !== 'connected' }
     addEventListener('keydown', down)
     addEventListener('keyup', up)
     addEventListener('blur', blur)
     addEventListener('focus', focus)
+    document.addEventListener('visibilitychange', visibilite)
     addEventListener('offline', horsLigne)
     addEventListener('online', enLigne)
     this.setGlobalPtt = () => this.syncGlobalPtt(set)
     void this.syncGlobalPtt(set)
     this.offKeys = () => {
       removeEventListener('focus', focus)
+      document.removeEventListener('visibilitychange', visibilite)
       removeEventListener('offline', horsLigne)
       removeEventListener('online', enLigne)
       this.setGlobalPtt = null
