@@ -97,7 +97,7 @@ test('modifier la CI ou demander un contrôle complet lance tout', async (t) => 
     assert.deepEqual(noms(p), ['estompe', 'services', 'entracte-sablier'])
     assert.equal(p.tests[0].paquets, '-p estompe-core -p estompe-block-x')
     assert.ok(p.rust && p.lint && p.front && p.e2e)
-    assert.deepEqual(natifs(p), ['estompe/android/verifier', 'estompe/windows/verifier', 'virage/android/verifier'])
+    assert.deepEqual(natifs(p), ['estompe/android/verifier', 'estompe/windows/verifier', 'virage/android/verifier', 'taniere/android/verifier'])
     assert.deepEqual(p.images, [])
   }
 })

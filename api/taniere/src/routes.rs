@@ -10,7 +10,7 @@ use serde_json::json;
 use tower_http::services::{ServeDir, ServeFile};
 
 use crate::{
-    attente, deploiement,
+    appareils, attente, deploiement,
     entree::{self, Entrant, Garde},
     etat::AppState,
     interne, relais, signalements, variables, verrou,
@@ -73,6 +73,36 @@ pub fn table(capture_max: usize) -> Vec<Entree> {
             "/api/verrou",
             Garde::AdminVerrouille,
             delete(verrou::fermer),
+        ),
+        entree(
+            Method::GET,
+            "/api/verrou/appareils",
+            admin(),
+            get(appareils::lister),
+        ),
+        entree(
+            Method::POST,
+            "/api/verrou/appareils",
+            admin(),
+            post(appareils::ajouter),
+        ),
+        entree(
+            Method::DELETE,
+            "/api/verrou/appareils/{id}",
+            admin(),
+            delete(appareils::retirer),
+        ),
+        entree(
+            Method::POST,
+            "/api/verrou/appareils/{id}/defi",
+            Garde::AdminVerrouille,
+            post(appareils::defier),
+        ),
+        entree(
+            Method::POST,
+            "/api/verrou/appareils/{id}/ouvrir",
+            Garde::AdminVerrouille,
+            post(appareils::ouvrir),
         ),
         entree(Method::GET, "/api/attente", admin(), get(attente::lire)),
         entree(

@@ -1305,6 +1305,14 @@ services = ["taniere"]
 role = "Sites et apps acceptés"
 services = ["taniere"]
 
+[TANIERE_APPLI_ATTENTE_SECONDES]
+role = "Attente de l'appli Android avant de dire que Tanière ne répond pas"
+services = []
+
+[TANIERE_APPLI_VERROU_SECONDES]
+role = "Temps hors de l'appli Android avant de redemander l'empreinte"
+services = []
+
 [TANIERE_API_URL]
 role = "Racine des API"
 services = ["taniere"]
@@ -1317,6 +1325,10 @@ services = ["taniere"]
 role = "Adresse de Coolify"
 services = ["taniere"]
 facultative = true
+
+[TANIERE_DEFI_SECONDES]
+role = "Temps laissé à un téléphone pour confirmer par l'empreinte"
+services = ["taniere"]
 
 [TANIERE_DEPOT_BRANCHE]
 role = "Branche du dépôt lue par la page Variables"

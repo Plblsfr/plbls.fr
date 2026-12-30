@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="nom" translatable="false">Tanière</string>
+  <string name="tailscale" translatable="false">com.tailscale.ipn</string>
+  <string name="absente_titre">Tanière ne répond pas</string>
+  <string name="absente_ouvrir">Tanière n’est joignable que par Tailscale. Vérifie qu’il est activé sur ce téléphone, puis réessaie. S’il l’est déjà, le serveur est peut-être arrêté.</string>
+  <string name="absente_installer">Tanière n’est joignable que par Tailscale, et il n’est pas installé sur ce téléphone. Installe-le, connecte-toi, puis reviens ici.</string>
+  <string name="reessayer">Réessayer</string>
+  <string name="tailscale_ouvrir">Ouvrir Tailscale</string>
+  <string name="tailscale_installer">Installer Tailscale</string>
+  <string name="sans_appli">Aucune appli pour ouvrir ce lien</string>
+  <string name="empreinte_titre">Ouvrir Tanière</string>
+  <string name="empreinte_texte">Confirme que c’est bien toi</string>
+</resources>

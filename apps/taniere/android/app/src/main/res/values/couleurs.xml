@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="papier">#F7F3EE</color>
+  <color name="papier_2">#EFE9E3</color>
+  <color name="encre">#16130F</color>
+  <color name="encre_inverse">#F7F3EE</color>
+  <color name="encre_2">#3D3833</color>
+  <color name="onde">#33A3304F</color>
+  <color name="rose">#F6C6D6</color>
+</resources>

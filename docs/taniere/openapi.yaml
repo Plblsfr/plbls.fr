@@ -66,6 +66,46 @@ paths:
     delete:
       summary: Verrouiller tout de suite
       responses: { '204': { description: Verrouillée } }
+  /api/verrou/appareils:
+    get:
+      summary: 'Téléphones de ce compte qui ouvrent le verrou : `[{id, name, created_at, used_at}]`'
+      responses: *admin
+    post:
+      summary: Ajouter ce téléphone, verrou déjà ouvert ; rend `{id}`
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, key]
+              properties:
+                name: { type: string, maxLength: 80 }
+                key: { type: string, description: 'Clé publique P-256, point non compressé de 65 octets, en base64' }
+      responses: { '201': { description: Ajouté }, '400': { description: Nom ou clé invalide }, '401': { description: '`unauthorized` ou `locked`' } }
+  /api/verrou/appareils/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    delete:
+      summary: Retirer un téléphone, qui n'ouvre plus le verrou
+      responses: { '204': { description: Retiré }, '401': { description: '`unauthorized` ou `locked`' }, '404': { description: Téléphone inconnu de ce compte } }
+  /api/verrou/appareils/{id}/defi:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    post:
+      summary: '`{challenge}` à signer, à usage unique, valable `TANIERE_DEFI_SECONDES` pour cette session et ce téléphone'
+      responses: { '200': { description: Défi }, '401': { description: Non connecté }, '404': { description: Téléphone inconnu de ce compte } }
+  /api/verrou/appareils/{id}/ouvrir:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    post:
+      summary: Déverrouiller Tanière pour cette session avec la signature du défi
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [signature]
+              properties: { signature: { type: string, description: 'ECDSA P-256 SHA-256 du texte du défi, en DER puis base64' } }
+      responses: { '204': { description: Déverrouillée }, '401': { description: Non connecté }, '403': { description: '`device_refused` : défi absent, expiré ou déjà utilisé, ou signature fausse' }, '404': { description: Téléphone inconnu de ce compte } }
   /api/attente:
     get:
       summary: Ce qui attend une réponse (demandes d'accès, signalements, surveillances en panne, alertes de sécurité)
