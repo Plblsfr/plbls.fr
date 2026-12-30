@@ -64,3 +64,11 @@ test('les réseaux attendus viennent des composes', (t) => {
   const { sortie } = jouer(t)(`docker() { case "$*" in "network ls"*|info) ;; *) false ;; esac; }; MEDIAS_NETWORK=medias-test PROXY_NETWORK=proxy-test; etape_reseaux`)
   for (const n of ['plbls-net', 'postgres-net', 'redis-net', 'prive-net', 'medias-test', 'proxy-test']) assert.match(sortie, new RegExp(`manque   Réseau ${n}\\n`))
 })
+
+test('l’agent n’est posé que si Sentinelle est déployée, dans une version qui le connaît', (t) => {
+  const reponse = (code) => jouer(t)(`curl() { printf '${code}'; [ ${code} != 000 ]; }; systemctl() { :; }; etape_sentinelle`).sortie
+  assert.match(reponse('000'), /pas encore déployée/)
+  assert.match(reponse('404'), /plus ancienne/)
+  for (const code of ['000', '404']) assert.doesNotMatch(reponse(code), /manque/)
+  assert.match(reponse('405'), /manque {3}\/opt\/sentinelle-vps\/commandes\.jq/)
+})

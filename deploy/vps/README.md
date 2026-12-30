@@ -47,3 +47,4 @@ Le script ne crée pas les ressources de Coolify et ne restaure aucune donnée.
 2. Proxy de Coolify : certificats par le DNS de Cloudflare (`certResolver` nommé `letsencrypt`), adresses de Cloudflare dans `forwardedHeaders.trustedIPs`, réseau `prive-net` ajouté.
 3. Relancer le script : il pose alors les routes privées.
 4. Vault, puis `socle/`, restaurer les bases ([`BACKUP.md`](../../docs/estompe/BACKUP.md)), `medias/` et `applis/`. Les noms choisis pendant le script (`/etc/plbls-vps.conf`) sont à recopier dans les variables des ressources.
+5. Relancer le script une dernière fois : Sentinelle répond, il pose son agent et demande `SENTINELLE_TOKEN`. Avant, ou avec une Sentinelle trop ancienne, il laisse l'agent tel quel.

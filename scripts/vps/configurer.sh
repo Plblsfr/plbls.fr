@@ -354,9 +354,14 @@ etendre_crowdsec() {
   systemctl restart crowdsec-firewall-bouncer
 }
 
+attendre_sentinelle() { a_voir "Agent de Sentinelle laissé tel quel, $1 : la déployer depuis Coolify, puis relancer"; }
 etape_sentinelle() {
   local jeton
   titre "Agent de Sentinelle"
+  case "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 --noproxy '*' "$SENTINELLE_AGENT" || true)" in
+    '' | 000) attendre_sentinelle "Sentinelle n'est pas encore déployée"; return ;;
+    404) attendre_sentinelle "la version de Sentinelle déployée est plus ancienne que l'agent du dépôt"; return ;;
+  esac
   poser "$racine/scripts/sentinelle/vps.sh" /opt/sentinelle-vps/vps.sh 755
   poser "$racine/scripts/sentinelle/vps.jq" /opt/sentinelle-vps/vps.jq 644
   poser "$racine/scripts/sentinelle/commandes.jq" /opt/sentinelle-vps/commandes.jq 644
@@ -377,7 +382,7 @@ etape_sentinelle() {
     printf '  SENTINELLE_TOKEN, le même que dans Vault (vide : plus tard) : '
     read -rs jeton || jeton=
     echo
-    if [ -z "$jeton" ]; then a_voir "Agent de Sentinelle sans jeton : relancer quand Sentinelle est déployée"; return; fi
+    if [ -z "$jeton" ]; then a_voir "Agent de Sentinelle sans jeton : relancer avec SENTINELLE_TOKEN"; return; fi
     (umask 077 && printf 'SENTINELLE_TOKEN=%s\n' "$jeton" >/etc/sentinelle-vps.env)
     fait "/etc/sentinelle-vps.env"
   fi
