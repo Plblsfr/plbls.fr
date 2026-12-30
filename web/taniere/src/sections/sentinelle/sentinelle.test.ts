@@ -43,6 +43,8 @@ describe('sentinelle', () => {
     expect(vps({ genre: 'ssh', objet: 'bob' }).champs.map(([nom]) => nom)).not.toContain('Fin')
     expect(vps({ genre: 'ssh_ratee', nombre: 12, adresses: 1 })).toMatchObject({ titre: '12 connexions SSH ratées', faits: ['depuis 1 adresse'] })
     expect(vps({ genre: 'sudo', objet: 'bob', vers: 'root', programme: '/usr/bin/docker' })).toMatchObject({ titre: 'bob a lancé docker', faits: ['en tant que root'] })
+    expect(vps({ genre: 'commande', objet: 'bob', vers: 'root', dossier: '/srv' }, { message: 'docker ps' })).toMatchObject({ titre: 'docker ps', faits: ['par bob', 'en tant que root', 'dans /srv'] })
+    expect(vps({ genre: 'commandes_en_plus', nombre: 40 }).titre).toBe('40 autres commandes en une minute, sans le détail')
     expect(vps({ genre: 'sudo', objet: 'eve' }, { level: 'WARN' }).titre).toBe('Commande sudo refusée à eve')
     expect(vps({ objet: '*:4444/tcp (nc)' }, { level: 'WARN', message: 'ajout : port ouvert' })).toMatchObject({ titre: 'Ajout : port ouvert', faits: ['*:4444/tcp (nc)'] })
     expect(lire(ligne(), () => 'Camille')).toMatchObject({ titre: 'GET /notes/1', faits: ['Erreur du service (500)', '12,5 ms', 'Camille'] })
