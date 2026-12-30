@@ -1,56 +1,30 @@
 # Sentinelle
 
-Rassemble les journaux de tous les backends Rust de plbls.fr et du VPS, y repère les erreurs, les accès anormaux et les signes d'intrusion, liste les
-failles connues, prévient les administrateurs, et montre le tout dans [Tanière](../taniere/README.md). Routes : [`openapi.yaml`](openapi.yaml). Code : [`api/sentinelle`](../../api/sentinelle/README.md).
-La disponibilité des sites est suivie par Vigie, le NAS par Grenier.
+Rassemble les journaux de tous les services et du VPS, repère les erreurs et les intrusions, prévient les administrateurs. Tout s'affiche dans [Tanière](../taniere/README.md), pages « Sécurité » et « Journal ». Logo : [`logo/sentinelle.svg`](logo/sentinelle.svg).
 
-Logo : [`logo/sentinelle.svg`](logo/sentinelle.svg).
+```mermaid
+flowchart LR
+  B[Backends Rust] -->|lignes de journal| S[sentinelle-api]
+  K[Keycloak] -->|connexions| G[security] --> S
+  V[Agent du VPS, chaque minute] --> S
+  A[Analyse du matin : failles, pages internes, certificats] --> S
+  S -->|chaque minute| R{Règles}
+  R -->|alerte| E[Message Plbls aux administrateurs]
+  S --> T[Tanière]
+```
 
-## Envoi
-
-Chaque service envoie lui-même ses lignes (« Journaux » de [`deploy/README.md`](../../deploy/README.md)) à `POST /internal/logs`, par le réseau interne,
-par lots de 500 lignes ou toutes les 5 secondes, avec `SENTINELLE_TOKEN`. Sentinelle n'a aucun accès à Docker.
-
-- L'envoi ne ralentit jamais un service : au plus 10 000 lignes attendent en mémoire, les suivantes restent seulement dans les journaux de Docker.
-- Si Sentinelle est arrêtée, le lot est renvoyé toutes les 10 secondes ; un lot reçu mais dont la réponse s'est perdue peut arriver deux fois.
-- Les lignes des dernières secondes avant l'arrêt ou le plantage complet d'un service peuvent ne rester que dans Docker.
-- Le détail des échanges d'Estompe (corps des messages courts) n'est jamais envoyé : seule la ligne de la requête l'est.
-- N'envoient rien : `dictee` (réseau isolé), Redis, LiveKit, nginx et les autres images tierces.
-
-Chaque service envoie au moins un battement par minute : celui qui se tait est repéré.
-
-Types suivis, reconnus au champ `target` :
-
-| Type | Source |
+| Où | Quoi |
 |---|---|
-| `connexion` | `security` relève chaque 30 secondes les évènements de Keycloak : connexions réussies ou ratées, mot de passe, e-mail, double authentification et clés d'accès changés, compte bloqué. L'identifiant tapé lors d'un échec n'est jamais écrit |
-| `action` | actions d'administration d'Estompe et changements de permissions d'aegis : qui, quoi, sur quoi |
-| `consultation` | qui a lu le journal de Sentinelle, avec quels filtres |
-| `vps` | agent du VPS, ci-dessous |
+| [`api/sentinelle`](../../api/sentinelle/README.md) | API Rust, règles dans `regles.rs` |
+| [`openapi.yaml`](openapi.yaml) | routes |
+| `api/commun/src/journal.rs` | envoi, côté services |
+| `scripts/sentinelle/vps.sh` | agent du VPS |
+| `scripts/sentinelle/analyser.mjs` | failles, pages internes, certificats |
+| `web/taniere/src/sections/sentinelle` | interface |
 
-## VPS
+La disponibilité des sites est suivie par [Vigie](../vigie/README.md), le NAS par [Grenier](../grenier/README.md).
 
-`scripts/sentinelle/vps.sh`, lancé chaque minute par systemd en `root`, sans accès à Docker, envoie :
-
-- les connexions SSH réussies, le nombre d'échecs et leurs adresses principales, les commandes `sudo` (programme seulement, sans arguments) ;
-- tout changement des comptes, des mots de passe, des groupes d'administration, des clés SSH autorisées, de la configuration SSH, `sudo` et PAM, des tâches
-  planifiées, des services systemd, et tout nouveau port ouvert au-delà de la machine.
-
-Une mise à jour du système ou un nouveau service déployé peut donc produire une alerte. Un intrus qui devient `root` peut arrêter l'agent : son silence est
-alors signalé au bout de 10 minutes. Ce qui se passe dans les conteneurs n'est pas vu.
-
-## Failles connues et vue d'Internet
-
-`.github/workflows/sentinelle-analyse.yml` (`scripts/sentinelle/analyser.mjs`) passe Trivy chaque matin sur tous les `Cargo.lock` et `package-lock.json` (services,
-fronts, apps) et sur chaque image du compose (`:latest`), puis vérifie de l'extérieur que les pages internes ne répondent pas et que les certificats ont plus
-de 14 jours devant eux. Seules les failles graves et critiques sont envoyées ; rien n'est écrit dans les journaux du workflow, publics.
-Les dépendances Gradle ne sont pas analysées. Page ou domaine à surveiller : `PRIVEES` et `DOMAINES` du script ; Tanière n'y est pas,
-joignable par Tailscale seulement.
-
-## Anomalies
-
-Cherchées chaque minute. Une anomalie du même sujet revenue en moins d'une heure prolonge la précédente ; elle est « en cours » tant que sa dernière
-ligne a moins de 15 minutes. Les règles sont dans `api/sentinelle/src/regles.rs`.
+## Règles
 
 | Règle | Seuil | Alerte |
 |---|---|---|
@@ -68,19 +42,19 @@ ligne a moins de 15 minutes. Les règles sont dans `api/sentinelle/src/regles.rs
 | SSH (`ssh`) | connexion SSH réussie depuis une adresse IP jamais vue en 30 jours | oui |
 | Faille (`flaw`) | nouvelle faille critique corrigeable, page interne ouverte ou certificat à moins de 7 jours | oui |
 
-« Administrateur » : un compte qui a fait une action d'administration ou lu le journal dans les 30 derniers jours.
+« Administrateur » : qui a fait une action d'administration ou lu le journal depuis 30 jours. Les alertes d'une même minute sont groupées. Sentinelle ne bloque personne : une adresse IP peut être partagée.
 
-Une alerte est un message de Plbls, avec notification, aux comptes qui ont le rôle Keycloak `administrateur`. Les alertes d'une même minute sont groupées ; si Estompe est arrêtée, elles
-partent à son retour. Sentinelle ne bloque personne : une adresse IP partagée (entreprise, opérateur mobile) peut dépasser un seuil sans malveillance.
-Si Sentinelle elle-même s'arrête, rien ne part : surveiller `https://api.plbls.fr/sentinelle/healthz` avec Vigie.
+## À savoir
 
-## Affichage et conservation
-
-Dans Tanière, pages « Sécurité » et « Journal » (jeton `TANIERE_TOKEN`) : anomalies, erreurs fréquentes, activité de chaque service, failles connues, et journal filtrable par
-service, type, gravité, texte, adresse IP, compte ou requête. Code : `web/taniere/src/sections/sentinelle`.
-
-Les lignes courantes sont gardées 7 jours ; les refus, les erreurs, les types suivis ci-dessus et les anomalies 30 jours. Changer une durée : aussi dans
-`web/plbls/public/confidentialite.html`.
+- L'envoi ne ralentit jamais un service. Sentinelle arrêtée, les lignes attendent en mémoire, 10 000 au plus.
+- Un service qui plante peut garder ses dernières secondes dans Docker seulement.
+- **Jamais envoyés** : le corps des messages, l'identifiant tapé lors d'un échec de connexion, les arguments de `sudo`.
+- N'envoient rien : `dictee`, Redis, LiveKit, nginx et les autres images tierces.
+- Une mise à jour du système peut déclencher une alerte. Un intrus `root` peut arrêter l'agent : son silence est alors signalé.
+- Les dépendances Gradle ne sont pas analysées. Pages et domaines surveillés : `PRIVEES` et `DOMAINES` d'`analyser.mjs`.
+- Les résultats de l'analyse ne sont pas écrits dans les journaux GitHub, qui sont publics.
+- Conservation : 7 jours, 30 pour les refus, les erreurs et les anomalies. Changer une durée : aussi dans `web/plbls/public/confidentialite.html`.
+- Si Sentinelle s'arrête, rien ne part : surveiller son `/healthz` avec Vigie.
 
 ## Mise en service
 

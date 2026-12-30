@@ -1,104 +1,78 @@
 # Développer Estompe
 
-Architecture, conventions et pièges connus de la messagerie. Règles communes au dépôt : [`AGENTS.md`](../../AGENTS.md). Un piège découvert s'ajoute ici, dans la PR qui le corrige.
+Architecture et conventions de la messagerie. Règles communes : [`AGENTS.md`](../../AGENTS.md). Erreurs déjà commises : [`docs/erreurs/`](../erreurs/README.md).
 
 ## Architecture
 
-- `api/estompe/` (Rust) : crates `estompe-api` (binaire), `core`, `block` et
-  `blocks/<nom>` (un crate par bloc, mêmes noms que les blocs frontend). `core` ne dépend d'aucun bloc ; un bloc dépend de `core`, de `block`
-  et d'un autre bloc seulement s'il le déclare dans `Needs` ; `estompe-api` assemble tout ; aucune dépendance circulaire.
-- **Blocs** : un cœur et des fonctionnalités optionnelles. Backend Rust : un crate `api/estompe/blocks/<nom>` par bloc, déclaré dans `block_list()`
-  (`api/estompe/estompe-api/src/main.rs`) avec son nom et ses dépendances (`needs`) ; `BLOCK_<NOM>=false` le désactive (routes absentes) ;
-  le serveur annonce les blocs actifs dans `blocks` de `GET /me`. Frontend : `web/apps/estompe/blocks/<nom>/` avec les mêmes noms (`registry.ts`),
-  `app.on('<nom>')` masque un bloc inactif. Une nouvelle fonctionnalité optionnelle = un nouveau bloc des deux côtés, documenté dans
-  `deploy/estompe/.env.example`. **Procédure complète : `api/estompe/README.md`, section « Ajouter un bloc ».**
-- Front (Svelte 5, runes) : `web/plbls/` réunit les applications (menu, accueil, connexion), `web/apps/estompe/` est la messagerie (`lib/store.svelte.ts`, `lib/api.ts`,
-  `blocks/vocal/voice.svelte.ts`), `web/socle/` est commun à toutes (`lib/prefs.svelte.ts`, interface `Platform` dans `lib/platform.ts`, `plbls-ui` dans `vendor/plbls-ui`).
-  Plbls utilise les applications, une application utilise le socle, jamais l'inverse, et jamais une autre application (vérifié par `web/plbls/src/regles.test.ts`).
-- Une plateforme = un dossier : `web/plbls/plateforme/` (image nginx, `docker/`), `apps/estompe/windows/` et `apps/estompe/android/` (coques Tauri : `src/platform.ts`,
-  `src-tauri/`, `scripts/`). `apps/estompe/macos/` : front de l'app Mac, compilé avec le `src-tauri` de Windows. `apps/estompe/crates/core/` : code Rust et TS commun aux deux apps Tauri. Le frontend ne teste jamais la plateforme
-  (`isDesktop`, agent) : il appelle `platform` ; un comportement propre à une plateforme s'ajoute dans son dossier (voir `web/plbls/README.md`).
-- `.version` (racine du dépôt) : version de chaque élément (api, app).
-- `docs/estompe/` : `openapi.yaml` (REST) et `realtime.md` (évènements WebSocket). **Toute nouvelle route ou nouvel évènement est documenté ici.**
-- Permissions : toute nouvelle route est rattachée à une permission de `api/estompe/core/src/catalogue.rs` (ou, avec un motif, à `HORS_PERMISSION`), et tout nouveau droit de serveur est plafonné par une permission ; les tests `estompe-api` et `estompe-core` l'imposent. Après un changement du catalogue : `AEGIS_DOC=1 cargo test -p estompe-core catalogue::tests::documentation_a_jour` régénère `docs/aegis/fonctionnalites.md`.
-- Déploiement : services `estompe-api`, `web` et `livekit` (`deploy/estompe/docker-compose.*.yml` et `deploy/web/docker-compose.web.yml`, voir `deploy/README.md`, « Variables ») : `estompe-api` et `web` reçoivent toutes les variables de leur ressource (`env_file: .env`), `livekit` seulement celles interpolées `${VAR}` dans son compose ; la base est `estompe` sur le PostgreSQL partagé (`postgres-main`), le Redis est le service `redis` commun. Nouvelle variable : valeur non secrète dans `plbls.env` (section Estompe), secret dans `deploy/estompe/.env.example` (valeur dans `secret/estompe` de Vault, référence `${{vault.plbls.estompe:CLE}}`), jamais en valeur dans le compose ; une variable lue par `livekit` s'ajoute aussi à sa section `environment` ; aucun nom déjà utilisé par un autre projet de la stack, sauf les communes (`DATABASE_*`, `REDIS_*`, `VAPID_*`…).
-- CI (détail : `docs/estompe/ci.md`) : en PR, `ci.yml` à la racine lance `rust-lint` et `rust-test` (API Rust : fmt, clippy, cargo-deny, tests avec PostgreSQL),
-  `front` (audit, types, tests, build), `front-e2e`, `e2e`, `natif` (tests Rust des apps, un job par plateforme) et `changelog`
-  (entrée `changelog.d/` exigée de toute PR, sauf `ci/`, `docs/` et `release/`), chacun des autres seulement si la PR touche ses chemins. La PR de livraison relance tout et construit l'image de l'API, le web, l'installeur Windows, l'app Mac et l'APK
-  (`livraison.yml`, `_image.yml`, `_natif.yml`) ; sa fusion les publie sans les reconstruire.
+```mermaid
+flowchart TB
+  subgraph Applications
+    W[Web et PWA]
+    WIN[Windows et Mac]
+    AND[Android]
+  end
+  subgraph Front["web/"]
+    P[platform.ts : la seule interface avec la plateforme]
+    C[plbls : menu, accueil, connexion]
+    B[apps/estompe : messagerie, et ses blocks optionnels]
+    S[socle : partagé par toutes les applications]
+  end
+  subgraph API["api/estompe"]
+    A[estompe-api] --> BB["blocks/*"] --> K[core]
+    A --> K
+  end
+  W & WIN & AND --> P --> C
+  C --> B
+  C --> S
+  B --> S
+  B <-->|REST et WebSocket| A
+```
+
+| Règle | Contrôle |
+|---|---|
+| `core` ne dépend d'aucun bloc. Un bloc déclare ceux dont il a besoin dans `Needs` | compilation |
+| Un bloc porte le même nom des deux côtés. `BLOCK_<NOM>=false` le retire | `blocks` de `GET /me` |
+| `socle` ne dépend d'aucune application, une application jamais d'une autre (sauf `ia`, de la messagerie) | `web/plbls/src/regles.test.ts` |
+| Le front ne teste jamais la plateforme, il appelle `platform` | relecture |
+| Toute route a une permission dans `catalogue.rs`, ou une exception motivée dans `HORS_PERMISSION` | tests `estompe-core` et `estompe-api` |
+
+Ajouter un bloc : [`api/estompe/README.md`](../../api/estompe/README.md#ajouter-un-bloc). Après un changement du catalogue, régénérer sa page :
+
+```sh
+AEGIS_DOC=1 cargo test -p estompe-core catalogue::tests::documentation_a_jour
+```
+
+| Dossier | Contenu |
+|---|---|
+| `web/plbls/plateforme` | web : image nginx, CSP |
+| `apps/estompe/windows`, `apps/estompe/android` | coques Tauri |
+| `apps/estompe/macos` | front de l'app Mac, avec le `src-tauri` de Windows |
+| `apps/estompe/crates/core` | code commun aux apps Tauri |
+| `docs/estompe` | `openapi.yaml` (REST) et [`realtime.md`](realtime.md) (WebSocket) : toute route et tout évènement y figurent |
 
 ## Conventions
 
-- **Migrations** : ajouter `NNN_nom.sql` (numéro suivant) dans `api/estompe/core/migrations/`. Ne jamais modifier une migration déjà fusionnée dans `develop` : en ajouter une nouvelle.
-  Migrations additives seulement, pour qu'une version précédente de l'API tourne encore sur la base (retour arrière, `deploy/README.md`) : retirer une colonne ou une table dans une version qui suit celle qui a cessé de l'utiliser.
-- **Temps réel** : une modification d'état visible par d'autres passe par un évènement WebSocket publié par l'API
-  (`publishMessage`) et géré dans `store.svelte.ts` (`onEvent`) ; prévoir le test dans `store.test.ts`.
-- **Design** : l'interface suit `plbls-ui` ; pas de refonte visuelle avant la v2 de plbls-ui (bêta ouverte).
-- **Sécurité** : valider toute entrée côté serveur (longueurs, formats, droits : auteur du message, membre du serveur) ;
-  le client n'est jamais une source de confiance (ex. plafonds du partage d'écran annoncés par le serveur).
-- **Desktop (Tauri)** : le webview n'envoie pas les mêmes en-têtes qu'un navigateur ; les appels à Keycloak et au gateway
-  passent par Rust (`native_fetch`). La CSP est dans `apps/estompe/windows/src-tauri/tauri.conf.json` (et `apps/estompe/android/`).
-- Code minimal : réutiliser l'existant (helpers, composants, patterns) avant d'ajouter ; pas de dépendance pour quelques lignes.
+**État et temps réel**
 
-## Pièges connus
+- Un changement visible par d'autres part de l'API (`publishMessage`) et arrive dans `onEvent` de `store.svelte.ts`, avec son test dans `store.test.ts`.
+- Les limites viennent du serveur, jamais du client.
+- Dans une app Tauri, les appels à Keycloak et au gateway passent par Rust (`native_fetch`).
 
-- **Config cargo** : cargo lit `.cargo/config.toml` depuis le dossier courant et ses parents, jamais depuis `--manifest-path` : `scripts/check.sh` lance cargo depuis la racine du monorepo, un fichier dans `api/estompe/` y est ignoré.
-- **Workspace racine** : une dépendance ajoutée ou montée dans `Cargo.toml` racine touche aussi tous les services Rust ; leurs CI se déclenchent sur ce fichier, `Cargo.lock`, `rust-toolchain.toml` et `deny.toml`.
-- **Champs tactiles** : iOS zoome sur un champ sous 16 px et ne dézoome pas ; la règle `@media (pointer: coarse)` d’`app.css` les force à 16 px, ne jamais poser `maximum-scale` ni `user-scalable`.
-- **Lecteur YouTube** : toujours l'iframe officielle avec `referrerpolicy="strict-origin-when-cross-origin"` (sans `Referer`, YouTube
-  répond par l'erreur 153). L'origine de la webview Tauri est `https://tauri.localhost` : tester la lecture dans l'app, pas seulement dans un navigateur.
-- **Lecteurs tiers (YouTube, Vimeo, Twitch, Dailymotion)** : une iframe pilotée par `postMessage` (`providers.ts`), jamais le script du fournisseur dans la page ;
-  `script-src` reste `'self'` (web et Tauri). Un message n'est lu que s'il vient de l'origine du lecteur et de la fenêtre de son iframe. Twitch n'a pas de protocole
-  `postMessage` documenté : rediffusions, directs et clips ne synchronisent que le lancement (`sync: 'start'`).
-- **Lecture automatique** : le navigateur ou la webview peut la refuser (`onAutoplayBlocked`) ; prévoir le bouton « Activer le son », ne jamais supposer que `play()` aboutit.
-- **Retour et place** : tout ce qui s'ouvre s'inscrit par `$effect(() => { if (ouvert) return fermableParRetour(() => (ouvert = false)) })`, et l'on navigue par `router`, jamais par `history` ni `location.hash`.
-  Un écran pose `use:garderPlace` sur son cadre qui défile et lit filtre, onglet, période et recherche dans l'adresse (`router.parametre` / `router.regler`) ; un lien de retour vers une liste porte `data-retour`. Détail : `web/plbls/README.md`, « Geste retour ».
-- **Empilement** : un menu ouvert dans un modal doit s'afficher au-dessus de lui sans être coupé par un `overflow` masqué ; réutiliser
-  `ContextMenu` / `Modal` plutôt qu'un menu local, et ne pas régler un souci d'empilement par un `z-index` arbitraire.
-- **Composants partagés obligatoires** : les composants génériques sont dans `@plbls/ui-svelte` (`packages/ui-svelte`, catalogue dans [`COMPOSANTS.md`](../../packages/ui-svelte/COMPOSANTS.md)) : `Modal`, `ConfirmModal` et `confirmer()`, `ContextMenu`, `Icon`, `Bouton`, `BoutonIcone`, `Segments`, `Interrupteur`, `ChampRecherche`, `EtatVide`, `Alerte`, `Puce`, `Etiquette`, `Progression`… ; `Avatar` et les composants liés aux données restent dans l'app. Avant d'en écrire un autre : vérifier qu'il n'existe pas, puis si un composant actuel peut être adapté (variante, prop, contenu) ; un élément fait deux fois entre dans la lib (ordre à suivre et règles dans son [`README.md`](../../packages/ui-svelte/README.md#avant-de-créer)). Jamais `window.confirm`, `alert` ni `prompt`.
-- **Dates et heures** : un champ de date, de date et heure ou d'heure est un `ChampDate` (`@plbls/ui-svelte`, même format de valeur que l'`<input>` natif), jamais un `<input type="date|datetime-local|time">` : le calendrier du système ne se stylise pas. Cases à cocher, boutons radio et interrupteurs (`role="switch"`) natifs prennent le dessin commun de `kit.css` (`@plbls/ui-svelte`) : ne pas leur redonner de taille ni d'`accent-color` par écran.
-- **Entrer dans un salon vocal** : seul un bouton « Rejoindre » appelle `voice.join` ; toucher un salon (liste, recherche) ouvre sa page. Un film ou une vidéo passe par `WatchPicker` et `seance.ts`, qui entrent micro coupé (`voice.join(id, { muet: true })`, le micro n'est ouvert qu'au premier « Réactiver le micro ») et affichent la séance en grand.
-- **Salon cinéma** : les titres sont ceux d'Entracte (`ENTRACTE_INTERNE_URL`, `ENTRACTE_SERVICE_TOKEN`) ; Estompe ne sert aucun flux ni fichier vidéo et ne garde aucune progression. Il vérifie le titre et le droit de l'hôte de serveur à serveur (`GET /internal/titles/{id}?sub=`) ; au départ de l'hôte, le suivant est un participant à qui Entracte ouvre le titre.
-- **Carte de badge d'Entracte** : un lien vers `#/films/badge/<clé>` de l'app devient une carte dans `GET /link-preview` (bloc `apercu-liens`, `badge.rs`, `ENTRACTE_INTERNE_URL`, `ENTRACTE_SERVICE_TOKEN`), lue avec le `sub` de l'auteur du message (`GET /internal/badges/{clé}?sub=`), jamais du lecteur ; le front la joue en animation canevas (`FilmBadgeAnimee`).
-- **Lecteurs vidéo** : un seul composant, `components/Lecteur.svelte` (barre, raccourcis de `lib/lecteur.ts`, masquage sans geste, plein écran), pour les clips joints (`VideoPlayer`, `compact`), le lecteur d'Entracte (`FilmPlayer`, `sauts`, `avance`, raccourcis globaux) et le cinéma ou « Regarder ensemble » (`WatchTogether`, `pilotable` selon l'hôte, `pleinEcran` absent, vocal dans `fin` en mode cinéma). Une commande propre à un lecteur passe par ses snippets (`haut`, `calques`, `titre`, `options`, `fin`), jamais par une copie de la barre ; les messages et boutons posés sur la vidéo (`.lecteur-msg`, `.lecteur-saut`) se placent avec `--lecteur-bas`.
-- **Lecteur d'Entracte** : les sous-titres natifs se dessinent en bas de la vidéo, sous la barre de commandes ; ils sont remontés tant qu'elle est visible (`::-webkit-media-text-track-container`), et la barre se masque sans geste pendant la lecture. Les horaires d'une piste sont ceux du titre : pour un flux HLS qui commence à `offset`, les répliques sont ramenées au temps du lecteur (`shiftCues`).
-- **Pistes de sous-titres** : après l'ajout d'éléments `<track>`, le navigateur choisit lui-même une piste parmi celles dont le script n'a pas changé le mode (remettre `disabled` sur une piste déjà `disabled` ne compte pas) et l'affiche en plus de la piste voulue. Le lecteur d'Entracte réapplique son choix à chaque évènement `change` de `video.textTracks` (`showSubtitle` de `providers.ts`).
-- **Passer l'intro** (`docs/entracte/README.md`, « Intros ») : les bornes arrivent avec le flux (`intro` de la réponse de lecture, transmises par `onTracks`) et sont en secondes du titre, pas du lecteur. Dans le lecteur seul (`FilmPlayer.svelte`) le bouton déplace la lecture ; dans le salon cinéma (`WatchTogether.svelte`) il envoie un déplacement de séance (`command({ action: 'seek' })`, donc pour tout le monde) et n'existe que pour qui peut piloter : jamais de saut local, il désynchroniserait la séance. Côté API, la date d'un fichier se compare à la microseconde (précision de PostgreSQL), sinon chaque synchronisation le croit modifié et efface ses bornes.
-- **Diffusion sur une télé** (`docs/entracte/transcodage.md`) : uniquement l'API Remote Playback du navigateur (`video.remote`), jamais le script du SDK Google Cast (`script-src` reste `'self'`). Une source MSE (hls.js) ne se diffuse pas : un flux est rouvert à la position en cours dans le lecteur natif avant `prompt()`, qui exige un geste récent, et seulement si le navigateur annonce un appareil. Le lecteur natif ne peut pas se déplacer dans une playlist HLS sans `ENDLIST` (`seekable` vide) : ne jamais y recharger un flux en comptant sur `currentTime`. La télé lit l'URL elle-même : sans cookie ni en-tête, et en CORS depuis sa propre origine.
-- **Reprise d'un flux HLS d'Entracte** : `ffmpeg -ss` avec `-c:v copy` commence à une image clé, pas à la position demandée, et ajuste cette position (début du fichier, images B) avant de chercher. `offset` est donc l'image clé réellement servie (`ffprobe::depart_de_copie`), jamais `start` supposé ; toute vérification se fait sur l'image (source horodatée), pas sur le temps affiché.
-- **Segments d'Entracte** (`docs/entracte/transcodage.md`) : un réencodage sur le CPU doit produire les mêmes segments quel que soit son point
-  de départ (grille de 4 s, `-copyts`, `-output_ts_offset` constant, aucune image clé hors grille) : le partage entre spectateurs et le
-  préchargement gardé sur l'appareil en dépendent. Sans `-output_ts_offset`, le transcodage qui part de 0 est décalé de deux images
-  (ffmpeg remonte les horodatages négatifs) ; `-force_key_frames` compte le temps depuis `-ss`, pas depuis le début du titre. Toute
-  vérification se fait sur les horodatages des paquets (`ffprobe -show_entries packet=pts_time`), pas sur la liste HLS. Une demande de
-  préchargement (`?avance=1`) ne doit jamais déplacer un transcodage, sinon lecture et préchargement se le disputent.
-- **Salons vocaux** : un salon `cinema` est aussi un salon vocal (LiveKit). Toute règle propre au vocal teste `servers::est_vocal` (backend, `kind = ANY($n)` lié à `servers::TYPES_VOCAUX` en SQL) et `isVoiceKind` (front), jamais `kind == 'voice'` seul.
-- **Instant replay** (`docs/estompe/instant-replay.md`) : le moteur est derrière la feature `instant-replay` et doit compiler pour mingw et MSVC, et sous Linux pour ses tests ;
-  tout appel Windows reste dans `replay/win/`, la logique testable ailleurs. Un objet COM de Media Foundation n'est pas `Send` : il change de fil dans `Envoi`,
-  repris par `prendre()` (un `let Envoi(x) = …` dans une fermeture ne capture que le champ, et la compilation échoue). Le crate déclare `rust-version = "1.77"` :
-  clippy refuse les API plus récentes (`is_none_or`, `ErrorKind::StorageFull`…). Les commandes qui lisent le matériel ou le disque sont `#[tauri::command(async)]` :
-  une commande synchrone tourne sur le fil principal. La galerie n'accepte qu'un chemin canonisé placé dans le dossier des clips.
-- **Éditeur de clips** (`docs/estompe/editeur-clips.md`) : le ffmpeg embarqué est un build LGPL, sans `libx264` ; le seul encodeur H.264 logiciel garanti est
-  `libopenh264`, et aucun `ffprobe` n'est embarqué (les flux se lisent dans la sortie de `ffmpeg -i`). Un export se coupe en images (`fps` puis
-  `trim=start_frame/end_frame`), pas en secondes : couper la vidéo par le temps décale d'une image selon les arrondis. Un évènement de fin d'export peut arriver avant le
-  retour de la commande qui l'a lancé : le front ne suit un export que par ses évènements. Le Chromium de Playwright ne lit ni H.264 ni AAC : un contrôle de
-  l'aperçu dans le navigateur se fait avec un fichier VP9 et des pistes WAV. Un raccourci de l'éditeur ne doit pas se déclencher depuis un champ de saisie, mais
-  une poignée (`role="slider"`) qui garde le focus après un glisser ne doit pas bloquer annuler et rétablir.
-  Le texte d'un montage n'est pas rendu par `drawtext` : la webview le dessine (`dessinerTexte`) et l'export incruste l'image, aux dimensions exactes de la
-  sortie ; changer le calcul de la sortie d'un côté (`dimensionsSortie`, `dimensions_sortie`) sans l'autre fait refuser l'export. Le ffmpeg embarqué n'a pas
-  de `-filter_complex_script` : le graphe passe en argument, limité par la ligne de commande de Windows. Une entrée ffmpeg ne se relit pas en arrière : un
-  passage placé avant un autre du même clip prend une entrée de plus (`planifier`), sinon ses images s'accumulent en mémoire. `drawbox` ne rend pas un pixel
-  opaque sur un fond transparent sans `replace=1`. Une sortie au rapport imposé se calcule en multiples pairs du rapport, pas en arrondissant largeur et hauteur.
-  Dans la vue, seule la vidéo du segment lu est « active » : les évènements des autres vidéos (pause au changement de clip) sont ignorés.
-- **Mode cinéma sur un petit écran** : sous 720 px de large ou 520 px de haut, la barre du mode cinéma (`html[data-theater] .watch-player .lecteur-barre`) ne doit pas s'enrouler sur toute la hauteur : les réglages (`.lecteur-options`) défilent sur une ligne, le lecteur va bord à bord avec les zones sûres (`env(safe-area-inset-*)`). Messages, « Passer l'intro » et sous-titres se placent au-dessus de la barre d'après sa hauteur mesurée (`--lecteur-barre`, d'où `--lecteur-bas`), jamais d'après une hauteur supposée. Une grille de `.stage` définie dans une requête média (`grid-template-rows`) s'applique aussi au mode cinéma : la remettre à une ligne. Contrôle : `npm run e2e:cinema`.
-- **Plein écran dans l'app Android** : le `WebChromeClient` de wry (`RustWebChromeClient`) annule tout passage en plein écran (`onShowCustomView` rend la main aussitôt) et wry l'installe après `onWebViewCreate`. `FullscreenChrome` (`Fullscreen.kt`) l'enveloppe au tour suivant de la boucle principale : il affiche la vue plein écran, masque les barres système et délègue au client de wry les méthodes que celui-ci redéfinit. À chaque montée de wry, vérifier que cette liste de méthodes déléguées est toujours complète.
-- **Voyages** (section Escale, [`docs/escale`](../escale/README.md)) : MapLibre crée son worker en `blob:`, refusé par la CSP (`worker-src 'self'` sur le web, `default-src 'self'` dans Tauri) ; toujours
-  le build CSP (`maplibre-gl/dist/maplibre-gl-csp-worker.js?url` passé à `maplibregl.setWorkerUrl`), et MapLibre seulement par `import()` dynamique (jsdom n'a pas de WebGL : la logique testée
-  vit dans des modules purs). L’origine de `GEOPF_URL` doit figurer dans `connect-src` et `img-src` à trois endroits : `web/plbls/plateforme/docker/40-estompe-config.sh` et les deux
-  `tauri.conf.json`. Les features sqlx du workspace n'ont ni `chrono`, ni `uuid`, ni `decimal` : pas de colonne `numeric` ni `time` (centimes et millièmes en `integer`, heures en minutes
-  `smallint`), uuid lus en `id::text` et liés en `$1::uuid`.
-- **Téléchargements** ([`telechargements.md`](telechargements.md)) : un fichier enregistré sur l'appareil passe toujours par `telecharger()` (`lib/telechargements.svelte.ts`), jamais par un `<a download>` ni un `URL.createObjectURL` suivi d'un clic dans un composant : sinon ni la fenêtre « Enregistrer sous », ni le dossier par défaut, ni le temps de téléchargement ne s'appliquent.
-- **Modules chargés par la plateforme** : `test-setup.ts` installe la plateforme web avant les tests ; tout ce qu'elle importe est chargé avant les `vi.mock` d'un fichier de test, qui ne s'y appliquent plus (un `notify` lié au vrai `toast`, par exemple). `plateforme/src` n'importe ni `lib/ui` ni un module qui l'importe : un pilote partagé vit dans un module sans dépendance (`lib/enregistrement.ts`).
-- **Synchronisation (regarder ensemble, musique, vocal)** : aucun comportement ne dépend d'un délai fixe (`setTimeout`, pause supposée suffisante) ;
-  passer par des états explicites et des évènements.
-- **Liste fenêtrée des messages** : la hauteur des lignes non dessinées va dans des cales (`.cale`, éléments frères des lignes, `overflow-anchor: none`), jamais dans le `padding` du conteneur des lignes : un `padding` qui change sur un ancêtre du message lu empêche le navigateur de tenir la position, et chaque message qui entre par le haut avec une hauteur estimée décale le texte. L'historique se charge à quatre hauteurs d'écran du haut (`PRECHARGE`), et le repère du message lu se prend à l'arrivée de la page (rappel de `loadOlder`), pas au départ de la requête. Contrôle : `npm run e2e:defilement`.
+**Navigation et saisie**
+
+- Ce qui s'ouvre se ferme par le bouton retour : `$effect(() => { if (ouvert) return fermableParRetour(() => (ouvert = false)) })`.
+- Naviguer par `router`, jamais par `history` ni `location.hash`. Filtre, onglet et recherche vivent dans l'adresse. Un cadre qui défile porte `use:garderPlace`, un lien de retour `data-retour`.
+- Boutons, modales, menus, confirmations, dates (`ChampDate`) : ceux de [`@plbls/ui-svelte`](../../packages/ui-svelte/COMPOSANTS.md). Jamais `window.confirm`, `alert` ni `prompt`.
+- Un fichier s'enregistre par `telecharger()` ([téléchargements](telechargements.md)).
+
+**Vocal et cinéma**
+
+- Seul « Rejoindre » appelle `voice.join`. Un film entre micro coupé (`muet: true`).
+- Un salon `cinema` est aussi vocal : tester `est_vocal` (API) ou `isVoiceKind` (front), jamais `kind == 'voice'`.
+- Estompe ne sert aucune vidéo d'Entracte et ne garde aucune progression.
+- La carte d'un badge se lit avec les droits de l'auteur du message, jamais ceux du lecteur.
+
+**Lecteurs vidéo**
+
+- Un seul composant, `Lecteur.svelte`. Une commande de plus passe par ses snippets, jamais par une copie de la barre.
+- YouTube, Vimeo, Twitch, Dailymotion : une iframe pilotée par `postMessage`, jamais leur script. Un message ne compte que s'il vient de la bonne origine et de la bonne fenêtre. Twitch ne synchronise que le lancement.

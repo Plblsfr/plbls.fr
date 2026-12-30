@@ -1,17 +1,14 @@
 # grenier
 
-Backend de Grenier, suivi du serveur de stockage : documentation fonctionnelle dans [`docs/grenier`](../../docs/grenier/README.md),
-routes dans [`openapi.yaml`](../../docs/grenier/openapi.yaml).
+API du suivi du NAS. Fonctionnement : [`docs/grenier`](../../docs/grenier/README.md). Routes : [`openapi.yaml`](../../docs/grenier/openapi.yaml).
 
-| Module | Rôle |
+| Sujet | Fichiers |
 |---|---|
-| `config.rs` | variables `GRENIER_*` et communes (valeurs dans [`plbls.env`](../../plbls.env), secrets dans [`deploy/grenier/.env.example`](../../deploy/grenier/.env.example)) |
-| `routes.rs` | table des routes, chacune réservée à Tanière ou avec une exception motivée |
-| `garde.rs` | jeton du NAS, jeton de Tanière (`commun::taniere`) |
-| `mesures.rs` | réception et validation, dernière mesure, historique, purge à 30 jours |
-| `etat.rs` | état partagé et tâches de fond : purge toutes les heures |
+| Mesures, historique, purge | `mesures.rs` |
+| Jetons du NAS et de Tanière | `garde.rs` |
+| Nouvelle route | `routes.rs`, et `openapi.yaml` |
 
 ```sh
-just test-grenier      # une base jetable par test (TEST_DATABASE_URL, sinon testcontainers)
-just grenier-dev-run   # API sur 127.0.0.1:8102, variables de deploy/dev.env
+just test-grenier
+just grenier-dev-run   # 127.0.0.1:8102
 ```

@@ -45,12 +45,14 @@ Carte des dossiers et des services : [`README.md`](README.md). L'infrastructure 
 
 ## À lire avant de toucher à…
 
+Chercher d'abord dans [`docs/erreurs/`](docs/erreurs/README.md) : un fichier par erreur déjà commise, nommé `<domaine>-<symptôme>.md` (`ls docs/erreurs | grep lecteur`). Une erreur corrigée qui pourrait revenir y ajoute son fichier, dans la même PR.
+
 | Sujet | Document |
 |---|---|
-| Messagerie, vocal, lecteurs, apps Estompe | [`docs/estompe/developper.md`](docs/estompe/developper.md) : architecture et pièges connus |
+| Messagerie, vocal, lecteurs, apps Estompe | [`docs/estompe/developper.md`](docs/estompe/developper.md) : architecture et conventions |
 | Nouveau bloc d'Estompe | [`api/estompe/README.md`](api/estompe/README.md), « Ajouter un bloc » |
 | Un autre service | `docs/<service>/README.md` |
 | CI, nouveau projet | [`docs/estompe/ci.md`](docs/estompe/ci.md) |
 | Déploiement, variables | [`deploy/README.md`](deploy/README.md) |
 
-Une route ajoutée ou changée se documente dans `docs/<service>/openapi.yaml`. La documentation décrit l'état actuel ; l'historique est dans git.
+Une route ajoutée ou changée se documente dans `docs/<service>/openapi.yaml`. La documentation décrit l'état actuel, en peu de mots : un schéma mermaid ou un tableau plutôt qu'un paragraphe. L'historique est dans git.
