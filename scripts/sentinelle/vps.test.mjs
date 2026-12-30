@@ -42,6 +42,9 @@ if (a[0] === 'delete') fs.writeFileSync(f, JSON.stringify(l.filter((x) => x.valu
 `)
   chmodSync(join(d, 'faux/cscli'), 0o755)
   ecrire('decisions.json', JSON.stringify([{ value: '198.51.100.9', scenario: 'crowdsecurity/ssh-bf' }]))
+  ecrire('faux/ausearch', `#!/bin/sh\ncat ${d}/audit; [ -s ${d}/audit ]\n`)
+  chmodSync(join(d, 'faux/ausearch'), 0o755)
+  ecrire('audit', '')
   ecrire('tailnet', JSON.stringify({ Self: { HostName: 'vps', DNSName: 'vps.exemple.ts.net.', TailscaleIPs: ['100.64.0.1'] }, Peer: { a: { HostName: 'localhost', DNSName: 'telephone.exemple.ts.net.', TailscaleIPs: ['100.64.0.2', 'fd7a:115c:a1e0::2'] }, b: { HostName: 'sans-dns', DNSName: '', TailscaleIPs: ['100.64.0.3'] } } }))
   ecrire('racine/etc/passwd', 'root:x:0:0::/root:/bin/bash\n')
   ecrire('racine/etc/shadow', 'root:$6$a:1::::::\n')
@@ -54,7 +57,7 @@ if (a[0] === 'delete') fs.writeFileSync(f, JSON.stringify(l.filter((x) => x.valu
   ecrire('ports', PORT)
 
   const lancer = () => new Promise((ok) => {
-    execFile(SCRIPT, { env: { ...process.env, PATH: `${d}/faux:${process.env.PATH}`, SENTINELLE_TOKEN: 'j', SENTINELLE_URL: `http://127.0.0.1:${serveur.address().port}`, STATE_DIRECTORY: join(d, 'etat'), SENTINELLE_RACINE: join(d, 'racine'), no_proxy: '127.0.0.1' } }, (e, _, err) => ok({ code: e?.code ?? 0, err }))
+    execFile(SCRIPT, { env: { ...process.env, PATH: `${d}/faux:${process.env.PATH}`, SENTINELLE_TOKEN: 'j', SENTINELLE_URL: `http://127.0.0.1:${serveur.address().port}`, STATE_DIRECTORY: join(d, 'etat'), SENTINELLE_COMPTES_AUTOMATIQUES: 'robot', SENTINELLE_RACINE: join(d, 'racine'), no_proxy: '127.0.0.1' } }, (e, _, err) => ok({ code: e?.code ?? 0, err }))
   })
   const dernieres = async () => {
     recus.length = 0
@@ -117,6 +120,61 @@ if (a[0] === 'delete') fs.writeFileSync(f, JSON.stringify(l.filter((x) => x.valu
   ecrire('journal', '')
   ecrire('ports', PORT)
   assert.deepEqual(await dernieres(), [])
+
+  let n = 0
+  const hexa = (a) => (/[^!-~]|"/.test(a) ? Buffer.from(a).toString('hex').toUpperCase() : `"${a}"`)
+  const execution = (ppid, pid, argv, { tty = 'pts0', qui = 'bob', vers = qui, ses = 3, exe = argv[0].replace(/^-/, ''), id = 1001 } = {}) => {
+    const debut = `msg=audit(1798452116.095:${++n}):`
+    return [
+      `type=SYSCALL ${debut} arch=c000003e syscall=59 success=yes exit=0 a0=55 a1=7f ppid=${ppid} pid=${pid} auid=${id} uid=${vers === qui ? id : 0} tty=${tty} ses=${ses} comm="x" exe="/usr/bin/${exe}" key="commandes"\x1dARCH=x86_64 AUID="${qui}" UID="${vers}"`,
+      `type=EXECVE ${debut} argc=${argv.length} ${argv.map((a, i) => (a.length > 60 ? `a${i}_len=${a.length} a${i}[0]=${hexa(a.slice(0, 50))} a${i}[1]=${hexa(a.slice(50))}` : `a${i}=${hexa(a)}`)).join(' ')}`,
+      `type=CWD ${debut} cwd="/srv"`,
+    ].join('\n')
+  }
+  const tapees = async (...lignes) => {
+    ecrire('audit', lignes.length ? `${lignes.join('\n')}\n` : '')
+    await dernieres()
+    return recus.flatMap((x) => x.lignes).filter((l) => l.genre).map((l) => [l.genre, l.objet, l.vers, l.message])
+  }
+  const sansTerminal = { tty: '(none)', ses: 4 }
+  assert.deepEqual(await tapees(
+    execution(10, 11, ['-bash']),
+    execution(11, 12, ['/bin/sh', '/usr/bin/lesspipe'], { exe: 'dash' }),
+    execution(11, 13, ['npm', 'ci']),
+    execution(13, 14, ['node', 'install.js']),
+    execution(11, 15, ['echo', 'été', 'a'.repeat(70)]),
+    execution(20, 21, ['bash', '-c', 'ls /tmp | head'], sansTerminal),
+    execution(21, 22, ['ls', '/tmp'], sansTerminal),
+    execution(20, 23, ['bash', '-se'], sansTerminal),
+    execution(23, 24, ['uptime'], sansTerminal),
+    execution(30, 31, ['bash', '-c', 'docker ps'], { ...sansTerminal, ses: 5, qui: 'robot', id: 1002 }),
+  ), [
+    ['commande', 'bob', undefined, 'npm ci'],
+    ['commande', 'bob', undefined, `echo été ${'a'.repeat(70)}`],
+    ['commande', 'bob', undefined, 'ls /tmp | head'],
+    ['commande', 'bob', undefined, 'uptime'],
+  ])
+  await dernieres()
+  assert.deepEqual(recus.flatMap((x) => x.lignes).filter((l) => l.genre), [])
+  ecrire('journal', evenement('sudo', '     bob : TTY=pts/0 ; PWD=/srv ; USER=root ; COMMAND=/usr/bin/apt update'))
+  assert.deepEqual(await tapees(execution(11, 40, ['sudo', 'apt', 'update']), execution(40, 41, ['apt', 'update'], { vers: 'root' })), [['commande', 'bob', undefined, 'sudo apt update']])
+  assert.deepEqual(await tapees(), [['sudo', 'bob', 'root', 'commande sudo']])
+  ecrire('journal', '')
+  const secrets = [
+    ['mysql', '-u', 'root', '-pMOTUS'], ['curl', '-H', 'Authorization: Bearer MOTUS', 'https://bob:MOTUS@exemple.fr'], ['curl', '-u', 'bob:MOTUS', 'exemple.fr'],
+    ['outil', '--password', 'MOTUS'], ['outil', '--api-key=MOTUS'], ['env', 'DB_PASSWORD=MOTUS', 'x'], ['docker', 'login', '-u', 'bob', '-p', 'MOTUS'], ['redis-cli', '-a', 'MOTUS'],
+    ['sh', '-c', 'echo "bob:MOTUS" | chpasswd'], ['sh', '-c', "TOKEN='MOTUS MOTUS' x"], ['env', 'TOKEN=MOTUS MOTUS', 'x'],
+  ]
+  const lus = await tapees(...secrets.map((argv, i) => execution(11, 50 + i, argv)))
+  assert.equal(lus.length, secrets.length)
+  assert.deepEqual(lus.filter((l) => l[3].includes('MOTUS')), [])
+  const beaucoup = await tapees(...Array.from({ length: 502 }, (_, i) => execution(11, 100 + i, ['true'])))
+  assert.deepEqual([beaucoup.length, beaucoup.at(-1)[0], recus.flatMap((x) => x.lignes).at(-1).nombre], [501, 'commandes_en_plus', 2])
+  ecrire('audit', '')
+  const ausearch = readFileSync(join(d, 'faux/ausearch'), 'utf8')
+  ecrire('faux/ausearch', '#!/bin/sh\necho illisible >&2\nexit 1\n')
+  assert.deepEqual(await dernieres(), [['WARN', 'commandes non relevées', 'auditd']])
+  ecrire('faux/ausearch', ausearch)
   const decisions = () => JSON.parse(readFileSync(join(d, 'decisions.json'), 'utf8')).map((x) => x.value).sort()
   for (const [liste, posees] of [
     [['203.0.113.7', '2001:db8:1:2::/64', '; rm -rf /'], ['2001:db8:1:2::/64', '203.0.113.7']],

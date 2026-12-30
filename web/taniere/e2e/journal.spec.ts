@@ -10,6 +10,7 @@ const LIGNES = [
   { ...BASE, at: `${LE}08:40:00Z`, message: 'connexion SSH', ip: '203.0.113.7', details: { genre: 'ssh', methode: 'publickey', objet: 'root', session: '40', cle: 'SHA256:abc' }, seen: { before: 0, since: `${LE}08:40:00Z` } },
   { ...BASE, at: `${LE}08:30:00Z`, message: 'connexions SSH ratées', details: { genre: 'ssh_ratee', nombre: 12, adresses: 3, principales: '198.51.100.4 (9)' } },
   { ...BASE, at: `${LE}08:20:00Z`, message: 'commande sudo', details: { genre: 'sudo', objet: 'camille', vers: 'root', programme: '/usr/bin/docker' } },
+  { ...BASE, at: `${LE}08:10:00Z`, message: 'docker compose --file /srv/plbls/docker-compose.exemple.yml logs --follow sentinelle-api', details: { genre: 'commande', objet: 'camille', vers: 'root', dossier: '/srv/plbls' } },
   { ...BASE, at: '2026-12-29T20:00:00Z', source: 'tirelire', level: 'ERROR', target: 'requete', message: 'requête en échec', request: 'r1', method: 'GET', path: '/notes/1', route: '/notes/{id}', status: 500, duration_ms: 12.5, ip: '203.0.113.9', user: 'kc-camille', details: null },
 ].map((l, i) => ({ id: 90 - i, ...l }))
 
@@ -32,6 +33,7 @@ test('le journal se lit sur un téléphone, avec ce qui est nouveau et ce qui es
   await ssh.locator('summary').click()
   await expect(ssh.getByText('14 connexions avant celle-ci')).toBeVisible()
   await expect(page.locator('details').nth(2)).toContainText('Nouvelle adresse')
+  await expect(page.locator('details').nth(5)).toContainText('par camille · en tant que root · dans /srv/plbls')
   await expect(page.getByRole('heading', { name: 'Hier' })).toBeVisible()
   const demande = page.waitForRequest((q: Request) => q.url().includes('during='))
   await ssh.getByRole('button', { name: 'Ce qui a été fait pendant' }).click()

@@ -62,7 +62,9 @@ CrowdSec ne bloque que par son bouncer de pare-feu (`cscli bouncers list`), qui 
 
 - L'envoi ne ralentit jamais un service. Sentinelle arrêtée, les lignes attendent en mémoire, 10 000 au plus.
 - Un service qui plante peut garder ses dernières secondes dans Docker seulement.
-- **Jamais envoyés** : le corps des messages, l'identifiant tapé lors d'un échec de connexion, les arguments de `sudo`.
+- **Jamais envoyés** : le corps des messages, l'identifiant tapé lors d'un échec de connexion.
+- **Commandes tapées sur le VPS**, si `auditd` y est : en entier, comptes `uid` 1000 et plus, `sudo` compris. Les mots de passe reconnus sont masqués avant l'envoi ; un secret écrit d'une façon inhabituelle peut passer. La trace complète reste dans `/var/log/audit`, lisible par `root`.
+- Absents des commandes : celles du shell lui-même (`cd`, `echo`), ce que lance un script ou un éditeur, et le détail au-delà de 500 par minute. Compte d'un outil qui se connecte sans terminal, à ignorer : `SENTINELLE_COMPTES_AUTOMATIQUES`, noms séparés par des espaces, dans `/etc/sentinelle-vps.env`.
 - N'envoient rien : `dictee`, Redis, LiveKit, nginx et les autres images tierces.
 - « Adresse connue » ou « Nouvelle adresse », dans le journal : d'après les connexions réussies encore gardées, SSH d'un côté, comptes de l'autre.
 - L'agent nomme les appareils Tailscale par `tailscale status` ; sans Tailscale, l'adresse reste seule. La durée d'une connexion SSH demande `UsePAM yes`.
@@ -88,12 +90,13 @@ CrowdSec ne bloque que par son bouncer de pare-feu (`cscli bouncers list`), qui 
    Pour bannir : `CLOUDFLARE_BLOCAGE_TOKEN`, un jeton limité à « Zone › Firewall Services › Edit » du domaine, et `CLOUDFLARE_ZONE_ID`.
 3. Route `api.plbls.fr/sentinelle` vers `sentinelle-api` port 8080, chemin retiré avant de transmettre. La réception des journaux répond 404 à travers elle.
 4. Keycloak : enregistrement des évènements et rôle `view-events` ([`docs/security/keycloak.md`](../security/keycloak.md#évènements)).
-5. VPS, avec `jq` et `curl` installés, en `root`, depuis une copie du dépôt :
+5. VPS, avec `jq`, `curl` et `auditd` installés, en `root`, depuis une copie du dépôt :
 
    ```bash
    install -D -m 755 scripts/sentinelle/vps.sh /opt/sentinelle-vps/vps.sh
-   install -m 644 scripts/sentinelle/vps.jq /opt/sentinelle-vps/
+   install -m 644 scripts/sentinelle/{vps,commandes}.jq /opt/sentinelle-vps/
    install -m 644 deploy/sentinelle/vps/sentinelle-vps.{service,timer} /etc/systemd/system/
+   install -m 640 deploy/sentinelle/vps/sentinelle-vps.rules /etc/audit/rules.d/ && augenrules --load
    (umask 077 && read -rsp 'SENTINELLE_TOKEN : ' j && echo "SENTINELLE_TOKEN=$j" > /etc/sentinelle-vps.env)
    systemctl daemon-reload && systemctl enable --now sentinelle-vps.timer
    systemctl start sentinelle-vps.service && systemctl status sentinelle-vps.service --no-pager
