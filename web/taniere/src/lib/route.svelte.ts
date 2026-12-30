@@ -11,6 +11,7 @@ export const hrefs = {
   accueil: () => '#/',
   page: (page: string, onglet?: string) => adresse([page, onglet]),
   personne: (sub: string) => adresse(['personnes', sub]),
+  service: (genre: string, uuid: string) => adresse(['services', genre, uuid]),
   role: (id?: string) => adresse(['droits'], { role: id }),
   retours: (signalement?: string) => adresse(['retours'], { signalement }),
   medias: (onglet?: string, id?: string, detail?: string | number) => adresse(['medias', onglet, id, detail]),

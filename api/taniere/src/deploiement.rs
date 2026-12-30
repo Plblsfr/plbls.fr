@@ -339,7 +339,7 @@ async fn jouer_etape(state: &AppState, coolify: &Coolify, etape: usize) {
     }
 }
 
-fn est_taniere(nom: &str) -> bool {
+pub fn est_taniere(nom: &str) -> bool {
     nom_court(nom) == "taniere"
 }
 
@@ -531,6 +531,7 @@ pub async fn services(State(state): State<AppState>) -> Result<Response, Respons
         .map(|r| {
             json!({
                 "uuid": r.uuid,
+                "kind": r.genre,
                 "name": nom_court(&r.nom),
                 "running": en_marche(&r.statut),
                 "status": r.statut,

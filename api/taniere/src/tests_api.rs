@@ -1304,3 +1304,144 @@ async fn le_terminal_refuse_un_autre_serveur_et_une_vieille_preuve() {
         "proof_required"
     );
 }
+
+fn coolify_services(vus: &Arc<Mutex<Vec<String>>>, r: &Requete) -> Reponse {
+    let mut vus = vus.lock().unwrap();
+    let chemin = r.chemin.strip_prefix("/api/v1").unwrap_or(&r.chemin);
+    let mut appel = format!("{} {chemin}", r.methode);
+    if !r.query.is_empty() {
+        appel = format!("{appel}?{}", r.query);
+    }
+    if r.methode != "GET" {
+        vus.push(appel.clone());
+    }
+    match appel.as_str() {
+        "GET /services/u1" => rend(&json!({"name": "plbls-escale", "status": "running:healthy",
+            "applications": [{"uuid": "c1", "name": "api", "status": "running:healthy", "secret": "x"}],
+            "databases": [{"uuid": "c2", "name": "base", "status": "exited"}]})),
+        "GET /services/u3" => rend(&json!({"name": "taniere", "status": "running"})),
+        "GET /services/u1/logs?lines=500&show_timestamps=true&sub_service_name=api" => {
+            rend(&json!({"logs": "bonjour"}))
+        }
+        "GET /services/u1/scheduled-tasks" => rend(
+            &json!([{"uuid": "vieille", "name": "Commande de Tanière"}, {"uuid": "sienne", "name": "Sauvegarde"}]),
+        ),
+        "POST /services/u1/scheduled-tasks" => {
+            let c = r.json();
+            assert_eq!(c["enabled"], false);
+            assert_eq!(c["container"], "api");
+            assert_eq!(c["timeout"], 600);
+            let id = if c["command"] == "rate" { "t2" } else { "t1" };
+            (201, vec![], json!({"uuid": id}).to_string().into())
+        }
+        "POST /services/u1/scheduled-tasks/t2/execute" => (500, vec![], vec![]),
+        "GET /services/u1/scheduled-tasks/t1/executions" => {
+            rend(&json!([{"status": "success", "message": "total 0"}]))
+        }
+        "GET /services/u1/scheduled-tasks/t0/executions" => rend(&json!([])),
+        "POST /services/u1/start" => (
+            400,
+            vec![],
+            json!({"message": "Service is already running."})
+                .to_string()
+                .into(),
+        ),
+        a if a.starts_with("GET") => (404, vec![], vec![]),
+        _ => rend(&json!({})),
+    }
+}
+
+#[tokio::test]
+async fn un_service_se_lit_se_pilote_et_recoit_une_commande() {
+    let vus = Arc::<Mutex<Vec<String>>>::default();
+    let v = vus.clone();
+    let Some(e) = env_avec(move |r| coolify_services(&v, r)).await else {
+        return;
+    };
+    let base = "/api/services/services/u1";
+    assert_eq!(e.get("alice", base).await.statut, StatusCode::FORBIDDEN);
+    assert_eq!(
+        e.get("root", base).await.json(),
+        json!({"name": "escale", "status": "running:healthy", "own": false, "containers": [
+            {"name": "api", "status": "running:healthy"}, {"name": "base", "status": "exited"}]})
+    );
+    let j = e
+        .get("root", &format!("{base}/journal?container=api"))
+        .await;
+    assert_eq!(j.json(), json!({"logs": "bonjour", "lines": 500}));
+    for faux in [
+        "/api/services/autre/u1",
+        "/api/services/services/u1%2F..%2Fu3",
+    ] {
+        assert!(!e.get("root", faux).await.statut.is_success());
+    }
+
+    let agir = |uuid: &str, corps: Value| {
+        let (e, chemin) = (&e, format!("/api/services/services/{uuid}/action"));
+        async move { e.envoyer("root", "POST", &chemin, &corps).await }
+    };
+    for (corps, statut) in [
+        (json!({"action": "stop"}), StatusCode::NO_CONTENT),
+        (
+            json!({"action": "restart", "container": "base"}),
+            StatusCode::NO_CONTENT,
+        ),
+        (
+            json!({"action": "stop", "container": "autre"}),
+            StatusCode::BAD_REQUEST,
+        ),
+        (json!({"action": "delete"}), StatusCode::BAD_REQUEST),
+    ] {
+        assert_eq!(agir("u1", corps).await.statut, statut);
+    }
+    let refus = agir("u1", json!({"action": "start"})).await;
+    assert!(
+        refus.texte().contains("already running"),
+        "{}",
+        refus.texte()
+    );
+    assert_eq!(
+        agir("u3", json!({"action": "stop"})).await.statut,
+        StatusCode::CONFLICT
+    );
+    assert_eq!(
+        std::mem::take(&mut *vus.lock().unwrap()),
+        [
+            "POST /services/u1/stop?docker_cleanup=false",
+            "POST /services/u1/databases/c2/restart",
+            "POST /services/u1/start"
+        ]
+    );
+
+    let commander = |commande: &str| {
+        let (e, chemin) = (&e, format!("{base}/commande"));
+        let corps = json!({"container": "api", "command": commande});
+        async move { e.envoyer("root", "POST", &chemin, &corps).await }
+    };
+    assert_eq!(commander("  ").await.statut, StatusCode::BAD_REQUEST);
+    assert_eq!(commander("ls -la").await.json(), json!({"id": "t1"}));
+    assert!(!commander("rate").await.statut.is_success());
+    let lire = |t: &str| {
+        let (e, chemin) = (&e, format!("{base}/commande/{t}"));
+        async move { e.get("root", &chemin).await.json() }
+    };
+    assert_eq!(lire("t0").await, json!({"state": "running", "output": ""}));
+    assert_eq!(
+        lire("t1").await,
+        json!({"state": "success", "output": "total 0"})
+    );
+    let taches = "/services/u1/scheduled-tasks";
+    assert_eq!(
+        *vus.lock().unwrap(),
+        [
+            format!("DELETE {taches}/vieille"),
+            format!("POST {taches}"),
+            format!("POST {taches}/t1/execute"),
+            format!("DELETE {taches}/vieille"),
+            format!("POST {taches}"),
+            format!("POST {taches}/t2/execute"),
+            format!("DELETE {taches}/t2"),
+            format!("DELETE {taches}/t1"),
+        ]
+    );
+}
