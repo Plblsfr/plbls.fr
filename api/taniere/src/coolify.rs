@@ -1,5 +1,6 @@
 use std::{collections::BTreeMap, time::Duration};
 
+use base64::{Engine, engine::general_purpose::STANDARD};
 use chrono::{DateTime, Utc};
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
@@ -31,12 +32,16 @@ pub struct Variable {
 }
 
 impl Ressource {
-    fn chemin(&self) -> String {
+    fn racine(&self) -> String {
         let genre = match self.genre {
             Genre::Service => "services",
             Genre::Application => "applications",
         };
-        format!("/{genre}/{}/envs", self.uuid)
+        format!("/{genre}/{}", self.uuid)
+    }
+
+    fn chemin(&self) -> String {
+        format!("{}/envs", self.racine())
     }
 }
 
@@ -58,6 +63,21 @@ fn refus(corps: &Value) -> String {
     }
     let court: String = message.chars().take(300).collect();
     format!("Coolify refuse l'accès : {court}")
+}
+
+fn invalide(corps: &Value) -> String {
+    let raisons: Vec<&str> = corps["errors"]
+        .as_object()
+        .into_iter()
+        .flat_map(|e| e.values())
+        .flat_map(|l| l.as_array().into_iter().flatten())
+        .filter_map(Value::as_str)
+        .collect();
+    if raisons.is_empty() {
+        return "Coolify a répondu 422.".into();
+    }
+    let court: String = raisons.join(" ").chars().take(300).collect();
+    format!("Coolify refuse : {court}")
 }
 
 impl Coolify {
@@ -91,6 +111,7 @@ impl Coolify {
                 Err("Coolify refuse le jeton : il est faux ou expiré.".into())
             }
             StatusCode::FORBIDDEN => Err(refus(&r.json().await.unwrap_or_default())),
+            StatusCode::UNPROCESSABLE_ENTITY => Err(invalide(&r.json().await.unwrap_or_default())),
             s if s.is_success() => r
                 .json()
                 .await
@@ -177,6 +198,12 @@ impl Coolify {
             &json!({ "data": data }),
         )
         .await?;
+        Ok(())
+    }
+
+    pub async fn ecrire_compose(&self, r: &Ressource, compose: &str) -> Result<(), String> {
+        let corps = json!({ "docker_compose_raw": STANDARD.encode(compose) });
+        self.envoyer(Method::PATCH, &r.racine(), &corps).await?;
         Ok(())
     }
 

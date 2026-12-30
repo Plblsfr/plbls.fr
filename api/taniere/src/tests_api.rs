@@ -58,6 +58,8 @@ async fn une_session_ouverte_ne_suffit_pas_sans_deverrouiller() {
         for (methode, chemin) in [
             ("GET", "/api/moi"),
             ("GET", "/api/variables"),
+            ("GET", "/api/composes"),
+            ("POST", "/api/composes"),
             ("POST", "/api/deploiement/arreter"),
             ("GET", "/api/aegis/v1/admin/roles"),
             ("DELETE", "/api/aegis/v1/admin/bindings/1"),
@@ -864,4 +866,120 @@ async fn les_reglages_des_variables_sont_gardes() {
     let v = e.get("root", "/api/variables").await.json();
     assert_eq!(v["rotations"], json!({"A_TOKEN": 30}));
     assert_eq!((&v["sites"], &v["groups"]), (&sites, &groupes));
+}
+
+#[tokio::test]
+async fn un_compose_se_compare_puis_s_ecrit_dans_coolify() {
+    const VIEUX: &str = "services:\n  aegis:\n    image: x:1\n    networks: [n, local]\nnetworks:\n  n:\n  local:\n";
+    const NEUF: &str = "services:\n  aegis:\n    image: x:2\n    environment:\n      A: ${A_CLE:?absente}\n    networks: [n]\nnetworks:\n  n:\n";
+    struct Faux {
+        composes: std::collections::BTreeMap<String, String>,
+        cle: &'static str,
+        neuf: String,
+        refus: bool,
+    }
+    let faux = Arc::new(Mutex::new(Faux {
+        composes: [("aegis", VIEUX), ("vigie", NEUF)]
+            .map(|(s, c)| (s.to_string(), c.to_string()))
+            .into(),
+        cle: "",
+        neuf: NEUF.into(),
+        refus: false,
+    }));
+    let f = faux.clone();
+    let Some(e) = env_avec(move |r| {
+        let mut f = f.lock().unwrap();
+        match (r.methode.as_str(), r.chemin.as_str()) {
+            (_, "/contents/variables.toml" | "/contents/plbls.env") => (200, vec![], vec![]),
+            (_, "/git/trees/main") => rend(&json!({"tree": [
+                {"path": "deploy"}, {"path": "deploy/dev/compose.yml"},
+                {"path": "deploy/applis/aegis.yml"}, {"path": "deploy/applis/vigie.yml"},
+                {"path": "deploy/medias/radarr.yml"}
+            ]})),
+            (_, "/contents/deploy/applis/aegis.yml" | "/contents/deploy/applis/vigie.yml") => {
+                assert_eq!(r.query, "ref=main");
+                (200, vec![], f.neuf.clone().into_bytes())
+            }
+            (_, "/api/v1/applications") => rend(&json!([])),
+            (_, "/api/v1/services") => {
+                let l: Vec<Value> = f
+                    .composes
+                    .iter()
+                    .map(|(s, c)| json!({"uuid": s, "name": s, "docker_compose_raw": c}))
+                    .collect();
+                rend(&json!(l))
+            }
+            ("GET", c) if c.ends_with("/envs") => {
+                rend(&json!([{"uuid": "a", "key": "A_CLE", "value": f.cle}]))
+            }
+            ("PATCH", "/api/v1/services/aegis") if f.refus => (
+                422,
+                vec![],
+                br#"{"errors":{"docker_compose_raw":["chemin variable"]}}"#.to_vec(),
+            ),
+            ("PATCH", "/api/v1/services/aegis") => {
+                use base64::Engine;
+                let corps = r.json();
+                assert_eq!(corps.as_object().unwrap().len(), 1);
+                let c = base64::engine::general_purpose::STANDARD
+                    .decode(corps["docker_compose_raw"].as_str().unwrap())
+                    .unwrap();
+                f.composes
+                    .insert("aegis".into(), String::from_utf8(c).unwrap());
+                rend(&json!({"uuid": "aegis"}))
+            }
+            _ => (404, vec![], vec![]),
+        }
+    })
+    .await
+    else {
+        return;
+    };
+    let lire = || async {
+        let r = e.get("root", "/api/composes").await;
+        assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+        r.json()
+    };
+    let ecrire = |seen: Value| {
+        let e = &e;
+        async move {
+            let corps = json!({ "seen": seen });
+            e.envoyer("root", "POST", "/api/composes", &corps).await
+        }
+    };
+    let v = lire().await;
+    assert_eq!(v["absent"], json!(["radarr"]));
+    assert_eq!(v["composes"].as_array().unwrap().len(), 1);
+    let c = &v["composes"][0];
+    assert_eq!(
+        (&c["service"], &c["lost"], &c["missing"]),
+        (&json!("aegis"), &json!(["réseau local"]), &json!(["A_CLE"]))
+    );
+    let vu = json!({ "aegis": c["seen"] });
+    let r = ecrire(vu.clone()).await;
+    assert_eq!(r.statut, StatusCode::BAD_REQUEST);
+    assert!(r.texte().contains("A_CLE"));
+
+    faux.lock().unwrap().cle = "x";
+    faux.lock().unwrap().refus = true;
+    let r = ecrire(vu.clone()).await;
+    assert_eq!(r.statut, StatusCode::BAD_GATEWAY);
+    assert!(r.texte().contains("chemin variable"), "{}", r.texte());
+    faux.lock().unwrap().refus = false;
+
+    faux.lock().unwrap().neuf = NEUF.replace("x:2", "x:3");
+    assert_eq!(ecrire(vu.clone()).await.statut, StatusCode::CONFLICT);
+    faux.lock().unwrap().neuf = NEUF.into();
+    for refuse in [json!({}), json!({"radarr": ""}), json!({"inconnu": ""})] {
+        assert_eq!(ecrire(refuse).await.statut, StatusCode::BAD_REQUEST);
+    }
+    assert_eq!(faux.lock().unwrap().composes["aegis"], VIEUX);
+
+    assert_eq!(ecrire(vu).await.statut, StatusCode::NO_CONTENT);
+    assert_eq!(faux.lock().unwrap().composes["aegis"], NEUF);
+    let v = lire().await;
+    assert_eq!(
+        (&v["composes"], &v["pending"]),
+        (&json!([]), &json!(["aegis"]))
+    );
 }
