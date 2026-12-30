@@ -12,7 +12,7 @@ WSL n'expose pas la virtualisation (`/dev/kvm` absent) : l'émulateur tourne **s
 
 ## 2. Clés FCM (action manuelle)
 
-Voir `web/plbls/README.md` (« Push via FCM ») : projet Firebase, app Android `fr.plbls.estompe`,
+Voir [Notifications push](apps-natives.md#notifications-push) : projet Firebase, app Android `fr.plbls.estompe`,
 `apps/estompe/android/src-tauri/gen/android/app/google-services.json` (ignoré par git) côté app, `FCM_SERVICE_ACCOUNT` côté API
 (variable commune, `deploy/.env.example`). Sans `google-services.json`, l'APK se construit mais sans push.
 
@@ -27,7 +27,7 @@ PATH=../../../node_modules/.bin:$PATH tauri android build --debug --apk --target
 # → apps/estompe/android/src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
 ```
 
-Prérequis : JDK 17, SDK Android, NDK 26, `ANDROID_HOME`, `NDK_HOME` (voir `web/plbls/README.md`).
+Prérequis : JDK 17, SDK Android, NDK 26, `ANDROID_HOME`, `NDK_HOME` (voir [apps-natives.md](apps-natives.md)).
 
 ## 4. Installation avec adb
 

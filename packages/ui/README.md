@@ -1,134 +1,58 @@
 # @plbls/ui
 
-Le design system « surligneur » de plbls.fr : blanc cassé, noir, rose pastel en
-aplat. **Aucun framework** — jetons en variables CSS, une feuille de styles à
-classes `plbls-*`, et des web components pour les pièces qui ont un
-comportement. Utilisable depuis n'importe quel HTML, JS, React, Vue, gabarit
-serveur ou projet SCSS. Palette, typographie et règles : [`DESIGN_SYSTEM.md`](./DESIGN_SYSTEM.md).
+Les bases du style de Plbls, sans framework : jetons en variables CSS, classes `plbls-*`, web components. Règles : [`DESIGN_SYSTEM.md`](DESIGN_SYSTEM.md).
 
-Extrait de `projects/plbls-ui` de `plbls-app/plbls-fr-web` (version Angular
-0.2.0, commit `b26c856`) ; le site pourra le consommer à la place.
-
-## Utilisation
-
-**1. Polices** (facultatif — sans elles : `system-ui`) :
-
-```html
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500&display=swap" rel="stylesheet" />
+```mermaid
+flowchart LR
+  S["src : SCSS et JS"] -->|npm run build| D[dist]
+  D -->|npm run ui:sync| V["web/socle/vendor/plbls-ui, versionné"]
+  V --> A[Applications]
+  U["@plbls/ui-svelte : composants Svelte"] --> A
 ```
 
-**2. Styles et web components** :
+**Après un changement ici : `npm run ui:sync` à la racine, et commiter la copie.** `npm run ui:check` échoue sinon.
+
+## Utiliser
 
 ```html
-<link rel="stylesheet" href="plbls-ui.css" />
-<script type="module" src="plbls-ui.esm.js"></script>
-```
+<html data-theme="auto">
+<link rel="stylesheet" href="plbls-ui.min.css" />
+<script type="module" src="plbls-ui.esm.min.js"></script>
 
-```html
 <button class="plbls-button plbls-button--contour">Envoyer</button>
-
-<div class="plbls-field">
-  <label class="plbls-field__label" for="mail">Adresse e-mail</label>
-  <input class="plbls-input" id="mail" type="email" />
-</div>
-
 <plbls-modal id="m" title="Confirmer ?">…</plbls-modal>
-<script type="module">
-  import { toast } from './plbls-ui.esm.js';
-  document.getElementById('m').open = true;
-  toast.success('Enregistré');
-</script>
 ```
 
-Sans module : `<script src="plbls-ui.js">` expose `window.plbls` (`toast`, `passwordScore`) et enregistre les balises.
-
-## Thème clair / sombre
-
-Clair par défaut. `<html data-theme="dark">` active le sombre,
-`<html data-theme="auto">` suit le réglage du système. En JS :
-`import { setTheme, getTheme, initTheme } from '@plbls/ui'` (`setTheme('dark')`
-mémorise le choix dans `localStorage`, événement `plbls-theme`). Détails :
-[`DESIGN_SYSTEM.md`](./DESIGN_SYSTEM.md#thème-sombre).
-
-## Fichiers produits (`dist/`, générés, non versionnés)
-
-| Fichier                              | Contenu                                         |
-| ------------------------------------ | ----------------------------------------------- |
-| `plbls-ui.css` / `plbls-ui.min.css`  | Jetons + socle + tous les composants            |
-| `tokens.css`                         | Jetons seuls (variables sur `:root`)            |
-| `plbls-ui.esm.js` / `.esm.min.js`    | Web components + comportements (ES module)      |
-| `plbls-ui.js`                        | Même chose en script classique (IIFE)           |
-
-## SCSS
-
-```scss
-@use '@plbls/ui/scss';          // tout
-@use '@plbls/ui/scss/tokens';   // jetons seuls
+```js
+import { toast, setTheme } from '@plbls/ui'
+toast.success('Enregistré')
+setTheme('dark') // light, dark ou auto, mémorisé
 ```
 
-Les partials (`src/scss/components/_*.scss`) sont indépendants : un composant
-non utilisé n'est pas compilé si on ne le `@use` pas.
+En SCSS : `@use '@plbls/ui/scss'`, ou `@plbls/ui/scss/tokens` pour les jetons seuls.
 
-## Composants
+## Web components
 
-Voir [`DESIGN_SYSTEM.md`](./DESIGN_SYSTEM.md#composants) et la vitrine
-[`docs/index.html`](./docs/index.html). Le balisage de référence de chaque
-composant est en commentaire en tête de son partial SCSS.
+Tous en DOM léger : les classes CSS s'y appliquent.
 
-Web components, tous en DOM léger (les classes CSS s'appliquent) :
+| Balise | Attributs, propriétés | Évènement |
+|---|---|---|
+| `plbls-modal` | `open`, `title` | `plbls-close` |
+| `plbls-dropdown-menu` | enfants `data-action`, `slot="trigger"` | `plbls-action` |
+| `plbls-tabs` | tablist en enfant | `plbls-change` |
+| `plbls-otp-input` | `length`, `error` | `plbls-complete` |
+| `plbls-pagination` | `page`, `total`, `controlled` | `plbls-change` |
+| `plbls-data-table` | `caption`, `.columns`, `.rows` | `plbls-row-click` |
+| `plbls-dropzone` | `accept`, `multiple`, `text` | `plbls-files` |
+| `plbls-copy-field` | `label`, `value` | |
+| `plbls-password-strength` | `value`, ou `for="id-du-champ"` | |
+| `plbls-toast-container` | `toast.show(texte, type, durée, { action, onclose })`, durée 0 : reste affiché | |
 
-| Balise                    | Attributs / propriétés          | Événement          |
-| ------------------------- | ------------------------------- | ------------------ |
-| `plbls-modal`             | `open`, `title`                 | `plbls-close`      |
-| `plbls-dropdown-menu`     | enfants `data-action`, `slot="trigger"` | `plbls-action` |
-| `plbls-tabs`              | tablist en enfant               | `plbls-change`     |
-| `plbls-otp-input`         | `length`, `error`               | `plbls-complete`   |
-| `plbls-pagination`        | `page`, `total`, `controlled`   | `plbls-change`     |
-| `plbls-data-table`        | `caption`, `.columns`, `.rows`  | `plbls-row-click`  |
-| `plbls-dropzone`          | `accept`, `multiple`, `text`    | `plbls-files`      |
-| `plbls-copy-field`        | `label`, `value`                | —                  |
-| `plbls-password-strength` | `value` ou `for="id-du-champ"`  | —                  |
-| `plbls-toast-container`   | + API `toast.show/success/error/info` ; `show(texte, type, durée, { action, onclose })`, durée 0 : reste affiché | —            |
+## Développer
 
-## Développement
-
-```bash
-npm ci --prefix ../..   # workspace npm : un seul package-lock.json, à la racine du dépôt
-npm run build   # SCSS → CSS, JS → ESM + IIFE dans dist/
-npm run watch
-npm run serve   # vitrine sur http://localhost:4300/docs/
+```sh
+npm run build --workspace packages/ui
+npm run serve --workspace packages/ui   # vitrine : http://localhost:4300/docs/
 ```
 
-Node 26 (`.nvmrc` de la racine). `dist/` n'est pas versionné : il est reconstruit par la CI.
-Lancer `npm run build` avant `npm run serve` ou d'ouvrir `docs/index.html` en local.
-
-## Publier une release
-
-La PR de livraison (`develop` vers `main`) monte la version de `package.json`. Sa fusion crée le tag `ui-vX.Y.Z` et joint à la release GitHub de la livraison `plbls-ui-vX.Y.Z.zip` et `plbls-ui-vX.Y.Z.tgz`
-(tout `dist/`, `scripts/archives.sh`). Voir [`docs/estompe/ci.md`](../../docs/estompe/ci.md).
-
-## Projets du monorepo
-
-Estompe et le thème Keycloak ne téléchargent rien : `npm run ui:sync` (racine du dépôt, script
-`scripts/sync-ui.mjs`) construit ce paquet et copie dans chacun le même dossier `plbls-ui/` (`plbls-ui.esm.min.js`,
-`plbls-ui.esm.min.d.ts`, `plbls-ui.min.css`, `tokens.min.css`, `VERSION`, `README.md`). Les fichiers sont commités
-(hors ligne, sans autoriser d'autre origine dans la CSP) ; `npm run ui:check` (job `front` du workflow `ci`) échoue si une copie diffère de ce paquet.
-Après un changement ici : `npm run ui:sync` à la racine et commiter les copies avec le changement.
-
-## Consommer une release dans un projet externe
-
-Téléchargement de l'archive, dans la release de la livraison qui porte cette version :
-
-```bash
-LIVRAISON=livraison-2026.12.28
-curl -fsSL https://github.com/Plblsfr/plbls.fr/releases/download/$LIVRAISON/plbls-ui-v2.0.4.tgz | tar xz
-```
-
-Épingler la version dans un script (ex. `scripts/fetch-ui.sh`) et committer ou
-ignorer les fichiers récupérés (`public/vendor/plbls-ui/`), puis :
-
-```html
-<link rel="stylesheet" href="/vendor/plbls-ui/plbls-ui.min.css" />
-<script type="module" src="/vendor/plbls-ui/plbls-ui.esm.min.js"></script>
-```
-
+La livraison joint `plbls-ui-vX.Y.Z.zip` et `.tgz` à la release GitHub, pour un projet extérieur.
