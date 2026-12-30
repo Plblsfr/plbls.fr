@@ -660,6 +660,7 @@ class VoiceController {
     if (!t && this.muted) return
     if (t) await lp.unpublishTrack(t)
     await this.enableMic()
+    this.syncCall()
   }
 
   async switchDevice(kind: 'audioinput' | 'audiooutput' | 'videoinput') {

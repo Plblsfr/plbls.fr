@@ -18,12 +18,14 @@ import android.bluetooth.BluetoothManager
 import android.content.Intent
 import android.graphics.Bitmap
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Base64
+import android.view.KeyEvent
 import android.view.PixelCopy
 import android.provider.Settings
 import android.system.Os
@@ -64,6 +66,7 @@ import kotlin.concurrent.thread
  * - takeAuthUrl() : redirection OAuth « fr.plbls.estompe:/callback?… » reçue du navigateur (lue une seule fois), vide sinon ;
  * - bgAudioUpdate(json) / bgAudioStop() : service de lecture 2Gether en arrière-plan (PlaybackService, option cachée) ; la page est appelée en retour par window.__estompeBg(toggle|next) ;
  * - voiceUpdate(titre, lien, micro coupé, son coupé) / voiceStop() : service du vocal en cours (VoiceService), page appelée en retour par window.__estompeVoice ;
+ * - voiceSorties() : sorties audio du vocal en cours ([{id, active}]) ; voiceSortie(id) : haut-parleur, ecouteur ou casque ;
  * - pipState(json) : état du lecteur 2Gether ({active, square, playing}) pour l'image dans l'image ; le natif répond par window.estompePip(évènement) : toggle, next, close, enter, leave, unavailable ;
  * - installApk(url, sha256) puis installState() : télécharge la mise à jour, vérifie sa somme SHA-256 (ignorée si vide) et ouvre l'installeur Android (« busy » en cours, « done » une fois lancé, sinon le message d'erreur) ; installProgress() : avancement du téléchargement de 0 à 1 (0 si la taille est inconnue).
  * Canal window.EstompeSession (addWebMessageListener, origine https://tauri.localhost et cadre principal seulement, jamais les iframes) :
@@ -126,6 +129,8 @@ class EstompeNative(private val activity: MainActivity) {
   @JavascriptInterface fun bgAudioStop() = PlaybackService.stop(activity)
   @JavascriptInterface fun voiceUpdate(title: String, href: String, muted: Boolean, deafened: Boolean) = VoiceService.update(activity, title, href, muted, deafened)
   @JavascriptInterface fun voiceStop() = VoiceService.stop(activity)
+  @JavascriptInterface fun voiceSorties(): String = VoiceService.instance?.sorties() ?: "[]"
+  @JavascriptInterface fun voiceSortie(id: String) = activity.runOnUiThread { VoiceService.instance?.choisirSortie(id) }
   @JavascriptInterface fun telechargementDemarrer(json: String): String = Telechargements.demarrer(activity, json)
   @JavascriptInterface fun telechargementAnnuler(id: String) = Telechargements.annuler(activity, id)
   @JavascriptInterface fun telechargementChoisirDossier(id: String) = Telechargements.choisirDossier(activity, id)
@@ -313,6 +318,17 @@ class MainActivity : TauriActivity() {
     VoiceService.page = { action -> runOnUiThread { webView?.evaluateJavascript("window.__estompeVoice && window.__estompeVoice('$action')", null) } }
     Pellicule.assurer(this)
     Pellicule.corbeilleTelephone(this) { corbeillePellicule.launch(IntentSenderRequest.Builder(it).build()) }
+  }
+
+  override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+    val direction = when (event.keyCode) {
+      KeyEvent.KEYCODE_VOLUME_UP -> AudioManager.ADJUST_RAISE
+      KeyEvent.KEYCODE_VOLUME_DOWN -> AudioManager.ADJUST_LOWER
+      else -> return super.dispatchKeyEvent(event)
+    }
+    val vocal = VoiceService.instance ?: return super.dispatchKeyEvent(event)
+    if (event.action != KeyEvent.ACTION_DOWN) return true
+    return vocal.reglerVolume(direction) || super.dispatchKeyEvent(event)
   }
 
   override fun onPause() {
