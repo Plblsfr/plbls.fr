@@ -5,8 +5,10 @@ def ligne($e; $niveau; $genre; $message; $champs):
 def trier:
   . as $e | (.MESSAGE // "" | texte) as $m
   | if (.SYSLOG_IDENTIFIER // "" | startswith("sshd")) then
-      ($m | capture("^Accepted (?<methode>\\S+) for (?<objet>\\S+) from (?<ip>\\S+) port ")
-        | ligne($e; "INFO"; "ssh"; "connexion SSH"; .)),
+      ($m | capture("^Accepted (?<methode>\\S+) for (?<objet>\\S+) from (?<ip>\\S+) port [0-9]+ ssh2(?:: \\S+ (?<cle>SHA256:\\S+))?")
+        | ligne($e; "INFO"; "ssh"; "connexion SSH"; . + {session: $e._PID, appareil: $appareils[0][.ip]} | with_entries(select(.value)))),
+      ($m | capture("^pam_unix\\(sshd:session\\): session closed for user (?<objet>\\S+)")
+        | ligne($e; "INFO"; "ssh_fin"; "fin de connexion SSH"; . + {session: $e._PID})),
       ($m | capture("^(?:Connection (?:closed|reset) by|Disconnected from|Disconnecting) (?:authenticating|invalid) user .* (?<rate>[0-9A-Fa-f.:]+) port [0-9]+(?::| \\[|$)"))
     else
       ($m | capture("^\\s*(?<objet>\\S+) : (?<suite>.*)$")
