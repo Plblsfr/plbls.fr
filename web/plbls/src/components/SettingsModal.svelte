@@ -1,5 +1,6 @@
 <script lang="ts">
   import Identifiants from './Identifiants.svelte'
+  import SuppressionCompte from './SuppressionCompte.svelte'
   import LiensLegaux from '../../../socle/components/LiensLegaux.svelte'
   import { garderPlace } from '../../../socle/lib/place.svelte'
   import { evenements } from '../../../apps/estompe/lib/evenement.svelte'
@@ -229,6 +230,9 @@
           <h3 class="p-sec p-grow">Session</h3>
           <Bouton variante="contour" danger onclick={() => logout()}><Icon name="sortie" size={16} />Se déconnecter</Bouton>
         </section>
+        {#if config.taniereApiUrl}<section class="p-section" aria-label="Supprimer mon compte">
+          <div class="p-carte"><SuppressionCompte /></div>
+        </section>{/if}
 
       {:else if tab === 'notifications'}
         <SettingsNotifications />

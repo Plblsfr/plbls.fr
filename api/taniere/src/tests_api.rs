@@ -407,6 +407,18 @@ async fn cinq_signalements_par_heure_et_preflight_reserve_a_plbls() {
         StatusCode::TOO_MANY_REQUESTS
     );
     assert_eq!(signaler(&e, "bruno", "1").await.statut, StatusCode::CREATED);
+    let suppression =
+        json!({"title": "Supprimer mon compte", "description": "Demande", "category": "compte"});
+    let r = e
+        .appel(
+            "bruno",
+            "POST",
+            "/api/signalements",
+            Some(PLBLS),
+            Some(&suppression),
+        )
+        .await;
+    assert_eq!(r.statut, StatusCode::CREATED);
     let options = |chemin: &'static str, origine: &'static str| {
         let e = &e;
         async move { e.appel("", "OPTIONS", chemin, Some(origine), None).await }
