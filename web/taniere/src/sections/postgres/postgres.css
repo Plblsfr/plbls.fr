@@ -1,0 +1,35 @@
+.pg{max-width:none}
+.pg .ad-deux{grid-template-columns:minmax(0,260px) minmax(0,1fr)}
+.pg-base a{color:inherit;text-decoration:none}
+.pg-base:hover{background:var(--surface-2)}
+.pg-schema{display:flex;align-items:center;gap:6px}
+.pg-schema h2{flex:1;color:var(--gris);font-size:14px;font-weight:600}
+.pg-lien{display:flex;align-items:center;gap:9px;min-height:36px;padding:4px 10px;border-radius:var(--r-s);color:inherit;text-decoration:none}
+.pg-lien:hover{background:var(--papier-2)}
+.pg-lien[aria-current=page]{background:var(--rose);color:#16130f;font-weight:600}
+.pg-lien:focus-visible,.pg-grille:focus-visible{outline:none;box-shadow:var(--anneau-in)}
+.pg-lien small{margin-left:auto;font-size:13px;font-weight:400;opacity:.75}
+.pg-grille{overflow:auto;max-height:70dvh;border-radius:var(--r-l);background:var(--surface);box-shadow:var(--o1)}
+.pg-grille .plbls-table{font-size:14px}
+.pg-grille th{position:sticky;z-index:1;top:0;background:var(--surface);white-space:nowrap}
+.pg-grille .plbls-table thead th{font-family:var(--f-mono);font-size:12.5px;letter-spacing:-.02em}
+.pg-grille .plbls-table tbody td{border-radius:0;max-width:320px;padding:7px 14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pg-grille .plbls-table .pg-outil{width:1px;padding-inline:8px 0}
+.pg-nul{color:var(--gris)}
+.pg-pages{justify-content:center}
+.pg-champ{justify-content:space-between}
+.pg-valeur,.pg-sql{width:100%;max-width:none;font-family:var(--f-mono);font-size:14px;resize:vertical}
+.pg-valeur{field-sizing:content;max-height:50dvh}
+.pg-erreur{white-space:pre-line;overflow-wrap:anywhere}
+.pg-colonne{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));align-items:end;gap:10px 14px;margin:0;padding:0 0 14px;border:0;border-bottom:1px solid var(--trait)}
+.pg-colonne:last-of-type{border-bottom:0;padding-bottom:0}
+.pg-colonne legend{padding:0 0 6px;font-weight:600}
+.pg-colonne>.ad-rang{grid-column:1/-1;min-height:42px}
+.pg-contenu .plbls-field{max-width:none}
+@media(max-width:820px){
+.pg-titre{flex-basis:100%}
+.pg .ad-deux{grid-template-columns:minmax(0,1fr)}
+.pg .ad-deux.dedans .pg-liste,.pg .ad-deux:not(.dedans) .pg-contenu{display:none}
+.pg-lien{min-height:44px}
+.pg-valeur,.pg-sql{font-size:16px}
+}

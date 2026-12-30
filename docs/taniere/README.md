@@ -11,6 +11,7 @@ flowchart LR
   T -->|déploiements, composes et variables| C[Coolify]
   T -->|deploy/, variables.toml et plbls.env| D[GitHub]
   T & T2 --> B[(Base taniere)]
+  T -->|une connexion par demande| Q[(Serveurs PostgreSQL)]
 ```
 
 | Où | Quoi |
@@ -42,6 +43,7 @@ flowchart LR
 ```
 
 - Le serveur refuse toute lecture et toute action tant que le verrou est fermé (`401` `locked`). L'écran seul ne protège rien.
+- Une action sensible exige en plus une preuve de moins de `TANIERE_PREUVE_MINUTES` (`403` `proof_required`) : l'interface la redemande, puis refait l'action. Ouvrir le verrou compte comme une preuve.
 - Le mot de passe seul ne suffit jamais : le navigateur peut l'avoir enregistré.
 - La clé d'accès demande l'empreinte, le visage ou le code PIN de l'appareil. Elle s'ajoute dans Plbls, Paramètres › Compte.
 - Sans double authentification active, le mot de passe suffit pour en activer une. La garder active en plus de la clé d'accès.
@@ -63,6 +65,7 @@ flowchart LR
 | Médias | [Régie](../regie/README.md) |
 | Machines | NAS ([Grenier](../grenier/README.md)), surveillances ([Vigie](../vigie/README.md)) |
 | Déploiement, Variables | Coolify, ci-dessous |
+| Bases de données | serveurs PostgreSQL, ci-dessous |
 | Sécurité, Journal | [Sentinelle](../sentinelle/README.md), changements de droits |
 | Réglages | administrateurs, composants |
 
@@ -106,6 +109,23 @@ Coolify garde les valeurs. La liste vient de [`variables.toml`](../../variables.
 - Tanière ne voit pas un redéploiement fait dans Coolify : « Déjà redéployé » efface le rappel.
 - Une variable marquée `perte` demande une confirmation.
 - La dernière lecture reste en mémoire, jamais sur disque.
+
+## Bases de données
+
+```mermaid
+flowchart LR
+  L[Lire bases, tables et lignes] --> RO[Connexion en lecture seule]
+  M[Créer, modifier, supprimer, requête SQL] --> P{Preuve récente ?}
+  P -->|non| V[Clé d'accès ou code] --> P
+  P -->|oui| S[Exécution]
+```
+
+- Le serveur de `DATABASE_URL` est toujours là, avec le compte de Tanière. Les autres sont dans `TANIERE_POSTGRES_SERVEURS` : `nom=postgres://compte:motdepasse@hote:5432`, séparés par une espace, et joignables depuis un réseau de Tanière. Y remettre l'hôte de `DATABASE_URL` change son nom et son compte.
+- Tanière peut ce que peut le compte. Créer une base demande `CREATEDB`.
+- Une base encore utilisée par un service ne se supprime pas : arrêter le service d'abord.
+- Plusieurs ordres envoyés ensemble passent tous ou aucun. Une requête s'arrête après `TANIERE_POSTGRES_SECONDES`.
+- Aucune copie n'est faite avant une suppression.
+- Le journal garde qui, où et le début de l'ordre (`DROP TABLE`), jamais les valeurs.
 
 ## Mise en service
 

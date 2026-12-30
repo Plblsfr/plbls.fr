@@ -13,7 +13,7 @@ use crate::{
     appareils, attente, composes, deploiement,
     entree::{self, Entrant, Garde},
     etat::AppState,
-    interne, relais, signalements, variables, verrou,
+    interne, postgres, relais, signalements, variables, verrou,
 };
 
 pub struct Route {
@@ -184,6 +184,31 @@ pub fn table(capture_max: usize) -> Vec<Entree> {
             admin(),
             put(variables::regler),
         ),
+        entree(Method::GET, "/api/postgres", admin(), get(postgres::lister)),
+        entree(
+            Method::GET,
+            "/api/postgres/{serveur}/{base}",
+            admin(),
+            get(postgres::schemas),
+        ),
+        entree(
+            Method::POST,
+            "/api/postgres/{serveur}/{base}",
+            Garde::AdminProuve,
+            post(postgres::executer),
+        ),
+        entree(
+            Method::GET,
+            "/api/postgres/{serveur}/{base}/{schema}/{table}",
+            admin(),
+            get(postgres::table),
+        ),
+        entree(
+            Method::GET,
+            "/api/postgres/{serveur}/{base}/{schema}/{table}/lignes",
+            admin(),
+            get(postgres::lignes),
+        ),
         entree(
             Method::POST,
             "/api/signalements",
@@ -286,7 +311,7 @@ fn servies(state: &AppState, publiques: bool) -> Router<AppState> {
         .filter(|(route, _)| match route.garde {
             Garde::Public(_) => true,
             Garde::Connecte | Garde::AdminDepuisPlbls => publiques,
-            Garde::Admin | Garde::AdminVerrouille => !publiques,
+            Garde::Admin | Garde::AdminProuve | Garde::AdminVerrouille => !publiques,
         })
         .fold(Router::new(), |r, (route, mr)| {
             let garde = (state.clone(), route.garde);

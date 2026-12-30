@@ -261,6 +261,46 @@ paths:
       responses:
         '204': { description: Enregistré }
         '400': { description: Réglage invalide }
+  /api/postgres:
+    get:
+      summary: 'Serveurs PostgreSQL et leurs bases : `[{name, base, databases: [{name, owner, size}], error}]` ; un serveur en panne porte `error`'
+      responses: *admin
+  /api/postgres/{serveur}/{base}:
+    get:
+      summary: 'Schémas et tables d''une base : `[{name, tables: [{name, kind, rows, size}]}]`, `rows` estimé (-1 : inconnu)'
+      responses: *admin
+    post:
+      summary: Exécuter du SQL ; demande une preuve récente. Sert aussi à créer, modifier et supprimer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sql]
+              properties:
+                sql: { type: string, description: Plusieurs ordres à la suite forment une seule transaction }
+                write: { type: boolean, default: false, description: Sinon la connexion est en lecture seule }
+      responses:
+        '200': { description: 'Un résultat par ordre : `[{columns, rows, more, affected}]`' }
+        '403': { description: '`proof_required` ou `bad_origin`' }
+        '404': { description: Serveur inconnu }
+        '422': { description: 'Refusé par PostgreSQL (`sql`), avec son message' }
+        '502': { description: '`postgres_unreachable`' }
+  /api/postgres/{serveur}/{base}/{schema}/{table}:
+    get:
+      summary: 'Structure d''une table : `{kind, columns, key, indexes, constraints}`'
+      responses: *admin
+  /api/postgres/{serveur}/{base}/{schema}/{table}/lignes:
+    get:
+      summary: Lignes d'une table, valeurs en texte coupées à `TANIERE_POSTGRES_CARACTERES`
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: sort, in: query, schema: { type: string }, description: Colonne }
+        - { name: desc, in: query, schema: { type: boolean } }
+        - { name: q, in: query, schema: { type: string }, description: Texte cherché dans toutes les colonnes }
+        - { name: key, in: query, schema: { type: string }, description: 'JSON `{colonne: valeur}` : une seule ligne, valeurs entières' }
+      responses: *admin
   /api/signalements:
     post:
       summary: Signaler un problème, depuis n'importe quel service (5 par heure et par compte)
