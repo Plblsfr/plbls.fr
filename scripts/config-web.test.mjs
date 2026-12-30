@@ -24,7 +24,10 @@ test('config.js écrit au démarrage de web est lisible par le navigateur', () =
     const valeurs = Object.fromEntries([...lire('plbls.env').matchAll(/^([A-Z_]+)=(.*)$/gm)].map((m) => [m[1], m[2]]))
     assert.equal(page.__ESTOMPE__.apiUrl, valeurs.API_URL)
     assert.equal(page.__ESTOMPE__.gatewayUrl, valeurs.GATEWAY_URL)
-    assert.deepEqual(JSON.parse(readFileSync(join(dossier, 'usr/share/nginx/html/.well-known/assetlinks.json'), 'utf8'))[0].target.sha256_cert_fingerprints, [valeurs.GATEWAY__PASSKEYS__ANDROID_CERT])
+    assert.deepEqual(
+      JSON.parse(readFileSync(join(dossier, 'usr/share/nginx/html/.well-known/assetlinks.json'), 'utf8')).map(({ target: t }) => [t.package_name, ...t.sha256_cert_fingerprints]),
+      [['fr.plbls.estompe', valeurs.GATEWAY__PASSKEYS__ANDROID_CERT], ['fr.plbls.taniere', valeurs.GATEWAY__PASSKEYS__TANIERE_CERT]],
+    )
     assert.equal(page.__ESTOMPE__.fuseau, valeurs.FUSEAU)
     assert.equal(page.__ESTOMPE__.capturesMax, Number(valeurs.TANIERE_CAPTURES_MAX))
     assert.deepEqual(Object.entries(page.__ESTOMPE__).filter(([, v]) => !v), [])

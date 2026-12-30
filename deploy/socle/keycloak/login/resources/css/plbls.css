@@ -290,6 +290,15 @@ input:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  margin: 0;
+}
+
+[class*='-c-form__actions'] > * {
+  margin: 0;
+}
+
+#authenticateWebAuthnButton {
+  margin-top: 16px;
 }
 
 a:not([class*='-c-button']) {
@@ -450,6 +459,14 @@ a:not([class*='-c-button']):hover {
   border-radius: 0;
   color: var(--gris);
   font-size: 13px;
+}
+
+.plbls-theme-switch button:first-child {
+  border-radius: var(--rayon) 0 0 var(--rayon);
+}
+
+.plbls-theme-switch button:last-child {
+  border-radius: 0 var(--rayon) var(--rayon) 0;
 }
 
 .plbls-theme-switch button + button {

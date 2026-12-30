@@ -273,7 +273,9 @@ fn origine_android(certificat: &str) -> Option<String> {
 fn origine_juste(state: &AppState, rp: &str, origine: &str) -> bool {
     let s = &state.settings;
     if s.server.extra_origins.iter().any(|o| o == origine)
-        || origine_android(&s.passkeys.android_cert).is_some_and(|o| o == origine)
+        || [&s.passkeys.android_cert, &s.passkeys.taniere_cert]
+            .iter()
+            .any(|c| origine_android(c).is_some_and(|o| o == origine))
     {
         return true;
     }
@@ -486,6 +488,7 @@ mod tests {
         let s = std::sync::Arc::make_mut(&mut state.settings);
         s.server.extra_origins = vec!["https://tauri.localhost".into()];
         s.passkeys.android_cert = "FB:FF:0A".into();
+        s.passkeys.taniere_cert = "FB:FF:0B".into();
         let lire = |origine: &str, defi: &str, d: &[u8]| {
             lire_cle(
                 &state,
@@ -506,7 +509,11 @@ mod tests {
         let e = lire("https://beta.plbls.fr", "defi", &etendu).unwrap();
         assert_eq!(e.publique, c.publique, "extensions laissées de côté");
 
-        for origine in ["https://tauri.localhost", "android:apk-key-hash:-_8K"] {
+        for origine in [
+            "https://tauri.localhost",
+            "android:apk-key-hash:-_8K",
+            "android:apk-key-hash:-_8L",
+        ] {
             assert!(lire(origine, "defi", &bon).is_some(), "{origine}");
         }
         assert!(lire("https://plbls.fr", "autre", &bon).is_none());

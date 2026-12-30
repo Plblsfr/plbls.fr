@@ -24,22 +24,18 @@
 
   apply(read(), false);
 
-  var LABELS = {
-    fr: { light: 'Clair', dark: 'Sombre', auto: 'Système', group: 'Thème' },
-    en: { light: 'Light', dark: 'Dark', auto: 'System', group: 'Theme' },
-  };
+  var LABELS = { light: 'Clair', dark: 'Sombre', auto: 'Système' };
 
   document.addEventListener('DOMContentLoaded', function () {
-    var labels = LABELS[(root.lang || 'fr').slice(0, 2)] || LABELS.fr;
     var bar = document.createElement('div');
     bar.className = 'plbls-theme-switch';
     bar.setAttribute('role', 'group');
-    bar.setAttribute('aria-label', labels.group);
+    bar.setAttribute('aria-label', 'Thème');
 
     THEMES.forEach(function (theme) {
       var btn = document.createElement('button');
       btn.type = 'button';
-      btn.textContent = labels[theme];
+      btn.textContent = LABELS[theme];
       btn.setAttribute('data-theme-choice', theme);
       btn.addEventListener('click', function () {
         apply(theme, true);

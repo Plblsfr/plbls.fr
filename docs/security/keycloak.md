@@ -34,6 +34,7 @@ Un seul realm, un client par type d'application.
 - [ ] Clients publics : PKCE `S256`, *Direct access grants* désactivé.
 - [ ] *Revoke Refresh Token* activé, *Refresh Token Max Reuse* à 1 ([pourquoi](#réponse-perdue)).
 - [ ] Jeton d'accès de 5 minutes. *SSO Session Max* plus long que 10 h : il coupe la session même utilisée tous les jours.
+- [ ] *Localization* : *Internationalization* activé, langue par défaut `fr`. Sinon les textes que le thème ne redéfinit pas s'affichent en anglais.
 - [ ] Inscription : `registrationAllowed`, `registrationEmailAsUsername`, `verifyEmail`, `resetPasswordAllowed`, `bruteForceProtected`, et un SMTP. Sans SMTP, personne ne peut valider son adresse.
 
 ## Réponse perdue
@@ -73,6 +74,7 @@ Sans téléphone ni code de secours, un compte se débloque dans la console : *U
 |---|---|
 | Windows | `webauthn.dll` |
 | Android | Credential Manager. `assetlinks.json` et la passerelle lisent `GATEWAY__PASSKEYS__ANDROID_CERT`, à changer avec la clé de signature de l'APK |
+| Tanière (Android) | la WebView, avec `GATEWAY__PASSKEYS__TANIERE_CERT` dans `assetlinks.json` et la passerelle. Keycloak doit aussi accepter l'app : *Webauthn Passwordless Policy* › *Extra origins*, `android:apk-key-hash:` suivi de l'empreinte en base64url sans `=` |
 | Mac | pas d'ajout, seulement voir et retirer (compte développeur Apple payant) |
 
 ## Adresse publique et adresse interne
