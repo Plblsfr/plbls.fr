@@ -796,7 +796,7 @@ class VoiceController {
   }
 
   /** Ouvre le sélecteur du système (écran, fenêtre ou onglet), puis la fenêtre d'aperçu : rien n'est publié avant « Partager ». */
-  /** Dans l'app Windows, la liste maison (écrans, fenêtres, aperçus) est la méthode par défaut ; `'system'` force le sélecteur du système en repli. */
+  /** Dans les apps de bureau, la liste maison (écrans, fenêtres, aperçus) est la méthode par défaut ; `'system'` force le sélecteur du système en repli. */
   async pickScreen(mode?: 'system' | 'alpha') {
     const own = !!platform.capture && mode !== 'system'
     debug.log('info', 'partage', `sélecteur ${own ? 'Plbls' : 'système'}`)
@@ -843,8 +843,16 @@ class VoiceController {
   }
 
   /** Source choisie dans la liste maison (alpha) : rien n'est capturé avant « Partager ». */
-  chooseSource(src: CaptureSource) {
+  async chooseSource(src: CaptureSource) {
     this.error = ''
+    if (platform.capture?.designer) {
+      try {
+        await platform.capture.designer(src.id)
+        await this.pickScreen('system')
+      } catch (e) { debug.log('warn', 'partage', `source ${src.id} : ${String(e)}`) }
+      if (!this.preview) this.error = 'Partage impossible. Actualise la liste, puis choisis une autre fenêtre.'
+      return
+    }
     this.sourceHeight = src.height
     this.nativeSource = src
     this.step = 'preview'
@@ -865,7 +873,7 @@ class VoiceController {
   private stopNative() {
     if (this.nativeShare) {
       this.nativeShare = false
-      void platform.capture?.stop()
+      void platform.capture?.stop?.()
     }
   }
 
@@ -937,7 +945,7 @@ class VoiceController {
       // Un serveur sans cette route renvoie un jeton normal : Rust se connecterait avec notre identité et LiveKit nous éjecterait du salon.
       const sub = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub as string
       if (!sub.endsWith('#screen')) throw new Error("le serveur ne gère pas encore le partage natif (jeton sans `#screen`), il faut déployer le backend")
-      debug.log('info', 'partage natif', await platform.capture!.start(url, token, src.id, fps, SCREEN_RES[res].height, screenBitrate(res, fps), prefs.screenAudio, prefs.screenMotion, () => this.finNative()))
+      debug.log('info', 'partage natif', await platform.capture!.start!(url, token, src.id, fps, SCREEN_RES[res].height, screenBitrate(res, fps), prefs.screenAudio, prefs.screenMotion, () => this.finNative()))
     } catch (e) {
       debug.log('error', 'partage natif', `échec : ${e instanceof Error ? e.message : String(e)}`)
       this.error = "Partage d'écran impossible. Réessaie, ou choisis une autre fenêtre."

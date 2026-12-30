@@ -30,6 +30,29 @@ assert.equal(await page.evaluate(() => new Promise((fini) => {
   a.setLocalDescription().then(() => b.setRemoteDescription(a.localDescription)).then(() => b.setLocalDescription()).then(() => a.setRemoteDescription(b.localDescription)).catch((e) => fini(String(e)))
 })), 'ouvert')
 
+await app.evaluate(async ({ BrowserWindow }) => { const f = new BrowserWindow({ width: 400, height: 300, title: 'Fenêtre partagée' }); await f.loadURL('data:text/html;charset=utf-8,<title>Fenêtre partagée</title><body style="background:red">') })
+const sources = await page.evaluate(() => window.__TAURI_INTERNALS__.invoke('capture_sources'))
+assert.ok(sources.some((s) => s.kind === 'screen' && s.width > 0), JSON.stringify(sources))
+assert.ok(!sources.some((s) => /Plbls$/.test(s.title)), JSON.stringify(sources))
+const partagee = sources.find((s) => s.title === 'Fenêtre partagée')
+assert.match(await page.evaluate((id) => window.__TAURI_INTERNALS__.invoke('capture_miniature', { id }), partagee.id), /^data:image\/png/)
+const partager = (id) => page.evaluate(async (id) => {
+  if (id) await window.__TAURI_INTERNALS__.invoke('capture_choisir', { id })
+  try {
+    const video = Object.assign(document.createElement('video'), { muted: true, srcObject: await navigator.mediaDevices.getDisplayMedia({ video: true }) })
+    await video.play()
+    const { videoWidth: l, videoHeight: h } = video
+    const image = new OffscreenCanvas(l, h).getContext('2d')
+    image.drawImage(video, 0, 0)
+    video.srcObject.getTracks().forEach((t) => t.stop())
+    const coins = [[20, 60], [l - 20, h - 20]].map(([x, y]) => image.getImageData(x, y, 1, 1).data)
+    return coins.every(([r, v, b]) => r > 200 && v < 60 && b < 60) ? 'rouge' : `${l} × ${h}, ${coins.map((c) => c.join(' ')).join(' et ')}`
+  } catch (e) { return e.name }
+}, id)
+assert.equal(await partager(partagee.id), 'rouge')
+assert.equal(await partager(), 'AbortError')
+await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((f) => f.getTitle() === 'Fenêtre partagée').destroy())
+
 assert.equal(await app.evaluate(({ BrowserWindow }) => { const f = BrowserWindow.getAllWindows()[0]; return f.getSize().join() === f.getContentSize().join() }), true)
 await page.getByRole('button', { name: 'Fermer', exact: true }).click()
 await app.evaluate(({ BrowserWindow }) => { const f = BrowserWindow.getAllWindows()[0]; return f.isVisible() ? new Promise((ok) => f.once('hide', ok)) : undefined })
@@ -37,4 +60,4 @@ await page.evaluate(() => window.__TAURI_INTERNALS__.invoke('montrer'))
 assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible()), true)
 await app.close()
 rmSync(maison, { recursive: true, force: true })
-console.log('app Linux : installation, démarrage, micro, WebRTC et fenêtre vérifiés')
+console.log('app Linux : installation, démarrage, micro, WebRTC, partage d’écran et fenêtre vérifiés')

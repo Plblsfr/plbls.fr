@@ -5,6 +5,7 @@ import { auth } from '../../windows/src/auth'
 import { enregistrementWindows } from '../../windows/src/enregistrement'
 import UpdateSettings from '../../windows/src/UpdateSettings.svelte'
 import Barre from './Barre.svelte'
+import { capture } from './capture'
 import { notifications } from './notifications'
 import { ecouter } from './pont'
 import { updates } from './updates'
@@ -16,6 +17,7 @@ export const platform: Platform = {
   updates,
   auth,
   notifications,
+  capture,
   chrome: Barre,
   spaces: [],
   slots: { settingsUpdate: UpdateSettings },

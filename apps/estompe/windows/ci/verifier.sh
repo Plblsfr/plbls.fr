@@ -20,3 +20,11 @@ TAURI_ENV_PLATFORM=windows node ../scripts/fetch-ffmpeg.mjs
 test -s binaries/ffmpeg.exe
 cargo check --lib --target x86_64-pc-windows-gnu --features "instant-replay capture-fenetre"
 DOCS_RS=1 cargo check --lib --target x86_64-pc-windows-gnu --features "instant-replay livekit-native"
+
+faux="$(mktemp -d)"
+printf '#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = -o ] && : > "$2"; shift; done\nexit 0\n' > "$faux/cc"
+printf '#!/bin/sh\nfor f; do case "$f" in *.a) : > "$f" ;; esac; done\n' > "$faux/ar"
+chmod +x "$faux/cc" "$faux/ar"
+rustup target add --toolchain stable aarch64-apple-darwin
+CC_aarch64_apple_darwin="$faux/cc" CXX_aarch64_apple_darwin="$faux/cc" AR_aarch64_apple_darwin="$faux/ar" RANLIB=true DOCS_RS=1 \
+  cargo check --lib --tests --target aarch64-apple-darwin --features livekit-native

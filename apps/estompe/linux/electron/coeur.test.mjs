@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { cheminLibre, empreinteSignee, nomPropre, verifierRequete, verifierSignature } from './coeur.mjs'
+import { cheminLibre, descriptionSources, empreinteSignee, nomPropre, verifierRequete, verifierSignature } from './coeur.mjs'
 
 const CLE = 'dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEJBMjM2MDYzNkYzODRCMTUKUldRVlN6aHZZMkFqdXNBK1RSNytzZ3BhT1Vjek40bzBtdjdzWU9yV0I4WWtpSU54Zkg3ckRTTXUK'
 const SIGNATURE = 'dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRVlN6aHZZMkFqdWlTL3FOeElXZ0JkSi9rUFFRK0RFNWlwR2E3dlFDeUVoajBqOFMxZVJwZW9uRW1VVkpObjREZC9RU0N2S2lUanlmNFNaKzRjd3UzTzR1ZVl4SHJNYlFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NjQ1NDE4CWZpbGU6ZgpQaDNWcDBtcU5kREpaOGZ4ZTRUWnFMZTBqNlRsSjhuWFZ4elJQSGZ2R0hJc3N2M0Q0L1BYS09CWnlVWjdra00zS1ZvaE1uOERudmtseVpmYlA2SGxCQT09Cg=='
@@ -30,6 +30,14 @@ test('seuls Keycloak, le gateway et les mises à jour sont joignables', () => {
     'http://auth.exemple.fr/', 'https://auth.exemple.fr:8443/', 'https://auth.exemple.fr@evil.fr/', 'file:///etc/passwd']) assert.throws(demande(url), /adresse non autorisée/, url)
   assert.throws(demande('https://auth.exemple.fr/', { methode: 'DELETE' }), /méthode/)
   for (const nom of ['Origin', 'Cookie', 'Host']) assert.throws(demande('https://auth.exemple.fr/', { enTetes: [[nom, 'x']] }), /en-tête/)
+})
+
+test('la liste du partage donne la taille réelle des écrans et marque le principal', () => {
+  const ecrans = [{ id: 7, label: 'DP-1', size: { width: 1920, height: 1080 }, scaleFactor: 1.5 }, { id: 8, label: '', size: { width: 1280, height: 720 }, scaleFactor: 1 }]
+  const sources = [{ id: 'screen:1:0', name: 'Screen 1', display_id: '7' }, { id: 'screen:2:0', name: 'Screen 2', display_id: '8' }, { id: 'screen:3:0', name: 'Screen 3', display_id: '' }, { id: 'window:9:0', name: 'Éditeur', display_id: '' }]
+  assert.deepEqual(descriptionSources(sources, ecrans, 7).map((s) => [s.kind, s.title, s.width, s.height]), [
+    ['screen', 'DP-1 (principal)', 2880, 1620], ['screen', 'Écran 2', 1280, 720], ['screen', 'Screen 3', 0, 0], ['window', 'Éditeur', 0, 0],
+  ])
 })
 
 test('un téléchargement reste dans son dossier et ne remplace aucun fichier', (t) => {

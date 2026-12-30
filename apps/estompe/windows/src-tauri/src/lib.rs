@@ -3,8 +3,12 @@ mod jeux;
 mod mesures;
 mod replay;
 mod capture;
+#[cfg(target_os = "macos")]
+mod capture_mac;
 mod cles;
 mod capture_fenetre;
+#[cfg(all(target_os = "macos", feature = "livekit-native"))]
+mod screen_mac;
 mod screen_native;
 mod telechargements;
 #[cfg(all(windows, any(feature = "livekit-native", feature = "instant-replay")))]

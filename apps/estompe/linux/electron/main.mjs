@@ -1,4 +1,4 @@
-import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, nativeImage, net, protocol, safeStorage, session, shell, Tray } from 'electron'
+import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, nativeImage, net, protocol, safeStorage, screen, session, shell, Tray } from 'electron'
 import { readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { chmod, mkdir, open, rename, rm, writeFile } from 'node:fs/promises'
 import { execFile } from 'node:child_process'
@@ -7,7 +7,7 @@ import { homedir } from 'node:os'
 import { join, normalize } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
-import { cheminLibre, empreinteSignee, nomPropre, verifierRequete, verifierSignature } from './coeur.mjs'
+import { cheminLibre, descriptionSources, empreinteSignee, nomPropre, verifierRequete, verifierSignature } from './coeur.mjs'
 
 const ORIGINE = 'tauri://localhost'
 const DELAI_CONNEXION = 5 * 60_000
@@ -22,6 +22,8 @@ const PERMISSIONS = ['media', 'display-capture', 'notifications', 'fullscreen', 
 let fenetre
 let barre
 let quitter = false
+let sources = []
+let choisie
 
 if (!app.requestSingleInstanceLock()) app.exit(0)
 protocol.registerSchemesAsPrivileged([{ scheme: 'tauri', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true, codeCache: true } }])
@@ -199,6 +201,18 @@ const commandes = {
   fenetre_reduire: () => fenetre.minimize(),
   fenetre_agrandir: () => (fenetre.isMaximized() ? fenetre.unmaximize() : fenetre.maximize()),
   fenetre_fermer: () => fenetre.close(),
+  async capture_sources() {
+    const miniature = { width: 320, height: 180 }
+    const plbls = fenetre.getMediaSourceId().split(':')[1]
+    const [ecrans, fenetres] = await Promise.all(['screen', 'window'].map((type) => desktopCapturer.getSources({ types: [type], thumbnailSize: miniature })))
+    sources = [...ecrans, ...fenetres.filter((s) => s.id.split(':')[1] !== plbls)]
+    return descriptionSources(sources, screen.getAllDisplays(), screen.getPrimaryDisplay().id)
+  },
+  capture_miniature: ({ id }) => sources.find((s) => s.id === id)?.thumbnail.toDataURL() ?? '',
+  capture_choisir({ id }) {
+    if (!sources.some((s) => s.id === id)) throw new Error('source inconnue')
+    choisie = id
+  },
   pastille: ({ n }) => { app.setBadgeCount(n) },
 }
 
@@ -222,12 +236,10 @@ async function servir(requete) {
   }
 }
 
-async function choisirEcran(_, rendre) {
-  const sources = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 160, height: 90 } }).catch(() => [])
-  if (process.env.XDG_SESSION_TYPE === 'wayland' || sources.length < 2) return rendre(sources[0] ? { video: sources[0] } : null)
-  let choix = null
-  const menu = Menu.buildFromTemplate(sources.map((s) => ({ label: s.name.replaceAll('&', '&&'), icon: s.thumbnail.isEmpty() ? undefined : s.thumbnail, click: () => { choix = s } })))
-  menu.popup({ window: fenetre, callback: () => setImmediate(() => rendre(choix ? { video: choix } : null)) })
+async function partagerEcran(_, rendre) {
+  const [video] = process.env.XDG_SESSION_TYPE === 'wayland' ? await desktopCapturer.getSources({ types: ['screen', 'window'] }).catch(() => []) : [sources.find((s) => s.id === choisie)]
+  choisie = undefined
+  rendre(video ? { video } : null)
 }
 
 function menuContextuel(_, p) {
@@ -262,7 +274,7 @@ void app.whenReady().then(async () => {
   session.defaultSession.setSpellCheckerEnabled(false)
   session.defaultSession.setPermissionCheckHandler((_, permission, origine) => permise(permission, origine))
   session.defaultSession.setPermissionRequestHandler((_, permission, rendre, { requestingUrl }) => rendre(permise(permission, requestingUrl)))
-  session.defaultSession.setDisplayMediaRequestHandler(choisirEcran)
+  session.defaultSession.setDisplayMediaRequestHandler(partagerEcran)
   Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: 'Plbls', submenu: [
     { role: 'reload', label: 'Recharger' }, { role: 'togglefullscreen', label: 'Plein écran' },
     { role: 'zoomIn', label: 'Agrandir' }, { role: 'zoomOut', label: 'Réduire' }, { role: 'resetZoom', label: 'Taille normale' },
