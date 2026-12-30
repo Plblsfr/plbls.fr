@@ -13,13 +13,17 @@ final class Mesure: NSObject, SCStreamOutput {
   }
 }
 
-func mesurer(_ exclure: Bool) async throws -> Mesure {
+func mesurer(_ exclure: Bool, _ appExclue: Bool) async throws -> Mesure {
   let c = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: false)
   let conf = SCStreamConfiguration()
   conf.capturesAudio = true
   conf.excludesCurrentProcessAudio = exclure
   let m = Mesure()
-  let s = SCStream(filter: SCContentFilter(display: c.displays[0], excludingWindows: []), configuration: conf, delegate: nil)
+  let moi = c.applications.filter { $0.processID == getpid() }
+  let miennes = c.windows.filter { $0.owningApplication?.processID == getpid() }
+  if appExclue { print("moi", moi.map { "\($0.bundleIdentifier) \($0.processID)" }, "fenêtres", miennes.count) }
+  let filtre = appExclue ? SCContentFilter(display: c.displays[0], excludingApplications: moi, exceptingWindows: miennes) : SCContentFilter(display: c.displays[0], excludingWindows: [])
+  let s = SCStream(filter: filtre, configuration: conf, delegate: nil)
   try s.addStreamOutput(m, type: .audio, sampleHandlerQueue: .global())
   try await s.startCapture()
   try await Task.sleep(nanoseconds: 4_000_000_000)
@@ -52,9 +56,9 @@ Task {
     print("page :", await vue.title ?? "?")
     let c = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: false)
     print("apps :", c.applications.map { "\($0.bundleIdentifier) \($0.processID)" })
-    for exclure in [false, true] {
-      let m = try await mesurer(exclure)
-      print("exclure \(exclure) : \(m.morceaux) morceaux, niveau \(m.max)")
+    for (exclure, appExclue) in [(false, false), (true, false), (false, true), (true, true)] {
+      let m = try await mesurer(exclure, appExclue)
+      print("exclure \(exclure), app exclue \(appExclue) : \(m.morceaux) morceaux, niveau \(m.max)")
     }
     exit(0)
   } catch { print("échec :", error); exit(1) }

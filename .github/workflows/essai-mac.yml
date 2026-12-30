@@ -5,32 +5,6 @@ on:
 permissions:
   contents: read
 jobs:
-  partage:
-    runs-on: macos-15
-    timeout-minutes: 50
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-      - run: rustup toolchain install stable --profile minimal
-      - run: brew install livekit
-      - name: test
-        working-directory: apps/estompe/windows/src-tauri
-        run: |
-          mkdir -p ../../../../web/plbls/dist
-          livekit-server --dev > /tmp/livekit.log 2>&1 &
-          jeton() { node -e '
-            const c = require("crypto"), b = (o) => Buffer.from(JSON.stringify(o)).toString("base64url"), n = Math.floor(Date.now() / 1000)
-            const t = b({ alg: "HS256", typ: "JWT" }) + "." + b({ iss: "devkey", sub: process.argv[1], nbf: n - 60, exp: n + 7200, video: { room: "essai", roomJoin: true, canPublish: true, canSubscribe: true } })
-            console.log(t + "." + c.createHmac("sha256", "secret").update(t).digest("base64url"))' "$1"; }
-          cargo test --lib --features livekit-native
-          export PARTAGE_URL=ws://127.0.0.1:7880 PARTAGE_JETON="$(jeton 'a#screen')" PARTAGE_JETON_SPECTATEUR="$(jeton b)"
-          open -a TextEdit; sleep 3; export PARTAGE_FENETRE=1
-          cargo test --lib --features livekit-native --no-run
-          perl -e 'alarm 120; exec @ARGV' cargo test --lib --features livekit-native partage_recu -- --ignored --nocapture
-      - if: always()
-        run: tail -60 /tmp/livekit.log
   echo:
     runs-on: macos-15
     timeout-minutes: 20
@@ -40,22 +14,11 @@ jobs:
           brew install blackhole-2ch switchaudio-osx || true
           sudo killall coreaudiod || true
           sleep 5
-          SwitchAudioSource -a || true
           SwitchAudioSource -s "BlackHole 2ch" || true
           swiftc -O essai-echo.swift -o /tmp/echo
           perl -e 'alarm 90; exec @ARGV' /tmp/echo
-  construction:
-    runs-on: macos-15-intel
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-      - run: rustup toolchain install stable --profile minimal
-      - run: |
-          rustup target add --toolchain stable aarch64-apple-darwin x86_64-apple-darwin
-          npm ci
-          time env -u CI PROFILE=release apps/estompe/macos/scripts/release-macos.sh
-          ls -l web/plbls/plateforme/dist-updates
-          apps/estompe/macos/scripts/essai-demarrage.sh web/plbls/plateforme/dist-updates/Estompe.dmg "$RUNNER_TEMP/essai"
+          mkdir -p /tmp/Echo.app/Contents/MacOS && cp /tmp/echo /tmp/Echo.app/Contents/MacOS/Echo
+          printf '<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>fr.exemple.echo</string><key>CFBundleExecutable</key><string>Echo</string><key>CFBundleName</key><string>Echo</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>' > /tmp/Echo.app/Contents/Info.plist
+          codesign -s - --force /tmp/Echo.app
+          echo "--- en app"
+          perl -e 'alarm 90; exec @ARGV' /tmp/Echo.app/Contents/MacOS/Echo
