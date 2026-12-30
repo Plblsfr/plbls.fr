@@ -48,7 +48,7 @@ Chaque élément de `.version` monte **une seule fois** par livraison, selon les
 | Dossiers | Élément | Tag |
 |---|---|---|
 | `api/estompe/` | `api` | `estompe-api-v…` |
-| `web/estompe/`, `apps/estompe/` | `app` : web, Windows, Mac et Android ensemble | `estompe-app-v…` |
+| `web/plbls/`, `web/socle/`, `web/apps/`, `apps/estompe/` | `app` : web, Windows, Mac et Android ensemble | `estompe-app-v…` |
 | `api/<service>/`, et `web/vigie/`, `web/taniere/` | le service | `<service>-v…` |
 | `api/commun/` | tous les services Rust | |
 | `packages/ui/` | `ui` | `ui-v…` |

@@ -1,5 +1,5 @@
-import { ApiError, fluxAt, imageAt, requestAt } from '$plbls/lib/api'
-import type { Report } from '$plbls/lib/types'
+import { ApiError, fluxAt, imageAt, requestAt } from '$apps/estompe/lib/api'
+import type { Report } from '$apps/estompe/lib/types'
 
 export { ApiError, fluxAt, requestAt }
 

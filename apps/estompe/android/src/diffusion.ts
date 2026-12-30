@@ -1,4 +1,4 @@
-import type { CastDriver, CastStatus } from '../../../../web/estompe/src/socle/lecture/films'
+import type { CastDriver, CastStatus } from '../../../../web/socle/lecture/films'
 import { nativeBridge } from './bridge'
 
 const ecouteurs = new Set<(s: CastStatus) => void>()

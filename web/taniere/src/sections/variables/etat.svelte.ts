@@ -1,4 +1,4 @@
-import { messageOf, notify } from '$plbls/lib/ui'
+import { messageOf, notify } from '$socle/lib/ui'
 import { ApiError, requestAt } from '../../lib/api'
 import { changements, type Donnees, type Entree, entrees, type Groupe, type Modif, type Modifs, nouveaux, type Site, TIRAGE, type Tirage } from './variables'
 

@@ -7,6 +7,7 @@ import { SERVICES_RUST } from './estompe/version.mjs'
 
 const CARGO = ['Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml']
 const NPM = ['package.json', 'package-lock.json', '.nvmrc', 'packages/deepmerge/**']
+const WEB = ['web/plbls/**', 'web/socle/**', 'web/apps/**']
 const SANS_MD = '!**/*.md'
 const CI = ['.github/workflows/ci.yml', 'scripts/ci-plan.mjs']
 const CI_NATIF = ['.github/workflows/_natif.yml']
@@ -20,10 +21,10 @@ const imageRust = (dossier, plus = []) => ({
 export const IMAGES = {
   ...Object.fromEntries(SERVICES_RUST.map((s) => [s, imageRust(`api/${s}`)])),
   vigie: imageRust('api/vigie', [...NPM, 'tsconfig.base.json', 'packages/**', 'web/vigie/**']),
-  taniere: imageRust('api/taniere', [...NPM, 'tsconfig.base.json', 'packages/**', 'web/taniere/**', 'web/estompe/src/**', '.version']),
+  taniere: imageRust('api/taniere', [...NPM, 'tsconfig.base.json', 'packages/**', 'web/taniere/**', 'web/socle/**', 'web/apps/**', '.version']),
   estompe: imageRust('api/estompe'),
   'estompe-dictee': imageRust('api/estompe/dictee'),
-  web: { dockerfile: 'web/estompe/plateforme/Dockerfile', contexte: 'web/estompe', preparation: 'web/estompe/plateforme/preparer.sh', natifs: 'estompe' },
+  web: { dockerfile: 'web/plbls/plateforme/Dockerfile', contexte: 'web/plbls', preparation: 'web/plbls/plateforme/preparer.sh', natifs: 'estompe' },
 }
 
 export const PLATEFORMES = ['android', 'windows', 'linux', 'macos']
@@ -33,7 +34,7 @@ const APPS = {
     composant: 'estompe-app',
     cle: 'ANDROID',
     verifie: ['apps/estompe/**', 'api/estompe/dictee/**', 'plbls.env'],
-    chemins: ['Cargo.toml', ...NPM, 'tsconfig.base.json', 'plbls.env', 'packages/**', 'web/estompe/**', 'apps/estompe/**', 'scripts/estompe/**',
+    chemins: ['Cargo.toml', ...NPM, 'tsconfig.base.json', 'plbls.env', 'packages/**', ...WEB, 'apps/estompe/**', 'scripts/estompe/**',
       'api/estompe/core/updates.json', 'api/estompe/dictee/**'],
   },
   virage: { composant: 'virage', cle: 'VIRAGE', verifie: ['apps/virage/**', 'plbls.env'], chemins: ['apps/virage/**', 'plbls.env'] },
@@ -106,13 +107,13 @@ export function planPr(complet) {
   ]
 
   const npm = touche(...NPM, 'scripts/*', 'scripts/sentinelle/**', 'biome.json', 'tsconfig.base.json')
-  const estompe = npm || touche('web/estompe/**', 'packages/ui-svelte/**', 'apps/estompe/*/src/**', 'apps/estompe/*/src-tauri/tauri.conf.json', 'plbls.env',
+  const estompe = npm || touche(...WEB, 'packages/ui-svelte/**', 'apps/estompe/*/src/**', 'apps/estompe/*/src-tauri/tauri.conf.json', 'plbls.env',
     'apps/estompe/crates/core/ts/**', 'scripts/estompe/*.mjs', 'api/estompe/core/src/catalogue.rs', SANS_MD)
   const espaces = [
     [touche('packages/ui/**', SANS_MD), 'packages/ui'],
     [touche('packages/ui-svelte/**', 'packages/ui/src/scss/**', SANS_MD), 'packages/ui-svelte'],
     [false, 'packages/deepmerge'],
-    [estompe, 'web/estompe'],
+    [estompe, 'web/plbls'],
     [touche('web/vigie/**', 'packages/ui/**', 'packages/ui-svelte/**', SANS_MD), 'web/vigie'],
     [estompe || touche('web/taniere/**', 'packages/ui/**', SANS_MD), 'web/taniere'],
   ].filter(([oui]) => npm || oui).map(([, espace]) => espace)

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Alerte, Attente, Bouton, BoutonIcone, ChampRecherche, confirmer, EtatVide, Icon, type IconName, Loader, pluriel } from '@plbls/ui-svelte'
   import type { Snippet } from 'svelte'
-  import { notify } from '$plbls/lib/ui'
+  import { notify } from '$socle/lib/ui'
   import LogoService from '../components/LogoService.svelte'
   import { hrefs, router } from '../lib/route.svelte'
   import Ajout from '../sections/variables/Ajout.svelte'

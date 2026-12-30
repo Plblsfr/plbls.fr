@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import type { OptionsCle } from '../../../../web/estompe/src/lib/platform'
+import type { OptionsCle } from '../../../../web/socle/lib/platform'
 import { creerCle } from './cles'
 
 const appel = vi.hoisted(() => vi.fn())

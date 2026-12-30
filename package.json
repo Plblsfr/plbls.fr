@@ -9,7 +9,7 @@
     "packages/ui",
     "packages/ui-svelte",
     "packages/deepmerge",
-    "web/estompe",
+    "web/plbls",
     "web/taniere",
     "web/vigie"
   ],

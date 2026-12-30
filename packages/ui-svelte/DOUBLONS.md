@@ -1,6 +1,6 @@
 # Doublons de l'interface
 
-Ce qui, dans `web/estompe/src` et `apps/estompe/*/src`, refait encore à la main ce qu'un composant de la lib fait, ou ce qui se répète
+Ce qui, dans `web/plbls/src`, `web/socle`, `web/apps` et `apps/estompe/*/src`, refait encore à la main ce qu'un composant de la lib fait, ou ce qui se répète
 d'écran en écran sans composant commun. Comptes relevés par recherche dans les fichiers `.svelte` et `.css` ; à tenir à jour quand une
 migration avance (retirer la ligne quand le compte tombe à zéro).
 
@@ -41,7 +41,7 @@ bouton lui-même, ou rendu à vérifier à l'écran avant de changer.
 
 `octets`, `duree` et `pluriel` sont dans la lib. Restent :
 
-- `taille` des téléchargements d'Entracte (`sections/entracte/telechargements.ts`) : en Mo et Go seulement, 1 Mo au moins, voulu pour
+- `taille` des téléchargements d'Entracte (`web/apps/entracte/telechargements.ts`) : en Mo et Go seulement, 1 Mo au moins, voulu pour
   l'avancement d'un téléchargement ;
 - les durées de temps passé (`duree` de Sablier, d'Escale, `dureeLisible`, `seedingTime` de Régie) : arrondis et unités propres à chaque usage ;
 - `pluriel` de Sablier et de Tirelire, qui passent par leur `nombre` (arrondi, espace fine) ;

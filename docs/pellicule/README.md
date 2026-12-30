@@ -16,7 +16,7 @@ flowchart LR
 |---|---|
 | [`api/pellicule`](../../api/pellicule/README.md) | API Rust, base `pellicule` |
 | [`openapi.yaml`](openapi.yaml) | routes, vérifiées par un test |
-| `web/estompe/src/sections/pellicule` | interface et éditeur |
+| `web/apps/pellicule` | interface et éditeur |
 | `apps/estompe/crates/core`, module `vision` | analyse sur l'appareil |
 
 Une seule permission, `pellicule:access`, fermée par défaut.

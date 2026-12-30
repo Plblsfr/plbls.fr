@@ -36,7 +36,7 @@ flowchart LR
 | Dossier | Contenu |
 |---|---|
 | `api/<service>` | API Rust ; `api/commun` pour le code partagé |
-| `web/<projet>` | interfaces servies dans un navigateur |
+| `web/` | interfaces servies dans un navigateur : `plbls` (l'app qui réunit tout), `apps/<application>`, `socle` (leur code commun), `taniere`, `vigie` |
 | `apps/<projet>` | apps natives |
 | `packages/` | `ui` et `ui-svelte` ([catalogue](packages/ui-svelte/COMPOSANTS.md)), `deepmerge` |
 | `docs/<projet>` | documentation ; `docs/erreurs` : erreurs déjà commises |

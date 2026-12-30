@@ -75,5 +75,5 @@ npm run build --workspace packages/ui-svelte    # build de la vitrine (dist/vitr
 npm run vitrine --workspace packages/ui-svelte  # vitrine en développement
 ```
 
-En PR, le job `front` de `ci.yml` lance `check`, `test` et `build` dès que `packages/ui-svelte` change, et vérifie aussi `web/estompe`,
+En PR, le job `front` de `ci.yml` lance `check`, `test` et `build` dès que `packages/ui-svelte` change, et vérifie aussi `web/plbls`,
 qui l'utilise.

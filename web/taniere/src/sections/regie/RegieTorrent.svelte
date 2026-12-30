@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Attente, Icon, Modal, Bouton } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
-  import { messageOf, notify } from '$plbls/lib/ui'
+  import { messageOf, notify } from '$socle/lib/ui'
   import { PRIORITIES, seedingTime, bytes, limitBytes, limitInput, percent, regieApi, serviceName, torrentLabel, type Torrent, type TorrentDetail } from './regie'
 
   let { torrent, categories, onclose }: { torrent: Torrent; categories: string[]; onclose: () => void } = $props()

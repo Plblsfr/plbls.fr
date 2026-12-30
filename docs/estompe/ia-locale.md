@@ -105,7 +105,7 @@ flowchart LR
 | Sujet | Fichiers |
 |---|---|
 | Rust | `apps/estompe/crates/core/src/ia/` : `coffre`, `moteur`, `modeles`, `materiel`, `gabarit`, `ressources`, `web`, `strata`, `bibliotheque`, `atelier` |
-| Interface | `web/estompe/src/sections/ia/` : `ia.ts` (logique), `ia.svelte.ts` (état), `atelier.ts` |
+| Interface | `web/apps/ia/` : `ia.ts` (logique), `ia.svelte.ts` (état), `atelier.ts` |
 | Pont | `platform.ia`, `apps/estompe/crates/core/ts/ia.ts` |
 
 Essai réel du moteur en bibliothèque, sous Linux :

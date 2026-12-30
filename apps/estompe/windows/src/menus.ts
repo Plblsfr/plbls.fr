@@ -1,5 +1,5 @@
 import { ctxmenu, type MenuItem } from '@plbls/ui-svelte'
-import { notify } from '../../../../web/estompe/src/lib/ui'
+import { notify } from '../../../../web/socle/lib/ui'
 
 type Entree = MenuItem & { kbd?: string }
 

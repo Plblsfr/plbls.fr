@@ -1,5 +1,5 @@
-import type { UpdateDriver } from '../../../../web/estompe/src/lib/platform'
-import { adresseMisesAJour } from '../../../../web/estompe/src/lib/config'
+import type { UpdateDriver } from '../../../../web/socle/lib/platform'
+import { adresseMisesAJour } from '../../../../web/socle/lib/config'
 import { nativeFetch } from '../../crates/core/ts/tauri'
 import { nativeBridge } from './bridge'
 

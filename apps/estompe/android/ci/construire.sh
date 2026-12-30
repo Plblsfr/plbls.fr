@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/../../../.."
-updates=web/estompe/plateforme/dist-updates
+updates=web/plbls/plateforme/dist-updates
 services=apps/estompe/android/src-tauri/gen/android/app/google-services.json
 : "${KEYSTORE_B64:?clé de signature absente}"
 

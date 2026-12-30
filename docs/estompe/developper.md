@@ -11,11 +11,11 @@ flowchart TB
     WIN[Windows et Mac]
     AND[Android]
   end
-  subgraph Front["web/estompe/src"]
+  subgraph Front["web/"]
     P[platform.ts : la seule interface avec la plateforme]
-    C[Cœur : components, views, lib]
-    B[blocks : fonctionnalités optionnelles]
-    S[socle : partagé par tous les services]
+    C[plbls : menu, accueil, connexion]
+    B[apps/estompe : messagerie, et ses blocks optionnels]
+    S[socle : partagé par toutes les applications]
   end
   subgraph API["api/estompe"]
     A[estompe-api] --> BB["blocks/*"] --> K[core]
@@ -25,14 +25,14 @@ flowchart TB
   C --> B
   C --> S
   B --> S
-  C <-->|REST et WebSocket| A
+  B <-->|REST et WebSocket| A
 ```
 
 | Règle | Contrôle |
 |---|---|
 | `core` ne dépend d'aucun bloc. Un bloc déclare ceux dont il a besoin dans `Needs` | compilation |
 | Un bloc porte le même nom des deux côtés. `BLOCK_<NOM>=false` le retire | `blocks` de `GET /me` |
-| `socle` ne dépend d'aucun service, un service jamais d'un autre | `src/socle/regles.test.ts` |
+| `socle` ne dépend d'aucune application, une application jamais d'une autre (sauf `ia`, de la messagerie) | `web/plbls/src/regles.test.ts` |
 | Le front ne teste jamais la plateforme, il appelle `platform` | relecture |
 | Toute route a une permission dans `catalogue.rs`, ou une exception motivée dans `HORS_PERMISSION` | tests `estompe-core` et `estompe-api` |
 
@@ -44,7 +44,7 @@ AEGIS_DOC=1 cargo test -p estompe-core catalogue::tests::documentation_a_jour
 
 | Dossier | Contenu |
 |---|---|
-| `web/estompe/plateforme` | web : image nginx, CSP |
+| `web/plbls/plateforme` | web : image nginx, CSP |
 | `apps/estompe/windows`, `apps/estompe/android` | coques Tauri |
 | `apps/estompe/macos` | front de l'app Mac, avec le `src-tauri` de Windows |
 | `apps/estompe/crates/core` | code commun aux apps Tauri |

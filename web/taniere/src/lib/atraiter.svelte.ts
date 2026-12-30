@@ -1,6 +1,6 @@
 import { pluriel, type IconName } from '@plbls/ui-svelte'
-import { messageOf } from '$plbls/lib/ui'
-import type { DemandeAcces, Report } from '$plbls/lib/types'
+import { messageOf } from '$socle/lib/ui'
+import type { DemandeAcces, Report } from '$apps/estompe/lib/types'
 import type { Anomalie } from '../sections/sentinelle/api'
 import type { Surveillance } from '../sections/vigie/api'
 import { requestAt } from './api'

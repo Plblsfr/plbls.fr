@@ -20,7 +20,7 @@ flowchart LR
 | [`openapi.yaml`](openapi.yaml) | routes et réponses, vérifiées par un test |
 | [`transcodage.md`](transcodage.md) | lecture, HLS, charge du serveur, télé |
 | [`telechargements.md`](telechargements.md) | téléchargement du fichier original |
-| `web/estompe/src/sections/entracte` | interface |
+| `web/apps/entracte` | interface |
 
 ## Permissions
 

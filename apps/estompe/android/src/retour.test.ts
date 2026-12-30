@@ -8,7 +8,7 @@ vi.mock('@tauri-apps/api/app', () => ({
   },
 }))
 
-import { router } from '../../../../web/estompe/src/lib/route.svelte'
+import { router } from '../../../../web/socle/lib/route.svelte'
 import { setupRetour } from './retour'
 
 describe('setupRetour', () => {

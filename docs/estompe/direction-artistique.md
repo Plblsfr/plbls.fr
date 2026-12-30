@@ -1,7 +1,7 @@
 # Direction artistique d'Estompe : plbls-ui v3 « Calque »
 
 Estompe garde ce qui fait plbls.fr (le papier, l'encre, le coup de surligneur) et organise l'interface en trois calques,
-un Dock unique et une palette de commandes. Les styles sont posés au-dessus de plbls-ui, sans toucher à `web/estompe/src/vendor/plbls-ui`.
+un Dock unique et une palette de commandes. Les styles sont posés au-dessus de plbls-ui, sans toucher à `web/socle/vendor/plbls-ui`.
 
 ## Feuilles de style
 
@@ -9,11 +9,11 @@ un Dock unique et une palette de commandes. Les styles sont posés au-dessus de 
 |---|---|
 | `packages/ui-svelte/src/styles/jetons.css` | Jetons des thèmes « Papier » (`light`), « Sépia » (`sepia`), « Fusain » (`dark`), « Nuit » (`nuit`, violet, celui de Virage la nuit) et noir pur (`oled`) ; `auto` suit le système entre Papier et Fusain ; `jetons.test.ts` refuse un texte dont le contraste passe sous 4,5 ; échelle `--z-*` ; alias des anciens jetons v2 (`--creme`, `--noir`, `--rayon*`…) |
 | `packages/ui-svelte/src/styles/kit.css` | Apparence v3 des composants `plbls-*`, utilitaires préfixés `v-` (`.v-btn`, `.v-ib`, `.v-tag`, `.v-chip`, `.v-menu`, `.v-av`, `.v-parle`…), menu contextuel et confirmation |
-| `web/estompe/src/styles/emoji.css` | Police couleur des emojis (`Estompe Emoji`) |
-| `web/estompe/src/styles/gabarit.css` | Grille (rail, panneau, contenu, marge), panneau de navigation, Dock, tiroir et barre d'onglets mobiles ; le rail, l'en-tête de page et les onglets des services dans le panneau ont leur style dans `ServerRail`, `EntetePage` (lib) et `ServiceNav` |
-| `web/estompe/src/styles/` : `messagerie.css`, `vocal.css`, `acces.css`, `parametres.css` | Styles partagés de chaque zone ; le reste est dans le `<style>` des composants |
+| `web/socle/styles/emoji.css` | Police couleur des emojis (`Estompe Emoji`) |
+| `web/socle/styles/gabarit.css` | Grille (rail, panneau, contenu, marge), panneau de navigation, Dock, tiroir et barre d'onglets mobiles ; le rail, l'en-tête de page et les onglets des services dans le panneau ont leur style dans `ServerRail`, `EntetePage` (lib) et `ServiceNav` |
+| `web/apps/estompe/styles/` (`messagerie.css`, `vocal.css`), `web/socle/styles/acces.css`, `web/plbls/src/styles/parametres.css` | Styles partagés de chaque zone ; le reste est dans le `<style>` des composants |
 
-`src/app.css` ne garde que la base (z-index, `body`, focus, barres de défilement, présence) et quelques classes communes.
+`web/socle/styles/app.css` ne garde que la base (z-index, `body`, focus, barres de défilement, présence) et quelques classes communes.
 
 ## Principes
 
@@ -32,7 +32,7 @@ un Dock unique et une palette de commandes. Les styles sont posés au-dessus de 
 
 - Bricolage Grotesque (titres), Instrument Sans (texte, 15 px), JetBrains Mono (heures, compteurs, codes, raccourcis) : polices auto-hébergées (`@fontsource-variable`).
 - Aucun texte sous 12 px (`--t-min` dans `jetons.css`), aucune phrase sous 14 px (`.v-note`, `.plbls-field__aide`) ; `scripts/check-tailles.mjs`, lancé par `npm run lint`, refuse une taille plus petite.
-- Guillemets « » : taper une espace ordinaire, `web/estompe/vite.config.ts` la rend insécable à la construction.
+- Guillemets « » : taper une espace ordinaire, `web/plbls/vite.config.ts` la rend insécable à la construction.
 - La couleur d'un rôle passe par `couleurLisible` (`lib/roles.ts`) avant d'écrire un nom : la teinte reste, la clarté suit le thème (`--nom-min`, `--nom-max`).
 - Rayons 6, 10, 14, 20, 28 et pilule ; avatars et pavés en carrés adoucis. Élévations `--o1` (posé), `--o2` (menu), `--o3` (fenêtre).
 - Icônes : `Icon` de `@plbls/ui-svelte`, trait de 1,8 sur une grille de 24, noms français (`epingle`, `repondre`, `micoff`…) ; les anciens noms restent acceptés.

@@ -79,9 +79,9 @@ test('le code commun fait tester tous les services', async (t) => {
 })
 
 test('le front d’Estompe lance ses e2e', async (t) => {
-  const plan = await planPr(t, 'web/estompe/src/app.ts')
+  const plan = await planPr(t, 'web/apps/estompe/lib/api.ts')
   assert.deepEqual([plan.front, plan.e2e, plan.e2e_sections, plan.e2e_vigie], [true, true, true, false])
-  assert.deepEqual(plan.espaces, ['web/estompe', 'web/taniere'])
+  assert.deepEqual(plan.espaces, ['web/plbls', 'web/taniere'])
   assert.deepEqual(noms(plan), [])
 })
 

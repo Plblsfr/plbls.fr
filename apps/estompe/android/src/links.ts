@@ -1,4 +1,4 @@
-import { router } from '../../../../web/estompe/src/lib/route.svelte'
+import { router } from '../../../../web/socle/lib/route.svelte'
 import { nativeBridge } from './bridge'
 
 export { linkAction, setupLinks } from '../../crates/core/ts/liens'

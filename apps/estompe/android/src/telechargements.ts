@@ -1,5 +1,5 @@
-import type { EnregistrementDriver } from '../../../../web/estompe/src/lib/platform'
-import { RefusEnregistrement } from '../../../../web/estompe/src/lib/enregistrement'
+import type { EnregistrementDriver } from '../../../../web/socle/lib/platform'
+import { RefusEnregistrement } from '../../../../web/socle/lib/enregistrement'
 import { nativeBridge } from './bridge'
 
 export interface PontTelechargement {

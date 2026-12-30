@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { PhotosRecues } from '../../../../web/estompe/src/lib/platform'
+import type { PhotosRecues } from '../../../../web/socle/lib/platform'
 import { photosRecues } from './recues'
 
 type Demande = { id: number; op: string; numero: number; position: number }

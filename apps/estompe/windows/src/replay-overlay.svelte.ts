@@ -1,4 +1,4 @@
-import { prefs } from '../../../../web/estompe/src/lib/prefs.svelte'
+import { prefs } from '../../../../web/socle/lib/prefs.svelte'
 import { invoke } from '../../crates/core/ts/tauri'
 import { overlayPosition } from './overlay'
 import { coinOverlay, etatOverlay, tailleOverlay, type EtatOverlay } from './replay'

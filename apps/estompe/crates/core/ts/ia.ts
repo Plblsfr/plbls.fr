@@ -1,4 +1,4 @@
-import type { IaDriver } from '../../../../../web/estompe/src/lib/platform'
+import type { IaDriver } from '../../../../../web/socle/lib/platform'
 import { canal, invoke } from './tauri'
 
 export function iaTauri(importer: boolean): IaDriver {

@@ -1,12 +1,12 @@
 <script lang="ts">
   import { Alerte, Bouton, BoutonIcone, confirmer, EtatVide, Etiquette, Icon, Squelette, Attente, menuFrom } from '@plbls/ui-svelte'
-  import { completerEntete } from '$plbls/lib/entete.svelte'
-  import { fermableParRetour } from '$plbls/lib/retour'
+  import { completerEntete } from '$socle/lib/entete.svelte'
+  import { fermableParRetour } from '$socle/lib/retour'
   import { onMount } from 'svelte'
   import VigieFormulaire from './VigieFormulaire.svelte'
   import { router } from '../../lib/route.svelte'
-  import { messageOf } from '$plbls/lib/ui'
-  import { lireSaisie } from '$plbls/lib/saisies.svelte'
+  import { messageOf } from '$socle/lib/ui'
+  import { lireSaisie } from '$socle/lib/saisies.svelte'
   import { ETATS, vigieApi, type Surveillance } from './api'
 
   let liste = $state.raw<Surveillance[] | null>(null)

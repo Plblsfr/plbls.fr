@@ -1,6 +1,6 @@
 import type { InvokeArgs, InvokeOptions } from '@tauri-apps/api/core'
-import type { EnregistrementDriver } from '../../../../web/estompe/src/lib/platform'
-import { RefusEnregistrement } from '../../../../web/estompe/src/lib/enregistrement'
+import type { EnregistrementDriver } from '../../../../web/socle/lib/platform'
+import { RefusEnregistrement } from '../../../../web/socle/lib/enregistrement'
 
 interface Destination { id: string; chemin: string }
 interface Avancement { id: string; recu: number; total: number | null }

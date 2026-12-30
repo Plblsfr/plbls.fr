@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Alerte, Bouton, BoutonIcone, Icon, Interrupteur, Modal, Progression, Segments } from '@plbls/ui-svelte'
-  import SaisieTouche from '../../../../web/estompe/src/components/SaisieTouche.svelte'
-  import { notify } from '../../../../web/estompe/src/lib/ui'
+  import SaisieTouche from '../../../../web/socle/components/SaisieTouche.svelte'
+  import { notify } from '../../../../web/socle/lib/ui'
   import { invoke } from '../../crates/core/ts/tauri'
   import { changerDossier, choisirDossier } from './montage.svelte'
   import { checkGlobalPtt } from './ptt-global.svelte'

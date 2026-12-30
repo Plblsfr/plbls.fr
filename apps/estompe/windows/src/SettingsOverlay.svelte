@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Alerte, Interrupteur } from '@plbls/ui-svelte'
-  import SaisieTouche from '../../../../web/estompe/src/components/SaisieTouche.svelte'
-  import { prefs } from '../../../../web/estompe/src/lib/prefs.svelte'
+  import SaisieTouche from '../../../../web/socle/components/SaisieTouche.svelte'
+  import { prefs } from '../../../../web/socle/lib/prefs.svelte'
   import { checkGlobalPtt, refusDe } from './ptt-global.svelte'
   import { OVERLAY_POS } from './overlay'
 

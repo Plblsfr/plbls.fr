@@ -1,4 +1,4 @@
-import type { CleCreee, OptionsCle } from '../../../../web/estompe/src/lib/platform'
+import type { CleCreee, OptionsCle } from '../../../../web/socle/lib/platform'
 import { invoke } from '../../crates/core/ts/tauri'
 
 const versB64 = (octets: Iterable<number>) => btoa(String.fromCharCode(...octets)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')

@@ -27,6 +27,6 @@ for (const e of en.filter((e) => e.group !== undefined && e.version <= MAX_VERSI
   rows.push([e.emoji, names[0], names.slice(1), words.join(' '), f?.label ?? e.label, g])
   for (const n of names) codes[n] ??= e.emoji
 }
-writeFileSync(new URL('../../web/estompe/src/blocks/emojis/emoji-data.json', import.meta.url), JSON.stringify(rows))
+writeFileSync(new URL('../../web/apps/estompe/blocks/emojis/emoji-data.json', import.meta.url), JSON.stringify(rows))
 writeFileSync(new URL('../../api/estompe/core/src/emoji/codes.json', import.meta.url), JSON.stringify(codes))
 console.log(rows.length, 'smileys,', Object.keys(codes).length, 'codes')

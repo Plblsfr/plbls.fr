@@ -21,7 +21,7 @@ flowchart LR
 | [`api/sablier`](../../api/sablier/README.md) | API Rust, base `sablier` |
 | [`evenements.rs`](../../api/commun/src/evenements.rs), `emission.rs` | format et envoi des évènements, partagés |
 | [`openapi.yaml`](openapi.yaml) | routes et réponses, vérifiées par un test |
-| `web/estompe/src/sections/sablier` | section « Stats » |
+| `web/apps/stats` | section « Stats » |
 
 ## Qui voit quoi
 

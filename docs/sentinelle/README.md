@@ -53,7 +53,7 @@ La disponibilité des sites est suivie par [Vigie](../vigie/README.md), le NAS p
 - Une mise à jour du système peut déclencher une alerte. Un intrus `root` peut arrêter l'agent : son silence est alors signalé.
 - Les dépendances Gradle ne sont pas analysées. Pages et domaines surveillés : `PRIVEES` et `DOMAINES` d'`analyser.mjs`.
 - Les résultats de l'analyse ne sont pas écrits dans les journaux GitHub, qui sont publics.
-- Conservation : 7 jours, 30 pour les refus, les erreurs et les anomalies. Changer une durée : aussi dans `web/estompe/public/confidentialite.html`.
+- Conservation : 7 jours, 30 pour les refus, les erreurs et les anomalies. Changer une durée : aussi dans `web/plbls/public/confidentialite.html`.
 - Si Sentinelle s'arrête, rien ne part : surveiller son `/healthz` avec Vigie.
 
 ## Mise en service

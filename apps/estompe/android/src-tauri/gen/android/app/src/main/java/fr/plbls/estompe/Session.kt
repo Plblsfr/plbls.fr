@@ -18,7 +18,7 @@ import javax.crypto.spec.GCMParameterSpec
 /**
  * Session de l'app côté natif : le refresh token (qui tourne à chaque usage) vit ici, chiffré par une clé AES du Keystore Android,
  * et ne sort jamais vers le front ; celui-ci (via le canal EstompeSession) et les actions de notification obtiennent un jeton d'accès.
- * L'émetteur Keycloak et l'API sont figés au build (BuildConfig, lus dans web/estompe/.env.android).
+ * L'émetteur Keycloak et l'API sont figés au build (BuildConfig, lus dans web/plbls/.env.android).
  */
 class Session(context: Context) {
   private val prefs = context.applicationContext.getSharedPreferences("session", Context.MODE_PRIVATE)

@@ -20,7 +20,7 @@ Le son reste en mémoire jusqu'à la fin : si la connexion tombe, l'appareil le 
 | Serveur | `api/estompe/dictee`, service `dictee`, joint seulement par `estompe-api` |
 | Relais | bloc `dictee` : `GET /ws/dictee?ticket=…` |
 | Appareil | `apps/estompe/crates/core/src/dictee.rs`, environ 700 Mo à télécharger |
-| Interface | `web/estompe/src/lib/dictee*.ts`, `BoutonDictee.svelte` |
+| Interface | `web/apps/estompe/lib/dictee*.ts`, `BoutonDictee.svelte` |
 
 ## Protocole
 

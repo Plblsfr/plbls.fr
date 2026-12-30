@@ -6,9 +6,9 @@
     "checkJs": false,
     "verbatimModuleSyntax": true,
     "paths": {
-      "$plbls/*": ["../estompe/src/*"],
-      "@platform": ["../estompe/plateforme/src/platform.ts"]
+      "$socle/*": ["../socle/*"],
+      "$apps/*": ["../apps/*"]
     }
   },
-  "include": ["src/**/*.ts", "src/**/*.svelte", "../estompe/src/vite-env.d.ts"]
+  "include": ["src/**/*.ts", "src/**/*.svelte", "../socle/vite-env.d.ts"]
 }

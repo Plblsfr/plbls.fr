@@ -7,7 +7,7 @@ Messagerie écrite et vocale : messages privés, serveurs, salons texte, vocaux 
 | architecture et conventions | [developper.md](developper.md) |
 | routes, évènements | [openapi.yaml](openapi.yaml), [realtime.md](realtime.md) |
 | code de l'API, ajouter un bloc | [api/estompe](../../api/estompe/README.md) |
-| code de l'interface | [web/estompe](../../web/estompe/README.md) |
+| code de l'interface | [web/plbls](../../web/plbls/README.md) |
 | apparence | [direction-artistique.md](direction-artistique.md) |
 | statistiques | [sablier.md](sablier.md) |
 | dictée vocale | [dictee.md](dictee.md) |

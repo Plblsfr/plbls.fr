@@ -18,7 +18,7 @@ flowchart LR
 |---|---|
 | [`api/tirelire`](../../api/tirelire/README.md) | API Rust, base `tirelire` |
 | [`openapi.yaml`](openapi.yaml) | routes et réponses, vérifiées par un test |
-| `web/estompe/src/sections/tirelire` | interface ; appels et types dans `api.ts` |
+| `web/apps/tirelire` | interface ; appels et types dans `api.ts` |
 
 ## Droits et données personnelles
 

@@ -1,5 +1,5 @@
-import { config } from '../../../../../web/estompe/src/lib/config'
-import { router } from '../../../../../web/estompe/src/lib/route.svelte'
+import { config } from '../../../../../web/socle/lib/config'
+import { router } from '../../../../../web/socle/lib/route.svelte'
 
 /** Lien d'un message dans l'app : `hash` (vue de l'app), `open` (navigateur ou application système), null (refusé). */
 export function linkAction(href: string): { hash: string } | { open: string } | null {

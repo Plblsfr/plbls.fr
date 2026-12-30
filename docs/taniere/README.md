@@ -79,4 +79,4 @@ Coolify garde les valeurs. La liste vient de [`variables.toml`](../../variables.
    retiré comme pour les autres API.
 7. Déployer security, aegis, puis Estompe, Sablier, Régie, Vigie, Grenier, Sentinelle et Tanière, puis `web`.
 
-L'interface réutilise des fichiers de `web/estompe/src` : un changement fait là-bas n'arrive ici qu'à la prochaine version de Tanière.
+L'interface réutilise des fichiers de `web/socle` et `web/apps` : un changement fait là-bas n'arrive ici qu'à la prochaine version de Tanière.

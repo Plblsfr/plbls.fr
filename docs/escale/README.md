@@ -20,7 +20,7 @@ flowchart LR
 |---|---|
 | [`api/escale`](../../api/escale/README.md) | API Rust, base `escale` |
 | [`openapi.yaml`](openapi.yaml) | routes et réponses, vérifiées par un test |
-| `web/estompe/src/sections/escale` | interface |
+| `web/apps/voyages` | interface |
 
 ## Droits
 

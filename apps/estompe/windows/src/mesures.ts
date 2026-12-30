@@ -1,4 +1,4 @@
-import type { DonneesSonde, Point } from '../../../../web/estompe/src/lib/sonde'
+import type { DonneesSonde, Point } from '../../../../web/apps/estompe/lib/sonde'
 
 export const FORMAT_MESURES = 'estompe-mesures/1'
 export const PAUSE_MS = 1000

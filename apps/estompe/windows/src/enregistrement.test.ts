@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { OptionsEnregistrement } from '../../../../web/estompe/src/lib/platform'
-import { RefusEnregistrement } from '../../../../web/estompe/src/lib/enregistrement'
+import type { OptionsEnregistrement } from '../../../../web/socle/lib/platform'
+import { RefusEnregistrement } from '../../../../web/socle/lib/enregistrement'
 import { enregistrementWindows } from './enregistrement'
 
 type Appel = { cmd: string; args?: unknown; options?: unknown }

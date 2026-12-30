@@ -1,15 +1,15 @@
 <script lang="ts">
   import { Alerte, BarreActions, Bouton, confirmer, Icon, Interrupteur, Segments } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
-  import BrouillonRepris from '$plbls/components/BrouillonRepris.svelte'
+  import BrouillonRepris from '$socle/components/BrouillonRepris.svelte'
   import { api } from '../../lib/api'
   import { aTraiter, SERVICES } from '../../lib/atraiter.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
-  import { Saisie } from '$plbls/lib/saisies.svelte'
-  import { telecharger } from '$plbls/lib/telechargements.svelte'
-  import { notify } from '$plbls/lib/ui'
-  import type { Report, ReportStatus } from '$plbls/lib/types'
-  import { label, REPORT_CATEGORIES, REPORT_PLATFORMS, REPORT_STATUS } from '$plbls/sections/signalements/libelles'
+  import { Saisie } from '$socle/lib/saisies.svelte'
+  import { telecharger } from '$socle/lib/telechargements.svelte'
+  import { notify } from '$socle/lib/ui'
+  import type { Report, ReportStatus } from '$apps/estompe/lib/types'
+  import { label, REPORT_CATEGORIES, REPORT_PLATFORMS, REPORT_STATUS } from '$socle/lib/signalements'
   import { annonceDe, formatReport } from './fiche'
 
   let { signalement, autres, fail, onchange, onsupprime }: { signalement: Report; autres: Report[]; fail: (e: unknown) => void; onchange: () => void; onsupprime: () => void } = $props()

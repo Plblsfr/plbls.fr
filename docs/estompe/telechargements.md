@@ -1,6 +1,6 @@
 # Téléchargements
 
-**Tout fichier enregistré passe par `telecharger()`** (`web/estompe/src/lib/telechargements.svelte.ts`), jamais par un lien `<a download>`.
+**Tout fichier enregistré passe par `telecharger()`** (`web/socle/lib/telechargements.svelte.ts`), jamais par un lien `<a download>`.
 
 ```mermaid
 flowchart TD
