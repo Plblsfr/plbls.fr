@@ -363,9 +363,33 @@ test('variables : la dernière liste s’affiche tout de suite, les valeurs fra�
   await expect(page.getByRole('region', { name: 'security', exact: true })).toBeVisible()
 })
 
-test('axe : accueil, droits, déploiement et variables', async ({ page }) => {
+test('terminal : la frappe part, l’affichage arrive, et la fin se lit', async ({ page }) => {
   await simuler(page)
-  for (const h of ['/', '/#/droits', '/#/deploiement', '/#/variables']) {
+  let missing: string[] | null = ['TANIERE_SSH_CLE']
+  await page.route('**/api/terminal', (r) => r.fulfill({ json: { missing } }))
+  const recus: string[] = []
+  await page.routeWebSocket('**/api/terminal/session', (ws) => ws.onMessage((m) => {
+    recus.push(String(m))
+    if (typeof m === 'string') return
+    ws.send(Buffer.from(`tapé ${m}`))
+    if (String(m) === 'q') ws.send(JSON.stringify({ end: 'La session est terminée.' }))
+  }))
+  await page.goto('/#/terminal')
+  await page.getByRole('button', { name: 'Ouvrir le terminal' }).click()
+  await expect(page.getByText('TANIERE_SSH_CLE')).toBeVisible()
+  missing = null
+  await page.getByRole('button', { name: 'Ouvrir le terminal' }).click()
+  await expect.poll(() => recus.some((r) => /^{"cols":\d+,"rows":\d+}$/.test(r))).toBe(true)
+  await page.keyboard.press('a')
+  await expect(page.locator('.xterm-rows')).toContainText('tapé a')
+  await page.keyboard.press('q')
+  await expect(page.getByText('La session est terminée.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Rouvrir le terminal' })).toBeVisible()
+})
+
+test('axe : accueil, droits, déploiement, variables et terminal', async ({ page }) => {
+  await simuler(page)
+  for (const h of ['/', '/#/droits', '/#/deploiement', '/#/variables', '/#/terminal']) {
     await page.goto(h)
     await expect(page.locator('.ad-page')).toBeVisible()
     await page.waitForTimeout(400)

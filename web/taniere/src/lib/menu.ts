@@ -16,6 +16,7 @@ export const MENU: { groupe: string; pages: Page[] }[] = [
     { id: 'machines', nom: 'Machines', icone: 'boite', onglets: [['nas', 'NAS'], ['surveillances', 'Surveillances']] },
     { id: 'deploiement', nom: 'Déploiement', icone: 'envoie' },
     { id: 'variables', nom: 'Variables', icone: 'cle' },
+    { id: 'terminal', nom: 'Terminal', icone: 'codeligne' },
     { id: 'bases', nom: 'Bases de données', icone: 'tableau' },
     { id: 'securite', nom: 'Sécurité', icone: 'bouclier' },
     { id: 'journal', nom: 'Journal', icone: 'list', onglets: [['services', 'Services'], ['administration', 'Administration']] },
