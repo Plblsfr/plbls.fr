@@ -17,7 +17,7 @@
 
 <div class="film-page sab" use:garderPlace>
   <div class="sab-page">
-      <p class="sab-note">Un récap par mois et par année terminés, figé le 1er du mois suivant. Le prochain arrive le {prochainRecap(sablier.aujourdhui)}.</p>
+      <p class="sab-note">Un récap par mois, figé le 1er du mois suivant, et un par année, figé fin décembre. Le prochain récap du mois arrive le {prochainRecap(sablier.aujourdhui)}.</p>
     {#if !rangement}
       <Attente titre="Les stats ne s’affichent pas" erreur={sablier.erreurRecaps} reessayer={() => sablier.chargerRecaps()} texte="Lecture des récaps…" />
     {:else if !sablier.recaps?.length}

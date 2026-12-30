@@ -1159,6 +1159,10 @@ services = ["sablier"]
 role = "Port d'écoute"
 services = ["sablier"]
 
+[SABLIER_RECAP_ANNEE_DES]
+role = "Jour de décembre et heure du récap de l'année (12-JJTHH:MM, heure de FUSEAU)"
+services = ["sablier"]
+
 [SABLIER_RECAP_COMPARAISON_MIN]
 role = "Personnes actives sur une stat pour donner un rang dans le récap de l'année"
 services = ["sablier"]

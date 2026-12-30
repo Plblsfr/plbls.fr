@@ -2,7 +2,7 @@ use axum::{
     extract::{Path, State},
     response::Response,
 };
-use chrono::{DateTime, NaiveDate, Utc};
+use chrono::{DateTime, Datelike, NaiveDate, NaiveDateTime, Utc};
 use serde::Serialize;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -48,10 +48,22 @@ impl Genre {
     }
 }
 
-pub fn periodes_closes(aujourd_hui: NaiveDate) -> [(Genre, NaiveDate, NaiveDate); 2] {
+pub fn periodes_a_raconter(
+    maintenant: NaiveDateTime,
+    annee_des: NaiveDateTime,
+) -> [(Genre, NaiveDate, NaiveDate); 2] {
+    let aujourd_hui = maintenant.date();
     [Genre::Mois, Genre::Annee].map(|genre| {
         let (debut, _) = genre.periode().bornes(aujourd_hui);
-        let (du, au) = genre.periode().bornes(debut.pred_opt().unwrap_or(debut));
+        let annee_prete = genre == Genre::Annee
+            && annee_des
+                .with_year(aujourd_hui.year())
+                .is_some_and(|des| maintenant >= des);
+        let (du, au) = genre.periode().bornes(if annee_prete {
+            aujourd_hui
+        } else {
+            debut.pred_opt().unwrap_or(debut)
+        });
         (genre, du, au)
     })
 }
@@ -214,14 +226,15 @@ pub async fn contenu(
 
 pub async fn creer_les_recaps(
     state: &AppState,
-    aujourd_hui: NaiveDate,
+    maintenant: NaiveDateTime,
 ) -> Result<u64, sqlx::Error> {
     let Some(aegis) = state.aegis() else {
         return Ok(0);
     };
     let (pool, cfg) = (state.pool(), state.config());
+    let aujourd_hui = maintenant.date();
     let mut crees = 0;
-    for (genre, du, au) in periodes_closes(aujourd_hui) {
+    for (genre, du, au) in periodes_a_raconter(maintenant, cfg.recap_annee_des) {
         let minimum = match genre {
             Genre::Mois => cfg.recap_jours_min,
             Genre::Annee => cfg.recap_jours_min_annee,
@@ -396,8 +409,19 @@ mod tests {
         }
     }
 
+    fn instant(texte: &str) -> NaiveDateTime {
+        let complet = if texte.contains('T') {
+            texte.to_string()
+        } else {
+            format!("{texte}T00:00")
+        };
+        NaiveDateTime::parse_from_str(&complet, "%Y-%m-%dT%H:%M").unwrap()
+    }
+
     async fn passe(e: &Env, aujourd_hui: &str) -> u64 {
-        creer_les_recaps(&e.state, jour(aujourd_hui)).await.unwrap()
+        creer_les_recaps(&e.state, instant(aujourd_hui))
+            .await
+            .unwrap()
     }
 
     async fn nombre(e: &Env) -> i64 {
@@ -410,7 +434,7 @@ mod tests {
     #[test]
     fn periodes_closes_le_mois_et_l_annee_precedents() {
         let closes = |j: &str| {
-            periodes_closes(jour(j))
+            periodes_a_raconter(instant(j), instant("2001-12-31T07:00"))
                 .map(|(g, du, au)| (g.etiquette(du), du.to_string(), au.to_string()))
         };
         let p = |a: &str, b: &str, c: &str| (a.to_string(), b.to_string(), c.to_string());
@@ -425,6 +449,14 @@ mod tests {
             closes("2027-01-01"),
             [
                 p("2026-12", "2026-12-01", "2026-12-31"),
+                p("2026", "2026-01-01", "2026-12-31")
+            ]
+        );
+        assert_eq!(closes("2026-12-31T06:59")[1].0, "2025");
+        assert_eq!(
+            closes("2026-12-31T07:00"),
+            [
+                p("2026-11", "2026-11-01", "2026-11-30"),
                 p("2026", "2026-01-01", "2026-12-31")
             ]
         );
@@ -701,7 +733,9 @@ mod tests {
         ] {
             ajouter(&e, sub, j, stat, "", n).await;
         }
-        passe(&e, "2027-01-01").await;
+        assert_eq!(passe(&e, "2026-12-31T06:59").await, 1);
+        assert_eq!(passe(&e, "2026-12-31T07:00").await, 3);
+        assert_eq!(passe(&e, "2027-01-01").await, 0);
         let liste = e.get("diane", "/recaps").await.json();
         let annee = liste
             .as_array()

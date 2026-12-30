@@ -76,7 +76,7 @@ sequenceDiagram
 
 ## Récaps
 
-Créés le mois ou l'année d'après, à partir de `SABLIER_RECAP_JOURS_MIN` jours d'activité (`SABLIER_RECAP_JOURS_MIN_ANNEE` pour l'année). Le contenu est figé. Si aegis ne répond pas, la création attend, pour ne pas figer un récap incomplet.
+Le récap d'un mois est créé le mois d'après. Celui de l'année l'est dès `SABLIER_RECAP_ANNEE_DES` (31 décembre à 7 h), avec l'activité connue à cette heure : la fin de la journée n'y est pas. Il faut au moins `SABLIER_RECAP_JOURS_MIN` jours d'activité (`SABLIER_RECAP_JOURS_MIN_ANNEE` pour l'année). Le contenu est figé. Si aegis ne répond pas, la création attend, pour ne pas figer un récap incomplet.
 
 Le récap d'un mois de décembre s'affiche dans un décor de Noël animé : `themeRecap` (`web/apps/stats/recap.ts`) choisit le thème, `RecapNoel.svelte` le dessine. Une fenêtre de l'immeuble est allumée par jour actif.
 
