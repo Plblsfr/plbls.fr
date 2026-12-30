@@ -19,7 +19,7 @@ services:
       - radarr_config:/config
       - ${MEDIAS_DOSSIER:?MEDIAS_DOSSIER est obligatoire (dossier des médias sur le serveur)}:/data:rslave
     expose: ["7878"]
-    networks: [postgres-net, medias, prive-net]
+    networks: [postgres-net, medias-net, prive-net]
 
 volumes:
   radarr_config:
@@ -29,8 +29,7 @@ volumes:
 networks:
   postgres-net:
     external: true
-  medias:
+  medias-net:
     external: true
-    name: ${MEDIAS_NETWORK:?MEDIAS_NETWORK est obligatoire (réseau de la stack média, jamais celui du reverse proxy)}
   prive-net:
     external: true

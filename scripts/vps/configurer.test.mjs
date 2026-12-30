@@ -61,8 +61,8 @@ test('une réponse est contrôlée, gardée telle quelle et jamais redemandée',
 })
 
 test('les réseaux attendus viennent des composes', (t) => {
-  const { sortie } = jouer(t)(`docker() { case "$*" in "network ls"*|info) ;; *) false ;; esac; }; MEDIAS_NETWORK=medias-test PROXY_NETWORK=proxy-test; etape_reseaux`)
-  for (const n of ['plbls-net', 'postgres-net', 'redis-net', 'prive-net', 'medias-test', 'proxy-test']) assert.match(sortie, new RegExp(`manque   Réseau ${n}\\n`))
+  const { sortie } = jouer(t)(`docker() { case "$*" in "network ls"*|info) ;; *) false ;; esac; }; etape_reseaux`)
+  for (const n of ['plbls-net', 'postgres-net', 'redis-net', 'prive-net', 'medias-net', 'web', 'coolify']) assert.match(sortie, new RegExp(`manque   Réseau ${n}\\n`))
 })
 
 test('l’agent n’est posé que si Sentinelle est déployée, dans une version qui le connaît', (t) => {

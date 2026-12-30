@@ -149,14 +149,6 @@ secret = true
 si_changee = "Coupe les appels en cours."
 rotation_jours = 90
 
-[MEDIAS_NETWORK]
-role = "Réseau Docker des médias"
-services = ["entracte", "prowlarr", "qbittorrent", "radarr", "recyclarr", "regie", "sonarr"]
-
-[PROXY_NETWORK]
-role = "Réseau Docker du proxy"
-services = ["keycloak", "livekit", "security"]
-
 [REDIS_PASSWORD]
 role = "Mot de passe de Redis"
 services = ["aegis", "estompe", "redis", "security"]

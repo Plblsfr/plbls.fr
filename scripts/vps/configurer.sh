@@ -209,12 +209,8 @@ etape_reseaux() {
   titre "Réseaux Docker"
   docker_repond || { manque "réseaux : Docker ne répond pas"; return 0; }
   connus="$(docker network ls --format '{{.Name}}')"
-  if [ "$appliquer" = oui ]; then
-    demander PROXY_NETWORK "Réseau du proxy de Coolify" "$(grep -x coolify <<<"$connus" || true)" "$NOM_DOCKER"
-    demander MEDIAS_NETWORK "Réseau de la stack média" "$(grep -m1 media <<<"$connus" || true)" "$NOM_DOCKER"
-  fi
-  noms="$(grep -hB1 'external: true' "$racine"/deploy/{socle,medias,applis}/*.yml | grep -oP '^  \K[a-z-]+-net(?=:)' | sort -u)"
-  for n in $noms ${PROXY_NETWORK-} ${MEDIAS_NETWORK-}; do
+  noms="$(awk '/^[a-z]/ { r = ($1 == "networks:") } r && /^  [a-z0-9_-]+:/ { sub(":.*", ""); print $1 }' "$racine"/deploy/{socle,medias,applis}/*.yml | sort -u)"
+  for n in $noms; do
     if grep -qx "$n" <<<"$connus"; then bon "$n"; else reparer sur "Réseau $n" docker_sans_bruit network create "$n"; fi
   done
 }
