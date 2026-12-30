@@ -39,6 +39,7 @@ import org.maplibre.android.location.LocationComponentActivationOptions
 import org.maplibre.android.location.LocationComponentConstants
 import org.maplibre.android.location.LocationComponentOptions
 import org.maplibre.android.location.OnCameraTrackingChangedListener
+import org.maplibre.android.location.OnLocationCameraTransitionListener
 import org.maplibre.android.location.modes.CameraMode
 import org.maplibre.android.location.modes.RenderMode
 import org.maplibre.android.gestures.StandardScaleGestureDetector
@@ -195,6 +196,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   private var suite: List<Pair<Double, Double>> = emptyList()
   private var cadrage: Vue? = null
   private var zoomChoisi = false
+  private var recentrages = 0
   private var fleche: Fleche? = null
   private var dessin: Dessin? = null
   private var enDessin = false
@@ -658,8 +660,16 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     cadrage = calculerVue()
     appliquerMarges()
     composant.cameraMode = CameraMode.NONE
-    composant.setCameraMode(CameraMode.TRACKING_GPS, TRANSITION_MS, cadrage?.zoom ?: if (guide) ZOOM_GUIDE else ZOOM_SUIVI, null, if (guide) INCLINAISON else 0.0, null)
+    composant.setCameraMode(CameraMode.TRACKING_GPS, TRANSITION_MS, cadrage?.zoom ?: if (guide) ZOOM_GUIDE else ZOOM_SUIVI, null, if (guide) INCLINAISON else 0.0, reprendre(++recentrages))
     deplacee.value = false
+  }
+
+  private fun reprendre(recentrage: Int) = object : OnLocationCameraTransitionListener {
+    override fun onLocationCameraTransitionFinished(mode: Int) = Unit
+
+    override fun onLocationCameraTransitionCanceled(mode: Int) {
+      if (recentrage == recentrages && !zoomChoisi && suit()) recentrer()
+    }
   }
 
   fun zoomer(pas: Double) {
