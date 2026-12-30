@@ -14,7 +14,7 @@
   const services = $derived((sources.data?.services ?? []).map((s) => s.source).sort())
 
   const lu = (cle: string) => router.parametre(cle)
-  const filtres = $derived<Filtres>({ source: lu('source'), level: lu('niveau'), kind: lu('type'), q: lu('q'), ip: lu('ip'), user: lu('compte'), request: lu('requete') })
+  const filtres = $derived<Filtres>({ source: lu('source'), level: lu('niveau'), kind: lu('type'), q: lu('q'), ip: lu('ip'), user: lu('compte'), request: lu('requete'), during: lu('pendant') })
   const cle = $derived(JSON.stringify(filtres))
   const page = new Lecture<PageLignes>(() => sentinelleApi.journal(filtres), 'Impossible de lire le journal pour le moment.')
   let suite = $state(false)
@@ -24,6 +24,7 @@
   const puces = $derived([
     { cle: 'ip', nom: `Adresse ${filtres.ip}`, vu: filtres.ip },
     { cle: 'compte', nom: `Compte ${nomCompte(filtres.user ?? '')}`, vu: filtres.user },
+    { cle: 'pendant', nom: 'Pendant une connexion SSH', vu: filtres.during },
     { cle: 'requete', nom: 'Une seule requête', vu: filtres.request },
   ].filter((p) => p.vu))
   const ton = (l: Ligne) => (l.level === 'ERROR' ? 'danger' : l.level === 'WARN' ? 'attention' : '')
@@ -103,6 +104,7 @@
                   <div class="puces">
                     {#if l.ip}<Puce contour onclick={() => router.regler({ ip: l.ip! })}>Adresse {l.ip}</Puce>{/if}
                     {#if l.user}<Puce contour onclick={() => router.regler({ compte: l.user! })}>Compte {nomCompte(l.user)}</Puce>{/if}
+                    {#if l.details?.genre === 'ssh' && l.details.session}<Puce contour onclick={() => router.regler({ source: '', niveau: '', type: '', q: '', ip: '', compte: '', requete: '', pendant: String(l.id) })}>Ce qui a été fait pendant</Puce>{/if}
                     {#if l.request}<Puce contour onclick={() => router.regler({ requete: l.request! })}>Toute la requête</Puce>{/if}
                   </div>
                 </div>

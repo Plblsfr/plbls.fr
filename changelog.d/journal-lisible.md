@@ -1,4 +1,4 @@
-- [x] Journal de Tanière en clair. Chaque ligne est une phrase, rangée par jour ; une connexion dit l'appareil, le moyen, la durée et si l'adresse est nouvelle. Les alertes des dernières 24 heures sont en haut. Non fait : pays d'une adresse. Non vérifié : agent sur le vrai VPS.
+- [x] Journal de Tanière en clair. Chaque ligne est une phrase, rangée par jour ; une connexion dit l'appareil, le moyen, la durée si l'adresse est nouvelle, et montre ce qui a été fait pendant. Les alertes des dernières 24 heures sont en haut. Non fait : pays d'une adresse. Non vérifié : agent sur le vrai VPS.
 
 ## Note
 Rien

@@ -33,6 +33,12 @@ const TEXTES: [&str; 7] = [
 
 type Habitude = (i64, DateTime<Utc>, Option<DateTime<Utc>>);
 
+const PENDANT: &str = " AND cible = 'vps' AND cible IN ('connexion', 'action', 'consultation', 'vps') AND EXISTS (
+    SELECT FROM lignes c WHERE c.cible = 'vps' AND c.details->>'genre' = 'ssh' AND lignes.le >= c.le
+      AND lignes.le <= COALESCE((SELECT min(f.le) FROM lignes f WHERE f.cible = 'vps' AND f.details->>'genre' = 'ssh_fin'
+        AND f.details->>'session' = c.details->>'session' AND f.details->>'objet' = c.details->>'objet' AND f.le >= c.le) + interval '2 minutes', now())
+      AND c.id = ";
+
 const HABITUDES: &str = "WITH entrees AS (
     SELECT id, le, cible, details, count(*) OVER passe - 1 AS avant, min(le) OVER passe AS depuis FROM lignes
     WHERE cible IN ('connexion', 'vps') AND details->>'genre' IN ('LOGIN', 'ssh') AND ip IS NOT NULL
@@ -155,10 +161,12 @@ pub async fn lister(
         }
     }
     if lu("before").is_none() {
-        let filtres: Vec<String> = ["source", "level", "kind", "q", "ip", "user", "request"]
-            .into_iter()
-            .filter_map(|k| lu(k).map(|v| format!("{k}={}", propre(v, CHAMP_MAX))))
-            .collect();
+        let filtres: Vec<String> = [
+            "source", "level", "kind", "q", "ip", "user", "request", "during",
+        ]
+        .into_iter()
+        .filter_map(|k| lu(k).map(|v| format!("{k}={}", propre(v, CHAMP_MAX))))
+        .collect();
         tracing::info!(target: "consultation", filtres = filtres.join(" "), "consultation du journal");
     }
     for (nom, colonne) in [
@@ -171,6 +179,12 @@ pub async fn lister(
             r.push(format!(" AND {colonne} = "))
                 .push_bind(v.to_string());
         }
+    }
+    if let Some(connexion) = lu("during") {
+        let connexion: i64 = connexion
+            .parse()
+            .map_err(|_| invalide("during : identifiant d'une connexion SSH"))?;
+        r.push(PENDANT).push_bind(connexion).push(")");
     }
     if let Some(mot) = lu("q") {
         let motif = format!("%{}%", commun::sql::echapper_like(&propre(mot, CHAMP_MAX)));

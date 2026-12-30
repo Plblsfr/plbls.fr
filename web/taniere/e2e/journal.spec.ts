@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test } from '@playwright/test'
+import { expect, type Request, test } from '@playwright/test'
 
 const MOI = { sub: 'kc-camille', name: 'Camille', plbls: 'https://plbls.exemple.fr', gateway: 'https://api.exemple.fr/security', version: '0.1.0' }
 const LE = '2026-12-30T'
@@ -33,6 +33,10 @@ test('le journal se lit sur un téléphone, avec ce qui est nouveau et ce qui es
   await expect(ssh.getByText('14 connexions avant celle-ci')).toBeVisible()
   await expect(page.locator('details').nth(2)).toContainText('Nouvelle adresse')
   await expect(page.getByRole('heading', { name: 'Hier' })).toBeVisible()
+  const demande = page.waitForRequest((q: Request) => q.url().includes('during='))
+  await ssh.getByRole('button', { name: 'Ce qui a été fait pendant' }).click()
+  expect(new URL((await demande).url()).search).toBe('?during=90')
+  await expect(page.getByText('Pendant une connexion SSH')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 })

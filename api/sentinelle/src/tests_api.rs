@@ -405,6 +405,26 @@ async fn adresse_habituelle_et_duree_d_une_connexion() {
             (Some(0), Some(10)),
         ]
     );
+    let sudo = |minutes: i64| {
+        suivie(
+            "vps",
+            json!({"source": "vps", "genre": "sudo", "objet": "root", "programme": minutes.to_string(), "timestamp": Utc::now() - TimeDelta::minutes(minutes)}),
+        )
+    };
+    verser(&e, [95, 85, 79, 70, 30].map(sudo).to_vec()).await;
+    for (rang, attendus) in [(6, vec!["79", "85"]), (5, vec!["30"])] {
+        let id = &v["logs"][rang]["id"];
+        let v = e.get("alice", &format!("/logs?during={id}")).await.json();
+        let programmes: Vec<&str> = v["logs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|l| l["details"]["programme"].as_str())
+            .collect();
+        assert_eq!(programmes, attendus, "{rang}");
+    }
+    let r = e.get("alice", "/logs?during=x").await;
+    assert_eq!(r.statut, StatusCode::BAD_REQUEST);
 }
 
 #[tokio::test]
