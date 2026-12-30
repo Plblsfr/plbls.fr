@@ -219,7 +219,6 @@ function titreDe(torrents: Torrent[]): Titre {
   }
 }
 
-/** Réunit les torrents d'un même contenu (cross-seeds) : même taille à l'octet près, ou même nom sans la ponctuation. */
 export function grouper(items: Torrent[]): Titre[] {
   const groupes = new Map<string, Torrent[]>()
   for (const t of items) {
@@ -266,7 +265,6 @@ export function groupCounts(items: Titre[]): Record<TorrentGroup, number> {
   return n
 }
 
-/** Un partage en deux mots, pour la pastille de son tracker. */
 export function etatCopie(t: Torrent): { texte: string; ton: '' | 'att' | 'dgr' | 'off' } {
   const etat = torrentState(t.state)
   if (etat.group === 'error') return { texte: etat.label.toLocaleLowerCase('fr'), ton: 'dgr' }
@@ -292,7 +290,6 @@ export function partsDisque(d: Space): PartDisque[] {
   const reste = Math.max(0, d.total - d.free - connus.reduce((n, p) => n + p.taille, 0))
   return [...connus, { nom: 'Autre', taille: reste, couleur: 'var(--gris-2)' }].filter((p) => p.taille > 0)
 }
-/** Le disque que voit qBittorrent, reconnu à sa place libre (à un centième près). */
 export const disqueDe = (disques: Space[], libre: number | null | undefined) => (libre === null || libre === undefined ? undefined : disques.find((d) => Math.abs(d.free - libre) <= d.total / 100))
 
 const ETA_INFINI = 8_640_000
