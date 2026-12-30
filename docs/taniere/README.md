@@ -140,6 +140,7 @@ rm -r "$d"
 ```
 
 Les quatre lignes affichées vont dans les variables de la ressource `taniere`. Pour couper l'accès : retirer la ligne `taniere` de `~/.ssh/authorized_keys`.
+
 ## Bases de données
 
 ```mermaid
