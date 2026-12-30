@@ -49,7 +49,7 @@ case "$nom" in
     ;;
   recyclarr)
     reglages=$(docker run --rm -e REGIE_RADARR_URL=http://127.0.0.1:7878 -e REGIE_SONARR_URL=http://127.0.0.1:8989 \
-      -e RADARR_API_KEY=essai -e SONARR_API_KEY=essai "$image" config list local)
+      -e RADARR_API_KEY=essai -e SONARR_API_KEY=essai "$image" config list local) || { echo "$reglages"; exit 1; }
     echo "$reglages"
     grep -q '1 Radarr and 1 Sonarr' <<<"$reglages"
     exit 0
