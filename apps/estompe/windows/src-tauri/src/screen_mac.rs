@@ -142,7 +142,7 @@ mod tests {
         for s in &sources {
             println!("{} {} « {} » {} × {}", s.id, s.app, s.title, s.width, s.height);
         }
-        let ecran = sources.iter().find(|s| s.kind == "screen").unwrap();
+        let ecran = sources.iter().find(|s| s.app == "TextEdit").unwrap();
         assert_eq!(crate::capture_mac::thumb(&ecran.id).unwrap()[..2], [0xff, 0xd8]);
         tauri::async_runtime::block_on(async {
             let (_spectateur, mut evenements) = Room::connect(&env("PARTAGE_URL"), &env("PARTAGE_JETON_SPECTATEUR"), RoomOptions::default()).await.unwrap();
@@ -158,7 +158,7 @@ mod tests {
             }
             println!("reçu : {image:?}");
             assert!(image.unwrap().1 <= 720);
-            drapeau.store(true, Ordering::Relaxed);
+            std::process::Command::new("pkill").arg("TextEdit").status().unwrap();
             fini.await.unwrap();
         });
     }

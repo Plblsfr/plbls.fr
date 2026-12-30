@@ -26,7 +26,7 @@ jobs:
             console.log(t + "." + c.createHmac("sha256", "secret").update(t).digest("base64url"))' "$1"; }
           cargo test --lib --features livekit-native
           export PARTAGE_URL=ws://127.0.0.1:7880 PARTAGE_JETON="$(jeton 'a#screen')" PARTAGE_JETON_SPECTATEUR="$(jeton b)"
-          open -a TextEdit; sleep 3
+          open -a TextEdit; sleep 3; export PARTAGE_FENETRE=1
           cargo test --lib --features livekit-native --no-run
           perl -e 'alarm 120; exec @ARGV' cargo test --lib --features livekit-native partage_recu -- --ignored --nocapture
       - if: always()
@@ -56,6 +56,6 @@ jobs:
       - run: |
           rustup target add --toolchain stable aarch64-apple-darwin x86_64-apple-darwin
           npm ci
-          time CI= PROFILE=ci apps/estompe/macos/scripts/release-macos.sh
+          time env -u CI PROFILE=release apps/estompe/macos/scripts/release-macos.sh
           ls -l web/plbls/plateforme/dist-updates
           apps/estompe/macos/scripts/essai-demarrage.sh web/plbls/plateforme/dist-updates/Estompe.dmg "$RUNNER_TEMP/essai"
