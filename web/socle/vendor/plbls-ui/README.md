@@ -1,4 +1,4 @@
-# @plbls/ui 2.0.6
+# @plbls/ui 2.0.7
 
 Copie générée de `packages/ui` par `npm run ui:sync` (script `scripts/sync-ui.mjs` à la racine du dépôt) : ne pas modifier ces fichiers.
 Ils sont dans le dépôt pour que l'application fonctionne hors ligne sans autoriser d'autre origine dans sa CSP.

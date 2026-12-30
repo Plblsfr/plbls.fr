@@ -1,4 +1,4 @@
-/*! @plbls/ui v2.0.6 — MIT */
+/*! @plbls/ui v2.0.7 — MIT */
 export type PlblsTheme = 'light' | 'dark' | 'auto'
 export type PlblsToastType = 'info' | 'succes' | 'erreur'
 
