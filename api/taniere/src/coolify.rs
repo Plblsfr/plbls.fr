@@ -2,15 +2,60 @@ use std::{collections::BTreeMap, time::Duration};
 
 use base64::{Engine, engine::general_purpose::STANDARD};
 use chrono::{DateTime, Utc};
+use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 use reqwest::{Method, StatusCode};
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::config;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+const TACHE: &str = "Commande de Tanière";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub enum Genre {
+    #[serde(rename = "services")]
     Service,
+    #[serde(rename = "applications")]
     Application,
+}
+
+impl Genre {
+    fn racine(self, uuid: &str) -> String {
+        match self {
+            Genre::Service => format!("/services/{uuid}"),
+            Genre::Application => format!("/applications/{uuid}"),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Geste {
+    Start,
+    Stop,
+    Restart,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Conteneur {
+    #[serde(skip)]
+    chemin: String,
+    #[serde(rename = "name")]
+    pub nom: String,
+    #[serde(rename = "status")]
+    pub statut: String,
+}
+
+pub struct Fiche {
+    pub nom: String,
+    pub statut: String,
+    pub conteneurs: Vec<Conteneur>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Sortie {
+    pub state: &'static str,
+    pub output: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -33,11 +78,7 @@ pub struct Variable {
 
 impl Ressource {
     fn racine(&self) -> String {
-        let genre = match self.genre {
-            Genre::Service => "services",
-            Genre::Application => "applications",
-        };
-        format!("/{genre}/{}", self.uuid)
+        self.genre.racine(&self.uuid)
     }
 
     fn chemin(&self) -> String {
@@ -116,6 +157,16 @@ impl Coolify {
                 .json()
                 .await
                 .map_err(|_| "Réponse de Coolify illisible.".into()),
+            StatusCode::BAD_REQUEST => {
+                let v: Value = r.json().await.unwrap_or_default();
+                let raison: String = v["message"]
+                    .as_str()
+                    .unwrap_or("400")
+                    .chars()
+                    .take(300)
+                    .collect();
+                Err(format!("Coolify refuse : {raison}"))
+            }
             s => Err(format!("Coolify a répondu {}.", s.as_u16())),
         }
     }
@@ -233,6 +284,130 @@ impl Coolify {
         Ok(r["deployments"][0]["deployment_uuid"]
             .as_str()
             .map(str::to_string))
+    }
+
+    pub async fn fiche(&self, genre: Genre, uuid: &str) -> Result<Fiche, String> {
+        let r = self.appeler(Method::GET, &genre.racine(uuid)).await?;
+        let texte = |v: &Value, k: &str| v[k].as_str().unwrap_or_default().to_string();
+        let conteneurs = ["applications", "databases"]
+            .into_iter()
+            .flat_map(|sorte| {
+                r[sorte]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(move |c| Conteneur {
+                        chemin: format!("/{sorte}/{}", c["uuid"].as_str().unwrap_or_default()),
+                        nom: texte(c, "name"),
+                        statut: texte(c, "status"),
+                    })
+            })
+            .collect();
+        Ok(Fiche {
+            nom: texte(&r, "name"),
+            statut: texte(&r, "status"),
+            conteneurs,
+        })
+    }
+
+    pub async fn journal(
+        &self,
+        genre: Genre,
+        uuid: &str,
+        conteneur: &str,
+        lignes: u32,
+    ) -> Result<String, String> {
+        let nom = utf8_percent_encode(conteneur, NON_ALPHANUMERIC);
+        let chemin = format!(
+            "{}/logs?lines={lignes}&show_timestamps=true&sub_service_name={nom}",
+            genre.racine(uuid)
+        );
+        let r = self.appeler(Method::GET, &chemin).await?;
+        Ok(r["logs"].as_str().unwrap_or_default().to_string())
+    }
+
+    pub async fn agir(
+        &self,
+        genre: Genre,
+        uuid: &str,
+        conteneur: Option<&Conteneur>,
+        geste: Geste,
+    ) -> Result<(), String> {
+        let verbe = match geste {
+            Geste::Start => "start",
+            Geste::Stop => "stop?docker_cleanup=false",
+            Geste::Restart => "restart",
+        };
+        let chemin = conteneur.map_or("", |c| c.chemin.as_str());
+        self.appeler(
+            Method::POST,
+            &format!("{}{chemin}/{verbe}", genre.racine(uuid)),
+        )
+        .await?;
+        Ok(())
+    }
+
+    pub async fn commander(
+        &self,
+        genre: Genre,
+        uuid: &str,
+        conteneur: &str,
+        commande: &str,
+        secondes: u32,
+    ) -> Result<String, String> {
+        let taches = format!("{}/scheduled-tasks", genre.racine(uuid));
+        let anciennes = self.appeler(Method::GET, &taches).await?;
+        for t in anciennes.as_array().into_iter().flatten() {
+            if t["name"] == TACHE
+                && let Some(id) = t["uuid"].as_str()
+            {
+                self.appeler(Method::DELETE, &format!("{taches}/{id}"))
+                    .await?;
+            }
+        }
+        let mut corps = json!({
+            "name": TACHE, "command": commande, "frequency": "yearly", "timeout": secondes, "enabled": false,
+        });
+        if !conteneur.is_empty() {
+            corps["container"] = json!(conteneur);
+        }
+        let r = self.envoyer(Method::POST, &taches, &corps).await?;
+        let id = r["uuid"]
+            .as_str()
+            .ok_or("Réponse de Coolify illisible.")?
+            .to_string();
+        let lancee = self
+            .appeler(Method::POST, &format!("{taches}/{id}/execute"))
+            .await;
+        if let Err(e) = lancee {
+            self.appeler(Method::DELETE, &format!("{taches}/{id}"))
+                .await
+                .ok();
+            return Err(e);
+        }
+        Ok(id)
+    }
+
+    pub async fn resultat(&self, genre: Genre, uuid: &str, tache: &str) -> Result<Sortie, String> {
+        let chemin = format!("{}/scheduled-tasks/{tache}", genre.racine(uuid));
+        let r = self
+            .appeler(Method::GET, &format!("{chemin}/executions"))
+            .await?;
+        let state = match r[0]["status"].as_str() {
+            Some("success") => "success",
+            Some("failed") => "failed",
+            Some("skipped") => "skipped",
+            _ => "running",
+        };
+        if state != "running"
+            && let Err(e) = self.appeler(Method::DELETE, &chemin).await
+        {
+            tracing::warn!("tâche de Coolify non retirée : {e}");
+        }
+        Ok(Sortie {
+            state,
+            output: r[0]["message"].as_str().unwrap_or_default().to_string(),
+        })
     }
 
     pub async fn deploiement(&self, id: &str) -> Result<String, String> {

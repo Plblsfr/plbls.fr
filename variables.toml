@@ -1335,6 +1335,10 @@ services = ["taniere"]
 role = "Taille d'une image de signalement, en Mo"
 services = ["taniere"]
 
+[TANIERE_COMMANDE_SECONDES]
+role = "Durée au plus d'une commande lancée dans un conteneur"
+services = ["taniere"]
+
 [TANIERE_COOLIFY_URL]
 role = "Adresse de Coolify"
 services = ["taniere"]
@@ -1363,6 +1367,10 @@ services = ["taniere"]
 
 [TANIERE_GRENIER_URL]
 role = "Adresse de Grenier"
+services = ["taniere"]
+
+[TANIERE_JOURNAL_LIGNES]
+role = "Lignes lues dans le journal d'un conteneur"
 services = ["taniere"]
 
 [TANIERE_PORT]

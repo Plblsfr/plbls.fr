@@ -66,6 +66,7 @@ flowchart LR
 | Médias | [Régie](../regie/README.md) |
 | Machines | NAS ([Grenier](../grenier/README.md)), surveillances ([Vigie](../vigie/README.md)) |
 | Déploiement, Variables | Coolify, ci-dessous |
+| Services | état, journal, démarrage, redémarrage, arrêt et commande, ci-dessous |
 | Terminal | SSH du serveur, ci-dessous |
 | Bases de données | serveurs PostgreSQL, ci-dessous |
 | Sécurité, Journal | [Sentinelle](../sentinelle/README.md), changements de droits |
@@ -101,6 +102,21 @@ flowchart LR
 - Le lien se fait par le nom : `deploy/applis/regie-api.yml` et la ressource `regie-api`, ou `plbls-regie`. Tanière ne crée pas de ressource.
 - Une variable exigée (`${NOM:?…}`) sans valeur dans Coolify bloque l'enregistrement.
 - Une valeur écrite en clair dans `environment` de Coolify est cachée, sauf si `variables.toml` la dit non secrète.
+
+## Services
+
+```mermaid
+flowchart LR
+  P[Page Services] -->|état, journal, démarrer, redémarrer, arrêter| T[Tanière]
+  P -->|commande, après une preuve récente| T
+  T -->|API| C[Coolify]
+  C -->|tâche ponctuelle| D[Conteneur]
+```
+
+- Une commande passe par une tâche désactivée de Coolify, « Commande de Tanière », lancée une fois puis supprimée. Si la page se ferme avant la fin, la prochaine commande du même service la supprime. Une seule commande à la fois par service.
+- Le journal de Tanière garde le service, le conteneur et le premier mot de la commande, jamais la suite.
+- Arrêter un service retire ses conteneurs : leur journal est perdu. Sans security ou Keycloak, Tanière ne s'ouvre plus : redémarrer depuis Coolify.
+- Tanière ne s'arrête pas elle-même : passer par Déploiement.
 
 ## Variables
 

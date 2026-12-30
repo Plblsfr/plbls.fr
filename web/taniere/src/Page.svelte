@@ -13,6 +13,7 @@
     medias: () => import('./pages/Medias.svelte'),
     machines: () => import('./pages/Machines.svelte'),
     deploiement: () => import('./pages/Deploiement.svelte'),
+    services: () => import('./pages/Services.svelte'),
     variables: () => import('./pages/Variables.svelte'),
     terminal: () => import('./pages/Terminal.svelte'),
     bases: () => import('./pages/Bases.svelte'),

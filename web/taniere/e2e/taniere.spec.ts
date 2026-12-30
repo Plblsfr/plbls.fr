@@ -387,9 +387,54 @@ test('terminal : la frappe part, l’affichage arrive, et la fin se lit', async 
   await expect(page.getByRole('button', { name: 'Rouvrir le terminal' })).toBeVisible()
 })
 
-test('axe : accueil, droits, déploiement, variables et terminal', async ({ page }) => {
+async function simulerService(page: Page) {
+  const recus: unknown[] = []
+  let etat = 'running:healthy'
+  let prouve = false
+  await page.route('**/api/deploiement/services', (r) => r.fulfill({ json: { services: [{ uuid: 'u1', kind: 'services', name: 'escale', running: true, status: etat }, { uuid: 'u2', kind: 'services', name: 'aegis', running: false, status: 'exited' }], order: null } }))
+  await page.route('**/api/services/services/u1**', (r) => r.fulfill({ json: { name: 'escale', status: etat, own: false, containers: [{ name: 'api', status: etat }, { name: 'photon', status: 'exited' }] } }))
+  await page.route('**/api/services/services/u1/**', (r) => {
+    const q = r.request()
+    const url = new URL(q.url())
+    if (q.method() === 'POST') recus.push(q.postDataJSON())
+    if (url.pathname.endsWith('/journal')) return r.fulfill({ json: { logs: `ligne de ${url.searchParams.get('container')}`, lines: 500 } })
+    if (url.pathname.endsWith('/action')) { etat = 'exited'; return r.fulfill({ status: 204 }) }
+    if (url.pathname.endsWith('/commande')) return prouve ? r.fulfill({ json: { id: 't1' } }) : r.fulfill({ status: 403, json: { error: 'proof_required', message: 'Confirme.' } })
+    return r.fulfill({ json: { state: 'success', output: 'total 0' } })
+  })
+  return { recus, prouver: () => { prouve = true } }
+}
+
+test('services : journal, commande dans un conteneur et arrêt', async ({ page }) => {
   await simuler(page)
-  for (const h of ['/', '/#/droits', '/#/deploiement', '/#/variables', '/#/terminal']) {
+  const { recus, prouver } = await simulerService(page)
+  prouver()
+  await page.goto('/#/services')
+  await expect(page.getByRole('link', { name: 'aegis' })).toContainText('Arrêté')
+  await page.getByRole('link', { name: 'escale' }).click()
+  await expect(page.getByRole('region', { name: 'Journal de api' })).toHaveText('ligne de api')
+  await page.getByRole('textbox', { name: 'Commande dans le conteneur' }).fill('ls -la')
+  await page.getByRole('button', { name: 'Lancer' }).click()
+  await expect(page.getByRole('region', { name: 'Résultat de la commande' })).toHaveText('total 0')
+  await page.getByRole('button', { name: 'Arrêter' }).first().click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Arrêter' }).click()
+  await expect(page.getByText('Arrêté : pas de journal à lire.')).toBeVisible()
+  expect(recus).toEqual([{ container: 'api', command: 'ls -la' }, { action: 'stop', container: '' }])
+})
+
+test('services : une commande demande une preuve récente', async ({ page }) => {
+  await simuler(page)
+  await simulerService(page)
+  await page.goto('/#/services/services/u1')
+  await page.getByRole('textbox', { name: 'Commande dans le conteneur' }).fill('ls')
+  await page.getByRole('button', { name: 'Lancer' }).click()
+  await expect(page.getByRole('dialog', { name: 'Confirme que c’est bien toi' })).toBeVisible()
+})
+
+test('axe : accueil, droits, déploiement, services, variables et terminal', async ({ page }) => {
+  await simuler(page)
+  await simulerService(page)
+  for (const h of ['/', '/#/droits', '/#/deploiement', '/#/services', '/#/services/services/u1', '/#/variables', '/#/terminal']) {
     await page.goto(h)
     await expect(page.locator('.ad-page')).toBeVisible()
     await page.waitForTimeout(400)
