@@ -99,7 +99,7 @@ rotation_jours = 365
 
 [FUSEAU]
 role = "Fuseau horaire"
-services = ["pellicule", "sablier", "vigie", "web"]
+services = ["pellicule", "prowlarr", "qbittorrent", "radarr", "recyclarr", "sablier", "sonarr", "vigie", "web"]
 
 [GATEWAY__PASSKEYS__ANDROID_CERT]
 role = "Empreinte de l'app Android"
@@ -151,11 +151,11 @@ rotation_jours = 90
 
 [MEDIAS_NETWORK]
 role = "Réseau Docker des médias"
-services = ["entracte", "regie"]
+services = ["entracte", "prowlarr", "qbittorrent", "radarr", "recyclarr", "regie", "sonarr"]
 
 [PROXY_NETWORK]
 role = "Réseau Docker du proxy"
-services = ["livekit", "security"]
+services = ["keycloak", "livekit", "security"]
 
 [REDIS_PASSWORD]
 role = "Mot de passe de Redis"
@@ -1072,8 +1072,8 @@ externe = true
 rotation_jours = 365
 
 [REGIE_PROWLARR_URL]
-role = "Adresse de Prowlarr au départ, ensuite réglée dans Médias"
-services = ["regie"]
+role = "Adresse de Prowlarr ; dans Régie au départ, ensuite réglée dans Médias"
+services = ["regie", "qbittorrent"]
 
 [REGIE_QBITTORRENT_CLE]
 role = "Clé de qBittorrent au départ, ensuite réglée dans Médias"
@@ -1093,7 +1093,7 @@ rotation_jours = 365
 
 [REGIE_QBITTORRENT_URL]
 role = "Adresse de qBittorrent"
-services = ["regie"]
+services = ["regie", "qbittorrent"]
 
 [REGIE_QBITTORRENT_UTILISATEUR]
 role = "Compte de qBittorrent, sans clé"
@@ -1108,8 +1108,8 @@ externe = true
 rotation_jours = 365
 
 [REGIE_RADARR_URL]
-role = "Adresse de Radarr au départ, ensuite réglée dans Médias"
-services = ["regie"]
+role = "Adresse de Radarr ; dans Régie au départ, ensuite réglée dans Médias"
+services = ["regie", "recyclarr"]
 
 [REGIE_REGLAGES]
 role = "Dossier des réglages des outils, avec leurs clés"
@@ -1124,8 +1124,8 @@ externe = true
 rotation_jours = 365
 
 [REGIE_SONARR_URL]
-role = "Adresse de Sonarr au départ, ensuite réglée dans Médias"
-services = ["regie"]
+role = "Adresse de Sonarr ; dans Régie au départ, ensuite réglée dans Médias"
+services = ["regie", "recyclarr"]
 
 [REGIE_SUIVI_MS]
 role = "Rythme du suivi, en millisecondes"
@@ -1531,3 +1531,152 @@ services = []
 [VIGIE_PUBLIC_URL]
 role = "Adresse de la page d'état, lue par l'analyse du matin"
 services = []
+
+# Socle
+
+[KEYCLOAK_ADMIN_PASSWORD]
+role = "Mot de passe du premier compte de Keycloak"
+services = ["keycloak"]
+secret = true
+si_changee = "Sans effet une fois Keycloak créé : le changer dans sa console."
+
+[KEYCLOAK_ADMIN_USERNAME]
+role = "Premier compte de Keycloak"
+services = ["keycloak"]
+
+[KEYCLOAK_DB_PASSWORD]
+role = "Mot de passe de la base de Keycloak"
+services = ["keycloak"]
+secret = true
+si_changee = "Changer aussi celui du compte dans PostgreSQL."
+rotation_jours = 180
+
+[KEYCLOAK_DB_URL]
+role = "Adresse JDBC de la base de Keycloak"
+services = ["keycloak"]
+
+[KEYCLOAK_DB_USERNAME]
+role = "Compte de la base de Keycloak"
+services = ["keycloak"]
+
+[KEYCLOAK_HOSTNAME]
+role = "Nom d'hôte public de Keycloak"
+services = ["keycloak"]
+si_changee = "Tout le monde est déconnecté, et KEYCLOAK_ISSUER doit suivre."
+
+[KEYCLOAK_TAG]
+role = "Version de l'image de Keycloak"
+services = ["keycloak"]
+facultative = true
+
+[POSTGRES_DONNEES]
+role = "Dossier des bases sur le serveur"
+services = ["postgres"]
+perte = "Toutes les bases semblent vides tant que l’ancien dossier n’est pas remis"
+
+[POSTGRES_PASSWORD]
+role = "Mot de passe du superutilisateur de PostgreSQL"
+services = ["postgres"]
+secret = true
+si_changee = "Sans effet une fois les bases créées : le changer dans PostgreSQL."
+
+[REDIS_VOLUME]
+role = "Volume de Redis"
+services = ["redis"]
+si_changee = "Tout le monde est déconnecté."
+
+# Médias
+
+[ARR_POSTGRES_PASSWORD]
+role = "Mot de passe du superutilisateur du PostgreSQL des médias"
+services = ["arr-postgres"]
+secret = true
+si_changee = "Sans effet une fois les bases créées : le changer dans PostgreSQL."
+
+[CROSS_SEED_DOSSIER]
+role = "Dossier de la base de cross-seed sur le serveur"
+services = ["qbittorrent"]
+
+[CROSS_SEED_TAG]
+role = "Version de l'image"
+services = ["qbittorrent"]
+facultative = true
+
+[MEDIAS_DOSSIER]
+role = "Dossier des médias sur le serveur"
+services = ["qbittorrent", "radarr", "sonarr"]
+
+[MEDIAS_VOLUMES]
+role = "Début du nom des volumes des outils"
+services = ["prowlarr", "qbittorrent", "radarr", "recyclarr", "sonarr"]
+
+[PGID]
+role = "Groupe propriétaire des médias"
+services = ["prowlarr", "qbittorrent", "radarr", "sonarr"]
+
+[PROWLARR_API_KEY]
+role = "Clé d'API de Prowlarr, pour cross-seed"
+services = ["qbittorrent"]
+secret = true
+externe = true
+
+[PUID]
+role = "Compte propriétaire des médias"
+services = ["prowlarr", "qbittorrent", "radarr", "sonarr"]
+
+[QBIT_PASSWORD]
+role = "Mot de passe de l'interface de qBittorrent, pour cross-seed"
+services = ["qbittorrent"]
+secret = true
+externe = true
+
+[QBIT_USER]
+role = "Compte de l'interface de qBittorrent, pour cross-seed"
+services = ["qbittorrent"]
+
+[RADARR_API_KEY]
+role = "Clé d'API de Radarr, pour Recyclarr"
+services = ["recyclarr"]
+secret = true
+externe = true
+
+[RADARR_DB_PASSWORD]
+role = "Mot de passe des bases de Radarr"
+services = ["radarr"]
+secret = true
+si_changee = "Changer aussi celui du compte radarr dans arr-postgres."
+
+[RECYCLARR_CRON_SCHEDULE]
+role = "Heure de passage de Recyclarr"
+services = ["recyclarr"]
+
+[RECYCLARR_TAG]
+role = "Version de l'image"
+services = ["recyclarr"]
+facultative = true
+
+[SONARR_API_KEY]
+role = "Clé d'API de Sonarr, pour Recyclarr"
+services = ["recyclarr"]
+secret = true
+externe = true
+
+[SONARR_DB_PASSWORD]
+role = "Mot de passe des bases de Sonarr"
+services = ["sonarr"]
+secret = true
+si_changee = "Changer aussi celui du compte sonarr dans arr-postgres."
+
+[VPN_FOURNISSEUR]
+role = "Fournisseur du VPN"
+services = ["qbittorrent"]
+
+[VPN_PAYS]
+role = "Pays de sortie du VPN"
+services = ["qbittorrent"]
+
+[WIREGUARD_PRIVATE_KEY]
+role = "Clé privée du VPN"
+services = ["qbittorrent"]
+secret = true
+externe = true

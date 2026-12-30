@@ -1,0 +1,25 @@
+services:
+  prowlarr:
+    image: lscr.io/linuxserver/prowlarr:3.2.1@sha256:e89b1e7cabe90c1764742170febaaf01bb8feb2e59c1bbcdb76a3db20fd33c3f
+    logging: { driver: json-file, options: { max-size: 20m, max-file: "5" } }
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    environment:
+      PUID: ${PUID:?PUID est obligatoire}
+      PGID: ${PGID:?PGID est obligatoire}
+      TZ: ${FUSEAU:?FUSEAU est obligatoire}
+    volumes: [prowlarr_config:/config]
+    expose: ["9696"]
+    networks: [medias, prive-net]
+
+volumes:
+  prowlarr_config:
+    external: true
+    name: ${MEDIAS_VOLUMES:?MEDIAS_VOLUMES est obligatoire (début du nom des volumes de la stack média)}_prowlarr_config
+
+networks:
+  medias:
+    external: true
+    name: ${MEDIAS_NETWORK:?MEDIAS_NETWORK est obligatoire (réseau de la stack média, jamais celui du reverse proxy)}
+  prive-net:
+    external: true

@@ -100,20 +100,20 @@ build-ui:
 estompe-windows-dev:
     cd apps/estompe/windows/src-tauri && ../../../../node_modules/.bin/tauri dev --config tauri.dev.conf.json
 
-# Dépendances de dev de tous les projets, éphémères (deploy/docker-compose.dev.yml) : Postgres :5432 (postgres/postgres, une base
-# par backend), Redis :6379, Keycloak :8180, Mailpit :8025/:1025, écho :8081, LiveKit :7880. Variables des backends : deploy/dev.env.
+# Dépendances de dev de tous les projets, éphémères (deploy/dev/compose.yml) : Postgres :5432 (postgres/postgres, une base
+# par backend), Redis :6379, Keycloak :8180, Mailpit :8025/:1025, écho :8081, LiveKit :7880. Variables des backends : deploy/dev/dev.env.
 # Valhalla (profil escale) n'en fait pas partie : just escale-valhalla-dev
 dev-up:
-    docker compose -f deploy/docker-compose.dev.yml up -d --wait
+    docker compose -f deploy/dev/compose.yml up -d --wait
 
 dev-down:
-    docker compose -f deploy/docker-compose.dev.yml down
+    docker compose -f deploy/dev/compose.yml down
 
 # Valhalla (voyages d'Escale) sur 127.0.0.1:8002, tuiles gardées dans .dev/valhalla. Premier build de la France : plusieurs heures
 # et 10 à 16 Go de RAM ; une région plus petite : VALHALLA_TILE_URLS=https://download.geofabrik.de/europe/france/bretagne-latest.osm.pbf
 escale-valhalla-dev:
     mkdir -p .dev/valhalla
-    docker compose -f deploy/docker-compose.dev.yml --profile escale up -d valhalla
+    docker compose -f deploy/dev/compose.yml --profile escale up -d valhalla
 
 # security : dépendances de dev en Docker (Redis, Keycloak, Mailpit, écho), gateway en local.
 # Actions : up, start (build puis lance le gateway), stop, down, reset (supprime les volumes), logs, status
@@ -141,78 +141,78 @@ security-test-all: test-security security-coverage (security-dev "up") (security
 
 # aegis : backend sur 127.0.0.1:8091, demande dev-up (Postgres et Redis)
 aegis-dev-run:
-    cd api/aegis && set -a && . ../../deploy/dev.env && set +a && cargo run
+    cd api/aegis && set -a && . ../../deploy/dev/dev.env && set +a && cargo run
 
 aegis-image:
     docker build -f api/aegis/Dockerfile -t aegis:local .
 
 # Entracte : backend sur 127.0.0.1:8092, demande dev-up, le gateway et aegis, ffmpeg
 entracte-dev-run:
-    set -a && . deploy/dev.env && set +a && cargo run -p entracte
+    set -a && . deploy/dev/dev.env && set +a && cargo run -p entracte
 
 entracte-image:
     docker build -f api/entracte/Dockerfile -t entracte:local .
 
 # Sablier : backend sur 127.0.0.1:8095, demande dev-up, le gateway et aegis
 sablier-dev-run:
-    set -a && . deploy/dev.env && set +a && cargo run -p sablier
+    set -a && . deploy/dev/dev.env && set +a && cargo run -p sablier
 
 sablier-image:
     docker build -f api/sablier/Dockerfile -t sablier:local .
 
 # Régie : backend sur 127.0.0.1:8094 ; l'administration passe par taniere-dev-run
 regie-dev-run:
-    set -a && . deploy/dev.env && set +a && cargo run -p regie
+    set -a && . deploy/dev/dev.env && set +a && cargo run -p regie
 
 regie-image:
     docker build -f api/regie/Dockerfile -t regie:local .
 
 # Tirelire : backend sur 127.0.0.1:8096, demande dev-up, le gateway et aegis
 tirelire-dev-run:
-    set -a && . deploy/dev.env && set +a && cargo run -p tirelire
+    set -a && . deploy/dev/dev.env && set +a && cargo run -p tirelire
 
 tirelire-image:
     docker build -f api/tirelire/Dockerfile -t tirelire:local .
 
 # Pellicule : backend sur 127.0.0.1:8100 (envois dans /tmp/pellicule-envois), demande dev-up, le gateway, aegis,
-# un S3 local (PELLICULE_S3_* de deploy/dev.env), ffmpeg, exiftool et heif-convert
+# un S3 local (PELLICULE_S3_* de deploy/dev/dev.env), ffmpeg, exiftool et heif-convert
 pellicule-dev-run:
-    set -a && . deploy/dev.env && set +a && cargo run -p pellicule
+    set -a && . deploy/dev/dev.env && set +a && cargo run -p pellicule
 
 pellicule-image:
     docker build -f api/pellicule/Dockerfile -t pellicule:local .
 
 # Vigie : backend sur 127.0.0.1:8101, demande dev-up ; l'administration passe par taniere-dev-run ; front : npm run dev --workspace web/vigie
 vigie-dev-run:
-    set -a && . deploy/dev.env && set +a && cargo run -p vigie
+    set -a && . deploy/dev/dev.env && set +a && cargo run -p vigie
 
 vigie-image:
     docker build -f api/vigie/Dockerfile -t vigie:local .
 
 # Grenier : backend sur 127.0.0.1:8102, demande dev-up ; l'administration passe par taniere-dev-run
 grenier-dev-run:
-    set -a && . deploy/dev.env && set +a && cargo run -p grenier
+    set -a && . deploy/dev/dev.env && set +a && cargo run -p grenier
 
 grenier-image:
     docker build -f api/grenier/Dockerfile -t grenier:local .
 
 # Sentinelle : backend sur 127.0.0.1:8103, demande dev-up ; l'administration passe par taniere-dev-run
 sentinelle-dev-run:
-    set -a && . deploy/dev.env && set +a && cargo run -p sentinelle
+    set -a && . deploy/dev/dev.env && set +a && cargo run -p sentinelle
 
 sentinelle-image:
     docker build -f api/sentinelle/Dockerfile -t sentinelle:local .
 
 # Tanière : backend sur 127.0.0.1:8104, demande dev-up, le gateway et les services qu'elle administre ; front : npm run dev --workspace web/taniere
 taniere-dev-run:
-    set -a && . deploy/dev.env && set +a && cargo run -p taniere
+    set -a && . deploy/dev/dev.env && set +a && cargo run -p taniere
 
 taniere-image:
     docker build -f api/taniere/Dockerfile -t taniere:local .
 
 # Escale : backend sur 127.0.0.1:8099, demande dev-up, le gateway, aegis et, pour calculer, just escale-valhalla-dev
 escale-dev-run:
-    set -a && . deploy/dev.env && set +a && cargo run -p escale
+    set -a && . deploy/dev/dev.env && set +a && cargo run -p escale
 
 escale-image:
     docker build -f api/escale/Dockerfile -t escale:local .
