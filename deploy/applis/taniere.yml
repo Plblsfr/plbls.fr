@@ -9,10 +9,12 @@ services:
     tmpfs: [/tmp]
     env_file: .env
     expose: ["8080", "8081"]
-    networks: [plbls-net, postgres-net]
+    networks: [plbls-net, postgres-net, coolify]
 
 networks:
   plbls-net:
     external: true
   postgres-net:
+    external: true
+  coolify:
     external: true

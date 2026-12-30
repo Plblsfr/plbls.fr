@@ -49,8 +49,9 @@ flowchart TB
 | `plbls-net` | `applis/`, `redis` et `keycloak` |
 | `postgres-net` | `postgres`, `arr-postgres` et ceux qui y ont une base |
 | `redis-net` | `redis`, `auth-gateway`, `aegis`, `estompe-api`, `entracte-api`, `escale-api`, `sablier-api` |
-| `PROXY_NETWORK` | `auth-gateway`, `livekit` et `keycloak` |
-| `MEDIAS_NETWORK` | la stack média, `entracte-api` et `regie-api` |
+| `web` (proxy) | `keycloak` |
+| `medias-net` | la stack média, `entracte-api` et `regie-api` |
+| `coolify` | `taniere`, pour joindre Coolify |
 | `prive-net` | les interfaces privées des outils : Radarr, Sonarr, Prowlarr, qBittorrent |
 
 Le [script du VPS](vps/README.md) les crée. Aucun service n'en attend un autre pour démarrer.

@@ -56,7 +56,7 @@ flowchart LR
 
 ## Mise en service
 
-1. Régie sur le réseau des médias (`MEDIAS_NETWORK`).
+1. Régie sur le réseau des médias (`medias-net`).
 2. Volume `regie-reglages` sur `REGIE_REGLAGES`. Sans lui, aucun réglage ne s'enregistre.
 3. `TANIERE_TOKEN` (`secret/commun`).
 4. qBittorrent 5.2 ou plus : clé dans Préférences › WebUI › API Key. Avant : `REGIE_QBITTORRENT_UTILISATEUR` et `REGIE_QBITTORRENT_MOT_DE_PASSE`.
