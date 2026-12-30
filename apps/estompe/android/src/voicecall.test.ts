@@ -24,6 +24,15 @@ describe('voiceCall', () => {
     expect(bridge.voiceStop).toHaveBeenCalled()
   })
 
+  it('sorties audio : lues et choisies par le téléphone, aucune avec une ancienne app', () => {
+    expect(voiceCall.sorties?.()).toEqual([])
+    const voiceSortie = vi.fn()
+    vi.stubGlobal('window', { EstompeNative: { ...bridge, voiceSorties: () => '[{"id":"haut-parleur","active":true},{"id":"ecouteur","active":false}]', voiceSortie } })
+    expect(voiceCall.sorties?.()).toEqual([{ id: 'haut-parleur', active: true }, { id: 'ecouteur', active: false }])
+    voiceCall.choisirSortie?.('ecouteur')
+    expect(voiceSortie).toHaveBeenCalledWith('ecouteur')
+  })
+
   it('appel entrant : coupe le micro puis le rétablit, sans toucher un micro déjà coupé', async () => {
     const toggle = vi.spyOn(voice, 'toggleMute').mockImplementation(async () => { voice.muted = !voice.muted })
     voice.state = 'connected'

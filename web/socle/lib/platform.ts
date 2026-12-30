@@ -24,6 +24,7 @@ export interface AuthDriver {
   logout(): Promise<void>
 }
 
+export interface SortieVocale { id: 'haut-parleur' | 'ecouteur' | 'casque'; active: boolean }
 export interface CaptureSource { id: string; kind: 'screen' | 'window'; title: string; app: string; width: number; height: number }
 
 /** Partage natif : liste des écrans et fenêtres, miniatures, capture et publication par le code natif. */
@@ -206,7 +207,11 @@ export interface Platform {
   /** Overlay des participants du vocal : interrupteur dans les contrôles vocaux. */
   voiceOverlay?: { available(): boolean; hidden(): boolean; toggle(): void }
   /** Vocal en cours : la plateforme le garde actif en arrière-plan (`channelId` null : plus de vocal). */
-  voiceCall?: { update(s: { channelId: string | null; muted: boolean; deafened: boolean }): void }
+  voiceCall?: {
+    update(s: { channelId: string | null; muted: boolean; deafened: boolean }): void
+    sorties?(): SortieVocale[]
+    choisirSortie?(id: SortieVocale['id']): void
+  }
   /** Type de connexion (Wi-Fi ou données mobiles), si la plateforme sait le dire. */
   network?: NetworkDriver
   /** Application au premier plan (jeu en cours), si la plateforme sait la détecter. */
