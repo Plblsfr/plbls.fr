@@ -292,6 +292,7 @@ jobs:
       nom: ${{ matrix.image.nom }}
       dockerfile: ${{ matrix.image.dockerfile }}
       candidat: ${{ matrix.image.candidat }}
+      contexte: ${{ matrix.image.contexte }}
 
   ci:
     name: ${{ github.base_ref == 'main' && 'ci (pull request)' || 'ci' }}
