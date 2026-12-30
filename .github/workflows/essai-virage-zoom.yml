@@ -1,0 +1,33 @@
+name: essai-virage-zoom
+on:
+  push:
+    branches: [ci/essai-virage-zoom]
+permissions:
+  contents: read
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        correctif: [avec, sans]
+        essai: [1, 2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: ""
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - if: matrix.correctif == 'sans'
+        run: git checkout origin/develop -- apps/virage/android/app/src/main/java/fr/plbls/virage/Carte.kt
+      - run: apps/virage/android/ci/essayer.sh
+      - if: always()
+        run: grep -hE "TestRunner. (failed|finished)|AssertionError" sortie/logcat.txt
