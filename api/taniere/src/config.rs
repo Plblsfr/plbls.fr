@@ -100,6 +100,8 @@ pub struct Config {
     pub defi_secondes: u64,
     pub journal_lignes: u32,
     pub commande_secondes: u32,
+    pub sauvegarde_frequence: String,
+    pub sauvegarde_copies: u32,
     pub preuve_minutes: u64,
     pub services: HashMap<String, String>,
     pub coolify: Option<Coolify>,
@@ -142,6 +144,8 @@ impl Config {
             verrou_minutes: commun::env::entier_requis(&brut, "TANIERE_VERROU_MINUTES")?,
             journal_lignes: commun::env::entier_requis(&brut, "TANIERE_JOURNAL_LIGNES")?,
             commande_secondes: commun::env::entier_requis(&brut, "TANIERE_COMMANDE_SECONDES")?,
+            sauvegarde_frequence: requis("TANIERE_SAUVEGARDE_FREQUENCE")?,
+            sauvegarde_copies: commun::env::entier_requis(&brut, "TANIERE_SAUVEGARDE_COPIES")?,
             defi_secondes: commun::env::entier_requis(&brut, "TANIERE_DEFI_SECONDES")?,
             preuve_minutes: commun::env::entier_requis(&brut, "TANIERE_PREUVE_MINUTES")?,
             services: SERVICES
@@ -216,13 +220,15 @@ mod tests {
         })
     }
 
-    const REQUIS: [(&str, &str); 31] = [
+    const REQUIS: [(&str, &str); 33] = [
         ("TANIERE_PORT", "8080"),
         ("TANIERE_PUBLIC_PORT", "8081"),
         ("TANIERE_ROLE", "administrateur"),
         ("TANIERE_SSH_PORT", "22"),
         ("TANIERE_JOURNAL_LIGNES", "500"),
         ("TANIERE_COMMANDE_SECONDES", "600"),
+        ("TANIERE_SAUVEGARDE_FREQUENCE", "daily"),
+        ("TANIERE_SAUVEGARDE_COPIES", "7"),
         ("TANIERE_VERROU_MINUTES", "10"),
         ("TANIERE_DEFI_SECONDES", "60"),
         ("TANIERE_PREUVE_MINUTES", "5"),

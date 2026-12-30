@@ -1566,3 +1566,96 @@ async fn le_serveur_se_nettoie_et_son_proxy_ne_s_ecrase_pas() {
         ]
     );
 }
+
+fn coolify_volumes(vus: &Arc<Mutex<Vec<(String, Value)>>>, r: &Requete) -> Reponse {
+    let appel = format!("{} {}", r.methode, r.chemin.replace("/api/v1", ""));
+    if r.methode != "GET" {
+        let corps = serde_json::from_slice(&r.corps).unwrap_or_default();
+        vus.lock().unwrap().push((appel.clone(), corps));
+    }
+    let introuvable = |m: &str| (404, vec![], json!({"message": m}).to_string().into());
+    match appel.as_str() {
+        "GET /s3-storages" => rend(
+            &json!([{"uuid": "s3", "name": "Ailleurs", "secret": "cle", "is_usable": true},
+            {"uuid": "casse", "name": "Cassé", "is_usable": false}]),
+        ),
+        "GET /services/u1/storages" => {
+            let v = |id: &str, sorte: &str, hote: Value| json!({"uuid": id, "name": format!("u1_{id}"), "mount_path": "/data", "resource_type": sorte, "host_path": hote});
+            rend(
+                &json!({"persistent_storages": [v("neuf", "application", Value::Null), v("fait", "application", Value::Null),
+                v("vieux", "application", Value::Null), v("pg", "database", Value::Null), v("hote", "application", json!("/srv"))], "file_storages": []}),
+            )
+        }
+        "GET /services/u1/storages/neuf/backups/executions" => {
+            introuvable("Storage backup schedule not found.")
+        }
+        "GET /services/u1/storages/fait/backups/executions" => rend(&json!({"executions": [
+            {"uuid": "e1", "status": "success", "size": 12, "s3_uploaded": true, "created_at": "2026-01-02T03:04:05Z", "filename": "/secret"}]})),
+        a if a.starts_with("GET") => introuvable("Not found."),
+        _ => rend(&json!({})),
+    }
+}
+
+#[tokio::test]
+async fn un_volume_part_vers_le_s3_sans_toucher_a_l_existant() {
+    let vus = Arc::<Mutex<Vec<(String, Value)>>>::default();
+    let v = vus.clone();
+    let Some(e) = env_avec(move |r| coolify_volumes(&v, r)).await else {
+        return;
+    };
+    let base = "/api/services/services/u1/volumes";
+    assert_eq!(e.get("alice", base).await.statut, StatusCode::FORBIDDEN);
+    let r = e.get("root", base).await;
+    assert!(!r.texte().contains("cle") && !r.texte().contains("/secret"));
+    let v = r.json();
+    assert_eq!(v["storages"], json!([{"id": "s3", "name": "Ailleurs"}]));
+    let etats: Vec<(&str, &str)> = v["volumes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| (v["name"].as_str().unwrap(), v["state"].as_str().unwrap()))
+        .collect();
+    assert_eq!(
+        etats,
+        [
+            ("neuf", "none"),
+            ("fait", "scheduled"),
+            ("vieux", "unknown"),
+            ("pg", "database")
+        ]
+    );
+    assert_eq!(v["volumes"][1]["runs"][0]["s3"], true);
+
+    let programmer = |id: &str| {
+        let (e, chemin) = (&e, format!("{base}/{id}"));
+        async move {
+            e.envoyer("root", "PUT", &chemin, &json!({"storage": "s3"}))
+                .await
+                .statut
+        }
+    };
+    for (id, statut) in [
+        ("neuf", StatusCode::NO_CONTENT),
+        ("fait", StatusCode::CONFLICT),
+        ("vieux", StatusCode::CONFLICT),
+        ("pg", StatusCode::BAD_REQUEST),
+        ("hote", StatusCode::BAD_REQUEST),
+    ] {
+        assert_eq!(programmer(id).await, statut, "{id}");
+    }
+    let copie = e
+        .envoyer("root", "POST", &format!("{base}/fait/copie"), &json!({}))
+        .await;
+    assert_eq!(copie.statut, StatusCode::NO_CONTENT);
+    let attendu = json!({"frequency": "daily", "save_s3": true, "s3_storage_uuid": "s3", "disable_local_backup": true, "retention_amount_s3": 7});
+    assert_eq!(
+        *vus.lock().unwrap(),
+        [
+            ("PUT /services/u1/storages/neuf/backups".into(), attendu),
+            (
+                "POST /services/u1/storages/fait/backups/run".into(),
+                Value::Null
+            ),
+        ]
+    );
+}

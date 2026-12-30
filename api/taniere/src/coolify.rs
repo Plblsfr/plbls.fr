@@ -10,6 +10,9 @@ use serde_json::{Value, json};
 use crate::config;
 
 const TACHE: &str = "Commande de Tanière";
+const SANS_PROGRAMME: &str = "Storage backup schedule not found.";
+const REFUS: &str = "Coolify refuse : ";
+const COPIES_LUES: u32 = 5;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub enum Genre {
@@ -44,6 +47,12 @@ pub struct Conteneur {
     pub nom: String,
     #[serde(rename = "status")]
     pub statut: String,
+}
+
+pub enum Programme {
+    Inconnu,
+    Absent,
+    Present(Vec<Value>),
 }
 
 pub struct Fiche {
@@ -157,15 +166,15 @@ impl Coolify {
                 .json()
                 .await
                 .map_err(|_| "Réponse de Coolify illisible.".into()),
-            StatusCode::BAD_REQUEST => {
+            StatusCode::BAD_REQUEST | StatusCode::NOT_FOUND => {
                 let v: Value = r.json().await.unwrap_or_default();
                 let raison: String = v["message"]
                     .as_str()
-                    .unwrap_or("400")
+                    .unwrap_or("sans raison")
                     .chars()
                     .take(300)
                     .collect();
-                Err(format!("Coolify refuse : {raison}"))
+                Err(format!("{REFUS}{raison}"))
             }
             s => Err(format!("Coolify a répondu {}.", s.as_u16())),
         }
@@ -408,6 +417,60 @@ impl Coolify {
             state,
             output: r[0]["message"].as_str().unwrap_or_default().to_string(),
         })
+    }
+
+    pub async fn volumes(&self, genre: Genre, uuid: &str) -> Result<Vec<Value>, String> {
+        let chemin = format!("{}/storages", genre.racine(uuid));
+        let r = self.appeler(Method::GET, &chemin).await?;
+        let nommes = r["persistent_storages"].as_array().into_iter().flatten();
+        Ok(nommes
+            .filter(|v| v["host_path"].as_str().is_none_or(str::is_empty))
+            .cloned()
+            .collect())
+    }
+
+    pub async fn stockages(&self) -> Result<Vec<Value>, String> {
+        let r = self.appeler(Method::GET, "/s3-storages").await?;
+        let tous = r.as_array().into_iter().flatten();
+        Ok(tous.filter(|s| s["is_usable"] == true).cloned().collect())
+    }
+
+    pub async fn copies(
+        &self,
+        genre: Genre,
+        uuid: &str,
+        volume: &str,
+    ) -> Result<Programme, String> {
+        let chemin = format!(
+            "{}/storages/{volume}/backups/executions?per_page={COPIES_LUES}",
+            genre.racine(uuid)
+        );
+        match self.appeler(Method::GET, &chemin).await {
+            Ok(r) => Ok(r["executions"]
+                .as_array()
+                .map_or(Programme::Inconnu, |l| Programme::Present(l.clone()))),
+            Err(e) if e.ends_with(SANS_PROGRAMME) => Ok(Programme::Absent),
+            Err(e) if e.starts_with(REFUS) => Ok(Programme::Inconnu),
+            Err(e) => Err(e),
+        }
+    }
+
+    pub async fn programmer(
+        &self,
+        genre: Genre,
+        uuid: &str,
+        volume: &str,
+        reglages: &Value,
+    ) -> Result<(), String> {
+        let chemin = format!("{}/storages/{volume}/backups", genre.racine(uuid));
+        self.envoyer(Method::PUT, &chemin, reglages).await?;
+        Ok(())
+    }
+
+    pub async fn copier(&self, genre: Genre, uuid: &str, volume: &str) -> Result<(), String> {
+        let chemin = format!("{}/storages/{volume}/backups/run", genre.racine(uuid));
+        self.appeler(Method::POST, &chemin).await?;
+        Ok(())
     }
 
     pub async fn serveurs(&self) -> Result<Vec<Value>, String> {
