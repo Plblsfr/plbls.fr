@@ -22,7 +22,7 @@ le serveur loopback (port choisi par l'OS), donc rien n'entre en conflit.
 
 ## Construire
 
-Prérequis : ceux de l'app Windows (voir `web/estompe/README.md`) ; la compilation croisée depuis Linux/WSL utilise mingw et NSIS.
+Prérequis : ceux de l'app Windows (voir `web/plbls/README.md`) ; la compilation croisée depuis Linux/WSL utilise mingw et NSIS.
 
 ```sh
 npm ci

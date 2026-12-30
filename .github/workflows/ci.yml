@@ -83,8 +83,8 @@ jobs:
           pipx install "ruff==${RUFF_VERSION}"
           just lint
       - name: Audit des dépendances d'Estompe
-        if: contains(fromJSON(needs.plan.outputs.plan).espaces, 'web/estompe')
-        run: npm audit --omit=dev --audit-level=high --workspace web/estompe
+        if: contains(fromJSON(needs.plan.outputs.plan).espaces, 'web/plbls')
+        run: npm audit --omit=dev --audit-level=high --workspace web/plbls
       - name: Types, tests et build des projets touchés
         env:
           ESPACES: ${{ join(fromJSON(needs.plan.outputs.plan).espaces, ' ') }}
@@ -114,14 +114,14 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npm exec --workspace web/estompe -- playwright install --with-deps chromium
+      - run: npm exec --workspace web/plbls -- playwright install --with-deps chromium
       - name: Sections de l'app (API simulées)
         if: fromJSON(needs.plan.outputs.plan).e2e_sections
         env:
           SECTIONS: ${{ matrix.sections }}
         run: |
           for section in $SECTIONS; do
-            npm run "e2e:$section" --workspace web/estompe
+            npm run "e2e:$section" --workspace web/plbls
           done
       - name: Page d'état de Vigie (API simulée)
         if: fromJSON(needs.plan.outputs.plan).e2e_vigie && strategy.job-index == 0
@@ -258,9 +258,9 @@ jobs:
             target
           key: rust-test-v2-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
           restore-keys: rust-test-v2-
-      - run: npm exec --workspace web/estompe -- playwright install --with-deps chromium
+      - run: npm exec --workspace web/plbls -- playwright install --with-deps chromium
       - name: Messagerie et vocal de bout en bout (PostgreSQL, LiveKit, vraie API, vrai navigateur)
-        run: npm run e2e --workspace web/estompe
+        run: npm run e2e --workspace web/plbls
 
   natif:
     needs: plan

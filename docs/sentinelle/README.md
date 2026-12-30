@@ -80,7 +80,7 @@ Dans Tanière, pages « Sécurité » et « Journal » (jeton `TANIERE_TOKEN`) :
 service, type, gravité, texte, adresse IP, compte ou requête. Code : `web/taniere/src/sections/sentinelle`.
 
 Les lignes courantes sont gardées 7 jours ; les refus, les erreurs, les types suivis ci-dessus et les anomalies 30 jours. Changer une durée : aussi dans
-`web/estompe/public/confidentialite.html`.
+`web/plbls/public/confidentialite.html`.
 
 ## Mise en service
 

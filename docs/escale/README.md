@@ -10,7 +10,7 @@ partage le relisent à l'ouverture.
 | [`api/escale`](../../api/escale/README.md) | API Rust (axum, sqlx), membre du workspace Cargo, base `escale` de PostgreSQL : voyages, calcul, imports |
 | [`openapi.yaml`](openapi.yaml) | routes, vérifiées par un test : chaque route du code y figure, et rien d'autre |
 | [`deploy/escale/.env.example`](../../deploy/escale/.env.example) | secrets du service `escale-api` de [`deploy/escale/docker-compose.escale-api.yml`](../../deploy/escale/docker-compose.escale-api.yml) |
-| `web/estompe/src/sections/escale` | section Voyages de l'app Estompe, décrite dans [`web/estompe/README.md`](../../web/estompe/README.md) |
+| `web/apps/voyages` | section Voyages de l'app Estompe, décrite dans [`web/plbls/README.md`](../../web/plbls/README.md) |
 
 Le service `valhalla` du compose ([`deploy/README.md`](../../deploy/README.md)) calcule les itinéraires ; seul `escale-api` le joint.
 
@@ -37,7 +37,7 @@ requête modifiante avec cookie doit porter une `Origin` de `ESCALE_ALLOWED_ORIG
 
 MapLibre GL JS affiche le Plan IGN vectoriel : les tuiles, sprites et glyphes viennent directement de la Géoplateforme
 (`https://data.geopf.fr/`, gratuite, sans clé), le style est une copie du style IGN `PLAN.IGN/standard.json` hébergée par l'app
-(`web/estompe/public/voyages/plan-ign.json`) et décliné en variante sombre selon le thème d'Estompe. Ni tuile OpenStreetMap ni Google.
+(`web/plbls/public/voyages/plan-ign.json`) et décliné en variante sombre selon le thème d'Estompe. Ni tuile OpenStreetMap ni Google.
 La recherche d'adresse passe par le géocodage de la Géoplateforme. Attribution affichée : « © IGN – Plan IGN · itinéraire Valhalla,
 données © contributeurs OpenStreetMap ». La carte ne fonctionne qu'en ligne.
 

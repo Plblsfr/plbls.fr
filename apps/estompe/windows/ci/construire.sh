@@ -2,7 +2,7 @@
 set -euo pipefail
 racine="$(cd "$(dirname "$0")/../../../.." && pwd)"
 cd "$racine"
-updates=web/estompe/plateforme/dist-updates
+updates=web/plbls/plateforme/dist-updates
 mkdir -p "$HOME/.cargo/registry" "$HOME/.cargo/git" sortie/release
 
 docker run --rm -v "$racine:$racine" -w "$racine" \

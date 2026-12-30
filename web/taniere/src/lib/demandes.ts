@@ -1,6 +1,6 @@
 import { confirmer } from '@plbls/ui-svelte'
-import { notify } from '$plbls/lib/ui'
-import type { DemandeAcces } from '$plbls/lib/types'
+import { notify } from '$socle/lib/ui'
+import type { DemandeAcces } from '$apps/estompe/lib/types'
 import { ecrire, enc, executer } from './acces.svelte'
 import { aTraiter } from './atraiter.svelte'
 import { PLBLS } from './droits'

@@ -487,10 +487,10 @@ Valeurs non secrètes dans [`plbls.env`](../../plbls.env), secrets dans Vault ([
 
 ## Section web
 
-La section « Stats » de l'app d'Estompe (`web/estompe/src/sections/sablier`, route `#/stats`) lit ces routes : elle s'affiche avec
+La section « Stats » de l'app d'Estompe (`web/apps/stats`, route `#/stats`) lit ces routes : elle s'affiche avec
 `sablier:access` d'après `GET /me`. Chiffres par période, page des trophées, récap en histoire,
 pastille (`GET /unseen`, `POST /seen`), partage (`GET`/`PUT /sharing`) et bloc du profil (`GET /profiles/{user}`) : voir
-[`web/estompe/README.md`](../../web/estompe/README.md), « Section Stats ». Le front rédige tous les textes à partir des totaux et des
+[`web/plbls/README.md`](../../web/plbls/README.md), « Section Stats ». Le front rédige tous les textes à partir des totaux et des
 `highlights`, et lit le nom des salons dans ce que la personne peut voir.
 
 « Partage et données » porte aussi l'export (`GET /export`, enregistré en fichier), l'effacement (`DELETE /data`, après avoir écrit

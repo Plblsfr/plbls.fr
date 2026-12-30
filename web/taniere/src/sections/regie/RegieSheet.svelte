@@ -2,11 +2,11 @@
   import { Attente, Icon, EtatVide, Segments, Bouton } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
   import { ApiError } from '../../lib/api'
-  import { completerEntete } from '$plbls/lib/entete.svelte'
-  import { garderPlace } from '$plbls/lib/place.svelte'
-  import { DELAI_RECHERCHE, RechercheVive } from '$plbls/lib/recherche.svelte'
+  import { completerEntete } from '$socle/lib/entete.svelte'
+  import { garderPlace } from '$socle/lib/place.svelte'
+  import { DELAI_RECHERCHE, RechercheVive } from '$socle/lib/recherche.svelte'
   import { hrefs, lieu, router } from '../../lib/route.svelte'
-  import { messageOf, notify } from '$plbls/lib/ui'
+  import { messageOf, notify } from '$socle/lib/ui'
   import { LIBRARIES, regieApi, serviceName, sheetGroups, sheetText, sheetTitle, type LibraryKey, type LibraryTitle, type Sheet } from './regie'
 
   const adresse = $derived(lieu())

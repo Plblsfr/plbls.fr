@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Alerte, Attente, BarreActions, Bouton, BoutonIcone, duree, EtatVide, pluriel, Segments } from '@plbls/ui-svelte'
-  import { Lecture } from '$plbls/lib/lecture.svelte'
-  import { notify } from '$plbls/lib/ui'
+  import { Lecture } from '$socle/lib/lecture.svelte'
+  import { notify } from '$socle/lib/ui'
   import Plateau from '../components/Plateau.svelte'
   import { requestAt } from '../lib/api'
   import { deplacer, reprendre } from '../lib/plateau'

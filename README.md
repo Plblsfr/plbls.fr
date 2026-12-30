@@ -17,7 +17,7 @@ L'infrastructure (Keycloak, PostgreSQL, stack média) est dans un dépôt privé
 
 ## npm
 
-Un seul workspace npm à la racine (`packages/ui`, `packages/ui-svelte`, `packages/deepmerge`, `web/estompe`, `web/vigie`, `web/taniere`), un seul `package-lock.json`
+Un seul workspace npm à la racine (`packages/ui`, `packages/ui-svelte`, `packages/deepmerge`, `web/plbls`, `web/vigie`, `web/taniere`), un seul `package-lock.json`
 et une seule version de Node, celle de `.nvmrc` (reprise par les `engines`, la CI et les images Docker ; `node scripts/check-node.mjs` le vérifie).
 
 ```sh

@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { msgOverlaySize, msgToastView, msgToastWanted, MSG_TOAST_SIZE, overlayItems, overlayPosition, overlayVisible, overlaySize, pushMsgToast, sendMsgReply, type MsgToast, type OverlayItem } from './overlay'
-import { avatars } from '../../../../web/estompe/src/blocks/avatars/avatars.svelte'
+import { avatars } from '../../../../web/apps/estompe/blocks/avatars/avatars.svelte'
 
-vi.mock('../../../../web/estompe/src/lib/api', () => ({
+vi.mock('../../../../web/apps/estompe/lib/api', () => ({
   api: {
     avatars: vi.fn(async () => ({ u1: 3 })),
     serverAvatars: vi.fn(),

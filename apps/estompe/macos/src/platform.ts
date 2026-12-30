@@ -1,4 +1,4 @@
-import type { Platform } from '../../../../web/estompe/src/lib/platform'
+import type { Platform } from '../../../../web/socle/lib/platform'
 import { setupLinks } from '../../crates/core/ts/liens'
 import { debugStore, invoke } from '../../crates/core/ts/tauri'
 import { auth } from '../../windows/src/auth'

@@ -6,14 +6,14 @@
   "build": {
     "beforeBuildCommand": {
       "script": "node ../../apps/estompe/windows/scripts/fetch-ffmpeg.mjs && npm run build -- --mode windows",
-      "cwd": "../../../../web/estompe"
+      "cwd": "../../../../web/plbls"
     },
     "beforeDevCommand": {
       "script": "npm run dev -- --mode windows",
-      "cwd": "../../../../web/estompe"
+      "cwd": "../../../../web/plbls"
     },
     "devUrl": "http://localhost:5173",
-    "frontendDist": "../../../../web/estompe/dist"
+    "frontendDist": "../../../../web/plbls/dist"
   },
   "app": {
     "windows": [

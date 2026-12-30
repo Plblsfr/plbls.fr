@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Icon, confirmer, Bouton } from '@plbls/ui-svelte'
   import { ApiError } from '../../lib/api'
-  import { notify } from '$plbls/lib/ui'
+  import { notify } from '$socle/lib/ui'
   import RegieImport from './RegieImport.svelte'
   import { envois, envoyerDepot } from './regie.svelte'
   import { bytes, depositComplete, depositState, fileName, invalidFiles, matchFiles, percent, regieApi, serviceName, type Deposit, type DepositFile } from './regie'

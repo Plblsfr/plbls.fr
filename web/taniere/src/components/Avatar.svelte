@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { initials } from '$plbls/lib/format'
+  import { initials } from '$socle/lib/format'
   import { teinte } from '../lib/acces.svelte'
 
   let { nom, cle = nom, taille = '' }: { nom: string; cle?: string; taille?: 'sm' | 'lg' | '' } = $props()

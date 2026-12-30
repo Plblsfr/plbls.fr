@@ -265,4 +265,4 @@ Le verrouillage arrête les sessions et le routeur.
 ## Code
 
 - Rust : `apps/estompe/crates/core/src/ia/` (`coffre`, `moteur`, `modeles`, `materiel`, `bibliotheque` pour Android, `atelier`, commandes `ia_*` et `atelier_*`), import par la fenêtre de Windows dans `apps/estompe/windows/src-tauri/src/telechargements.rs`.
-- Front : `web/estompe/src/sections/ia/`, pilote `platform.ia` (`apps/estompe/crates/core/ts/ia.ts`), espace déclaré dans `apps/estompe/windows/src/platform.ts` et `apps/estompe/android/src/platform.ts`.
+- Front : `web/apps/ia/`, pilote `platform.ia` (`apps/estompe/crates/core/ts/ia.ts`), espace déclaré dans `apps/estompe/windows/src/platform.ts` et `apps/estompe/android/src/platform.ts`.

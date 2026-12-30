@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { combinaison, touchesLisibles } from '../../../../web/estompe/src/lib/touches'
+import { combinaison, touchesLisibles } from '../../../../web/socle/lib/touches'
 import {
   ajouterJeu, ajouterMessage, avecVoix, clipsALiberer, coinOverlay, dateClip, decisionEnvoi, detailsClip, DEFAUTS, dureeClip, dureeTampon, ecrireReglages, ETAT_INITIAL, etatOverlay, GO, jeuxDe, jeuxProposes, libelleMicro, lireReglages,
   messageClip, messageErreur, messageEtat, montagesTouches, nomComplet, nomDonne, nomExecutable, nomJeu, partUtilisee, phraseDossier, phraseEtat, plageClips, quand, raccourciPris, reglagesMoteur, sousTitreClip, taille, tailleOverlay,

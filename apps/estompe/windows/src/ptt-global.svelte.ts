@@ -1,6 +1,6 @@
 /** Raccourci global du push-to-talk (app Windows) : la touche reste active quand une autre fenêtre a le focus. */
-import type { GlobalPttDriver } from '../../../../web/estompe/src/lib/platform'
-import { touchesLisibles } from '../../../../web/estompe/src/lib/touches'
+import type { GlobalPttDriver } from '../../../../web/socle/lib/platform'
+import { touchesLisibles } from '../../../../web/socle/lib/touches'
 
 const refus = $state<Record<string, string>>({})
 export const refusDe = (code: string) => refus[code] ?? ''

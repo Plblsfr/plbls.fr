@@ -1,7 +1,7 @@
 <script lang="ts">
   import { BoutonIcone, EntetePage, fermableParRetour, Icon, pluriel, Segments } from '@plbls/ui-svelte'
-  import { complement } from '$plbls/lib/entete.svelte'
-  import { garderPlace } from '$plbls/lib/place.svelte'
+  import { complement } from '$socle/lib/entete.svelte'
+  import { garderPlace } from '$socle/lib/place.svelte'
   import Avatar from './components/Avatar.svelte'
   import Logo from './components/Logo.svelte'
   import Rechercher from './components/Rechercher.svelte'

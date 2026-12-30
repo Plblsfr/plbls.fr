@@ -1,15 +1,15 @@
 <script lang="ts">
   import { Icon, EtatVide, Etiquette, Attente } from '@plbls/ui-svelte'
-  import { completerEntete } from '$plbls/lib/entete.svelte'
+  import { completerEntete } from '$socle/lib/entete.svelte'
   import { untrack } from 'svelte'
   import { api } from '../../lib/api'
-  import { REPORT_CATEGORIES, REPORT_PLATFORMS, REPORT_STATUS, label } from '$plbls/sections/signalements/libelles'
+  import { REPORT_CATEGORIES, REPORT_PLATFORMS, REPORT_STATUS, label } from '$socle/lib/signalements'
   import FicheSignalement from './FicheSignalement.svelte'
   import { SERVICES } from '../../lib/atraiter.svelte'
   import { router } from '../../lib/route.svelte'
-  import { Lecture } from '$plbls/lib/lecture.svelte'
-  import { messageOf } from '$plbls/lib/ui'
-  import type { Report, ReportStatus } from '$plbls/lib/types'
+  import { Lecture } from '$socle/lib/lecture.svelte'
+  import { messageOf } from '$socle/lib/ui'
+  import type { Report, ReportStatus } from '$apps/estompe/lib/types'
 
   let { fail }: { fail: (e: unknown) => void } = $props()
 

@@ -41,7 +41,7 @@ par les fusions en attente depuis la précédente PR de livraison :
 Une journée de 20 correctifs et 3 fonctionnalités donne donc 1.0.0 → 1.1.0. Le nombre dépend du moment où l'on livre, plus de celui des fusions.
 
 Détails :
-- Éléments concernés = dossiers modifiés par la fusion : `api/estompe/` → api ; `web/estompe/` (front web, PWA et image `plateforme/`),
+- Éléments concernés = dossiers modifiés par la fusion : `api/estompe/` → api ; `web/plbls/` (front web, PWA et image `plateforme/`),
   `apps/estompe/windows/`, `apps/estompe/android/` et `apps/estompe/crates/` → app, une seule version pour toutes les interfaces.
   Un élément absent de `.version` part de 0.0.0.
 - Services : `api/<service>/` → ce service (et `web/vigie/` → vigie, `web/taniere/` → taniere) ; `api/commun/` → tous les services Rust ; `packages/ui/` → ui.
@@ -80,7 +80,7 @@ Détails :
   L'API refuse (426) les clients sous `minVersion` dès son déploiement. Sans forçage, le fichier revient à `mandatory: false`, `minVersion: ""`, `message: ""`.
 
 Avant toute release, l'agent vérifie la chaîne de livraison (workflows, Dockerfile, caches, contenu produit) et pas seulement les tests : un tag ne se rejoue pas.
-Exemple vécu (`app-v0.84.3`) : `tauri build` écrasait `web/estompe/dist` (alors `frontend/dist`) (le site servait le build Windows) et le cache de l'installeur, dont la clé ignore le workflow, sautait la reconstruction du front web.
+Exemple vécu (`app-v0.84.3`) : `tauri build` écrasait `web/plbls/dist` (alors `frontend/dist`) (le site servait le build Windows) et le cache de l'installeur, dont la clé ignore le workflow, sautait la reconstruction du front web.
 
 Un tag annoté, créé par la CI sur la fusion de la PR de livraison (job `release` de `livraison.yml`), livre un élément sous forme de paquets (images Docker de
 `ghcr.io`, installeur Windows et APK embarqués dans l'image web) :

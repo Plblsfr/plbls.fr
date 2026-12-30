@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Alerte, Attente, Bouton, EtatVide, Etiquette, pluriel } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
-  import { Lecture } from '$plbls/lib/lecture.svelte'
+  import { Lecture } from '$socle/lib/lecture.svelte'
   import { sentinelleApi, type Failles } from './api'
   import { quand } from './phrases'
 

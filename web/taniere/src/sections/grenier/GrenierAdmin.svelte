@@ -2,7 +2,7 @@
   import { Alerte, Attente, Courbes, EtatVide, Icon, MiniCourbe, Segments } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
   import { grenierApi } from './api'
-  import { Lecture } from '$plbls/lib/lecture.svelte'
+  import { Lecture } from '$socle/lib/lecture.svelte'
   import { cartes, pire, SILENCE_S, temps, titre, type NasHistorique, type NasPeriode, type NasReleve, type NasTon } from './nas'
 
   const RAFRAICHIR = 60_000

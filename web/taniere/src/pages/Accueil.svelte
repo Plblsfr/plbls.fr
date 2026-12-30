@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Alerte, Attente, Bouton, EtatVide, Icon, pluriel } from '@plbls/ui-svelte'
-  import { Lecture } from '$plbls/lib/lecture.svelte'
+  import { Lecture } from '$socle/lib/lecture.svelte'
   import LigneJournal from '../components/acces/LigneJournal.svelte'
   import { charger, libellesPermissions, type Catalogue, type EntreeJournal } from '../lib/acces.svelte'
   import { aTraiter, phraseAccueil } from '../lib/atraiter.svelte'

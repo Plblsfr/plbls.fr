@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Icon, Progression } from '@plbls/ui-svelte'
-  import { hrefs, router } from '../../../../web/estompe/src/lib/route.svelte'
+  import { hrefs, router } from '../../../../web/socle/lib/route.svelte'
   import { editeur } from './montage.svelte'
   import { ESPACE, jeuxDe, PAGE_MONTAGES, PAGE_REGLAGES, partUtilisee, PLACE_BIENTOT, taille } from './replay'
   import { ouvrirDossier, replay } from './replay.svelte'

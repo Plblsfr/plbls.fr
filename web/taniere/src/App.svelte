@@ -1,8 +1,8 @@
 <script lang="ts">
   import { Attente, ConfirmModal, ContextMenu } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
-  import { setUnauthorizedHandler } from '$plbls/lib/api'
-  import { messageOf } from '$plbls/lib/ui'
+  import { setUnauthorizedHandler } from '$apps/estompe/lib/api'
+  import { messageOf } from '$socle/lib/ui'
   import { ApiError, requestAt } from './lib/api'
   import Coque from './Coque.svelte'
   import Porte from './Porte.svelte'

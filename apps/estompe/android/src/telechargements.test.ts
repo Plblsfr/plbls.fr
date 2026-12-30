@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { OptionsEnregistrement } from '../../../../web/estompe/src/lib/platform'
+import type { OptionsEnregistrement } from '../../../../web/socle/lib/platform'
 import { enregistrementAndroid, libelleDossier, type EvenementTelechargement, type PontTelechargement } from './telechargements'
 
 function pont(reponse: (json: Record<string, unknown>) => string = () => '') {

@@ -1,4 +1,4 @@
-import type { DicteeLocale } from '../../../../../web/estompe/src/lib/platform'
+import type { DicteeLocale } from '../../../../../web/socle/lib/platform'
 import { canal, invoke } from './tauri'
 
 interface Evenement { type: 'partiel' | 'final' | 'erreur'; texte: string }

@@ -30,4 +30,4 @@ L'app Android envoie toute seule les photos et vidéos du téléphone dans Pelli
 Un appui long sur l'icône Plbls propose « Pellicule » (raccourci statique, `res/xml/shortcuts.xml`), que l'on peut glisser sur l'écran
 d'accueil. Paramètres › Sauvegarde des photos › « Ajouter Pellicule à l'écran d'accueil » l'épingle directement (`pelliculeRaccourci()`,
 `ShortcutManagerCompat.requestPinShortcut`). Le raccourci ouvre l'app avec l'extra `open` = `/#/pellicule`, comme une notification.
-La PWA déclare le même raccourci dans son manifeste (`web/estompe/vite.config.ts`).
+La PWA déclare le même raccourci dans son manifeste (`web/plbls/vite.config.ts`).

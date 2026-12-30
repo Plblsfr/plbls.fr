@@ -12,7 +12,7 @@ On regarde à plusieurs dans le salon cinéma d'Estompe, qui lit les titres d'En
 | [`transcodage.md`](transcodage.md) | lecture directe, HLS, paliers, accélération matérielle |
 | [`telechargements.md`](telechargements.md) | téléchargement du fichier original : liens signés, enregistrement sur l'appareil |
 | [`deploy/entracte/.env.example`](../../deploy/entracte/.env.example) | variables, service `entracte-api` de [`deploy/entracte/docker-compose.entracte-api.yml`](../../deploy/entracte/docker-compose.entracte-api.yml) |
-| `web/estompe/src/sections/entracte/` | section Entracte de l'app (web, PWA, Windows, Android) |
+| `web/apps/entracte/` | section Entracte de l'app (web, PWA, Windows, Android) |
 
 ## Permissions
 
@@ -301,7 +301,7 @@ sous-titres à lui) ; seule la position est synchronisée, et sa progression est
 ## Activité
 
 Rubrique « Activité » de l'administration (`/admin/activity/…`, voir [`openapi.yaml`](openapi.yaml)), rafraîchie toutes les 5 s tant que la page est visible.
-Code et tests : `api/entracte/src/activite.rs`, `web/estompe/src/sections/entracte/EntracteActivite.svelte`.
+Code et tests : `api/entracte/src/activite.rs`, `web/apps/entracte/EntracteActivite.svelte`.
 
 - **Charge** : processeur de la machine (mesuré sur 250 ms dans `/proc/stat`), charge moyenne, mémoire (`/proc/meminfo`), limites cgroup v2 du
   conteneur (`cpu.max`, `memory.max`), et place des disques des médias et du transcodage (`df`). Dans le conteneur, `/proc/stat`

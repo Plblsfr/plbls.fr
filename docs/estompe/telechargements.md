@@ -1,6 +1,6 @@
 # Téléchargements
 
-Tout fichier qu'Estompe enregistre sur l'appareil passe par `telecharger()` (`web/estompe/src/lib/telechargements.svelte.ts`) : pièces jointes,
+Tout fichier qu'Estompe enregistre sur l'appareil passe par `telecharger()` (`web/socle/lib/telechargements.svelte.ts`) : pièces jointes,
 messages vocaux, images et vidéos de la visionneuse, films et épisodes d'Entracte, exports (journal de debug, données de Sablier,
 traces GPX d'Escale, logs d'un signalement, mesures de l'app Windows). Aucun composant ne crée plus de lien `<a download>` lui-même.
 
@@ -11,7 +11,7 @@ traces GPX d'Escale, logs d'un signalement, mesures de l'app Windows). Aucun com
   du défaut de la plateforme (`prefs.telechargementDemander`, `null` sinon).
 - Sans fenêtre, le fichier va dans le dossier choisi dans ce même réglage (`prefs.telechargementDossier`), sinon dans le dossier de téléchargement
   du système. Un fichier existant n'est jamais remplacé : « nom (1).ext ».
-- Chaque plateforme fournit un `EnregistrementDriver` (`platform.enregistrement`, `web/estompe/src/lib/platform.ts`) :
+- Chaque plateforme fournit un `EnregistrementDriver` (`platform.enregistrement`, `web/socle/lib/platform.ts`) :
 
 | Plateforme | Fenêtre d'enregistrement | Dossier par défaut | Transfert |
 |---|---|---|---|

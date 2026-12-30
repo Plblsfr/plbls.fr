@@ -42,4 +42,4 @@ et chaque fichier est vérifié par SHA-256. Le modèle est chargé à la premi�
 
 ## Code du front
 
-`web/estompe/src/lib/dictee.svelte.ts` (choix, reprise, fin), `dictee-son.ts` et `dictee.worklet.ts` (micro), `dictee-zone.ts` (texte remplacé dans un champ), `components/BoutonDictee.svelte`.
+`web/apps/estompe/lib/dictee.svelte.ts` (choix, reprise, fin), `dictee-son.ts` et `dictee.worklet.ts` (micro), `dictee-zone.ts` (texte remplacé dans un champ), `components/BoutonDictee.svelte`.

@@ -1,6 +1,6 @@
 import { untrack } from 'svelte'
 import { api } from './api'
-import { messageOf, notify } from '$plbls/lib/ui'
+import { messageOf, notify } from '$socle/lib/ui'
 
 export const enc = encodeURIComponent
 const ECHEC = 'Le changement a été refusé.'

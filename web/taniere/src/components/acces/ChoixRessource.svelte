@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { notify } from '$plbls/lib/ui'
+  import { notify } from '$socle/lib/ui'
   import { enc, lire, type Ressource } from '../../lib/acces.svelte'
 
   let { id, type, onPick }: { id: string; type: string; onPick: (r: Ressource) => void } = $props()

@@ -1,8 +1,8 @@
 import { octets } from '@plbls/ui-svelte'
-import { enumerer, lireNomClip } from '../../../../web/estompe/src/lib/format'
-import type { NoiseMode, OverlayCorner } from '../../../../web/estompe/src/lib/prefs.svelte'
-import { rang } from '../../../../web/estompe/src/lib/search'
-import { touchesLisibles } from '../../../../web/estompe/src/lib/touches'
+import { enumerer, lireNomClip } from '../../../../web/socle/lib/format'
+import type { NoiseMode, OverlayCorner } from '../../../../web/socle/lib/prefs.svelte'
+import { rang } from '../../../../web/apps/estompe/lib/search'
+import { touchesLisibles } from '../../../../web/socle/lib/touches'
 
 export type Resolution = '720p' | '1080p' | '1440p' | '4k' | 'native'
 export type Qualite = 'basse' | 'moyenne' | 'haute'

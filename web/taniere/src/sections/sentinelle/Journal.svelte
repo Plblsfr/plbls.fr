@@ -1,10 +1,10 @@
 <script lang="ts">
   import { Alerte, Attente, Bouton, BoutonIcone, ChampRecherche, EtatVide, Puce, Segments } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
-  import { Lecture } from '$plbls/lib/lecture.svelte'
+  import { Lecture } from '$socle/lib/lecture.svelte'
   import { router } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
-  import { messageOf } from '$plbls/lib/ui'
+  import { messageOf } from '$socle/lib/ui'
   import { sentinelleApi, type Filtres, type Ligne, type PageLignes } from './api'
   import { nomService, quand, resume } from './phrases'
 

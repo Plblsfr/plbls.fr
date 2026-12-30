@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Attente, EtatVide, Etiquette, Icon, Segments } from '@plbls/ui-svelte'
-  import { completerEntete } from '$plbls/lib/entete.svelte'
+  import { completerEntete } from '$socle/lib/entete.svelte'
   import Avatar from '../components/Avatar.svelte'
   import { charger, enc, nomPersonne, venue, type CompteResume, type PageComptes } from '../lib/acces.svelte'
   import { hrefs, router, type Lieu } from '../lib/route.svelte'

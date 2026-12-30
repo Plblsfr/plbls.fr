@@ -1,4 +1,4 @@
-import type { NotificationDriver } from '../../../../web/estompe/src/lib/platform'
+import type { NotificationDriver } from '../../../../web/socle/lib/platform'
 
 export const notifications: NotificationDriver = {
   push: null,

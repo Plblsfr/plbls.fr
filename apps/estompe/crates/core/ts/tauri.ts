@@ -1,8 +1,8 @@
 /** Appels aux commandes Rust (crates/core) communs aux apps Windows et Android. */
 import type { InvokeArgs, InvokeOptions } from '@tauri-apps/api/core'
-import { config } from '../../../../../web/estompe/src/lib/config'
+import { config } from '../../../../../web/socle/lib/config'
 import { authUrl, challengeS256, completeLogin, randomString, type PendingLogin, type Tokens } from './desktop-auth'
-import type { DebugStore } from '../../../../../web/estompe/src/lib/platform'
+import type { DebugStore } from '../../../../../web/socle/lib/platform'
 
 export async function invoke<T = void>(cmd: string, args?: InvokeArgs, options?: InvokeOptions): Promise<T> {
   const { invoke: call } = await import('@tauri-apps/api/core')

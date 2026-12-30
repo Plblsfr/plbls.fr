@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Alerte, Bouton, confirmer } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
-  import { messageOf, notify } from '$plbls/lib/ui'
+  import { messageOf, notify } from '$socle/lib/ui'
   import { regieApi, type Suggestion, type Tool, type ToolInput } from './regie'
 
   let { outil, modele, onenregistre, onretire, onannuler }: {

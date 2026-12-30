@@ -39,7 +39,7 @@ sans `AEGIS_TOKEN_PELLICULE`, tout est refusé.
 
 Un format que ffmpeg ne lit pas reste sauvegardé et téléchargeable, sans miniature.
 
-Retouche : l'éditeur (`web/estompe/src/sections/pellicule/editeur/`) calcule le résultat sur l'appareil et envoie ses réglages avec une image.
+Retouche : l'éditeur (`web/apps/pellicule/editeur/`) calcule le résultat sur l'appareil et envoie ses réglages avec une image.
 Le serveur garde les réglages (`medias.retouche`) et chiffre le rendu à côté de l'original (`m/<média>/r-<version>`, miniature `s-<version>`).
 Une nouvelle version remplace l'ancienne ; `PATCH` avec `edits: null` efface le rendu et la photo d'origine réapparaît.
 

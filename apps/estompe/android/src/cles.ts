@@ -1,4 +1,4 @@
-import type { CleCreee, OptionsCle } from '../../../../web/estompe/src/lib/platform'
+import type { CleCreee, OptionsCle } from '../../../../web/socle/lib/platform'
 import { nativeSession } from './bridge'
 
 export async function creerCle(options: OptionsCle): Promise<CleCreee> {

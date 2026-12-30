@@ -15,7 +15,7 @@ attendre() {
 
 page_ok() {
   [ -d node_modules/@playwright/test ] || npm ci --no-audit --no-fund
-  [ -n "${CHROMIUM_PATH:-}" ] || npm exec --workspace web/estompe -- playwright install --with-deps --only-shell chromium
+  [ -n "${CHROMIUM_PATH:-}" ] || npm exec --workspace web/plbls -- playwright install --with-deps --only-shell chromium
   node scripts/ci-essai-page.mjs "http://$(docker port "$1" 8080/tcp | head -n 1)" "${@:2}" || { docker logs "$api"; exit 1; }
 }
 
@@ -27,7 +27,7 @@ case "$nom" in
   web)
     docker run -d --name "$api" -p 127.0.0.1::8080 "$image"
     attendre 30 /
-    page_ok "$api" web/estompe/plateforme/docker/40-estompe-config.sh
+    page_ok "$api" web/plbls/plateforme/docker/40-estompe-config.sh
     chemin=$(sed -n 's/^PELLICULE_APP_CHEMIN=//p' plbls.env)
     node scripts/ci-essai-page.mjs "http://$(docker port "$api" 8080/tcp | head -n 1)$chemin/" || { docker logs "$api"; exit 1; }
     apps/estompe/windows/scripts/check-installer.sh "$api"

@@ -1,8 +1,8 @@
 <script lang="ts">
   import { Alerte, Attente, Bouton, ChampRecherche, EtatVide, Icon, pluriel, Segments } from '@plbls/ui-svelte'
-  import { completerEntete } from '$plbls/lib/entete.svelte'
-  import { messageOf, notify } from '$plbls/lib/ui'
-  import ArrRaisons from '$plbls/sections/entracte/ArrRaisons.svelte'
+  import { completerEntete } from '$socle/lib/entete.svelte'
+  import { messageOf, notify } from '$socle/lib/ui'
+  import ArrRaisons from '$apps/entracte/ArrRaisons.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import RegieCopies from './RegieCopies.svelte'
   import { Suivi } from './regie.svelte'

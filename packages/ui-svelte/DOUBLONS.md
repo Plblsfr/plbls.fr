@@ -1,6 +1,6 @@
 # Doublons de l'interface
 
-Ce qui, dans `web/estompe/src` et `apps/estompe/*/src`, refait encore à la main ce qu'un composant de la lib fait, ou ce qui se répète
+Ce qui, dans `web/plbls/src` et `apps/estompe/*/src`, refait encore à la main ce qu'un composant de la lib fait, ou ce qui se répète
 d'écran en écran sans composant commun. Comptes relevés par recherche dans les fichiers `.svelte` et `.css` ; à tenir à jour quand une
 migration avance (retirer la ligne quand le compte tombe à zéro).
 

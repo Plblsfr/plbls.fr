@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ChoixPersonne, type PersonneProposee } from '@plbls/ui-svelte'
-  import { notify } from '$plbls/lib/ui'
+  import { notify } from '$socle/lib/ui'
   import { enc, lire, nomPersonne, type CompteResume, type PageComptes } from '../../lib/acces.svelte'
   import Avatar from '../Avatar.svelte'
 

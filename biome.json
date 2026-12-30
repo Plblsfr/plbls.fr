@@ -17,7 +17,7 @@
       "!**/vendor/plbls-ui",
       "!**/src-tauri/gen",
       "!**/package-lock.json",
-      "!web/estompe/public/mediapipe"
+      "!web/plbls/public/mediapipe"
     ]
   },
   "formatter": {

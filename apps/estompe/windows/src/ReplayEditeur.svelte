@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Icon, Modal, BoutonIcone, Bouton, ChampRecherche, Segments, surcoucheOuverte } from '@plbls/ui-svelte'
   import { onDestroy, tick, untrack } from 'svelte'
-  import { completerEntete } from '../../../../web/estompe/src/lib/entete.svelte'
+  import { completerEntete } from '../../../../web/socle/lib/entete.svelte'
   import {
     actionClavier, ajouterTexte, axe, bloc, bornerCadre, bornerTexte, bornes, cadencesPossibles, cadreAu, CADRE_PLEIN, clipsDe, couper, deplacer, deplacerClip, duree, dureeFinale, formatDe, formaterTemps, gain, HABILLAGES,
     hauteursPossibles, imageDe, lieu, lireTemps, pas, pics, POLICES, position, RACCOURCIS, RAPPORTS, recadrer, regler, reglerSegment, reglerSortie, reglerTexte, retirerClip, retirerTexte, rogner, saccade, sourceDe, sourcesDe,

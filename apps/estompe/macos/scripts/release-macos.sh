@@ -9,7 +9,7 @@ PROFILE="${PROFILE:-release}"
 tauri build --target universal-apple-darwin --config "{\"bundle\":{\"createUpdaterArtifacts\":$MAJ}}" -- --profile "$PROFILE"
 VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
 SRC=src-tauri/target/universal-apple-darwin/$PROFILE/bundle
-OUT=../../../web/estompe/plateforme/dist-updates
+OUT=../../../web/plbls/plateforme/dist-updates
 codesign --verify --deep --strict "$SRC/macos/Plbls.app"
 mkdir -p "$OUT"
 cp "$SRC/dmg/Plbls_${VERSION}_universal.dmg" "$OUT/Estompe.dmg"
@@ -17,4 +17,4 @@ if [ "$MAJ" = true ]; then
   cp "$SRC/macos/Plbls.app.tar.gz" "$OUT/Plbls_${VERSION}.app.tar.gz"
   cp "$SRC/macos/Plbls.app.tar.gz.sig" "$OUT/Plbls_${VERSION}.app.tar.gz.sig"
 fi
-echo "Prêt : web/estompe/plateforme/dist-updates/Estompe.dmg"
+echo "Prêt : web/plbls/plateforme/dist-updates/Estompe.dmg"

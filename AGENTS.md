@@ -9,10 +9,10 @@ Carte des dossiers et des services : [`README.md`](README.md). L'infrastructure 
 |---|---|
 | Installer | `npm ci` à la racine (un seul `package-lock.json`) |
 | Tout contrôler avant de pousser | `scripts/check.sh` (lint, types, tests du front, puis Rust si la branche y touche) |
-| Lint, types, tests du front | `npm run lint`, `npm run check`, `npm test` ; un seul projet : `npm test --workspace web/estompe` |
+| Lint, types, tests du front | `npm run lint`, `npm run check`, `npm test` ; un seul projet : `npm test --workspace web/plbls` |
 | Tests Rust d'un service | `cargo test --locked -p <service>` (`auth-gateway` pour `api/security`) |
 | Tests Rust d'Estompe | `cargo test --locked $(scripts/estompe/paquets-cargo.sh)` |
-| Tests d'interface | `npm run e2e:<section> --workspace web/estompe` (API simulées) |
+| Tests d'interface | `npm run e2e:<section> --workspace web/plbls` (API simulées) |
 | Lancer un projet, dépendances de dev | `just` liste les recettes |
 
 - Les tests Rust demandent un PostgreSQL : `TEST_DATABASE_URL`, compte superutilisateur. Sans lui, un test affiche « ignoré : Docker indisponible » et compte comme réussi.

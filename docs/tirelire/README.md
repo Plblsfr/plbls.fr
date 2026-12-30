@@ -14,10 +14,10 @@ Logo : [`logo/tirelire.svg`](logo/tirelire.svg).
 | [`openapi.yaml`](openapi.yaml) | routes, vérifiées par un test (chaque route du code y figure, et rien d'autre) |
 | [`deploy/tirelire/.env.example`](../../deploy/tirelire/.env.example) | secrets, service `tirelire-api` de [`deploy/tirelire/docker-compose.tirelire-api.yml`](../../deploy/tirelire/docker-compose.tirelire-api.yml) |
 
-La section Tirelire de l'app Estompe (`web/estompe/src/sections/tirelire`, décrite dans [`web/estompe/README.md`](../../web/estompe/README.md))
+La section Tirelire de l'app Estompe (`web/apps/tirelire`, décrite dans [`web/plbls/README.md`](../../web/plbls/README.md))
 suit ces routes : accueil d'une période (anneau par catégorie, écarts avec la période précédente), questions une à une, détail d'une
 catégorie avec correction, évolution sur 12 périodes, abonnements, import, relevés et réglage des périodes. Tous ses appels et types sont
-dans `web/estompe/src/sections/tirelire/api.ts`.
+dans `web/apps/tirelire/api.ts`.
 
 ## Permission et cloisonnement
 

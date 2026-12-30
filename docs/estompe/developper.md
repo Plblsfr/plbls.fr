@@ -9,15 +9,15 @@ Architecture, conventions et pièges connus de la messagerie. Règles communes a
   et d'un autre bloc seulement s'il le déclare dans `Needs` ; `estompe-api` assemble tout ; aucune dépendance circulaire.
 - **Blocs** : un cœur et des fonctionnalités optionnelles. Backend Rust : un crate `api/estompe/blocks/<nom>` par bloc, déclaré dans `block_list()`
   (`api/estompe/estompe-api/src/main.rs`) avec son nom et ses dépendances (`needs`) ; `BLOCK_<NOM>=false` le désactive (routes absentes) ;
-  le serveur annonce les blocs actifs dans `blocks` de `GET /me`. Frontend : `web/estompe/src/blocks/<nom>/` avec les mêmes noms (`registry.ts`),
+  le serveur annonce les blocs actifs dans `blocks` de `GET /me`. Frontend : `web/apps/estompe/blocks/<nom>/` avec les mêmes noms (`registry.ts`),
   `app.on('<nom>')` masque un bloc inactif. Une nouvelle fonctionnalité optionnelle = un nouveau bloc des deux côtés, documenté dans
   `deploy/estompe/.env.example`. **Procédure complète : `api/estompe/README.md`, section « Ajouter un bloc ».**
-- `web/estompe/` : code commun à toutes les applications. `src/components` et `src/views` : cœur (Svelte 5, runes) ; `src/lib` : état
+- `web/plbls/` : code commun à toutes les applications. `src/components` et `src/views` : cœur (Svelte 5, runes) ; `src/lib` : état
   (`store.svelte.ts`, `voice.svelte.ts`, `prefs.svelte.ts`, `api.ts`) et interface `Platform` (`platform.ts`). UI : `plbls-ui` embarquée
-  dans `src/vendor/plbls-ui`. `src/socle` : ce que les services partagent ; un service l'utilise, jamais l'inverse, et jamais un autre service (vérifié par `src/socle/regles.test.ts`).
-- Une plateforme = un dossier : `web/estompe/plateforme/` (image nginx, `docker/`), `apps/estompe/windows/` et `apps/estompe/android/` (coques Tauri : `src/platform.ts`,
+  dans `web/socle/vendor/plbls-ui`. `web/socle` : ce que les services partagent ; un service l'utilise, jamais l'inverse, et jamais un autre service (vérifié par `web/plbls/src/regles.test.ts`).
+- Une plateforme = un dossier : `web/plbls/plateforme/` (image nginx, `docker/`), `apps/estompe/windows/` et `apps/estompe/android/` (coques Tauri : `src/platform.ts`,
   `src-tauri/`, `scripts/`). `apps/estompe/macos/` : front de l'app Mac, compilé avec le `src-tauri` de Windows. `apps/estompe/crates/core/` : code Rust et TS commun aux deux apps Tauri. Le frontend ne teste jamais la plateforme
-  (`isDesktop`, agent) : il appelle `platform` ; un comportement propre à une plateforme s'ajoute dans son dossier (voir `web/estompe/README.md`).
+  (`isDesktop`, agent) : il appelle `platform` ; un comportement propre à une plateforme s'ajoute dans son dossier (voir `web/plbls/README.md`).
 - `.version` (racine du dépôt) : version de chaque élément (api, app).
 - `docs/estompe/` : `openapi.yaml` (REST) et `realtime.md` (évènements WebSocket). **Toute nouvelle route ou nouvel évènement est documenté ici.**
 - Permissions : toute nouvelle route est rattachée à une permission de `api/estompe/core/src/catalogue.rs` (ou, avec un motif, à `HORS_PERMISSION`), et tout nouveau droit de serveur est plafonné par une permission ; les tests `estompe-api` et `estompe-core` l'imposent. Après un changement du catalogue : `AEGIS_DOC=1 cargo test -p estompe-core catalogue::tests::documentation_a_jour` régénère `docs/aegis/fonctionnalites.md`.
@@ -52,7 +52,7 @@ Architecture, conventions et pièges connus de la messagerie. Règles communes a
   `postMessage` documenté : rediffusions, directs et clips ne synchronisent que le lancement (`sync: 'start'`).
 - **Lecture automatique** : le navigateur ou la webview peut la refuser (`onAutoplayBlocked`) ; prévoir le bouton « Activer le son », ne jamais supposer que `play()` aboutit.
 - **Retour et place** : tout ce qui s'ouvre s'inscrit par `$effect(() => { if (ouvert) return fermableParRetour(() => (ouvert = false)) })`, et l'on navigue par `router`, jamais par `history` ni `location.hash`.
-  Un écran pose `use:garderPlace` sur son cadre qui défile et lit filtre, onglet, période et recherche dans l'adresse (`router.parametre` / `router.regler`) ; un lien de retour vers une liste porte `data-retour`. Détail : `web/estompe/README.md`, « Geste retour ».
+  Un écran pose `use:garderPlace` sur son cadre qui défile et lit filtre, onglet, période et recherche dans l'adresse (`router.parametre` / `router.regler`) ; un lien de retour vers une liste porte `data-retour`. Détail : `web/plbls/README.md`, « Geste retour ».
 - **Empilement** : un menu ouvert dans un modal doit s'afficher au-dessus de lui sans être coupé par un `overflow` masqué ; réutiliser
   `ContextMenu` / `Modal` plutôt qu'un menu local, et ne pas régler un souci d'empilement par un `z-index` arbitraire.
 - **Composants partagés obligatoires** : les composants génériques sont dans `@plbls/ui-svelte` (`packages/ui-svelte`, catalogue dans [`COMPOSANTS.md`](../../packages/ui-svelte/COMPOSANTS.md)) : `Modal`, `ConfirmModal` et `confirmer()`, `ContextMenu`, `Icon`, `Bouton`, `BoutonIcone`, `Segments`, `Interrupteur`, `ChampRecherche`, `EtatVide`, `Alerte`, `Puce`, `Etiquette`, `Progression`… ; `Avatar` et les composants liés aux données restent dans l'app. Avant d'en écrire un autre : vérifier qu'il n'existe pas, puis si un composant actuel peut être adapté (variante, prop, contenu) ; un élément fait deux fois entre dans la lib (ordre à suivre et règles dans son [`README.md`](../../packages/ui-svelte/README.md#avant-de-créer)). Jamais `window.confirm`, `alert` ni `prompt`.
@@ -94,7 +94,7 @@ Architecture, conventions et pièges connus de la messagerie. Règles communes a
 - **Plein écran dans l'app Android** : le `WebChromeClient` de wry (`RustWebChromeClient`) annule tout passage en plein écran (`onShowCustomView` rend la main aussitôt) et wry l'installe après `onWebViewCreate`. `FullscreenChrome` (`Fullscreen.kt`) l'enveloppe au tour suivant de la boucle principale : il affiche la vue plein écran, masque les barres système et délègue au client de wry les méthodes que celui-ci redéfinit. À chaque montée de wry, vérifier que cette liste de méthodes déléguées est toujours complète.
 - **Voyages** (section Escale, [`docs/escale`](../escale/README.md)) : MapLibre crée son worker en `blob:`, refusé par la CSP (`worker-src 'self'` sur le web, `default-src 'self'` dans Tauri) ; toujours
   le build CSP (`maplibre-gl/dist/maplibre-gl-csp-worker.js?url` passé à `maplibregl.setWorkerUrl`), et MapLibre seulement par `import()` dynamique (jsdom n'a pas de WebGL : la logique testée
-  vit dans des modules purs). L’origine de `GEOPF_URL` doit figurer dans `connect-src` et `img-src` à trois endroits : `web/estompe/plateforme/docker/40-estompe-config.sh` et les deux
+  vit dans des modules purs). L’origine de `GEOPF_URL` doit figurer dans `connect-src` et `img-src` à trois endroits : `web/plbls/plateforme/docker/40-estompe-config.sh` et les deux
   `tauri.conf.json`. Les features sqlx du workspace n'ont ni `chrono`, ni `uuid`, ni `decimal` : pas de colonne `numeric` ni `time` (centimes et millièmes en `integer`, heures en minutes
   `smallint`), uuid lus en `id::text` et liés en `$1::uuid`.
 - **Téléchargements** ([`telechargements.md`](telechargements.md)) : un fichier enregistré sur l'appareil passe toujours par `telecharger()` (`lib/telechargements.svelte.ts`), jamais par un `<a download>` ni un `URL.createObjectURL` suivi d'un clic dans un composant : sinon ni la fenêtre « Enregistrer sous », ni le dossier par défaut, ni le temps de téléchargement ne s'appliquent.
