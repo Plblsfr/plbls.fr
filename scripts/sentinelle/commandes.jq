@@ -1,7 +1,8 @@
+def paquets($n): range(0; length; $n) as $i | .[$i : $i + $n];
 def alphabet: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 def chiffre: if . >= 97 then . - 87 elif . >= 65 then . - 55 else . - 48 end;
-def octets: [explode | _nwise(2) | (.[0] | chiffre) * 16 + (.[1] | chiffre)];
-def base64: [_nwise(3) | . as $o | (($o[0] * 65536) + (($o[1] // 0) * 256) + ($o[2] // 0)) as $n
+def octets: [explode | paquets(2) | (.[0] | chiffre) * 16 + (.[1] | chiffre)];
+def base64: [paquets(3) | . as $o | (($o[0] * 65536) + (($o[1] // 0) * 256) + ($o[2] // 0)) as $n
   | [$n / 262144, $n / 4096, $n / 64, $n] | map(floor % 64 | alphabet[. : . + 1]) | .[: ($o | length) + 1] | add
   | . + "=="[: 3 - ($o | length)]] | add // "";
 def valeur: if startswith("\"") then .[1:-1] elif test("^([0-9A-F]{2})+$") then (octets | base64 | @base64d) else . end;
