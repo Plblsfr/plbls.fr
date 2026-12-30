@@ -15,6 +15,7 @@
     deploiement: () => import('./pages/Deploiement.svelte'),
     variables: () => import('./pages/Variables.svelte'),
     terminal: () => import('./pages/Terminal.svelte'),
+    bases: () => import('./pages/Bases.svelte'),
     securite: () => import('./pages/Securite.svelte'),
     journal: () => import('./pages/Journal.svelte'),
     reglages: () => import('./pages/Reglages.svelte'),

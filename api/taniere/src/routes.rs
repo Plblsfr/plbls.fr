@@ -13,7 +13,7 @@ use crate::{
     appareils, attente, composes, deploiement,
     entree::{self, Entrant, Garde},
     etat::AppState,
-    interne, relais, signalements, terminal, variables, verrou,
+    interne, postgres, relais, signalements, terminal, variables, verrou,
 };
 
 pub struct Route {
@@ -195,6 +195,31 @@ pub fn table(capture_max: usize) -> Vec<Entree> {
             "/api/variables/reglages/{cle}",
             admin(),
             put(variables::regler),
+        ),
+        entree(Method::GET, "/api/postgres", admin(), get(postgres::lister)),
+        entree(
+            Method::GET,
+            "/api/postgres/{serveur}/{base}",
+            admin(),
+            get(postgres::schemas),
+        ),
+        entree(
+            Method::POST,
+            "/api/postgres/{serveur}/{base}",
+            Garde::AdminProuve,
+            post(postgres::executer),
+        ),
+        entree(
+            Method::GET,
+            "/api/postgres/{serveur}/{base}/{schema}/{table}",
+            admin(),
+            get(postgres::table),
+        ),
+        entree(
+            Method::GET,
+            "/api/postgres/{serveur}/{base}/{schema}/{table}/lignes",
+            admin(),
+            get(postgres::lignes),
         ),
         entree(
             Method::POST,
