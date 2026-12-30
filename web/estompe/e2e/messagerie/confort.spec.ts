@@ -32,7 +32,7 @@ test('une pièce jointe refusée se renvoie sans la choisir à nouveau, et n\'ar
 
 test('une citation suit la modification puis la suppression du message d\'origine', async () => {
   await say(p, 'texte de départ')
-  const origine = p.locator('.msg').filter({ hasText: 'texte de départ' }).first()
+  const origine = p.locator('.msg:not(.envoi)').filter({ hasText: 'texte de départ' }).first()
   await origine.hover()
   await origine.getByRole('button', { name: 'Répondre' }).click()
   await say(p, 'ma réponse')
