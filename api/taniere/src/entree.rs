@@ -191,6 +191,10 @@ async fn entrer(state: &AppState, entetes: &HeaderMap) -> Result<Admin, Refus> {
     }
 }
 
+pub async fn toujours_admin(state: &AppState, entetes: &HeaderMap) -> bool {
+    entrer(state, entetes).await.is_ok()
+}
+
 fn refuser(state: &AppState, r: Refus) -> Response {
     let refus = |statut, code: &str, message: &str, nom: String| {
         json(

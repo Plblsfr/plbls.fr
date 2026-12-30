@@ -995,3 +995,181 @@ async fn un_compose_se_compare_puis_s_ecrit_dans_coolify() {
         (&json!([]), &json!(["aegis"]))
     );
 }
+
+#[derive(Clone, Default)]
+struct SshFaux(Arc<Mutex<Vec<(u32, u32)>>>);
+
+impl russh::server::Handler for SshFaux {
+    type Error = russh::Error;
+
+    async fn auth_publickey(
+        &mut self,
+        compte: &str,
+        _: russh::server::VerifiedPublicKey<'_>,
+    ) -> Result<russh::server::Auth, Self::Error> {
+        Ok(if compte == "plbls" {
+            russh::server::Auth::Accept
+        } else {
+            russh::server::Auth::reject()
+        })
+    }
+
+    async fn channel_open_session(
+        &mut self,
+        _: russh::Channel<russh::server::Msg>,
+        reponse: russh::server::ChannelOpenHandle,
+        _: &mut russh::server::Session,
+    ) -> Result<(), Self::Error> {
+        reponse.accept().await;
+        Ok(())
+    }
+
+    async fn window_change_request(
+        &mut self,
+        _: russh::ChannelId,
+        colonnes: u32,
+        lignes: u32,
+        _: u32,
+        _: u32,
+        _: &mut russh::server::Session,
+    ) -> Result<(), Self::Error> {
+        self.0.lock().unwrap().push((colonnes, lignes));
+        Ok(())
+    }
+
+    async fn data(
+        &mut self,
+        canal: russh::ChannelId,
+        recu: &[u8],
+        session: &mut russh::server::Session,
+    ) -> Result<(), Self::Error> {
+        session.data(canal, [b"recu ", recu].concat())
+    }
+}
+
+type Prise =
+    tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
+
+struct Terminal {
+    hote: String,
+    tailles: SshFaux,
+}
+
+impl Terminal {
+    async fn regler(e: &mut Env, changer: impl FnOnce(&mut crate::Config)) -> Self {
+        let cle = |graine: u8| -> russh::keys::PrivateKey {
+            russh::keys::ssh_key::private::Ed25519Keypair::from_seed(&[graine; 32]).into()
+        };
+        let mut reglages = russh::server::Config::default();
+        reglages.keys = vec![cle(1)];
+        reglages.auth_rejection_time = std::time::Duration::ZERO;
+        let reglages = Arc::new(reglages);
+        let tailles = SshFaux::default();
+        let ssh = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let mut cfg = e.state.config().clone();
+        cfg.ssh = Ok(crate::config::Ssh {
+            hote: "127.0.0.1".into(),
+            port: ssh.local_addr().unwrap().port(),
+            compte: "plbls".into(),
+            cle: cle(2)
+                .to_openssh(russh::keys::ssh_key::LineEnding::LF)
+                .unwrap()
+                .to_string(),
+            empreinte: cle(1)
+                .public_key()
+                .fingerprint(russh::keys::HashAlg::Sha256)
+                .to_string(),
+        });
+        changer(&mut cfg);
+        let faux = tailles.clone();
+        tokio::spawn(async move {
+            while let Ok((flux, _)) = ssh.accept().await {
+                let (reglages, faux) = (reglages.clone(), faux.clone());
+                tokio::spawn(async move {
+                    if let Ok(s) = russh::server::run_stream(reglages, flux, faux).await {
+                        s.await.ok();
+                    }
+                });
+            }
+        });
+        e.app = crate::routes::routeur(crate::AppState::new(cfg, e.state.pool().clone()));
+        e.ouvrir("root", "123456").await;
+        let web = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let hote = web.local_addr().unwrap().to_string();
+        let app = e.app.clone();
+        tokio::spawn(async move { axum::serve(web, app).await });
+        Self { hote, tailles }
+    }
+
+    async fn joindre(&self, qui: &str, origine: &str) -> Result<Prise, u16> {
+        use tokio_tungstenite::tungstenite::{Error, client::IntoClientRequest};
+        let mut r = format!("ws://{}/api/terminal/session", self.hote)
+            .into_client_request()
+            .unwrap();
+        let cookie = format!("__Secure-plbls_sid={qui}");
+        r.headers_mut().insert("cookie", cookie.parse().unwrap());
+        r.headers_mut().insert("origin", origine.parse().unwrap());
+        match tokio_tungstenite::connect_async(r).await {
+            Ok((ws, _)) => Ok(ws),
+            Err(Error::Http(r)) => Err(r.status().as_u16()),
+            Err(e) => panic!("{e}"),
+        }
+    }
+}
+
+async fn recevoir(ws: &mut Prise) -> String {
+    use futures_util::StreamExt;
+    let recu = tokio::time::timeout(std::time::Duration::from_secs(20), ws.next()).await;
+    String::from_utf8_lossy(&recu.unwrap().unwrap().unwrap().into_data()).into_owned()
+}
+
+#[tokio::test]
+async fn le_terminal_relie_le_serveur_et_se_ferme_avec_le_verrou() {
+    use futures_util::SinkExt;
+    use tokio_tungstenite::tungstenite::Message;
+    let Some(mut e) = env().await else { return };
+    let absents = e.get("root", "/api/terminal").await.json();
+    assert_eq!(absents["missing"].as_array().unwrap().len(), 4);
+    let t = Terminal::regler(&mut e, |_| {}).await;
+    assert_eq!(
+        e.get("root", "/api/terminal").await.json()["missing"],
+        Value::Null
+    );
+    assert_eq!(t.joindre("root", "https://x.fr").await.err(), Some(403));
+    assert_eq!(t.joindre("camille", URL).await.err(), Some(401));
+    assert_eq!(t.joindre("alice", URL).await.err(), Some(403));
+    let mut ws = t.joindre("root", URL).await.unwrap();
+    ws.send(Message::text(r#"{"cols":120,"rows":40}"#))
+        .await
+        .unwrap();
+    ws.send(Message::binary(b"ls".to_vec())).await.unwrap();
+    assert_eq!(recevoir(&mut ws).await, "recu ls");
+    assert_eq!(*t.tailles.0.lock().unwrap(), [(120, 40)]);
+    e.appel("root", "DELETE", "/api/verrou", Some(URL), None)
+        .await;
+    assert!(recevoir(&mut ws).await.contains("verrouillée"));
+}
+
+#[tokio::test]
+async fn le_terminal_refuse_un_autre_serveur_et_une_vieille_preuve() {
+    let Some(mut e) = env().await else { return };
+    let t = Terminal::regler(&mut e, |c| {
+        c.ssh.as_mut().unwrap().empreinte = "SHA256:autre".into();
+    })
+    .await;
+    let mut ws = t.joindre("root", URL).await.unwrap();
+    assert!(
+        recevoir(&mut ws)
+            .await
+            .contains("n'a pas l'empreinte attendue")
+    );
+    let t = Terminal::regler(&mut e, |c| c.ssh.as_mut().unwrap().compte = "autre".into()).await;
+    let mut ws = t.joindre("root", URL).await.unwrap();
+    assert!(recevoir(&mut ws).await.contains("refuse la clé"));
+    let t = Terminal::regler(&mut e, |c| c.preuve_minutes = 0).await;
+    assert_eq!(t.joindre("root", URL).await.err(), Some(403));
+    assert_eq!(
+        e.get("root", "/api/terminal").await.json()["error"],
+        "proof_required"
+    );
+}

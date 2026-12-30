@@ -1,5 +1,6 @@
 use std::{collections::HashMap, path::PathBuf};
 
+use base64::{Engine, engine::general_purpose::STANDARD};
 use commun::config::nettoie;
 
 pub const SERVICES: [&str; 5] = ["aegis", "regie", "vigie", "grenier", "sentinelle"];
@@ -15,6 +16,15 @@ pub struct Depot {
     pub url: String,
     pub branche: String,
     pub jeton: String,
+}
+
+#[derive(Clone)]
+pub struct Ssh {
+    pub hote: String,
+    pub port: u16,
+    pub compte: String,
+    pub cle: String,
+    pub empreinte: String,
 }
 
 #[derive(Clone)]
@@ -41,6 +51,7 @@ pub struct Config {
     pub services: HashMap<String, String>,
     pub coolify: Option<Coolify>,
     pub depot: Option<Depot>,
+    pub ssh: Result<Ssh, Vec<&'static str>>,
     pub web: PathBuf,
 }
 
@@ -93,6 +104,36 @@ impl Config {
                     jeton,
                 })
             },
+            ssh: {
+                let port = commun::env::nombre(&brut, "TANIERE_SSH_PORT")?;
+                let cles = [
+                    "TANIERE_SSH_HOTE",
+                    "TANIERE_SSH_COMPTE",
+                    "TANIERE_SSH_CLE",
+                    "TANIERE_SSH_EMPREINTE",
+                ];
+                match cles.map(env) {
+                    [Some(hote), Some(compte), Some(cle), Some(empreinte)] => {
+                        let cle = STANDARD
+                            .decode(cle)
+                            .ok()
+                            .and_then(|c| String::from_utf8(c).ok())
+                            .ok_or("TANIERE_SSH_CLE invalide : la clé privée en base64")?;
+                        Ok(Ssh {
+                            hote,
+                            port,
+                            compte,
+                            cle,
+                            empreinte,
+                        })
+                    }
+                    valeurs => Err(cles
+                        .into_iter()
+                        .zip(valeurs)
+                        .filter_map(|(k, v)| v.is_none().then_some(k))
+                        .collect()),
+                }
+            },
             web: PathBuf::from(requis("TANIERE_WEB_DIR")?),
         })
     }
@@ -111,10 +152,11 @@ mod tests {
         })
     }
 
-    const REQUIS: [(&str, &str); 25] = [
+    const REQUIS: [(&str, &str); 26] = [
         ("TANIERE_PORT", "8080"),
         ("TANIERE_PUBLIC_PORT", "8081"),
         ("TANIERE_ROLE", "administrateur"),
+        ("TANIERE_SSH_PORT", "22"),
         ("TANIERE_VERROU_MINUTES", "10"),
         ("TANIERE_DEFI_SECONDES", "60"),
         ("TANIERE_PREUVE_MINUTES", "5"),

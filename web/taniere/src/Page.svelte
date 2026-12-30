@@ -14,6 +14,7 @@
     machines: () => import('./pages/Machines.svelte'),
     deploiement: () => import('./pages/Deploiement.svelte'),
     variables: () => import('./pages/Variables.svelte'),
+    terminal: () => import('./pages/Terminal.svelte'),
     securite: () => import('./pages/Securite.svelte'),
     journal: () => import('./pages/Journal.svelte'),
     reglages: () => import('./pages/Reglages.svelte'),

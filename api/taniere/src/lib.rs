@@ -15,6 +15,7 @@ pub mod lecture;
 pub mod relais;
 pub mod routes;
 pub mod signalements;
+pub mod terminal;
 pub mod variables;
 pub mod verrou;
 

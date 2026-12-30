@@ -9,6 +9,7 @@ flowchart LR
   T -->|session et rôles| G[security]
   T -->|TANIERE_TOKEN| S[aegis, Régie, Vigie, Grenier, Sentinelle]
   T -->|déploiements, composes et variables| C[Coolify]
+  T -->|SSH| H[Serveur]
   T -->|deploy/, variables.toml et plbls.env| D[GitHub]
   T & T2 --> B[(Base taniere)]
 ```
@@ -64,6 +65,7 @@ flowchart LR
 | Médias | [Régie](../regie/README.md) |
 | Machines | NAS ([Grenier](../grenier/README.md)), surveillances ([Vigie](../vigie/README.md)) |
 | Déploiement, Variables | Coolify, ci-dessous |
+| Terminal | SSH du serveur, ci-dessous |
 | Sécurité, Journal | [Sentinelle](../sentinelle/README.md), changements de droits |
 | Réglages | administrateurs, composants |
 
@@ -107,6 +109,35 @@ Coolify garde les valeurs. La liste vient de [`variables.toml`](../../variables.
 - Tanière ne voit pas un redéploiement fait dans Coolify : « Déjà redéployé » efface le rappel.
 - Une variable marquée `perte` demande une confirmation.
 - La dernière lecture reste en mémoire, jamais sur disque.
+
+## Terminal
+
+```mermaid
+flowchart LR
+  N[Page Terminal] -->|preuve récente, puis WebSocket| T[Tanière]
+  T -->|clé de Tanière, réseau coolify| S[SSH du serveur]
+  S -->|commandes tapées| J[Sentinelle, page Journal]
+```
+
+- Le terminal se ferme avec le verrou, en changeant de page, ou si le rôle est retiré. Ce qui y tourne s'arrête : lancer `tmux` avant une commande longue.
+- `sudo` demande le mot de passe du compte, si le serveur est réglé ainsi.
+- Tanière refuse un serveur dont l'empreinte a changé.
+- Garder un accès SSH direct : si Tanière ou Docker est arrêté, ce terminal l'est aussi.
+
+À faire une fois, sur le serveur, avec le compte que le terminal ouvrira. La clé ne sert que depuis le réseau `coolify`, et n'est affichée qu'ici :
+
+```sh
+reseau=$(sudo docker network inspect coolify -f '{{range .IPAM.Config}}{{.Subnet}} {{end}}' | xargs | tr ' ' ',')
+d=$(mktemp -d) && ssh-keygen -q -t ed25519 -N '' -C taniere -f "$d/cle"
+mkdir -p -m 700 ~/.ssh && printf '\nfrom="%s",restrict,pty %s\n' "$reseau" "$(cat "$d/cle.pub")" >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys
+echo "TANIERE_SSH_HOTE=$(sudo docker network inspect coolify -f '{{(index .IPAM.Config 0).Gateway}}')"
+echo "TANIERE_SSH_COMPTE=$(id -un)"
+echo "TANIERE_SSH_CLE=$(base64 -w0 "$d/cle")"
+echo "TANIERE_SSH_EMPREINTE=$(ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub | cut -d' ' -f2)"
+rm -r "$d"
+```
+
+Les quatre lignes affichées vont dans les variables de la ressource `taniere`. Pour couper l'accès : retirer la ligne `taniere` de `~/.ssh/authorized_keys`.
 
 ## Mise en service
 

@@ -1389,6 +1389,33 @@ services = ["taniere"]
 role = "Signalements par personne et par heure"
 services = ["taniere"]
 
+[TANIERE_SSH_CLE]
+role = "Clé privée du terminal, en base64"
+services = ["taniere"]
+secret = true
+facultative = true
+si_changee = "Remplacer aussi la clé publique dans authorized_keys, sur le serveur."
+rotation_jours = 365
+
+[TANIERE_SSH_COMPTE]
+role = "Compte du serveur ouvert par le terminal"
+services = ["taniere"]
+facultative = true
+
+[TANIERE_SSH_EMPREINTE]
+role = "Empreinte SHA256 de la clé ed25519 du serveur"
+services = ["taniere"]
+facultative = true
+
+[TANIERE_SSH_HOTE]
+role = "Adresse SSH du serveur, vue du réseau coolify"
+services = ["taniere"]
+facultative = true
+
+[TANIERE_SSH_PORT]
+role = "Port SSH du serveur"
+services = ["taniere"]
+
 [TANIERE_TAG]
 role = "Version de l'image"
 services = ["taniere"]
