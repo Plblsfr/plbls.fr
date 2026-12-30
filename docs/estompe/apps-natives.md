@@ -113,8 +113,9 @@ Essai sans compte Apple, donc signature ad hoc :
 - Première ouverture : Réglages Système › Confidentialité et sécurité › « Ouvrir quand même ».
 - Après une mise à jour, macOS peut redemander le micro, la caméra et le mot de passe du trousseau.
 - L'app doit être dans Applications, pas ouverte depuis le dmg.
+- Partage d'écran : même liste et même envoi que sur Windows (`screen_native.rs`), capture par ScreenCaptureKit (`capture_mac.rs`, `screen_mac.rs`). macOS demande une fois l'autorisation « Enregistrement de l'écran », puis de relancer l'app.
 - Absents : fenêtre par-dessus les jeux, clips, IA locale, dictée sur l'appareil, jeu en cours, dossier de téléchargement.
-- Seule la PR de livraison la compile.
+- Seule la PR de livraison la compile. Les PR contrôlent son code Rust depuis Linux (`windows/ci/verifier.sh`).
 
 ## Linux
 
@@ -136,7 +137,7 @@ flowchart LR
 - Mise à jour : l'AppImage est téléchargée, sa signature vérifiée, puis elle remplace `plbls/app` et l'app redémarre. Pas de paquet pacman : il demanderait le mot de passe à chaque version.
 - Désinstaller : clic droit sur Plbls dans le menu des applications.
 - Elle demande GTK 3, NSS, CUPS et ALSA, présents sur un bureau courant (sur Arch : `gtk3 nss libcups alsa-lib`), et `fusermount3` (`fuse3`). Sans ce dernier : `APPIMAGE_EXTRACT_AND_RUN=1 ./Plbls.AppImage`.
-- Partage d'écran : sélecteur du bureau sous Wayland (`xdg-desktop-portal` et celui du bureau), liste de Plbls sous X11.
+- Partage d'écran : liste de Plbls sous X11. Sous Wayland, le système impose [sa propre fenêtre de choix](https://www.electronjs.org/docs/latest/api/desktop-capturer) (`xdg-desktop-portal`) ; l'aperçu et la qualité restent ceux de Plbls.
 - Sans les espaces de noms utilisateur, `AppRun` démarre sans le bac à sable de Chromium.
 - Sans trousseau, il faut se reconnecter à chaque lancement.
 - Pas de barre du système : `Barre.svelte` reprend les boutons de Windows. La fenêtre se déplace par les en-têtes (`-webkit-app-region`), sauf quand un menu ou une fenêtre est ouvert. `Barre.svelte` va en dernier dans la page : une zone de déplacement placée après les boutons avalerait leurs clics.
