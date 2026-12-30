@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -13,6 +13,8 @@ const env = { ...process.env, XDG_DATA_HOME: join(maison, 'données'), XDG_CONFI
 const installee = join(env.XDG_DATA_HOME, 'plbls/app')
 execFileSync(join(linux, 'dist/Plbls.AppImage'), ['--installer'], { env: { ...env, APPIMAGE_EXTRACT_AND_RUN: '1' } })
 assert.match(readFileSync(join(env.XDG_DATA_HOME, 'applications/plbls.desktop'), 'utf8'), new RegExp(`^Exec="${installee}/AppRun"$`, 'm'))
+assert.match(readFileSync(join(env.XDG_DATA_HOME, 'applications/plbls-partage.desktop'), 'utf8'), new RegExp(`^Exec=${installee}/plbls-partage$`, 'm'))
+assert.match(spawnSync(join(installee, 'plbls-partage'), { encoding: 'utf8' }).stderr, /^usage/)
 
 const app = await _electron.launch({ executablePath: join(installee, 'AppRun'), args: ['--use-fake-device-for-media-stream'], env })
 const page = await app.firstWindow()

@@ -9,7 +9,8 @@ installer() {
     rm -rf "$app.ancienne" && { [ ! -e "$app" ] || mv "$app" "$app.ancienne"; } && mv "$app.partiel" "$app" || return 1
   rm -rf "$app.ancienne"
   cp "$ici/plbls.png" "$donnees/icons/hicolor/256x256/apps/plbls.png" &&
-    { sed '/^Exec=/d' "$ici/plbls.desktop" && printf 'Exec="%s"\nActions=desinstaller;\n\n[Desktop Action desinstaller]\nName=Désinstaller\nExec="%s" --desinstaller\n' "$app/AppRun" "$app/AppRun"; } > "$donnees/applications/plbls.desktop"
+    { sed '/^Exec=/d' "$ici/plbls.desktop" && printf 'Exec="%s"\nActions=desinstaller;\n\n[Desktop Action desinstaller]\nName=Désinstaller\nExec="%s" --desinstaller\n' "$app/AppRun" "$app/AppRun"; } > "$donnees/applications/plbls.desktop" &&
+    printf '[Desktop Entry]\nType=Application\nName=Plbls\nNoDisplay=true\nExec=%s\nX-KDE-Wayland-Interfaces=zkde_screencast_unstable_v1,org_kde_plasma_window_management\n' "$(readlink -f "$app/plbls-partage")" > "$donnees/applications/plbls-partage.desktop"
 }
 
 plus_recente() {

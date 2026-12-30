@@ -35,6 +35,10 @@ export interface CaptureDriver {
   designer?(id: string): Promise<void>
   start?(url: string, token: string, id: string, fps: number, height: number, bitrate: number, audio: boolean, motion: boolean, fin: () => void): Promise<string>
   stop?(): Promise<void>
+  /** Le code natif n'envoie pas le son. */
+  sansSon?: boolean
+  /** Liste refusée : ouvre aussitôt la fenêtre de choix du système. */
+  repli?: boolean
   /** Précision affichée quand la liste est refusée (autorisation du système). */
   aide?: string
 }

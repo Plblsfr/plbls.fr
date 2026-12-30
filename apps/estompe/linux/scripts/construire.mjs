@@ -34,6 +34,9 @@ writeFileSync(join(application, 'reglages.json'), JSON.stringify({
 }))
 
 for (const f of ['AppRun', 'plbls.desktop']) cpSync(join(linux, 'electron', f), join(dossier, f))
+const cible = join(racine, 'target/partage-linux')
+lancer('cargo', ['+stable', 'build', '--release', '--locked', '--manifest-path', join(linux, 'partage/Cargo.toml'), '--target-dir', cible])
+cpSync(join(cible, 'release/plbls-partage'), join(dossier, 'plbls-partage'))
 writeFileSync(join(dossier, 'construction'), `${conf.version} ${new Date().toISOString()}\n`)
 cpSync(join(application, 'icone.png'), join(dossier, 'plbls.png'))
 cpSync(join(application, 'icone.png'), join(dossier, '.DirIcon'))

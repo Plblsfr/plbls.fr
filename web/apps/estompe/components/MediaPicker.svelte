@@ -61,6 +61,7 @@
         }
       }))
     } catch {
+      if (mine === round && platform.capture!.repli) { close(); return void voice.pickScreen('system') }
       if (mine === round) loadError = `Impossible de lister les écrans et fenêtres.${platform.capture!.aide ?? ''}`
     } finally {
       if (mine === round) loading = false
@@ -111,8 +112,8 @@
       {:else if kind === 'screen'}
         {#if !live}
           {#if voice.nativeSource}
-            <p class="small"><strong>{voice.nativeSource.title}</strong> · {voice.nativeSource.width} × {voice.nativeSource.height} · {prefs.screenAudio ? 'avec le son' : 'sans le son'}</p>
-            <Interrupteur bind:checked={prefs.screenAudio} onchange={() => prefs.save()}>{voice.nativeSource.kind === 'window' ? 'Partager le son de cette fenêtre' : "Partager le son de l'ordinateur (sans la voix des participants)"}</Interrupteur>
+            <p class="small"><strong>{voice.nativeSource.title}</strong> · {voice.nativeSource.width} × {voice.nativeSource.height} · {prefs.screenAudio && !platform.capture?.sansSon ? 'avec le son' : 'sans le son'}</p>
+            {#if !platform.capture?.sansSon}<Interrupteur bind:checked={prefs.screenAudio} onchange={() => prefs.save()}>{voice.nativeSource.kind === 'window' ? 'Partager le son de cette fenêtre' : "Partager le son de l'ordinateur (sans la voix des participants)"}</Interrupteur>{/if}
           {:else}
             <div class="picker-preview">
               <video bind:this={shot} autoplay muted playsinline aria-label="Aperçu du partage"></video>
