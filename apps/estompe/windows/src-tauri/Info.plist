@@ -6,6 +6,8 @@
   <string>fr</string>
   <key>NSMicrophoneUsageDescription</key>
   <string>Plbls utilise le micro dans les salons vocaux et pour les messages vocaux.</string>
+  <key>NSAudioCaptureUsageDescription</key>
+  <string>Plbls utilise le son de l’ordinateur quand tu le partages avec ton écran.</string>
   <key>NSCameraUsageDescription</key>
   <string>Plbls utilise la caméra quand tu l’actives dans un salon vocal.</string>
 </dict>

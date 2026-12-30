@@ -113,7 +113,7 @@ Essai sans compte Apple, donc signature ad hoc :
 - Première ouverture : Réglages Système › Confidentialité et sécurité › « Ouvrir quand même ».
 - Après une mise à jour, macOS peut redemander le micro, la caméra et le mot de passe du trousseau.
 - L'app doit être dans Applications, pas ouverte depuis le dmg.
-- Partage d'écran : même liste et même envoi que sur Windows (`screen_native.rs`), capture par ScreenCaptureKit (`capture_mac.rs`, `screen_mac.rs`). macOS demande une fois l'autorisation « Enregistrement de l'écran », puis de relancer l'app.
+- Partage d'écran : même liste et même envoi que sur Windows (`screen_native.rs`), image par ScreenCaptureKit (`capture_mac.rs`), son par une captation Core Audio (`son_mac.rs`), d'où macOS 14.2 au moins. macOS demande d'autoriser l'enregistrement de l'écran, puis de relancer l'app, et celui du son au premier partage avec son. [Pourquoi pas le son de ScreenCaptureKit](../erreurs/mac-voix-dans-le-son-partage.md).
 - Absents : fenêtre par-dessus les jeux, clips, IA locale, dictée sur l'appareil, jeu en cours, dossier de téléchargement.
 - Seule la PR de livraison la compile. Les PR contrôlent son code Rust depuis Linux (`windows/ci/verifier.sh`).
 
