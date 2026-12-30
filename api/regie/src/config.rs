@@ -1,4 +1,4 @@
-use std::{path::PathBuf, time::Duration};
+use std::{collections::HashMap, path::PathBuf, time::Duration};
 
 use commun::config::nettoie;
 
@@ -35,6 +35,8 @@ pub struct Config {
     pub qbittorrent: Option<Qbittorrent>,
     pub periode_suivi: Duration,
     pub depots: Option<Depots>,
+    pub reglages: PathBuf,
+    pub adresses: HashMap<&'static str, String>,
 }
 
 fn sans_slash(url: String) -> String {
@@ -52,6 +54,22 @@ impl Config {
                     cle,
                 })
         };
+        let adresses = [
+            ("radarr", "REGIE_RADARR_URL"),
+            ("sonarr", "REGIE_SONARR_URL"),
+            ("lidarr", "REGIE_LIDARR_URL"),
+            ("prowlarr", "REGIE_PROWLARR_URL"),
+            ("qbittorrent", "REGIE_QBITTORRENT_URL"),
+        ]
+        .into_iter()
+        .filter_map(|(genre, k)| Some((genre, sans_slash(env(k)?))))
+        .collect();
+        let reglages = commun::env::requise(&brut, "REGIE_REGLAGES")?;
+        if !reglages.starts_with('/') || reglages.contains("..") {
+            return Err(format!(
+                "REGIE_REGLAGES : chemin absolu sans « .. » attendu ({reglages})"
+            ));
+        }
         let port = commun::env::nombre(&brut, "REGIE_PORT")?;
         let suivi_ms: u64 = commun::env::nombre(&brut, "REGIE_SUIVI_MS")?;
         if suivi_ms < 500 {
@@ -81,6 +99,8 @@ impl Config {
         Ok(Self {
             port,
             depots,
+            reglages: PathBuf::from(reglages),
+            adresses,
             periode_suivi: Duration::from_millis(suivi_ms),
             jeton_taniere: env("TANIERE_TOKEN").unwrap_or_default(),
             radarr: arr("RADARR"),
@@ -197,6 +217,7 @@ mod tests {
             ("REGIE_DEPOTS", "relatif"),
             ("REGIE_DEPOTS", "/srv/medias/../etc"),
             ("REGIE_DEPOTS_GO", "x"),
+            ("REGIE_REGLAGES", "relatif"),
         ] {
             assert!(charge(&[faux]).unwrap_err().contains(faux.0), "{faux:?}");
         }

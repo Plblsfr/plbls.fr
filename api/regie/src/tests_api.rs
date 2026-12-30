@@ -10,7 +10,7 @@ use crate::{
     config::{Arr, Qbittorrent},
     garde::Garde,
     routes,
-    testutil::{Faux, Requete, appel_sur, env, env_avec, faux_avec_entetes, faux_json},
+    testutil::{Faux, Rep, Requete, appel_sur, env, env_avec, faux_avec_entetes, faux_json},
 };
 
 fn exemple(chemin: &str) -> String {
@@ -58,7 +58,7 @@ async fn chaque_route_protegee_exige_taniere() {
             }
         }
     }
-    assert_eq!(protegees, 24);
+    assert_eq!(protegees, 31);
 }
 
 fn radarr(r: &Requete) -> (u16, Value) {
@@ -225,11 +225,12 @@ async fn etat_agrege_les_services() {
         .collect();
     assert_eq!(
         cles,
-        ["radarr", "sonarr", "lidarr", "prowlarr", "qbittorrent"]
+        ["prowlarr", "radarr", "sonarr", "qbittorrent"],
+        "un outil sans réglage n'est pas annoncé"
     );
     assert_eq!(
         service(&v, "radarr"),
-        &json!({"key": "radarr", "name": "Radarr", "configured": true, "reachable": true, "version": "5.14.0", "error": null,
+        &json!({"key": "radarr", "kind": "radarr", "name": "Radarr", "role": "Films", "configured": true, "reachable": true, "version": "5.14.0", "error": null,
             "alerts": [{"level": "warning", "source": "IndexerStatusCheck", "message": "Indexeurs indisponibles"}]})
     );
     let sonarr = service(&v, "sonarr");
@@ -240,7 +241,6 @@ async fn etat_agrege_les_services() {
     let erreur = sonarr["error"].as_str().unwrap();
     assert!(erreur.starts_with("injoignable"), "{erreur}");
     assert!(!erreur.contains("127.0.0.1"), "{erreur}");
-    assert_eq!(service(&v, "lidarr")["configured"], false);
     assert_eq!(
         service(&v, "qbittorrent")["transfer"],
         json!({"download_speed": 2048, "upload_speed": 512, "connection": "connected"})
@@ -1484,4 +1484,249 @@ async fn qbittorrent_par_cle_d_api_sans_connexion() {
             .texte()
             .contains("qbt_")
     );
+}
+
+async fn envoyer(e: &crate::testutil::Env, methode: &str, chemin: &str, corps: Value) -> Rep {
+    let r = axum::http::Request::builder()
+        .method(methode)
+        .uri(chemin)
+        .header("authorization", "Bearer admin")
+        .header(commun::taniere::SUB, "sub-admin")
+        .body(axum::body::Body::from(corps.to_string()))
+        .unwrap();
+    let r = tower::ServiceExt::oneshot(e.app.clone(), r).await.unwrap();
+    Rep {
+        statut: r.status(),
+        entetes: r.headers().clone(),
+        corps: axum::body::to_bytes(r.into_body(), usize::MAX)
+            .await
+            .unwrap()
+            .to_vec(),
+    }
+}
+
+#[tokio::test]
+async fn outils_ajoutes_eteints_retires_et_gardes_au_redemarrage() {
+    let dossier = tempfile::tempdir().unwrap();
+    let chemin = dossier.path().to_path_buf();
+    let f = faux_json(radarr).await;
+    let depart = |c: &mut crate::config::Config| {
+        c.reglages = chemin.clone();
+        c.adresses.insert("lidarr", "http://lidarr".into());
+        c.sonarr = Some(Arr {
+            url: "http://sonarr".into(),
+            cle: "s".into(),
+        });
+    };
+    let e = env_avec(depart).await;
+    let v = e.get("admin", "/admin/tools").await.json();
+    assert_eq!(v["tools"].as_array().unwrap().len(), 1);
+    assert!(
+        v["suggestions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|s| s["kind"] == "lidarr" && s["address"] == "http://lidarr")
+    );
+
+    let r = envoyer(
+        &e,
+        "POST",
+        "/admin/tools",
+        json!({"kind": "radarr", "address": format!("{}/", f.url), "key": "cle"}),
+    )
+    .await;
+    assert_eq!(r.statut, StatusCode::CREATED, "{}", r.texte());
+    assert_eq!(
+        r.json(),
+        json!({"id": "radarr", "kind": "radarr", "name": "Radarr", "role": "Films", "address": f.url, "enabled": true,
+            "has_key": true, "user": "", "has_password": false})
+    );
+    let v = e.get("admin", "/admin/status").await.json();
+    assert_eq!(service(&v, "radarr")["version"], "5.14.0");
+    let deux = envoyer(
+        &e,
+        "POST",
+        "/admin/tools",
+        json!({"kind": "radarr", "address": "http://b", "key": "k"}),
+    )
+    .await;
+    assert_eq!(deux.json()["error"], "exists");
+
+    let r = envoyer(&e, "PUT", "/admin/tools/radarr", json!({"enabled": false})).await;
+    assert_eq!(r.json()["enabled"], false);
+    let v = e.get("admin", "/admin/status").await.json();
+    assert_eq!(v["services"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        e.get("admin", "/admin/library/radarr?q=film").await.json()["error"],
+        "not_configured"
+    );
+
+    let apres = env_avec(depart).await;
+    let v = apres.get("admin", "/admin/tools").await.json();
+    assert_eq!(v["tools"].as_array().unwrap().len(), 2);
+    assert_eq!(v["tools"][1]["enabled"], false);
+    assert!(!v.to_string().contains("\"cle\""));
+    let s = apres
+        .get("admin", "/admin/tools/radarr/secret")
+        .await
+        .json();
+    assert_eq!(s, json!({"key": "cle", "password": ""}));
+
+    for id in ["sonarr", "radarr"] {
+        let r = envoyer(&apres, "DELETE", &format!("/admin/tools/{id}"), json!({})).await;
+        assert_eq!(r.statut, StatusCode::NO_CONTENT);
+    }
+    let vide = env_avec(depart).await;
+    assert_eq!(
+        vide.get("admin", "/admin/tools").await.json()["tools"],
+        json!([]),
+        "un outil retiré ne revient pas par les variables"
+    );
+    let droits = std::fs::metadata(chemin.join("outils.json"))
+        .unwrap()
+        .permissions();
+    assert_eq!(
+        std::os::unix::fs::PermissionsExt::mode(&droits) & 0o777,
+        0o600
+    );
+}
+
+#[tokio::test]
+async fn outils_libres_et_reglages_refuses() {
+    let dossier = tempfile::tempdir().unwrap();
+    let f = faux_json(|r| match r.chemin.as_str() {
+        "/api/system/status" if r.entete("x-api-key") == "b" => {
+            (200, json!({"data": {"bazarr_version": "1.6"}}))
+        }
+        "/api/system/status" => (401, json!({})),
+        _ => (404, json!({})),
+    })
+    .await;
+    let e = env_avec(|c| c.reglages = dossier.path().to_path_buf()).await;
+    for (corps, statut) in [
+        (json!({"kind": "bazarr", "address": f.url, "key": "b"}), 201),
+        (json!({"kind": "bazarr", "address": f.url, "key": "x"}), 201),
+        (
+            json!({"kind": "autre", "name": "Mon outil", "role": "Essai", "address": f.url}),
+            201,
+        ),
+        (json!({"kind": "autre", "name": " ", "address": f.url}), 400),
+        (json!({"kind": "inconnu", "address": f.url}), 400),
+        (json!({"kind": "lidarr", "address": f.url}), 400),
+        (json!({"kind": "qbittorrent", "address": f.url}), 400),
+        (
+            json!({"kind": "lidarr", "address": "lidarr", "key": "k"}),
+            400,
+        ),
+        (
+            json!({"kind": "lidarr", "address": f.url, "key": "a b"}),
+            400,
+        ),
+        (json!({"kind": "lidarr", "address": f.url, "key": 3}), 400),
+    ] {
+        let r = envoyer(&e, "POST", "/admin/tools", corps.clone()).await;
+        assert_eq!(r.statut.as_u16(), statut, "{corps} : {}", r.texte());
+    }
+    let v = e.get("admin", "/admin/status").await.json();
+    assert_eq!(service(&v, "bazarr")["version"], "1.6");
+    assert_eq!(service(&v, "bazarr-1")["error"], "clé d'API refusée");
+    let libre = service(&v, "autre-1");
+    assert_eq!(
+        (&libre["name"], &libre["reachable"], &libre["version"]),
+        (&json!("Mon outil"), &json!(true), &Value::Null)
+    );
+    let r = envoyer(&e, "PUT", "/admin/tools/absent", json!({})).await;
+    assert_eq!(r.statut, StatusCode::NOT_FOUND);
+
+    let sans = env_avec(|c| c.reglages = dossier.path().join("absent")).await;
+    let r = envoyer(
+        &sans,
+        "POST",
+        "/admin/tools",
+        json!({"kind": "bazarr", "address": f.url}),
+    )
+    .await;
+    assert_eq!(r.json()["error"], "settings_unwritable");
+    assert_eq!(
+        sans.get("admin", "/admin/tools").await.json()["tools"],
+        json!([]),
+        "rien n'est gardé si l'enregistrement échoue"
+    );
+}
+
+#[tokio::test]
+async fn recherche_de_cross_seeds() {
+    let dossier = tempfile::tempdir().unwrap();
+    let f = faux_json(|r| match r.chemin.as_str() {
+        _ if r.entete("x-api-key") != "c" => (401, json!({})),
+        "/api/webhook" => (204, json!({})),
+        "/api/job" => (409, json!({})),
+        _ => (404, json!({})),
+    })
+    .await;
+    let e = env_avec(|c| c.reglages = dossier.path().to_path_buf()).await;
+    let route = "/admin/cross-seeds/search";
+    let r = envoyer(&e, "POST", route, json!({"hash": H1})).await;
+    assert_eq!(r.json()["error"], "not_configured");
+    let r = envoyer(
+        &e,
+        "POST",
+        "/admin/tools",
+        json!({"kind": "cross-seed", "address": f.url, "key": "c"}),
+    )
+    .await;
+    assert_eq!(r.statut, StatusCode::CREATED);
+    let r = envoyer(&e, "POST", route, json!({"hash": H1})).await;
+    assert_eq!(r.statut, StatusCode::NO_CONTENT);
+    let envoi = f.requetes().last().unwrap().json();
+    assert_eq!(
+        (&envoi["infoHash"], &envoi["ignoreExcludeRecentSearch"]),
+        (&json!(H1), &json!(true))
+    );
+    let r = envoyer(&e, "POST", route, json!({})).await;
+    assert_eq!(
+        (r.statut, r.json()["error"].as_str()),
+        (StatusCode::CONFLICT, Some("search_running"))
+    );
+    let r = envoyer(&e, "POST", route, json!({"hash": "all"})).await;
+    assert_eq!(r.statut, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn place_prise_par_type_et_titres_de_l_historique() {
+    let q = qbit_complet().await;
+    let f = faux_json(|r| match r.chemin.as_str() {
+        "/api/v3/diskspace" => (
+            200,
+            json!([{"path": "/", "freeSpace": 1, "totalSpace": 9}, {"path": "/films", "freeSpace": 400, "totalSpace": 1000}]),
+        ),
+        "/api/v3/rootfolder" => (200, json!([{"path": "/films", "freeSpace": 400}])),
+        "/api/v3/movie" => (
+            200,
+            json!([{"path": "/films/A", "sizeOnDisk": 100}, {"path": "/films/B", "statistics": {"sizeOnDisk": 50}}]),
+        ),
+        "/api/v3/history" => (
+            200,
+            json!({"records": [{"downloadId": H2.to_uppercase(), "movie": {"title": "Ancien Film", "year": 1999}}]}),
+        ),
+        _ => (200, json!({"records": []})),
+    })
+    .await;
+    let e = env_avec(|c| {
+        avec_qbit(c, &q);
+        c.radarr = arr(&f);
+    })
+    .await;
+    assert_eq!(
+        e.get("admin", "/admin/disks").await.json(),
+        json!({"disks": [{"path": "/films", "free": 400, "total": 1000, "parts": [{"service": "radarr", "size": 150}]}]})
+    );
+    let v = e.get("admin", "/admin/downloads").await.json();
+    let mut v = v;
+    if v["torrents"][1]["title"].is_null() {
+        let suite = format!("/admin/downloads?since={}", v["version"]);
+        v = e.get("admin", &suite).await.json();
+    }
+    assert_eq!(v["torrents"][1]["title"]["title"], "Ancien Film (1999)");
 }

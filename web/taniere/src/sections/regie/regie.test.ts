@@ -1,15 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
-import { avancementPartage, connexionTexte, objectifTexte, finEstimee, partageTexte, ratioTexte, resumeTorrent, seedingTime, sheetGroups, sheetText, type Sheet, depositComplete, depositState, invalidFiles, matchFiles, eta, filterTorrents, groupCounts, limitBytes, limitInput, percent, torrentLabel, torrentState, bytes, indexerState, problems, serviceState, sortIndexers, speed, type Deposit, type DepositFile, type Downloads, type Indexer, type RegieStatus, type Service, type Torrent } from './regie'
+import { avancementPartage, connexionTexte, objectifTexte, finEstimee, partageTexte, ratioTexte, resumeTorrent, seedingTime, sheetGroups, sheetText, type Sheet, depositComplete, depositState, invalidFiles, matchFiles, eta, etatCopie, filtrer, genreDe, grouper, groupCounts, objectifDe, parLots, partsDisque, disqueDe, trier, limitBytes, limitInput, percent, torrentLabel, torrentState, bytes, indexerState, problems, serviceState, sortIndexers, speed, type Deposit, type DepositFile, type Downloads, type Indexer, type RegieStatus, type Service, type Space, type Torrent } from './regie'
 import { Suivi, envoyerFichier } from './regie.svelte'
 import { ApiError } from '../../lib/api'
 
-const service = (s: Partial<Service>): Service => ({ key: 'radarr', name: 'Radarr', configured: true, reachable: true, version: '5.0.0', error: null, alerts: [], ...s })
+const service = (s: Partial<Service>): Service => ({ key: 'radarr', kind: 'radarr', name: 'Radarr', role: 'Films', configured: true, reachable: true, version: '5.0.0', error: null, alerts: [], ...s })
 const indexer = (i: Partial<Indexer>): Indexer => ({ id: 1, name: 'A', enabled: true, protocol: 'torrent', privacy: 'private', failing: false, disabled_until: null, last_failure: null, ...i })
 
 describe('régie', () => {
   it('résume l’état d’un service par son pire signal', () => {
-    expect(serviceState(service({}))).toEqual({ label: 'OK', tone: 'ok' })
-    expect(serviceState(service({ configured: false, reachable: false })).label).toBe('Non configuré')
+    expect(serviceState(service({}))).toEqual({ label: 'Marche, 5.0.0', tone: 'ok' })
+    expect(serviceState(service({ configured: false, reachable: false })).label).toBe('À compléter')
     expect(serviceState(service({ reachable: false, error: 'injoignable' }))).toEqual({ label: 'Injoignable', tone: 'dgr' })
     expect(serviceState(service({ alerts: [{ level: 'warning', source: 'x', message: 'm' }] })).tone).toBe('att')
     expect(serviceState(service({ alerts: [{ level: 'warning', source: 'x', message: 'm' }, { level: 'error', source: 'y', message: 'n' }] })).tone).toBe('dgr')
@@ -37,7 +37,7 @@ describe('régie', () => {
 
   it('compte ce qui demande une action', () => {
     const etat: RegieStatus = {
-      services: [service({}), service({ key: 'sonarr', reachable: false }), service({ key: 'lidarr', configured: false, reachable: false })],
+      services: [service({}), service({ key: 'sonarr', reachable: false })],
       indexers: [indexer({ failing: true }), indexer({ id: 2, enabled: false, failing: true })],
       disks: [{ service: 'radarr', path: '/films', free: 1, accessible: true }, { service: 'sonarr', path: '/series', free: null, accessible: false }],
       queue: [{ service: 'radarr', id: 7, title: 'x', level: 'warning', state: null, messages: [] }],
@@ -62,8 +62,8 @@ describe('régie', () => {
     expect(torrentState('missingFiles').tone).toBe('dgr')
     expect(torrentState('checkingResumeData').group).toBe('checking')
     expect(torrentState('nouveau').label).toBe('nouveau')
-    const liste = [torrent({ state: 'downloading' }), torrent({ state: 'stalledUP' }), torrent({ state: 'stoppedDL' }), torrent({ state: 'error' })]
-    expect(groupCounts(liste)).toEqual({ downloading: 1, seeding: 1, stopped: 1, checking: 0, error: 1 })
+    const liste = ['downloading', 'stalledUP', 'stoppedDL', 'error'].map((state, i) => torrent({ hash: String(i), name: `n${i}`, size: i + 1, state }))
+    expect(groupCounts(grouper(liste))).toEqual({ downloading: 1, seeding: 1, stopped: 1, checking: 0, error: 1 })
   })
 
   it('nomme un torrent par son titre rattaché et le filtre', () => {
@@ -71,11 +71,13 @@ describe('régie', () => {
     const lie = torrent({ hash: 'b'.repeat(40), state: 'stalledUP', title: { service: 'sonarr', title: 'La Série', detail: 'S01E02 · Pilote' } })
     expect(torrentLabel(libre)).toEqual({ title: 'Ubuntu.iso', sub: '' })
     expect(torrentLabel(lie)).toEqual({ title: 'La Série · S01E02 · Pilote', sub: 'Sonarr · Film.2024.1080p' })
-    expect(filterTorrents([libre, lie], '', '')).toHaveLength(2)
-    expect(filterTorrents([libre, lie], 'seeding', '')).toEqual([lie])
-    expect(filterTorrents([libre, lie], '', 'série pilote')).toEqual([lie])
-    expect(filterTorrents([libre, lie], '', 'LINUX')).toEqual([libre])
-    expect(filterTorrents([libre, lie], 'seeding', 'ubuntu')).toEqual([])
+    const titres = grouper([{ ...libre, size: 5 }, { ...lie, size: 9 }])
+    const noms = (f: Parameters<typeof filtrer>[1]) => filtrer(titres, f).map((t) => t.principal.name)
+    expect(noms({})).toHaveLength(2)
+    expect(noms({ q: 'série pilote' })).toEqual([lie.name])
+    expect(noms({ q: 'LINUX' })).toEqual([libre.name])
+    expect(noms({ genre: 'serie' })).toEqual([lie.name])
+    expect(noms({ genre: 'serie', q: 'ubuntu' })).toEqual([])
   })
 
   it('résume un torrent sur deux lignes : état, tracker, ratio et partage', () => {
@@ -101,7 +103,48 @@ describe('régie', () => {
     expect(avancementPartage(partage)).toBeCloseTo(0.742, 3)
     expect(avancementPartage(torrent({ progress: 1, ratio: 3, ratio_limit: 2 }))).toBe(1)
     expect(avancementPartage(torrent({ progress: 1 }))).toBe(1)
-    expect(filterTorrents([torrent({ tracker: 'tracker.exemple.fr' }), torrent({ hash: 'c'.repeat(40) })], '', 'exemple')).toHaveLength(1)
+expect(filtrer(grouper([torrent({ tracker: 'tracker.exemple.fr' }), torrent({ hash: 'c'.repeat(40), name: 'x', size: 7 })]), { q: 'exemple' })).toHaveLength(1)
+  })
+
+  it('réunit les cross-seeds d’un même contenu et cumule leur partage', () => {
+    const t = (hash: string, plus: Partial<Torrent>) => torrent({ hash, progress: 1, state: 'stalledUP', ...plus })
+    const original = t('a', { name: 'Le.Film.2021.1080p', size: 100, ratio: 2, uploaded: 200, tracker: 'alpha.fr', added_at: 5, category: 'radarr', title: { service: 'radarr', title: 'Le Film (2021)', detail: null } })
+    const memeTaille = t('b', { name: 'Autre nom', size: 100, ratio: 0.5, uploaded: 50, tracker: 'beta.fr', added_at: 9, state: 'error' })
+    const memeNom = t('c', { name: 'le film 2021 1080p.mkv', size: 90, tracker: 'gamma.fr', added_at: 7 })
+    const seul = t('d', { name: 'Seul', size: 0 })
+    const titres = grouper([memeNom, memeTaille, seul, original])
+    expect(titres.map((x) => x.torrents.length)).toEqual([3, 1])
+    expect(titres[0]).toMatchObject({ cle: 'a', nom: 'Le Film (2021)', genre: 'film', groupe: 'error', size: 100, uploaded: 250, ratio: 2.5, trackers: ['alpha.fr', 'beta.fr', 'gamma.fr'] })
+    expect(grouper([t('e', { name: 'x', size: 0 }), t('f', { name: 'y', size: 0 })])).toHaveLength(2)
+    expect(filtrer(titres, { tracker: 'beta.fr' })).toHaveLength(1)
+    expect(trier(titres, 'ratio').map((x) => x.cle)).toEqual(['d', 'a'])
+    expect(trier(titres, '').map((x) => x.cle)).toEqual(['a', 'd'])
+  })
+
+  it('range par type et par objectif de partage', () => {
+    expect(genreDe({ title: null, category: 'tv-sonarr' })).toBe('serie')
+    expect(genreDe({ title: null, category: 'divers' })).toBe('autre')
+    expect(objectifDe(torrent({ progress: 1 }))).toBe('')
+    expect(objectifDe(torrent({ progress: 1, ratio: 2, ratio_limit: 2 }))).toBe('atteint')
+    expect(objectifDe(torrent({ progress: 1, ratio: 1, ratio_limit: 2 }))).toBe('encours')
+    expect(filtrer(grouper([torrent({ progress: 1 })]), { objectif: 'aucun' })).toHaveLength(1)
+    expect(etatCopie(torrent({ state: 'checkingUP', progress: 0.62 }))).toEqual({ texte: 'vérification 62 %', ton: 'att' })
+    expect(etatCopie(torrent({ state: 'stalledUP', progress: 1, ratio: 2.4 }))).toEqual({ texte: 'ratio 2,4', ton: '' })
+  })
+
+  it('découpe la place prise et retrouve le disque de qBittorrent', () => {
+    const d: Space = { path: '/data', total: 1000, free: 400, parts: [{ service: 'radarr', size: 300 }, { service: 'sonarr', size: 200 }] }
+    expect(partsDisque(d).map((p) => [p.nom, p.taille])).toEqual([['Films', 300], ['Séries', 200], ['Autre', 100]])
+    expect(partsDisque({ ...d, free: 600 }).map((p) => p.nom)).toEqual(['Films', 'Séries'])
+    expect(disqueDe([d], 405)).toBe(d)
+    expect(disqueDe([d], 500)).toBeUndefined()
+    expect(disqueDe([d], null)).toBeUndefined()
+  })
+
+  it('envoie les actions par lots de 200', async () => {
+    const lots: number[] = []
+    await parLots(Array.from({ length: 450 }, String), async (l) => { lots.push(l.length) })
+    expect(lots).toEqual([200, 200, 50])
   })
 
   it('formate durée restante, pourcentage et limites', () => {

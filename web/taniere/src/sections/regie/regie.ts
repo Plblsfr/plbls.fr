@@ -9,8 +9,10 @@ export type ServiceKey = 'radarr' | 'sonarr' | 'lidarr' | 'prowlarr' | 'qbittorr
 export interface Alert { level: Level; source: string; message: string }
 export interface Transfer { download_speed: number; upload_speed: number; connection: string }
 export interface Service {
-  key: ServiceKey
+  key: string
+  kind: string
   name: string
+  role: string
   configured: boolean
   reachable: boolean
   version: string | null
@@ -30,6 +32,11 @@ export interface Indexer {
 }
 export interface Disk { service: ServiceKey; path: string; free: number | null; accessible: boolean }
 export interface Blocked { service: ServiceKey; id: number; title: string; media?: TorrentTitle | null; level: 'warning' | 'error'; state: string | null; messages: string[] }
+export interface Tool { id: string; kind: string; name: string; role: string; address: string; enabled: boolean; has_key: boolean; user: string; has_password: boolean }
+export interface Suggestion { kind: string; name: string; role: string; address: string | null }
+export interface Tools { tools: Tool[]; suggestions: Suggestion[] }
+export interface ToolInput { kind?: string; name?: string; role?: string; address?: string; key?: string; user?: string; password?: string; enabled?: boolean }
+export interface Space { path: string; free: number; total: number; parts: { service: ServiceKey; size: number }[] }
 export interface RegieStatus { services: Service[]; indexers: Indexer[]; disks: Disk[]; queue: Blocked[] }
 export interface IndexerTest { ok: boolean; message: string | null }
 
@@ -40,11 +47,11 @@ export const serviceName = (k: ServiceKey) => SERVICE_NAMES[k] ?? k
 
 /** État d'un service en une étiquette : non configuré, injoignable, puis la pire de ses alertes. */
 export function serviceState(s: Service): { label: string; tone: Tone } {
-  if (!s.configured) return { label: 'Non configuré', tone: '' }
+  if (!s.configured) return { label: 'À compléter', tone: 'dgr' }
   if (!s.reachable) return { label: 'Injoignable', tone: 'dgr' }
   if (s.alerts.some((a) => a.level === 'error')) return { label: 'En erreur', tone: 'dgr' }
   if (s.error || s.alerts.some((a) => a.level === 'warning')) return { label: 'Avertissement', tone: 'att' }
-  return { label: 'OK', tone: 'ok' }
+  return { label: s.version ? `Marche, ${s.version}` : 'Marche', tone: 'ok' }
 }
 
 export function indexerState(i: Indexer): { label: string; tone: Tone } {
@@ -68,7 +75,7 @@ export function alertesPropres(x: Service, panne: Indexer[]): Alert[] {
   return x.alerts.filter((a) => !/^Indexer(LongTerm)?Status/.test(a.source) && !panne.some((i) => a.message.includes(i.name)))
 }
 export const indexeursEnPanne = (s: RegieStatus) => s.indexers.filter((i) => i.enabled && i.failing)
-export const serviceEnDefaut = (x: Service, panne: Indexer[]) => x.configured && serviceState({ ...x, alerts: alertesPropres(x, panne) }).tone !== 'ok'
+export const serviceEnDefaut = (x: Service, panne: Indexer[]) => serviceState({ ...x, alerts: alertesPropres(x, panne) }).tone !== 'ok'
 
 /** Ce qui demande une action : services en défaut, indexeurs actifs en panne, dossiers inaccessibles, téléchargements bloqués ou en erreur. */
 export function problems(s: RegieStatus, enErreur = 0): number {
@@ -150,22 +157,143 @@ export function torrentLabel(t: Torrent): { title: string; sub: string } {
   return { title: [t.title.title, t.title.detail].filter(Boolean).join(' · '), sub: `${serviceName(t.title.service)} · ${t.name}` }
 }
 
-/** Filtre par groupe (vide = tous) et par texte, sur le nom du torrent, le titre rattaché, la catégorie, le tracker et les tags. */
-export function filterTorrents(items: Torrent[], group: TorrentGroup | '', query: string): Torrent[] {
-  const mots = query.toLocaleLowerCase('fr').split(/\s+/).filter(Boolean)
-  return items.filter((t) => {
-    if (group && torrentState(t.state).group !== group) return false
+export type Genre = 'film' | 'serie' | 'musique' | 'autre'
+export const GENRES: { id: Genre; label: string; pluriel: string }[] = [
+  { id: 'film', label: 'Film', pluriel: 'Films' },
+  { id: 'serie', label: 'Série', pluriel: 'Séries' },
+  { id: 'musique', label: 'Musique', pluriel: 'Musique' },
+  { id: 'autre', label: 'Autre', pluriel: 'Autre' },
+]
+const GENRE_DE: Partial<Record<ServiceKey, Genre>> = { radarr: 'film', sonarr: 'serie', lidarr: 'musique' }
+
+export function genreDe(t: Pick<Torrent, 'title' | 'category'>): Genre {
+  if (t.title) return GENRE_DE[t.title.service] ?? 'autre'
+  if (/radarr|film|movie/i.test(t.category)) return 'film'
+  if (/sonarr|s[ée]rie|tv|show/i.test(t.category)) return 'serie'
+  if (/lidarr|musi/i.test(t.category)) return 'musique'
+  return 'autre'
+}
+
+export interface Titre {
+  cle: string
+  nom: string
+  sub: string
+  genre: Genre
+  torrents: Torrent[]
+  principal: Torrent
+  groupe: TorrentGroup
+  size: number
+  uploaded: number
+  ratio: number
+  trackers: string[]
+  objectif: '' | 'atteint' | 'encours'
+}
+
+const brut = (nom: string) => nom.toLocaleLowerCase('fr').replace(/\.(mkv|mp4|avi)$/, '').replace(/[^\p{L}\p{N}]+/gu, '')
+const GRAVITE: TorrentGroup[] = ['error', 'downloading', 'checking', 'seeding', 'stopped']
+export const trackersDe = (l: Torrent[]) => [...new Set(l.map((t) => t.tracker).filter((x): x is string => !!x))].toSorted((a, b) => a.localeCompare(b, 'fr'))
+
+export function objectifDe(t: Torrent): Titre['objectif'] {
+  if (!t.ratio_limit && !t.seeding_time_limit) return ''
+  return t.progress >= 1 && avancementPartage(t) >= 1 ? 'atteint' : 'encours'
+}
+
+function titreDe(torrents: Torrent[]): Titre {
+  const principal = torrents.find((t) => t.title) ?? torrents.toSorted((a, b) => a.added_at - b.added_at || a.hash.localeCompare(b.hash))[0]
+  const { title, sub } = torrentLabel(principal)
+  const objectifs = torrents.map(objectifDe).filter(Boolean)
+  const etats = torrents.map((t) => torrentState(t.state).group)
+  return {
+    cle: principal.hash,
+    nom: title,
+    sub,
+    genre: genreDe(principal),
+    torrents,
+    principal,
+    groupe: GRAVITE.find((g) => etats.includes(g)) ?? 'stopped',
+    size: Math.max(...torrents.map((t) => t.size)),
+    uploaded: torrents.reduce((n, t) => n + (t.uploaded ?? 0), 0),
+    ratio: torrents.reduce((n, t) => n + t.ratio, 0),
+    trackers: trackersDe(torrents),
+    objectif: !objectifs.length ? '' : objectifs.includes('encours') ? 'encours' : 'atteint',
+  }
+}
+
+/** Réunit les torrents d'un même contenu (cross-seeds) : même taille à l'octet près, ou même nom sans la ponctuation. */
+export function grouper(items: Torrent[]): Titre[] {
+  const groupes = new Map<string, Torrent[]>()
+  for (const t of items) {
+    const cles = [`n:${brut(t.name) || t.hash}`, ...(t.size > 0 ? [`t:${t.size}`] : [])]
+    const reunis = [...new Set(cles.map((c) => groupes.get(c)).filter((g): g is Torrent[] => !!g))]
+    const cible = reunis[0] ?? []
+    cible.push(t)
+    for (const autre of reunis.slice(1)) {
+      cible.push(...autre)
+      for (const [c, g] of groupes) if (g === autre) groupes.set(c, cible)
+    }
+    for (const c of cles) groupes.set(c, cible)
+  }
+  return [...new Set(groupes.values())].map(titreDe)
+}
+
+export interface Filtre { q: string; genre: string; tracker: string; objectif: string }
+export const OBJECTIFS: { id: string; label: string }[] = [{ id: 'atteint', label: 'Atteint' }, { id: 'encours', label: 'Pas encore atteint' }, { id: 'aucun', label: 'Sans objectif' }]
+
+export function filtrer(titres: Titre[], f: Partial<Filtre>): Titre[] {
+  const mots = (f.q ?? '').toLocaleLowerCase('fr').split(/\s+/).filter(Boolean)
+  return titres.filter((t) => {
+    if (f.genre && t.genre !== f.genre) return false
+    if (f.tracker && !t.trackers.includes(f.tracker)) return false
+    if (f.objectif && (t.objectif || 'aucun') !== f.objectif) return false
     if (!mots.length) return true
-    const texte = [t.name, t.title?.title, t.title?.detail, t.category, t.tracker, ...t.tags].filter(Boolean).join(' ').toLocaleLowerCase('fr')
+    const texte = [t.nom, ...t.torrents.flatMap((x) => [x.name, x.category, x.tracker, ...x.tags])].filter(Boolean).join(' ').toLocaleLowerCase('fr')
     return mots.every((m) => texte.includes(m))
   })
 }
 
-export function groupCounts(items: Torrent[]): Record<TorrentGroup, number> {
+export const TRIS: { id: string; label: string; ordre: (a: Titre, b: Titre) => number }[] = [
+  { id: '', label: 'Plus récents', ordre: (a, b) => b.principal.added_at - a.principal.added_at },
+  { id: 'taille', label: 'Plus gros', ordre: (a, b) => b.size - a.size },
+  { id: 'ratio', label: 'Ratio le plus bas', ordre: (a, b) => a.ratio - b.ratio },
+  { id: 'envoye', label: 'Plus envoyés', ordre: (a, b) => b.uploaded - a.uploaded },
+  { id: 'nom', label: 'Nom', ordre: (a, b) => a.nom.localeCompare(b.nom, 'fr') },
+]
+export const trier = (titres: Titre[], tri: string) => titres.toSorted((TRIS.find((t) => t.id === tri) ?? TRIS[0]).ordre)
+
+export function groupCounts(items: Titre[]): Record<TorrentGroup, number> {
   const n: Record<TorrentGroup, number> = { downloading: 0, seeding: 0, stopped: 0, checking: 0, error: 0 }
-  for (const t of items) n[torrentState(t.state).group]++
+  for (const t of items) n[t.groupe]++
   return n
 }
+
+/** Un partage en deux mots, pour la pastille de son tracker. */
+export function etatCopie(t: Torrent): { texte: string; ton: '' | 'att' | 'dgr' | 'off' } {
+  const etat = torrentState(t.state)
+  if (etat.group === 'error') return { texte: etat.label.toLocaleLowerCase('fr'), ton: 'dgr' }
+  if (etat.group === 'checking') return { texte: `${etat.label.toLocaleLowerCase('fr')} ${percent(t.progress)}`, ton: 'att' }
+  if (etat.group === 'stopped') return { texte: t.progress < 1 ? `suspendu à ${percent(t.progress)}` : 'suspendu', ton: 'off' }
+  if (etat.group === 'downloading') return { texte: percent(t.progress), ton: 'att' }
+  return { texte: `ratio ${nombre(t.ratio, 2)}`, ton: '' }
+}
+
+const HASHES_PAR_APPEL = 200
+export async function parLots(hashes: string[], action: (lot: string[]) => Promise<void>) {
+  for (let i = 0; i < hashes.length; i += HASHES_PAR_APPEL) await action(hashes.slice(i, i + HASHES_PAR_APPEL))
+}
+
+export interface PartDisque { nom: string; taille: number; couleur: string }
+export function partsDisque(d: Space): PartDisque[] {
+  const taille = (s: ServiceKey) => d.parts.find((p) => p.service === s)?.size ?? 0
+  const connus = [
+    { nom: 'Films', taille: taille('radarr'), couleur: 'var(--encre)' },
+    { nom: 'Séries', taille: taille('sonarr'), couleur: 'var(--rose-fonce)' },
+    { nom: 'Musique', taille: taille('lidarr'), couleur: 'var(--attention)' },
+  ]
+  const reste = Math.max(0, d.total - d.free - connus.reduce((n, p) => n + p.taille, 0))
+  return [...connus, { nom: 'Autre', taille: reste, couleur: 'var(--gris-2)' }].filter((p) => p.taille > 0)
+}
+/** Le disque que voit qBittorrent, reconnu à sa place libre (à un centième près). */
+export const disqueDe = (disques: Space[], libre: number | null | undefined) => (libre === null || libre === undefined ? undefined : disques.find((d) => Math.abs(d.free - libre) <= d.total / 100))
 
 const ETA_INFINI = 8_640_000
 export function eta(secondes: number): string {
@@ -417,6 +545,13 @@ export const regieApi = {
   seed: (id: string) => requestAt<Deposit>(REGIE_URL, 'POST', `/admin/deposits/${id}/seed`),
   importProposal: (id: string, service: LibraryKey) => get<ImportProposal>(`/admin/deposits/${id}/import?service=${service}`),
   importDeposit: (id: string, service: LibraryKey, movie_id?: number) => requestAt<{ service: ServiceKey; files: number }>(REGIE_URL, 'POST', `/admin/deposits/${id}/import`, movie_id ? { service, movie_id } : { service }),
+  tools: () => get<Tools>('/admin/tools'),
+  addTool: (b: ToolInput) => requestAt<Tool>(REGIE_URL, 'POST', '/admin/tools', b),
+  setTool: (id: string, b: ToolInput) => requestAt<Tool>(REGIE_URL, 'PUT', `/admin/tools/${id}`, b),
+  removeTool: (id: string) => requestAt<void>(REGIE_URL, 'DELETE', `/admin/tools/${id}`),
+  toolSecret: (id: string) => get<{ key: string; password: string }>(`/admin/tools/${id}/secret`),
+  spaces: () => get<{ disks: Space[] }>('/admin/disks'),
+  searchCrossSeeds: (hash?: string) => post('/admin/cross-seeds/search', hash ? { hash } : {}),
   library: (service: LibraryKey, q: string) => get<{ items: LibraryTitle[] }>(`/admin/library/${service}?q=${encodeURIComponent(q)}`),
   sheet: (service: LibraryKey, id: number) => get<Sheet>(`/admin/library/${service}/${id}/sheet`),
   removeFromQueue: (service: ServiceKey, id: number, retry: boolean) => requestAt<void>(REGIE_URL, 'DELETE', `/admin/queue/${service}/${id}${retry ? '?retry=true' : ''}`),

@@ -11,8 +11,12 @@ services:
     env_file: .env
     volumes:
       - ${REGIE_DEPOTS:-/srv/medias/depots}:${REGIE_DEPOTS:-/srv/medias/depots}
+      - regie-reglages:${REGIE_REGLAGES:-/reglages}
     expose: ["8080"]
     networks: [plbls-net, medias]
+
+volumes:
+  regie-reglages:
 
 networks:
   plbls-net:

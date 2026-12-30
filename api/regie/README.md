@@ -1,11 +1,11 @@
 # regie
 
 API de Régie, administration des médias : documentation fonctionnelle dans [`docs/regie`](../../docs/regie/README.md),
-routes dans [`openapi.yaml`](../../docs/regie/openapi.yaml). Pas de base de données : l'état des dépôts est sur le disque.
+routes dans [`openapi.yaml`](../../docs/regie/openapi.yaml). Pas de base de données : l'état des dépôts et les réglages des outils sont sur le disque.
 
 | Module | Rôle |
 |---|---|
-| `config.rs` | variables `REGIE_*` et communes (valeurs dans [`plbls.env`](../../plbls.env), secrets dans [`deploy/regie/.env.example`](../../deploy/regie/.env.example)) ; un service sans URL ou sans clé n'est pas configuré |
+| `config.rs` | variables `REGIE_*` et communes (valeurs dans [`plbls.env`](../../plbls.env), secrets dans [`deploy/regie/.env.example`](../../deploy/regie/.env.example)) ; les `REGIE_*_URL` et `REGIE_*_CLE` ne donnent que la liste d'outils de départ |
 | `routes.rs` | table des routes : chacune est réservée à Tanière ou porte une exception motivée ; tests de couverture et de conformité à OpenAPI (dans les deux sens) |
 | `garde.rs` | jeton de Tanière (`commun::taniere`) |
 | `etat.rs` | état partagé (configuration, client HTTP, session qBittorrent, suivi des téléchargements) |
@@ -18,7 +18,10 @@ routes dans [`openapi.yaml`](../../docs/regie/openapi.yaml). Pas de base de donn
 | `bencode.rs` | lecture d'un fichier `.torrent` (`Torrent::lire`) : nom, fichiers, empreinte v1, refus des chemins dangereux |
 | `depots.rs` | dépôts : un dossier par dépôt, nommé par un identifiant tiré par Régie (`depot.json`, `source.torrent`, `contenu/`), jamais par une valeur d'une requête, réception par morceaux, ajout à qBittorrent et surveillance de la vérification (`surveiller`), import manuel dans Radarr, Sonarr ou Lidarr, recherche dans une bibliothèque |
 | `fiche.rs` | fiche technique d'un titre (`composer`) à partir du film, de la série ou de l'album et de ses fichiers tels que le service les décrit ; noms de fichiers seuls |
-| `sante.rs` | `GET /admin/status` (relevé des cinq services en parallèle), test d'un indexeur, retrait d'un élément de la file |
+| `outils.rs` | liste des outils (`Registre`) : lecture au démarrage, enregistrement dans `REGIE_REGLAGES`, routes `/admin/tools`, outils connus (`MODELES`) et leur sonde |
+| `disques.rs` | `GET /admin/disks` : disques des bibliothèques, comptés une fois, et part de chaque service |
+| `crossseed.rs` | demande de recherche à cross-seed |
+| `sante.rs` | `GET /admin/status` (relevé des outils allumés en parallèle), test d'un indexeur, retrait d'un élément de la file |
 
 ## Développement
 

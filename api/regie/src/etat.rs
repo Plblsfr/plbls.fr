@@ -6,6 +6,7 @@ pub struct Inner {
     cfg: Config,
     http: reqwest::Client,
     qbittorrent: Session,
+    outils: crate::outils::Registre,
     suivi: crate::suivi::Suivi,
     depots: crate::depots::Etat,
 }
@@ -18,19 +19,25 @@ pub fn client_http() -> reqwest::Client {
 }
 
 impl AppState {
-    pub fn new(cfg: Config) -> Self {
+    pub fn new(cfg: Config) -> Result<Self, String> {
         let http = client_http();
-        Self(Arc::new(Inner {
+        let outils = crate::outils::Registre::charger(&cfg)?;
+        Ok(Self(Arc::new(Inner {
             cfg,
             http,
+            outils,
             qbittorrent: Session::default(),
             suivi: crate::suivi::Suivi::default(),
             depots: crate::depots::Etat::default(),
-        }))
+        })))
     }
 
     pub fn config(&self) -> &Config {
         &self.0.cfg
+    }
+
+    pub fn outils(&self) -> &crate::outils::Registre {
+        &self.0.outils
     }
 
     pub fn http(&self) -> &reqwest::Client {
