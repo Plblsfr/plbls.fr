@@ -4,6 +4,7 @@ import { invoke } from '../../crates/core/ts/tauri'
 import { auth } from '../../windows/src/auth'
 import { enregistrementWindows } from '../../windows/src/enregistrement'
 import UpdateSettings from '../../windows/src/UpdateSettings.svelte'
+import Barre from './Barre.svelte'
 import { notifications } from './notifications'
 import { ecouter } from './pont'
 import { updates } from './updates'
@@ -15,6 +16,7 @@ export const platform: Platform = {
   updates,
   auth,
   notifications,
+  chrome: Barre,
   spaces: [],
   slots: { settingsUpdate: UpdateSettings },
   start: setupLinks,

@@ -126,11 +126,20 @@ flowchart LR
   P --> M["main.mjs : connexion, trousseau, téléchargements, mise à jour"]
 ```
 
-- `Plbls.AppImage` : la rendre exécutable, l'ouvrir. Elle s'ajoute au menu des applications et se remplace elle-même à chaque mise à jour : la garder dans un dossier où l'on peut écrire.
+- Ouvrir `Plbls.AppImage` installe Plbls (`AppRun`), sans droits d'administrateur, puis le lance détaché du terminal. Le fichier peut ensuite être supprimé. Une version plus ancienne que celle installée ne la remplace pas.
+
+  | Quoi | Où, sous `~/.local/share` |
+  |---|---|
+  | App décompressée | `plbls/app` |
+  | Menu des applications | `applications/plbls.desktop`, icône dans `icons/hicolor` |
+
+- Mise à jour : l'AppImage est téléchargée, sa signature vérifiée, puis elle remplace `plbls/app` et l'app redémarre. Pas de paquet pacman : il demanderait le mot de passe à chaque version.
+- Désinstaller : clic droit sur Plbls dans le menu des applications.
 - Elle demande GTK 3, NSS, CUPS et ALSA, présents sur un bureau courant (sur Arch : `gtk3 nss libcups alsa-lib`), et `fusermount3` (`fuse3`). Sans ce dernier : `APPIMAGE_EXTRACT_AND_RUN=1 ./Plbls.AppImage`.
 - Partage d'écran : sélecteur du bureau sous Wayland (`xdg-desktop-portal` et celui du bureau), liste de Plbls sous X11.
 - Sans les espaces de noms utilisateur, `AppRun` démarre sans le bac à sable de Chromium.
 - Sans trousseau, il faut se reconnecter à chaque lancement.
+- Pas de barre du système : `Barre.svelte` reprend les boutons de Windows. La fenêtre se déplace par les en-têtes (`-webkit-app-region`), sauf quand un menu ou une fenêtre est ouvert. `Barre.svelte` va en dernier dans la page : une zone de déplacement placée après les boutons avalerait leurs clics.
 - Fermer la fenêtre garde Plbls dans la zone de notification ; Ctrl+Q quitte.
 - Absents : son du partage d'écran, touche pour parler hors de la fenêtre, fenêtre par-dessus les jeux, clips, IA locale, dictée sur l'appareil, jeu en cours.
 

@@ -1,10 +1,12 @@
-import { app, BrowserWindow, desktopCapturer, ipcMain, Menu, nativeImage, net, protocol, safeStorage, session, shell, Tray } from 'electron'
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { chmod, open, rename, rm, writeFile } from 'node:fs/promises'
+import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, nativeImage, net, protocol, safeStorage, session, shell, Tray } from 'electron'
+import { readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { chmod, mkdir, open, rename, rm, writeFile } from 'node:fs/promises'
+import { execFile } from 'node:child_process'
 import { createServer } from 'node:http'
 import { homedir } from 'node:os'
 import { join, normalize } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { promisify } from 'node:util'
 import { cheminLibre, empreinteSignee, nomPropre, verifierRequete, verifierSignature } from './coeur.mjs'
 
 const ORIGINE = 'tauri://localhost'
@@ -13,6 +15,8 @@ const INTERVALLE = 250
 const ici = import.meta.dirname
 const reglages = JSON.parse(readFileSync(join(ici, 'reglages.json'), 'utf8'))
 const icone = join(ici, 'icone.png')
+const DONNEES = process.env.XDG_DATA_HOME || join(homedir(), '.local/share')
+const DOSSIER = join(DONNEES, 'plbls')
 const PERMISSIONS = ['media', 'display-capture', 'notifications', 'fullscreen', 'clipboard-read', 'clipboard-sanitized-write', 'speaker-selection', 'screen-wake-lock', 'persistent-storage', 'pointerLock']
 
 let fenetre
@@ -108,28 +112,39 @@ async function reserver(id, enregistrer) {
 }
 
 async function installerMiseAJour() {
-  const cible = process.env.APPIMAGE
-  if (!cible) throw new Error('mise à jour possible seulement depuis le fichier Plbls.AppImage')
   const r = await net.fetch(`${reglages.misesAJour}/linux.json`, { cache: 'no-store' })
   if (!r.ok) throw new Error(`linux.json : HTTP ${r.status}`)
   const { version, signature } = await r.json()
-  const partiel = `${cible}.partiel`
+  const reception = join(DOSSIER, 'maj')
+  await rm(reception, { recursive: true, force: true })
+  await mkdir(reception, { recursive: true })
+  const recue = join(reception, 'Plbls.AppImage')
   const empreinte = empreinteSignee()
   try {
-    await telecharger(`${reglages.misesAJour}/Plbls.AppImage?v=${encodeURIComponent(version)}`, partiel, {
+    await telecharger(`${reglages.misesAJour}/Plbls.AppImage?v=${encodeURIComponent(version)}`, recue, {
       avancer: (recu, total) => envoyer('maj', total ? recu / total : 0),
       lire: (morceau) => empreinte.update(morceau),
     })
     if (!verifierSignature(empreinte.digest(), signature, reglages.clePublique)) throw new Error('signature de la mise à jour invalide')
-    await chmod(partiel, 0o755)
-    await rename(partiel, cible)
-  } catch (e) {
-    await rm(partiel, { force: true })
-    throw e.code === 'EACCES' || e.code === 'EROFS' ? new Error(`impossible d’écrire dans le dossier de ${cible}`) : e
-  }
+    await chmod(recue, 0o755)
+    await promisify(execFile)(recue, ['--installer'], { env: { ...process.env, APPIMAGE_EXTRACT_AND_RUN: '1', TMPDIR: reception } })
+  } finally { await rm(reception, { recursive: true, force: true }) }
+  relancer()
+}
+
+function relancer() {
+  app.relaunch({ execPath: join(DOSSIER, 'app/AppRun'), args: [] })
   quitter = true
-  app.relaunch({ execPath: cible, args: [] })
   app.quit()
+}
+
+async function desinstaller() {
+  const { response } = await dialog.showMessageBox({ type: 'question', message: 'Désinstaller Plbls de cet ordinateur ?', buttons: ['Annuler', 'Désinstaller'], defaultId: 0, cancelId: 0 })
+  if (response === 1) {
+    for (const chemin of [DOSSIER, join(DONNEES, 'applications/plbls.desktop'), join(DONNEES, 'icons/hicolor/256x256/apps/plbls.png')]) await rm(chemin, { recursive: true, force: true })
+    app.quit()
+  }
+  return response === 1
 }
 
 const commandes = {
@@ -180,6 +195,10 @@ const commandes = {
   },
   maj_installer: installerMiseAJour,
   montrer,
+  fenetre_maximisee: () => fenetre.isMaximized(),
+  fenetre_reduire: () => fenetre.minimize(),
+  fenetre_agrandir: () => (fenetre.isMaximized() ? fenetre.unmaximize() : fenetre.maximize()),
+  fenetre_fermer: () => fenetre.close(),
   pastille: ({ n }) => { app.setBadgeCount(n) },
 }
 
@@ -218,30 +237,26 @@ function menuContextuel(_, p) {
 }
 
 function creerFenetre() {
-  fenetre = new BrowserWindow({ title: 'Plbls', width: 1100, height: 720, minWidth: 420, minHeight: 560, icon: icone, autoHideMenuBar: true, webPreferences: { preload: join(ici, 'preload.cjs') } })
+  fenetre = new BrowserWindow({ title: 'Plbls', width: 1100, height: 720, minWidth: 420, minHeight: 560, icon: icone, frame: false, webPreferences: { preload: join(ici, 'preload.cjs') } })
   const { webContents } = fenetre
   webContents.setWindowOpenHandler(({ url }) => { void ouvrir(url); return { action: 'deny' } })
   webContents.on('will-navigate', (e) => { if (!e.url.startsWith(`${ORIGINE}/`)) { e.preventDefault(); void ouvrir(e.url) } })
   webContents.on('context-menu', menuContextuel)
+  fenetre.on('maximize', () => envoyer('maximisee', true))
+  fenetre.on('unmaximize', () => envoyer('maximisee', false))
   fenetre.on('close', (e) => { if (!quitter) { e.preventDefault(); fenetre.hide() } })
   void fenetre.loadURL(`${ORIGINE}/`)
 }
 
-function ajouterAuMenu() {
-  if (!process.env.APPIMAGE) return
-  const donnees = process.env.XDG_DATA_HOME || join(homedir(), '.local/share')
-  const commande = `"${process.env.APPIMAGE.replace(/["`$\\]/g, '\\$&').replaceAll('%', '%%')}"`
-  const lanceur = readFileSync(join(ici, 'plbls.desktop'), 'utf8').replace(/^Exec=.*$/m, () => `Exec=${commande}`)
-  for (const [dossier, fichier, contenu] of [['icons/hicolor/256x256/apps', 'plbls.png', readFileSync(icone)], ['applications', 'plbls.desktop', lanceur]]) {
-    mkdirSync(join(donnees, dossier), { recursive: true })
-    writeFileSync(join(donnees, dossier, fichier), contenu)
-  }
-}
-
-app.on('second-instance', () => montrer())
+app.on('second-instance', (_, args) => {
+  if (args.includes('--desinstaller')) void desinstaller()
+  else if (args.includes('--installe')) relancer()
+  else montrer()
+})
 app.on('before-quit', () => { quitter = true })
 
-void app.whenReady().then(() => {
+void app.whenReady().then(async () => {
+  if (process.argv.includes('--desinstaller') && await desinstaller()) return
   protocol.handle('tauri', servir)
   const permise = (permission, origine) => PERMISSIONS.includes(permission) && (permission === 'fullscreen' || origine.startsWith(ORIGINE))
   session.defaultSession.setSpellCheckerEnabled(false)
@@ -258,5 +273,4 @@ void app.whenReady().then(() => {
   barre.setContextMenu(Menu.buildFromTemplate([{ label: 'Ouvrir Plbls', click: montrer }, { label: 'Quitter', click: () => app.quit() }]))
   barre.on('click', montrer)
   creerFenetre()
-  try { ajouterAuMenu() } catch (e) { console.warn('ajout au menu des applications impossible', e) }
 })

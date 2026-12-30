@@ -1,10 +1,11 @@
 // @ts-expect-error pas de @types/node dans le projet : le test tourne sous Node via vitest
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { ENTETES } from './entetes'
 
-const source = readFileSync('../../apps/estompe/windows/src/FenetreBarre.svelte', 'utf8')
+const source = readFileSync('../../apps/estompe/windows/src/BoutonsFenetre.svelte', 'utf8')
 const css = source.slice(source.indexOf('<style>'))
-const entetes = (source.match(/const ENTETES = '([^']+)'/)?.[1] ?? '').split(',').map((s: string) => s.trim())
+const entetes = ENTETES.split(', ')
 
 const regle = (selecteur: string, media?: string) => {
   const zone = media ? css.slice(css.indexOf(`@media (${media})`)) : css
