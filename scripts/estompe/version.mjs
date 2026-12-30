@@ -1,5 +1,5 @@
 // Versions de chaque élément, stockées dans .version à la racine et montées une fois par livraison (PR de develop vers main) :
-//  - éléments d'Estompe (api, app) et services (security, aegis, entracte, sablier, regie, tirelire, escale, pellicule, vigie, grenier, sentinelle, taniere, ui), Virage (virage) et l'appli de Tanière (taniere-app) ;
+//  - éléments d'Estompe (api, app) et services (security, aegis, entracte, sablier, regie, tirelire, escale, pellicule, vigie, grenier, sentinelle, taniere, recyclarr, cross-seed, ui), Virage (virage) et l'appli de Tanière (taniere-app) ;
 //  - les éléments concernés sont ceux dont un dossier a changé dans la fusion (ELEMENTS) ; pour un service, un fichier .md ne compte pas ;
 //  - fusions en attente (celles de develop depuis le dernier commit de main qui a modifié .version) comptées ensemble : minor +1 (patch remis à 0) si au moins une
 //    branche feat/… a touché l'élément, sinon patch +1, quel que soit le nombre de fusions ; release/… (notes de version) ne compte pas.
@@ -8,12 +8,14 @@
 // Un élément absent de .version part de 0.0.0 : sa première fusion feat/ lui donne 0.1.0.
 
 export const SERVICES_RUST = ['security', 'aegis', 'entracte', 'sablier', 'regie', 'tirelire', 'escale', 'pellicule', 'vigie', 'grenier', 'sentinelle', 'taniere']
-export const SERVICES = [...SERVICES_RUST, 'ui']
+export const MEDIAS = ['recyclarr', 'cross-seed']
+export const SERVICES = [...SERVICES_RUST, ...MEDIAS, 'ui']
 
 /** Éléments embarquant chaque dossier (chemins depuis la racine du dépôt, le premier qui correspond l'emporte) : le front, sa bibliothèque de composants (packages/ui-svelte) et les apps Tauri forment l'élément app, api/commun est dans chaque service Rust . */
 const ELEMENTS = [
   ['api/commun/', SERVICES_RUST],
   ...SERVICES_RUST.map((s) => [`api/${s}/`, [s]]),
+  ...MEDIAS.map((s) => [`deploy/medias/${s}/`, [s]]),
   ['web/vigie/', ['vigie']],
   ['web/taniere/', ['taniere']],
   ['packages/ui/', ['ui']],

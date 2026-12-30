@@ -111,4 +111,4 @@ En mode paie, un mois sans revenu reprend le dernier jour de paie connu. Montant
 3. Donner `tirelire:access` dans Administration › accès.
 4. Pour la liaison bancaire : enregistrer l'application chez Enable Banking (Production), avec `TIRELIRE_PUBLIC_URL` suivi de `/bank/callback` comme retour et de `/privacy` et `/terms` comme pages légales, y lier ses comptes, puis renseigner `TIRELIRE_ENABLEBANKING_APP_ID` et `TIRELIRE_ENABLEBANKING_KEY`.
 
-Variables : [`variables.toml`](../../variables.toml) et [`deploy/tirelire/.env.example`](../../deploy/tirelire/.env.example). Les migrations `0001` à `0003` sont déjà appliquées en production : ne pas les modifier.
+Variables : [`variables.toml`](../../variables.toml) et [`deploy/applis/.env.example`](../../deploy/applis/.env.example). Les migrations `0001` à `0003` sont déjà appliquées en production : ne pas les modifier.

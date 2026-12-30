@@ -7,10 +7,10 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { IMAGES, PLATEFORMES } from './ci-plan.mjs'
-import { SERVICES_RUST } from './estompe/version.mjs'
+import { MEDIAS, SERVICES_RUST } from './estompe/version.mjs'
 
 const racine = fileURLToPath(new URL('..', import.meta.url))
-const VERSIONS = { ...Object.fromEntries(SERVICES_RUST.map((s) => [s, '0.0.0'])), ...JSON.parse(await readFile(join(racine, '.version'), 'utf8')) }
+const VERSIONS = { ...Object.fromEntries([...SERVICES_RUST, ...MEDIAS].map((s) => [s, '0.0.0'])), ...JSON.parse(await readFile(join(racine, '.version'), 'utf8')) }
 const SCRIPTS_NATIFS = execFileSync('git', ['ls-files', '-co', '--exclude-standard', 'apps/*/*/ci/*.sh'], { cwd: racine, encoding: 'utf8' }).trim().split('\n')
 const PREFIXES = { api: 'estompe-api', app: 'estompe-app' }
 
@@ -55,7 +55,7 @@ const noms = (plan) => plan.tests.map((x) => x.nom)
 
 test('chaque Dockerfile du dépôt a son image, sauf l’image de job', () => {
   const fichiers = execFileSync('git', ['ls-files', '*Dockerfile'], { cwd: racine, encoding: 'utf8' }).trim().split('\n')
-  const attendus = fichiers.filter((f) => f !== 'deploy/estompe/ci/Dockerfile')
+  const attendus = fichiers.filter((f) => f !== 'deploy/ci/Dockerfile')
   assert.deepEqual(Object.values(IMAGES).map((i) => i.dockerfile).sort(), attendus.sort())
   for (const { dockerfile } of Object.values(IMAGES)) assert.ok(existsSync(join(racine, dockerfile)))
 })
