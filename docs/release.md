@@ -8,7 +8,7 @@
 | **Note de version (JSON)** | ce que voient les utilisateurs, à coller dans Plbls › Administration › Nouveautés, « Importer un texte » | `## Note` de chaque fichier |
 | **Déploiement** | 1. Préparer, 2. Déployer dans l'ordre, 3. Finir, en cases à cocher | compose et variables comparés entre `main` et `develop`, versions montées, et `## Déploiement` de chaque fichier |
 
-- Script : `scripts/livraison.mjs`. Format des fichiers : [`changelog.d/README.md`](../../changelog.d/README.md).
+- Script : `scripts/livraison.mjs`. Format des fichiers : [`changelog.d/README.md`](../changelog.d/README.md).
 - Contrôles : le job `changelog` refuse une PR vers `develop` dont un fichier est mal écrit ; `conventions` refuse la PR de release si une partie manque, si le JSON est faux ou si une étape n'a pas de cases.
 - Une correction se fait dans `changelog.d/`, par une PR vers `develop` : la description est récrite à chaque fusion. Cocher les cases après la fusion dans `main`.
 - Ordre du déploiement : `taniere` depuis Coolify (elle ne se redéploie pas elle-même, puis elle peut remplir les variables et lancer la suite ; un compose se recopie toujours dans Coolify), Redis, `auth-gateway`, `aegis`, les autres ensemble, `web` en dernier.
@@ -48,7 +48,7 @@ Détails :
   Les fichiers `.md` de ces dossiers ne comptent pas pour un service.
   La CI recopie leur version dans `api/<service>/Cargo.toml`, `Cargo.lock`, `packages/ui/package.json` et `package-lock.json` : ne plus y modifier
   la version à la main (pour une majeure, modifier `.version`). Le tag `<service>-vX.Y.Z`, créé par la CI, reprend la version fusionnée par la PR de livraison.
-- Virage : `apps/virage/` → virage, lue dans `.version` par Gradle au build ([`docs/virage`](../virage/README.md#livrer-une-version)).
+- Virage : `apps/virage/` → virage, lue dans `.version` par Gradle au build ([`docs/virage`](virage/README.md#livrer-une-version)).
   Une fusion qui ne touche que `docs/`, `scripts/`, la CI… ne change rien.
 - Quand la PR de `develop` vers `main` est ouverte, et à chaque fusion tant qu'elle l'est, la CI écrit sur `develop` un commit « chore(version) » : `.version` (toutes les fusions depuis
   la dernière modification de `.version` sur `main`), les manifestes des services, et les entrées de `changelog.d/` regroupées dans une section de `CHANGELOG.md`. Elle récrit aussi la description de la PR.

@@ -28,7 +28,7 @@ Carte des dossiers et des services : [`README.md`](README.md). L'infrastructure 
 - La description dit ce qui a été vérifié et ce qui ne l'a pas été.
 - Jamais de push forcé ni de push direct sur `develop` ou `main`. Ne pas modifier `.version` (sauf version majeure) ni `CHANGELOG.md` : la CI les écrit.
 - Fusion en « merge » classique : la version se calcule d'après le nom de la branche.
-- « Fais une release » : suivre [`docs/estompe/release.md`](docs/estompe/release.md).
+- « Fais une release » : suivre [`docs/release.md`](docs/release.md).
 
 ## Règles du code
 

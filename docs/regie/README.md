@@ -116,5 +116,5 @@ reste ouverte ; la fiche technique cherche un titre et affiche sa fiche à copie
 
 ## Version
 
-Composant `regie` : version montée à chaque livraison (`regie` dans `.version`, recopiée dans le `Cargo.toml` d'`api/regie` par la PR de livraison, voir `docs/estompe/release.md`), tag `regie-vX.Y.Z` (image `ghcr.io/plblsfr/regie`).
+Composant `regie` : version montée à chaque livraison (`regie` dans `.version`, recopiée dans le `Cargo.toml` d'`api/regie` par la PR de livraison, voir `docs/release.md`), tag `regie-vX.Y.Z` (image `ghcr.io/plblsfr/regie`).
 La page « Médias » suit les versions de Tanière (`taniere-v*`).

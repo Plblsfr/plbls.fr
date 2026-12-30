@@ -67,7 +67,7 @@ Une PR ne construit donc ni les images, ni les apps signées : une erreur propre
 L'ouvrir quand on veut livrer ; description libre, la CI la remplace. Chaque fusion dans `develop` tant qu'elle est ouverte relance `livraison.yml` (le run précédent est annulé) :
 
 - `version` : écrit les versions (`scripts/estompe/bump-version.mjs` : une montée par élément depuis `main`, minor si une fusion `feat/` l'a touché, sinon patch) et la section de
-  `CHANGELOG.md` (`scripts/estompe/changelog.mjs`), met le changelog, la note de version en JSON et les consignes de déploiement dans la description de la PR (`scripts/livraison.mjs`, voir [`release.md`](release.md)), puis pousse le commit `chore(version)` sur `develop` avec `CI_PAT` (avec `GITHUB_TOKEN`, aucun
+  `CHANGELOG.md` (`scripts/estompe/changelog.mjs`), met le changelog, la note de version en JSON et les consignes de déploiement dans la description de la PR (`scripts/livraison.mjs`, voir [`release.md`](../release.md)), puis pousse le commit `chore(version)` sur `develop` avec `CI_PAT` (avec `GITHUB_TOKEN`, aucun
   workflow ne partirait). Ce push relance le workflow, qui ne trouve plus rien à changer et continue.
 - `controles` : `ci.yml` en entier, sur tout ce qui part ensemble.
 - `images`, `natif`, puis `images-natives` (l'image `web`, qui embarque les apps) : construisent un **candidat** par élément à livrer. Son nom contient une empreinte calculée d'après le
