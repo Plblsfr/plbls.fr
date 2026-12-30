@@ -1,10 +1,10 @@
 # Déploiement
 
-Un compose de dev pour tout le dépôt, et un compose de production par service. Ce dépôt est public : ni secret, ni adresse IP, ni chemin du serveur ici. L'image de Keycloak et la doc du serveur sont dans le dépôt privé `plbls.fr-infra`.
+Un compose de dev pour tout le dépôt, et un compose de production par service. Ce dépôt est public : ni secret, ni adresse IP, ni chemin du serveur ici. La doc du serveur est dans le dépôt privé `plbls.fr-infra`.
 
 | Fichier | Rôle |
 |---|---|
-| [`socle/`](socle) | production : `postgres`, `redis`, `keycloak` |
+| [`socle/`](socle) | production : `postgres`, `redis`, `keycloak` ([son image](../docs/security/keycloak.md#image)) |
 | [`applis/`](applis) | production : les services de Plbls, et ceux qu'ils sont seuls à utiliser (`livekit`, `valhalla`, `photon`…) |
 | [`medias/`](medias) | production : Radarr, Sonarr, Prowlarr, qBittorrent… |
 | [`dev/`](dev/compose.yml) | dev, valeurs factices ([`dev.env`](dev/dev.env)) |

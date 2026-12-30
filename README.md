@@ -44,8 +44,6 @@ flowchart LR
 | `scripts/` | outillage |
 | `changelog.d/`, `CHANGELOG.md`, `.version` | versions |
 
-L'image de Keycloak est dans un dépôt privé.
-
 ## Commencer
 
 ```sh

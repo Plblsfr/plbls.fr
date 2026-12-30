@@ -37,4 +37,5 @@ test('escale est un service : api/escale monte sa version, depuis 0.0.0 s il man
 test('une image de la stack média monte avec ses réglages, pas avec les composes', () => {
   assert.deepEqual(concerned(['deploy/medias/recyclarr/recyclarr.yml', 'deploy/medias/cross-seed/Dockerfile']), ['recyclarr', 'cross-seed'])
   assert.deepEqual(concerned(['deploy/medias/recyclarr.yml']), [])
+  assert.deepEqual(concerned(['deploy/socle/keycloak/login/theme.properties', 'deploy/socle/keycloak.yml']), ['keycloak'])
 })

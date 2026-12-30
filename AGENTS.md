@@ -1,7 +1,7 @@
 # plbls.fr
 
 Monorepo de Plbls : API en Rust, fronts en Svelte 5, apps natives. Langue du code, des commits et des PR : le français. Aucun commentaire dans le code.
-Carte des dossiers et des services : [`README.md`](README.md). L'image de Keycloak et la doc du serveur (adresses IP, Tailscale) sont dans le dépôt privé `plbls.fr-infra` : rien de cela ici, ce dépôt est public.
+Carte des dossiers et des services : [`README.md`](README.md). La doc du serveur (adresses IP, Tailscale) est dans le dépôt privé `plbls.fr-infra` : rien de cela ici, ce dépôt est public.
 
 ## Commandes
 
