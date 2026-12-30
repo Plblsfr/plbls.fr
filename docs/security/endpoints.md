@@ -1,6 +1,6 @@
 # Endpoints
 
-Vingt endpoints propres au service, plus le proxy `/api/*` défini par la config.
+Comptes : voir aussi les [règles de sécurité](security.md#changer-son-compte).
 
 | Méthode | Chemin | Auth | Rôle |
 | --- | --- | --- | --- |
@@ -54,8 +54,4 @@ Vingt endpoints propres au service, plus le proxy `/api/*` défini par la config
 | `roles` | string[] | rôles realm tels quels + rôles client sous la forme `client:role` |
 | `client` | string | `azp` (client OIDC qui a obtenu le jeton) ; `""` si absent |
 
-Les clés sont toujours exactement celles-ci : pas de `sub` ni de `username`. Les champs ne sont jamais `null` ni omis. Sans identité valide : `401`.
-
-Le logout n'accepte que POST (un simple lien ou une image sur un autre site ne doit pas pouvoir déconnecter) : le front utilise un `<form method="post">` ou un `fetch`, depuis une origine `plbls.fr`.
-
-Le paramètre `redirect` n'est accepté que s'il pointe vers une origine autorisée (`plbls.fr`, `*.plbls.fr`), sinon le gateway retombe sur l'URL par défaut : pas d'open redirect.
+Toujours ces cinq clés, jamais `null`. Sans identité valide : `401`.
