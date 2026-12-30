@@ -11,6 +11,7 @@ const WEB = ['web/plbls/**', 'web/socle/**', 'web/apps/**']
 const SANS_MD = '!**/*.md'
 const CI = ['.github/workflows/ci.yml', 'scripts/ci-plan.mjs']
 const CI_NATIF = ['.github/workflows/_natif.yml']
+const SANS_CADENCE = '!apps/*/*/ci/cadence.json'
 const CI_IMAGE = ['.github/workflows/_image.yml', 'scripts/ci-essai-image.sh', 'scripts/ci-essai-page.mjs', 'scripts/ci-essai-cross-seed.mjs']
 
 const imageRust = (dossier, plus = []) => ({
@@ -72,14 +73,23 @@ export const composantsModifies = (base) => {
     .map(([nom, c]) => ({ nom, version: apres[c.version], images: c.images ?? [] }))
 }
 
+export const versionApp = (projet, ref) => versionsDe(ref)[COMPOSANTS[APPS[projet].composant].version]
+
+export const candidatNatif = (mode, projet, plateforme) =>
+  `${mode}-${projet}-${plateforme}-${empreinte([...APPS[projet].chemins, ...CI_NATIF, SANS_CADENCE], versionApp(projet))}`
+
+function candidatLivre(projet, plateforme) {
+  const fichier = `apps/${projet}/${plateforme}/ci/cadence.json`
+  return existsSync(fichier) ? JSON.parse(readFileSync(fichier, 'utf8')).livree?.candidat : undefined
+}
+
 function natifs(mode, projets) {
-  const versions = versionsDe()
   return projets.flatMap((projet) => PLATEFORMES.filter((p) => existsSync(`apps/${projet}/${p}/ci/${mode}.sh`)).map((plateforme) => {
-    const { composant, cle, chemins } = APPS[projet]
+    const { cle } = APPS[projet]
     const verrous = [`apps/${projet}/**/Cargo.lock`, `apps/${projet}/**/*.gradle*`, `apps/${projet}/**/gradle/**`]
     return {
       projet, plateforme, mode, cle, verrous: empreinte(verrous),
-      candidat: `${mode}-${projet}-${plateforme}-${empreinte([...chemins, ...CI_NATIF], versions[COMPOSANTS[composant].version])}`,
+      candidat: (mode === 'construire' && candidatLivre(projet, plateforme)) || candidatNatif(mode, projet, plateforme),
     }
   }))
 }
@@ -89,7 +99,7 @@ function descriptionImage(nom, version = '') {
   const apps = projet ? natifs('construire', [projet]).map((n) => n.candidat) : []
   return {
     nom, dockerfile, contexte, preparation, version, natifs: apps.join(' '),
-    candidat: candidat([...(chemins ?? APPS[projet].chemins), ...CI_IMAGE], apps.join(' ')),
+    candidat: candidat([...(chemins ?? [...APPS[projet].chemins, SANS_CADENCE]), ...CI_IMAGE], apps.join(' ')),
   }
 }
 

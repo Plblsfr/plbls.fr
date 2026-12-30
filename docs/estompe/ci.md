@@ -58,8 +58,24 @@ Procédure : [`release.md`](../release.md).
 | `verifier.sh` | PR qui touche l'app | tests, lint, compilation |
 | `construire.sh` | livraison | app signée, dans `sortie/` et `sortie/release/` |
 | `essayer.sh`, facultatif | livraison | essai sur appareil ou émulateur |
+| `cadence.json`, facultatif | livraison | nombre de jours entre deux constructions livrées |
 
 L'app Mac n'a pas de `verifier.sh`. L'app Windows se compile depuis Linux, dans `ghcr.io/plblsfr/estompe-ci`.
+
+### Cadence
+
+Une app longue à construire, comme celle du Mac, n'est pas refaite à chaque livraison.
+
+```mermaid
+flowchart LR
+  V["Nouvelle version de l'app"] --> J{"Dernière construction livrée depuis « jours » ?"}
+  J -->|oui| C[Construite]
+  J -->|non| F{"Mise à jour forcée, plus récente qu'elle ?"}
+  F -->|oui| C
+  F -->|non| R["Reprise telle quelle : téléchargement, release et mises à jour"]
+```
+
+`scripts/ci-cadence.mjs` décide quand la PR de livraison est préparée et l'écrit dans `livree`, que `main` relit : ne pas modifier `livree` à la main. Pour changer le rythme, changer `jours` (moins de 90, la durée de garde des apps).
 
 ## Ajouter un projet
 
