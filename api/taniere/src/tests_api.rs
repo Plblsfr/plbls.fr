@@ -995,3 +995,134 @@ async fn un_compose_se_compare_puis_s_ecrit_dans_coolify() {
         (&json!([]), &json!(["aegis"]))
     );
 }
+
+#[tokio::test]
+async fn postgres_se_lit_librement_et_se_modifie_avec_une_preuve() {
+    let Some(mut e) = env().await else { return };
+    let s = &e.state.config().postgres[0];
+    let base = s.options.get_database().unwrap().to_string();
+    let racine = format!("/api/postgres/{}/{base}", s.nom);
+    let sql = async |e: &Env, sql: &str, write: bool| {
+        let corps = json!({"sql": sql, "write": write});
+        e.envoyer("root", "POST", &racine, &corps).await
+    };
+    let r = sql(
+        &e,
+        r#"CREATE SCHEMA "Mon ""coin"; CREATE TYPE humeur AS ENUM ('bien', 'mal');
+        CREATE TABLE "Mon ""coin"."Té/st" (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, "a""b" text, h humeur, prix numeric(6,2) DEFAULT 1.5);
+        INSERT INTO "Mon ""coin"."Té/st" ("a""b", h) VALUES ('50% d''eau', 'bien'), (NULL, 'mal'), (repeat('é', 500), NULL);
+        SELECT id, h, prix FROM "Mon ""coin"."Té/st" ORDER BY id LIMIT 1"#,
+        true,
+    )
+    .await;
+    assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+    let r = r.json();
+    assert_eq!(r[3]["affected"], 3);
+    assert_eq!(
+        (&r[4]["columns"], &r[4]["rows"]),
+        (&json!(["id", "h", "prix"]), &json!([["1", "bien", "1.50"]]))
+    );
+
+    let l = e.get("root", "/api/postgres").await.json();
+    let bases = l[0]["databases"].as_array().unwrap();
+    assert!(bases.iter().any(|b| b["name"] == base.as_str()));
+    let l = e.get("root", &racine).await.json();
+    let coin = l
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["name"] == "Mon \"coin");
+    assert_eq!(coin.unwrap()["tables"][0]["name"], "Té/st");
+    assert_eq!(coin.unwrap()["tables"][0]["kind"], "r");
+
+    let table = format!("{racine}/Mon%20%22coin/T%C3%A9%2Fst");
+    let t = e.get("root", &table).await.json();
+    assert_eq!(t["key"], json!(["id"]));
+    assert_eq!(
+        t["columns"][3],
+        json!({"name": "prix", "type": "numeric(6,2)", "required": false, "default": "1.5", "computed": false, "automatic": false})
+    );
+    assert_eq!(t["columns"][0]["computed"], true);
+
+    let lire = async |q: &str| {
+        let r = e.get("root", &format!("{table}/lignes?{q}")).await;
+        assert_eq!(r.statut, StatusCode::OK, "{q} {}", r.texte());
+        r.json()
+    };
+    let ids = |v: &Value| {
+        let lignes = v["rows"].as_array().unwrap().iter();
+        lignes
+            .map(|l| l[0].as_str().unwrap().to_string())
+            .collect::<Vec<_>>()
+    };
+    let l = lire("").await;
+    assert_eq!(ids(&l), ["1", "2", "3"]);
+    assert_eq!(
+        (&l["rows"][1][1], &l["more"]),
+        (&Value::Null, &json!(false))
+    );
+    assert_eq!(l["rows"][2][1].as_str().unwrap().chars().count(), 201);
+    assert_eq!(ids(&lire("sort=id&desc=true").await), ["3", "2", "1"]);
+    assert_eq!(ids(&lire("q=50%25").await), ["1"]);
+    assert_eq!(ids(&lire("q=5%25u").await), Vec::<String>::new());
+    let entiere = lire("key=%7B%22id%22%3A%223%22%7D").await;
+    assert_eq!(entiere["rows"][0][1], "é".repeat(500));
+    for (chemin, statut) in [
+        (format!("{table}/lignes?sort=x%22"), StatusCode::BAD_REQUEST),
+        (
+            format!("{table}/lignes?key=%7B%22x%22%3A%221%22%7D"),
+            StatusCode::BAD_REQUEST,
+        ),
+        (format!("{racine}/public/absente"), StatusCode::NOT_FOUND),
+        ("/api/postgres/ailleurs/x".into(), StatusCode::NOT_FOUND),
+    ] {
+        assert_eq!(e.get("root", &chemin).await.statut, statut, "{chemin}");
+    }
+
+    sql(
+        &e,
+        "CREATE TABLE longue (cle text PRIMARY KEY); INSERT INTO longue VALUES (repeat('a', 500))",
+        true,
+    )
+    .await;
+    let r = e
+        .get("root", &format!("{racine}/public/longue/lignes"))
+        .await;
+    assert_eq!(r.json()["rows"][0][0], "a".repeat(500));
+
+    let r = sql(&e, "DROP TABLE appareils", false).await;
+    assert_eq!(
+        (r.statut, r.json()["message"].as_str()),
+        (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Some("En lecture seule, rien ne peut être modifié.")
+        )
+    );
+    let r = sql(&e, "CREATE TABLE perdue (a int); SELECT 1/0", true).await;
+    assert_eq!(r.json()["message"], "division by zero");
+    let r = e.get("root", &format!("{racine}/public/perdue")).await;
+    assert_eq!(r.statut, StatusCode::NOT_FOUND);
+    let r = sql(&e, "SELECT generate_series(1, 1000)", false)
+        .await
+        .json();
+    assert_eq!(
+        (r[0]["rows"].as_array().unwrap().len(), &r[0]["more"]),
+        (100, &json!(true))
+    );
+
+    let mut cfg = e.state.config().clone();
+    cfg.preuve_minutes = 0;
+    e.app = crate::routes::routeur(crate::AppState::new(cfg, e.state.pool().clone()));
+    assert_eq!(
+        e.ouvrir("root", "123456").await.statut,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(e.get("root", &racine).await.statut, StatusCode::OK);
+    for write in [false, true] {
+        let r = sql(&e, "SELECT 1", write).await;
+        assert_eq!(
+            (r.statut, r.json()["error"].as_str()),
+            (StatusCode::FORBIDDEN, Some("proof_required"))
+        );
+    }
+}

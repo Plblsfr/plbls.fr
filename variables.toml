@@ -1369,6 +1369,25 @@ services = ["taniere"]
 role = "Port d'écoute"
 services = ["taniere"]
 
+[TANIERE_POSTGRES_CARACTERES]
+role = "Caractères montrés par case d'une table"
+services = ["taniere"]
+
+[TANIERE_POSTGRES_LIGNES]
+role = "Lignes d'une table montrées à la fois"
+services = ["taniere"]
+
+[TANIERE_POSTGRES_SECONDES]
+role = "Secondes avant d'arrêter une requête PostgreSQL"
+services = ["taniere"]
+
+[TANIERE_POSTGRES_SERVEURS]
+role = "Autres serveurs PostgreSQL à gérer, avec leur compte"
+services = ["taniere"]
+secret = true
+facultative = true
+externe = true
+
 [TANIERE_PREUVE_MINUTES]
 role = "Minutes avant de redemander une preuve pour une action sensible"
 services = ["taniere"]
