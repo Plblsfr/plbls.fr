@@ -155,6 +155,56 @@ paths:
     post:
       summary: Ne pas lancer les étapes suivantes
       responses: { '204': { description: Fait } }
+  /api/composes:
+    get:
+      summary: Comparer les composes de `deploy/` à ceux de Coolify
+      responses:
+        '200':
+          description: 'Ce qui diffère. L’écriture (ordre des clés, commentaires, liste ou table) ne compte pas'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  composes:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        service: { type: string }
+                        path: { type: string }
+                        seen: { type: string, description: 'Empreinte des deux composes, à renvoyer pour enregistrer' }
+                        changes:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              path: { type: array, items: { type: string } }
+                              kind: { enum: [added, removed, changed] }
+                              before: { type: array, items: { type: string } }
+                              after: { type: array, items: { type: string } }
+                        lost: { type: array, items: { type: string }, description: 'Services, volumes et réseaux qui disparaîtraient' }
+                        missing: { type: array, items: { type: string }, description: 'Variables exigées, sans valeur dans Coolify' }
+                  absent: { type: array, items: { type: string }, description: 'Composes du dépôt sans ressource du même nom' }
+                  pending: { type: array, items: { type: string }, description: 'Services enregistrés, pas encore redéployés' }
+        '502': { description: Coolify ou GitHub ne répond pas }
+        '503': { description: Coolify ou GitHub n'est pas réglé }
+    post:
+      summary: Écrire des composes du dépôt dans Coolify, sans rien redémarrer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [seen]
+              properties:
+                seen: { type: object, additionalProperties: { type: string }, description: 'Empreinte affichée, par service' }
+      responses:
+        '204': { description: Enregistré }
+        '400': { description: 'Service inconnu ou variable sans valeur, rien n’est écrit' }
+        '409': { description: 'Un compose a changé depuis l’affichage, rien n’est écrit' }
+        '502': { description: 'Écriture interrompue ; le message dit ce qui est enregistré' }
   /api/variables:
     get:
       summary: Toutes les variables du fichier variables.toml et de Coolify ; la valeur d'un secret n'y est jamais

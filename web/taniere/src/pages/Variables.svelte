@@ -83,7 +83,7 @@
     </div>
     {#if etat.erreur && !etat.actualise}<Alerte ton="attention" titre="Valeurs peut-être dépassées">{etat.erreur}{#snippet action()}<Bouton variante="lien" compact onclick={() => etat.lire(true)}>Réessayer</Bouton>{/snippet}</Alerte>{/if}
     {#if etat.echec}<Alerte ton="danger" titre="L’envoi n’est pas allé au bout">{etat.echec}</Alerte>{/if}
-    {#if etat.attendent.length}<Alerte ton="attention" titre="Enregistré, pas encore pris">{liste.format(etat.attendent)} {etat.attendent.length > 1 ? 'gardent leurs' : 'garde ses'} anciennes valeurs jusqu’au redéploiement.{#snippet action()}<Bouton variante="lien" compact onclick={() => etat.oublierAttente()}>Déjà redéployé</Bouton>{/snippet}</Alerte>{/if}
+    {#if etat.attendent.length}<Alerte ton="attention" titre="Enregistré, pas encore pris">{liste.format(etat.attendent)} {etat.attendent.length > 1 ? 'gardent leurs anciens' : 'garde ses anciens'} réglages jusqu’au redéploiement.{#snippet action()}<Bouton variante="lien" compact onclick={() => etat.oublierAttente()}>Déjà redéployé</Bouton>{/snippet}</Alerte>{/if}
 
     {#if remplir.length}<section class="vr-bloc-page" aria-label="À remplir">{@render tete('À remplir', 'alerte')}{@render cases(remplir, 'remplir')}</section>{/if}
     {#if renouveler.length}<section class="vr-bloc-page" aria-label="À renouveler">{@render tete('À renouveler', 'actualise', 'date conseillée passée')}{@render cases(renouveler, 'renouveler')}</section>{/if}

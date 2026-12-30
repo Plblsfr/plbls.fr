@@ -43,7 +43,7 @@ test('déployer : taniere puis aegis d’abord, web en dernier, les autres ensem
   const avant = etat(Object.fromEntries(noms.map((n) => [n, compose(n, [])])))
   const apres = etat({ ...avant.composes, regie: compose('regie', ['X']) })
   const composants = [['web', '2.0.0'], ['aegis', '1.1.0'], ['sablier', '1.2.0'], ['taniere', '0.2.0']].map(([nom, version]) => ({ nom, version, images: [nom] }))
-  assert.deepEqual(ordre(avant, apres, composants), ['- [ ] `taniere` 0.2.0, depuis Coolify ; la suite peut se faire dans Tanière › Déploiement', '- [ ] `aegis` 1.1.0', '- [ ] Ensemble : `regie`, `sablier` 1.2.0', '- [ ] `web` 2.0.0'])
+  assert.deepEqual(ordre(avant, apres, composants), ['- [ ] `taniere` 0.2.0, depuis Coolify ; la suite, composes compris, peut se faire dans Tanière › Déploiement', '- [ ] `aegis` 1.1.0', '- [ ] Ensemble : `regie`, `sablier` 1.2.0', '- [ ] `web` 2.0.0'])
 })
 
 test('la note garde trois éléments à la une, les suivants passent en nouveautés', () => {

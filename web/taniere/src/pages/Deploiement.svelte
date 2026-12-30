@@ -5,6 +5,7 @@
   import Plateau from '../components/Plateau.svelte'
   import { requestAt } from '../lib/api'
   import { deplacer, reprendre } from '../lib/plateau'
+  import Composes from '../sections/composes/Composes.svelte'
 
   type EtatTache = 'attente' | 'en-cours' | 'a-confirmer' | 'ok' | 'echec' | 'arrete' | 'non-lance'
   interface Tache { uuid: string; name: string; step: number; state: EtatTache; message: string | null; seconds: number | null }
@@ -23,6 +24,7 @@
   let pris = $state('')
   let occupe = $state('')
   let coupee = $state(0)
+  let composes = $state<Composes>()
 
   const liste = $derived(services.data?.services ?? [])
   const dernier = $derived(reprendre(services.data?.order ?? null, liste.map((s) => s.uuid)))
@@ -66,7 +68,7 @@
       const lu = (await appel<{ current: Livraison | null }>('GET')).current
       const current = lu && { ...lu, tasks: lu.tasks.map((t) => ({ ...t, step: t.step - 1 })) }
       if (current && !current.finished && !suivie) { suivie = true; etapes = etapesDe(current) }
-      if (current?.finished && livraison && !livraison.finished) { void historique.lire(); void services.lire() }
+      if (current?.finished && livraison && !livraison.finished) { void historique.lire(); void services.lire(); void composes?.relire() }
       livraison = current
       coupee = 0
     } catch (e) { coupee++; if (!livraison) notify.error(e, 'Le déploiement en cours n’a pas pu être lu.') }
@@ -126,6 +128,7 @@
       </BarreActions>
     {/if}
   {/if}
+  <Composes bind:this={composes} />
   <section class="ad-col" aria-labelledby="dep-histo">
     <h2 class="ad-h" id="dep-histo">Derniers déploiements</h2>
     {#if !historique.data}<Attente erreur={historique.erreur} reessayer={historique.lire} />

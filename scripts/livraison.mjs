@@ -66,7 +66,7 @@ export function ordre(avant, apres, composants) {
   const versions = Object.fromEntries(composants.flatMap((c) => c.images.map((i) => [i, c.version])))
   const livres = Object.entries(apres.composes).flatMap(([s, { texte }]) => {
     const version = versions[texte.match(/^ {4}image: \S+?\/([a-z0-9-]+):\$\{/m)?.[1]]
-    return version || avant.composes[s]?.texte !== texte ? [{ s, texte: `\`${s}\`${version ? ` ${version}` : ''}${s === PILOTE ? ', depuis Coolify ; la suite peut se faire dans Tanière › Déploiement' : ''}` }] : []
+    return version || avant.composes[s]?.texte !== texte ? [{ s, texte: `\`${s}\`${version ? ` ${version}` : ''}${s === PILOTE ? ', depuis Coolify ; la suite, composes compris, peut se faire dans Tanière › Déploiement' : ''}` }] : []
   }).sort((a, b) => a.s.localeCompare(b.s))
   const milieu = livres.filter(({ s }) => !PREMIERS.includes(s) && s !== DERNIER)
   return [

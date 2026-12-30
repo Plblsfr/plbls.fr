@@ -24,11 +24,25 @@ const VARIABLES = {
   pending: [] as string[], rotations: {}, groups: [], sites: [],
 }
 
+const COMPOSES = {
+  composes: [
+    { service: 'aegis', path: 'deploy/applis/aegis.yml', seen: 'e-aegis', lost: ['réseau local'], missing: [], changes: [
+      { path: ['services', 'aegis', 'image'], kind: 'changed', before: ['ghcr.io/exemple/aegis:1'], after: ['ghcr.io/exemple/aegis:2'] },
+      { path: ['services', 'aegis', 'networks', 'redis-net'], kind: 'added', before: [], after: [] },
+      { path: ['networks', 'local'], kind: 'removed', before: ['external: true'], after: [] },
+    ] },
+    { service: 'web', path: 'deploy/applis/web.yml', seen: 'e-web', lost: [], missing: [], changes: [{ path: ['services', 'web', 'read_only'], kind: 'added', before: [], after: ['true'] }] },
+    { service: 'security', path: 'deploy/applis/auth-gateway.yml', seen: 'e-security', lost: [], missing: ['PROXY_NETWORK'], changes: [{ path: ['networks', 'proxy', 'name'], kind: 'changed', before: ['proxy'], after: ['reseau'] }] },
+  ],
+  absent: ['radarr'], pending: [] as string[],
+}
+
 async function simuler(page: Page, moi: (r: Route) => Promise<void> = (r) => r.fulfill({ json: MOI }), refus = '') {
   const ecrits: { methode: string; chemin: string; corps: unknown }[] = []
   let demandes = [DEMANDE]
   let livraison: unknown = null
   let enAttente: string[] = []
+  let composes = COMPOSES
   await page.route('**/api/**', (r) => {
     const q = r.request()
     const chemin = new URL(q.url()).pathname
@@ -44,6 +58,12 @@ async function simuler(page: Page, moi: (r: Route) => Promise<void> = (r) => r.f
     if (chemin === '/api/deploiement/lancer') {
       const { steps } = q.postDataJSON() as { steps: string[][] }
       livraison = { finished: false, stopping: false, warning: null, seconds: 75, tasks: steps.flatMap((e, i) => e.map((uuid) => ({ uuid, name: uuid, step: i + 1, state: i ? 'attente' : 'en-cours', message: null, seconds: i ? null : 62 }))) }
+      return r.fulfill({ status: 204 })
+    }
+    if (chemin === '/api/composes') {
+      if (q.method() === 'GET') return r.fulfill({ json: composes })
+      const faits = Object.keys((q.postDataJSON() as { seen: Record<string, string> }).seen)
+      composes = { ...composes, composes: composes.composes.filter((c) => !faits.includes(c.service)), pending: faits }
       return r.fulfill({ status: 204 })
     }
     if (chemin === '/api/variables') return r.fulfill({ json: { ...VARIABLES, pending: enAttente } })
@@ -281,11 +301,29 @@ test('variables : enregistrer ne redémarre rien, le redéploiement se fait plus
   await page.getByLabel('Valeur', { exact: true }).fill('https://exemple.fr')
   await page.getByRole('button', { name: 'Enregistrer', exact: true }).click()
   await expect(page.getByText('Enregistré dans Coolify, rien n’a redémarré')).toBeVisible()
-  await expect(page.getByText('web garde ses anciennes valeurs jusqu’au redéploiement.')).toBeVisible()
+  await expect(page.getByText('web garde ses anciens réglages jusqu’au redéploiement.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Enregistrer', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Redéployer 1 service' }).click()
   await expect(page.getByText('Enregistré, pas encore pris')).toHaveCount(0)
   expect(ecrits.at(-1)?.corps).toEqual({ save_only: false, changes: [] })
+})
+
+test('composes : ce qui change se lit, une perte se confirme, tout s’enregistre d’un coup', async ({ page }) => {
+  const ecrits = await simuler(page)
+  await page.goto('/#/deploiement')
+  const zone = page.getByRole('region', { name: 'Composes' })
+  await expect(zone.getByText('pas comparés : radarr.')).toBeVisible()
+  await expect(zone.getByRole('button', { name: 'Enregistrer le compose de security' })).toBeDisabled()
+  await zone.getByText('aegis', { exact: true }).click()
+  await expect(zone.getByText('ghcr.io/exemple/aegis:2')).toBeVisible()
+  await zone.getByRole('button', { name: 'Enregistrer les 2' }).click()
+  await expect(page.getByText('aegis : réseau local')).toBeVisible()
+  await page.getByRole('button', { name: 'Revenir' }).click()
+  expect(ecrits).toEqual([])
+  await zone.getByRole('button', { name: 'Enregistrer les 2' }).click()
+  await page.getByRole('button', { name: 'Retirer et enregistrer' }).click()
+  await expect(zone.getByText('Déploie aegis et web pour que les changements s’appliquent.')).toBeVisible()
+  expect(ecrits).toEqual([{ methode: 'POST', chemin: '/api/composes', corps: { seen: { aegis: 'e-aegis', web: 'e-web' } } }])
 })
 
 test('déploiement : la page attend le retour de Tanière', async ({ page }) => {

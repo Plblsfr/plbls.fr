@@ -10,7 +10,7 @@ use serde_json::json;
 use tower_http::services::{ServeDir, ServeFile};
 
 use crate::{
-    appareils, attente, deploiement,
+    appareils, attente, composes, deploiement,
     entree::{self, Entrant, Garde},
     etat::AppState,
     interne, relais, signalements, variables, verrou,
@@ -146,6 +146,13 @@ pub fn table(capture_max: usize) -> Vec<Entree> {
             "/api/deploiement/arreter",
             admin(),
             post(deploiement::arreter),
+        ),
+        entree(Method::GET, "/api/composes", admin(), get(composes::lister)),
+        entree(
+            Method::POST,
+            "/api/composes",
+            admin(),
+            post(composes::enregistrer),
         ),
         entree(
             Method::GET,

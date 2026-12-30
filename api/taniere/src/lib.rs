@@ -2,6 +2,7 @@
 
 pub mod appareils;
 pub mod attente;
+pub mod composes;
 pub mod config;
 pub mod coolify;
 pub mod deploiement;
