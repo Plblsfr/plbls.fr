@@ -90,7 +90,7 @@
 <svelte:window bind:innerWidth={fenetre} />
 
 <div class="vctl" class:vctl--doigt={doigt} bind:clientWidth={w} role="group" aria-label="Commandes vocales">
-  {#if !panel && !doigt && me && me !== 'unknown'}<span class="vquality"><Quality q={me} /></span><span class="vsep" aria-hidden="true"></span>{/if}
+  {#if !panel && !doigt && me && me !== 'unknown'}<span class="vquality"><Quality q={me} ms={voice.latence} /></span><span class="vsep" aria-hidden="true"></span>{/if}
   {#if allowed('speak')}
     <span class="vsplit">
       <button class="vbtn" class:off={voice.muted} class:silent aria-pressed={voice.muted} onclick={() => voice.toggleMute()} aria-label={mic} title={tip(mic, SHORTCUT.mute)}><Icon name={voice.muted ? 'mic-off' : 'mic'} size={20} />{#if !voice.muted}<span class="vlevel" aria-hidden="true" style:width="{pct(voice.level)}%" class:over={voice.level > prefs.vadThreshold}></span>{/if}</button>

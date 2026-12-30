@@ -157,6 +157,11 @@ async function logAudioEnv() {
 
 /** Raccourcis du vocal, actifs quand la fenêtre est au premier plan (le push-to-talk a son propre réglage). */
 /** État micro / sourdine affiché : qui parle n'a pas le micro coupé, quel que soit l'attribut (périmé après un évènement perdu). */
+export function latenceMs(stats: RTCStatsReport | undefined): number | null {
+  for (const s of stats?.values() ?? []) if (s.type === 'candidate-pair' && s.nominated && s.state === 'succeeded' && s.currentRoundTripTime !== undefined) return Math.round(s.currentRoundTripTime * 1000)
+  return null
+}
+
 export function voiceStates(ps: { identity: string; attributes: Record<string, string> }[], speaking: Record<string, true>) {
   const st: Record<string, { muted: boolean; deaf: boolean }> = {}
   for (const p of ps) st[p.identity] = { muted: !!p.attributes.muted && !speaking[p.identity], deaf: !!p.attributes.deaf }
@@ -218,6 +223,7 @@ class VoiceController {
   /** Niveau du micro en dBFS (de -100 à 0), mis à jour pendant un appel. */
   level = $state(-100)
   quality = $state<Record<string, Quality>>({})
+  latence = $state<number | null>(null)
   /** Tuile affichée en grand. */
   pinned = $state<string | null>(null)
   private pinScreenOf: string | null = null
@@ -617,6 +623,13 @@ class VoiceController {
     const q: Record<string, Quality> = {}
     for (const p of [room.localParticipant, ...room.remoteParticipants.values()]) q[p.identity] = p.connectionQuality as Quality
     this.quality = q
+    void this.syncLatence(room)
+  }
+
+  private async syncLatence(room: Room) {
+    const piste = [room.localParticipant, ...room.remoteParticipants.values()].flatMap((p) => [...(p.trackPublications?.values() ?? [])]).find((p) => p.track)?.track
+    const ms = latenceMs(await piste?.getRTCStatsReport().catch(() => undefined))
+    if (this.room === room) this.latence = ms
   }
 
   private stopPoll() {
@@ -1188,6 +1201,7 @@ class VoiceController {
     this.stopPoll()
     this.voiceActive = false
     this.quality = {}
+    this.latence = null
     this.pinned = null
     this.pinScreenOf = null
     this.offKeys?.()
