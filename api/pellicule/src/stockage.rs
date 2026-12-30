@@ -1,9 +1,6 @@
-use aws_lc_rs::hmac;
-use sha2::{Digest, Sha256};
+use commun::s3::{Signature, VIDE};
 
 use crate::config::S3;
-
-const VIDE: &str = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 
 #[derive(Debug)]
 pub enum Erreur {
@@ -17,62 +14,6 @@ impl std::fmt::Display for Erreur {
             Erreur::Introuvable => f.write_str("objet introuvable"),
             Erreur::Autre(e) => f.write_str(e),
         }
-    }
-}
-
-fn hex(o: &[u8]) -> String {
-    o.iter().map(|b| format!("{b:02x}")).collect()
-}
-
-fn mac(cle: &[u8], donnee: &str) -> Vec<u8> {
-    hmac::sign(&hmac::Key::new(hmac::HMAC_SHA256, cle), donnee.as_bytes())
-        .as_ref()
-        .to_vec()
-}
-
-pub struct Signature<'a> {
-    pub acces: &'a str,
-    pub secret: &'a str,
-    pub region: &'a str,
-    pub horodatage: &'a str,
-}
-
-impl Signature<'_> {
-    pub fn autorisation(
-        &self,
-        methode: &str,
-        chemin: &str,
-        entetes: &[(&str, &str)],
-        empreinte: &str,
-    ) -> String {
-        let mut e: Vec<(String, &str)> = entetes
-            .iter()
-            .map(|(k, v)| (k.to_ascii_lowercase(), v.trim()))
-            .collect();
-        e.sort();
-        let signes = e
-            .iter()
-            .map(|(k, _)| k.as_str())
-            .collect::<Vec<_>>()
-            .join(";");
-        let canoniques: String = e.iter().map(|(k, v)| format!("{k}:{v}\n")).collect();
-        let requete = format!("{methode}\n{chemin}\n\n{canoniques}\n{signes}\n{empreinte}");
-        let jour = &self.horodatage[..8];
-        let portee = format!("{jour}/{}/s3/aws4_request", self.region);
-        let a_signer = format!(
-            "AWS4-HMAC-SHA256\n{}\n{portee}\n{}",
-            self.horodatage,
-            hex(&Sha256::digest(requete.as_bytes()))
-        );
-        let k = mac(format!("AWS4{}", self.secret).as_bytes(), jour);
-        let k = mac(&k, self.region);
-        let k = mac(&k, "s3");
-        let k = mac(&k, "aws4_request");
-        format!(
-            "AWS4-HMAC-SHA256 Credential={}/{portee}, SignedHeaders={signes}, Signature={}",
-            self.acces,
-            hex(&mac(&k, &a_signer))
-        )
     }
 }
 
@@ -122,7 +63,7 @@ impl Stockage {
             region: &self.cfg.region,
             horodatage: &horodatage,
         }
-        .autorisation(methode.as_str(), &chemin, &entetes, empreinte);
+        .autorisation(methode.as_str(), &chemin, "", &entetes, empreinte);
         let mut r = self
             .http
             .request(methode, format!("{}{chemin}", self.cfg.endpoint))
@@ -203,33 +144,6 @@ impl Stockage {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn signature_de_l_exemple_aws() {
-        let s = Signature {
-            acces: "AKIAIOSFODNN7EXAMPLE",
-            secret: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
-            region: "us-east-1",
-            horodatage: "20130524T000000Z",
-        };
-        let a = s.autorisation(
-            "GET",
-            "/test.txt",
-            &[
-                ("Host", "examplebucket.s3.amazonaws.com"),
-                ("x-amz-date", "20130524T000000Z"),
-                ("Range", "bytes=0-9"),
-                ("x-amz-content-sha256", VIDE),
-            ],
-            VIDE,
-        );
-        assert_eq!(
-            a,
-            "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20130524/us-east-1/s3/aws4_request, \
-             SignedHeaders=host;range;x-amz-content-sha256;x-amz-date, \
-             Signature=f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41"
-        );
-    }
 
     #[tokio::test]
     async fn aller_retour_sur_un_vrai_s3() {

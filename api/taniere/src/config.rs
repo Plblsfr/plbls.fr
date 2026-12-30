@@ -40,6 +40,18 @@ impl ServeurPostgres {
     }
 }
 
+#[derive(Clone)]
+pub struct Essai {
+    pub dossier: String,
+    pub projet: String,
+    pub reseau: String,
+    pub image: String,
+    pub memoire: String,
+    pub disque_go: u64,
+    pub minutes: u64,
+    pub port: u16,
+}
+
 const POSTGRES: &str = "TANIERE_POSTGRES_SERVEURS";
 
 fn serveurs_postgres(commune: &str, autres: &str) -> Result<Vec<ServeurPostgres>, String> {
@@ -102,6 +114,7 @@ pub struct Config {
     pub commande_secondes: u32,
     pub sauvegarde_frequence: String,
     pub sauvegarde_copies: u32,
+    pub essai: Essai,
     pub preuve_minutes: u64,
     pub services: HashMap<String, String>,
     pub coolify: Option<Coolify>,
@@ -146,6 +159,16 @@ impl Config {
             commande_secondes: commun::env::entier_requis(&brut, "TANIERE_COMMANDE_SECONDES")?,
             sauvegarde_frequence: requis("TANIERE_SAUVEGARDE_FREQUENCE")?,
             sauvegarde_copies: commun::env::entier_requis(&brut, "TANIERE_SAUVEGARDE_COPIES")?,
+            essai: Essai {
+                dossier: requis("TANIERE_ESSAI_DOSSIER")?,
+                projet: requis("TANIERE_ESSAI_PROJET")?,
+                reseau: requis("TANIERE_ESSAI_RESEAU")?,
+                image: requis("TANIERE_ESSAI_IMAGE")?,
+                memoire: requis("TANIERE_ESSAI_MEMOIRE")?,
+                disque_go: commun::env::entier_requis(&brut, "TANIERE_ESSAI_DISQUE_GO")?,
+                minutes: commun::env::entier_requis(&brut, "TANIERE_ESSAI_MINUTES")?,
+                port: 5432,
+            },
             defi_secondes: commun::env::entier_requis(&brut, "TANIERE_DEFI_SECONDES")?,
             preuve_minutes: commun::env::entier_requis(&brut, "TANIERE_PREUVE_MINUTES")?,
             services: SERVICES
@@ -220,7 +243,7 @@ mod tests {
         })
     }
 
-    const REQUIS: [(&str, &str); 33] = [
+    const REQUIS: [(&str, &str); 40] = [
         ("TANIERE_PORT", "8080"),
         ("TANIERE_PUBLIC_PORT", "8081"),
         ("TANIERE_ROLE", "administrateur"),
@@ -229,6 +252,13 @@ mod tests {
         ("TANIERE_COMMANDE_SECONDES", "600"),
         ("TANIERE_SAUVEGARDE_FREQUENCE", "daily"),
         ("TANIERE_SAUVEGARDE_COPIES", "7"),
+        ("TANIERE_ESSAI_DOSSIER", "data/coolify/backups/databases/"),
+        ("TANIERE_ESSAI_PROJET", "Essais-Taniere"),
+        ("TANIERE_ESSAI_RESEAU", "coolify"),
+        ("TANIERE_ESSAI_IMAGE", "postgres"),
+        ("TANIERE_ESSAI_MEMOIRE", "2g"),
+        ("TANIERE_ESSAI_DISQUE_GO", "10"),
+        ("TANIERE_ESSAI_MINUTES", "60"),
         ("TANIERE_VERROU_MINUTES", "10"),
         ("TANIERE_DEFI_SECONDES", "60"),
         ("TANIERE_PREUVE_MINUTES", "5"),

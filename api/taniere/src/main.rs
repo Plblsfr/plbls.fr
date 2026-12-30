@@ -37,6 +37,7 @@ async fn main() -> anyhow::Result<()> {
     tracing::info!("taniere sur :{port}, signalements de Plbls sur :{public}");
     let etat = taniere::AppState::new(cfg, pool);
     taniere::deploiement::reprendre(&etat).await?;
+    tokio::spawn(taniere::essais::reprendre(etat.clone()));
     tokio::spawn(taniere::lecture::preparer(etat.clone()));
     taniere::serve(prive, ouvert, etat, arret()).await?;
     Ok(())

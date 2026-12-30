@@ -6,7 +6,7 @@ use std::{
 use axum::http::StatusCode;
 use serde_json::{Value, json};
 
-use crate::testutil::{EntetesFaux, Env, PLBLS, Rep, Requete, URL, env_avec, requete};
+use crate::testutil::{EntetesFaux, Env, PLBLS, Rep, Requete, URL, env_avec, faux, requete};
 
 type Reponse = (u16, EntetesFaux, Vec<u8>);
 
@@ -1658,4 +1658,199 @@ async fn un_volume_part_vers_le_s3_sans_toucher_a_l_existant() {
             ),
         ]
     );
+}
+
+fn base_d_essai(admin: String, mot_de_passe: Option<String>) {
+    std::thread::spawn(move || {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(async {
+                use sqlx::Connection;
+                let mut c = sqlx::PgConnection::connect(&admin).await.unwrap();
+                let mut ordres = vec![
+                    "DROP DATABASE IF EXISTS taniere_essai WITH (FORCE)".to_string(),
+                    "DROP ROLE IF EXISTS taniere_essai".to_string(),
+                ];
+                if let Some(m) = mot_de_passe {
+                    ordres.push(format!(
+                        "CREATE ROLE taniere_essai SUPERUSER LOGIN PASSWORD '{m}'"
+                    ));
+                    ordres.push("CREATE DATABASE taniere_essai".to_string());
+                }
+                for sql in ordres {
+                    sqlx::query(sqlx::AssertSqlSafe(sql))
+                        .execute(&mut c)
+                        .await
+                        .unwrap();
+                }
+            });
+    })
+    .join()
+    .unwrap();
+}
+
+fn coolify_essai(s3: &str, admin: &Mutex<String>, creee: &Mutex<Value>, r: &Requete) -> Reponse {
+    let appel = format!("{} {}", r.methode, r.chemin.replace("/api/v1", ""));
+    match appel.as_str() {
+        "GET /s3-storages" => rend(
+            &json!([{"uuid": "s3", "name": "Ailleurs", "endpoint": s3, "bucket": "seau", "region": "ici",
+            "key": "cle", "secret": "tressecret", "is_usable": true}]),
+        ),
+        "GET /servers" => rend(
+            &json!([{"uuid": "autre", "is_coolify_host": false}, {"uuid": "ici", "is_coolify_host": true}]),
+        ),
+        "GET /servers/ici/destinations" => {
+            rend(&json!([{"uuid": "d0", "network": "autre"}, {"uuid": "d1", "network": "coolify"}]))
+        }
+        "GET /projects" => rend(&json!([{"uuid": "p0", "name": "Vrai"}])),
+        "POST /projects" => rend(&json!({"uuid": "p1"})),
+        "GET /projects/p1" => rend(&json!({"environments": [{"uuid": "env"}]})),
+        "POST /databases/postgresql" => {
+            let v = r.json();
+            let mot_de_passe = v["postgres_password"].as_str().unwrap().to_string();
+            base_d_essai(admin.lock().unwrap().clone(), Some(mot_de_passe));
+            *creee.lock().unwrap() = v;
+            rend(&json!({"uuid": "localhost"}))
+        }
+        "GET /databases/localhost" => rend(&json!({"status": "running:healthy"})),
+        "GET /databases" => rend(&json!([{"uuid": "vraie", "name": "postgres"},
+            {"uuid": "localhost", "name": creee.lock().unwrap()["name"]}])),
+        "POST /databases/localhost/imports" => {
+            let rate = r.json()["path"].as_str().unwrap().contains("rate");
+            rend(&json!({"id": if rate { 2 } else { 1 }}))
+        }
+        "GET /databases/localhost/imports/1" => rend(
+            &json!({"status": "finished", "finished_at": "2026-01-01T00:00:00Z", "output": "COPY 1"}),
+        ),
+        "GET /databases/localhost/imports/2" => rend(
+            &json!({"status": "error", "finished_at": "2026-01-01T00:00:00Z", "output": "début\nERROR:  copie abîmée"}),
+        ),
+        "DELETE /databases/localhost" => {
+            base_d_essai(admin.lock().unwrap().clone(), None);
+            rend(&json!({}))
+        }
+        _ => (404, vec![], b"{}".to_vec()),
+    }
+}
+
+#[tokio::test]
+async fn une_sauvegarde_s_essaie_dans_une_base_temporaire_toujours_supprimee() {
+    let s3 = faux(|r| {
+        assert_eq!(
+            r.query,
+            "list-type=2&prefix=data%2Fcoolify%2Fbackups%2Fdatabases%2F"
+        );
+        assert!(
+            r.entete("authorization")
+                .starts_with("AWS4-HMAC-SHA256 Credential=cle/")
+        );
+        let o = |source: &str, le: u32, taille: u64| {
+            format!("<Contents><Key>data/coolify/backups/databases/{source}/pg-dump-all-{le}-x.gz</Key><Size>{taille}</Size></Contents>")
+        };
+        let xml = o("bonne", 1_700_000_000, 7)
+            + &o("bonne", 1_800_000_000, 9)
+            + &o("rate", 1_700_000_000, 7)
+            + &o("enorme", 1_700_000_000, 1 << 50);
+        (200, xml.into_bytes())
+    })
+    .await;
+    let (admin, creee) = (
+        Arc::<Mutex<String>>::default(),
+        Arc::<Mutex<Value>>::default(),
+    );
+    let (a, cr, url) = (admin.clone(), creee.clone(), s3.url.clone());
+    let Some(e) = env_avec(move |r| coolify_essai(&url, &a, &cr, r)).await else {
+        return;
+    };
+    let cfg = e.state.config();
+    admin.lock().unwrap().clone_from(&cfg.database_url);
+    let ici = cfg.postgres[0].base().to_string();
+    let chemin = format!("/api/essais/{}", cfg.postgres[0].nom);
+    assert_eq!(
+        e.envoyer("alice", "POST", &chemin, &json!({"source": "bonne"}))
+            .await
+            .statut,
+        StatusCode::FORBIDDEN
+    );
+    let r = e.get("root", &chemin).await;
+    assert!(!r.texte().contains("tressecret") && !r.texte().contains("pg-dump-all"));
+    let v = r.json();
+    assert_eq!(v["last"], Value::Null);
+    assert_eq!(v["copies"].as_array().unwrap().len(), 3);
+    assert_eq!(v["copies"][0]["size"], 9);
+
+    let essayer = async |source: &str| {
+        let avant = e.service.appels();
+        let r = e
+            .envoyer("root", "POST", &chemin, &json!({"source": source}))
+            .await;
+        assert_eq!(r.statut, StatusCode::ACCEPTED, "{}", r.texte());
+        let dernier = loop {
+            let v = e.get("root", &chemin).await.json()["last"].clone();
+            if !v["finished_at"].is_null() {
+                break v;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        };
+        let faits: Vec<Requete> = e.service.requetes()[avant..]
+            .iter()
+            .filter(|r| r.methode != "GET")
+            .cloned()
+            .collect();
+        assert_eq!(dernier["cleaned"], true, "{source}");
+        let supprimee = faits.last().unwrap();
+        assert_eq!(
+            (supprimee.methode.as_str(), supprimee.chemin.as_str()),
+            ("DELETE", "/api/v1/databases/localhost")
+        );
+        assert!(supprimee.query.contains("delete_volumes=true"));
+        assert!(supprimee.query.contains("docker_cleanup=false"));
+        (dernier, faits)
+    };
+
+    let (dernier, faits) = essayer("bonne").await;
+    assert_eq!(dernier["error"], Value::Null);
+    let bases = dernier["databases"].as_array().unwrap();
+    let base = bases.iter().find(|b| b["name"] == ici.as_str()).unwrap();
+    assert_eq!(base["state"], "ok");
+    assert_eq!(base["tables"], base["live_tables"]);
+    assert!(base["rows"].as_i64().unwrap() > 0);
+    assert!(bases.iter().all(|b| b["name"] != "taniere_essai"));
+    let import = faits
+        .iter()
+        .find(|r| r.chemin.ends_with("/imports"))
+        .unwrap();
+    assert_eq!(
+        import.json(),
+        json!({"source": "s3", "s3_storage_uuid": "s3", "dump_all": true,
+            "path": "data/coolify/backups/databases/bonne/pg-dump-all-1800000000-x.gz"})
+    );
+    let demande = creee.lock().unwrap().clone();
+    assert_eq!(
+        [
+            &demande["server_uuid"],
+            &demande["destination_uuid"],
+            &demande["project_uuid"]
+        ],
+        ["ici", "d1", "p1"]
+    );
+    assert_eq!(demande["is_public"], false);
+
+    let (dernier, _) = essayer("rate").await;
+    assert!(
+        dernier["error"]
+            .as_str()
+            .unwrap()
+            .ends_with("ERROR:  copie abîmée")
+    );
+    let (dernier, faits) = essayer("enorme").await;
+    assert!(
+        dernier["error"]
+            .as_str()
+            .unwrap()
+            .starts_with("Pas assez de place")
+    );
+    assert!(!faits.iter().any(|r| r.chemin.ends_with("/imports")));
 }

@@ -12,6 +12,7 @@ use tower_http::services::{ServeDir, ServeFile};
 use crate::{
     appareils, attente, composes, deploiement,
     entree::{self, Entrant, Garde},
+    essais,
     etat::AppState,
     interne, postgres, relais, sauvegardes, serveurs, services, signalements, terminal, variables,
     verrou,
@@ -300,6 +301,18 @@ pub fn table(capture_max: usize) -> Vec<Entree> {
             "/api/postgres/{serveur}/{base}/{schema}/{table}/lignes",
             admin(),
             get(postgres::lignes),
+        ),
+        entree(
+            Method::GET,
+            "/api/essais/{serveur}",
+            admin(),
+            get(essais::lire),
+        ),
+        entree(
+            Method::POST,
+            "/api/essais/{serveur}",
+            Garde::AdminProuve,
+            post(essais::lancer),
         ),
         entree(
             Method::POST,

@@ -496,6 +496,29 @@ paths:
         - { name: q, in: query, schema: { type: string }, description: Texte cherché dans toutes les colonnes }
         - { name: key, in: query, schema: { type: string }, description: 'JSON `{colonne: valeur}` : une seule ligne, valeurs entières' }
       responses: *admin
+  /api/essais/{serveur}:
+    get:
+      summary: 'Dernière copie complète de chaque source sur le S3 (vide pendant un essai) et dernier essai : `{copies: [{source, size, made_at}], last: {source, copy_made_at, started_at, finished_at, step, error, databases: [{name, state, tables, rows, live_tables}], cleaned}}` ; `step` : `preparation`, `restauration`, `verification`, `menage` ; `state` : `ok`, `empty`, `missing`, `unreadable`'
+      responses: *admin
+    post:
+      summary: Restaurer la dernière copie d'une source dans une base temporaire, la comparer au serveur, puis supprimer la base ; demande une preuve récente
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source]
+              properties:
+                source: { type: string }
+      responses:
+        '202': { description: Lancé }
+        '400': { description: Copie inconnue }
+        '403': { description: '`proof_required` ou `bad_origin`' }
+        '404': { description: Serveur inconnu }
+        '409': { description: '`running` : un essai est déjà en cours' }
+        '502': { description: '`coolify` : Coolify ou le S3 ne répond pas' }
+        '503': { description: '`coolify_absent`' }
   /api/signalements:
     post:
       summary: Signaler un problème, depuis n'importe quel service (5 par heure et par compte)

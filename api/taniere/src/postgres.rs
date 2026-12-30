@@ -21,7 +21,7 @@ use crate::{
     http::{corps, erreur, introuvable, invalide, ok},
 };
 
-const BASES: &str = "
+pub(crate) const BASES: &str = "
 SELECT coalesce(json_agg(b ORDER BY b.name), '[]') FROM (
   SELECT datname AS name, pg_get_userbyid(datdba) AS owner,
          CASE WHEN has_database_privilege(oid, 'CONNECT') THEN pg_database_size(oid) END AS size

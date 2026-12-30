@@ -1,3 +1,4 @@
+import { pluriel } from '@plbls/ui-svelte'
 import { requestAt } from '../../lib/api'
 import { avecPreuve } from '../../lib/preuve.svelte'
 
@@ -14,6 +15,10 @@ export interface Resultat { columns: string[]; rows: Valeur[][]; more: boolean; 
 export interface Lieu { serveur: string; base: string; schema: string; table: string }
 export interface SaisieColonne { nom: string; type: string; obligatoire: boolean; defaut: string; cle: boolean }
 
+export interface Copie { source: string; size: number; made_at: string }
+export interface BaseEssayee { name: string; state: 'ok' | 'empty' | 'missing' | 'unreadable'; tables: number | null; rows: number | null; live_tables: number | null }
+export interface Essai { source: string; copy_made_at: string; started_at: string; finished_at: string | null; step: string; error: string | null; databases: BaseEssayee[]; cleaned: boolean }
+
 const chemin = (...parties: string[]) => ['/api/postgres', ...parties.map(encodeURIComponent)].join('/')
 const lire = <T>(url: string) => requestAt<T>('', 'GET', url)
 
@@ -22,6 +27,8 @@ export const pg = {
   schemas: (serveur: string, base: string) => lire<Schema[]>(chemin(serveur, base)),
   table: (l: Lieu) => lire<Table>(chemin(l.serveur, l.base, l.schema, l.table)),
   lignes: (l: Lieu, f: Record<string, string>) => lire<Page>(`${chemin(l.serveur, l.base, l.schema, l.table)}/lignes?${new URLSearchParams(f)}`),
+  essai: (serveur: string) => lire<{ copies: Copie[]; last: Essai | null }>(`/api/essais/${encodeURIComponent(serveur)}`),
+  essayer: (serveur: string, source: string) => avecPreuve(() => requestAt('', 'POST', `/api/essais/${encodeURIComponent(serveur)}`, { source })),
   executer: (serveur: string, base: string, sql: string, write = true) => avecPreuve(() => requestAt<Resultat[]>('', 'POST', chemin(serveur, base), { sql, write })),
 }
 
@@ -78,4 +85,16 @@ export const ordres = {
   },
   modifierLigne: (l: Lieu, cle: Record<string, string>, valeurs: Record<string, Valeur>) => `UPDATE ${ou(l)} SET ${Object.entries(valeurs).map(([n, v]) => `${id(n)} = ${valeur(v)}`).join(', ')} WHERE ${choix(cle)}`,
   supprimerLigne: (l: Lieu, cle: Record<string, string>) => `DELETE FROM ${ou(l)} WHERE ${choix(cle)}`,
+}
+
+export const ETAPES: Record<string, string> = { preparation: 'Création d’une base temporaire.', restauration: 'Restauration de la copie.', verification: 'Lecture des bases restaurées.', menage: 'Suppression de la base temporaire.' }
+export const VERDICTS: Record<BaseEssayee['state'], string> = { ok: 'Restaurée', empty: 'Vide', missing: 'Absente de la copie', unreadable: 'Illisible' }
+
+export function bilan(e: Essai): { ok: boolean; titre: string; texte: string } {
+  const rates = e.databases.filter((b) => b.state !== 'ok')
+  const restaurees = e.databases.filter((b) => b.state === 'ok')
+  const somme = (k: 'tables' | 'rows') => restaurees.reduce((n, b) => n + (b[k] ?? 0), 0)
+  if (!e.databases.length) return { ok: false, titre: 'L’essai n’a pas abouti', texte: e.error ?? 'Aucune base dans la copie.' }
+  if (e.error || rates.length) return { ok: false, titre: 'Cette copie n’est pas complète', texte: [rates.map((b) => `${b.name} : ${VERDICTS[b.state].toLowerCase()}`).join('\n'), e.error].filter(Boolean).join('\n') }
+  return { ok: true, titre: 'Cette copie se restaure bien', texte: `${pluriel(restaurees.length, 'base')}, ${pluriel(somme('tables'), 'table')}, ${pluriel(somme('rows'), 'ligne')}.` }
 }

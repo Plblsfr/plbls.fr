@@ -200,6 +200,34 @@ rotation_jours = 90
 role = "Images par signalement"
 services = ["taniere", "web"]
 
+[TANIERE_ESSAI_DISQUE_GO]
+role = "Gio qui doivent rester libres sur le disque pendant un essai"
+services = ["taniere"]
+
+[TANIERE_ESSAI_DOSSIER]
+role = "Dossier du S3 où Coolify range les copies des bases"
+services = ["taniere"]
+
+[TANIERE_ESSAI_IMAGE]
+role = "Image de la base temporaire ; sa version est celle du vrai serveur"
+services = ["taniere"]
+
+[TANIERE_ESSAI_MEMOIRE]
+role = "Mémoire au plus pour la base temporaire"
+services = ["taniere"]
+
+[TANIERE_ESSAI_MINUTES]
+role = "Minutes au bout desquelles un essai est arrêté"
+services = ["taniere"]
+
+[TANIERE_ESSAI_PROJET]
+role = "Projet de Coolify où naît la base temporaire d'un essai de sauvegarde, créé s'il manque"
+services = ["taniere"]
+
+[TANIERE_ESSAI_RESEAU]
+role = "Réseau Docker de la base temporaire, commun avec Tanière"
+services = ["taniere"]
+
 [TANIERE_ROLE]
 role = "Rôle qui ouvre Tanière"
 services = ["aegis", "taniere"]

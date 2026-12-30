@@ -8,6 +8,7 @@ pub mod coolify;
 pub mod deploiement;
 pub mod depot;
 pub mod entree;
+pub mod essais;
 pub mod etat;
 pub mod http;
 pub mod interne;

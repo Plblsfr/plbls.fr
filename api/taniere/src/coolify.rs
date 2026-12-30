@@ -473,6 +473,62 @@ impl Coolify {
         Ok(())
     }
 
+    pub async fn lire_base(&self, chemin: &str) -> Result<Value, String> {
+        self.appeler(Method::GET, &format!("/databases{chemin}"))
+            .await
+    }
+
+    pub async fn projet(&self, nom: &str) -> Result<String, String> {
+        let projets = self.appeler(Method::GET, "/projects").await?;
+        let connu = projets.as_array().into_iter().flatten();
+        let projet = match connu.into_iter().find(|p| p["name"] == nom) {
+            Some(p) => p.clone(),
+            None => {
+                self.envoyer(Method::POST, "/projects", &json!({ "name": nom }))
+                    .await?
+            }
+        };
+        Ok(projet["uuid"].as_str().unwrap_or_default().to_string())
+    }
+
+    pub async fn environnement(&self, projet: &str) -> Result<String, String> {
+        let p = self
+            .appeler(Method::GET, &format!("/projects/{projet}"))
+            .await?;
+        p["environments"][0]["uuid"]
+            .as_str()
+            .map(str::to_string)
+            .ok_or_else(|| "Ce projet de Coolify n'a pas d'environnement.".into())
+    }
+
+    pub async fn creer_postgres(&self, reglages: &Value) -> Result<String, String> {
+        let r = self
+            .envoyer(Method::POST, "/databases/postgresql", reglages)
+            .await?;
+        r["uuid"]
+            .as_str()
+            .filter(|u| u.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') && !u.is_empty())
+            .map(str::to_string)
+            .ok_or_else(|| "Réponse de Coolify illisible.".into())
+    }
+
+    pub async fn importer(&self, base: &str, source: &Value) -> Result<i64, String> {
+        let r = self
+            .envoyer(Method::POST, &format!("/databases/{base}/imports"), source)
+            .await?;
+        r["id"]
+            .as_i64()
+            .ok_or_else(|| "Réponse de Coolify illisible.".into())
+    }
+
+    pub async fn supprimer_base(&self, base: &str) -> Result<(), String> {
+        let chemin = format!(
+            "/databases/{base}?delete_volumes=true&delete_configurations=true&delete_connected_networks=false&docker_cleanup=false"
+        );
+        self.appeler(Method::DELETE, &chemin).await?;
+        Ok(())
+    }
+
     pub async fn serveurs(&self) -> Result<Vec<Value>, String> {
         let r = self.appeler(Method::GET, "/servers").await?;
         Ok(r.as_array().cloned().unwrap_or_default())

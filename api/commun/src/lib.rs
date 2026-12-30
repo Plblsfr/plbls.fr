@@ -7,6 +7,7 @@ pub mod evenements;
 pub mod http;
 pub mod identite;
 pub mod journal;
+pub mod s3;
 pub mod services;
 pub mod session;
 pub mod sql;

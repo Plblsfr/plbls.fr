@@ -26,3 +26,4 @@ Une sauvegarde sur le même disque ne protège pas d'une panne du VPS : la copie
 
 Une sauvegarde qu'on n'a jamais restaurée n'est pas une sauvegarde : la recharger régulièrement dans une base de test
 (`createdb … test_restore`, même commande, `SELECT count(*) FROM messages`, puis `dropdb … test_restore`).
+Tanière le fait en un bouton : page Bases de données, « Essayer cette copie » ([détail](../taniere/README.md#essai-dune-sauvegarde)).
