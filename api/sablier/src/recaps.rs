@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 
 use crate::{
+    agregats,
     domaines::{entracte, messagerie, virage},
     droits::Droits,
     etat::AppState,
@@ -105,6 +106,55 @@ fn faits_marquants(
     faits
 }
 
+async fn comparaison(
+    pool: &PgPool,
+    sub: &str,
+    droits: &Droits,
+    du: NaiveDate,
+    au: NaiveDate,
+    minimum: u32,
+) -> Result<Value, sqlx::Error> {
+    let suivies = [
+        (agregats::UTILISATION, "usage", true),
+        (entracte::EPISODES_VUS, "episodes", droits.entracte),
+        (entracte::FILMS_VUS, "movies", droits.entracte),
+        (entracte::SECONDES, "watched", droits.entracte),
+        (entracte::CINEMA_SEANCES, "cinema", droits.entracte),
+        (messagerie::MESSAGES, "messages", true),
+        (messagerie::VOCAL_SECONDES, "voice", true),
+        (messagerie::REACTIONS_DONNEES, "reactions", true),
+        (virage::METRES, "meters", droits.virage),
+        (virage::CONDUITE, "driving", droits.virage),
+    ];
+    let stats: Vec<&str> = suivies.iter().filter(|s| s.2).map(|s| s.0).collect();
+    let rangs: Vec<(String, i64, i64)> = sqlx::query_as(
+        "WITH totaux AS (
+            SELECT sub, stat, SUM(valeur) AS total FROM agregats_jour
+            WHERE stat = ANY($2) AND jour BETWEEN $3 AND $4
+            GROUP BY sub, stat HAVING SUM(valeur) > 0
+        ), rangs AS (
+            SELECT sub, stat, RANK() OVER (PARTITION BY stat ORDER BY total DESC) AS rang,
+                COUNT(*) OVER (PARTITION BY stat) AS personnes
+            FROM totaux
+        )
+        SELECT stat, rang, personnes FROM rangs WHERE sub = $1 AND personnes >= $5",
+    )
+    .bind(sub)
+    .bind(stats)
+    .bind(du)
+    .bind(au)
+    .bind(i64::from(minimum))
+    .fetch_all(pool)
+    .await?;
+    let mut c = json!({});
+    for (stat, rang, personnes) in rangs {
+        if let Some((_, nom, _)) = suivies.iter().find(|s| s.0 == stat) {
+            c[*nom] = json!({ "rank": rang, "people": personnes });
+        }
+    }
+    Ok(c)
+}
+
 pub async fn contenu(
     pool: &PgPool,
     sub: &str,
@@ -199,7 +249,11 @@ pub async fn creer_les_recaps(
                 return Ok(crees);
             };
             trophees::evaluer(pool, &sub, aujourd_hui).await?;
-            let contenu = contenu(pool, &sub, &droits, genre, du, au).await?;
+            let mut contenu = contenu(pool, &sub, &droits, genre, du, au).await?;
+            if genre == Genre::Annee {
+                contenu["comparison"] =
+                    comparaison(pool, &sub, &droits, du, au, cfg.recap_comparaison_min).await?;
+            }
             crees += sqlx::query(
                 "INSERT INTO recaps (sub, genre, periode, contenu) VALUES ($1, $2, $3, $4)
                 ON CONFLICT (sub, genre, periode) DO NOTHING",
@@ -623,6 +677,45 @@ mod tests {
                 annee["messaging"]["total"].clone()
             ),
             (json!("2026-01-01"), json!("2026-12-31"), json!(557))
+        );
+    }
+
+    #[tokio::test]
+    async fn recap_de_l_annee_donne_le_rang_sans_nommer_les_autres() {
+        let Some(e) = env_avec(|c| {
+            c.recap_jours_min_annee = 1;
+            c.recap_comparaison_min = 3;
+        })
+        .await
+        else {
+            return;
+        };
+        for (sub, j, stat, n) in [
+            (DIANE, "2026-03-01", messagerie::MESSAGES, 60),
+            (DIANE, "2026-05-01", messagerie::MESSAGES, 40),
+            (ALICE, "2026-03-01", messagerie::MESSAGES, 90),
+            ("sub-bruno", "2026-03-01", messagerie::MESSAGES, 200),
+            ("sub-bruno", "2025-03-01", entracte::SECONDES, 900),
+            (DIANE, "2026-03-01", entracte::SECONDES, 900),
+            (ALICE, "2026-03-01", entracte::SECONDES, 100),
+        ] {
+            ajouter(&e, sub, j, stat, "", n).await;
+        }
+        passe(&e, "2027-01-01").await;
+        let liste = e.get("diane", "/recaps").await.json();
+        let annee = liste
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["kind"] == "year")
+            .unwrap();
+        let detail = e
+            .get("diane", &format!("/recaps/{}", annee["id"]))
+            .await
+            .json();
+        assert_eq!(
+            detail["comparison"],
+            json!({"messages": {"rank": 2, "people": 3}})
         );
     }
 

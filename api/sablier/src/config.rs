@@ -23,6 +23,7 @@ pub struct Config {
     pub estompe: Option<(String, String)>,
     pub recap_jours_min: u32,
     pub recap_jours_min_annee: u32,
+    pub recap_comparaison_min: u32,
 }
 
 fn sans_slash(url: String) -> String {
@@ -49,6 +50,11 @@ impl Config {
                 "SABLIER_RECAP_JOURS_MIN, SABLIER_RECAP_JOURS_MIN_ANNEE : 1 au moins".into(),
             );
         }
+        let recap_comparaison_min: u32 =
+            commun::env::nombre(&brut, "SABLIER_RECAP_COMPARAISON_MIN")?;
+        if recap_comparaison_min < 2 {
+            return Err("SABLIER_RECAP_COMPARAISON_MIN : 2 au moins".into());
+        }
         Ok(Self {
             port: commun::env::nombre(&brut, "SABLIER_PORT")?,
             database_url,
@@ -70,6 +76,7 @@ impl Config {
                 .zip(env("SABLIER_ESTOMPE_TOKEN")),
             recap_jours_min,
             recap_jours_min_annee,
+            recap_comparaison_min,
         })
     }
 
@@ -152,6 +159,7 @@ mod tests {
             ("SABLIER_ESTOMPE_TOKEN", "jeton"),
             ("SABLIER_RECAP_JOURS_MIN", "5"),
             ("SABLIER_RECAP_JOURS_MIN_ANNEE", "20"),
+            ("SABLIER_RECAP_COMPARAISON_MIN", "8"),
         ])
         .unwrap();
         assert_eq!(c.port, 9000);
@@ -174,6 +182,7 @@ mod tests {
             Some(("http://estompe-api:8080".into(), "jeton".into()))
         );
         assert_eq!((c.recap_jours_min, c.recap_jours_min_annee), (5, 20));
+        assert_eq!(c.recap_comparaison_min, 8);
     }
 
     #[test]
@@ -208,6 +217,7 @@ mod tests {
             ("SABLIER_BATTEMENT_SECONDES", "86400"),
             ("SABLIER_RECAP_JOURS_MIN", "0"),
             ("SABLIER_RECAP_JOURS_MIN_ANNEE", "x"),
+            ("SABLIER_RECAP_COMPARAISON_MIN", "1"),
         ] {
             assert!(
                 charge(&[base, faux]).unwrap_err().contains(faux.0),

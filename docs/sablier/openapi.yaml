@@ -289,10 +289,13 @@ paths:
         `biggest_day`, `longest_session`, `episodes_in_a_row`, `busiest_day`, `top_channel`, `top_emoji`, `longest_call`,
         `top_voice_channel`, avec `value` et selon le cas `day`, `server` et `channel`, ou `emoji`. `trophies` : paliers débloqués
         pendant la période. `streak` : plus longue série de jours de la période, par domaine accessible.
+        `comparison` (année seulement) : rang de la personne parmi celles qui ont la stat sur l'année, sans nommer personne.
+        Clés `usage`, `episodes`, `movies`, `watched`, `cinema`, `messages`, `voice`, `reactions`, `meters`, `driving` ; une stat suivie par
+        moins de `SABLIER_RECAP_COMPARAISON_MIN` personnes est absente.
       parameters:
         - { name: id, in: path, required: true, schema: { type: integer } }
       responses:
-        "200": { description: "`{id, kind, period, from, to, usage: {…}, entracte?: {…}, virage?: {…}, messaging: {…}, highlights: [{kind, value, …}], trophies: [{name, description, icon, tier, unlocked_at}], streak: {global, entracte?, messaging}}`" }
+        "200": { description: "`{id, kind, period, from, to, usage: {…}, entracte?: {…}, virage?: {…}, messaging: {…}, highlights: [{kind, value, …}], trophies: [{name, description, icon, tier, unlocked_at}], streak: {global, entracte?, messaging}, comparison?: {<stat>: {rank, people}}}`" }
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
         "404": { description: "`not_found` : récap inconnu ou d'une autre personne" }

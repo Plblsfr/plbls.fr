@@ -80,6 +80,17 @@ Créés le mois ou l'année d'après, à partir de `SABLIER_RECAP_JOURS_MIN` jou
 
 Le récap d'un mois de décembre s'affiche dans un décor de Noël animé : `themeRecap` (`web/apps/stats/recap.ts`) choisit le thème, `RecapNoel.svelte` le dessine. Une fenêtre de l'immeuble est allumée par jour actif.
 
+Le récap de l'année est un feu d'artifice du Nouvel An, calculé en WebGL2 sans dépendance :
+
+| Fichier (`web/apps/stats/`) | Rôle |
+|---|---|
+| `recap.ts` | les écrans, le chiffre à écrire (`figureDe`) et la place parmi les autres (`place`) |
+| `lieux.ts` | un lieu dessiné par écran, avec son ciel et son eau |
+| `feu.ts` | les étincelles, la ville reflétée dans l'eau, le trajet d'un lieu à l'autre |
+| `RecapFeu.svelte` | relie les deux au récap. Sans WebGL2, le récap s'affiche en texte sur un fond de nuit |
+
+La place parmi les autres est figée avec le récap, sans nom. Il faut `SABLIER_RECAP_COMPARAISON_MIN` personnes sur une stat pour qu'elle existe. L'interface ne montre jamais un mauvais rang.
+
 ## Export et effacement
 
 - Toute table avec une colonne `sub` entre dans `tables_personnelles()` et dans l'export. Deux tests le vérifient.

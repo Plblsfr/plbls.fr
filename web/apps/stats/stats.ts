@@ -18,7 +18,7 @@ export const salonVocal = (s: Salon, nom: NomSalon, absent = SALON_SUPPRIME): st
 export const NOM_DOMAINE: Record<Domaine, string> = { usage: 'Utilisation', entracte: 'Entracte', messaging: 'Messagerie et vocal', virage: 'Virage' }
 export const ICONE_DOMAINE = { usage: 'horloge', entracte: 'film', messaging: 'bulle', virage: 'voiture' } as const
 
-const NOM_SECTION: Record<string, string> = { messagerie: 'Messagerie', entracte: 'Entracte', regie: 'Régie', sablier: 'Stats', admin: 'Administration', autre: 'Autre' }
+export const NOM_SECTION: Record<string, string> = { messagerie: 'Messagerie', entracte: 'Entracte', regie: 'Régie', sablier: 'Stats', admin: 'Administration', autre: 'Autre' }
 const NOM_PLATEFORME: Record<string, string> = { web: 'Web', pwa: 'App web', windows: 'Windows', android: 'Android' }
 
 export interface Tuile { label: string; valeur: string }

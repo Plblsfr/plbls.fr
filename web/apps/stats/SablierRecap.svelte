@@ -3,8 +3,9 @@
   import { onMount, tick } from 'svelte'
   import { messagerie } from '../../socle/messagerie'
   import { ApiError } from '../../socle/http'
-  import { ecransDuRecap, themeRecap, titreRecap, type Ecran } from './recap'
+  import { ecransDuRecap, figureDe, themeRecap, titreRecap, type Ecran } from './recap'
   import Compteur from './Compteur.svelte'
+  import RecapFeu from './RecapFeu.svelte'
   import RecapNoel from './RecapNoel.svelte'
   import type { Recap } from './sablier'
   import SablierMedaille from './SablierMedaille.svelte'
@@ -27,6 +28,8 @@
   const ecrans = $derived<Ecran[]>(recap ? ecransDuRecap(recap, nomSalon, doigt) : [])
   const ecran = $derived(ecrans[i])
   const theme = $derived(recap ? themeRecap(recap) : null)
+  let enFeu = $state(false)
+  const figure = $derived(enFeu && ecran ? figureDe(ecran) : null)
   const dernier = $derived(i === ecrans.length - 1)
 
   async function charger() {
@@ -77,7 +80,7 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div class="sab-story" data-theme-recap={theme} bind:this={racine} role="dialog" aria-modal="true" aria-label={recap ? titreRecap(recap) : 'Récap'} tabindex="-1" onkeydown={touche} onpointerdown={appui} onpointerup={relache} onpointercancel={() => (depart = null)}>
-  {#if recap && theme === 'noel'}<RecapNoel {recap} {ecrans} {i} />{/if}
+  {#if recap && theme === 'noel'}<RecapNoel {recap} {ecrans} {i} />{:else if ecran && theme === 'feu'}<RecapFeu {ecrans} {i} bind:actif={enFeu} />{/if}
   <div class="sab-story-seg" role="img" aria-label={ecrans.length ? `Écran ${i + 1} sur ${ecrans.length}` : 'Chargement'}>
     {#each ecrans as e, n (e.cle)}<i class:on={n <= i}></i>{/each}
   </div>
@@ -101,8 +104,9 @@
     {#key ecran.cle}
       <div class="sab-story-corps" aria-live="polite" data-ecran={ecran.cle}>
         <p class="sab-story-p">{ecran.surtitre}</p>
-        <p class="sab-story-xl">{#each ecran.grand as m, n (n)}{#if m.fort}<span class="sab-hl sab-hl--pose">{m.texte}</span>{:else if theme}<Compteur texte={m.texte} />{:else}{m.texte}{/if}{/each}</p>
+        {#if figure}<p class="sab-story-xl"><span class="lu">{ecran.grand.map((m) => m.texte).join('')}</span><span aria-hidden="true">{figure.unite}</span></p>{:else}<p class="sab-story-xl">{#each ecran.grand as m, n (n)}{#if m.fort}<span class="sab-hl sab-hl--pose">{m.texte}</span>{:else if theme}<Compteur texte={m.texte} />{:else}{m.texte}{/if}{/each}</p>{/if}
         {#if ecran.titre.length}<p class="sab-story-t">{#each ecran.titre as m, n (n)}{#if m.fort}<span class="sab-hl">{m.texte}</span>{:else}{m.texte}{/if}{/each}</p>{/if}
+        {#if ecran.place}<p class="sab-story-place">{ecran.place}</p>{/if}
         {#if ecran.texte}<p class="sab-story-p">{ecran.texte}</p>{/if}
         {#if ecran.trophees.length}
           <ul class="sab-ligne" aria-label="Trophées débloqués" style:list-style="none" style:margin="0" style:padding="0">
@@ -120,3 +124,10 @@
     {/key}
   {/if}
 </div>
+
+
+<style>
+  .sab-story-place { align-self: center; padding: 6px 14px; border-radius: var(--r-p); background: #ffd27a; color: #2a1540; font-size: 15px; font-weight: 700; line-height: 1.3; text-shadow: none; }
+  @media (min-aspect-ratio: 105/100) { .sab-story-place { align-self: flex-start; } }
+  .lu { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
