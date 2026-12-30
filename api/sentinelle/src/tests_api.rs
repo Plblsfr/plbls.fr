@@ -352,6 +352,62 @@ async fn vps_silence_et_volume() {
 }
 
 #[tokio::test]
+async fn adresse_habituelle_et_duree_d_une_connexion() {
+    let Some(e) = env().await else { return };
+    let ssh = |genre: &str, ip: Option<&str>, session: &str, minutes: i64| {
+        suivie(
+            "vps",
+            json!({"source": "vps", "genre": genre, "ip": ip, "objet": "root", "session": session, "timestamp": Utc::now() - TimeDelta::minutes(minutes)}),
+        )
+    };
+    let entree = |qui: &str, minutes: i64| {
+        suivie(
+            "connexion",
+            json!({"genre": "LOGIN", "user": qui, "ip": "1.1.1.1", "timestamp": Utc::now() - TimeDelta::minutes(minutes)}),
+        )
+    };
+    let lot = vec![
+        ssh("ssh", Some("1.1.1.1"), "7", 90),
+        ssh("ssh_fin", None, "7", 80),
+        ssh("ssh", Some("1.1.1.1"), "8", 60),
+        ssh("ssh_fin", None, "9", 55),
+        ssh("ssh", Some("1.1.1.1"), "7", 50),
+        ssh("ssh_fin", None, "7", 20),
+        entree("alice", 10),
+        entree("bob", 9),
+        entree("alice", 8),
+        requete("sablier", 200, "/notes", "1.1.1.1"),
+    ];
+    verser(&e, lot).await;
+    let v = e.get("alice", "/logs?ip=1.1.1.1").await.json();
+    let vues: Vec<(Option<i64>, Option<i64>)> = v["logs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|l| {
+            let date = |v: &Value| v.as_str()?.parse::<chrono::DateTime<Utc>>().ok();
+            let duree = date(&l["ended_at"]).zip(date(&l["at"]));
+            (
+                l["seen"]["before"].as_i64(),
+                duree.map(|(fin, debut)| (fin - debut).num_seconds().div_euclid(60)),
+            )
+        })
+        .collect();
+    assert_eq!(
+        vues,
+        [
+            (None, None),
+            (Some(1), None),
+            (Some(0), None),
+            (Some(0), None),
+            (Some(2), Some(30)),
+            (Some(1), None),
+            (Some(0), Some(10)),
+        ]
+    );
+}
+
+#[tokio::test]
 async fn failles_remplacees_a_chaque_analyse() {
     let Some(e) = env().await else { return };
     let faille = |id: &str, severity: &str| json!({"id": id, "package": "openssl", "version": "3.0", "fixed": "3.1", "severity": severity, "title": "t"});

@@ -87,7 +87,7 @@ paths:
         - { name: request, in: query, schema: { type: string }, description: "Identifiant de requête : toutes ses lignes" }
         - { name: before, in: query, schema: { type: integer }, description: "Suite : `id` de la dernière ligne reçue" }
       responses:
-        "200": { description: "`{more, logs: [{id, at, source, level, target, message, request, method, path, route, status, duration_ms, ip, agent, user, details}], retention: {routine_days, days}}` ; `retention` : `SENTINELLE_CONSERVATION_COURANTE_JOURS` et `SENTINELLE_CONSERVATION_JOURS`" }
+        "200": { description: "`{more, logs: [{id, at, source, level, target, message, request, method, path, route, status, duration_ms, ip, agent, user, details, seen: {before, since}, ended_at}], retention: {routine_days, days}}` ; `retention` : `SENTINELLE_CONSERVATION_COURANTE_JOURS` et `SENTINELLE_CONSERVATION_JOURS` ; `seen` : connexions réussies d'avant depuis la même adresse et date de la première, `null` hors connexion réussie ; `ended_at` : fin d'une connexion SSH, si le VPS l'a envoyée" }
         "400": { description: Filtre invalide }
         "401": { description: Connexion requise }
         "403": { description: Réservé à Tanière }

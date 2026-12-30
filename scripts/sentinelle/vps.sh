@@ -43,6 +43,12 @@ ligne() {
     '{source: "vps", target: "vps", level: $niveau, message: $message, objet: $objet}'
 }
 
+appareils() {
+  timeout 5 tailscale status --json 2>/dev/null |
+    jq -ce '[.Self, .Peer[]?] | map((.DNSName // "" | split(".")[0]) as $nom | {(.TailscaleIPs[]?): ($nom // .HostName)}) | add // {}' ||
+    echo '{}'
+}
+
 photo | sort -u >"$travail/photo"
 ports | sort -u >"$travail/ports"
 {
@@ -63,9 +69,10 @@ ports | sort -u >"$travail/ports"
   fi
 } >"$travail/lignes"
 
+appareils >"$travail/appareils"
 if [ -f "$etat/curseur" ]; then cp "$etat/curseur" "$travail/curseur"; else journalctl --quiet --lines=1 --cursor-file="$travail/curseur" >/dev/null; fi
 journalctl --quiet --output=json --cursor-file="$travail/curseur" _UID=0 -t sshd -t sshd-session -t sudo |
-  jq -c -n -f "$(dirname "$0")/vps.jq" >>"$travail/lignes"
+  jq -c -n --slurpfile appareils "$travail/appareils" -f "$(dirname "$0")/vps.jq" >>"$travail/lignes"
 
 split -l 1000 "$travail/lignes" "$travail/lot."
 for lot in "$travail"/lot.*; do

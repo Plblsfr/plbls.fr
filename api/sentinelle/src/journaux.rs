@@ -31,6 +31,18 @@ const TEXTES: [&str; 7] = [
     "user",
 ];
 
+type Habitude = (i64, DateTime<Utc>, Option<DateTime<Utc>>);
+
+const HABITUDES: &str = "WITH entrees AS (
+    SELECT id, le, cible, details, count(*) OVER passe - 1 AS avant, min(le) OVER passe AS depuis FROM lignes
+    WHERE cible IN ('connexion', 'vps') AND details->>'genre' IN ('LOGIN', 'ssh') AND ip IS NOT NULL
+    WINDOW passe AS (PARTITION BY cible, ip, compte ORDER BY le, id))
+  SELECT e.id, e.avant, e.depuis, fin.le FROM entrees e LEFT JOIN LATERAL (
+    SELECT f.le FROM lignes f WHERE f.cible = 'vps' AND e.cible = 'vps' AND f.details->>'genre' = 'ssh_fin'
+      AND f.details->>'session' = e.details->>'session' AND f.details->>'objet' = e.details->>'objet' AND f.le >= e.le
+    ORDER BY f.le LIMIT 1) fin ON true
+  WHERE e.id = ANY($1)";
+
 fn propre(texte: &str, max: usize) -> String {
     texte.chars().filter(|c| *c != '\0').take(max).collect()
 }
@@ -178,9 +190,29 @@ pub async fn lister(
     }
     r.push(" ORDER BY le DESC, id DESC LIMIT ").push_bind(PAGE);
     let lignes = r.build().fetch_all(state.pool()).await.map_err(bd)?;
+    let ids: Vec<i64> = lignes
+        .iter()
+        .filter(|l| {
+            SUIVIES.contains(&l.get::<&str, _>("cible")) && l.get::<Option<&str>, _>("ip").is_some()
+        })
+        .map(|l| l.get("id"))
+        .collect();
+    let habitudes: HashMap<i64, Habitude> = if ids.is_empty() {
+        HashMap::new()
+    } else {
+        sqlx::query_as::<_, (i64, i64, DateTime<Utc>, Option<DateTime<Utc>>)>(HABITUDES)
+            .bind(&ids)
+            .fetch_all(state.pool())
+            .await
+            .map_err(bd)?
+            .into_iter()
+            .map(|(id, avant, depuis, fin)| (id, (avant, depuis, fin)))
+            .collect()
+    };
     let lignes: Vec<Value> = lignes
         .iter()
         .map(|l| {
+            let habitude = habitudes.get(&l.get("id"));
             json!({
                 "id": l.get::<i64, _>("id"),
                 "at": l.get::<DateTime<Utc>, _>("le"),
@@ -198,6 +230,8 @@ pub async fn lister(
                 "agent": l.get::<Option<String>, _>("agent"),
                 "user": l.get::<Option<String>, _>("compte"),
                 "details": l.get::<Option<Value>, _>("details"),
+                "seen": habitude.map(|(avant, depuis, _)| json!({"before": avant, "since": depuis})),
+                "ended_at": habitude.and_then(|h| h.2),
             })
         })
         .collect();
