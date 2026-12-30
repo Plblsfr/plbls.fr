@@ -101,5 +101,5 @@ Rotations, doublons décidés et sites tiers sont dans la base `taniere`, sans a
 
 ## Version
 
-Composant `taniere` : tag `taniere-vX.Y.Z` (image `ghcr.io/plblsfr/taniere`). L'interface réutilise des fichiers de `web/plbls/src` : une modification
+Composant `taniere` : tag `taniere-vX.Y.Z` (image `ghcr.io/plblsfr/taniere`). L'interface réutilise des fichiers de `web/socle` et `web/apps` : une modification
 faite là-bas n'arrive dans Tanière qu'à sa propre livraison.

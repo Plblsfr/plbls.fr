@@ -41,7 +41,7 @@ par les fusions en attente depuis la précédente PR de livraison :
 Une journée de 20 correctifs et 3 fonctionnalités donne donc 1.0.0 → 1.1.0. Le nombre dépend du moment où l'on livre, plus de celui des fusions.
 
 Détails :
-- Éléments concernés = dossiers modifiés par la fusion : `api/estompe/` → api ; `web/plbls/` (front web, PWA et image `plateforme/`),
+- Éléments concernés = dossiers modifiés par la fusion : `api/estompe/` → api ; `web/plbls/` (front web, PWA et image `plateforme/`), `web/socle/`, `web/apps/`,
   `apps/estompe/windows/`, `apps/estompe/android/` et `apps/estompe/crates/` → app, une seule version pour toutes les interfaces.
   Un élément absent de `.version` part de 0.0.0.
 - Services : `api/<service>/` → ce service (et `web/vigie/` → vigie, `web/taniere/` → taniere) ; `api/commun/` → tous les services Rust ; `packages/ui/` → ui.

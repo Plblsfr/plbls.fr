@@ -11,7 +11,7 @@ un Dock unique et une palette de commandes. Les styles sont posés au-dessus de 
 | `packages/ui-svelte/src/styles/kit.css` | Apparence v3 des composants `plbls-*`, utilitaires préfixés `v-` (`.v-btn`, `.v-ib`, `.v-tag`, `.v-chip`, `.v-menu`, `.v-av`, `.v-parle`…), menu contextuel et confirmation |
 | `web/socle/styles/emoji.css` | Police couleur des emojis (`Estompe Emoji`) |
 | `web/socle/styles/gabarit.css` | Grille (rail, panneau, contenu, marge), panneau de navigation, Dock, tiroir et barre d'onglets mobiles ; le rail, l'en-tête de page et les onglets des services dans le panneau ont leur style dans `ServerRail`, `EntetePage` (lib) et `ServiceNav` |
-| `web/plbls/src/styles/` : `messagerie.css`, `vocal.css`, `acces.css`, `parametres.css` | Styles partagés de chaque zone ; le reste est dans le `<style>` des composants |
+| `web/apps/estompe/styles/` (`messagerie.css`, `vocal.css`), `web/socle/styles/acces.css`, `web/plbls/src/styles/parametres.css` | Styles partagés de chaque zone ; le reste est dans le `<style>` des composants |
 
 `src/app.css` ne garde que la base (z-index, `body`, focus, barres de défilement, présence) et quelques classes communes.
 

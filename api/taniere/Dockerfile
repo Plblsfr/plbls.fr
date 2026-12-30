@@ -3,7 +3,9 @@ WORKDIR /repo
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY packages packages
 COPY web/taniere web/taniere
-COPY web/plbls web/plbls
+COPY web/socle web/socle
+COPY web/apps web/apps
+COPY web/plbls/package.json web/plbls/
 COPY .version .version
 RUN npm ci --workspace web/taniere --workspace web/plbls --workspace packages/ui-svelte && npm run build --workspace web/taniere
 

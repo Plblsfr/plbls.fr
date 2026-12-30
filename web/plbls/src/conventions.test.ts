@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { type IconName, traceIcone } from '@plbls/ui-svelte'
 
-const sources = import.meta.glob<string>(['./**/*.svelte', '!./vendor/**', '../../../apps/estompe/*/src/**/*.svelte'], { query: '?raw', import: 'default', eager: true })
+const sources = import.meta.glob<string>(['./**/*.svelte', '../../socle/**/*.svelte', '../../apps/**/*.svelte', '../../../apps/estompe/*/src/**/*.svelte'], { query: '?raw', import: 'default', eager: true })
 
 describe('icônes de l\'app', () => {
   it('trace chaque nom écrit en dur dans le code', () => {
@@ -17,7 +17,7 @@ describe('icônes de l\'app', () => {
   })
 })
 
-const fichiers = import.meta.glob(['./**/*.ts', './**/*.svelte', '!./vendor/**', '!./**/*.test.ts', '../../../packages/ui-svelte/src/**/*.ts', '../../../packages/ui-svelte/src/**/*.svelte', '!../../../packages/ui-svelte/src/**/*.test.ts'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+const fichiers = import.meta.glob(['./**/*.ts', './**/*.svelte', '../../socle/**/*.ts', '../../socle/**/*.svelte', '../../apps/**/*.ts', '../../apps/**/*.svelte', '!../../socle/vendor/**', '!./**/*.test.ts', '!../../{socle,apps}/**/*.test.ts', '../../../packages/ui-svelte/src/**/*.ts', '../../../packages/ui-svelte/src/**/*.svelte', '!../../../packages/ui-svelte/src/**/*.test.ts'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>
 
 describe('boîtes natives interdites', () => {
   it('aucun confirm/alert/prompt dans src/', () => {

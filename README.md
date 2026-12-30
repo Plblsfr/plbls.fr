@@ -4,7 +4,7 @@ Monorepo :
 | Dossier | Contenu |
 |---|---|
 | `api/` | API et services Rust (workspace Cargo racine) : `commun` (code partagé par security, aegis, entracte, sablier, regie, tirelire, escale, pellicule, vigie, grenier, sentinelle, taniere et estompe), `security` (auth-gateway), `aegis` (permissions), `entracte` (films et séries, [`docs/entracte`](docs/entracte/README.md)), `sablier` (statistiques, [`docs/sablier`](docs/sablier/README.md)), `regie` (administration des médias, [`docs/regie`](docs/regie/README.md)), `tirelire` (comptes bancaires, [`docs/tirelire`](docs/tirelire/README.md)), `escale` (voyages en voiture, [`docs/escale`](docs/escale/README.md)), `pellicule` (photos et vidéos, [`docs/pellicule`](docs/pellicule/README.md)), `vigie` (page d'état des services, [`docs/vigie`](docs/vigie/README.md)), `grenier` (suivi du serveur de stockage, [`docs/grenier`](docs/grenier/README.md)), `sentinelle` (journaux et anomalies des services, [`docs/sentinelle`](docs/sentinelle/README.md)), `taniere` (administration de Plbls, [`docs/taniere`](docs/taniere/README.md)), `estompe` |
-| `web/` | fronts servis dans les navigateurs (workspace npm racine) : `estompe` (l'app : messagerie et section Entracte ; sa plateforme web, image nginx), `vigie` (page d'état, servie par l'image de `api/vigie`), `taniere` (administration, servie par l'image de `api/taniere`) |
+| `web/` | fronts servis dans les navigateurs (workspace npm racine) : `plbls` (l'app qui réunit tout, et son image nginx), `apps/<application>` (messagerie `estompe`, `entracte`, `pellicule`, `tirelire`, `voyages`, `stats`, `ia`), `socle` (leur code commun), `vigie` (page d'état, servie par l'image de `api/vigie`), `taniere` (administration, servie par l'image de `api/taniere`) |
 | `apps/` | applications natives : `estompe/windows`, `estompe/android` (Tauri) et leur code commun `estompe/crates`, `virage/android` (GPS et Android Auto, Kotlin : [`docs/virage`](docs/virage/README.md)) |
 | `docs/` | documentation, un dossier par projet (`docs/<projet>/`) et les documents transverses |
 | `deploy/` | déploiement et dev local ([`deploy/README.md`](deploy/README.md)) : un compose de dev et un de production pour tout le dépôt, `dev.env`, un `.env.example` par projet, realm Keycloak de dev |
@@ -27,7 +27,7 @@ npm run lint        # chaque projet a les mêmes scripts : lint, check, test, bu
 npm run check       # inclut check-node et ui:check
 npm test
 npm run build
-npm run ui:sync     # après un changement de packages/ui : recopie @plbls/ui dans estompe
+npm run ui:sync     # après un changement de packages/ui : recopie @plbls/ui dans web/socle
 ```
 
 Les copies de `@plbls/ui` (`*/vendor/plbls-ui/`) sont générées par `scripts/sync-ui.mjs` : ne pas les modifier à la main,

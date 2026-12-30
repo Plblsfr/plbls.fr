@@ -11,7 +11,7 @@ export default defineConfig({
     launchOptions: process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {},
   },
   webServer: {
-    command: 'VITE_GATEWAY_URL=http://gateway.test VITE_PELLICULE_URL=http://pellicule.test npx vite build --config vite.solo.config.ts --outDir ../../dist/e2e-pellicule-solo && npx vite preview --config vite.solo.config.ts --outDir ../../dist/e2e-pellicule-solo --base /ailleurs/ --port 4179 --strictPort',
+    command: 'VITE_GATEWAY_URL=http://gateway.test VITE_PELLICULE_URL=http://pellicule.test npx vite build --config vite.solo.config.ts --outDir ../../../plbls/dist/e2e-pellicule-solo && npx vite preview --config vite.solo.config.ts --outDir ../../../plbls/dist/e2e-pellicule-solo --base /ailleurs/ --port 4179 --strictPort',
     url: 'http://localhost:4179/ailleurs/',
     reuseExistingServer: false,
     timeout: 180_000,

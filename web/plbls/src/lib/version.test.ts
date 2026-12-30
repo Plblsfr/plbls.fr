@@ -12,8 +12,8 @@ describe('éléments concernés', () => {
     expect(concerned(['apps/estompe/windows/src-tauri/a.rs'])).toEqual(['app'])
     expect(concerned(['web/plbls/plateforme/docker/default.conf'])).toEqual(['app'])
   })
-  it('web/plbls/, apps/estompe/crates/ et les coques Tauri : app', () => {
-    expect(concerned(['web/plbls/src/a.ts'])).toEqual(['app'])
+  it('web/plbls/, web/socle/, web/apps/, apps/estompe/crates/ et les coques Tauri : app', () => {
+    for (const d of ['web/plbls/src', 'web/socle', 'web/apps/estompe', 'web/estompe/src']) expect(concerned([`${d}/a.ts`]), d).toEqual(['app'])
     expect(concerned(['apps/estompe/crates/core/src/lib.rs'])).toEqual(['app'])
     expect(concerned(['apps/estompe/android/src-tauri/a.rs'])).toEqual(['app'])
   })

@@ -3,7 +3,7 @@
 Front Svelte de l'administration, servi par [`api/taniere`](../../api/taniere/README.md). Pages et entrée : [`docs/taniere`](../../docs/taniere/README.md).
 
 - `src/pages` : une page par entrée du menu ; `src/sections` : écrans propres à un service ; `src/lib` : appels, routes, droits, plateau.
-- `$plbls` désigne `web/plbls/src`. La dépendance va dans un seul sens : Tanière réutilise des fichiers de l'app, l'app n'importe rien d'ici.
+- `$socle` désigne `web/socle`, `$apps` désigne `web/apps`. La dépendance va dans un seul sens : Tanière réutilise leurs fichiers, eux n'importent rien d'ici.
 - Les composants viennent de `@plbls/ui-svelte` ; `src/app.css` ne porte que la mise en page.
 
 ```sh

@@ -7,7 +7,7 @@ import { appVersion, guillemetsInsecables } from './vite.config'
 const dir = (p: string) => fileURLToPath(new URL(p, import.meta.url))
 
 export default defineConfig({
-  root: dir('solo/pellicule'),
+  root: dir('../apps/pellicule/solo'),
   base: './',
   envDir: dir('.'),
   plugins: [
@@ -43,6 +43,6 @@ export default defineConfig({
   ],
   define: { __APP_VERSION__: JSON.stringify(appVersion) },
   build: { target: 'es2022', emptyOutDir: true, assetsInlineLimit: (fichier) => (fichier.endsWith('.woff2') ? false : undefined) },
-  resolve: { conditions: ['browser'], alias: { '@platform': dir('solo/plateforme.ts') }, dedupe: ['svelte'] },
+  resolve: { conditions: ['browser'], alias: { '@platform': dir('../socle/solo/plateforme.ts') }, dedupe: ['svelte'] },
   server: { fs: { allow: [dir('../..')] } },
 })

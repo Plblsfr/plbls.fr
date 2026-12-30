@@ -109,7 +109,7 @@ export default defineConfig(({ mode }) => ({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],
-    include: ['src/**/*.test.ts', 'atelier/**/*.test.ts', 'plateforme/src/**/*.test.ts', '../../apps/estompe/windows/src/**/*.test.ts', '../../apps/estompe/macos/src/**/*.test.ts', '../../apps/estompe/android/src/**/*.test.ts', '../../apps/estompe/crates/core/ts/**/*.test.ts'],
+    include: ['src/**/*.test.ts', '../socle/**/*.test.ts', '../apps/**/*.test.ts', 'atelier/**/*.test.ts', 'plateforme/src/**/*.test.ts', '../../apps/estompe/windows/src/**/*.test.ts', '../../apps/estompe/macos/src/**/*.test.ts', '../../apps/estompe/android/src/**/*.test.ts', '../../apps/estompe/crates/core/ts/**/*.test.ts'],
     env: { VITE_GATEWAY_URL: 'https://api.exemple.fr/security', VITE_GEOPF_URL: 'https://cartes.exemple.fr', VITE_FUSEAU: 'Europe/Paris', VITE_CAPTURES_MAX: '5' },
     css: false,
     testTimeout: 20000, // runners CI lents : le 1er rendu à froid dépasse 5 s
@@ -117,7 +117,7 @@ export default defineConfig(({ mode }) => ({
   resolve: {
     conditions: ['browser'],
     alias: { '@platform': dir(`${platformOf(mode)}/src/platform.ts`) },
-    // le code des apps natives vit hors de web/plbls/ : ses dépendances se résolvent depuis le node_modules du workspace
+    // le socle, les applications et le code natif vivent hors de web/plbls/ : leurs dépendances se résolvent depuis le node_modules du workspace
     dedupe: ['svelte', '@tauri-apps/api', '@tauri-apps/plugin-opener', '@tauri-apps/plugin-notification', '@tauri-apps/plugin-updater', '@tauri-apps/plugin-global-shortcut'],
   },
   server: { fs: { allow: ['../..'] } },

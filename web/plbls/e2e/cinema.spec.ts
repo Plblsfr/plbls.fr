@@ -1,10 +1,13 @@
+import { resolve } from 'node:path'
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { ecranPlein } from './plein-ecran'
 
 const ORIGINE = 'http://localhost:4178'
 const ESTOMPE = 'http://estompe.test'
 const ENTRACTE = 'http://entracte.test'
-const MODULE_VOCAL = '/src/blocks/vocal/voice.svelte.ts'
+const module = (chemin: string) => `/@fs${resolve(import.meta.dirname, '../..', chemin)}`
+const MODULE_VOCAL = module('apps/estompe/blocks/vocal/voice.svelte.ts')
+const MODULE_STORE = module('apps/estompe/lib/store.svelte.ts')
 
 const cors = { 'access-control-allow-origin': ORIGINE, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }
 const json = (route: Route, body: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body), headers: cors })
@@ -190,10 +193,10 @@ test.describe('curseur en mode cinéma', () => {
     await seance(page)
     await page.getByRole('button', { name: 'Agrandir' }).click()
     await expect.poll(() => pleinEcran(page)).toBe(true)
-    await page.evaluate(async () => {
-      const { app } = await import('/src/lib/store.svelte.ts')
+    await page.evaluate(async (store) => {
+      const { app } = await import(store)
       app.cinema.c1.state = { ...app.cinema.c1.state, playing: true, at: new Date().toISOString() }
-    })
+    }, MODULE_STORE)
     await page.mouse.move(800, 400)
     await expect.poll(() => curseur(page, 800, 400), { timeout: 8000 }).toMatchObject({ cache: true, curseur: 'none' })
     await page.mouse.move(820, 410, { steps: 4 })

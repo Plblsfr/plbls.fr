@@ -6,7 +6,7 @@ import { hash } from '../../../node_modules/svelte/src/utils.js'
 
 const ICI = fileURLToPath(new URL('.', import.meta.url))
 const RACINE = resolve(ICI, '../../..')
-const DOSSIERS_SVELTE = ['web/plbls/src', 'web/plbls/plateforme/src', 'apps/estompe/windows/src', 'packages/ui-svelte/src']
+const DOSSIERS_SVELTE = ['web/plbls/src', 'web/plbls/plateforme/src', 'web/socle', 'web/apps', 'apps/estompe/windows/src', 'packages/ui-svelte/src']
 const INUTILES = ['mediapipe', 'config.js', 'sw.js', 'push-sw.js', 'manifest.webmanifest', 'apple-touch-icon.png', 'cgu.html', 'confidentialite.html', 'mentions-legales.html']
 const LOURDS = /^(df_bg-|rnnoise|vision_wasm|workbox-).*|-(vietnamese|cyrillic|greek)[^/]*\.woff2$|\.wasm$/
 

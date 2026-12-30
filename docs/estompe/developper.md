@@ -12,9 +12,9 @@ Architecture, conventions et pièges connus de la messagerie. Règles communes a
   le serveur annonce les blocs actifs dans `blocks` de `GET /me`. Frontend : `web/apps/estompe/blocks/<nom>/` avec les mêmes noms (`registry.ts`),
   `app.on('<nom>')` masque un bloc inactif. Une nouvelle fonctionnalité optionnelle = un nouveau bloc des deux côtés, documenté dans
   `deploy/estompe/.env.example`. **Procédure complète : `api/estompe/README.md`, section « Ajouter un bloc ».**
-- `web/plbls/` : code commun à toutes les applications. `src/components` et `src/views` : cœur (Svelte 5, runes) ; `src/lib` : état
-  (`store.svelte.ts`, `voice.svelte.ts`, `prefs.svelte.ts`, `api.ts`) et interface `Platform` (`platform.ts`). UI : `plbls-ui` embarquée
-  dans `web/socle/vendor/plbls-ui`. `web/socle` : ce que les services partagent ; un service l'utilise, jamais l'inverse, et jamais un autre service (vérifié par `web/plbls/src/regles.test.ts`).
+- Front (Svelte 5, runes) : `web/plbls/` réunit les applications (menu, accueil, connexion), `web/apps/estompe/` est la messagerie (`lib/store.svelte.ts`, `lib/api.ts`,
+  `blocks/vocal/voice.svelte.ts`), `web/socle/` est commun à toutes (`lib/prefs.svelte.ts`, interface `Platform` dans `lib/platform.ts`, `plbls-ui` dans `vendor/plbls-ui`).
+  Plbls utilise les applications, une application utilise le socle, jamais l'inverse, et jamais une autre application (vérifié par `web/plbls/src/regles.test.ts`).
 - Une plateforme = un dossier : `web/plbls/plateforme/` (image nginx, `docker/`), `apps/estompe/windows/` et `apps/estompe/android/` (coques Tauri : `src/platform.ts`,
   `src-tauri/`, `scripts/`). `apps/estompe/macos/` : front de l'app Mac, compilé avec le `src-tauri` de Windows. `apps/estompe/crates/core/` : code Rust et TS commun aux deux apps Tauri. Le frontend ne teste jamais la plateforme
   (`isDesktop`, agent) : il appelle `platform` ; un comportement propre à une plateforme s'ajoute dans son dossier (voir `web/plbls/README.md`).

@@ -10,9 +10,8 @@
 !packages
 !web/taniere
 !web/plbls/package.json
-!web/plbls/tsconfig.json
-!web/plbls/src
-!web/plbls/plateforme/src
+!web/socle
+!web/apps
 !.version
 **/target
 **/node_modules

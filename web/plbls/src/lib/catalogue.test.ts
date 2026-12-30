@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import catalogue from '../../../../api/estompe/core/src/catalogue.rs?raw'
 
 const cles = new Set([...catalogue.matchAll(/^\s*e\(\s*"([a-z0-9._-]+)"/gm)].map((m) => m[1]))
-const sources = import.meta.glob<string>(['../**/*.svelte', '../**/*.ts', '!../**/*.test.ts', '!../vendor/**'], { query: '?raw', import: 'default', eager: true })
+const sources = import.meta.glob<string>(['../../../{plbls/src,socle,apps}/**/*.{svelte,ts}', '!../../../**/*.test.ts', '!../../../socle/vendor/**'], { query: '?raw', import: 'default', eager: true })
 
 describe('permissions utilisées par le front', () => {
   it('lit le catalogue de l’API', () => {

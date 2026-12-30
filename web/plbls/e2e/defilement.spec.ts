@@ -1,3 +1,4 @@
+import { resolve } from 'node:path'
 import { expect, test, type Page, type Route } from '@playwright/test'
 
 const ORIGINE = 'http://localhost:4179'
@@ -295,7 +296,7 @@ test.describe('téléphone', () => {
     await salon(page, true, true)
     await page.getByRole('button', { name: 'Menu', exact: false }).first().tap()
     await expect.poll(() => bordDroit(page)).toBe(await largeurMenu(page))
-    await page.evaluate(async (module) => (await import(module)).notify.fail('Exemple de notification'), '/src/lib/ui.ts')
+    await page.evaluate(async (module) => (await import(module)).notify.fail('Exemple de notification'), `/@fs${resolve(import.meta.dirname, '../../socle/lib/ui.ts')}`)
     await expect(page.getByText('Exemple de notification')).toBeVisible()
     expect(await page.evaluate(() => !!document.elementFromPoint(200, 400)?.closest('.nav-drawer'))).toBe(true)
   })

@@ -1,13 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-const DETACHES = ['entracte', 'escale', 'pellicule', 'sablier', 'tirelire']
-const INTEGRES = ['atelier', 'ia', 'signalements']
-const INSCRIPTION = 'services.ts'
-const SOCLE = [
-  'components/CodeQr.svelte', 'components/Entete.svelte', 'components/Lecteur.svelte', 'components/LiensLegaux.svelte', 'components/Partager.svelte', 'components/PersonneCompte.svelte', 'components/ServiceNav.svelte',
-  'lib/auth.ts', 'lib/config.ts', 'lib/debuglog.svelte.ts', 'lib/enregistrement.ts', 'lib/entete.svelte.ts', 'lib/format.ts', 'lib/historique.ts', 'lib/infobulle.ts', 'lib/lastview.ts', 'lib/lecteur.ts', 'lib/lecture.svelte.ts', 'lib/partage.ts', 'lib/place.svelte.ts',
-  'lib/platform.ts', 'lib/prefs.svelte.ts', 'lib/rail.ts', 'lib/recherche.svelte.ts', 'lib/reseau.ts', 'lib/retour.ts', 'lib/route.svelte.ts', 'lib/services.ts', 'lib/sons-catalogue.ts', 'lib/telechargements.svelte.ts', 'lib/tiroirtactile.ts', 'lib/ui.ts', 'lib/viewport.ts', 'lib/visible.ts',
-]
+const DETACHES = ['entracte', 'pellicule', 'stats', 'tirelire', 'voyages']
+const LIES = { estompe: [] as string[], ia: ['estompe'] }
+const INSCRIPTION = 'plbls/src/services.ts'
 
 const IMPORT = /\b(?:(?:import|export)\s+(type\s)?[^'"`;]*?\bfrom\s*|import\s*\(?\s*)['"](\.[^'"]+)['"]/g
 
@@ -22,47 +17,50 @@ function importsDe(chemin: string, texte: string) {
   })
 }
 
-const dansSocle = (f: string) => f.endsWith('.css') || f.startsWith('socle/') || f.startsWith('vendor/') || SOCLE.some((s) => s === f || s.replace(/\.ts$/, '') === f)
-const serviceDe = (f: string) => /^sections\/([^/]+)/.exec(f)?.[1]
-const exterieur = (f: string) => f.startsWith('../')
+const zoneDe = (f: string) => /^apps\/([^/]+)/.exec(f)?.[1] ?? /^(socle|plbls)\//.exec(f)?.[1]
+const estDetache = (zone?: string) => !!zone && DETACHES.includes(zone)
 
 function infractions(fichiers: Record<string, string>): string[] {
   return Object.entries(fichiers).flatMap(([f, texte]) => importsDe(f, texte).flatMap(({ cible, type }) => {
-    const [de, vers] = [serviceDe(f), serviceDe(cible)]
-    if (dansSocle(f) && !type && !exterieur(cible) && !dansSocle(cible)) return [`le socle dépend du reste : ${f} importe ${cible}`]
-    if (de && DETACHES.includes(de) && vers !== de && !exterieur(cible) && !dansSocle(cible)) return [`${de} sort du socle : ${f} importe ${cible}`]
-    if (vers && DETACHES.includes(vers) && de !== vers && f !== INSCRIPTION) return [`${vers} est utilisé hors de son dossier : ${f} importe ${cible}`]
+    const [de, vers] = [zoneDe(f), zoneDe(cible)]
+    if (!vers || cible.endsWith('.css') || de === vers || vers === 'socle' || f === INSCRIPTION) return []
+    if (de === 'socle') return type && !estDetache(vers) ? [] : [`le socle dépend du reste : ${f} importe ${cible}`]
+    if (estDetache(vers)) return [`${vers} est utilisé hors de son dossier : ${f} importe ${cible}`]
+    if (estDetache(de)) return [`${de} sort du socle : ${f} importe ${cible}`]
+    if (de && de in LIES && !LIES[de as keyof typeof LIES].includes(vers)) return [`${de} dépend de ce qui l'entoure : ${f} importe ${cible}`]
     return []
   }))
 }
 
-const lus = import.meta.glob<string>(['../**/*.{ts,svelte}', '!../vendor/**', '!../**/*.test.ts', '../../../../apps/estompe/*/src/**/*.{ts,svelte}'], { query: '?raw', import: 'default', eager: true })
-const fichiers = Object.fromEntries(Object.entries(lus).map(([f, t]) => [f.startsWith('./') ? `socle/${f.slice(2)}` : f.replace(/^\.\.\//, ''), t]))
+const web = import.meta.glob<string>(['../../{plbls/src,plbls/plateforme,socle,apps}/**/*.{ts,svelte}', '!../../socle/vendor/**', '!../../apps/*/solo/**', '!../../**/*.test.ts'], { query: '?raw', import: 'default', eager: true })
+const natif = import.meta.glob<string>('../../../apps/estompe/*/src/**/*.{ts,svelte}', { query: '?raw', import: 'default', eager: true })
+const fichiers: Record<string, string> = {
+  ...Object.fromEntries(Object.entries(web).map(([f, t]) => [f.startsWith('./') ? `plbls/src/${f.slice(2)}` : f.startsWith('../../') ? f.slice(6) : `plbls/${f.slice(3)}`, t])),
+  ...Object.fromEntries(Object.entries(natif).map(([f, t]) => [f.slice(6), t.replaceAll(/(['"])((?:\.\.\/)+)web\//g, '$1$2')])),
+}
 
 describe('règle du socle', () => {
-  it('un service utilise le socle, jamais l’inverse, et jamais un autre service', () => {
+  it('Plbls réunit les applications, une application utilise le socle, jamais l’inverse', () => {
     expect(Object.keys(fichiers).length).toBeGreaterThan(300)
     expect(infractions(fichiers)).toEqual([])
   })
 
-  it('la liste du socle ne cite que des fichiers qui existent', () => {
-    expect(SOCLE.filter((f) => !(f in fichiers))).toEqual([])
-  })
-
-  it('un nouveau service naît détaché', () => {
-    const dossiers = new Set(Object.keys(fichiers).map(serviceDe).filter((s) => !!s))
-    expect([...dossiers].sort()).toEqual([...DETACHES, ...INTEGRES].sort())
+  it('une nouvelle application naît détachée', () => {
+    const dossiers = new Set(Object.keys(web).map((f) => /^\.\.\/\.\.\/apps\/([^/]+)/.exec(f)?.[1]).filter((s) => !!s))
+    expect([...dossiers].sort()).toEqual([...DETACHES, ...Object.keys(LIES)].sort())
   })
 
   it('repère chaque entorse', () => {
     const fautes = (f: string, t: string) => infractions({ [f]: t }).length
-    expect(fautes('socle/registre.ts', "import { app } from '../../apps/estompe/lib/store.svelte'")).toBe(1)
-    expect(fautes('lib/ui.ts', "import { tirelire } from '../../apps/tirelire/tirelire.svelte'")).toBe(1)
-    expect(fautes('lib/platform.ts', "import type { Shot } from './signalements/report'")).toBe(0)
-    expect(fautes('sections/pellicule/api.ts', "import type { Voyage } from '../escale/api'")).toBe(1)
-    expect(fautes('sections/pellicule/api.ts', "import { app } from '../../lib/store.svelte'\nimport { requestAt } from '../../socle/http'\nimport './vues'")).toBe(1)
-    expect(fautes('views/Shell.svelte', "const p = () => import('../../apps/pellicule/PelliculeSpace.svelte')")).toBe(1)
-    expect(fautes('lib/api.ts', "export * from '../../apps/pellicule/api'")).toBe(1)
-    expect(fautes('services.ts', "import { servicePellicule } from './sections/pellicule/service'")).toBe(0)
+    expect(fautes('socle/registre.ts', "import { app } from '../apps/estompe/lib/store.svelte'")).toBe(1)
+    expect(fautes('socle/lib/ui.ts', "import { tirelire } from '../../apps/tirelire/tirelire.svelte'")).toBe(1)
+    expect(fautes('socle/lib/platform.ts', "import type { Shot } from '../../plbls/src/signalements/report'")).toBe(0)
+    expect(fautes('apps/pellicule/api.ts', "import type { Voyage } from '../voyages/api'")).toBe(1)
+    expect(fautes('apps/pellicule/api.ts', "import { app } from '../estompe/lib/store.svelte'\nimport { requestAt } from '../../socle/http'\nimport './vues'")).toBe(1)
+    expect(fautes('plbls/src/views/Shell.svelte', "const p = () => import('../../../apps/pellicule/PelliculeSpace.svelte')")).toBe(1)
+    expect(fautes('apps/estompe/lib/api.ts', "export * from '../../pellicule/api'")).toBe(1)
+    expect(fautes('apps/estompe/lib/store.svelte.ts', "import { lieux } from '../../../plbls/src/lib/lieux'")).toBe(1)
+    expect(fautes('apps/ia/ia.ts', "import { app } from '../estompe/lib/store.svelte'")).toBe(0)
+    expect(fautes('plbls/src/services.ts', "import { servicePellicule } from '../../apps/pellicule/service'")).toBe(0)
   })
 })

@@ -17,7 +17,7 @@ const guillemetsInsecables: Plugin = {
 export default defineConfig({
   plugins: [guillemetsInsecables, svelte()],
   define: { __APP_VERSION__: JSON.stringify(version) },
-  resolve: { conditions: ['browser'], alias: { $plbls: dir('../estompe/src'), '@platform': dir('../plbls/plateforme/src/platform.ts') }, dedupe: ['svelte'] },
+  resolve: { conditions: ['browser'], alias: { $socle: dir('../socle'), $apps: dir('../apps') }, dedupe: ['svelte'] },
   build: { target: 'es2022', assetsInlineLimit: 0 },
   server: { fs: { allow: ['../..'] }, proxy: { '/api': 'http://127.0.0.1:8104' } },
   test: { environment: 'jsdom', setupFiles: ['./src/test-setup.ts'], include: ['src/**/*.test.ts'], css: false, testTimeout: 20000 },
