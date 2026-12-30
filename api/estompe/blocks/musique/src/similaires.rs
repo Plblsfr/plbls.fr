@@ -7,7 +7,7 @@ use std::{
 use reqwest::Client as Http;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
-use crate::youtube::lire_limite;
+use crate::youtube::{self, lire_limite};
 
 const ALGORITHME: &str =
     "session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30";
@@ -17,6 +17,8 @@ const ATTENTE_ESSAI: Duration = Duration::from_secs(5);
 const ATTENTE_TOTALE: Duration = Duration::from_secs(20);
 const RESULTATS_MAX: usize = 20;
 const ASSEZ: usize = 5;
+const RECHERCHE_MAX: usize = 25;
+const REQUETE_MAX: usize = 100;
 const TAILLE_MAX: usize = 500;
 const DUREE_VIE: Duration = Duration::from_secs(24 * 3600);
 const DUREE_PANNE: Duration = Duration::from_secs(5 * 60);
@@ -107,12 +109,26 @@ impl Similaires {
         cache.insert(cle(artiste, titre), (reponse, maintenant));
     }
 
-    pub async fn chercher(&self, artiste: &str, titre: &str) -> Reponse {
+    pub async fn chercher(
+        &self,
+        youtube: Option<&youtube::Client>,
+        artiste: &str,
+        titre: &str,
+    ) -> Reponse {
         let _tour = self.tour.lock().await;
         if let Some(reponse) = self.en_cache(artiste, titre, Instant::now()) {
             return reponse;
         }
-        let reponse = tokio::time::timeout(ATTENTE_TOTALE, self.demander(artiste, titre))
+        let recherche = async {
+            let proches = self.demander(artiste, titre).await?;
+            match youtube {
+                Some(client) if proches.is_empty() => {
+                    self.du_meme_artiste(client, artiste, titre).await
+                }
+                _ => Ok(proches),
+            }
+        };
+        let reponse = tokio::time::timeout(ATTENTE_TOTALE, recherche)
             .await
             .unwrap_or_else(|_| Err("délai dépassé".into()))
             .inspect_err(|e| tracing::warn!("musique : suggestions : {e}"))
@@ -151,6 +167,37 @@ impl Similaires {
             .filter(|s| !s.title.starts_with('[') && vus.insert(cle(&s.artist, &s.title)))
             .take(RESULTATS_MAX)
             .collect())
+    }
+
+    async fn du_meme_artiste(
+        &self,
+        youtube: &youtube::Client,
+        artiste: &str,
+        titre: &str,
+    ) -> Result<Vec<Suggestion>, String> {
+        let mut morceaux = match self.en_cache(artiste, "", Instant::now()) {
+            Some(Some(connus)) => connus,
+            _ => {
+                let q: String = artiste.chars().take(REQUETE_MAX).collect();
+                let ids = youtube.rechercher(&q, RECHERCHE_MAX).await?;
+                let titres = if ids.is_empty() {
+                    vec![]
+                } else {
+                    youtube.videos(&ids).await?
+                };
+                let mut vus = HashSet::new();
+                let trouves: Vec<Suggestion> = titres
+                    .into_iter()
+                    .map(|t| nettoyer(&t.artiste, &t.titre))
+                    .filter(|(a, t)| compacter(a) == compacter(artiste) && vus.insert(compacter(t)))
+                    .map(|(artist, title)| Suggestion { title, artist })
+                    .collect();
+                self.ranger(artiste, "", Some(trouves.clone()), Instant::now());
+                trouves
+            }
+        };
+        morceaux.retain(|s| compacter(&s.title) != compacter(titre));
+        Ok(morceaux)
     }
 
     async fn par_morceau(&self, mbid: &str) -> Result<Vec<Suggestion>, String> {
@@ -370,7 +417,7 @@ mod tests {
     async fn les_morceaux_proches_suffisent_quand_ils_sont_nombreux() {
         let f = serveur(30).await;
         let s = similaires(&f);
-        let r = s.chercher("Artiste", "Proche 0").await.unwrap();
+        let r = s.chercher(None, "Artiste", "Proche 0").await.unwrap();
         assert_eq!(r.len(), 20);
         assert_eq!(
             r[0],
@@ -380,14 +427,17 @@ mod tests {
             }
         );
         assert_eq!(f.appels(), 2);
-        s.chercher("artiste", "PROCHE 0").await.unwrap();
+        s.chercher(None, "artiste", "PROCHE 0").await.unwrap();
         assert_eq!(f.appels(), 2);
     }
 
     #[tokio::test]
     async fn la_recherche_par_artiste_complete_sans_le_morceau_ecoute() {
         let f = serveur(1).await;
-        let r = similaires(&f).chercher("Jul", "Tchikita").await.unwrap();
+        let r = similaires(&f)
+            .chercher(None, "Jul", "Tchikita")
+            .await
+            .unwrap();
         let titres: Vec<_> = r.iter().map(|s| s.title.as_str()).collect();
         assert_eq!(titres, ["Proche 0", "Petrouchka"]);
     }
@@ -396,9 +446,9 @@ mod tests {
     async fn morceau_inconnu_et_panne_sont_distingues_et_retenus() {
         let f = serveur(1).await;
         let s = similaires(&f);
-        assert_eq!(s.chercher("A", "inconnu").await, Some(vec![]));
-        assert_eq!(s.chercher("A", "casse").await, None);
-        assert_eq!(s.chercher("A", "casse").await, None);
+        assert_eq!(s.chercher(None, "A", "inconnu").await, Some(vec![]));
+        assert_eq!(s.chercher(None, "A", "casse").await, None);
+        assert_eq!(s.chercher(None, "A", "casse").await, None);
         assert_eq!(f.appels(), 2);
         let marge = Duration::from_secs(60);
         let t = Instant::now();
@@ -406,5 +456,39 @@ mod tests {
         assert!(s.en_cache("A", "casse", t + DUREE_PANNE).is_none());
         assert!(s.en_cache("A", "inconnu", t + DUREE_VIE - marge).is_some());
         assert!(s.en_cache("A", "inconnu", t + DUREE_VIE).is_none());
+    }
+
+    #[tokio::test]
+    async fn morceau_inconnu_propose_le_meme_artiste_avec_une_seule_recherche() {
+        let f = serveur(1).await;
+        let youtube = faux(|r| {
+            let corps = match r.chemin.as_str() {
+                "/search" => json!({ "items": [
+                    { "id": { "videoId": "aaaaaaaaaaa" } }, { "id": { "videoId": "bbbbbbbbbbb" } },
+                    { "id": { "videoId": "ccccccccccc" } }, { "id": { "videoId": "ddddddddddd" } }
+                ] }),
+                _ => json!({ "items": [
+                    { "id": "aaaaaaaaaaa", "snippet": { "title": "INCONNU", "channelTitle": "Duo & Co - Topic" } },
+                    { "id": "bbbbbbbbbbb", "snippet": { "title": "Autre", "channelTitle": "Duo & Co - Topic" } },
+                    { "id": "ccccccccccc", "snippet": { "title": "Duo & Co - Autre (Clip officiel)", "channelTitle": "Duo & Co" } },
+                    { "id": "ddddddddddd", "snippet": { "title": "Reprise", "channelTitle": "Quelqu'un" } }
+                ] }),
+            };
+            (200, corps.to_string().into_bytes())
+        })
+        .await;
+        let client = crate::youtube::Client::new("k", &youtube.url, crate::youtube::http_api());
+        let s = similaires(&f);
+        let titres = |r: Option<Vec<Suggestion>>| -> Vec<String> {
+            r.unwrap().into_iter().map(|s| s.title).collect()
+        };
+        let r = s.chercher(Some(&client), "Duo & Co", "inconnu").await;
+        assert_eq!(titres(r), ["Autre"]);
+        let r = s.chercher(Some(&client), "Duo & Co", "inconnu 2").await;
+        assert_eq!(titres(r), ["INCONNU", "Autre"]);
+        assert_eq!(youtube.appels(), 2);
+        let r = s.chercher(Some(&client), "Jul", "Tchikita").await;
+        assert_eq!(titres(r), ["Proche 0", "Petrouchka"]);
+        assert_eq!(youtube.appels(), 2);
     }
 }

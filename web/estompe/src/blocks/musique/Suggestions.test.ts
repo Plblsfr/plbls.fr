@@ -50,10 +50,11 @@ describe('suggestions sous la file', () => {
     await vi.waitFor(() => expect(vue.queryByRole('button', { name: /Comme PNL/ })).toBeNull())
   })
 
-  it('n’affiche rien en cas de panne et prévient si le morceau est introuvable', async () => {
+  it('le dit quand il n’y a aucune proposition et prévient si le morceau est introuvable', async () => {
     const proches = vi.spyOn(api, 'musicSimilar').mockRejectedValue(new Error('panne'))
     const vue = render(Suggestions, { session: session(), onchoisir: vi.fn() })
-    await vi.waitFor(() => expect(proches).toHaveBeenCalled())
+    expect(vue.queryByText(/Aucune proposition/)).toBeNull()
+    await vue.findByText(/Aucune proposition/)
     expect(vue.queryByRole('heading')).toBeNull()
     vue.unmount()
 
