@@ -1,12 +1,12 @@
 # Apps Windows, Mac, Android et iPhone
 
-Le front de [`web/plbls`](../../web/plbls/README.md) dans une coque Tauri 2. Hors des magasins d'applications.
+Le front de [`web/plbls`](../../web/plbls/README.md) dans une coque Tauri 2. Seule l'app Android a aussi une version pour le [Play Store](#play-store).
 
 | | Dossier | Fichier livré | Client Keycloak |
 |---|---|---|---|
 | Windows | `apps/estompe/windows` | installeur NSIS | `plbls-desktop` |
 | Mac | `apps/estompe/macos`, avec le `src-tauri` de Windows | dmg universel, macOS 14 ou plus | `plbls-desktop` |
-| Android | `apps/estompe/android` | APK arm64 | `plbls-android` |
+| Android | `apps/estompe/android` | APK arm64, et AAB pour le Play Store | `plbls-android` |
 | iPhone | aucun | la PWA : Safari › Partager › « Sur l'écran d'accueil » | |
 
 Les adresses sont lues dans `plbls.env` **à la construction**. Une variable `VITE_…` de l'environnement l'emporte. L'origine de chaque app doit être dans les `*ALLOWED_ORIGINS` : `https://tauri.localhost`, et `tauri://localhost` pour le Mac.
@@ -14,7 +14,7 @@ Les adresses sont lues dans `plbls.env` **à la construction**. Une variable `VI
 ```sh
 just estompe-windows-dev                          # « Estompe Dev », à côté de l'app installée
 apps/estompe/macos/scripts/release-macos.sh       # sur un Mac
-apps/estompe/android/scripts/release-android.sh   # JDK 17, SDK Android, NDK 26, cible Rust aarch64-linux-android
+apps/estompe/android/scripts/release-android.sh   # JDK 17, SDK Android, NDK 28, cible Rust aarch64-linux-android
 ```
 
 Essayer une branche sous Windows : [app-de-test.md](app-de-test.md).
@@ -116,6 +116,24 @@ Essai sans compte Apple, donc signature ad hoc :
 - **Bouton retour** : ferme ce qui est ouvert, puis remonte l'historique, puis va à l'accueil, puis met l'app en arrière-plan (`retour.ts`).
 - **Recevoir une photo** : « Ouvrir avec » et « Partager » (`Recues.kt`), vers une conversation ou Pellicule. Seules les adresses `content://` sont acceptées.
 - [Sauvegarde des photos](android-pellicule.md), [Android Auto](android-voiture.md), [émulateur](android-emulateur.md).
+
+### Play Store
+
+Chaque livraison joint `Estompe.aab` à la release. Même code et même clé que l'APK, avec deux différences imposées par [les règles de Google](https://support.google.com/googleplay/android-developer/answer/16559646) :
+
+| | APK | AAB |
+|---|---|---|
+| Mise à jour | par l'app (`REQUEST_INSTALL_PACKAGES`) | par le Play Store, permission retirée |
+| Moteurs de l'IA locale et de la dictée | téléchargés à la demande | dans l'app (`scripts/estompe/bibliotheques-android.mjs`) ; les modèles restent à télécharger |
+
+`PLBLS_PLAY_STORE=1` à la construction choisit la version Play Store. Toute bibliothèque native ajoutée doit être alignée sur [16 Ko](https://developer.android.com/guide/practices/page-sizes).
+
+Première publication, dans la [Play Console](https://play.google.com/console) :
+
+1. Créer l'application, gratuite. Le nom de paquet `fr.plbls.estompe` est définitif.
+2. **Avant le premier dépôt**, choisir `estompe.jks` comme [clé de signature](https://support.google.com/googleplay/android-developer/answer/9842756). Sinon l'APK installé et la version du Play Store ne peuvent pas se remplacer.
+3. Tests internes : déposer `Estompe.aab`.
+4. Remplir les déclarations : photos et vidéos (sauvegarde Pellicule), services au premier plan (vocal, lecture, mode conduite), sécurité des données, compte d'essai pour les examinateurs.
 
 ### Notifications push
 
