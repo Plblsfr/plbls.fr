@@ -7,3 +7,7 @@ pub mod dictee;
 pub mod ia;
 pub mod telechargements;
 pub mod vision;
+
+pub(crate) fn bibliotheques_livrees() -> Option<std::path::PathBuf> {
+    if cfg!(target_os = "android") { std::env::var_os("PLBLS_BIBLIOTHEQUES").map(Into::into) } else { None }
+}

@@ -5,8 +5,8 @@ updates=web/plbls/plateforme/dist-updates
 services=apps/estompe/android/src-tauri/gen/android/app/google-services.json
 : "${KEYSTORE_B64:?clé de signature absente}"
 
-sdkmanager "platforms;android-37.0" "build-tools;36.0.0" "ndk;26.3.11579264"
-export NDK_HOME="$ANDROID_HOME/ndk/26.3.11579264"
+sdkmanager "platforms;android-37.0" "build-tools;36.0.0" "ndk;28.2.13676358"
+export NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
 rustup target add --toolchain stable aarch64-linux-android
 npm ci
 
@@ -18,4 +18,4 @@ apps/estompe/android/scripts/release-android.sh
 
 mkdir -p sortie/release
 cp "$updates/android.json" sortie/
-cp "$updates/Estompe.apk" sortie/release/
+cp "$updates/Estompe.apk" "$updates/Estompe.aab" sortie/release/

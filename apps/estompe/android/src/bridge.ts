@@ -1,6 +1,6 @@
 /** Pont Kotlin de l'app Android (MainActivity) : jeton FCM, redirection de connexion, installation de l'APK, mode conduite ; session et capture par le canal EstompeSession. */
 export interface Bridge {
-  fcmToken(): string; takeAuthUrl(): string; installApk(url: string, sha256: string): void; installState(): string; installProgress(): number
+  fcmToken(): string; takeAuthUrl(): string; playStore(): boolean; installApk(url: string, sha256: string): void; installState(): string; installProgress(): number
   takeOpenUrl(): string; cancelConv(conv: string): void; arrierePlan?(): void
   bgAudioUpdate?(json: string): void; bgAudioStop?(): void
   voiceUpdate(title: string, href: string, muted: boolean, deafened: boolean): void; voiceStop(): void
