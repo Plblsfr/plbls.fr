@@ -2407,6 +2407,49 @@ async fn retirer_de_reprendre_et_de_l_historique() {
 }
 
 #[tokio::test]
+async fn reprendre_suit_la_derniere_lecture_de_la_serie() {
+    let Some(e) = env().await else { return };
+    synchro(&e).await;
+    let serie = id_de(&e, "La Série").await;
+    let episodes = get(&e, "alice", &format!("/titles/{serie}/seasons/1/episodes"))
+        .await
+        .json();
+    let e1 = episodes["items"][0]["id"].as_str().unwrap().to_string();
+    let e2 = episodes["items"][1]["id"].as_str().unwrap().to_string();
+    let lire = async |id: &str, position: u32| {
+        let corps = json!({"position": position, "duration": 40});
+        let chemin = format!("/titles/{id}/progress");
+        appel(&e, Some("alice"), "PUT", &chemin, Some(corps)).await;
+    };
+    let reprendre = async || {
+        get(&e, "alice", "/continue").await.json()["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|i| i["id"].as_str().unwrap().to_string())
+            .collect::<Vec<_>>()
+    };
+    lire(&e1, 10).await;
+    lire(&e2, 10).await;
+    assert_eq!(
+        reprendre().await,
+        [e2.as_str()],
+        "une seule entrée par série"
+    );
+    lire(&e1, 12).await;
+    assert_eq!(
+        reprendre().await,
+        [e1.as_str()],
+        "on revoit un épisode plus ancien"
+    );
+    lire(&e2, 39).await;
+    assert!(
+        reprendre().await.is_empty(),
+        "un épisode entamé puis dépassé n'est plus proposé"
+    );
+}
+
+#[tokio::test]
 async fn reponses_identiques_sans_redis_ou_avec_redis_arrete() {
     let Some(e) = env().await else { return };
     synchro(&e).await;

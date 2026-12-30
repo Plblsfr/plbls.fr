@@ -80,6 +80,7 @@ describe('progression', () => {
     expect(pickEpisode([e1, e2])?.id).toBe('2')
     expect(pickEpisode([e1])?.id).toBe('1')
     expect(pickEpisode([])).toBeUndefined()
+    expect(pickEpisode([e1, e2, e3], [e2])?.id).toBe('2')
   })
   it('ne propose jamais un épisode indisponible', () => {
     const absent = (over: Partial<FilmItem>) => item({ available: false, ...over })
