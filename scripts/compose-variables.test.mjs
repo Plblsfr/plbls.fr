@@ -11,7 +11,7 @@ const exemples = execFileSync('git', ['ls-files', 'deploy/.env.example', 'deploy
 const cles = (chemin) => [...lire(chemin).matchAll(/^(?:# )?([A-Z][A-Z0-9_]+)=/gm)].map((m) => m[1])
 const nom = (f) => f.match(/docker-compose\.(.+)\.yml$/)[1]
 const INTERPOLES = ['redis', 'livekit', 'valhalla', 'photon']
-const SANS_VARIABLE = ['transcribe', 'cdn']
+const SANS_VARIABLE = ['transcribe']
 const variables = lireVariables(lire('variables.toml'))
 
 test('un fichier par service, rejoignant le réseau commun', () => {

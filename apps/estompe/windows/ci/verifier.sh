@@ -15,7 +15,6 @@ cargo test
 
 cd "$racine/apps/estompe/windows/src-tauri"
 cargo test --lib
-cargo test --lib --features overlay-natif overlay_natif
 cargo test --lib --features instant-replay replay
 TAURI_ENV_PLATFORM=windows node ../scripts/fetch-ffmpeg.mjs
 test -s binaries/ffmpeg.exe

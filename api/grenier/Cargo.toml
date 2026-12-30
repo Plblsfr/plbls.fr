@@ -14,7 +14,6 @@ commun.workspace = true
 anyhow.workspace = true
 axum.workspace = true
 chrono.workspace = true
-reqwest = { workspace = true, features = ["json"] }
 serde.workspace = true
 serde_json.workspace = true
 sqlx = { workspace = true, features = ["chrono", "json", "macros", "migrate"] }

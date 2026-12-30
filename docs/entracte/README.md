@@ -11,7 +11,6 @@ On regarde à plusieurs dans le salon cinéma d'Estompe, qui lit les titres d'En
 | [`openapi.yaml`](openapi.yaml) | routes, vérifiées par un test (chaque route du code y figure, et rien d'autre) |
 | [`transcodage.md`](transcodage.md) | lecture directe, HLS, paliers, accélération matérielle |
 | [`telechargements.md`](telechargements.md) | téléchargement du fichier original : liens signés, enregistrement sur l'appareil |
-| [`import-estompe.md`](import-estompe.md) | import unique des progressions et « déjà vus » de l'ancien bloc films d'Estompe (`entracte importer-estompe`), à lancer avant le déploiement du retrait de ce bloc |
 | [`deploy/entracte/.env.example`](../../deploy/entracte/.env.example) | variables, service `entracte-api` de [`deploy/entracte/docker-compose.entracte-api.yml`](../../deploy/entracte/docker-compose.entracte-api.yml) |
 | `web/estompe/src/sections/entracte/` | section Entracte de l'app (web, PWA, Windows, Android) |
 

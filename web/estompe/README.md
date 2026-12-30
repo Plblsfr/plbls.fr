@@ -354,11 +354,6 @@ L'interrupteur « Options d'économie de mémoire de WebView2 » (Paramètres �
 désactiver les options d'économie au prochain démarrage et comparer les mesures. Une variable `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` déjà définie est laissée telle quelle.
 Les options actives figurent dans le journal de debug et dans l'export de mesures.
 
-### Overlay natif (expérimental)
-
-Feature cargo `overlay-natif`, désactivée par défaut : overlay des participants du vocal rendu par Slint, avec son moteur logiciel, dans une fenêtre Win32 transparente,
-sans webview. Fonctionnement, rendu comparé et mesures restantes : [docs/estompe/overlay-natif.md](../../docs/estompe/overlay-natif.md).
-
 ## Application Mac (essai, sans compte Apple)
 
 Même projet Tauri que l'app Windows (`apps/estompe/windows/src-tauri`), complété par `tauri.macos.conf.json` et `Info.plist` ; le front est dans `apps/estompe/macos/src`

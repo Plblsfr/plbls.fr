@@ -257,7 +257,7 @@ Deux numéros, tous deux automatiques :
   ([règles](../estompe/AGENTS.md#version-montée-à-la-livraison)) ;
 - le numéro interne (`versionCode`), que Google Play exige toujours plus grand, est celui de l'exécution du workflow `livraison`.
 
-Pour livrer : fusionner la PR de livraison (`develop` vers `main`) : la CI crée le tag `virage-vX.Y.Z` à cette version (en secours, `scripts/creer-tags.bat`).
+Pour livrer : fusionner la PR de livraison (`develop` vers `main`) : la CI crée le tag `virage-vX.Y.Z` à cette version.
 `Virage.aab` (Google Play) et `Virage.apk` (téléphone seul), construits sur la PR de livraison, sont joints à la release GitHub.
 
 En local : `VIRAGE_KEYSTORE=/chemin/virage.jks VIRAGE_KEYSTORE_PASSWORD=… ./gradlew bundleRelease assembleRelease -PversionCode=2`.

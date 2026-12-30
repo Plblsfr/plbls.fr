@@ -48,7 +48,7 @@ export const platform: Platform = {
   spaces: [{ id: ESPACE, title: 'Clips', icon: 'clips', visible: () => replay.present, nav: ReplayNav, page: ReplayGalerie, pages: pagesClips, contenus: contenusClips },
     { id: ESPACE_IA, title: 'IA locale', icon: 'ia', visible: () => true, pastille: () => (ia.nouveau ? 'Du nouveau dans l’IA locale' : ''), nav: IaNav, page: IaPage, pages: pagesIa, contenus: contenusIa }],
   ia: iaTauri(true),
-  slots: { settingsIndex: { voice: ['Dictée sur cet appareil', 'Overlay natif', "Masquer le contenu des messages dans l'overlay", 'Afficher le jeu en cours aux autres'], debug: ['Mesures de performance', "Options d'économie de mémoire de WebView2"] }, settingsUpdate: UpdateSettings, settingsPtt: SettingsOverlay, settingsShare: SettingsShare, settingsDebug: SettingsMesures },
+  slots: { settingsIndex: { voice: ['Dictée sur cet appareil', 'Overlay des participants', "Masquer le contenu des messages dans l'overlay", 'Afficher le jeu en cours aux autres'], debug: ['Mesures de performance', "Options d'économie de mémoire de WebView2"] }, settingsUpdate: UpdateSettings, settingsPtt: SettingsOverlay, settingsShare: SettingsShare, settingsDebug: SettingsMesures },
   installer() { remplacerMenusNatifs() },
   start() {
     startOverlay() // overlay des participants du salon vocal
