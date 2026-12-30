@@ -13,7 +13,7 @@ use crate::{
     attente, deploiement,
     entree::{self, Entrant, Garde},
     etat::AppState,
-    interne, relais, signalements, variables,
+    interne, relais, signalements, variables, verrou,
 };
 
 pub struct Route {
@@ -56,6 +56,24 @@ pub fn table(capture_max: usize) -> Vec<Entree> {
             get(interne::pret),
         ),
         entree(Method::GET, "/api/moi", admin(), get(moi)),
+        entree(
+            Method::POST,
+            "/api/verrou/defi",
+            Garde::AdminVerrouille,
+            post(verrou::defier),
+        ),
+        entree(
+            Method::POST,
+            "/api/verrou",
+            Garde::AdminVerrouille,
+            post(verrou::ouvrir),
+        ),
+        entree(
+            Method::DELETE,
+            "/api/verrou",
+            Garde::AdminVerrouille,
+            delete(verrou::fermer),
+        ),
         entree(Method::GET, "/api/attente", admin(), get(attente::lire)),
         entree(
             Method::GET,
@@ -189,6 +207,7 @@ async fn moi(
         "name": a.nom,
         "plbls": state.config().plbls_url,
         "gateway": state.config().gateway_publique,
+        "lock_minutes": state.config().verrou_minutes,
         "version": env!("CARGO_PKG_VERSION"),
     }))
 }
@@ -230,7 +249,7 @@ fn servies(state: &AppState, publiques: bool) -> Router<AppState> {
         .filter(|(route, _)| match route.garde {
             Garde::Public(_) => true,
             Garde::Connecte | Garde::AdminDepuisPlbls => publiques,
-            Garde::Admin => !publiques,
+            Garde::Admin | Garde::AdminVerrouille => !publiques,
         })
         .fold(Router::new(), |r, (route, mr)| {
             let garde = (state.clone(), route.garde);

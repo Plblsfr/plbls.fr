@@ -35,6 +35,7 @@ pub struct Config {
     pub jeton_gateway: String,
     pub jeton: String,
     pub role: String,
+    pub verrou_minutes: u64,
     pub services: HashMap<String, String>,
     pub coolify: Option<Coolify>,
     pub depot: Option<Depot>,
@@ -63,6 +64,7 @@ impl Config {
             jeton_gateway: requis("GATEWAY_INTERNE_TOKEN")?,
             jeton: requis("TANIERE_TOKEN")?,
             role: requis("TANIERE_ROLE")?,
+            verrou_minutes: commun::env::entier_requis(&brut, "TANIERE_VERROU_MINUTES")?,
             services: SERVICES
                 .iter()
                 .map(|nom| {
@@ -105,10 +107,11 @@ mod tests {
         })
     }
 
-    const REQUIS: [(&str, &str); 22] = [
+    const REQUIS: [(&str, &str); 23] = [
         ("TANIERE_PORT", "8080"),
         ("TANIERE_PUBLIC_PORT", "8081"),
         ("TANIERE_ROLE", "administrateur"),
+        ("TANIERE_VERROU_MINUTES", "10"),
         ("TANIERE_DEPOT_URL", "https://git.exemple.fr/repos/a/b"),
         ("TANIERE_DEPOT_BRANCHE", "main"),
         ("TANIERE_WEB_DIR", "/app/web"),

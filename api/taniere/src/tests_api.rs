@@ -52,6 +52,81 @@ async fn seul_un_administrateur_avec_double_authentification_entre() {
 }
 
 #[tokio::test]
+async fn une_session_ouverte_ne_suffit_pas_sans_deverrouiller() {
+    let Some(e) = env().await else { return };
+    let ferme = async |qui: &str| {
+        for (methode, chemin) in [
+            ("GET", "/api/moi"),
+            ("GET", "/api/variables"),
+            ("POST", "/api/deploiement/arreter"),
+            ("GET", "/api/aegis/v1/admin/roles"),
+            ("DELETE", "/api/aegis/v1/admin/bindings/1"),
+        ] {
+            let r = e.appel(qui, methode, chemin, Some(URL), None).await;
+            let code = r.json()["error"].as_str().map(str::to_string);
+            assert_eq!(
+                (r.statut, code.as_deref()),
+                (StatusCode::UNAUTHORIZED, Some("locked")),
+                "{qui} {chemin}"
+            );
+        }
+    };
+    ferme("camille").await;
+    assert_eq!(e.service.appels(), 0);
+    let defi = e
+        .envoyer("camille", "POST", "/api/verrou/defi", &json!({}))
+        .await;
+    assert_eq!(defi.json(), json!({"passkey": null, "otp": true}));
+    let r = e.ouvrir("camille", "000000").await;
+    assert_eq!(
+        (r.statut, r.json()["message"].clone()),
+        (StatusCode::FORBIDDEN, json!("faux"))
+    );
+    assert_eq!(
+        e.ouvrir("camille", "panne").await.statut,
+        StatusCode::BAD_GATEWAY
+    );
+    ferme("camille").await;
+    assert_eq!(
+        e.ouvrir("alice", "123456").await.json()["error"],
+        "not_admin"
+    );
+    assert_eq!(
+        e.appel("camille", "POST", "/api/verrou", Some("https://x.fr"), None)
+            .await
+            .json()["error"],
+        "bad_origin"
+    );
+
+    assert_eq!(
+        e.ouvrir("camille", "123456").await.statut,
+        StatusCode::NO_CONTENT
+    );
+    let moi = e.get("camille", "/api/moi").await;
+    assert_eq!(moi.json()["lock_minutes"], 10);
+    ferme("dominique").await;
+    let r = e
+        .appel("camille", "DELETE", "/api/verrou", Some(URL), None)
+        .await;
+    assert_eq!(r.statut, StatusCode::NO_CONTENT);
+    ferme("camille").await;
+}
+
+#[tokio::test]
+async fn le_verrou_se_ferme_sans_activite() {
+    let Some(mut e) = env().await else { return };
+    let mut cfg = e.state.config().clone();
+    cfg.verrou_minutes = 0;
+    let state = crate::AppState::new(cfg, e.state.pool().clone());
+    e.app = crate::routes::routeur(state);
+    assert_eq!(
+        e.ouvrir("root", "123456").await.statut,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(e.get("root", "/api/moi").await.json()["error"], "locked");
+}
+
+#[tokio::test]
 async fn le_relais_porte_le_jeton_et_rien_du_navigateur() {
     let Some(e) = env().await else { return };
     let v = json!({"a": 1});

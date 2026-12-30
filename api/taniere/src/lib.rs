@@ -14,6 +14,7 @@ pub mod relais;
 pub mod routes;
 pub mod signalements;
 pub mod variables;
+pub mod verrou;
 
 #[cfg(test)]
 mod tests_api;

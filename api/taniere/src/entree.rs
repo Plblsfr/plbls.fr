@@ -18,6 +18,7 @@ use sha2::{Digest, Sha256};
 use crate::{
     etat::AppState,
     http::{erreur, json},
+    verrou,
 };
 
 const FRAICHE: Duration = Duration::from_secs(30);
@@ -26,6 +27,7 @@ const SECOURS: Duration = Duration::from_secs(600);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Garde {
     Admin,
+    AdminVerrouille,
     Connecte,
     AdminDepuisPlbls,
     Public(&'static str),
@@ -34,11 +36,15 @@ pub enum Garde {
 impl Garde {
     pub fn motif(self) -> Option<&'static str> {
         match self {
-            Garde::Admin | Garde::Connecte | Garde::AdminDepuisPlbls => None,
+            Garde::Admin | Garde::AdminVerrouille | Garde::Connecte | Garde::AdminDepuisPlbls => {
+                None
+            }
             Garde::Public(m) => Some(m),
         }
     }
 }
+
+pub type Empreinte = [u8; 32];
 
 struct Entree {
     admin: Admin,
@@ -46,12 +52,13 @@ struct Entree {
 }
 
 #[derive(Default)]
-pub struct Entrees(Mutex<HashMap<[u8; 32], Entree>>);
+pub struct Entrees(Mutex<HashMap<Empreinte, Entree>>);
 
 enum Refus {
     NonConnecte,
     PasAdministrateur(String),
     SansDoubleAuthentification(String),
+    Verrouille(String),
     Indisponible,
 }
 
@@ -78,6 +85,10 @@ fn session<'a>(state: &AppState, entetes: &'a HeaderMap) -> Option<&'a str> {
         .find(|(nom, _)| *nom == state.config().cookie)
         .map(|(_, v)| v.trim_matches('"'))
         .filter(|v| !v.is_empty())
+}
+
+pub fn empreinte(state: &AppState, entetes: &HeaderMap) -> Option<Empreinte> {
+    session(state, entetes).map(|s| Sha256::digest(s.as_bytes()).into())
 }
 
 fn indisponible(e: reqwest::Error) -> Refus {
@@ -144,7 +155,7 @@ async fn habiliter(state: &AppState, sub: String, nom: String) -> Result<Admin, 
 
 async fn entrer(state: &AppState, entetes: &HeaderMap) -> Result<Admin, Refus> {
     let session = session(state, entetes).ok_or(Refus::NonConnecte)?;
-    let cle: [u8; 32] = Sha256::digest(session.as_bytes()).into();
+    let cle: Empreinte = Sha256::digest(session.as_bytes()).into();
     let connue = |age: Duration| {
         let cache = state.entrees().0.lock().unwrap();
         cache
@@ -177,9 +188,9 @@ async fn entrer(state: &AppState, entetes: &HeaderMap) -> Result<Admin, Refus> {
 }
 
 fn refuser(state: &AppState, r: Refus) -> Response {
-    let interdit = |code: &str, message: &str, nom: String| {
+    let refus = |statut, code: &str, message: &str, nom: String| {
         json(
-            StatusCode::FORBIDDEN,
+            statut,
             &json!({ "error": code, "message": message, "name": nom, "plbls": state.config().plbls_url, "gateway": state.config().gateway_publique }),
         )
     };
@@ -188,12 +199,20 @@ fn refuser(state: &AppState, r: Refus) -> Response {
             StatusCode::UNAUTHORIZED,
             &json!({ "error": "unauthorized", "message": "connexion requise", "gateway": state.config().gateway_publique }),
         ),
-        Refus::PasAdministrateur(nom) => interdit(
+        Refus::Verrouille(nom) => refus(
+            StatusCode::UNAUTHORIZED,
+            "locked",
+            "Tanière est verrouillée.",
+            nom,
+        ),
+        Refus::PasAdministrateur(nom) => refus(
+            StatusCode::FORBIDDEN,
             "not_admin",
             "il faut le rôle administrateur dans Keycloak",
             nom,
         ),
-        Refus::SansDoubleAuthentification(nom) => interdit(
+        Refus::SansDoubleAuthentification(nom) => refus(
+            StatusCode::FORBIDDEN,
             "second_factor",
             "la double authentification est obligatoire pour administrer",
             nom,
@@ -243,7 +262,9 @@ pub async fn garder(
                 !req.headers().contains_key(header::AUTHORIZATION)
                     && origine.is_none_or(|o| !autorisee(&state, o))
             }
-            Garde::Admin => origine.is_none_or(|o| o != state.config().url.as_str()),
+            Garde::Admin | Garde::AdminVerrouille => {
+                origine.is_none_or(|o| o != state.config().url.as_str())
+            }
         };
     if refusee {
         return erreur(StatusCode::FORBIDDEN, "bad_origin", "origine non autorisée");
@@ -262,7 +283,11 @@ pub async fn garder(
             Ok(a) => habiliter(&state, a.sub, a.nom).await,
             Err(r) => Err(r),
         },
-        Garde::Admin => entrer(&state, req.headers()).await,
+        Garde::AdminVerrouille => entrer(&state, req.headers()).await,
+        Garde::Admin => match entrer(&state, req.headers()).await {
+            Ok(a) if !verrou::ouvert(&state, req.headers(), &a) => Err(Refus::Verrouille(a.nom)),
+            r => r,
+        },
     };
     match entrant {
         Ok(a) => {

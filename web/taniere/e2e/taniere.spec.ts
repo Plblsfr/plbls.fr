@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page, type Route, test } from '@playwright/test'
 
 const AT = '2026-12-28T19:00:00Z'
-const MOI = { sub: 'kc-camille', name: 'Camille', plbls: 'https://plbls.fr', gateway: 'https://api.plbls.fr/security', version: '0.1.0' }
+const MOI = { sub: 'kc-camille', name: 'Camille', plbls: 'https://plbls.fr', gateway: 'https://api.plbls.fr/security', lock_minutes: 10, version: '0.1.0' }
 const NOMS = ['security', 'aegis', 'estompe-api', 'web']
 const DEMANDE = { id: 'd1', sub: 'kc-mallory', name: 'Mallory', permission: 'estompe:access', created_at: AT }
 const permission = (key: string, label: string) => ({ name: `tirelire:${key}`, key, label, category: '', description: '', resource_type: null, open_default: false, obsolete_at: null, rules_count: 0 })
@@ -80,6 +80,44 @@ test('sans le rôle ou sans double authentification, rien ne s’ouvre', async (
   error = 'second_factor'
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Protège ton compte avant d\'entrer' })).toBeVisible()
+})
+
+test('verrouillée : la clé d’accès ou le code ouvre, et le bouton referme', async ({ page }) => {
+  let ouverte = false
+  const recus: Record<string, unknown>[] = []
+  await simuler(page, (r) => (ouverte ? r.fulfill({ json: MOI }) : r.fulfill({ status: 401, json: { error: 'locked', message: '', name: 'Camille', gateway: MOI.gateway, plbls: MOI.plbls } })))
+  await page.route('**/api/verrou', (r) => {
+    if (r.request().method() === 'DELETE') { ouverte = false; return r.fulfill({ status: 204 }) }
+    const corps = r.request().postDataJSON()
+    recus.push(corps)
+    ouverte = !!corps.signature || corps.otp === '123456'
+    return ouverte ? r.fulfill({ status: 204 }) : r.fulfill({ status: 403, json: { error: 'wrong_password', message: 'Le code est incorrect.' } })
+  })
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('WebAuthn.enable')
+  const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true } })
+  let passkey: unknown = null
+  await page.route('**/api/verrou/defi', (r) => r.fulfill({ json: { passkey, otp: true } }))
+  await page.goto('http://localhost:4330/#/droits')
+  await expect(page.getByRole('heading', { name: 'Tanière est verrouillée' })).toBeVisible()
+  await expect(page.getByRole('navigation')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Déverrouiller', exact: true })).toHaveCount(0)
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  await page.getByLabel('Mot de passe').fill('secret')
+  await page.getByLabel('Code de double authentification').fill('000000')
+  await page.getByRole('button', { name: 'Déverrouiller avec le code' }).click()
+  await expect(page.getByText('Le code est incorrect.')).toBeVisible()
+  await page.getByLabel('Code de double authentification').fill('123456')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('checkbox', { name: 'Tirelire' })).toBeVisible()
+
+  const id = await page.evaluate(async () => ((await navigator.credentials.create({ publicKey: { challenge: new Uint8Array(32), rp: { id: 'localhost', name: 't' }, user: { id: new Uint8Array([1]), name: 'c', displayName: 'c' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }], authenticatorSelection: { residentKey: 'required', userVerification: 'required' } } })) as PublicKeyCredential).id)
+  passkey = { challenge: 'ZGVmaQ', rpId: 'localhost', allowCredentials: [{ type: 'public-key', id }], userVerification: 'required' }
+  await page.getByRole('button', { name: 'Verrouiller' }).click()
+  await page.getByRole('button', { name: 'Déverrouiller', exact: true }).click()
+  await expect(page.getByRole('checkbox', { name: 'Tirelire' })).toBeVisible()
+  expect(recus.at(-1)).toEqual({ id, client_data: expect.any(String), authenticator_data: expect.any(String), signature: expect.any(String) })
+  await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId })
 })
 
 test('l’accueil donne l’accès à une personne qui attend', async ({ page }) => {

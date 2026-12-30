@@ -139,6 +139,16 @@ pub(super) struct Preuve {
     otp: Option<String>,
 }
 
+impl Preuve {
+    fn code(&self) -> Option<&str> {
+        self.otp.as_deref().map(str::trim).filter(|o| !o.is_empty())
+    }
+
+    pub fn avec_code(&self) -> bool {
+        self.code().is_some()
+    }
+}
+
 pub(super) async fn prouver(
     state: &AppState,
     id: &str,
@@ -158,11 +168,7 @@ pub(super) async fn prouver(
     )
     .await?;
     let identifiant = compte["username"].as_str().unwrap_or_default();
-    let otp = preuve
-        .otp
-        .as_deref()
-        .map(str::trim)
-        .filter(|o| !o.is_empty());
+    let otp = preuve.code();
     match state
         .oidc
         .mot_de_passe_juste(identifiant, &preuve.current_password, otp)
@@ -416,7 +422,14 @@ pub(super) mod tests {
             .await
             .unwrap();
         let _: () = redis::cmd("DEL")
-            .arg(&["rl:mdp:u1", "rl:envoi:u1", "email:u1", "otp:u1", "cle:u1"])
+            .arg(&[
+                "rl:mdp:u1",
+                "rl:envoi:u1",
+                "email:u1",
+                "otp:u1",
+                "cle:u1",
+                "cle-preuve:u1",
+            ])
             .query_async(&mut c)
             .await
             .unwrap();
