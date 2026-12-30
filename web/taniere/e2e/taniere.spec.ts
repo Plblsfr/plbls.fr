@@ -431,10 +431,49 @@ test('services : une commande demande une preuve récente', async ({ page }) => 
   await expect(page.getByRole('dialog', { name: 'Confirme que c’est bien toi' })).toBeVisible()
 })
 
+const SERVEUR = { uuid: 's1', name: 'localhost', reachable: true, cleanup: { frequency: '0 0 * * *', threshold: 80, always: false, volumes: true, networks: false }, runs: [{ id: 'e1', status: 'success', message: 'Disk usage before: 62%, Disk usage after: 48%.', started_at: '2026-01-02T03:04:05Z' }], proxy: { type: 'TRAEFIK', status: 'running' } }
+
+async function simulerServeur(page: Page) {
+  const recus: unknown[] = []
+  await page.route('**/api/serveurs**', (r) => r.fulfill({ json: { servers: [SERVEUR] } }))
+  await page.route('**/api/serveurs/s1/**', (r) => {
+    const q = r.request()
+    if (q.method() === 'GET') return r.fulfill({ json: { configuration: 'services:\n  traefik: {}\n', seen: 'v1' } })
+    recus.push([q.method(), new URL(q.url()).pathname.split('/s1/')[1], q.postDataJSON()])
+    return r.fulfill({ status: 204 })
+  })
+  return recus
+}
+
+test('serveur : ménage réglé puis lancé, proxy changé puis redémarré', async ({ page }) => {
+  await simuler(page)
+  const recus = await simulerServeur(page)
+  await page.goto('/#/machines/serveur')
+  await expect(page.getByText('Disque rempli à 62 % avant, 48 % après')).toBeVisible()
+  await page.getByText('Supprimer aussi les volumes inutilisés').click()
+  await page.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect.poll(() => recus.length).toBe(1)
+  await page.getByRole('button', { name: 'Faire le ménage' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Faire le ménage' }).click()
+  await expect.poll(() => recus.length).toBe(2)
+  await page.getByRole('button', { name: 'Voir la configuration' }).click()
+  await page.getByRole('textbox', { name: 'Configuration du proxy' }).fill('services: { traefik: { image: a } }')
+  await page.getByRole('region', { name: 'Proxy' }).getByRole('button', { name: 'Enregistrer' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Enregistrer' }).click()
+  await expect(page.getByText('s’appliquera au redémarrage du proxy.')).toBeVisible()
+  await page.getByRole('button', { name: 'Redémarrer' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Redémarrer' }).click()
+  await expect.poll(() => recus).toEqual([
+    ['PUT', 'menage', { ...SERVEUR.cleanup, frequency: 'daily', volumes: false }], ['POST', 'menage', null],
+    ['PUT', 'proxy', { configuration: 'services: { traefik: { image: a } }', seen: 'v1' }], ['POST', 'proxy/redemarrer', null],
+  ])
+})
+
 test('axe : accueil, droits, déploiement, services, variables et terminal', async ({ page }) => {
   await simuler(page)
   await simulerService(page)
-  for (const h of ['/', '/#/droits', '/#/deploiement', '/#/services', '/#/services/services/u1', '/#/variables', '/#/terminal']) {
+  await simulerServeur(page)
+  for (const h of ['/', '/#/machines/serveur', '/#/droits', '/#/deploiement', '/#/services', '/#/services/services/u1', '/#/variables', '/#/terminal']) {
     await page.goto(h)
     await expect(page.locator('.ad-page')).toBeVisible()
     await page.waitForTimeout(400)

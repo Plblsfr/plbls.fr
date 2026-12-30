@@ -19,7 +19,7 @@ fn coolify(state: &AppState) -> Result<&Coolify, Response> {
     state.coolify().ok_or_else(sans_coolify)
 }
 
-fn identifiant(texte: &str) -> Result<&str, Response> {
+pub fn identifiant(texte: &str) -> Result<&str, Response> {
     let permis = |b: u8| b.is_ascii_alphanumeric() || b == b'-';
     if texte.is_empty() || !texte.bytes().all(permis) {
         return Err(introuvable());

@@ -64,7 +64,7 @@ flowchart LR
 | Droits | un rôle, un interrupteur par service |
 | Retours | signalements, idées de l'Atelier et demandes de suppression de compte |
 | Médias | [Régie](../regie/README.md) |
-| Machines | NAS ([Grenier](../grenier/README.md)), surveillances ([Vigie](../vigie/README.md)) |
+| Machines | NAS ([Grenier](../grenier/README.md)), surveillances ([Vigie](../vigie/README.md)), ménage Docker et proxy, ci-dessous |
 | Déploiement, Variables | Coolify, ci-dessous |
 | Services | état, journal, démarrage, redémarrage, arrêt et commande, ci-dessous |
 | Terminal | SSH du serveur, ci-dessous |
@@ -117,6 +117,18 @@ flowchart LR
 - Le journal de Tanière garde le service, le conteneur et le premier mot de la commande, jamais la suite.
 - Arrêter un service retire ses conteneurs : leur journal est perdu. Sans security ou Keycloak, Tanière ne s'ouvre plus : redémarrer depuis Coolify.
 - Tanière ne s'arrête pas elle-même : passer par Déploiement.
+
+## Serveur
+
+| Action | Effet | Preuve récente |
+|---|---|---|
+| Faire le ménage | conteneurs arrêtés de Coolify, images inutilisées, cache de construction ; jamais les volumes ni les réseaux | non |
+| Régler le ménage automatique | tout de suite, dans Coolify | oui |
+| Lire ou enregistrer le compose du proxy | appliqué au redémarrage du proxy | oui |
+| Redémarrer le proxy | tous les sites coupés quelques instants | oui |
+
+- **Volumes dans le ménage automatique** : arrêter un service retire ses conteneurs, ses volumes comptent alors comme inutilisés et leurs données sont effacées. À laisser coupé.
+- **Proxy qui ne repart pas** : Tanière est coupée aussi. Passer par le port de Coolify ou en SSH : Coolify garde les dix dernières configurations dans le dossier `backups` de son proxy.
 
 ## Variables
 

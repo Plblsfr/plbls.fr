@@ -13,7 +13,7 @@ export const MENU: { groupe: string; pages: Page[] }[] = [
     { id: 'medias', nom: 'Médias', icone: 'film', onglets: [['outils', 'Outils'], ['telechargements', 'Téléchargements'], ['cross-seeds', 'Cross-seeds'], ['depots', 'Dépôts'], ['fiche', 'Fiche technique']] },
   ] },
   { groupe: 'Les serveurs', pages: [
-    { id: 'machines', nom: 'Machines', icone: 'boite', onglets: [['nas', 'NAS'], ['surveillances', 'Surveillances']] },
+    { id: 'machines', nom: 'Machines', icone: 'boite', onglets: [['nas', 'NAS'], ['surveillances', 'Surveillances'], ['serveur', 'Serveur']] },
     { id: 'deploiement', nom: 'Déploiement', icone: 'envoie' },
     { id: 'services', nom: 'Services', icone: 'grid' },
     { id: 'variables', nom: 'Variables', icone: 'cle' },

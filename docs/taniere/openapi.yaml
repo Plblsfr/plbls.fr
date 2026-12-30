@@ -155,6 +155,71 @@ paths:
     post:
       summary: Ne pas lancer les étapes suivantes
       responses: { '204': { description: Fait } }
+  /api/serveurs:
+    get:
+      summary: Serveurs de Coolify, leur ménage Docker et leur proxy
+      responses:
+        '200': { description: '`{servers: [{uuid, name, reachable, cleanup, runs, proxy: {type, status}}]}`' }
+        '401': { description: '`unauthorized` ou `locked`' }
+        '403': { description: '`not_admin`, `second_factor` ou `bad_origin`' }
+        '502': { description: 'Coolify injoignable ou refus de Coolify' }
+        '503': { description: 'Coolify non réglé' }
+  /api/serveurs/{uuid}/menage:
+    put:
+      summary: Régler le ménage automatique. Demande une preuve récente
+      parameters: [{ name: uuid, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [frequency, threshold, always, volumes, networks], properties: { frequency: { type: string, description: 'Cron, ou `daily`…' }, threshold: { type: integer }, always: { type: boolean }, volumes: { type: boolean }, networks: { type: boolean } } } } }
+      responses:
+        '204': { description: Fait }
+        '401': { description: '`unauthorized` ou `locked`' }
+        '403': { description: '`proof_required`, `not_admin`, `second_factor` ou `bad_origin`' }
+        '502': { description: 'Coolify injoignable ou refus de Coolify' }
+        '503': { description: 'Coolify non réglé' }
+    post:
+      summary: Lancer le ménage, sans toucher aux volumes ni aux réseaux
+      parameters: [{ name: uuid, in: path, required: true, schema: { type: string } }]
+      responses:
+        '204': { description: Fait }
+        '401': { description: '`unauthorized` ou `locked`' }
+        '403': { description: '`not_admin`, `second_factor` ou `bad_origin`' }
+        '502': { description: 'Coolify injoignable ou refus de Coolify' }
+        '503': { description: 'Coolify non réglé' }
+  /api/serveurs/{uuid}/proxy:
+    get:
+      summary: Compose du proxy. Demande une preuve récente
+      parameters: [{ name: uuid, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: '`{configuration, seen}`, `seen` à renvoyer pour enregistrer' }
+        '401': { description: '`unauthorized` ou `locked`' }
+        '403': { description: '`proof_required`, `not_admin`, `second_factor` ou `bad_origin`' }
+        '502': { description: 'Coolify injoignable ou refus de Coolify' }
+        '503': { description: 'Coolify non réglé' }
+    put:
+      summary: Enregistrer le compose du proxy, appliqué à son redémarrage. Demande une preuve récente
+      parameters: [{ name: uuid, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [configuration, seen], properties: { configuration: { type: string }, seen: { type: string } } } } }
+      responses:
+        '204': { description: Fait }
+        '400': { description: YAML faux ou sans service }
+        '409': { description: '`changed` : la configuration a changé dans Coolify' }
+        '401': { description: '`unauthorized` ou `locked`' }
+        '403': { description: '`proof_required`, `not_admin`, `second_factor` ou `bad_origin`' }
+        '502': { description: 'Coolify injoignable ou refus de Coolify' }
+        '503': { description: 'Coolify non réglé' }
+  /api/serveurs/{uuid}/proxy/redemarrer:
+    post:
+      summary: Redémarrer le proxy. Demande une preuve récente
+      parameters: [{ name: uuid, in: path, required: true, schema: { type: string } }]
+      responses:
+        '204': { description: Fait }
+        '401': { description: '`unauthorized` ou `locked`' }
+        '403': { description: '`proof_required`, `not_admin`, `second_factor` ou `bad_origin`' }
+        '502': { description: 'Coolify injoignable ou refus de Coolify' }
+        '503': { description: 'Coolify non réglé' }
   /api/services/{genre}/{uuid}:
     get:
       summary: État d'un service de Coolify et de ses conteneurs
