@@ -1,7 +1,7 @@
 # Tester les notifications Android sur émulateur
 
 WSL n'expose pas la virtualisation (`/dev/kvm` absent) : l'émulateur tourne **sous Windows**, l'APK se construit dans WSL
-(ou directement sous Windows). Procédure non exécutée de bout en bout : à valider au premier usage.
+(ou sous Windows). Procédure jamais essayée de bout en bout.
 
 ## 1. Émulateur (Windows, une fois)
 

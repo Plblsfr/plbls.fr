@@ -1,19 +1,11 @@
-# Mettre à jour les images Docker
+# Mettre à jour une image tierce
 
-Les dépendances téléchargées au build sont épinglées (version + somme de contrôle ou digest) : une release amont
-compromise ne peut pas s'exécuter dans le stack.
+LiveKit, Redis et speaches sont épinglés par version **et** empreinte (`image:tag@sha256:…`), pour qu'une version piégée en amont ne s'exécute pas. Renovate propose les mises à jour.
 
-## Images (`deploy/*/docker-compose.*.yml`)
+À la main :
 
-LiveKit, Redis et speaches (`transcribe`) sont épinglés par tag **et** digest (`image:tag@sha256:…`). Pour changer de version :
-choisir le tag, lire son digest (`docker manifest inspect <image>:<tag>` ou l'en-tête `Docker-Content-Digest` du
-registre), remplacer tag et digest ensemble, redéployer et vérifier le vocal, les sessions et la transcription. Les images Estompe
-(`estompe`, `web`) sont construites par la CI ; en production, fixer `ESTOMPE_TAG`
-et `WEB_TAG` (`.env` du compose) sur un tag de version plutôt que sur `latest`.
+1. Choisir la version et lire son empreinte : `docker manifest inspect <image>:<tag>`.
+2. Changer les deux ensemble dans `deploy/*/docker-compose.*.yml`.
+3. Redéployer, puis vérifier le vocal, la connexion et la transcription.
 
-## PostgreSQL
-
-Estompe utilise la base `estompe` du PostgreSQL partagé (`postgres-main`, `plbls.fr-infra`), joint par le réseau Docker
-`postgres-net`, sans port publié ; sa version et ses mises à jour se gèrent dans `plbls.fr-infra`. Le lien n'est chiffré que si
-`DATABASE_URL` (commune, `plbls.env`) porte `?sslmode=…` : si la base passe sur une autre machine, activer TLS côté PostgreSQL et
-utiliser `sslmode=verify-full`.
+En production, fixer `ESTOMPE_TAG` et `WEB_TAG` sur une version plutôt que `latest`. PostgreSQL se met à jour dans `plbls.fr-infra`. S'il passe sur une autre machine, ajouter `?sslmode=verify-full` à `DATABASE_URL`.
