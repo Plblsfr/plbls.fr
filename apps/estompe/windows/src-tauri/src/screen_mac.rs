@@ -1,6 +1,7 @@
-use crate::capture_mac::{ouvrir, pcm, Rappels, Reglage};
+use crate::capture_mac::{application, ouvrir, Rappels, Reglage};
 pub use crate::screen_native::commun::stop;
 use crate::screen_native::{commun::*, ScreenNative};
+use crate::son_mac::{self, Cible};
 use livekit::webrtc::audio_frame::AudioFrame;
 use livekit::webrtc::audio_source::native::NativeAudioSource;
 use livekit::webrtc::prelude::{VideoEncoderBackend, VideoFrame, VideoResolution, VideoRotation};
@@ -14,6 +15,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 const REPETITION: Duration = Duration::from_millis(500);
+const SUIVI_SON: Duration = Duration::from_secs(1);
 const VEILLE: Duration = Duration::from_millis(100);
 
 struct Derniere(CFRetained<CVImageBuffer>, Instant);
@@ -71,13 +73,6 @@ async fn publier(url: &str, token: &str, id: String, fps: u32, height: u32, bitr
                 envoyer(&source, image);
             }
         }),
-        son: Box::new({
-            let (source, file) = (son.clone(), Mutex::new(VecDeque::new()));
-            move |m| {
-                let (Some(source), Ok(mut file)) = (&source, file.lock()) else { return };
-                publier_trames(source, trames(&mut file, &pcm(m)));
-            }
-        }),
         fin: Box::new({
             let drapeau = drapeau.clone();
             move |e| {
@@ -86,16 +81,35 @@ async fn publier(url: &str, token: &str, id: String, fps: u32, height: u32, bitr
             }
         }),
     };
-    let reglage = Reglage { ips: fps, hauteur_max: height, son: audio.then_some((RATE, CHANNELS)), format_image: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange };
-    let flux = tauri::async_runtime::spawn_blocking(move || ouvrir(&id, &reglage, rappels)).await.map_err(|e| e.to_string())??;
+    let reglage = Reglage { ips: fps, hauteur_max: height, format_image: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange };
+    let sortie = son.clone();
+    let (flux, mut captation) = tauri::async_runtime::spawn_blocking(move || {
+        let flux = ouvrir(&id, &reglage, rappels)?;
+        let captation = sortie.map(|source| {
+            let file = Mutex::new(VecDeque::new());
+            son_mac::ouvrir(application(&id).map_or(Cible::ToutSaufPlbls, Cible::Application), RATE, move |canaux| {
+                if let Ok(mut file) = file.lock() {
+                    publier_trames(&source, trames(&mut file, canaux));
+                }
+            })
+        });
+        Ok::<_, String>((flux, captation.transpose()?))
+    })
+    .await
+    .map_err(|e| e.to_string())??;
     let room = publier_image(url, token, source.clone(), fps, bitrate, VideoEncoderBackend::Hardware).await?;
     if let Some(son) = son {
         publier_son(&room, son).await?;
     }
     Ok(tauri::async_runtime::spawn(async move {
         let _ = tauri::async_runtime::spawn_blocking(move || {
+            let mut suivi = Instant::now();
             while !drapeau.load(Ordering::Relaxed) {
                 std::thread::sleep(VEILLE);
+                if suivi.elapsed() >= SUIVI_SON {
+                    suivi = Instant::now();
+                    captation.iter_mut().for_each(son_mac::Son::suivre);
+                }
                 let image = derniere.lock().ok().and_then(|mut d| {
                     let d = d.as_mut().filter(|d| d.1.elapsed() >= REPETITION)?;
                     d.1 = Instant::now();
@@ -105,7 +119,7 @@ async fn publier(url: &str, token: &str, id: String, fps: u32, height: u32, bitr
                     envoyer(&source, image);
                 }
             }
-            drop(flux);
+            drop((flux, captation));
         })
         .await;
         let _ = room.close().await;

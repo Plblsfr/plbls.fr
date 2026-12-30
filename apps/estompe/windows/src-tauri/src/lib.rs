@@ -9,6 +9,8 @@ mod cles;
 mod capture_fenetre;
 #[cfg(all(target_os = "macos", feature = "livekit-native"))]
 mod screen_mac;
+#[cfg(all(target_os = "macos", feature = "livekit-native"))]
+mod son_mac;
 mod screen_native;
 mod telechargements;
 #[cfg(all(windows, any(feature = "livekit-native", feature = "instant-replay")))]

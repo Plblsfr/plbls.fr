@@ -3,7 +3,6 @@ use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2::{define_class, msg_send, AnyThread, DefinedClass};
-use objc2_core_foundation::CFRetained;
 use objc2_core_graphics::{CGDataProvider, CGImage, CGMainDisplayID};
 use objc2_core_media::{CMSampleBuffer, CMTime};
 use objc2_foundation::{NSArray, NSError, NSObject, NSObjectProtocol};
@@ -49,6 +48,11 @@ fn filtre(id: &str) -> Result<Retained<SCContentFilter>, String> {
         let fenetre = contenu.windows().iter().find(|f| f.windowID() == n).ok_or("fenêtre introuvable")?;
         Ok(filtre_fenetre(&fenetre))
     }
+}
+
+pub fn application(id: &str) -> Option<i32> {
+    let n: u32 = id.strip_prefix("w:")?.parse().ok()?;
+    unsafe { contenu().ok()?.windows().iter().find(|f| f.windowID() == n)?.owningApplication().map(|a| a.processID()) }
 }
 
 fn taille(filtre: &SCContentFilter) -> (u32, u32) {
@@ -124,7 +128,6 @@ pub fn own() -> Result<Vec<u8>, String> {
 
 pub struct Rappels {
     pub image: Box<dyn Fn(&CMSampleBuffer) + Send + Sync>,
-    pub son: Box<dyn Fn(&CMSampleBuffer) + Send + Sync>,
     pub fin: Box<dyn Fn(String) + Send + Sync>,
 }
 
@@ -139,10 +142,8 @@ define_class!(
     unsafe impl SCStreamOutput for Recepteur {
         #[unsafe(method(stream:didOutputSampleBuffer:ofType:))]
         unsafe fn recu(&self, _flux: &SCStream, morceau: &CMSampleBuffer, genre: SCStreamOutputType) {
-            match genre {
-                SCStreamOutputType::Screen => (self.ivars().image)(morceau),
-                SCStreamOutputType::Audio => (self.ivars().son)(morceau),
-                _ => {}
+            if genre == SCStreamOutputType::Screen {
+                (self.ivars().image)(morceau);
             }
         }
     }
@@ -158,7 +159,6 @@ define_class!(
 pub struct Reglage {
     pub ips: u32,
     pub hauteur_max: u32,
-    pub son: Option<(u32, u32)>,
     pub format_image: u32,
 }
 
@@ -174,19 +174,9 @@ pub fn ouvrir(id: &str, r: &Reglage, rappels: Rappels) -> Result<Flux, String> {
         c.setPixelFormat(r.format_image);
         c.setShowsCursor(true);
         c.setQueueDepth(6);
-        if let Some((frequence, canaux)) = r.son {
-            c.setCapturesAudio(true);
-            c.setSampleRate(frequence as isize);
-            c.setChannelCount(canaux as isize);
-            c.setExcludesCurrentProcessAudio(true);
-        }
         let flux = SCStream::initWithFilter_configuration_delegate(SCStream::alloc(), &filtre, &c, Some(ProtocolObject::from_ref(&*recepteur)));
-        let sortie = ProtocolObject::from_ref(&*recepteur);
-        let types = [Some(SCStreamOutputType::Screen), r.son.map(|_| SCStreamOutputType::Audio)];
-        for (genre, nom) in types.into_iter().zip(["plbls.partage.image", "plbls.partage.son"]).filter_map(|(g, n)| Some((g?, n))) {
-            let file = dispatch2::DispatchQueue::new(nom, None);
-            flux.addStreamOutput_type_sampleHandlerQueue_error(sortie, genre, Some(&file)).map_err(|e| e.localizedDescription().to_string())?;
-        }
+        let file = dispatch2::DispatchQueue::new("plbls.partage.image", None);
+        flux.addStreamOutput_type_sampleHandlerQueue_error(ProtocolObject::from_ref(&*recepteur), SCStreamOutputType::Screen, Some(&file)).map_err(|e| e.localizedDescription().to_string())?;
         let bloc = RcBlock::new(move |e: *mut NSError| {
             let _ = tx.send(if e.is_null() { Ok(()) } else { Err(erreur(e)) });
         });
@@ -206,26 +196,6 @@ impl Drop for Flux {
         });
         unsafe { self.0 .0 .0.stopCaptureWithCompletionHandler(Some(&bloc)) };
         let _ = rx.recv_timeout(ATTENTE);
-    }
-}
-
-pub fn pcm(morceau: &CMSampleBuffer) -> Vec<Vec<f32>> {
-    use objc2_core_audio_types::{AudioBuffer, AudioBufferList};
-    #[repr(C)]
-    struct Liste {
-        liste: AudioBufferList,
-        suite: [AudioBuffer; 7],
-    }
-    unsafe {
-        let mut l: Liste = std::mem::zeroed();
-        let mut bloc = std::ptr::null_mut();
-        let r = morceau.audio_buffer_list_with_retained_block_buffer(std::ptr::null_mut(), &raw mut l.liste, size_of::<Liste>(), None, None, 0, &mut bloc);
-        let _garde = std::ptr::NonNull::new(bloc).map(|b| CFRetained::from_raw(b));
-        if r != 0 {
-            return vec![];
-        }
-        let tampons = std::slice::from_raw_parts((&raw const l.liste.mBuffers).cast::<AudioBuffer>(), (l.liste.mNumberBuffers as usize).min(8));
-        tampons.iter().filter(|t| !t.mData.is_null()).map(|t| std::slice::from_raw_parts(t.mData.cast::<f32>(), t.mDataByteSize as usize / 4).to_vec()).collect()
     }
 }
 
