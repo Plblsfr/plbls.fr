@@ -391,12 +391,19 @@ async function simulerService(page: Page) {
   const recus: unknown[] = []
   let etat = 'running:healthy'
   let prouve = false
+  let sauve = false
   await page.route('**/api/deploiement/services', (r) => r.fulfill({ json: { services: [{ uuid: 'u1', kind: 'services', name: 'escale', running: true, status: etat }, { uuid: 'u2', kind: 'services', name: 'aegis', running: false, status: 'exited' }], order: null } }))
   await page.route('**/api/services/services/u1**', (r) => r.fulfill({ json: { name: 'escale', status: etat, own: false, containers: [{ name: 'api', status: etat }, { name: 'photon', status: 'exited' }] } }))
   await page.route('**/api/services/services/u1/**', (r) => {
     const q = r.request()
     const url = new URL(q.url())
     if (q.method() === 'POST') recus.push(q.postDataJSON())
+    if (url.pathname.endsWith('/volumes')) return r.fulfill({ json: { copies: 7, storages: [{ id: 's3', name: 'Ailleurs' }], volumes: [
+      { id: 'v1', name: 'estompe-data', path: '/data', state: sauve ? 'scheduled' : 'none', runs: [] },
+      { id: 'v2', name: 'reglages', path: '/config', state: 'scheduled', runs: [{ id: 'e1', status: 'success', size: 12_000_000, s3: true, started_at: '2026-01-02T03:04:05Z' }] },
+      { id: 'v3', name: 'base', path: '/var/lib/postgresql', state: 'database', runs: [] },
+    ] } })
+    if (url.pathname.endsWith('/volumes/v1')) { sauve = true; recus.push(q.postDataJSON()); return r.fulfill({ status: 204 }) }
     if (url.pathname.endsWith('/journal')) return r.fulfill({ json: { logs: `ligne de ${url.searchParams.get('container')}`, lines: 500 } })
     if (url.pathname.endsWith('/action')) { etat = 'exited'; return r.fulfill({ status: 204 }) }
     if (url.pathname.endsWith('/commande')) return prouve ? r.fulfill({ json: { id: 't1' } }) : r.fulfill({ status: 403, json: { error: 'proof_required', message: 'Confirme.' } })
@@ -420,6 +427,17 @@ test('services : journal, commande dans un conteneur et arrêt', async ({ page }
   await page.getByRole('alertdialog').getByRole('button', { name: 'Arrêter' }).click()
   await expect(page.getByText('Arrêté : pas de journal à lire.')).toBeVisible()
   expect(recus).toEqual([{ container: 'api', command: 'ls -la' }, { action: 'stop', container: '' }])
+})
+
+test('services : un volume se sauvegarde vers le S3', async ({ page }) => {
+  await simuler(page)
+  const { recus } = await simulerService(page)
+  await page.goto('/#/services/services/u1')
+  await expect(page.getByText(/^Copié le 2 janv\. 2026/)).toBeVisible()
+  await page.getByRole('button', { name: 'Sauvegarder' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Sauvegarder' }).click()
+  await expect(page.getByText('Pas encore de copie.')).toBeVisible()
+  expect(recus).toEqual([{ storage: 's3' }])
 })
 
 test('services : une commande demande une preuve récente', async ({ page }) => {

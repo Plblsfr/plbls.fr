@@ -118,6 +118,20 @@ flowchart LR
 - Arrêter un service retire ses conteneurs : leur journal est perdu. Sans security ou Keycloak, Tanière ne s'ouvre plus : redémarrer depuis Coolify.
 - Tanière ne s'arrête pas elle-même : passer par Déploiement.
 
+### Sauvegarde des fichiers
+
+```mermaid
+flowchart LR
+  V[Volume d'un service] -->|archive, sans copie locale| S[S3 réglé dans Coolify]
+  B[Base PostgreSQL] -->|pg_dump, page Backups de Coolify| S
+```
+
+- « Sauvegarder » programme une copie du volume selon `TANIERE_SAUVEGARDE_FREQUENCE`, et en garde `TANIERE_SAUVEGARDE_COPIES`. Une sauvegarde déjà programmée dans Coolify n'est jamais changée.
+- Arrêter une sauvegarde se fait dans Coolify. Y supprimer le programme efface aussi ses archives.
+- Le service tourne pendant la copie. Le volume d'une base de données n'est donc pas proposé : une archive prise en marche peut être inutilisable.
+- Les dossiers du serveur montés dans un conteneur ne sont pas listés, seulement les volumes nommés.
+- Bases : Coolify ne laisse pas l'API lire ni régler les sauvegardes d'une base déclarée dans un compose. Dans Coolify, « Database selection » doit être sur « All databases » : sinon, avec une liste vide, seule la base de `POSTGRES_DB` ou de `POSTGRES_USER` est copiée.
+
 ## Serveur
 
 | Action | Effet | Preuve récente |

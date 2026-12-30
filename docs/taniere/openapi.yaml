@@ -287,6 +287,49 @@ paths:
         '403': { description: '`not_admin`, `second_factor` ou `bad_origin`' }
         '502': { description: 'Coolify injoignable ou refus de Coolify' }
         '503': { description: 'Coolify non réglé' }
+  /api/services/{genre}/{uuid}/volumes:
+    get:
+      summary: Volumes nommés d'un service, leurs cinq dernières copies et les S3 utilisables de Coolify
+      parameters:
+        - { name: genre, in: path, required: true, schema: { enum: [services, applications] } }
+        - { name: uuid, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: '`{volumes: [{id, name, path, state, runs}], storages: [{id, name}], copies}`. `state` : `none`, `scheduled`, `unknown` (Coolify trop ancien) ou `database`' }
+        '401': { description: '`unauthorized` ou `locked`' }
+        '403': { description: '`not_admin`, `second_factor` ou `bad_origin`' }
+        '502': { description: 'Coolify injoignable ou refus de Coolify' }
+        '503': { description: 'Coolify non réglé' }
+  /api/services/{genre}/{uuid}/volumes/{id}:
+    put:
+      summary: Programmer la copie d'un volume vers un S3 de Coolify
+      parameters:
+        - { name: genre, in: path, required: true, schema: { enum: [services, applications] } }
+        - { name: uuid, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [storage], properties: { storage: { type: string } } } } }
+      responses:
+        '204': { description: Programmée }
+        '400': { description: 'Volume inconnu, ou volume d''une base de données' }
+        '409': { description: '`scheduled` : déjà programmée dans Coolify ; `outdated` : Coolify trop ancien pour le savoir' }
+        '401': { description: '`unauthorized` ou `locked`' }
+        '403': { description: '`not_admin`, `second_factor` ou `bad_origin`' }
+        '502': { description: 'Coolify injoignable ou refus de Coolify' }
+        '503': { description: 'Coolify non réglé' }
+  /api/services/{genre}/{uuid}/volumes/{id}/copie:
+    post:
+      summary: Copier tout de suite un volume déjà programmé
+      parameters:
+        - { name: genre, in: path, required: true, schema: { enum: [services, applications] } }
+        - { name: uuid, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Demandée à Coolify }
+        '401': { description: '`unauthorized` ou `locked`' }
+        '403': { description: '`not_admin`, `second_factor` ou `bad_origin`' }
+        '502': { description: 'Coolify injoignable ou refus de Coolify' }
+        '503': { description: 'Coolify non réglé' }
   /api/terminal:
     get:
       summary: 'Réglages absents du terminal (`missing`, `null` si tout est réglé). Demande une preuve récente'

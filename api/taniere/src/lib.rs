@@ -15,6 +15,7 @@ pub mod lecture;
 pub mod postgres;
 pub mod relais;
 pub mod routes;
+pub mod sauvegardes;
 pub mod serveurs;
 pub mod services;
 pub mod signalements;

@@ -4,6 +4,7 @@
   import { completerEntete } from '$socle/lib/entete.svelte'
   import { Lecture } from '$socle/lib/lecture.svelte'
   import { messageOf, notify } from '$socle/lib/ui'
+  import Volumes from '../components/Volumes.svelte'
   import LogoService from '../components/LogoService.svelte'
   import { requestAt } from '../lib/api'
   import { avecPreuve } from '../lib/preuve.svelte'
@@ -15,7 +16,8 @@
   type Geste = 'start' | 'stop' | 'restart'
 
   let { genre, uuid }: { genre: string; uuid: string } = $props()
-  const appel = <T,>(methode: string, chemin = '', corps?: unknown) => requestAt<T>('', methode, `/api/services/${encodeURIComponent(genre)}/${encodeURIComponent(uuid)}${chemin}`, corps)
+  const racine = $derived(`/api/services/${encodeURIComponent(genre)}/${encodeURIComponent(uuid)}`)
+  const appel = <T,>(methode: string, chemin = '', corps?: unknown) => requestAt<T>('', methode, `${racine}${chemin}`, corps)
   const DEMANDE: Record<Geste, string> = { start: 'Démarrage demandé.', restart: 'Redémarrage demandé.', stop: 'Arrêt demandé.' }
   const BILAN = { success: 'Commande terminée', failed: 'La commande a échoué', skipped: 'La commande n’a pas été lancée' }
 
@@ -139,6 +141,7 @@
         {/if}
       </section>
     {/if}
+    <Volumes chemin={racine} />
   {/if}
 </div>
 

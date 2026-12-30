@@ -13,7 +13,8 @@ use crate::{
     appareils, attente, composes, deploiement,
     entree::{self, Entrant, Garde},
     etat::AppState,
-    interne, postgres, relais, serveurs, services, signalements, terminal, variables, verrou,
+    interne, postgres, relais, sauvegardes, serveurs, services, signalements, terminal, variables,
+    verrou,
 };
 
 pub struct Route {
@@ -208,6 +209,24 @@ pub fn table(capture_max: usize) -> Vec<Entree> {
             "/api/services/{genre}/{uuid}/commande/{tache}",
             admin(),
             get(services::resultat),
+        ),
+        entree(
+            Method::GET,
+            "/api/services/{genre}/{uuid}/volumes",
+            admin(),
+            get(sauvegardes::lister),
+        ),
+        entree(
+            Method::PUT,
+            "/api/services/{genre}/{uuid}/volumes/{id}",
+            admin(),
+            put(sauvegardes::programmer),
+        ),
+        entree(
+            Method::POST,
+            "/api/services/{genre}/{uuid}/volumes/{id}/copie",
+            admin(),
+            post(sauvegardes::copier),
         ),
         entree(
             Method::GET,

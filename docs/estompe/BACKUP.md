@@ -6,6 +6,7 @@ serveurs, emojis et avatars, l'essentiel. Elle est sauvegardée hors de la stack
 Les fichiers envoyés sont dans le volume `<projet>_estompe-data` (20 Go au plus par défaut, `MAX_STORAGE_GB`, modifiable dans Administration › Limites) : à sauvegarder aussi, par exemple
 `docker run --rm -v <projet>_estompe-data:/data -v "$PWD":/vers alpine tar czf /vers/estompe-data-AAAA-MM-JJ.tar.gz -C /data .`.
 Sans eux, un fichier perdu apparaît comme « expiré » dans son message (le même mécanisme que la purge des plus anciens).
+Tanière fait cette copie chaque jour vers le S3 : page Services, « Sauvegarde des fichiers » ([détail](../taniere/README.md#sauvegarde-des-fichiers)).
 Une sauvegarde sur le même disque ne protège pas d'une panne du VPS : la copier ailleurs.
 
 ## Restaurer

@@ -1408,6 +1408,14 @@ services = ["taniere"]
 role = "Adresse de Régie"
 services = ["taniere"]
 
+[TANIERE_SAUVEGARDE_COPIES]
+role = "Copies gardées sur le S3 pour chaque volume"
+services = ["taniere"]
+
+[TANIERE_SAUVEGARDE_FREQUENCE]
+role = "Quand les volumes sont copiés vers le S3 (daily, weekly ou cron)"
+services = ["taniere"]
+
 [TANIERE_SENTINELLE_URL]
 role = "Adresse de Sentinelle"
 services = ["taniere"]
