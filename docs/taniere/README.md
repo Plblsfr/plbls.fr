@@ -1,90 +1,70 @@
 # Tanière
 
-Interface d'administration de Plbls, sur `https://taniere.plbls.fr`. Elle réunit ce qui concerne tout Plbls : comptes, droits, signalements,
-médias, machines, déploiement, sécurité. Un service qui a sa propre administration la garde : Entracte, Estompe (serveurs, badges, nouveautés, évènements, limites) et Sablier.
-Plbls montre aux administrateurs un lien, avec le nombre de choses en attente.
+Administration de tout Plbls : comptes, droits, signalements, médias, machines, déploiement, sécurité. Entracte, Estompe et Sablier gardent leur propre administration. Logo : [`logo/taniere.svg`](logo/taniere.svg).
+
+```mermaid
+flowchart LR
+  A[Administrateur, par Tailscale] --> T[Tanière, port 8080]
+  P[Tout le monde] -->|signalements seulement| T2[Tanière, port 8081]
+  T -->|session et rôles| G[security]
+  T -->|TANIERE_TOKEN| S[aegis, Régie, Vigie, Grenier, Sentinelle]
+  T -->|déploiements et variables| C[Coolify]
+  T -->|variables.toml et plbls.env| D[GitHub]
+  T & T2 --> B[(Base taniere)]
+```
 
 | Où | Quoi |
 |---|---|
-| [`api/taniere`](../../api/taniere/README.md) | service Rust : entrée, relais vers les services, déploiements ; il sert aussi l'interface |
-| [`web/taniere`](../../web/taniere/README.md) | interface Svelte, avec les composants `@plbls/ui-svelte` |
+| [`api/taniere`](../../api/taniere/README.md) | service Rust, sert aussi l'interface |
+| [`web/taniere`](../../web/taniere/README.md) | interface Svelte |
 | [`openapi.yaml`](openapi.yaml) | routes, vérifiées par un test |
 | [`deploy/taniere`](../../deploy/taniere/docker-compose.taniere.yml) | compose et secrets |
-| [`logo/taniere.svg`](logo/taniere.svg) | logo |
 
 ## Entrée
 
-Il faut la session de Plbls (cookie `__Secure-plbls_sid`), le rôle Keycloak `administrateur` (`TANIERE_ROLE`) et la double authentification
-active. Tanière relit le compte et ses rôles au gateway, au plus toutes les 30 secondes : un rôle retiré ferme l'accès dans ce délai. Gateway injoignable :
-une personne déjà entrée garde l'accès 10 minutes. aegis ne donne plus aucun droit d'administration ; ses rôles et ses permissions se règlent dans « Droits ».
-
-Une écriture exige l'en-tête `Origin` de Tanière. Les apps natives n'ont pas ce cookie : elles ouvrent Tanière dans le navigateur.
-
-## Relais
-
-`/api/<service>/<chemin>` va vers aegis, Régie, Vigie, Grenier ou Sentinelle, par le réseau Docker, sur une liste fermée de chemins
-(`relais.rs`). Le service reçoit `Authorization: Bearer <TANIERE_TOKEN>`, `X-Taniere-Sub` et `X-Taniere-Nom` ; il refuse son administration à tout
-autre appelant. Tanière n'appelle ni Estompe ni Sablier.
-
-## Signalements
-
-Tanière n'est joignable que par Tailscale. Elle ouvre à part une porte publique, `https://api.plbls.fr/taniere` (port 8081), qui ne connaît que l'envoi et la
-lecture de ses propres signalements, et le nombre en attente pour les administrateurs. L'administration n'existe pas sur cette porte.
-
-N'importe quel service peut en envoyer un : `POST /api/signalements` avec la session de la personne (cookie, ou `Authorization: Bearer` pour les apps) et le nom du
-`service`, puis une image par requête sur `/api/signalements/{id}/captures`. `TANIERE_SIGNALEMENTS_HEURE` par heure et par personne (5), `TANIERE_CAPTURES_MAX` images (5) de `TANIERE_CAPTURE_MO` Mo (10) au plus. Ils sont gardés dans la base
-`taniere`. La personne relit les siens, leur état et la réponse par `GET /api/signalements` (dans Plbls : Réglages › Mes signalements). Un site ou une app d'une autre
-origine doit être dans `TANIERE_ALLOWED_ORIGINS`.
-
-## Suspendre un compte
-
-Sur la fiche d'une personne. La suspension vaut pour tout Plbls : le compte est désactivé dans Keycloak et ses sessions sont fermées
-([`docs/aegis`](../aegis/fonctionnement.md#suspension)). Un administrateur ne peut pas être suspendu.
+- Il faut une session Plbls, le rôle Keycloak `TANIERE_ROLE` et la double authentification.
+- Un rôle retiré ferme l'accès en 30 secondes. Passerelle injoignable : une personne déjà entrée garde l'accès 10 minutes.
+- Une écriture exige l'`Origin` de Tanière.
+- Les services ne reçoivent que les chemins listés dans `relais.rs`, et refusent leur administration à tout autre appelant.
 
 ## Pages
 
 | Page | Contenu |
 |---|---|
-| Accueil | demandes d'accès, retours, pannes et alertes à traiter ; état des serveurs ; derniers évènements |
-| Personnes | recherche ; fiche : services ouverts, rôles, historique, suspension |
-| Droits | un rôle, qui le porte, un interrupteur par service. Une exception pour une seule personne se règle sur sa fiche |
-| Retours | signalements de tous les services et idées de l'Atelier, avec réponse |
-| Médias | outils (réglages, pannes, place sur les disques), téléchargements, cross-seeds, dépôts, fiche technique (Régie) |
-| Machines | NAS (Grenier), surveillances (Vigie) |
-| Déploiement | plateau ci-dessous |
-| Variables | variables d'environnement de tous les services, ci-dessous |
-| Sécurité, Journal | anomalies, failles et journaux (Sentinelle), changements de droits |
+| Accueil | ce qui attend une réponse, état des serveurs |
+| Personnes | accès, rôles, exceptions, historique, [suspension](../aegis/fonctionnement.md#suspension) |
+| Droits | un rôle, un interrupteur par service |
+| Retours | signalements et idées de l'Atelier |
+| Médias | [Régie](../regie/README.md) |
+| Machines | NAS ([Grenier](../grenier/README.md)), surveillances ([Vigie](../vigie/README.md)) |
+| Déploiement, Variables | Coolify, ci-dessous |
+| Sécurité, Journal | [Sentinelle](../sentinelle/README.md), changements de droits |
 | Réglages | administrateurs, composants |
+
+## Signalements
+
+Tout service peut en envoyer, avec la session de la personne : `POST /api/signalements`, puis une image par requête sur `/api/signalements/{id}/captures`. La personne relit les siens et la réponse. Une autre origine doit être dans `TANIERE_ALLOWED_ORIGINS`.
 
 ## Déploiement
 
-Le plateau montre les services de Coolify. Deux services rapprochés partent ensemble, éloignés ils partent l'un après l'autre ; le bac du
-bas garde ceux qui ne partent pas. L'ordre est repris du dernier déploiement. Au clavier : choisir un service, puis une étape dans la barre.
+```mermaid
+flowchart LR
+  E1[Étape 1 : services rapprochés, ensemble] -->|tout est passé| E2[Étape 2]
+  E2 --> E3[Tanière, seule et en dernier]
+  E1 -->|un échec| X[Arrêt]
+```
 
-Tanière demande chaque déploiement à Coolify, attend sa réponse et ne lance l'étape suivante que si tout est passé. Un échec arrête la suite. « Arrêter
-après cette étape » laisse finir l'étape en cours. Les vingt derniers déploiements sont gardés dans la base `taniere`. Tanière se redéploie aussi elle-même, toujours
-seule et en dernier : elle note son départ dans sa base, la page attend son retour, et la nouvelle version termine le bilan. Si elle ne revient pas, Coolify reste le secours. Aucun accès à Docker n'est demandé.
+Tanière note son départ avant de se redéployer. La nouvelle version termine le bilan. Si elle ne revient pas, passer par Coolify.
 
 ## Variables
 
-Coolify garde les valeurs, Tanière sert de passerelle. La liste vient de [`variables.toml`](../../variables.toml), lu dans la branche `TANIERE_DEPOT_BRANCHE` du dépôt
-et complétée par les variables trouvées dans Coolify. Une variable que Coolify n'a pas prend sa valeur dans `plbls.env`, comme les services ;
-sans valeur ni là ni là, elle est « à remplir » si le service l'exige.
+Coolify garde les valeurs. La liste vient de [`variables.toml`](../../variables.toml), lu sur GitHub. Une valeur absente de Coolify vient de `plbls.env`.
 
-- **Rapidité** : Coolify ne rend les variables que ressource par ressource. Tanière garde donc la dernière lecture en mémoire vive, jamais sur disque ni en base, et la prépare
-  à son démarrage. La page s'affiche avec elle, puis se met à jour. Voir un secret ou écrire relit d'abord dans Coolify les services concernés. Le journal `variables lues` donne les durées
-  depuis le début de la lecture (`liste_ms`, `coolify_ms`, `depot_ms`).
-- **Secrets** : jamais envoyés avec la liste. L'œil les demande un par un, et chaque lecture est journalisée. Une variable absente du fichier est traitée comme un secret.
-- **Changements** : gardés dans l'onglet jusqu'à « Enregistrer », qui les écrit dans Coolify sans rien redémarrer, ou « Redéployer », qui les écrit puis redémarre sans changer d'image
-  tous les services dont les valeurs attendent, dans l'ordre du dernier déploiement. Si une écriture échoue, rien ne redémarre et le message dit ce qui est déjà enregistré.
-- **En attente** : un service enregistré mais pas redémarré est signalé jusqu'à son redéploiement depuis Tanière. Tanière ne voit pas un redéploiement fait dans Coolify :
-  « Déjà redéployé » efface alors le rappel. Le sien s'efface à son démarrage.
-- **En double** : deux variables de même valeur se partagent (chacune garde son nom, une seule valeur à changer) ou se gardent séparées.
-- **Rotation** : durée conseillée par `rotation_jours`, réglable par secret. Tanière rappelle, elle ne change rien seule.
-- **Perte de données** : une variable marquée `perte` le dit, et demande une confirmation avant l'envoi.
-- **Sites tiers** : liens des pages où se renouvellent les clés données par un autre site, saisis à la main.
-
-Rotations, doublons décidés et sites tiers sont dans la base `taniere`, sans aucune valeur de variable.
+- **Secrets** : jamais envoyés avec la liste. Chaque lecture est journalisée. Une variable sans fiche est traitée comme un secret.
+- **« Enregistrer »** écrit dans Coolify sans redémarrer. **« Redéployer »** écrit puis redémarre les services concernés. Une écriture ratée ne redémarre rien.
+- Tanière ne voit pas un redéploiement fait dans Coolify : « Déjà redéployé » efface le rappel.
+- Une variable marquée `perte` demande une confirmation.
+- La dernière lecture reste en mémoire, jamais sur disque.
 
 ## Mise en service
 
@@ -99,7 +79,4 @@ Rotations, doublons décidés et sites tiers sont dans la base `taniere`, sans a
    retiré comme pour les autres API.
 7. Déployer security, aegis, puis Estompe, Sablier, Régie, Vigie, Grenier, Sentinelle et Tanière, puis `web`.
 
-## Version
-
-Composant `taniere` : tag `taniere-vX.Y.Z` (image `ghcr.io/plblsfr/taniere`). L'interface réutilise des fichiers de `web/estompe/src` : une modification
-faite là-bas n'arrive dans Tanière qu'à sa propre livraison.
+L'interface réutilise des fichiers de `web/estompe/src` : un changement fait là-bas n'arrive ici qu'à la prochaine version de Tanière.

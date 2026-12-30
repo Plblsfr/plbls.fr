@@ -1,28 +1,26 @@
 # Grenier
 
-Suivi du serveur de stockage de plbls.fr (le NAS, une Raspberry Pi 4), que plusieurs services peuvent utiliser. Le NAS envoie ses mesures,
-Grenier les garde 30 jours, [Tanière](../taniere/README.md) les affiche. Routes : [`openapi.yaml`](openapi.yaml). Code : [`api/grenier`](../../api/grenier/README.md).
+Suivi du NAS, une Raspberry Pi 4. Logo : [`logo/`](logo).
 
-## Envoi
+```mermaid
+flowchart LR
+  N[NAS] -->|une mesure par minute, GRENIER_NAS_TOKEN| G[grenier-api]
+  G -->|30 jours| B[(PostgreSQL)]
+  G --> T[Tanière, Machines › NAS]
+```
 
-Le NAS appelle `POST https://api.plbls.fr/grenier/measurements` toutes les 60 s avec `Authorization: Bearer <GRENIER_NAS_TOKEN>`. Une mesure est
-datée à sa réception : l'horloge du NAS peut être fausse après un démarrage. Le script du NAS n'est pas dans ce dépôt.
+Code : [`api/grenier`](../../api/grenier/README.md). Routes : [`openapi.yaml`](openapi.yaml). Interface : `web/taniere/src/sections/grenier`. Le script du NAS n'est pas dans ce dépôt.
 
-## Affichage
+| | Orange | Rouge |
+|---|---|---|
+| Raspberry Pi | 70 °C, ou bridée | |
+| Disque | 45 °C, secteurs réalloués ou en attente | 50 °C, ou refusé par SMART |
+| Volume | plein à plus de 85 % | erreur btrfs |
+| Onduleur | état inhabituel sur secteur | plus sur secteur |
+| Mesures | valeur illisible | aucune depuis 5 minutes |
 
-Dans Tanière, Machines › NAS (jeton `TANIERE_TOKEN`). La page se met à jour toutes les 60 s tant que la page est visible.
-Code : `web/taniere/src/sections/grenier`.
-
-| Couleur | Causes |
-|---|---|
-| Orange | Pi à 70 °C ou plus, ou bridée en ce moment ; disque à 45 °C ou plus, ou avec des secteurs réalloués ou en attente ; volume plein à plus de 85 % ; onduleur sur secteur dans un état autre que `OL` seul (`OL CHRG`) ; valeur illisible |
-| Rouge | disque à 50 °C ou plus, ou refusé par SMART ; erreur btrfs ; onduleur qui n'est plus sur secteur ; aucune mesure depuis 5 minutes |
-
-Chaque appareil a sa ligne : état, valeur, petite courbe avec sa limite en pointillés. Une ligne en orange ou en rouge s'ouvre d'elle-même ;
-les autres au toucher, avec le détail et la grande courbe.
-
-Les courbes montrent les températures et la place libre sur 24 h (un point par 5 min) ou 30 jours (un point par 2 h), avec la température la
-plus haute et la place libre la plus basse de chaque intervalle. Grenier n'envoie aucune alerte : le NAS envoie lui-même ses mails.
+- Une mesure est datée à sa réception : l'horloge du NAS peut être fausse après un démarrage.
+- Grenier n'envoie aucune alerte : le NAS envoie ses propres e-mails.
 
 ## Mise en service
 
