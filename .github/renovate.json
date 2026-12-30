@@ -21,6 +21,11 @@
     "**/vendor/**",
     "apps/estompe/android/src-tauri/gen/**"
   ],
+  "docker-compose": {
+    "managerFilePatterns": [
+      "/^deploy/(applis|dev|medias|socle)/.+\\.yml$/"
+    ]
+  },
   "packageRules": [
     {
       "matchUpdateTypes": [
@@ -67,6 +72,20 @@
         "major"
       ],
       "enabled": false
+    },
+    {
+      "description": "linuxserver publie d'anciens numéros au-dessus de la version stable de Sonarr",
+      "matchDepNames": [
+        "lscr.io/linuxserver/sonarr"
+      ],
+      "allowedVersions": "<5"
+    },
+    {
+      "description": "Une montée majeure de Recyclarr se fait à la main, avec ses réglages",
+      "matchDepNames": [
+        "ghcr.io/recyclarr/recyclarr"
+      ],
+      "allowedVersions": "<9"
     }
   ]
 }

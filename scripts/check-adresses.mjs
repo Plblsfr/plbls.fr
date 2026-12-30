@@ -9,9 +9,9 @@ const COMMENTAIRE = /^\s*(#(?!\[)|\/\/|\/?\*|--|<!--)/
 export const EXCEPTIONS = [
   { fichier: /^apps\/estompe\/(windows|android)\/src-tauri\/tauri\.conf\.json$/, ligne: /"csp"|updates\/latest\.json/, raison: 'écrites depuis plbls.env par tauri-adresses.mjs, vérifiées par un test' },
   { fichier: /^web\/plbls\/\.env\.example$/, ligne: /^VITE_/, raison: 'exemple de configuration du poste de dev' },
-  { fichier: /^deploy\/estompe\/\.env\.example$/, ligne: /^LIVEKIT_TURN_DOMAIN=/, raison: 'configuration : seul endroit de ce domaine, lu par Traefik et LiveKit' },
-  { fichier: /^deploy\/estompe\/docker-compose\.livekit\.yml$/, ligne: /\/voice\/webhook$/, raison: 'configuration de LiveKit, qui ne lit pas plbls.env' },
-  { fichier: /^deploy\/security\/keycloak\/plbls-realm\.json$/, ligne: /"(from|fromDisplayName|email)"/, raison: 'realm de dev' },
+  { fichier: /^deploy\/applis\/\.env\.example$/, ligne: /^LIVEKIT_TURN_DOMAIN=/, raison: 'configuration : seul endroit de ce domaine, lu par Traefik et LiveKit' },
+  { fichier: /^deploy\/applis\/livekit\.yml$/, ligne: /\/voice\/webhook$/, raison: 'configuration de LiveKit, qui ne lit pas plbls.env' },
+  { fichier: /^deploy\/dev\/keycloak-realm\.json$/, ligne: /"(from|fromDisplayName|email)"/, raison: 'realm de dev' },
   { fichier: /^web\/plbls\/public\/(cgu|confidentialite|mentions-legales)\.html$/, ligne: /mailto:|\/tirelire\//, raison: 'contact et lien des textes légaux, à relire à la main' },
   { fichier: /^api\/security\/src\/routes\/(cles|otp)\.rs$/, ligne: /"(name|userLabel)": /, raison: 'nom affiché, pas une adresse' },
   { fichier: /^\.github\/workflows\/livraison\.yml$/, ligne: /git config user\.email/, raison: 'signature des commits de la CI' },

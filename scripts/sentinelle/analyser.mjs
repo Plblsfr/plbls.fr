@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { connect } from 'node:tls'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import { COMPOSES } from '../check-variables.mjs'
 import { lireEnv } from '../estompe/tauri-adresses.mjs'
 
 const executer = promisify(execFile)
@@ -24,10 +25,10 @@ const PRIVEES = [
   `${web.origin}/.git/HEAD`,
 ]
 export const domaines = (e) => [...new Set(Object.entries(e).filter(([k, v]) => k !== 'TANIERE_URL' && /^(https|wss):\/\/[^,]+$/.test(v)).map(([, v]) => new URL(v).host).filter((h) => h === e.DOMAINE || h.endsWith(`.${e.DOMAINE}`)))]
-const DOMAINES = [...domaines(env), lireEnv(readFileSync(`${racine}/deploy/estompe/.env.example`, 'utf8')).LIVEKIT_TURN_DOMAIN]
+const DOMAINES = [...domaines(env), lireEnv(readFileSync(`${racine}/deploy/applis/.env.example`, 'utf8')).LIVEKIT_TURN_DOMAIN]
 
 export const images = (compose) => [...new Set([...compose.matchAll(/^ {4}image: (\S+)$/gm)].map((m) => m[1].replace(/\$\{\w+:-(\w+)\}/, '$1')))]
-export const composes = () => execFileSync('git', ['ls-files', 'deploy/*/docker-compose.*.yml'], { cwd: racine, encoding: 'utf8' }).trim().split('\n')
+export const composes = () => execFileSync('git', ['ls-files', ...COMPOSES], { cwd: racine, encoding: 'utf8' }).trim().split('\n')
   .map((f) => readFileSync(`${racine}/${f}`, 'utf8')).join('\n')
 export const nomImage = (image) => `Image ${image.replace(/@.*/, '').replace(NOTRES, '')}`
 

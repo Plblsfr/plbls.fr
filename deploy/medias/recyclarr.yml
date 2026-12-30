@@ -1,0 +1,26 @@
+services:
+  recyclarr:
+    image: ghcr.io/plblsfr/recyclarr:${RECYCLARR_TAG:-latest}
+    logging: { driver: json-file, options: { max-size: 20m, max-file: "5" } }
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    environment:
+      TZ: ${FUSEAU:?FUSEAU est obligatoire}
+      CRON_SCHEDULE: ${RECYCLARR_CRON_SCHEDULE:?RECYCLARR_CRON_SCHEDULE est obligatoire}
+      REGIE_RADARR_URL: ${REGIE_RADARR_URL:?REGIE_RADARR_URL est obligatoire}
+      REGIE_SONARR_URL: ${REGIE_SONARR_URL:?REGIE_SONARR_URL est obligatoire}
+      RADARR_API_KEY: ${RADARR_API_KEY:?RADARR_API_KEY est obligatoire}
+      SONARR_API_KEY: ${SONARR_API_KEY:?SONARR_API_KEY est obligatoire}
+    volumes:
+      - recyclarr_config:/config
+    networks: [medias]
+
+volumes:
+  recyclarr_config:
+    external: true
+    name: ${MEDIAS_VOLUMES:?MEDIAS_VOLUMES est obligatoire (début du nom des volumes de la stack média)}_recyclarr_config
+
+networks:
+  medias:
+    external: true
+    name: ${MEDIAS_NETWORK:?MEDIAS_NETWORK est obligatoire (réseau de la stack média, jamais celui du reverse proxy)}

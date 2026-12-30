@@ -1,0 +1,24 @@
+services:
+  arr-postgres:
+    image: postgres:18@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
+    logging: { driver: json-file, options: { max-size: 20m, max-file: "5" } }
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${ARR_POSTGRES_PASSWORD:?ARR_POSTGRES_PASSWORD est obligatoire}
+    volumes: [arr-pg18:/var/lib/postgresql]
+    expose: ["5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks: [postgres-net]
+
+volumes:
+  arr-pg18:
+
+networks:
+  postgres-net:
+    external: true

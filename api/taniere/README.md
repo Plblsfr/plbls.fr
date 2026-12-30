@@ -17,5 +17,5 @@ routes dans [`openapi.yaml`](../../docs/taniere/openapi.yaml). L'image sert auss
 
 ```sh
 just test-taniere      # une base jetable par test (TEST_DATABASE_URL, sinon testcontainers), voisins simulés
-just taniere-dev-run   # 127.0.0.1:8104, variables de deploy/dev.env
+just taniere-dev-run   # 127.0.0.1:8104, variables de deploy/dev/dev.env
 ```

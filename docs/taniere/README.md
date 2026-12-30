@@ -18,7 +18,7 @@ flowchart LR
 | [`api/taniere`](../../api/taniere/README.md) | service Rust, sert aussi l'interface |
 | [`web/taniere`](../../web/taniere/README.md) | interface Svelte |
 | [`openapi.yaml`](openapi.yaml) | routes, vérifiées par un test |
-| [`deploy/taniere`](../../deploy/taniere/docker-compose.taniere.yml) | compose et secrets |
+| [`deploy/applis/taniere.yml`](../../deploy/applis/taniere.yml) | compose et secrets |
 
 ## Entrée
 

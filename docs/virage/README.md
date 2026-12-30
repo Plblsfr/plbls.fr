@@ -104,7 +104,7 @@ Les routes de Virage sont servies par `escale-api`, qui a déjà Valhalla et les
 application à part, `virage`, chez aegis. À faire une fois, avant le déploiement :
 
 1. Créer `secret/virage` dans Vault avec `AEGIS_TOKEN_VIRAGE` (`openssl rand -hex 32`).
-2. Ajouter aux variables de la stack le contenu de [`deploy/virage/.env.example`](../../deploy/virage/.env.example).
+2. Ajouter aux variables de la stack la partie `virage` de [`deploy/applis/.env.example`](../../deploy/applis/.env.example).
 3. Déployer aegis et `escale-api` : la permission apparaît dans Administration › accès au premier manifeste.
 4. Donner `virage:access` aux comptes voulus.
 
