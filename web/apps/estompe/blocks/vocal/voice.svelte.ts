@@ -628,7 +628,7 @@ class VoiceController {
 
   private async syncLatence(room: Room) {
     const piste = [room.localParticipant, ...room.remoteParticipants.values()].flatMap((p) => [...(p.trackPublications?.values() ?? [])]).find((p) => p.track)?.track
-    const ms = latenceMs(await piste?.getRTCStatsReport().catch(() => undefined))
+    const ms = latenceMs(await piste?.getRTCStatsReport?.().catch(() => undefined))
     if (this.room === room) this.latence = ms
   }
 
