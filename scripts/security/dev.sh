@@ -2,7 +2,7 @@
 # Environnement de dev : dépendances en Docker, gateway en processus local (logs dans api/security/.dev/).
 set -euo pipefail
 cd "$(dirname "$0")/../../api/security"
-COMPOSE="docker compose -f ../../deploy/docker-compose.dev.yml"
+COMPOSE="docker compose -f ../../deploy/dev/compose.yml"
 SERVICES=(redis keycloak mailpit whoami)
 PID=.dev/gateway.pid
 LOG=.dev/gateway.log
@@ -16,7 +16,7 @@ case "${1:-}" in
     running && { echo "gateway déjà lancé (pid $(cat $PID))"; exit 0; }
     mkdir -p .dev
     cargo build --quiet
-    set -a; . ../../deploy/dev.env; set +a
+    set -a; . ../../deploy/dev/dev.env; set +a
     nohup "${CARGO_TARGET_DIR:-../../target}/debug/auth-gateway" > "$LOG" 2>&1 &
     echo $! > "$PID"
     for _ in $(seq 1 30); do

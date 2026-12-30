@@ -9,6 +9,6 @@ Rien
   apt install auditd
   install -m 755 scripts/sentinelle/vps.sh /opt/sentinelle-vps/vps.sh
   install -m 644 scripts/sentinelle/{vps,commandes}.jq /opt/sentinelle-vps/
-  install -m 640 deploy/sentinelle/vps/sentinelle-vps.rules /etc/audit/rules.d/ && augenrules --load
+  install -m 640 deploy/vps/sentinelle-vps.rules /etc/audit/rules.d/ && augenrules --load
   systemctl start sentinelle-vps.service && systemctl status sentinelle-vps.service --no-pager
   ```

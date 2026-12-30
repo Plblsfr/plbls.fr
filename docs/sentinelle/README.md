@@ -95,8 +95,8 @@ CrowdSec ne bloque que par son bouncer de pare-feu (`cscli bouncers list`), qui 
    ```bash
    install -D -m 755 scripts/sentinelle/vps.sh /opt/sentinelle-vps/vps.sh
    install -m 644 scripts/sentinelle/{vps,commandes}.jq /opt/sentinelle-vps/
-   install -m 644 deploy/sentinelle/vps/sentinelle-vps.{service,timer} /etc/systemd/system/
-   install -m 640 deploy/sentinelle/vps/sentinelle-vps.rules /etc/audit/rules.d/ && augenrules --load
+   install -m 644 deploy/vps/sentinelle-vps.{service,timer} /etc/systemd/system/
+   install -m 640 deploy/vps/sentinelle-vps.rules /etc/audit/rules.d/ && augenrules --load
    (umask 077 && read -rsp 'SENTINELLE_TOKEN : ' j && echo "SENTINELLE_TOKEN=$j" > /etc/sentinelle-vps.env)
    systemctl daemon-reload && systemctl enable --now sentinelle-vps.timer
    systemctl start sentinelle-vps.service && systemctl status sentinelle-vps.service --no-pager
