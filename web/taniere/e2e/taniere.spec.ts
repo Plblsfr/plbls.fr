@@ -205,6 +205,26 @@ test('l’accueil donne l’accès à une personne qui attend', async ({ page })
   expect(ecrits.map((e) => `${e.methode} ${e.chemin}`)).toContain('POST /api/aegis/v1/admin/accounts/kc-mallory/access')
 })
 
+test('l’accueil montre le service en panne et le NAS, et ce qui attend passe en premier sur téléphone', async ({ page }) => {
+  await simuler(page)
+  const site = (id: number, name: string, state: string) => ({ id, name, group: '', kind: 'http', target: 'https://exemple.fr', expected_status: null, expected_text: null, interval_s: 60, timeout_s: 5, public: true, active: true, state, since: AT, latency_ms: 12, error: null, checked_at: AT })
+  await page.route('**/api/vigie/api/monitors', (r) => r.fulfill({ json: [site(1, 'Entracte', 'up'), site(2, 'Voyages', 'down')] }))
+  await page.route('**/api/grenier/latest', (r) => r.fulfill({ json: { received_at: AT, age: 5, measurement: { horodatage: AT, pi: { temperatureC: 50, bridage: '0x0', chargeCpu: 0.2, ramUtiliseePct: 30, uptimeS: 9000 }, disques: [{ nom: 'A', temperatureC: 38, smartOk: true, secteursReallouees: 0, secteursEnAttente: 0 }, { nom: 'B', temperatureC: 41, smartOk: true, secteursReallouees: 0, secteursEnAttente: 0 }], volume: { totalOctets: 4e12, libreOctets: 3e12, erreursBtrfs: 0 }, onduleur: { etat: 'OL', batteriePct: 100, autonomieS: 2400 } } } }))
+  await page.goto('/')
+  const etat = page.getByRole('region', { name: 'État des serveurs' })
+  await expect(etat).toContainText('1 service en panne')
+  await expect(etat).toContainText('3 To sur 4 To')
+  await expect(etat).toContainText('41 °C')
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  await page.setViewportSize({ width: 390, height: 844 })
+  const haut = async (nom: string) => (await page.getByRole('region', { name: nom }).boundingBox())!.y
+  expect(await haut('À traiter')).toBeLessThan(await haut('État des serveurs'))
+  expect(await haut('État des serveurs')).toBeLessThan(await haut('Derniers évènements'))
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await etat.getByRole('link', { name: 'Voyages En panne' }).click()
+  await expect(page).toHaveURL(/surveillance=2/)
+})
+
 test('le menu tient sur un écran de 900 px de haut, le nom ouvre le compte', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await simuler(page)

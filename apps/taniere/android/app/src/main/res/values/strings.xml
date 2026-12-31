@@ -3,7 +3,10 @@
   <string name="nom" translatable="false">Tanière</string>
   <string name="tailscale" translatable="false">com.tailscale.ipn</string>
   <string name="absente_titre">Tanière ne répond pas</string>
-  <string name="absente_ouvrir">Tanière n’est joignable que par Tailscale. Vérifie qu’il est activé sur ce téléphone, puis réessaie. S’il l’est déjà, le serveur est peut-être arrêté.</string>
+  <string name="absente_sans_vpn">Tailscale n’est pas connecté sur ce téléphone. Active-le, puis reviens ici.</string>
+  <string name="absente_sans_vpn_pro">Cette appli est dans le profil professionnel, et Tailscale n’y est pas connecté. S’il l’est du côté personnel, il ne sert pas ici : connecte aussi celui du profil professionnel, ou installe Tanière du côté personnel.</string>
+  <string name="absente_muette">Un VPN est bien connecté sur ce téléphone, mais Tanière ne répond pas. Le serveur est peut-être arrêté, ou ce VPN n’est pas Tailscale.</string>
+  <string name="absente_en_erreur">Le serveur est joignable, mais il répond par une erreur (%1$d). Il redémarre peut-être : réessaie dans un moment.</string>
   <string name="absente_installer">Tanière n’est joignable que par Tailscale, et il n’est pas installé sur ce téléphone. Installe-le, connecte-toi, puis reviens ici.</string>
   <string name="reessayer">Réessayer</string>
   <string name="tailscale_ouvrir">Ouvrir Tailscale</string>
