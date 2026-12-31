@@ -11,6 +11,7 @@
     droits: () => import('./pages/Droits.svelte'),
     retours: () => import('./pages/Retours.svelte'),
     medias: () => import('./pages/Medias.svelte'),
+    entracte: () => import('./pages/Entracte.svelte'),
     machines: () => import('./pages/Machines.svelte'),
     deploiement: () => import('./pages/Deploiement.svelte'),
     services: () => import('./pages/Services.svelte'),

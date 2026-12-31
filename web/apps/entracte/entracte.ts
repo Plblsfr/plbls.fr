@@ -1,5 +1,4 @@
 import { hrefFilms } from './adresses'
-import type { ArrTitle } from './arr'
 import type { FilmItem } from './films'
 
 export interface EntracteMe {
@@ -31,43 +30,6 @@ export interface EntracteRequest {
   send_error?: string | null
   folder_kept?: boolean
   requesters?: { sub?: string; name: string; joined_at: string }[]
-}
-
-/** Réglages d'envoi proposés par Radarr ou Sonarr, et ceux qu'ils utilisent déjà le plus (`defaults`). */
-export interface SendOptions {
-  folders: { path: string; free: number | null }[]
-  profiles: { id: number; name: string }[]
-  tags: { id: number; label: string }[]
-  defaults: { folder: string | null; profile: number | null; tags: number[]; availability: string | null }
-}
-export interface SendChoice { folder: string; profile: number; tags: number[] }
-
-/** Choix présenté à l'ouverture : les réglages habituels de Radarr/Sonarr, à défaut les premiers proposés ; rien s'il manque un dossier ou un profil. */
-export function initialChoice(o: SendOptions, existing?: Pick<ArrTitle, 'folder' | 'profile' | 'tags'> | null): SendChoice | null {
-  const d = existing ?? o.defaults
-  const folder = o.folders.find((f) => f.path === d.folder) ?? o.folders[0]
-  const profile = o.profiles.find((p) => p.id === d.profile) ?? o.profiles[0]
-  if (!folder || !profile) return null
-  return { folder: folder.path, profile: profile.id, tags: (d.tags ?? []).filter((t) => o.tags.some((x) => x.id === t)) }
-}
-
-export function changedChoice(initial: SendChoice | null, choice: SendChoice | null): Partial<SendChoice> {
-  if (!initial || !choice) return {}
-  const tags = (l: number[]) => [...l].sort((a, b) => a - b).join()
-  return {
-    ...(choice.folder !== initial.folder ? { folder: choice.folder } : {}),
-    ...(choice.profile !== initial.profile ? { profile: choice.profile } : {}),
-    ...(tags(choice.tags) !== tags(initial.tags) ? { tags: choice.tags } : {}),
-  }
-}
-
-export const folderKept = (title: string, service: string) => `« ${title} » était déjà dans ${service} : son emplacement n’a pas été changé, pour ne déplacer aucun fichier. Change-le dans ${service} si besoin.`
-
-export function freeSpace(octets: number | null): string {
-  if (octets === null || octets < 0) return ''
-  const go = octets / 1024 ** 3
-  const texte = go >= 1000 ? `${(go / 1024).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} To` : `${Math.round(go).toLocaleString('fr-FR')} Go`
-  return `${texte} libres`
 }
 
 export interface SearchResult extends Partial<Omit<FilmItem, 'id' | 'kind' | 'title' | 'year'>> {
@@ -107,41 +69,6 @@ export interface RequestableSeries {
   seasons: RequestableSeason[]
 }
 
-export interface SyncStatus { source: string; succeeded_at: string | null; attempted_at: string | null; error: string | null }
-export interface EntracteStatus {
-  sync: SyncStatus[]
-  transcoding: { requested: string; active: string; message: string | null; running: number }
-  configured: { radarr: boolean; sonarr: boolean; tmdb: boolean; push: boolean }
-}
-
-export type IntroMode = 'manuel' | 'automatique'
-export type IntroState = 'jamais' | 'en_file' | 'en_cours' | 'trouvee' | 'rien' | 'erreur'
-export interface IntroSeason { number: number; episodes: number; found: number; outros?: number; state: IntroState; error: string | null; updated_at: string | null }
-export interface IntroSeries { id: string; title: string; year: number | null; seasons: IntroSeason[] }
-export interface IntroAdmin { mode: IntroMode; available: boolean; items: IntroSeries[] }
-export interface IntroSegment { debut: number; fin: number }
-export interface IntroEpisode { id: string; number: number; title: string; duration: number | null; intro: IntroSegment | null; outro: IntroSegment | null; outro_estimated?: boolean }
-export interface IntroDetail { id: string; seasons: { number: number; episodes: IntroEpisode[] }[] }
-
-const INTRO_LABEL: Record<IntroState, string> = {
-  jamais: 'Jamais analysée',
-  en_file: 'En file',
-  en_cours: 'Analyse en cours',
-  trouvee: 'Intro trouvée',
-  rien: 'Rien trouvé',
-  erreur: 'Erreur',
-}
-export const introLabel = (s: IntroSeason) => INTRO_LABEL[s.state] ?? s.state
-export const coverageTone = (n: number, total: number) => (total > 0 && n >= total ? 'ok' : n > 0 ? 'att' : 'dgr')
-export const introCoverage = (s: IntroSeason) => [
-  { label: 'Intro', n: s.found, tone: coverageTone(s.found, s.episodes) },
-  { label: 'Générique', n: s.outros ?? 0, tone: coverageTone(s.outros ?? 0, s.episodes) },
-]
-export const outroShare = (e: IntroEpisode) => (e.outro && e.duration ? Math.round((e.outro.debut / e.duration) * 100) : null)
-export const introTone = (s: IntroState) => (s === 'trouvee' ? 'ok' : s === 'erreur' ? 'dgr' : s === 'en_file' || s === 'en_cours' ? 'info' : '')
-export const introPending = (s: IntroSeries) => s.seasons.some((x) => x.state === 'en_file' || x.state === 'en_cours')
-export const introAnalysed = (s: IntroSeries) => s.seasons.some((x) => x.state !== 'jamais')
-
 export interface EntracteNotification { id: number; kind: string; request_id: string | null; title: string; body: string; created_at: string }
 
 export const TMDB_COURT = 'Affiches et résumés : TMDB'
@@ -162,11 +89,11 @@ export function seasonsLabel(r: Pick<EntracteRequest, 'kind' | 'seasons'>): stri
   return r.seasons.length === 1 ? `Saison ${r.seasons[0]}` : `Saisons ${r.seasons.join(', ')}`
 }
 
-export type RubriqueIcon = 'grid' | 'maison' | 'film' | 'tele' | 'ok' | 'bulle' | 'bouclier' | 'medaille' | 'telecharge' | 'reglages'
+export type RubriqueIcon = 'grid' | 'maison' | 'film' | 'tele' | 'ok' | 'bulle' | 'medaille' | 'telecharge' | 'reglages'
 export interface Rubrique { id: string | undefined; label: string; icon: RubriqueIcon; count: number; alerte: boolean }
 
 /** Rubriques d'Entracte selon les permissions : « Reprendre » vit dans l'accueil, la recherche dans l'en-tête. */
-export function rubriques(droits: EntracteMe['permissions'] | undefined, n: { movies: number; series: number; pending: number }): Rubrique[] {
+export function rubriques(droits: EntracteMe['permissions'] | undefined, n: { movies: number; series: number }): Rubrique[] {
   const liste: Rubrique[] = [
     { id: undefined, label: 'Accueil', icon: 'maison', count: 0, alerte: false },
     { id: 'catalogue', label: 'Catalogue', icon: 'grid', count: 0, alerte: false },
@@ -177,7 +104,6 @@ export function rubriques(droits: EntracteMe['permissions'] | undefined, n: { mo
   ]
   if (droits?.request) liste.push({ id: 'requests', label: 'Mes demandes', icon: 'bulle', count: 0, alerte: false })
   liste.push({ id: 'reglages', label: 'Réglages', icon: 'reglages', count: 0, alerte: false })
-  if (droits?.admin) liste.push({ id: 'admin', label: 'Administration', icon: 'bouclier', count: n.pending, alerte: n.pending > 0 })
   return liste
 }
 
@@ -197,12 +123,6 @@ export function requestSteps(state: RequestState): [RequestStep, RequestStep, Re
   if (state === 'acceptee') return ['fait', 'fait', 'vide']
   return ['fait', 'vide', 'vide']
 }
-
-/** Demandes acceptées dont l'envoi à Radarr ou Sonarr a échoué : elles attendent un renvoi. */
-export const failedSends = (items: EntracteRequest[]) => items.filter((r) => r.state === 'acceptee' && !r.sent && !!r.send_error)
-
-const SOURCES: Record<string, string> = { tmdb: 'TMDB', radarr: 'Radarr', sonarr: 'Sonarr' }
-export const sourceLabel = (source: string) => SOURCES[source] ?? source
 
 /** Présents d'abord (dans l'ordre de la bibliothèque), puis absents, que l'on peut demander. */
 export function splitSearch(items: SearchResult[]): { present: SearchResult[]; absent: SearchResult[] } {

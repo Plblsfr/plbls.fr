@@ -8,8 +8,15 @@ use crate::{entree::Entrant, etat::AppState, http::ok, signalements};
 
 type Garder = fn(&Value) -> bool;
 
-const SOURCES: [(&str, &str, &str, &str, Garder); 3] = [
+const SOURCES: [(&str, &str, &str, &str, Garder); 4] = [
     ("access", "aegis", "/v1/admin/access-requests", "", |_| true),
+    (
+        "requests",
+        "entracte",
+        "/admin/requests?state=en_attente",
+        "/items",
+        |_| true,
+    ),
     ("monitors", "vigie", "/api/monitors", "", |m| {
         m["state"] == "down"
     }),

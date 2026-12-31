@@ -14,7 +14,7 @@ async function simuler(page: Page) {
     const q = r.request()
     const chemin = decodeURIComponent(new URL(q.url()).pathname)
     if (chemin === '/api/moi') return r.fulfill({ json: MOI })
-    if (chemin === '/api/attente') return r.fulfill({ json: { total: 0, missing: [], access: [], reports: [], monitors: [], alerts: [] } })
+    if (chemin === '/api/attente') return r.fulfill({ json: { total: 0, missing: [], access: [], requests: [], reports: [], monitors: [], alerts: [] } })
     if (chemin === '/api/verrou/defi') return r.fulfill({ json: { passkey: null, otp: true } })
     if (chemin === '/api/verrou') { prouve = true; return r.fulfill({ status: 204 }) }
     if (chemin === '/api/essais/principal') {

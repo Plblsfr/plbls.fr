@@ -21,6 +21,7 @@ flowchart LR
 | [`transcodage.md`](transcodage.md) | lecture, HLS, charge du serveur, télé |
 | [`telechargements.md`](telechargements.md) | téléchargement du fichier original |
 | `web/apps/entracte` | interface |
+| `web/taniere/src/sections/entracte` | administration, dans [Tanière](../taniere/README.md) |
 
 ## Permissions
 
@@ -29,7 +30,7 @@ flowchart LR
 | `entracte:access` | bibliothèque, lecture, historique, notifications |
 | `entracte:request` | demander un titre absent |
 | `entracte:download` | télécharger le fichier original |
-| `entracte:admin` | demandes, Radarr et Sonarr, intros, activité |
+| `entracte:admin` | notification de chaque nouvelle demande, demandes en attente sans limite |
 
 ## Catalogue
 
@@ -102,7 +103,7 @@ stateDiagram-v2
 - Le dossier d'un titre qui a déjà des fichiers n'est jamais changé : Radarr ou Sonarr les perdrait de vue.
 - Une faute de frappe est rattrapée par TVmaze, qui ne reçoit que le texte cherché.
 
-L'administration couvre l'usage courant de Radarr et Sonarr : recherche, téléchargements bloqués, manquants, liste noire. Leurs réglages restent dans leurs interfaces ou dans [Régie](../regie/README.md).
+L'administration est la page « Entracte » de Tanière : les routes `/admin/…` n'acceptent que son jeton. Elle couvre l'usage courant de Radarr et Sonarr : recherche, téléchargements bloqués, manquants, liste noire. Leurs réglages restent dans leurs interfaces ou dans [Régie](../regie/README.md).
 
 ## Notifications
 
@@ -115,8 +116,8 @@ Estompe demande les titres et vérifie les droits de serveur à serveur (`ENTRAC
 ## Mise en service
 
 1. Base `entracte`, dossier des médias monté en lecture seule, Radarr et Sonarr joignables.
-2. Vault, `secret/entracte` : `AEGIS_TOKEN_ENTRACTE`, `ENTRACTE_STREAM_SECRET`, `ENTRACTE_SERVICE_TOKEN`, clés de Radarr, Sonarr et TMDB.
+2. Vault, `secret/entracte` : `AEGIS_TOKEN_ENTRACTE`, `ENTRACTE_STREAM_SECRET`, `ENTRACTE_SERVICE_TOKEN`, clés de Radarr, Sonarr et TMDB. `TANIERE_TOKEN` (`secret/commun`) pour l'administration.
 3. Webhooks de Radarr et Sonarr vers `/webhooks/radarr` et `/webhooks/sonarr`, jeton en mot de passe.
-4. Donner les permissions dans Administration › accès.
+4. Donner les permissions dans Tanière.
 
 Variables : [`variables.toml`](../../variables.toml).

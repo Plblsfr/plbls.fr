@@ -1,11 +1,8 @@
-import { entracteApi, filmsApi } from './api'
+import { filmsApi } from './api'
 import type { CatalogueItem } from './entracte'
 import { resumeKey, type FilmItem } from './films'
 
 export const RELECTURE_MS = 60_000
-export const SUIVI_ADMIN_MS = 120_000
-
-export interface Etape { section: string | undefined; admin: boolean }
 
 class FilmsState {
   movies = $state(0)
@@ -14,12 +11,10 @@ class FilmsState {
   resume = $state<FilmItem[]>([])
   readonly listes = new Map<string, { items: FilmItem[]; total: number }>()
   readonly catalogues = new Map<string, { items: CatalogueItem[]; page: number; encore: boolean; genres: string[]; le: number }>()
-  pending = $state(0)
   private luLe = 0
-  private suiviJusque = 0
   private tour = 0
 
-  async refresh(admin = false) {
+  async refresh() {
     this.luLe = Date.now()
     try {
       const [movies, series] = await Promise.all([
@@ -30,7 +25,6 @@ class FilmsState {
       this.movies = movies.total
       this.series = series.total
     } catch (e) { this.luLe = 0; throw e }
-    if (admin) this.pending = (await entracteApi.adminRequests({ state: 'en_attente' }).catch(() => ({ items: [] }))).items.length
   }
 
   async relire() {
@@ -43,12 +37,9 @@ class FilmsState {
     if (tour === this.tour) this.resume = items
   }
 
-  async naviguer(avant: Etape | null, vers: Etape) {
-    if (vers.section === 'watch') return
-    const maintenant = Date.now()
-    if (avant?.section === 'admin' && vers.section !== 'admin') this.suiviJusque = maintenant + SUIVI_ADMIN_MS
-    const perime = maintenant < this.suiviJusque || maintenant - this.luLe >= RELECTURE_MS
-    if (!avant || avant.section === 'watch' || avant.admin !== vers.admin || perime) await this.refresh(vers.admin)
+  async naviguer(avant: string | undefined | null, vers: string | undefined) {
+    if (vers === 'watch') return
+    if (avant === null || avant === 'watch' || Date.now() - this.luLe >= RELECTURE_MS) await this.refresh()
   }
 
   async retirerReprise(item: FilmItem) {

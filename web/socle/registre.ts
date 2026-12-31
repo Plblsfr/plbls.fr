@@ -59,7 +59,6 @@ export interface ServiceInscrit {
   espace(): Promise<{ default: Component<{ section?: string; id?: string; detail?: string; requete?: string }> }>
   onglets(section?: string, id?: string): LienService[]
   signal?(): { nombre?: number; pastille?: string }
-  relireSignal?(): Promise<void>
   veille?: { demarrer(): void; arreter(): void }
   reglages?: string[]
   motsDesPages?: Record<string, string>

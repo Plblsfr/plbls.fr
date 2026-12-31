@@ -234,7 +234,7 @@ services = ["aegis", "taniere"]
 
 [TANIERE_TOKEN]
 role = "Pour que Tanière parle aux autres services"
-services = ["aegis", "grenier", "regie", "sentinelle", "taniere", "vigie"]
+services = ["aegis", "entracte", "grenier", "regie", "sentinelle", "taniere", "vigie"]
 secret = true
 rotation_jours = 90
 
@@ -742,7 +742,7 @@ services = ["estompe"]
 
 [ENTRACTE_INTERNE_URL]
 role = "Adresse d'Entracte entre services"
-services = ["estompe"]
+services = ["estompe", "taniere"]
 
 [ERRORS_RETENTION_DAYS]
 role = "Jours gardés dans le journal des erreurs"

@@ -1,9 +1,10 @@
 <script lang="ts">
   import { Attente, Modal, Icon, Alerte, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from './api'
-  import { messageOf } from '../../socle/lib/ui'
+  import { messageOf } from '$socle/lib/ui'
   import { titleOf, type ArrTitle } from './arr'
-  import { changedChoice, freeSpace, initialChoice, type EntracteRequest, type SendChoice, type SendOptions } from './entracte'
+  import type { EntracteRequest } from '$apps/entracte/entracte'
+  import { changedChoice, freeSpace, initialChoice, type SendChoice, type SendOptions } from './entracte'
 
   let { request, onclose, ondone }: { request: EntracteRequest; onclose: () => void; ondone: (r: EntracteRequest) => void } = $props()
 

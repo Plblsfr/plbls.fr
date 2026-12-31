@@ -41,7 +41,7 @@ impl AppState {
         let http = commun::http::client(Duration::from_secs(10));
         let relais = reqwest::Client::builder()
             .connect_timeout(Duration::from_secs(5))
-            .read_timeout(Duration::from_secs(120))
+            .read_timeout(Duration::from_secs(165))
             .redirect(reqwest::redirect::Policy::none())
             .build()
             .expect("client HTTP");

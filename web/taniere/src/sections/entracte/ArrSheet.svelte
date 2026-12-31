@@ -1,8 +1,7 @@
 <script lang="ts">
   import { Attente, Icon, Modal, Alerte, Etiquette, Bouton, Interrupteur } from '@plbls/ui-svelte'
   import { entracteApi } from './api'
-  import { garderPlace } from '../../socle/lib/place.svelte'
-  import { messageOf, notify } from '../../socle/lib/ui'
+  import { messageOf, notify } from '$socle/lib/ui'
   import ArrRaisons from './ArrRaisons.svelte'
   import { bytes, episodeCode, eventLabel, eventTone, serviceName, since, titleLabel, titleState, type ArrEpisode, type ArrHistory, type ArrQueueItem, type ArrSeason, type ArrService, type ArrSheet, type ReleaseTarget } from './arr'
 
@@ -75,7 +74,7 @@
   }
 </script>
 
-<div class="film-page" use:garderPlace>
+<div class="ad-page">
   {#if !sheet}
     <div class="film-filters"><Bouton variante="contour" compact onclick={onclose}><Icon name="gauche" size={14} /> Retour</Bouton></div>
     <Attente titre="Cette fiche ne s’affiche pas" erreur={error} reessayer={load} />

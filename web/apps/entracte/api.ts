@@ -1,14 +1,10 @@
 import { call, requestAt } from '../../socle/http'
 import { ENTRACTE_URL, lectureApi, normaliser, positionEnregistree } from '../../socle/lecture/api'
-import type { ActivityHistoryItem, ActivitySystem, ActivityTasks, ActivityUsers } from './activite'
-import { releaseQuery, type ArrBlocked, type ArrError, type ArrHistory, type ArrImportFile, type ArrMissing, type ArrQueueItem, type ArrRelease, type ArrService, type ArrSheet, type ArrTitle, type ReleaseTarget } from './arr'
 import type { FilmBadge } from './badges'
-import type { EntracteMe, EntracteNotification, EntracteRequest, EntracteStatus, IntroAdmin, IntroDetail, IntroMode, RequestKind, RequestableSeries, SearchResult, SendChoice, SendOptions } from './entracte'
-import type { FilmItem, FilmReject } from './films'
+import type { EntracteMe, EntracteNotification, EntracteRequest, RequestKind, RequestableSeries, SearchResult } from './entracte'
+import type { FilmItem } from './films'
 
 export const entracteOn = () => !!ENTRACTE_URL
-
-const DELAI_RECHERCHE = 180_000
 
 const enc = encodeURIComponent
 const blobAt = async (base: string, path: string) => (await call(base, 'GET', path)).blob()
@@ -56,7 +52,6 @@ export const filmsApi = {
     return blobAt(ENTRACTE_URL, `/titles/${enc(id)}/image?type=${type === 'fond' ? 'backdrop' : 'poster'}&w=${width(w)}`)
   },
   badges: () => eget<{ items: FilmBadge[] }>('/badges'),
-  rejects: () => eget<{ items: FilmReject[] }>('/admin/rejected'),
 }
 
 export const entracteApi = {
@@ -67,39 +62,6 @@ export const entracteApi = {
   poster: (url: string) => imageAt(ENTRACTE_URL, url),
   request: (b: { kind: RequestKind; tmdb_id: number; seasons?: number[] }) => esend<EntracteRequest>('POST', '/requests', b),
   mine: () => eget<{ items: EntracteRequest[] }>('/requests/mine'),
-  adminRequests: (f: Record<string, string>) => eget<{ items: EntracteRequest[] }>(`/admin/requests?${new URLSearchParams(Object.entries(f).filter(([, v]) => v))}`),
-  sendOptions: (kind: RequestKind) => eget<SendOptions>(`/admin/requests/options?kind=${kind}`),
-  accept: (id: string, choice?: Partial<SendChoice>) => esend<EntracteRequest>('POST', `/admin/requests/${enc(id)}/accept`, choice),
-  refuse: (id: string, reason: string) => esend<EntracteRequest>('POST', `/admin/requests/${enc(id)}/refuse`, { reason }),
-  status: () => eget<EntracteStatus>('/admin/status'),
-  sync: () => esend<void>('POST', '/admin/sync'),
-  activityTasks: () => eget<ActivityTasks>('/admin/activity/tasks'),
-  activityStopTranscode: (id: number) => esend<void>('DELETE', `/admin/activity/transcodes/${id}`),
-  activityHistory: (user = '') => eget<{ items: ActivityHistoryItem[] }>(`/admin/activity/history?${new URLSearchParams(user ? { user } : {})}`),
-  activityUsers: () => eget<ActivityUsers>('/admin/activity/users'),
-  activitySystem: () => eget<ActivitySystem>('/admin/activity/system'),
-  intros: () => eget<IntroAdmin>('/admin/intros'),
-  introMode: (mode: IntroMode) => esend<{ mode: IntroMode }>('PUT', '/admin/intros/mode', { mode }),
-  introDetail: (id: string) => eget<IntroDetail>(`/admin/intros/titles/${enc(id)}`),
-  introAnalyze: (id: string, season?: number) => esend<{ queued: number }>('POST', `/admin/intros/titles/${enc(id)}/analyze`, season == null ? {} : { season }),
-  introClear: (id: string) => esend<void>('DELETE', `/admin/intros/titles/${enc(id)}`),
-  arrTitles: () => eget<{ items: ArrTitle[]; errors: ArrError[]; services: Record<ArrService, boolean> }>('/admin/arr/titles'),
-  arrAdd: (service: ArrService, b: { tmdb_id: number; folder?: string; profile?: number; tags?: number[]; seasons?: number[]; search?: boolean }) => esend<{ folder_kept: boolean }>('POST', `/admin/arr/${service}/titles`, b),
-  arrSheet: (service: ArrService, id: number) => eget<ArrSheet>(`/admin/arr/${service}/titles/${id}`),
-  arrUpdate: (service: ArrService, id: number, b: { monitored?: boolean; profile?: number; monitor_new?: boolean; seasons?: { number: number; monitored: boolean }[] }) => esend<ArrSheet>('PUT', `/admin/arr/${service}/titles/${id}`, b),
-  arrDelete: (service: ArrService, id: number, o: { files: boolean; exclude: boolean; reason: string }) => esend<void>('DELETE', `/admin/arr/${service}/titles/${id}?${new URLSearchParams({ files: String(o.files), exclude: String(o.exclude), reason: o.reason })}`),
-  arrMonitorEpisodes: (episodes: number[], monitored: boolean) => esend<void>('PUT', '/admin/arr/sonarr/episodes/monitor', { episodes, monitored }),
-  arrSearch: (service: ArrService, b: { title?: number; season?: number; episodes?: number[]; missing?: boolean }) => esend<void>('POST', `/admin/arr/${service}/search`, b),
-  arrReleases: (t: ReleaseTarget) => requestAt<{ items: ArrRelease[] }>(ENTRACTE_URL, 'GET', `/admin/arr/${t.service}/releases?${releaseQuery(t)}`, undefined, { delai: DELAI_RECHERCHE }),
-  arrGrab: (service: ArrService, r: Pick<ArrRelease, 'guid' | 'indexer_id'>) => requestAt<void>(ENTRACTE_URL, 'POST', `/admin/arr/${service}/releases`, { guid: r.guid, indexer_id: r.indexer_id }, { delai: DELAI_RECHERCHE }),
-  arrQueue: () => eget<{ items: ArrQueueItem[]; errors: ArrError[] }>('/admin/arr/queue'),
-  arrRemove: (service: ArrService, id: number, o: { blocklist: boolean; search: boolean }) => esend<void>('DELETE', `/admin/arr/${service}/queue/${id}?blocklist=${o.blocklist}&search=${o.search}`),
-  arrImportable: (service: ArrService, id: number) => eget<{ items: ArrImportFile[] }>(`/admin/arr/${service}/queue/${id}/import`),
-  arrImport: (service: ArrService, id: number, files: string[]) => esend<{ files: number }>('POST', `/admin/arr/${service}/queue/${id}/import`, { files }),
-  arrMissing: () => eget<{ items: ArrMissing[]; totals: Partial<Record<ArrService, number>>; errors: ArrError[] }>('/admin/arr/missing'),
-  arrHistory: (f: { service?: ArrService; title?: number } = {}) => eget<{ items: ArrHistory[]; errors: ArrError[] }>(`/admin/arr/history?${new URLSearchParams(Object.entries(f).map(([k, v]) => [k, String(v)]))}`),
-  arrBlocklist: () => eget<{ items: ArrBlocked[]; errors: ArrError[] }>('/admin/arr/blocklist'),
-  arrUnblock: (service: ArrService, id: number) => esend<void>('DELETE', `/admin/arr/${service}/blocklist/${id}`),
   pushKey: () => eget<{ key: string }>('/push/key'),
   pushSubscribe: (sub: PushSubscriptionJSON) => esend<void>('PUT', '/push/subscription', sub),
   pushUnsubscribe: (endpoint: string) => esend<void>('DELETE', '/push/subscription', { endpoint }),

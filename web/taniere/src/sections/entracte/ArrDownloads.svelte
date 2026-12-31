@@ -1,9 +1,9 @@
 <script lang="ts">
   import { Attente, Icon, confirmer, EtatVide, Segments, Etiquette, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from './api'
-  import { Lecture } from '../../socle/lib/lecture.svelte'
-  import { router } from '../../socle/lib/route.svelte'
-  import { notify } from '../../socle/lib/ui'
+  import { Lecture } from '$socle/lib/lecture.svelte'
+  import { router } from '$socle/lib/route.svelte'
+  import { notify } from '$socle/lib/ui'
   import ArrImport from './ArrImport.svelte'
   import ArrRaisons from './ArrRaisons.svelte'
   import { bytes, eventLabel, eventTone, queueLabel, queueTone, serviceName, since, titleLabel, type ArrBlocked, type ArrError, type ArrHistory, type ArrQueueItem, type ArrService } from './arr'

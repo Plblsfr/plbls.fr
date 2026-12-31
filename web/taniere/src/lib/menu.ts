@@ -11,6 +11,7 @@ export const MENU: { groupe: string; pages: Page[] }[] = [
   ] },
   { groupe: 'Les médias', pages: [
     { id: 'medias', nom: 'Médias', icone: 'film', onglets: [['outils', 'Outils'], ['telechargements', 'Téléchargements'], ['cross-seeds', 'Cross-seeds'], ['depots', 'Dépôts'], ['fiche', 'Fiche technique']] },
+    { id: 'entracte', nom: 'Entracte', icone: 'tele', onglets: [['demandes', 'Demandes'], ['telechargements', 'Téléchargements'], ['manquants', 'Manquants'], ['catalogue', 'Catalogue'], ['ecartes', 'Fichiers écartés'], ['intros', 'Intros'], ['activite', 'Activité']] },
   ] },
   { groupe: 'Les serveurs', pages: [
     { id: 'machines', nom: 'Machines', icone: 'boite', onglets: [['nas', 'NAS'], ['surveillances', 'Surveillances'], ['serveur', 'Serveur']] },

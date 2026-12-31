@@ -48,7 +48,7 @@ async function simuler(page: Page, moi: (r: Route) => Promise<void> = (r) => r.f
     const chemin = new URL(q.url()).pathname
     if (q.method() !== 'GET') ecrits.push({ methode: q.method(), chemin, corps: q.postDataJSON() })
     if (chemin === '/api/moi') return moi(r)
-    if (chemin === '/api/attente') return r.fulfill({ json: { total: demandes.length, missing: [], access: demandes, reports: [], monitors: [], alerts: [] } })
+    if (chemin === '/api/attente') return r.fulfill({ json: { total: demandes.length, missing: [], access: demandes, requests: [], reports: [], monitors: [], alerts: [] } })
     if (chemin === '/api/aegis/v1/admin/accounts/kc-mallory/access') { demandes = []; return r.fulfill({ json: { can_enter: true } }) }
     if (chemin === '/api/aegis/v1/admin/catalog') return r.fulfill({ json: { apps: [{ key: 'tirelire', name: 'Tirelire', permissions: [permission('access', 'Ouvrir Tirelire')], resource_types: [] }] } })
     if (chemin === '/api/aegis/v1/admin/roles') return r.fulfill({ json: [ROLE] })
