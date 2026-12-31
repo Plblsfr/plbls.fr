@@ -1518,6 +1518,20 @@ async fn donner_l_acces_d_un_coup_et_voir_qui_ne_peut_pas_entrer() {
         );
     }
     assert_eq!(vus.iter().filter(|(_, e)| *e).count(), 3, "{vus:?}");
+    for (sub, roles) in [
+        ("alice", json!(["Messagerie"])),
+        ("bob", json!(["Messagerie"])),
+        ("chloe", json!(["Messagerie"])),
+        ("elsa", json!([])),
+    ] {
+        let c = v["accounts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["sub"] == sub)
+            .unwrap();
+        assert_eq!(c["roles"], roles, "{sub}");
+    }
 
     let v = b
         .admin("POST", "/v1/admin/accounts/mallory/access", None)

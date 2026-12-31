@@ -1,7 +1,7 @@
 import { pluriel, type IconName } from '@plbls/ui-svelte'
 import { SUPPRESSION_COMPTE } from '$socle/lib/signalements'
 import { messageOf } from '$socle/lib/ui'
-import type { DemandeAcces, Report } from '$apps/estompe/lib/types'
+import type { DemandeAcces, Report, ReportStatus } from '$apps/estompe/lib/types'
 import { seasonsLabel, type EntracteRequest } from '$apps/entracte/entracte'
 import type { Anomalie } from '../sections/sentinelle/api'
 import type { Surveillance } from '../sections/vigie/api'
@@ -18,6 +18,8 @@ const RIEN: Attentes = { total: 0, missing: [], access: [], requests: [], report
 const ILLISIBLES: Record<string, string> = { access: 'les demandes d’accès', requests: 'les demandes d’Entracte', reports: 'les retours', monitors: 'les surveillances', alerts: 'la sécurité' }
 
 export const SERVICES: Record<string, string> = { estompe: 'Plbls', entracte: 'Entracte', sablier: 'Stats', tirelire: 'Tirelire', pellicule: 'Pellicule', escale: 'Voyages' }
+
+export const TONS_RETOUR: Record<ReportStatus, string> = { new: 'info', in_progress: 'att', resolved: 'ok', rejected: 'dgr', duplicate: '' }
 
 export const phraseDemande = (d: Pick<DemandeAcces, 'name' | 'permission'>) =>
   d.permission === PLBLS ? `${d.name} voudrait entrer dans Plbls` : `${d.name} demande l'accès à ${SERVICES[d.permission.split(':')[0]] ?? d.permission}`

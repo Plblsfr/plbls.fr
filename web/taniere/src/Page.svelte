@@ -8,8 +8,6 @@
   const ECRANS: Record<string, () => Promise<{ default: Component<any> }>> = {
     accueil: () => import('./pages/Accueil.svelte'),
     personnes: () => import('./pages/Personnes.svelte'),
-    droits: () => import('./pages/Droits.svelte'),
-    retours: () => import('./pages/Retours.svelte'),
     medias: () => import('./pages/Medias.svelte'),
     entracte: () => import('./pages/Entracte.svelte'),
     machines: () => import('./pages/Machines.svelte'),

@@ -120,7 +120,7 @@ test('verrouillée : la clé d’accès ou le code ouvre, et le bouton referme',
   const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true } })
   let passkey: unknown = null
   await page.route('**/api/verrou/defi', (r) => r.fulfill({ json: { passkey, otp: true } }))
-  await page.goto('http://localhost:4330/#/droits')
+  await page.goto('http://localhost:4330/#/personnes/roles')
   await expect(page.getByRole('heading', { name: 'Tanière est verrouillée' })).toBeVisible()
   await expect(page.getByRole('navigation')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Déverrouiller', exact: true })).toHaveCount(0)
@@ -240,9 +240,36 @@ test('le menu tient sur un écran de 900 px de haut, le nom ouvre le compte', as
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 })
 
+test('la liste des comptes reste à côté de la fiche, et garde la recherche', async ({ page }) => {
+  await simuler(page)
+  const compte = (sub: string, display_name: string, p = {}) => ({ sub, display_name, email: null, last_seen_at: AT, in_keycloak: true, suspended: false, roles_count: 0, groups_count: 0, allows_count: 0, denies_count: 0, can_enter: true, roles: [], ...p })
+  const comptes = [compte('kc-mallory', 'Mallory', { can_enter: false, roles: undefined, email: 'mallory@exemple.fr' }), compte('kc-sarah', 'Sarah', { roles: ['Budget', 'Famille'] })]
+  await page.route('**/api/aegis/v1/admin/accounts**', (r) => {
+    const sub = new URL(r.request().url()).pathname.split('/')[6]
+    const account = comptes.find((c) => c.sub === sub)
+    if (!sub) return r.fulfill({ json: { accounts: comptes, total: 2, from_keycloak: 0 } })
+    return r.fulfill({ json: r.request().url().endsWith('/effective') ? { account, permissions: [] } : { account, bindings: [], groups: [], rules: [], group_bindings: [] } })
+  })
+  await page.route('**/api/aegis/v1/admin/audit**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/admin/signalements**', (r) => r.fulfill({ json: [{ id: 's1', title: 'Le son se coupe', author: 'Sarah', status: 'new', created_at: AT, service: 'estompe', category: 'vocal', platform: 'android', duplicate_of: null, seen: false }] }))
+  await page.goto('/#/personnes?q=a')
+  const liste = page.getByRole('navigation', { name: 'Comptes' })
+  await expect(liste.getByRole('link', { name: /Mallory.*mallory@exemple\.fr.*Demande/ })).toHaveAttribute('aria-current', 'page')
+  await liste.getByRole('link', { name: /Sarah.*Budget, Famille/ }).click()
+  await expect(page).toHaveURL(/personnes\/comptes\/kc-sarah\?q=a$/)
+  await expect(page.getByRole('heading', { name: 'Sarah' })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Le son se coupe/ })).toHaveAttribute('href', '#/personnes/retours?signalement=s1')
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(liste).toBeHidden()
+  await page.getByRole('link', { name: 'Comptes', exact: true }).last().click()
+  await expect(liste).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Sarah' })).toBeHidden()
+})
+
 test('un interrupteur donne un service à un rôle', async ({ page }) => {
   const ecrits = await simuler(page)
-  await page.goto('/#/droits')
+  await page.goto('/#/personnes/roles')
   await page.getByRole('checkbox', { name: 'Tirelire' }).click()
   await page.getByRole('button', { name: 'Enregistrer' }).click()
   await expect.poll(() => ecrits.find((e) => e.methode === 'PUT')).toMatchObject({ chemin: '/api/aegis/v1/admin/roles/r1', corps: { name: 'Budget', rules: [{ permission: 'tirelire:access', resource: '*', effect: 'allow' }] } })
@@ -522,11 +549,11 @@ test('serveur : ménage réglé puis lancé, proxy changé puis redémarré', as
   ])
 })
 
-test('axe : accueil, droits, déploiement, services, variables et terminal', async ({ page }) => {
+test('axe : accueil, personnes, rôles, retours, déploiement, services, variables et terminal', async ({ page }) => {
   await simuler(page)
   await simulerService(page)
   await simulerServeur(page)
-  for (const h of ['/', '/#/machines/serveur', '/#/droits', '/#/deploiement', '/#/services', '/#/services/services/u1', '/#/variables', '/#/terminal']) {
+  for (const h of ['/', '/#/machines/serveur', '/#/personnes', '/#/personnes/roles', '/#/personnes/retours', '/#/deploiement', '/#/services', '/#/services/services/u1', '/#/variables', '/#/terminal']) {
     await page.goto(h)
     await expect(page.locator('.ad-page')).toBeVisible()
     await page.waitForTimeout(400)

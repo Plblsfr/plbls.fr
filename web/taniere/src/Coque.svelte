@@ -21,8 +21,8 @@
   const ici = $derived(lieu())
   const page = $derived(pageDe(ici.page))
   const onglet = $derived(ongletDe(page, ici.onglet))
-  const dedans = $derived(ici.page === 'personnes' && ici.onglet)
-  const comptes = $derived<Record<string, number>>({ accueil: aTraiter.attentes.total, retours: aTraiter.attentes.reports.length, personnes: aTraiter.attentes.access.length, securite: aTraiter.attentes.alerts.length, machines: aTraiter.attentes.monitors.length, entracte: aTraiter.attentes.requests.length })
+  const comptes = $derived<Record<string, number>>({ accueil: aTraiter.attentes.total, personnes: aTraiter.attentes.access.length + aTraiter.attentes.reports.length, securite: aTraiter.attentes.alerts.length, machines: aTraiter.attentes.monitors.length, entracte: aTraiter.attentes.requests.length })
+  const parOnglet = $derived<Record<string, number>>(page.id === 'personnes' ? { comptes: aTraiter.attentes.access.length, retours: aTraiter.attentes.reports.length } : {})
   const titre = $derived(complement.partie.titre ?? page.nom)
   let compte = $state<HTMLElement>()
   const ouvrirCompte = () => menuFrom(compte!, [
@@ -66,12 +66,12 @@
   <button class="ad-voile" aria-label="Fermer le menu" onclick={() => (menu = false)}></button>
   <div class="ad-main">
     <EntetePage {...complement.partie} {titre} onmenu={() => (menu = true)} nonLus={aTraiter.attentes.total} />
-    {#if page.onglets && !dedans}
-      <div class="ad-onglets"><Segments mode="liens" apparence="onglets" label={page.nom} valeur={onglet} options={page.onglets.map(([id, nom]) => ({ valeur: id, label: nom, href: hrefs.page(page.id, id) }))} /></div>
+    {#if page.onglets}
+      <div class="ad-onglets"><Segments mode="liens" apparence="onglets" label={page.nom} valeur={onglet} options={page.onglets.map(([id, nom]) => ({ valeur: id, label: nom, compte: parOnglet[id] || undefined, href: hrefs.page(page.id, id) }))} /></div>
     {/if}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <main class="ad-defile" id="contenu" tabindex="0" aria-label={titre} use:garderPlace>
-      {#key `${page.id}/${onglet}/${dedans}`}<Page page={page.id} {onglet} {ici} />{/key}
+      {#key `${page.id}/${onglet}`}<Page page={page.id} {onglet} {ici} />{/key}
     </main>
   </div>
 </div>
