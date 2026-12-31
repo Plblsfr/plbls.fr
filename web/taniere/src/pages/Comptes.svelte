@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { Attente, EtatVide, Etiquette, Icon, Segments } from '@plbls/ui-svelte'
+  import { Attente, EtatVide, Etiquette, Segments } from '@plbls/ui-svelte'
   import { completerEntete } from '$socle/lib/entete.svelte'
   import Avatar from '../components/Avatar.svelte'
+  import ListeFiche from '../components/ListeFiche.svelte'
   import { charger, enc, nomPersonne, type CompteResume, type PageComptes } from '../lib/acces.svelte'
   import { aTraiter } from '../lib/atraiter.svelte'
   import { hrefs, router } from '../lib/route.svelte'
@@ -22,8 +23,8 @@
 </script>
 
 <div class="ad-page">
-  <div class="cote" class:detail={!!sub}>
-    <div class="ad-col liste">
+  <ListeFiche ouverte={!!sub} retour={{ label: 'Comptes', href: lien() }}>
+    {#snippet gauche()}
       <Segments label="Filtrer les personnes" valeur={etat} onchange={(v: string) => router.regler({ etat: v })} options={[{ valeur: '', label: 'Tous', compte: tous.length }, { valeur: 'dehors', label: 'Pas d’accès', compte: tous.filter(GARDE.dehors).length }, { valeur: 'suspendus', label: 'Suspendus', compte: tous.filter(GARDE.suspendus).length }]} />
       {#if !page.data}<Attente erreur={page.error} reessayer={page.reload} />
       {:else if liste.length}
@@ -41,27 +42,7 @@
         </nav>
         {#if page.data.total > tous.length}<p class="v-note">{tous.length} sur {page.data.total} : écris un nom pour trouver les autres.</p>{/if}
       {:else}<EtatVide icone="gens">{recherche || etat ? 'Personne ne correspond.' : 'Personne pour l’instant : chacun apparaît à sa première connexion.'}</EtatVide>{/if}
-    </div>
-    <div class="ad-col fiche">
-      <a class="plbls-button plbls-button--compact plbls-button--discret retour" href={lien()}><Icon name="gauche" size={16} />Comptes</a>
-      {#if choisi}{#key choisi}<FichePersonne sub={choisi} onchange={page.reload} />{/key}{/if}
-    </div>
-  </div>
+    {/snippet}
+    {#snippet droite()}{#if choisi}{#key choisi}<FichePersonne sub={choisi} onchange={page.reload} />{/key}{/if}{/snippet}
+  </ListeFiche>
 </div>
-
-<style>
-  .cote { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 24px; align-items: start; }
-  .liste { position: sticky; top: 22px; max-height: calc(100dvh - 150px); }
-  .liste > :global(.v-seg) { flex: none; align-self: flex-start; }
-  .liste nav { overflow-y: auto; scrollbar-width: thin; }
-  .liste .ad-l { flex-wrap: nowrap; padding-inline: 14px; }
-  .liste .ad-l > .t { flex-basis: 0; }
-  .retour { display: none; align-self: flex-start; }
-  @container adm (max-width: 752px) {
-    .cote { grid-template-columns: minmax(0, 1fr); }
-    .liste { position: static; max-height: none; }
-    .liste .ad-l.sel { background: none; }
-    .cote.detail .liste, .cote:not(.detail) .fiche { display: none; }
-    .retour { display: inline-flex; }
-  }
-</style>

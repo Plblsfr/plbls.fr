@@ -68,8 +68,8 @@ flowchart LR
 | Médias › Partage | cross-seeds, dépôts et fiche technique (Régie) |
 | Médias › Serveur | activité d'Entracte, outils de Régie |
 | Machines | NAS ([Grenier](../grenier/README.md)), surveillances ([Vigie](../vigie/README.md)), ménage Docker et proxy, ci-dessous |
-| Déploiement, Variables | Coolify, ci-dessous |
-| Services | état, journal, démarrage, redémarrage, arrêt et commande, ci-dessous |
+| Services › État | un service à la fois : journal, démarrage, redémarrage, arrêt, commande, sauvegardes, ses variables, son compose |
+| Services › Déploiement, Composes, Variables | Coolify, ci-dessous |
 | Terminal | SSH du serveur, ci-dessous |
 | Bases de données | serveurs PostgreSQL, ci-dessous |
 | Sécurité, Journal | [Sentinelle](../sentinelle/README.md), changements de droits |
@@ -110,7 +110,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  P[Page Services] -->|état, journal, démarrer, redémarrer, arrêter| T[Tanière]
+  P[Services › État] -->|état, journal, démarrer, redémarrer, arrêter| T[Tanière]
   P -->|commande, après une preuve récente| T
   T -->|API| C[Coolify]
   C -->|tâche ponctuelle| D[Conteneur]
@@ -119,7 +119,7 @@ flowchart LR
 - Une commande passe par une tâche désactivée de Coolify, « Commande de Tanière », lancée une fois puis supprimée. Si la page se ferme avant la fin, la prochaine commande du même service la supprime. Une seule commande à la fois par service.
 - Le journal de Tanière garde le service, le conteneur et le premier mot de la commande, jamais la suite.
 - Arrêter un service retire ses conteneurs : leur journal est perdu. Sans security ou Keycloak, Tanière ne s'ouvre plus : redémarrer depuis Coolify.
-- Tanière ne s'arrête pas elle-même : passer par Déploiement.
+- Tanière ne s'arrête pas elle-même : passer par Services › Déploiement.
 
 ### Sauvegarde des fichiers
 
@@ -227,7 +227,7 @@ flowchart LR
 3. Vault, `secret/commun` : `TANIERE_TOKEN` (`openssl rand -hex 32`), puis dans les variables de la stack.
 4. Coolify : un jeton d'API aux droits `read`, `read:sensitive`, `write`, `delete` et `deploy`, sur toutes les ressources de l'équipe (un jeton limité à des projets n'ouvre ni Machines › Serveur ni l'essai des sauvegardes), dans `COOLIFY_TOKEN`, et l'adresse de Coolify dans `TANIERE_COOLIFY_URL`,
    posés dans les variables de la ressource. Pas `COOLIFY_URL` : Coolify y écrit toujours l'adresse du service qu'il déploie, donc celle de Tanière.
-   Sans eux, tout marche sauf les pages Déploiement et Variables.
+   Sans eux, tout marche sauf la page Services.
 5. GitHub : un jeton à accès précis, limité à ce dépôt, droit « Contents » en lecture seule, dans `TANIERE_DEPOT_TOKEN`. Sans lui, la page Variables et les composes sont fermés.
 6. Domaines : `taniere.plbls.fr` vers `taniere` port 8080, joignable par Tailscale seulement ; `api.plbls.fr/taniere` vers le port 8081, public, chemin
    retiré comme pour les autres API.
