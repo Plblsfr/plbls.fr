@@ -25,9 +25,9 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 ### Corrections
 
 - [x] Vocal net sur téléphone verrouillé ou en arrière-plan. La réduction de bruit renforcée, trop lourde quand Android ralentit l'app, se met en pause en arrière-plan ; celle du navigateur reste active. Non vérifié : essai sur un vrai téléphone.
-- [x] Composes acceptés par Coolify. Plus de variable qu'il refuse dans les volumes et les réseaux. Non vérifié : déploiement réel.
 - [x] Haut-parleur ou écouteur en vocal sur Android. Un bouton choisit la sortie, l'écran s'éteint à l'oreille, le choix est gardé ; les touches de volume règlent le son réellement joué. Non vérifié : essai sur un vrai téléphone.
 - [x] Clé d'accès dans l'appli Android de Tanière. L'appli accepte les clés d'accès à la connexion et au verrou. Page de connexion : bouton « Se connecter » à sa place, apostrophes, textes en français, sélecteur de thème dans son cadre. Non vérifié : sur un vrai téléphone.
+- [x] Composes acceptés par Coolify, sans variable dans les volumes ni les réseaux. Noms des réseaux et des volumes, dossiers du serveur et chemins des conteneurs y sont écrits en clair. Non vérifié : déploiement réel.
 
 ## api 1.7.1 / applis 1.23.0 - 2026-12-30
 
