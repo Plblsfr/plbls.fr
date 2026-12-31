@@ -6,6 +6,7 @@ pub mod api;
 pub mod arrivee;
 pub mod audit;
 pub mod blob;
+pub mod blocages;
 pub mod catalogue;
 pub mod config;
 pub mod db;

@@ -245,3 +245,5 @@ export const platform: Platform = new Proxy({} as Platform, {
     return current[k as keyof Platform]
   },
 })
+
+export const reportPlatform = () => { const p = platform.id(); return ['windows', 'macos', 'linux'].includes(p) ? 'desktop' : p }

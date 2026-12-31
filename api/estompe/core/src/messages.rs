@@ -17,7 +17,7 @@ use utoipa_axum::router::OpenApiRouter;
 
 use crate::{
     api::ActiveUser,
-    audit, emoji,
+    audit, blocages, emoji,
     gestion_roles::premier_parametre,
     http::{decode, write_err, write_json},
     openapi,
@@ -67,11 +67,12 @@ pub struct Conv {
     pub slowmode: i32,
     pub user_limit: i32,
     pub perms: Perm,
+    pub bloque: bool,
 }
 
 impl Conv {
     pub fn peut(&self, p: Perm) -> bool {
-        self.channel_id.is_none() || roles::contient(self.perms, p)
+        !self.bloque && (self.channel_id.is_none() || roles::contient(self.perms, p))
     }
 }
 
@@ -156,6 +157,7 @@ const DOC: &[Doc] = &[
         &[
             ("200", "ok"),
             ("400", "self_dm"),
+            ("403", "`blocked` : une des deux personnes a bloqué l'autre"),
             ("404", "user_not_found"),
             ("429", "`rate_limited` : 10 / min"),
         ],
@@ -175,6 +177,7 @@ const DOC: &[Doc] = &[
         "Envoyer un message privé",
         &[
             ("201", "Créé"),
+            ("403", "`blocked` : une des deux personnes a bloqué l'autre"),
             ("404", "Introuvable, ou non visible par l'utilisateur"),
             ("429", "too_many_messages"),
         ],
@@ -345,6 +348,7 @@ pub async fn conv_de_tout_salon(state: &AppState, cid: &str, user: &str) -> Resu
         slowmode,
         user_limit,
         perms: 0,
+        bloque: false,
     };
     avec_droits(state, &mut conv, user).await?;
     Ok(conv)
@@ -363,6 +367,7 @@ pub async fn conv_du_dm(pool: &PgPool, id: &str, user: &str) -> Result<Conv, Res
     .await
     .map_err(bd)?
     .ok_or_else(introuvable)?;
+    let bloque = blocages::dans_le_dm(pool, &id).await.map_err(bd)?;
     Ok(Conv {
         channel_id: None,
         server_id: None,
@@ -371,6 +376,7 @@ pub async fn conv_du_dm(pool: &PgPool, id: &str, user: &str) -> Result<Conv, Res
         slowmode: 0,
         user_limit: 0,
         perms: 0,
+        bloque,
     })
 }
 
@@ -403,6 +409,10 @@ pub async fn conv_du_message(
     .await
     .map_err(bd)?
     .ok_or_else(introuvable)?;
+    let bloque = match &dm {
+        Some(dm) => blocages::dans_le_dm(pool, dm).await.map_err(bd)?,
+        None => false,
+    };
     let mut conv = Conv {
         channel_id: salon,
         server_id: serveur,
@@ -411,6 +421,7 @@ pub async fn conv_du_message(
         slowmode,
         user_limit: 0,
         perms: 0,
+        bloque,
     };
     avec_droits(state, &mut conv, user).await?;
     Ok((conv, auteur))

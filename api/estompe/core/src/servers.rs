@@ -68,6 +68,7 @@ pub fn router() -> OpenApiRouter<AppState> {
         .route("/server-invites/{code}/join", post(rejoindre))
         .merge(crate::gestion_roles::router())
         .merge(crate::moderation::router())
+        .merge(crate::blocages::router())
         .merge(crate::messages::router())
         .merge(crate::sondages::router())
         .merge(crate::mentions::router())

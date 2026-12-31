@@ -14,6 +14,7 @@ use axum::{
 use decision::{Evenement, Lieu, Notification, Reglages, decider};
 use estompe_core::{
     api::ActiveUser,
+    blocages,
     http::{champ, champ_texte, decode, internal, write_err, write_json},
     messages::{Conv, EvenementMessage, participants},
     openapi,
@@ -244,6 +245,7 @@ impl Service {
                     slowmode: 0,
                     user_limit: 0,
                     perms: 0,
+                    bloque: false,
                 };
                 match participants(pool, &conv).await {
                     Ok(p) => p,
@@ -258,8 +260,15 @@ impl Service {
             Some(salon) => nom_du_salon(pool, salon).await,
             None => String::new(),
         };
+        let bloqueurs = match blocages::qui_bloquent(pool, e.auteur_id()).await {
+            Ok(b) => b,
+            Err(err) => {
+                tracing::warn!("notify : blocages : {err}");
+                return;
+            }
+        };
         for id in destinataires {
-            if id == e.auteur_id() || statut(pool, &id).await == "dnd" {
+            if id == e.auteur_id() || bloqueurs.contains(&id) || statut(pool, &id).await == "dnd" {
                 continue;
             }
             let reglages = match reglages(pool, &id).await {
@@ -1006,6 +1015,7 @@ mod tests {
                 slowmode: 0,
                 user_limit: 0,
                 perms: 0,
+                bloque: false,
             },
             message: message(id, contenu),
             mentionnes: Vec::new(),
@@ -1395,6 +1405,22 @@ mod tests {
         e.etat.notifier(&mention).await;
         attendre(|| async { etiquettes("fcm:tok1").len() == 2 }).await;
         assert_eq!(etiquettes("fcm:tok1"), ["msg-7", "msg-11"]);
+
+        sqlx::query("INSERT INTO user_blocks (user_id, blocked_id) VALUES ($1::uuid, $2::uuid)")
+            .bind(&bob)
+            .bind(&e.ids["alice"])
+            .execute(&e.pool)
+            .await
+            .unwrap();
+        let mut bloquee = evenement_mp(&dm, "12", "@bob");
+        bloquee.message["author"]["id"] = e.ids["alice"].clone().into();
+        bloquee.mentionnes = vec![bob.clone()];
+        e.etat.notifier(&bloquee).await;
+        let mut suivante = evenement_mp(&dm, "13", "@bob");
+        suivante.mentionnes = vec![bob.clone()];
+        e.etat.notifier(&suivante).await;
+        attendre(|| async { etiquettes("fcm:tok1").len() == 3 }).await;
+        assert_eq!(etiquettes("fcm:tok1"), ["msg-7", "msg-11", "msg-13"]);
     }
 
     #[tokio::test]

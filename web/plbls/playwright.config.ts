@@ -10,7 +10,7 @@ export default defineConfig({
   reporter: [['list']],
   use: { launchOptions: { executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] }, baseURL: 'http://localhost:4173', trace: 'retain-on-failure', locale: 'fr-FR' },
   webServer: {
-    command: 'VITE_API_URL=http://localhost:18080 VITE_GATEWAY_URL=http://localhost:19000 npm run build && npx vite preview --port 4173 --strictPort',
+    command: 'VITE_API_URL=http://localhost:18080 VITE_GATEWAY_URL=http://localhost:19000 VITE_TANIERE_API_URL=http://taniere.test npm run build && npx vite preview --port 4173 --strictPort',
     url: 'http://localhost:4173',
     reuseExistingServer: false,
     timeout: 120_000,

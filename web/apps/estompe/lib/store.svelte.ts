@@ -1,3 +1,4 @@
+import { blocages } from './blocages.svelte'
 import { flushSync } from 'svelte'
 import { relancer } from '@plbls/ui-svelte'
 import { api, ApiError, API_URL, setUnauthorizedHandler } from './api'
@@ -365,6 +366,7 @@ export class AppStore {
     for (const id of unread.dms) if (unread.last_read?.[id]) this.dernierLu[dmKey(id)] = unread.last_read[id]
     this.loadPeople()
     void this.loadNotifySettings()
+    void blocages.charger()
     void emojis.load()
     if (this.on('soundboard')) void soundboard.load()
     void nouveautes.load()
@@ -569,6 +571,9 @@ export class AppStore {
       case 'status.updated':
         if (d.status === 'online') delete this.statuses[d.user_id]
         else this.statuses[d.user_id] = d.status
+        break
+      case 'blocked.updated':
+        blocages.appliquer(d.user_id, d.pseudo, d.blocked)
         break
       case 'activity.updated':
         if (d.name) this.activities[d.user_id] = d.name
@@ -1050,6 +1055,7 @@ export class AppStore {
     this.appendMessage(key, m)
     const mine = m.author.id === this.meId
     this.stopTyping(key, m.author.id)
+    if (blocages.a(m.author.id) && this.current !== key) return
     if (!mine && this.current !== key) {
       if (!this.unread[key]) this.dernierLu[key] = (BigInt(m.id) - 1n).toString()
       this.unread[key] = (this.unread[key] ?? 0) + 1
@@ -1058,7 +1064,7 @@ export class AppStore {
   }
 
   private onTyping(key: ConvKey, userId: string, pseudo: string) {
-    if (userId === this.meId) return
+    if (userId === this.meId || blocages.a(userId)) return
     this.typing[key] = { ...this.typing[key], [userId]: pseudo }
     const id = key + userId
     clearTimeout(this.typingTimers.get(id))

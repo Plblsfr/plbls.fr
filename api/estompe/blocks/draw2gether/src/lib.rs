@@ -199,6 +199,7 @@ fn conv(salon: &Salon) -> Conv {
         slowmode: 0,
         user_limit: 0,
         perms: 0,
+        bloque: false,
     }
 }
 

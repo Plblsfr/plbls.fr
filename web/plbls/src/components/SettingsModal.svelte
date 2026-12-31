@@ -1,5 +1,6 @@
 <script lang="ts">
   import Identifiants from './Identifiants.svelte'
+  import PersonnesBloquees from '../../../apps/estompe/components/PersonnesBloquees.svelte'
   import SuppressionCompte from './SuppressionCompte.svelte'
   import LiensLegaux from '../../../socle/components/LiensLegaux.svelte'
   import { garderPlace } from '../../../socle/lib/place.svelte'
@@ -226,6 +227,7 @@
             </div>
           </section>
         {/if}
+        {#if discussions}<PersonnesBloquees />{/if}
         <section class="p-ligne p-session">
           <h3 class="p-sec p-grow">Session</h3>
           <Bouton variante="contour" danger onclick={() => logout()}><Icon name="sortie" size={16} />Se déconnecter</Bouton>

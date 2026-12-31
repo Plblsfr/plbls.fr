@@ -1,8 +1,9 @@
 <script lang="ts">
   import { Modal, Icon, BoutonIcone, Segments, Bouton, Alerte, BoutonFichier } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
-  import { platform } from '../../../socle/lib/platform'
-  import { IMAGES, MAX_SHOTS, CATEGORIES_BUG, loadDraft, recentLogs, reportPlatform, reportService, saveDraft, signaler, techInfo } from './report'
+  import { platform, reportPlatform } from '../../../socle/lib/platform'
+  import { IMAGES, MAX_SHOTS, CATEGORIES_BUG, loadDraft, recentLogs, reportService, saveDraft, signaler, techInfo } from './report'
+  import { DESCRIPTION_MAX } from '../../../socle/lib/signalements'
   import { images, reportNav } from './report.svelte'
   import { messageOf, notify } from '../../../socle/lib/ui'
 
@@ -89,7 +90,7 @@
       </div>
       <div class="plbls-field">
         <label class="plbls-field__label" for="rp-desc">Ce qui s'est passé et ce qui était attendu</label>
-        <textarea id="rp-desc" class="plbls-input plbls-textarea" rows="5" bind:value={description} maxlength="4000" required></textarea>
+        <textarea id="rp-desc" class="plbls-input plbls-textarea" rows="5" bind:value={description} maxlength={DESCRIPTION_MAX} required></textarea>
       </div>
       <div class="plbls-field">
         <span class="plbls-field__label">Catégorie (facultatif)</span>

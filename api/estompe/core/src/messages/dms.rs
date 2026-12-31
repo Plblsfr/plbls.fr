@@ -86,6 +86,9 @@ pub(super) async fn ouvrir_dm(
             "impossible de s'écrire à soi-même",
         ));
     }
+    if blocages::entre(pool, &u.id, &autre_id).await.map_err(bd)? {
+        return Ok(echange_bloque());
+    }
     let (a, b) = if u.id > autre_id {
         (autre_id.clone(), u.id.clone())
     } else {

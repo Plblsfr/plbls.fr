@@ -267,6 +267,18 @@ pub static HORS_PERMISSION: &[(&str, &str)] = &[
         "POST /me/access-requests",
         "demande d'accès : faite par qui n'a pas encore le droit",
     ),
+    (
+        "GET /me/blocked-users",
+        "protection de la personne : ne se retire pas",
+    ),
+    (
+        "PUT /me/blocked-users/{uid}",
+        "protection de la personne : ne se retire pas",
+    ),
+    (
+        "DELETE /me/blocked-users/{uid}",
+        "protection de la personne : ne se retire pas",
+    ),
     ("POST /voice/webhook", "webhook LiveKit signé, sans compte"),
     (
         "GET /events",

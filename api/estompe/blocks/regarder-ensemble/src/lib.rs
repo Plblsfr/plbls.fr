@@ -378,6 +378,7 @@ async fn publier(state: &AppState, genre: Genre, salon: &Salon, etat: Option<&Et
         slowmode: 0,
         user_limit: 0,
         perms: 0,
+        bloque: false,
     };
     let mut v = vue(etat, SystemTime::now());
     v["server_id"] = salon.serveur.clone().into();

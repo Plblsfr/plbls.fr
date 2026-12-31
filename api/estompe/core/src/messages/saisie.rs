@@ -5,6 +5,9 @@ pub(super) const FENETRE_SAISIE: Duration = Duration::from_secs(3);
 
 pub(super) async fn saisie(state: &AppState, u: &User, conv: Conv) -> Result<Response, Response> {
     let pool = pool(state)?;
+    if conv.bloque {
+        return Ok(sans_contenu());
+    }
     let cible = conv
         .channel_id
         .as_deref()

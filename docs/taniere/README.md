@@ -62,7 +62,7 @@ flowchart LR
 | Accueil | ce qui attend une réponse, état des serveurs |
 | Personnes | accès, rôles, exceptions, historique, [suspension](../aegis/fonctionnement.md#suspension) |
 | Droits | un rôle, un interrupteur par service |
-| Retours | signalements, idées de l'Atelier et demandes de suppression de compte |
+| Retours | signalements (bugs, personnes, messages), idées de l'Atelier et demandes de suppression de compte |
 | Médias | [Régie](../regie/README.md) |
 | Machines | NAS ([Grenier](../grenier/README.md)), surveillances ([Vigie](../vigie/README.md)), ménage Docker et proxy, ci-dessous |
 | Déploiement, Variables | Coolify, ci-dessous |

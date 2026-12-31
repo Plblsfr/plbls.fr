@@ -5,6 +5,7 @@
   import BadgeInline from '../blocks/badges/BadgeInline.svelte'
   import { isBot } from '../../../socle/lib/format'
   import { app } from '../lib/store.svelte'
+  import { actionsPersonne, blocages } from '../lib/blocages.svelte'
   import { api } from '../lib/api'
   import { router, hrefs } from '../../../socle/lib/route.svelte'
   import { notify } from '../../../socle/lib/ui'
@@ -50,12 +51,13 @@
 
   const copy = (text: string) => navigator.clipboard.writeText(text).catch((e) => notify.error(e, 'Copie impossible'))
   const menu = (m: { id: string; pseudo: string }): MenuItem[] => [
-    ...(m.id === app.meId ? [] : [{ label: 'Écrire', run: () => void message(m.pseudo, m.id) }]),
+    ...(m.id === app.meId || blocages.a(m.id) ? [] : [{ label: 'Écrire', run: () => void message(m.pseudo, m.id) }]),
     ...(peutMentionner && m.id !== app.meId ? [{ label: 'Mentionner', run: () => mentionner(m.pseudo) }] : []),
     { label: 'Voir la fiche', run: () => openProfile(m.id, detail.server.id) },
     { label: 'Copier le pseudo', run: () => void copy(m.pseudo) },
     ...(app.can(detail.server.id, 'manage_roles') ? [{ label: 'Gérer les rôles', run: () => openProfile(m.id, detail.server.id) }] : []),
     ...moderationActions(detail, m.id),
+    ...actionsPersonne(m.id, m.pseudo, app.meId),
   ]
 </script>
 

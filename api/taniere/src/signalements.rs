@@ -22,7 +22,7 @@ use crate::{
 };
 
 const LOGS_MAX: usize = 40_000;
-const CATEGORIES: [&str; 8] = [
+const CATEGORIES: [&str; 9] = [
     "",
     "messages",
     "vocal",
@@ -31,6 +31,7 @@ const CATEGORIES: [&str; 8] = [
     "autre",
     "interface",
     "compte",
+    "personne",
 ];
 const PLATEFORMES: [&str; 5] = ["", "web", "pwa", "desktop", "android"];
 const STATUTS: [&str; 5] = ["new", "in_progress", "resolved", "rejected", "duplicate"];

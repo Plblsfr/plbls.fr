@@ -175,6 +175,9 @@ pub(super) async fn envoyer(
     body: Body,
 ) -> Result<Response, Response> {
     let pool = pool(state)?;
+    if conv.bloque {
+        return Ok(echange_bloque());
+    }
     if !conv.peut(roles::SEND_MESSAGES) {
         return Ok(write_err(
             StatusCode::FORBIDDEN,
@@ -395,6 +398,14 @@ pub(super) fn publier_mentions(state: &AppState, cibles: &[(String, bool)], mess
     }
 }
 
+pub(super) fn echange_bloque() -> Response {
+    write_err(
+        StatusCode::FORBIDDEN,
+        "blocked",
+        "tu ne peux pas écrire à cette personne",
+    )
+}
+
 pub(super) fn message_invalide(state: &AppState) -> Response {
     write_err(
         StatusCode::BAD_REQUEST,
@@ -485,6 +496,7 @@ pub(crate) async fn envoyer_systeme(
         slowmode: 0,
         user_limit: 0,
         perms: 0,
+        bloque: false,
     };
     let (id, _) = match creer(
         pool,

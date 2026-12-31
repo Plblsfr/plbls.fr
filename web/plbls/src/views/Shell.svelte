@@ -39,6 +39,8 @@
   import { nouveautes } from '../../../apps/estompe/lib/nouveautes.svelte'
   import { saveLastView } from '../../../socle/lib/lastview'
   import { openSettings } from '../../../socle/lib/settings.svelte'
+  import SignalerModal from '../../../apps/estompe/components/SignalerModal.svelte'
+  import { signalerNav } from '../../../apps/estompe/lib/signaler.svelte'
   import ProfileModal from '../../../apps/estompe/components/ProfileModal.svelte'
   import { profileNav } from '../../../apps/estompe/lib/profile.svelte'
   import { channelMod, moderation } from '../../../apps/estompe/lib/moderation.svelte'
@@ -269,6 +271,7 @@
 {#if modal === 'dm'}<NewDMModal onclose={() => (modal = '')} />{/if}
 {#if invitation.sid}<InviterModal sid={invitation.sid} onclose={() => (invitation.sid = '')} />{/if}
 {#if reportNav.open}<ReportModal onclose={() => (reportNav.open = false)} />{/if}
+{#if signalerNav.open}<SignalerModal personne={signalerNav.open} onclose={() => (signalerNav.open = null)} />{/if}
 {#if profileNav.open}<ProfileModal {...profileNav.open} onclose={() => (profileNav.open = null)} />{/if}
 {#if channelCreate.at}<CreateChannelModal {...channelCreate.at} onclose={() => (channelCreate.at = null)} />{/if}
 {#if channelCreate.done}
