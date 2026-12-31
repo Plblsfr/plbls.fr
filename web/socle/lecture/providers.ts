@@ -2,7 +2,7 @@ import { ApiError } from '../http'
 import { lectureApi } from './api'
 import { platform } from '../lib/platform'
 import { debug } from '../lib/debuglog.svelte'
-import { absolute, castRefusal, castType, mergeRanges, shiftCues, needsReopen, pickAudio, pickSubtitle, playError, playPrefs, RETRY_DELAYS, retryMessage, saveDue, transientFailure, bufferedAhead, savedQuality, savePlayPrefs, saveQuality, support, effectiveBuffer, refuseCodec, refusedCodecs, type BufferPref, type CastState, type FilmPlayback, type FilmTracks, type Quality, type Range } from './films'
+import { absolute, castRefusal, castType, lisibleParTele, SUPPORT_TELE, mergeRanges, shiftCues, needsReopen, pickAudio, pickSubtitle, playError, playPrefs, RETRY_DELAYS, retryMessage, saveDue, transientFailure, bufferedAhead, savedQuality, savePlayPrefs, saveQuality, support, effectiveBuffer, refuseCodec, refusedCodecs, type BufferPref, type CastState, type CastTele, type FilmPlayback, type FilmTracks, type Quality, type Range } from './films'
 
 import type Hls from 'hls.js'
 import type { FragmentLoaderContext, HlsConfig, Loader } from 'hls.js'
@@ -35,6 +35,7 @@ export interface Handlers {
   onTracks?(t: FilmTracks): void
   /** Diffusion sur un autre appareil (télé) : absente tant que le lecteur ne l'annonce pas. */
   onCast?(s: CastState): void
+  onTeles?(t: CastTele[] | null): void
 }
 
 /**
@@ -60,6 +61,8 @@ export interface Adapter {
   setWifiOnly?(on: boolean): void
   /** Ouvre le choix de l'appareil du navigateur ; renvoie le message à afficher si la diffusion n'a pas pu être proposée. */
   cast?(): Promise<string | null>
+  choisirTele?(id: string): void
+  fermerTeles?(): void
   load(ref: string, start: number, play: boolean): void
   retry?(): void
   play(): void
@@ -324,6 +327,8 @@ const film: Factory = async (el, h) => {
   let distantLecture = false
   let distantFini = false
   let distantVu = false
+  let distantErreur = false
+  let pourTele = false
   const store = () => { try { return localStorage } catch { return null } }
   const racine = racineDuNavigateur()
   void racine.then((r) => purgerRestes(r))
@@ -358,7 +363,7 @@ const film: Factory = async (el, h) => {
     }
     const ask = (q: Quality) => lectureApi.playback(ref, {
       direct: !forceHls,
-      audio, quality: q, start, support: support((t) => video.canPlayType(t), refusedCodecs(store())),
+      audio, quality: q, start, support: distant || pourTele ? SUPPORT_TELE : support((t) => video.canPlayType(t), refusedCodecs(store())),
     })
     try {
       let p: FilmPlayback
@@ -471,12 +476,19 @@ const film: Factory = async (el, h) => {
   const versTele = async (): Promise<string | null> => {
     if (!natif || !stream) return null
     if (distant) { natif.appareil(); return null }
+    if (!lisibleParTele(stream)) {
+      pourTele = true
+      await open(now(), !video.paused)
+      pourTele = false
+      if (gone || !stream) return null
+    }
     await envoyer(stream, now(), true)
     return null
   }
   const suivre = natif?.ecouter((e) => {
     if (gone) return
     h.onCast?.(e.etat)
+    h.onTeles?.(e.teles ?? null)
     if (e.etat === 'connected') {
       if (!distant) { distant = true; video.pause() }
       if (e.position > 0) position = absolute(e.position, offset)
@@ -487,10 +499,14 @@ const film: Factory = async (el, h) => {
       distantLecture = e.lecture
       distantFini = e.fini
       if (premier || nouveau !== avant) h.onState(nouveau)
+      const refus = !!e.erreur && !distantErreur
+      distantErreur = !!e.erreur
+      if (refus) h.onError('La télé n’a pas réussi à lire cette vidéo. Réessaie, ou choisis une qualité plus basse.')
       if (stream && saveDue(savedAt, Date.now())) save()
     } else if (distant && e.etat === 'disconnected') {
       distant = false
       distantVu = false
+      distantErreur = false
       save()
       if (stream) void open(position, false)
       h.onState('paused')
@@ -595,8 +611,8 @@ const film: Factory = async (el, h) => {
     setQuality: (q) => { quality = q; saveQuality(store(), q); void open(now(), enLecture()) },
     setBuffer: (b) => { savePlayPrefs(store(), { buffer: b }); wake() },
     setWifiOnly: (on) => { savePlayPrefs(store(), { wifiOnly: on }); wake() },
-    ...(natif ? { cast: versTele } : remote ? { cast } : {}),
-    destroy: () => { gone = true; suivre?.(); if (distant) natif?.commande('stop'); clearTimeout(guet); clearTimeout(relance); unwatch?.(); window.removeEventListener('pagehide', leave); save(); close(); adapter.destroy(); void depot?.close(true); depot = undefined },
+    ...(natif ? { cast: versTele, choisirTele: natif.choisir, fermerTeles: natif.fermer } : remote ? { cast } : {}),
+    destroy: () => { gone = true; suivre?.(); natif?.fermer(); if (distant) natif?.commande('stop'); clearTimeout(guet); clearTimeout(relance); unwatch?.(); window.removeEventListener('pagehide', leave); save(); close(); adapter.destroy(); void depot?.close(true); depot = undefined },
   }
 }
 

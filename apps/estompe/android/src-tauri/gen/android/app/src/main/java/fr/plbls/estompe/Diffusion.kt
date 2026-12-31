@@ -1,9 +1,15 @@
 package fr.plbls.estompe
 
+import android.Manifest
 import android.content.Context
-import androidx.mediarouter.app.MediaRouteChooserDialog
+import android.content.pm.PackageManager
+import android.os.Build
+import android.widget.Toast
 import androidx.mediarouter.app.MediaRouteControllerDialog
+import androidx.mediarouter.media.MediaRouteSelector
+import androidx.mediarouter.media.MediaRouter
 import com.google.android.gms.cast.CastMediaControlIntent
+import com.google.android.gms.cast.CastStatusCodes
 import com.google.android.gms.cast.MediaInfo
 import com.google.android.gms.cast.MediaLoadRequestData
 import com.google.android.gms.cast.MediaMetadata
@@ -19,6 +25,7 @@ import com.google.android.gms.cast.framework.SessionProvider
 import com.google.android.gms.cast.framework.media.RemoteMediaClient
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
+import org.json.JSONArray
 import org.json.JSONObject
 
 class OptionsDiffusion : OptionsProvider {
@@ -35,9 +42,22 @@ class Diffusion(private val activity: MainActivity) {
   private var attente: JSONObject? = null
   private var client: RemoteMediaClient? = null
   private var etat = "disconnected"
+  private var erreur = false
+  private var recherche: MediaRouteSelector? = null
+  private val routeur by lazy { MediaRouter.getInstance(activity) }
+
+  private val teles = object : MediaRouter.Callback() {
+    override fun onRouteAdded(router: MediaRouter, route: MediaRouter.RouteInfo) = envoyer()
+    override fun onRouteRemoved(router: MediaRouter, route: MediaRouter.RouteInfo) = envoyer()
+    override fun onRouteChanged(router: MediaRouter, route: MediaRouter.RouteInfo) = envoyer()
+  }
 
   private val suivi = object : RemoteMediaClient.Callback() {
-    override fun onStatusUpdated() = envoyer()
+    override fun onStatusUpdated() {
+      val s = client?.mediaStatus
+      if (s?.playerState == MediaStatus.PLAYER_STATE_IDLE && s.idleReason == MediaStatus.IDLE_REASON_ERROR) erreur = true
+      envoyer()
+    }
   }
   private val progression = RemoteMediaClient.ProgressListener { _, _ -> envoyer() }
 
@@ -46,7 +66,7 @@ class Diffusion(private val activity: MainActivity) {
     override fun onSessionStarted(session: CastSession, sessionId: String) = brancher(session)
     override fun onSessionResuming(session: CastSession, sessionId: String) = changer("connecting")
     override fun onSessionResumed(session: CastSession, wasSuspended: Boolean) = brancher(session)
-    override fun onSessionStartFailed(session: CastSession, error: Int) = debrancher()
+    override fun onSessionStartFailed(session: CastSession, error: Int) = changer("disconnected")
     override fun onSessionResumeFailed(session: CastSession, error: Int) = debrancher()
     override fun onSessionSuspended(session: CastSession, reason: Int) = debrancher()
     override fun onSessionEnding(session: CastSession) {}
@@ -64,6 +84,7 @@ class Diffusion(private val activity: MainActivity) {
 
   fun liberer() {
     contexte?.sessionManager?.removeSessionManagerListener(ecoute, CastSession::class.java)
+    arreterRecherche()
     detacher()
   }
 
@@ -78,10 +99,40 @@ class Diffusion(private val activity: MainActivity) {
         charger(session, media)
         return@runOnUiThread
       }
-      val selecteur = c.mergedSelector ?: return@runOnUiThread
       attente = media
-      MediaRouteChooserDialog(activity).apply { routeSelector = selecteur }.show()
+      if (Build.VERSION.SDK_INT >= 37 && activity.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED) activity.demanderReseauLocal()
+      else chercher()
     }
+  }
+
+  fun reseauLocalRepondu(accorde: Boolean) {
+    if (accorde) return chercher()
+    attente = null
+    Toast.makeText(activity, R.string.diffusion_reseau_refuse, Toast.LENGTH_LONG).show()
+  }
+
+  private fun chercher() {
+    val selecteur = contexte?.mergedSelector ?: return
+    recherche = selecteur
+    routeur.addCallback(selecteur, teles, MediaRouter.CALLBACK_FLAG_PERFORM_ACTIVE_SCAN)
+    envoyer()
+  }
+
+  private fun arreterRecherche() {
+    if (recherche == null) return
+    recherche = null
+    routeur.removeCallback(teles)
+  }
+
+  private fun trouvees(selecteur: MediaRouteSelector) =
+    routeur.routes.filter { !it.isDefaultOrBluetooth && it.isEnabled && it.matchesSelector(selecteur) }
+
+  fun choisir(id: String) = activity.runOnUiThread { recherche?.let { s -> trouvees(s).firstOrNull { it.id == id }?.select() } }
+
+  fun fermer() = activity.runOnUiThread {
+    arreterRecherche()
+    attente = null
+    envoyer()
   }
 
   fun appareil() = activity.runOnUiThread {
@@ -99,6 +150,7 @@ class Diffusion(private val activity: MainActivity) {
   }
 
   private fun brancher(session: CastSession) {
+    arreterRecherche()
     detacher()
     client = session.remoteMediaClient?.also {
       it.registerCallback(suivi)
@@ -110,6 +162,7 @@ class Diffusion(private val activity: MainActivity) {
 
   private fun debrancher() {
     detacher()
+    erreur = false
     attente = null
     changer("disconnected")
   }
@@ -149,7 +202,13 @@ class Diffusion(private val activity: MainActivity) {
       .setCurrentTime((m.optDouble("position", 0.0) * 1000).toLong())
       .apply { if (actif in pistes.indices) setActiveTrackIds(longArrayOf(actif + 1L)) }
       .build()
-    c.load(requete)
+    erreur = false
+    envoyer()
+    c.load(requete).setResultCallback {
+      if (it.status.statusCode != CastStatusCodes.FAILED && it.status.statusCode != CastStatusCodes.TIMEOUT) return@setResultCallback
+      erreur = true
+      envoyer()
+    }
   }
 
   private fun changer(e: String) {
@@ -165,6 +224,8 @@ class Diffusion(private val activity: MainActivity) {
       .put("position", (c?.approximateStreamPosition ?: 0L) / 1000.0)
       .put("lecture", statut?.playerState == MediaStatus.PLAYER_STATE_PLAYING || statut?.playerState == MediaStatus.PLAYER_STATE_BUFFERING)
       .put("fini", statut?.playerState == MediaStatus.PLAYER_STATE_IDLE && statut.idleReason == MediaStatus.IDLE_REASON_FINISHED)
+      .put("erreur", erreur)
+      .put("teles", recherche?.let { s -> JSONArray(trouvees(s).map { JSONObject().put("id", it.id).put("nom", it.name).put("modele", it.description ?: "") }) } ?: JSONObject.NULL)
     activity.versPage("window.estompeCast?.($o)")
   }
 }

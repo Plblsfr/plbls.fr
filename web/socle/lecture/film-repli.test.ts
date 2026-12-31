@@ -502,12 +502,12 @@ describe('lecteur de films : diffusion native (app Android)', () => {
   let pilote: CastDriver & { diffuser: Mock<CastDriver['diffuser']>; commande: Mock<CastDriver['commande']>; appareil: Mock<CastDriver['appareil']> }
   let playback: ReturnType<typeof vi.spyOn>
   const etat = (s: Partial<CastStatus>) => ecoute!({ etat: 'connected', position: 0, lecture: false, fini: false, ...s })
-  const ouvrir = async (mode: 'direct' | 'hls', h: { onState?: (s: PState) => void } = {}) => {
+  const ouvrir = async (mode: 'direct' | 'hls', h: { onState?: (s: PState) => void; onError?: (m: string) => void } = {}) => {
     let n = 0
     playback = vi.spyOn(lectureApi, 'playback').mockImplementation(async (_id, b) => ({ ...flux(++n, mode), offset: mode === 'hls' ? b.start ?? 0 : 0, subtitles: [{ n: 0, label: 'Français', language: 'fre', url: `/s/${n}` }] }))
     const el = document.createElement('div')
     const onCast = vi.fn<(s: CastState) => void>()
-    const a = await providers.film(el, { onState: h.onState ?? (() => {}), onError: () => {}, onCast })
+    const a = await providers.film(el, { onState: h.onState ?? (() => {}), onError: h.onError ?? (() => {}), onCast })
     a.load('f', 0, false)
     await vi.waitFor(() => expect(mode === 'hls' ? hlsjs.loadSource : vi.mocked(HTMLMediaElement.prototype.load)).toHaveBeenCalled())
     return { a, video: el.querySelector('video')!, onCast }
@@ -519,6 +519,8 @@ describe('lecteur de films : diffusion native (app Android)', () => {
       disponible: () => true,
       etat: () => 'disconnected',
       diffuser: vi.fn<CastDriver['diffuser']>(),
+      choisir: vi.fn<CastDriver['choisir']>(),
+      fermer: vi.fn<CastDriver['fermer']>(),
       appareil: vi.fn<CastDriver['appareil']>(),
       commande: vi.fn<CastDriver['commande']>(),
       ecouter: (f) => { ecoute = f; return () => { ecoute = null } },
@@ -570,6 +572,29 @@ describe('lecteur de films : diffusion native (app Android)', () => {
     await vi.waitFor(() => expect(pilote.diffuser).toHaveBeenCalled())
     expect(playback).toHaveBeenLastCalledWith('f', expect.objectContaining({ start: 1200 }))
     expect(pilote.diffuser).toHaveBeenLastCalledWith(expect.objectContaining({ url: expect.stringContaining('/stream/j2/hls.m3u8'), type: 'application/x-mpegURL', position: 0, lecture: true, sousTitres: [], sousTitre: null }))
+    a.destroy()
+  })
+
+  it('rouvre un flux que la télé sait lire quand la vidéo ne convient qu’au téléphone', async () => {
+    const { a } = await ouvrir('direct')
+    playback.mockImplementation(async () => ({ ...flux(3, 'hls'), video: { codec: 'hevc', copy: true } }))
+    a.load('h', 0, false)
+    await vi.waitFor(() => expect(hlsjs.loadSource).toHaveBeenCalledTimes(1))
+    playback.mockImplementation(async () => ({ ...flux(4, 'hls'), video: { codec: 'hevc', copy: false } }))
+    await a.cast!()
+    expect(playback).toHaveBeenLastCalledWith('h', expect.objectContaining({ support: { containers: ['mp4'], video: ['h264'], audio: ['aac', 'mp3'] } }))
+    expect(pilote.diffuser).toHaveBeenCalledTimes(1)
+    expect(pilote.diffuser).toHaveBeenCalledWith(expect.objectContaining({ url: expect.stringContaining('/stream/j4/hls.m3u8') }))
+    a.destroy()
+  })
+
+  it('dit une seule fois que la télé n’a pas pu lire la vidéo', async () => {
+    const onError = vi.fn()
+    const { a } = await ouvrir('direct', { onError })
+    etat({ erreur: true })
+    etat({ erreur: true })
+    expect(onError).toHaveBeenCalledTimes(1)
+    expect(onError).toHaveBeenCalledWith(expect.stringContaining('La télé'))
     a.destroy()
   })
 

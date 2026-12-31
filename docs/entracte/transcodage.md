@@ -74,9 +74,10 @@ Quand un participant attend des données plus d'une seconde, la séance se met e
 
 ## Diffusion sur une télé
 
-- API Remote Playback du navigateur seulement : Chromecast avec Chrome et Edge, AirPlay avec Safari.
+- Web : API Remote Playback du navigateur, Chromecast avec Chrome et Edge, AirPlay avec Safari.
+- App Android : SDK Google Cast (`Diffusion.kt`), liste des télés dans le lecteur (`ChoixTele.svelte`). Android 17 demande la permission `ACCESS_LOCAL_NETWORK` pour trouver la télé. Une vidéo autre que H.264 est rouverte réencodée avant l'envoi.
 - La télé lit l'URL elle-même. Le jeton signé de l'URL ouvre le flux, et `/stream/…` accepte toute origine.
-- Le flux est rouvert dans le lecteur natif, où chaque saut rouvre un flux. Les sous-titres ne suivent pas.
+- Web : le flux est rouvert dans le lecteur natif, où chaque saut rouvre un flux. Les sous-titres ne suivent pas.
 
 ## Accélération matérielle
 

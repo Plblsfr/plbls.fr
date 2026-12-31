@@ -91,6 +91,8 @@ class EstompeNative(private val activity: MainActivity) {
   @JavascriptInterface fun castDisponible(): Boolean = diffusion.pret
   @JavascriptInterface fun castEtat(): String = diffusion.etat()
   @JavascriptInterface fun castDemarrer(json: String) = diffusion.demarrer(json)
+  @JavascriptInterface fun castChoisir(id: String) = diffusion.choisir(id)
+  @JavascriptInterface fun castFermer() = diffusion.fermer()
   @JavascriptInterface fun castAppareil() = diffusion.appareil()
   @JavascriptInterface fun castCommande(op: String, secondes: Double) = diffusion.commande(op, secondes)
 
@@ -257,6 +259,9 @@ class MainActivity : TauriActivity() {
     Telechargements.documentCree(this, if (r.resultCode == Activity.RESULT_OK) r.data?.data else null)
   }
   private val choixDossier = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> Telechargements.dossierChoisi(this, uri) }
+  private val reseauLocal = registerForActivityResult(ActivityResultContracts.RequestPermission()) { native.diffusion.reseauLocalRepondu(it) }
+  fun demanderReseauLocal() = reseauLocal.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+
   private val corbeillePellicule = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { Pellicule.corbeilleTraitee(this) }
   private val pipReceiver = object : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
