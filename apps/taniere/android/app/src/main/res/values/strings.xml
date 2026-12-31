@@ -8,6 +8,9 @@
   <string name="absente_muette">Un VPN est bien connecté sur ce téléphone, mais Tanière ne répond pas. Le serveur est peut-être arrêté, ou ce VPN n’est pas Tailscale.</string>
   <string name="absente_en_erreur">Le serveur est joignable, mais il répond par une erreur (%1$d). Il redémarre peut-être : réessaie dans un moment.</string>
   <string name="absente_installer">Tanière n’est joignable que par Tailscale, et il n’est pas installé sur ce téléphone. Installe-le, connecte-toi, puis reviens ici.</string>
+  <string name="detail">%1$s : %2$s</string>
+  <string name="detail_delai">aucune réponse en %1$d s</string>
+  <string name="detail_certificat">certificat refusé (%1$d)</string>
   <string name="reessayer">Réessayer</string>
   <string name="tailscale_ouvrir">Ouvrir Tailscale</string>
   <string name="tailscale_installer">Installer Tailscale</string>

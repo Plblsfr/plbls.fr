@@ -1,7 +1,7 @@
 # Tanière ne répond pas dans l'appli Android, alors que Tailscale est connecté
 
-- **Symptôme** : « Tanière ne répond pas » dans l'appli, avec la clé du VPN et une mallette dans la barre d'état. Le site s'ouvre dans le navigateur.
-- **Cause** : l'appli est dans le profil professionnel, Tailscale est connecté dans le profil personnel. Un VPN ne sert que son profil ; la clé s'affiche dès qu'un des deux en a un.
-- **À faire** : mettre l'appli et Tailscale dans le même profil. Dans le code, dire ce qui manque au lieu de supposer.
-- **Contrôle** : `AbsenceTest.kt`
+- **Symptôme** : « Tanière ne répond pas » dans l'appli, alors que le site s'ouvre dans le navigateur du même téléphone.
+- **Cause** : pas encore trouvée. L'appli cachait la raison donnée par Android. Un profil professionnel sans Tailscale donne le même écran, car un VPN ne sert que son profil.
+- **À faire** : lire la dernière ligne de l'écran (adresse et raison) avant de chercher. Ne jamais remplacer une erreur par une supposition.
+- **Contrôle** : `AbsenceTest.kt` pour le choix du message
 - **Où** : `apps/taniere/android/app/src/main/java/fr/plbls/taniere/{Absence,Ecran}.kt`
