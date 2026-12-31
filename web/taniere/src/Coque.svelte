@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { BoutonIcone, EntetePage, fermableParRetour, Icon, pluriel, Segments } from '@plbls/ui-svelte'
+  import { BoutonIcone, EntetePage, fermableParRetour, Icon, menuFrom, pluriel, Segments } from '@plbls/ui-svelte'
   import { complement } from '$socle/lib/entete.svelte'
   import { garderPlace } from '$socle/lib/place.svelte'
   import Avatar from './components/Avatar.svelte'
@@ -24,6 +24,12 @@
   const dedans = $derived(ici.page === 'personnes' && ici.onglet)
   const comptes = $derived<Record<string, number>>({ accueil: aTraiter.attentes.total, retours: aTraiter.attentes.reports.length, personnes: aTraiter.attentes.access.length, securite: aTraiter.attentes.alerts.length, machines: aTraiter.attentes.monitors.length, entracte: aTraiter.attentes.requests.length })
   const titre = $derived(complement.partie.titre ?? page.nom)
+  let compte = $state<HTMLElement>()
+  const ouvrirCompte = () => menuFrom(compte!, [
+    { label: theme.sombre ? 'Passer au clair' : 'Passer au sombre', icone: theme.sombre ? 'soleil' : 'lune', run: () => theme.basculer() },
+    { label: 'Ouvrir Plbls', icone: 'plbls', run: () => location.assign(moi.plbls) },
+    { label: 'Se déconnecter', icone: 'sortie', sep: true, run: () => seDeconnecter(moi.gateway, dansLAppli() ? location.origin : moi.plbls) },
+  ], true)
 
   $effect(() => aTraiter.suivre())
   $effect(() => surveiller(moi.lock_minutes, verrouiller))
@@ -40,7 +46,7 @@
 <a class="skip-link" href="#contenu" onclick={(e) => { e.preventDefault(); document.getElementById('contenu')?.focus() }}>Aller au contenu</a>
 <div class="ad" class:ouvert={menu}>
   <aside class="ad-cote">
-    <a class="ad-marque" href={hrefs.accueil()} onclick={() => (menu = false)}><Logo taille={38} />Tanière</a>
+    <a class="ad-marque" href={hrefs.accueil()} onclick={() => (menu = false)}><Logo taille={34} />Tanière</a>
     <button class="ad-chercher" onclick={() => { menu = false; cherche = true }}><Icon name="cherche" size={17} />Rechercher<kbd>Ctrl K</kbd></button>
     <nav class="ad-nav" aria-label="Pages">
       {#each MENU as g (g.groupe)}
@@ -53,13 +59,9 @@
       {/each}
     </nav>
     <div class="ad-moi">
-      <Avatar nom={moi.name} cle={moi.sub} />
-      <span class="v-ell">{moi.name}</span>
-      <BoutonIcone icone={theme.sombre ? 'soleil' : 'lune'} label={theme.sombre ? 'Passer au clair' : 'Passer au sombre'} onclick={() => theme.basculer()} />
-      <BoutonIcone icone="sortie" label="Se déconnecter" onclick={() => seDeconnecter(moi.gateway, dansLAppli() ? location.origin : moi.plbls)} />
+      <button class="ad-compte" bind:this={compte} onclick={ouvrirCompte} aria-haspopup="menu"><Avatar nom={moi.name} cle={moi.sub} /><span class="v-ell">{moi.name}</span></button>
+      <BoutonIcone icone="cadenas" label="Verrouiller" onclick={verrouiller} />
     </div>
-    <button class="ad-lien" onclick={verrouiller}><Icon name="cadenas" size={18} />Verrouiller</button>
-    <a class="ad-lien" href={moi.plbls}><Icon name="plbls" size={18} />Ouvrir Plbls</a>
   </aside>
   <button class="ad-voile" aria-label="Fermer le menu" onclick={() => (menu = false)}></button>
   <div class="ad-main">

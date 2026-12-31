@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Alerte, Attente, Bouton, EtatVide, Icon, pluriel } from '@plbls/ui-svelte'
+  import { completerEntete } from '$socle/lib/entete.svelte'
   import { Lecture } from '$socle/lib/lecture.svelte'
   import LigneJournal from '../components/acces/LigneJournal.svelte'
   import { charger, libellesPermissions, type Catalogue, type EntreeJournal } from '../lib/acces.svelte'
@@ -36,6 +37,7 @@
     { nom: 'NAS', href: hrefs.page('machines', 'nas'), lu: nas },
     { nom: 'Médias', href: hrefs.medias('outils'), lu: medias },
   ].map(({ nom, href, lu }) => ({ nom, href, ...(lu.data ?? (lu.erreur ? inconnu : { ton: 'off' as const, detail: 'Lecture…' })) })))
+  completerEntete(() => (aTraiter.lu ? { titre: phraseAccueil(aTraiter.attentes.total) } : {}))
   let occupe = $state('')
   const agir = async (cle: string, f: () => Promise<unknown>) => { occupe = cle; try { await f() } finally { occupe = '' } }
 
@@ -48,7 +50,6 @@
 </script>
 
 <div class="ad-page">
-  {#if aTraiter.lu}<h2 class="ad-phrase">{phraseAccueil(aTraiter.attentes.total)}</h2>{/if}
   <div class="ad-duo">
     <section class="ad-col" aria-labelledby="acc-traiter">
       <h2 class="ad-h" id="acc-traiter">À traiter</h2>
@@ -74,18 +75,20 @@
         {:else if !aTraiter.illisibles.length}<EtatVide icone="ok" titre="Rien n'attend">Les demandes, les retours et les pannes arriveront ici.</EtatVide>{/if}
       {/if}
     </section>
-    <section class="ad-col" aria-labelledby="acc-etat">
-      <h2 class="ad-h" id="acc-etat">État des serveurs</h2>
-      <div class="ad-carte">
-        {#each etats as e (e.nom)}<a class="ad-l b" href={e.href}><span class="ad-pt {e.ton}"></span><span class="t"><b>{e.nom}</b><small>{e.detail}</small></span><Icon name="droite" size={16} /></a>{/each}
-      </div>
-    </section>
+    <div class="ad-pile">
+      <section class="ad-col" aria-labelledby="acc-etat">
+        <h2 class="ad-h" id="acc-etat">État des serveurs</h2>
+        <div class="ad-carte">
+          {#each etats as e (e.nom)}<a class="ad-l b" href={e.href}><span class="ad-pt {e.ton}"></span><span class="t"><b>{e.nom}</b><small>{e.detail}</small></span><Icon name="droite" size={16} /></a>{/each}
+        </div>
+      </section>
+      <section class="ad-col" aria-labelledby="acc-journal">
+        <div class="ad-rang"><h2 class="ad-h ad-grow" id="acc-journal">Derniers évènements</h2><a class="plbls-button plbls-button--lien" href={hrefs.journal('administration')}>Tout le journal</a></div>
+        {#if !journal.data}<Attente erreur={journal.error} reessayer={journal.reload} />
+        {:else if journal.data.length}
+          <ul class="ad-suite">{#each journal.data as l (l.id)}<LigneJournal ligne={l} {noms} court />{/each}</ul>
+        {:else}<p class="v-note">Aucune action pour le moment.</p>{/if}
+      </section>
+    </div>
   </div>
-  <section class="ad-col" aria-labelledby="acc-journal">
-    <div class="ad-rang"><h2 class="ad-h ad-grow" id="acc-journal">Derniers évènements</h2><a class="plbls-button plbls-button--lien" href={hrefs.journal('administration')}>Tout le journal</a></div>
-    {#if !journal.data}<Attente erreur={journal.error} reessayer={journal.reload} />
-    {:else if journal.data.length}
-      <ul class="acc-journal">{#each journal.data as l (l.id)}<LigneJournal ligne={l} {noms} />{/each}</ul>
-    {:else}<p class="v-note">Aucune action pour le moment.</p>{/if}
-  </section>
 </div>
