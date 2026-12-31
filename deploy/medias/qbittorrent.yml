@@ -43,7 +43,7 @@ services:
     volumes:
       - qbittorrent_config:/config
       - type: bind
-        source: ${MEDIAS_DOSSIER}
+        source: /mnt/nas
         target: /data
         bind: { propagation: rslave }
 
@@ -63,7 +63,7 @@ services:
       PROWLARR_API_KEY: ${PROWLARR_API_KEY:?PROWLARR_API_KEY est obligatoire}
     volumes:
       - type: bind
-        source: ${CROSS_SEED_DOSSIER}
+        source: /home/plbls/cross-seed
         target: /config
     expose: ["2468"]
     networks: [medias-net]
@@ -71,7 +71,7 @@ services:
 volumes:
   qbittorrent_config:
     external: true
-    name: ${MEDIAS_VOLUMES}_qbittorrent_config
+    name: plblsprod-cinema-a89q4x_qbittorrent_config
 
 networks:
   medias-net:

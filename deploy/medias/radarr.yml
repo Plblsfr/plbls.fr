@@ -18,7 +18,7 @@ services:
     volumes:
       - radarr_config:/config
       - type: bind
-        source: ${MEDIAS_DOSSIER}
+        source: /mnt/nas
         target: /data
         bind: { propagation: rslave }
     expose: ["7878"]
@@ -27,7 +27,7 @@ services:
 volumes:
   radarr_config:
     external: true
-    name: ${MEDIAS_VOLUMES}_radarr_config
+    name: plblsprod-cinema-a89q4x_radarr_config
 
 networks:
   postgres-net:

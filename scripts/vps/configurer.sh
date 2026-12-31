@@ -12,7 +12,6 @@ fichiers="$racine/deploy/vps"
 appliquer=non
 en_service=non
 port_ssh=
-NOM_DOCKER='[A-Za-z0-9][A-Za-z0-9_.-]*'
 manques=0
 a_la_main=()
 etape=démarrage
@@ -238,7 +237,7 @@ etape_nas() {
   fi
   if [ "$appliquer" = oui ]; then
     demander NAS_SOURCE "Partage NFS du NAS, adresse:/dossier (- si aucun)" "" '-|[A-Za-z0-9.-]+:/[^[:space:]]*'
-    [ "$NAS_SOURCE" = - ] || demander NAS_DOSSIER "Où le monter sur ce serveur" "" '/[^[:space:]]+'
+    [ "$NAS_SOURCE" = - ] || demander NAS_DOSSIER "Où le monter sur ce serveur" "$(source_de applis/entracte-api.yml /srv/media)" '/[^[:space:]]+'
   fi
   if [ "${NAS_SOURCE-}" = - ]; then garde "sans NAS"; return; fi
   reparer choix "Monter le NAS" monter_nas
@@ -263,20 +262,17 @@ etape_donnees() {
   if [ "$appliquer" = non ]; then manque "dossiers et volumes, demandés avec --appliquer"; return; fi
   demander PUID "Numéro du compte à qui appartiennent les médias (id -u)" "${SUDO_UID:-}" '[0-9]+'
   demander PGID "Numéro de son groupe (id -g)" "${SUDO_GID:-}" '[0-9]+'
-  demander POSTGRES_DONNEES "Dossier des bases PostgreSQL" "" '/[^[:space:]]+'
-  demander CROSS_SEED_DOSSIER "Dossier de cross-seed" "" '/[^[:space:]]+'
-  demander REDIS_VOLUME "Volume de Redis" "" "$NOM_DOCKER"
-  demander MEDIAS_VOLUMES "Début du nom des volumes des outils médias" "" "$NOM_DOCKER"
   chemin="$(grep -oP '^REGIE_DEPOTS=\K.+' "$racine/plbls.env")"
-  creer_dossier "$POSTGRES_DONNEES"
-  creer_dossier "$CROSS_SEED_DOSSIER" -o "$PUID" -g "$PGID"
+  creer_dossier "$(source_de socle/postgres.yml /var/lib/postgresql)"
+  creer_dossier "$(source_de medias/qbittorrent.yml /config)" -o "$PUID" -g "$PGID"
   creer_dossier "$chemin" -m 2775 -g "$PGID"
   docker_repond || { manque "volumes : Docker ne répond pas"; return; }
-  noms="$(grep -hoP '\$\{MEDIAS_VOLUMES[^}]*\}\K_\w+' "$racine"/deploy/medias/*.yml | sort -u | sed "s/^/$MEDIAS_VOLUMES/")"
-  for v in "$REDIS_VOLUME" $noms; do
+  noms="$(grep -hoP '^    name: \K\S+' "$racine"/deploy/{socle,medias}/*.yml | sort -u)"
+  for v in $noms; do
     if docker volume inspect "$v" >/dev/null 2>&1; then bon "volume $v"; else reparer neuf "Volume $v" docker_sans_bruit volume create "$v"; fi
   done
 }
+source_de() { grep -B1 "^ *target: $2$" "$racine/deploy/$1" | grep -oP 'source: \K\S+'; }
 creer_dossier() {
   local chemin="$1"
   shift
