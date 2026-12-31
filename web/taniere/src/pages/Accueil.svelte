@@ -14,7 +14,6 @@
   import { ETATS, vigieApi, type Surveillance } from '../sections/vigie/api'
 
   type Etat = { ton: '' | 'att' | 'dgr' | 'off'; detail: string; services?: Surveillance[]; chiffres?: [string, string][] }
-  const A = localStorage.getItem('variante') !== 'b'
   const inconnu: Etat = { ton: 'off', detail: 'Ne répond pas' }
   const journal = charger<EntreeJournal[]>(() => '/audit?limit=6')
   const catalogue = charger<Catalogue>(() => '/catalog')
@@ -56,29 +55,21 @@
   })
 </script>
 
-{#snippet services(l: Surveillance[])}
-  <ul class="svcs">
-    {#each l as m (m.id)}<li><a class={{ svc: true, dgr: m.state === 'down' }} href={hrefs.surveillances(String(m.id))}><LogoService nom={m.name} size={26} /><span class="v-ell">{m.name}</span><span class="v-sr">{ETATS[m.state].label}</span><span class="ad-pt {m.state === 'down' ? 'dgr' : m.state === 'up' ? '' : 'off'}"></span></a></li>{/each}
-  </ul>
-{/snippet}
-
 <div class="ad-page">
-  {#if A}
-    <section class="etat" aria-label="État des serveurs">
-      {#each etats as e, i (e.nom)}
-        <div class={{ bloc: true, large: i === 0 }}>
-          <a class="tete" href={e.href}><span class="ad-pt {e.ton}"></span><b>{e.nom}</b><small>{e.detail}</small><Icon name="droite" size={16} /></a>
-          {#if e.services}{@render services(e.services)}{/if}
-          {#if e.chiffres?.length}<dl>{#each e.chiffres as [k, v] (k)}<div><dt>{k}</dt><dd>{v}</dd></div>{/each}</dl>{/if}
-        </div>
-      {/each}
-    </section>
-  {:else}
-    <nav class="resume" aria-label="État des serveurs">
-      {#each etats as e (e.nom)}<a href={e.href}><span class="ad-pt {e.ton}"></span><b>{e.nom}</b><small>{e.detail}</small></a>{/each}
-    </nav>
-  {/if}
-  <div class={{ 'ad-duo': A, 'ad-pile': !A, seule: !A }}>
+  <section class="etat" aria-label="État des serveurs">
+    {#each etats as e, i (e.nom)}
+      <div class={{ bloc: true, large: i === 0 }}>
+        <a class="tete" href={e.href}><span class="ad-pt {e.ton}"></span><b>{e.nom}</b><small>{e.detail}</small><Icon name="droite" size={16} /></a>
+        {#if e.services?.length}
+          <ul class="svcs">
+            {#each e.services as m (m.id)}<li><a class={{ svc: true, dgr: m.state === 'down' }} href={hrefs.surveillances(String(m.id))}><LogoService nom={m.name} size={26} /><span class="v-ell">{m.name}</span><span class="v-sr">{ETATS[m.state].label}</span><span class="ad-pt {m.state === 'down' ? 'dgr' : m.state === 'up' ? '' : 'off'}"></span></a></li>{/each}
+          </ul>
+        {/if}
+        {#if e.chiffres?.length}<dl>{#each e.chiffres as [k, v] (k)}<div><dt>{k}</dt><dd>{v}</dd></div>{/each}</dl>{/if}
+      </div>
+    {/each}
+  </section>
+  <div class="ad-duo">
     <section class="ad-col" aria-labelledby="acc-traiter">
       <h2 class="ad-h" id="acc-traiter">À traiter</h2>
       {#if !aTraiter.lu}<Attente erreur={aTraiter.erreur} reessayer={aTraiter.relire} />
@@ -130,9 +121,5 @@
   dl { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 10px; }
   dt { color: var(--gris); font-size: 13.5px; }
   dd { font-weight: 600; font-variant-numeric: tabular-nums; }
-  .resume { display: flex; flex-wrap: wrap; gap: 8px; }
-  .resume a { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 99px; background: var(--surface); box-shadow: var(--o1); text-decoration: none; }
-  .resume small { color: var(--gris); font-size: 14px; }
-  .seule { max-width: 780px; }
   @media (max-width: 820px) { .etat { grid-template-columns: minmax(0, 1fr); } .large { grid-row: auto; } .svcs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .etat { order: 1; } .etat + .ad-duo { display: contents; } .etat + .ad-duo > .ad-pile { order: 2; } }
 </style>
