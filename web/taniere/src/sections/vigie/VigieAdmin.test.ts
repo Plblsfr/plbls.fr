@@ -1,4 +1,4 @@
-import { confirmation, ConfirmModal } from '@plbls/ui-svelte'
+import { confirmation, ConfirmModal, ContextMenu } from '@plbls/ui-svelte'
 import { fireEvent, render, waitFor } from '@testing-library/svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { vigieApi, type Surveillance } from './api'
@@ -16,12 +16,17 @@ describe('administration de Vigie', () => {
     const supprimer = vi.spyOn(vigieApi, 'supprimer').mockResolvedValue()
     const vue = render(VigieAdmin)
     const modale = render(ConfirmModal)
+    const menu = render(ContextMenu)
 
-    await fireEvent.click(await vue.findByRole('button', { name: 'Mettre en pause Site' }))
+    const actions = async (nom: string) => {
+      await fireEvent.click(await vue.findByRole('button', { name: 'Actions sur Site' }))
+      await fireEvent.click(await menu.findByRole('menuitem', { name: nom }))
+    }
+    await actions('Mettre en pause')
     expect(await vue.findByText('Action impossible')).toBeInTheDocument()
     expect(modifier).toHaveBeenCalledWith(1, expect.objectContaining({ active: false }))
 
-    await fireEvent.click(vue.getByRole('button', { name: 'Supprimer Site' }))
+    await actions('Supprimer')
     await fireEvent.click(await modale.findByRole('button', { name: 'Supprimer' }))
     await waitFor(() => expect(supprimer).toHaveBeenCalledWith(1))
   })

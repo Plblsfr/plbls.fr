@@ -24,7 +24,7 @@ body{margin:0}
 .ad-moi .v-ib{color:var(--dock-texte)}
 .ad-moi .v-ib:hover{background:color-mix(in srgb,var(--dock-texte) 14%,transparent);color:var(--dock-texte)}
 .ad-main{display:flex;flex-direction:column;min-width:0;min-height:0}
-.ad-defile{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;scrollbar-width:thin;container:adm/inline-size}
+.ad-defile{position:relative;flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;scrollbar-width:thin;container:adm/inline-size}
 .ad-defile:focus-visible{outline:none;box-shadow:var(--anneau-in)}
 .ad-defile>.film-page{height:auto}
 .ad-lien{text-decoration:none}

@@ -33,9 +33,11 @@
 
 <section class="ad-col" aria-labelledby="{uid}-h">
   <div class="ad-rang">
-    <div class="ad-grow ad-rang"><h2 class="ad-h" id="{uid}-h">Proxy {nom}</h2><Etiquette ton={etat.ton}>{etat.nom}</Etiquette></div>
+    <div class="ad-rang titre"><h2 class="ad-h" id="{uid}-h">Proxy {nom}</h2><Etiquette ton={etat.ton}>{etat.nom}</Etiquette></div>
+    <div class="ad-rang">
     {#if !lu}<Bouton variante="contour" occupe={occupe === 'ouvrir'} disabled={!!occupe} onclick={ouvrir}>Voir la configuration</Bouton>{/if}
     <Bouton variante="contour" danger occupe={occupe === 'redemarrer'} disabled={!!occupe} onclick={redemarrer}>Redémarrer</Bouton>
+    </div>
   </div>
   {#if aRedemarrer}<Alerte ton="attention">La nouvelle configuration s’appliquera au redémarrage du proxy.</Alerte>{/if}
   {#if lu}
@@ -51,5 +53,6 @@
 </section>
 
 <style>
+  .titre { flex: 1 1 auto; }
   .compose { font: 13px/1.55 var(--f-mono); white-space: pre; overflow: auto; }
 </style>
