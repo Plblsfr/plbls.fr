@@ -60,9 +60,9 @@ flowchart LR
 | Page | Contenu |
 |---|---|
 | Accueil | ce qui attend une réponse, état des serveurs |
-| Personnes | accès, rôles, exceptions, historique, [suspension](../aegis/fonctionnement.md#suspension) |
-| Droits | un rôle, un interrupteur par service |
-| Retours | signalements (bugs, personnes, messages), idées de l'Atelier et demandes de suppression de compte |
+| Personnes › Comptes | accès, rôles, exceptions, retours, historique, [suspension](../aegis/fonctionnement.md#suspension) |
+| Personnes › Rôles | un rôle, un interrupteur par service |
+| Personnes › Retours | signalements (bugs, personnes, messages), idées de l'Atelier et demandes de suppression de compte |
 | Médias | [Régie](../regie/README.md) |
 | Entracte | demandes, téléchargements, manquants, catalogue, fichiers écartés, intros et activité d'[Entracte](../entracte/README.md) |
 | Machines | NAS ([Grenier](../grenier/README.md)), surveillances ([Vigie](../vigie/README.md)), ménage Docker et proxy, ci-dessous |
@@ -229,6 +229,7 @@ flowchart LR
 5. GitHub : un jeton à accès précis, limité à ce dépôt, droit « Contents » en lecture seule, dans `TANIERE_DEPOT_TOKEN`. Sans lui, la page Variables et les composes sont fermés.
 6. Domaines : `taniere.plbls.fr` vers `taniere` port 8080, joignable par Tailscale seulement ; `api.plbls.fr/taniere` vers le port 8081, public, chemin
    retiré comme pour les autres API.
+   Dans Tailscale › DNS, ajouter un serveur de noms public limité à ce domaine, sinon l'appli Android échoue [sur certains réseaux 5G](../erreurs/taniere-android-ne-repond-pas.md).
 7. Déployer security, aegis, puis Estompe, Sablier, Régie, Vigie, Grenier, Sentinelle et Tanière, puis `web`.
 
 L'interface réutilise des fichiers de `web/socle` et `web/apps` : un changement fait là-bas n'arrive ici qu'à la prochaine version de Tanière.

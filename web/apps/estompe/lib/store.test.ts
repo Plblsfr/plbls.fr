@@ -38,6 +38,7 @@ import type { RealtimeEvent } from './realtime'
 import { platform as web } from '@platform'
 import { uploadAttachment } from '../blocks/videos/video'
 import { setPlatform } from '../../../socle/lib/platform'
+import { serviceInscrit } from '../../../socle/registre'
 import { api, ApiError } from './api'
 import { avatars } from '../blocks/avatars/avatars.svelte'
 import { voice } from '../blocks/vocal/voice.svelte'
@@ -132,6 +133,37 @@ describe('sections selon les permissions (Entracte)', () => {
     expect(s.ouvert('films')).toBe(true)
     expect(s.cinemaOn).toBe(true)
     expect(entracte.moi?.permissions.request).toBe(true)
+  })
+  describe('lecteur ouvert (Android)', () => {
+    const films = serviceInscrit('films')!
+    beforeEach(() => { films.autonome = { connecte: () => !!entracte.moi }; entracte.moi = null })
+    afterEach(() => { films.autonome = undefined; entracte.moi = null })
+    const estompe = { activated: true, allowed: true, id: 'me', pseudo: 'moi', blocks: [] }
+
+    it('serveur choisi injoignable : la section reste, sans panne ni accès retenu', async () => {
+      await boot(estompe, null)
+      expect(s.phase).toBe('ready')
+      expect(s.ouvert('films')).toBe(true)
+      expect(s.pannes).toEqual({})
+      expect(entracte.moi).toBeNull()
+    })
+    it('serveur connecté sans la messagerie : la section s’ouvre', async () => {
+      await boot({ activated: false, allowed: false, rights: [] }, droits(true))
+      expect(s.phase).toBe('sections')
+      expect(entracte.moi).not.toBeNull()
+    })
+    it('serveur non connecté sans la messagerie : le lecteur s’ouvre depuis l’écran d’accès', async () => {
+      await boot({ activated: false, allowed: false, rights: [] }, null)
+      expect(s.phase).toBe('denied')
+      router.relire()
+      s.ouvrirLecteur(s.lecteurSeul()!)
+      expect(s.phase).toBe('sections')
+      expect(location.hash).toBe('#/films')
+    })
+    it('un serveur connecté ne remplace jamais la connexion à Plbls', async () => {
+      await boot('refus', droits(true))
+      expect(s.phase).toBe('login')
+    })
   })
   it('les notifications d’Entracte suivent la session : relevées une fois ouvert, arrêtées à la déconnexion', async () => {
     const [demarrer, arreter] = [vi.spyOn(entracte, 'start').mockResolvedValue(), vi.spyOn(entracte, 'stop').mockReturnValue()]

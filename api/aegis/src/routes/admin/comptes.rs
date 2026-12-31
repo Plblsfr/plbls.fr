@@ -56,6 +56,7 @@ pub struct CompteResume {
     pub allows_count: i64,
     pub denies_count: i64,
     pub can_enter: bool,
+    pub roles: Vec<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
@@ -85,6 +86,8 @@ const SQL_LISTE: &str = "WITH portes AS (
     (SELECT count(*) FROM group_members m WHERE m.sub = a.sub) AS groups_count,
     (SELECT count(*) FROM rules r WHERE r.subject_kind = 'account' AND r.subject_id = a.sub AND r.effect = 'allow') AS allows_count,
     (SELECT count(*) FROM rules r WHERE r.subject_kind = 'account' AND r.subject_id = a.sub AND r.effect = 'deny') AS denies_count,
+    ARRAY(SELECT DISTINCT r.name FROM sujets s JOIN role_bindings b ON b.subject_kind = s.kind AND b.subject_id = s.id
+        JOIN roles r ON r.id = b.role_id WHERE s.sub = a.sub AND (b.expires_at IS NULL OR b.expires_at > now()) ORDER BY r.name) AS roles,
     coalesce(e.entre, false) AND NOT a.suspended AS can_enter, count(*) OVER () AS total
     FROM accounts a LEFT JOIN entrees e ON e.sub = a.sub
     WHERE $1 = '' OR a.sub = $1 OR a.sub = ANY($5) OR lower(a.email) LIKE '%' || $2 || '%' OR lower(a.display_name) LIKE '%' || $2 || '%'
@@ -125,6 +128,7 @@ async fn chercher(
                 allows_count: l.try_get("allows_count")?,
                 denies_count: l.try_get("denies_count")?,
                 can_enter: l.try_get("can_enter")?,
+                roles: l.try_get("roles")?,
             })
         })
         .collect::<sqlx::Result<Vec<_>>>()?;
@@ -133,7 +137,7 @@ async fn chercher(
 
 #[utoipa::path(get, path = "/v1/admin/accounts", tag = "admin", params(Recherche),
     summary = "Annuaire des comptes : recherche par e-mail, nom ou sub",
-    description = "Les comptes qui ne peuvent pas entrer dans Plbls (`can_enter: false`) viennent en premier. `subs` ajoute ces comptes \
+    description = "Les comptes qui ne peuvent pas entrer dans Plbls (`can_enter: false`) viennent en premier. `roles` : noms des rôles de chaque compte. `subs` ajoute ces comptes \
 aux résultats de `q`, séparés par des virgules (100 au plus). Si rien n'est trouvé localement, la recherche interroge Keycloak (via la passerelle) par début d'e-mail \
 et enregistre les comptes trouvés.",
     responses((status = 200, body = PageComptes), (status = 403, body = ErrorBody)))]

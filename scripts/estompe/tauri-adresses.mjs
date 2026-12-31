@@ -25,6 +25,12 @@ export function adresses(env) {
   return { csp, misesAJour: `${env.WEB_PUBLIC_URL.replace(/\/$/, '')}/updates/latest.json` }
 }
 
+export const adressesDe = (fichier, env) => {
+  if (!fichier.includes('/android/')) return adresses(env)
+  const a = adresses({ ...env, ENTRACTE_PUBLIC_URL: '' })
+  return { ...a, csp: a.csp.replace(/(connect-src|media-src) 'self'/g, "$1 'self' https:") }
+}
+
 export function appliquer(conf, a) {
   const c = structuredClone(conf)
   c.app.security.csp = a.csp
@@ -33,11 +39,11 @@ export function appliquer(conf, a) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const a = adresses(lireEnv())
+  const env = lireEnv()
   let ecart = false
   for (const f of CONFS) {
     const avant = readFileSync(racine(f), 'utf8')
-    const apres = `${JSON.stringify(appliquer(JSON.parse(avant), a), null, 2)}\n`
+    const apres = `${JSON.stringify(appliquer(JSON.parse(avant), adressesDe(f, env)), null, 2)}\n`
     if (avant === apres) continue
     if (process.argv.includes('--apply')) writeFileSync(racine(f), apres)
     else { console.error(`${f} n'est pas à jour : node scripts/estompe/tauri-adresses.mjs --apply`); ecart = true }

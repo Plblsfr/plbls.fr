@@ -4,14 +4,19 @@ import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Bitmap
+import android.net.http.SslError
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.os.UserManager
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.SslErrorHandler
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -34,10 +39,11 @@ class Ecran : ComponentActivity() {
   private val adresses = Adresses(BuildConfig.TANIERE_URL, BuildConfig.GATEWAY_URL, BuildConfig.KEYCLOAK_ISSUER)
   private val pont = Pont(this)
   private val horloge = Handler(Looper.getMainLooper())
-  private val tropLong = Runnable(::montrerAbsente)
+  private val tropLong = Runnable { montrerAbsente(enCours, getString(R.string.detail_delai, BuildConfig.TANIERE_APPLI_ATTENTE_SECONDES)) }
   private lateinit var page: WebView
   private lateinit var absente: View
   private lateinit var attente: View
+  private var enCours = BuildConfig.TANIERE_URL
   private var quittee = 0L
   private var ratee = false
 
@@ -105,12 +111,13 @@ class Ecran : ComponentActivity() {
     page.loadUrl(page.url?.takeIf(adresses::deTaniere) ?: BuildConfig.TANIERE_URL)
   }
 
-  private fun montrerAbsente() {
+  private fun montrerAbsente(adresse: String, raison: String, statut: Int? = null) {
     horloge.removeCallbacks(tropLong)
     ratee = true
     page.stopLoading()
     val installe = packageManager.getLaunchIntentForPackage(getString(R.string.tailscale))
-    findViewById<TextView>(R.id.explication).setText(if (installe != null) R.string.absente_ouvrir else R.string.absente_installer)
+    findViewById<TextView>(R.id.explication).text = getString(explication(statut, vpn(), installe != null, getSystemService(UserManager::class.java).isManagedProfile), statut)
+    findViewById<TextView>(R.id.detail).text = getString(R.string.detail, adresse.toUri().host, raison)
     findViewById<Button>(R.id.tailscale).apply {
       setText(if (installe != null) R.string.tailscale_ouvrir else R.string.tailscale_installer)
       setOnClickListener { lancer(installe ?: Intent(Intent.ACTION_VIEW, "market://details?id=${getString(R.string.tailscale)}".toUri())) }
@@ -118,6 +125,10 @@ class Ecran : ComponentActivity() {
     attente.isVisible = false
     page.visibility = View.INVISIBLE
     absente.isVisible = true
+  }
+
+  private fun vpn() = getSystemService(ConnectivityManager::class.java).run {
+    getNetworkCapabilities(activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
   }
 
   private fun lancer(intention: Intent) = try {
@@ -135,6 +146,7 @@ class Ecran : ComponentActivity() {
 
     override fun onPageStarted(vue: WebView, adresse: String, icone: Bitmap?) {
       ratee = false
+      enCours = adresse
       horloge.removeCallbacks(tropLong)
       if (!adresses.dansLAppli(adresse)) {
         vue.loadUrl(BuildConfig.TANIERE_URL)
@@ -151,11 +163,16 @@ class Ecran : ComponentActivity() {
     }
 
     override fun onReceivedError(vue: WebView, demande: WebResourceRequest, erreur: WebResourceError) {
-      if (demande.isForMainFrame) montrerAbsente()
+      if (demande.isForMainFrame) montrerAbsente(demande.url.toString(), erreur.description.toString())
     }
 
     override fun onReceivedHttpError(vue: WebView, demande: WebResourceRequest, reponse: WebResourceResponse) {
-      if (demande.isForMainFrame && adresses.deTaniere(demande.url.toString())) montrerAbsente()
+      if (demande.isForMainFrame && adresses.deTaniere(demande.url.toString())) montrerAbsente(demande.url.toString(), "HTTP ${reponse.statusCode}", reponse.statusCode)
+    }
+
+    override fun onReceivedSslError(vue: WebView, suite: SslErrorHandler, erreur: SslError) {
+      suite.cancel()
+      if (adresses.dansLAppli(erreur.url)) montrerAbsente(erreur.url, getString(R.string.detail_certificat, erreur.primaryError))
     }
 
     override fun doUpdateVisitedHistory(vue: WebView, adresse: String, rechargement: Boolean) {

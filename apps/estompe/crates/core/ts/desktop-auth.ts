@@ -20,7 +20,7 @@ export function authUrl(o: { issuer: string; clientId: string; redirectUri: stri
   return `${o.issuer}/protocol/openid-connect/${o.register ? 'registrations' : 'auth'}?${q}`
 }
 
-export interface PendingLogin { state: string; verifier: string; redirectUri: string }
+export interface PendingLogin { state: string; verifier: string; redirectUri: string; issuer?: string }
 
 export interface Tokens {
   loginWithCode(code: string, verifier: string, redirectUri: string): Promise<void>
@@ -31,6 +31,7 @@ export interface Tokens {
 export async function completeLogin(manager: Tokens, query: string, pending: PendingLogin): Promise<void> {
   const q = new URLSearchParams(query)
   if (q.get('state') !== pending.state) throw new Error('Réponse de connexion inattendue (state)')
+  if (pending.issuer && q.get('iss') !== pending.issuer) throw new Error('Ce serveur n’a pas confirmé qui gère ses comptes')
   const code = q.get('code')
   if (!code) throw new Error(q.get('error_description') ?? q.get('error') ?? 'Connexion refusée')
   await manager.loginWithCode(code, pending.verifier, pending.redirectUri)

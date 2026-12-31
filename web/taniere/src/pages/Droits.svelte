@@ -6,6 +6,7 @@
   import { charger, ecrire, executer, libellesPermissions, quand, typeDe, type Catalogue, type CompteResume, type LiaisonVue, type RegleSaisie, type RoleDetail, type RoleResume } from '../lib/acces.svelte'
   import { cocher, cocherService, donne, memesRegles, permissionsDe, servicesDe } from '../lib/droits'
   import { hrefs, router } from '../lib/route.svelte'
+  import { logo } from '../lib/services'
 
   const catalogue = charger<Catalogue>(() => '/catalog')
   const roles = charger<RoleResume[]>(() => '/roles')
@@ -134,7 +135,7 @@
                 {@const details = permissionsDe(s.app).filter((p) => p !== s.entree)}
                 {@const autres = autresRegles(s.app.key)}
                 <div class="ad-svc" class:on>
-                  <Interrupteur texteAvant bind:checked={() => on, (v) => { regles = cocherService(regles, s.app, v) }}><b>{s.app.name}</b></Interrupteur>
+                  <Interrupteur texteAvant bind:checked={() => on, (v) => { regles = cocherService(regles, s.app, v) }}><span class="ad-svc-n"><Icon name={logo(s.app.name)} size={24} /><b>{s.app.name}</b></span></Interrupteur>
                   {#if on || details.some((p) => donne(regles, p.name))}
                     <div class="ds">
                       {#each [...new Set(details.map((p) => p.category))] as c (c)}

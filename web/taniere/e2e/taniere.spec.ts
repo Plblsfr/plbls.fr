@@ -120,7 +120,7 @@ test('verrouillée : la clé d’accès ou le code ouvre, et le bouton referme',
   const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true } })
   let passkey: unknown = null
   await page.route('**/api/verrou/defi', (r) => r.fulfill({ json: { passkey, otp: true } }))
-  await page.goto('http://localhost:4330/#/droits')
+  await page.goto('http://localhost:4330/#/personnes/roles')
   await expect(page.getByRole('heading', { name: 'Tanière est verrouillée' })).toBeVisible()
   await expect(page.getByRole('navigation')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Déverrouiller', exact: true })).toHaveCount(0)
@@ -205,6 +205,26 @@ test('l’accueil donne l’accès à une personne qui attend', async ({ page })
   expect(ecrits.map((e) => `${e.methode} ${e.chemin}`)).toContain('POST /api/aegis/v1/admin/accounts/kc-mallory/access')
 })
 
+test('l’accueil montre le service en panne et le NAS, et ce qui attend passe en premier sur téléphone', async ({ page }) => {
+  await simuler(page)
+  const site = (id: number, name: string, state: string) => ({ id, name, group: '', kind: 'http', target: 'https://exemple.fr', expected_status: null, expected_text: null, interval_s: 60, timeout_s: 5, public: true, active: true, state, since: AT, latency_ms: 12, error: null, checked_at: AT })
+  await page.route('**/api/vigie/api/monitors', (r) => r.fulfill({ json: [site(1, 'Entracte', 'up'), site(2, 'Voyages', 'down')] }))
+  await page.route('**/api/grenier/latest', (r) => r.fulfill({ json: { received_at: AT, age: 5, measurement: { horodatage: AT, pi: { temperatureC: 50, bridage: '0x0', chargeCpu: 0.2, ramUtiliseePct: 30, uptimeS: 9000 }, disques: [{ nom: 'A', temperatureC: 38, smartOk: true, secteursReallouees: 0, secteursEnAttente: 0 }, { nom: 'B', temperatureC: 41, smartOk: true, secteursReallouees: 0, secteursEnAttente: 0 }], volume: { totalOctets: 4e12, libreOctets: 3e12, erreursBtrfs: 0 }, onduleur: { etat: 'OL', batteriePct: 100, autonomieS: 2400 } } } }))
+  await page.goto('/')
+  const etat = page.getByRole('region', { name: 'État des serveurs' })
+  await expect(etat).toContainText('1 service en panne')
+  await expect(etat).toContainText('3 To sur 4 To')
+  await expect(etat).toContainText('41 °C')
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  await page.setViewportSize({ width: 390, height: 844 })
+  const haut = async (nom: string) => (await page.getByRole('region', { name: nom }).boundingBox())!.y
+  expect(await haut('À traiter')).toBeLessThan(await haut('État des serveurs'))
+  expect(await haut('État des serveurs')).toBeLessThan(await haut('Derniers évènements'))
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await etat.getByRole('link', { name: 'Voyages En panne' }).click()
+  await expect(page).toHaveURL(/surveillance=2/)
+})
+
 test('le menu tient sur un écran de 900 px de haut, le nom ouvre le compte', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await simuler(page)
@@ -220,9 +240,36 @@ test('le menu tient sur un écran de 900 px de haut, le nom ouvre le compte', as
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 })
 
+test('la liste des comptes reste à côté de la fiche, et garde la recherche', async ({ page }) => {
+  await simuler(page)
+  const compte = (sub: string, display_name: string, p = {}) => ({ sub, display_name, email: null, last_seen_at: AT, in_keycloak: true, suspended: false, roles_count: 0, groups_count: 0, allows_count: 0, denies_count: 0, can_enter: true, roles: [], ...p })
+  const comptes = [compte('kc-mallory', 'Mallory', { can_enter: false, roles: undefined, email: 'mallory@exemple.fr' }), compte('kc-sarah', 'Sarah', { roles: ['Budget', 'Famille'] })]
+  await page.route('**/api/aegis/v1/admin/accounts**', (r) => {
+    const sub = new URL(r.request().url()).pathname.split('/')[6]
+    const account = comptes.find((c) => c.sub === sub)
+    if (!sub) return r.fulfill({ json: { accounts: comptes, total: 2, from_keycloak: 0 } })
+    return r.fulfill({ json: r.request().url().endsWith('/effective') ? { account, permissions: [] } : { account, bindings: [], groups: [], rules: [], group_bindings: [] } })
+  })
+  await page.route('**/api/aegis/v1/admin/audit**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/admin/signalements**', (r) => r.fulfill({ json: [{ id: 's1', title: 'Le son se coupe', author: 'Sarah', status: 'new', created_at: AT, service: 'estompe', category: 'vocal', platform: 'android', duplicate_of: null, seen: false }] }))
+  await page.goto('/#/personnes?q=a')
+  const liste = page.getByRole('navigation', { name: 'Comptes' })
+  await expect(liste.getByRole('link', { name: /Mallory.*mallory@exemple\.fr.*Demande/ })).toHaveAttribute('aria-current', 'page')
+  await liste.getByRole('link', { name: /Sarah.*Budget, Famille/ }).click()
+  await expect(page).toHaveURL(/personnes\/comptes\/kc-sarah\?q=a$/)
+  await expect(page.getByRole('heading', { name: 'Sarah' })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Le son se coupe/ })).toHaveAttribute('href', '#/personnes/retours?signalement=s1')
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(liste).toBeHidden()
+  await page.getByRole('link', { name: 'Comptes', exact: true }).last().click()
+  await expect(liste).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Sarah' })).toBeHidden()
+})
+
 test('un interrupteur donne un service à un rôle', async ({ page }) => {
   const ecrits = await simuler(page)
-  await page.goto('/#/droits')
+  await page.goto('/#/personnes/roles')
   await page.getByRole('checkbox', { name: 'Tirelire' }).click()
   await page.getByRole('button', { name: 'Enregistrer' }).click()
   await expect.poll(() => ecrits.find((e) => e.methode === 'PUT')).toMatchObject({ chemin: '/api/aegis/v1/admin/roles/r1', corps: { name: 'Budget', rules: [{ permission: 'tirelire:access', resource: '*', effect: 'allow' }] } })
@@ -502,11 +549,11 @@ test('serveur : ménage réglé puis lancé, proxy changé puis redémarré', as
   ])
 })
 
-test('axe : accueil, droits, déploiement, services, variables et terminal', async ({ page }) => {
+test('axe : accueil, personnes, rôles, retours, déploiement, services, variables et terminal', async ({ page }) => {
   await simuler(page)
   await simulerService(page)
   await simulerServeur(page)
-  for (const h of ['/', '/#/machines/serveur', '/#/droits', '/#/deploiement', '/#/services', '/#/services/services/u1', '/#/variables', '/#/terminal']) {
+  for (const h of ['/', '/#/machines/serveur', '/#/personnes', '/#/personnes/roles', '/#/personnes/retours', '/#/deploiement', '/#/services', '/#/services/services/u1', '/#/variables', '/#/terminal']) {
     await page.goto(h)
     await expect(page.locator('.ad-page')).toBeVisible()
     await page.waitForTimeout(400)

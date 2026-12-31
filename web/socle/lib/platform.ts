@@ -24,6 +24,12 @@ export interface AuthDriver {
   logout(): Promise<void>
 }
 
+export interface LecteurDriver {
+  jeton(): Promise<string | null>
+  connecter(issuer: string): Promise<void>
+  deconnecter(): Promise<void>
+}
+
 export interface SortieVocale { id: 'haut-parleur' | 'ecouteur' | 'casque'; active: boolean }
 export interface CaptureSource { id: string; kind: 'screen' | 'window'; title: string; app: string; width: number; height: number }
 
@@ -163,6 +169,7 @@ export interface Platform {
   updates: UpdateDriver
   /** Absent : connexion par le gateway (cookie de session). */
   auth?: AuthDriver
+  lecteur?: LecteurDriver
   notifications: NotificationDriver
   creerCle?(options: OptionsCle): Promise<CleCreee>
   capture?: CaptureDriver
