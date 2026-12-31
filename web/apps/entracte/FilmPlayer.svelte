@@ -8,12 +8,13 @@
   import { platform } from '../../socle/lib/platform'
   import { fermableParRetour } from '../../socle/lib/retour'
   import { notify } from '../../socle/lib/ui'
+  import ChoixTele from './ChoixTele.svelte'
   import Lecteur from '../../socle/components/Lecteur.svelte'
   import { RACCOURCIS } from '../../socle/lib/lecteur'
   import { messagerie } from '../../socle/messagerie'
   import { providers, type Adapter, type PState } from '../../socle/lecture/providers'
   import { cleBadge, etiquetteBadge, type FilmBadge } from './badges'
-  import { atCredits, episodeAfter, fullTitle, inIntro, NEXT_COUNTDOWN, playError, playPrefs, QUALITY_LABEL, resumeAt, RETRY_DELAYS, retryMessage, savePlayPrefs, seasonAfter, trackNames, transientFailure, type CastState, type FilmDetail, type FilmItem, type FilmTracks, type Range, type SubtitlePref } from './films'
+  import { atCredits, episodeAfter, fullTitle, inIntro, NEXT_COUNTDOWN, playError, playPrefs, QUALITY_LABEL, resumeAt, RETRY_DELAYS, retryMessage, savePlayPrefs, seasonAfter, trackNames, transientFailure, type CastState, type CastTele, type FilmDetail, type FilmItem, type FilmTracks, type Range, type SubtitlePref } from './films'
 
   let { id }: { id: string } = $props()
 
@@ -54,6 +55,7 @@
   let reprise = $state('')
   let rechargement = $state(0)
   let cast = $state<CastState | null>(null)
+  let teles = $state.raw<CastTele[] | null>(null)
   let next = $state<FilmItem | null>(null)
   const autoNext = saved.autoNext
   let enchainementAnnule = $state(false)
@@ -84,7 +86,7 @@
     void filmsApi.outroSkipped(id).catch(() => {})
     ouvrirSuivant()
   }
-  const enchainable = $derived(!!next && autoNext && !enchainementAnnule && !error && !reprise && !panel && !picker && (cast ?? 'disconnected') === 'disconnected' && (st === 'ended' || inIntro(position, tracks?.outro)))
+  const enchainable = $derived(!!next && autoNext && !enchainementAnnule && !error && !reprise && !panel && !picker && !teles && (cast ?? 'disconnected') === 'disconnected' && (st === 'ended' || inIntro(position, tracks?.outro)))
   const decompte = $derived(enchainable && (st === 'ended' || st === 'playing'))
   $effect(() => { if (!enchainable) compte = null })
   $effect(() => {
@@ -123,7 +125,7 @@
     return () => { parti = true; clearTimeout(delai) }
   })
   const revoir = () => { seek(0); player?.play() }
-  const diffuser = async () => { const m = await player?.cast?.(); if (m) notify.fail(m) }
+  const diffuser = async () => { panel = false; const m = await player?.cast?.(); if (m) notify.fail(m) }
 
   const setSound = (v: number, m: boolean) => savePlayPrefs(store(), { volume: v, muted: m })
 
@@ -139,6 +141,7 @@
         onRetry: (m) => { error = ''; reprise = m },
         onTracks: (t) => { tracks = t; error = ''; reprise = '' },
         onCast: (s) => { cast = s },
+        onTeles: (t) => { teles = t },
       })
       if (gone) { a.destroy(); return }
       player = a
@@ -267,14 +270,15 @@
       </div>
     </section>
   {/if}
+  {#if teles}<ChoixTele {teles} connexion={cast === 'connecting'} onchoisir={(t) => player?.choisirTele?.(t)} onfermer={() => player?.fermerTeles?.()} />{/if}
 {/snippet}
 {#snippet options()}
   {#if tracks}<button class="lecteur-pastille" bind:this={ouvrePistes} aria-expanded={panel} onclick={() => (panel = !panel)}><Icon name="bulle" size={16} /> {tracks.qualities && tracks.qualities.length > 1 ? 'Audio, sous-titres, qualité' : 'Audio et sous-titres'}</button>{/if}
   {#if cast && player?.cast}<button class="lecteur-btn" onclick={diffuser} aria-label={cast === 'disconnected' ? 'Diffuser sur une télé' : 'Diffusion en cours, changer d’appareil'} aria-pressed={cast !== 'disconnected'}><Icon name="diffuser" size={20} /></button>{/if}
 {/snippet}
 <Lecteur classe="film-player" label="Lecteur" lecture={playing} {position} duree={duration} tampon={buffered} bind:volume bind:muet={muted} onson={setSound}
-  ontoggle={toggle} onseek={seek} onsaut={skip} sautable={skippable} sauts raccourcis={!!player && !picker} globaux={RACCOURCIS}
-  garder={cast === 'connected' || panel || picker} centre={error || reprise || fini ? null : !playing && item ? 'lecture' : st === 'buffering' ? 'chargement' : null}
+  ontoggle={toggle} onseek={seek} onsaut={skip} sautable={skippable} sauts raccourcis={!!player && !picker && !teles} globaux={RACCOURCIS}
+  garder={cast === 'connected' || panel || picker || !!teles} centre={error || reprise || fini ? null : !playing && item ? 'lecture' : st === 'buffering' ? 'chargement' : null}
   {haut} {calques} {options}>
   <div class="watch-video" role="presentation" bind:this={host} onclick={cliquerImage}></div>
 </Lecteur>
