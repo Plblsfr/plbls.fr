@@ -34,10 +34,10 @@ export const debugStore: DebugStore = {
 /** Connexion Authorization Code + PKCE dans le navigateur système ; `wait` renvoie la query string de la redirection, `onStart` reçoit la connexion avant l'ouverture du navigateur. */
 export async function browserLogin(
   manager: Tokens,
-  o: { issuer: string; clientId: string; redirectUri: string; register: boolean; wait: () => Promise<string>; onStart?: (p: PendingLogin) => void },
+  o: { issuer: string; clientId: string; redirectUri: string; register: boolean; exigerEmetteur?: boolean; wait: () => Promise<string>; onStart?: (p: PendingLogin) => void },
 ): Promise<void> {
   if (!o.issuer) throw new Error('Émetteur Keycloak non configuré (keycloakIssuer)')
-  const pending: PendingLogin = { state: randomString(16), verifier: randomString(48), redirectUri: o.redirectUri }
+  const pending: PendingLogin = { state: randomString(16), verifier: randomString(48), redirectUri: o.redirectUri, ...(o.exigerEmetteur ? { issuer: o.issuer } : {}) }
   const url = authUrl({ issuer: o.issuer, clientId: o.clientId, redirectUri: o.redirectUri, state: pending.state, challenge: await challengeS256(pending.verifier), register: o.register })
   o.onStart?.(pending)
   const { openUrl } = await import('@tauri-apps/plugin-opener')

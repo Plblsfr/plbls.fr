@@ -95,7 +95,7 @@ it('CSP : media-src autorise l’API (web et app Windows)', () => {
 })
 
 // « Regarder ensemble » (EST-149) : les lecteurs de YouTube, Twitch, Vimeo et Dailymotion sont des iframes pilotées par postMessage ; aucun de leurs scripts ne s'exécute dans la page. Médias et requêtes restent limités aux hôtes connus.
-it('CSP : lecteurs en iframe seulement, médias et requêtes sans joker (web, Windows et Android)', () => {
+it('CSP : lecteurs en iframe seulement, médias et requêtes sans joker, sauf https sur Android (serveur Entracte au choix)', () => {
   const dir = (csp: string, name: string) => csp.split(';').map((d: string) => d.trim()).find((d: string) => d.startsWith(name)) ?? ''
   const tauri = JSON.parse(readFileSync('../../apps/estompe/windows/src-tauri/tauri.conf.json', 'utf8')).app.security.csp
   const android = JSON.parse(readFileSync('../../apps/estompe/android/src-tauri/tauri.conf.json', 'utf8')).app.security.csp
@@ -103,7 +103,7 @@ it('CSP : lecteurs en iframe seulement, médias et requêtes sans joker (web, Wi
   for (const csp of [tauri, android, web]) {
     expect(dir(csp, 'script-src')).toBe("script-src 'self' 'wasm-unsafe-eval'")
     for (const h of ['https://player.twitch.tv', 'https://clips.twitch.tv', 'https://player.vimeo.com', 'https://www.dailymotion.com', 'https://www.youtube-nocookie.com']) expect(dir(csp, 'frame-src')).toContain(h)
-    for (const d of ['media-src', 'connect-src']) expect(dir(csp, d).split(' ').filter((h: string) => /^(https?|wss?):$|\*/.test(h))).toEqual([])
+    for (const d of ['media-src', 'connect-src']) expect(dir(csp, d).split(' ').filter((h: string) => /^(https?|wss?):$|\*/.test(h))).toEqual(csp === android ? ['https:'] : [])
   }
   expect(dir(web, 'connect-src')).toContain('$GATEWAY_URL')
   for (const csp of [tauri, android]) expect(dir(csp, 'connect-src')).toContain('https://plbls.fr')

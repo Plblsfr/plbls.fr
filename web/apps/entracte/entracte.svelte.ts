@@ -1,3 +1,5 @@
+import { ApiError } from '../../socle/http'
+import { duCompte, lireServeur, oublierServeur, serveurLibre } from '../../socle/lecture/serveur'
 import { entracteApi } from './api'
 import { platform } from '../../socle/lib/platform'
 import { freshNotifications, type EntracteMe } from './entracte'
@@ -26,11 +28,33 @@ function writeLast(n: number) {
 class EntracteState {
   moi = $state.raw<EntracteMe | null>(null)
   push = $state<'on' | 'off' | 'unsupported'>('off')
+  etat = $state<'attente' | 'ouvert' | 'session' | 'refus' | 'panne'>('attente')
   private timer: ReturnType<typeof setInterval> | null = null
   private run = 0
 
+  async interroger(): Promise<EntracteMe> {
+    this.etat = 'attente'
+    try {
+      const moi = await entracteApi.me()
+      this.etat = moi.permissions.access ? 'ouvert' : 'refus'
+      this.moi = moi.permissions.access ? moi : null
+      return moi
+    } catch (e) {
+      const status = e instanceof ApiError ? e.status : 0
+      this.etat = status === 401 ? 'session' : status === 403 ? 'refus' : 'panne'
+      throw e
+    }
+  }
+
+  async quitterServeur() {
+    await platform.lecteur?.deconnecter().catch(() => {})
+    oublierServeur()
+    location.reload()
+  }
+
   async start() {
     this.stop()
+    if (serveurLibre && !this.moi) return
     const run = this.run
     void oublierHorsLigne(stockage(), racineNavigateur)
     await this.registerPush().catch(() => {})
@@ -47,6 +71,7 @@ class EntracteState {
 
   /** Réenregistre l'abonnement existant de l'appareil auprès d'Entracte (un navigateur n'en a qu'un, partagé avec Estompe). */
   private async registerPush() {
+    if (serveurLibre && !duCompte(lireServeur()?.url ?? '')) { this.push = 'unsupported'; return }
     const driver = platform.notifications.push
     if (driver?.token) {
       if (!(await driver.enabled())) return

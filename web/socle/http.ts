@@ -12,6 +12,9 @@ let tokenProvider: TokenProvider | null = null
 let onUnauthorized: (() => void) | null = null
 let onUpgradeRequired: ((message: string) => void) | null = null
 let clientPlatform = ''
+const isolees = new Map<string, TokenProvider>()
+
+export const isoler = (base: string, jeton: TokenProvider) => void isolees.set(base, jeton)
 
 /** Application Windows : jeton d'accès obtenu par PKCE, envoyé en Bearer. Sur le web, le cookie de session suffit. */
 export function setTokenProvider(p: TokenProvider | null) { tokenProvider = p }
@@ -24,11 +27,13 @@ export function setUpgradeHandler(h: ((message: string) => void) | null) { onUpg
 /** Plateforme déclarée à l'API avec la version (en-têtes X-Estompe-Platform et X-Estompe-Version). */
 export function setClientPlatform(p: string) { clientPlatform = p }
 
-export async function headers(json: boolean): Promise<Record<string, string>> {
+export async function headers(json: boolean, base?: string): Promise<Record<string, string>> {
   const h: Record<string, string> = {}
-  if (clientPlatform) { h['X-Estompe-Platform'] = clientPlatform; h['X-Estompe-Version'] = __APP_VERSION__ }
+  const isolee = base === undefined ? undefined : isolees.get(base)
+  if (clientPlatform && !isolee) { h['X-Estompe-Platform'] = clientPlatform; h['X-Estompe-Version'] = __APP_VERSION__ }
   if (json) h['Content-Type'] = 'application/json'
-  const t = tokenProvider ? await tokenProvider() : null
+  const fournisseur = isolee ?? tokenProvider
+  const t = fournisseur ? await fournisseur() : null
   if (t) h.Authorization = `Bearer ${t}`
   return h
 }
@@ -66,8 +71,8 @@ export async function call(base: string, method: string, path: string, body?: un
   const brut = body instanceof Blob
   const attempt = () => insister ? premiereReponse(demander) : demander(options.signal ?? AbortSignal.timeout(options.delai ?? (brut || body instanceof FormData ? DELAI_ENVOI : DELAI)))
   const demander = async (signal: AbortSignal) => {
-    const h = await headers(body !== undefined && !brut && !(body instanceof FormData))
-    const init: RequestInit = { method, credentials: 'include', headers: h, cache: options.cache, keepalive: options.keepalive, signal }
+    const h = await headers(body !== undefined && !brut && !(body instanceof FormData), base)
+    const init: RequestInit = { method, credentials: isolees.has(base) ? 'omit' : 'include', headers: h, cache: options.cache, keepalive: options.keepalive, signal }
     if (brut) { h['Content-Type'] = body.type; init.body = body }
     else if (body instanceof FormData) init.body = body
     else if (body !== undefined) init.body = JSON.stringify(body)
@@ -98,7 +103,7 @@ export async function call(base: string, method: string, path: string, body?: un
       if (e && typeof e === 'object') data = e
     } catch { /* corps non JSON */ }
     debug.log('warn', 'réseau', `${method} ${path.split('?')[0]} ✗ ${code} : ${msg}`)
-    if (res.status === 401 && !options.discret) signalerSansSession()
+    if (res.status === 401 && !options.discret && !isolees.has(base)) signalerSansSession()
     if (res.status === 426 && base === config.apiUrl) onUpgradeRequired?.(msg)
     throw new ApiError(res.status, code, msg, data)
   }

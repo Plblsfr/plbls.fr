@@ -23,6 +23,24 @@ flowchart LR
 | `web/apps/entracte` | interface |
 | `web/taniere/src/sections/entracte` | administration, dans [Tanière](../taniere/README.md) |
 
+## Appli Android : un lecteur vide
+
+L'appli Android ne contient aucune adresse d'Entracte. Chacun saisit celle de son serveur ; le site et les applis d'ordinateur gardent celle de `plbls.env`.
+
+```mermaid
+flowchart TD
+  A[Adresse saisie, https obligatoire] --> B["GET /connexion : adresse des comptes"]
+  B --> C{Même origine que Plbls ?}
+  C -->|oui| D[Session Plbls, rien de plus à faire]
+  C -->|non| E{Il réclame un compte Plbls ?}
+  E -->|oui| F[Refusé]
+  E -->|non| G[Connexion chez lui, session rangée à part]
+```
+
+- Un autre serveur ne reçoit ni le jeton, ni les cookies, ni les en-têtes de Plbls (`isoler`, dans `web/socle/http.ts`), ni le jeton de notification du téléphone. Son refus ne déconnecte pas de Plbls.
+- La réponse de connexion doit porter `iss`, égal à l'adresse annoncée : sans cela, un serveur malveillant pourrait récupérer un code destiné à Plbls.
+- Le Keycloak de ce serveur a un client public `plbls-android` avec la redirection `fr.plbls.estompe:/callback`, et `https://tauri.localhost` est dans `ENTRACTE_ALLOWED_ORIGINS`.
+
 ## Permissions
 
 | Permission | Ouvre |
