@@ -13,6 +13,7 @@
 
   const liste = new Intl.ListFormat('fr')
 
+  let { seul = '' }: { seul?: string } = $props()
   let q = $state('')
   let ajout = $state<string | null>(null)
   let siteOuvert = $state.raw<Site | 'neuf' | null>(null)
@@ -33,7 +34,7 @@
   const refuses = $derived(d?.groups.filter((g) => !g.shared) ?? [])
   const partagees = $derived(ranger(vues.filter((e) => base(e).length > 1)))
   const sites = $derived(d?.sites.filter((s) => s === siteOuvert || mots.every((m) => `${s.name} ${s.url} ${s.keys.join(' ')}`.toLowerCase().includes(m))) ?? [])
-  const services = $derived((d?.services ?? []).map((s) => {
+  const services = $derived((d?.services ?? []).filter((s) => !seul || s.name === seul).map((s) => {
     const siennes = toutes.filter((e) => base(e).includes(s.name) || e.services.includes(s.name))
     const seules = siennes.filter((e) => base(e).length < 2)
     const visibles = siennes.filter((e) => ouverteDans(s.name, e) || (correspond(e, mots, s.name) && (!mots.length || base(e).length < 2 || mots.some((m) => s.name.includes(m)))))
@@ -42,13 +43,23 @@
   const rien = $derived(mots.length > 0 && !remplir.length && !renouveler.length && !doubles.length && !partagees.length && !sites.length && !services.length)
   const perdantes = $derived(toutes.filter(faitPerdre))
 
+  const sommaire = $derived<{ nom: string; compte: number; icone?: IconName; urgent?: boolean }[]>([
+    ...(remplir.length ? [{ nom: 'À remplir', compte: remplir.length, icone: 'alerte' as const, urgent: true }] : []),
+    ...(renouveler.length ? [{ nom: 'À renouveler', compte: renouveler.length, icone: 'actualise' as const, urgent: true }] : []),
+    ...(doubles.length ? [{ nom: 'En double', compte: doubles.length, icone: 'copie' as const }] : []),
+    ...(partagees.length || !mots.length ? [{ nom: 'Partagées', compte: partagees.length, icone: 'lien' as const }] : []),
+    ...(sites.length || !mots.length ? [{ nom: 'Sites tiers', compte: sites.length, icone: 'external' as const }] : []),
+    ...services.map((s) => ({ nom: s.name, compte: s.seules.length })),
+  ])
+  const aller = (nom: string) => document.getElementById(`vr-${nom}`)?.scrollIntoView({ block: 'start' })
+
   function ouvrirAjout(bloc: string) { ajout = bloc; siteOuvert = null; etat.ouverte = '' }
   const reunir = (l: Entree[]) => {
     const pris = new Set(toutes.flatMap((e) => [e.nom, ...e.vars.map((v) => v.name)]))
     const groupes = partager(d!.groups, l, pris)
     void etat.grouper(groupes, l).then((ok) => { if (ok) notify.ok(`${groupes.at(-1)!.name} est partagée`) })
   }
-  const suivre = () => router.go(hrefs.page('deploiement'))
+  const suivre = () => router.go(hrefs.page('services', 'deploiement'))
   async function envoyer(geste: 'enregistrer' | 'redeployer') {
     const action = geste === 'enregistrer' ? 'Enregistrer quand même' : 'Perdre et redéployer'
     if (perdantes.length && !(await confirmer({ titre: 'Perdre des données ?', message: perdantes.map((e) => `${e.nom} : ${e.perte}`).join('\n\n'), action, annuler: 'Revenir', destructif: true }))) return
@@ -70,13 +81,13 @@
   <div class="vr-cases">{@render avant?.()}{#each l as e (e.nom)}<Case {e} {bloc} prefixe={p} />{/each}</div>
 {/snippet}
 
-<div class="ad-page vr">
+<div class="vr" class:ad-page={!seul} class:seul={!!seul}>
   {#if !d}
     {#if etat.nonRegle}<EtatVide icone="cle" titre="Tanière n’a pas encore accès aux variables">{etat.erreur}{#snippet action()}<Bouton variante="contour" onclick={etat.ouvrir}>Réessayer</Bouton>{/snippet}</EtatVide>
     {:else}<Attente titre="Les variables ne sont pas disponibles" texte="Lecture des variables…" erreur={etat.erreur} reessayer={etat.ouvrir} />{/if}
   {:else}
     <div class="vr-barre">
-      <ChampRecherche label="Chercher une variable par nom, service ou rôle" placeholder="Un nom, un service, un rôle" class="vr-cherche" bind:valeur={q} />
+      {#if !seul}<ChampRecherche label="Chercher une variable par nom, service ou rôle" placeholder="Un nom, un service, un rôle" class="vr-cherche" bind:valeur={q} />{/if}
       {#if etat.actualise}<Loader size="sm" label="Mise à jour des valeurs" />{/if}
       {#if etat.touches.length}<Bouton variante="contour" occupe={etat.envoi === 'enregistrer'} disabled={!!etat.envoi} onclick={() => envoyer('enregistrer')}>Enregistrer</Bouton>{/if}
       {#if etat.aRelancer.length}<Bouton icone="envoie" occupe={etat.envoi === 'redeployer'} disabled={!!etat.envoi} onclick={() => envoyer('redeployer')}>Redéployer {etat.aRelancer.length}<span class="vr-mot">{etat.aRelancer.length > 1 ? 'services' : 'service'}</span></Bouton>{/if}
@@ -85,10 +96,18 @@
     {#if etat.echec}<Alerte ton="danger" titre="L’envoi n’est pas allé au bout">{etat.echec}</Alerte>{/if}
     {#if etat.attendent.length}<Alerte ton="attention" titre="Enregistré, pas encore pris">{liste.format(etat.attendent)} {etat.attendent.length > 1 ? 'gardent leurs anciens' : 'garde ses anciens'} réglages jusqu’au redéploiement.{#snippet action()}<Bouton variante="lien" compact onclick={() => etat.oublierAttente()}>Déjà redéployé</Bouton>{/snippet}</Alerte>{/if}
 
-    {#if remplir.length}<section class="vr-bloc-page" aria-label="À remplir">{@render tete('À remplir', 'alerte')}{@render cases(remplir, 'remplir')}</section>{/if}
-    {#if renouveler.length}<section class="vr-bloc-page" aria-label="À renouveler">{@render tete('À renouveler', 'actualise', 'date conseillée passée')}{@render cases(renouveler, 'renouveler')}</section>{/if}
+    <div class="vr-corps">
+    {#if !seul}
+      <nav class="vr-sommaire" aria-label="Aller à">
+        {#each sommaire as x (x.nom)}<button class:urgent={x.urgent} onclick={() => aller(x.nom)}>{#if x.icone}<Icon name={x.icone} size={20} />{:else}<LogoService nom={x.nom} size={20} />{/if}<span>{x.nom}</span><small>{x.compte}</small></button>{/each}
+      </nav>
+    {/if}
+    <div class="vr-blocs">
+    {#if !seul}
+    {#if remplir.length}<section class="vr-bloc-page" id="vr-À remplir" aria-label="À remplir">{@render tete('À remplir', 'alerte')}{@render cases(remplir, 'remplir')}</section>{/if}
+    {#if renouveler.length}<section class="vr-bloc-page" id="vr-À renouveler" aria-label="À renouveler">{@render tete('À renouveler', 'actualise', 'date conseillée passée')}{@render cases(renouveler, 'renouveler')}</section>{/if}
     {#if doubles.length || (refuses.length && !mots.length)}
-      <section class="vr-bloc-page" aria-label="En double">
+      <section class="vr-bloc-page" id="vr-En double" aria-label="En double">
         {@render tete('En double', 'copie', doubles.length ? 'même valeur' : '')}
         <div class="vr-doubles">
           {#each doubles as g (g.cle)}
@@ -105,14 +124,14 @@
       </section>
     {/if}
     {#if partagees.length || !mots.length}
-      <section class="vr-bloc-page" aria-label="Partagées">
+      <section class="vr-bloc-page" id="vr-Partagées" aria-label="Partagées">
         {@render tete('Partagées', 'lien', '', { label: 'Ajouter une variable partagée', run: () => ouvrirAjout('') })}
         {#snippet neuve()}{#if ajout === ''}<Ajout service="" prefixe="" fermer={() => (ajout = null)} />{/if}{/snippet}
         {@render cases(partagees, 'partagees', '', neuve)}
       </section>
     {/if}
     {#if sites.length || !mots.length}
-      <section class="vr-bloc-page" aria-label="Sites tiers">
+      <section class="vr-bloc-page" id="vr-Sites tiers" aria-label="Sites tiers">
         {@render tete('Sites tiers', 'external', 'pour renouveler les clés', { label: 'Ajouter un site tiers', run: () => { siteOuvert = 'neuf'; ajout = null; etat.ouverte = '' } })}
         <div class="vr-cases">
           {#if siteOuvert === 'neuf'}<SiteTiers site={null} fermer={() => (siteOuvert = null)} />{/if}
@@ -123,8 +142,9 @@
         </div>
       </section>
     {/if}
+    {/if}
     {#each services as s (s.name)}
-      <section class="vr-bloc-page" aria-label={s.name}>
+      <section class="vr-bloc-page" id="vr-{s.name}" aria-label={s.name}>
         {@render tete(s.name, '', !s.deployed ? 'pas dans Coolify' : etat.attendent.includes(s.name) ? 'à redéployer' : '', s.deployed ? { label: `Ajouter une variable à ${s.name}`, run: () => ouvrirAjout(s.name) } : undefined)}
         <div class="vr-colonne">
           {#snippet neuve()}{#if ajout === s.name}<Ajout service={s.name} prefixe={s.prefixe} fermer={() => (ajout = null)} />{/if}{/snippet}
@@ -134,5 +154,7 @@
       </section>
     {/each}
     {#if rien}<EtatVide icone="cherche">Rien ne correspond.</EtatVide>{/if}
+    {#if seul && !services.length}<EtatVide icone="cle">Aucune variable connue pour ce service.</EtatVide>{/if}
+    </div></div>
   {/if}
 </div>

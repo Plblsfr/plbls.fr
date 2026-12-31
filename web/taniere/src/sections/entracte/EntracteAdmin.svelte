@@ -277,7 +277,7 @@
       {/if}
     </section>
   {:else if arr && status && !arrOn}
-    <EtatVide icone="film" texte="Entracte n’est relié ni à Radarr ni à Sonarr : règle leurs adresses dans ses variables.">{#snippet action()}<a class="plbls-button plbls-button--contour" href={hrefs.page('variables')}>Ouvrir les variables</a>{/snippet}</EtatVide>
+    <EtatVide icone="film" texte="Entracte n’est relié ni à Radarr ni à Sonarr : règle leurs adresses dans ses variables.">{#snippet action()}<a class="plbls-button plbls-button--contour" href={hrefs.page('services', 'variables')}>Ouvrir les variables</a>{/snippet}</EtatVide>
   {:else if onglet === 'file'}
     <ArrDownloads {queue} panne={panneFile} errors={queueErrors} onreload={reloadArr} onsheet={openSheet} />
   {:else if onglet === 'manquants'}

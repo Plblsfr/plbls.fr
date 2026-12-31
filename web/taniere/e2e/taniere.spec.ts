@@ -301,7 +301,7 @@ test('un interrupteur donne un service à un rôle', async ({ page }) => {
 
 test('le plateau : un jeton lâché hors du cadre laisse le clavier choisir', async ({ page }) => {
   await simuler(page)
-  await page.goto('/#/deploiement')
+  await page.goto('/#/services/deploiement')
   await glisser(page, 'aegis', -0.05, 0.5)
   await page.locator('.med[aria-label="estompe-api"]').press('Enter')
   await expect(page.locator('.med[aria-label="estompe-api"]')).toHaveAttribute('aria-pressed', 'true')
@@ -309,7 +309,7 @@ test('le plateau : un jeton lâché hors du cadre laisse le clavier choisir', as
 
 test('le plateau : glisser change les étapes, lancer les envoie dans cet ordre', async ({ page }) => {
   const ecrits = await simuler(page)
-  await page.goto('/#/deploiement')
+  await page.goto('/#/services/deploiement')
   const plateau = page.locator('.ad-plateau')
   await expect(plateau).toHaveAttribute('aria-label', /Étape 1 : security, aegis\. Étape 2 : web/)
   await glisser(page, 'aegis', 0.5, 0.92)
@@ -329,7 +329,7 @@ const envoye = (ecrits: { chemin: string; corps: unknown }[]) => ecrits.find((e)
 
 test('variables : remplir, renouveler, ajouter et redéployer en un envoi', async ({ page }) => {
   const ecrits = await simuler(page)
-  await page.goto('/#/variables')
+  await page.goto('/#/services/variables')
   await page.getByRole('region', { name: 'À remplir' }).getByRole('button', { name: /WEB_URL/ }).click()
   await page.getByLabel('Valeur', { exact: true }).fill('https://exemple.fr')
   await page.getByLabel('Valeur', { exact: true }).press('Enter')
@@ -354,7 +354,7 @@ test('variables : remplir, renouveler, ajouter et redéployer en un envoi', asyn
 
 test('variables : l’œil lit un secret, une perte se confirme, un échec garde les changements', async ({ page }) => {
   const ecrits = await simuler(page, undefined, 'security n\'a pas été enregistré.')
-  await page.goto('/#/variables')
+  await page.goto('/#/services/variables')
   const security = page.getByRole('region', { name: 'security', exact: true })
   await security.getByRole('button', { name: /CLE.*Perte de données/ }).click()
   await security.getByRole('button', { name: 'Voir la valeur' }).click()
@@ -370,7 +370,7 @@ test('variables : l’œil lit un secret, une perte se confirme, un échec garde
 
 test('variables : un doublon se partage, une variable partagée se donne à un autre service', async ({ page }) => {
   const ecrits = await simuler(page)
-  await page.goto('/#/variables')
+  await page.goto('/#/services/variables')
   await page.getByRole('region', { name: 'En double' }).getByRole('button', { name: 'Partager' }).click()
   await expect(page.getByRole('region', { name: 'En double' })).toHaveCount(0)
   expect(ecrits.at(-1)).toEqual({ methode: 'PUT', chemin: '/api/variables/reglages/groups', corps: [{ names: ['SECURITY_CLE', 'WEB_TOKEN'], shared: true, name: 'SECURITY_CLE' }] })
@@ -382,7 +382,7 @@ test('variables : un doublon se partage, une variable partagée se donne à un a
 
 test('variables : enregistrer ne redémarre rien, le redéploiement se fait plus tard', async ({ page }) => {
   const ecrits = await simuler(page)
-  await page.goto('/#/variables')
+  await page.goto('/#/services/variables')
   await page.getByRole('region', { name: 'web', exact: true }).getByRole('button', { name: /URL/ }).click()
   await page.getByLabel('Valeur', { exact: true }).fill('https://exemple.fr')
   await page.getByRole('button', { name: 'Enregistrer', exact: true }).click()
@@ -396,7 +396,9 @@ test('variables : enregistrer ne redémarre rien, le redéploiement se fait plus
 
 test('composes : ce qui change se lit, une perte se confirme, tout s’enregistre d’un coup', async ({ page }) => {
   const ecrits = await simuler(page)
-  await page.goto('/#/deploiement')
+  await page.goto('/#/services/deploiement')
+  await expect(page.getByText('3 composes diffèrent du dépôt.')).toBeVisible()
+  await page.getByRole('link', { name: 'Voir', exact: true }).click()
   const zone = page.getByRole('region', { name: 'Composes' })
   await expect(zone.getByText('pas comparés : radarr.')).toBeVisible()
   await expect(zone.getByRole('button', { name: 'Enregistrer le compose de security' })).toBeDisabled()
@@ -417,7 +419,7 @@ test('déploiement : la page attend le retour de Tanière', async ({ page }) => 
   const elle = (finished: boolean, state: string) => ({ json: { current: { finished, stopping: false, warning: null, seconds: 60, tasks: [{ uuid: 'taniere', name: 'taniere', step: 1, state, message: null, seconds: null }] } } })
   let reponse: Parameters<Route['fulfill']>[0] = elle(false, 'en-cours')
   await page.route('**/api/deploiement', (r) => r.fulfill(reponse))
-  await page.goto('/#/deploiement')
+  await page.goto('/#/services/deploiement')
   await expect(page.getByRole('heading', { name: 'Tanière redémarre' })).toBeVisible()
   reponse = { status: 502, body: '' }
   await page.waitForResponse((r) => r.url().endsWith('/api/deploiement') && r.status() === 502)
@@ -437,7 +439,7 @@ test('variables : la dernière liste s’affiche tout de suite, les valeurs fra�
     return panne ? r.fulfill({ status: 502, json: { error: 'coolify', message: 'Coolify ne répond pas.' } }) : r.fulfill({ json: { ...VARIABLES, stored: 2, variables: [variable('WEB_NOUVELLE', ['web'])] } })
   })
   await page.route('**/api/variables', (r) => r.fulfill({ json: { ...VARIABLES, age: 3600 } }))
-  await page.goto('/#/variables')
+  await page.goto('/#/services/variables')
   await expect(page.getByRole('region', { name: 'security', exact: true })).toBeVisible()
   await expect(page.getByRole('status', { name: 'Mise à jour des valeurs' })).toBeVisible()
   finir()
@@ -515,10 +517,27 @@ test('services : journal, commande dans un conteneur et arrêt', async ({ page }
   expect(recus).toEqual([{ container: 'api', command: 'ls -la' }, { action: 'stop', container: '' }])
 })
 
+test('services : la fiche montre les variables et le compose du service, et rien des autres', async ({ page }) => {
+  const ecrits = await simuler(page)
+  await page.route('**/api/services/services/aegis', (r) => r.fulfill({ json: { name: 'aegis', status: 'running', own: false, containers: [] } }))
+  await page.goto('/#/services/etat/services/aegis')
+  const vues = page.getByRole('navigation', { name: 'Voir de aegis' })
+  await vues.getByRole('link', { name: 'Variables' }).click()
+  await expect(page.getByRole('region', { name: 'aegis', exact: true }).getByRole('button', { name: /^PORT/ })).toBeVisible()
+  await expect(page.getByRole('region')).toHaveCount(1)
+  await page.getByRole('button', { name: /^PORT/ }).click()
+  await page.getByLabel('Valeur', { exact: true }).fill('9090')
+  await page.getByRole('button', { name: 'Enregistrer', exact: true }).click()
+  await expect.poll(() => envoye(ecrits)).toEqual({ save_only: true, changes: [{ name: 'AEGIS_PORT', value: '9090', to: ['aegis'], remove: [] }] })
+  await vues.getByRole('link', { name: 'Compose' }).click()
+  await expect(page.getByText('ghcr.io/exemple/aegis:2')).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Enregistrer le compose/ })).toHaveCount(1)
+})
+
 test('services : un volume se sauvegarde vers le S3', async ({ page }) => {
   await simuler(page)
   const { recus } = await simulerService(page)
-  await page.goto('/#/services/services/u1')
+  await page.goto('/#/services/etat/services/u1')
   await expect(page.getByText(/^Copié le 2 janv\. 2026/)).toBeVisible()
   await page.getByRole('button', { name: 'Sauvegarder' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Sauvegarder' }).click()
@@ -529,7 +548,7 @@ test('services : un volume se sauvegarde vers le S3', async ({ page }) => {
 test('services : une commande demande une preuve récente', async ({ page }) => {
   await simuler(page)
   await simulerService(page)
-  await page.goto('/#/services/services/u1')
+  await page.goto('/#/services/etat/services/u1')
   await page.getByRole('textbox', { name: 'Commande dans le conteneur' }).fill('ls')
   await page.getByRole('button', { name: 'Lancer' }).click()
   await expect(page.getByRole('dialog', { name: 'Confirme que c’est bien toi' })).toBeVisible()
@@ -577,7 +596,7 @@ test('axe : accueil, personnes, rôles, retours, déploiement, services, variabl
   await simuler(page)
   await simulerService(page)
   await simulerServeur(page)
-  for (const h of ['/', '/#/machines/serveur', '/#/personnes', '/#/personnes/roles', '/#/personnes/retours', '/#/deploiement', '/#/services', '/#/services/services/u1', '/#/variables', '/#/terminal']) {
+  for (const h of ['/', '/#/machines/serveur', '/#/personnes', '/#/personnes/roles', '/#/personnes/retours', '/#/services/deploiement', '/#/services', '/#/services/etat/services/u1', '/#/services/etat/services/u1/variables', '/#/services/composes', '/#/services/variables', '/#/terminal']) {
     await page.goto(h)
     await expect(page.locator('.ad-page')).toBeVisible()
     await page.waitForTimeout(400)
