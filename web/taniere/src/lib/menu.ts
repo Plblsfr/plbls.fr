@@ -3,11 +3,9 @@ import type { IconName } from '@plbls/ui-svelte'
 export interface Page { id: string; nom: string; icone: IconName; onglets?: [string, string][] }
 
 export const MENU: { groupe: string; pages: Page[] }[] = [
-  { groupe: '', pages: [{ id: 'accueil', nom: 'Accueil', icone: 'maison' }] },
-  { groupe: 'Les gens', pages: [
-    { id: 'personnes', nom: 'Personnes', icone: 'gens' },
-    { id: 'droits', nom: 'Droits', icone: 'cadenas' },
-    { id: 'retours', nom: 'Retours', icone: 'drapeau' },
+  { groupe: '', pages: [
+    { id: 'accueil', nom: 'Accueil', icone: 'maison' },
+    { id: 'personnes', nom: 'Personnes', icone: 'gens', onglets: [['comptes', 'Comptes'], ['roles', 'Rôles'], ['retours', 'Retours']] },
   ] },
   { groupe: 'Les médias', pages: [
     { id: 'medias', nom: 'Médias', icone: 'film', onglets: [['outils', 'Outils'], ['telechargements', 'Téléchargements'], ['cross-seeds', 'Cross-seeds'], ['depots', 'Dépôts'], ['fiche', 'Fiche technique']] },

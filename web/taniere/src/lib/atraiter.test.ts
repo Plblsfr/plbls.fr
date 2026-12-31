@@ -21,12 +21,12 @@ describe('à traiter', () => {
       access: [{ id: '1', sub: 'kc mallory', permission: 'estompe:access', name: 'Mallory', created_at: date }, { id: '2', sub: 'kc-nino', permission: 'pellicule:access', name: 'Nino', created_at: date }] as Attentes['access'],
     })
     expect(l.map((x) => [x.texte, x.href])).toEqual([
-      ['Mallory voudrait entrer dans Plbls', '#/personnes/kc%20mallory'],
-      ['Nino demande l\'accès à Pellicule', '#/personnes/kc-nino'],
+      ['Mallory voudrait entrer dans Plbls', '#/personnes/comptes/kc%20mallory'],
+      ['Nino demande l\'accès à Pellicule', '#/personnes/comptes/kc-nino'],
       ['38 mots de passe refusés', '#/securite'],
       ['Ancien NAS ne répond plus', '#/machines/surveillances?surveillance=4'],
       ['Le Règne (2023)', '#/entracte/demandes'],
-      ['Le son grésille', '#/retours?signalement=r1'],
+      ['Le son grésille', '#/personnes/retours?signalement=r1'],
     ])
   })
 })

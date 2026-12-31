@@ -1,20 +1,20 @@
 <script lang="ts">
-  import { Icon, EtatVide, Etiquette, Attente } from '@plbls/ui-svelte'
+  import { Icon, EtatVide, Attente, Segments } from '@plbls/ui-svelte'
   import { completerEntete } from '$socle/lib/entete.svelte'
   import { untrack } from 'svelte'
   import { api } from '../../lib/api'
   import { REPORT_CATEGORIES, REPORT_PLATFORMS, REPORT_STATUS, label } from '$socle/lib/signalements'
+  import Avatar from '../../components/Avatar.svelte'
   import FicheSignalement from './FicheSignalement.svelte'
-  import { SERVICES } from '../../lib/atraiter.svelte'
+  import { SERVICES, TONS_RETOUR } from '../../lib/atraiter.svelte'
   import { router } from '../../lib/route.svelte'
   import { Lecture } from '$socle/lib/lecture.svelte'
   import { messageOf } from '$socle/lib/ui'
-  import type { Report, ReportStatus } from '$apps/estompe/lib/types'
+  import type { Report } from '$apps/estompe/lib/types'
 
   let { fail }: { fail: (e: unknown) => void } = $props()
 
   const when = (d: string) => new Date(d).toLocaleDateString('fr-FR')
-  const TONE: Record<ReportStatus, string> = { new: 'info', in_progress: 'att', resolved: 'ok', rejected: 'dgr', duplicate: '' }
   const FILTRES = { status: 'statut', category: 'categorie', platform: 'plateforme', service: 'service', q: 'q' } as const
   const filters = $derived(Object.fromEntries(Object.entries(FILTRES).map(([k, cle]) => [k, router.parametre(cle)])) as Record<keyof typeof FILTRES, string>)
   const filtrer = (k: keyof typeof FILTRES) => (v: string) => router.regler({ [FILTRES[k]]: v })
@@ -48,8 +48,8 @@
 
 <section class="v-card rp-card">
   <div class="rp-filtres">
+    <Segments label="Statut" valeur={filters.status} onchange={filtrer('status')} options={[{ valeur: '', label: 'Tous' }, ...Object.entries(REPORT_STATUS).map(([valeur, label]) => ({ valeur, label }))]} />
     <select class="plbls-select" aria-label="Service" bind:value={() => filters.service, filtrer('service')}><option value="">Service</option>{#each Object.entries(SERVICES) as [id, nom] (id)}<option value={id}>{nom}</option>{/each}</select>
-    <select class="plbls-select" aria-label="Statut" bind:value={() => filters.status, filtrer('status')}><option value="">Statut</option>{#each Object.entries(REPORT_STATUS) as [id, l] (id)}<option value={id}>{l}</option>{/each}</select>
     <select class="plbls-select" aria-label="Sujet" bind:value={() => filters.category, filtrer('category')}><option value="">Sujet</option>{#each REPORT_CATEGORIES.slice(1) as c (c.id)}<option value={c.id}>{c.label}</option>{/each}</select>
     <select class="plbls-select" aria-label="Appareil" bind:value={() => filters.platform, filtrer('platform')}><option value="">Appareil</option>{#each REPORT_PLATFORMS as p (p.id)}<option value={p.id}>{p.label}</option>{/each}</select>
   </div>
@@ -59,14 +59,13 @@
       {#each list as r (r.id)}
         <li>
           <button class="rp-row" aria-current={choisi === r.id ? 'true' : undefined} onclick={() => router.ouvrirFiche('signalement', r.id)}>
+            <Avatar nom={r.author ?? '?'} />
             <span class="rp-row-t">
-              <b class="v-ell">{r.title}</b>
-              <span class="rp-meta">{r.author} · {when(r.created_at)} · {SERVICES[r.service] ?? r.service}{r.category ? ` · ${label(REPORT_CATEGORIES, r.category)}` : ''}</span>
+              <b class="v-ell">{#if !r.seen}<i class="rp-neuf"></i><span class="v-sr">Non lu : </span>{/if}{r.title}</b>
+              <span class="rp-meta">{r.author} · {when(r.created_at)} · {SERVICES[r.service] ?? r.service}</span>
             </span>
             <span class="rp-tags">
-              <Etiquette>{label(REPORT_PLATFORMS, r.platform)}</Etiquette>
-              {#if !r.seen}<Etiquette ton="rose">non lu</Etiquette>{/if}
-              <span class="v-tag {TONE[r.status]}">{REPORT_STATUS[r.status]}</span>
+              <span class="v-tag {TONS_RETOUR[r.status]}">{REPORT_STATUS[r.status]}</span>
             </span>
           </button>
         </li>
@@ -88,15 +87,16 @@
 
 <style>
   .rp-card { display: flex; flex-direction: column; padding: 0; overflow: clip; }
-  .rp-filtres { display: flex; flex-wrap: wrap; gap: 8px; max-width: 720px; padding: 16px 20px; }
-  .rp-filtres .plbls-select { flex: 1 1 9rem; min-width: 0; height: 36px; min-height: max(36px, var(--cible)); }
+  .rp-filtres { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 14px 18px; }
+  .rp-filtres .plbls-select { flex: 0 1 9rem; width: auto; min-width: 0; height: 36px; min-height: max(36px, var(--cible)); }
   .rp-panes { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); min-height: 420px; border-top: 1px solid var(--trait); }
   .rp-list { list-style: none; margin: 0; padding: 0; border-right: 1px solid var(--trait); max-height: 70vh; overflow-y: auto; }
-  .rp-row { display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: 100%; padding: 12px 14px; border: 0; border-bottom: 1px solid var(--trait); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .rp-neuf { display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; background: #d0688a; }
+  .rp-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 0; border-bottom: 1px solid var(--trait); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   .rp-row:hover { background: var(--papier-2); }
   .rp-row[aria-current='true'] { --gris: var(--encre); background: var(--rose-doux); }
   .rp-row:focus-visible { outline: none; box-shadow: inset var(--anneau); }
-  .rp-row-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 14px; }
+  .rp-row-t { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 14px; }
   .rp-meta { color: var(--gris); }
   .rp-tags { display: flex; flex-wrap: wrap; gap: 4px; }
   .rp-vide { padding: 16px; }

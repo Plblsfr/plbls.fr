@@ -1,6 +1,5 @@
 <script lang="ts">
   import { Alerte, Attente, Bouton, BoutonIcone, ChampRecherche, confirmer, Etiquette, Icon, Interrupteur, menuFrom, pluriel, Puce } from '@plbls/ui-svelte'
-  import { completerEntete } from '$socle/lib/entete.svelte'
   import { notify } from '$socle/lib/ui'
   import Avatar from '../components/Avatar.svelte'
   import ChoixCompte from '../components/acces/ChoixCompte.svelte'
@@ -9,16 +8,22 @@
   import LigneJournal from '../components/acces/LigneJournal.svelte'
   import NomRessource from '../components/acces/NomRessource.svelte'
   import { charger, correspond, ecrire, enc, ETATS, executer, libellesPermissions, nomPersonne, quand, resumeEffectif, typeDe, venue, type Catalogue, type Compte, type CompteDetail, type CompteResume, type EffectifsExpliques, type EntreeJournal, type LiaisonVue, type RegleVue } from '../lib/acces.svelte'
-  import { aTraiter, phraseDemande } from '../lib/atraiter.svelte'
+  import { aTraiter, phraseDemande, TONS_RETOUR } from '../lib/atraiter.svelte'
   import { accepter, donnerEntree, refuser } from '../lib/demandes'
   import { basculer, ouvert, PLBLS, servicesDe, sourceDe } from '../lib/droits'
+  import { api } from '../lib/api'
   import { hrefs } from '../lib/route.svelte'
+  import { logo } from '../lib/services'
+  import { Lecture } from '$socle/lib/lecture.svelte'
+  import { REPORT_STATUS } from '$socle/lib/signalements'
 
-  let { sub }: { sub: string } = $props()
+  let { sub, onchange }: { sub: string; onchange: () => void } = $props()
   const catalogue = charger<Catalogue>(() => '/catalog')
   const detail = charger<CompteDetail>(() => `/accounts/${enc(sub)}`)
   const effectifs = charger<EffectifsExpliques>(() => `/accounts/${enc(sub)}/effective`)
   const journal = charger<EntreeJournal[]>(() => `/audit?subject=${enc(sub)}&limit=30`)
+  const retours = new Lecture(() => api.signalements({ author_sub: sub }), 'Impossible de lire ses retours pour le moment.')
+  $effect(() => { void retours.lire() })
   const administrent = charger<Compte[]>(() => '/administrators')
 
   let ajout = $state<'' | 'role' | 'exception' | 'copie'>('')
@@ -38,7 +43,7 @@
   const recharger = () => Promise.all([detail.reload(), effectifs.reload(), journal.reload()])
   async function agir(cle: string, f: () => Promise<unknown>) {
     occupe = cle
-    try { if ((await f()) !== null) await recharger() } finally { occupe = '' }
+    try { if ((await f()) !== null) { await recharger(); onchange() } } finally { occupe = '' }
   }
   const retirerRegle = (id: string) => ecrire('DELETE', `/rules/${id}`)
 
@@ -79,11 +84,9 @@
     { label: 'Copier l’identifiant', run: () => void navigator.clipboard.writeText(sub).then(() => notify.ok('Identifiant copié.'), () => notify.fail('Copie impossible.')) },
     { label: 'Tout retirer…', run: () => void toutRetirer(), danger: true, sep: true },
   ])
-
-  completerEntete(() => ({ titre: nom || 'Personne', retour: { label: 'Personnes', href: hrefs.page('personnes') } }))
 </script>
 
-<div class="ad-page">
+<div class="ad-pile">
   {#if !detail.data || !catalogue.data || !effectifs.data}
     <Attente erreur={detail.error ?? catalogue.error ?? effectifs.error} reessayer={() => Promise.all([recharger(), catalogue.reload()])} />
   {:else}
@@ -91,7 +94,7 @@
     <div class="ad-rang ad-identite">
       <Avatar {nom} cle={sub} taille="lg" />
       <div class="ad-grow">
-        <h2 class="ad-phrase">{nom}</h2>
+        <div class="ad-rang"><h2 class="ad-phrase">{nom}</h2>{#if administre}<Etiquette>Administre Plbls</Etiquette>{/if}</div>
         <p class="ad-doux">{[d.account.email, venue(d.account.last_seen_at)].filter(Boolean).join(' · ')}</p>
       </div>
       <div class="ad-rang">
@@ -128,65 +131,68 @@
       </section>
     {/if}
 
-    <div class="ad-duo">
-      <div class="ad-pile">
-        <section class="ad-col" aria-labelledby="fp-services">
-          <h2 class="ad-h" id="fp-services">Ce que cette personne peut utiliser</h2>
-          <ul class="ad-carte">
-            {#each services as s (s.app.key)}
-              <li class="ad-l">
-                <span class="t"><b>{s.app.name}</b><small>{sourceDe(s.effectif)}</small></span>
-                <Interrupteur aria-label="Accès à {s.app.name}" disabled={!!occupe} bind:checked={() => ouvert(s.effectif), (v) => void changer(s.entree.name, s.app.name, v)}><span class="v-sr">Accès à {s.app.name}</span></Interrupteur>
-              </li>
-            {/each}
-          </ul>
-        </section>
+    <section class="ad-col" aria-labelledby="fp-services">
+      <h2 class="ad-h" id="fp-services">Ce que cette personne peut utiliser</h2>
+      <ul class="ad-carte svcs">
+        {#each services as s (s.app.key)}
+          <li class="ad-l">
+            <Icon name={logo(s.app.name)} size={26} /><span class="t"><b>{s.app.name}</b><small>{sourceDe(s.effectif)}</small></span>
+            <Interrupteur aria-label="Accès à {s.app.name}" disabled={!!occupe} bind:checked={() => ouvert(s.effectif), (v) => void changer(s.entree.name, s.app.name, v)}><span class="v-sr">Accès à {s.app.name}</span></Interrupteur>
+          </li>
+        {/each}
+      </ul>
+    </section>
 
-        <section class="ad-col" aria-labelledby="fp-roles">
-          <h2 class="ad-h" id="fp-roles">Rôles</h2>
-          <div class="ad-rang">
-            {#each d.bindings as l (l.id)}
-              <Puce onretirer={() => void retirerRole(l)} labelRetirer="Retirer le rôle {l.role}">{l.role}{#if l.scope_id}, sur <NomRessource type={l.scope_type} id={l.scope_id} />{/if}{#if l.expires_at}, jusqu'au {quand(l.expires_at)}{/if}</Puce>
-            {/each}
-            {#each d.groups as g (g.group_id)}<Puce onretirer={() => void quitterGroupe(g.group_id, g.name)} labelRetirer="Retirer du groupe {g.name}">Ancien groupe {g.name}</Puce>{/each}
-            <Bouton variante="contour" compact icone="plus" aria-expanded={ajout === 'role'} onclick={() => (ajout = ajout === 'role' ? '' : 'role')}>Donner un rôle</Bouton>
-          </div>
-          {#if ajout === 'role'}<div class="ad-carte pad perm"><FormLiaison catalogue={catalogue.data} sujet="account" id={sub} onDone={() => { ajout = ''; void recharger() }} /></div>{/if}
-        </section>
-
-        <section class="ad-col" aria-labelledby="fp-exceptions">
-          <h2 class="ad-h" id="fp-exceptions">Exceptions</h2>
-          <div class="ad-rang">
-            {#each exceptions as r (r.id)}
-              <Puce onretirer={() => void retirerException(r)} labelRetirer="Retirer cette exception">{r.effect === 'allow' ? 'Donné' : 'Refusé'} : {noms.get(r.permission)?.label ?? r.permission}{#if r.resource !== '*'}, sur <NomRessource type={typeDe(noms, r.permission)} id={r.resource} />{/if}{#if r.expires_at}, jusqu'au {quand(r.expires_at)}{/if}</Puce>
-            {/each}
-            <Bouton variante="contour" compact icone="plus" aria-expanded={ajout === 'exception'} onclick={() => (ajout = ajout === 'exception' ? '' : 'exception')}>Ajouter une exception</Bouton>
-          </div>
-          {#if ajout === 'exception'}<div class="ad-carte pad perm"><FormRegle catalogue={catalogue.data} sujet="account" id={sub} onDone={() => { ajout = ''; void recharger() }} /></div>{/if}
-        </section>
-
-        <section class="ad-col" aria-labelledby="fp-pourquoi">
-          <h2 class="ad-h" id="fp-pourquoi">Vérifier un droit</h2>
-          <ChampRecherche label="Que veux-tu vérifier ?" placeholder="Écrire, supprimer, inviter…" bind:valeur={cherche} />
-          {#if cherche.trim()}
-            <ul class="ad-carte">
-              {#each tous as e (e.permission)}
-                <li class="ad-l"><span class="t"><b>{noms.get(e.permission)?.label ?? e.permission}</b><small>{noms.get(e.permission)?.app ? `${catalogue.data.apps.find((a) => a.key === noms.get(e.permission)?.app)?.name} · ` : ''}{resumeEffectif(e)}</small></span><span class="v-tag {ETATS[e.state].ton}">{ETATS[e.state].label}</span></li>
-              {:else}<li class="ad-l ad-doux">Aucun droit ne correspond.</li>{/each}
-            </ul>
-          {/if}
-        </section>
+    <section class="ad-col" aria-labelledby="fp-roles">
+      <h2 class="ad-h" id="fp-roles">Rôles</h2>
+      <div class="ad-rang">
+        {#each d.bindings as l (l.id)}
+          <Puce onretirer={() => void retirerRole(l)} labelRetirer="Retirer le rôle {l.role}">{l.role}{#if l.scope_id}, sur <NomRessource type={l.scope_type} id={l.scope_id} />{/if}{#if l.expires_at}, jusqu'au {quand(l.expires_at)}{/if}</Puce>
+        {/each}
+        {#each d.groups as g (g.group_id)}<Puce onretirer={() => void quitterGroupe(g.group_id, g.name)} labelRetirer="Retirer du groupe {g.name}">Ancien groupe {g.name}</Puce>{/each}
+        <Bouton variante="contour" compact icone="plus" aria-expanded={ajout === 'role'} onclick={() => (ajout = ajout === 'role' ? '' : 'role')}>Donner un rôle</Bouton>
       </div>
+      {#if ajout === 'role'}<div class="ad-carte pad perm"><FormLiaison catalogue={catalogue.data} sujet="account" id={sub} onDone={() => { ajout = ''; void recharger().then(onchange) }} /></div>{/if}
+    </section>
 
-      <div class="ad-pile">
-        <section class="ad-col" aria-labelledby="fp-historique">
-          <h2 class="ad-h" id="fp-historique">Historique</h2>
-          {#if !journal.data}<Attente erreur={journal.error} reessayer={journal.reload} />
-          {:else if journal.data.length}<ul class="acc-journal">{#each journal.data as l (l.id)}<LigneJournal ligne={l} {noms} />{/each}</ul>
-          {:else}<p class="v-note">Aucun changement pour ce compte.</p>{/if}
-        </section>
-        {#if administre}<Etiquette>Administre Plbls</Etiquette>{/if}
+    <section class="ad-col" aria-labelledby="fp-exceptions">
+      <h2 class="ad-h" id="fp-exceptions">Exceptions</h2>
+      <div class="ad-rang">
+        {#each exceptions as r (r.id)}
+          <Puce onretirer={() => void retirerException(r)} labelRetirer="Retirer cette exception">{r.effect === 'allow' ? 'Donné' : 'Refusé'} : {noms.get(r.permission)?.label ?? r.permission}{#if r.resource !== '*'}, sur <NomRessource type={typeDe(noms, r.permission)} id={r.resource} />{/if}{#if r.expires_at}, jusqu'au {quand(r.expires_at)}{/if}</Puce>
+        {/each}
+        <Bouton variante="contour" compact icone="plus" aria-expanded={ajout === 'exception'} onclick={() => (ajout = ajout === 'exception' ? '' : 'exception')}>Ajouter une exception</Bouton>
       </div>
-    </div>
+      {#if ajout === 'exception'}<div class="ad-carte pad perm"><FormRegle catalogue={catalogue.data} sujet="account" id={sub} onDone={() => { ajout = ''; void recharger().then(onchange) }} /></div>{/if}
+    </section>
+
+    <section class="ad-col" aria-labelledby="fp-retours">
+      <h2 class="ad-h" id="fp-retours">Ses retours</h2>
+      {#if !retours.data}<Attente erreur={retours.erreur} reessayer={retours.lire} />
+      {:else if retours.data.length}<ul class="ad-carte">{#each retours.data as r (r.id)}<li><a class="ad-l b" href={hrefs.retours(r.id)}><span class="t"><b>{r.title}</b><small>{quand(r.created_at)}</small></span><span class="v-tag {TONS_RETOUR[r.status]}">{REPORT_STATUS[r.status]}</span></a></li>{/each}</ul>
+      {:else}<p class="v-note">Aucun retour envoyé.</p>{/if}
+    </section>
+    <section class="ad-col" aria-labelledby="fp-pourquoi">
+      <h2 class="ad-h" id="fp-pourquoi">Vérifier un droit</h2>
+      <ChampRecherche label="Que veux-tu vérifier ?" placeholder="Écrire, supprimer, inviter…" bind:valeur={cherche} />
+      {#if cherche.trim()}
+        <ul class="ad-carte">
+          {#each tous as e (e.permission)}
+            <li class="ad-l"><span class="t"><b>{noms.get(e.permission)?.label ?? e.permission}</b><small>{noms.get(e.permission)?.app ? `${catalogue.data.apps.find((a) => a.key === noms.get(e.permission)?.app)?.name} · ` : ''}{resumeEffectif(e)}</small></span><span class="v-tag {ETATS[e.state].ton}">{ETATS[e.state].label}</span></li>
+          {:else}<li class="ad-l ad-doux">Aucun droit ne correspond.</li>{/each}
+        </ul>
+      {/if}
+    </section>
+    <section class="ad-col" aria-labelledby="fp-historique">
+      <h2 class="ad-h" id="fp-historique">Historique</h2>
+      {#if !journal.data}<Attente erreur={journal.error} reessayer={journal.reload} />
+      {:else if journal.data.length}<ul class="acc-journal">{#each journal.data as l (l.id)}<LigneJournal ligne={l} {noms} />{/each}</ul>
+      {:else}<p class="v-note">Aucun changement pour ce compte.</p>{/if}
+    </section>
   {/if}
 </div>
+
+<style>
+  .svcs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+  .svcs > .ad-l { margin-top: -1px; border-top: 1px solid var(--trait); }
+</style>

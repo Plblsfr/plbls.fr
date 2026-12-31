@@ -60,9 +60,9 @@ flowchart LR
 | Page | Contenu |
 |---|---|
 | Accueil | ce qui attend une réponse, état des serveurs |
-| Personnes | accès, rôles, exceptions, historique, [suspension](../aegis/fonctionnement.md#suspension) |
-| Droits | un rôle, un interrupteur par service |
-| Retours | signalements, idées de l'Atelier et demandes de suppression de compte |
+| Personnes › Comptes | accès, rôles, exceptions, retours, historique, [suspension](../aegis/fonctionnement.md#suspension) |
+| Personnes › Rôles | un rôle, un interrupteur par service |
+| Personnes › Retours | signalements, idées de l'Atelier et demandes de suppression de compte |
 | Médias | [Régie](../regie/README.md) |
 | Entracte | demandes, téléchargements, manquants, catalogue, fichiers écartés, intros et activité d'[Entracte](../entracte/README.md) |
 | Machines | NAS ([Grenier](../grenier/README.md)), surveillances ([Vigie](../vigie/README.md)), ménage Docker et proxy, ci-dessous |
