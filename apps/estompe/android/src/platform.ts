@@ -19,8 +19,6 @@ import SettingsDrive from './SettingsDrive.svelte'
 import SettingsPellicule from './SettingsPellicule.svelte'
 import { parseEtat } from './pellicule'
 import { photosRecues } from './recues'
-import { setupBgAudio } from './bgaudio.svelte'
-import SettingsBgAudio from './SettingsBgAudio.svelte'
 import { setupPip } from './pip.svelte'
 import SettingsPlayer from './SettingsPlayer.svelte'
 import { setupRetour } from './retour'
@@ -44,15 +42,16 @@ export const platform: Platform = {
   },
   spaces: [{ id: ESPACE_IA, title: 'IA locale', icon: 'ia', visible: () => true, pastille: () => (ia.nouveau ? 'Du nouveau dans l’IA locale' : ''), nav: IaNav, page: IaPage, pages: pagesIa, contenus: contenusIa }],
   ia: iaTauri(false),
-  slots: { get settingsIndex() { const b = nativeBridge(); return { notifications: b?.driveSettings ? ['Lire le contenu', "Confirmer avant d'envoyer", 'Activer automatiquement à la connexion Bluetooth de la voiture'] : [], voice: ['Dictée sur cet appareil', ...(b?.pipState ? ["Lecteur flottant quand je quitte l'application"] : [])], debug: b?.bgAudioUpdate ? ['Son de 2Gether en arrière-plan, écran éteint'] : [] } }, get settingsNotifications() { return nativeBridge()?.driveSettings ? SettingsDrive : undefined }, get settingsVoice() { return nativeBridge()?.pipState ? SettingsPlayer : undefined }, get settingsDebug() { return nativeBridge()?.bgAudioUpdate ? SettingsBgAudio : undefined },
+  slots: { get settingsIndex() { const b = nativeBridge(); return { notifications: b?.driveSettings ? ['Lire le contenu', "Confirmer avant d'envoyer", 'Activer automatiquement à la connexion Bluetooth de la voiture'] : [], voice: ['Dictée sur cet appareil', ...(b?.pipState ? ["Lecteur flottant quand je quitte l'application"] : [])] } }, get settingsNotifications() { return nativeBridge()?.driveSettings ? SettingsDrive : undefined }, get settingsVoice() { return nativeBridge()?.pipState ? SettingsPlayer : undefined },
     settingsPages: [{ id: 'pellicule', label: 'Sauvegarde des photos', icon: 'image', index: ['Pellicule', 'Photos', 'Vidéos', 'Sauvegarde automatique', 'Sauvegarder les photos et vidéos dans Pellicule', 'Seulement en Wi-Fi', 'Dossiers sauvegardés', 'Suppressions venues de Pellicule', 'Écran d’accueil'], visible: () => parseEtat(nativeBridge()?.pelliculeEtat?.() ?? '').disponible, page: SettingsPellicule }] },
   voiceCall,
   enregistrement,
   cast: castAndroid,
-  start() { setupLinks(); setupVoiceCall(); setupPip(); setupBgAudio(); setupRetour() },
+  start() { setupLinks(); setupVoiceCall(); setupPip(); setupRetour() },
   windows: {},
   restoresLastView: () => true,
   retourNatif: true,
+  pauseLecteurCache: true,
   openFromNotification,
   cancelNotification: (conv) => nativeBridge()?.cancelConv(conv),
   photosRecues,
