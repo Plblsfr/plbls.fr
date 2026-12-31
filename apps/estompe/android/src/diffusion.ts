@@ -11,6 +11,8 @@ export const castAndroid: CastDriver = {
     return e === 'connecting' || e === 'connected' ? e : 'disconnected'
   },
   diffuser: (m) => nativeBridge()?.castDemarrer?.(JSON.stringify(m)),
+  choisir: (id) => nativeBridge()?.castChoisir?.(id),
+  fermer: () => nativeBridge()?.castFermer?.(),
   appareil: () => nativeBridge()?.castAppareil?.(),
   commande: (op, secondes = 0) => nativeBridge()?.castCommande?.(op, secondes),
   ecouter: (f) => { ecouteurs.add(f); return () => { ecouteurs.delete(f) } },

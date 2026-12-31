@@ -519,6 +519,8 @@ describe('lecteur de films : diffusion native (app Android)', () => {
       disponible: () => true,
       etat: () => 'disconnected',
       diffuser: vi.fn<CastDriver['diffuser']>(),
+      choisir: vi.fn<CastDriver['choisir']>(),
+      fermer: vi.fn<CastDriver['fermer']>(),
       appareil: vi.fn<CastDriver['appareil']>(),
       commande: vi.fn<CastDriver['commande']>(),
       ecouter: (f) => { ecoute = f; return () => { ecoute = null } },

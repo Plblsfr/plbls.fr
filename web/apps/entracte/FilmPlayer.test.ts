@@ -16,7 +16,7 @@ const detail: FilmDetail = {
 function monter(position = { t: 0 }) {
   const adapter = {
     sync: 'full', canRate: true, setVolume: vi.fn(), setAudio: vi.fn(), setSubtitle: vi.fn(), load: vi.fn(), play: vi.fn(), pause: vi.fn(),
-    cast: vi.fn().mockResolvedValue(null), retry: vi.fn(), seek: vi.fn((x: number) => { position.t = x }), time: () => position.t, duration: () => 3000, rate: () => 1, setRate: vi.fn(), state: () => 'paused', destroy: vi.fn(),
+    cast: vi.fn().mockResolvedValue(null), choisirTele: vi.fn(), fermerTeles: vi.fn(), retry: vi.fn(), seek: vi.fn((x: number) => { position.t = x }), time: () => position.t, duration: () => 3000, rate: () => 1, setRate: vi.fn(), state: () => 'paused', destroy: vi.fn(),
   } satisfies Adapter
   let handlers: Handlers | undefined
   vi.spyOn(filmsApi, 'item').mockResolvedValue(detail)
@@ -270,6 +270,34 @@ describe('FilmPlayer : diffusion sur une télé', () => {
     await tick()
     await fireEvent.click(vue.getByLabelText('Diffuser sur une télé'))
     expect(adapter.cast).toHaveBeenCalledTimes(1)
+  })
+
+  it('liste les télés trouvées, suit la connexion et dit quand la télé ne répond pas', async () => {
+    const { adapter, vue, handlers } = monter()
+    await pret(adapter)
+    handlers().onCast?.('disconnected')
+    handlers().onTeles?.([])
+    await tick()
+    const choix = vue.getByRole('region', { name: 'Diffuser sur une télé' })
+    expect(choix.textContent).toContain('Recherche des télés')
+    handlers().onTeles?.([{ id: 's', nom: 'Salon', modele: 'Chromecast' }])
+    await tick()
+    const salon = vue.getByRole('button', { name: /Salon/ }) as HTMLButtonElement
+    await fireEvent.click(salon)
+    expect(adapter.choisirTele).toHaveBeenCalledWith('s')
+    handlers().onCast?.('connecting')
+    await tick()
+    expect(choix.textContent).toContain('Connexion à Salon')
+    expect(salon.disabled).toBe(true)
+    handlers().onCast?.('disconnected')
+    await tick()
+    expect(choix.textContent).toContain('n’a pas répondu')
+    expect(salon.disabled).toBe(false)
+    await fireEvent.keyDown(window, { key: 'Escape' })
+    expect(adapter.fermerTeles).toHaveBeenCalled()
+    handlers().onTeles?.(null)
+    await tick()
+    expect(vue.queryByRole('region', { name: 'Diffuser sur une télé' })).toBeNull()
   })
 
   it('signale la diffusion en cours', async () => {

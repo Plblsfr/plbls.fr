@@ -91,6 +91,8 @@ class EstompeNative(private val activity: MainActivity) {
   @JavascriptInterface fun castDisponible(): Boolean = diffusion.pret
   @JavascriptInterface fun castEtat(): String = diffusion.etat()
   @JavascriptInterface fun castDemarrer(json: String) = diffusion.demarrer(json)
+  @JavascriptInterface fun castChoisir(id: String) = diffusion.choisir(id)
+  @JavascriptInterface fun castFermer() = diffusion.fermer()
   @JavascriptInterface fun castAppareil() = diffusion.appareil()
   @JavascriptInterface fun castCommande(op: String, secondes: Double) = diffusion.commande(op, secondes)
 

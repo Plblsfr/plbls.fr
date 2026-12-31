@@ -7,7 +7,7 @@ export interface Bridge {
   driveSettings(): string; saveDriveSettings(json: string): void; driveActive(): boolean; driveStart(): string; driveStop(): void
   pipState?(json: string): void
   telechargementDemarrer?(json: string): string; telechargementAnnuler?(id: string): void; telechargementChoisirDossier?(id: string): void
-  castDisponible?(): boolean; castEtat?(): string; castDemarrer?(json: string): void; castAppareil?(): void; castCommande?(op: string, secondes: number): void
+  castDisponible?(): boolean; castEtat?(): string; castDemarrer?(json: string): void; castChoisir?(id: string): void; castFermer?(): void; castAppareil?(): void; castCommande?(op: string, secondes: number): void
   driveEngines(): string; driveBluetooth(): string; driveModel(): string; driveDownloadModel(): void; driveLog(): string
   pelliculeEtat?(): string; pelliculeDossiers?(): string; pelliculeEnregistrer?(json: string): void; pelliculeLancer?(): void
   pelliculeDemanderAcces?(): void; pelliculeDemanderGestion?(): void; pelliculeRepondre?(confirmer: boolean): void; pelliculeRaccourci?(): boolean
