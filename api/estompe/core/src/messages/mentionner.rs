@@ -200,6 +200,10 @@ pub(super) async fn cibles_des_mentions(
         let vus: HashSet<&String> = voyeurs.iter().collect();
         cibles.retain(|(id, _)| vus.contains(id));
     }
+    if !cibles.is_empty() {
+        let bloqueurs = blocages::qui_bloquent(&mut *tx, auteur).await?;
+        cibles.retain(|(id, _)| !bloqueurs.contains(id));
+    }
     cibles.sort();
     cibles.dedup_by(|b, a| a.0 == b.0);
     Ok(cibles)

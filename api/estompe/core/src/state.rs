@@ -713,6 +713,7 @@ pub(crate) mod tests {
             slowmode: 0,
             user_limit: 0,
             perms: 0,
+            bloque: false,
         }
     }
 

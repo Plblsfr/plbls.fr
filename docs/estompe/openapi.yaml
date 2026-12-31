@@ -177,6 +177,28 @@ paths:
       summary: Versions d'avatar des personnes côtoyées (même serveur ou message privé), soi-même compris
       responses:
         "200": {description: "ok — {user_id: version}", content: {application/json: {schema: {type: object, additionalProperties: {type: integer}}}}}
+  /me/blocked-users:
+    get:
+      tags: [comptes]
+      summary: Personnes bloquées par l'utilisateur
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {type: array, items: {type: object, properties: {id: {type: string, format: uuid}, pseudo: {type: string}}}}}}}
+  /me/blocked-users/{uid}:
+    parameters: [{name: uid, in: path, required: true, schema: {type: string, format: uuid}}]
+    put:
+      tags: [comptes]
+      summary: Bloquer une personne (idempotent)
+      description: Plus de message privé, de correction ni de réaction dans les deux sens (`403` `blocked`) ; l'historique reste lisible. Plus de mention, de notification ni de message non lu venant d'elle dans les salons, où l'interface cache ses messages. Elle n'est pas prévenue.
+      responses:
+        "204": {description: ok}
+        "400": {description: "`self_block` ou `system_user`"}
+        "404": {$ref: "#/components/responses/NotFound"}
+    delete:
+      tags: [comptes]
+      summary: Débloquer une personne (idempotent)
+      responses:
+        "204": {description: ok}
+        "404": {$ref: "#/components/responses/NotFound"}
   /me/avatar:
     put:
       tags: [comptes]
@@ -1565,6 +1587,7 @@ paths:
       responses:
         "200": {description: ok, content: {application/json: {schema: {$ref: "#/components/schemas/DM"}}}}
         "400": {description: self_dm}
+        "403": {description: "`blocked` : une des deux personnes a bloqué l'autre"}
         "404": {description: user_not_found}
         "429": {description: "`rate_limited` : 10 par minute (en-tête Retry-After)"}
   /dms/{id}/messages:
@@ -1579,7 +1602,7 @@ paths:
       tags: [messages]
       summary: Envoyer un message privé
       requestBody: {$ref: "#/components/requestBodies/NewMessage"}
-      responses: {"201": {description: Créé, content: {application/json: {schema: {$ref: "#/components/schemas/Message"}}}}, "404": {$ref: "#/components/responses/NotFound"}, "429": {description: too_many_messages}}
+      responses: {"201": {description: Créé, content: {application/json: {schema: {$ref: "#/components/schemas/Message"}}}}, "403": {description: "`blocked` : une des deux personnes a bloqué l'autre"}, "404": {$ref: "#/components/responses/NotFound"}, "429": {description: too_many_messages}}
   /messages/{id}:
     parameters: [{$ref: "#/components/parameters/MessageId"}]
     patch:

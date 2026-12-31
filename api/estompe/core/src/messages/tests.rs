@@ -1541,3 +1541,69 @@ async fn saisie_en_cours() {
     assert_eq!(c.api("admin", "POST", &chemin, Value::Null).await.0, 404);
     assert_eq!(c.api("admin", "POST", &chemin_dm, Value::Null).await.0, 404);
 }
+
+#[tokio::test]
+async fn blocage_coupe_les_echanges() {
+    let Some(c) = cadre().await else { return };
+    let dm = c.ouvrir_dm("alice", "bob").await;
+    let envoi = format!("/dms/{dm}/messages");
+    let (s, v) = c
+        .api("alice", "POST", &envoi, json!({ "content": "avant" }))
+        .await;
+    assert_eq!(s, 201);
+    let avant = v["id"].as_str().unwrap().to_string();
+    let bloque = |uid: &str| format!("/me/blocked-users/{uid}");
+
+    for (uid, attendu) in [
+        (c.bob.as_str(), (400, "self_block")),
+        (SYSTEME, (400, "system_user")),
+        ("pas-un-uuid", (404, "not_found")),
+        ("00000000-0000-0000-0000-00000000dead", (404, "not_found")),
+    ] {
+        let (s, v) = c.api("bob", "PUT", &bloque(uid), Value::Null).await;
+        assert_eq!((s, v["error"].as_str().unwrap()), attendu, "{uid}");
+    }
+    for _ in 0..2 {
+        let (s, _) = c.api("bob", "PUT", &bloque(&c.alice), Value::Null).await;
+        assert_eq!(s, 204);
+    }
+    let (_, v) = c.api("bob", "GET", "/me/blocked-users", Value::Null).await;
+    assert_eq!(v, json!([{ "id": c.alice, "pseudo": "alice" }]));
+    let (_, v) = c
+        .api("alice", "GET", "/me/blocked-users", Value::Null)
+        .await;
+    assert_eq!(v, json!([]));
+
+    for (qui, autre) in [("alice", "bob"), ("bob", "alice")] {
+        let (s, v) = c
+            .api(qui, "POST", &envoi, json!({ "content": "après" }))
+            .await;
+        assert_eq!((s, v["error"].as_str().unwrap()), (403, "blocked"), "{qui}");
+        let (s, v) = c.api(qui, "POST", "/dms", json!({ "pseudo": autre })).await;
+        assert_eq!((s, v["error"].as_str().unwrap()), (403, "blocked"), "{qui}");
+        let reaction = format!("/messages/{avant}/reactions/%F0%9F%91%8D");
+        assert_eq!(c.api(qui, "PUT", &reaction, Value::Null).await.0, 403);
+        assert_eq!(c.api(qui, "GET", &envoi, Value::Null).await.0, 200);
+    }
+    let edition = format!("/messages/{avant}");
+    let (s, _) = c
+        .api("alice", "PATCH", &edition, json!({ "content": "corrigé" }))
+        .await;
+    assert_eq!(s, 403);
+
+    c.poster("alice", "salut @bob et @tous").await;
+    let (_, v) = c.api("bob", "GET", "/notifications", Value::Null).await;
+    assert_eq!(v, json!([]), "mention d'une personne bloquée");
+    let (_, v) = c.api("bob", "GET", "/unread", Value::Null).await;
+    assert!(v["counts"].get(&c.salon).is_none(), "{v}");
+    c.poster("bob", "salut @alice").await;
+    let (_, v) = c.api("alice", "GET", "/notifications", Value::Null).await;
+    assert_eq!(v.as_array().unwrap().len(), 1, "le blocage a un sens");
+
+    let (s, _) = c.api("bob", "DELETE", &bloque(&c.alice), Value::Null).await;
+    assert_eq!(s, 204);
+    let (s, _) = c
+        .api("alice", "POST", &envoi, json!({ "content": "de retour" }))
+        .await;
+    assert_eq!(s, 201);
+}

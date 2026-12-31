@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { Icon, ctx, menuFrom, selectionIn, selectAll, type MenuItem, confirmer, BoutonIcone, BoutonFichier } from '@plbls/ui-svelte'
+  import { Icon, ctx, menuFrom, selectionIn, selectAll, type MenuItem, confirmer, Bouton, BoutonIcone, BoutonFichier } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
+  import { actionsPersonne, blocages } from '../lib/blocages.svelte'
   import { apercuCitation, renderMarkdown, firstLink } from '../lib/markdown'
   import RoleBadge from './RoleBadge.svelte'
   import BadgeInline from '../blocks/badges/BadgeInline.svelte'
@@ -48,6 +49,8 @@
   const canReact = $derived(app.canConv(convKey, 'add_reactions'))
   const serverId = $derived(convKey.startsWith('c:') ? app.channel(convKey.slice(2))?.server.id : undefined)
   const authorColor = $derived(serverId ? couleurLisible(nameColor(app.details[serverId], app.details[serverId]?.members.find((x) => x.id === m.author.id))) : undefined)
+  let montre = $state(false)
+  const cache = $derived(!!serverId && !m.system && !montre && blocages.a(m.author.id))
   let body = $state<HTMLElement>()
 
   // Pose l'image des emojis personnalisés (téléchargée avec l'authentification) sur leurs <span class="cemoji">.
@@ -189,6 +192,7 @@
     ...(canPin ? [{ label: m.pinned_at ? 'Désépingler' : 'Épingler', run: togglePin }] : []),
     ...(mine ? [{ label: 'Modifier', run: startEdit }] : []),
     ...(canRemove ? [{ label: 'Supprimer', run: () => void remove(), danger: true }] : []),
+    ...actionsPersonne(m.author.id, m.author.pseudo, app.meId, { id: m.id, content: m.content, created_at: m.created_at, attachments: m.attachments, lieu: serverId ? `salon « ${app.channel(convKey.slice(2))?.channel.name ?? '?'} »` : 'message privé' }),
   ]
 
   let who = $state<string | null>(null) // emoji dont on affiche les personnes (appui long ou clic droit)
@@ -262,6 +266,12 @@
   }
 </script>
 
+{#if cache}
+<article class="msg system" data-id={m.id}>
+  <div class="msg-gutter"></div>
+  <p class="msg-cache">Message d’une personne bloquée <Bouton variante="lien" compact onclick={() => (montre = true)}>Afficher</Bouton></p>
+</article>
+{:else}
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 <article bind:this={racine} class="msg" class:cont class:head={!cont} class:first={!cont} class:mine class:system={m.system} class:ment={mentioned} class:v-anim-monte={fresh} class:editing data-id={m.id} tabindex="0" use:ctx={menu} onmouseenter={placeTools} onfocusin={() => (actif = true)} onpointerdown={() => (actif = true)}>
   <div class="msg-gutter">
@@ -272,7 +282,7 @@
   <div class="msg-col">
     {#if m.reply_to}
       <button class="reply-ref" onclick={() => jumpTo(m.reply_to!.id)} title="Aller au message">
-        <Icon name="repondre" size={14} /><span class="reply-author">{nom(m.reply_to.author.id, m.reply_to.author.pseudo)}</span><span class="reply-text">{apercuCitation(m.reply_to.content)}</span>
+        <Icon name="repondre" size={14} /><span class="reply-author">{nom(m.reply_to.author.id, m.reply_to.author.pseudo)}</span><span class="reply-text">{serverId && blocages.a(m.reply_to.author.id) ? 'Message d’une personne bloquée' : apercuCitation(m.reply_to.content)}</span>
       </button>
     {/if}
     {#if !cont && !m.system}
@@ -380,6 +390,7 @@
     </div>
   {/if}
 </article>
+{/if}
 
 {#snippet emo(e: string)}
   {@const c = customReaction(e)}

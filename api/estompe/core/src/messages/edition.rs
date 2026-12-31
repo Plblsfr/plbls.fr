@@ -16,6 +16,9 @@ pub(super) async fn modifier(
             "tu ne peux modifier que tes messages",
         ));
     }
+    if conv.bloque {
+        return Ok(echange_bloque());
+    }
     if !conv.peut(roles::SEND_MESSAGES) {
         return Ok(write_err(
             StatusCode::FORBIDDEN,

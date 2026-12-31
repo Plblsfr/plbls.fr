@@ -27,7 +27,8 @@ const SQL_SALONS: &str = "SELECT id, n, COALESCE(lu,
         SELECT ch.id AS cid, ch.id::text AS id, sm.joined_at, r.last_id AS lu, (
             SELECT count(*) FROM (SELECT 1 FROM messages m
             WHERE m.channel_id = ch.id AND m.author_id <> $1::uuid AND m.created_at > sm.joined_at
-              AND m.id > COALESCE(r.last_id, 0) LIMIT 101) x) AS n
+              AND m.id > COALESCE(r.last_id, 0)
+              AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.user_id = $1::uuid AND b.blocked_id = m.author_id) LIMIT 101) x) AS n
         FROM server_members sm
         JOIN channels ch ON ch.server_id = sm.server_id AND ch.kind <> ALL($2)
         LEFT JOIN read_states r ON r.user_id = $1::uuid AND r.channel_id = ch.id

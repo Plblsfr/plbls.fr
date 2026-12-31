@@ -52,6 +52,7 @@ Chaque trame est `{"type": "…", "data": …}`. `{"type":"ping"}` reçoit `{"ty
 | `avatar.updated` | contacts et soi | `{user_id, version}` |
 | `banner.updated` | contacts et soi | `{user_id, color}`, vide : couleur du rôle |
 | `notify_settings.updated` | soi | comme `GET /me/notify-settings` |
+| `blocked.updated` | soi | `{user_id, pseudo, blocked}` : personne bloquée ou débloquée |
 | `notification` | soi, app ouverte (sinon push) | `{title, body, tag, url, conv?, msg?, kind, silent, sender?, room?, text?, attach?}`, déjà décidée par le serveur. `kind` : `dm`, `mention`, `channel`, `voice`. Ne pas l'afficher si `conv` est à l'écran |
 | `pong`, `renewed` | soi | réponses à `ping` et `renew` |
 

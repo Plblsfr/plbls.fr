@@ -1,6 +1,6 @@
 import type { ReportInput } from '../../../apps/estompe/lib/types'
 import { config } from '../../../socle/lib/config'
-import { reportPlatform } from '../signalements/report'
+import { reportPlatform } from '../../../socle/lib/platform'
 
 export interface Idee { titre: string; pourquoi: string; page: string; adresse: string; vue: string; changements: string[]; rapport: string; images: Blob[] }
 

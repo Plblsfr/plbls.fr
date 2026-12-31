@@ -5,20 +5,17 @@ import { nomDeRoute, router } from '../../../socle/lib/route.svelte'
 import { voice } from '../../../apps/estompe/blocks/vocal/voice.svelte'
 import { api } from '../../../apps/estompe/lib/api'
 import { config } from '../../../socle/lib/config'
-import { platform } from '../../../socle/lib/platform'
+import { reportPlatform } from '../../../socle/lib/platform'
 import { notify } from '../../../socle/lib/ui'
 import type { ReportInput } from '../../../apps/estompe/lib/types'
-import { REPORT_CATEGORIES, SUPPRESSION_COMPTE } from '../../../socle/lib/signalements'
+import { PERSONNE, REPORT_CATEGORIES, SUPPRESSION_COMPTE } from '../../../socle/lib/signalements'
 
-export const CATEGORIES_BUG = REPORT_CATEGORIES.filter((c) => !['interface', SUPPRESSION_COMPTE].includes(c.id))
+export const CATEGORIES_BUG = REPORT_CATEGORIES.filter((c) => !['interface', SUPPRESSION_COMPTE, PERSONNE].includes(c.id))
 
 export const MAX_SHOTS = config.capturesMax
 export const IMAGES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
 const MAX_LOG_LINES = 300
 const DRAFT_KEY = 'estompe.report-draft'
-
-/** Plateforme au vocabulaire du serveur (les apps d'ordinateur s'annoncent « windows », « macos » ou « linux » au temps réel). */
-export const reportPlatform = () => { const p = platform.id(); return ['windows', 'macos', 'linux'].includes(p) ? 'desktop' : p }
 
 const SERVICES: Record<string, string> = { films: 'entracte', stats: 'sablier', tirelire: 'tirelire', pellicule: 'pellicule', voyages: 'escale' }
 export const reportService = () => SERVICES[nomDeRoute(router.current)] ?? 'estompe'

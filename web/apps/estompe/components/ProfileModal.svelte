@@ -4,6 +4,7 @@
   import Avatar from './Avatar.svelte'
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
+  import { actionsPersonne, blocages } from '../lib/blocages.svelte'
   import { router, hrefs } from '../../../socle/lib/route.svelte'
   import type { AuditEntry, Badge } from '../lib/types'
   import { moderationActions } from '../lib/moderation.svelte'
@@ -104,6 +105,7 @@
   const menu = $derived([
     ...(mine ? [{ label: 'Changer la couleur de la bannière', run: () => (draft = savedBanner || nameColor(detail, member) || '#e8a0b4') }] : []),
     ...actions.map((a, i) => ({ label: a.label.replace(/…$/, ''), danger: a.danger, sep: a.danger && !actions[i - 1]?.danger, run: () => { onclose(); a.run() } })),
+    ...actionsPersonne(userId, app.annuaire.get(userId)?.pseudo ?? pseudo, app.meId).map((a) => ({ ...a, run: () => { onclose(); a.run() } })),
   ])
 
   async function message() {
@@ -194,7 +196,7 @@
         </div>
       {/if}
       {#if statsPubliques}<statsPubliques.Carte id={userId} mien={mine} onregler={() => { onclose(); router.go(statsPubliques.reglages) }} />{/if}
-      {#if mine || (!ici && !isBot(userId))}<div class="pc-actions">
+      {#if mine || (!ici && !isBot(userId) && !blocages.a(userId))}<div class="pc-actions">
         {#if mine}
           <Bouton variante="contour" onclick={() => { onclose(); openSettings('account') }}><Icon name="crayon" size={16} />Modifier mon profil</Bouton>
         {:else}

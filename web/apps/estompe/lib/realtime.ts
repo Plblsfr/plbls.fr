@@ -13,6 +13,7 @@ export interface RealtimeEvents {
   typing: Conversation & { user_id: string; pseudo: string }
   'read.updated': Conversation & Read
   'status.updated': { user_id: string; status: Status }
+  'blocked.updated': { user_id: string; pseudo: string; blocked: boolean }
   'activity.updated': { user_id: string; name?: string | null }
   'notify_settings.updated': NotifySettings
   notification: ServerNotification

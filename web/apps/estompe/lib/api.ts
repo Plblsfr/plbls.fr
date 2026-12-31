@@ -155,6 +155,9 @@ export const api = {
   sendChannelMessage: (cid: string, content: string, fileIds: string[] = [], replyTo?: string, poll?: NewPoll, envoi?: string) =>
     post<Message>(`/channels/${cid}/messages`, { content, file_ids: fileIds, envoi_id: envoi, ...(replyTo ? { reply_to: replyTo } : {}), ...(poll ? { poll } : {}) }),
   dms: () => get<DM[]>('/dms'),
+  blockedUsers: () => get<{ id: string; pseudo: string }[]>('/me/blocked-users'),
+  blockUser: (id: string) => send<void>('PUT', `/me/blocked-users/${id}`),
+  unblockUser: (id: string) => send<void>('DELETE', `/me/blocked-users/${id}`),
   openDM: (pseudo: string) => post<DM>('/dms', { pseudo }),
   dmMessages: (id: string, before?: string, limit = 50, after?: string) =>
     get<MessagePage>(`/dms/${id}/messages?limit=${limit}${before ? `&before=${before}` : ''}${after ? `&after=${after}` : ''}`),

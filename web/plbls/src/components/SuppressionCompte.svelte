@@ -6,7 +6,7 @@
   import { Lecture } from '../../../socle/lib/lecture.svelte'
   import { SUPPRESSION_COMPTE } from '../../../socle/lib/signalements'
   import { messageOf, notify } from '../../../socle/lib/ui'
-  import { reportPlatform } from '../signalements/report'
+  import { reportPlatform } from '../../../socle/lib/platform'
 
   const demandes = new Lecture(() => api.myReports(), 'Tes demandes n’ont pas pu être lues.')
   onMount(() => void demandes.lire())

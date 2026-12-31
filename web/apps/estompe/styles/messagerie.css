@@ -45,6 +45,7 @@
 .msg-author:focus-visible { outline: none; box-shadow: var(--anneau); border-radius: 4px; }
 .msg-time { font-family: var(--f-mono); font-size: 13px; color: var(--gris-2); }
 .pinned { display: inline-flex; align-items: center; color: var(--rose-texte); vertical-align: middle; }
+.msg-cache { display: flex; align-items: center; flex-wrap: wrap; gap: 0 6px; margin: 0; color: var(--gris); font-size: 14px; }
 .msg.system .msg-body { color: var(--gris); font-size: 14px; }
 .flash { animation: flash 2.5s ease-out; }
 @keyframes flash { from { background: var(--rose); } to { background: transparent; } }
