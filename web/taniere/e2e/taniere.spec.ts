@@ -205,6 +205,21 @@ test('l’accueil donne l’accès à une personne qui attend', async ({ page })
   expect(ecrits.map((e) => `${e.methode} ${e.chemin}`)).toContain('POST /api/aegis/v1/admin/accounts/kc-mallory/access')
 })
 
+test('le menu tient sur un écran de 900 px de haut, le nom ouvre le compte', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await simuler(page)
+  await page.goto('/')
+  await expect(page.getByRole('heading', { level: 1, name: '1 chose attend ta réponse' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Verrouiller' })).toBeInViewport({ ratio: 1 })
+  expect(await page.locator('.ad-cote').evaluate((e) => e.scrollHeight <= e.clientHeight)).toBe(true)
+  await page.getByRole('button', { name: 'Camille' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Ouvrir Plbls' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Se déconnecter' })).toBeVisible()
+  await page.getByRole('menuitem', { name: 'Passer au sombre' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+})
+
 test('un interrupteur donne un service à un rôle', async ({ page }) => {
   const ecrits = await simuler(page)
   await page.goto('/#/droits')

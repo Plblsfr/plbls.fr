@@ -50,7 +50,7 @@
 </script>
 
 <div class="ad-page">
-  <div class="acu">
+  <div class="ad-duo">
     <section class="ad-col" aria-labelledby="acc-traiter">
       <h2 class="ad-h" id="acc-traiter">À traiter</h2>
       {#if !aTraiter.lu}<Attente erreur={aTraiter.erreur} reessayer={aTraiter.relire} />
@@ -76,19 +76,19 @@
       {/if}
     </section>
     <div class="ad-pile">
-    <section class="ad-col" aria-labelledby="acc-etat">
-      <h2 class="ad-h" id="acc-etat">État des serveurs</h2>
-      <div class="ad-carte">
-        {#each etats as e (e.nom)}<a class="ad-l b" href={e.href}><span class="ad-pt {e.ton}"></span><span class="t"><b>{e.nom}</b><small>{e.detail}</small></span><Icon name="droite" size={16} /></a>{/each}
-      </div>
-    </section>
-  <section class="ad-col" aria-labelledby="acc-journal">
-    <div class="ad-rang"><h2 class="ad-h ad-grow" id="acc-journal">Derniers évènements</h2><a class="plbls-button plbls-button--lien" href={hrefs.journal('administration')}>Tout le journal</a></div>
-    {#if !journal.data}<Attente erreur={journal.error} reessayer={journal.reload} />
-    {:else if journal.data.length}
-      <ul class="acu-suite">{#each journal.data as l (l.id)}<LigneJournal ligne={l} {noms} court />{/each}</ul>
-    {:else}<p class="v-note">Aucune action pour le moment.</p>{/if}
-  </section>
+      <section class="ad-col" aria-labelledby="acc-etat">
+        <h2 class="ad-h" id="acc-etat">État des serveurs</h2>
+        <div class="ad-carte">
+          {#each etats as e (e.nom)}<a class="ad-l b" href={e.href}><span class="ad-pt {e.ton}"></span><span class="t"><b>{e.nom}</b><small>{e.detail}</small></span><Icon name="droite" size={16} /></a>{/each}
+        </div>
+      </section>
+      <section class="ad-col" aria-labelledby="acc-journal">
+        <div class="ad-rang"><h2 class="ad-h ad-grow" id="acc-journal">Derniers évènements</h2><a class="plbls-button plbls-button--lien" href={hrefs.journal('administration')}>Tout le journal</a></div>
+        {#if !journal.data}<Attente erreur={journal.error} reessayer={journal.reload} />
+        {:else if journal.data.length}
+          <ul class="ad-suite">{#each journal.data as l (l.id)}<LigneJournal ligne={l} {noms} court />{/each}</ul>
+        {:else}<p class="v-note">Aucune action pour le moment.</p>{/if}
+      </section>
     </div>
   </div>
 </div>
