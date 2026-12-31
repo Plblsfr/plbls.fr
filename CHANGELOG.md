@@ -4,6 +4,31 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
+## api 1.7.1 / applis 1.24.0 - 2026-12-31
+
+### Nouveautés
+
+- [x] Latence du vocal en millisecondes. Elle s’ajoute à l’infobulle de vos barres de connexion. Non vérifié : en appel réel, application Windows.
+- [x] Applis Android prêtes pour le Play Store. Chaque livraison joint `Estompe.aab` et `Taniere.aab`, comme Virage. La version Play Store de Plbls se met à jour par le Play Store et contient les moteurs de l'IA locale et de la dictée. Non fait : la publication dans la Play Console. Non vérifié : sur un vrai téléphone.
+- [x] Composes à jour depuis Tanière. La page Déploiement compare les composes du dépôt à ceux de Coolify, montre ce qui change et les enregistre, un par un ou tous ensemble, sans rien redémarrer. Un réseau, un volume ou un service qui disparaît se confirme. Non fait : créer une ressource. Non vérifié : avec le vrai Coolify.
+- [x] Application Linux, compatible Arch. Ouvrir `Plbls.AppImage` l'installe dans le dossier de l'utilisateur et le menu des applications, sans mot de passe, avec les boutons de fenêtre de l'app, la connexion, le vocal, le partage d'écran, les notifications et la mise à jour intégrée. Non fait : son du partage d'écran, touche pour parler hors de la fenêtre. Non vérifié : le partage d'écran sous Wayland et la qualité d'un appel réel.
+- [x] Demander la suppression de son compte. Paramètres › Compte a un bouton « Supprimer mon compte », exigé par le Play Store. La demande arrive dans Tanière › Retours. Non fait : l'effacement automatique dans les services. Non vérifié : sur un vrai téléphone.
+- [x] Partage d'écran de Plbls sur Mac et Linux. La liste des écrans et fenêtres avec aperçus de Windows arrive dans les deux apps. Sur Mac, l'app capture et envoie elle-même l'image et le son. Non fait : liste de Plbls sous Wayland, qui impose la fenêtre du système ; son sur Linux. Non vérifié : le partage dans l'app sur un Mac et un Linux réels, à deux ; les demandes d'autorisation de macOS
+- [x] Bases de données dans Tanière. On voit les serveurs PostgreSQL, on gère bases, schémas, tables et colonnes, on lit et modifie les lignes, on lance du SQL. Un changement redemande la clé d'accès si la dernière preuve a plus de cinq minutes. Non fait : écrans pour les index et les comptes PostgreSQL (possible en SQL). Non vérifié : PostgreSQL de production, vraie clé d'accès.
+- [x] Terminal du serveur dans Tanière. Nouvelle page Terminal : une session SSH du serveur, sur ordinateur et téléphone. Elle demande une preuve récente et se ferme avec le verrou. Non vérifié : sur le vrai serveur, dans l'appli Android et avec une vraie passkey.
+- [x] Services dans Tanière. Nouvelle page Services : état, journal, démarrage, redémarrage et arrêt de chaque service, et une commande dans un conteneur, sans ouvrir Coolify ni le terminal. Non vérifié : avec le vrai Coolify.
+- [x] Serveur dans Tanière. Machines a un onglet Serveur : faire le ménage Docker, régler le ménage automatique, lire, changer et redémarrer le proxy de Coolify. Non vérifié : avec le vrai Coolify.
+- [x] Sauvegarde des fichiers dans Tanière. Sur la page d'un service, chaque volume peut partir régulièrement vers le S3 déjà réglé dans Coolify, avec ses dernières copies. Non vérifié : avec le vrai Coolify et le vrai S3.
+- [x] Essai d'une sauvegarde dans Tanière. Sur la page Bases de données, « Essayer cette copie » restaure la dernière copie du S3 dans une base temporaire, compte ses tables et ses lignes, puis supprime tout. Le vrai serveur est seulement lu. Non vérifié : avec le vrai Coolify et le vrai S3.
+- [x] Partage d'écran de Plbls sur KDE sous Wayland. L'app Linux y montre la liste des écrans et fenêtres avec aperçus, comme sur Windows, au lieu de la fenêtre de KDE. Si KDE refuse l'accès, la fenêtre de KDE s'ouvre. Essayé sur Plasma 6.7.5 dans une machine virtuelle. Non fait : son du partage sur Linux, liste de Plbls sous GNOME et les autres bureaux Wayland. Non vérifié : sur un vrai PC, à deux, et l'encodage par la carte graphique
+
+### Corrections
+
+- [x] Vocal net sur téléphone verrouillé ou en arrière-plan. La réduction de bruit renforcée, trop lourde quand Android ralentit l'app, se met en pause en arrière-plan ; celle du navigateur reste active. Non vérifié : essai sur un vrai téléphone.
+- [x] Composes acceptés par Coolify. Plus de variable qu'il refuse dans les volumes et les réseaux. Non vérifié : déploiement réel.
+- [x] Haut-parleur ou écouteur en vocal sur Android. Un bouton choisit la sortie, l'écran s'éteint à l'oreille, le choix est gardé ; les touches de volume règlent le son réellement joué. Non vérifié : essai sur un vrai téléphone.
+- [x] Clé d'accès dans l'appli Android de Tanière. L'appli accepte les clés d'accès à la connexion et au verrou. Page de connexion : bouton « Se connecter » à sa place, apostrophes, textes en français, sélecteur de thème dans son cadre. Non vérifié : sur un vrai téléphone.
+
 ## api 1.7.1 / applis 1.23.0 - 2026-12-30
 
 ### Nouveautés

@@ -20,7 +20,7 @@ dependencies = [
 
 [[package]]
 name = "aegis"
-version = "1.5.1"
+version = "1.6.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -222,7 +222,7 @@ checksum = "1505bd5d3d116872e7271a6d4e16d81d0c8570876c8de68093a09ac269d8aac0"
 
 [[package]]
 name = "auth-gateway"
-version = "1.6.0"
+version = "1.7.0"
 dependencies = [
  "anyhow",
  "aws-lc-rs",
@@ -1129,7 +1129,7 @@ dependencies = [
 
 [[package]]
 name = "entracte"
-version = "1.6.2"
+version = "1.7.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -1191,7 +1191,7 @@ dependencies = [
 
 [[package]]
 name = "escale"
-version = "1.8.2"
+version = "1.9.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -1847,7 +1847,7 @@ dependencies = [
 
 [[package]]
 name = "grenier"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -3049,7 +3049,7 @@ checksum = "df94ce210e5bc13cb6651479fa48d14f601d9858cfe0467f43ae157023b938d3"
 
 [[package]]
 name = "pellicule"
-version = "1.10.2"
+version = "1.11.0"
 dependencies = [
  "anyhow",
  "aws-lc-rs",
@@ -3500,7 +3500,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "regie"
-version = "1.6.0"
+version = "1.7.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -3732,7 +3732,7 @@ checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
 
 [[package]]
 name = "sablier"
-version = "1.6.0"
+version = "1.7.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -3832,7 +3832,7 @@ checksum = "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd"
 
 [[package]]
 name = "sentinelle"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -4516,7 +4516,7 @@ dependencies = [
 
 [[package]]
 name = "taniere"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -4675,7 +4675,7 @@ checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
 
 [[package]]
 name = "tirelire"
-version = "1.4.1"
+version = "1.5.0"
 dependencies = [
  "anyhow",
  "aws-lc-rs",
@@ -5274,7 +5274,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "vigie"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "axum",
