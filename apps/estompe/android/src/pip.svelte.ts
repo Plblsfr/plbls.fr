@@ -8,7 +8,6 @@ import { music } from '../../../../web/apps/estompe/blocks/musique/music.svelte'
 import { solo } from '../../../../web/apps/estompe/blocks/videos/solo.svelte'
 import { nativeBridge } from './bridge'
 import type { SessionKind } from '../../../../web/apps/estompe/lib/types'
-import { bgAudio } from './bgaudio.svelte'
 import { pipKind, pipRun, pipState, type PipEvent, type PipKind } from './pip'
 
 function session(kind: PipKind) {
@@ -42,7 +41,7 @@ export function setupPip() {
   $effect.root(() => {
     $effect(() => {
       const kind = pipKind(players())
-      bridge.pipState?.(JSON.stringify(pipState(prefs.floatingPlayer && !bgAudio.on, kind, kind ? playing(kind) : false)))
+      bridge.pipState?.(JSON.stringify(pipState(prefs.floatingPlayer, kind, kind ? playing(kind) : false)))
     })
   })
   ;(window as unknown as { estompePip: (e: PipEvent) => void }).estompePip = (evt) => {

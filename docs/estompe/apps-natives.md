@@ -156,6 +156,7 @@ flowchart LR
 
 - **Bouton retour** : ferme ce qui est ouvert, puis remonte l'historique, puis va à l'accueil, puis met l'app en arrière-plan (`retour.ts`).
 - **Recevoir une photo** : « Ouvrir avec » et « Partager » (`Recues.kt`), vers une conversation ou Pellicule. Seules les adresses `content://` sont acceptées.
+- **YouTube** : le lecteur se met en pause dès que l'app n'est plus visible, et reprend au retour (`pauseLecteurCache`). Google et YouTube refusent le son en arrière-plan. La fenêtre flottante reste permise : le lecteur y est visible.
 - [Sauvegarde des photos](android-pellicule.md), [Android Auto](android-voiture.md), [émulateur](android-emulateur.md).
 
 ### Play Store

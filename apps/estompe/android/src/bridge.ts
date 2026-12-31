@@ -2,7 +2,6 @@
 export interface Bridge {
   fcmToken(): string; takeAuthUrl(): string; playStore(): boolean; installApk(url: string, sha256: string): void; installState(): string; installProgress(): number
   takeOpenUrl(): string; cancelConv(conv: string): void; arrierePlan?(): void
-  bgAudioUpdate?(json: string): void; bgAudioStop?(): void
   voiceUpdate(title: string, href: string, muted: boolean, deafened: boolean): void; voiceStop(): void; voiceSorties?(): string; voiceSortie?(id: string): void
   // mode conduite (DriveService)
   driveSettings(): string; saveDriveSettings(json: string): void; driveActive(): boolean; driveStart(): string; driveStop(): void
