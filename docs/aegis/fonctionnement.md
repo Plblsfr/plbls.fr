@@ -71,7 +71,7 @@ Un accès retiré ne revient donc jamais par un lien. aegis ne crée pas ces deu
 
 ### Demandes d'accès
 
-Une par compte et par permission. Estompe les transmet, Tanière y répond. Un refus ferme aussi l'entrée par invitation.
+Une par compte et par permission. Estompe les transmet, Tanière y répond. Un refus ferme aussi l'entrée par invitation. « Donner l'accès » à Plbls donne les mêmes deux rôles ; s'ils manquent ou n'ouvrent pas Plbls, le compte reçoit le droit d'entrer à part.
 
 ## Suspension
 

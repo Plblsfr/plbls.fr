@@ -1479,6 +1479,21 @@ fn coolify_serveur(h: &Arc<Mutex<Hote>>, r: &Requete) -> Reponse {
 }
 
 #[tokio::test]
+async fn un_jeton_limite_a_des_projets_se_dit() {
+    let Some(e) = env_avec(|_| {
+        let m = "This API token is limited to selected projects, environments, or resources, so it cannot use this endpoint.";
+        (403, vec![], json!({"message": m}).to_string().into())
+    })
+    .await
+    else {
+        return;
+    };
+    let r = e.get("root", "/api/serveurs").await;
+    assert_eq!(r.statut, StatusCode::BAD_GATEWAY);
+    assert!(r.texte().contains("All resources"), "{}", r.texte());
+}
+
+#[tokio::test]
 async fn le_serveur_se_nettoie_et_son_proxy_ne_s_ecrase_pas() {
     let hote = Arc::new(Mutex::new(Hote {
         proxy: "services: {traefik: {command: [secret]}}".into(),

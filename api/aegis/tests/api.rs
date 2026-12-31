@@ -1438,7 +1438,11 @@ async fn donner_l_acces_d_un_coup_et_voir_qui_ne_peut_pas_entrer() {
             None,
         )
         .await;
-    assert_eq!(s, StatusCode::CONFLICT, "aucun rôle habituel");
+    assert_eq!(
+        s,
+        StatusCode::BAD_REQUEST,
+        "Plbls ne s'est pas encore déclaré"
+    );
     let (messagerie, _) = roles_habituels(&b).await;
     let (s, _) = b
         .appel(
@@ -1556,6 +1560,27 @@ async fn donner_l_acces_d_un_coup_et_voir_qui_ne_peut_pas_entrer() {
         )
         .await;
     assert_eq!(s, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn donner_l_acces_marche_sans_les_roles_habituels() {
+    let Some(b) = banc().await else {
+        return;
+    };
+    b.manifeste().await;
+    b.role(
+        "Membre complet",
+        json!([{"permission": "estompe:films.use", "effect": "allow"}]),
+    )
+    .await;
+    b.admin("POST", "/v1/admin/rules", Some(json!({"subject_kind": "account", "subject_id": "david", "permission": "estompe:access", "effect": "deny"}))).await;
+    for (sub, entre) in [("mallory", true), ("david", false)] {
+        let v = b
+            .admin("POST", &format!("/v1/admin/accounts/{sub}/access"), None)
+            .await;
+        assert_eq!(v, json!({"roles": [], "can_enter": entre}), "{sub}");
+        assert_eq!(b.autorise(sub, "estompe:access", None).await, entre);
+    }
 }
 
 #[tokio::test]

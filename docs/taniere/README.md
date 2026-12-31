@@ -222,7 +222,7 @@ flowchart LR
 1. Keycloak : créer le rôle de realm `administrateur`, le donner aux administrateurs, qui activent leur double authentification dans Plbls.
 2. Base `taniere` sur le PostgreSQL partagé (les tables sont créées au démarrage).
 3. Vault, `secret/commun` : `TANIERE_TOKEN` (`openssl rand -hex 32`), puis dans les variables de la stack.
-4. Coolify : un jeton d'API aux droits `read`, `read:sensitive`, `write`, `delete` et `deploy`, dans `COOLIFY_TOKEN`, et l'adresse de Coolify dans `TANIERE_COOLIFY_URL`,
+4. Coolify : un jeton d'API aux droits `read`, `read:sensitive`, `write`, `delete` et `deploy`, sur toutes les ressources de l'équipe (un jeton limité à des projets n'ouvre ni Machines › Serveur ni l'essai des sauvegardes), dans `COOLIFY_TOKEN`, et l'adresse de Coolify dans `TANIERE_COOLIFY_URL`,
    posés dans les variables de la ressource. Pas `COOLIFY_URL` : Coolify y écrit toujours l'adresse du service qu'il déploie, donc celle de Tanière.
    Sans eux, tout marche sauf les pages Déploiement et Variables.
 5. GitHub : un jeton à accès précis, limité à ce dépôt, droit « Contents » en lecture seule, dans `TANIERE_DEPOT_TOKEN`. Sans lui, la page Variables et les composes sont fermés.

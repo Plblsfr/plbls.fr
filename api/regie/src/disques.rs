@@ -13,7 +13,7 @@ pub struct Espace {
 pub struct Releve {
     pub service: Service,
     pub espaces: Vec<Espace>,
-    pub dossiers: Vec<String>,
+    pub dossiers: Vec<(String, Option<i64>)>,
     pub titres: Vec<(String, i64)>,
 }
 
@@ -37,16 +37,39 @@ fn porteur<'a>(espaces: &'a [Espace], chemin: &str) -> Option<&'a Espace> {
         .max_by_key(|e| e.chemin.trim_end_matches('/').len())
 }
 
+fn meme_place(e: &Espace, libre: i64) -> bool {
+    (e.libre - libre).abs() <= e.total / 1000
+}
+
 fn meme_disque(a: &Espace, b: &Espace) -> bool {
-    a.total == b.total && (a.libre - b.libre).abs() <= a.total / 1000
+    a.total == b.total && meme_place(a, b.libre)
+}
+
+fn disque_de<'a>(releves: &'a [Releve], r: &'a Releve, chemin: &str) -> Option<&'a Espace> {
+    let annonce = porteur(&r.espaces, chemin);
+    let dossier = r
+        .dossiers
+        .iter()
+        .filter(|(d, _)| contient(d, chemin))
+        .max_by_key(|(d, _)| d.len());
+    let Some(libre) = dossier.and_then(|(_, l)| *l) else {
+        return annonce;
+    };
+    annonce.filter(|e| meme_place(e, libre)).or_else(|| {
+        releves
+            .iter()
+            .flat_map(|r| &r.espaces)
+            .filter(|e| meme_place(e, libre))
+            .min_by_key(|e| (e.libre - libre).abs())
+    })
 }
 
 fn regrouper(releves: &[Releve]) -> Vec<Disque> {
     let mut disques: Vec<Disque> = Vec::new();
     for r in releves {
-        let vides = r.dossiers.iter().map(|d| (d, 0));
+        let vides = r.dossiers.iter().map(|(d, _)| (d, 0));
         for (chemin, taille) in vides.chain(r.titres.iter().map(|(c, t)| (c, *t))) {
-            let Some(e) = porteur(&r.espaces, chemin) else {
+            let Some(e) = disque_de(releves, r, chemin) else {
                 continue;
             };
             let i = disques
@@ -80,7 +103,7 @@ async fn relever(state: AppState, service: Service) -> Option<Releve> {
             .map_err(|e| lu("dossiers", e))
             .unwrap_or_default()
             .iter()
-            .filter_map(|d| d["path"].as_str().map(String::from))
+            .filter_map(|d| Some((d["path"].as_str()?.to_string(), d["free"].as_i64())))
             .collect(),
         titres: titres.map_err(|e| lu("titres", e)).unwrap_or_default(),
     })
@@ -124,13 +147,13 @@ mod tests {
         let films = Releve {
             service: Service::Radarr,
             espaces: vec![espace("/", 5, 50), espace("/films", 9000, 40_000)],
-            dossiers: vec!["/films".into()],
+            dossiers: vec![("/films".into(), None)],
             titres: vec![("/films/A".into(), 100), ("/films/B".into(), 200)],
         };
         let series = Releve {
             service: Service::Sonarr,
             espaces: vec![espace("/series", 9010, 40_000), espace("/usb", 1, 10)],
-            dossiers: vec!["/series".into(), "/usb/tv".into()],
+            dossiers: vec![("/series".into(), None), ("/usb/tv".into(), None)],
             titres: vec![("/series/C".into(), 50), ("/ailleurs/D".into(), 7)],
         };
         let d = regrouper(&[films, series]);
@@ -139,6 +162,28 @@ mod tests {
         assert_eq!(d[0].parts, [(Service::Radarr, 300), (Service::Sonarr, 50)]);
         assert_eq!(d[1].espace.chemin, "/usb");
         assert_eq!(d[1].parts, [(Service::Sonarr, 0)]);
+    }
+
+    #[test]
+    fn un_montage_reseau_non_annonce_ne_tombe_pas_sur_la_racine() {
+        let films = Releve {
+            service: Service::Radarr,
+            espaces: vec![espace("/data", 3_300, 3_600), espace("/", 139, 193)],
+            dossiers: vec![("/data/films".into(), Some(3_300))],
+            titres: vec![("/data/films/A".into(), 70)],
+        };
+        let series = |libre| Releve {
+            service: Service::Sonarr,
+            espaces: vec![espace("/", 139, 193)],
+            dossiers: vec![("/data/series".into(), Some(libre))],
+            titres: vec![("/data/series/B".into(), 236)],
+        };
+        let d = regrouper(&[films, series(3_301)]);
+        assert_eq!(d.len(), 1);
+        assert_eq!(d[0].espace.chemin, "/data");
+        assert_eq!(d[0].parts, [(Service::Radarr, 70), (Service::Sonarr, 236)]);
+        assert_eq!(regrouper(&[series(3_301)]), []);
+        assert_eq!(regrouper(&[series(139)])[0].espace.chemin, "/");
     }
 
     #[test]

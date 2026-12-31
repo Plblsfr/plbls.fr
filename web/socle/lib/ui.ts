@@ -65,7 +65,7 @@ function montrer(genre: Genre, texte: string, { panne = false, action, fin }: { 
   afficher()
 }
 
-export const estPanne = (e: unknown) => (e instanceof ApiError ? e.status === 0 || e.status >= 500 : e instanceof TypeError)
+export const estPanne = (e: unknown) => (e instanceof ApiError ? e.status === 0 || (e.status >= 500 && e.code !== 'coolify') : e instanceof TypeError)
 
 export const notify = {
   ok: (m: string, action?: ActionMessage) => montrer('succes', m, { action }),
@@ -85,7 +85,7 @@ export function messageOf(e: unknown, fallback = 'Une erreur est survenue'): str
   if (e instanceof ApiError) {
     if (e.status === 429 && e.code !== 'slowmode') return 'Trop de demandes, patiente quelques secondes.'
     if (e.status === 413) return e.code.startsWith('http_') || !e.message ? 'Fichier trop gros.' : e.message
-    if (e.status === 0 || e.status >= 500) return fallback
+    if (estPanne(e)) return fallback
     return e.message || fallback
   }
   if (e instanceof TypeError) return 'Connexion au serveur impossible.'
