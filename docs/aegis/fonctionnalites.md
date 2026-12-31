@@ -108,7 +108,9 @@ Une permission dont le bloc est désactivé n'est pas déclarée.
 | `GET /server-invites/{code}/icon` | image d'un lien d'invitation : lue avant toute session, limitée en nombre de demandes |
 | `POST /server-invites/{code}/access` | arrivée par un lien : la personne n'a pas encore estompe:access, aegis décide |
 | `POST /me/access-requests` | demande d'accès : faite par qui n'a pas encore le droit |
-| `/me/blocked-users` (lire, bloquer, débloquer) | protection de la personne : ne se retire pas |
+| `GET /me/blocked-users` | protection de la personne : ne se retire pas |
+| `PUT /me/blocked-users/{uid}` | protection de la personne : ne se retire pas |
+| `DELETE /me/blocked-users/{uid}` | protection de la personne : ne se retire pas |
 | `POST /voice/webhook` | webhook LiveKit signé, sans compte |
 | `GET /events` | décor d'évènement public : lu par la page de connexion, avant toute session |
 | `GET /internal/aegis/resources/{type}` | route interne appelée par aegis avec son jeton |
