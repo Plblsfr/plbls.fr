@@ -46,7 +46,7 @@ export interface Conv {
 }
 
 const PATIENCE = 10_000
-const servicesSeuls = (): Service[] => servicesInscrits().map((s) => s.id)
+const servicesSeuls = (): Service[] => servicesInscrits().filter((s) => !s.autonome || s.autonome.connecte()).map((s) => s.id)
 const refus = (e: unknown) => e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429
 
 const PAGE = 50
@@ -198,8 +198,22 @@ export class AppStore {
   }
 
   private async loadInscrit(s: ServiceInscrit) {
+    if (s.autonome) return this.loadAutonome(s)
     const moi = await this.demanderAcces(s.id, s.configure(), () => s.moi(), (me) => me.permissions.access)
     s.apresAcces?.(moi, this.ouvert(s.id))
+    this.veiller(s)
+  }
+
+  private async loadAutonome(s: ServiceInscrit) {
+    this.ouvrir(s.id, true)
+    if (!s.configure()) { s.apresAcces?.(null, true); return }
+    const fini = () => { delete this.attentes[s.id] }
+    this.attentes[s.id] = true
+    const muet = setTimeout(fini, PATIENCE)
+    const moi = await s.moi().then((m) => (m.permissions.access ? m : null), () => null)
+    clearTimeout(muet)
+    fini()
+    s.apresAcces?.(moi, true)
     this.veiller(s)
   }
 
@@ -231,7 +245,14 @@ export class AppStore {
   rechargerServices = () => this.loadSections().tous
 
   private unServiceOuvert(deconnecte = false) {
-    return servicesSeuls().some((s) => this.ouvert(s) && (!this.pannes[s] || (!deconnecte && accesConnu(s))))
+    return servicesSeuls().some((s) => (!deconnecte || !serviceInscrit(s)?.autonome) && this.ouvert(s) && (!this.pannes[s] || (!deconnecte && accesConnu(s))))
+  }
+
+  lecteurSeul = () => servicesInscrits().find((s) => s.autonome)
+
+  ouvrirLecteur(s: ServiceInscrit) {
+    this.phase = 'sections'
+    router.remplacer(s.adresse)
   }
 
   private openSectionsOnly() {
@@ -317,7 +338,7 @@ export class AppStore {
   }
 
   private unServiceRepond() {
-    return servicesInscrits().some((s) => s.configure() && !this.attentes[s.id] && !this.pannes[s.id])
+    return servicesInscrits().some((s) => !s.autonome && s.configure() && !this.attentes[s.id] && !this.pannes[s.id])
   }
 
   private ouvrirEnPanne() {

@@ -6,6 +6,9 @@ import { servicePellicule } from '../../apps/pellicule/service'
 import { serviceSablier } from '../../apps/stats/service'
 import { serviceTirelire } from '../../apps/tirelire/service'
 import { inscrire } from '../../socle/registre'
+import DemandeAcces from './components/DemandeAcces.svelte'
+
+if (serviceEntracte.autonome) serviceEntracte.autonome.DemandeAcces = DemandeAcces
 
 inscrire(serviceEntracte)
 inscrire(serviceSablier)

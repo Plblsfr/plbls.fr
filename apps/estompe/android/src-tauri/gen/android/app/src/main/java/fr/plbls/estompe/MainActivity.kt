@@ -78,6 +78,7 @@ class EstompeNative(private val activity: MainActivity) {
   @Volatile private var progress = 0f
   @Volatile var openUrl = ""
   private val session by lazy { Session(activity) }
+  private val serveur by lazy { Session(activity, Session.SERVEUR) }
   val diffusion by lazy { Diffusion(activity) }
   @JavascriptInterface fun fcmToken(): String = token
   @JavascriptInterface fun takeOpenUrl(): String = openUrl.also { openUrl = "" }
@@ -96,11 +97,12 @@ class EstompeNative(private val activity: MainActivity) {
 
   fun sessionMessage(json: String): String {
     val m = try { JSONObject(json) } catch (e: JSONException) { return JSONObject().put("status", 400).toString() }
+    val s = if (m.optBoolean("serveur")) serveur else session
     val r = try {
       when (m.optString("op")) {
-        "login" -> session.connecter(m.getString("code"), m.getString("verifier"), m.getString("redirectUri"))
-        "renew" -> session.renouveler()
-        "logout" -> { session.deconnecter(); JSONObject().put("status", 200) }
+        "login" -> if (s === serveur) s.connecterServeur(m.getString("issuer"), m.getString("code"), m.getString("verifier"), m.getString("redirectUri")) else s.connecter(m.getString("code"), m.getString("verifier"), m.getString("redirectUri"))
+        "renew" -> s.renouveler()
+        "logout" -> { s.deconnecter(); JSONObject().put("status", 200) }
         "screenshot" -> JSONObject().put("status", 200).put("image", screenshot())
         "passkey" -> Cles.creer(activity, m.getString("options"))
         "recues" -> Recues.prendre(activity)

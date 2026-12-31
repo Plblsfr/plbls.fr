@@ -1,8 +1,15 @@
 import { config } from '../lib/config'
-import { requestAt } from '../http'
+import { platform } from '../lib/platform'
+import { ApiError, isoler, requestAt } from '../http'
 import type { FilmDetail, FilmItem, FilmPlayback, PlaybackRequest } from './films'
+import { duCompte, lireServeur, serveurLibre } from './serveur'
 
-export const ENTRACTE_URL = config.entracteUrl
+export const ENTRACTE_URL = serveurLibre ? (lireServeur()?.url ?? '') : config.entracteUrl
+
+if (serveurLibre && !duCompte(ENTRACTE_URL)) isoler(ENTRACTE_URL, async () => {
+  if (!ENTRACTE_URL) throw new ApiError(0, 'sans_serveur', 'Choisis d’abord ton serveur dans Entracte.')
+  return platform.lecteur!.jeton()
+})
 
 const enc = encodeURIComponent
 const send = <T>(m: string, p: string, b?: unknown) => requestAt<T>(ENTRACTE_URL, m, p, b)
@@ -23,6 +30,6 @@ export const lectureApi = {
     audio: b.audio, quality: b.quality ?? 'original', start: b.start ?? 0, support: b.direct && b.support ? b.support : { containers: [], video: [], audio: [] },
   }),
   close: (stream: string) => send<void>('DELETE', `/streams/${enc(stream)}`),
-  closeOnExit: (stream: string) => { void fetch(`${ENTRACTE_URL}/streams/${enc(stream)}`, { method: 'DELETE', credentials: 'include', keepalive: true }).catch(() => {}) },
+  closeOnExit: (stream: string) => { void fetch(`${ENTRACTE_URL}/streams/${enc(stream)}`, { method: 'DELETE', credentials: duCompte(ENTRACTE_URL) || !serveurLibre ? 'include' : 'omit', keepalive: true }).catch(() => {}) },
   base: ENTRACTE_URL,
 }
