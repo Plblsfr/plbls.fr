@@ -243,7 +243,7 @@ test('le menu tient sur un écran de 900 px de haut, le nom ouvre le compte', as
 test('la liste des comptes reste à côté de la fiche, et garde la recherche', async ({ page }) => {
   await simuler(page)
   const compte = (sub: string, display_name: string, p = {}) => ({ sub, display_name, email: null, last_seen_at: AT, in_keycloak: true, suspended: false, roles_count: 0, groups_count: 0, allows_count: 0, denies_count: 0, can_enter: true, roles: [], ...p })
-  const comptes = [compte('kc-mallory', 'Mallory', { can_enter: false }), compte('kc-sarah', 'Sarah', { roles: ['Budget', 'Famille'] })]
+  const comptes = [compte('kc-mallory', 'Mallory', { can_enter: false, roles: undefined, email: 'mallory@exemple.fr' }), compte('kc-sarah', 'Sarah', { roles: ['Budget', 'Famille'] })]
   await page.route('**/api/aegis/v1/admin/accounts**', (r) => {
     const sub = new URL(r.request().url()).pathname.split('/')[6]
     const account = comptes.find((c) => c.sub === sub)
@@ -254,7 +254,7 @@ test('la liste des comptes reste à côté de la fiche, et garde la recherche', 
   await page.route('**/api/admin/signalements**', (r) => r.fulfill({ json: [{ id: 's1', title: 'Le son se coupe', author: 'Sarah', status: 'new', created_at: AT, service: 'estompe', category: 'vocal', platform: 'android', duplicate_of: null, seen: false }] }))
   await page.goto('/#/personnes?q=a')
   const liste = page.getByRole('navigation', { name: 'Comptes' })
-  await expect(liste.getByRole('link', { name: /Mallory.*Demande/ })).toHaveAttribute('aria-current', 'page')
+  await expect(liste.getByRole('link', { name: /Mallory.*mallory@exemple\.fr.*Demande/ })).toHaveAttribute('aria-current', 'page')
   await liste.getByRole('link', { name: /Sarah.*Budget, Famille/ }).click()
   await expect(page).toHaveURL(/personnes\/comptes\/kc-sarah\?q=a$/)
   await expect(page.getByRole('heading', { name: 'Sarah' })).toBeVisible()

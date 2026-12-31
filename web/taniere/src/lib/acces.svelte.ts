@@ -10,7 +10,7 @@ export type Sujet = 'role' | 'group' | 'account'
 export type Etat = 'autorise' | 'partiel' | 'refuse' | 'non_defini'
 
 export interface Compte { sub: string; email: string | null; display_name: string | null; last_seen_at: string | null; in_keycloak: boolean; suspended: boolean }
-export interface CompteResume extends Compte { roles_count: number; groups_count: number; allows_count: number; denies_count: number; can_enter?: boolean; roles: string[] }
+export interface CompteResume extends Compte { roles_count: number; groups_count: number; allows_count: number; denies_count: number; can_enter?: boolean; roles?: string[] }
 export interface PageComptes { accounts: CompteResume[]; total: number; from_keycloak: number }
 export interface RegleVue { id: string; subject_kind: Sujet; subject_id: string; permission: string; resource: string; effect: Effet; expires_at: string | null; note: string; granted_by: string; created_at: string; obsolete: boolean }
 export interface LiaisonVue { id: string; role_id: string; role: string; subject_kind: Sujet; subject_id: string; subject_label: string | null; scope_type: string | null; scope_id: string | null; expires_at: string | null; granted_by: string; created_at: string }

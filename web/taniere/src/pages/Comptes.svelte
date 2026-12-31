@@ -31,7 +31,7 @@
           {#each liste as c (c.sub)}
             <a class="ad-l b" class:sel={c.sub === choisi} aria-current={c.sub === choisi ? 'page' : undefined} href={lien(c.sub)}>
               <Avatar nom={nomPersonne(c)} cle={c.sub} />
-              <span class="t"><b>{nomPersonne(c)}</b><small>{c.roles.join(', ') || 'Aucun rôle'}</small></span>
+              <span class="t"><b>{nomPersonne(c)}</b><small>{c.roles ? c.roles.join(', ') || 'Aucun rôle' : c.email}</small></span>
               {#if c.suspended}<Etiquette ton="danger">Suspendu</Etiquette>
               {:else if !c.in_keycloak}<Etiquette>Supprimé</Etiquette>
               {:else if demandent.has(c.sub)}<Etiquette ton="rose">Demande</Etiquette>
