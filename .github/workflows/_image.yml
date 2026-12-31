@@ -65,7 +65,15 @@ jobs:
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
           cache-from: ${{ inputs.publier && format('type=registry,ref={0}:buildcache', env.IMAGE) || '' }}
-          cache-to: ${{ inputs.publier && format('type=registry,ref={0}:buildcache,mode=max', env.IMAGE) || '' }}
+      - name: Cache pour la prochaine construction
+        if: inputs.publier && steps.candidat.outputs.existe != 'true'
+        env:
+          CONTEXTE: ${{ inputs.contexte }}
+          DOCKERFILE: ${{ inputs.dockerfile }}
+        run: |
+          docker buildx build --build-context racine=. -f "$DOCKERFILE" --output type=cacheonly \
+            --cache-from "type=registry,ref=$IMAGE:buildcache" --cache-to "type=registry,ref=$IMAGE:buildcache,mode=max" "$CONTEXTE" \
+            || echo "::warning title=Cache non enregistré::L'image $IMAGE est construite ; la prochaine construction sera plus longue."
       - name: L'image démarre
         if: steps.candidat.outputs.existe != 'true'
         env:

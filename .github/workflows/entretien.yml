@@ -45,7 +45,13 @@ jobs:
             ghcr.io/plblsfr/estompe-ci:latest
             ghcr.io/plblsfr/estompe-ci:4
           cache-from: type=registry,ref=ghcr.io/plblsfr/estompe-ci:buildcache
-          cache-to: type=registry,ref=ghcr.io/plblsfr/estompe-ci:buildcache,mode=max
+      - name: Cache pour la prochaine construction
+        if: steps.modifiee.outputs.oui == 'true' || github.event_name == 'workflow_dispatch'
+        env:
+          CACHE: type=registry,ref=ghcr.io/plblsfr/estompe-ci:buildcache
+        run: |
+          docker buildx build --output type=cacheonly --cache-from "$CACHE" --cache-to "$CACHE,mode=max" deploy/ci \
+            || echo "::warning title=Cache non enregistré::L'image estompe-ci est construite ; la prochaine construction sera plus longue."
 
   estompe-ffmpeg-miroir:
     runs-on: ubuntu-latest
