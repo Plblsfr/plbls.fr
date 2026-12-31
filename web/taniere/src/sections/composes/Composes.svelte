@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Alerte, Attente, Bouton, BoutonIcone, confirmer, Icon, pluriel } from '@plbls/ui-svelte'
+  import { Alerte, Attente, Bouton, BoutonIcone, confirmer, EtatVide, Icon, pluriel } from '@plbls/ui-svelte'
   import { Lecture } from '$socle/lib/lecture.svelte'
   import { notify } from '$socle/lib/ui'
   import LogoService from '../../components/LogoService.svelte'
@@ -12,11 +12,12 @@
 
   const liste = new Intl.ListFormat('fr')
   const lecture = new Lecture(() => requestAt<Composes>('', 'GET', '/api/composes'), 'Les composes n’ont pas pu être comparés.')
-  export const relire = lecture.lire
+  const relire = lecture.lire
   void relire()
 
   let envoi = $state('')
-  const composes = $derived(lecture.data?.composes ?? [])
+  let { seul = '' }: { seul?: string } = $props()
+  const composes = $derived((lecture.data?.composes ?? []).filter((c) => !seul || c.service === seul))
   const prets = $derived(composes.filter((c) => !c.missing.length))
   const lieu = (e: Ecart) => (e.path[0] === 'services' ? e.path.slice(1) : e.path).join(' › ')
 
@@ -36,21 +37,21 @@
   }
 </script>
 
-<section class="ad-col" aria-labelledby="dep-composes">
+<section class="ad-col" aria-label={seul ? 'Compose' : 'Composes'}>
   <div class="ad-rang">
-    <h2 class="ad-h ad-grow" id="dep-composes">Composes</h2>
+    <h2 class="ad-h ad-grow">{seul ? 'Compose' : composes.length ? `${pluriel(composes.length, 'compose diffère', 'composes diffèrent')} du dépôt` : 'Composes'}</h2>
     {#if lecture.data}<BoutonIcone icone="actualise" label="Comparer à nouveau les composes" disabled={!!envoi} onclick={relire} />{/if}
     {#if prets.length > 1}<Bouton occupe={envoi === 'tous'} disabled={!!envoi} onclick={() => enregistrer(prets, 'tous')}>Enregistrer les {prets.length}</Bouton>{/if}
   </div>
   {#if !lecture.data}<Attente texte="Comparaison du dépôt et de Coolify…" erreur={lecture.erreur} reessayer={relire} />
   {:else}
     {#if lecture.erreur}<Alerte ton="attention" titre="Comparaison peut-être dépassée">{lecture.erreur}</Alerte>{/if}
-    {#if lecture.data.pending.length}<Alerte ton="attention" titre="Enregistré, pas encore pris">Déploie {liste.format(lecture.data.pending)} pour que les changements s’appliquent.</Alerte>{/if}
+    {#if lecture.data.pending.length && !seul}<Alerte ton="attention" titre="Enregistré, pas encore pris">Déploie {liste.format(lecture.data.pending)} pour que les changements s’appliquent.</Alerte>{/if}
     {#if composes.length}
       <ul class="ad-carte">
         {#each composes as c (c.service)}
           <li class="ligne">
-            <details>
+            <details open={!!seul}>
               <summary><LogoService nom={c.service} /><span class="t"><b>{c.service}</b><small>{pluriel(c.changes.length, 'changement')}</small></span><Icon name="bas" size={18} /></summary>
               <dl>
                 {#each c.changes as e (e.path.join(' '))}
@@ -63,13 +64,13 @@
               </dl>
             </details>
             <Bouton variante="contour" compact aria-label="Enregistrer le compose de {c.service}" occupe={envoi === c.service} disabled={!!envoi || !!c.missing.length} onclick={() => enregistrer([c], c.service)}>Enregistrer</Bouton>
-            {#if c.missing.length}<p>À remplir d’abord dans <a href={hrefs.page('variables')}>Variables</a> : {liste.format(c.missing)}</p>{/if}
+            {#if c.missing.length}<p>À remplir d’abord dans <a href={hrefs.page('services', 'variables')}>Variables</a> : {liste.format(c.missing)}</p>{/if}
             {#if c.lost.length}<p>Disparaît : {liste.format(c.lost)}</p>{/if}
           </li>
         {/each}
       </ul>
-    {:else}<p class="ad-doux">Coolify a les mêmes composes que le dépôt.</p>{/if}
-    {#if lecture.data.absent.length}<p class="ad-doux">Sans ressource du même nom dans Coolify, donc pas comparés : {liste.format(lecture.data.absent)}.</p>{/if}
+    {:else}<EtatVide icone="ok">{seul ? 'Coolify a le même compose que le dépôt.' : 'Coolify a les mêmes composes que le dépôt.'}</EtatVide>{/if}
+    {#if lecture.data.absent.length && !seul}<p class="ad-doux">Sans ressource du même nom dans Coolify, donc pas comparés : {liste.format(lecture.data.absent)}.</p>{/if}
   {/if}
 </section>
 
