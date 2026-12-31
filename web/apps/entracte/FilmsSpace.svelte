@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { EtatVide } from '@plbls/ui-svelte'
+  import { config } from '../../socle/lib/config'
   import Entete from '../../socle/components/Entete.svelte'
   import FilmDetail from './FilmDetail.svelte'
   import FilmPlayer from './FilmPlayer.svelte'
@@ -7,12 +9,11 @@
   import FilmsCatalogue from './FilmsCatalogue.svelte'
   import FilmsLibrary from './FilmsLibrary.svelte'
   import EntracteSearch from './EntracteSearch.svelte'
-  import EntracteAdmin from './EntracteAdmin.svelte'
   import FilmReglages from './FilmReglages.svelte'
   import { entracte } from './entracte.svelte'
   import { router } from '../../socle/lib/route.svelte'
   import { hrefFilms } from './adresses'
-  import { films, type Etape } from './films.svelte'
+  import { films } from './films.svelte'
   import { hrefRecherche } from './entracte'
 
   let { section, id }: { section?: string; id?: string } = $props()
@@ -26,14 +27,14 @@
     else if (texte.trim()) router.go(hrefRecherche(texte))
   }
 
-  let etape: Etape | null = null
+  let etape: string | undefined | null = null
   $effect(() => {
-    const vers = { section, admin: !!droits?.admin }
+    const vers = section
     void films.naviguer(etape, vers).catch(() => {})
     etape = vers
   })
 
-  const TITRES: Record<string, string> = { catalogue: 'Catalogue', movies: 'Films', series: 'Séries', continue: 'Reprendre', search: 'Recherche', requests: 'Mes demandes', seen: 'Historique', badges: 'Badges', badge: 'Badges', item: 'Fiche', reglages: 'Réglages', admin: 'Administration d’Entracte' }
+  const TITRES: Record<string, string> = { catalogue: 'Catalogue', movies: 'Films', series: 'Séries', continue: 'Reprendre', search: 'Recherche', requests: 'Mes demandes', seen: 'Historique', badges: 'Badges', badge: 'Badges', item: 'Fiche', reglages: 'Réglages', admin: 'Demandes' }
   const titre = $derived(TITRES[section ?? ''] ?? 'Accueil d’Entracte')
 </script>
 
@@ -47,7 +48,7 @@
   {:else if demandes}
     <EntracteSearch />
   {:else if section === 'admin' && droits?.admin}
-    <EntracteAdmin />
+    <div class="film-page"><EtatVide icone="bulle" texte="Les demandes se règlent dans Tanière.">{#snippet action()}{#if config.taniereUrl}<a class="plbls-button" href="{config.taniereUrl}/#/entracte/demandes" target="_blank">Ouvrir Tanière</a>{/if}{/snippet}</EtatVide></div>
   {:else if section === 'reglages'}
     <FilmReglages />
   {:else if section === 'seen'}

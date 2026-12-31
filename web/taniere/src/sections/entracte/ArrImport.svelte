@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Attente, Icon, Modal, Alerte, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from './api'
-  import { messageOf, notify } from '../../socle/lib/ui'
+  import { messageOf, notify } from '$socle/lib/ui'
   import ArrRaisons from './ArrRaisons.svelte'
   import { bytes, episodeCode, nomsLangues, serviceName, titleLabel, type ArrImportFile, type ArrQueueItem } from './arr'
 

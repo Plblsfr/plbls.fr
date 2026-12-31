@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../socle/http'
 import { filmsApi } from './api'
-import { films, RELECTURE_MS, SUIVI_ADMIN_MS } from './films.svelte'
-import { imageSubtitles, absolute, atCredits, bufferedAhead, clock, inIntro, mergeRanges, seekTrack, isForced, pickAudio, pickSubtitle, playPrefs, savePlayPrefs, effectiveBuffer, refuseCodec, refusedCodecs, shortcut, needsReopen, shiftCues, savedQuality, saveQuality, support, episodeAfter, episodeLabel, episodesLabel, dayLabel, historyDays, fullTitle, nearEnd, seasonAfter, percent, pickEpisode, playError, retryMessage, transientFailure, reasonLabel, remaining, resumeAt, saveDue, shortDuration, tint, trackName, trackNames, spokenTracks, yearOptions, type FilmItem } from './films'
+import { films, RELECTURE_MS } from './films.svelte'
+import { imageSubtitles, absolute, atCredits, bufferedAhead, clock, inIntro, mergeRanges, seekTrack, isForced, pickAudio, pickSubtitle, playPrefs, savePlayPrefs, effectiveBuffer, refuseCodec, refusedCodecs, shortcut, needsReopen, shiftCues, savedQuality, saveQuality, support, episodeAfter, episodeLabel, episodesLabel, dayLabel, historyDays, fullTitle, nearEnd, seasonAfter, percent, pickEpisode, playError, retryMessage, transientFailure, remaining, resumeAt, saveDue, shortDuration, tint, trackName, trackNames, spokenTracks, yearOptions, type FilmItem } from './films'
 
 const item = (over: Partial<FilmItem> = {}): FilmItem => ({
   id: 'a', kind: 'episode', title: 'La Combe', year: 2024, overview: null, duration: 3000, genres: [], season: 2, episode: 4,
@@ -35,7 +35,7 @@ describe('formatage', () => {
     expect(fullTitle(item())).toBe('Les Veilleurs · S2 É4, La Combe')
     expect(fullTitle(item({ series_title: null, season: null, episode: null }))).toBe('La Combe')
   })
-  it('noms de pistes et raisons', () => {
+  it('noms de pistes', () => {
     expect(trackName({ n: 0, label: 'Français', language: 'fra' })).toBe('Français')
     expect(trackName({ n: 0, label: null, language: 'fra' })).toBe('fra')
     expect(trackName({ n: 1, label: null, language: null })).toBe('Piste 2')
@@ -43,9 +43,6 @@ describe('formatage', () => {
     expect(trackNames(pistes)).toEqual(['Français · AAC, 5.1', 'Français · AAC, stéréo', 'Anglais'])
     expect(trackNames([{ n: 0, label: 'Français', language: 'fr' }, { n: 1, label: 'Français', language: 'fr' }])).toEqual(['Français', 'Français · 2'])
     expect(spokenTracks(pistes)).toBe('français, anglais')
-    expect(reasonLabel('double_extension')).toBe('Deux extensions à la suite')
-    expect(reasonLabel('inconnue')).toBe('inconnue')
-    expect(reasonLabel('serie_sans_tmdb')).toBe('Série ignorée : aucun identifiant TMDB dans Sonarr')
     expect(imageSubtitles(1)).toBe('1 piste de sous-titres image non prise en charge')
     expect(imageSubtitles(2)).toBe('2 pistes de sous-titres image non prises en charge')
   })
@@ -382,36 +379,25 @@ describe('état partagé des rubriques', () => {
     vi.spyOn(filmsApi, 'resume').mockResolvedValue(vide)
   })
   afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
-  const etape = (section?: string, admin = false) => ({ section, admin })
   const relectures = () => vi.mocked(filmsApi.library).mock.calls.length / 2
 
   it('ne relit pas tout à chaque rubrique, seulement après une lecture ou quand c’est ancien', async () => {
-    await films.naviguer(null, etape())
-    await films.naviguer(etape(), etape('movies'))
-    await films.naviguer(etape('movies'), etape('seen'))
+    await films.naviguer(null, undefined)
+    await films.naviguer(undefined, 'movies')
+    await films.naviguer('movies', 'seen')
     expect(relectures()).toBe(1)
-    await films.naviguer(etape('seen'), etape('watch'))
+    await films.naviguer('seen', 'watch')
     expect(relectures()).toBe(1)
-    await films.naviguer(etape('watch'), etape('item'))
+    await films.naviguer('watch', 'item')
     expect(relectures()).toBe(2)
     vi.setSystemTime(Date.now() + RELECTURE_MS)
-    await films.naviguer(etape('item'), etape())
+    await films.naviguer('item', undefined)
     expect(relectures()).toBe(3)
-  })
-  it('relit à chaque rubrique pendant deux minutes après l’administration', async () => {
-    await films.naviguer(null, etape('admin'))
-    await films.naviguer(etape('admin'), etape('movies'))
-    await films.naviguer(etape('movies'), etape('series'))
-    expect(relectures()).toBe(3)
-    vi.setSystemTime(Date.now() + SUIVI_ADMIN_MS)
-    await films.naviguer(etape('series'), etape('movies'))
-    await films.naviguer(etape('movies'), etape('series'))
-    expect(relectures()).toBe(4)
   })
   it('relit à la navigation suivante après un échec', async () => {
     vi.mocked(filmsApi.seen).mockRejectedValueOnce(new Error('réseau'))
-    await expect(films.naviguer(null, etape())).rejects.toThrow('réseau')
-    await films.naviguer(etape(), etape('movies'))
+    await expect(films.naviguer(null, undefined)).rejects.toThrow('réseau')
+    await films.naviguer(undefined, 'movies')
     expect(relectures()).toBe(2)
   })
   it('retire toute la série de Reprendre, et la remet si l’appel échoue', async () => {

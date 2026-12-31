@@ -253,6 +253,9 @@ async fn une_ecriture_vient_forcement_de_taniere() {
 async fn ce_qui_attend_est_compte_meme_si_un_service_manque() {
     let Some(e) = env_avec(|r| match r.chemin.as_str() {
         "/v1/admin/access-requests" => rend(&json!([{"id": "1"}])),
+        "/admin/requests" if r.query == "state=en_attente" => {
+            rend(&json!({"items": [{"id": "d"}]}))
+        }
         "/api/monitors" => rend(&json!([{"state": "up"}, {"state": "down"}])),
         _ => (500, vec![], vec![]),
     })
@@ -266,13 +269,13 @@ async fn ce_qui_attend_est_compte_meme_si_un_service_manque() {
     let v = e.get("root", "/api/attente").await.json();
     assert_eq!(
         (v["total"].as_u64(), &v["missing"]),
-        (Some(4), &json!(["alerts"]))
+        (Some(5), &json!(["alerts"]))
     );
     assert_eq!(v["monitors"].as_array().unwrap().len(), 1);
     let r = e
         .appel("root", "GET", "/api/attente/nombre", Some(PLBLS), None)
         .await;
-    assert_eq!(r.json(), json!({"total": 4}));
+    assert_eq!(r.json(), json!({"total": 5}));
     assert_eq!(r.entetes["access-control-allow-credentials"], "true");
 }
 

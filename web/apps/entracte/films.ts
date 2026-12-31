@@ -2,8 +2,6 @@ import { trackName, type FilmItem, type FilmProgress, type FilmTrack } from '../
 
 export * from '../../socle/lecture/films'
 
-export interface FilmReject { name: string; reason: string; seen_at: string }
-
 export function shortDuration(sec: number): string {
   const min = Math.round(sec / 60)
   if (min < 60) return `${min} min`
@@ -118,16 +116,6 @@ export function trackNames(tracks: FilmTrack[]): string[] {
 export const spokenTracks = (tracks: FilmTrack[]) => [...new Set(tracks.map((t) => { const n = trackName(t); return n.charAt(0).toLowerCase() + n.slice(1) }))].join(', ')
 
 export const imageSubtitles = (n: number) => n > 1 ? `${n} pistes de sous-titres image non prises en charge` : `${n} piste de sous-titres image non prise en charge`
-
-const REASONS: Record<string, string> = {
-  extension_interdite: 'Extension interdite',
-  double_extension: 'Deux extensions à la suite',
-  conteneur_incoherent: 'Le contenu ne correspond pas à l’extension',
-  sans_flux_video: 'Aucune image dans le fichier',
-  nom_suspect: 'Nom suspect',
-  serie_sans_tmdb: 'Série ignorée : aucun identifiant TMDB dans Sonarr',
-}
-export const reasonLabel = (code: string) => REASONS[code] ?? code
 
 export function yearOptions(now: number): { value: string; label: string }[] {
   return [

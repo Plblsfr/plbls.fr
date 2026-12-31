@@ -1,8 +1,8 @@
 <script lang="ts">
   import { Attente, Icon, confirmer, EtatVide, Segments, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from './api'
-  import { messageOf, notify } from '../../socle/lib/ui'
-  import { router } from '../../socle/lib/route.svelte'
+  import { messageOf, notify } from '$socle/lib/ui'
+  import { router } from '$socle/lib/route.svelte'
   import ArrRaisons from './ArrRaisons.svelte'
   import { episodeCode, serviceName, since, splitMissing, titleLabel, type ArrError, type ArrMissing, type ArrService, type ReleaseTarget } from './arr'
 

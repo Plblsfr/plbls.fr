@@ -2,13 +2,13 @@ import { confirmation } from '@plbls/ui-svelte'
 import { fireEvent, render } from '@testing-library/svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { entracteApi } from './api'
-import '../../plbls/src/services'
-import { router } from '../../socle/lib/route.svelte'
-import { notify } from '../../socle/lib/ui'
+import { router } from '$socle/lib/route.svelte'
+import { notify } from '$socle/lib/ui'
 import EntracteAdmin from './EntracteAdmin.svelte'
 import type { ActivityHistoryItem, ActivitySystem, ActivityTasks, ActivityUsers } from './activite'
 import type { ArrQueueItem, ArrRelease, ArrTitle } from './arr'
-import type { EntracteRequest, EntracteStatus, IntroAdmin, IntroSeason } from './entracte'
+import type { EntracteRequest } from '$apps/entracte/entracte'
+import type { EntracteStatus, IntroAdmin, IntroSeason } from './entracte'
 
 const saison = (over: Partial<IntroSeason> = {}): IntroSeason => ({ number: 1, episodes: 13, found: 0, state: 'jamais', error: null, updated_at: null, ...over })
 const etat = (over: Partial<IntroAdmin> = {}): IntroAdmin => ({
@@ -33,9 +33,8 @@ async function ouvrir(reponse: IntroAdmin = etat()) {
   vi.spyOn(entracteApi, 'arrTitles').mockResolvedValue({ items: [], errors: [], services: { radarr: true, sonarr: true } })
   vi.spyOn(entracteApi, 'arrQueue').mockResolvedValue({ items: [], errors: [] })
   const liste = vi.spyOn(entracteApi, 'intros').mockResolvedValue(reponse)
-  const vue = render(EntracteAdmin)
-  await fireEvent.click(vue.getByRole('button', { name: 'Intros' }))
-  await vue.findByText('Les Veilleurs (2019)')
+  const vue = render(EntracteAdmin, { onglet: 'intros' })
+    await vue.findByText('Les Veilleurs (2019)')
   return { vue, liste }
 }
 const ligne = (vue: Awaited<ReturnType<typeof ouvrir>>['vue'], titre: string) => vue.getByText(titre).closest('li.adm-intro')!
@@ -138,9 +137,8 @@ describe('EntracteAdmin : intros', () => {
     vi.spyOn(entracteApi, 'adminRequests').mockResolvedValue({ items: [] })
     vi.spyOn(entracteApi, 'status').mockResolvedValue(sain)
     vi.spyOn(entracteApi, 'intros').mockResolvedValue({ mode: 'automatique', available: false, items: [] })
-    const vue = render(EntracteAdmin)
-    await fireEvent.click(vue.getByRole('button', { name: 'Intros' }))
-    expect((await vue.findByText(/L’outil d’analyse manque/)).closest('[role=alert]')).toBeTruthy()
+    const vue = render(EntracteAdmin, { onglet: 'intros' })
+        expect((await vue.findByText(/L’outil d’analyse manque/)).closest('[role=alert]')).toBeTruthy()
     expect(vue.getByText('Aucune série dans la bibliothèque.')).toBeTruthy()
     expect((vue.getByRole('switch', { name: /Détection automatique/ }) as HTMLInputElement).checked).toBe(true)
   })
@@ -167,7 +165,7 @@ describe('EntracteAdmin : état et demandes', () => {
     arr()
     vi.spyOn(entracteApi, 'adminRequests').mockResolvedValue({ items: [] })
     vi.spyOn(entracteApi, 'status').mockResolvedValue({ ...sain, sync: [sain.sync[0], { source: 'sonarr', succeeded_at: null, attempted_at: null, error: 'connexion refusée' }] })
-    const vue = render(EntracteAdmin)
+    const vue = render(EntracteAdmin, { onglet: 'demandes' })
     const etatServices = await vue.findByRole('region', { name: 'État des services' })
     await vi.waitFor(() => expect(etatServices.textContent).toContain('Radarr'))
     expect(etatServices.textContent).toContain('Joignable')
@@ -181,7 +179,7 @@ describe('EntracteAdmin : état et demandes', () => {
     arr()
     vi.spyOn(entracteApi, 'status').mockResolvedValue(sain)
     vi.spyOn(entracteApi, 'adminRequests').mockImplementation(async (f) => ({ items: f.state === 'acceptee' ? [echec] : f.state === 'en_attente' ? [demande({})] : [echec, demande({})] }))
-    const vue = render(EntracteAdmin)
+    const vue = render(EntracteAdmin, { onglet: 'demandes' })
     await vue.findByRole('heading', { name: 'Envoi en échec' })
     const ligneEchec = vue.getByText('En panne (2023)').closest('li')!
     expect(ligneEchec.textContent).toContain('dossier racine introuvable')
@@ -198,7 +196,7 @@ describe('EntracteAdmin : état et demandes', () => {
     vi.spyOn(entracteApi, 'adminRequests').mockImplementation(async (f) => ({ items: f.state === 'en_attente' ? [demande({})] : [] }))
     vi.spyOn(entracteApi, 'sendOptions').mockResolvedValue(reglages)
     const accepter = vi.spyOn(entracteApi, 'accept').mockResolvedValue(demande({ state: 'acceptee', sent: true, ...reponse }))
-    const vue = render(EntracteAdmin)
+    const vue = render(EntracteAdmin, { onglet: 'demandes' })
     await fireEvent.click(await vue.findByRole('button', { name: 'Accepter…' }))
     const profil = await vue.findByRole('combobox', { name: 'Profil de qualité' }) as HTMLSelectElement
     return { vue, accepter, profil }
@@ -228,7 +226,7 @@ describe('EntracteAdmin : état et demandes', () => {
   it('une demande acceptée montre l’avancement de son téléchargement', async () => {
     acceptee()
     arr([film], [enFile])
-    const vue = render(EntracteAdmin)
+    const vue = render(EntracteAdmin, { onglet: 'demandes' })
     const barre = await vue.findByRole('progressbar', { name: 'Téléchargement de Le Règne' })
     expect(barre.getAttribute('aria-valuenow')).toBe('62')
     const ligne = vue.getByText('Le Règne (2023)').closest('li')!
@@ -243,7 +241,7 @@ describe('EntracteAdmin : état et demandes', () => {
     const chercher = vi.spyOn(entracteApi, 'arrSearch').mockResolvedValue(undefined)
     const lister = vi.spyOn(entracteApi, 'arrReleases').mockResolvedValue({ items: [release({}), release({ guid: 'g2', title: 'Le.Regne.2160p', approved: false, rejections: ['Hors profil'] })] })
     const recuperer = vi.spyOn(entracteApi, 'arrGrab').mockResolvedValue(undefined)
-    const vue = render(EntracteAdmin)
+    const vue = render(EntracteAdmin, { onglet: 'demandes' })
     await fireEvent.click(await vue.findByRole('button', { name: 'Relancer la recherche' }))
     await vi.waitFor(() => expect(chercher).toHaveBeenCalledWith('radarr', { title: 4 }))
     await fireEvent.click(vue.getByRole('button', { name: 'Choisir une version…' }))
@@ -265,8 +263,10 @@ describe('EntracteAdmin : état et demandes', () => {
     acceptee()
     arr([film], [{ ...enFile, state: 'blocked', messages: ['No files found are eligible for import'] }])
     const retirer = vi.spyOn(entracteApi, 'arrRemove').mockResolvedValue(undefined)
-    const vue = render(EntracteAdmin)
+    const vue = render(EntracteAdmin, { onglet: 'demandes' })
     await fireEvent.click(await vue.findByRole('button', { name: 'Voir le téléchargement' }))
+    expect(location.hash).toBe('#/entracte/telechargements')
+    await vue.rerender({ onglet: 'telechargements' })
     const ligne = (await vue.findByText('Le.Regne.1080p')).closest('li')!
     expect(ligne.querySelector('[role="alert"]')!.textContent).toContain('Aucun fichier à importer dans ce téléchargement.')
     expect([...ligne.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual(['Importer à la main…', 'Chercher une autre version', 'Supprimer', 'Gérer'])
@@ -318,9 +318,8 @@ describe('EntracteAdmin : activité', () => {
     vi.spyOn(entracteApi, 'activitySystem').mockResolvedValue(systeme)
     vi.spyOn(entracteApi, 'activityUsers').mockResolvedValue(utilisateurs)
     const histo = vi.spyOn(entracteApi, 'activityHistory').mockResolvedValue({ items: historique })
-    const vue = render(EntracteAdmin)
-    await fireEvent.click(vue.getByRole('button', { name: 'Activité' }))
-    await vue.findByRole('heading', { name: 'En cours' })
+    const vue = render(EntracteAdmin, { onglet: 'activite' })
+        await vue.findByRole('heading', { name: 'En cours' })
     await vi.waitFor(() => expect(lister).toHaveBeenCalled())
     return { vue, lister, histo }
   }

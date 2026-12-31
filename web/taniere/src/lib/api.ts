@@ -1,7 +1,7 @@
 import { ApiError, fluxAt, imageAt, requestAt } from '$apps/estompe/lib/api'
 import type { Report } from '$apps/estompe/lib/types'
 
-export { ApiError, fluxAt, requestAt }
+export { ApiError, fluxAt, imageAt, requestAt }
 
 const enc = encodeURIComponent
 const send = <T>(methode: string, chemin: string, corps?: unknown) => requestAt<T>('', methode, chemin, corps)

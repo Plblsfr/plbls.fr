@@ -1,8 +1,7 @@
 <script lang="ts">
   import { Icon, Loader, confirmer, EtatVide, Etiquette, Segments, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from './api'
-  import { garderPlace } from '../../socle/lib/place.svelte'
-  import { messageOf, notify } from '../../socle/lib/ui'
+  import { messageOf, notify } from '$socle/lib/ui'
   import ArrRaisons from './ArrRaisons.svelte'
   import { age, bytes, filterReleases, nomLangue, phraseArr, releaseLanguages, serviceName, type ArrRelease, type ReleaseFilter, type ReleaseTarget } from './arr'
 
@@ -50,7 +49,7 @@
   }
 </script>
 
-<div class="film-page" use:garderPlace>
+<div class="ad-page">
   <div class="film-filters">
     <Bouton variante="contour" compact onclick={onclose}><Icon name="gauche" size={14} /> Retour</Bouton>
     <div class="grow adm-body"><span class="v-eyebrow">Choisir une version · {service}</span><h2 class="v-titre film-filters-title">{target.label}</h2></div>

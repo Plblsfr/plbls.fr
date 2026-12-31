@@ -36,7 +36,7 @@ fn permis(service: &str, methode: &Method, chemin: &str) -> bool {
     let ecritures = match service {
         "vigie" => &["/api/monitors"][..],
         "aegis" => &["/v1/admin/"],
-        "regie" => &["/admin/"],
+        "entracte" | "regie" => &["/admin/"],
         "sentinelle" => &["/bans"],
         _ => &[],
     };
@@ -141,6 +141,7 @@ mod tests {
         for (s, m, c) in [
             ("aegis", Method::DELETE, "/v1/admin/bindings/1"),
             ("aegis", Method::GET, "/v1/admin/roles"),
+            ("entracte", Method::POST, "/admin/requests/1/accept"),
             ("regie", Method::POST, "/admin/deposits"),
             ("vigie", Method::PUT, "/api/monitors/3"),
             ("grenier", Method::GET, "/latest"),
@@ -151,6 +152,7 @@ mod tests {
         for (s, m, c) in [
             ("aegis", Method::POST, "/v1/check"),
             ("aegis", Method::GET, "/v1/administrators"),
+            ("entracte", Method::GET, "/requests/mine"),
             ("regie", Method::GET, "/me"),
             ("estompe", Method::GET, "/admin/users"),
             ("grenier", Method::POST, "/measurements"),

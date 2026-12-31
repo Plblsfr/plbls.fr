@@ -27,8 +27,6 @@ export const serviceEntracte: ServiceInscrit = {
   veille: { demarrer: () => void entracte.start(), arreter: () => entracte.stop() },
   espace: () => import('./FilmsSpace.svelte'),
   onglets: (section) => rubriques(entracte.moi?.permissions, films).map((l) => ({ href: hrefFilms(l.id), label: l.label, actif: rubriqueActive(l.id, section), compte: l.count, alerte: l.alerte })),
-  signal: () => ({ nombre: entracte.moi?.permissions.admin ? entracte.demandes : 0 }),
-  relireSignal: () => entracte.relireDemandes(),
   reglages: [hrefFilms('reglages')],
   motsDesPages: {
     [hrefFilms('catalogue')]: 'parcourir découvrir genres résumé films séries demander',

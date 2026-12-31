@@ -22,12 +22,13 @@
   const page = $derived(pageDe(ici.page))
   const onglet = $derived(ongletDe(page, ici.onglet))
   const dedans = $derived(ici.page === 'personnes' && ici.onglet)
-  const comptes = $derived<Record<string, number>>({ accueil: aTraiter.attentes.total, retours: aTraiter.attentes.reports.length, personnes: aTraiter.attentes.access.length, securite: aTraiter.attentes.alerts.length, machines: aTraiter.attentes.monitors.length })
+  const comptes = $derived<Record<string, number>>({ accueil: aTraiter.attentes.total, retours: aTraiter.attentes.reports.length, personnes: aTraiter.attentes.access.length, securite: aTraiter.attentes.alerts.length, machines: aTraiter.attentes.monitors.length, entracte: aTraiter.attentes.requests.length })
   const titre = $derived(complement.partie.titre ?? page.nom)
 
   $effect(() => aTraiter.suivre())
   $effect(() => surveiller(moi.lock_minutes, verrouiller))
   $effect(() => { if (menu) return fermableParRetour(() => (menu = false)) })
+  $effect(() => { onglet; document.querySelector('.ad-onglets [aria-current]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' }) })
   $effect(() => { document.title = `${titre} · Tanière` })
   function touche(e: KeyboardEvent) {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); cherche = true }

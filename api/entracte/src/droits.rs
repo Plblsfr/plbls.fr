@@ -56,8 +56,8 @@ impl Droit {
                 "Demander un film, une série ou des saisons absents du serveur",
             ),
             Droit::Admin => (
-                "Administrer Entracte",
-                "Traiter les demandes, voir les fichiers écartés et l'état des synchronisations",
+                "Être prévenu des demandes",
+                "Recevoir une notification à chaque nouvelle demande, et demander sans limite. Les demandes se traitent dans Tanière",
             ),
             Droit::Telechargement => (
                 "Télécharger des titres",

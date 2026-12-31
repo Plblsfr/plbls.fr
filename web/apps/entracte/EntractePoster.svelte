@@ -3,7 +3,7 @@
   import { tint } from './films'
   import { quandVisible } from '../../socle/lib/visible'
 
-  let { url, title, seed }: { url: string | null | undefined; title: string; seed: string } = $props()
+  let { url, title, seed, charger = entracteApi.poster }: { url: string | null | undefined; title: string; seed: string; charger?: (url: string) => Promise<string> } = $props()
 
   let src = $state('')
   let vu = $state(false)
@@ -14,7 +14,7 @@
     if (!url || !vu) return
     let gone = false
     let made = ''
-    void entracteApi.poster(url).then((u) => {
+    void charger(url).then((u) => {
       made = u
       if (gone) URL.revokeObjectURL(u)
       else src = u

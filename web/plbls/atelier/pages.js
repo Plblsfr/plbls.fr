@@ -186,10 +186,6 @@ export const PAGES = [
    {
     "n": "Réglages",
     "h": "#/films/reglages"
-   },
-   {
-    "n": "Administration",
-    "h": "#/films/admin"
    }
   ]
  },

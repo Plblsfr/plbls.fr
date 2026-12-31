@@ -15,6 +15,7 @@ export const hrefs = {
   role: (id?: string) => adresse(['droits'], { role: id }),
   retours: (signalement?: string) => adresse(['retours'], { signalement }),
   medias: (onglet?: string, id?: string, detail?: string | number) => adresse(['medias', onglet, id, detail]),
+  entracte: (onglet: string, id?: string) => adresse(['entracte', onglet, id]),
   surveillances: (id?: string) => adresse(['machines', 'surveillances'], { surveillance: id }),
   base: (serveur: string, base: string, schema?: string, table?: string) => adresse(['bases', serveur, base, schema, table]),
   requete: (serveur: string, base: string) => adresse(['bases', serveur, base], { vue: 'sql' }),

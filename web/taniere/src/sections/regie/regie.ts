@@ -1,4 +1,4 @@
-import { nomsLangues } from '$apps/entracte/arr'
+import { nomsLangues } from '../entracte/arr'
 import { octets } from '@plbls/ui-svelte'
 import { requestAt } from '../../lib/api'
 

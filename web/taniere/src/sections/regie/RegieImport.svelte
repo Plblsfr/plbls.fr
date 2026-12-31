@@ -2,7 +2,7 @@
   import { Attente, Modal, ChampRecherche, Segments } from '@plbls/ui-svelte'
   import { DELAI_RECHERCHE, RechercheVive } from '$socle/lib/recherche.svelte'
   import { messageOf, notify } from '$socle/lib/ui'
-  import ArrRaisons from '$apps/entracte/ArrRaisons.svelte'
+  import ArrRaisons from '../entracte/ArrRaisons.svelte'
   import { LIBRARIES, bytes, regieApi, serviceName, type Deposit, type ImportProposal, type LibraryKey, type LibraryTitle } from './regie'
 
   let { deposit, onclose, ondone }: { deposit: Deposit; onclose: () => void; ondone: () => void } = $props()
