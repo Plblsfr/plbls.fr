@@ -468,6 +468,7 @@ async fn env_avec(regler: impl FnOnce(&mut Config)) -> Option<Env> {
     let mut cfg = Config::pour_tests(&url);
     cfg.gateway_url = gateway.url.clone();
     cfg.aegis = Some((aegis.url.clone(), "jeton-aegis".into()));
+    cfg.jeton_taniere = "jeton-taniere".into();
     cfg.origines = vec!["https://estompe.plbls.fr".into()];
     cfg.radarr = Some(Arr {
         url: radarr.url.clone(),
@@ -572,8 +573,14 @@ async fn appel_avec(
     entetes: &[(&str, &str)],
 ) -> Rep {
     let mut b = Request::builder().method(methode).uri(chemin);
-    if let Some(q) = qui {
-        b = b.header("authorization", format!("Bearer {q}"));
+    match qui {
+        Some("admin") if chemin.starts_with("/admin/") => {
+            b = b
+                .header("authorization", "Bearer jeton-taniere")
+                .header(commun::taniere::SUB, "sub-admin");
+        }
+        Some(q) => b = b.header("authorization", format!("Bearer {q}")),
+        None => {}
     }
     for (k, v) in entetes {
         b = b.header(*k, *v);
@@ -706,12 +713,26 @@ async fn chaque_route_protegee_refuse_sans_session_et_sans_permission() {
                 let sous = match d {
                     Droit::Acces => None,
                     Droit::Demande => Some("carole"),
-                    Droit::Admin => Some("alice"),
+                    Droit::Admin => None,
                     Droit::Telechargement => Some("carole"),
                 };
                 if let Some(q) = sous {
                     let r = appel(&e, Some(q), m, &chemin, corps.clone()).await;
                     assert_eq!(r.statut, StatusCode::FORBIDDEN, "{m} {chemin} pour {q}");
+                }
+            }
+            Garde::Taniere => {
+                for (qui, entetes) in [
+                    (None, vec![]),
+                    (Some("alice"), vec![]),
+                    (Some("admin"), vec![("x-forwarded-for", "1.2.3.4")]),
+                ] {
+                    let r = appel_avec(&e, qui, m, &chemin, corps.clone(), &entetes).await;
+                    assert_eq!(
+                        r.statut,
+                        StatusCode::UNAUTHORIZED,
+                        "{m} {chemin} pour {qui:?}"
+                    );
                 }
             }
             Garde::Session(_) => {
@@ -2775,7 +2796,7 @@ async fn recherche_demandes_administration_et_notifications() {
     assert!(mes.json()["items"][0].get("sent").is_none());
     assert_eq!(
         get(&e, "alice", "/admin/requests").await.statut,
-        StatusCode::FORBIDDEN
+        StatusCode::UNAUTHORIZED
     );
     let liste = get(&e, "admin", "/admin/requests?state=en_attente").await;
     sans_fuite(&e, &liste.texte(), "/admin/requests");
@@ -2836,7 +2857,7 @@ async fn recherche_demandes_administration_et_notifications() {
         get(&e, "alice", "/admin/requests/options?kind=movie")
             .await
             .statut,
-        StatusCode::FORBIDDEN
+        StatusCode::UNAUTHORIZED
     );
     assert_eq!(
         get(&e, "admin", "/admin/requests/options").await.statut,
@@ -3750,7 +3771,7 @@ async fn intros_en_mode_manuel_file_et_administration() {
     .await;
     assert_eq!(r.statut, StatusCode::BAD_REQUEST);
     let r = appel(&e, Some("alice"), "POST", &analyser, Some(json!({}))).await;
-    assert_eq!(r.statut, StatusCode::FORBIDDEN);
+    assert_eq!(r.statut, StatusCode::UNAUTHORIZED);
 
     let r = appel(&e, Some("admin"), "POST", &analyser, Some(json!({}))).await;
     assert_eq!(r.statut, StatusCode::ACCEPTED, "{}", r.texte());
@@ -3814,7 +3835,7 @@ async fn intros_en_mode_manuel_file_et_administration() {
         get(&e, "alice", &format!("/admin/intros/titles/{serie}"))
             .await
             .statut,
-        StatusCode::FORBIDDEN
+        StatusCode::UNAUTHORIZED
     );
     assert_eq!(
         get(&e, "admin", &format!("/admin/intros/titles/{film}"))
@@ -4580,7 +4601,7 @@ async fn activite_lectures_transcodages_telechargements_et_systeme() {
         appel(&e, Some("alice"), "DELETE", &chemin, None)
             .await
             .statut,
-        StatusCode::FORBIDDEN
+        StatusCode::UNAUTHORIZED
     );
     assert_eq!(
         appel(&e, Some("admin"), "DELETE", &chemin, None)

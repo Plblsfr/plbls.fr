@@ -10,7 +10,7 @@ info:
     Exceptions, servies seulement sur le port public (8081) : `/api/attente/nombre`, réservé aux administrateurs, et `/api/signalements`, ouvert à tout compte connecté, par le cookie ou par `Authorization: Bearer` (apps natives), avec CORS
     pour les origines de `TANIERE_ALLOWED_ORIGINS`.
 
-    `/api/<service>/<chemin>` relaie vers les routes d'administration de `aegis`, `regie`, `vigie`, `grenier` et `sentinelle`,
+    `/api/<service>/<chemin>` relaie vers les routes d'administration de `aegis`, `entracte`, `regie`, `vigie`, `grenier` et `sentinelle`,
     documentées dans l'OpenAPI de chacun : le service reçoit `Authorization: Bearer <TANIERE_TOKEN>`, `X-Taniere-Sub` et `X-Taniere-Nom`.
 servers:
   - url: https://taniere.plbls.fr
@@ -108,7 +108,7 @@ paths:
       responses: { '204': { description: Déverrouillée }, '401': { description: Non connecté }, '403': { description: '`device_refused` : défi absent, expiré ou déjà utilisé, ou signature fausse' }, '404': { description: Téléphone inconnu de ce compte } }
   /api/attente:
     get:
-      summary: Ce qui attend une réponse (demandes d'accès, signalements, surveillances en panne, alertes de sécurité)
+      summary: Ce qui attend une réponse (demandes d'accès, demandes de films et séries, signalements, surveillances en panne, alertes de sécurité)
       responses: *admin
   /api/attente/nombre:
     get:

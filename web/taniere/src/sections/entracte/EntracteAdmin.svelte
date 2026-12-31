@@ -1,14 +1,14 @@
 <script lang="ts">
-  import { Attente, Icon, saisir, EtatVide, Segments, type OptionSegment, Bouton, ChampRecherche, sansAccents } from '@plbls/ui-svelte'
-  import { entracteApi, filmsApi } from './api'
-  import PersonneCompte from '../../socle/components/PersonneCompte.svelte'
-  import { nomDuCompte } from '../../socle/messagerie'
-  import { Lecture } from '../../socle/lib/lecture.svelte'
-  import { messageOf, notify } from '../../socle/lib/ui'
-  import { garderPlace } from '../../socle/lib/place.svelte'
-  import { fermableParRetour } from '../../socle/lib/retour'
-  import { router } from '../../socle/lib/route.svelte'
-  import { hrefFilms } from './adresses'
+  import { Attente, Icon, saisir, EtatVide, Segments, Bouton, ChampRecherche, sansAccents } from '@plbls/ui-svelte'
+  import { entracteApi } from './api'
+  import PersonneCompte from '$socle/components/PersonneCompte.svelte'
+  import { nomDuCompte } from '$socle/messagerie'
+  import { Lecture } from '$socle/lib/lecture.svelte'
+  import { messageOf, notify } from '$socle/lib/ui'
+  import { fermableParRetour } from '$socle/lib/retour'
+  import { aTraiter } from '../../lib/atraiter.svelte'
+  import { hrefs, router } from '../../lib/route.svelte'
+  import { app } from '../../lib/store.svelte'
   import AcceptModal from './AcceptModal.svelte'
   import ArrCatalog from './ArrCatalog.svelte'
   import ArrDownloads from './ArrDownloads.svelte'
@@ -16,29 +16,20 @@
   import ArrReleases from './ArrReleases.svelte'
   import ArrSheet from './ArrSheet.svelte'
   import ArrRaisons from './ArrRaisons.svelte'
-  import BoutonPrevenir from './BoutonPrevenir.svelte'
-  import { entracte } from './entracte.svelte'
   import { serviceName, titleLabel, titleOf, trackRequest, type ArrError, type ArrQueueItem, type ArrService, type ArrTitle, type ReleaseTarget } from './arr'
-  import { reasonLabel, type FilmReject } from './films'
-  import EntractePoster from './EntractePoster.svelte'
-  import { films } from './films.svelte'
+  import EntractePoster from '$apps/entracte/EntractePoster.svelte'
   import EntracteActivite from './EntracteActivite.svelte'
   import EntracteIntros from './EntracteIntros.svelte'
-  import { failedSends, folderKept, seasonsLabel, sourceLabel, stateLabel, stateTone, type EntracteRequest, type EntracteStatus, type RequestState } from './entracte'
+  import { seasonsLabel, stateLabel, stateTone, type EntracteRequest, type RequestState } from '$apps/entracte/entracte'
+  import { failedSends, folderKept, reasonLabel, sourceLabel, type EntracteStatus, type FilmReject } from './entracte'
 
-  const RUBRIQUES = ['demandes', 'telechargements', 'manquants', 'catalogue', 'ecartes', 'intros', 'activite'] as const
-  type Rubrique = (typeof RUBRIQUES)[number]
-  const adresse = $derived(router.page.name === 'service' ? router.page : { id: undefined, detail: undefined })
-  let derniere: Rubrique = 'demandes'
-  const tab = $derived<Rubrique>(adresse.id === 'fiche' ? derniere : (RUBRIQUES.find((r) => r === adresse.id) ?? 'demandes'))
-  $effect(() => { derniere = tab })
-  const choisir = (r: Rubrique) => router.remplacer(hrefFilms('admin', r))
+  let { onglet, id = '' }: { onglet: string; id?: string } = $props()
   const etat = $derived(router.parametre('etat'))
   const filtre = $derived<'' | RequestState>(etat === 'toutes' ? '' : ((etat || 'en_attente') as RequestState))
   const requester = $derived(router.parametre('q'))
   let requests = $state<EntracteRequest[] | null>(null)
   let failed = $state<EntracteRequest[]>([])
-  const lectureEcartes = new Lecture<FilmReject[]>(async () => (await filmsApi.rejects()).items, 'Impossible de lire les fichiers écartés pour le moment.')
+  const lectureEcartes = new Lecture<FilmReject[]>(async () => (await entracteApi.rejects()).items, 'Impossible de lire les fichiers écartés pour le moment.')
   const rejected = $derived(lectureEcartes.data)
   const lectureEtat = new Lecture<EntracteStatus>(() => entracteApi.status(), 'Impossible de lire l’état d’Entracte pour le moment.')
   const status = $derived(lectureEtat.data)
@@ -52,13 +43,14 @@
   let queue = $state<ArrQueueItem[] | null>(null)
   let queueErrors = $state<ArrError[]>([])
   const sheet = $derived.by(() => {
-    const [service, id] = adresse.id === 'fiche' ? (adresse.detail ?? '').split('-') : []
-    return (service === 'radarr' || service === 'sonarr') && Number(id) ? { service: service as ArrService, id: Number(id) } : null
+    const [service, n] = id.split('-')
+    return (service === 'radarr' || service === 'sonarr') && Number(n) ? { service: service as ArrService, id: Number(n) } : null
   })
   let releases = $state<ReleaseTarget | null>(null)
 
   const RAFRAICHIR = 15_000
   const arrOn = $derived(!!status && (status.configured.radarr || status.configured.sonarr))
+  const arr = $derived(['telechargements', 'manquants', 'catalogue'].includes(onglet))
   const SUIVI = { downloading: ['Téléchargement', 'info'], missing: ['Sans téléchargement', 'att'], blocked: ['Bloqué', 'dgr'] } as const
 
   async function loadTitles() {
@@ -80,12 +72,12 @@
   const reloadArr = () => Promise.all([loadTitles(), loadQueue()])
   $effect(() => { if (arrOn) void reloadArr() })
   $effect(() => {
-    if (!arrOn || sheet || releases || (tab !== 'demandes' && tab !== 'telechargements')) return
+    if (!arrOn || sheet || releases || (onglet !== 'demandes' && onglet !== 'telechargements')) return
     const minuteur = setInterval(() => { if (!document.hidden) void loadQueue() }, RAFRAICHIR)
     return () => clearInterval(minuteur)
   })
 
-  const openSheet = (service: ArrService, id: number) => router.go(hrefFilms('admin', 'fiche', `${service}-${id}`))
+  const openSheet = (service: ArrService, id: number) => router.go(hrefs.entracte(onglet, `${service}-${id}`))
   $effect(() => { if (releases) return fermableParRetour(() => (releases = null)) })
   const openReleases = (t: ReleaseTarget) => { releases = t }
 
@@ -109,33 +101,18 @@
   async function loadRequests() {
     try { requests = (await entracteApi.adminRequests({ state: filtre })).items; panneDemandes = '' } catch (e) { requests = null; panneDemandes = messageOf(e, 'Impossible de lire les demandes pour le moment.'); return }
     void loadFailed()
+    void aTraiter.relire()
   }
   async function loadFailed() {
     try {
       failed = failedSends((await entracteApi.adminRequests({ state: 'acceptee' })).items)
-      films.pending = (await entracteApi.adminRequests({ state: 'en_attente' })).items.length
     } catch { failed = [] }
   }
-  const rubriques = $derived<OptionSegment<Rubrique>[]>([
-    { valeur: 'demandes', label: 'Demandes' },
-    ...(arrOn ? [{ valeur: 'telechargements' as const, label: 'Téléchargements', compte: queue?.length || undefined }, { valeur: 'manquants' as const, label: 'Manquants' }, { valeur: 'catalogue' as const, label: 'Catalogue' }] : []),
-    { valeur: 'ecartes', label: 'Fichiers écartés' },
-    { valeur: 'intros', label: 'Intros' },
-    { valeur: 'activite', label: 'Activité' },
-  ])
-  let page = $state<HTMLElement>()
-  $effect(() => {
-    tab
-    rubriques.length
-    const rangee = page?.querySelector<HTMLElement>('.adm-onglets')
-    const actif = rangee?.querySelector<HTMLElement>('[aria-pressed="true"]')
-    if (rangee && actif) rangee.scrollLeft += actif.getBoundingClientRect().left - rangee.getBoundingClientRect().left - (rangee.clientWidth - actif.offsetWidth) / 2
-  })
   const FILTRES: ['' | RequestState, string][] = [['en_attente', 'En attente'], ['acceptee', 'Acceptées'], ['refusee', 'Refusées'], ['disponible', 'Disponibles'], ['', 'Toutes']]
   const correspond = (r: EntracteRequest, q: string) => (r.requesters ?? []).some((x) => sansAccents(`${nomDuCompte(x.sub, x.name)} ${x.name}`).includes(q))
   const visibles = $derived((requests ?? []).filter((r) => !failed.some((f) => f.id === r.id) && (!requester.trim() || correspond(r, sansAccents(requester)))))
-  $effect(() => { if (tab === 'demandes') { filtre; void loadRequests() } })
-  $effect(() => { if (tab === 'ecartes') void lectureEcartes.lire() })
+  $effect(() => { if (onglet === 'demandes') { filtre; void loadRequests() } })
+  $effect(() => { if (onglet === 'ecartes') void lectureEcartes.lire() })
   void lectureEtat.lire()
 
   function accepted(out: EntracteRequest) {
@@ -168,9 +145,9 @@
 {#if releases}
   <ArrReleases target={releases} onclose={() => (releases = null)} ondone={() => void loadQueue()} />
 {:else if sheet}
-  <ArrSheet service={sheet.service} id={sheet.id} queue={queue ?? []} onclose={() => router.remonter(hrefFilms('admin', tab))} onreleases={openReleases} onchanged={reloadArr} />
+  <ArrSheet service={sheet.service} id={sheet.id} queue={queue ?? []} onclose={() => router.remonter(hrefs.entracte(onglet))} onreleases={openReleases} onchanged={reloadArr} />
 {:else}
-<div class="film-page" bind:this={page} use:garderPlace>
+<div class="ad-page">
   {#if !status}
     <Attente erreur={lectureEtat.erreur} reessayer={lectureEtat.lire} texte="Lecture de l’état des services…" />
   {:else}
@@ -215,18 +192,14 @@
     </section>
   {/if}
 
-  <div class="film-filters">
-    <Segments class="adm-onglets grow" label="Rubrique" valeur={tab} onchange={choisir} options={rubriques} />
-  </div>
-
-  {#if tab === 'demandes'}
+  {#if onglet === 'demandes'}
     {#if failed.length}
       <section class="film-section">
         <h2 class="v-titre">Envoi en échec</h2>
         <ul class="adm-list adm-echecs">
           {#each failed as r (r.id)}
             <li class="adm-item">
-            <span class="adm-art"><EntractePoster url={r.poster_url} title={r.title} seed={r.id} /></span>
+            <span class="adm-art"><EntractePoster charger={entracteApi.poster} url={r.poster_url} title={r.title} seed={r.id} /></span>
             <span class="grow adm-body">
               <strong>{r.title}{r.year ? ` (${r.year})` : ''}</strong>
               <span class="v-note">{seasonsLabel(r)} · {date(r.created_at)}</span>
@@ -248,17 +221,16 @@
       </section>
     {/if}
     <section class="film-section">
-      {#if entracte.push === 'off'}<BoutonPrevenir class="adm-prevenir" />{/if}
       <div class="film-filters">
         <h2 class="v-titre film-filters-title adm-titre-demandes">Demandes</h2>
-        <Segments class="adm-filtres" label="État" valeur={filtre} onchange={(v) => router.regler({ etat: v === 'en_attente' ? '' : v || 'toutes' })} options={FILTRES.map(([valeur, label]) => ({ valeur, label, compte: valeur === 'en_attente' && films.pending ? films.pending : undefined }))} />
+        <Segments class="adm-filtres" label="État" valeur={filtre} onchange={(v) => router.regler({ etat: v === 'en_attente' ? '' : v || 'toutes' })} options={FILTRES.map(([valeur, label]) => ({ valeur, label, compte: valeur === 'en_attente' ? aTraiter.attentes.requests.length || undefined : undefined }))} />
         <ChampRecherche label="Personne qui demande" maxlength={60} bind:valeur={() => requester, (v) => router.regler({ q: v })} />
       </div>
       {#if !requests}
         <Attente erreur={panneDemandes} reessayer={loadRequests} texte="Lecture des demandes…" />
       {:else if !visibles.length}
         <EtatVide icone="ok" texte={requester ? 'Aucune demande de cette personne.' : filtre === 'en_attente' ? 'Aucune demande en attente. Les prochaines s’affichent ici.' : 'Aucune demande dans cette liste.'}>
-          {#snippet action()}<a class="plbls-button plbls-button--contour" href={hrefFilms()}>Voir les films</a>{/snippet}
+          {#snippet action()}<a class="plbls-button plbls-button--contour" href={app.moi?.plbls}>Voir les films</a>{/snippet}
         </EtatVide>
       {:else}
         <ul class="adm-list">
@@ -266,7 +238,7 @@
             {@const suivi = trackRequest(r, titles ?? [], queue ?? [])}
             {@const titre = titleOf(r, titles ?? [])}
             <li class="adm-item">
-            <span class="adm-art"><EntractePoster url={r.poster_url} title={r.title} seed={r.id} /></span>
+            <span class="adm-art"><EntractePoster charger={entracteApi.poster} url={r.poster_url} title={r.title} seed={r.id} /></span>
             <span class="grow adm-body">
               <strong>{r.title}{r.year ? ` (${r.year})` : ''}</strong>
               <span class="v-note">{seasonsLabel(r)} · {date(r.created_at)}</span>
@@ -294,7 +266,7 @@
                   <Bouton variante="contour" compact disabled={busy === r.id} onclick={() => void searchRequest(r, titre)}>Relancer la recherche</Bouton>
                   <Bouton variante="contour" compact onclick={() => chooseRelease(r, titre)}>Choisir une version…</Bouton>
                 {:else if suivi.kind === 'blocked'}
-                  <Bouton variante="contour" compact onclick={() => choisir('telechargements')}>Voir le téléchargement</Bouton>
+                  <Bouton variante="contour" compact onclick={() => router.go(hrefs.entracte('telechargements'))}>Voir le téléchargement</Bouton>
                 {/if}
                 {#if titre}<Bouton variante="contour" compact aria-label={`Gérer ${r.title}`} onclick={() => openSheet(titre.service, titre.id)}>Gérer</Bouton>{/if}
               </span>
@@ -304,17 +276,19 @@
         </ul>
       {/if}
     </section>
-  {:else if tab === 'telechargements'}
+  {:else if arr && status && !arrOn}
+    <EtatVide icone="film" texte="Entracte n’est relié ni à Radarr ni à Sonarr : règle leurs adresses dans ses variables.">{#snippet action()}<a class="plbls-button plbls-button--contour" href={hrefs.page('variables')}>Ouvrir les variables</a>{/snippet}</EtatVide>
+  {:else if onglet === 'telechargements'}
     <ArrDownloads {queue} panne={panneFile} errors={queueErrors} onreload={reloadArr} onsheet={openSheet} />
-  {:else if tab === 'manquants'}
+  {:else if onglet === 'manquants'}
     <ArrMissing onsheet={openSheet} onreleases={openReleases} />
-  {:else if tab === 'catalogue'}
+  {:else if onglet === 'catalogue'}
     <ArrCatalog {titles} panne={panneTitres} errors={titleErrors} queue={queue ?? []} onsheet={openSheet} onreload={reloadArr} />
-  {:else if tab === 'ecartes'}
+  {:else if onglet === 'ecartes'}
     {#if !rejected}
       <Attente erreur={lectureEcartes.erreur} reessayer={lectureEcartes.lire} />
     {:else if !rejected.length}
-      <EtatVide icone="ok" texte="Les fichiers refusés à l’ajout s’affichent ici. Aucun pour l’instant.">{#snippet action()}<a class="plbls-button plbls-button--contour" href={hrefFilms()}>Voir les films</a>{/snippet}</EtatVide>
+      <EtatVide icone="ok" texte="Les fichiers refusés à l’ajout s’affichent ici. Aucun pour l’instant.">{#snippet action()}<a class="plbls-button plbls-button--contour" href={app.moi?.plbls}>Voir les films</a>{/snippet}</EtatVide>
     {:else}
       <ul class="adm-list">
         {#each rejected as f, i (i)}
@@ -322,9 +296,9 @@
         {/each}
       </ul>
     {/if}
-  {:else if tab === 'intros'}
+  {:else if onglet === 'intros'}
     <EntracteIntros />
-  {:else if tab === 'activite'}
+  {:else if onglet === 'activite'}
     <EntracteActivite />
   {/if}
 </div>
@@ -339,6 +313,5 @@
   .adm-etat-ligne > summary:focus-visible { outline: none; border-radius: var(--r-xs); box-shadow: var(--anneau); }
   .adm-etat-ligne[open] > summary > :global(.icon) { transform: rotate(180deg); }
   .adm-etat-ligne > .adm-etat { margin: var(--espace-2) 0 var(--espace-3); }
-  .film-section :global(.adm-prevenir) { align-self: flex-start; }
   @media (max-width: 720px) { .adm-titre-demandes { display: none; } }
 </style>

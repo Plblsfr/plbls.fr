@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { platform as webPlatform } from '../../plbls/plateforme/src/platform'
+import { setPlatform } from '../lib/platform'
 import { providers, readVimeo, readYouTube, twitchSrc, type PState } from './providers'
 
 const recu = (f: HTMLIFrameElement, data: unknown, origin: string, source: Window | null = f.contentWindow) =>
@@ -13,7 +15,7 @@ async function lecteur(nom: string) {
 }
 const envoyes = (spy: ReturnType<typeof vi.fn>) => spy.mock.calls.map(([m, o]) => [JSON.parse(m as string), o])
 
-afterEach(() => { document.body.replaceChildren(); vi.restoreAllMocks() })
+afterEach(() => { document.body.replaceChildren(); vi.restoreAllMocks(); setPlatform(webPlatform) })
 
 describe('messages des lecteurs intégrés', () => {
   it('YouTube : prêt, état, position, durée, vitesse et erreurs', () => {
@@ -99,6 +101,31 @@ describe('lecteurs pilotés par postMessage', () => {
     sans.a.load('dQw4w9WgXcQ', 0, true)
     expect(new URL(sans.el.querySelector('iframe')!.src).searchParams.has('cc_load_policy')).toBe(false)
     sans.a.destroy()
+  })
+
+  it('YouTube : là où l’app l’exige, le lecteur caché se met en pause et reprend au retour', async () => {
+    setPlatform({ ...webPlatform, pauseLecteurCache: true })
+    const cacher = (oui: boolean) => { vi.spyOn(document, 'hidden', 'get').mockReturnValue(oui); document.dispatchEvent(new Event('visibilitychange')) }
+    const { el, a } = await lecteur('youtube')
+    a.load('dQw4w9WgXcQ', 0, true)
+    const f = el.querySelector('iframe')!
+    const post = vi.spyOn(f.contentWindow!, 'postMessage').mockImplementation(() => {})
+    const ordres = () => envoyes(post).filter(([m]) => m.event === 'command').map(([m]) => m.func)
+    recu(f, { event: 'onReady' }, 'https://www.youtube-nocookie.com')
+    recu(f, { event: 'onStateChange', info: 1 }, 'https://www.youtube-nocookie.com')
+    cacher(true)
+    recu(f, { event: 'onStateChange', info: 2 }, 'https://www.youtube-nocookie.com')
+    a.play()
+    a.load('aaaaaaaaaaa', 5, true)
+    expect(ordres()).toEqual(['pauseVideo', 'cueVideoById'])
+    cacher(false)
+    expect(ordres().at(-1)).toBe('playVideo')
+    recu(f, { event: 'onStateChange', info: 1 }, 'https://www.youtube-nocookie.com')
+    cacher(true)
+    a.pause()
+    cacher(false)
+    expect(ordres().at(-1)).toBe('pauseVideo')
+    a.destroy()
   })
 
   it('YouTube : la position avance entre deux messages du lecteur, sans dépasser la pause', async () => {

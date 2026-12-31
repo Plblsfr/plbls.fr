@@ -1,13 +1,13 @@
 # Tanière
 
-Administration de tout Plbls : comptes, droits, signalements, médias, machines, déploiement, sécurité. Entracte, Estompe et Sablier gardent leur propre administration. Logo : [`logo/taniere.svg`](logo/taniere.svg).
+Administration de tout Plbls : comptes, droits, signalements, médias, machines, déploiement, sécurité. Estompe et Sablier gardent leur propre administration. Logo : [`logo/taniere.svg`](logo/taniere.svg).
 
 ```mermaid
 flowchart LR
   A[Administrateur, par Tailscale] --> T[Tanière, port 8080]
   P[Tout le monde] -->|signalements seulement| T2[Tanière, port 8081]
   T -->|session et rôles| G[security]
-  T -->|TANIERE_TOKEN| S[aegis, Régie, Vigie, Grenier, Sentinelle]
+  T -->|TANIERE_TOKEN| S[aegis, Entracte, Régie, Vigie, Grenier, Sentinelle]
   T -->|déploiements, composes et variables| C[Coolify]
   T -->|SSH| H[Serveur]
   T -->|deploy/, variables.toml et plbls.env| D[GitHub]
@@ -64,6 +64,7 @@ flowchart LR
 | Droits | un rôle, un interrupteur par service |
 | Retours | signalements (bugs, personnes, messages), idées de l'Atelier et demandes de suppression de compte |
 | Médias | [Régie](../regie/README.md) |
+| Entracte | demandes, téléchargements, manquants, catalogue, fichiers écartés, intros et activité d'[Entracte](../entracte/README.md) |
 | Machines | NAS ([Grenier](../grenier/README.md)), surveillances ([Vigie](../vigie/README.md)), ménage Docker et proxy, ci-dessous |
 | Déploiement, Variables | Coolify, ci-dessous |
 | Services | état, journal, démarrage, redémarrage, arrêt et commande, ci-dessous |

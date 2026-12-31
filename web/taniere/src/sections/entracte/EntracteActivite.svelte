@@ -2,12 +2,12 @@
   import { Attente, Icon, confirmer, EtatVide, Etiquette, Bouton } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
   import { entracteApi } from './api'
-  import PersonneCompte from '../../socle/components/PersonneCompte.svelte'
-  import { nomDuCompte } from '../../socle/messagerie'
-  import { Lecture } from '../../socle/lib/lecture.svelte'
-  import { messageOf, notify } from '../../socle/lib/ui'
+  import PersonneCompte from '$socle/components/PersonneCompte.svelte'
+  import { nomDuCompte } from '$socle/messagerie'
+  import { Lecture } from '$socle/lib/lecture.svelte'
+  import { messageOf, notify } from '$socle/lib/ui'
   import { ago, coverage, cpuLabel, gauges, octets, personName as nomEntracte, runningEncodes, transcodeQuality, type ActivityHistoryItem, type ActivitySystem, type ActivityTasks, type ActivityTranscode, type ActivityUser, type ActivityUsers } from './activite'
-  import { clock } from './films'
+  import { clock } from '$apps/entracte/films'
 
   const RAFRAICHIR = 5_000
   const personName = (u: ActivityUser | null | undefined) => nomDuCompte(u?.sub, nomEntracte(u))

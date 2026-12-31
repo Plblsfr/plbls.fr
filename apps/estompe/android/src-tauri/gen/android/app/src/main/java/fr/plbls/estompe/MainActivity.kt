@@ -64,7 +64,6 @@ import kotlin.concurrent.thread
  * - arrierePlan() : met l'app en arrière-plan (geste retour depuis l'accueil, géré par la page via onBackButtonPress) ;
  * - takeOpenUrl() : adresse (« /#/dm/… ») de la notification qui a lancé l'app (lue une seule fois), vide sinon ;
  * - takeAuthUrl() : redirection OAuth « fr.plbls.estompe:/callback?… » reçue du navigateur (lue une seule fois), vide sinon ;
- * - bgAudioUpdate(json) / bgAudioStop() : service de lecture 2Gether en arrière-plan (PlaybackService, option cachée) ; la page est appelée en retour par window.__estompeBg(toggle|next) ;
  * - voiceUpdate(titre, lien, micro coupé, son coupé) / voiceStop() : service du vocal en cours (VoiceService), page appelée en retour par window.__estompeVoice ;
  * - voiceSorties() : sorties audio du vocal en cours ([{id, active}]) ; voiceSortie(id) : haut-parleur, ecouteur ou casque ;
  * - pipState(json) : état du lecteur 2Gether ({active, square, playing}) pour l'image dans l'image ; le natif répond par window.estompePip(évènement) : toggle, next, close, enter, leave, unavailable ;
@@ -125,8 +124,6 @@ class EstompeNative(private val activity: MainActivity) {
     return ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray().let { Base64.encodeToString(it, Base64.NO_WRAP) }
   }
 
-  @JavascriptInterface fun bgAudioUpdate(json: String) = PlaybackService.update(activity, json)
-  @JavascriptInterface fun bgAudioStop() = PlaybackService.stop(activity)
   @JavascriptInterface fun voiceUpdate(title: String, href: String, muted: Boolean, deafened: Boolean) = VoiceService.update(activity, title, href, muted, deafened)
   @JavascriptInterface fun voiceStop() = VoiceService.stop(activity)
   @JavascriptInterface fun voiceSorties(): String = VoiceService.instance?.sorties() ?: "[]"
@@ -314,7 +311,6 @@ class MainActivity : TauriActivity() {
 
   override fun onResume() {
     super.onResume()
-    PlaybackService.page = { action -> runOnUiThread { webView?.evaluateJavascript("window.__estompeBg && window.__estompeBg('$action')", null) } }
     VoiceService.page = { action -> runOnUiThread { webView?.evaluateJavascript("window.__estompeVoice && window.__estompeVoice('$action')", null) } }
     Pellicule.assurer(this)
     Pellicule.corbeilleTelephone(this) { corbeillePellicule.launch(IntentSenderRequest.Builder(it).build()) }
@@ -333,17 +329,15 @@ class MainActivity : TauriActivity() {
 
   override fun onPause() {
     super.onPause()
-    if (VoiceService.running || PlaybackService.running) keepWebViewAlive()
+    if (VoiceService.running) keepWebViewAlive()
   }
 
   override fun onStop() {
     super.onStop()
-    if (VoiceService.running || PlaybackService.running) keepWebViewAlive()
+    if (VoiceService.running) keepWebViewAlive()
   }
 
   override fun onDestroy() {
-    PlaybackService.page = null
-    PlaybackService.stop(this)
     unregisterReceiver(pipReceiver)
     native.diffusion.liberer()
     super.onDestroy()

@@ -92,7 +92,7 @@
 
   $effect(() => { section; genre; year; sort; erreur = ''; void load(0) })
   const lireGenres = () => filmsApi.genres().then((g) => { genres = g.genres }).catch(() => {})
-  const relire = () => Promise.all([load(0), genres.length ? null : lireGenres(), accueil ? films.refresh(!!entracte.moi?.permissions.admin).catch(() => {}) : null])
+  const relire = () => Promise.all([load(0), genres.length ? null : lireGenres(), accueil ? films.refresh().catch(() => {}) : null])
   void lireGenres()
 </script>
 

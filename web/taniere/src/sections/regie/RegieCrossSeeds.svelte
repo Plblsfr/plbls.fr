@@ -2,7 +2,7 @@
   import { Alerte, Attente, Bouton, ChampRecherche, EtatVide, Icon, pluriel, Segments } from '@plbls/ui-svelte'
   import { completerEntete } from '$socle/lib/entete.svelte'
   import { messageOf, notify } from '$socle/lib/ui'
-  import ArrRaisons from '$apps/entracte/ArrRaisons.svelte'
+  import ArrRaisons from '../entracte/ArrRaisons.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import RegieCopies from './RegieCopies.svelte'
   import { Suivi } from './regie.svelte'

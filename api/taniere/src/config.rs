@@ -4,7 +4,14 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use commun::config::nettoie;
 use sqlx::postgres::PgConnectOptions;
 
-pub const SERVICES: [&str; 5] = ["aegis", "regie", "vigie", "grenier", "sentinelle"];
+const SERVICES: [(&str, &str); 6] = [
+    ("aegis", "TANIERE_AEGIS_URL"),
+    ("entracte", "ENTRACTE_INTERNE_URL"),
+    ("regie", "TANIERE_REGIE_URL"),
+    ("vigie", "TANIERE_VIGIE_URL"),
+    ("grenier", "TANIERE_GRENIER_URL"),
+    ("sentinelle", "TANIERE_SENTINELLE_URL"),
+];
 
 #[derive(Clone)]
 pub struct Coolify {
@@ -173,10 +180,7 @@ impl Config {
             preuve_minutes: commun::env::entier_requis(&brut, "TANIERE_PREUVE_MINUTES")?,
             services: SERVICES
                 .iter()
-                .map(|nom| {
-                    let cle = format!("TANIERE_{}_URL", nom.to_uppercase());
-                    Ok((nom.to_string(), adresse(&cle)?))
-                })
+                .map(|(nom, cle)| Ok((nom.to_string(), adresse(cle)?)))
                 .collect::<Result<_, String>>()?,
             coolify: env("COOLIFY_TOKEN")
                 .zip(env("TANIERE_COOLIFY_URL"))
@@ -243,7 +247,7 @@ mod tests {
         })
     }
 
-    const REQUIS: [(&str, &str); 40] = [
+    const REQUIS: [(&str, &str); 41] = [
         ("TANIERE_PORT", "8080"),
         ("TANIERE_PUBLIC_PORT", "8081"),
         ("TANIERE_ROLE", "administrateur"),
@@ -280,6 +284,7 @@ mod tests {
         ("TANIERE_API_URL", "https://api.exemple.fr"),
         ("WEB_PUBLIC_URL", "https://exemple.fr"),
         ("TANIERE_AEGIS_URL", "http://aegis:8080"),
+        ("ENTRACTE_INTERNE_URL", "http://entracte:8080"),
         ("TANIERE_REGIE_URL", "http://regie:8080"),
         ("TANIERE_VIGIE_URL", "http://vigie:8080"),
         ("TANIERE_GRENIER_URL", "http://grenier:8080"),

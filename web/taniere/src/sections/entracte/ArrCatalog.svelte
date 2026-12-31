@@ -1,12 +1,12 @@
 <script lang="ts">
   import { Attente, Icon, EtatVide, Segments, ChampRecherche, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from './api'
-  import { DELAI_RECHERCHE, RechercheVive } from '../../socle/lib/recherche.svelte'
-  import { router } from '../../socle/lib/route.svelte'
+  import { DELAI_RECHERCHE, RechercheVive } from '$socle/lib/recherche.svelte'
+  import { router } from '$socle/lib/route.svelte'
   import ArrAdd from './ArrAdd.svelte'
   import ArrRaisons from './ArrRaisons.svelte'
   import { bytes, filterTitles, serviceName, serviceOf, titleLabel, titleState, type ArrError, type ArrQueueItem, type ArrService, type ArrTitle, type CatalogFilter } from './arr'
-  import type { RequestKind, SearchResult } from './entracte'
+  import type { RequestKind, SearchResult } from '$apps/entracte/entracte'
 
   let { titles, errors, panne = '', queue, onsheet, onreload }: { titles: ArrTitle[] | null; errors: ArrError[]; panne?: string; queue: ArrQueueItem[]; onsheet: (service: ArrService, id: number) => void; onreload: () => unknown } = $props()
 

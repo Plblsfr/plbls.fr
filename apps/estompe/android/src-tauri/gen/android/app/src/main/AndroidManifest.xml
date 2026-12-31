@@ -98,8 +98,6 @@
         <receiver android:name=".VoiceActionReceiver" android:exported="false" />
 
         <service android:name=".DriveService" android:exported="false" android:foregroundServiceType="mediaPlayback|microphone" />
-        <service android:name=".PlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
-        <receiver android:name=".PlaybackActionReceiver" android:exported="false" />
         <service android:name=".DriveTile" android:exported="true" android:label="Mode conduite"
             android:icon="@drawable/ic_launcher_monochrome" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>

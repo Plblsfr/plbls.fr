@@ -20,7 +20,7 @@ test('le journal se lit sur un téléphone, avec ce qui est nouveau et ce qui es
   await page.route('**/api/**', (r) => {
     const chemin = new URL(r.request().url()).pathname
     if (chemin === '/api/moi') return r.fulfill({ json: MOI })
-    if (chemin === '/api/attente') return r.fulfill({ json: { total: 0, missing: [], access: [], reports: [], monitors: [], alerts: [] } })
+    if (chemin === '/api/attente') return r.fulfill({ json: { total: 0, missing: [], access: [], requests: [], reports: [], monitors: [], alerts: [] } })
     if (chemin === '/api/sentinelle/overview') return r.fulfill({ json: { period: '24h', step: 900, anomalies: [{ id: 1, rule: 'ssh', subject: '203.0.113.7', account: false, title: 'Connexion SSH au VPS depuis 203.0.113.7', detail: '', since: LIGNES[2].at, last: LIGNES[2].at, count: 1, once: true, active: false }], services: [], points: [], errors: [] } })
     if (chemin === '/api/sentinelle/logs') return r.fulfill({ json: { more: false, logs: LIGNES, retention: { routine_days: 7, days: 30 } } })
     return r.fulfill({ status: 404, json: { error: 'not_found', message: '' } })
@@ -51,7 +51,7 @@ test('une adresse se bannit depuis le journal, avec un second avis pour celle d�
     const q = r.request()
     const chemin = new URL(q.url()).pathname
     if (chemin === '/api/moi') return r.fulfill({ json: MOI })
-    if (chemin === '/api/attente') return r.fulfill({ json: { total: 0, missing: [], access: [], reports: [], monitors: [], alerts: [] } })
+    if (chemin === '/api/attente') return r.fulfill({ json: { total: 0, missing: [], access: [], requests: [], reports: [], monitors: [], alerts: [] } })
     if (chemin === '/api/sentinelle/overview') return r.fulfill({ json: { period: '24h', step: 900, anomalies: [], services: [{ source: 'vps', requests: 0, errors: 0, refused: 0, p95_ms: null, last: LIGNES[0].at }], points: [], errors: [] } })
     if (chemin === '/api/sentinelle/logs') return r.fulfill({ json: { more: false, logs: LIGNES, retention: { routine_days: 7, days: 30 } } })
     if (chemin === '/api/sentinelle/flaws') return r.fulfill({ json: { elements: [], flaws: [] } })

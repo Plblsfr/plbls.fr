@@ -2,9 +2,9 @@
   import { Attente, Icon, confirmer, EtatVide, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from './api'
   import ArrRaisons from './ArrRaisons.svelte'
-  import { messageOf, notify } from '../../socle/lib/ui'
+  import { messageOf, notify } from '$socle/lib/ui'
   import { introAnalysed, introCoverage, introLabel, introPending, introTone, outroShare, type IntroAdmin, type IntroDetail, type IntroSeason, type IntroSeries } from './entracte'
-  import { clock } from './films'
+  import { clock } from '$apps/entracte/films'
 
   let intros = $state<IntroAdmin | null>(null)
   let busy = $state('')

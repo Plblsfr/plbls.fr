@@ -144,6 +144,13 @@ const youtube: Factory = async (el, h) => {
   let ready = false
   let waiting: { func: string; args: unknown[] }[] = []
   let cc: boolean | null = null
+  let relancer = false
+  const cache = () => !!platform.pauseLecteurCache && document.hidden
+  const suivreVisibilite = () => {
+    if (cache()) { if (st === 'playing' || st === 'buffering') { relancer = true; call('pauseVideo') } }
+    else if (relancer) { relancer = false; call('playVideo') }
+  }
+  document.addEventListener('visibilitychange', suivreVisibilite)
   const captions = () => { if (cc !== null) call(cc ? 'loadModule' : 'unloadModule', ['captions']) }
   const set = (s: PState) => { if (s !== st) { st = s; if (s === 'playing') captions(); h.onState(s) } }
   const frame = playerFrame(el, YT_ORIGIN, (data) => {
@@ -168,19 +175,21 @@ const youtube: Factory = async (el, h) => {
     load: (ref, start, play) => {
       t = start
       tAt = performance.now()
+      relancer = play && cache()
+      const lancer = play && !relancer
       if (!frame.f.src) {
-        const q = new URLSearchParams({ enablejsapi: '1', origin: location.origin, widgetid: String(widget), playsinline: '1', rel: '0', controls: '0', disablekb: '1', fs: '0', start: String(Math.floor(start)), autoplay: play ? '1' : '0' })
+        const q = new URLSearchParams({ enablejsapi: '1', origin: location.origin, widgetid: String(widget), playsinline: '1', rel: '0', controls: '0', disablekb: '1', fs: '0', start: String(Math.floor(start)), autoplay: lancer ? '1' : '0' })
         if (cc) q.set('cc_load_policy', '1')
         frame.f.src = `${YT_ORIGIN}/embed/${encodeURIComponent(ref)}?${q}`
         return
       }
-      call(play ? 'loadVideoById' : 'cueVideoById', [{ videoId: ref, startSeconds: start }])
+      call(lancer ? 'loadVideoById' : 'cueVideoById', [{ videoId: ref, startSeconds: start }])
     },
-    play: () => call('playVideo'), pause: () => call('pauseVideo'), seek: (s) => { t = s; tAt = performance.now(); call('seekTo', [s, true]) },
+    play: () => { if (cache()) relancer = true; else call('playVideo') }, pause: () => { relancer = false; call('pauseVideo') }, seek: (s) => { t = s; tAt = performance.now(); call('seekTo', [s, true]) },
     time: () => (st === 'playing' ? t + ((performance.now() - tAt) / 1000) * r : t), duration: () => d, rate: () => r, setRate: (x) => call('setPlaybackRate', [x]), setVolume: (v) => call('setVolume', [v]),
     setCaptions: (on) => { cc = on; captions() },
     state: () => st,
-    destroy: () => { clearInterval(hello); frame.remove() },
+    destroy: () => { document.removeEventListener('visibilitychange', suivreVisibilite); clearInterval(hello); frame.remove() },
   }
 }
 

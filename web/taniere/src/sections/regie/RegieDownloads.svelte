@@ -3,7 +3,7 @@
   import { completerEntete } from '$socle/lib/entete.svelte'
   import { router } from '../../lib/route.svelte'
   import { notify } from '$socle/lib/ui'
-  import ArrRaisons from '$apps/entracte/ArrRaisons.svelte'
+  import ArrRaisons from '../entracte/ArrRaisons.svelte'
   import RegieCopies from './RegieCopies.svelte'
   import RegieLimits from './RegieLimits.svelte'
   import RegieTorrent from './RegieTorrent.svelte'

@@ -1,6 +1,6 @@
 import { octets } from '@plbls/ui-svelte'
-import { episodeLabel } from './films'
-import type { EntracteRequest } from './entracte'
+import { episodeLabel } from '$apps/entracte/films'
+import type { EntracteRequest } from '$apps/entracte/entracte'
 
 export type ArrService = 'radarr' | 'sonarr'
 export interface ArrError { service: ArrService; message: string }

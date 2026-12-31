@@ -197,6 +197,7 @@ export interface Platform {
   restoresLastView(): boolean
   /** Le bouton Retour passe par la plateforme (`retour()`), pas par l'historique du navigateur. */
   retourNatif?: boolean
+  pauseLecteurCache?: boolean
   /** Ouvre la conversation de la notification qui a lancé l'app. */
   openFromNotification(): boolean
   /** Retire la notification de cette conversation. */

@@ -10,6 +10,7 @@ info:
     Authentification : cookie de session du gateway (`__Secure-plbls_sid`) ou `Authorization: Bearer` (apps natives),
     vérifié par `GET /auth/me` du gateway. Droits : permissions aegis `entracte:access`, `entracte:request`, `entracte:admin`,
     `entracte:download` (télécharger le fichier original, avec `entracte:access`), fermées par défaut. Requêtes modifiantes avec cookie : `Origin` dans `ENTRACTE_ALLOWED_ORIGINS`, sinon 403 `bad_origin`.
+    Les routes `/admin/…` n'acceptent que Tanière (`TANIERE_TOKEN`), qui les relaie sous `/api/entracte/admin/…`. `entracte:admin` prévient des nouvelles demandes et lève la limite de demandes en attente.
     Les flux signés (`/stream/…`) acceptent toute origine en lecture (`Access-Control-Allow-Origin: *`, sans cookie) : une télé les lit depuis sa propre origine.
     Erreurs : `{"error": "<code>", "message": "…"}`.
 servers:
@@ -367,13 +368,37 @@ paths:
       responses:
         "200": { description: "`{items: [Demande]}`" }
         "403": { $ref: "#/components/responses/403" }
+  /admin/search:
+    get:
+      summary: "`/search`, pour ajouter un titre depuis Tanière"
+      responses:
+        "200": { description: "`{items, tmdb_error}`" }
+        "400": { description: recherche vide ou trop longue }
+        "401": { $ref: "#/components/responses/401" }
+  /admin/search/series/{tmdb_id}:
+    parameters: [{ name: tmdb_id, in: path, required: true, schema: { type: integer } }]
+    get:
+      summary: "`/search/series/{tmdb_id}`, pour Tanière"
+      responses:
+        "200": { description: saisons }
+        "401": { $ref: "#/components/responses/401" }
+        "404": { $ref: "#/components/responses/404" }
+        "502": { description: "`tmdb_unavailable`" }
+  /admin/images/tmdb/{nom}:
+    parameters: [{ name: nom, in: path, required: true, schema: { type: string } }]
+    get:
+      summary: "`/images/tmdb/{nom}`, pour Tanière"
+      responses:
+        "200": { description: image }
+        "401": { $ref: "#/components/responses/401" }
+        "404": { $ref: "#/components/responses/404" }
   /admin/requests:
     get:
-      summary: "Toutes les demandes (`entracte:admin`), filtres `state`, `requester` (morceau de nom), `since`"
+      summary: "Toutes les demandes, filtres `state`, `requester` (morceau de nom), `since`"
       description: "Chaque demande porte aussi `sent`, `send_error` et `requesters` (`[{sub, name, joined_at}]`)."
       responses:
         "200": { description: "`{items: [Demande]}`" }
-        "403": { $ref: "#/components/responses/403" }
+        "401": { $ref: "#/components/responses/401" }
   /admin/requests/options:
     get:
       summary: "Réglages d'envoi proposés par Radarr (`kind=movie`) ou Sonarr (`kind=series`)"
@@ -386,7 +411,7 @@ paths:
       responses:
         "200": { description: réglages }
         "400": { description: "`kind` manquant ou inconnu" }
-        "403": { $ref: "#/components/responses/403" }
+        "401": { $ref: "#/components/responses/401" }
         "502": { description: "`arr_unavailable` : Radarr ou Sonarr non configuré ou injoignable" }
   /admin/requests/{id}/accept:
     parameters: [{ $ref: "#/components/parameters/id" }]
@@ -401,7 +426,7 @@ paths:
       responses:
         "400": { description: réglage mal formé }
         "200": { description: "Demande, plus `folder_kept` (`send_error` si l'envoi a échoué)" }
-        "403": { $ref: "#/components/responses/403" }
+        "401": { $ref: "#/components/responses/401" }
         "409": { description: "`invalid_state`" }
   /admin/requests/{id}/refuse:
     parameters: [{ $ref: "#/components/parameters/id" }]
@@ -410,33 +435,33 @@ paths:
       responses:
         "200": { description: Demande }
         "400": { description: motif manquant }
-        "403": { $ref: "#/components/responses/403" }
+        "401": { $ref: "#/components/responses/401" }
         "409": { description: "`invalid_state`" }
   /admin/rejected:
     get:
       summary: "Fichiers écartés par le filtre et séries Sonarr sans identifiant TMDB (`serie_sans_tmdb`) : nom et raison, jamais le chemin"
       responses:
         "200": { description: "`{items: [{name, reason, seen_at}]}`" }
-        "403": { $ref: "#/components/responses/403" }
+        "401": { $ref: "#/components/responses/401" }
   /admin/status:
     get:
       summary: "État des synchronisations (Radarr, Sonarr, TMDB), du transcodage matériel et de la configuration"
       responses:
         "200": { description: "`{sync: [{source, succeeded_at, attempted_at, error}], transcoding: {requested, active, message, running}, configured}`" }
-        "403": { $ref: "#/components/responses/403" }
+        "401": { $ref: "#/components/responses/401" }
   /admin/sync:
     post:
       summary: "Lancer une synchronisation du catalogue"
       responses:
         "202": { description: lancée }
-        "403": { $ref: "#/components/responses/403" }
+        "401": { $ref: "#/components/responses/401" }
   /admin/activity/tasks:
     get:
       summary: "Activité en direct : lectures ouvertes et transcodages ffmpeg"
       description: "Mesure le CPU sur 250 ms avant de répondre. `cpu` d'un processus : pour cent d'un cœur (plus de 100 sur plusieurs cœurs), `null` s'il n'a pas pu être lu ; `memory` : mémoire résidente en octets. `transcode` d'une lecture : identifiant du transcodage qu'elle lit, `null` en lecture directe. `covered` : seconde du titre jusqu'où le transcodage a produit. Aucun chemin de fichier."
       responses:
         "200": { description: "`{streams: [{id, user: {sub, name}, title: {id, name}, mode, transcode}], transcodes: [{id, title, description, copy, height, started_at, from, covered, duration, viewers: [{sub, name}], cpu, memory}], limits: {transcodes, threads, speed}, cpu}`" }
-        "403": { $ref: "#/components/responses/403" }
+        "401": { $ref: "#/components/responses/401" }
   /admin/activity/transcodes/{id}:
     parameters: [{ name: id, in: path, required: true, schema: { type: integer, minimum: 0 } }]
     delete:
@@ -445,7 +470,7 @@ paths:
       responses:
         "204": { description: arrêté }
         "404": { description: transcodage inconnu ou déjà terminé }
-        "403": { $ref: "#/components/responses/403" }
+        "401": { $ref: "#/components/responses/401" }
   /admin/activity/history:
     get:
       summary: "Historique des téléchargements (liens de fichier original demandés), les plus récents d'abord, gardés 90 jours"
@@ -455,28 +480,28 @@ paths:
       responses:
         "200": { description: "`{items: [{id, title: {id, name}, size, requested_at, user: {sub, name}}]}`. Une ligne par demande de lien (`POST /titles/{id}/download`), pas par transfert." }
         "400": { description: "`limit` hors bornes" }
-        "403": { $ref: "#/components/responses/403" }
+        "401": { $ref: "#/components/responses/401" }
   /admin/activity/users:
     get:
       summary: "Personnes vues par Entracte, la plus récemment active d'abord"
       description: "Mis à jour à chaque requête authentifiée, écrit en base au plus une fois par minute et par personne. `active` : vue dans les `active_minutes` dernières minutes ; `streams` : lectures ouvertes en ce moment ; `playbacks` : ouvertures de lecture (changer de qualité ou de piste en rouvre une) ; `downloads` : demandes de téléchargement. Une personne absente depuis `retention_days` jours est retirée."
       responses:
         "200": { description: "`{active_minutes, retention_days, items: [{sub, name, first_seen, last_seen, requests, playbacks, downloads, active, streams}]}`" }
-        "403": { $ref: "#/components/responses/403" }
+        "401": { $ref: "#/components/responses/401" }
   /admin/activity/system:
     get:
       summary: "Charge du serveur : CPU, mémoire, limites du conteneur, disques"
       description: "`cpu.percent` : occupation de la machine mesurée sur 250 ms ; `memory` : mémoire de la machine (`/proc/meminfo`) ; `container` : limites cgroup v2 du conteneur (`null` sans limite) ; `disks` : `medias`, `downloads` et `transcoding`, en octets (`null` si illisible) ; `transcoding_dir` : octets occupés par les segments HLS."
       responses:
         "200": { description: "`{cpu: {percent, cores, load: [1, 5, 15]}, memory: {total, available}, container: {cpus, memory_limit, memory_used}, disks: [{name, total, used, available}], transcoding_dir}`" }
-        "403": { $ref: "#/components/responses/403" }
+        "401": { $ref: "#/components/responses/401" }
   /admin/intros:
     get:
       summary: "Détection des intros : mode et état de chaque saison"
       description: "`mode` : `manuel` (défaut) ou `automatique`. `available` : faux si ni le muxer chromaprint de ffmpeg ni fpcalc ne sont utilisables. État d'une saison : `jamais`, `en_file`, `en_cours`, `trouvee`, `rien` ou `erreur` (`error` : message sans chemin de fichier). `found` : épisodes dont l'intro est connue."
       responses:
         "200": { description: "`{mode, available, items: [{id, title, year, seasons: [{number, episodes, found, outros, state, error, updated_at}]}]}`. `outros` : épisodes dont le générique de fin est connu." }
-        "403": { $ref: "#/components/responses/403" }
+        "401": { $ref: "#/components/responses/401" }
   /admin/intros/mode:
     put:
       summary: "Choisir le mode de détection des intros (`{mode: manuel|automatique}`)"
@@ -484,7 +509,7 @@ paths:
       responses:
         "200": { description: "`{mode}`" }
         "400": { description: mode inconnu }
-        "403": { $ref: "#/components/responses/403" }
+        "401": { $ref: "#/components/responses/401" }
   /admin/intros/titles/{id}/analyze:
     parameters: [{ $ref: "#/components/parameters/id" }]
     post:
@@ -493,7 +518,7 @@ paths:
       responses:
         "202": { description: "`{queued}` : nombre de saisons mises en file" }
         "400": { description: saison invalide }
-        "403": { $ref: "#/components/responses/403" }
+        "401": { $ref: "#/components/responses/401" }
         "404": { $ref: "#/components/responses/404" }
   /admin/intros/titles/{id}:
     parameters: [{ $ref: "#/components/parameters/id" }]
@@ -502,17 +527,17 @@ paths:
       description: "Épisodes qui ont un fichier, par saison. `duration` : durée du fichier (à défaut celle de TMDB), `null` si inconnue. `intro` et `outro` : `{debut, fin}` en secondes, `null` si rien n'a été retenu. `outro_estimated` : générique placé d'après le reste de la saison, pas entendu dans l'épisode."
       responses:
         "200": { description: "`{id, seasons: [{number, episodes: [{id, number, title, duration, intro, outro, outro_estimated}]}]}`" }
-        "403": { $ref: "#/components/responses/403" }
+        "401": { $ref: "#/components/responses/401" }
         "404": { $ref: "#/components/responses/404" }
     delete:
       summary: "Effacer les intros, les empreintes et l'état d'analyse d'une série"
       responses:
         "204": { description: effacé }
-        "403": { $ref: "#/components/responses/403" }
+        "401": { $ref: "#/components/responses/401" }
         "404": { $ref: "#/components/responses/404" }
   /admin/arr/titles:
     get:
-      summary: "Titres gérés par Radarr et Sonarr (`entracte:admin`)"
+      summary: "Titres gérés par Radarr et Sonarr"
       description: >-
         Les routes `/admin/arr/…` pilotent Radarr et Sonarr pour l'administrateur : elles portent leurs identifiants (`id`,
         `title_id`), leurs dossiers racines et les noms de release, jamais leur adresse ni leur clé. Un service en erreur
@@ -522,7 +547,7 @@ paths:
         seasons: [{number, monitored, episodes, episode_files, size}]}`.
       responses:
         "200": { description: "`{items, errors: [{service, message}], services: {radarr, sonarr}}`" }
-        "403": { $ref: "#/components/responses/403" }
+        "401": { $ref: "#/components/responses/401" }
   /admin/arr/{service}/titles:
     parameters: [{ name: service, in: path, required: true, schema: { type: string, enum: [radarr, sonarr] } }]
     post:
@@ -534,7 +559,7 @@ paths:
       responses:
         "200": { description: "`{folder_kept}` : `true` si le titre, déjà présent avec des fichiers, garde son emplacement" }
         "400": { description: "corps mal formé, réglage ou titre inconnu du service" }
-        "403": { $ref: "#/components/responses/403" }
+        "401": { $ref: "#/components/responses/401" }
         "502": { description: "`arr_unavailable` : Radarr ou Sonarr non configuré, injoignable ou en erreur" }
   /admin/arr/{service}/titles/{id}:
     parameters: [{ name: service, in: path, required: true, schema: { type: string, enum: [radarr, sonarr] } }, { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }]
@@ -546,7 +571,7 @@ paths:
       responses:
         "200": { description: fiche }
         "404": { description: titre inconnu du service }
-        "403": { $ref: "#/components/responses/403" }
+        "401": { $ref: "#/components/responses/401" }
         "502": { description: "`arr_unavailable` : Radarr ou Sonarr non configuré, injoignable ou en erreur" }
     put:
       summary: "Modifier la surveillance ou le profil d'un titre"
@@ -557,7 +582,7 @@ paths:
         "200": { description: fiche }
         "400": { description: "corps mal formé, vide, ou profil inconnu" }
         "404": { description: titre inconnu du service }
-        "403": { $ref: "#/components/responses/403" }
+        "401": { $ref: "#/components/responses/401" }
         "502": { description: "`arr_unavailable` : Radarr ou Sonarr non configuré, injoignable ou en erreur" }
     delete:
       summary: "Retirer un titre de Radarr ou Sonarr"
@@ -568,7 +593,7 @@ paths:
       responses:
         "204": { description: retiré }
         "404": { description: titre inconnu du service }
-        "403": { $ref: "#/components/responses/403" }
+        "401": { $ref: "#/components/responses/401" }
         "502": { description: "`arr_unavailable` : Radarr ou Sonarr non configuré, injoignable ou en erreur" }
   /admin/arr/{service}/episodes/monitor:
     parameters: [{ name: service, in: path, required: true, schema: { type: string, enum: [radarr, sonarr] } }]
@@ -577,7 +602,7 @@ paths:
       responses:
         "204": { description: enregistré }
         "400": { description: "corps mal formé, ou service `radarr`" }
-        "403": { $ref: "#/components/responses/403" }
+        "401": { $ref: "#/components/responses/401" }
         "502": { description: "`arr_unavailable` : Radarr ou Sonarr non configuré, injoignable ou en erreur" }
   /admin/arr/{service}/search:
     parameters: [{ name: service, in: path, required: true, schema: { type: string, enum: [radarr, sonarr] } }]
@@ -589,7 +614,7 @@ paths:
       responses:
         "204": { description: recherche lancée }
         "400": { description: cible mal formée ou invalide pour ce service }
-        "403": { $ref: "#/components/responses/403" }
+        "401": { $ref: "#/components/responses/401" }
         "502": { description: "`arr_unavailable` : Radarr ou Sonarr non configuré, injoignable ou en erreur" }
   /admin/arr/{service}/releases:
     parameters: [{ name: service, in: path, required: true, schema: { type: string, enum: [radarr, sonarr] } }]
@@ -603,7 +628,7 @@ paths:
       responses:
         "200": { description: "`{items: [Release]}`" }
         "400": { description: cible manquante ou invalide pour ce service }
-        "403": { $ref: "#/components/responses/403" }
+        "401": { $ref: "#/components/responses/401" }
         "502": { description: "`arr_unavailable` : Radarr ou Sonarr non configuré, injoignable ou en erreur" }
     post:
       summary: "Envoyer une release au client de téléchargement, `{guid, indexer_id}`"
@@ -612,7 +637,7 @@ paths:
         "204": { description: envoyée }
         "400": { description: corps mal formé }
         "404": { description: release oubliée du service, relancer la recherche }
-        "403": { $ref: "#/components/responses/403" }
+        "401": { $ref: "#/components/responses/401" }
         "502": { description: "`arr_unavailable` : Radarr ou Sonarr non configuré, injoignable ou en erreur" }
   /admin/arr/queue:
     get:
@@ -623,7 +648,7 @@ paths:
         `importing` ou `blocked` (`messages` dit pourquoi). `progress` de 0 à 100.
       responses:
         "200": { description: "`{items, errors: [{service, message}]}`" }
-        "403": { $ref: "#/components/responses/403" }
+        "401": { $ref: "#/components/responses/401" }
   /admin/arr/{service}/queue/{id}:
     parameters: [{ name: service, in: path, required: true, schema: { type: string, enum: [radarr, sonarr] } }, { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }]
     delete:
@@ -632,7 +657,7 @@ paths:
       responses:
         "204": { description: retiré }
         "404": { description: élément absent de la file }
-        "403": { $ref: "#/components/responses/403" }
+        "401": { $ref: "#/components/responses/401" }
         "502": { description: "`arr_unavailable` : Radarr ou Sonarr non configuré, injoignable ou en erreur" }
   /admin/arr/{service}/queue/{id}/import:
     parameters: [{ name: service, in: path, required: true, schema: { type: string, enum: [radarr, sonarr] } }, { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }]
@@ -641,7 +666,7 @@ paths:
       responses:
         "200": { description: "`{items: [{name, size, quality, languages, title, episodes: [{id, season, number, title}], rejections}]}`" }
         "404": { description: élément absent de la file }
-        "403": { $ref: "#/components/responses/403" }
+        "401": { $ref: "#/components/responses/401" }
         "502": { description: "`arr_unavailable` : Radarr ou Sonarr non configuré, injoignable ou en erreur" }
     post:
       summary: "Importer à la main des fichiers du téléchargement, `{files: [name]}`"
@@ -651,7 +676,7 @@ paths:
         "400": { description: corps mal formé }
         "404": { description: élément absent de la file }
         "409": { description: "`nothing_to_import`" }
-        "403": { $ref: "#/components/responses/403" }
+        "401": { $ref: "#/components/responses/401" }
         "502": { description: "`arr_unavailable` : Radarr ou Sonarr non configuré, injoignable ou en erreur" }
   /admin/arr/missing:
     get:
@@ -661,7 +686,7 @@ paths:
         year, episode: {id, season, number, title}, air_date, last_search}`. `totals` donne le nombre réel par service.
       responses:
         "200": { description: "`{items, totals: {radarr, sonarr}, errors}`" }
-        "403": { $ref: "#/components/responses/403" }
+        "401": { $ref: "#/components/responses/401" }
   /admin/arr/history:
     get:
       summary: "Historique des récupérations"
@@ -672,13 +697,13 @@ paths:
       responses:
         "200": { description: "`{items, errors}`" }
         "400": { description: paramètre invalide }
-        "403": { $ref: "#/components/responses/403" }
+        "401": { $ref: "#/components/responses/401" }
   /admin/arr/blocklist:
     get:
       summary: "Liste noire des releases de Radarr et Sonarr"
       responses:
         "200": { description: "`{items: [{service, id, title_id, tmdb_id, title, year, release, quality, date, indexer, reason}], errors}`" }
-        "403": { $ref: "#/components/responses/403" }
+        "401": { $ref: "#/components/responses/401" }
   /admin/arr/{service}/blocklist/{id}:
     parameters: [{ name: service, in: path, required: true, schema: { type: string, enum: [radarr, sonarr] } }, { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }]
     delete:
@@ -686,7 +711,7 @@ paths:
       responses:
         "204": { description: retirée }
         "404": { description: entrée inconnue }
-        "403": { $ref: "#/components/responses/403" }
+        "401": { $ref: "#/components/responses/401" }
         "502": { description: "`arr_unavailable` : Radarr ou Sonarr non configuré, injoignable ou en erreur" }
   /push/key:
     get:
