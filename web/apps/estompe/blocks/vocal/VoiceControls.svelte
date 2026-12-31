@@ -38,6 +38,11 @@
     prefs.save()
     void voice.switchDevice(kind)
   }
+  const appel = platform.voiceCall
+  const SORTIES = { 'haut-parleur': { label: 'Haut-parleur', icone: 'volume' }, ecouteur: { label: 'Écouteur du téléphone', icone: 'phone' }, casque: { label: 'Casque ou Bluetooth', icone: 'headphones' } } as const
+  function sorties(from: Element) {
+    menuFrom(from, (appel?.sorties?.() ?? []).map((s) => ({ ...SORTIES[s.id], checked: s.active, run: () => appel?.choisirSortie?.(s.id) })), true)
+  }
   const overlay = platform.voiceOverlay
   const ov = $derived(overlay?.hidden() ? 'Afficher les voix par-dessus les jeux' : 'Masquer les voix par-dessus les jeux')
   const scr = $derived(voice.screen ? 'Arrêter le partage' : "Partager l'écran")
@@ -50,7 +55,7 @@
   const places = $derived.by(() => {
     if (!doigt) return !panel || !w || w >= 304 ? 3 : w >= 264 ? 2 : w >= 224 ? 1 : 0
     const largeur = panel ? w : Math.min(fenetre - 60, 640)
-    return Math.max(0, Math.floor((largeur + 4) / PAS) - (allowed('speak') ? 4 : 3))
+    return Math.max(0, Math.floor((largeur + 4) / PAS) - (allowed('speak') ? 4 : 3) - (appel?.sorties ? 1 : 0))
   })
   const silent = $derived(prefs.vad && !prefs.ptt && !voice.muted && !voice.voiceActive)
   const canSounds = $derived(!!where && app.on('soundboard') && allowed('speak'))
@@ -81,7 +86,7 @@
     if (!showSounds && canSounds) items.push({ label: 'Sons…', icone: 'onde', run: () => sounds(from) })
     if (canShare && voice.screen) items.push({ label: 'Qualité du partage…', icone: 'curseurs', run: () => (voice.picker = 'screen') })
     if (doigt && allowed('speak')) items.push({ label: 'Choisir le micro…', icone: 'mic', sep: items.length > 0, run: () => void devices(from, 'audioinput') })
-    if (doigt) items.push({ label: 'Choisir la sortie audio…', icone: 'casque', run: () => void devices(from, 'audiooutput') })
+    if (doigt && !appel?.sorties) items.push({ label: 'Choisir la sortie audio…', icone: 'casque', run: () => void devices(from, 'audiooutput') })
     if (showOverlay) items.push({ label: ov, icone: 'oeil', run: overlay!.toggle, checked: overlay!.hidden() })
     menuFrom(from, items, true)
   }
@@ -90,7 +95,7 @@
 <svelte:window bind:innerWidth={fenetre} />
 
 <div class="vctl" class:vctl--doigt={doigt} bind:clientWidth={w} role="group" aria-label="Commandes vocales">
-  {#if !panel && !doigt && me && me !== 'unknown'}<span class="vquality"><Quality q={me} /></span><span class="vsep" aria-hidden="true"></span>{/if}
+  {#if !panel && !doigt && me && me !== 'unknown'}<span class="vquality"><Quality q={me} ms={voice.latence} /></span><span class="vsep" aria-hidden="true"></span>{/if}
   {#if allowed('speak')}
     <span class="vsplit">
       <button class="vbtn" class:off={voice.muted} class:silent aria-pressed={voice.muted} onclick={() => voice.toggleMute()} aria-label={mic} title={tip(mic, SHORTCUT.mute)}><Icon name={voice.muted ? 'mic-off' : 'mic'} size={20} />{#if !voice.muted}<span class="vlevel" aria-hidden="true" style:width="{pct(voice.level)}%" class:over={voice.level > prefs.vadThreshold}></span>{/if}</button>
@@ -101,6 +106,7 @@
     <button class="vbtn" class:off={voice.deafened} aria-pressed={voice.deafened} onclick={() => voice.toggleDeafen()} aria-label={ear} title={tip(ear, SHORTCUT.deafen)}><Icon name={voice.deafened ? 'headphones-off' : 'headphones'} size={20} /></button>
     {#if !doigt}<button class="vcaret" onclick={(e) => void devices(e.currentTarget, 'audiooutput')} aria-haspopup="menu" aria-label="Choisir la sortie audio" title="Choisir la sortie audio"><Icon name="chevron" size={12} /></button>{/if}
   </span>
+  {#if doigt && appel?.sorties}<button class="vbtn" onclick={(e) => sorties(e.currentTarget)} aria-haspopup="menu" aria-label="Haut-parleur ou écouteur" title="Haut-parleur ou écouteur"><Icon name="volume" size={20} /></button>{/if}
   {#if showCam}<button class="vbtn" class:on={voice.camera} aria-pressed={voice.camera} onclick={() => voice.requestCamera()} aria-label={cam} title={tip(cam, SHORTCUT.camera)}><Icon name={voice.camera ? 'camera' : 'camera-off'} size={20} /></button>{/if}
   {#if showShare}
     <button class="vbtn" class:on={voice.screen} aria-pressed={voice.screen} onclick={() => voice.requestScreen()} aria-label={scr} title={tip(scr, SHORTCUT.screen)}><Icon name="monitor" size={20} /></button>

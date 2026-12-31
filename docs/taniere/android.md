@@ -25,7 +25,7 @@ sequenceDiagram
 - La clé reste dans la puce de sécurité du téléphone et ne sert qu'après l'empreinte. Sans empreinte enregistrée, Android demande le code du téléphone. Sans verrouillage d'écran, il reste le mot de passe et le code A2F.
 - L'empreinte est redemandée au lancement, après `TANIERE_APPLI_VERROU_SECONDES` hors de l'appli, et quand le [verrou](README.md#verrou) se ferme.
 - Seule la page de `TANIERE_URL` parle à la clé. Les adresses de connexion restent dans l'appli, toutes les autres s'ouvrent dans le navigateur.
-- Une clé d'accès (passkey) ne marche pas dans l'appli, ni pour la connexion ni pour le verrou : la double authentification par code doit être active.
+- Une clé d'accès (passkey) sert à la connexion et au verrou si la WebView du téléphone le permet et si l'appli est déclarée ([réglages](../security/keycloak.md#compte-depuis-plblsfr)). Sinon : mot de passe et code A2F.
 - Téléphone perdu : Réglages › Téléphones › Retirer.
 
 | Sujet | Fichiers |
@@ -53,4 +53,4 @@ keytool -genkeypair -keystore taniere.jks -storetype PKCS12 -alias taniere -keya
 
 Dans GitHub, environnement `livraison` : `TANIERE_KEYSTORE_B64` (`base64 -w0 taniere.jks`) et `TANIERE_KEYSTORE_PASSWORD`. Sans eux, la livraison échoue.
 
-La CI joint `Taniere.apk` à la release. L'ouvrir sur le téléphone pour installer ou mettre à jour.
+La CI joint `Taniere.apk` et `Taniere.aab` (Play Store) à la release. Ouvrir l'APK sur le téléphone pour installer ou mettre à jour.

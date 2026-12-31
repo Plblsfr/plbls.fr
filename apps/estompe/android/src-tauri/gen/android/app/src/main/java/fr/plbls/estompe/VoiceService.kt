@@ -18,6 +18,26 @@ import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import org.json.JSONArray
+import org.json.JSONObject
+
+enum class SortieVocale(val id: String, val types: Set<Int>) {
+  HAUT_PARLEUR("haut-parleur", setOf(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)),
+  ECOUTEUR("ecouteur", setOf(AudioDeviceInfo.TYPE_BUILTIN_EARPIECE)),
+  CASQUE("casque", setOf(AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+    AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+    AudioDeviceInfo.TYPE_BLE_HEADSET));
+
+  companion object {
+    fun disponibles(types: Collection<Int>) = entries.filter { s -> types.any { it in s.types } }
+
+    fun retenue(disponibles: List<SortieVocale>, choix: SortieVocale, sansCasque: Boolean) = when {
+      CASQUE in disponibles && !sansCasque -> CASQUE
+      choix in disponibles -> choix
+      else -> HAUT_PARLEUR
+    }
+  }
+}
 
 /** Vocal en cours : service au premier plan (micro), wake lock, focus audio de communication et notification de contrôle. */
 class VoiceService : Service() {
@@ -28,9 +48,17 @@ class VoiceService : Service() {
   private var href = "/#/"
   private var muted = false
   private var deafened = false
+  private var sansCasque = false
+  private var proximite: PowerManager.WakeLock? = null
+  private val reglages by lazy { getSharedPreferences("vocal", Context.MODE_PRIVATE) }
+  private val choix get() = SortieVocale.entries.firstOrNull { it.id == reglages.getString("sortie", null) } ?: SortieVocale.HAUT_PARLEUR
+  private var ecouteSortie: Any? = null
 
   private val routeCallback = object : android.media.AudioDeviceCallback() {
-    override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>?) = route()
+    override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>?) {
+      if (added?.any { it.type in SortieVocale.CASQUE.types } == true) sansCasque = false
+      route()
+    }
     override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>?) = route()
   }
 
@@ -42,11 +70,22 @@ class VoiceService : Service() {
     val m = getSystemService(NotificationManager::class.java)
     m.createNotificationChannel(NotificationChannel(CHANNEL, "Vocal en cours", NotificationManager.IMPORTANCE_LOW))
     wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "estompe:vocal").apply { acquire() }
+    val energie = getSystemService(PowerManager::class.java)
+    if (energie.isWakeLockLevelSupported(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK))
+      proximite = energie.newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "estompe:oreille").apply { setReferenceCounted(false) }
     audio.mode = AudioManager.MODE_IN_COMMUNICATION
     requestFocus()
     audio.registerAudioDeviceCallback(routeCallback, null)
+    if (Build.VERSION.SDK_INT >= 31) {
+      val ecoute = AudioManager.OnCommunicationDeviceChangedListener { actuelle ->
+        val voulue = sortie()
+        if (voulue != SortieVocale.CASQUE && actuelle?.type !in voulue.types) route()
+      }
+      audio.addOnCommunicationDeviceChangedListener(mainExecutor, ecoute)
+      ecouteSortie = ecoute
+    }
     route()
-    running = true
+    instance = this
   }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -56,6 +95,7 @@ class VoiceService : Service() {
       muted = it.getBooleanExtra("muted", muted)
       deafened = it.getBooleanExtra("deafened", deafened)
     }
+    if (Build.VERSION.SDK_INT < 31) route()
     var type = 0
     if (Build.VERSION.SDK_INT >= 30) type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
     try {
@@ -68,7 +108,9 @@ class VoiceService : Service() {
   }
 
   override fun onDestroy() {
-    running = false
+    instance = null
+    if (Build.VERSION.SDK_INT >= 31) (ecouteSortie as? AudioManager.OnCommunicationDeviceChangedListener)?.let { audio.removeOnCommunicationDeviceChangedListener(it) }
+    proximite?.release()
     audio.unregisterAudioDeviceCallback(routeCallback)
     abandonFocus()
     audio.mode = AudioManager.MODE_NORMAL
@@ -108,16 +150,40 @@ class VoiceService : Service() {
     focus = null
   }
 
+  private fun appareils() = if (Build.VERSION.SDK_INT >= 31) audio.availableCommunicationDevices else audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).toList()
+
+  private fun disponibles(): List<SortieVocale> {
+    val d = SortieVocale.disponibles(appareils().map { it.type })
+    return if (Build.VERSION.SDK_INT < 31 && SortieVocale.CASQUE in d) d - SortieVocale.ECOUTEUR else d
+  }
+
+  private fun sortie() = SortieVocale.retenue(disponibles(), choix, sansCasque)
+
   private fun route() {
-    val outs = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-    val headset = outs.firstOrNull { it.type in HEADSETS }
-    if (Build.VERSION.SDK_INT >= 31) {
-      val target = audio.availableCommunicationDevices.firstOrNull { it.type in HEADSETS }
-        ?: audio.availableCommunicationDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
-      if (target != null) audio.setCommunicationDevice(target)
-    } else {
-      speaker(headset == null)
-    }
+    val voulue = sortie()
+    if (Build.VERSION.SDK_INT >= 31) appareils().firstOrNull { it.type in voulue.types }?.let { audio.setCommunicationDevice(it) }
+    else speaker(voulue == SortieVocale.HAUT_PARLEUR)
+    if (voulue == SortieVocale.ECOUTEUR) proximite?.acquire()
+    else proximite?.release(PowerManager.RELEASE_FLAG_WAIT_FOR_NO_PROXIMITY)
+  }
+
+  fun sorties(): String {
+    val active = sortie()
+    return JSONArray(disponibles().map { JSONObject().put("id", it.id).put("active", it == active) }).toString()
+  }
+
+  fun choisirSortie(id: String) {
+    val s = SortieVocale.entries.firstOrNull { it.id == id } ?: return
+    sansCasque = s != SortieVocale.CASQUE
+    if (sansCasque) reglages.edit().putString("sortie", s.id).apply()
+    route()
+  }
+
+  fun reglerVolume(direction: Int): Boolean {
+    if (audio.activePlaybackConfigurations.none { it.audioAttributes.usage == AudioAttributes.USAGE_MEDIA }) return false
+    audio.adjustSuggestedStreamVolume(direction, AudioManager.USE_DEFAULT_STREAM_TYPE, 0)
+    audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI)
+    return true
   }
 
   @Suppress("DEPRECATION")
@@ -129,11 +195,9 @@ class VoiceService : Service() {
     const val ACTION_LEAVE = "fr.plbls.estompe.voice.LEAVE"
     private const val CHANNEL = "call"
     private const val NOTIF_ID = 4243
-    private val HEADSETS = setOf(AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
-      AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
-      AudioDeviceInfo.TYPE_BLE_HEADSET)
 
-    @Volatile var running = false
+    @Volatile var instance: VoiceService? = null
+    val running get() = instance != null
     @Volatile var page: ((String) -> Unit)? = null
 
     fun notifyPage(action: String) { page?.invoke(action) }

@@ -13,14 +13,13 @@ services:
       SONARR_API_KEY: ${SONARR_API_KEY:?SONARR_API_KEY est obligatoire}
     volumes:
       - recyclarr_config:/config
-    networks: [medias]
+    networks: [medias-net]
 
 volumes:
   recyclarr_config:
     external: true
-    name: ${MEDIAS_VOLUMES:?MEDIAS_VOLUMES est obligatoire (début du nom des volumes de la stack média)}_recyclarr_config
+    name: plblsprod-cinema-a89q4x_recyclarr_config
 
 networks:
-  medias:
+  medias-net:
     external: true
-    name: ${MEDIAS_NETWORK:?MEDIAS_NETWORK est obligatoire (réseau de la stack média, jamais celui du reverse proxy)}

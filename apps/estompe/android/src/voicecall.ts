@@ -36,6 +36,8 @@ export const voiceCall: NonNullable<Platform['voiceCall']> = {
     const { title, href } = callLabel(channelId)
     bridge?.voiceUpdate(title, href, muted, deafened)
   },
+  sorties: () => JSON.parse(nativeBridge()?.voiceSorties?.() ?? '[]'),
+  choisirSortie: (id) => nativeBridge()?.voiceSortie?.(id),
 }
 
 export function setupVoiceCall() {

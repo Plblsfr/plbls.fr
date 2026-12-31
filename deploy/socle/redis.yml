@@ -43,4 +43,4 @@ networks:
 volumes:
   redis-data:
     external: true
-    name: ${REDIS_VOLUME:?REDIS_VOLUME est obligatoire}
+    name: plblsprod-plblsfr-paqifj_redis-data

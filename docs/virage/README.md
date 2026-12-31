@@ -149,7 +149,7 @@ Android Auto n'affiche dans une voiture que les applis de navigation installées
 ### Test interne (recommandé)
 
 1. [Play Console](https://play.google.com/console) : créer l'application Virage (application, gratuite).
-2. Tester et publier › Tests › Tests internes : créer une version et y déposer `app-release.aab`.
+2. Tester et publier › Tests › Tests internes : créer une version et y déposer `Virage.aab`.
    Avant ce premier dépôt, choisir `virage.jks` comme [clé de signature d'application](https://support.google.com/googleplay/android-developer/answer/9842756) :
    sinon Google en crée une autre, et l'APK et la version du Play Store ne peuvent plus se remplacer sans désinstaller.
 3. Onglet Testeurs : ajouter à une liste l'adresse du compte Google utilisé sur le téléphone, puis copier le lien d'invitation.

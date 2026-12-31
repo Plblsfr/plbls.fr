@@ -234,7 +234,7 @@ pub async fn prises(pool: &PgPool, service: &str) -> sqlx::Result<()> {
     Ok(())
 }
 
-async fn retenir(state: &AppState, service: &str) -> Result<(), Response> {
+pub async fn retenir(state: &AppState, service: &str) -> Result<(), Response> {
     sqlx::query("INSERT INTO variables_en_attente (service) VALUES ($1) ON CONFLICT DO NOTHING")
         .bind(service)
         .execute(state.pool())
@@ -243,7 +243,7 @@ async fn retenir(state: &AppState, service: &str) -> Result<(), Response> {
     Ok(())
 }
 
-async fn en_attente(state: &AppState, poses: &Poses) -> Result<Vec<String>, Response> {
+pub async fn en_attente(state: &AppState, poses: &Poses) -> Result<Vec<String>, Response> {
     let mut l: Vec<String> =
         sqlx::query_scalar("SELECT service FROM variables_en_attente ORDER BY service")
             .fetch_all(state.pool())

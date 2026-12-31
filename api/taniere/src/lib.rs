@@ -2,18 +2,25 @@
 
 pub mod appareils;
 pub mod attente;
+pub mod composes;
 pub mod config;
 pub mod coolify;
 pub mod deploiement;
 pub mod depot;
 pub mod entree;
+pub mod essais;
 pub mod etat;
 pub mod http;
 pub mod interne;
 pub mod lecture;
+pub mod postgres;
 pub mod relais;
 pub mod routes;
+pub mod sauvegardes;
+pub mod serveurs;
+pub mod services;
 pub mod signalements;
+pub mod terminal;
 pub mod variables;
 pub mod verrou;
 

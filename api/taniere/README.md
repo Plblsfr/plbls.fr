@@ -12,6 +12,13 @@ routes dans [`openapi.yaml`](../../docs/taniere/openapi.yaml). L'image sert auss
 | `relais.rs` | chemins autorisés par service, transmission avec `TANIERE_TOKEN` |
 | `signalements.rs` | signalements de tous les services, captures, réponse |
 | `variables.rs`, `lecture.rs`, `depot.rs` | page Variables : Coolify et GitHub |
+| `composes.rs` | composes de `deploy/` comparés à ceux de Coolify, puis écrits |
+| `sauvegardes.rs` | page Services : volumes copiés vers le S3 de Coolify |
+| `essais.rs` | page Bases de données : essai d'une sauvegarde dans une base temporaire |
+| `serveurs.rs` | page Machines, onglet Serveur : ménage Docker et proxy de Coolify |
+| `services.rs` | page Services : état, journal, actions et commande dans un conteneur |
+| `terminal.rs` | terminal SSH du serveur, relié à la page par WebSocket |
+| `postgres.rs` | page Bases de données : lecture des serveurs PostgreSQL, exécution du SQL |
 | `attente.rs` | ce qui attend une réponse, tous services confondus |
 | `coolify.rs`, `deploiement.rs` | API de Coolify, étapes d'un déploiement, historique |
 

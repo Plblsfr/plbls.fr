@@ -7,6 +7,6 @@ npm ci
 node scripts/estompe/bump-version.mjs --apply
 npm --prefix web/plbls run build
 mkdir -p "$updates"
-find "$natifs" -type f -exec cp -t "$updates" {} +
+find "$natifs" -type f ! -name '*.aab' -exec cp -t "$updates" {} +
 node apps/estompe/macos/scripts/ajouter-latest.mjs "$updates"
 ls -l "$updates"

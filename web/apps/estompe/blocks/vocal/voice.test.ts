@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { audioConstraints, micError, voice, voiceStates } from './voice.svelte'
+import { audioConstraints, latenceMs, micError, voice, voiceStates } from './voice.svelte'
 import { api } from '../../lib/api'
 import { gateOpen, micTest } from '../../lib/mictest.svelte'
 import { prefs } from '../../../../socle/lib/prefs.svelte'
@@ -19,6 +19,7 @@ vi.mock('../../lib/micprocessor', () => ({
     processedTrack = {}
     setGain = vi.fn()
     setGate = vi.fn()
+    setEconomie = vi.fn()
     destroy = vi.fn()
     level = () => -30
     constructor(public rnnoise: boolean) { procs.push(this as never) }
@@ -31,6 +32,20 @@ describe('micError', () => {
     expect(micError(new DOMException('', 'NotAllowedError'))).toMatch(/refusé.*ne t’entendent pas/)
     expect(micError(new DOMException('', 'NotFoundError'))).toMatch(/Aucun micro.*ne t’entendent pas/)
     expect(micError(new Error('x'))).toMatch(/inutilisable.*ne t’entendent pas/)
+  })
+})
+
+describe('latenceMs', () => {
+  const rapport = (...stats: object[]) => new Map(stats.map((s, i) => [String(i), s])) as unknown as RTCStatsReport
+  const paire = { type: 'candidate-pair', nominated: true, state: 'succeeded', currentRoundTripTime: 0.0237 }
+
+  it('rend le temps aller-retour de la paire retenue, en millisecondes', () => {
+    expect(latenceMs(rapport({ type: 'outbound-rtp' }, { ...paire, nominated: false, currentRoundTripTime: 0.5 }, paire))).toBe(24)
+  })
+
+  it('ne rend rien sans mesure', () => {
+    expect(latenceMs(undefined)).toBeNull()
+    expect(latenceMs(rapport({ ...paire, currentRoundTripTime: undefined }))).toBeNull()
   })
 })
 
@@ -55,6 +70,32 @@ describe('pickScreen', () => {
     prefs.screenAudio = false
     await voice.pickScreen('system')
     expect(gdm.mock.calls[1][0].audio).toBe(false)
+  })
+})
+
+describe('chooseSource', () => {
+  const source = { id: 'window:1:0', kind: 'window' as const, title: 'Éditeur', app: '', width: 0, height: 0 }
+  const pour = (designer: () => Promise<void>) => setPlatform({ ...web, capture: { listSources: async () => [source], thumbUrl: async () => '', designer } })
+  afterEach(() => { voice.closePicker(); setPlatform(web); vi.unstubAllGlobals() })
+
+  it('passe par le moteur web quand la plateforme désigne la source', async () => {
+    const ordre: string[] = []
+    const piste = { addEventListener() {}, stop() {}, getCapabilities: () => ({ height: { max: 1440 } }) }
+    vi.stubGlobal('navigator', { mediaDevices: { getDisplayMedia: async () => { ordre.push('capture'); return { getVideoTracks: () => [piste], getAudioTracks: () => [], getTracks: () => [piste] } } } })
+    pour(async () => { ordre.push('désignée') })
+    await voice.pickScreen()
+    expect(voice.step).toBe('source')
+    await voice.chooseSource(source)
+    expect(ordre).toEqual(['désignée', 'capture'])
+    expect([voice.step, voice.nativeSource, voice.maxScreen.height]).toEqual(['preview', null, 1440])
+  })
+
+  it('garde la liste et le dit quand la fenêtre a disparu', async () => {
+    pour(async () => { throw new Error('source inconnue') })
+    await voice.pickScreen()
+    await voice.chooseSource(source)
+    expect(voice.step).toBe('source')
+    expect(voice.error).toMatch(/Actualise la liste/)
   })
 })
 
@@ -243,6 +284,43 @@ describe('vocal en arrière-plan', () => {
     await voice.leave()
     setPlatform(web)
     expect(update).toHaveBeenCalledWith({ channelId: null, muted: false, deafened: false })
+  })
+})
+
+describe('réduction de bruit en arrière-plan', () => {
+  const interne = voice as unknown as { processor: unknown; listenKeys(): void; offKeys: (() => void) | null }
+  let cache = false
+  const passer = (hidden: boolean) => { cache = hidden; document.dispatchEvent(new Event('visibilitychange')) }
+  const suivre = (userAgent: string) => {
+    vi.stubGlobal('navigator', { userAgent, maxTouchPoints: 0 })
+    vi.spyOn(document, 'hidden', 'get').mockImplementation(() => cache)
+    const setEconomie = vi.fn()
+    interne.processor = { setEconomie }
+    interne.listenKeys()
+    return setEconomie
+  }
+  afterEach(() => {
+    interne.offKeys?.()
+    interne.offKeys = null
+    interne.processor = null
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('se met en pause sur téléphone et reprend au retour, plus rien après le vocal', () => {
+    const setEconomie = suivre('Mozilla/5.0 (Linux; Android 16)')
+    passer(true)
+    passer(false)
+    expect(setEconomie.mock.calls).toEqual([[true], [false]])
+    interne.offKeys?.()
+    passer(true)
+    expect(setEconomie).toHaveBeenCalledTimes(2)
+  })
+
+  it('reste active sur ordinateur', () => {
+    const setEconomie = suivre('Mozilla/5.0 (Windows NT 10.0)')
+    passer(true)
+    expect(setEconomie).toHaveBeenCalledWith(false)
   })
 })
 

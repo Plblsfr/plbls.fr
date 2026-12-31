@@ -1,31 +1,82 @@
 //! Partage d'écran natif (prototype EST-18) : la source choisie dans la liste Estompe est capturée ici, encodée en H.264
 //! sur la carte graphique (`replay::diffusion`) ou, en repli, convertie en I420 par le processeur (`capture::run`), puis
-//! publiée par un second participant LiveKit `<userId>#screen`, sans repasser par le webview. Windows, cible MSVC et feature `livekit-native` uniquement ; ailleurs, les commandes
-//! renvoient une erreur et l'interface garde le partage du webview.
+//! publiée par un second participant LiveKit `<userId>#screen`, sans repasser par le webview. Windows (cible MSVC) et Mac (`screen_mac`), avec la
+//! feature `livekit-native` ; ailleurs, les commandes renvoient une erreur et l'interface garde le partage du webview.
 
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
 /// Drapeau d'arrêt du partage en cours.
 #[derive(Default)]
-#[cfg_attr(not(all(windows, feature = "livekit-native")), allow(dead_code))] // lu seulement par le partage natif
+#[cfg_attr(not(all(any(windows, target_os = "macos"), feature = "livekit-native")), allow(dead_code))] // lu seulement par le partage natif
 pub struct ScreenNative(Mutex<Option<Arc<AtomicBool>>>);
+
+#[cfg(all(any(windows, target_os = "macos"), feature = "livekit-native"))]
+pub(crate) mod commun {
+    use super::*;
+    pub use crate::publication::publier_image;
+    use livekit::options::TrackPublishOptions;
+    use livekit::track::{LocalAudioTrack, LocalTrack, TrackSource};
+    use livekit::webrtc::audio_source::native::NativeAudioSource;
+    use livekit::webrtc::audio_source::{AudioSourceOptions, RtcAudioSource};
+    use livekit::Room;
+    use std::sync::atomic::Ordering;
+
+    pub const RATE: u32 = 48_000;
+    pub const CHANNELS: u32 = 2;
+    pub const FRAME: usize = (RATE / 100) as usize; // 10 ms par canal : taille imposée à la source sans file d'attente
+
+    pub fn source_son() -> NativeAudioSource {
+        NativeAudioSource::new(AudioSourceOptions::default(), RATE, CHANNELS, 0) // sans traitement : c'est du son d'application
+    }
+
+    pub async fn publier_son(room: &Room, source: NativeAudioSource) -> Result<(), String> {
+        let track = LocalAudioTrack::create_audio_track("écran (son)", RtcAudioSource::Native(source));
+        room.local_participant()
+            .publish_track(LocalTrack::Audio(track), TrackPublishOptions { source: TrackSource::ScreenshareAudio, ..Default::default() })
+            .await
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+
+    pub fn fin_sans_demande(app: &tauri::AppHandle, flag: &Arc<AtomicBool>) {
+        use tauri::{Emitter, Manager};
+        let state = app.state::<ScreenNative>();
+        let courant = state.0.lock().ok().is_some_and(|mut g| g.as_ref().is_some_and(|f| Arc::ptr_eq(f, flag)) && g.take().is_some());
+        if courant {
+            crate::debuglog::log("info", "natif/partage", "arrêt de la source");
+            let _ = app.emit("partage-natif-fin", ());
+        }
+    }
+
+    pub fn retenir(state: &ScreenNative, flag: Arc<AtomicBool>) -> Result<(), String> {
+        *state.0.lock().map_err(|e| e.to_string())? = Some(flag);
+        Ok(())
+    }
+
+    pub fn stop(state: &ScreenNative) {
+        if let Some(flag) = state.0.lock().ok().and_then(|mut g| g.take()) {
+            flag.store(true, Ordering::Relaxed);
+        }
+    }
+}
+
+#[cfg(all(target_os = "macos", feature = "livekit-native"))]
+use crate::screen_mac as imp;
 
 #[cfg(all(windows, feature = "livekit-native"))]
 mod imp {
+    pub use super::commun::stop;
+    use super::commun::*;
     use super::*;
     use std::sync::atomic::{AtomicU32, Ordering};
     use std::time::{Duration, Instant};
 
-    use livekit::options::{TrackPublishOptions, VideoCodec, VideoEncoding};
-    use livekit::track::{LocalAudioTrack, LocalTrack, LocalVideoTrack, TrackSource};
     use livekit::webrtc::native::yuv_helper::abgr_to_i420;
-    use livekit::webrtc::prelude::{I420Buffer, RtcVideoSource, VideoEncoderBackend, VideoFrame, VideoResolution, VideoRotation};
+    use livekit::webrtc::prelude::{I420Buffer, VideoEncoderBackend, VideoFrame, VideoResolution, VideoRotation};
     use livekit::webrtc::audio_frame::AudioFrame;
     use livekit::webrtc::audio_source::native::NativeAudioSource;
-    use livekit::webrtc::audio_source::{AudioSourceOptions, RtcAudioSource};
     use livekit::webrtc::video_source::native::NativeVideoSource;
-    use livekit::{Room, RoomOptions};
 
     /// Image RGBA (octets R, G, B, A, soit « ABGR » pour libyuv) en I420, ramenée à `max_h` pixels de haut si besoin (0 = taille d'origine).
     fn to_i420(img: &image::RgbaImage, max_h: u32) -> I420Buffer {
@@ -40,10 +91,6 @@ mod imp {
             buf
         }
     }
-
-    const RATE: u32 = 48_000;
-    const CHANNELS: u32 = 2;
-    const FRAME: usize = (RATE / 100) as usize; // 10 ms par canal : taille imposée à la source sans file d'attente
 
     /// Son du partage (EST-52) : « process loopback » WASAPI (`son_wasapi::capturer`), converti en trames de 10 ms (PCM 16 bits) pour `source`.
     /// Fenêtre : le son de son processus (et de ses enfants) seul. Écran : tout le système sauf le processus navigateur de WebView2
@@ -138,44 +185,25 @@ mod imp {
                 (NativeVideoSource::new(VideoResolution { width: 1920, height: 1080 }, !motion), None, format!("encodage logiciel ({e}), encodeurs {encodeurs:?}"))
             }
         };
-        let mut options = RoomOptions::default();
-        options.auto_subscribe = false;
-        let (room, _events) = Room::connect(&url, &token, options).await.map_err(|e| e.to_string())?;
-        let track = LocalVideoTrack::create_video_track("écran", RtcVideoSource::Native(source.clone()));
-        room.local_participant()
-            .publish_track(LocalTrack::Video(track), TrackPublishOptions {
-                    source: TrackSource::Screenshare,
-                    video_codec: VideoCodec::H264,
-                    simulcast: false,
-                    video_encoding: Some(VideoEncoding { max_bitrate: bitrate, max_framerate: fps as f64 }),
-                    video_encoder: if chaine.is_some() { VideoEncoderBackend::PreEncoded } else { VideoEncoderBackend::Hardware },
-                    ..Default::default()
-                })
-            .await
-            .map_err(|e| e.to_string())?;
+        let encodeur = if chaine.is_some() { VideoEncoderBackend::PreEncoded } else { VideoEncoderBackend::Hardware };
+        let room = publier_image(&url, &token, source.clone(), fps, bitrate, encodeur).await?;
 
         if audio {
             let (pid, include) = crate::capture::window_pid(&id).map_or((voix.unwrap_or_else(std::process::id), false), |p| (p, true));
-            let source = NativeAudioSource::new(AudioSourceOptions::default(), RATE, CHANNELS, 0); // sans traitement : c'est du son d'application
-            let track = LocalAudioTrack::create_audio_track("écran (son)", RtcAudioSource::Native(source.clone()));
+            let source = source_son();
+            let sortie = source.clone();
             let (tx, rx) = std::sync::mpsc::channel();
             let flag = stop_flag.clone();
-            std::thread::spawn(move || capture_audio(pid, include, source, flag, tx));
+            std::thread::spawn(move || capture_audio(pid, include, sortie, flag, tx));
             let opened = rx.recv().map_err(|e| e.to_string()).and_then(|r| r);
             if let Err(e) = opened {
                 stop_flag.store(true, Ordering::Relaxed);
                 let _ = room.close().await;
                 return Err(format!("capture du son impossible (Windows 10 2004 ou plus requis) : {e}"));
             }
-            room.local_participant()
-                .publish_track(LocalTrack::Audio(track), TrackPublishOptions { source: TrackSource::ScreenshareAudio, ..Default::default() })
-                .await
-                .map_err(|e| {
-                    stop_flag.store(true, Ordering::Relaxed);
-                    e.to_string()
-                })?;
+            publier_son(&room, source).await.inspect_err(|_| stop_flag.store(true, Ordering::Relaxed))?;
         }
-        *state.0.lock().map_err(|e| e.to_string())? = Some(stop_flag.clone());
+        retenir(state, stop_flag.clone())?;
         if let Some(chaine) = chaine {
             tauri::async_runtime::spawn(async move {
                 let drapeau = stop_flag.clone();
@@ -227,16 +255,6 @@ mod imp {
         Ok(mode)
     }
 
-    fn fin_sans_demande(app: &tauri::AppHandle, flag: &Arc<AtomicBool>) {
-        use tauri::{Emitter, Manager};
-        let state = app.state::<ScreenNative>();
-        let courant = state.0.lock().ok().is_some_and(|mut g| g.as_ref().is_some_and(|f| Arc::ptr_eq(f, flag)) && g.take().is_some());
-        if courant {
-            crate::debuglog::log("info", "natif/partage", "arrêt de la source");
-            let _ = app.emit("partage-natif-fin", ());
-        }
-    }
-
     /// Processus navigateur de WebView2 : c'est lui (et ses processus audio) qui joue le son de l'appel.
     pub async fn processus_voix(fenetre: &tauri::WebviewWindow) -> Option<u32> {
         let (tx, rx) = std::sync::mpsc::channel();
@@ -249,15 +267,9 @@ mod imp {
             .ok()?;
         tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(Duration::from_secs(2)).ok().flatten()).await.ok().flatten()
     }
-
-    pub fn stop(state: &ScreenNative) {
-        if let Some(flag) = state.0.lock().ok().and_then(|mut g| g.take()) {
-            flag.store(true, Ordering::Relaxed);
-        }
-    }
 }
 
-#[cfg(not(all(windows, feature = "livekit-native")))]
+#[cfg(not(all(any(windows, target_os = "macos"), feature = "livekit-native")))]
 mod imp {
     use super::*;
     #[allow(clippy::too_many_arguments)]

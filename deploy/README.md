@@ -49,8 +49,9 @@ flowchart TB
 | `plbls-net` | `applis/`, `redis` et `keycloak` |
 | `postgres-net` | `postgres`, `arr-postgres` et ceux qui y ont une base |
 | `redis-net` | `redis`, `auth-gateway`, `aegis`, `estompe-api`, `entracte-api`, `escale-api`, `sablier-api` |
-| `PROXY_NETWORK` | `auth-gateway`, `livekit` et `keycloak` |
-| `MEDIAS_NETWORK` | la stack média, `entracte-api` et `regie-api` |
+| `web` (proxy) | `keycloak` |
+| `medias-net` | la stack média, `entracte-api` et `regie-api` |
+| `coolify` | `taniere`, pour joindre Coolify |
 | `prive-net` | les interfaces privées des outils : Radarr, Sonarr, Prowlarr, qBittorrent |
 
 Le [script du VPS](vps/README.md) les crée. Aucun service n'en attend un autre pour démarrer.
@@ -87,10 +88,10 @@ flowchart LR
 ```
 
 - `qbittorrent.yml` réunit gluetun, qBittorrent et cross-seed : qBittorrent n'a pas d'autre réseau que celui du VPN. Les autres l'appellent toujours `qbittorrent:8080`.
-- Radarr, Sonarr et qBittorrent voient `MEDIAS_DOSSIER` au même endroit, `/data`. Deux montages séparés empêcheraient les liens physiques et doubleraient la place prise.
+- Radarr, Sonarr et qBittorrent voient `/mnt/nas` au même endroit, `/data`. Deux montages séparés empêcheraient les liens physiques et doubleraient la place prise.
 - Une version ne redescend pas : Radarr, Sonarr et Prowlarr font évoluer leur base au démarrage.
 - `arr-postgres` neuf : créer les comptes `radarr` et `sonarr`, et leurs bases `-main` et `-log`, avant de les démarrer.
-- Réglages de Recyclarr et de cross-seed : [`recyclarr.yml`](medias/recyclarr/recyclarr.yml) et [`config.cjs`](medias/cross-seed/config.cjs), dans leur image. Au démarrage, elle les remet dans `/config`. Aucun fichier à poser sur le serveur, `CROSS_SEED_DOSSIER` ne garde que la base.
+- Réglages de Recyclarr et de cross-seed : [`recyclarr.yml`](medias/recyclarr/recyclarr.yml) et [`config.cjs`](medias/cross-seed/config.cjs), dans leur image. Au démarrage, elle les remet dans `/config`. Aucun fichier à poser sur le serveur, `/home/plbls/cross-seed` ne garde que la base.
 
 ### Redis
 
@@ -141,7 +142,7 @@ Une ligne JSON par évènement (`api/commun/src/journal.rs`), filtrée par `RUST
 
 ### Volumes
 
-Ils prennent le nom du projet Compose (`docker volume ls`). Exceptions : `valhalla-data`, partagé avec `escale-api`, garde ce nom, ou celui de `VALHALLA_VOLUME` ; Redis et les outils médias reprennent un volume existant (`REDIS_VOLUME`, `MEDIAS_VOLUMES`), et refusent de démarrer s'il manque.
+Ils prennent le nom du projet Compose (`docker volume ls`). Exceptions : `valhalla-data`, partagé avec `escale-api`, garde ce nom ; Redis et les outils médias reprennent un volume existant, nommé dans leur compose, et refusent de démarrer s'il manque. Noms et dossiers y sont en clair : un autre serveur les change là.
 
 ```sh
 docker run --rm -v <ancien>:/de -v <nouveau>:/vers alpine cp -a /de/. /vers/

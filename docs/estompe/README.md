@@ -9,7 +9,7 @@ Messagerie écrite et vocale : messages privés, serveurs, salons texte, vocaux 
 | code de l'API, ajouter un bloc | [api/estompe](../../api/estompe/README.md) |
 | code de l'interface | [web/plbls](../../web/plbls/README.md) |
 | apparence | [direction-artistique.md](direction-artistique.md) |
-| apps Windows, Mac, Android | [apps-natives.md](apps-natives.md) |
+| apps Windows, Mac, Linux, Android | [apps-natives.md](apps-natives.md) |
 | Atelier, proposer une modification | [atelier.md](atelier.md) |
 | statistiques | [sablier.md](sablier.md) |
 | dictée vocale | [dictee.md](dictee.md) |

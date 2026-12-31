@@ -33,7 +33,7 @@
   // Partage déjà en cours : la fenêtre ne règle que la qualité, appliquée à la volée.
   const live = $derived(kind === 'screen' && voice.screen)
 
-  // --- liste maison des écrans et fenêtres (app Windows) ---
+  // --- liste maison des écrans et fenêtres (apps de bureau) ---
   const sourceStep = $derived(kind === 'screen' && !live && voice.step === 'source')
   let sources = $state<CaptureSource[]>([])
   let thumbs = $state<Record<string, string>>({})
@@ -61,7 +61,8 @@
         }
       }))
     } catch {
-      if (mine === round) loadError = "Impossible de lister les écrans et fenêtres."
+      if (mine === round && platform.capture!.repli) { close(); return void voice.pickScreen('system') }
+      if (mine === round) loadError = `Impossible de lister les écrans et fenêtres.${platform.capture!.aide ?? ''}`
     } finally {
       if (mine === round) loading = false
     }
@@ -93,10 +94,10 @@
         </div>
         <div class="src-grid">
           {#each sources.filter((s) => s.kind === tab) as s (s.id)}
-            <button class="src-card" onclick={() => voice.chooseSource(s)} title={s.title}>
+            <button class="src-card" onclick={() => void voice.chooseSource(s)} title={s.title}>
               <span class="src-thumb">{#if thumbs[s.id]}<img src={thumbs[s.id]} alt="" />{:else}<Loader size="sm" />{/if}</span>
               <strong class="v-ell">{s.title}</strong>
-              <span class="small v-mute v-ell">{s.app || `${s.width} × ${s.height}`}</span>
+              <span class="small v-mute v-ell">{s.app || (s.width ? `${s.width} × ${s.height}` : '')}</span>
             </button>
           {:else}
             {#if !loading}<p class="v-mute small">{tab === 'screen' ? 'Aucun écran trouvé.' : 'Aucune fenêtre trouvée.'}</p>{/if}
@@ -104,15 +105,15 @@
         </div>
         {#if loadError || voice.error}<p class="picker-err-line small" role="alert">{loadError || voice.error}</p>{/if}
         <div class="row picker-actions">
-          <Bouton variante="contour" onclick={() => void voice.pickScreen('system')} title="Si la liste ne montre pas ce que tu cherches">Choisir autrement</Bouton>
+          {#if !platform.capture?.designer}<Bouton variante="contour" onclick={() => void voice.pickScreen('system')} title="Si la liste ne montre pas ce que tu cherches">Choisir autrement</Bouton>{/if}
           <Bouton variante="contour" onclick={() => void loadSources()}>Actualiser</Bouton>
           <Bouton variante="contour" onclick={close}>Annuler</Bouton>
         </div>
       {:else if kind === 'screen'}
         {#if !live}
           {#if voice.nativeSource}
-            <p class="small"><strong>{voice.nativeSource.title}</strong> · {voice.nativeSource.width} × {voice.nativeSource.height} · {prefs.screenAudio ? 'avec le son' : 'sans le son'}</p>
-            <Interrupteur bind:checked={prefs.screenAudio} onchange={() => prefs.save()}>{voice.nativeSource.kind === 'window' ? 'Partager le son de cette fenêtre' : "Partager le son de l'ordinateur (sans la voix des participants)"}</Interrupteur>
+            <p class="small"><strong>{voice.nativeSource.title}</strong> · {voice.nativeSource.width} × {voice.nativeSource.height} · {prefs.screenAudio && !platform.capture?.sansSon ? 'avec le son' : 'sans le son'}</p>
+            {#if !platform.capture?.sansSon}<Interrupteur bind:checked={prefs.screenAudio} onchange={() => prefs.save()}>{voice.nativeSource.kind === 'window' ? 'Partager le son de cette fenêtre' : "Partager le son de l'ordinateur (sans la voix des participants)"}</Interrupteur>{/if}
           {:else}
             <div class="picker-preview">
               <video bind:this={shot} autoplay muted playsinline aria-label="Aperçu du partage"></video>

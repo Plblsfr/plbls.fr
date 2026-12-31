@@ -2,6 +2,7 @@ import type { Platform } from '../../../../web/socle/lib/platform'
 import { setupLinks } from '../../crates/core/ts/liens'
 import { debugStore, invoke } from '../../crates/core/ts/tauri'
 import { auth } from '../../windows/src/auth'
+import { capture } from '../../windows/src/capture'
 import { enregistrementWindows } from '../../windows/src/enregistrement'
 import { globalPtt } from '../../windows/src/ptt-global.svelte'
 import { updates } from '../../windows/src/updates'
@@ -22,6 +23,7 @@ export const platform: Platform = {
   },
   auth,
   notifications,
+  capture: { ...capture, aide: ' Autorise Plbls dans Réglages Système › Confidentialité et sécurité › Enregistrement de l’écran, puis relance l’app.' },
   globalPtt,
   debugStore,
   spaces: [],

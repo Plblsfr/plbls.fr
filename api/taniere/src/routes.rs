@@ -10,10 +10,12 @@ use serde_json::json;
 use tower_http::services::{ServeDir, ServeFile};
 
 use crate::{
-    appareils, attente, deploiement,
+    appareils, attente, composes, deploiement,
     entree::{self, Entrant, Garde},
+    essais,
     etat::AppState,
-    interne, relais, signalements, variables, verrou,
+    interne, postgres, relais, sauvegardes, serveurs, services, signalements, terminal, variables,
+    verrou,
 };
 
 pub struct Route {
@@ -147,6 +149,104 @@ pub fn table(capture_max: usize) -> Vec<Entree> {
             admin(),
             post(deploiement::arreter),
         ),
+        entree(Method::GET, "/api/composes", admin(), get(composes::lister)),
+        entree(Method::GET, "/api/serveurs", admin(), get(serveurs::lister)),
+        entree(
+            Method::PUT,
+            "/api/serveurs/{uuid}/menage",
+            Garde::AdminProuve,
+            put(serveurs::regler_menage),
+        ),
+        entree(
+            Method::POST,
+            "/api/serveurs/{uuid}/menage",
+            admin(),
+            post(serveurs::faire_menage),
+        ),
+        entree(
+            Method::GET,
+            "/api/serveurs/{uuid}/proxy",
+            Garde::AdminProuve,
+            get(serveurs::lire_proxy),
+        ),
+        entree(
+            Method::PUT,
+            "/api/serveurs/{uuid}/proxy",
+            Garde::AdminProuve,
+            put(serveurs::ecrire_proxy),
+        ),
+        entree(
+            Method::POST,
+            "/api/serveurs/{uuid}/proxy/redemarrer",
+            Garde::AdminProuve,
+            post(serveurs::redemarrer_proxy),
+        ),
+        entree(
+            Method::GET,
+            "/api/services/{genre}/{uuid}",
+            admin(),
+            get(services::lire),
+        ),
+        entree(
+            Method::GET,
+            "/api/services/{genre}/{uuid}/journal",
+            admin(),
+            get(services::journal),
+        ),
+        entree(
+            Method::POST,
+            "/api/services/{genre}/{uuid}/action",
+            admin(),
+            post(services::agir),
+        ),
+        entree(
+            Method::POST,
+            "/api/services/{genre}/{uuid}/commande",
+            Garde::AdminProuve,
+            post(services::commander),
+        ),
+        entree(
+            Method::GET,
+            "/api/services/{genre}/{uuid}/commande/{tache}",
+            admin(),
+            get(services::resultat),
+        ),
+        entree(
+            Method::GET,
+            "/api/services/{genre}/{uuid}/volumes",
+            admin(),
+            get(sauvegardes::lister),
+        ),
+        entree(
+            Method::PUT,
+            "/api/services/{genre}/{uuid}/volumes/{id}",
+            admin(),
+            put(sauvegardes::programmer),
+        ),
+        entree(
+            Method::POST,
+            "/api/services/{genre}/{uuid}/volumes/{id}/copie",
+            admin(),
+            post(sauvegardes::copier),
+        ),
+        entree(
+            Method::GET,
+            "/api/terminal",
+            Garde::AdminProuve,
+            get(terminal::lire),
+        ),
+        entree(
+            Method::GET,
+            "/api/terminal/session",
+            Garde::AdminProuve,
+            get(terminal::ouvrir),
+        ),
+        entree(
+            Method::POST,
+            "/api/composes",
+            admin(),
+            post(composes::enregistrer),
+        ),
         entree(
             Method::GET,
             "/api/variables",
@@ -176,6 +276,43 @@ pub fn table(capture_max: usize) -> Vec<Entree> {
             "/api/variables/reglages/{cle}",
             admin(),
             put(variables::regler),
+        ),
+        entree(Method::GET, "/api/postgres", admin(), get(postgres::lister)),
+        entree(
+            Method::GET,
+            "/api/postgres/{serveur}/{base}",
+            admin(),
+            get(postgres::schemas),
+        ),
+        entree(
+            Method::POST,
+            "/api/postgres/{serveur}/{base}",
+            Garde::AdminProuve,
+            post(postgres::executer),
+        ),
+        entree(
+            Method::GET,
+            "/api/postgres/{serveur}/{base}/{schema}/{table}",
+            admin(),
+            get(postgres::table),
+        ),
+        entree(
+            Method::GET,
+            "/api/postgres/{serveur}/{base}/{schema}/{table}/lignes",
+            admin(),
+            get(postgres::lignes),
+        ),
+        entree(
+            Method::GET,
+            "/api/essais/{serveur}",
+            admin(),
+            get(essais::lire),
+        ),
+        entree(
+            Method::POST,
+            "/api/essais/{serveur}",
+            Garde::AdminProuve,
+            post(essais::lancer),
         ),
         entree(
             Method::POST,
@@ -279,7 +416,7 @@ fn servies(state: &AppState, publiques: bool) -> Router<AppState> {
         .filter(|(route, _)| match route.garde {
             Garde::Public(_) => true,
             Garde::Connecte | Garde::AdminDepuisPlbls => publiques,
-            Garde::Admin | Garde::AdminVerrouille => !publiques,
+            Garde::Admin | Garde::AdminProuve | Garde::AdminVerrouille => !publiques,
         })
         .fold(Router::new(), |r, (route, mr)| {
             let garde = (state.clone(), route.garde);

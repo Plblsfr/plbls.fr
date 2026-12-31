@@ -9,13 +9,10 @@ services:
     tmpfs: [/tmp]
     env_file: .env
     expose: ["8080"]
-    networks: [plbls-net, redis-net, proxy]
+    networks: [plbls-net, redis-net]
 
 networks:
   plbls-net:
     external: true
   redis-net:
     external: true
-  proxy:
-    external: true
-    name: ${PROXY_NETWORK:?PROXY_NETWORK est obligatoire (réseau du reverse proxy, où est aussi Keycloak)}

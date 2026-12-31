@@ -6,7 +6,7 @@ use std::{
 use axum::http::StatusCode;
 use serde_json::{Value, json};
 
-use crate::testutil::{EntetesFaux, Env, PLBLS, Rep, Requete, URL, env_avec, requete};
+use crate::testutil::{EntetesFaux, Env, PLBLS, Rep, Requete, URL, env_avec, faux, requete};
 
 type Reponse = (u16, EntetesFaux, Vec<u8>);
 
@@ -58,6 +58,8 @@ async fn une_session_ouverte_ne_suffit_pas_sans_deverrouiller() {
         for (methode, chemin) in [
             ("GET", "/api/moi"),
             ("GET", "/api/variables"),
+            ("GET", "/api/composes"),
+            ("POST", "/api/composes"),
             ("POST", "/api/deploiement/arreter"),
             ("GET", "/api/aegis/v1/admin/roles"),
             ("DELETE", "/api/aegis/v1/admin/bindings/1"),
@@ -405,6 +407,18 @@ async fn cinq_signalements_par_heure_et_preflight_reserve_a_plbls() {
         StatusCode::TOO_MANY_REQUESTS
     );
     assert_eq!(signaler(&e, "bruno", "1").await.statut, StatusCode::CREATED);
+    let suppression =
+        json!({"title": "Supprimer mon compte", "description": "Demande", "category": "compte"});
+    let r = e
+        .appel(
+            "bruno",
+            "POST",
+            "/api/signalements",
+            Some(PLBLS),
+            Some(&suppression),
+        )
+        .await;
+    assert_eq!(r.statut, StatusCode::CREATED);
     let options = |chemin: &'static str, origine: &'static str| {
         let e = &e;
         async move { e.appel("", "OPTIONS", chemin, Some(origine), None).await }
@@ -864,4 +878,979 @@ async fn les_reglages_des_variables_sont_gardes() {
     let v = e.get("root", "/api/variables").await.json();
     assert_eq!(v["rotations"], json!({"A_TOKEN": 30}));
     assert_eq!((&v["sites"], &v["groups"]), (&sites, &groupes));
+}
+
+#[tokio::test]
+async fn un_compose_se_compare_puis_s_ecrit_dans_coolify() {
+    const VIEUX: &str = "services:\n  aegis:\n    image: x:1\n    networks: [n, local]\nnetworks:\n  n:\n  local:\n";
+    const NEUF: &str = "services:\n  aegis:\n    image: x:2\n    environment:\n      A: ${A_CLE:?absente}\n    networks: [n]\nnetworks:\n  n:\n";
+    struct Faux {
+        composes: std::collections::BTreeMap<String, String>,
+        cle: &'static str,
+        neuf: String,
+        refus: bool,
+    }
+    let faux = Arc::new(Mutex::new(Faux {
+        composes: [("aegis", VIEUX), ("vigie", NEUF)]
+            .map(|(s, c)| (s.to_string(), c.to_string()))
+            .into(),
+        cle: "",
+        neuf: NEUF.into(),
+        refus: false,
+    }));
+    let f = faux.clone();
+    let Some(e) = env_avec(move |r| {
+        let mut f = f.lock().unwrap();
+        match (r.methode.as_str(), r.chemin.as_str()) {
+            (_, "/contents/variables.toml" | "/contents/plbls.env") => (200, vec![], vec![]),
+            (_, "/git/trees/main") => rend(&json!({"tree": [
+                {"path": "deploy"}, {"path": "deploy/dev/compose.yml"},
+                {"path": "deploy/applis/aegis.yml"}, {"path": "deploy/applis/vigie.yml"},
+                {"path": "deploy/medias/radarr.yml"}
+            ]})),
+            (_, "/contents/deploy/applis/aegis.yml" | "/contents/deploy/applis/vigie.yml") => {
+                assert_eq!(r.query, "ref=main");
+                (200, vec![], f.neuf.clone().into_bytes())
+            }
+            (_, "/api/v1/applications") => rend(&json!([])),
+            (_, "/api/v1/services") => {
+                let l: Vec<Value> = f
+                    .composes
+                    .iter()
+                    .map(|(s, c)| json!({"uuid": s, "name": s, "docker_compose_raw": c}))
+                    .collect();
+                rend(&json!(l))
+            }
+            ("GET", c) if c.ends_with("/envs") => {
+                rend(&json!([{"uuid": "a", "key": "A_CLE", "value": f.cle}]))
+            }
+            ("PATCH", "/api/v1/services/aegis") if f.refus => (
+                422,
+                vec![],
+                br#"{"errors":{"docker_compose_raw":["chemin variable"]}}"#.to_vec(),
+            ),
+            ("PATCH", "/api/v1/services/aegis") => {
+                use base64::Engine;
+                let corps = r.json();
+                assert_eq!(corps.as_object().unwrap().len(), 1);
+                let c = base64::engine::general_purpose::STANDARD
+                    .decode(corps["docker_compose_raw"].as_str().unwrap())
+                    .unwrap();
+                f.composes
+                    .insert("aegis".into(), String::from_utf8(c).unwrap());
+                rend(&json!({"uuid": "aegis"}))
+            }
+            _ => (404, vec![], vec![]),
+        }
+    })
+    .await
+    else {
+        return;
+    };
+    let lire = || async {
+        let r = e.get("root", "/api/composes").await;
+        assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+        r.json()
+    };
+    let ecrire = |seen: Value| {
+        let e = &e;
+        async move {
+            let corps = json!({ "seen": seen });
+            e.envoyer("root", "POST", "/api/composes", &corps).await
+        }
+    };
+    let v = lire().await;
+    assert_eq!(v["absent"], json!(["radarr"]));
+    assert_eq!(v["composes"].as_array().unwrap().len(), 1);
+    let c = &v["composes"][0];
+    assert_eq!(
+        (&c["service"], &c["lost"], &c["missing"]),
+        (&json!("aegis"), &json!(["réseau local"]), &json!(["A_CLE"]))
+    );
+    let vu = json!({ "aegis": c["seen"] });
+    let r = ecrire(vu.clone()).await;
+    assert_eq!(r.statut, StatusCode::BAD_REQUEST);
+    assert!(r.texte().contains("A_CLE"));
+
+    faux.lock().unwrap().cle = "x";
+    faux.lock().unwrap().refus = true;
+    let r = ecrire(vu.clone()).await;
+    assert_eq!(r.statut, StatusCode::BAD_GATEWAY);
+    assert!(r.texte().contains("chemin variable"), "{}", r.texte());
+    faux.lock().unwrap().refus = false;
+
+    faux.lock().unwrap().neuf = NEUF.replace("x:2", "x:3");
+    assert_eq!(ecrire(vu.clone()).await.statut, StatusCode::CONFLICT);
+    faux.lock().unwrap().neuf = NEUF.into();
+    for refuse in [json!({}), json!({"radarr": ""}), json!({"inconnu": ""})] {
+        assert_eq!(ecrire(refuse).await.statut, StatusCode::BAD_REQUEST);
+    }
+    assert_eq!(faux.lock().unwrap().composes["aegis"], VIEUX);
+
+    assert_eq!(ecrire(vu).await.statut, StatusCode::NO_CONTENT);
+    assert_eq!(faux.lock().unwrap().composes["aegis"], NEUF);
+    let v = lire().await;
+    assert_eq!(
+        (&v["composes"], &v["pending"]),
+        (&json!([]), &json!(["aegis"]))
+    );
+}
+
+#[tokio::test]
+async fn postgres_se_lit_librement_et_se_modifie_avec_une_preuve() {
+    let Some(mut e) = env().await else { return };
+    let s = &e.state.config().postgres[0];
+    let base = s.options.get_database().unwrap().to_string();
+    let racine = format!("/api/postgres/{}/{base}", s.nom);
+    let sql = async |e: &Env, sql: &str, write: bool| {
+        let corps = json!({"sql": sql, "write": write});
+        e.envoyer("root", "POST", &racine, &corps).await
+    };
+    let r = sql(
+        &e,
+        r#"CREATE SCHEMA "Mon ""coin"; CREATE TYPE humeur AS ENUM ('bien', 'mal');
+        CREATE TABLE "Mon ""coin"."Té/st" (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, "a""b" text, h humeur, prix numeric(6,2) DEFAULT 1.5);
+        INSERT INTO "Mon ""coin"."Té/st" ("a""b", h) VALUES ('50% d''eau', 'bien'), (NULL, 'mal'), (repeat('é', 500), NULL);
+        SELECT id, h, prix FROM "Mon ""coin"."Té/st" ORDER BY id LIMIT 1"#,
+        true,
+    )
+    .await;
+    assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+    let r = r.json();
+    assert_eq!(r[3]["affected"], 3);
+    assert_eq!(
+        (&r[4]["columns"], &r[4]["rows"]),
+        (&json!(["id", "h", "prix"]), &json!([["1", "bien", "1.50"]]))
+    );
+
+    let l = e.get("root", "/api/postgres").await.json();
+    let bases = l[0]["databases"].as_array().unwrap();
+    assert!(bases.iter().any(|b| b["name"] == base.as_str()));
+    let l = e.get("root", &racine).await.json();
+    let coin = l
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["name"] == "Mon \"coin");
+    assert_eq!(coin.unwrap()["tables"][0]["name"], "Té/st");
+    assert_eq!(coin.unwrap()["tables"][0]["kind"], "r");
+
+    let table = format!("{racine}/Mon%20%22coin/T%C3%A9%2Fst");
+    let t = e.get("root", &table).await.json();
+    assert_eq!(t["key"], json!(["id"]));
+    assert_eq!(
+        t["columns"][3],
+        json!({"name": "prix", "type": "numeric(6,2)", "required": false, "default": "1.5", "computed": false, "automatic": false})
+    );
+    assert_eq!(t["columns"][0]["computed"], true);
+
+    let lire = async |q: &str| {
+        let r = e.get("root", &format!("{table}/lignes?{q}")).await;
+        assert_eq!(r.statut, StatusCode::OK, "{q} {}", r.texte());
+        r.json()
+    };
+    let ids = |v: &Value| {
+        let lignes = v["rows"].as_array().unwrap().iter();
+        lignes
+            .map(|l| l[0].as_str().unwrap().to_string())
+            .collect::<Vec<_>>()
+    };
+    let l = lire("").await;
+    assert_eq!(ids(&l), ["1", "2", "3"]);
+    assert_eq!(
+        (&l["rows"][1][1], &l["more"]),
+        (&Value::Null, &json!(false))
+    );
+    assert_eq!(l["rows"][2][1].as_str().unwrap().chars().count(), 201);
+    assert_eq!(ids(&lire("sort=id&desc=true").await), ["3", "2", "1"]);
+    assert_eq!(ids(&lire("q=50%25").await), ["1"]);
+    assert_eq!(ids(&lire("q=5%25u").await), Vec::<String>::new());
+    let entiere = lire("key=%7B%22id%22%3A%223%22%7D").await;
+    assert_eq!(entiere["rows"][0][1], "é".repeat(500));
+    for (chemin, statut) in [
+        (format!("{table}/lignes?sort=x%22"), StatusCode::BAD_REQUEST),
+        (
+            format!("{table}/lignes?key=%7B%22x%22%3A%221%22%7D"),
+            StatusCode::BAD_REQUEST,
+        ),
+        (format!("{racine}/public/absente"), StatusCode::NOT_FOUND),
+        ("/api/postgres/ailleurs/x".into(), StatusCode::NOT_FOUND),
+    ] {
+        assert_eq!(e.get("root", &chemin).await.statut, statut, "{chemin}");
+    }
+
+    sql(
+        &e,
+        "CREATE TABLE longue (cle text PRIMARY KEY); INSERT INTO longue VALUES (repeat('a', 500))",
+        true,
+    )
+    .await;
+    let r = e
+        .get("root", &format!("{racine}/public/longue/lignes"))
+        .await;
+    assert_eq!(r.json()["rows"][0][0], "a".repeat(500));
+
+    let r = sql(&e, "DROP TABLE appareils", false).await;
+    assert_eq!(
+        (r.statut, r.json()["message"].as_str()),
+        (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Some("En lecture seule, rien ne peut être modifié.")
+        )
+    );
+    let r = sql(&e, "CREATE TABLE perdue (a int); SELECT 1/0", true).await;
+    assert_eq!(r.json()["message"], "division by zero");
+    let r = e.get("root", &format!("{racine}/public/perdue")).await;
+    assert_eq!(r.statut, StatusCode::NOT_FOUND);
+    let r = sql(&e, "SELECT generate_series(1, 1000)", false)
+        .await
+        .json();
+    assert_eq!(
+        (r[0]["rows"].as_array().unwrap().len(), &r[0]["more"]),
+        (100, &json!(true))
+    );
+
+    let mut cfg = e.state.config().clone();
+    cfg.preuve_minutes = 0;
+    e.app = crate::routes::routeur(crate::AppState::new(cfg, e.state.pool().clone()));
+    assert_eq!(
+        e.ouvrir("root", "123456").await.statut,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(e.get("root", &racine).await.statut, StatusCode::OK);
+    for write in [false, true] {
+        let r = sql(&e, "SELECT 1", write).await;
+        assert_eq!(
+            (r.statut, r.json()["error"].as_str()),
+            (StatusCode::FORBIDDEN, Some("proof_required"))
+        );
+    }
+}
+
+#[derive(Clone, Default)]
+struct SshFaux(Arc<Mutex<Vec<(u32, u32)>>>);
+
+impl russh::server::Handler for SshFaux {
+    type Error = russh::Error;
+
+    async fn auth_publickey(
+        &mut self,
+        compte: &str,
+        _: russh::server::VerifiedPublicKey<'_>,
+    ) -> Result<russh::server::Auth, Self::Error> {
+        Ok(if compte == "plbls" {
+            russh::server::Auth::Accept
+        } else {
+            russh::server::Auth::reject()
+        })
+    }
+
+    async fn channel_open_session(
+        &mut self,
+        _: russh::Channel<russh::server::Msg>,
+        reponse: russh::server::ChannelOpenHandle,
+        _: &mut russh::server::Session,
+    ) -> Result<(), Self::Error> {
+        reponse.accept().await;
+        Ok(())
+    }
+
+    async fn window_change_request(
+        &mut self,
+        _: russh::ChannelId,
+        colonnes: u32,
+        lignes: u32,
+        _: u32,
+        _: u32,
+        _: &mut russh::server::Session,
+    ) -> Result<(), Self::Error> {
+        self.0.lock().unwrap().push((colonnes, lignes));
+        Ok(())
+    }
+
+    async fn data(
+        &mut self,
+        canal: russh::ChannelId,
+        recu: &[u8],
+        session: &mut russh::server::Session,
+    ) -> Result<(), Self::Error> {
+        session.data(canal, [b"recu ", recu].concat())
+    }
+}
+
+type Prise =
+    tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
+
+struct Terminal {
+    hote: String,
+    tailles: SshFaux,
+}
+
+impl Terminal {
+    async fn regler(e: &mut Env, changer: impl FnOnce(&mut crate::Config)) -> Self {
+        let cle = |graine: u8| -> russh::keys::PrivateKey {
+            russh::keys::ssh_key::private::Ed25519Keypair::from_seed(&[graine; 32]).into()
+        };
+        let mut reglages = russh::server::Config::default();
+        reglages.keys = vec![cle(1)];
+        reglages.auth_rejection_time = std::time::Duration::ZERO;
+        let reglages = Arc::new(reglages);
+        let tailles = SshFaux::default();
+        let ssh = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let mut cfg = e.state.config().clone();
+        cfg.ssh = Ok(crate::config::Ssh {
+            hote: "127.0.0.1".into(),
+            port: ssh.local_addr().unwrap().port(),
+            compte: "plbls".into(),
+            cle: cle(2)
+                .to_openssh(russh::keys::ssh_key::LineEnding::LF)
+                .unwrap()
+                .to_string(),
+            empreinte: cle(1)
+                .public_key()
+                .fingerprint(russh::keys::HashAlg::Sha256)
+                .to_string(),
+        });
+        changer(&mut cfg);
+        let faux = tailles.clone();
+        tokio::spawn(async move {
+            while let Ok((flux, _)) = ssh.accept().await {
+                let (reglages, faux) = (reglages.clone(), faux.clone());
+                tokio::spawn(async move {
+                    if let Ok(s) = russh::server::run_stream(reglages, flux, faux).await {
+                        s.await.ok();
+                    }
+                });
+            }
+        });
+        e.app = crate::routes::routeur(crate::AppState::new(cfg, e.state.pool().clone()));
+        e.ouvrir("root", "123456").await;
+        let web = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let hote = web.local_addr().unwrap().to_string();
+        let app = e.app.clone();
+        tokio::spawn(async move { axum::serve(web, app).await });
+        Self { hote, tailles }
+    }
+
+    async fn joindre(&self, qui: &str, origine: &str) -> Result<Prise, u16> {
+        use tokio_tungstenite::tungstenite::{Error, client::IntoClientRequest};
+        let mut r = format!("ws://{}/api/terminal/session", self.hote)
+            .into_client_request()
+            .unwrap();
+        let cookie = format!("__Secure-plbls_sid={qui}");
+        r.headers_mut().insert("cookie", cookie.parse().unwrap());
+        r.headers_mut().insert("origin", origine.parse().unwrap());
+        match tokio_tungstenite::connect_async(r).await {
+            Ok((ws, _)) => Ok(ws),
+            Err(Error::Http(r)) => Err(r.status().as_u16()),
+            Err(e) => panic!("{e}"),
+        }
+    }
+}
+
+async fn recevoir(ws: &mut Prise) -> String {
+    use futures_util::StreamExt;
+    let recu = tokio::time::timeout(std::time::Duration::from_secs(20), ws.next()).await;
+    String::from_utf8_lossy(&recu.unwrap().unwrap().unwrap().into_data()).into_owned()
+}
+
+#[tokio::test]
+async fn le_terminal_relie_le_serveur_et_se_ferme_avec_le_verrou() {
+    use futures_util::SinkExt;
+    use tokio_tungstenite::tungstenite::Message;
+    let Some(mut e) = env().await else { return };
+    let absents = e.get("root", "/api/terminal").await.json();
+    assert_eq!(absents["missing"].as_array().unwrap().len(), 4);
+    let t = Terminal::regler(&mut e, |_| {}).await;
+    assert_eq!(
+        e.get("root", "/api/terminal").await.json()["missing"],
+        Value::Null
+    );
+    assert_eq!(t.joindre("root", "https://x.fr").await.err(), Some(403));
+    assert_eq!(t.joindre("camille", URL).await.err(), Some(401));
+    assert_eq!(t.joindre("alice", URL).await.err(), Some(403));
+    let mut ws = t.joindre("root", URL).await.unwrap();
+    ws.send(Message::text(r#"{"cols":120,"rows":40}"#))
+        .await
+        .unwrap();
+    ws.send(Message::binary(b"ls".to_vec())).await.unwrap();
+    assert_eq!(recevoir(&mut ws).await, "recu ls");
+    assert_eq!(*t.tailles.0.lock().unwrap(), [(120, 40)]);
+    e.appel("root", "DELETE", "/api/verrou", Some(URL), None)
+        .await;
+    assert!(recevoir(&mut ws).await.contains("verrouillée"));
+}
+
+#[tokio::test]
+async fn le_terminal_refuse_un_autre_serveur_et_une_vieille_preuve() {
+    let Some(mut e) = env().await else { return };
+    let t = Terminal::regler(&mut e, |c| {
+        c.ssh.as_mut().unwrap().empreinte = "SHA256:autre".into();
+    })
+    .await;
+    let mut ws = t.joindre("root", URL).await.unwrap();
+    assert!(
+        recevoir(&mut ws)
+            .await
+            .contains("n'a pas l'empreinte attendue")
+    );
+    let t = Terminal::regler(&mut e, |c| c.ssh.as_mut().unwrap().compte = "autre".into()).await;
+    let mut ws = t.joindre("root", URL).await.unwrap();
+    assert!(recevoir(&mut ws).await.contains("refuse la clé"));
+    let t = Terminal::regler(&mut e, |c| c.preuve_minutes = 0).await;
+    assert_eq!(t.joindre("root", URL).await.err(), Some(403));
+    assert_eq!(
+        e.get("root", "/api/terminal").await.json()["error"],
+        "proof_required"
+    );
+}
+
+fn coolify_services(vus: &Arc<Mutex<Vec<String>>>, r: &Requete) -> Reponse {
+    let mut vus = vus.lock().unwrap();
+    let chemin = r.chemin.strip_prefix("/api/v1").unwrap_or(&r.chemin);
+    let mut appel = format!("{} {chemin}", r.methode);
+    if !r.query.is_empty() {
+        appel = format!("{appel}?{}", r.query);
+    }
+    if r.methode != "GET" {
+        vus.push(appel.clone());
+    }
+    match appel.as_str() {
+        "GET /services/u1" => rend(&json!({"name": "plbls-escale", "status": "running:healthy",
+            "applications": [{"uuid": "c1", "name": "api", "status": "running:healthy", "secret": "x"}],
+            "databases": [{"uuid": "c2", "name": "base", "status": "exited"}]})),
+        "GET /services/u3" => rend(&json!({"name": "taniere", "status": "running"})),
+        "GET /services/u1/logs?lines=500&show_timestamps=true&sub_service_name=api" => {
+            rend(&json!({"logs": "bonjour"}))
+        }
+        "GET /services/u1/scheduled-tasks" => rend(
+            &json!([{"uuid": "vieille", "name": "Commande de Tanière"}, {"uuid": "sienne", "name": "Sauvegarde"}]),
+        ),
+        "POST /services/u1/scheduled-tasks" => {
+            let c = r.json();
+            assert_eq!(c["enabled"], false);
+            assert_eq!(c["container"], "api");
+            assert_eq!(c["timeout"], 600);
+            let id = if c["command"] == "rate" { "t2" } else { "t1" };
+            (201, vec![], json!({"uuid": id}).to_string().into())
+        }
+        "POST /services/u1/scheduled-tasks/t2/execute" => (500, vec![], vec![]),
+        "GET /services/u1/scheduled-tasks/t1/executions" => {
+            rend(&json!([{"status": "success", "message": "total 0"}]))
+        }
+        "GET /services/u1/scheduled-tasks/t0/executions" => rend(&json!([])),
+        "POST /services/u1/start" => (
+            400,
+            vec![],
+            json!({"message": "Service is already running."})
+                .to_string()
+                .into(),
+        ),
+        a if a.starts_with("GET") => (404, vec![], vec![]),
+        _ => rend(&json!({})),
+    }
+}
+
+#[tokio::test]
+async fn un_service_se_lit_se_pilote_et_recoit_une_commande() {
+    let vus = Arc::<Mutex<Vec<String>>>::default();
+    let v = vus.clone();
+    let Some(e) = env_avec(move |r| coolify_services(&v, r)).await else {
+        return;
+    };
+    let base = "/api/services/services/u1";
+    assert_eq!(e.get("alice", base).await.statut, StatusCode::FORBIDDEN);
+    assert_eq!(
+        e.get("root", base).await.json(),
+        json!({"name": "escale", "status": "running:healthy", "own": false, "containers": [
+            {"name": "api", "status": "running:healthy"}, {"name": "base", "status": "exited"}]})
+    );
+    let j = e
+        .get("root", &format!("{base}/journal?container=api"))
+        .await;
+    assert_eq!(j.json(), json!({"logs": "bonjour", "lines": 500}));
+    for faux in [
+        "/api/services/autre/u1",
+        "/api/services/services/u1%2F..%2Fu3",
+    ] {
+        assert!(!e.get("root", faux).await.statut.is_success());
+    }
+
+    let agir = |uuid: &str, corps: Value| {
+        let (e, chemin) = (&e, format!("/api/services/services/{uuid}/action"));
+        async move { e.envoyer("root", "POST", &chemin, &corps).await }
+    };
+    for (corps, statut) in [
+        (json!({"action": "stop"}), StatusCode::NO_CONTENT),
+        (
+            json!({"action": "restart", "container": "base"}),
+            StatusCode::NO_CONTENT,
+        ),
+        (
+            json!({"action": "stop", "container": "autre"}),
+            StatusCode::BAD_REQUEST,
+        ),
+        (json!({"action": "delete"}), StatusCode::BAD_REQUEST),
+    ] {
+        assert_eq!(agir("u1", corps).await.statut, statut);
+    }
+    let refus = agir("u1", json!({"action": "start"})).await;
+    assert!(
+        refus.texte().contains("already running"),
+        "{}",
+        refus.texte()
+    );
+    assert_eq!(
+        agir("u3", json!({"action": "stop"})).await.statut,
+        StatusCode::CONFLICT
+    );
+    assert_eq!(
+        std::mem::take(&mut *vus.lock().unwrap()),
+        [
+            "POST /services/u1/stop?docker_cleanup=false",
+            "POST /services/u1/databases/c2/restart",
+            "POST /services/u1/start"
+        ]
+    );
+
+    let commander = |commande: &str| {
+        let (e, chemin) = (&e, format!("{base}/commande"));
+        let corps = json!({"container": "api", "command": commande});
+        async move { e.envoyer("root", "POST", &chemin, &corps).await }
+    };
+    assert_eq!(commander("  ").await.statut, StatusCode::BAD_REQUEST);
+    assert_eq!(commander("ls -la").await.json(), json!({"id": "t1"}));
+    assert!(!commander("rate").await.statut.is_success());
+    let lire = |t: &str| {
+        let (e, chemin) = (&e, format!("{base}/commande/{t}"));
+        async move { e.get("root", &chemin).await.json() }
+    };
+    assert_eq!(lire("t0").await, json!({"state": "running", "output": ""}));
+    assert_eq!(
+        lire("t1").await,
+        json!({"state": "success", "output": "total 0"})
+    );
+    let taches = "/services/u1/scheduled-tasks";
+    assert_eq!(
+        *vus.lock().unwrap(),
+        [
+            format!("DELETE {taches}/vieille"),
+            format!("POST {taches}"),
+            format!("POST {taches}/t1/execute"),
+            format!("DELETE {taches}/vieille"),
+            format!("POST {taches}"),
+            format!("POST {taches}/t2/execute"),
+            format!("DELETE {taches}/t2"),
+            format!("DELETE {taches}/t1"),
+        ]
+    );
+}
+
+#[derive(Default)]
+struct Hote {
+    proxy: String,
+    vus: Vec<(String, Value)>,
+}
+
+fn coolify_serveur(h: &Arc<Mutex<Hote>>, r: &Requete) -> Reponse {
+    let mut h = h.lock().unwrap();
+    let appel = format!("{} {}", r.methode, r.chemin.replace("/api/v1/servers", ""));
+    if r.methode != "GET" {
+        let corps = serde_json::from_slice(&r.corps).unwrap_or_default();
+        h.vus.push((appel.clone(), corps));
+    }
+    match appel.as_str() {
+        "GET " => rend(
+            &json!([{"uuid": "s1", "name": "localhost", "ip": "192.0.2.1", "is_reachable": true}]),
+        ),
+        "GET /s1/docker-cleanup" => rend(
+            &json!({"docker_cleanup_frequency": "daily", "docker_cleanup_threshold": 80,
+            "force_docker_cleanup": false, "delete_unused_volumes": true, "delete_unused_networks": false}),
+        ),
+        "GET /s1/docker-cleanup/executions" => rend(
+            &json!([{"uuid": "e1", "status": "success", "message": "ok", "created_at": "2026-01-02T03:04:05Z"}]),
+        ),
+        "GET /s1/proxy" => {
+            rend(&json!({"proxy_type": "TRAEFIK", "status": "running", "configuration": h.proxy}))
+        }
+        a if a.starts_with("GET") => (404, vec![], vec![]),
+        _ => rend(&json!({})),
+    }
+}
+
+#[tokio::test]
+async fn le_serveur_se_nettoie_et_son_proxy_ne_s_ecrase_pas() {
+    let hote = Arc::new(Mutex::new(Hote {
+        proxy: "services: {traefik: {command: [secret]}}".into(),
+        ..Hote::default()
+    }));
+    let h = hote.clone();
+    let Some(e) = env_avec(move |r| coolify_serveur(&h, r)).await else {
+        return;
+    };
+    let base = "/api/serveurs/s1";
+    assert_eq!(
+        e.get("alice", "/api/serveurs").await.statut,
+        StatusCode::FORBIDDEN
+    );
+    let r = e.get("root", "/api/serveurs").await;
+    assert!(!r.texte().contains("192.0.2.1") && !r.texte().contains("secret"));
+    let v = &r.json()["servers"][0];
+    assert_eq!(
+        v["cleanup"],
+        json!({"frequency": "daily", "threshold": 80, "always": false, "volumes": true, "networks": false})
+    );
+    assert_eq!(v["proxy"], json!({"type": "TRAEFIK", "status": "running"}));
+    assert_eq!(v["runs"][0]["status"], "success");
+
+    let envoyer = |methode: &'static str, suite: &'static str, corps: Value| {
+        let (e, chemin) = (&e, format!("{base}{suite}"));
+        async move { e.envoyer("root", methode, &chemin, &corps).await.statut }
+    };
+    let menage = json!({"frequency": "weekly", "threshold": 70, "always": true, "volumes": false, "networks": false});
+    assert_eq!(
+        envoyer("PUT", "/menage", menage).await,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        envoyer("PUT", "/menage", json!({"volumes": true})).await,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        envoyer("POST", "/menage", json!({})).await,
+        StatusCode::NO_CONTENT
+    );
+
+    let lu = e.get("root", &format!("{base}/proxy")).await.json();
+    let ecrire = |texte: &str, vu: &Value| {
+        envoyer("PUT", "/proxy", json!({"configuration": texte, "seen": vu}))
+    };
+    assert_eq!(
+        ecrire("services: [", &lu["seen"]).await,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        ecrire("services: {}", &lu["seen"]).await,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        ecrire("services: {traefik: {}}", &json!("autre")).await,
+        StatusCode::CONFLICT
+    );
+    assert_eq!(
+        ecrire("services: {traefik: {}}", &lu["seen"]).await,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        envoyer("POST", "/proxy/redemarrer", json!({})).await,
+        StatusCode::NO_CONTENT
+    );
+    let vus = std::mem::take(&mut hote.lock().unwrap().vus);
+    assert_eq!(
+        vus,
+        [
+            (
+                "PATCH /s1/docker-cleanup".into(),
+                json!({"docker_cleanup_frequency": "weekly", "docker_cleanup_threshold": 70,
+                "force_docker_cleanup": true, "delete_unused_volumes": false, "delete_unused_networks": false})
+            ),
+            (
+                "POST /s1/docker-cleanup/run".into(),
+                json!({"delete_unused_volumes": false, "delete_unused_networks": false})
+            ),
+            (
+                "PUT /s1/proxy/configuration".into(),
+                json!({"configuration": "c2VydmljZXM6IHt0cmFlZmlrOiB7fX0="})
+            ),
+            ("POST /s1/proxy/restart".into(), Value::Null),
+        ]
+    );
+}
+
+fn coolify_volumes(vus: &Arc<Mutex<Vec<(String, Value)>>>, r: &Requete) -> Reponse {
+    let appel = format!("{} {}", r.methode, r.chemin.replace("/api/v1", ""));
+    if r.methode != "GET" {
+        let corps = serde_json::from_slice(&r.corps).unwrap_or_default();
+        vus.lock().unwrap().push((appel.clone(), corps));
+    }
+    let introuvable = |m: &str| (404, vec![], json!({"message": m}).to_string().into());
+    match appel.as_str() {
+        "GET /s3-storages" => rend(
+            &json!([{"uuid": "s3", "name": "Ailleurs", "secret": "cle", "is_usable": true},
+            {"uuid": "casse", "name": "Cassé", "is_usable": false}]),
+        ),
+        "GET /services/u1/storages" => {
+            let v = |id: &str, sorte: &str, hote: Value| json!({"uuid": id, "name": format!("u1_{id}"), "mount_path": "/data", "resource_type": sorte, "host_path": hote});
+            rend(
+                &json!({"persistent_storages": [v("neuf", "application", Value::Null), v("fait", "application", Value::Null),
+                v("vieux", "application", Value::Null), v("pg", "database", Value::Null), v("hote", "application", json!("/srv"))], "file_storages": []}),
+            )
+        }
+        "GET /services/u1/storages/neuf/backups/executions" => {
+            introuvable("Storage backup schedule not found.")
+        }
+        "GET /services/u1/storages/fait/backups/executions" => rend(&json!({"executions": [
+            {"uuid": "e1", "status": "success", "size": 12, "s3_uploaded": true, "created_at": "2026-01-02T03:04:05Z", "filename": "/secret"}]})),
+        a if a.starts_with("GET") => introuvable("Not found."),
+        _ => rend(&json!({})),
+    }
+}
+
+#[tokio::test]
+async fn un_volume_part_vers_le_s3_sans_toucher_a_l_existant() {
+    let vus = Arc::<Mutex<Vec<(String, Value)>>>::default();
+    let v = vus.clone();
+    let Some(e) = env_avec(move |r| coolify_volumes(&v, r)).await else {
+        return;
+    };
+    let base = "/api/services/services/u1/volumes";
+    assert_eq!(e.get("alice", base).await.statut, StatusCode::FORBIDDEN);
+    let r = e.get("root", base).await;
+    assert!(!r.texte().contains("cle") && !r.texte().contains("/secret"));
+    let v = r.json();
+    assert_eq!(v["storages"], json!([{"id": "s3", "name": "Ailleurs"}]));
+    let etats: Vec<(&str, &str)> = v["volumes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| (v["name"].as_str().unwrap(), v["state"].as_str().unwrap()))
+        .collect();
+    assert_eq!(
+        etats,
+        [
+            ("neuf", "none"),
+            ("fait", "scheduled"),
+            ("vieux", "unknown"),
+            ("pg", "database")
+        ]
+    );
+    assert_eq!(v["volumes"][1]["runs"][0]["s3"], true);
+
+    let programmer = |id: &str| {
+        let (e, chemin) = (&e, format!("{base}/{id}"));
+        async move {
+            e.envoyer("root", "PUT", &chemin, &json!({"storage": "s3"}))
+                .await
+                .statut
+        }
+    };
+    for (id, statut) in [
+        ("neuf", StatusCode::NO_CONTENT),
+        ("fait", StatusCode::CONFLICT),
+        ("vieux", StatusCode::CONFLICT),
+        ("pg", StatusCode::BAD_REQUEST),
+        ("hote", StatusCode::BAD_REQUEST),
+    ] {
+        assert_eq!(programmer(id).await, statut, "{id}");
+    }
+    let copie = e
+        .envoyer("root", "POST", &format!("{base}/fait/copie"), &json!({}))
+        .await;
+    assert_eq!(copie.statut, StatusCode::NO_CONTENT);
+    let attendu = json!({"frequency": "daily", "save_s3": true, "s3_storage_uuid": "s3", "disable_local_backup": true, "retention_amount_s3": 7});
+    assert_eq!(
+        *vus.lock().unwrap(),
+        [
+            ("PUT /services/u1/storages/neuf/backups".into(), attendu),
+            (
+                "POST /services/u1/storages/fait/backups/run".into(),
+                Value::Null
+            ),
+        ]
+    );
+}
+
+fn base_d_essai(admin: String, mot_de_passe: Option<String>) {
+    std::thread::spawn(move || {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(async {
+                use sqlx::Connection;
+                let mut c = sqlx::PgConnection::connect(&admin).await.unwrap();
+                let mut ordres = vec![
+                    "DROP DATABASE IF EXISTS taniere_essai WITH (FORCE)".to_string(),
+                    "DROP ROLE IF EXISTS taniere_essai".to_string(),
+                ];
+                if let Some(m) = mot_de_passe {
+                    ordres.push(format!(
+                        "CREATE ROLE taniere_essai SUPERUSER LOGIN PASSWORD '{m}'"
+                    ));
+                    ordres.push("CREATE DATABASE taniere_essai".to_string());
+                }
+                for sql in ordres {
+                    sqlx::query(sqlx::AssertSqlSafe(sql))
+                        .execute(&mut c)
+                        .await
+                        .unwrap();
+                }
+            });
+    })
+    .join()
+    .unwrap();
+}
+
+fn coolify_essai(s3: &str, admin: &Mutex<String>, creee: &Mutex<Value>, r: &Requete) -> Reponse {
+    let appel = format!("{} {}", r.methode, r.chemin.replace("/api/v1", ""));
+    match appel.as_str() {
+        "GET /s3-storages" => rend(
+            &json!([{"uuid": "s3", "name": "Ailleurs", "endpoint": s3, "bucket": "seau", "region": "ici",
+            "key": "cle", "secret": "tressecret", "is_usable": true}]),
+        ),
+        "GET /servers" => rend(
+            &json!([{"uuid": "autre", "is_coolify_host": false}, {"uuid": "ici", "is_coolify_host": true}]),
+        ),
+        "GET /servers/ici/destinations" => {
+            rend(&json!([{"uuid": "d0", "network": "autre"}, {"uuid": "d1", "network": "coolify"}]))
+        }
+        "GET /projects" => rend(&json!([{"uuid": "p0", "name": "Vrai"}])),
+        "POST /projects" => rend(&json!({"uuid": "p1"})),
+        "GET /projects/p1" => rend(&json!({"environments": [{"uuid": "env"}]})),
+        "POST /databases/postgresql" => {
+            let v = r.json();
+            let mot_de_passe = v["postgres_password"].as_str().unwrap().to_string();
+            base_d_essai(admin.lock().unwrap().clone(), Some(mot_de_passe));
+            *creee.lock().unwrap() = v;
+            rend(&json!({"uuid": "localhost"}))
+        }
+        "GET /databases/localhost" => rend(&json!({"status": "running:healthy"})),
+        "GET /databases" => rend(&json!([{"uuid": "vraie", "name": "postgres"},
+            {"uuid": "localhost", "name": creee.lock().unwrap()["name"]}])),
+        "POST /databases/localhost/imports" => {
+            let rate = r.json()["path"].as_str().unwrap().contains("rate");
+            rend(&json!({"id": if rate { 2 } else { 1 }}))
+        }
+        "GET /databases/localhost/imports/1" => rend(
+            &json!({"status": "finished", "finished_at": "2026-01-01T00:00:00Z", "output": "COPY 1"}),
+        ),
+        "GET /databases/localhost/imports/2" => rend(
+            &json!({"status": "error", "finished_at": "2026-01-01T00:00:00Z", "output": "début\nERROR:  copie abîmée"}),
+        ),
+        "DELETE /databases/localhost" => {
+            base_d_essai(admin.lock().unwrap().clone(), None);
+            rend(&json!({}))
+        }
+        _ => (404, vec![], b"{}".to_vec()),
+    }
+}
+
+#[tokio::test]
+async fn une_sauvegarde_s_essaie_dans_une_base_temporaire_toujours_supprimee() {
+    let s3 = faux(|r| {
+        assert_eq!(
+            r.query,
+            "list-type=2&prefix=data%2Fcoolify%2Fbackups%2Fdatabases%2F"
+        );
+        assert!(
+            r.entete("authorization")
+                .starts_with("AWS4-HMAC-SHA256 Credential=cle/")
+        );
+        let o = |source: &str, le: u32, taille: u64| {
+            format!("<Contents><Key>data/coolify/backups/databases/{source}/pg-dump-all-{le}-x.gz</Key><Size>{taille}</Size></Contents>")
+        };
+        let xml = o("bonne", 1_700_000_000, 7)
+            + &o("bonne", 1_800_000_000, 9)
+            + &o("rate", 1_700_000_000, 7)
+            + &o("enorme", 1_700_000_000, 1 << 50);
+        (200, xml.into_bytes())
+    })
+    .await;
+    let (admin, creee) = (
+        Arc::<Mutex<String>>::default(),
+        Arc::<Mutex<Value>>::default(),
+    );
+    let (a, cr, url) = (admin.clone(), creee.clone(), s3.url.clone());
+    let Some(e) = env_avec(move |r| coolify_essai(&url, &a, &cr, r)).await else {
+        return;
+    };
+    let cfg = e.state.config();
+    admin.lock().unwrap().clone_from(&cfg.database_url);
+    let ici = cfg.postgres[0].base().to_string();
+    let chemin = format!("/api/essais/{}", cfg.postgres[0].nom);
+    assert_eq!(
+        e.envoyer("alice", "POST", &chemin, &json!({"source": "bonne"}))
+            .await
+            .statut,
+        StatusCode::FORBIDDEN
+    );
+    let r = e.get("root", &chemin).await;
+    assert!(!r.texte().contains("tressecret") && !r.texte().contains("pg-dump-all"));
+    let v = r.json();
+    assert_eq!(v["last"], Value::Null);
+    assert_eq!(v["copies"].as_array().unwrap().len(), 3);
+    assert_eq!(v["copies"][0]["size"], 9);
+
+    let essayer = async |source: &str| {
+        let avant = e.service.appels();
+        let r = e
+            .envoyer("root", "POST", &chemin, &json!({"source": source}))
+            .await;
+        assert_eq!(r.statut, StatusCode::ACCEPTED, "{}", r.texte());
+        let dernier = loop {
+            let v = e.get("root", &chemin).await.json()["last"].clone();
+            if !v["finished_at"].is_null() {
+                break v;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        };
+        let faits: Vec<Requete> = e.service.requetes()[avant..]
+            .iter()
+            .filter(|r| r.methode != "GET")
+            .cloned()
+            .collect();
+        assert_eq!(dernier["cleaned"], true, "{source}");
+        let supprimee = faits.last().unwrap();
+        assert_eq!(
+            (supprimee.methode.as_str(), supprimee.chemin.as_str()),
+            ("DELETE", "/api/v1/databases/localhost")
+        );
+        assert!(supprimee.query.contains("delete_volumes=true"));
+        assert!(supprimee.query.contains("docker_cleanup=false"));
+        (dernier, faits)
+    };
+
+    let (dernier, faits) = essayer("bonne").await;
+    assert_eq!(dernier["error"], Value::Null);
+    let bases = dernier["databases"].as_array().unwrap();
+    let base = bases.iter().find(|b| b["name"] == ici.as_str()).unwrap();
+    assert_eq!(base["state"], "ok");
+    assert_eq!(base["tables"], base["live_tables"]);
+    assert!(base["rows"].as_i64().unwrap() > 0);
+    assert!(bases.iter().all(|b| b["name"] != "taniere_essai"));
+    let import = faits
+        .iter()
+        .find(|r| r.chemin.ends_with("/imports"))
+        .unwrap();
+    assert_eq!(
+        import.json(),
+        json!({"source": "s3", "s3_storage_uuid": "s3", "dump_all": true,
+            "path": "data/coolify/backups/databases/bonne/pg-dump-all-1800000000-x.gz"})
+    );
+    let demande = creee.lock().unwrap().clone();
+    assert_eq!(
+        [
+            &demande["server_uuid"],
+            &demande["destination_uuid"],
+            &demande["project_uuid"]
+        ],
+        ["ici", "d1", "p1"]
+    );
+    assert_eq!(demande["is_public"], false);
+
+    let (dernier, _) = essayer("rate").await;
+    assert!(
+        dernier["error"]
+            .as_str()
+            .unwrap()
+            .ends_with("ERROR:  copie abîmée")
+    );
+    let (dernier, faits) = essayer("enorme").await;
+    assert!(
+        dernier["error"]
+            .as_str()
+            .unwrap()
+            .starts_with("Pas assez de place")
+    );
+    assert!(!faits.iter().any(|r| r.chemin.ends_with("/imports")));
 }

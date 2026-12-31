@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { appareil, installeur, isStandalone, OUVERTURE_MAC } from '../../../socle/navigateur/browser'
+  import { appareil, installeur, isStandalone, OUVERTURE_LINUX, OUVERTURE_MAC } from '../../../socle/navigateur/browser'
 
   const ou = isStandalone() ? '' : appareil()
 </script>
@@ -13,6 +13,9 @@
     {:else if ou === 'mac'}
       <a class="plbls-button plbls-button--discret plbls-button--block" href={installeur('Estompe.dmg')} download>Télécharger l'application Mac (essai)</a>
       <p>{OUVERTURE_MAC}</p>
+    {:else if ou === 'linux'}
+      <a class="plbls-button plbls-button--discret plbls-button--block" href={installeur('Plbls.AppImage')} download>Télécharger l'application Linux</a>
+      <p>{OUVERTURE_LINUX}</p>
     {:else}
       <p>Ajoute Plbls à ton écran d'accueil : touche Partager, puis « Sur l'écran d'accueil ».</p>
     {/if}

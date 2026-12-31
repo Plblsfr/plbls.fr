@@ -10,6 +10,7 @@ export const updates: UpdateDriver = {
   installOnBlock: false,
   installLabel: 'Installer',
   async fetchRemote() {
+    if (nativeBridge()?.playStore()) return null
     const r = await nativeFetch(`${UPDATES}/android.json`)
     if (!r.ok) throw new Error(`android.json : HTTP ${r.status}`)
     return r.json()

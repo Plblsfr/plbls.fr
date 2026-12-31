@@ -24,11 +24,25 @@ const VARIABLES = {
   pending: [] as string[], rotations: {}, groups: [], sites: [],
 }
 
+const COMPOSES = {
+  composes: [
+    { service: 'aegis', path: 'deploy/applis/aegis.yml', seen: 'e-aegis', lost: ['réseau local'], missing: [], changes: [
+      { path: ['services', 'aegis', 'image'], kind: 'changed', before: ['ghcr.io/exemple/aegis:1'], after: ['ghcr.io/exemple/aegis:2'] },
+      { path: ['services', 'aegis', 'networks', 'redis-net'], kind: 'added', before: [], after: [] },
+      { path: ['networks', 'local'], kind: 'removed', before: ['external: true'], after: [] },
+    ] },
+    { service: 'web', path: 'deploy/applis/web.yml', seen: 'e-web', lost: [], missing: [], changes: [{ path: ['services', 'web', 'read_only'], kind: 'added', before: [], after: ['true'] }] },
+    { service: 'security', path: 'deploy/applis/auth-gateway.yml', seen: 'e-security', lost: [], missing: ['PROXY_NETWORK'], changes: [{ path: ['networks', 'proxy', 'name'], kind: 'changed', before: ['proxy'], after: ['reseau'] }] },
+  ],
+  absent: ['radarr'], pending: [] as string[],
+}
+
 async function simuler(page: Page, moi: (r: Route) => Promise<void> = (r) => r.fulfill({ json: MOI }), refus = '') {
   const ecrits: { methode: string; chemin: string; corps: unknown }[] = []
   let demandes = [DEMANDE]
   let livraison: unknown = null
   let enAttente: string[] = []
+  let composes = COMPOSES
   await page.route('**/api/**', (r) => {
     const q = r.request()
     const chemin = new URL(q.url()).pathname
@@ -44,6 +58,12 @@ async function simuler(page: Page, moi: (r: Route) => Promise<void> = (r) => r.f
     if (chemin === '/api/deploiement/lancer') {
       const { steps } = q.postDataJSON() as { steps: string[][] }
       livraison = { finished: false, stopping: false, warning: null, seconds: 75, tasks: steps.flatMap((e, i) => e.map((uuid) => ({ uuid, name: uuid, step: i + 1, state: i ? 'attente' : 'en-cours', message: null, seconds: i ? null : 62 }))) }
+      return r.fulfill({ status: 204 })
+    }
+    if (chemin === '/api/composes') {
+      if (q.method() === 'GET') return r.fulfill({ json: composes })
+      const faits = Object.keys((q.postDataJSON() as { seen: Record<string, string> }).seen)
+      composes = { ...composes, composes: composes.composes.filter((c) => !faits.includes(c.service)), pending: faits }
       return r.fulfill({ status: 204 })
     }
     if (chemin === '/api/variables') return r.fulfill({ json: { ...VARIABLES, pending: enAttente } })
@@ -281,11 +301,29 @@ test('variables : enregistrer ne redémarre rien, le redéploiement se fait plus
   await page.getByLabel('Valeur', { exact: true }).fill('https://exemple.fr')
   await page.getByRole('button', { name: 'Enregistrer', exact: true }).click()
   await expect(page.getByText('Enregistré dans Coolify, rien n’a redémarré')).toBeVisible()
-  await expect(page.getByText('web garde ses anciennes valeurs jusqu’au redéploiement.')).toBeVisible()
+  await expect(page.getByText('web garde ses anciens réglages jusqu’au redéploiement.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Enregistrer', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Redéployer 1 service' }).click()
   await expect(page.getByText('Enregistré, pas encore pris')).toHaveCount(0)
   expect(ecrits.at(-1)?.corps).toEqual({ save_only: false, changes: [] })
+})
+
+test('composes : ce qui change se lit, une perte se confirme, tout s’enregistre d’un coup', async ({ page }) => {
+  const ecrits = await simuler(page)
+  await page.goto('/#/deploiement')
+  const zone = page.getByRole('region', { name: 'Composes' })
+  await expect(zone.getByText('pas comparés : radarr.')).toBeVisible()
+  await expect(zone.getByRole('button', { name: 'Enregistrer le compose de security' })).toBeDisabled()
+  await zone.getByText('aegis', { exact: true }).click()
+  await expect(zone.getByText('ghcr.io/exemple/aegis:2')).toBeVisible()
+  await zone.getByRole('button', { name: 'Enregistrer les 2' }).click()
+  await expect(page.getByText('aegis : réseau local')).toBeVisible()
+  await page.getByRole('button', { name: 'Revenir' }).click()
+  expect(ecrits).toEqual([])
+  await zone.getByRole('button', { name: 'Enregistrer les 2' }).click()
+  await page.getByRole('button', { name: 'Retirer et enregistrer' }).click()
+  await expect(zone.getByText('Déploie aegis et web pour que les changements s’appliquent.')).toBeVisible()
+  expect(ecrits).toEqual([{ methode: 'POST', chemin: '/api/composes', corps: { seen: { aegis: 'e-aegis', web: 'e-web' } } }])
 })
 
 test('déploiement : la page attend le retour de Tanière', async ({ page }) => {
@@ -325,9 +363,135 @@ test('variables : la dernière liste s’affiche tout de suite, les valeurs fra�
   await expect(page.getByRole('region', { name: 'security', exact: true })).toBeVisible()
 })
 
-test('axe : accueil, droits, déploiement et variables', async ({ page }) => {
+test('terminal : la frappe part, l’affichage arrive, et la fin se lit', async ({ page }) => {
   await simuler(page)
-  for (const h of ['/', '/#/droits', '/#/deploiement', '/#/variables']) {
+  let missing: string[] | null = ['TANIERE_SSH_CLE']
+  await page.route('**/api/terminal', (r) => r.fulfill({ json: { missing } }))
+  const recus: string[] = []
+  await page.routeWebSocket('**/api/terminal/session', (ws) => ws.onMessage((m) => {
+    recus.push(String(m))
+    if (typeof m === 'string') return
+    ws.send(Buffer.from(`tapé ${m}`))
+    if (String(m) === 'q') ws.send(JSON.stringify({ end: 'La session est terminée.' }))
+  }))
+  await page.goto('/#/terminal')
+  await page.getByRole('button', { name: 'Ouvrir le terminal' }).click()
+  await expect(page.getByText('TANIERE_SSH_CLE')).toBeVisible()
+  missing = null
+  await page.getByRole('button', { name: 'Ouvrir le terminal' }).click()
+  await expect.poll(() => recus.some((r) => /^{"cols":\d+,"rows":\d+}$/.test(r))).toBe(true)
+  await page.keyboard.press('a')
+  await expect(page.locator('.xterm-rows')).toContainText('tapé a')
+  await page.keyboard.press('q')
+  await expect(page.getByText('La session est terminée.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Rouvrir le terminal' })).toBeVisible()
+})
+
+async function simulerService(page: Page) {
+  const recus: unknown[] = []
+  let etat = 'running:healthy'
+  let prouve = false
+  let sauve = false
+  await page.route('**/api/deploiement/services', (r) => r.fulfill({ json: { services: [{ uuid: 'u1', kind: 'services', name: 'escale', running: true, status: etat }, { uuid: 'u2', kind: 'services', name: 'aegis', running: false, status: 'exited' }], order: null } }))
+  await page.route('**/api/services/services/u1**', (r) => r.fulfill({ json: { name: 'escale', status: etat, own: false, containers: [{ name: 'api', status: etat }, { name: 'photon', status: 'exited' }] } }))
+  await page.route('**/api/services/services/u1/**', (r) => {
+    const q = r.request()
+    const url = new URL(q.url())
+    if (q.method() === 'POST') recus.push(q.postDataJSON())
+    if (url.pathname.endsWith('/volumes')) return r.fulfill({ json: { copies: 7, storages: [{ id: 's3', name: 'Ailleurs' }], volumes: [
+      { id: 'v1', name: 'estompe-data', path: '/data', state: sauve ? 'scheduled' : 'none', runs: [] },
+      { id: 'v2', name: 'reglages', path: '/config', state: 'scheduled', runs: [{ id: 'e1', status: 'success', size: 12_000_000, s3: true, started_at: '2026-01-02T03:04:05Z' }] },
+      { id: 'v3', name: 'base', path: '/var/lib/postgresql', state: 'database', runs: [] },
+    ] } })
+    if (url.pathname.endsWith('/volumes/v1')) { sauve = true; recus.push(q.postDataJSON()); return r.fulfill({ status: 204 }) }
+    if (url.pathname.endsWith('/journal')) return r.fulfill({ json: { logs: `ligne de ${url.searchParams.get('container')}`, lines: 500 } })
+    if (url.pathname.endsWith('/action')) { etat = 'exited'; return r.fulfill({ status: 204 }) }
+    if (url.pathname.endsWith('/commande')) return prouve ? r.fulfill({ json: { id: 't1' } }) : r.fulfill({ status: 403, json: { error: 'proof_required', message: 'Confirme.' } })
+    return r.fulfill({ json: { state: 'success', output: 'total 0' } })
+  })
+  return { recus, prouver: () => { prouve = true } }
+}
+
+test('services : journal, commande dans un conteneur et arrêt', async ({ page }) => {
+  await simuler(page)
+  const { recus, prouver } = await simulerService(page)
+  prouver()
+  await page.goto('/#/services')
+  await expect(page.getByRole('link', { name: 'aegis' })).toContainText('Arrêté')
+  await page.getByRole('link', { name: 'escale' }).click()
+  await expect(page.getByRole('region', { name: 'Journal de api' })).toHaveText('ligne de api')
+  await page.getByRole('textbox', { name: 'Commande dans le conteneur' }).fill('ls -la')
+  await page.getByRole('button', { name: 'Lancer' }).click()
+  await expect(page.getByRole('region', { name: 'Résultat de la commande' })).toHaveText('total 0')
+  await page.getByRole('button', { name: 'Arrêter' }).first().click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Arrêter' }).click()
+  await expect(page.getByText('Arrêté : pas de journal à lire.')).toBeVisible()
+  expect(recus).toEqual([{ container: 'api', command: 'ls -la' }, { action: 'stop', container: '' }])
+})
+
+test('services : un volume se sauvegarde vers le S3', async ({ page }) => {
+  await simuler(page)
+  const { recus } = await simulerService(page)
+  await page.goto('/#/services/services/u1')
+  await expect(page.getByText(/^Copié le 2 janv\. 2026/)).toBeVisible()
+  await page.getByRole('button', { name: 'Sauvegarder' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Sauvegarder' }).click()
+  await expect(page.getByText('Pas encore de copie.')).toBeVisible()
+  expect(recus).toEqual([{ storage: 's3' }])
+})
+
+test('services : une commande demande une preuve récente', async ({ page }) => {
+  await simuler(page)
+  await simulerService(page)
+  await page.goto('/#/services/services/u1')
+  await page.getByRole('textbox', { name: 'Commande dans le conteneur' }).fill('ls')
+  await page.getByRole('button', { name: 'Lancer' }).click()
+  await expect(page.getByRole('dialog', { name: 'Confirme que c’est bien toi' })).toBeVisible()
+})
+
+const SERVEUR = { uuid: 's1', name: 'localhost', reachable: true, cleanup: { frequency: '0 0 * * *', threshold: 80, always: false, volumes: true, networks: false }, runs: [{ id: 'e1', status: 'success', message: 'Disk usage before: 62%, Disk usage after: 48%.', started_at: '2026-01-02T03:04:05Z' }], proxy: { type: 'TRAEFIK', status: 'running' } }
+
+async function simulerServeur(page: Page) {
+  const recus: unknown[] = []
+  await page.route('**/api/serveurs**', (r) => r.fulfill({ json: { servers: [SERVEUR] } }))
+  await page.route('**/api/serveurs/s1/**', (r) => {
+    const q = r.request()
+    if (q.method() === 'GET') return r.fulfill({ json: { configuration: 'services:\n  traefik: {}\n', seen: 'v1' } })
+    recus.push([q.method(), new URL(q.url()).pathname.split('/s1/')[1], q.postDataJSON()])
+    return r.fulfill({ status: 204 })
+  })
+  return recus
+}
+
+test('serveur : ménage réglé puis lancé, proxy changé puis redémarré', async ({ page }) => {
+  await simuler(page)
+  const recus = await simulerServeur(page)
+  await page.goto('/#/machines/serveur')
+  await expect(page.getByText('Disque rempli à 62 % avant, 48 % après')).toBeVisible()
+  await page.getByText('Supprimer aussi les volumes inutilisés').click()
+  await page.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect.poll(() => recus.length).toBe(1)
+  await page.getByRole('button', { name: 'Faire le ménage' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Faire le ménage' }).click()
+  await expect.poll(() => recus.length).toBe(2)
+  await page.getByRole('button', { name: 'Voir la configuration' }).click()
+  await page.getByRole('textbox', { name: 'Configuration du proxy' }).fill('services: { traefik: { image: a } }')
+  await page.getByRole('region', { name: 'Proxy' }).getByRole('button', { name: 'Enregistrer' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Enregistrer' }).click()
+  await expect(page.getByText('s’appliquera au redémarrage du proxy.')).toBeVisible()
+  await page.getByRole('button', { name: 'Redémarrer' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Redémarrer' }).click()
+  await expect.poll(() => recus).toEqual([
+    ['PUT', 'menage', { ...SERVEUR.cleanup, frequency: 'daily', volumes: false }], ['POST', 'menage', null],
+    ['PUT', 'proxy', { configuration: 'services: { traefik: { image: a } }', seen: 'v1' }], ['POST', 'proxy/redemarrer', null],
+  ])
+})
+
+test('axe : accueil, droits, déploiement, services, variables et terminal', async ({ page }) => {
+  await simuler(page)
+  await simulerService(page)
+  await simulerServeur(page)
+  for (const h of ['/', '/#/machines/serveur', '/#/droits', '/#/deploiement', '/#/services', '/#/services/services/u1', '/#/variables', '/#/terminal']) {
     await page.goto(h)
     await expect(page.locator('.ad-page')).toBeVisible()
     await page.waitForTimeout(400)

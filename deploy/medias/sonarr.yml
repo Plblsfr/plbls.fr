@@ -17,20 +17,22 @@ services:
       SONARR__POSTGRES__LOGDB: sonarr-log
     volumes:
       - sonarr_config:/config
-      - ${MEDIAS_DOSSIER:?MEDIAS_DOSSIER est obligatoire (dossier des médias sur le serveur)}:/data:rslave
+      - type: bind
+        source: /mnt/nas
+        target: /data
+        bind: { propagation: rslave }
     expose: ["8989"]
-    networks: [postgres-net, medias, prive-net]
+    networks: [postgres-net, medias-net, prive-net]
 
 volumes:
   sonarr_config:
     external: true
-    name: ${MEDIAS_VOLUMES:?MEDIAS_VOLUMES est obligatoire (début du nom des volumes de la stack média)}_sonarr_config
+    name: plblsprod-cinema-a89q4x_sonarr_config
 
 networks:
   postgres-net:
     external: true
-  medias:
+  medias-net:
     external: true
-    name: ${MEDIAS_NETWORK:?MEDIAS_NETWORK est obligatoire (réseau de la stack média, jamais celui du reverse proxy)}
   prive-net:
     external: true

@@ -2,3 +2,6 @@
 # webrtc-sys exclut libucrt tout en laissant rustc exclure ucrt, ce qui laisse strlen, pow… non résolus.
 [target.x86_64-pc-windows-msvc]
 rustflags = ["-C", "target-feature=+crt-static", "-C", "link-arg=ucrt.lib"]
+
+[target.'cfg(target_os = "macos")']
+rustflags = ["-C", "link-arg=-ObjC"]

@@ -6,7 +6,8 @@ if [ -n "${CI:-}" ]; then echo "Version : $(node ../../../scripts/estompe/bump-v
 MAJ=false
 if [ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then MAJ=true; fi
 PROFILE="${PROFILE:-release}"
-tauri build --target universal-apple-darwin --config "{\"bundle\":{\"createUpdaterArtifacts\":$MAJ}}" -- --profile "$PROFILE"
+WEB="$(sed -n 's/^WEB_PUBLIC_URL=//p' ../../../plbls.env)"
+tauri build --target universal-apple-darwin --config "{\"bundle\":{\"createUpdaterArtifacts\":$MAJ},\"plugins\":{\"updater\":{\"endpoints\":[\"$WEB/updates/mac.json\"]}}}" -- --profile "$PROFILE" --features livekit-native
 VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
 SRC=src-tauri/target/universal-apple-darwin/$PROFILE/bundle
 OUT=../../../web/plbls/plateforme/dist-updates

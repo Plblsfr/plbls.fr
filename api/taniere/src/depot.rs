@@ -3,10 +3,15 @@ use std::{
     time::Duration,
 };
 
+use futures_util::{StreamExt, TryStreamExt, stream};
+use regex::Regex;
 use reqwest::StatusCode;
 use serde::Deserialize;
+use serde_json::Value;
 
-use crate::config;
+use crate::{config, deploiement::nom_court};
+
+const ENSEMBLE: usize = 8;
 
 #[derive(Debug, Deserialize)]
 pub struct Fiche {
@@ -42,10 +47,19 @@ impl Depot {
     }
 
     async fn fichier(&self, nom: &str) -> Result<String, String> {
-        let r = self
+        let requete = self
             .http
             .get(format!("{}/contents/{nom}", self.reglage.url))
-            .query(&[("ref", &self.reglage.branche)])
+            .query(&[("ref", &self.reglage.branche)]);
+        self.lire_texte(requete, nom).await
+    }
+
+    async fn lire_texte(
+        &self,
+        requete: reqwest::RequestBuilder,
+        nom: &str,
+    ) -> Result<String, String> {
+        let r = requete
             .bearer_auth(&self.reglage.jeton)
             .header("accept", "application/vnd.github.raw+json")
             .header("user-agent", "taniere")
@@ -66,6 +80,41 @@ impl Depot {
             )),
             s => Err(format!("GitHub a répondu {}.", s.as_u16())),
         }
+    }
+
+    pub async fn chemins_composes(&self) -> Result<BTreeMap<String, String>, String> {
+        let nom = "deploy";
+        let requete = self
+            .http
+            .get(format!(
+                "{}/git/trees/{}",
+                self.reglage.url, self.reglage.branche
+            ))
+            .query(&[("recursive", "1")]);
+        let arbre: Value = serde_json::from_str(&self.lire_texte(requete, nom).await?)
+            .map_err(|_| format!("{nom} n'a pas pu être lu."))?;
+        let motif = Regex::new(r"^deploy/(?:applis|medias|socle)/([^/]+)\.yml$").expect("motif");
+        Ok(arbre["tree"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|f| f["path"].as_str())
+            .filter_map(|p| Some((nom_court(&motif.captures(p)?[1]), p.to_string())))
+            .collect())
+    }
+
+    pub async fn composes(
+        &self,
+        chemins: BTreeMap<String, String>,
+    ) -> Result<BTreeMap<String, (String, String)>, String> {
+        stream::iter(chemins)
+            .map(|(service, chemin)| async move {
+                let texte = self.fichier(&chemin).await?;
+                Ok((service, (chemin, texte)))
+            })
+            .buffered(ENSEMBLE)
+            .try_collect()
+            .await
     }
 
     pub async fn lire(&self) -> Result<Reference, String> {

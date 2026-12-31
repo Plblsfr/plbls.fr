@@ -17,6 +17,7 @@ use sha2::{Digest, Sha256};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State};
 
+use crate::bibliotheques_livrees;
 use crate::ia::{telecharger_fichier, Avancement};
 
 const REPOS: Duration = Duration::from_secs(180);
@@ -94,12 +95,18 @@ fn racine(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(app.path().app_local_data_dir().map_err(|e| e.to_string())?.join("dictee"))
 }
 
+fn bibliotheques(dossier: &Path) -> PathBuf {
+    bibliotheques_livrees().unwrap_or_else(|| dossier.to_path_buf())
+}
+
 fn installe(dossier: &Path) -> bool {
-    MODELE.iter().chain(&BIBLIOTHEQUES).all(|f| dossier.join(f).is_file())
+    let bibliotheques = bibliotheques(dossier);
+    MODELE.iter().all(|f| dossier.join(f).is_file()) && BIBLIOTHEQUES.iter().all(|f| bibliotheques.join(f).is_file())
 }
 
 fn taille_totale() -> u64 {
-    PAQUET.taille + FICHIERS.iter().map(|f| f.0).sum::<u64>()
+    let moteur = if bibliotheques_livrees().is_some() { 0 } else { PAQUET.taille };
+    moteur + FICHIERS.iter().map(|f| f.0).sum::<u64>()
 }
 
 fn verifier(chemin: &Path, sha256: &str) -> Result<(), String> {
@@ -148,7 +155,11 @@ async fn installer(racine: &Path, annule: &AtomicBool, avancer: impl Fn(Avanceme
     let partiel = racine.join(format!("{VERSION}.partiel"));
     fs::create_dir_all(&partiel).map_err(|e| e.to_string())?;
     let archive = partiel.join("moteur.tar.bz2");
-    let mut a_prendre = vec![(archive.clone(), PAQUET.url.to_string(), PAQUET.taille, PAQUET.sha256)];
+    let livrees = bibliotheques_livrees().is_some();
+    let mut a_prendre = Vec::new();
+    if !livrees {
+        a_prendre.push((archive.clone(), PAQUET.url.to_string(), PAQUET.taille, PAQUET.sha256));
+    }
     a_prendre.extend(MODELE.iter().zip(FICHIERS).map(|(nom, (taille, sha256))| (partiel.join(nom), format!("{DEPOT}/{nom}"), taille, sha256)));
     let mut avant = 0;
     for (cible, url, taille, sha256) in a_prendre {
@@ -161,11 +172,14 @@ async fn installer(racine: &Path, annule: &AtomicBool, avancer: impl Fn(Avanceme
     }
     let racine = racine.to_path_buf();
     tauri::async_runtime::spawn_blocking(move || {
-        extraire(&archive, &partiel)?;
-        fs::remove_file(&archive).map_err(|e| e.to_string())?;
+        if !livrees {
+            extraire(&archive, &partiel)?;
+            fs::remove_file(&archive).map_err(|e| e.to_string())?;
+        }
         let version = racine.join(VERSION);
         fs::create_dir_all(&version).map_err(|e| e.to_string())?;
-        for f in BIBLIOTHEQUES.iter().chain(&MODELE).filter(|f| !version.join(f).is_file()) {
+        let attendues: &[&str] = if livrees { &[] } else { &BIBLIOTHEQUES };
+        for f in attendues.iter().chain(&MODELE).filter(|f| !version.join(f).is_file()) {
             fs::rename(partiel.join(f), version.join(f)).map_err(|e| e.to_string())?;
         }
         for ancien in fs::read_dir(&racine).map_err(|e| e.to_string())?.flatten().filter(|e| e.path() != version) {
@@ -184,7 +198,7 @@ fn moteur(charge: &Mutex<Option<Charge>>, dossier: &Path) -> Result<Arc<Moteur>,
         return Ok(c.moteur.clone());
     }
     let coeurs = std::thread::available_parallelism().map_or(2, |n| n.get());
-    let moteur = Moteur::charger(dossier, dossier, (coeurs / 2).clamp(2, 4) as i32)?;
+    let moteur = Moteur::charger(&bibliotheques(dossier), dossier, (coeurs / 2).clamp(2, 4) as i32)?;
     *c = Some(Charge { moteur: moteur.clone(), dernier: Instant::now() });
     Ok(moteur)
 }

@@ -1,6 +1,8 @@
 use std::{collections::HashMap, path::PathBuf};
 
+use base64::{Engine, engine::general_purpose::STANDARD};
 use commun::config::nettoie;
+use sqlx::postgres::PgConnectOptions;
 
 pub const SERVICES: [&str; 5] = ["aegis", "regie", "vigie", "grenier", "sentinelle"];
 
@@ -15,6 +17,77 @@ pub struct Depot {
     pub url: String,
     pub branche: String,
     pub jeton: String,
+}
+
+#[derive(Clone)]
+pub struct Ssh {
+    pub hote: String,
+    pub port: u16,
+    pub compte: String,
+    pub cle: String,
+    pub empreinte: String,
+}
+
+#[derive(Clone)]
+pub struct ServeurPostgres {
+    pub nom: String,
+    pub options: PgConnectOptions,
+}
+
+impl ServeurPostgres {
+    pub fn base(&self) -> &str {
+        self.options.get_database().unwrap_or("postgres")
+    }
+}
+
+#[derive(Clone)]
+pub struct Essai {
+    pub dossier: String,
+    pub projet: String,
+    pub reseau: String,
+    pub image: String,
+    pub memoire: String,
+    pub disque_go: u64,
+    pub minutes: u64,
+    pub port: u16,
+}
+
+const POSTGRES: &str = "TANIERE_POSTGRES_SERVEURS";
+
+fn serveurs_postgres(commune: &str, autres: &str) -> Result<Vec<ServeurPostgres>, String> {
+    let commune: PgConnectOptions = commune
+        .parse()
+        .map_err(|_| "DATABASE_URL invalide".to_string())?;
+    let mut serveurs = Vec::<ServeurPostgres>::new();
+    for entree in autres.split_whitespace() {
+        let (nom, url) = entree
+            .split_once('=')
+            .filter(|(nom, _)| !nom.is_empty() && !nom.contains("://"))
+            .ok_or_else(|| format!("{POSTGRES} invalide : écrire nom=postgres://…"))?;
+        if serveurs.iter().any(|s| s.nom == nom) {
+            return Err(format!("{POSTGRES} invalide : {nom} en double"));
+        }
+        serveurs.push(ServeurPostgres {
+            nom: nom.to_string(),
+            options: url
+                .parse()
+                .map_err(|_| format!("{POSTGRES} invalide : adresse de {nom}"))?,
+        });
+    }
+    let place = |o: &PgConnectOptions| (o.get_host().to_string(), o.get_port());
+    if !serveurs
+        .iter()
+        .any(|s| s.nom == commune.get_host() || place(&s.options) == place(&commune))
+    {
+        serveurs.insert(
+            0,
+            ServeurPostgres {
+                nom: commune.get_host().to_string(),
+                options: commune,
+            },
+        );
+    }
+    Ok(serveurs)
 }
 
 #[derive(Clone)]
@@ -37,9 +110,20 @@ pub struct Config {
     pub role: String,
     pub verrou_minutes: u64,
     pub defi_secondes: u64,
+    pub journal_lignes: u32,
+    pub commande_secondes: u32,
+    pub sauvegarde_frequence: String,
+    pub sauvegarde_copies: u32,
+    pub essai: Essai,
+    pub preuve_minutes: u64,
     pub services: HashMap<String, String>,
     pub coolify: Option<Coolify>,
     pub depot: Option<Depot>,
+    pub ssh: Result<Ssh, Vec<&'static str>>,
+    pub postgres: Vec<ServeurPostgres>,
+    pub postgres_lignes: u32,
+    pub postgres_caracteres: u32,
+    pub postgres_secondes: u64,
     pub web: PathBuf,
 }
 
@@ -48,10 +132,15 @@ impl Config {
         let env = |k: &str| brut(k).map(|v| nettoie(&v)).filter(|v| !v.is_empty());
         let requis = |k: &str| env(k).ok_or_else(|| format!("{k} manquant"));
         let adresse = |k: &str| commun::env::url_requise(&brut, k);
+        let database_url = commun::env::url_base(&brut, "taniere")?;
         Ok(Self {
             port: commun::env::nombre(&brut, "TANIERE_PORT")?,
             port_public: commun::env::nombre(&brut, "TANIERE_PUBLIC_PORT")?,
-            database_url: commun::env::url_base(&brut, "taniere")?,
+            postgres: serveurs_postgres(&database_url, &env(POSTGRES).unwrap_or_default())?,
+            postgres_lignes: commun::env::entier_requis(&brut, "TANIERE_POSTGRES_LIGNES")?,
+            postgres_caracteres: commun::env::entier_requis(&brut, "TANIERE_POSTGRES_CARACTERES")?,
+            postgres_secondes: commun::env::entier_requis(&brut, "TANIERE_POSTGRES_SECONDES")?,
+            database_url,
             url: adresse("TANIERE_URL")?,
             origines: commun::env::origines(&brut, "TANIERE_ALLOWED_ORIGINS"),
             plbls_url: adresse("WEB_PUBLIC_URL")?,
@@ -66,7 +155,22 @@ impl Config {
             jeton: requis("TANIERE_TOKEN")?,
             role: requis("TANIERE_ROLE")?,
             verrou_minutes: commun::env::entier_requis(&brut, "TANIERE_VERROU_MINUTES")?,
+            journal_lignes: commun::env::entier_requis(&brut, "TANIERE_JOURNAL_LIGNES")?,
+            commande_secondes: commun::env::entier_requis(&brut, "TANIERE_COMMANDE_SECONDES")?,
+            sauvegarde_frequence: requis("TANIERE_SAUVEGARDE_FREQUENCE")?,
+            sauvegarde_copies: commun::env::entier_requis(&brut, "TANIERE_SAUVEGARDE_COPIES")?,
+            essai: Essai {
+                dossier: requis("TANIERE_ESSAI_DOSSIER")?,
+                projet: requis("TANIERE_ESSAI_PROJET")?,
+                reseau: requis("TANIERE_ESSAI_RESEAU")?,
+                image: requis("TANIERE_ESSAI_IMAGE")?,
+                memoire: requis("TANIERE_ESSAI_MEMOIRE")?,
+                disque_go: commun::env::entier_requis(&brut, "TANIERE_ESSAI_DISQUE_GO")?,
+                minutes: commun::env::entier_requis(&brut, "TANIERE_ESSAI_MINUTES")?,
+                port: 5432,
+            },
             defi_secondes: commun::env::entier_requis(&brut, "TANIERE_DEFI_SECONDES")?,
+            preuve_minutes: commun::env::entier_requis(&brut, "TANIERE_PREUVE_MINUTES")?,
             services: SERVICES
                 .iter()
                 .map(|nom| {
@@ -91,6 +195,36 @@ impl Config {
                     jeton,
                 })
             },
+            ssh: {
+                let port = commun::env::nombre(&brut, "TANIERE_SSH_PORT")?;
+                let cles = [
+                    "TANIERE_SSH_HOTE",
+                    "TANIERE_SSH_COMPTE",
+                    "TANIERE_SSH_CLE",
+                    "TANIERE_SSH_EMPREINTE",
+                ];
+                match cles.map(env) {
+                    [Some(hote), Some(compte), Some(cle), Some(empreinte)] => {
+                        let cle = STANDARD
+                            .decode(cle)
+                            .ok()
+                            .and_then(|c| String::from_utf8(c).ok())
+                            .ok_or("TANIERE_SSH_CLE invalide : la clé privée en base64")?;
+                        Ok(Ssh {
+                            hote,
+                            port,
+                            compte,
+                            cle,
+                            empreinte,
+                        })
+                    }
+                    valeurs => Err(cles
+                        .into_iter()
+                        .zip(valeurs)
+                        .filter_map(|(k, v)| v.is_none().then_some(k))
+                        .collect()),
+                }
+            },
             web: PathBuf::from(requis("TANIERE_WEB_DIR")?),
         })
     }
@@ -109,12 +243,28 @@ mod tests {
         })
     }
 
-    const REQUIS: [(&str, &str); 24] = [
+    const REQUIS: [(&str, &str); 40] = [
         ("TANIERE_PORT", "8080"),
         ("TANIERE_PUBLIC_PORT", "8081"),
         ("TANIERE_ROLE", "administrateur"),
+        ("TANIERE_SSH_PORT", "22"),
+        ("TANIERE_JOURNAL_LIGNES", "500"),
+        ("TANIERE_COMMANDE_SECONDES", "600"),
+        ("TANIERE_SAUVEGARDE_FREQUENCE", "daily"),
+        ("TANIERE_SAUVEGARDE_COPIES", "7"),
+        ("TANIERE_ESSAI_DOSSIER", "data/coolify/backups/databases/"),
+        ("TANIERE_ESSAI_PROJET", "Essais-Taniere"),
+        ("TANIERE_ESSAI_RESEAU", "coolify"),
+        ("TANIERE_ESSAI_IMAGE", "postgres"),
+        ("TANIERE_ESSAI_MEMOIRE", "2g"),
+        ("TANIERE_ESSAI_DISQUE_GO", "10"),
+        ("TANIERE_ESSAI_MINUTES", "60"),
         ("TANIERE_VERROU_MINUTES", "10"),
         ("TANIERE_DEFI_SECONDES", "60"),
+        ("TANIERE_PREUVE_MINUTES", "5"),
+        ("TANIERE_POSTGRES_LIGNES", "100"),
+        ("TANIERE_POSTGRES_CARACTERES", "200"),
+        ("TANIERE_POSTGRES_SECONDES", "25"),
         ("TANIERE_DEPOT_URL", "https://git.exemple.fr/repos/a/b"),
         ("TANIERE_DEPOT_BRANCHE", "main"),
         ("TANIERE_WEB_DIR", "/app/web"),
@@ -184,5 +334,36 @@ mod tests {
         );
         assert_eq!(c.depot.unwrap().branche, "main");
         assert_eq!(c.coolify.unwrap().url, "https://coolify.test");
+    }
+
+    #[test]
+    fn serveurs_postgres_nommes_sans_montrer_leur_mot_de_passe() {
+        let commune = "postgres://moi:secret@principal:5432/taniere";
+        let noms = |autres: &str| {
+            serveurs_postgres(commune, autres)
+                .map(|l| l.into_iter().map(|s| s.nom).collect::<Vec<_>>())
+        };
+        assert_eq!(noms("").unwrap(), ["principal"]);
+        assert_eq!(
+            noms("medias=postgres://a:b@arr:5432\n essais=postgres://c:d@essais/x").unwrap(),
+            ["principal", "medias", "essais"]
+        );
+        assert_eq!(
+            noms("commun=postgres://root:b@principal:5432/postgres").unwrap(),
+            ["commun"]
+        );
+        for faux in [
+            "postgres://a:motdepasse@arr/x?a=b",
+            "medias",
+            "medias=motdepasse",
+            "a=postgres://a:motdepasse@x a=postgres://a:motdepasse@y",
+        ] {
+            let e = noms(faux).unwrap_err();
+            assert!(e.contains(POSTGRES) && !e.contains("motdepasse"), "{e}");
+        }
+        assert_eq!(
+            serveurs_postgres(commune, "medias=postgres://a:b@arr:5432").unwrap()[1].base(),
+            "postgres"
+        );
     }
 }

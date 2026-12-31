@@ -27,6 +27,7 @@ const SECOURS: Duration = Duration::from_secs(600);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Garde {
     Admin,
+    AdminProuve,
     AdminVerrouille,
     Connecte,
     AdminDepuisPlbls,
@@ -36,9 +37,11 @@ pub enum Garde {
 impl Garde {
     pub fn motif(self) -> Option<&'static str> {
         match self {
-            Garde::Admin | Garde::AdminVerrouille | Garde::Connecte | Garde::AdminDepuisPlbls => {
-                None
-            }
+            Garde::Admin
+            | Garde::AdminProuve
+            | Garde::AdminVerrouille
+            | Garde::Connecte
+            | Garde::AdminDepuisPlbls => None,
             Garde::Public(m) => Some(m),
         }
     }
@@ -59,6 +62,7 @@ enum Refus {
     PasAdministrateur(String),
     SansDoubleAuthentification(String),
     Verrouille(String),
+    PreuveAncienne(String),
     Indisponible,
 }
 
@@ -187,6 +191,10 @@ async fn entrer(state: &AppState, entetes: &HeaderMap) -> Result<Admin, Refus> {
     }
 }
 
+pub async fn toujours_admin(state: &AppState, entetes: &HeaderMap) -> bool {
+    entrer(state, entetes).await.is_ok()
+}
+
 fn refuser(state: &AppState, r: Refus) -> Response {
     let refus = |statut, code: &str, message: &str, nom: String| {
         json(
@@ -203,6 +211,12 @@ fn refuser(state: &AppState, r: Refus) -> Response {
             StatusCode::UNAUTHORIZED,
             "locked",
             "Tanière est verrouillée.",
+            nom,
+        ),
+        Refus::PreuveAncienne(nom) => refus(
+            StatusCode::FORBIDDEN,
+            "proof_required",
+            "Confirme que c'est bien toi pour continuer.",
             nom,
         ),
         Refus::PasAdministrateur(nom) => refus(
@@ -262,7 +276,7 @@ pub async fn garder(
                 !req.headers().contains_key(header::AUTHORIZATION)
                     && origine.is_none_or(|o| !autorisee(&state, o))
             }
-            Garde::Admin | Garde::AdminVerrouille => {
+            Garde::Admin | Garde::AdminProuve | Garde::AdminVerrouille => {
                 origine.is_none_or(|o| o != state.config().url.as_str())
             }
         };
@@ -284,8 +298,11 @@ pub async fn garder(
             Err(r) => Err(r),
         },
         Garde::AdminVerrouille => entrer(&state, req.headers()).await,
-        Garde::Admin => match entrer(&state, req.headers()).await {
+        Garde::Admin | Garde::AdminProuve => match entrer(&state, req.headers()).await {
             Ok(a) if !verrou::ouvert(&state, req.headers(), &a) => Err(Refus::Verrouille(a.nom)),
+            Ok(a) if garde == Garde::AdminProuve && !verrou::prouve(&state, req.headers()) => {
+                Err(Refus::PreuveAncienne(a.nom))
+            }
             r => r,
         },
     };

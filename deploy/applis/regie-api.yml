@@ -10,10 +10,10 @@ services:
     user: "65532:${REGIE_GID:-65532}"
     env_file: .env
     volumes:
-      - ${REGIE_DEPOTS:-/srv/medias/depots}:${REGIE_DEPOTS:-/srv/medias/depots}
-      - regie-reglages:${REGIE_REGLAGES:-/reglages}
+      - /srv/medias/depots:/srv/medias/depots
+      - regie-reglages:/reglages
     expose: ["8080"]
-    networks: [plbls-net, medias]
+    networks: [plbls-net, medias-net]
 
 volumes:
   regie-reglages:
@@ -21,6 +21,5 @@ volumes:
 networks:
   plbls-net:
     external: true
-  medias:
+  medias-net:
     external: true
-    name: ${MEDIAS_NETWORK:?MEDIAS_NETWORK est obligatoire (réseau de la stack média, jamais celui du reverse proxy)}

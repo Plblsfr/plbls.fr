@@ -8,7 +8,7 @@ Architecture et conventions de la messagerie. Règles communes : [`AGENTS.md`](.
 flowchart TB
   subgraph Applications
     W[Web et PWA]
-    WIN[Windows et Mac]
+    WIN[Windows, Mac et Linux]
     AND[Android]
   end
   subgraph Front["web/"]
@@ -46,6 +46,7 @@ AEGIS_DOC=1 cargo test -p estompe-core catalogue::tests::documentation_a_jour
 |---|---|
 | `web/plbls/plateforme` | web : image nginx, CSP |
 | `apps/estompe/windows`, `apps/estompe/android` | coques Tauri |
+| `apps/estompe/linux` | app Linux : coque Electron et son front |
 | `apps/estompe/macos` | front de l'app Mac, avec le `src-tauri` de Windows |
 | `apps/estompe/crates/core` | code commun aux apps Tauri |
 | `docs/estompe` | `openapi.yaml` (REST) et [`realtime.md`](realtime.md) (WebSocket) : toute route et tout évènement y figurent |

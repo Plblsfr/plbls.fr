@@ -22,13 +22,18 @@ use crate::{
 struct Ouvert {
     sub: String,
     vu: Instant,
+    preuve: Instant,
 }
 
 #[derive(Default)]
 pub struct Verrous(Mutex<HashMap<Empreinte, Ouvert>>);
 
+fn minutes(n: u64) -> Duration {
+    Duration::from_secs(n.saturating_mul(60))
+}
+
 fn duree(state: &AppState) -> Duration {
-    Duration::from_secs(state.config().verrou_minutes.saturating_mul(60))
+    minutes(state.config().verrou_minutes)
 }
 
 pub fn ouvert(state: &AppState, entetes: &HeaderMap, admin: &Admin) -> bool {
@@ -45,6 +50,24 @@ pub fn ouvert(state: &AppState, entetes: &HeaderMap, admin: &Admin) -> bool {
     }
 }
 
+pub fn prouve(state: &AppState, entetes: &HeaderMap) -> bool {
+    entree::empreinte(state, entetes).is_some_and(|session| {
+        let verrous = state.verrous().0.lock().unwrap();
+        verrous
+            .get(&session)
+            .is_some_and(|o| o.preuve.elapsed() < minutes(state.config().preuve_minutes))
+    })
+}
+
+pub fn reste_ouvert(state: &AppState, entetes: &HeaderMap, admin: &Admin) -> bool {
+    entree::empreinte(state, entetes).is_some_and(|session| {
+        let verrous = state.verrous().0.lock().unwrap();
+        verrous
+            .get(&session)
+            .is_some_and(|o| o.sub == admin.sub && o.vu.elapsed() < duree(state))
+    })
+}
+
 pub fn deverrouiller(state: &AppState, entetes: &HeaderMap, admin: &Admin) {
     let Some(session) = entree::empreinte(state, entetes) else {
         return;
@@ -56,6 +79,7 @@ pub fn deverrouiller(state: &AppState, entetes: &HeaderMap, admin: &Admin) {
         Ouvert {
             sub: admin.sub.clone(),
             vu: Instant::now(),
+            preuve: Instant::now(),
         },
     );
 }

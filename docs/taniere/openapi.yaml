@@ -155,6 +155,251 @@ paths:
     post:
       summary: Ne pas lancer les étapes suivantes
       responses: { '204': { description: Fait } }
+  /api/serveurs:
+    get:
+      summary: Serveurs de Coolify, leur ménage Docker et leur proxy
+      responses:
+        '200': { description: '`{servers: [{uuid, name, reachable, cleanup, runs, proxy: {type, status}}]}`' }
+        '401': { description: '`unauthorized` ou `locked`' }
+        '403': { description: '`not_admin`, `second_factor` ou `bad_origin`' }
+        '502': { description: 'Coolify injoignable ou refus de Coolify' }
+        '503': { description: 'Coolify non réglé' }
+  /api/serveurs/{uuid}/menage:
+    put:
+      summary: Régler le ménage automatique. Demande une preuve récente
+      parameters: [{ name: uuid, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [frequency, threshold, always, volumes, networks], properties: { frequency: { type: string, description: 'Cron, ou `daily`…' }, threshold: { type: integer }, always: { type: boolean }, volumes: { type: boolean }, networks: { type: boolean } } } } }
+      responses:
+        '204': { description: Fait }
+        '401': { description: '`unauthorized` ou `locked`' }
+        '403': { description: '`proof_required`, `not_admin`, `second_factor` ou `bad_origin`' }
+        '502': { description: 'Coolify injoignable ou refus de Coolify' }
+        '503': { description: 'Coolify non réglé' }
+    post:
+      summary: Lancer le ménage, sans toucher aux volumes ni aux réseaux
+      parameters: [{ name: uuid, in: path, required: true, schema: { type: string } }]
+      responses:
+        '204': { description: Fait }
+        '401': { description: '`unauthorized` ou `locked`' }
+        '403': { description: '`not_admin`, `second_factor` ou `bad_origin`' }
+        '502': { description: 'Coolify injoignable ou refus de Coolify' }
+        '503': { description: 'Coolify non réglé' }
+  /api/serveurs/{uuid}/proxy:
+    get:
+      summary: Compose du proxy. Demande une preuve récente
+      parameters: [{ name: uuid, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: '`{configuration, seen}`, `seen` à renvoyer pour enregistrer' }
+        '401': { description: '`unauthorized` ou `locked`' }
+        '403': { description: '`proof_required`, `not_admin`, `second_factor` ou `bad_origin`' }
+        '502': { description: 'Coolify injoignable ou refus de Coolify' }
+        '503': { description: 'Coolify non réglé' }
+    put:
+      summary: Enregistrer le compose du proxy, appliqué à son redémarrage. Demande une preuve récente
+      parameters: [{ name: uuid, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [configuration, seen], properties: { configuration: { type: string }, seen: { type: string } } } } }
+      responses:
+        '204': { description: Fait }
+        '400': { description: YAML faux ou sans service }
+        '409': { description: '`changed` : la configuration a changé dans Coolify' }
+        '401': { description: '`unauthorized` ou `locked`' }
+        '403': { description: '`proof_required`, `not_admin`, `second_factor` ou `bad_origin`' }
+        '502': { description: 'Coolify injoignable ou refus de Coolify' }
+        '503': { description: 'Coolify non réglé' }
+  /api/serveurs/{uuid}/proxy/redemarrer:
+    post:
+      summary: Redémarrer le proxy. Demande une preuve récente
+      parameters: [{ name: uuid, in: path, required: true, schema: { type: string } }]
+      responses:
+        '204': { description: Fait }
+        '401': { description: '`unauthorized` ou `locked`' }
+        '403': { description: '`proof_required`, `not_admin`, `second_factor` ou `bad_origin`' }
+        '502': { description: 'Coolify injoignable ou refus de Coolify' }
+        '503': { description: 'Coolify non réglé' }
+  /api/services/{genre}/{uuid}:
+    get:
+      summary: État d'un service de Coolify et de ses conteneurs
+      parameters: &service
+        - { name: genre, in: path, required: true, schema: { enum: [services, applications] } }
+        - { name: uuid, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: '`{name, status, own, containers: [{name, status}]}`. `own` : Tanière elle-même' }
+        '401': { description: '`unauthorized` ou `locked`' }
+        '403': { description: '`not_admin`, `second_factor` ou `bad_origin`' }
+        '502': { description: 'Coolify injoignable ou refus de Coolify' }
+        '503': { description: 'Coolify non réglé' }
+  /api/services/{genre}/{uuid}/journal:
+    get:
+      summary: Dernières lignes du journal d'un conteneur
+      parameters:
+        - { name: genre, in: path, required: true, schema: { enum: [services, applications] } }
+        - { name: uuid, in: path, required: true, schema: { type: string } }
+        - { name: container, in: query, schema: { type: string }, description: Exigé pour un service }
+      responses:
+        '200': { description: '`{logs, lines}`' }
+        '401': { description: '`unauthorized` ou `locked`' }
+        '403': { description: '`not_admin`, `second_factor` ou `bad_origin`' }
+        '502': { description: 'Coolify injoignable ou refus de Coolify' }
+        '503': { description: 'Coolify non réglé' }
+  /api/services/{genre}/{uuid}/action:
+    post:
+      summary: Démarrer, redémarrer ou arrêter un service, ou un seul de ses conteneurs
+      parameters: *service
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [action], properties: { action: { enum: [start, stop, restart] }, container: { type: string } } } } }
+      responses:
+        '204': { description: Demandé à Coolify }
+        '400': { description: Action ou conteneur inconnu }
+        '409': { description: '`own_service` : Tanière ne s''arrête pas elle-même' }
+        '401': { description: '`unauthorized` ou `locked`' }
+        '403': { description: '`not_admin`, `second_factor` ou `bad_origin`' }
+        '502': { description: 'Coolify injoignable ou refus de Coolify' }
+        '503': { description: 'Coolify non réglé' }
+  /api/services/{genre}/{uuid}/commande:
+    post:
+      summary: Lancer une commande dans un conteneur. Demande une preuve récente
+      parameters: *service
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [command], properties: { command: { type: string }, container: { type: string } } } } }
+      responses:
+        '200': { description: '`{id}`, à lire ensuite' }
+        '400': { description: Commande vide ou conteneur inconnu }
+        '401': { description: '`unauthorized` ou `locked`' }
+        '403': { description: '`proof_required`, `not_admin`, `second_factor` ou `bad_origin`' }
+        '502': { description: 'Coolify injoignable ou refus de Coolify' }
+        '503': { description: 'Coolify non réglé' }
+  /api/services/{genre}/{uuid}/commande/{tache}:
+    get:
+      summary: État et sortie d'une commande. Une fois finie, elle est supprimée de Coolify et ne se relit plus
+      parameters:
+        - { name: genre, in: path, required: true, schema: { enum: [services, applications] } }
+        - { name: uuid, in: path, required: true, schema: { type: string } }
+        - { name: tache, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: '`{state, output}`, `state` : `running`, `success`, `failed` ou `skipped`' }
+        '401': { description: '`unauthorized` ou `locked`' }
+        '403': { description: '`not_admin`, `second_factor` ou `bad_origin`' }
+        '502': { description: 'Coolify injoignable ou refus de Coolify' }
+        '503': { description: 'Coolify non réglé' }
+  /api/services/{genre}/{uuid}/volumes:
+    get:
+      summary: Volumes nommés d'un service, leurs cinq dernières copies et les S3 utilisables de Coolify
+      parameters:
+        - { name: genre, in: path, required: true, schema: { enum: [services, applications] } }
+        - { name: uuid, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: '`{volumes: [{id, name, path, state, runs}], storages: [{id, name}], copies}`. `state` : `none`, `scheduled`, `unknown` (Coolify trop ancien) ou `database`' }
+        '401': { description: '`unauthorized` ou `locked`' }
+        '403': { description: '`not_admin`, `second_factor` ou `bad_origin`' }
+        '502': { description: 'Coolify injoignable ou refus de Coolify' }
+        '503': { description: 'Coolify non réglé' }
+  /api/services/{genre}/{uuid}/volumes/{id}:
+    put:
+      summary: Programmer la copie d'un volume vers un S3 de Coolify
+      parameters:
+        - { name: genre, in: path, required: true, schema: { enum: [services, applications] } }
+        - { name: uuid, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [storage], properties: { storage: { type: string } } } } }
+      responses:
+        '204': { description: Programmée }
+        '400': { description: 'Volume inconnu, ou volume d''une base de données' }
+        '409': { description: '`scheduled` : déjà programmée dans Coolify ; `outdated` : Coolify trop ancien pour le savoir' }
+        '401': { description: '`unauthorized` ou `locked`' }
+        '403': { description: '`not_admin`, `second_factor` ou `bad_origin`' }
+        '502': { description: 'Coolify injoignable ou refus de Coolify' }
+        '503': { description: 'Coolify non réglé' }
+  /api/services/{genre}/{uuid}/volumes/{id}/copie:
+    post:
+      summary: Copier tout de suite un volume déjà programmé
+      parameters:
+        - { name: genre, in: path, required: true, schema: { enum: [services, applications] } }
+        - { name: uuid, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Demandée à Coolify }
+        '401': { description: '`unauthorized` ou `locked`' }
+        '403': { description: '`not_admin`, `second_factor` ou `bad_origin`' }
+        '502': { description: 'Coolify injoignable ou refus de Coolify' }
+        '503': { description: 'Coolify non réglé' }
+  /api/terminal:
+    get:
+      summary: 'Réglages absents du terminal (`missing`, `null` si tout est réglé). Demande une preuve récente'
+      responses:
+        '200': { description: Réussi }
+        '401': { description: '`unauthorized` ou `locked`' }
+        '403': { description: '`proof_required` (preuve trop ancienne : refaire `POST /api/verrou`), `not_admin` ou `second_factor`' }
+        '502': { description: Gateway injoignable }
+  /api/terminal/session:
+    get:
+      summary: Terminal SSH du serveur, en WebSocket
+      description: |
+        Trames binaires : frappe dans un sens, affichage dans l'autre. Trame texte du navigateur : `{cols, rows}`. Dernière trame texte du serveur : `{end}`, la raison de la fermeture.
+        La session se ferme avec le verrou, ou dès que le compte n'est plus administrateur.
+      responses:
+        '101': { description: Terminal ouvert }
+        '401': { description: '`unauthorized` ou `locked`' }
+        '403': { description: '`proof_required`, `bad_origin`, `not_admin` ou `second_factor`' }
+        '409': { description: '`not_configured`' }
+        '502': { description: Gateway injoignable }
+  /api/composes:
+    get:
+      summary: Comparer les composes de `deploy/` à ceux de Coolify
+      responses:
+        '200':
+          description: 'Ce qui diffère. L’écriture (ordre des clés, commentaires, liste ou table) ne compte pas'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  composes:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        service: { type: string }
+                        path: { type: string }
+                        seen: { type: string, description: 'Empreinte des deux composes, à renvoyer pour enregistrer' }
+                        changes:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              path: { type: array, items: { type: string } }
+                              kind: { enum: [added, removed, changed] }
+                              before: { type: array, items: { type: string } }
+                              after: { type: array, items: { type: string } }
+                        lost: { type: array, items: { type: string }, description: 'Services, volumes et réseaux qui disparaîtraient' }
+                        missing: { type: array, items: { type: string }, description: 'Variables exigées, sans valeur dans Coolify' }
+                  absent: { type: array, items: { type: string }, description: 'Composes du dépôt sans ressource du même nom' }
+                  pending: { type: array, items: { type: string }, description: 'Services enregistrés, pas encore redéployés' }
+        '502': { description: Coolify ou GitHub ne répond pas }
+        '503': { description: Coolify ou GitHub n'est pas réglé }
+    post:
+      summary: Écrire des composes du dépôt dans Coolify, sans rien redémarrer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [seen]
+              properties:
+                seen: { type: object, additionalProperties: { type: string }, description: 'Empreinte affichée, par service' }
+      responses:
+        '204': { description: Enregistré }
+        '400': { description: 'Service inconnu ou variable sans valeur, rien n’est écrit' }
+        '409': { description: 'Un compose a changé depuis l’affichage, rien n’est écrit' }
+        '502': { description: 'Écriture interrompue ; le message dit ce qui est enregistré' }
   /api/variables:
     get:
       summary: Toutes les variables du fichier variables.toml et de Coolify ; la valeur d'un secret n'y est jamais
@@ -211,6 +456,69 @@ paths:
       responses:
         '204': { description: Enregistré }
         '400': { description: Réglage invalide }
+  /api/postgres:
+    get:
+      summary: 'Serveurs PostgreSQL et leurs bases : `[{name, base, databases: [{name, owner, size}], error}]` ; un serveur en panne porte `error`'
+      responses: *admin
+  /api/postgres/{serveur}/{base}:
+    get:
+      summary: 'Schémas et tables d''une base : `[{name, tables: [{name, kind, rows, size}]}]`, `rows` estimé (-1 : inconnu)'
+      responses: *admin
+    post:
+      summary: Exécuter du SQL ; demande une preuve récente. Sert aussi à créer, modifier et supprimer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sql]
+              properties:
+                sql: { type: string, description: Plusieurs ordres à la suite forment une seule transaction }
+                write: { type: boolean, default: false, description: Sinon la connexion est en lecture seule }
+      responses:
+        '200': { description: 'Un résultat par ordre : `[{columns, rows, more, affected}]`' }
+        '403': { description: '`proof_required` ou `bad_origin`' }
+        '404': { description: Serveur inconnu }
+        '422': { description: 'Refusé par PostgreSQL (`sql`), avec son message' }
+        '502': { description: '`postgres_unreachable`' }
+  /api/postgres/{serveur}/{base}/{schema}/{table}:
+    get:
+      summary: 'Structure d''une table : `{kind, columns, key, indexes, constraints}`'
+      responses: *admin
+  /api/postgres/{serveur}/{base}/{schema}/{table}/lignes:
+    get:
+      summary: Lignes d'une table, valeurs en texte coupées à `TANIERE_POSTGRES_CARACTERES`
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: sort, in: query, schema: { type: string }, description: Colonne }
+        - { name: desc, in: query, schema: { type: boolean } }
+        - { name: q, in: query, schema: { type: string }, description: Texte cherché dans toutes les colonnes }
+        - { name: key, in: query, schema: { type: string }, description: 'JSON `{colonne: valeur}` : une seule ligne, valeurs entières' }
+      responses: *admin
+  /api/essais/{serveur}:
+    get:
+      summary: 'Dernière copie complète de chaque source sur le S3 (vide pendant un essai) et dernier essai : `{copies: [{source, size, made_at}], last: {source, copy_made_at, started_at, finished_at, step, error, databases: [{name, state, tables, rows, live_tables}], cleaned}}` ; `step` : `preparation`, `restauration`, `verification`, `menage` ; `state` : `ok`, `empty`, `missing`, `unreadable`'
+      responses: *admin
+    post:
+      summary: Restaurer la dernière copie d'une source dans une base temporaire, la comparer au serveur, puis supprimer la base ; demande une preuve récente
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source]
+              properties:
+                source: { type: string }
+      responses:
+        '202': { description: Lancé }
+        '400': { description: Copie inconnue }
+        '403': { description: '`proof_required` ou `bad_origin`' }
+        '404': { description: Serveur inconnu }
+        '409': { description: '`running` : un essai est déjà en cours' }
+        '502': { description: '`coolify` : Coolify ou le S3 ne répond pas' }
+        '503': { description: '`coolify_absent`' }
   /api/signalements:
     post:
       summary: Signaler un problème, depuis n'importe quel service (5 par heure et par compte)
@@ -225,7 +533,7 @@ paths:
                 service: { type: string, description: 'Service concerné (`estompe`, `entracte`…), 30 lettres minuscules ou tirets au plus' }
                 title: { type: string, maxLength: 120 }
                 description: { type: string, maxLength: 4000 }
-                category: { enum: ['', messages, vocal, ecran, notifications, autre, interface] }
+                category: { enum: ['', messages, vocal, ecran, notifications, autre, interface, compte] }
                 platform: { enum: ['', web, pwa, desktop, android] }
                 tech: { type: object, additionalProperties: { type: string, maxLength: 300 }, description: 'Vingt informations au plus' }
                 logs: { type: string, maxLength: 40000, description: 'Jetons et mots de passe masqués à la réception' }

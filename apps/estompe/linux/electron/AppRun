@@ -1,0 +1,36 @@
+#!/bin/sh
+ici="$(dirname "$(readlink -f "$0")")"
+donnees="${XDG_DATA_HOME:-$HOME/.local/share}"
+app="$donnees/plbls/app"
+
+installer() {
+  rm -rf "$app.partiel" && mkdir -p "$app.partiel" "$donnees/applications" "$donnees/icons/hicolor/256x256/apps" &&
+    cp -R "$ici/." "$app.partiel" && chmod 755 "$app.partiel" &&
+    rm -rf "$app.ancienne" && { [ ! -e "$app" ] || mv "$app" "$app.ancienne"; } && mv "$app.partiel" "$app" || return 1
+  rm -rf "$app.ancienne"
+  cp "$ici/plbls.png" "$donnees/icons/hicolor/256x256/apps/plbls.png" &&
+    { sed '/^Exec=/d' "$ici/plbls.desktop" && printf 'Exec="%s"\nActions=desinstaller;\n\n[Desktop Action desinstaller]\nName=Désinstaller\nExec="%s" --desinstaller\n' "$app/AppRun" "$app/AppRun"; } > "$donnees/applications/plbls.desktop" &&
+    printf '[Desktop Entry]\nType=Application\nName=Plbls\nNoDisplay=true\nExec=%s\nX-KDE-Wayland-Interfaces=zkde_screencast_unstable_v1,org_kde_plasma_window_management\n' "$(readlink -f "$app/plbls-partage")" > "$donnees/applications/plbls-partage.desktop"
+}
+
+plus_recente() {
+  [ "$(cat "$app/construction" 2>/dev/null)" != "$(cat "$ici/construction")" ] &&
+    [ "$(cat "$app/construction" "$ici/construction" 2>/dev/null | sort -V | tail -n 1)" = "$(cat "$ici/construction")" ]
+}
+
+if [ "$1" = --installer ]; then
+  installer
+  exit
+fi
+
+if [ "$ici" != "$(readlink -f "$app")" ] && [ -n "$APPIMAGE" ]; then
+  if plus_recente; then installer && set -- --installe "$@"; fi
+  if [ -x "$app/AppRun" ]; then
+    unset APPIMAGE APPDIR ARGV0 OWD
+    setsid "$app/AppRun" "$@" </dev/null >/dev/null 2>&1 &
+    exit
+  fi
+fi
+
+unshare --user true 2>/dev/null || set -- --no-sandbox "$@"
+exec "$ici/plbls" "$@"

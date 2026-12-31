@@ -54,4 +54,4 @@ networks:
 
 volumes:
   valhalla-data:
-    name: ${VALHALLA_VOLUME:-valhalla-data}
+    name: valhalla-data

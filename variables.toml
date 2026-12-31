@@ -149,14 +149,6 @@ secret = true
 si_changee = "Coupe les appels en cours."
 rotation_jours = 90
 
-[MEDIAS_NETWORK]
-role = "Réseau Docker des médias"
-services = ["entracte", "prowlarr", "qbittorrent", "radarr", "recyclarr", "regie", "sonarr"]
-
-[PROXY_NETWORK]
-role = "Réseau Docker du proxy"
-services = ["keycloak", "livekit", "security"]
-
 [REDIS_PASSWORD]
 role = "Mot de passe de Redis"
 services = ["aegis", "estompe", "redis", "security"]
@@ -208,6 +200,34 @@ rotation_jours = 90
 role = "Images par signalement"
 services = ["taniere", "web"]
 
+[TANIERE_ESSAI_DISQUE_GO]
+role = "Gio qui doivent rester libres sur le disque pendant un essai"
+services = ["taniere"]
+
+[TANIERE_ESSAI_DOSSIER]
+role = "Dossier du S3 où Coolify range les copies des bases"
+services = ["taniere"]
+
+[TANIERE_ESSAI_IMAGE]
+role = "Image de la base temporaire ; sa version est celle du vrai serveur"
+services = ["taniere"]
+
+[TANIERE_ESSAI_MEMOIRE]
+role = "Mémoire au plus pour la base temporaire"
+services = ["taniere"]
+
+[TANIERE_ESSAI_MINUTES]
+role = "Minutes au bout desquelles un essai est arrêté"
+services = ["taniere"]
+
+[TANIERE_ESSAI_PROJET]
+role = "Projet de Coolify où naît la base temporaire d'un essai de sauvegarde, créé s'il manque"
+services = ["taniere"]
+
+[TANIERE_ESSAI_RESEAU]
+role = "Réseau Docker de la base temporaire, commun avec Tanière"
+services = ["taniere"]
+
 [TANIERE_ROLE]
 role = "Rôle qui ouvre Tanière"
 services = ["aegis", "taniere"]
@@ -225,11 +245,6 @@ services = ["taniere", "web"]
 [TIRELIRE_PUBLIC_URL]
 role = "Adresse de l'API de Tirelire"
 services = ["tirelire", "web"]
-
-[VALHALLA_VOLUME]
-role = "Volume de la carte"
-services = ["escale", "valhalla"]
-facultative = true
 
 [VAPID_PRIVATE_KEY]
 role = "Clé privée des notifications web"
@@ -1211,6 +1226,10 @@ role = "Site des clés d'accès"
 services = ["security"]
 perte = "Les clés d'accès déjà créées ne marchent plus."
 
+[GATEWAY__PASSKEYS__TANIERE_CERT]
+role = "Empreinte de l'app Tanière"
+services = ["security", "web"]
+
 [GATEWAY__SMTP__FROM]
 role = "Expéditeur des e-mails"
 services = ["security"]
@@ -1343,6 +1362,10 @@ services = ["taniere"]
 role = "Taille d'une image de signalement, en Mo"
 services = ["taniere"]
 
+[TANIERE_COMMANDE_SECONDES]
+role = "Durée au plus d'une commande lancée dans un conteneur"
+services = ["taniere"]
+
 [TANIERE_COOLIFY_URL]
 role = "Adresse de Coolify"
 services = ["taniere"]
@@ -1373,8 +1396,35 @@ services = ["taniere"]
 role = "Adresse de Grenier"
 services = ["taniere"]
 
+[TANIERE_JOURNAL_LIGNES]
+role = "Lignes lues dans le journal d'un conteneur"
+services = ["taniere"]
+
 [TANIERE_PORT]
 role = "Port d'écoute"
+services = ["taniere"]
+
+[TANIERE_POSTGRES_CARACTERES]
+role = "Caractères montrés par case d'une table"
+services = ["taniere"]
+
+[TANIERE_POSTGRES_LIGNES]
+role = "Lignes d'une table montrées à la fois"
+services = ["taniere"]
+
+[TANIERE_POSTGRES_SECONDES]
+role = "Secondes avant d'arrêter une requête PostgreSQL"
+services = ["taniere"]
+
+[TANIERE_POSTGRES_SERVEURS]
+role = "Autres serveurs PostgreSQL à gérer, avec leur compte"
+services = ["taniere"]
+secret = true
+facultative = true
+externe = true
+
+[TANIERE_PREUVE_MINUTES]
+role = "Minutes avant de redemander une preuve pour une action sensible"
 services = ["taniere"]
 
 [TANIERE_PUBLIC_PORT]
@@ -1385,12 +1435,47 @@ services = ["taniere"]
 role = "Adresse de Régie"
 services = ["taniere"]
 
+[TANIERE_SAUVEGARDE_COPIES]
+role = "Copies gardées sur le S3 pour chaque volume"
+services = ["taniere"]
+
+[TANIERE_SAUVEGARDE_FREQUENCE]
+role = "Quand les volumes sont copiés vers le S3 (daily, weekly ou cron)"
+services = ["taniere"]
+
 [TANIERE_SENTINELLE_URL]
 role = "Adresse de Sentinelle"
 services = ["taniere"]
 
 [TANIERE_SIGNALEMENTS_HEURE]
 role = "Signalements par personne et par heure"
+services = ["taniere"]
+
+[TANIERE_SSH_CLE]
+role = "Clé privée du terminal, en base64"
+services = ["taniere"]
+secret = true
+facultative = true
+si_changee = "Remplacer aussi la clé publique dans authorized_keys, sur le serveur."
+rotation_jours = 365
+
+[TANIERE_SSH_COMPTE]
+role = "Compte du serveur ouvert par le terminal"
+services = ["taniere"]
+facultative = true
+
+[TANIERE_SSH_EMPREINTE]
+role = "Empreinte SHA256 de la clé ed25519 du serveur"
+services = ["taniere"]
+facultative = true
+
+[TANIERE_SSH_HOTE]
+role = "Adresse SSH du serveur, vue du réseau coolify"
+services = ["taniere"]
+facultative = true
+
+[TANIERE_SSH_PORT]
+role = "Port SSH du serveur"
 services = ["taniere"]
 
 [TANIERE_TAG]
@@ -1607,21 +1692,11 @@ role = "Version de l'image de Keycloak"
 services = ["keycloak"]
 facultative = true
 
-[POSTGRES_DONNEES]
-role = "Dossier des bases sur le serveur"
-services = ["postgres"]
-perte = "Toutes les bases semblent vides tant que l’ancien dossier n’est pas remis"
-
 [POSTGRES_PASSWORD]
 role = "Mot de passe du superutilisateur de PostgreSQL"
 services = ["postgres"]
 secret = true
 si_changee = "Sans effet une fois les bases créées : le changer dans PostgreSQL."
-
-[REDIS_VOLUME]
-role = "Volume de Redis"
-services = ["redis"]
-si_changee = "Tout le monde est déconnecté."
 
 # Médias
 
@@ -1631,22 +1706,10 @@ services = ["arr-postgres"]
 secret = true
 si_changee = "Sans effet une fois les bases créées : le changer dans PostgreSQL."
 
-[CROSS_SEED_DOSSIER]
-role = "Dossier de la base de cross-seed sur le serveur"
-services = ["qbittorrent"]
-
 [CROSS_SEED_TAG]
 role = "Version de l'image"
 services = ["qbittorrent"]
 facultative = true
-
-[MEDIAS_DOSSIER]
-role = "Dossier des médias sur le serveur"
-services = ["qbittorrent", "radarr", "sonarr"]
-
-[MEDIAS_VOLUMES]
-role = "Début du nom des volumes des outils"
-services = ["prowlarr", "qbittorrent", "radarr", "recyclarr", "sonarr"]
 
 [PGID]
 role = "Groupe propriétaire des médias"

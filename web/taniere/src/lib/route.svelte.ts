@@ -11,18 +11,21 @@ export const hrefs = {
   accueil: () => '#/',
   page: (page: string, onglet?: string) => adresse([page, onglet]),
   personne: (sub: string) => adresse(['personnes', sub]),
+  service: (genre: string, uuid: string) => adresse(['services', genre, uuid]),
   role: (id?: string) => adresse(['droits'], { role: id }),
   retours: (signalement?: string) => adresse(['retours'], { signalement }),
   medias: (onglet?: string, id?: string, detail?: string | number) => adresse(['medias', onglet, id, detail]),
   surveillances: (id?: string) => adresse(['machines', 'surveillances'], { surveillance: id }),
+  base: (serveur: string, base: string, schema?: string, table?: string) => adresse(['bases', serveur, base, schema, table]),
+  requete: (serveur: string, base: string) => adresse(['bases', serveur, base], { vue: 'sql' }),
   journal: (onglet: string, requete?: Record<string, string | undefined>) => adresse(['journal', onglet], requete),
 }
 
-export interface Lieu { page: string; onglet: string; id: string; detail: string }
+export interface Lieu { page: string; onglet: string; id: string; detail: string; suite: string }
 
 export function lireLieu(hash: string): Lieu {
-  const [page = '', onglet = '', id = '', detail = ''] = hash.replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean).map(decodeURIComponent)
-  return { page: page || 'accueil', onglet, id, detail }
+  const [page = '', onglet = '', id = '', detail = '', suite = ''] = hash.replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean).map(decodeURIComponent)
+  return { page: page || 'accueil', onglet, id, detail, suite }
 }
 
 export const lieu = () => lireLieu(router.adresse)

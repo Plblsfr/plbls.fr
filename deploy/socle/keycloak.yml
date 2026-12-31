@@ -21,7 +21,7 @@ services:
     networks:
       plbls-net:
       postgres-net:
-      proxy:
+      web:
         aliases: [keycloak-keycloak-1]
 
 networks:
@@ -29,6 +29,5 @@ networks:
     external: true
   postgres-net:
     external: true
-  proxy:
+  web:
     external: true
-    name: ${PROXY_NETWORK:?PROXY_NETWORK est obligatoire (réseau du reverse proxy)}

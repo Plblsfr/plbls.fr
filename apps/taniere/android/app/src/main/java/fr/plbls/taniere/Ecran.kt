@@ -27,6 +27,8 @@ import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
+import androidx.webkit.WebSettingsCompat
+import androidx.webkit.WebViewFeature
 
 class Ecran : ComponentActivity() {
   private val adresses = Adresses(BuildConfig.TANIERE_URL, BuildConfig.GATEWAY_URL, BuildConfig.KEYCLOAK_ISSUER)
@@ -61,6 +63,9 @@ class Ecran : ComponentActivity() {
     onBackPressedDispatcher.addCallback(this, retour)
     page.settings.javaScriptEnabled = true
     page.settings.domStorageEnabled = true
+    if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_AUTHENTICATION)) {
+      WebSettingsCompat.setWebAuthenticationSupport(page.settings, WebSettingsCompat.WEB_AUTHENTICATION_SUPPORT_FOR_APP)
+    }
     page.setBackgroundColor(getColor(R.color.papier))
     page.webViewClient = Navigation()
     pont.poser(page, adresses.origine)

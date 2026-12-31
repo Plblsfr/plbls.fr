@@ -299,6 +299,9 @@ pub async fn env_avec(
     })
     .ok()
     .unwrap();
+    cfg.postgres[0].options = url.parse().unwrap();
+    cfg.essai.port = cfg.postgres[0].options.get_port();
+    cfg.essai.disque_go = 0;
     cfg.database_url = url;
     let ms = std::time::Duration::from_millis;
     let state = AppState::avec_delais(

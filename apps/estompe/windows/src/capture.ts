@@ -1,4 +1,4 @@
-// Partage natif ALPHA (Rust, Windows) : liste des écrans et fenêtres avec miniatures, puis capture et publication par Rust.
+// Partage natif ALPHA (Rust, Windows et Mac) : liste des écrans et fenêtres avec miniatures, puis capture et publication par Rust.
 // Le webview ne sait pas désigner une source précise (getDisplayMedia affiche son propre sélecteur).
 import type { CaptureDriver } from '../../../../web/socle/lib/platform'
 import { invoke } from '../../crates/core/ts/tauri'

@@ -11,6 +11,7 @@ import { gainOf, ownerOf } from '../../lib/volume'
 import { shouldSubscribe } from './stage'
 import { messageOf, notify } from '../../../../socle/lib/ui'
 import { platform, type CaptureSource } from '../../../../socle/lib/platform'
+import { appareil } from '../../../../socle/navigateur/browser'
 import { debug } from '../../../../socle/lib/debuglog.svelte'
 import type { SessionKind } from '../../lib/types'
 import type { Room, Track as LkTrack, LocalVideoTrack, AudioCaptureOptions, VideoCaptureOptions, TrackPublishOptions } from 'livekit-client'
@@ -157,6 +158,11 @@ async function logAudioEnv() {
 
 /** Raccourcis du vocal, actifs quand la fenêtre est au premier plan (le push-to-talk a son propre réglage). */
 /** État micro / sourdine affiché : qui parle n'a pas le micro coupé, quel que soit l'attribut (périmé après un évènement perdu). */
+export function latenceMs(stats: RTCStatsReport | undefined): number | null {
+  for (const s of stats?.values() ?? []) if (s.type === 'candidate-pair' && s.nominated && s.state === 'succeeded' && s.currentRoundTripTime !== undefined) return Math.round(s.currentRoundTripTime * 1000)
+  return null
+}
+
 export function voiceStates(ps: { identity: string; attributes: Record<string, string> }[], speaking: Record<string, true>) {
   const st: Record<string, { muted: boolean; deaf: boolean }> = {}
   for (const p of ps) st[p.identity] = { muted: !!p.attributes.muted && !speaking[p.identity], deaf: !!p.attributes.deaf }
@@ -218,6 +224,7 @@ class VoiceController {
   /** Niveau du micro en dBFS (de -100 à 0), mis à jour pendant un appel. */
   level = $state(-100)
   quality = $state<Record<string, Quality>>({})
+  latence = $state<number | null>(null)
   /** Tuile affichée en grand. */
   pinned = $state<string | null>(null)
   private pinScreenOf: string | null = null
@@ -234,7 +241,7 @@ class VoiceController {
   private refuse = false
   private essai = 0
   private offKeys: (() => void) | null = null
-  private processor: { setGain(v: number): void; setGate(open: boolean): void; level(): number } | null = null
+  private processor: { setGain(v: number): void; setGate(open: boolean): void; setEconomie(on: boolean): void; level(): number } | null = null
   private poll: ReturnType<typeof setInterval> | null = null
   private lastAbove = 0
 
@@ -484,6 +491,7 @@ class VoiceController {
         const pub = lp.getTrackPublication(Track.Source.Microphone)
         await pub?.audioTrack?.setProcessor(p)
         this.processor = p
+        this.menagerProcesseur()
         if (p.moteur) debug.log('info', 'vocal', `réduction de bruit : ${p.moteur}`)
         // la piste émise est maintenant la piste traitée : c'est elle qu'il faut mesurer
         if (pub?.audioTrack) this.watchVoice(pub.trackSid, pub.audioTrack.mediaStreamTrack, lp.identity)
@@ -492,6 +500,11 @@ class VoiceController {
       }
     }
     await this.applyMic()
+  }
+
+  private menagerProcesseur() {
+    const telephone = ['android', 'ios'].includes(appareil())
+    this.processor?.setEconomie(telephone && document.hidden)
   }
 
   /** Le micro émet si on n'est pas muet et, en push-to-talk, tant que la touche est enfoncée. */
@@ -617,6 +630,13 @@ class VoiceController {
     const q: Record<string, Quality> = {}
     for (const p of [room.localParticipant, ...room.remoteParticipants.values()]) q[p.identity] = p.connectionQuality as Quality
     this.quality = q
+    void this.syncLatence(room)
+  }
+
+  private async syncLatence(room: Room) {
+    const piste = [room.localParticipant, ...room.remoteParticipants.values()].flatMap((p) => [...(p.trackPublications?.values() ?? [])]).find((p) => p.track)?.track
+    const ms = latenceMs(await piste?.getRTCStatsReport?.().catch(() => undefined))
+    if (this.room === room) this.latence = ms
   }
 
   private stopPoll() {
@@ -640,6 +660,7 @@ class VoiceController {
     if (!t && this.muted) return
     if (t) await lp.unpublishTrack(t)
     await this.enableMic()
+    this.syncCall()
   }
 
   async switchDevice(kind: 'audioinput' | 'audiooutput' | 'videoinput') {
@@ -713,18 +734,21 @@ class VoiceController {
     // Sinon, app Windows : raccourci global, pour parler depuis un jeu ou une autre fenêtre.
     const blur = () => { set(false); void this.syncGlobalPtt(set) }
     const focus = () => void this.syncGlobalPtt(set)
+    const visibilite = () => this.menagerProcesseur()
     const horsLigne = () => { this.reconnexion = true }
     const enLigne = () => { this.reconnexion = !!this.room && String(this.room.state) !== 'connected' }
     addEventListener('keydown', down)
     addEventListener('keyup', up)
     addEventListener('blur', blur)
     addEventListener('focus', focus)
+    document.addEventListener('visibilitychange', visibilite)
     addEventListener('offline', horsLigne)
     addEventListener('online', enLigne)
     this.setGlobalPtt = () => this.syncGlobalPtt(set)
     void this.syncGlobalPtt(set)
     this.offKeys = () => {
       removeEventListener('focus', focus)
+      document.removeEventListener('visibilitychange', visibilite)
       removeEventListener('offline', horsLigne)
       removeEventListener('online', enLigne)
       this.setGlobalPtt = null
@@ -773,7 +797,7 @@ class VoiceController {
   }
 
   /** Ouvre le sélecteur du système (écran, fenêtre ou onglet), puis la fenêtre d'aperçu : rien n'est publié avant « Partager ». */
-  /** Dans l'app Windows, la liste maison (écrans, fenêtres, aperçus) est la méthode par défaut ; `'system'` force le sélecteur du système en repli. */
+  /** Dans les apps de bureau, la liste maison (écrans, fenêtres, aperçus) est la méthode par défaut ; `'system'` force le sélecteur du système en repli. */
   async pickScreen(mode?: 'system' | 'alpha') {
     const own = !!platform.capture && mode !== 'system'
     debug.log('info', 'partage', `sélecteur ${own ? 'Plbls' : 'système'}`)
@@ -820,8 +844,16 @@ class VoiceController {
   }
 
   /** Source choisie dans la liste maison (alpha) : rien n'est capturé avant « Partager ». */
-  chooseSource(src: CaptureSource) {
+  async chooseSource(src: CaptureSource) {
     this.error = ''
+    if (platform.capture?.designer) {
+      try {
+        await platform.capture.designer(src.id)
+        await this.pickScreen('system')
+      } catch (e) { debug.log('warn', 'partage', `source ${src.id} : ${String(e)}`) }
+      if (!this.preview) this.error = 'Partage impossible. Actualise la liste, puis choisis une autre fenêtre.'
+      return
+    }
     this.sourceHeight = src.height
     this.nativeSource = src
     this.step = 'preview'
@@ -842,7 +874,7 @@ class VoiceController {
   private stopNative() {
     if (this.nativeShare) {
       this.nativeShare = false
-      void platform.capture?.stop()
+      void platform.capture?.stop?.()
     }
   }
 
@@ -914,7 +946,7 @@ class VoiceController {
       // Un serveur sans cette route renvoie un jeton normal : Rust se connecterait avec notre identité et LiveKit nous éjecterait du salon.
       const sub = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub as string
       if (!sub.endsWith('#screen')) throw new Error("le serveur ne gère pas encore le partage natif (jeton sans `#screen`), il faut déployer le backend")
-      debug.log('info', 'partage natif', await platform.capture!.start(url, token, src.id, fps, SCREEN_RES[res].height, screenBitrate(res, fps), prefs.screenAudio, prefs.screenMotion, () => this.finNative()))
+      debug.log('info', 'partage natif', await platform.capture!.start!(url, token, src.id, fps, SCREEN_RES[res].height, screenBitrate(res, fps), prefs.screenAudio, prefs.screenMotion, () => this.finNative()))
     } catch (e) {
       debug.log('error', 'partage natif', `échec : ${e instanceof Error ? e.message : String(e)}`)
       this.error = "Partage d'écran impossible. Réessaie, ou choisis une autre fenêtre."
@@ -1188,6 +1220,7 @@ class VoiceController {
     this.stopPoll()
     this.voiceActive = false
     this.quality = {}
+    this.latence = null
     this.pinned = null
     this.pinScreenOf = null
     this.offKeys?.()
