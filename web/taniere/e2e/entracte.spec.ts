@@ -61,7 +61,7 @@ async function simuler(page: Page) {
 
 test('Administration : suivi des demandes, recherche interactive, file, manquants et fiche d’un titre', async ({ page }) => {
   const ecritures = await simuler(page)
-  await page.goto('/#/entracte')
+  await page.goto('/#/medias')
   const enCours = page.locator('li', { hasText: 'Dune : Deuxième partie (2024)' })
   await expect(enCours.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '62')
   const sansRien = page.locator('li', { hasText: 'Le Règne animal (2023)' })
@@ -77,14 +77,15 @@ test('Administration : suivi des demandes, recherche interactive, file, manquant
   expect(ecritures).toContain('POST /arr/radarr/releases {"guid":"g-1","indexer_id":2}')
   await page.getByRole('button', { name: 'Retour' }).click()
 
-  await page.getByRole('navigation', { name: 'Entracte' }).getByRole('link', { name: /^Téléchargements/ }).click()
+  await page.getByRole('navigation', { name: 'Médias', exact: true }).getByRole('link', { name: /^Téléchargements/ }).click()
   const bloque = page.locator('li', { hasText: 'Andor (2022) · S1 É4' })
   await expect(bloque.getByRole('alert')).toContainText('Aucun fichier vidéo reconnu')
   await bloque.getByRole('button', { name: 'Chercher une autre version' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Chercher une autre version' }).click()
   await expect.poll(() => ecritures).toContain('DELETE /arr/sonarr/queue/56?blocklist=true&search=true')
 
-  await page.getByRole('navigation', { name: 'Entracte' }).getByRole('link', { name: 'Manquants' }).click()
+  await page.getByRole('navigation', { name: 'Médias', exact: true }).getByRole('link', { name: 'Catalogue' }).click()
+  await page.getByRole('navigation', { name: 'Catalogue' }).getByRole('link', { name: 'Manquants' }).click()
   await expect(page.getByText('Andor (2022) · Saison 1')).toBeVisible()
   await page.getByRole('button', { name: 'Rechercher S1 É10' }).click()
   await expect.poll(() => ecritures).toContain('POST /arr/sonarr/search {"episodes":[710]}')
@@ -97,15 +98,15 @@ test('Administration : suivi des demandes, recherche interactive, file, manquant
   await expect.poll(() => ecritures).toContain('PUT /arr/sonarr/episodes/monitor {"episodes":[710],"monitored":false}')
   await page.getByRole('button', { name: 'Retour' }).click()
 
-  await page.getByRole('navigation', { name: 'Entracte' }).getByRole('link', { name: 'Catalogue' }).click()
+  await page.getByRole('navigation', { name: 'Médias', exact: true }).getByRole('link', { name: 'Catalogue' }).click()
   await expect(page.locator('li', { hasText: 'Andor (2022)' })).toContainText('20 épisodes sur 24 En cours')
 })
 
 test('Téléphone : l’onglet ouvert est amené dans la vue', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await simuler(page)
-  await page.goto('/#/entracte/activite')
+  await page.goto('/#/medias/activite')
   const actif = page.locator('.ad-onglets [aria-current="page"]')
-  await expect(actif).toHaveText('Activité')
+  await expect(actif).toHaveText('Serveur')
   await expect(actif).toBeInViewport({ ratio: 1 })
 })

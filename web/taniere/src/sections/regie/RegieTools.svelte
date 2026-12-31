@@ -174,7 +174,7 @@
         <ul class="ad-carte">
           {#each status.queue as b (b.service + b.id)}{@render bloque(b)}{/each}
           {#if enErreur}
-            <li><div class="ad-l"><span class="ad-ic dgr"><Icon name="telecharge" size={18} /></span><span class="t"><b>{pluriel(enErreur, 'téléchargement')} en erreur</b></span><a class="plbls-button plbls-button--compact plbls-button--contour" href="{hrefs.medias('telechargements')}?etat=error">Voir</a></div></li>
+            <li><div class="ad-l"><span class="ad-ic dgr"><Icon name="telecharge" size={18} /></span><span class="t"><b>{pluriel(enErreur, 'téléchargement')} en erreur</b></span><a class="plbls-button plbls-button--compact plbls-button--contour" href="{hrefs.medias('torrents')}?etat=error">Voir</a></div></li>
           {/if}
           {#each defauts as s (s.key)}{@render defaut(s)}{/each}
           {#each panne as i (i.id)}{@render site(i)}{/each}

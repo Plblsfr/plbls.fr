@@ -265,8 +265,8 @@ describe('EntracteAdmin : état et demandes', () => {
     const retirer = vi.spyOn(entracteApi, 'arrRemove').mockResolvedValue(undefined)
     const vue = render(EntracteAdmin, { onglet: 'demandes' })
     await fireEvent.click(await vue.findByRole('button', { name: 'Voir le téléchargement' }))
-    expect(location.hash).toBe('#/entracte/telechargements')
-    await vue.rerender({ onglet: 'telechargements' })
+    expect(location.hash).toBe('#/medias/file')
+    await vue.rerender({ onglet: 'file' })
     const ligne = (await vue.findByText('Le.Regne.1080p')).closest('li')!
     expect(ligne.querySelector('[role="alert"]')!.textContent).toContain('Aucun fichier à importer dans ce téléchargement.')
     expect([...ligne.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual(['Importer à la main…', 'Chercher une autre version', 'Supprimer', 'Gérer'])

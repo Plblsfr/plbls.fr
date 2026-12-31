@@ -63,8 +63,10 @@ flowchart LR
 | Personnes › Comptes | accès, rôles, exceptions, retours, historique, [suspension](../aegis/fonctionnement.md#suspension) |
 | Personnes › Rôles | un rôle, un interrupteur par service |
 | Personnes › Retours | signalements (bugs, personnes, messages), idées de l'Atelier et demandes de suppression de compte |
-| Médias | [Régie](../regie/README.md) |
-| Entracte | demandes, téléchargements, manquants, catalogue, fichiers écartés, intros et activité d'[Entracte](../entracte/README.md) |
+| Médias › Demandes, Catalogue | demandes, titres, manquants, intros et fichiers écartés d'[Entracte](../entracte/README.md) |
+| Médias › Téléchargements | file de Radarr et Sonarr (Entracte), tous les torrents ([Régie](../regie/README.md)) |
+| Médias › Partage | cross-seeds, dépôts et fiche technique (Régie) |
+| Médias › Serveur | activité d'Entracte, outils de Régie |
 | Machines | NAS ([Grenier](../grenier/README.md)), surveillances ([Vigie](../vigie/README.md)), ménage Docker et proxy, ci-dessous |
 | Déploiement, Variables | Coolify, ci-dessous |
 | Services | état, journal, démarrage, redémarrage, arrêt et commande, ci-dessous |

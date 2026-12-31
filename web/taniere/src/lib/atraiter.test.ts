@@ -25,7 +25,7 @@ describe('à traiter', () => {
       ['Nino demande l\'accès à Pellicule', '#/personnes/comptes/kc-nino'],
       ['38 mots de passe refusés', '#/securite'],
       ['Ancien NAS ne répond plus', '#/machines/surveillances?surveillance=4'],
-      ['Le Règne (2023)', '#/entracte/demandes'],
+      ['Le Règne (2023)', '#/medias/demandes'],
       ['Le son grésille', '#/personnes/retours?signalement=r1'],
     ])
   })

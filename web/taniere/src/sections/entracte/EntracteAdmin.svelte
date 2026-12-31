@@ -50,7 +50,7 @@
 
   const RAFRAICHIR = 15_000
   const arrOn = $derived(!!status && (status.configured.radarr || status.configured.sonarr))
-  const arr = $derived(['telechargements', 'manquants', 'catalogue'].includes(onglet))
+  const arr = $derived(['file', 'manquants', 'catalogue'].includes(onglet))
   const SUIVI = { downloading: ['Téléchargement', 'info'], missing: ['Sans téléchargement', 'att'], blocked: ['Bloqué', 'dgr'] } as const
 
   async function loadTitles() {
@@ -72,7 +72,7 @@
   const reloadArr = () => Promise.all([loadTitles(), loadQueue()])
   $effect(() => { if (arrOn) void reloadArr() })
   $effect(() => {
-    if (!arrOn || sheet || releases || (onglet !== 'demandes' && onglet !== 'telechargements')) return
+    if (!arrOn || sheet || releases || (onglet !== 'demandes' && onglet !== 'file')) return
     const minuteur = setInterval(() => { if (!document.hidden) void loadQueue() }, RAFRAICHIR)
     return () => clearInterval(minuteur)
   })
@@ -151,7 +151,7 @@
   {#if !status}
     <Attente erreur={lectureEtat.erreur} reessayer={lectureEtat.lire} texte="Lecture de l’état des services…" />
   {:else}
-    <section class="adm-etat-bloc" aria-label="État des services">
+    {#if enPanne || onglet === 'activite'}<section class="adm-etat-bloc" aria-label="État des services">
       {#if enPanne}
         <div class="adm-etat">
           {#each status.sync.filter((s) => s.error) as s (s.source)}
@@ -189,7 +189,7 @@
         </div>
         <Bouton variante="contour" compact class="adm-sync" onclick={() => void sync()}><Icon name="actualise" size={14} /> Synchroniser maintenant</Bouton>
       </details>
-    </section>
+    </section>{/if}
   {/if}
 
   {#if onglet === 'demandes'}
@@ -211,7 +211,7 @@
               <span class="adm-choix">
                 <Bouton variante="contour" compact danger disabled={busy === r.id} onclick={() => void refuse(r)}>Refuser</Bouton>
                 {#if r.state === 'en_attente' || !r.sent}
-                  <Bouton variante="contour" compact disabled={busy === r.id} onclick={() => (accepting = r)}>{r.state === 'acceptee' ? 'Renvoyer' : 'Accepter…'}</Bouton>
+                  <Bouton compact disabled={busy === r.id} onclick={() => (accepting = r)}>{r.state === 'acceptee' ? 'Renvoyer' : 'Accepter…'}</Bouton>
                 {/if}
               </span>
             {/if}
@@ -259,14 +259,14 @@
                 {#if r.state === 'en_attente' || r.state === 'acceptee'}
                   <Bouton variante="contour" compact danger disabled={busy === r.id} onclick={() => void refuse(r)}>Refuser</Bouton>
                   {#if r.state === 'en_attente' || !r.sent}
-                    <Bouton variante="contour" compact disabled={busy === r.id} onclick={() => (accepting = r)}>{r.state === 'acceptee' ? 'Renvoyer' : 'Accepter…'}</Bouton>
+                    <Bouton compact disabled={busy === r.id} onclick={() => (accepting = r)}>{r.state === 'acceptee' ? 'Renvoyer' : 'Accepter…'}</Bouton>
                   {/if}
                 {/if}
                 {#if suivi.kind === 'missing' && titre}
                   <Bouton variante="contour" compact disabled={busy === r.id} onclick={() => void searchRequest(r, titre)}>Relancer la recherche</Bouton>
                   <Bouton variante="contour" compact onclick={() => chooseRelease(r, titre)}>Choisir une version…</Bouton>
                 {:else if suivi.kind === 'blocked'}
-                  <Bouton variante="contour" compact onclick={() => router.go(hrefs.entracte('telechargements'))}>Voir le téléchargement</Bouton>
+                  <Bouton variante="contour" compact onclick={() => router.go(hrefs.entracte('file'))}>Voir le téléchargement</Bouton>
                 {/if}
                 {#if titre}<Bouton variante="contour" compact aria-label={`Gérer ${r.title}`} onclick={() => openSheet(titre.service, titre.id)}>Gérer</Bouton>{/if}
               </span>
@@ -278,7 +278,7 @@
     </section>
   {:else if arr && status && !arrOn}
     <EtatVide icone="film" texte="Entracte n’est relié ni à Radarr ni à Sonarr : règle leurs adresses dans ses variables.">{#snippet action()}<a class="plbls-button plbls-button--contour" href={hrefs.page('variables')}>Ouvrir les variables</a>{/snippet}</EtatVide>
-  {:else if onglet === 'telechargements'}
+  {:else if onglet === 'file'}
     <ArrDownloads {queue} panne={panneFile} errors={queueErrors} onreload={reloadArr} onsheet={openSheet} />
   {:else if onglet === 'manquants'}
     <ArrMissing onsheet={openSheet} onreleases={openReleases} />

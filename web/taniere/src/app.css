@@ -150,3 +150,7 @@ a.ad-l{text-decoration:none}
 .ad-deux{grid-template-columns:minmax(0,1fr)}.ad-svcs{columns:1}.ad-roles{display:flex;overflow-x:auto;scrollbar-width:none}.ad-roles .ad-l{flex:none;flex-wrap:nowrap;width:auto;border-top:0}.ad-roles .ad-l .t{flex:none!important}
 }
 @media(prefers-reduced-motion:reduce){.ad *{transition:none!important;animation:none!important}}
+.ad .adm-list{gap:0;border-radius:var(--r-l);background:var(--surface);box-shadow:var(--o1);overflow:hidden}
+.ad .adm-item{padding:12px 18px;border-top:1px solid var(--trait);border-radius:0;background:none;box-shadow:none}
+.ad .adm-item:first-child{border-top:0}
+.ad .v-seg>a{flex:none;text-decoration:none}
