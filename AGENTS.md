@@ -34,7 +34,7 @@ Carte des dossiers et des services : [`README.md`](README.md). La doc du serveur
 
 - **Rien de réglable en dur** : ni domaine, ni URL, ni adresse interne, ni e-mail, ni limite, durée ou modèle. La valeur est dans `plbls.env` et `deploy/dev/dev.env` (un secret dans Vault), sa fiche dans `variables.toml`.
   Pas de valeur de secours : une variable absente ou invalide arrête le service en la nommant (`commun::env`). Une adresse a une seule variable. Exemples et tests : `exemple.fr`.
-  Exception : dans les composes, les noms des réseaux Docker et les chemins côté conteneur s'écrivent en clair (Coolify refuse une variable dans un chemin de conteneur).
+  Exception : dans les composes, les réseaux et les volumes (noms, dossiers du serveur, chemins du conteneur) s'écrivent en clair, jamais avec une variable.
 - **Appels directs entre services** : appeler le service propriétaire de la donnée, jamais un intermédiaire qui ne fait que transmettre. Avant d'ajouter une route, chercher qui possède la donnée et qui l'appelle déjà.
 - **Interface** : chercher l'élément dans [`COMPOSANTS.md`](packages/ui-svelte/COMPOSANTS.md) avant d'en créer un, sinon adapter celui qui s'en approche. Un élément fait deux fois entre dans `packages/ui-svelte` ([règles](packages/ui-svelte/README.md#avant-de-créer)). Texte de 12 px au moins (`var(--t-min)`).
 - **Migrations SQL** : ajouter un fichier, ne jamais modifier une migration fusionnée. Additives seulement, pour que la version précédente tourne encore.

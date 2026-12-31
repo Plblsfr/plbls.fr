@@ -246,11 +246,6 @@ services = ["taniere", "web"]
 role = "Adresse de l'API de Tirelire"
 services = ["tirelire", "web"]
 
-[VALHALLA_VOLUME]
-role = "Volume de la carte"
-services = ["escale", "valhalla"]
-facultative = true
-
 [VAPID_PRIVATE_KEY]
 role = "Clé privée des notifications web"
 services = ["entracte", "estompe"]
@@ -1697,21 +1692,11 @@ role = "Version de l'image de Keycloak"
 services = ["keycloak"]
 facultative = true
 
-[POSTGRES_DONNEES]
-role = "Dossier des bases sur le serveur"
-services = ["postgres"]
-perte = "Toutes les bases semblent vides tant que l’ancien dossier n’est pas remis"
-
 [POSTGRES_PASSWORD]
 role = "Mot de passe du superutilisateur de PostgreSQL"
 services = ["postgres"]
 secret = true
 si_changee = "Sans effet une fois les bases créées : le changer dans PostgreSQL."
-
-[REDIS_VOLUME]
-role = "Volume de Redis"
-services = ["redis"]
-si_changee = "Tout le monde est déconnecté."
 
 # Médias
 
@@ -1721,22 +1706,10 @@ services = ["arr-postgres"]
 secret = true
 si_changee = "Sans effet une fois les bases créées : le changer dans PostgreSQL."
 
-[CROSS_SEED_DOSSIER]
-role = "Dossier de la base de cross-seed sur le serveur"
-services = ["qbittorrent"]
-
 [CROSS_SEED_TAG]
 role = "Version de l'image"
 services = ["qbittorrent"]
 facultative = true
-
-[MEDIAS_DOSSIER]
-role = "Dossier des médias sur le serveur"
-services = ["entracte", "qbittorrent", "radarr", "sonarr"]
-
-[MEDIAS_VOLUMES]
-role = "Début du nom des volumes des outils"
-services = ["prowlarr", "qbittorrent", "radarr", "recyclarr", "sonarr"]
 
 [PGID]
 role = "Groupe propriétaire des médias"

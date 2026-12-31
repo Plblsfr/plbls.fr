@@ -45,10 +45,8 @@ test('un jeton aegis n\'est attribué qu\'à aegis et son client', () => {
   for (const [j, { services }] of jetons) assert.ok(services.includes('aegis') && services.length <= 2, `${j} : ${services}`)
 })
 
-test('volumes et réseaux s’écrivent sous une forme que Coolify accepte', () => {
+test('aucune variable dans un volume ni dans un réseau', () => {
   for (const f of fichiers) {
-    const texte = lire(f)
-    assert.doesNotMatch(texte, /^ +target: .*\$\{|^ +- [^\n]*:\/[\w\/.-]*\$\{/m, `${f} : variable dans un chemin de conteneur`)
-    assert.doesNotMatch(texte, /^ +(source|name): .*\$\{\w+:?\?|^ +- \$\{\w+[^}]*\}[^\n:]*:\//m, `${f} : volume ou réseau refusé par Coolify`)
+    for (const [bloc] of lire(f).matchAll(/^( *)(?:volumes|networks):.*\n(?:\1 +.*\n|\n)*/gm)) assert.doesNotMatch(bloc, /\$\{/, f)
   }
 })

@@ -18,7 +18,7 @@ services:
     volumes:
       - sonarr_config:/config
       - type: bind
-        source: ${MEDIAS_DOSSIER}
+        source: /mnt/nas
         target: /data
         bind: { propagation: rslave }
     expose: ["8989"]
@@ -27,7 +27,7 @@ services:
 volumes:
   sonarr_config:
     external: true
-    name: ${MEDIAS_VOLUMES}_sonarr_config
+    name: plblsprod-cinema-a89q4x_sonarr_config
 
 networks:
   postgres-net:
