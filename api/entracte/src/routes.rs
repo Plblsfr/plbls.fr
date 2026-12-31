@@ -54,12 +54,6 @@ pub fn table() -> Vec<(Route, MethodRouter<AppState>)> {
         ),
         r(
             Method::GET,
-            "/connexion",
-            Garde::Public("adresse publique des comptes, pour que l'app sache où se connecter"),
-            get(interne::connexion),
-        ),
-        r(
-            Method::GET,
             "/me",
             Garde::Session(
                 "annonce à l'app l'identité et les permissions, y compris sans entracte:access",

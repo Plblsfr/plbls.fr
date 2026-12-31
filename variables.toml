@@ -136,7 +136,7 @@ services = ["escale", "web"]
 
 [KEYCLOAK_ISSUER]
 role = "Adresse des comptes"
-services = ["entracte", "security", "web"]
+services = ["security", "web"]
 
 [LIVEKIT_API_KEY]
 role = "Nom de la clé des salons vocaux"

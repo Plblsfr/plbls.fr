@@ -120,10 +120,6 @@ pub async fn sante() -> Response {
     ok(&json!({ "status": "ok", "version": env!("CARGO_PKG_VERSION") }))
 }
 
-pub async fn connexion(State(state): State<AppState>) -> Response {
-    ok(&json!({ "issuer": state.config().emetteur }))
-}
-
 pub async fn pret(State(state): State<AppState>) -> Response {
     match sqlx::query_scalar::<_, i32>("SELECT 1")
         .fetch_one(state.pool())

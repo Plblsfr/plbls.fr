@@ -9,7 +9,7 @@ import { ia } from '../../../../web/apps/ia/ia.svelte'
 import IaNav from '../../../../web/apps/ia/IaNav.svelte'
 import IaPage from '../../../../web/apps/ia/IaPage.svelte'
 import { contenusIa, pagesIa } from '../../../../web/apps/ia/recherche'
-import { auth, lecteur } from './auth'
+import { auth } from './auth'
 import { nativeBridge, nativeSession } from './bridge'
 import { creerCle } from './cles'
 import { castAndroid } from './diffusion'
@@ -30,7 +30,6 @@ export const platform: Platform = {
   id: () => 'android',
   updates,
   auth,
-  lecteur,
   notifications,
   creerCle,
   debugStore,

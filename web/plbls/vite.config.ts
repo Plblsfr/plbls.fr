@@ -20,9 +20,7 @@ const VARIABLES_NATIVES = { VITE_API_URL: 'API_URL', VITE_GATEWAY_URL: 'GATEWAY_
 const nativeEnv = (mode: string) => {
   if (!native(mode)) return {}
   const env = loadEnv(mode, process.cwd(), 'VITE_')
-  const valeurs = Object.fromEntries(Object.entries(VARIABLES_NATIVES).map(([vite, cle]) => [vite, env[vite] || plblsEnv[cle] || '']))
-  if (mode === 'android') Object.assign(valeurs, { VITE_ENTRACTE_URL: '', VITE_ENTRACTE_LIBRE: 'oui' })
-  return Object.fromEntries(Object.entries(valeurs).map(([k, v]) => [`import.meta.env.${k}`, JSON.stringify(v)]))
+  return Object.fromEntries(Object.entries(VARIABLES_NATIVES).map(([vite, cle]) => [`import.meta.env.${vite}`, JSON.stringify(env[vite] || plblsEnv[cle] || '')]))
 }
 
 export const guillemetsInsecables: Plugin = {

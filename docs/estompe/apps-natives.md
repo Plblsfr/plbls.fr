@@ -10,7 +10,7 @@ Le front de [`web/plbls`](../../web/plbls/README.md) dans une coque Tauri 2, ou 
 | Android | `apps/estompe/android` | APK arm64, et AAB pour le Play Store | `plbls-android` |
 | iPhone | aucun | la PWA : Safari › Partager › « Sur l'écran d'accueil » | |
 
-Les adresses sont lues dans `plbls.env` **à la construction**. Une variable `VITE_…` de l'environnement l'emporte. Exception : sous Android, l'adresse d'Entracte est [saisie par chacun](../entracte/README.md#appli-android--un-lecteur-vide). L'origine de chaque app doit être dans les `*ALLOWED_ORIGINS` : `https://tauri.localhost`, et `tauri://localhost` pour le Mac et Linux.
+Les adresses sont lues dans `plbls.env` **à la construction**. Une variable `VITE_…` de l'environnement l'emporte. L'origine de chaque app doit être dans les `*ALLOWED_ORIGINS` : `https://tauri.localhost`, et `tauri://localhost` pour le Mac et Linux.
 
 ```sh
 just estompe-windows-dev                          # « Estompe Dev », à côté de l'app installée
@@ -175,7 +175,7 @@ Première publication, dans la [Play Console](https://play.google.com/console) :
 1. Créer l'application, gratuite. Le nom de paquet `fr.plbls.estompe` est définitif.
 2. **Avant le premier dépôt**, choisir `estompe.jks` comme [clé de signature](https://support.google.com/googleplay/android-developer/answer/9842756). Sinon l'APK installé et la version du Play Store ne peuvent pas se remplacer.
 3. Tests internes : déposer `Estompe.aab`.
-4. Remplir les déclarations : photos et vidéos (sauvegarde Pellicule), services au premier plan (vocal, lecture, mode conduite), sécurité des données, compte d'essai pour les examinateurs, avec l'adresse d'un serveur Entracte dont les films peuvent être montrés.
+4. Remplir les déclarations : photos et vidéos (sauvegarde Pellicule), services au premier plan (vocal, lecture, mode conduite), sécurité des données, compte d'essai pour les examinateurs.
 
 ### Notifications push
 

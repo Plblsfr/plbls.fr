@@ -685,17 +685,6 @@ fn exemple(chemin: &str) -> String {
 }
 
 #[tokio::test]
-async fn connexion_annonce_les_comptes_sans_session() {
-    let Some(e) = env().await else { return };
-    let r = appel(&e, None, "GET", "/connexion", None).await;
-    assert_eq!(r.statut, StatusCode::OK);
-    assert_eq!(
-        r.json(),
-        json!({ "issuer": "https://auth.exemple.fr/realms/x" })
-    );
-}
-
-#[tokio::test]
 async fn chaque_route_protegee_refuse_sans_session_et_sans_permission() {
     let Some(e) = env().await else { return };
     e.droits

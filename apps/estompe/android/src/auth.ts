@@ -2,8 +2,7 @@
 import { setTokenProvider } from '../../../../web/apps/estompe/lib/api'
 import { config } from '../../../../web/socle/lib/config'
 import { completeLogin, localSecretStore, TokenManager, type PendingLogin, type Tokens } from '../../crates/core/ts/desktop-auth'
-import { duCompte, lireServeur } from '../../../../web/socle/lecture/serveur'
-import type { AuthDriver, LecteurDriver } from '../../../../web/socle/lib/platform'
+import type { AuthDriver } from '../../../../web/socle/lib/platform'
 import { notify } from '../../../../web/socle/lib/ui'
 import { browserLogin, diagnose, nativeFetch } from '../../crates/core/ts/tauri'
 import { nativeBridge, nativeSession, type SessionCall, type SessionReply } from './bridge'
@@ -25,9 +24,7 @@ export class NativeTokens implements Tokens {
   private expiresAt = 0
   private inflight: Promise<string | null> | null = null
 
-  constructor(private call: SessionCall, private issuer?: string, private now: () => number = Date.now) {}
-
-  private get cible() { return this.issuer ? { serveur: true as const } : {} }
+  constructor(private call: SessionCall, private now: () => number = Date.now) {}
 
   private accept(r: SessionReply): string | null {
     this.access = r.access_token || null
@@ -36,7 +33,7 @@ export class NativeTokens implements Tokens {
   }
 
   async loginWithCode(code: string, verifier: string, redirectUri: string) {
-    const r = await this.call({ op: 'login', code, verifier, redirectUri, ...this.cible, ...(this.issuer ? { issuer: this.issuer } : {}) })
+    const r = await this.call({ op: 'login', code, verifier, redirectUri })
     if (r.status !== 200 || !r.access_token) throw failure(r)
     this.accept(r)
   }
@@ -48,7 +45,7 @@ export class NativeTokens implements Tokens {
   }
 
   private async renew(): Promise<string | null> {
-    const r = await this.call({ op: 'renew', ...this.cible })
+    const r = await this.call({ op: 'renew' })
     if (r.status === 200 && r.access_token) return this.accept(r)
     if (r.status === 400 || r.status === 401) { this.access = null; return null }
     if (this.access && this.now() < this.expiresAt) return this.access
@@ -58,7 +55,7 @@ export class NativeTokens implements Tokens {
   async logout() {
     this.access = null
     this.expiresAt = 0
-    await this.call({ op: 'logout', ...this.cible })
+    await this.call({ op: 'logout' })
   }
 }
 
@@ -83,7 +80,7 @@ function takePending(): PendingLogin | null {
     const raw = localStorage.getItem(PENDING_KEY)
     localStorage.removeItem(PENDING_KEY)
     const p = raw ? JSON.parse(raw) : null
-    return p && Date.now() - p.at < PENDING_TTL_MS ? { state: p.state, verifier: p.verifier, redirectUri: p.redirectUri, ...(p.issuer ? { issuer: p.issuer } : {}) } : null
+    return p && Date.now() - p.at < PENDING_TTL_MS ? { state: p.state, verifier: p.verifier, redirectUri: p.redirectUri } : null
   } catch {
     return null
   }
@@ -94,35 +91,10 @@ async function resumeLogin(m: Tokens) {
   const pending = takePending()
   if (!url || !pending) return
   try {
-    await completeLogin(pending.issuer ? serveurFilms(pending.issuer) : m, queryOf(url), pending)
+    await completeLogin(m, queryOf(url), pending)
   } catch (e) {
     notify.fail(`Connexion impossible : ${e instanceof Error ? e.message : String(e)}`)
   }
-}
-
-const jetons = (issuer: string, secret: string, serveur?: string): Tokens => {
-  const call = nativeSession()
-  return call ? new NativeTokens(call, serveur) : new TokenManager({ issuer, clientId: 'plbls-android', store: localSecretStore(secret), fetch: nativeFetch })
-}
-
-let films: { issuer: string; jetons: Tokens } | null = null
-const serveurFilms = (issuer: string) => (films?.issuer === issuer ? films : (films = { issuer, jetons: jetons(issuer, `${SECRET_KEY}-serveur`, issuer) })).jetons
-const connexion = (m: Tokens, o: { issuer: string; register: boolean; exigerEmetteur?: boolean }) => {
-  nativeBridge()?.takeAuthUrl()
-  return browserLogin(m, { ...o, clientId: 'plbls-android', redirectUri: REDIRECT, wait: waitCallback, onStart: savePending }).finally(takePending)
-}
-
-export const lecteur: LecteurDriver = {
-  async jeton() {
-    await resumed
-    const s = lireServeur()
-    return s && serveurFilms(s.issuer).getAccessToken()
-  },
-  connecter: (issuer) => connexion(serveurFilms(issuer), { issuer, register: false, exigerEmetteur: true }),
-  async deconnecter() {
-    const s = lireServeur()
-    if (s && !duCompte(s.url)) await serveurFilms(s.issuer).logout()
-  },
 }
 
 let manager: Tokens | null = null
@@ -131,18 +103,21 @@ let resumed: Promise<void> = Promise.resolve()
 export const auth: AuthDriver = {
   setup() {
     if (manager) return
-    const m = jetons(config.keycloakIssuer, SECRET_KEY)
+    const call = nativeSession()
+    const m = call ? new NativeTokens(call) : new TokenManager({ issuer: config.keycloakIssuer, clientId: 'plbls-android', store: localSecretStore(SECRET_KEY), fetch: nativeFetch })
     manager = m
     resumed = resumeLogin(m)
     setTokenProvider(async () => { await resumed; return manager!.getAccessToken() })
   },
   async login(register) {
     if (!manager) throw new Error('application Android non initialisée')
-    await connexion(manager, { issuer: config.keycloakIssuer, register })
+    nativeBridge()?.takeAuthUrl()
+    try {
+      await browserLogin(manager, { issuer: config.keycloakIssuer, clientId: 'plbls-android', redirectUri: REDIRECT, register, wait: waitCallback, onStart: savePending })
+    } finally {
+      takePending()
+    }
   },
   diagnose: () => diagnose(manager),
-  logout: async () => {
-    await lecteur.deconnecter().catch(() => {})
-    await manager?.logout()
-  },
+  logout: async () => { await manager?.logout() },
 }

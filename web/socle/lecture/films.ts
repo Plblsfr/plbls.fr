@@ -236,7 +236,6 @@ const PLAY_ERRORS: Record<string, string> = {
   aegis_unavailable: 'Tes droits d’accès n’ont pas pu être vérifiés. Réessaie dans un instant.',
   transcode_failed: 'Le serveur n’a pas réussi à préparer cette vidéo.',
   not_found: 'Ce titre n’est plus disponible.',
-  sans_serveur: 'Choisis d’abord ton serveur dans Entracte pour lire ce titre.',
 }
 
 export function playError(e: unknown): string {

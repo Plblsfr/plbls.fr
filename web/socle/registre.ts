@@ -53,7 +53,6 @@ export interface ServiceInscrit {
   icone: IconName
   adresse: string
   configure(): boolean
-  autonome?: { connecte(): boolean; DemandeAcces?: Component<{ service: string; onouvert: () => void }> }
   moi(): Promise<MoiService>
   apresAcces?(moi: MoiService | null, ouvert: boolean): void
   pourCompte?(id: string): void
