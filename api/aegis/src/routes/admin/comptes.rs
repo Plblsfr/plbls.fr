@@ -308,8 +308,8 @@ pub struct AccesOuvert {
 
 #[utoipa::path(post, path = "/v1/admin/accounts/{sub}/access", tag = "admin", params(("sub" = String, Path)),
     summary = "Donne l'accès à Plbls : les rôles « Messagerie » et « Membre complet » d'un coup",
-    description = "`can_enter: false` si un refus l'emporte encore. 409 si aucun de ces deux rôles ne donne l'accès.",
-    responses((status = 200, body = AccesOuvert), (status = 403, body = ErrorBody), (status = 409, body = ErrorBody)))]
+    description = "Si aucun de ces deux rôles ne donne l'accès, le compte reçoit le droit `estompe:access` à part et `roles` est vide. `can_enter: false` si un refus l'emporte encore.",
+    responses((status = 200, body = AccesOuvert), (status = 403, body = ErrorBody)))]
 async fn ouvrir(
     State(state): State<AppState>,
     caller: Caller,
@@ -317,7 +317,7 @@ async fn ouvrir(
 ) -> ApiResult<Json<AccesOuvert>> {
     let acteur = caller.exiger_admin(&state).await?;
     let mut tx = state.db.begin().await?;
-    let roles = acces::accorder(&mut tx, &sub, &acteur, "access.grant", json!({})).await?;
+    let roles = acces::ouvrir(&mut tx, &sub, &acteur).await?;
     tx.commit().await?;
     state.cache.invalider(Portee::Compte(&sub)).await;
     Ok(Json(AccesOuvert {

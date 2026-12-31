@@ -111,6 +111,9 @@ fn refus(corps: &Value) -> String {
     if message.contains("not allowed to access the API") {
         return "Coolify refuse l'adresse IP du serveur : dans Settings, Advanced, ajoute-la à « Allowed IPs » ou vide ce champ, puis Save changes.".into();
     }
+    if message.contains("token is limited to") {
+        return "Le jeton de Coolify est limité à certains projets, ce qui bloque les serveurs et les stockages S3 : crée-en un qui couvre toute l'équipe (« All resources in the team »), puis mets-le dans COOLIFY_TOKEN.".into();
+    }
     let court: String = message.chars().take(300).collect();
     format!("Coolify refuse l'accès : {court}")
 }

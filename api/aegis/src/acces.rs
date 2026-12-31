@@ -63,6 +63,31 @@ async fn roles_habituels(c: &mut PgConnection) -> Result<Vec<(Uuid, String)>, Ap
     Ok(roles.into_iter().map(|(id, nom, _)| (id, nom)).collect())
 }
 
+pub async fn ouvrir(
+    c: &mut PgConnection,
+    sub: &str,
+    acteur: &str,
+) -> Result<Vec<String>, ApiError> {
+    match accorder(c, sub, acteur, "access.grant", json!({})).await {
+        Err(ApiError::Conflict(_)) => {}
+        r => return r,
+    }
+    sqlx::query(
+        "INSERT INTO rules (subject_kind, subject_id, permission, resource, effect, granted_by)
+         VALUES ('account', $1, $2, '*', 'allow', $3)
+         ON CONFLICT (subject_kind, subject_id, permission, resource)
+         DO UPDATE SET effect = 'allow', expires_at = NULL, granted_by = EXCLUDED.granted_by, created_at = now()
+         WHERE rules.expires_at <= now()",
+    )
+    .bind(sub)
+    .bind(ENTRER)
+    .bind(acteur)
+    .execute(&mut *c)
+    .await?;
+    noter(c, sub, acteur, "access.grant", json!({"roles": []})).await?;
+    Ok(vec![])
+}
+
 pub async fn accorder(
     c: &mut PgConnection,
     sub: &str,
@@ -87,6 +112,17 @@ pub async fn accorder(
         noms.push(nom);
     }
     detail["roles"] = json!(noms);
+    noter(c, sub, acteur, action, detail).await?;
+    Ok(noms)
+}
+
+async fn noter(
+    c: &mut PgConnection,
+    sub: &str,
+    acteur: &str,
+    action: &str,
+    detail: Value,
+) -> sqlx::Result<()> {
     journal::ecrire(
         c,
         acteur,
@@ -98,8 +134,7 @@ pub async fn accorder(
             detail,
         },
     )
-    .await?;
-    Ok(noms)
+    .await
 }
 
 pub async fn jamais_traite(db: &PgPool, sub: &str) -> sqlx::Result<bool> {

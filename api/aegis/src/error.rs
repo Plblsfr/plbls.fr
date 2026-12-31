@@ -10,6 +10,7 @@ use utoipa::ToSchema;
 #[derive(Serialize, ToSchema)]
 pub struct ErrorBody {
     pub error: String,
+    pub message: String,
 }
 
 #[derive(Debug)]
@@ -54,6 +55,6 @@ impl IntoResponse for ApiError {
                 (StatusCode::INTERNAL_SERVER_ERROR, "erreur interne".into())
             }
         };
-        (status, Json(json!({"error": msg}))).into_response()
+        (status, Json(json!({"error": msg, "message": msg}))).into_response()
     }
 }

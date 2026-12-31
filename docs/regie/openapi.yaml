@@ -60,6 +60,7 @@ paths:
       description: |
         Disques qui portent un dossier racine ou un titre de Radarr, Sonarr ou Lidarr (`/diskspace`), chacun compté une fois même quand plusieurs services
         le montent sous des chemins différents (même taille totale, même place libre à un millième près).
+        Le disque d'un dossier racine est celui qui a sa place libre (`/rootfolder`), même si `/diskspace` d'un service ne l'annonce pas.
         `parts` : ce qu'y occupent les titres de chaque service. Un service injoignable est omis.
       responses:
         "200": { description: "`{disks: [{path, free, total, parts: [{service, size}]}]}`, en octets" }
