@@ -56,6 +56,8 @@ pub struct CompteResume {
     pub allows_count: i64,
     pub denies_count: i64,
     pub can_enter: bool,
+    pub roles: Vec<String>,
+    pub open: Vec<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
@@ -65,9 +67,11 @@ pub struct PageComptes {
     pub from_keycloak: usize,
 }
 
-const SQL_LISTE: &str = "WITH portes AS (
-        SELECT ru.subject_kind, ru.subject_id, ru.effect FROM rules ru JOIN permissions p ON p.name = ru.permission
-        WHERE ru.permission = $6 AND ru.resource = '*' AND p.obsolete_at IS NULL AND (ru.expires_at IS NULL OR ru.expires_at > now())
+const SQL_LISTE: &str = "WITH ouvertures AS (
+        SELECT DISTINCT ON (app) name FROM permissions WHERE obsolete_at IS NULL ORDER BY app, key = 'access' DESC, position, key
+    ), portes AS (
+        SELECT ru.subject_kind, ru.subject_id, ru.effect, ru.permission FROM rules ru JOIN ouvertures o ON o.name = ru.permission
+        WHERE ru.resource = '*' AND (ru.expires_at IS NULL OR ru.expires_at > now())
     ), sujets AS (
         SELECT sub, 'account' AS kind, sub AS id FROM accounts
         UNION ALL SELECT sub, 'group', group_id::text FROM group_members WHERE expires_at IS NULL OR expires_at > now()
@@ -76,16 +80,19 @@ const SQL_LISTE: &str = "WITH portes AS (
         UNION ALL SELECT s.sub, 'role', b.role_id::text FROM role_bindings b JOIN sujets s ON s.kind = b.subject_kind AND s.id = b.subject_id
             WHERE b.scope_type IS NULL AND (b.expires_at IS NULL OR b.expires_at > now())
         UNION ALL SELECT a.sub, 'role', r.id::text FROM accounts a CROSS JOIN roles r WHERE r.system = 'tout-le-monde'
-    ), entrees AS (
-        SELECT s.sub, bool_or(p.effect = 'allow') AND NOT bool_or(p.effect = 'deny') AS entre
-        FROM sources s JOIN portes p ON p.subject_kind = s.kind AND p.subject_id = s.id GROUP BY s.sub
-    )
+    ), ouverts AS (
+        SELECT s.sub, p.permission FROM sources s JOIN portes p ON p.subject_kind = s.kind AND p.subject_id = s.id
+        GROUP BY s.sub, p.permission HAVING bool_and(p.effect = 'allow')
+    ), entrees AS (SELECT sub, array_agg(permission ORDER BY permission) AS permissions FROM ouverts GROUP BY sub)
     SELECT a.sub, a.email, a.display_name, a.last_seen_at, a.in_keycloak, a.suspended,
     (SELECT count(*) FROM role_bindings b WHERE b.subject_kind = 'account' AND b.subject_id = a.sub) AS roles_count,
     (SELECT count(*) FROM group_members m WHERE m.sub = a.sub) AS groups_count,
     (SELECT count(*) FROM rules r WHERE r.subject_kind = 'account' AND r.subject_id = a.sub AND r.effect = 'allow') AS allows_count,
     (SELECT count(*) FROM rules r WHERE r.subject_kind = 'account' AND r.subject_id = a.sub AND r.effect = 'deny') AS denies_count,
-    coalesce(e.entre, false) AND NOT a.suspended AS can_enter, count(*) OVER () AS total
+    ARRAY(SELECT DISTINCT r.name FROM sujets s JOIN role_bindings b ON b.subject_kind = s.kind AND b.subject_id = s.id
+        JOIN roles r ON r.id = b.role_id WHERE s.sub = a.sub AND (b.expires_at IS NULL OR b.expires_at > now()) ORDER BY r.name) AS roles,
+    CASE WHEN a.suspended THEN '{}' ELSE coalesce(e.permissions, '{}') END AS open,
+    coalesce($6 = ANY(e.permissions), false) AND NOT a.suspended AS can_enter, count(*) OVER () AS total
     FROM accounts a LEFT JOIN entrees e ON e.sub = a.sub
     WHERE $1 = '' OR a.sub = $1 OR a.sub = ANY($5) OR lower(a.email) LIKE '%' || $2 || '%' OR lower(a.display_name) LIKE '%' || $2 || '%'
     ORDER BY can_enter, a.last_seen_at IS NULL, a.email IS NULL, lower(a.email), a.sub LIMIT $3 OFFSET $4";
@@ -125,6 +132,8 @@ async fn chercher(
                 allows_count: l.try_get("allows_count")?,
                 denies_count: l.try_get("denies_count")?,
                 can_enter: l.try_get("can_enter")?,
+                roles: l.try_get("roles")?,
+                open: l.try_get("open")?,
             })
         })
         .collect::<sqlx::Result<Vec<_>>>()?;
@@ -133,7 +142,8 @@ async fn chercher(
 
 #[utoipa::path(get, path = "/v1/admin/accounts", tag = "admin", params(Recherche),
     summary = "Annuaire des comptes : recherche par e-mail, nom ou sub",
-    description = "Les comptes qui ne peuvent pas entrer dans Plbls (`can_enter: false`) viennent en premier. `subs` ajoute ces comptes \
+    description = "Les comptes qui ne peuvent pas entrer dans Plbls (`can_enter: false`) viennent en premier. `roles` liste les noms des rôles du compte, `open` la permission d'entrée \
+de chaque service qu'il peut ouvrir. `subs` ajoute ces comptes \
 aux résultats de `q`, séparés par des virgules (100 au plus). Si rien n'est trouvé localement, la recherche interroge Keycloak (via la passerelle) par début d'e-mail \
 et enregistre les comptes trouvés.",
     responses((status = 200, body = PageComptes), (status = 403, body = ErrorBody)))]

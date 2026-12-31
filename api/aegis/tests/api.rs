@@ -1518,6 +1518,27 @@ async fn donner_l_acces_d_un_coup_et_voir_qui_ne_peut_pas_entrer() {
         );
     }
     assert_eq!(vus.iter().filter(|(_, e)| *e).count(), 3, "{vus:?}");
+    for (sub, roles, ouvert) in [
+        ("alice", json!(["Messagerie"]), true),
+        ("bob", json!(["Messagerie"]), false),
+        ("chloe", json!(["Messagerie"]), true),
+        ("david", json!(["Messagerie"]), false),
+        ("elsa", json!([]), true),
+        ("mallory", json!([]), false),
+    ] {
+        let c = v["accounts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["sub"] == sub)
+            .unwrap();
+        let ouverts: &[&str] = if ouvert { &["estompe:access"] } else { &[] };
+        assert_eq!(
+            (&c["roles"], &c["open"]),
+            (&roles, &json!(ouverts)),
+            "{sub}"
+        );
+    }
 
     let v = b
         .admin("POST", "/v1/admin/accounts/mallory/access", None)
@@ -1616,8 +1637,8 @@ async fn suspendre_un_compte_lui_ferme_tout_et_garde_ses_roles() {
     let v = b.admin("GET", "/v1/admin/accounts?q=mallory", None).await;
     let c = &v["accounts"][0];
     assert_eq!(
-        (&c["suspended"], &c["can_enter"]),
-        (&json!(true), &json!(false))
+        (&c["suspended"], &c["can_enter"], &c["open"]),
+        (&json!(true), &json!(false), &json!([]))
     );
     assert_eq!(
         suspension("root", "DELETE", "mallory").await,
