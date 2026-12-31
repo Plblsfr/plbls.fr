@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { BoutonIcone, EntetePage, fermableParRetour, Icon, pluriel, Segments } from '@plbls/ui-svelte'
+  import { BoutonIcone, EntetePage, fermableParRetour, Icon, menuFrom, pluriel, Segments } from '@plbls/ui-svelte'
+  import ServiceNav from '$socle/components/ServiceNav.svelte'
   import { complement } from '$socle/lib/entete.svelte'
   import { garderPlace } from '$socle/lib/place.svelte'
   import Avatar from './components/Avatar.svelte'
@@ -7,7 +8,7 @@
   import Rechercher from './components/Rechercher.svelte'
   import { dansLAppli } from './lib/appli'
   import { aTraiter } from './lib/atraiter.svelte'
-  import { MENU, ongletDe, pageDe } from './lib/menu'
+  import { MENU, ongletDe, pageDe, PANNEAUX } from './lib/menu'
   import { seDeconnecter } from './lib/porte'
   import { hrefs, lieu, router } from './lib/route.svelte'
   import type { Moi } from './lib/store.svelte'
@@ -23,7 +24,17 @@
   const onglet = $derived(ongletDe(page, ici.onglet))
   const dedans = $derived(ici.page === 'personnes' && ici.onglet)
   const comptes = $derived<Record<string, number>>({ accueil: aTraiter.attentes.total, retours: aTraiter.attentes.reports.length, personnes: aTraiter.attentes.access.length, securite: aTraiter.attentes.alerts.length, machines: aTraiter.attentes.monitors.length })
-  const titre = $derived(complement.partie.titre ?? page.nom)
+  const A = localStorage.getItem('variante') !== 'b'
+  const rubrique = $derived(PANNEAUX.find((r) => r.liens.some((l) => l.page === page.id)) ?? PANNEAUX[0])
+  const compteRubrique = (r: (typeof PANNEAUX)[number]) => [...new Set(r.liens.map((l) => l.page))].reduce((n, p) => n + (comptes[p] ?? 0), 0)
+  const liens = $derived(rubrique.liens.map((l) => ({ href: hrefs.page(l.page, l.onglet), label: l.nom, groupe: l.groupe, actif: l.page === page.id && (l.onglet ?? '') === (page.onglets ? onglet : ''), compte: l.compte ? comptes[l.page] : 0, alerte: true })))
+  const titre = $derived(complement.partie.titre ?? (A ? liens.find((l) => l.actif)?.label : undefined) ?? page.nom)
+  let compte = $state<HTMLElement>()
+  const ouvrirCompte = () => menuFrom(compte!, [
+    { label: theme.sombre ? 'Passer au clair' : 'Passer au sombre', icone: theme.sombre ? 'soleil' : 'lune', run: () => theme.basculer() },
+    { label: 'Ouvrir Plbls', icone: 'plbls', run: () => location.assign(moi.plbls) },
+    { label: 'Se déconnecter', icone: 'sortie', sep: true, run: () => seDeconnecter(moi.gateway, dansLAppli() ? location.origin : moi.plbls) },
+  ], true)
 
   $effect(() => aTraiter.suivre())
   $effect(() => surveiller(moi.lock_minutes, verrouiller))
@@ -37,33 +48,37 @@
 
 <svelte:window onkeydown={touche} />
 <a class="skip-link" href="#contenu" onclick={(e) => { e.preventDefault(); document.getElementById('contenu')?.focus() }}>Aller au contenu</a>
-<div class="ad" class:ouvert={menu}>
+{#snippet lien(nom: string, icone: import('@plbls/ui-svelte').IconName, href: string, ici: boolean, n: number)}
+  <a class="ad-lien" {href} aria-current={ici ? 'page' : undefined} onclick={() => (menu = A && href !== hrefs.accueil())}>
+    <Icon name={icone} size={18} />{nom}{#if n}<b><span aria-hidden="true">{n}</span><span class="v-sr">{pluriel(n, 'chose')} à traiter</span></b>{/if}
+  </a>
+{/snippet}
+<div class="ad" class:ouvert={menu} class:deux={A} class:seul={rubrique.liens.length < 2}>
+  <div class="ad-tiroirs">
   <aside class="ad-cote">
-    <a class="ad-marque" href={hrefs.accueil()} onclick={() => (menu = false)}><Logo taille={38} />Tanière</a>
+    <a class="ad-marque" href={hrefs.accueil()} onclick={() => (menu = false)}><Logo taille={34} />Tanière</a>
     <button class="ad-chercher" onclick={() => { menu = false; cherche = true }}><Icon name="cherche" size={17} />Rechercher<kbd>Ctrl K</kbd></button>
     <nav class="ad-nav" aria-label="Pages">
-      {#each MENU as g (g.groupe)}
-        {#if g.groupe}<h2>{g.groupe}</h2>{/if}
-        {#each g.pages as p (p.id)}
-          <a class="ad-lien" href={p.id === 'accueil' ? hrefs.accueil() : hrefs.page(p.id)} aria-current={p.id === page.id ? 'page' : undefined} onclick={() => (menu = false)}>
-            <Icon name={p.icone} size={18} />{p.nom}{#if comptes[p.id]}<b><span aria-hidden="true">{comptes[p.id]}</span><span class="v-sr">{pluriel(comptes[p.id], 'chose')} à traiter</span></b>{/if}
-          </a>
+      {#if A}
+        {#each PANNEAUX as r (r.id)}{@render lien(r.nom, r.icone, r.id === 'accueil' ? hrefs.accueil() : hrefs.page(r.liens[0].page, r.liens[0].onglet), r === rubrique, r.id === 'accueil' ? 0 : compteRubrique(r))}{/each}
+      {:else}
+        {#each MENU as g (g.groupe)}
+          {#if g.groupe}<h2>{g.groupe}</h2>{/if}
+          {#each g.pages as p (p.id)}{@render lien(p.nom, p.icone, p.id === 'accueil' ? hrefs.accueil() : hrefs.page(p.id), p.id === page.id, p.id === 'accueil' ? 0 : (comptes[p.id] ?? 0))}{/each}
         {/each}
-      {/each}
+      {/if}
     </nav>
     <div class="ad-moi">
-      <Avatar nom={moi.name} cle={moi.sub} />
-      <span class="v-ell">{moi.name}</span>
-      <BoutonIcone icone={theme.sombre ? 'soleil' : 'lune'} label={theme.sombre ? 'Passer au clair' : 'Passer au sombre'} onclick={() => theme.basculer()} />
-      <BoutonIcone icone="sortie" label="Se déconnecter" onclick={() => seDeconnecter(moi.gateway, dansLAppli() ? location.origin : moi.plbls)} />
+      <button class="ad-compte" bind:this={compte} onclick={ouvrirCompte} aria-haspopup="menu"><Avatar nom={moi.name} cle={moi.sub} /><span class="v-ell">{moi.name}</span></button>
+      <BoutonIcone icone="cadenas" label="Verrouiller" onclick={verrouiller} />
     </div>
-    <button class="ad-lien" onclick={verrouiller}><Icon name="cadenas" size={18} />Verrouiller</button>
-    <a class="ad-lien" href={moi.plbls}><Icon name="plbls" size={18} />Ouvrir Plbls</a>
   </aside>
+  {#if A && rubrique.liens.length > 1}<aside class="side" onclickcapture={(e) => { if ((e.target as Element).closest('a')) menu = false }} role="presentation"><ServiceNav service={{ titre: rubrique.nom, icon: rubrique.icone, liens }} /></aside>{/if}
+  </div>
   <button class="ad-voile" aria-label="Fermer le menu" onclick={() => (menu = false)}></button>
   <div class="ad-main">
     <EntetePage {...complement.partie} {titre} onmenu={() => (menu = true)} nonLus={aTraiter.attentes.total} />
-    {#if page.onglets && !dedans}
+    {#if !A && page.onglets && !dedans}
       <div class="ad-onglets"><Segments mode="liens" apparence="onglets" label={page.nom} valeur={onglet} options={page.onglets.map(([id, nom]) => ({ valeur: id, label: nom, href: hrefs.page(page.id, id) }))} /></div>
     {/if}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
