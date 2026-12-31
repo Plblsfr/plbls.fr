@@ -60,7 +60,8 @@ async function simuler(page: Page) {
   ]
   const attente: Route[] = []
   const publier = () => { dl.version++; for (const r of attente.splice(0)) void json(r, dl) }
-  await page.route('**/api/**', (route) => json(route, new URL(route.request().url()).pathname === '/api/moi' ? MOI : []))
+  const accueil: Record<string, unknown> = { '/api/moi': MOI, '/api/attente': { total: 0, missing: [], access: [], requests: [], reports: [], monitors: [], alerts: [] } }
+  await page.route('**/api/**', (route) => json(route, accueil[new URL(route.request().url()).pathname] ?? []))
   await page.route('**/api/regie/**', (route) => {
     const url = new URL(route.request().url())
     url.pathname = url.pathname.slice('/api/regie'.length)
@@ -166,7 +167,7 @@ async function simuler(page: Page) {
 
 test('Outils : à traiter, sites de recherche, place sur les disques', async ({ page }) => {
   const s = await simuler(page)
-  await page.goto('/#/medias')
+  await page.goto('/#/medias/outils')
   await expect(page.getByText('5 outils allumés, 4 à traiter')).toBeVisible()
 
   const traiter = page.locator('section', { has: page.getByRole('heading', { name: 'À traiter' }) })
@@ -256,7 +257,7 @@ test('Cross-seeds : titres réunis, recherche d’un titre, refus de tout cherch
 
 test('Téléchargements : filtres, sélection, détail, priorité d’un fichier, suppression', async ({ page }) => {
   const s = await simuler(page)
-  await page.goto('/#/medias/telechargements')
+  await page.goto('/#/medias/torrents')
   const lignes = page.locator('.rg-item')
   await expect(lignes).toHaveCount(2)
   const film = lignes.filter({ hasText: 'Le Film du soir (2021)' })

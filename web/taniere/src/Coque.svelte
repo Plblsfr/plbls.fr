@@ -7,7 +7,7 @@
   import Rechercher from './components/Rechercher.svelte'
   import { dansLAppli } from './lib/appli'
   import { aTraiter } from './lib/atraiter.svelte'
-  import { MENU, ongletDe, pageDe } from './lib/menu'
+  import { familleDe, MENU, ongletDe, pageDe } from './lib/menu'
   import { seDeconnecter } from './lib/porte'
   import { hrefs, lieu, router } from './lib/route.svelte'
   import type { Moi } from './lib/store.svelte'
@@ -21,8 +21,8 @@
   const ici = $derived(lieu())
   const page = $derived(pageDe(ici.page))
   const onglet = $derived(ongletDe(page, ici.onglet))
-  const comptes = $derived<Record<string, number>>({ accueil: aTraiter.attentes.total, personnes: aTraiter.attentes.access.length + aTraiter.attentes.reports.length, securite: aTraiter.attentes.alerts.length, machines: aTraiter.attentes.monitors.length, entracte: aTraiter.attentes.requests.length })
-  const parOnglet = $derived<Record<string, number>>(page.id === 'personnes' ? { comptes: aTraiter.attentes.access.length, retours: aTraiter.attentes.reports.length } : {})
+  const comptes = $derived<Record<string, number>>({ accueil: aTraiter.attentes.total, personnes: aTraiter.attentes.access.length + aTraiter.attentes.reports.length, securite: aTraiter.attentes.alerts.length, machines: aTraiter.attentes.monitors.length, medias: aTraiter.attentes.requests.length })
+  const parOnglet = $derived<Record<string, number>>(page.id === 'personnes' ? { comptes: aTraiter.attentes.access.length, retours: aTraiter.attentes.reports.length } : page.id === 'medias' ? { demandes: aTraiter.attentes.requests.length } : {})
   const titre = $derived(complement.partie.titre ?? page.nom)
   let compte = $state<HTMLElement>()
   const ouvrirCompte = () => menuFrom(compte!, [
@@ -67,7 +67,7 @@
   <div class="ad-main">
     <EntetePage {...complement.partie} {titre} onmenu={() => (menu = true)} nonLus={aTraiter.attentes.total} />
     {#if page.onglets}
-      <div class="ad-onglets"><Segments mode="liens" apparence="onglets" label={page.nom} valeur={onglet} options={page.onglets.map(([id, nom]) => ({ valeur: id, label: nom, compte: parOnglet[id] || undefined, href: hrefs.page(page.id, id) }))} /></div>
+      <div class="ad-onglets"><Segments mode="liens" apparence="onglets" label={page.nom} valeur={familleDe(page, onglet)?.[0]} options={page.onglets.map(([id, nom]) => ({ valeur: id, label: nom, compte: parOnglet[id] || undefined, href: hrefs.page(page.id, id) }))} /></div>
     {/if}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <main class="ad-defile" id="contenu" tabindex="0" aria-label={titre} use:garderPlace>
