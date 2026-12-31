@@ -2,7 +2,7 @@
 
 Coque autour de l'interface web, pour l'ouvrir avec l'empreinte. L'interface vient du serveur : elle se met à jour sans toucher à l'appli. Android 11 ou plus. Code : [`apps/taniere/android`](../../apps/taniere/android).
 
-**Le téléphone doit avoir Tailscale, connecté.** Sans réponse du serveur, l'appli le dit et propose de l'ouvrir ou de l'installer.
+**Le téléphone doit avoir Tailscale, connecté dans le même profil (personnel ou professionnel) que l'appli.** Sinon, l'appli dit ce qui manque et propose de l'ouvrir ou de l'installer.
 
 ## Empreinte
 
@@ -30,7 +30,7 @@ sequenceDiagram
 
 | Sujet | Fichiers |
 |---|---|
-| Page, absence du serveur, retour au premier plan | `Ecran.kt` |
+| Page, absence du serveur, retour au premier plan | `Ecran.kt`, `Absence.kt` |
 | Adresses gardées dans l'appli | `Adresses.kt` |
 | Clé et empreinte | `Cle.kt`, `Pont.kt` ; `web/taniere/src/lib/appli.ts`, `api/taniere/src/appareils.rs` |
 
