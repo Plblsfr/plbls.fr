@@ -2,7 +2,7 @@ import { ApiError } from '../http'
 import { lectureApi } from './api'
 import { platform } from '../lib/platform'
 import { debug } from '../lib/debuglog.svelte'
-import { absolute, castRefusal, castType, mergeRanges, shiftCues, needsReopen, pickAudio, pickSubtitle, playError, playPrefs, RETRY_DELAYS, retryMessage, saveDue, transientFailure, bufferedAhead, savedQuality, savePlayPrefs, saveQuality, support, effectiveBuffer, refuseCodec, refusedCodecs, type BufferPref, type CastState, type FilmPlayback, type FilmTracks, type Quality, type Range } from './films'
+import { absolute, castRefusal, castType, lisibleParTele, SUPPORT_TELE, mergeRanges, shiftCues, needsReopen, pickAudio, pickSubtitle, playError, playPrefs, RETRY_DELAYS, retryMessage, saveDue, transientFailure, bufferedAhead, savedQuality, savePlayPrefs, saveQuality, support, effectiveBuffer, refuseCodec, refusedCodecs, type BufferPref, type CastState, type FilmPlayback, type FilmTracks, type Quality, type Range } from './films'
 
 import type Hls from 'hls.js'
 import type { FragmentLoaderContext, HlsConfig, Loader } from 'hls.js'
@@ -324,6 +324,8 @@ const film: Factory = async (el, h) => {
   let distantLecture = false
   let distantFini = false
   let distantVu = false
+  let distantErreur = false
+  let pourTele = false
   const store = () => { try { return localStorage } catch { return null } }
   const racine = racineDuNavigateur()
   void racine.then((r) => purgerRestes(r))
@@ -358,7 +360,7 @@ const film: Factory = async (el, h) => {
     }
     const ask = (q: Quality) => lectureApi.playback(ref, {
       direct: !forceHls,
-      audio, quality: q, start, support: support((t) => video.canPlayType(t), refusedCodecs(store())),
+      audio, quality: q, start, support: distant || pourTele ? SUPPORT_TELE : support((t) => video.canPlayType(t), refusedCodecs(store())),
     })
     try {
       let p: FilmPlayback
@@ -471,6 +473,12 @@ const film: Factory = async (el, h) => {
   const versTele = async (): Promise<string | null> => {
     if (!natif || !stream) return null
     if (distant) { natif.appareil(); return null }
+    if (!lisibleParTele(stream)) {
+      pourTele = true
+      await open(now(), !video.paused)
+      pourTele = false
+      if (gone || !stream) return null
+    }
     await envoyer(stream, now(), true)
     return null
   }
@@ -487,10 +495,14 @@ const film: Factory = async (el, h) => {
       distantLecture = e.lecture
       distantFini = e.fini
       if (premier || nouveau !== avant) h.onState(nouveau)
+      const refus = !!e.erreur && !distantErreur
+      distantErreur = !!e.erreur
+      if (refus) h.onError('La télé n’a pas réussi à lire cette vidéo. Réessaie, ou choisis une qualité plus basse.')
       if (stream && saveDue(savedAt, Date.now())) save()
     } else if (distant && e.etat === 'disconnected') {
       distant = false
       distantVu = false
+      distantErreur = false
       save()
       if (stream) void open(position, false)
       h.onState('paused')

@@ -1,9 +1,14 @@
 package fr.plbls.estompe
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import android.widget.Toast
 import androidx.mediarouter.app.MediaRouteChooserDialog
 import androidx.mediarouter.app.MediaRouteControllerDialog
 import com.google.android.gms.cast.CastMediaControlIntent
+import com.google.android.gms.cast.CastStatusCodes
 import com.google.android.gms.cast.MediaInfo
 import com.google.android.gms.cast.MediaLoadRequestData
 import com.google.android.gms.cast.MediaMetadata
@@ -35,9 +40,14 @@ class Diffusion(private val activity: MainActivity) {
   private var attente: JSONObject? = null
   private var client: RemoteMediaClient? = null
   private var etat = "disconnected"
+  private var erreur = false
 
   private val suivi = object : RemoteMediaClient.Callback() {
-    override fun onStatusUpdated() = envoyer()
+    override fun onStatusUpdated() {
+      val s = client?.mediaStatus
+      if (s?.playerState == MediaStatus.PLAYER_STATE_IDLE && s.idleReason == MediaStatus.IDLE_REASON_ERROR) erreur = true
+      envoyer()
+    }
   }
   private val progression = RemoteMediaClient.ProgressListener { _, _ -> envoyer() }
 
@@ -78,10 +88,21 @@ class Diffusion(private val activity: MainActivity) {
         charger(session, media)
         return@runOnUiThread
       }
-      val selecteur = c.mergedSelector ?: return@runOnUiThread
       attente = media
-      MediaRouteChooserDialog(activity).apply { routeSelector = selecteur }.show()
+      if (Build.VERSION.SDK_INT >= 37 && activity.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED) activity.demanderReseauLocal()
+      else choisir()
     }
+  }
+
+  fun reseauLocalRepondu(accorde: Boolean) {
+    if (accorde) return choisir()
+    attente = null
+    Toast.makeText(activity, R.string.diffusion_reseau_refuse, Toast.LENGTH_LONG).show()
+  }
+
+  private fun choisir() {
+    val selecteur = contexte?.mergedSelector ?: return
+    MediaRouteChooserDialog(activity).apply { routeSelector = selecteur }.show()
   }
 
   fun appareil() = activity.runOnUiThread {
@@ -110,6 +131,7 @@ class Diffusion(private val activity: MainActivity) {
 
   private fun debrancher() {
     detacher()
+    erreur = false
     attente = null
     changer("disconnected")
   }
@@ -149,7 +171,13 @@ class Diffusion(private val activity: MainActivity) {
       .setCurrentTime((m.optDouble("position", 0.0) * 1000).toLong())
       .apply { if (actif in pistes.indices) setActiveTrackIds(longArrayOf(actif + 1L)) }
       .build()
-    c.load(requete)
+    erreur = false
+    envoyer()
+    c.load(requete).setResultCallback {
+      if (it.status.statusCode != CastStatusCodes.FAILED && it.status.statusCode != CastStatusCodes.TIMEOUT) return@setResultCallback
+      erreur = true
+      envoyer()
+    }
   }
 
   private fun changer(e: String) {
@@ -165,6 +193,7 @@ class Diffusion(private val activity: MainActivity) {
       .put("position", (c?.approximateStreamPosition ?: 0L) / 1000.0)
       .put("lecture", statut?.playerState == MediaStatus.PLAYER_STATE_PLAYING || statut?.playerState == MediaStatus.PLAYER_STATE_BUFFERING)
       .put("fini", statut?.playerState == MediaStatus.PLAYER_STATE_IDLE && statut.idleReason == MediaStatus.IDLE_REASON_FINISHED)
+      .put("erreur", erreur)
     activity.versPage("window.estompeCast?.($o)")
   }
 }

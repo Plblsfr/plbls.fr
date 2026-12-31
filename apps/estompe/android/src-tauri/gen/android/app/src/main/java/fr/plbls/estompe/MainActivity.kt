@@ -257,6 +257,9 @@ class MainActivity : TauriActivity() {
     Telechargements.documentCree(this, if (r.resultCode == Activity.RESULT_OK) r.data?.data else null)
   }
   private val choixDossier = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> Telechargements.dossierChoisi(this, uri) }
+  private val reseauLocal = registerForActivityResult(ActivityResultContracts.RequestPermission()) { native.diffusion.reseauLocalRepondu(it) }
+  fun demanderReseauLocal() = reseauLocal.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+
   private val corbeillePellicule = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { Pellicule.corbeilleTraitee(this) }
   private val pipReceiver = object : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {

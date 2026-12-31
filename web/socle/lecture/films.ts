@@ -38,7 +38,7 @@ export const inIntro = (position: number, intro: Intro | null | undefined): intr
 /** Diffusion sur un autre appareil (Chromecast, AirPlay) par le navigateur. */
 export type CastState = 'disconnected' | 'connecting' | 'connected'
 export interface CastMedia { url: string; type: string; titre: string; position: number; lecture: boolean; sousTitres: { url: string; langue: string; label: string }[]; sousTitre: number | null }
-export interface CastStatus { etat: CastState; position: number; lecture: boolean; fini: boolean }
+export interface CastStatus { etat: CastState; position: number; lecture: boolean; fini: boolean; erreur?: boolean }
 export interface CastDriver {
   disponible(): boolean
   etat(): CastState
@@ -48,6 +48,8 @@ export interface CastDriver {
   ecouter(f: (s: CastStatus) => void): () => void
 }
 export const castType = (mode: 'direct' | 'hls'): string => (mode === 'hls' ? 'application/x-mpegURL' : 'video/mp4')
+export const SUPPORT_TELE: Support = { containers: ['mp4'], video: ['h264'], audio: ['aac', 'mp3'] }
+export const lisibleParTele = (p: FilmPlayback): boolean => !p.video || p.video.codec === 'h264' || (p.mode === 'hls' && !p.video.copy)
 
 const CAST_REFUSALS: Record<string, string> = {
   NotFoundError: 'Aucune télé ni appareil de diffusion trouvé sur ce réseau.',
