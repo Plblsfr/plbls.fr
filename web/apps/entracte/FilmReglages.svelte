@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { Bouton, Interrupteur } from '@plbls/ui-svelte'
-  import { duCompte, lireServeur, serveurLibre } from '../../socle/lecture/serveur'
+  import { Interrupteur } from '@plbls/ui-svelte'
   import { platform } from '../../socle/lib/platform'
   import { garderPlace } from '../../socle/lib/place.svelte'
   import BoutonPrevenir from './BoutonPrevenir.svelte'
@@ -10,8 +9,6 @@
 
   const store = () => { try { return localStorage } catch { return null } }
   let prefs = $state(playPrefs(store()))
-  const serveur = serveurLibre ? lireServeur() : null
-  let quitte = $state(false)
   const reseauConnu = (platform.network?.kind() ?? 'unknown') !== 'unknown'
   const droits = $derived(entracte.moi?.permissions)
 
@@ -50,15 +47,7 @@
     <section class="film-reglages">
       <h2 class="v-titre">Demandes</h2>
       {#if entracte.push === 'off'}<BoutonPrevenir class="film-reglages-bouton" />
-      {:else}<p class="v-note">{entracte.push === 'on' ? 'Tu es prévenu sur cet appareil.' : `${serveur && !duCompte(serveur.url) ? 'Ce serveur ne peut pas envoyer' : 'Cet appareil ne sait pas recevoir'} de notifications : suis tes demandes dans « Mes demandes ».`}</p>{/if}
-    </section>
-  {/if}
-
-  {#if serveur}
-    <section class="film-reglages">
-      <h2 class="v-titre">Serveur</h2>
-      <p class="v-note adresse">{serveur.url}</p>
-      <Bouton variante="contour" compact class="film-reglages-bouton" occupe={quitte} onclick={() => { quitte = true; void entracte.quitterServeur() }}>Changer de serveur</Bouton>
+      {:else}<p class="v-note">{entracte.push === 'on' ? 'Tu es prévenu sur cet appareil.' : 'Cet appareil ne sait pas recevoir de notifications : suis tes demandes dans « Mes demandes ».'}</p>{/if}
     </section>
   {/if}
 
@@ -73,6 +62,5 @@
   .film-reglages { display: flex; flex-direction: column; align-items: stretch; gap: var(--espace-3); max-width: 520px; }
   .film-reglages h2 { margin: 0; font-size: 20px; }
   .film-reglages p { margin: 0; }
-  .adresse { overflow-wrap: anywhere; }
   .film-reglages :global(.film-reglages-bouton) { align-self: flex-start; }
 </style>

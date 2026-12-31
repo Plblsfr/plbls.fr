@@ -59,12 +59,6 @@ paths:
       security: []
       responses:
         "200": { description: "`{status, version}`" }
-  /connexion:
-    get:
-      summary: "Où se connecter : adresse des comptes de ce serveur"
-      security: []
-      responses:
-        "200": { description: "`{issuer}`, l'émetteur Keycloak. L'appli Android s'y connecte avec le client `plbls-android`" }
   /readyz:
     get:
       summary: "Base joignable"

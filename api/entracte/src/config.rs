@@ -144,7 +144,6 @@ pub struct Config {
     pub port: u16,
     pub database_url: String,
     pub gateway_url: String,
-    pub emetteur: String,
     pub cookie: String,
     pub activite_jours: i32,
     pub images_jours: i32,
@@ -285,7 +284,6 @@ impl Config {
             port: commun::env::nombre(&brut, "ENTRACTE_PORT")?,
             database_url,
             gateway_url,
-            emetteur: sans_slash(commun::env::requise(&brut, "KEYCLOAK_ISSUER")?),
             cookie: commun::env::requise(&brut, "GATEWAY_COOKIE")?,
             activite_jours: commun::env::entier_requis(&brut, "ENTRACTE_ACTIVITE_JOURS")?,
             images_jours: commun::env::entier_requis(&brut, "ENTRACTE_IMAGES_JOURS")?,
@@ -336,7 +334,6 @@ impl Config {
             "DATABASE_URL" => Some("postgres://test".to_string()),
             "GATEWAY_URL" => Some("http://gateway.test".to_string()),
             "GATEWAY_COOKIE" => Some("__Secure-plbls_sid".to_string()),
-            "KEYCLOAK_ISSUER" => Some("https://auth.exemple.fr/realms/x/".to_string()),
             "ENTRACTE_TMDB_URL" | "ENTRACTE_TMDB_IMAGES_URL" | "ENTRACTE_TVMAZE_URL" => {
                 Some("http://catalogue.test".to_string())
             }
@@ -362,7 +359,6 @@ mod tests {
                 .or_else(|| match k {
                     "GATEWAY_URL" => Some("https://gw".to_string()),
                     "GATEWAY_COOKIE" => Some("sid".to_string()),
-                    "KEYCLOAK_ISSUER" => Some("https://auth.exemple.fr/realms/x".to_string()),
                     "ENTRACTE_TMDB_URL" | "ENTRACTE_TMDB_IMAGES_URL" | "ENTRACTE_TVMAZE_URL" => {
                         Some("http://catalogue.test".to_string())
                     }
