@@ -73,7 +73,7 @@ flowchart LR
 | Terminal | SSH du serveur, ci-dessous |
 | Bases de données | serveurs PostgreSQL, ci-dessous |
 | Sécurité, Journal | [Sentinelle](../sentinelle/README.md), changements de droits |
-| Réglages | administrateurs, téléphones, composants |
+| Réglages | administrateurs, composants |
 
 ## Signalements
 
