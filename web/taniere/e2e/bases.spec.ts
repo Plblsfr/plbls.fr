@@ -74,6 +74,7 @@ test('une ligne se modifie après une nouvelle preuve, demandée une seule fois'
 test('une copie s’essaie et son résultat se lit, bon ou mauvais', async ({ page }) => {
   await simuler(page)
   await page.goto('/#/bases')
+  await page.getByRole('button', { name: 'Sauvegarde' }).click()
   const essayer = async (prouver = false) => {
     await page.getByRole('button', { name: 'Essayer cette copie' }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Essayer', exact: true }).click()
@@ -94,11 +95,28 @@ test('une copie s’essaie et son résultat se lit, bon ou mauvais', async ({ pa
   await expect(page.getByRole('alert').filter({ hasText: 'photos : absente de la copie' })).toBeVisible()
 })
 
+test('une base se supprime depuis sa fiche, et une adresse périmée le dit', async ({ page }) => {
+  const ordres = await simuler(page)
+  await page.goto('/#/bases/principal/carnet')
+  await page.getByRole('button', { name: 'Actions sur carnet' }).click()
+  await page.getByRole('menuitem', { name: 'Supprimer' }).click()
+  await page.getByLabel('Écris le nom de la base').fill('carnet')
+  await page.getByRole('button', { name: 'Supprimer', exact: true }).click()
+  await page.getByLabel('Mot de passe').fill('secret')
+  await page.getByLabel('Code de double authentification').fill('123456')
+  await page.getByRole('button', { name: 'Confirmer avec le code' }).click()
+  await expect(page.getByText('Base supprimée')).toBeVisible()
+  expect(ordres).toEqual(['DROP DATABASE "carnet"'])
+  await expect(page).toHaveURL(/#\/bases$/)
+  await page.goto('/#/bases/principal/disparue')
+  await expect(page.getByText('Cette base est introuvable.')).toBeVisible()
+})
+
 for (const adresse of ['/#/bases', '/#/bases/principal/carnet', '/#/bases/principal/carnet/public/notes']) {
   test(`accessible : ${adresse}`, async ({ page }) => {
     await simuler(page)
     await page.goto(adresse)
-    await expect(page.locator('.pg :is(li, tr)').first()).toBeVisible()
+    await expect(page.locator('.pg :is(li, tr):visible').first()).toBeVisible()
     expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => `${v.id} ${v.nodes[0].html}`)).toEqual([])
   })
 }

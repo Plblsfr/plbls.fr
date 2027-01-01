@@ -54,16 +54,16 @@
   onDestroy(() => { detruit = true; fermer() })
 </script>
 
-<div class="ad-page">
+<div class="ad-page term">
   {#if manquants.length}<Alerte ton="attention" titre="Le terminal n’est pas réglé">À ajouter dans les variables de Tanière : {manquants.join(', ')}.</Alerte>{/if}
   {#if message}<Alerte ton={etat === 'fini' ? 'attention' : 'danger'}>{message}</Alerte>{/if}
-  {#if etat !== 'ouvert'}
-    <div class="ad-rang">
-      <p class="ad-grow ad-doux">Changer de page ou verrouiller Tanière ferme le terminal et arrête ce qui y tourne. Pour une commande longue, lance d’abord <code>tmux</code>.</p>
-      <Bouton icone="codeligne" occupe={etat === 'ouverture'} onclick={ouvrir}>{etat === 'fini' ? 'Rouvrir le terminal' : 'Ouvrir le terminal'}</Bouton>
+  {#if etat === 'fini'}<Bouton icone="codeligne" onclick={ouvrir}>Rouvrir le terminal</Bouton>{/if}
+  {#if etat === 'ferme' || etat === 'ouverture'}
+    <div class="boite accueil">
+      <Bouton icone="codeligne" variante="rose" occupe={etat === 'ouverture'} onclick={ouvrir}>Ouvrir le terminal</Bouton>
+      <p>Changer de page ou verrouiller Tanière ferme le terminal et arrête ce qui y tourne. Pour une commande longue, lance d’abord <code>tmux</code>.</p>
     </div>
-  {/if}
-  {#if etat === 'ouvert' || etat === 'fini'}
+  {:else}
     <div class="boite"><div class="cadre" bind:this={cadre}></div></div>
     {#if etat === 'ouvert'}
       <div class="touches" role="group" aria-label="Touches du terminal">{#each TOUCHES as [nom, code] (nom)}<Bouton variante="contour" compact onpointerdown={(e: PointerEvent) => e.preventDefault()} onclick={() => taper(code)}>{nom}</Bouton>{/each}</div>
@@ -72,8 +72,12 @@
 </div>
 
 <style>
-  .boite { padding: 12px; border-radius: var(--r-l); background: #16130f; }
-  .cadre { height: max(260px, calc(100dvh - 240px)); font-family: var(--f-mono); }
+  .term { flex: 1; max-width: none; padding-bottom: 24px; }
+  .term > :global(.plbls-button) { align-self: flex-start; }
+  .boite { display: flex; flex: 1; min-height: 284px; padding: 12px; border-radius: var(--r-l); background: #16130f; }
+  .cadre { flex: 1; min-width: 0; height: 0; min-height: 100%; font-family: var(--f-mono); }
+  .accueil { flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; color: #f7f3ee; text-align: center; }
+  .accueil p { max-width: 52ch; opacity: .8; }
   .touches { display: none; flex-wrap: wrap; gap: 8px; }
   code { font-family: var(--f-mono); }
   @media (pointer: coarse) { .touches { display: flex; } }
