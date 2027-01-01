@@ -72,7 +72,7 @@ flowchart LR
 | Services › Déploiement, Composes, Variables | Coolify, ci-dessous |
 | Terminal | SSH du serveur, ci-dessous |
 | Bases de données | serveurs PostgreSQL, ci-dessous |
-| Sécurité, Journal | [Sentinelle](../sentinelle/README.md), changements de droits |
+| Sécurité | [Sentinelle](../sentinelle/README.md) : état, journal, adresses bannies, failles ; « Administration » : changements de droits |
 | Réglages | administrateurs, composants |
 
 ## Signalements
@@ -163,7 +163,7 @@ Coolify garde les valeurs. La liste vient de [`variables.toml`](../../variables.
 flowchart LR
   N[Page Terminal] -->|preuve récente, puis WebSocket| T[Tanière]
   T -->|clé de Tanière, réseau coolify| S[SSH du serveur]
-  S -->|commandes tapées| J[Sentinelle, page Journal]
+  S -->|commandes tapées| J[Sentinelle, onglet Journal]
 ```
 
 - Le terminal se ferme avec le verrou, en changeant de page, ou si le rôle est retiré. Ce qui y tourne s'arrête : lancer `tmux` avant une commande longue.

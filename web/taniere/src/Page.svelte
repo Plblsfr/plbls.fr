@@ -14,7 +14,6 @@
     terminal: () => import('./pages/Terminal.svelte'),
     bases: () => import('./pages/Bases.svelte'),
     securite: () => import('./pages/Securite.svelte'),
-    journal: () => import('./pages/Journal.svelte'),
     reglages: () => import('./pages/Reglages.svelte'),
   }
   // svelte-ignore state_referenced_locally

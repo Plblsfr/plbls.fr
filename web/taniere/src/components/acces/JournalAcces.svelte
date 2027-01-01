@@ -10,18 +10,14 @@
   const noms = $derived(libellesPermissions(catalogue))
 </script>
 
-<section class="v-card perm-carte">
-  <div class="perm-tete">
-    <h2 class="perm-t2">Journal des accès</h2>
-    <div class="plbls-field">
-      <label class="plbls-field__label" for="acc-j-a">Action</label>
-      <select class="plbls-select" id="acc-j-a" bind:value={() => action, (v) => router.regler({ action: v })}>
-        <option value="">Toutes</option>
-        {#each Object.entries(ACTIONS) as [k, l] (k)}<option value={k}>{l}</option>{/each}
-      </select>
-    </div>
+<section class="ad-col" aria-label="Journal des accès">
+  <div class="ad-rang">
+    <select class="plbls-select" aria-label="Action" bind:value={() => action, (v) => router.regler({ action: v })}>
+      <option value="">Toutes les actions</option>
+      {#each Object.entries(ACTIONS) as [k, l] (k)}<option value={k}>{l}</option>{/each}
+    </select>
   </div>
   {#if lignes.data === null}<Attente erreur={lignes.error} reessayer={lignes.reload} />
   {:else if lignes.data.length === 0}<p class="v-note">Aucune modification.</p>
-  {:else}<ul class="acc-journal">{#each lignes.data as l (l.id)}<LigneJournal ligne={l} {noms} />{/each}</ul>{/if}
+  {:else}<ul class="ad-carte">{#each lignes.data as l (l.id)}<LigneJournal ligne={l} {noms} />{/each}</ul>{/if}
 </section>

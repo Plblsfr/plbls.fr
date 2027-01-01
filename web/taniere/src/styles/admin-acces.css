@@ -130,8 +130,10 @@ button.acc-case:hover { filter: brightness(0.94); }
 .acc-qui-l li:not(.v-note) { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-radius: var(--r); background: var(--surface); }
 .acc-qui-n { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .acc-obsolete td, .acc-puce.acc-obsolete b { opacity: 0.55; text-decoration: line-through; }
-.acc-journal { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
-.acc-ligne-journal { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 2px 12px; padding: 10px 4px; border-bottom: 1px solid var(--trait); font-size: 14px; }
+.acc-journal { margin: 0; padding: 0; list-style: none; }
+.acc-journal .acc-ligne-journal { padding-inline: 4px; }
+.acc-ligne-journal { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 2px 12px; align-items: center; padding: 11px 18px; font-size: 15px; }
+.acc-ligne-journal + .acc-ligne-journal { border-top: 1px solid var(--trait); }
 .acc-ligne-journal > .v-note { grid-column: 2; }
 .acc-lien { padding: 0; border: 0; background: none; color: var(--encre); font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .acc .perm-tb .acc-lien { min-height: max(24px, var(--cible)); }

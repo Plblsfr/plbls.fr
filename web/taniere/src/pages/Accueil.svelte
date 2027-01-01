@@ -96,7 +96,7 @@
     </section>
     <div class="ad-pile">
       <section class="ad-col" aria-labelledby="acc-journal">
-        <div class="ad-rang"><h2 class="ad-h ad-grow" id="acc-journal">Derniers évènements</h2><a class="plbls-button plbls-button--lien" href={hrefs.journal('administration')}>Tout le journal</a></div>
+        <div class="ad-rang"><h2 class="ad-h ad-grow" id="acc-journal">Derniers évènements</h2><a class="plbls-button plbls-button--lien" href={hrefs.page('securite', 'administration')}>Tout le journal</a></div>
         {#if !journal.data}<Attente erreur={journal.error} reessayer={journal.reload} />
         {:else if journal.data.length}
           <ul class="ad-suite">{#each journal.data as l (l.id)}<LigneJournal ligne={l} {noms} court />{/each}</ul>

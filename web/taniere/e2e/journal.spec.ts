@@ -25,7 +25,7 @@ test('le journal se lit sur un téléphone, avec ce qui est nouveau et ce qui es
     if (chemin === '/api/sentinelle/logs') return r.fulfill({ json: { more: false, logs: LIGNES, retention: { routine_days: 7, days: 30 } } })
     return r.fulfill({ status: 404, json: { error: 'not_found', message: '' } })
   })
-  await page.goto('/#/journal/services')
+  await page.goto('/#/securite/journal')
   await expect(page.getByRole('link', { name: /^1 alerte depuis 24 heures/ })).toBeVisible()
   const ssh = page.locator('details').first()
   await expect(ssh).toContainText('depuis telephone (Tailscale) · par mot de passe · pendant 12 minutes')
@@ -43,7 +43,7 @@ test('le journal se lit sur un téléphone, avec ce qui est nouveau et ce qui es
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 })
 
-test('une adresse se bannit depuis le journal, avec un second avis pour celle d’un administrateur, et se débannit dans Sécurité', async ({ page }) => {
+test('une adresse se bannit depuis le journal, avec un second avis pour celle d’un administrateur, et se débannit dans son onglet', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   let bans: unknown[] = []
   const envois: unknown[] = []
@@ -67,7 +67,7 @@ test('une adresse se bannit depuis le journal, avec un second avis pour celle d�
     }
     return r.fulfill({ status: 404, json: { error: 'not_found', message: '' } })
   })
-  await page.goto('/#/journal/services')
+  await page.goto('/#/securite/journal')
   const lignes = page.locator('details')
   await lignes.first().locator('summary').click()
   await expect(lignes.first().getByRole('button', { name: /^Bannir/ })).toHaveCount(0)
@@ -77,10 +77,39 @@ test('une adresse se bannit depuis le journal, avec un second avis pour celle d�
   await page.getByRole('button', { name: 'Bannir quand même' }).click()
   await expect(lignes.nth(2).getByText('Bannie')).toBeVisible()
   expect(envois).toEqual([false, true].map((force) => ({ ip: '203.0.113.7', reason: 'Connexion SSH de root', force })))
-  await page.goto('/#/securite')
+  await page.goto('/#/securite/bannies')
   await expect(page.getByRole('button', { name: 'Débannir 203.0.113.7' })).toBeVisible()
   await expect(page.getByText('En attente sur le VPS')).toBeVisible()
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   await page.getByRole('button', { name: 'Débannir 203.0.113.7' }).click()
   await expect(page.getByText('Aucune adresse bannie.')).toBeVisible()
+})
+
+test('Sécurité : chaque onglet s’ouvre, et un service mène à ses lignes', async ({ page }) => {
+  await page.route('**/api/**', (r) => {
+    const chemin = new URL(r.request().url()).pathname
+    if (chemin === '/api/moi') return r.fulfill({ json: MOI })
+    if (chemin === '/api/attente') return r.fulfill({ json: { total: 0, missing: [], access: [], requests: [], reports: [], monitors: [], alerts: [] } })
+    if (chemin === '/api/sentinelle/overview') return r.fulfill({ json: { period: '24h', step: 900, anomalies: [], services: [{ source: 'aegis', requests: 4, errors: 0, refused: 0, p95_ms: 12, last: LIGNES[0].at }, { source: 'tirelire', requests: 9, errors: 2, refused: 1, p95_ms: 30, last: LIGNES[0].at }], points: [], errors: [] } })
+    if (chemin === '/api/sentinelle/logs') return r.fulfill({ json: { more: false, logs: LIGNES, retention: { routine_days: 7, days: 30 } } })
+    if (chemin === '/api/sentinelle/flaws') return r.fulfill({ json: { elements: [{ name: 'web', at: LIGNES[0].at, stale: false }], flaws: [] } })
+    if (chemin === '/api/sentinelle/bans') return r.fulfill({ json: { bans: [] } })
+    if (chemin.endsWith('/catalog')) return r.fulfill({ json: { apps: [] } })
+    if (chemin.endsWith('/audit')) return r.fulfill({ json: [] })
+    return r.fulfill({ status: 404, json: { error: 'not_found', message: '' } })
+  })
+  await page.goto('/#/securite')
+  const services = page.locator('#contenu li a')
+  await expect(services.first()).toContainText('Tirelire')
+  const onglet = async (nom: string, vu: string) => {
+    await page.getByRole('navigation', { name: 'Sécurité' }).getByRole('link', { name: nom }).click()
+    await expect(page.getByText(vu)).toBeVisible()
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  }
+  await onglet('Adresses bannies', 'Aucune adresse bannie.')
+  await onglet('Failles', 'Aucune faille grave ou critique connue.')
+  await onglet('Administration', 'Aucune modification.')
+  await onglet('État', 'Rien d’anormal')
+  await services.first().click()
+  await expect(page.getByLabel('Service', { exact: true })).toHaveValue('tirelire')
 })
