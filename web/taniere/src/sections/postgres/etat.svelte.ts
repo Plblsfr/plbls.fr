@@ -6,6 +6,7 @@ class Etat {
   serveurs = $state.raw<Serveur[] | null>(null)
   schemas = $state.raw<Schema[] | null>(null)
   erreur = $state('')
+  erreurBase = $state('')
   private base = ''
 
   lireServeurs = async () => {
@@ -13,12 +14,12 @@ class Etat {
   }
   lireSchemas = async (serveur: string, base: string) => {
     const ici = `${serveur}/${base}`
-    if (ici !== this.base) this.schemas = null
+    if (ici !== this.base) { this.schemas = null; this.erreurBase = '' }
     this.base = ici
     try {
       const lus = await pg.schemas(serveur, base)
-      if (this.base === ici) { this.schemas = lus; this.erreur = '' }
-    } catch (e) { if (this.base === ici) this.erreur = messageOf(e, 'Cette base n’a pas pu être lue.') }
+      if (this.base === ici) { this.schemas = lus; this.erreurBase = '' }
+    } catch (e) { if (this.base === ici) this.erreurBase = messageOf(e, 'Cette base n’a pas pu être lue.') }
   }
 }
 export const etat = new Etat()
