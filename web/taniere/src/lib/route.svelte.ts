@@ -19,7 +19,7 @@ export const hrefs = {
   surveillances: (id?: string) => adresse(['machines', 'surveillances'], { surveillance: id }),
   base: (serveur: string, base: string, schema?: string, table?: string) => adresse(['bases', serveur, base, schema, table]),
   requete: (serveur: string, base: string) => adresse(['bases', serveur, base], { vue: 'sql' }),
-  journal: (onglet: string, requete?: Record<string, string | undefined>) => adresse(['journal', onglet], requete),
+  journal: (requete?: Record<string, string | undefined>) => adresse(['securite', 'journal'], requete),
 }
 
 export interface Lieu { page: string; onglet: string; id: string; detail: string; suite: string }

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { router } from '../../lib/route.svelte'
 import { sentinelleApi, type Anomalie, type Apercu, type Ligne } from './api'
 import { filtresDe, lire, moment, parJour, titre } from './phrases'
+import Failles from './Failles.svelte'
 import Journal from './Journal.svelte'
 import SentinelleAdmin from './SentinelleAdmin.svelte'
 
@@ -21,6 +22,7 @@ describe('sentinelle', () => {
   beforeEach(() => {
     location.hash = '#/securite'
     vi.spyOn(sentinelleApi, 'failles').mockResolvedValue({ elements: [], flaws: [] })
+    vi.spyOn(sentinelleApi, 'bannis').mockResolvedValue({ bans: [] })
   })
   afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
@@ -77,11 +79,9 @@ describe('sentinelle', () => {
   })
 
   it('montre les failles, d’abord les premières, et les analyses en retard', async () => {
-    vi.spyOn(sentinelleApi, 'apercu').mockResolvedValue(apercu())
-    vi.spyOn(sentinelleApi, 'journal').mockResolvedValue({ more: false, logs: [], retention: { routine_days: 7, days: 30 } })
     const faille = (n: number) => ({ id: `CVE-2026-${n}`, package: 'openssl', version: '3.0', fixed: n ? '3.1' : '', severity: 'HIGH' as const, title: 't', since: AT, elements: ['Image web'] })
     vi.mocked(sentinelleApi.failles).mockResolvedValue({ elements: [{ name: 'Image web', at: AT, stale: true }], flaws: Array.from({ length: 10 }, (_, n) => faille(n)) })
-    const page = render(SentinelleAdmin)
+    const page = render(Failles)
     await page.findByText('Pas d’analyse depuis plus de 3 jours : Image web.')
     expect(page.getAllByText('Grave')).toHaveLength(8)
     expect(page.getAllByText(/Pas encore de correction/)).toHaveLength(1)

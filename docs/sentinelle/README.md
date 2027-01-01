@@ -1,6 +1,6 @@
 # Sentinelle
 
-Rassemble les journaux de tous les services et du VPS, repère les erreurs et les intrusions, prévient les administrateurs. Tout s'affiche dans [Tanière](../taniere/README.md), pages « Sécurité » et « Journal ». Logo : [`logo/sentinelle.svg`](logo/sentinelle.svg).
+Rassemble les journaux de tous les services et du VPS, repère les erreurs et les intrusions, prévient les administrateurs. Tout s'affiche dans [Tanière](../taniere/README.md), page « Sécurité ». Logo : [`logo/sentinelle.svg`](logo/sentinelle.svg).
 
 ```mermaid
 flowchart LR
@@ -46,7 +46,7 @@ La disponibilité des sites est suivie par [Vigie](../vigie/README.md), le NAS p
 
 ## Bannir une adresse
 
-Depuis une ligne du Journal, une anomalie ou la liste de la page Sécurité. Deux blocages : Cloudflare sur tous les sites du domaine, et CrowdSec sur les ports du VPS qui ne passent pas par Cloudflare. L'agent du VPS accorde CrowdSec avec la liste chaque minute, sous le motif `taniere`, sans toucher à ses autres décisions.
+Depuis une ligne du Journal, une anomalie ou l'onglet « Adresses bannies ». Deux blocages : Cloudflare sur tous les sites du domaine, et CrowdSec sur les ports du VPS qui ne passent pas par Cloudflare. L'agent du VPS accorde CrowdSec avec la liste chaque minute, sous le motif `taniere`, sans toucher à ses autres décisions.
 
 | Cas | Effet |
 |---|---|

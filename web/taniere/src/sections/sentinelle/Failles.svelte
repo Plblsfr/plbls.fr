@@ -15,8 +15,8 @@
   onMount(() => { void lues.lire() })
 </script>
 
-<section class="film-section">
-  <h2>Failles connues</h2>
+<section class="ad-col">
+  <h2 class="ad-h">Failles connues</h2>
   {#if !vu}
     <Attente erreur={lues.erreur} reessayer={lues.lire} />
   {:else if !derniere}
@@ -24,15 +24,15 @@
   {:else}
     {#if enRetard.length}<Alerte ton="attention">Pas d’analyse depuis plus de 3 jours : {enRetard.map((e) => e.name).join(', ')}.</Alerte>{/if}
     {#if vu.flaws.length}
-      <ul>
+      <ul class="ad-carte">
         {#each toutes ? vu.flaws : vu.flaws.slice(0, APERCU) as f (f.id + f.package + f.version + f.severity + f.fixed + f.title)}
-          <li>
-            <span class="texte">
-              <strong>{f.package} {f.version}</strong>
+          <li class="ad-l">
+            <span class="t">
+              <b>{f.package} {f.version}</b>
               <span>{f.title || f.id}</span>
-              <span class="v-note">
+              <small>
                 {f.fixed ? `Correction : ${f.fixed}` : 'Pas encore de correction'} · {f.elements.join(', ')} · {#if f.id.startsWith('CVE-')}<a href="https://nvd.nist.gov/vuln/detail/{f.id}" target="_blank" rel="noreferrer">{f.id}</a>{:else if f.id.startsWith('GHSA-')}<a href="https://github.com/advisories/{f.id}" target="_blank" rel="noreferrer">{f.id}</a>{:else}{f.id}{/if}
-              </span>
+              </small>
             </span>
             <Etiquette ton={f.severity === 'CRITICAL' ? 'danger' : 'attention'}>{f.severity === 'CRITICAL' ? 'Critique' : 'Grave'}</Etiquette>
           </li>
@@ -45,10 +45,3 @@
     <p class="v-note">{pluriel(vu.elements.length, 'élément analysé', 'éléments analysés')}, dernière analyse le {quand(derniere)}.</p>
   {/if}
 </section>
-
-<style>
-  ul { margin: 0; padding: 0; overflow: hidden; list-style: none; border-radius: var(--r-l); background: var(--surface); box-shadow: var(--o1); }
-  li { display: flex; align-items: center; gap: var(--espace-3); padding: var(--espace-3) var(--espace-4); }
-  li + li { border-top: 1px solid var(--trait); }
-  .texte { display: flex; flex: 1; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
-</style>

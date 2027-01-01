@@ -20,8 +20,7 @@ export const MENU: { groupe: string; pages: Page[] }[] = [
     { id: 'services', nom: 'Services', icone: 'grid', onglets: [['etat', 'État'], ['deploiement', 'Déploiement'], ['composes', 'Composes'], ['variables', 'Variables']] },
     { id: 'terminal', nom: 'Terminal', icone: 'codeligne' },
     { id: 'bases', nom: 'Bases de données', icone: 'tableau' },
-    { id: 'securite', nom: 'Sécurité', icone: 'bouclier' },
-    { id: 'journal', nom: 'Journal', icone: 'list', onglets: [['services', 'Services'], ['administration', 'Administration']] },
+    { id: 'securite', nom: 'Sécurité', icone: 'bouclier', onglets: [['etat', 'État'], ['journal', 'Journal'], ['bannies', 'Adresses bannies'], ['failles', 'Failles'], ['administration', 'Administration']] },
   ] },
   { groupe: 'Tanière', pages: [
     { id: 'reglages', nom: 'Réglages', icone: 'reglages', onglets: [['administrateurs', 'Administrateurs'], ['telephones', 'Téléphones'], ['composants', 'Composants']] },
