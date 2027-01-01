@@ -172,7 +172,7 @@ test('dans l’appli Android : le code enregistre le téléphone, puis l’empre
     if (chemin.endsWith('/ouvrir')) ouverte = true
     return r.fulfill({ status: 204 })
   })
-  await page.goto('/#/reglages/telephones')
+  await page.goto('/#/reglages')
   await expect(page.getByRole('checkbox', { name: 'Ouvrir avec l’empreinte la prochaine fois' })).toBeChecked()
   await expect(page.getByRole('button', { name: 'Déverrouiller', exact: true })).toHaveCount(0)
   await page.getByLabel('Mot de passe').fill('secret')

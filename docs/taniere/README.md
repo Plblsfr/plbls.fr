@@ -52,7 +52,7 @@ flowchart LR
 | Perdu | Comment rentrer |
 |---|---|
 | La clé d'accès | mot de passe et code A2F |
-| Le téléphone | le retirer dans Réglages › Téléphones. Pour rentrer : clé d'accès ; sinon se reconnecter à Plbls avec un code de secours et, dans les dix minutes, retirer puis réactiver la double authentification |
+| Le téléphone | le retirer dans Réglages › Accès. Pour rentrer : clé d'accès ; sinon se reconnecter à Plbls avec un code de secours et, dans les dix minutes, retirer puis réactiver la double authentification |
 | Tout | console Keycloak : [supprimer *otp*](../security/keycloak.md#compte-depuis-plblsfr), puis la réactiver dans Plbls |
 
 ## Pages
@@ -73,7 +73,7 @@ flowchart LR
 | Terminal | SSH du serveur, ci-dessous |
 | Bases de données | serveurs PostgreSQL, ci-dessous |
 | Sécurité, Journal | [Sentinelle](../sentinelle/README.md), changements de droits |
-| Réglages | administrateurs, composants |
+| Réglages | administrateurs, téléphones, composants |
 
 ## Signalements
 
