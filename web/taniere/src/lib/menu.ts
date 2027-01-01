@@ -23,7 +23,7 @@ export const MENU: { groupe: string; pages: Page[] }[] = [
     { id: 'securite', nom: 'Sécurité', icone: 'bouclier', onglets: [['etat', 'État'], ['journal', 'Journal'], ['bannies', 'Adresses bannies'], ['failles', 'Failles'], ['administration', 'Administration']] },
   ] },
   { groupe: 'Tanière', pages: [
-    { id: 'reglages', nom: 'Réglages', icone: 'reglages', onglets: [['administrateurs', 'Administrateurs'], ['telephones', 'Téléphones'], ['composants', 'Composants']] },
+    { id: 'reglages', nom: 'Réglages', icone: 'reglages', onglets: [['acces', 'Accès'], ['composants', 'Composants']] },
   ] },
 ]
 
