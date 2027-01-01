@@ -18,7 +18,9 @@
 {:else}
   {#each serveurs.data.servers as s (s.uuid)}
     {@const nom = serveurs.data.servers.length > 1 ? s.name : ''}
+    <div class="ad-duo">
     <Menage serveur={s} {nom} relire={serveurs.lire} />
     <Proxy serveur={s} {nom} relire={serveurs.lire} />
+    </div>
   {:else}<EtatVide icone="boite">Aucun serveur dans Coolify.</EtatVide>{/each}
 {/if}

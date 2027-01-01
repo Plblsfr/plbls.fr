@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { Alerte, Bouton, BoutonIcone, confirmer, EtatVide, Etiquette, Icon, Squelette, Attente, menuFrom } from '@plbls/ui-svelte'
+  import { Alerte, Bouton, BoutonIcone, confirmer, EtatVide, Icon, Squelette, Attente, menuFrom, pluriel } from '@plbls/ui-svelte'
   import { completerEntete } from '$socle/lib/entete.svelte'
   import { fermableParRetour } from '$socle/lib/retour'
   import { onMount } from 'svelte'
   import VigieFormulaire from './VigieFormulaire.svelte'
+  import LogoService from '../../components/LogoService.svelte'
   import { router } from '../../lib/route.svelte'
   import { messageOf } from '$socle/lib/ui'
   import { lireSaisie } from '$socle/lib/saisies.svelte'
@@ -17,7 +18,9 @@
   let erreurListe = $state('')
   let erreurAction = $state('')
   const groupes = $derived([...new Set((liste ?? []).map((m) => m.group))])
-  const pannes = $derived((liste ?? []).filter((m) => m.state === 'down'))
+  const pannes = $derived((liste ?? []).filter((m) => m.state === 'down').length)
+  const pauses = $derived((liste ?? []).filter((m) => m.state === 'paused').length)
+  const attend = $derived((liste ?? []).every((m) => m.state !== 'up'))
   const mot = $derived(router.parametre('q').trim().toLowerCase())
   const vues = $derived((liste ?? []).filter((m) => `${m.name} ${m.target} ${m.group}`.toLowerCase().includes(mot)))
   const blocs = $derived([
@@ -71,7 +74,6 @@
     const s = Math.max(0, Math.floor((Date.now() - Date.parse(date)) / 1000))
     return s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min` : s < 86400 ? `${Math.floor(s / 3600)} h` : `${Math.floor(s / 86400)} j`
   }
-  const panne = (m: Surveillance) => (m.since ? `, depuis ${depuis(m.since)}` : '')
   const phrase = (erreur: string) =>
     /^(connexion|requête) impossible/.test(erreur) ? (/refused|refusée/i.test(erreur) ? 'La machine refuse la connexion.' : 'Impossible de joindre la machine.')
       : erreur.replace(/^réponse HTTP (\d+)$/, 'Elle répond par une erreur (code $1).')
@@ -98,33 +100,23 @@
   <Attente erreur={erreurListe} reessayer={charger}><Squelette forme="bloc" nombre={3} hauteur="72px" label="Chargement des surveillances" /></Attente>
 {:else if !liste.length}
   <EtatVide icone="cible" titre="Aucune surveillance" texte="Ajoute un site ou un port : il sera vérifié aussitôt." />
-{:else if pannes.length}
-  <Alerte ton="danger">{pannes.length} en panne : {pannes.map((m) => `${m.name}${panne(m)}`).join(' ; ')}</Alerte>
-{:else if liste.some((m) => m.state === 'up') && liste.every((m) => m.state === 'up' || m.state === 'paused')}
-  <Alerte ton="ok">Tout répond.</Alerte>
+{:else}
+  <div role="status"><h2 class={{ 'ad-phrase': true, mal: pannes }}>{pannes ? `${pluriel(pannes, 'service')} en panne` : attend ? 'Vérification en cours' : 'Tout répond'}</h2><p class="v-note">{pluriel(liste.length, 'surveillance')}{pauses ? `, ${pauses} en pause` : ''}</p></div>
 {/if}
 {#if liste?.length && !vues.length}<p class="v-note">Aucune surveillance ne correspond.</p>{/if}
 {#each blocs as b (b.cle)}
   <section>
-    {#if b.titre}<h3>{b.titre}</h3>{/if}
-    <ul class="v-card">
+    {#if b.titre}<h3 class="ad-h">{b.titre}</h3>{/if}
+    <ul>
       {#each b.lignes as m (m.id)}
-        <li class:visee={m.id === visee} {@attach m.id === visee && montrer}>
-          <div class="infos">
-            <p class="nom"><b>{m.name}</b><span class="etat {m.state}"><Icon name={ETATS[m.state].icone} size={16} />{m.state === 'down' && m.since ? `En panne depuis ${depuis(m.since)}` : ETATS[m.state].label}</span>{#if !m.public}<Etiquette icone="cadenas">Privée</Etiquette>{/if}</p>
-            <p class="cible v-mono">{m.target}</p>
-            {#if m.error}
-              <p class="erreur">{phrase(m.error)}</p>
-              {#if phrase(m.error) !== m.error}<details><summary>Détails</summary><p class="v-mono">{m.error}</p></details>{/if}
-            {/if}
-            <p class="quand">{#if m.checked_at}Vérifiée il y a {depuis(m.checked_at)}{#if m.latency_ms !== null}{' '}en {m.latency_ms} ms{/if}{:else}Jamais vérifiée{/if}</p>
-          </div>
-          <div class="actions">
-            <BoutonIcone icone={m.active ? 'pause' : 'lecture'} label="{m.active ? 'Mettre en pause' : 'Reprendre'} {m.name}" titre={m.active ? 'Mettre en pause' : 'Reprendre'} disabled={occupee === m.id} onclick={() => basculer(m)} />
-            <BoutonIcone icone="crayon" label="Modifier {m.name}" titre="Modifier" onclick={() => (edition = m)} />
-            <BoutonIcone icone="corbeille" label="Supprimer {m.name}" titre="Supprimer" disabled={occupee === m.id} onclick={() => supprimer(m)} />
-          </div>
-          <div class="menu"><Bouton variante="contour" compact aria-haspopup="menu" aria-label="Actions sur {m.name}" disabled={occupee === m.id} onclick={(e: MouseEvent) => menu(e, m)}>Actions</Bouton></div>
+        <li class={{ visee: m.id === visee, panne: m.state === 'down' }} {@attach m.id === visee && montrer}>
+          <p class="nom"><LogoService nom={m.name} size={28} /><b>{m.name}</b><span class="etat {m.state}"><Icon name={ETATS[m.state].icone} size={18} /><span class="v-sr">{ETATS[m.state].label}</span></span>{#if !m.public}<span class="etat" title="Privée"><Icon name="cadenas" size={15} /><span class="v-sr">Privée</span></span>{/if}</p>
+          <p class="cible v-mono v-ell" title={m.target}>{m.target.replace(/^https:\/\//, '')}</p>
+          <p class="quand">{#if m.state === 'down'}<b>En panne{m.since ? ` depuis ${depuis(m.since)}` : ''}</b>{:else if m.state === 'paused'}En pause{:else if !m.checked_at}Jamais vérifiée{:else}{m.latency_ms !== null ? `${m.latency_ms} ms` : 'Vérifiée'}, il y a {depuis(m.checked_at)}{/if}</p>
+          <BoutonIcone icone="more" label="Actions sur {m.name}" titre="Actions" aria-haspopup="menu" disabled={occupee === m.id} onclick={(e: MouseEvent) => menu(e, m)} />
+          {#if m.error}
+            <div class="erreur">{phrase(m.error)}{#if phrase(m.error) !== m.error}<details><summary>Détails</summary><p class="v-mono">{m.error}</p></details>{/if}</div>
+          {/if}
         </li>
       {/each}
     </ul>
@@ -136,28 +128,24 @@
 {/if}
 
 <style>
-  h3 { margin: 0; font-family: var(--f-titre); font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
-  h3 { margin-bottom: 12px; font-size: 17px; }
-  ul { margin: 0; padding: 0 20px; list-style: none; }
-  li { display: flex; align-items: center; gap: 12px; padding: 14px 0; }
-  li.visee { margin-inline: -12px; padding-inline: 12px; border-radius: var(--r); background: var(--attention-fond); }
-  li + li { border-top: 1px solid var(--trait); }
-  .infos { flex: 1; min-width: 0; }
+  h3 { margin-bottom: 10px; }
+  .mal { color: var(--danger); }
+  ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
   p { margin: 0; }
-  .nom { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
+  li { display: grid; grid-template-columns: minmax(0, 1fr) 40px; align-items: center; gap: 2px 16px; padding: 10px 8px 14px 16px; border-radius: var(--r-l); background: var(--surface); box-shadow: var(--o1); font-size: 14.5px; }
+  li.visee { background: var(--attention-fond); }
+  .nom { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 15px; }
   .nom b, .cible { overflow-wrap: anywhere; }
-  .cible { margin-top: 2px; color: var(--encre-2); }
-  .erreur { color: var(--danger); font-size: 14px; overflow-wrap: anywhere; }
-  .etat { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .cible { color: var(--encre-2); font-size: 13.5px; }
+  .quand { color: var(--gris); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .panne .quand, .erreur { color: var(--danger); }
+  .erreur { grid-column: 1 / -1; font-size: 14px; overflow-wrap: anywhere; }
+  .etat { display: inline-flex; flex: none; color: var(--gris); }
   .etat.up { color: var(--ok); }
   .etat.down { color: var(--danger); }
-  .etat.pending, .etat.paused { color: var(--gris); }
-  .actions { display: flex; flex: none; }
-  .menu { display: none; align-self: flex-end; }
-  .quand { color: var(--gris); font-size: 14px; }
-  .nom :global(.v-tag) { font-size: 14px; }
-  .cible { font-size: 14px; }
-  summary { display: list-item; width: fit-content; min-height: max(24px, var(--cible)); align-content: center; color: var(--gris); font-size: 14px; cursor: pointer; }
-  details p { font-size: 14px; overflow-wrap: anywhere; }
-  @media (max-width: 720px) { li { flex-direction: column; align-items: stretch; gap: 8px; } .actions { display: none; } .menu { display: block; } }
+  summary { display: list-item; width: fit-content; min-height: max(24px, var(--cible)); align-content: center; color: var(--gris); cursor: pointer; }
+  li.panne { background: var(--danger-fond); }
+  .nom { grid-area: 1 / 1; }
+  li > :global(.v-ib) { grid-area: 1 / 2; }
+  .cible, .quand { grid-column: 1 / -1; }
 </style>

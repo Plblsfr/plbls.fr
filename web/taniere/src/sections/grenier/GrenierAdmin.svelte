@@ -57,18 +57,18 @@
   <section class="film-section" aria-label="État du NAS">
     <div class="nas-tete">
       <div role="status">
-        <h2 class="nas-titre {ton}">{muet ? `Aucune mesure depuis ${temps(age)}` : titre(liste)}</h2>
+        <h2 class={{ 'ad-phrase': true, mal: ton === 'danger' }}>{muet ? `Aucune mesure depuis ${temps(age)}` : titre(liste)}</h2>
         <span class="v-note">Dernière mesure : {date(releve.data.received_at ?? '')}</span>
       </div>
       <Segments label="Période" bind:valeur={periode} options={[{ valeur: '24h', label: '24 heures' }, { valeur: '30d', label: '30 jours' }]} />
     </div>
     {#if releve.erreur}<Alerte ton="attention">{releve.erreur}</Alerte>{/if}
     {#if historique.erreur}<Alerte ton="attention">{historique.erreur}</Alerte>{/if}
-    <ul class="nas-lignes" class:nas-ancien={muet}>
+    <ul class="nas-tuiles" class:nas-ancien={muet}>
       {#each liste as c (c.nom)}
         {@const valeurs = c.courbe ? points.map(c.courbe.lire) : []}
         <li class={c.ton}>
-          <details open={c.ton !== 'ok'} ontoggle={(e) => (ouverts[c.nom] = e.currentTarget.open)}>
+          <details ontoggle={(e) => (ouverts[c.nom] = e.currentTarget.open)}>
             <summary>
               <span class="nas-nom"><span class="nas-point" aria-hidden="true"></span><span><strong>{c.nom}</strong><span class="nas-etat">{c.raisons[0] ?? TONS[c.ton]}</span></span></span>
               <strong class="nas-valeur">{c.valeur}</strong>
@@ -98,40 +98,35 @@
         </li>
       {/each}
     </ul>
-    <p class="v-note">Les pointillés marquent la limite. Touche une ligne pour voir le détail.</p>
+    <p class="v-note">Les pointillés marquent la limite. Touche une tuile pour voir le détail.</p>
   </section>
 {/if}
 
 <style>
   .nas-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--espace-3); }
-  .nas-titre { margin: 0; font: 700 26px/1.2 var(--f-titre); }
-  .nas-titre.danger { color: var(--danger); }
-  .nas-lignes { margin: 0; padding: 0; overflow: hidden; list-style: none; border-radius: var(--r-l); background: var(--surface); box-shadow: var(--o1); }
-  .nas-lignes.nas-ancien { opacity: 0.6; }
-  .nas-lignes > li { --teinte: var(--ok); --serie-1: var(--serie-2); }
-  .nas-lignes > li + li { border-top: 1px solid var(--trait); }
-  .nas-lignes > li.attention { --teinte: var(--attention); --serie-1: var(--attention); background: var(--attention-fond); }
-  .nas-lignes > li.danger { --teinte: var(--danger); --serie-1: var(--danger); background: var(--danger-fond); }
-  summary { display: grid; grid-template-columns: minmax(150px, 1fr) 150px minmax(0, 2fr) 18px; align-items: center; gap: var(--espace-2) var(--espace-4); padding: var(--espace-3) var(--espace-4); list-style: none; cursor: pointer; }
+  .mal { color: var(--danger); }
+  .nas-tuiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+  .nas-tuiles.nas-ancien { opacity: 0.6; }
+  .nas-tuiles > li { --teinte: var(--ok); --serie-1: var(--serie-2); border-radius: var(--r-l); background: var(--surface); box-shadow: var(--o1); }
+  .nas-tuiles > li:has(details[open]) { grid-column: 1 / -1; }
+  .nas-tuiles > li.attention { --teinte: var(--attention); --serie-1: var(--attention); background: var(--attention-fond); }
+  .nas-tuiles > li.danger { --teinte: var(--danger); --serie-1: var(--danger); background: var(--danger-fond); }
+  summary { display: grid; grid-template-columns: minmax(0, 1fr) 18px; align-content: space-between; align-items: center; gap: var(--espace-2) var(--espace-4); min-height: 148px; padding: var(--espace-3) var(--espace-4); list-style: none; cursor: pointer; }
   summary::-webkit-details-marker { display: none; }
   summary:focus-visible { outline: none; border-radius: var(--r-l); box-shadow: var(--anneau-in); }
-  summary > :global(.icon) { color: var(--gris); transition: transform var(--d) var(--sortie); }
+  summary > :global(.icon) { grid-area: 1 / 2; color: var(--gris); transition: transform var(--d) var(--sortie); }
   details[open] > summary > :global(.icon) { transform: rotate(180deg); }
   .nas-nom { display: flex; align-items: center; gap: var(--espace-3); min-width: 0; }
   .nas-nom > span:last-child { display: flex; flex-direction: column; min-width: 0; }
   .nas-nom strong { overflow-wrap: anywhere; }
   .nas-point { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--teinte); }
   .nas-etat { font-size: 14px; color: var(--teinte); }
-  .nas-valeur { font: 600 20px/1.2 var(--f-titre); }
+  .nas-valeur { grid-area: 2 / 1 / auto / -1; font: 600 23px/1.2 var(--f-titre); }
+  .nas-trace { grid-area: 3 / 1 / auto / -1; min-height: 34px; align-content: center; }
   .attention .nas-valeur, .danger .nas-valeur { color: var(--teinte); }
   .nas-batterie { display: block; height: 12px; overflow: hidden; border-radius: var(--r-p); background: var(--papier-3); }
   .nas-batterie > span { display: block; height: 100%; background: var(--teinte); }
-  .nas-detail { display: flex; flex-direction: column; gap: var(--espace-3); padding: 0 var(--espace-4) var(--espace-4) 40px; }
+  .nas-detail { display: flex; flex-direction: column; gap: var(--espace-3); padding: 0 var(--espace-4) var(--espace-4); }
   .nas-detail ul { display: flex; flex-wrap: wrap; gap: var(--espace-1) var(--espace-5); margin: 0; padding: 0; list-style: none; color: var(--encre-2); }
   .nas-raison { font-weight: 600; color: var(--teinte); }
-  @media (max-width: 700px) {
-    summary { grid-template-columns: minmax(0, 1fr) auto 18px; }
-    .nas-trace { grid-area: 2 / 1 / auto / -1; }
-    .nas-detail { padding-left: var(--espace-4); }
-  }
 </style>

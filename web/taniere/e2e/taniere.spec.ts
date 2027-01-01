@@ -592,6 +592,27 @@ test('serveur : ménage réglé puis lancé, proxy changé puis redémarré', as
   ])
 })
 
+test('machines : une panne en tête, pause par le menu, le NAS s’ouvre au toucher', async ({ page }) => {
+  await simuler(page)
+  const site = (id: number, name: string, p = {}) => ({ id, name, group: 'Web', kind: 'http', target: `https://${name.toLowerCase()}.exemple.fr`, expected_status: null, expected_text: null, interval_s: 60, timeout_s: 10, public: false, active: true, state: 'up', since: null, latency_ms: 42, error: null, checked_at: AT, ...p })
+  const recus: unknown[] = []
+  await page.route('**/api/vigie/api/monitors', (r) => r.fulfill({ json: [site(1, 'Estompe'), site(2, 'Photon', { state: 'down', latency_ms: null, error: 'connexion impossible : connection refused' })] }))
+  await page.route('**/api/vigie/api/monitors/1', (r) => { recus.push(r.request().postDataJSON()); return r.fulfill({ json: site(1, 'Estompe') }) })
+  await page.route('**/api/grenier/latest', (r) => r.fulfill({ json: { received_at: AT, age: 20, measurement: { horodatage: AT, pi: { temperatureC: 45, bridage: '0x0', chargeCpu: 0.3, ramUtiliseePct: 20, uptimeS: 86400 }, disques: [], volume: { totalOctets: 4e12, libreOctets: 3e12, erreursBtrfs: 0 }, onduleur: { etat: 'OL', batteriePct: 99, autonomieS: 3600 } } } }))
+  await page.route('**/api/grenier/history**', (r) => r.fulfill({ json: { period: '24h', step: 300, points: [] } }))
+  await page.goto('/#/machines/surveillances')
+  await expect(page.getByRole('status').getByRole('heading', { name: '1 service en panne' })).toBeVisible()
+  await expect(page.getByRole('listitem').first()).toContainText('La machine refuse la connexion.')
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  await page.getByRole('button', { name: 'Actions sur Estompe' }).click()
+  await page.getByRole('menuitem', { name: 'Mettre en pause' }).click()
+  await expect.poll(() => recus).toMatchObject([{ name: 'Estompe', active: false }])
+  await page.getByRole('navigation', { name: 'Machines' }).getByRole('link', { name: 'NAS' }).click()
+  await page.getByText('Raspberry Pi').click()
+  await expect(page.getByText('Mémoire 20 %')).toBeVisible()
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+})
+
 test('axe : accueil, personnes, rôles, retours, déploiement, services, variables et terminal', async ({ page }) => {
   await simuler(page)
   await simulerService(page)
